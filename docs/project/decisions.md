@@ -2592,3 +2592,22 @@ gone. Where the input helper is installed, the screen tools are offered from the
 - Everything else from 2026-11-28 still holds: the glow, cursor and bar, Esc and Stop, refused and read-only apps,
   NeuralGTR's own windows refused, every action asked on Wayland, and the optional per-app questions.
 - **Still to do:** use it by hand on Windows and Linux, not only in CI (roadmap).
+
+## 2026-11-30: Hosting split: Heroku, a Google e2-micro and Modal
+
+The planned hosting (not built yet; the Modal-only hosting in [hosting.md](../operations/hosting.md) runs until it is):
+
+- **Web app on Heroku**, one **Basic** server (always on, 512 MB). It gets the custom domain `neuralgtr.com` with
+  Heroku's automatic HTTPS, which Modal's free plan can't give, and Heroku doesn't bill normal bandwidth.
+- **SearXNG on a Google Cloud e2-micro** (free all month in us-west1, us-central1 or us-east1, 1 GB RAM, standard disk
+  up to 30 GB). It is no longer next to the web app, so it must not be open to the public: it answers only under a
+  long secret path, and that whole address is `NEURALGTR_SEARXNG_URL` (a Heroku config var). Node's `fetch` refuses
+  addresses with a user name and password, so basic auth in the URL is not an option.
+- **GPU models stay on Modal** ([hosting.md](../operations/hosting.md#more-open-models)); the hosted Postgres stays.
+- **Why not one e2-micro for everything:** Google's free tier includes only 1 GB of outbound traffic a month and a
+  quarter of a core sustained. The web app would run past both with a few hundred visits; SearXNG's results to the web
+  app are small (tens of KB a search).
+- **Spending on Google:** budgets only alert, so the cap is a budget whose Pub/Sub alert runs Google's documented
+  function that disables billing on the project
+  ([billing shut-off](../operations/hosting.md#google-cloud-billing-shut-off)), plus a low spending limit on the card.
+  Budget data lags by hours, so it stops spending after the first cents are billed, not before.

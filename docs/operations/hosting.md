@@ -15,6 +15,19 @@ Everything runs on Modal:
 host. [services.md](services.md) explains the pieces; [security.md](security.md) the protections.
 An Oracle Cloud VM setup was removed on 2026-11-25 because only Modal is used
 ([decisions.md](../project/decisions.md#2026-11-25-oracle-setup-removed)).
+A split is planned (2026-11-30): the web app on Heroku, SearXNG on a free Google e2-micro, the model on Modal
+([decisions.md](../project/decisions.md#2026-11-30-hosting-split-heroku-a-google-e2-micro-and-modal)); only its
+[billing shut-off](#google-cloud-billing-shut-off) is built so far.
+
+## Contents
+
+- [Content rules for this channel](#content-rules-for-this-channel)
+- [Modal only](#modal-only)
+- [Modal GPU](#modal-gpu)
+- [Web app settings for hosting](#web-app-settings-for-hosting)
+- [Scheduled chats](#scheduled-chats)
+- [Google Cloud billing shut-off](#google-cloud-billing-shut-off)
+- [Not done yet](#not-done-yet)
 
 ## Content rules for this channel
 
@@ -381,6 +394,38 @@ watching, so they are off until `NEURALGTR_SCHEDULED_CHATS=on`.
   is next visited. **Cost:** the cron is 96 runs a day of a few seconds on 1/8 of a CPU, well under a cent a day;
   each due run then keeps the web container awake its 15-minute tail (about $0.015 at the price above). An hourly
   schedule therefore keeps it awake all day, about $1.44 a day.
+
+## Google Cloud billing shut-off
+
+The planned hosting split ([decisions](../project/decisions.md#2026-11-30-hosting-split-heroku-a-google-e2-micro-and-modal))
+puts SearXNG on a free-tier Google Cloud **e2-micro**. Google Cloud budgets only send alerts, so
+`deploy/gcp/billing-shutoff/` adds Google's documented workaround: the budget publishes its status to a Pub/Sub
+topic several times a day, and a small Cloud Run function (`main.py`) unlinks the project's billing account once the
+month's cost after credits (the free tier and trial credits count as credits) reaches `MAX_COST` (default `$0.01`).
+Everything in the project then stops; linking the billing account again turns it back on.
+
+**Set up** (Cloud Shell, from that folder):
+
+```bash
+./setup.sh PROJECT_ID BILLING_ACCOUNT_ID [MAX_COST_USD]
+```
+
+It creates the project if needed, links billing, enables the APIs, creates the `billing-alerts` topic and a
+`billing-shutoff` service account that may only change the project's billing link (`roles/billing.projectManager`),
+deploys the function (`us-east1`, one instance at most) and adds a `$1` budget named `<project> shut-off` that
+publishes to the topic and emails at 50% and 100%. Running it again is safe. On a brand-new project it waits
+and retries while Google settles the project's policies and the new roles (a few minutes).
+
+**Check it** without spending anything: publish a fake alert with no cost and read the function's log.
+
+```bash
+gcloud pubsub topics publish billing-alerts --message='{"costAmount": 0, "budgetAmount": 1, "currencyCode": "USD"}'
+gcloud functions logs read billing-shutoff --gen2 --region=us-east1 --limit=5   # "Cost is below 0.01; billing stays on"
+```
+
+**Limits:** budget data lags by hours, so a few cents can be billed before the function runs; during the free
+trial nothing is charged at all. Keep a low limit on the card as the real cap. The function itself, the topic and
+the budget stay inside the free tiers.
 
 ## Not done yet
 

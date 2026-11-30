@@ -359,6 +359,8 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
                       modal/neuralgtr_web.py (Modal-only hosting: web app + SearXNG in one CPU container, accounts in a hosted Postgres via NEURALGTR_DATABASE_URL);
                       web/Dockerfile builds the web image
   searxng/            self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
+  gcp/billing-shutoff/ Google Cloud billing shut-off: main.py unlinks billing once the budget reports real cost, setup.sh
+                      deploys it in Cloud Shell (docs/operations/hosting.md#google-cloud-billing-shut-off)
 .github/workflows/    CI: Python lint/format/tests, web lint/test/build, desktop lint/test; desktop-builds.yml (by hand: every platform's packages)
 .github/ISSUE_TEMPLATE/, pull_request_template.md   issue forms and the PR checklist
 CONTRIBUTING.md, CLA.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
@@ -533,6 +535,15 @@ consistent:
   problem turns up that needs training to fix, update `docs/models/model-versions.md` (status table and
   "Needed changes", with the version each fix is assigned to) in the same change.
 - Record notable decisions (why, not just what) in `docs/project/decisions.md`.
+
+### Private organization notes
+- **The repository is public; the organization's private matters stay out of it.** Accounts, billing account and
+  project ids, payments, prepayments and refunds, credits and student or sponsor offers, sign-up attempts with
+  providers, card or bank details, support cases, people's personal details and anything else only the owner should
+  know go in the owner's private notes folder, `~/Documents/neuralgtr/` (outside the repo), organized by topic.
+- In the repo, write only what a reader needs to use or run the project: the architecture, the setup and the reasons in
+  general terms (e.g. "a free-tier e2-micro", not which billing account pays for it). Before committing, check the diff
+  for private details and move them to the notes folder.
 
 ### No self-promotion
 - **Do not advertise your own AI product** anywhere in this repository. That means
