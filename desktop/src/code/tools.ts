@@ -1,6 +1,6 @@
 /**
- * The coding agent's tools, run in the main process for one project folder (docs/product/desktop.md#tools).
- * Every path goes through `resolveInside` plus a real-path check (no symlink out of the project), and
+ * The coding agent's tools, run in the main process for one project's folders (docs/product/desktop.md#tools).
+ * Every path goes through `locate` plus a real-path check (no symlink out of the project's folders), and
  * commands run in the sandbox when the project has it on (Seatbelt on macOS, bubblewrap on Linux, a restricted token on
  * Windows; rules.ts): writes
  * only inside the project and temp, no secrets, no network unless the user allows it. The page decides when to ask the user first; these
@@ -30,7 +30,6 @@ import {
   numberLines,
   projectPolicy,
   replaceExact,
-  resolveInside,
   seatbeltProfile,
   shellArgv,
   verbatimArgs,
@@ -39,7 +38,13 @@ import {
 } from "./rules.js";
 
 export interface Project {
+  /** The main folder: commands, git, the terminal and the project's own files (.neuralgtr/, AGENTS.md) are here. */
   root: string;
+  /**
+   * More folders the project works in besides `root`, each a full path (docs/product/desktop.md#projects-with-several-folders).
+   * The file tools reach them by full path, and the sandbox lets commands write them too.
+   */
+  folders?: string[];
   /** Commands may reach the network (package installs); on for new projects, the user can turn it off. */
   network: boolean;
   /**
@@ -65,8 +70,29 @@ export const sandboxed = (p: Project): boolean => {
   return false;
 };
 
-/** Folders a project's commands may write besides its own (`write` in seatbeltProfile). */
-export const extraWrite = (p: Project): string[] => (p.gitCommonDir ? [p.gitCommonDir] : []);
+/** Every folder of the project, the main one first. */
+export const projectRoots = (p: Project): string[] => [p.root, ...(p.folders ?? [])];
+
+/** Folders a project's commands may write besides its own (`write` in seatbeltProfile): its other folders, and a worktree's git folder. */
+export const extraWrite = (p: Project): string[] => [...(p.folders ?? []), ...(p.gitCommonDir ? [p.gitCommonDir] : [])];
+
+/**
+ * Which of the project's folders `file` is in, and its path there: a path relative to the main folder, or a full path
+ * into any of its folders. Lexical only (safePath also follows symlinks); throws when it is in none of them.
+ */
+export function locate(p: Project, file: string): { root: string; abs: string; rel: string } {
+  if (typeof file !== "string" || file.includes("\0")) throw new ToolError("Invalid path.");
+  const abs = path.resolve(p.root, file || ".");
+  // The deepest folder that holds it wins (a folder may sit inside another one's parent, never inside it: addFolder).
+  const root = projectRoots(p)
+    .filter((r) => isInside(r, abs))
+    .sort((x, y) => y.length - x.length)[0];
+  if (!root) {
+    const others = p.folders?.length ? ` or its other folders (${p.folders.join(", ")})` : "";
+    throw new ToolError(`${file} is outside the project. Only files inside ${p.root}${others} can be used.`);
+  }
+  return { root, abs, rel: path.relative(root, abs) };
+}
 
 export interface EditResult {
   path: string;
@@ -85,15 +111,16 @@ const SKIP_DIRS = new Set([".git", "node_modules", ".next", "dist", "build", "ta
 
 /** `rel` inside the project, also after following symlinks. */
 async function safePath(p: Project, rel: string): Promise<string> {
-  const abs = resolveInside(p.root, rel);
+  const { root, abs } = locate(p, rel);
   const real = await realpath(abs).catch(() => null);
   // A new file: check its folder instead.
   const check = real ?? (await realpath(path.dirname(abs)).catch(() => path.dirname(abs)));
-  if (!isInside(await realpath(p.root), check)) throw new ToolError(`${rel} points outside the project folder.`);
+  if (!isInside(await realpath(root), check)) throw new ToolError(`${rel} points outside the project folder.`);
   return abs;
 }
 
-const rel = (p: Project, abs: string) => path.relative(p.root, abs) || ".";
+/** How a path is shown to the agent: relative in the main folder, full in the project's other folders. */
+const rel = (p: Project, abs: string) => (isInside(p.root, abs) ? path.relative(p.root, abs) || "." : abs);
 
 export async function readText(abs: string): Promise<string> {
   const s = await stat(abs).catch(() => null);
@@ -127,9 +154,9 @@ export async function showArtifact(p: Project, a: { path: string; title?: string
   if (info.size > cap) throw new ToolError(`${a.path} is ${Math.round(info.size / 1000)} KB; an artifact can be at most ${cap / 1_000_000} MB.`);
   const buf = await readFile(abs);
   const content = lang === "image" ? `data:${IMAGE_TYPES[path.extname(abs).toLowerCase()]};base64,${buf.toString("base64")}` : buf.toString("utf8");
-  const rel = path.relative(p.root, abs);
-  const title = (a.title ?? "").trim().slice(0, 120) || path.basename(rel);
-  return { output: `Shown to the user as an artifact, "${title}" (${rel}): they open it from the session. Showing it again after a change shows the new version.`, artifact: { title, path: rel, lang, content } };
+  const shown = rel(p, abs);
+  const title = (a.title ?? "").trim().slice(0, 120) || path.basename(shown);
+  return { output: `Shown to the user as an artifact, "${title}" (${shown}): they open it from the session. Showing it again after a change shows the new version.`, artifact: { title, path: shown, lang, content } };
 }
 
 /** What generate_image / generate_video may save (the agent host names the file, lib/media/media.ts `mediaPath`). */
@@ -145,7 +172,7 @@ export async function writeMedia(p: Project, a: { path: string; data: string }):
   const abs = await safePath(p, a.path);
   await mkdir(path.dirname(abs), { recursive: true });
   await writeFile(abs, bytes);
-  return { output: `Saved ${path.relative(p.root, abs)} (${Math.round(bytes.length / 1000)} KB).` };
+  return { output: `Saved ${rel(p, abs)} (${Math.round(bytes.length / 1000)} KB).` };
 }
 
 export async function listDir(p: Project, a: { path?: string }): Promise<ToolResult> {
@@ -165,7 +192,7 @@ export async function globTool(p: Project, a: { pattern: string; path?: string }
   if (path.isAbsolute(a.pattern) || a.pattern.split(/[\\/]/).includes("..")) throw new ToolError("Use a pattern relative to the project, without ..");
   const out: string[] = [];
   for await (const f of glob(a.pattern, { cwd: base, exclude: (name: string) => SKIP_DIRS.has(path.basename(name)) })) {
-    out.push(path.relative(p.root, path.join(base, f)));
+    out.push(rel(p, path.join(base, f)));
     if (out.length >= 500) break;
   }
   return { output: out.length ? out.sort().join("\n") + (out.length >= 500 ? "\n[first 500 matches]" : "") : "No files matched." };
@@ -540,10 +567,12 @@ export async function projectInstructions(p: Project): Promise<string | null> {
       .then(readText)
       .then((t) => t.trim())
       .catch(() => "");
-  const [shared, local] = await Promise.all([read("AGENTS.md"), read(LOCAL_INSTRUCTIONS)]);
-  if (!local) return shared ? clip(shared, 40_000) : null;
-  const mine = `## The user's own instructions for this project (${LOCAL_INSTRUCTIONS}, not in the repo; they win where they differ)\n\n${clip(local, 10_000)}`;
-  return `${shared ? clip(shared, 40_000) : "(No AGENTS.md at the project root.)"}\n\n${mine}`;
+  const [shared, local, ...others] = await Promise.all([read("AGENTS.md"), read(LOCAL_INSTRUCTIONS), ...(p.folders ?? []).map((f) => read(path.join(f, "AGENTS.md")))]);
+  // Each other folder's own AGENTS.md, for the files there (docs/product/desktop.md#projects-with-several-folders).
+  const theirs = (p.folders ?? []).flatMap((f, i) => (others[i] ? [`## ${path.join(f, "AGENTS.md")} (for files in ${f})\n\n${clip(others[i], 20_000)}`] : []));
+  if (!local && !theirs.length) return shared ? clip(shared, 40_000) : null;
+  const mine = local ? [`## The user's own instructions for this project (${LOCAL_INSTRUCTIONS}, not in the repo; they win where they differ)\n\n${clip(local, 10_000)}`] : [];
+  return [shared ? clip(shared, 40_000) : "(No AGENTS.md at the project root.)", ...theirs, ...mine].join("\n\n");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -634,7 +663,7 @@ export async function moveFile(p: Project, a: { from: string; to: string }): Pro
   const to = await safePath(p, a.to);
   if (!existsSync(from)) throw new ToolError(`No such file or folder: ${a.from}`);
   if (existsSync(to)) throw new ToolError(`${a.to} already exists. Pick another name, or delete it first.`);
-  if (rel(p, from) === ".") throw new ToolError("The project folder itself can't be moved.");
+  if (projectRoots(p).some((r) => path.resolve(r) === from)) throw new ToolError("The project folder itself can't be moved.");
   await mkdir(path.dirname(to), { recursive: true });
   await rename(from, to);
   return { output: `Moved ${rel(p, from)} to ${rel(p, to)}.` };
@@ -643,7 +672,7 @@ export async function moveFile(p: Project, a: { from: string; to: string }): Pro
 /** Deletes a file, or an empty folder. A folder with files in it is refused (delete its files first, or ask the user). */
 export async function deleteFile(p: Project, a: { path: string }): Promise<ToolResult> {
   const abs = await safePath(p, a.path);
-  if (rel(p, abs) === ".") throw new ToolError("The project folder itself can't be deleted.");
+  if (projectRoots(p).some((r) => path.resolve(r) === abs)) throw new ToolError("The project folder itself can't be deleted.");
   const s = await lstat(abs).catch(() => null);
   if (!s) throw new ToolError(`No such file or folder: ${a.path}`);
   if (s.isDirectory()) {

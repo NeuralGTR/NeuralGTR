@@ -726,6 +726,30 @@ The main process does the opening: `code:reveal` (the project, or one file in it
 resolves the path inside the project (symlinks included) and opens only `.html`, `.htm`, `.svg`, images,
 `.pdf`, `.txt` and `.md` (`canPreview`), never scripts or apps that macOS would run.
 
+### Projects with several folders
+
+A project can span more than one folder, for work that crosses repositories (an app and its API, a
+library and the program that uses it). Pick several folders together in **Open project** (the first
+one is the main folder), or use **Add folders…** in the project's menu later; each extra folder has a
+remove button there. The folders are kept with the project in `code-projects.json`, so every later
+session in that project has them all without opening them again.
+
+- **Paths.** Relative paths point into the main folder; files in the other folders are named by their
+  full path (`locate` in `desktop/src/code/tools.ts` picks the folder that holds a file and refuses
+  anything outside all of them). The agent's prompt lists the folders and says so.
+- **Commands and git** start in the main folder; the agent `cd`s into another folder to run something
+  there. With the sandbox on, commands may write in every folder of the project.
+- **Instructions.** Each extra folder's `AGENTS.md` is added after the main folder's, and subfolder
+  `AGENTS.md` files apply in every folder.
+- **Checkpoints** cover every folder (`takeAll`, `restoreAll`, `diffSinceAll` in `snapshots.ts`), so
+  rewind and **Changes** include the other folders, shown by full path.
+- **Formatters and diagnostics** run per folder, with that folder's settings.
+- Only the user changes the folders: `code:add-folder` and `code:remove-folder` are window-only calls,
+  the folders come from the native dialog, and the same checks as for a project folder apply (not the
+  home folder or a system folder, no folder inside another). A worktree session gets the same folders;
+  an editing subagent's or helper's copy works only in its own copy.
+- `ngtr` does not take extra folders yet.
+
 ### Starting without a folder
 
 **Start without a folder** (on the empty Code screen and in the sidebar) is for a script, a small app

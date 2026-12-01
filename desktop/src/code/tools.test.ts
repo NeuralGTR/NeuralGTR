@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync
 import os from "node:os";
 import path from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { pickFormatter } from "./format";
 import { Snapshots } from "./snapshots";
@@ -161,6 +161,12 @@ describe("project instructions", () => {
     expect(text.startsWith("# Rules\nRun npm test.")).toBe(true);
     expect(text.indexOf("Use pnpm.")).toBeGreaterThan(text.indexOf("Run npm test."));
   });
+  it("adds each other folder's own AGENTS.md under a heading naming it", async () => {
+    const other = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-other-")));
+    writeFileSync(path.join(other, "AGENTS.md"), "Use Go 1.25.\n");
+    const text = (await projectInstructions({ ...p, folders: [other] })) ?? "";
+    expect(text).toMatch(/^\(No AGENTS\.md at the project root\.\)\n\n## .*AGENTS\.md \(for files in .*\)\n\nUse Go 1\.25\.$/);
+  });
   it("never follows a link out of the project", async () => {
     const outside = mkdtempSync(path.join(os.tmpdir(), "ngtr-out-"));
     writeFileSync(path.join(outside, "secret"), "s3cret");
@@ -311,5 +317,18 @@ describe.runIf(sandboxAvailable())("commands in the sandbox", () => {
     if (hadSsh) expect((await runCommand(sp, { command: `ls -A ${JSON.stringify(secret)} | wc -l` })).output).toMatch(/^0\b|Operation not permitted/m);
     const net = await runCommand(sp, { command: "exec 3<>/dev/tcp/1.1.1.1/80 && echo connected", timeout_ms: 5000 });
     expect(net.output).not.toContain("connected");
+  });
+  it("may write the project's other folders too (docs/product/desktop.md#projects-with-several-folders)", async () => {
+    // Outside the temp folders, which commands may always write.
+    const other = path.join(os.homedir(), `ngtr-other-${process.pid}`);
+    mkdirSync(other, { recursive: true });
+    onTestFinished(() => rmSync(other, { recursive: true, force: true }));
+    const sp: Project = { ...p, sandbox: true, network: false, folders: [other] };
+    const r = await runCommand(sp, { command: `echo hi > ${JSON.stringify(path.join(other, "made.txt"))}` });
+    expect(r.exitCode).toBe(0);
+    expect(readFileSync(path.join(other, "made.txt"), "utf8")).toBe("hi\n");
+    // Without it in the project, the same write is refused.
+    const r2 = await runCommand({ ...sp, folders: [] }, { command: `echo hi > ${JSON.stringify(path.join(other, "again.txt"))}` });
+    expect(r2.exitCode).not.toBe(0);
   });
 });

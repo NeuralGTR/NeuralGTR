@@ -16,7 +16,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { ToolError, clip, isInside, resolveInside } from "./rules.js";
-import { readText, runCommand, type Project, type ToolResult } from "./tools.js";
+import { locate, readText, runCommand, type Project, type ToolResult } from "./tools.js";
 import { writeZip, type ZipEntry } from "./zip.js";
 
 export type Source = "project" | "user";
@@ -299,19 +299,21 @@ export async function skillTool(p: Project, a: { name?: string; file?: string },
  * to `rel`'s folder, outermost first.
  */
 export async function nestedInstructions(p: Project, rel: string): Promise<{ path: string; text: string }[]> {
-  let abs: string;
+  let at: { root: string; abs: string };
   try {
-    abs = resolveInside(p.root, rel);
+    at = locate(p, rel);
   } catch {
     return [];
   }
+  const { root, abs } = at;
   const isDir = (await stat(abs).catch(() => null))?.isDirectory();
   const out: { path: string; text: string }[] = [];
-  for (let dir = isDir ? abs : path.dirname(abs); dir !== p.root && isInside(p.root, dir); dir = path.dirname(dir)) {
+  // Up to the folder of the project it is in (each folder's own root AGENTS.md is in the prompt already).
+  for (let dir = isDir ? abs : path.dirname(abs); dir !== root && isInside(root, dir); dir = path.dirname(dir)) {
     const file = path.join(dir, "AGENTS.md");
-    if (!(await really(p.root, file))) continue;
+    if (!(await really(root, file))) continue;
     const text = await readText(file).catch(() => "");
-    if (text.trim()) out.unshift({ path: path.relative(p.root, file), text: clip(text, 20_000) });
+    if (text.trim()) out.unshift({ path: root === p.root ? path.relative(root, file) : file, text: clip(text, 20_000) });
   }
   return out;
 }

@@ -81,6 +81,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ClockIcon,
+  CloseIcon,
   CodeIcon,
   TerminalIcon,
   FolderIcon,
@@ -262,6 +263,17 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
       setProjectId(projects.find((x) => x.id !== p.id)?.id ?? null);
       setSessionId(null);
     }
+  };
+
+  // A project's other folders (docs/product/desktop.md#projects-with-several-folders): picked in the desktop app's own
+  // dialog, kept with the project for every session in it.
+  const changeFolders = async (channel: "code:add-folder" | "code:remove-folder", p: CodeProject, folder?: string) => {
+    try {
+      await codeCall<CodeProject>(channel, { project: p.id, folder });
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : String(e));
+    }
+    setProjects(await codeCall<CodeProject[]>("code:projects"));
   };
 
   // A session in its own git worktree, on a new branch from what the project has checked out (opt-in, per session).
@@ -452,6 +464,8 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
             }}
             onNewWorktree={() => void newWorktreeSession(p)}
             onReveal={() => void codeCall("code:reveal", { project: p.id })}
+            onAddFolder={() => void changeFolders("code:add-folder", p)}
+            onRemoveFolder={(folder) => void changeFolders("code:remove-folder", p, folder)}
             onNetwork={(on) => void setNetwork(p, on)}
             canSandbox={info.sandbox}
             onSandbox={(on) => void setSandbox(p, on)}
@@ -551,6 +565,8 @@ function ProjectGroup(props: {
   onImport: (session: CodeSession) => void;
   onNewWorktree: () => void;
   onReveal: () => void;
+  onAddFolder: () => void;
+  onRemoveFolder: (folder: string) => void;
   onNetwork: (on: boolean) => void;
   /** The platform has a sandbox, so it can be turned on and off. */
   canSandbox: boolean;
@@ -599,8 +615,8 @@ function ProjectGroup(props: {
     <section className="mt-3">
       {/* New session and the project menu show on hover (always on phones, and while the menu is open). */}
       <div className="group flex items-center gap-1 px-3 py-1">
-        <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted" title={p.root}>
-          {p.name}
+        <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted" title={[p.root, ...(p.folders ?? [])].join("\n")}>
+          {p.folders?.length ? t("projectWithFolders", { name: p.name, count: p.folders.length }) : p.name}
         </span>
         <button
           type="button"
@@ -653,6 +669,36 @@ function ProjectGroup(props: {
                     <FolderIcon size={15} /> {t("showInFinder")}
                   </button>
                 )}
+                {!remote && !p.scratch && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => (setMenu(false), props.onAddFolder())}
+                    className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
+                    title={t("addFoldersHint")}
+                  >
+                    <PlusIcon size={15} /> {t("addFolders")}
+                  </button>
+                )}
+                {!remote &&
+                  p.folders?.map((folder) => (
+                    <div key={folder} className="flex min-h-9 items-center gap-2 rounded-lg pr-1 pl-3 text-muted">
+                      <FolderIcon size={15} />
+                      <span className="min-w-0 flex-1 truncate text-xs" title={folder}>
+                        {folder.split(/[\\/]/).pop()}
+                      </span>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => (setMenu(false), props.onRemoveFolder(folder))}
+                        aria-label={t("removeFolder", { folder })}
+                        title={t("removeFolder", { folder })}
+                        className="flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-hover hover:text-foreground"
+                      >
+                        <CloseIcon size={13} />
+                      </button>
+                    </div>
+                  ))}
                 {!remote && (
                   <button
                     type="button"

@@ -98,6 +98,8 @@ export interface CodeProject {
   id: string;
   name: string;
   root: string;
+  /** More folders the project works in, by full path (docs/product/desktop.md#projects-with-several-folders). */
+  folders?: string[];
   network: boolean;
   addedAt: number;
   /** Started without a folder: lives in ~/NeuralGTR Code (docs/product/desktop.md#starting-without-a-folder). */

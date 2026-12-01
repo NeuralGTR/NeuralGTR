@@ -15,6 +15,8 @@ const CALLS = new Set([
   "code:plugin-forget",
   "code:projects",
   "code:add-project",
+  "code:add-folder",
+  "code:remove-folder",
   "code:new-scratch",
   "code:remove-project",
   "code:set-sandbox",

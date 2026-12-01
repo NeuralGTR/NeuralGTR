@@ -11,7 +11,7 @@ import { managedPolicy, policyRefusal } from "../managed-policy.js";
 import { blocks, hookMatches, hookNote, runHook, type Hook, type HookEvent } from "./hooks.js";
 import { formatFile } from "./format.js";
 import { diagnoseFile } from "./lsp.js";
-import { ToolError, resolveInside } from "./rules.js";
+import { ToolError } from "./rules.js";
 import { listReferences, referenceTool } from "./references.js";
 import { skillTool } from "./skills.js";
 import { readTerminalTool } from "./terminal.js";
@@ -27,6 +27,7 @@ import {
   globTool,
   grepTool,
   listDir,
+  locate,
   moveFile,
   multiEdit,
   readBackground,
@@ -104,20 +105,28 @@ export async function runTool(p: ProjectWithId, hooks: Hook[], name: string, arg
   for (const r of await runHooks(p, hooks, "after_tool", { tool: name, args, result: result.output.slice(0, 20_000) }, signal)) if (r.code !== 0) notes.push(hookNote(r));
   // The project's formatter on each file the tool wrote (format.ts), unless turned off in Settings → Code.
   const written = (result.edits ?? (result.edit ? [result.edit] : [])).filter((e) => e.after);
+  // A file in one of the project's other folders is formatted and checked as part of that folder (its own config files,
+  // its own language server).
+  const inFolder = (e: EditResult) => {
+    const at = locate(p, e.path);
+    return { p: at.root === p.root ? p : { ...p, root: at.root, id: `${p.id}\u0000${at.root}` }, rel: at.rel };
+  };
   if (after.format) for (const e of written) {
-    const note = await formatFile(p, e.path);
+    const f = inFolder(e);
+    const note = await formatFile(f.p, f.rel);
     if (note) notes.push(note);
   }
   // Then the language server checks what is there now (lsp.ts), so the agent sees a type error right away.
   if (after.diagnostics) for (const e of written) {
-    const note = await diagnoseFile(p, e.path, signal);
+    const f = inFolder(e);
+    const note = await diagnoseFile(f.p, f.rel, signal);
     if (note) notes.push(note);
   }
   // A formatter or hook may have changed a file the tool just wrote: show the diff of what is there now.
   const now = (e: EditResult): EditResult => {
     if (!e.after) return e;
     try {
-      return { ...e, after: readFileSync(resolveInside(p.root, e.path), "utf8") };
+      return { ...e, after: readFileSync(locate(p, e.path).abs, "utf8") };
     } catch {
       return e; // keep the tool's own view
     }

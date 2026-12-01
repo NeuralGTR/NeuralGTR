@@ -63,6 +63,26 @@ export function projectFolderAllowed(dir: string, home: string): boolean {
   return !["/System", "/usr", "/bin", "/sbin", "/etc", "/private", "/Library", "/Applications"].some((p) => d === p || d.startsWith(p + "/"));
 }
 
+/**
+ * A project's other folders after the user picks more (docs/product/desktop.md#projects-with-several-folders): each
+ * must be a folder a project may use, and none may hold or sit inside another of the project's folders (the file
+ * tools would then not know which folder a path belongs to, and the folder would be counted twice). Picking a folder
+ * the project already has is no change.
+ */
+export function addFolders(root: string, folders: readonly string[], picked: readonly string[], home: string): string[] {
+  const out = [...folders];
+  for (const raw of picked) {
+    const d = path.resolve(raw);
+    if (!projectFolderAllowed(d, home)) throw new ToolError(`${d} can't be part of a project: pick a project folder, not your whole home folder or a system folder.`);
+    const all = [path.resolve(root), ...out.map((f) => path.resolve(f))];
+    if (all.includes(d)) continue;
+    const clash = all.find((r) => isInside(r, d) || isInside(d, r));
+    if (clash) throw new ToolError(`${d} ${isInside(clash, d) ? "is inside" : "holds"} ${clash}, which is already part of this project.`);
+    out.push(d);
+  }
+  return out;
+}
+
 /** Where projects started without a folder live (docs/product/desktop.md#starting-without-a-folder). */
 export const SCRATCH_DIR = "NeuralGTR Code";
 

@@ -19,6 +19,8 @@ export interface PromptContext {
   identity?: string;
   projectName: string;
   root: string;
+  /** The project's other folders, by full path (docs/product/desktop.md#projects-with-several-folders). */
+  folders?: string[];
   platform: string;
   sandbox: boolean;
   network: boolean;
@@ -71,6 +73,17 @@ function teamLines(team: PromptContext["team"]): string[] {
   ];
 }
 
+/**
+ * A project with more than one folder (docs/product/desktop.md#projects-with-several-folders): where the other
+ * folders are and how the tools reach them (full paths; commands and git start in the main folder).
+ */
+function foldersLines(folders: string[] | undefined): string[] {
+  if (!folders?.length) return [];
+  return [
+    `- This project has more folders besides its main one (${folders.join(", ")}). They are part of the project: use full paths for files there in every file tool (read_file, edit_file, grep, glob, list_dir...); relative paths are in the main folder. Commands and the git tools start in the main folder: for another folder's tests, builds or git, cd into it in run_command. Its own AGENTS.md, if it has one, is with the project's instructions below.`,
+  ];
+}
+
 export function agentSystemPrompt(o: PromptContext): string {
   const now = o.now ?? new Date();
   const os = osName(o.platform);
@@ -107,6 +120,7 @@ export function agentSystemPrompt(o: PromptContext): string {
     o.computer
       ? `- Paths are relative to the project folder. Computer access is on: when the task needs ${o.sandbox ? "something outside the project or the sandbox (installing a tool with brew or npm -g, git push, a file elsewhere)" : "a file or folder outside the project"}, use run_terminal, read_computer_file, list_computer_dir or write_computer_file with full paths. The user has to approve every one of those calls in a dialog, even in full auto, so only use them for what the project tools can't do: for every command run_command can do (tests, builds, scripts, git${o.sandbox ? "" : ", network calls, installs"}), use run_command and the git tools, and git_commit for commits, never run_terminal. Keys and credentials can't be read.`
       : "- Paths are relative to the project folder. You cannot work outside it (the user can turn on computer access in the Inspector if the task needs it).",
+    ...foldersLines(o.folders),
     ...(o.screen ? [`- ${SCREEN_PROMPT}`] : []),
     `- Commands run with ${o.platform === "win32" ? "cmd.exe" : "bash"} in the project folder${o.sandbox ? `, in a sandbox: they can write only inside the project and temp folders, and ${o.network ? "have network access" : "have no network (package installs and downloads fail; tell the user if you need it turned on)"}` : ", as the user, without a sandbox: they have network access and can install tools or push"}. Give long commands a timeout; one still running at its timeout moves to the background, and you're told when it ends. For servers and watchers that never exit, use start_background, check them with read_background, and stop them with stop_background when done. The user has a terminal of their own in the app: when they mention something they ran or an error they saw there, read it with read_terminal (you can't type into it).`,
     "- Don't commit, switch branches, push or change git history unless the user asks; they usually review and commit from the app. When they ask for a commit, use git_commit with a message that describes the change.",
@@ -198,6 +212,7 @@ export function subagentSystemPrompt(o: Omit<PromptContext, "mode" | "sandbox" |
         "- Stay on the task you were given; don't take on more.",
         "- Finish with a short report for the main agent (not the user): what you found, with file paths and line numbers (path:line), and anything you couldn't find or aren't sure of. No preamble, and don't paste whole files.",
         "- Paths are relative to the project folder.",
+        ...foldersLines(o.folders),
         "",
         `Today is ${now.toISOString().slice(0, 10)}.`,
       ];

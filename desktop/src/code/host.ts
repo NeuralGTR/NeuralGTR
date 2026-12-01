@@ -22,7 +22,7 @@ import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
 import { runExtraTool } from "./extras.js";
 import { SCREEN_TOOLS } from "./screen-rules.js";
 import { SCREEN_ACCESS, openScreenSettings, restartForScreenControl, screenPermissions, screenSettings, screenStatus, screenTool, setScreenSettings, stopScreenControl } from "./screen.js";
-import { EXTRA_TOOLS, SCRATCH_DIR, ToolError, approvalText, computerPolicy, canPreview, isInside, nextScratchName, projectFolderAllowed, remoteCallAllowed, resolveInside } from "./rules.js";
+import { EXTRA_TOOLS, SCRATCH_DIR, ToolError, addFolders, approvalText, computerPolicy, canPreview, isInside, nextScratchName, projectFolderAllowed, remoteCallAllowed } from "./rules.js";
 import {
   commandBlock,
   commandText,
@@ -53,7 +53,7 @@ import { stopLanguageServers } from "./lsp.js";
 import { loadPlugins, pluginSummary, type Plugin } from "./plugins.js";
 import { Snapshots } from "./snapshots.js";
 import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalKeys, terminalResize, terminalState, type TerminalState } from "./terminal.js";
-import { backgroundEnded, gitCommit, networkOffReady, projectInstructions, sandboxAvailable, sandboxCovers, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
+import { backgroundEnded, gitCommit, locate, networkOffReady, projectInstructions, projectRoots, sandboxAvailable, sandboxCovers, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
 import { createWorktree, finishTaskWorktree, mergeHelper, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
 
 export interface StoredProject extends Project {
@@ -80,7 +80,10 @@ function load(): StoredProject[] {
     if (!Array.isArray(list)) return [];
     // A managed policy that requires the sandbox shows (and runs) every project with it on; nothing saved changes.
     const required = managedPolicy()?.sandbox === "required";
-    return list.filter((p) => typeof p.id === "string" && typeof p.root === "string").map((p) => (required ? { ...p, sandbox: true } : p));
+    return list
+      .filter((p) => typeof p.id === "string" && typeof p.root === "string")
+      .map((p) => (p.folders === undefined || (Array.isArray(p.folders) && p.folders.every((f) => typeof f === "string" && path.isAbsolute(f))) ? p : { ...p, folders: undefined }))
+      .map((p) => (required ? { ...p, sandbox: true } : p));
   } catch {
     return [];
   }
@@ -268,20 +271,60 @@ export function installCodeHost(): void {
     return { ok: true };
   });
 
-  handle("code:add-project", async (e) => {
+  // Folders picked in a native dialog, never paths from the page. Several may be picked at once.
+  const pickFolders = async (e: IpcMainInvokeEvent | null, title: string, buttonLabel: string): Promise<string[]> => {
     const win = windowOf(e);
-    const opts = { title: "Open a project folder", buttonLabel: "Open", properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[] };
+    const opts = { title, buttonLabel, properties: ["openDirectory", "createDirectory", "multiSelections"] as ("openDirectory" | "createDirectory" | "multiSelections")[] };
     const picked = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
-    if (picked.canceled || !picked.filePaths[0]) return null;
-    const root = path.resolve(picked.filePaths[0]);
+    return picked.canceled ? [] : picked.filePaths.map((f) => path.resolve(f));
+  };
+
+  // A project with one folder, or several picked together (docs/product/desktop.md#projects-with-several-folders): the
+  // first is the main folder, the rest are kept with the project, so every later session in it has them all.
+  handle("code:add-project", async (e) => {
+    const [root, ...more] = await pickFolders(e, "Open project folders", "Open");
+    if (!root) return null;
     if (!projectFolderAllowed(root, os.homedir())) throw new ToolError("Pick a project folder, not your whole home folder or a system folder.");
     const list = load();
-    const existing = list.find((p) => p.root === root);
-    if (existing) return existing;
-    const p: StoredProject = { id: randomUUID(), root, name: path.basename(root), network: true, addedAt: Date.now() };
+    const existing = list.find((p) => p.root === root && !p.worktreeOf);
+    if (existing) {
+      if (!more.length) return existing;
+      const folders = addFolders(existing.root, existing.folders ?? [], more, os.homedir());
+      for (const x of list) if (x.id === existing.id || x.worktreeOf === existing.id) x.folders = folders;
+      save(list);
+      return { ...existing, folders };
+    }
+    const folders = addFolders(root, [], more, os.homedir());
+    const p: StoredProject = { id: randomUUID(), root, name: path.basename(root), network: true, addedAt: Date.now(), ...(folders.length ? { folders } : {}) };
     save([p, ...list]);
     return p;
   });
+
+  // More folders for a project, or one taken out of it (docs/product/desktop.md#projects-with-several-folders). Window
+  // only (not HOST_CHANNELS): only the user changes which folders the agent may work in. A worktree session of the
+  // project gets the same folders.
+  const setFolders = (id: unknown, change: (p: StoredProject) => string[]): StoredProject => {
+    const list = load();
+    const p = list.find((x) => x.id === id && !x.worktreeOf && !x.task);
+    if (!p) throw new ToolError("This project isn't open any more. Open its folder again.");
+    const folders = change(p);
+    for (const x of list) {
+      if (x.id !== p.id && x.worktreeOf !== p.id) continue;
+      if (x.task || x.helper) continue; // an editing subagent or helper works only in its own copy
+      if (folders.length) x.folders = folders;
+      else delete x.folders;
+      void closeTerminal(x.id); // its sandbox changed
+    }
+    save(list);
+    return { ...p, ...(folders.length ? { folders } : {}) };
+  };
+  handle("code:add-folder", async (e, a) => {
+    const p = project(a.project);
+    const picked = await pickFolders(e, `Add folders to ${p.name}`, "Add");
+    if (!picked.length) return p;
+    return setFolders(a.project, (x) => addFolders(x.root, x.folders ?? [], picked, os.homedir()));
+  });
+  handle("code:remove-folder", async (_e, a) => setFolders(a.project, (x) => (x.folders ?? []).filter((f) => f !== a.folder)));
 
   // Coding without picking a folder: a new empty folder in ~/NeuralGTR Code, made here, never a path from the page.
   handle("code:new-scratch", async () => {
@@ -329,6 +372,8 @@ export function installCodeHost(): void {
       name: main.name,
       network: main.network,
       ...(main.sandbox === true ? { sandbox: true } : {}),
+      // The project's other folders stay shared: only the main folder gets its own checkout.
+      ...(main.folders?.length ? { folders: main.folders } : {}),
       addedAt: Date.now(),
       worktreeOf: main.id,
       branch: w.branch,
@@ -518,8 +563,7 @@ export function installCodeHost(): void {
 
   // A file inside the project (by relative path, symlinks resolved), or a ToolError.
   const projectFile = (a: Args): string => {
-    const root = project(a.project).root;
-    const abs = resolveInside(root, String(a.path ?? ""));
+    const { root, abs } = locate(project(a.project), String(a.path ?? ""));
     if (!existsSync(abs)) throw new ToolError(`${String(a.path)} doesn't exist.`);
     if (!isInside(realpathSync(root), realpathSync(abs))) throw new ToolError(`${String(a.path)} points outside the project folder.`);
     return abs;
@@ -905,9 +949,9 @@ export function installCodeHost(): void {
   // Background commands of a project that ended since the agent last heard (lines for the model, each once).
   handle("code:background-ended", async (_e, a) => backgroundEnded(project(a.project)));
 
-  handle("code:checkpoint", async (_e, a) => snaps.take(project(a.project).root, String(a.label ?? "checkpoint")));
-  handle("code:restore", async (_e, a) => snaps.restore(project(a.project).root, String(a.id)));
-  handle("code:diff-since", async (_e, a) => snaps.diffSince(project(a.project).root, String(a.id)));
+  handle("code:checkpoint", async (_e, a) => snaps.takeAll(projectRoots(project(a.project)), String(a.label ?? "checkpoint")));
+  handle("code:restore", async (_e, a) => snaps.restoreAll(projectRoots(project(a.project)), String(a.id)));
+  handle("code:diff-since", async (_e, a) => snaps.diffSinceAll(projectRoots(project(a.project)), String(a.id)));
   handle("code:commit", async (_e, a) => gitCommit(project(a.project), String(a.message ?? "")));
 }
 

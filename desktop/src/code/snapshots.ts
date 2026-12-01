@@ -87,12 +87,57 @@ export class Snapshots {
     return [...new Set([...made, ...changed.out.split("\n").filter(Boolean)])];
   }
 
-  /** What changed in the folder since checkpoint `id`, as a unified diff. */
-  async diffSince(root: string, id: string): Promise<string> {
+  /** What changed in the folder since checkpoint `id`, as a unified diff; with `full`, its files by full path. */
+  async diffSince(root: string, id: string, full = false): Promise<string> {
     if (!/^[0-9a-f]{40,64}$/.test(id)) throw new Error("Unknown checkpoint.");
+    const base = `${path.resolve(root).replaceAll("\\", "/")}/`;
+    const prefix = full ? [`--src-prefix=a/${base}`, `--dst-prefix=b/${base}`] : [];
     const g = await this.ready(root);
     await gitIn(g, root, ["add", "-A"]);
-    const d = await gitIn(g, root, ["diff", "--cached", "--no-color", id]);
+    const d = await gitIn(g, root, ["diff", "--cached", "--no-color", id, ...prefix]);
     return d.out;
   }
+
+  /**
+   * A checkpoint of every folder of a project (docs/product/desktop.md#projects-with-several-folders): the main
+   * folder's id alone when it has no others, else that id followed by `,<folder key>:<id>` for each other folder.
+   */
+  async takeAll(roots: readonly string[], label: string): Promise<string> {
+    const [main, ...others] = roots;
+    const ids = [await this.take(main, label)];
+    for (const r of others) ids.push(`${folderKey(r)}:${await this.take(r, label)}`);
+    return ids.join(",");
+  }
+
+  /** Puts every folder back to a `takeAll` checkpoint. Files in other folders come back as full paths. A folder added since is left as it is. */
+  async restoreAll(roots: readonly string[], id: string): Promise<string[]> {
+    const out: string[] = [];
+    for (const [root, part] of split(roots, id)) {
+      const files = await this.restore(root, part);
+      out.push(...(root === roots[0] ? files : files.map((f) => path.join(root, f))));
+    }
+    return out;
+  }
+
+  /** What changed in every folder since a `takeAll` checkpoint, as one unified diff (other folders' files by full path). */
+  async diffSinceAll(roots: readonly string[], id: string): Promise<string> {
+    const parts: string[] = [];
+    for (const [root, part] of split(roots, id)) parts.push(await this.diffSince(root, part, root !== roots[0]));
+    return parts.join("");
+  }
+}
+
+/** A short, stable name for a folder in a checkpoint id. */
+const folderKey = (root: string) => createHash("sha256").update(path.resolve(root)).digest("hex").slice(0, 12);
+
+/** Each folder and its part of a checkpoint id; a folder the checkpoint doesn't have (added since) is left out. */
+function split(roots: readonly string[], id: string): [string, string][] {
+  const [main, ...rest] = id.split(",");
+  const out: [string, string][] = [[roots[0], main]];
+  for (const part of rest) {
+    const [key, sub] = part.split(":");
+    const root = roots.slice(1).find((r) => folderKey(r) === key);
+    if (root && sub) out.push([root, sub]);
+  }
+  return out;
 }

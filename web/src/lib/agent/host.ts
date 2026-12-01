@@ -621,6 +621,7 @@ export function createHost(env: HostEnv): AgentHost {
           identity: identityBlock(sameModel ? (ctx.modelInfo ?? ctx.model) : picked.model, "code"),
           projectName: ctx.project.name,
           root: ctx.project.root,
+          folders: ctx.project.folders,
           platform: ctx.platform,
           sandbox: ctx.sandbox,
           network: ctx.project.network,
@@ -641,7 +642,7 @@ export function createHost(env: HostEnv): AgentHost {
         }) + (settled.prompt.plugins ? `\n\n# Plugins\n\n${settled.prompt.plugins}` : ""),
         subagent: prefs.subagents
           ? {
-              system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions, references: refs.references }),
+              system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, folders: ctx.project.folders, platform: ctx.platform, instructions, references: refs.references }),
               editSystem: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions, references: refs.references, edit: true }),
               maxSteps: prefs.subagentSteps,
               agents,

@@ -5,7 +5,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -14,8 +14,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 const ipc = vi.hoisted(() => ({
   handlers: new Map<string, (e: unknown, arg: unknown) => unknown>(),
   userData: "",
-  /** The folder the next "Open a project folder" dialog returns. */
-  pick: "",
+  /** The folder (or folders, picked together) the next folder dialog returns. */
+  pick: "" as string | string[],
   /** The button the next approval dialog's user presses (0 allows, 1 is "Don't run"). */
   answer: 1,
   asked: [] as { message: string; detail: string }[],
@@ -28,7 +28,7 @@ vi.mock("electron", () => {
     ipcMain: { handle: (channel: string, fn: (e: unknown, arg: unknown) => unknown) => ipc.handlers.set(channel, fn), on: vi.fn() },
     app: { getPath: () => ipc.userData, getVersion: () => "0.0.0", on: vi.fn(), isPackaged: false },
     dialog: {
-      showOpenDialog: async () => ({ canceled: false, filePaths: [ipc.pick] }),
+      showOpenDialog: async () => ({ canceled: false, filePaths: typeof ipc.pick === "string" ? [ipc.pick] : ipc.pick }),
       showMessageBox: async (opts: { message: string; detail: string }) => {
         ipc.asked.push({ message: opts.message, detail: opts.detail });
         return { response: ipc.answer };
@@ -88,7 +88,11 @@ async function addProject(name: string): Promise<{ id: string; root: string }> {
   return { id: await openProject(root), root };
 }
 
-beforeAll(() => installCodeHost());
+beforeAll(() => {
+  // Checkpoints live in the userData of when the host starts (one folder for the whole file).
+  ipc.userData = mkdtempSync(path.join(os.tmpdir(), "ngtr-host-data-"));
+  installCodeHost();
+});
 beforeEach(() => {
   // Not realpath'd: macOS's /private/var… is a system folder a project may not be, /var/folders/… isn't.
   base = mkdtempSync(path.join(os.tmpdir(), "ngtr-host-"));
@@ -106,6 +110,87 @@ afterEach(() => vi.unstubAllEnvs());
 describe("the sender check", () => {
   it.each(["https://evil.example/", "file:///tmp/x.html", ""])("refuses a call from %j", async (url) => {
     await expect(invoke("code:projects", {}, url)).rejects.toThrow("Not allowed.");
+  });
+});
+
+describe("projects with several folders (code:add-project, code:add-folder, code:remove-folder)", () => {
+  type P = { id: string; root: string; folders?: string[] };
+  const projects = () => value<P[]>(invoke("code:projects", {}));
+  const tool = (project: string, name: string, args: unknown) => invoke("code:tool", { project, name, args, hooks: false, format: false, diagnostics: false });
+
+  it("keeps folders picked together with the project, and its tools read and edit them by full path", async () => {
+    const main = repo(path.join(base, "app"));
+    const api = repo(path.join(base, "api"));
+    ipc.pick = [main, api];
+    const p = await value<P>(invoke("code:add-project", {}));
+    expect(p).toMatchObject({ root: main, folders: [api] });
+    // Kept: the next session in the project (a later code:projects) has both.
+    expect((await projects()).find((x) => x.id === p.id)?.folders).toEqual([api]);
+
+    expect(await value<{ output: string }>(tool(p.id, "read_file", { path: path.join(api, "a.txt") }))).toMatchObject({ output: expect.stringContaining("one") });
+    const edit = await value<{ edit: { path: string } }>(tool(p.id, "edit_file", { path: path.join(api, "a.txt"), old_string: "one", new_string: "two" }));
+    expect(edit.edit.path).toBe(path.join(api, "a.txt"));
+    expect(readFileSync(path.join(api, "a.txt"), "utf8")).toBe("two\n");
+    // The main folder still by relative path.
+    expect(await value<{ output: string }>(tool(p.id, "read_file", { path: "a.txt" }))).toMatchObject({ output: expect.stringContaining("one") });
+  });
+
+  it("refuses paths outside every folder, and deleting a folder of the project itself", async () => {
+    const main = repo(path.join(base, "app"));
+    const api = repo(path.join(base, "api"));
+    const other = repo(path.join(base, "other"));
+    ipc.pick = [main, api];
+    const p = await value<P>(invoke("code:add-project", {}));
+    for (const [name, args, error] of [
+      ["read_file", { path: path.join(other, "a.txt") }, "is outside the project"],
+      ["read_file", { path: "../other/a.txt" }, "is outside the project"],
+      ["delete_file", { path: api }, "can't be deleted"],
+    ] as const)
+      expect(await tool(p.id, name, args)).toEqual({ ok: false, error: expect.stringContaining(error) });
+  });
+
+  it("adds and removes folders; refuses one inside or holding a folder of the project, and the home folder", async () => {
+    const p = await addProject("app");
+    const api = repo(path.join(base, "api"));
+    ipc.pick = api;
+    expect(await value<P>(invoke("code:add-folder", { project: p.id }))).toMatchObject({ folders: [api] });
+    for (const [pick, error] of [
+      [path.join(p.root, "sub"), "is inside"],
+      [base, "holds"],
+      [path.join(base, "home"), "not your whole home folder"],
+    ] as const) {
+      mkdirSync(pick, { recursive: true });
+      ipc.pick = pick;
+      expect(await invoke("code:add-folder", { project: p.id })).toEqual({ ok: false, error: expect.stringContaining(error) });
+    }
+    await value(invoke("code:remove-folder", { project: p.id, folder: api }));
+    expect((await projects()).find((x) => x.id === p.id)?.folders).toBeUndefined();
+  });
+
+  it("is the window's only: the agent host can't add a folder", async () => {
+    const p = await addProject("app");
+    expect(await callFromHost("code:add-folder", { project: p.id })).toEqual({ ok: false, error: "Not allowed." });
+    expect(await callFromHost("code:remove-folder", { project: p.id, folder: "/" })).toEqual({ ok: false, error: "Not allowed." });
+  });
+
+  it("checkpoints and restores every folder, and lists other folders' changes by full path", async () => {
+    const main = repo(path.join(base, "app"));
+    const api = repo(path.join(base, "api"));
+    ipc.pick = [main, api];
+    const p = await value<P>(invoke("code:add-project", {}));
+    const id = await value<string>(invoke("code:checkpoint", { project: p.id, label: "before" }));
+    writeFileSync(path.join(main, "a.txt"), "main changed\n");
+    writeFileSync(path.join(api, "a.txt"), "api changed\n");
+    writeFileSync(path.join(api, "new.txt"), "made since\n");
+    const diff = await value<string>(invoke("code:diff-since", { project: p.id, id }));
+    expect(diff).toContain("diff --git a/a.txt b/a.txt");
+    expect(diff).toContain(`b/${api.replaceAll("\\", "/")}/a.txt`);
+    const restored = await value<string[]>(invoke("code:restore", { project: p.id, id }));
+    // Files made since are removed, and named by full path in another folder.
+    expect(restored).toContain(path.join(api, "new.txt"));
+    expect(existsSync(path.join(api, "new.txt"))).toBe(false);
+    expect(readFileSync(path.join(api, "a.txt"), "utf8")).toBe("one\n");
+    expect(readFileSync(path.join(main, "a.txt"), "utf8")).toBe("one\n");
   });
 });
 
