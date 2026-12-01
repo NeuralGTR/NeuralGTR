@@ -240,7 +240,7 @@ build it once in `web/src/lib/` and use it in both.
       ([hosting.md](../operations/hosting.md#the-searxng-vm)); GPU models on Modal
   - [x] The web app ready for Cloudflare in front: visitor addresses from `CF-Connecting-IP` (Cloudflare's addresses
         only) and caching headers (2026-11-30, [hosting.md](../operations/hosting.md#cloudflare))
-  - [x] Cloudflare set up for `neuralgtr.com` as in [hosting.md](../operations/hosting.md#cloudflare) (2026-12-01; HSTS still to turn on, owner)
+  - [x] Cloudflare set up for `neuralgtr.com` as in [hosting.md](../operations/hosting.md#cloudflare) (2026-12-01; HSTS on: 6 months, subdomains, no preload)
 - [ ] **Load test the hosted models** with the allowance on and record the numbers in hosting.md (owner: needs the GPU key)
 - [x] **Reasoning effort per model:** Settings → Models offers only the levels a model takes (Qwen3.8, gpt-oss and
       external models), and the server drops any other (2026-11-26)

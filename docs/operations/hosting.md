@@ -104,7 +104,7 @@ Without the workflow, deploy by hand from the repository root: `git push https:/
 
 ## The SearXNG VM
 
-SearXNG runs on a free-tier Google Cloud **e2-micro** (`searxng`, project `neuralgtr-search`, zone `us-east1-b`,
+SearXNG runs on a free-tier Google Cloud **e2-micro** (`searxng`, in a project of its own, zone `us-east1-b`,
 Debian 13, 30 GB standard disk) behind Cloudflare at `search.neuralgtr.com`. The project has the
 [billing shut-off](#google-cloud-billing-shut-off), so it can't cost money unnoticed.
 
@@ -122,7 +122,7 @@ Debian 13, 30 GB standard disk) behind Cloudflare at `search.neuralgtr.com`. The
 `search-path` beside the script (never in the repository):
 
 ```bash
-./create.sh neuralgtr-search        # prints the external address for the DNS record
+./create.sh PROJECT_ID              # prints the external address for the DNS record
 ```
 
 Then in Cloudflare: `A search → <address>`, proxied, and a **Bypass cache** rule for the host. Running it again
@@ -557,7 +557,7 @@ real site, and the address check below keeps it from being used to fake visitors
 | Setting (Cloudflare dashboard) | Value | Why |
 | --- | --- | --- |
 | SSL/TLS → Edge Certificates → **Always Use HTTPS** | on | `http://` answered with a redirect at the edge |
-| SSL/TLS → Edge Certificates → **HSTS** | on once the site works over HTTPS: max-age 6 months, include subdomains, no preload at first | browsers stop trying `http://`; add preload later, it is hard to undo |
+| SSL/TLS → Edge Certificates → **HSTS** | on (since 2026-12-01): max-age 6 months, include subdomains, No-Sniff on, no preload at first | browsers stop trying `http://`; add preload later, it is hard to undo |
 | SSL/TLS → Edge Certificates → **Minimum TLS version** | 1.2 | |
 | SSL/TLS → Edge Certificates → **Automatic HTTPS Rewrites** | on | |
 | Rules → Redirect Rules → template **Redirect from WWW to root** | `www.neuralgtr.com/*` → `https://neuralgtr.com/${1}`, 301, query string kept | one address for people and search engines |
