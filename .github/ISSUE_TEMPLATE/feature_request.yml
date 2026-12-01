@@ -2,6 +2,12 @@ name: Feature request
 description: An idea for NeuralGTR.
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [roadmap](https://github.com/yourscemal/NeuralGTR/blob/main/docs/project/roadmap.md) first: if your idea is there, say which item.
+        Ideas that don't fit [the direction](https://github.com/yourscemal/NeuralGTR/blob/main/docs/product/direction.md) may be declined;
+        please agree on a feature here before writing code ([what we're looking for](https://github.com/yourscemal/NeuralGTR/blob/main/CONTRIBUTING.md#what-were-looking-for)).
   - type: textarea
     id: problem
     attributes:

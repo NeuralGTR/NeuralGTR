@@ -70,10 +70,11 @@ document search, voice): [Web app](docs/product/web.md).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Contributors sign the [Contributor License Agreement](CLA.md) once,
+See [CONTRIBUTING.md](CONTRIBUTING.md). Bug fixes and items still open on the [roadmap](docs/project/roadmap.md)
+are the most welcome; open an issue before other larger work. Contributors sign the [Contributor License Agreement](CLA.md) once,
 on their first pull request. Report security problems privately: [SECURITY.md](SECURITY.md).
 
 ## License
 
 Copyright (c) 2026 Cemal Shabinas. [GNU AGPL v3.0](LICENSE) (`AGPL-3.0-only`). The NeuralGTR name and logo
-are not covered by the license.
+are not covered by the license: forks are welcome under their own name ([trademark policy](TRADEMARKS.md)).

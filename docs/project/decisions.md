@@ -2646,3 +2646,13 @@ as most sites on such platforms are ([hosting.md](../operations/hosting.md#cloud
   extension.
 - **No Web Analytics script yet.** The proxy's own traffic numbers need nothing on the page; a page-view script would be a
   new third party on the website and is the owner's call.
+
+## 2026-12-01: A trademark policy and what contributions we take
+Before the repository goes public, two things that the AGPL and the CLA don't cover:
+- **Trademark policy** (`TRADEMARKS.md`): anyone may fork, but a modified build publishes under its own name and logo
+  and may say it is based on NeuralGTR. Unchanged official builds and writing about the project need no permission.
+  Why: the code is free, but users must be able to tell the official app (and its privacy promises) from a copy.
+- **Contribution scope** (CONTRIBUTING.md, the PR template, the feature-request form): bug, security and other
+  breaking fixes first, then open roadmap items, then small improvements that fit the direction; new features start
+  as an issue, and pull requests may be declined when they don't fit. Why: a small team reviews and then keeps every
+  merged change working, so its time goes where the roadmap already points.

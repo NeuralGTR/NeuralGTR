@@ -379,7 +379,7 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
 .github/workflows/    CI: Python lint/format/tests, web lint/test/build, desktop lint/test; deploy.yml (the web app to Heroku after CI passes on main);
                       desktop-builds.yml (by hand: every platform's packages)
 .github/ISSUE_TEMPLATE/, pull_request_template.md   issue forms and the PR checklist
-CONTRIBUTING.md, CLA.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
+CONTRIBUTING.md, CLA.md, TRADEMARKS.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 configs/mixes/        SFT data mixes for open-weight fine-tunes (`export-sft --mix`, e.g. v8.yaml; SFTConfig keys)
 scripts/readme/       screenshots.mjs (the README screenshot into docs/images/, headless Chrome; docs/product/web.md#readme-images)
@@ -787,7 +787,11 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
 ### Licensing
 - The code is licensed under the **GNU AGPL v3.0** (`AGPL-3.0-only`, owner's decision 2026-11-29; see `LICENSE`
   and docs/project/decisions.md). Copyright Cemal Shabinas. Every package manifest says `AGPL-3.0-only`
-  (npm, Cargo, the Linux packages); a new one does too. The NeuralGTR name and logo are not licensed with the code.
+  (npm, Cargo, the Linux packages); a new one does too. The NeuralGTR name and logo are not licensed with the code
+  ([TRADEMARKS.md](TRADEMARKS.md): forks publish under their own name).
+- **What contributions we take** is in CONTRIBUTING.md#what-were-looking-for: bug and security fixes first, then open
+  roadmap items, then small improvements that fit the direction; other features start as an issue. Keep it, the PR
+  template and the feature-request form saying the same thing.
 - **Outside contributions need the signed [Contributor License Agreement](CLA.md)** (`.github/workflows/cla.yml`),
   which lets the owner relicense them; never merge an outside pull request whose CLA check hasn't passed, and never
   weaken the agreement or the check (docs/project/decisions.md, "A contributor agreement before outside contributions").

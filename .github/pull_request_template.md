@@ -4,6 +4,8 @@
 
 ## Checks
 
+- [ ] It's a bug fix, an open [roadmap](../docs/project/roadmap.md) item, or agreed in an issue first ([what we're looking for](../CONTRIBUTING.md#what-were-looking-for))
+
 - [ ] I have signed the [Contributor License Agreement](../CLA.md) (the bot asks on your first pull request)
 - [ ] `uv run ruff check . && uv run ruff format --check . && uv run pytest -q`
 - [ ] `cd web && npm run lint && npm test && npm run build` (if `web/` changed)

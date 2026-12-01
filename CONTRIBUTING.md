@@ -3,6 +3,24 @@
 Thanks for your interest. NeuralGTR is licensed under the **GNU AGPL v3.0** (`AGPL-3.0-only`,
 see [LICENSE](LICENSE)). Please open an issue before starting larger work, so we can agree on it first.
 
+## What we're looking for
+
+NeuralGTR is maintained by a small team, and every pull request takes time to review and then to keep working.
+So we prefer, in this order:
+
+1. **Fixes for bugs, security problems, crashes and data loss**, and anything else that breaks the app for
+   people today.
+2. **Work on what's still open in the [roadmap](docs/project/roadmap.md).** Comment on or open an issue for the
+   item first, so two people don't build the same thing.
+3. **Small improvements** that clearly fit [the direction](docs/product/direction.md): docs, tests, speed,
+   accessibility, platform gaps.
+
+New features that aren't on the roadmap are welcome as **ideas in an issue** before any code. We may close
+issues and decline pull requests, even good ones, when they don't fit the direction, would be costly to keep
+working, or touch something we've decided against (for example new work on our archived models). It isn't
+personal, and we'll say why. You're always free to keep such changes in your own fork, under its own name
+([trademark policy](TRADEMARKS.md)).
+
 ## Contributor License Agreement
 
 Before your first pull request can be merged, you sign the [Contributor License Agreement](CLA.md) once, by
