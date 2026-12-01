@@ -199,7 +199,9 @@
       "mfa": "Enter the 6-digit code from your authenticator app, or one of your recovery codes.",
       "resetFor": "For {email}.",
       "checkingLink": "Checking your link…"
-    }
+    },
+    "agreeToTerms": "I agree to the <terms>Terms of Service</terms> and the <privacy>Privacy Policy</privacy>.",
+    "mustAgree": "Agree to the Terms of Service and Privacy Policy to create an account."
   },
   "desktopSignIn": {
     "finishSigningInIn": "Finish signing in in your browser",

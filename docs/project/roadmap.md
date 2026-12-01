@@ -152,6 +152,7 @@ without an account, and the app is free.
 - [ ] Owner: scan the whole git history for secrets, then make the repository public
 - [ ] A short demo (GIF or video) at the top of the README: download, first run, a question about a file, Code
 - [ ] Owner: decide on a contributor agreement before outside contributions (needed only to relicense later)
+- [x] **Terms of Service and Privacy Policy** (2026-12-01): `/terms` and `/privacy-policy`, linked from sign-up and the footer ([web.md](../product/web.md#terms-and-privacy-policy)); the owner still reviews the text and decides the governing law
 
 ## Next: bring your own model (see direction.md)
 - [x] Owner: new direction, a private AI workspace with any model ([direction.md](../product/direction.md))
@@ -288,6 +289,7 @@ build it once in `web/src/lib/` and use it in both.
 - [x] Redesign the web Code page (`web/src/components/code/code-page.tsx`, owner, 2026-11-26): clear hero, short feature rows, real screenshots of NeuralGTR Code in light and dark (`web/public/site/changes-*`, 1600px; originals in `docs/images/code-shots/`), checked at 375px
 - [x] Owner's decision: let tool-capable models decide when to search (the `web_search` tool, as other assistants do) instead of searching before every reply in auto mode; keep pre-search for **Always** and models without tools (2026-11-26, [search.md](../product/search.md#when-the-search-runs-before-the-reply)). GTR v8 grounded rows use the pre-search format
 - [x] Coding agent in a folder: sandboxed commands, diffs, checkpoints, plan mode, read-only subagents, Inspector
+- [x] **Projects with several folders** (owner, 2026-12-01): pick several folders at once or add them later; kept with the project for every later session, with checkpoints, instructions and the sandbox covering them all ([desktop.md](../product/desktop.md#projects-with-several-folders)); `ngtr` extra folders still open
 - [x] Computer access: terminal and files outside the project, asked in a native dialog every time ([desktop.md](../product/desktop.md#computer-access))
 - [x] Computer access on by default in the desktop app (owner, 2026-11-25): no button to click first, the native dialog is the ask; Settings and Inspector switches turn it off
 - [x] **Screen control** (owner, 2026-11-28; [desktop.md](../product/desktop.md#screen-control)): chats and Code in

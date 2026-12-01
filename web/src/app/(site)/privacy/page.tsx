@@ -1,4 +1,5 @@
 import { useLocale, useTranslations } from "next-intl";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { getLocale } from "next-intl/server";
 
@@ -18,7 +19,10 @@ export default function PrivacyPage() {
   return (
     <>
       <PageHero icon="lock" eyebrow={t("privacy")} tint="sage" person="shades" title={t("privateByDefault")}>
-        {t("yourChatsAreYours")}
+        {t("yourChatsAreYours")}{" "}
+        <Link href="/privacy-policy" className="underline underline-offset-4">
+          {t("readThePolicy")}
+        </Link>
       </PageHero>
       <Section>
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

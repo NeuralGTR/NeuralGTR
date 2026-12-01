@@ -4,9 +4,11 @@ import { GET as activityGet } from "@/app/api/account/activity/route";
 import { DELETE as sessionsDelete } from "@/app/api/account/sessions/route";
 import { POST as loginPost } from "@/app/api/auth/login/route";
 import { POST as logoutPost } from "@/app/api/auth/logout/route";
+import { POST as signupPost } from "@/app/api/auth/signup/route";
+import { LEGAL_VERSION } from "@/lib/legal";
 
 import { breachCount } from "./breach";
-import { count, resetDatabaseForTests, run } from "./db";
+import { all, count, resetDatabaseForTests, run } from "./db";
 import { HOST_PREFIX, cookie, readCookie, resetRateLimitsForTests, sessionCookie, userHandler } from "./http";
 import { deletePasskey } from "./passkeys";
 import {
@@ -242,5 +244,32 @@ describe("breached passwords", () => {
     await expect(checkNewPassword(PW, "a@x.io")).rejects.toThrow(/breach/);
     await expect(createUser({ email: "a@x.io", password: PW }, client)).rejects.toThrow(/breach/);
     await expect(checkNewPassword("another long passphrase", "a@x.io")).resolves.toBeUndefined();
+  });
+});
+
+describe("sign-up needs the terms agreed", () => {
+  const signup = (b: Record<string, unknown>) => signupPost(req("/api/auth/signup", null, { method: "POST", body: JSON.stringify({ email: "new@x.io", password: PW, ...b }) }));
+
+  it("refuses a sign-up that didn't agree, even sent straight to the route", async () => {
+    for (const acceptTerms of [undefined, false, "true", 1]) {
+      const res = await signup({ acceptTerms });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toMatch(/Terms of Service/);
+    }
+    expect(await count("SELECT COUNT(*) AS n FROM users")).toBe(0);
+  });
+
+  it("keeps the version agreed to and when, with the account", async () => {
+    const res = await signup({ acceptTerms: true });
+    expect(res.status).toBe(200);
+    const [row] = await all<{ terms_version: string; terms_accepted_at: number }>("SELECT terms_version, terms_accepted_at FROM users");
+    expect(row.terms_version).toBe(LEGAL_VERSION);
+    expect(Number(row.terms_accepted_at)).toBeGreaterThan(0);
+  });
+
+  it("records nothing for an account staff added", async () => {
+    await createUser({ email: "staff-made@x.io", password: PW }, client, "usr_admin");
+    const [row] = await all<{ terms_version: string | null }>("SELECT terms_version FROM users");
+    expect(row.terms_version).toBeNull();
   });
 });

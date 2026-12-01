@@ -31,6 +31,7 @@ export function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [resetEmail, setResetEmail] = useState<string | null>(null);
   const [canPasskey, setCanPasskey] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [form, setForm] = useState({ email: "", name: "", password: "", confirm: "", invite: params.get("invite") ?? "", code: "" });
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -91,6 +92,10 @@ export function AuthPage() {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (step === "signup" && !agreed) {
+      setError(t("mustAgree"));
+      return;
+    }
     if ((step === "signup" || step === "reset") && form.password !== form.confirm) {
       setError(t("passwordsDontMatch"));
       return;
@@ -105,7 +110,7 @@ export function AuthPage() {
           return;
         }
       } else if (step === "signup") {
-        await api("/api/auth/signup", { body: { email: form.email, name: form.name, password: form.password, invite: form.invite } });
+        await api("/api/auth/signup", { body: { email: form.email, name: form.name, password: form.password, invite: form.invite, acceptTerms: agreed } });
       } else if (step === "mfa") {
         await api("/api/auth/login/verify", { body: { code: form.code } });
       } else {
@@ -198,6 +203,25 @@ export function AuthPage() {
             onChange={set("code")}
             placeholder="123456"
           />
+        )}
+        {step === "signup" && (
+          <label className="flex items-start gap-2.5 text-sm text-muted">
+            <input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--accent)]" />
+            <span>
+              {t.rich("agreeToTerms", {
+                terms: (c) => (
+                  <Link href="/terms" target="_blank" className="text-foreground underline underline-offset-4">
+                    {c}
+                  </Link>
+                ),
+                privacy: (c) => (
+                  <Link href="/privacy-policy" target="_blank" className="text-foreground underline underline-offset-4">
+                    {c}
+                  </Link>
+                ),
+              })}
+            </span>
+          </label>
         )}
         <Notice>{error}</Notice>
         <Button type="submit" variant="primary" busy={busy} disabled={step === "reset" && !resetEmail} className="mt-1 py-2.5">

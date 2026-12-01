@@ -38,6 +38,8 @@ export interface CreateUserInput {
   /** For staff: how much they may do in the console (default: viewer when an admin adds them). */
   staffRole?: StaffRole;
   invite?: unknown;
+  /** The Terms of Service and Privacy Policy version the person agreed to (self sign-up only). */
+  termsVersion?: string;
 }
 
 /**
@@ -73,8 +75,8 @@ export async function createUser(input: CreateUserInput, client: Client, actor?:
       const staffRole: StaffRole | null = role === "admin" ? (input.staffRole ?? (input.role ? "viewer" : "admin")) : null;
       const id = newId("usr");
       await run(
-        `INSERT INTO users (id, email, name, password_hash, role, staff_role, created_at, updated_at, password_changed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users (id, email, name, password_hash, role, staff_role, created_at, updated_at, password_changed_at, terms_version, terms_accepted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         email,
         name,
@@ -84,12 +86,14 @@ export async function createUser(input: CreateUserInput, client: Client, actor?:
         now,
         now,
         input.password !== undefined ? now : null,
+        input.termsVersion ?? null,
+        input.termsVersion ? now : null,
       );
       await audit(actor ? "admin.user_create" : "account.signup", {
         actor: actor ?? id,
         target: id,
         ip: client.ip,
-        detail: { role, ...(staffRole ? { staffRole } : {}), ...(invite ? { invite } : {}) },
+        detail: { role, ...(staffRole ? { staffRole } : {}), ...(invite ? { invite } : {}), ...(input.termsVersion ? { terms: input.termsVersion } : {}) },
       });
       return (await getUser(id))!;
     });

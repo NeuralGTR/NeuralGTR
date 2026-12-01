@@ -144,7 +144,7 @@ export function SiteFooter() {
   const { PAGES, PRODUCTS } = siteContent(useLocale());
   const page = (href: string): FooterLink => ({ label: PAGES.find((p) => p.href === href)!.label, href });
   const resources = ["/faq", "/changelog"];
-  const company = ["/teams", "/contact"];
+  const company = ["/teams", "/contact", "/terms", "/privacy-policy"];
   // Learn takes every page not placed elsewhere, so a page added to PAGES is never missing from the footer.
   const placed = new Set(["/products", "/download", ...resources, ...company]);
   const footer: { title: string; links: FooterLink[] }[] = [

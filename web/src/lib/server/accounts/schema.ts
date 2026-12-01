@@ -353,6 +353,12 @@ export const MIGRATIONS: string[] = [
     updated_by TEXT REFERENCES users(id) ON DELETE SET NULL
   );
   `,
+  // Which version of the Terms of Service and Privacy Policy (LEGAL_VERSION, lib/legal.ts) the owner agreed to at
+  // sign-up, and when. Accounts made before this, or added by staff, have none: no agreement was recorded for them.
+  `
+  ALTER TABLE users ADD COLUMN terms_version TEXT;
+  ALTER TABLE users ADD COLUMN terms_accepted_at BIGINT;
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */

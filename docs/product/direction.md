@@ -52,7 +52,7 @@ Privacy is the main promise, so every claim we make must be true today. Status a
 | Synced data is encrypted at rest with a key per user | true ([sync.md](sync.md)) |
 | Private chats never leave the device for sync | true ([sync.md](sync.md)) |
 | We don't train on users' chats | true today (no pipeline uses them); must stay opt-in only if ever added |
-| No ads, no selling data | policy; write it into the privacy policy |
+| No ads, no selling data | policy, written into the privacy policy (`/privacy-policy`, 2026-12-01) |
 | The models we host run on servers we control, not a third-party AI API | true for the hosted open models ([hosting.md](../operations/hosting.md)) |
 | The whole app can be self-hosted, including the model | true ([hosting.md](../operations/hosting.md)) |
 | With a local model in the desktop app, chats never leave the computer | true ([desktop.md](desktop.md#local-models)) |

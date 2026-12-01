@@ -70,7 +70,7 @@ export function robotsFor(surface: Surface): MetadataRoute.Robots {
 }
 
 /** The website's pages besides the product pages (/products/<id>). */
-export const SITE_PATHS = ["/", "/how-it-works", "/local-models", "/products", "/features", "/compare", "/privacy", "/teams", "/faq", "/contact", "/download"] as const;
+export const SITE_PATHS = ["/", "/how-it-works", "/local-models", "/products", "/features", "/compare", "/privacy", "/teams", "/faq", "/contact", "/download", "/terms", "/privacy-policy"] as const;
 export type SitePath = (typeof SITE_PATHS)[number];
 
 /** The share banner (app/opengraph-image.png, twitter-image.png). Named here because a page's own openGraph replaces the layout's. */
@@ -107,6 +107,10 @@ function metaOf(path: SitePath, locale: Locale): { title: string; description: s
       return { title: t("faq.metaTitle"), description: t("faq.metaDescription") };
     case "/contact":
       return { title: t("contact.metaTitle"), description: t("contact.metaDescription") };
+    case "/terms":
+      return { title: t("legal.terms.metaTitle"), description: t("legal.terms.metaDescription") };
+    case "/privacy-policy":
+      return { title: t("legal.privacyPolicy.metaTitle"), description: t("legal.privacyPolicy.metaDescription") };
   }
 }
 

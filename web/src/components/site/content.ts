@@ -315,6 +315,8 @@ export function siteContent(locale: Locale = DEFAULT_LOCALE) {
     { href: "/changelog", label: t("content.pages.changelog.label") },
     { href: "/contact", label: t("content.pages.contact.label") },
     { href: "/download", label: t("content.pages.download.label") },
+    { href: "/terms", label: t("content.pages.terms.label") },
+    { href: "/privacy-policy", label: t("content.pages.privacyPolicy.label") },
   ];
 
   return { PRODUCTS, product, ROUTES, ENGINES, FEATURES, MORE, PROMISES, TEAMS, COMPARE, SWITCHING, FAQ, PAGES };

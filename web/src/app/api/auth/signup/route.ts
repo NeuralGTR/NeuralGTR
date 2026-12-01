@@ -1,11 +1,16 @@
 import { body, handler, json, rateLimit, signInHeaders, networkOf } from "@/lib/server/accounts/http";
-import { createUser, signIn, toPublic } from "@/lib/server/accounts/store";
+import { AccountError, createUser, signIn, toPublic } from "@/lib/server/accounts/store";
+import { LEGAL_VERSION } from "@/lib/legal";
 
-/** Creates an account (open sign-up, or with an invite code) and signs it in. */
+/**
+ * Creates an account (open sign-up, or with an invite code) and signs it in. The person must agree to the Terms of
+ * Service and Privacy Policy (`acceptTerms: true`); the version they agreed to is kept with the account.
+ */
 export const POST = handler(async ({ request, client }) => {
   rateLimit(`signup:${networkOf(client.ip)}`, 5, 60 * 60_000);
-  const b = await body<{ email?: unknown; name?: unknown; password?: unknown; invite?: unknown }>(request);
-  const user = await createUser({ email: b.email, name: b.name, password: b.password ?? "", invite: b.invite }, client);
+  const b = await body<{ email?: unknown; name?: unknown; password?: unknown; invite?: unknown; acceptTerms?: unknown }>(request);
+  if (b.acceptTerms !== true) throw new AccountError("Agree to the Terms of Service and Privacy Policy to create an account.");
+  const user = await createUser({ email: b.email, name: b.name, password: b.password ?? "", invite: b.invite, termsVersion: LEGAL_VERSION }, client);
   const result = await signIn(user.email, b.password, client);
   if (result.kind !== "session") return json({ user: toPublic(user) });
   return json({ user: toPublic(user) }, { headers: await signInHeaders(request, result.token) });

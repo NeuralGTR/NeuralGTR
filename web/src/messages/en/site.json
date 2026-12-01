@@ -103,6 +103,7 @@
     "privateByDefault": "Private by default.",
     "itDependsOnThe": "It depends on the model you pick, and the app shows it.",
     "seeForYourself": "See for yourself.",
+    "readThePolicy": "Read the full privacy policy.",
     "privacy": "Privacy",
     "whereYourMessagesGo": "Where your messages go",
     "metaTitle": "Privacy",
@@ -665,6 +666,12 @@
       },
       "contact": {
         "label": "Contact"
+      },
+      "terms": {
+        "label": "Terms"
+      },
+      "privacyPolicy": {
+        "label": "Privacy Policy"
       }
     }
   },
@@ -739,5 +746,122 @@
     "bugs": "Found a bug or have an idea?",
     "bugsLink": "Open an issue on GitHub",
     "follow": "Follow NeuralGTR"
+  },
+  "legal": {
+    "updated": "Last updated {date}",
+    "contents": "On this page",
+    "questions": "Questions about this page? Write to <email></email>.",
+    "terms": {
+      "metaTitle": "Terms of Service",
+      "metaDescription": "The rules for using NeuralGTR's website, web app and hosted models.",
+      "title": "Terms of Service",
+      "intro": "These terms cover the NeuralGTR service we run: the website, the web app, accounts and the models we host. The NeuralGTR code itself is free software under the GNU AGPL v3.0, and that license, not these terms, decides what you may do with the code.",
+      "s1": {
+        "title": "Using NeuralGTR",
+        "body": "By using the service you agree to these terms. If you don't agree, don't use it. NeuralGTR is free. You can chat without an account; an account adds sync, sharing, scheduled chats and keys kept on our server."
+      },
+      "s2": {
+        "title": "Your account",
+        "body": "Give a real email address and keep your password, passkeys and two-step codes to yourself. You are responsible for what happens in your account. You must be at least 13 years old, or older where your country's law requires it, to use NeuralGTR."
+      },
+      "s3": {
+        "title": "Your content",
+        "body": "What you write and the answers you get are yours, as far as the law allows. You give us only the permission we need to run the service for you: to store your data, send your messages to the model you picked and show them back to you and to the people you share them with. We don't use your chats to train models."
+      },
+      "s4": {
+        "title": "AI answers can be wrong",
+        "body": "Models make mistakes and can sound sure when they are wrong. Check anything important before you rely on it. Answers are not medical, legal, financial or other professional advice."
+      },
+      "s5": {
+        "title": "What you may not do",
+        "body": "Don't use NeuralGTR to break the law, to harm or harass other people, or to make or share sexual content involving minors, which is never allowed. Don't attack or overload the service, get around its limits or sign-in, or reach other people's data. When you connect a provider's model, follow that provider's terms too."
+      },
+      "s6": {
+        "title": "Other providers' models",
+        "body": "When you add your own key or endpoint, your messages go to that provider under its own terms and privacy policy. We aren't responsible for what another provider does with them or for its availability."
+      },
+      "s7": {
+        "title": "Limits and changes to the service",
+        "body": "The hosted models have a free usage allowance so the service stays inside its budget, and it may change. We may change, pause or end features, and we may limit or suspend use that harms the service or other people."
+      },
+      "s8": {
+        "title": "The desktop app and Code",
+        "body": "On your computer, NeuralGTR Code can read and change files and run commands in the folders you give it, and other tools act on your computer when you allow them. You decide what it may do and you are responsible for what you approve. Keep backups of work that matters."
+      },
+      "s9": {
+        "title": "Ending your account",
+        "body": "You can delete your account at any time in Account settings. We may suspend or close an account that breaks these terms, and we'll tell you why when we can."
+      },
+      "s10": {
+        "title": "No warranty",
+        "body": "The service is provided as it is and as available, without warranties of any kind, to the extent the law allows. We don't promise it will be uninterrupted, error-free or fit for a particular purpose."
+      },
+      "s11": {
+        "title": "Limits on liability",
+        "body": "To the extent the law allows, we aren't liable for indirect or consequential losses, lost data or lost profits from using the service. Nothing in these terms limits liability that the law doesn't allow to be limited, or rights you have as a consumer."
+      },
+      "s12": {
+        "title": "Name and logo",
+        "body": "The NeuralGTR name and logo are not licensed with the code. A fork publishes under its own name."
+      },
+      "s13": {
+        "title": "Changes to these terms",
+        "body": "When we change these terms we update this page and its date. For important changes we'll also say so in the app before they apply. Using the service after that means you accept the new terms."
+      }
+    },
+    "privacyPolicy": {
+      "metaTitle": "Privacy Policy",
+      "metaDescription": "What NeuralGTR collects, why, where it goes and how to export or delete it.",
+      "title": "Privacy Policy",
+      "intro": "This policy explains what data the NeuralGTR service handles, why, and the choices you have. NeuralGTR is run by Cemal Shabinas, who is responsible for your data here. For the short version, see our privacy promises.",
+      "s1": {
+        "title": "Without an account",
+        "body": "Guests' chats, memories and settings stay in their own browser. The desktop app keeps them on your computer. We don't create a profile of you."
+      },
+      "s2": {
+        "title": "Your messages",
+        "body": "Each message goes to the model you pick, and the app always shows which. With a local model in the desktop app it never leaves your computer. With a model we host, our server passes it to a GPU we rent and returns the answer; we don't write message text to our logs. With a provider you added, it goes to that provider under its own privacy policy."
+      },
+      "s3": {
+        "title": "With an account",
+        "body": "We keep your email, your name, a hash of your password (never the password itself), your passkeys' public keys and your two-step sign-in secret. For each signed-in device we keep its IP address, browser or app name and when it was last used, so you can see and end your sessions. We log security events, such as sign-ins and password changes, with the IP address, and we count your requests and tokens per day and model to apply the usage allowance."
+      },
+      "s4": {
+        "title": "Synced and shared data",
+        "body": "Chats, projects, memories and settings you sync are encrypted on our server with a key for your account. The encryption is on the server, so the server can read them when it serves them to you. Shared chats, scheduled chats and the provider keys you save are encrypted the same way; saved keys are never sent back to your browser. People you share a chat with can see it."
+      },
+      "s5": {
+        "title": "Web search",
+        "body": "When a chat searches the web, the search words go to our own search server, which asks public search engines for you, or to the search service whose key you added. Pages the model opens are fetched by our server."
+      },
+      "s6": {
+        "title": "What we don't do",
+        "body": "We don't train models on your chats; if that ever changes it will be opt-in only. We don't show ads and we don't sell or rent your data."
+      },
+      "s7": {
+        "title": "Who processes data for us",
+        "body": "We use these providers to run the service: Heroku for the web app and its database, Cloudflare for the network in front of it, Google Cloud for the search server, and Modal for the GPUs that run the hosted models. They process data only to provide their service to us."
+      },
+      "s8": {
+        "title": "Cookies and browser storage",
+        "body": "We use only the cookies the service needs: the one that keeps you signed in and short-lived ones during sign-in. Your preferences and guest chats live in your browser's storage. We don't use advertising cookies."
+      },
+      "s9": {
+        "title": "How long we keep it",
+        "body": "We keep your account data until you delete your account. A device's session ends after 30 days without use and 90 days after sign-in at the latest. Deleting your account removes it and the data tied to it; copies in the hosting provider's backups are gone once those backups expire."
+      },
+      "s10": {
+        "title": "Your choices and rights",
+        "body": "In Account settings you can export your data as a file, change your name, email and password, end sessions on other devices and delete your account. Depending on where you live, you may also have the right to ask what we hold about you, have it corrected or erased, object to its use or complain to your data protection authority. Write to us and we'll answer."
+      },
+      "s11": {
+        "title": "Children",
+        "body": "NeuralGTR is not for children under 13, or under the age your country's law sets. If you think a child has given us data, write to us and we'll delete it."
+      },
+      "s12": {
+        "title": "Changes to this policy",
+        "body": "When we change this policy we update this page and its date. For important changes we'll also say so in the app before they apply."
+      }
+    }
   }
 }

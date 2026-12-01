@@ -59,6 +59,12 @@ loop, scaled by **config file only**) and as open-weight fine-tunes:
   them true: no training on users' chats (opt-in only, if ever), no ads or selling data, guests
   need no account, synced data encrypted per user. A change that would break a promise there is
   the owner's decision; flag it.
+- **Follow the Terms of Service and Privacy Policy, and keep them current.** Every change must stay within what
+  `/terms` and `/privacy-policy` say (copy in the `site.legal` catalog, `web/src/messages/en/site.json`;
+  docs/product/web.md#terms-and-privacy-policy). When a change alters what data is collected or kept, where it goes, which
+  providers process it, account features or the rules of use, update both pages and bump `LEGAL_VERSION` in
+  `web/src/lib/legal.ts` in the same change (it dates the pages and is the version an account agrees to at sign-up). If a change wouldn't fit what they promise, or would need the
+  terms or policy to promise less, stop and ask the owner for permission before making it.
 - **Bring your own model.** Users may add API keys for external providers or any
   OpenAI-compatible endpoint, and every app feature should work with them. Keys are secrets:
   encrypted per user, never logged, never returned to the browser after saving. User-chosen
@@ -224,12 +230,12 @@ neuralgtr/            Python package: the archived GTR models (2026-11-30), kept
 web/                  browser chat UI (Next.js + TypeScript); see docs/product/web.md; area rules in web/AGENTS.md
   src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/product/web.md#interface);
                       login/, account/, admin/ pages and api/auth|account|admin (docs/product/accounts.md); link/ + api/auth/device/approve|token (desktop sign-in, docs/product/desktop.md#signing-in);
-                      (site)/ the website's pages (/, /how-it-works, /local-models, /products/<id>, /features, /compare, /privacy, /teams, /faq, /contact, /download) around one layout;
+                      (site)/ the website's pages (/, /how-it-works, /local-models, /products/<id>, /features, /compare, /privacy, /teams, /faq, /contact, /download, /terms, /privacy-policy) around one layout;
                       sitemap.ts /sitemap.xml from components/site/site-map.ts (every public page: sitemap, breadcrumbs.tsx, navigation JSON-LD; docs/product/web.md#sitemap-and-sitelinks);
                       components/site/: content.ts builds the pages' copy from the `site` catalog per locale (siteContent(locale)), shell.tsx header and footer, parts.tsx line icons and shared pieces,
                       scenes.tsx the animated scenes drawn in code, people.tsx + people-data.ts the hand-drawn people (after Open Peeps, CC0, restyled),
                       social.tsx the social accounts' marks (SOCIAL_LINKS and CONTACT_EMAIL in lib/site.ts),
-                      reveal.tsx content easing in on scroll, site.css the site's look, theme-switch.tsx; links in lib/site.ts;
+                      reveal.tsx content easing in on scroll, legal.tsx the terms and privacy policy pages (docs/product/web.md#terms-and-privacy-policy), site.css the site's look, theme-switch.tsx; links in lib/site.ts;
                       seo.ts what search engines and AI crawlers read (robots.ts, llms.txt, llms-full.txt, page metadata, JSON-LD via json-ld.tsx;
                       docs/product/web.md#search-engines-and-ai-crawlers);
                       (site)/changelog/ the public changelog: the repository's GitHub Releases, fetched and cached by lib/server/changelog.ts
@@ -604,7 +610,7 @@ consistent:
   - In the same run, go through the same list against the code as it is now, even if nothing changed,
     and fix what's stale: `README.md` (every feature listed still works as it says, every shipped one
     is there), this file, `docs/README.md`'s index, the roadmap's statuses (`docs/project/roadmap.md`),
-    the privacy promises in `docs/product/direction.md` against what the app really does, the website's comparison table
+    the privacy promises in `docs/product/direction.md` and the Terms of Service and Privacy Policy against what the app really does, the website's comparison table
     against the other products' own pages (bump `COMPARED_AS_OF`), the prices of paid services in the docs, and the app's and agent's prompts and tool descriptions against the
     features they name.
   - **Last update check: 2026-11-25.** Update this date after each run.

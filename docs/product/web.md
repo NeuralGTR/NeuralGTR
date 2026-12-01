@@ -180,6 +180,19 @@ linked, shared and found. Nothing on the page is written by hand: publishing a r
   release's title, summary and a link to its page, with absolute links. Check them with `xmllint --noout` or the W3C
   Feed Validation Service on the live site.
 
+### Terms and privacy policy
+
+`/terms` (Terms of Service) and `/privacy-policy` (Privacy Policy) are plain numbered pages from the `site.legal`
+catalog, drawn by `LegalPage` in `web/src/components/site/legal.tsx`; `LEGAL_VERSION` in `web/src/lib/legal.ts` is the date they
+show.
+`/privacy` stays the short list of promises and links to the full policy. Creating an account needs a ticked "I agree to the Terms of
+Service and the Privacy Policy" box; the sign-up route refuses a request without `acceptTerms: true`, and the account
+keeps the version agreed to and when (`terms_version`, `terms_accepted_at`;
+[accounts.md](accounts.md#guests-and-the-sign-up-prompt)). The footer lists both pages under **Company**. The policy may only say what
+[direction.md](direction.md#1-private-by-default) marks true: encryption is on the server, so it never says we can't
+read chats. When the app's data handling, hosting providers or account features change, update the pages and
+`LEGAL_VERSION` in the same change; important changes are also announced in the app before they apply.
+
 ### Sitemap and sitelinks
 
 Search engines may show a few of a site's pages as links under its main result (Google's **sitelinks**). They pick

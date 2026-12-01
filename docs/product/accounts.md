@@ -88,6 +88,12 @@ sign up every", 0 turns it off), a small card above the message box offers sign-
 **Not now** hides the card until the next round. The counter is kept in the browser
 (`localStorage` key `neuralgtr.signupNudge`), and signing in does not move or upload any chats.
 
+Creating an account needs the **Terms of Service** and **Privacy Policy** agreed: a box on the sign-up form, and
+`/api/auth/signup` refuses a request without `acceptTerms: true`. The account keeps the version agreed to
+(`LEGAL_VERSION`, `web/src/lib/legal.ts`) and when, in `terms_version` and `terms_accepted_at`, and the sign-up's audit
+entry names it. Accounts staff add, and accounts made before 2026-12-01, have none recorded
+([web.md](web.md#terms-and-privacy-policy)).
+
 ## For each person (`/account`)
 
 - **Profile:** name and email. Changing the email needs the current password, and signs out every
