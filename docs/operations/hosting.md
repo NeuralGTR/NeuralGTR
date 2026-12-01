@@ -513,7 +513,11 @@ a deploy; **Caching → Configuration → Purge Everything** shows a change at o
 | Network → **WebSockets** | on (default) |
 
 Streamed replies pass through as they come. Cloudflare closes a request that sends nothing for 100 seconds, and
-Heroku's router one with no first byte in 30 seconds, so a reply must start within those (a cold GPU included).
+Heroku's router one with no first byte in 30 seconds or silent for 55 seconds after that. A GPU waking from zero or a
+model reading a long prompt can be quiet longer, so the chat route answers within 20 seconds even when the model
+hasn't, and sends an SSE comment (`: waiting`) after every 15 quiet seconds; readers skip comments
+(`web/src/lib/server/keep-alive.ts`). A model error that comes after that point arrives as an error event in the
+stream instead of an HTTP status.
 
 ### Bots and AI crawlers
 

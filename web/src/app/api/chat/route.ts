@@ -17,6 +17,7 @@ import { answersChoices } from "@/lib/visuals/choices";
 import { leaveToModel, skipForChat } from "@/lib/search/decide";
 import { groundedSampling } from "@/lib/search/prompt";
 import { deepResearch, planSearch, readLinks, webSearch, type SearchMode } from "@/lib/server/web-search";
+import { ANSWER_MS, keepAlive, within } from "@/lib/server/keep-alive";
 import { meterStream } from "@/lib/usage-meter";
 import { modelMs } from "@/lib/accounts/allowance";
 import { stripHint } from "@/lib/visuals/visuals";
@@ -144,20 +145,50 @@ async function reply(request: Request, parsed: ChatBody, { user, release, charge
   // searches. Links inside attached files are content, never fetched.
   const links = last?.role === "user" && read_links !== false && mode !== "research" ? extractLinks(own) : [];
 
+  const encoder = new TextEncoder();
   if ((!mode && !links.length) || last?.role !== "user") {
-    let upstream: Response;
-    try {
-      upstream = await callModel(body, signal);
-    } catch {
-      return fail(unreachable(), 502);
+    // null: the model server couldn't be reached.
+    const pending = callModel(body, signal).catch(() => null);
+    // A streamed reply that hasn't started by ANSWER_MS (a GPU waking up) is answered now and kept open with pings
+    // until the model answers (lib/server/keep-alive.ts); its errors then come as an event, like the search path's.
+    const first = body.stream === true ? await within(pending, ANSWER_MS) : { value: await pending };
+    if (first) {
+      const upstream = first.value;
+      if (!upstream) return fail(unreachable(), 502);
+      if (!upstream.ok || !upstream.body) {
+        return fail(await upstream.text(), upstream.status || 502, upstream.headers.get("Retry-After"));
+      }
+      return respond(keepAlive(meter(upstream.body)), upstream.headers.get("Content-Type") ?? "text/event-stream");
     }
-    if (!upstream.ok || !upstream.body) {
-      return fail(await upstream.text(), upstream.status || 502, upstream.headers.get("Retry-After"));
-    }
-    return respond(meter(upstream.body), upstream.headers.get("Content-Type") ?? "text/event-stream");
+    const late = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const upstream = await pending;
+        try {
+          if (!upstream || !upstream.ok || !upstream.body) {
+            release();
+            const error = !upstream ? unreachable() : (await upstream.text()) || `Model server returned ${upstream.status}`;
+            if (!signal.aborted) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error })}\n\n`));
+            return controller.close();
+          }
+          const reader = meter(upstream.body).getReader();
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            controller.enqueue(value);
+          }
+          controller.close();
+        } catch {
+          // Client went away mid-stream.
+          try {
+            controller.close();
+          } catch {}
+        }
+      },
+      cancel: release,
+    });
+    return respond(keepAlive(late));
   }
 
-  const encoder = new TextEncoder();
   // Messages the user sends while it searches join this reply (POST /api/chat/replies/[id], lib/server/replies.ts):
   // the search takes them between steps, and they are added after the grounded message for the model to answer.
   const steering = replyId ? openSteering(replyId, owner) : null;
@@ -243,5 +274,5 @@ async function reply(request: Request, parsed: ChatBody, { user, release, charge
     },
     cancel: release,
   });
-  return respond(stream);
+  return respond(keepAlive(stream));
 }

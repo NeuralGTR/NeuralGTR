@@ -313,7 +313,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
     accounts/, sharing/, sync/   shared types and browser clients; staff roles in accounts/permissions.ts (checked by adminHandler)
     server/           server-only code: models.ts routes each model id to its servers with fallback (NEURALGTR_API_URLS);
                       media.ts image and video generation on the user's provider (api/media, caps; types and tools in lib/media/, docs/product/web.md#image-and-video-generation); replies.ts background replies (run on without the browser, followable by id; api/chat/replies/[id],
-                      docs/product/web.md#background-replies); health.ts (calls to our model/search/embedding servers counted per
+                      docs/product/web.md#background-replies); keep-alive.ts (pings in quiet reply streams so Heroku and Cloudflare keep them open, docs/operations/hosting.md#cloudflare); health.ts (calls to our model/search/embedding servers counted per
                       minute into the database for the System page; docs/product/admin.md#system-health);
                       accounts/ (Postgres: store.ts one import for core, users, auth (sign-in, sessions, TOTP), invites, usage and user-admin; db.ts plain SQL via pg, PGlite locally and in tests, schema.ts migrations; accounts,
                       sessions (30 d idle, 90 d absolute, rotated on sign-in and security changes, `__Host-` cookies on HTTPS), TOTP,
