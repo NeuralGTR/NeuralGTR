@@ -395,6 +395,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
           <button
             type="button"
             onClick={() => void openFolder()}
+            title={t("openFoldersHint")}
             className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-hover"
           >
             <FolderIcon size={17} />
@@ -882,7 +883,7 @@ function Empty({
           <button type="button" onClick={onScratch} className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground">
             {t("startWithoutAFolder")}
           </button>
-          <button type="button" onClick={onOpen} className="min-h-11 rounded-full border border-border px-5 text-sm font-medium hover:bg-hover">
+          <button type="button" onClick={onOpen} title={t("openFoldersHint")} className="min-h-11 rounded-full border border-border px-5 text-sm font-medium hover:bg-hover">
             {t("openFolder")}
           </button>
         </div>

@@ -729,8 +729,9 @@ resolves the path inside the project (symlinks included) and opens only `.html`,
 ### Projects with several folders
 
 A project can span more than one folder, for work that crosses repositories (an app and its API, a
-library and the program that uses it). Pick several folders together in **Open project** (the first
-one is the main folder), or use **Add folders…** in the project's menu later; each extra folder has a
+library and the program that uses it). Pick several folders together in **Open folders…** (⌘- or
+Ctrl-click in the dialog; the first one is the main folder), or use **Add folders…** in the project's
+menu (**⋯** next to its name) later; each extra folder has a
 remove button there. The folders are kept with the project in `code-projects.json`, so every later
 session in that project has them all without opening them again.
 

@@ -86,7 +86,8 @@
     }
   },
   "codeWorkspace": {
-    "openFolder": "Open folder…",
+    "openFolder": "Open folders…",
+    "openFoldersHint": "Pick one folder, or several with ⌘ or Ctrl: the first is the main folder. Add more later from the project's menu.",
     "startWithoutAFolder": "Start without a folder",
     "searchSessions": "Search sessions",
     "projects": "Projects",
@@ -117,7 +118,7 @@
     "openSidebar": "Open sidebar",
     "pickAProject": "Pick a project",
     "whatDoYouWant": "What do you want to build?",
-    "openAFolderYou": "Open a folder you already have, or start without one: NeuralGTR makes a new folder for it in NeuralGTR Code in your home folder. The agent reads and edits files only inside the project, and asks before commands unless you pick another mode (turn on the sandbox for a project in its menu).",
+    "openAFolderYou": "Open a folder you already have (or several at once, with ⌘ or Ctrl), or start without one: NeuralGTR makes a new folder for it in NeuralGTR Code in your home folder. The agent reads and edits files only inside the project, and asks before commands unless you pick another mode (turn on the sandbox for a project in its menu).",
     "helperOf": "Helper of {title}",
     "aHelperSessionIts": "A helper session: its lead gave it one part of a task and merges its branch",
     "lead": "Lead · {helpers, plural, one {# helper} other {# helpers}}",
