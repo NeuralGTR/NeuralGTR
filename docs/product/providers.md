@@ -118,6 +118,7 @@ reply sooner. Each tool round of a Code turn or a chat reply resends the whole p
 | --- | --- |
 | Anthropic | `cache_control` breakpoints on the last tool, the system prompt and the newest message (`anthropic.ts`). The API finds the earlier cached prefix from the newest breakpoint. Prompts shorter than the model's minimum aren't cached |
 | OpenAI | caches long prefixes by itself; `openai.ts` adds a `prompt_cache_key` (a hash of the model, the tool names and the first user message) so a whole conversation's requests go to the same cache |
+| OpenRouter | Claude models (`anthropic/…`) get a top-level `cache_control`, which OpenRouter turns into a breakpoint on the newest block that moves forward as the conversation grows (`openai.ts`). Other models there cache by themselves or not at all |
 | Others | whatever the provider does by itself (DeepSeek, Gemini and xAI cache automatically) |
 
 - Cache reads come back as `prompt_tokens_details.cached_tokens` for every provider. The reply's

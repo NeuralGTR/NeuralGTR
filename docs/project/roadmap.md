@@ -495,6 +495,7 @@ client attaches to, and reach into editors. In rough order; each works with any 
       a stable `prompt_cache_key` for OpenAI, in chats and Code; the step-limit reply keeps its tool list (with tool
       choice off) so the cached prefix survives; cache reads priced at the cache-read price (2026-11-26,
       [providers.md](../product/providers.md#prompt-caching))
+  - [x] Claude models on OpenRouter cache too: a top-level `cache_control` on their requests (2026-12-01)
   - [x] Keep the chat system prompt's minute-level time out of the cached prefix: it is a note on the newest message,
         so chats cache across turns too (2026-11-27, [web.md](../product/web.md#context))
 - [x] **Durable sessions:** each Code session as an append-only event log (prompt, tool call recorded before it

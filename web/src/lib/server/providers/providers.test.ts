@@ -43,6 +43,12 @@ describe("OpenAI-compatible payloads", () => {
     expect(key({ ...body, messages: [{ role: "user", content: "another chat" }] })).not.toBe(key(body));
     expect(openaiPayload({ kind: "deepseek" }, "deepseek-chat", body)).not.toHaveProperty("prompt_cache_key");
   });
+  it("asks OpenRouter to cache Claude's prompt, and only Claude's", async () => {
+    for (const id of ["anthropic/claude-sonnet-4.5", "~anthropic/claude-sonnet-latest"])
+      expect(openaiPayload({ kind: "openrouter" }, id, body).cache_control).toEqual({ type: "ephemeral" });
+    expect(openaiPayload({ kind: "openrouter" }, "openai/gpt-5", body)).not.toHaveProperty("cache_control");
+    expect(openaiPayload({ kind: "custom" }, "anthropic/claude-sonnet-4.5", { ...body, provider_options: undefined })).not.toHaveProperty("cache_control");
+  });
   it("turns reasoning on for OpenRouter and passes everything to custom servers", async () => {
     const or = openaiPayload({ kind: "openrouter" }, "x/y", { ...body, provider_options: undefined });
     expect(or).toMatchObject({ top_k: 40, reasoning: { enabled: true }, max_tokens: 100 });

@@ -20,7 +20,13 @@ import { mergeOptions, providerError, takesVideo, type ChatBody, type ListedMode
  * - OpenAI caches long prompt prefixes by itself; a `prompt_cache_key` that stays the same for a whole
  *   conversation sends its requests to the same cache. It is a hash of what doesn't change between turns
  *   (model, tool names, the first user message), so it needs no conversation id and says nothing new.
+ * - Claude on OpenRouter caches only when asked: a top-level `cache_control` puts the breakpoint on the
+ *   last block and moves it forward as the conversation grows, the same prefix anthropic.ts caches.
+ *   Other models on OpenRouter cache by themselves or not at all, so they get nothing.
  */
+
+/** OpenRouter's Claude ids: `anthropic/claude-…`, or `~anthropic/…` for its "latest" aliases. */
+const CLAUDE_ON_OPENROUTER = /^~?anthropic\//;
 
 const STANDARD = [
   "messages",
@@ -71,6 +77,7 @@ export function openaiPayload(conn: Pick<ResolvedConnection, "kind">, model: str
     delete out.max_tokens;
   }
   if (conn.kind === "openrouter") {
+    if (CLAUDE_ON_OPENROUTER.test(model)) out.cache_control = { type: "ephemeral" };
     if (body.reasoning_effort) {
       out.reasoning = { effort: body.reasoning_effort };
       delete out.reasoning_effort;
