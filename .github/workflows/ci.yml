@@ -1,23 +1,97 @@
-# Required checks for every push and pull request to main. Keep green.
+# Checks for every push and pull request to main. Keep green.
 # Mirrors the local checks in AGENTS.md ("Continuous integration").
+# Each job runs only when its area changed (the `changes` job); "CI passed" is the one required check
+# (docs/project/decisions.md, "2026-12-01: CI runs what a change touches"). A push is compared with the last commit
+# whose CI passed on main, so a failed or cancelled run's changes are checked again. The daily run and a run by hand
+# check everything, which catches anything the area rules below miss.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "17 4 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read  # the last passing CI run on main
+    outputs:
+      python: ${{ steps.areas.outputs.python }}
+      web: ${{ steps.areas.outputs.web }}
+      desktop: ${{ steps.areas.outputs.desktop }}
+      extension: ${{ steps.areas.outputs.extension }}
+      vscode: ${{ steps.areas.outputs.vscode }}
+      terminal: ${{ steps.areas.outputs.terminal }}
+      input: ${{ steps.areas.outputs.input }}
+      sandbox: ${{ steps.areas.outputs.sandbox }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: areas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base=""
+          case "$EVENT" in
+            pull_request) base="$PR_BASE" ;;
+            push)
+              base=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push \
+                --status success --limit 1 --json headSha --jq '.[0].headSha // empty') || base="" ;;
+          esac
+          # No base (a schedule, a run by hand, the first run) or one that isn't in this history: check everything.
+          if [ -n "$base" ] && git merge-base --is-ancestor "$base" HEAD 2>/dev/null; then
+            files=$(git diff --name-only "$base" HEAD)
+            echo "Changed since $base:"; echo "$files"
+          else
+            files="EVERYTHING"; echo "Checking everything ($EVENT)"
+          fi
+          python=false web=false desktop=false extension=false vscode=false terminal=false input=false sandbox=false
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              EVERYTHING|.github/workflows/ci.yml)
+                python=true web=true desktop=true extension=true vscode=true terminal=true input=true sandbox=true ;;
+            esac
+            # Python: the package and its scripts, ruff on every .py file, and the web and desktop code its tests and
+            # the prompt bridge read (scripts/app-prompts, neuralgtr/synthetic/codeagent.py).
+            case "$f" in
+              neuralgtr/*|tests/*|configs/*|scripts/*|evals/*|deploy/*|pyproject.toml|uv.lock|.python-version|*.py) python=true ;;
+              web/src/*|web/package.json|web/package-lock.json|desktop/src/*) python=true ;;
+            esac
+            case "$f" in web/*|heroku.yml) web=true ;; esac
+            # The desktop app, ngtr and the extension build on web/src and web's packages.
+            case "$f" in desktop/*|web/src/*|web/package.json|web/package-lock.json) desktop=true ;; esac
+            case "$f" in extension/*|web/src/*|web/package.json|web/package-lock.json) extension=true ;; esac
+            case "$f" in vscode/*) vscode=true ;; esac
+            case "$f" in desktop/native/terminal/*) terminal=true ;; esac
+            case "$f" in desktop/native/input/*) input=true ;; esac
+            case "$f" in desktop/native/sandbox-win/*) sandbox=true ;; esac
+          done <<< "$files"
+          printf '%s\n' "python=$python" "web=$web" "desktop=$desktop" "extension=$extension" "vscode=$vscode" \
+            "terminal=$terminal" "input=$input" "sandbox=$sandbox" | tee -a "$GITHUB_OUTPUT"
+
   python:
     name: Python (lint, format, tests)
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -43,6 +117,8 @@ jobs:
 
   web:
     name: Web (lint, typecheck, build)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -65,6 +141,8 @@ jobs:
 
   desktop:
     name: Desktop (lint, typecheck, tests)
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -94,6 +172,8 @@ jobs:
 
   extension:
     name: Browser extension (lint, typecheck, tests, build)
+    needs: changes
+    if: needs.changes.outputs.extension == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
@@ -122,6 +202,8 @@ jobs:
 
   vscode:
     name: VS Code extension (lint, typecheck, tests, build)
+    needs: changes
+    if: needs.changes.outputs.vscode == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
@@ -144,6 +226,8 @@ jobs:
 
   terminal-service:
     name: Terminal service (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.terminal == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -165,6 +249,8 @@ jobs:
 
   screen-input:
     name: Screen control input (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.input == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -186,6 +272,8 @@ jobs:
 
   windows-sandbox:
     name: Windows sandbox (lint, tests on Windows)
+    needs: changes
+    if: needs.changes.outputs.sandbox == 'true'
     runs-on: windows-latest
     timeout-minutes: 15
     defaults:
@@ -200,3 +288,17 @@ jobs:
       # The unit tests, then the sandbox itself on this machine: writes, reads, network, exit codes (tests/sandbox.rs).
       - name: Tests
         run: cargo test --locked
+
+  # The one required check: passes when every job above passed or was skipped because its area didn't change.
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [changes, python, web, desktop, extension, vscode, terminal-service, screen-input, windows-sandbox]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          case " $RESULTS " in *" failure "*|*" cancelled "*) echo "::error::A CI job failed or was cancelled"; exit 1 ;; esac

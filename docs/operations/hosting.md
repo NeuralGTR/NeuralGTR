@@ -89,8 +89,10 @@ heroku config:set -a neuralgtr \
 [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml) deploys after the **CI** workflow passes on a push
 to `main`: it pushes exactly the commit CI checked to Heroku's git (`git.heroku.com/neuralgtr.git`), Heroku builds
 the image and releases it (the push fails if either fails), then the job waits for `/api/version` to answer. A commit
-that fails CI is never deployed, and a newer push cancels an older CI run, so only the newest good commit ships. It can
-also be run by hand (**Actions → Deploy → Run workflow**).
+that fails CI is never deployed, and a newer push cancels an older CI run, so only the newest good commit ships. A push
+that changes nothing under `web/` or `heroku.yml` since the commit live on Heroku is not deployed (the job says so and
+passes), so docs and desktop commits don't restart the app. It can also be run by hand (**Actions → Deploy → Run
+workflow**), which always deploys.
 
 It needs one repository secret, **`HEROKU_API_KEY`**: a long-lived token made for it alone,
 `heroku authorizations:create -d "GitHub Actions deploy (neuralgtr)" -S | gh secret set HEROKU_API_KEY`. The app name

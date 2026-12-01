@@ -2656,3 +2656,19 @@ Before the repository goes public, two things that the AGPL and the CLA don't co
   breaking fixes first, then open roadmap items, then small improvements that fit the direction; new features start
   as an issue, and pull requests may be declined when they don't fit. Why: a small team reviews and then keeps every
   merged change working, so its time goes where the roadmap already points.
+
+## 2026-12-01: CI runs what a change touches
+Every push and pull request used to run all of CI (13 jobs, Rust on three systems), and every green push redeployed
+the web app, docs-only commits included. Now, as large repositories do:
+- **A first job picks the areas** from the changed files, and each job runs only for its own. The rules include what an
+  area reads from elsewhere (the desktop app, the extension and the Python tests read `web/src`), so a shared change
+  still checks everything that uses it.
+- **Pushes compare with the last commit whose CI passed on `main`**, not the previous commit (the approach of
+  `nx-set-shas`): a failed or cancelled run's changes are checked again by the next push, so nothing reaches the deploy
+  unchecked.
+- **A daily full run** (and any run by hand) catches what the area rules miss.
+- **One required check, CI passed**: a skipped job reports as passed but a skipped matrix job reports under no name, so
+  requiring each job would block pull requests; the summary job fails only when a job failed or was cancelled.
+- **Deploy skips** a push that changed nothing under `web/` or `heroku.yml` since the commit live on Heroku (read with
+  `git ls-remote`), so it stays correct across skipped and combined pushes.
+

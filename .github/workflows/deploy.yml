@@ -1,5 +1,7 @@
 # Deploys the web app to Heroku after CI passes on main (docs/operations/hosting.md#deploying-on-every-push).
 # A commit that fails CI is never deployed; a newer push cancels an older CI run, so only the newest commit ships.
+# A push that changes nothing the web app is built from (web/, heroku.yml) since the commit live on Heroku is skipped;
+# a run by hand always deploys.
 # Heroku builds web/Dockerfile itself (heroku.yml); the model servers on Modal and SearXNG are deployed by hand.
 name: Deploy
 
@@ -32,13 +34,30 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Did the web app change since the live commit?
+        id: changed
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          test -n "$HEROKU_API_KEY" || { echo "::error::Set the HEROKU_API_KEY secret (docs/operations/hosting.md#deploying-on-every-push)"; exit 1; }
+          live=$(git ls-remote "https://heroku:${HEROKU_API_KEY}@git.heroku.com/${HEROKU_APP}.git" refs/heads/main | cut -f1)
+          if [ "$EVENT" = workflow_dispatch ] || [ -z "$live" ] || ! git merge-base --is-ancestor "$live" HEAD 2>/dev/null; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$live" HEAD -- web heroku.yml; then
+            echo "Nothing the web app is built from changed since $live; not deploying."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Push to Heroku (it builds and releases the image)
+        if: steps.changed.outputs.deploy == 'true'
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
         run: |
-          test -n "$HEROKU_API_KEY" || { echo "::error::Set the HEROKU_API_KEY secret (docs/operations/hosting.md#deploying-on-every-push)"; exit 1; }
           git push --force "https://heroku:${HEROKU_API_KEY}@git.heroku.com/${HEROKU_APP}.git" HEAD:refs/heads/main
       - name: Check the new release started
+        if: steps.changed.outputs.deploy == 'true'
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
         run: |

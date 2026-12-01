@@ -683,8 +683,12 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   and has a limit in the service, so a loop, a bug or an abuser can't run up a bill.
 
 ### Continuous integration
-- GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request
-  to `main`:
+- GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request to `main`, once a day and by hand.
+  A first job (**What changed**) picks the areas a change touches, and each job below runs only for its area: a pull
+  request against its base, a push against the last commit whose CI passed on `main`; the daily run and a run by hand
+  check everything. The area rules follow what each part reads (the desktop app, the extension and the Python tests read
+  `web/src`; the Python tests read `desktop/src`): when a part starts reading another folder, add it to its rule in the
+  same change. A change to `ci.yml` runs everything.
   - **Python:** `uv sync --locked` (lockfile must match `pyproject.toml`),
     `ruff check`, `ruff format --check`, `pytest`.
   - **Web:** `npm ci`, `npm run lint`, `npm test` (vitest), `npm run build` (includes the TypeScript typecheck).
@@ -698,11 +702,13 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   - **Terminal service** (Linux, macOS, Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in
     `desktop/native/terminal`, including a real shell in the service; the desktop job builds it before its tests.
 - `.github/workflows/deploy.yml` deploys the web app to Heroku once CI passes on a push to `main` (secret
-  `HEROKU_API_KEY`; docs/operations/hosting.md#deploying-on-every-push), then checks the new release answers.
+  `HEROKU_API_KEY`; docs/operations/hosting.md#deploying-on-every-push), then checks the new release answers. It skips a
+  push that changed nothing under `web/` or `heroku.yml` since the commit live on Heroku.
 - `.github/workflows/cla.yml` asks outside contributors to sign CLA.md on their pull request.
 - `.github/workflows/desktop-builds.yml` builds every package (and installs the AUR one on Arch); it runs by hand and on
   pull requests that change the packaging.
-- `main` is branch-protected: both CI jobs are required checks for pull requests,
+- `main` is branch-protected: **CI passed** (the last CI job: every job passed or was skipped because its area didn't
+  change) and **cla** are the required checks for pull requests,
   and force-pushes and branch deletion are blocked. The owner (admin) can still
   push directly, so that path relies on running the checks locally first.
 - **CI must stay green.** Run the same checks locally before every commit (see
