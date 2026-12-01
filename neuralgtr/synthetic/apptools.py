@@ -619,7 +619,7 @@ def notify_done(rng: random.Random) -> Conversation:
 # Screen control (docs/product/desktop.md#screen-control): only rows where no picture comes back.
 # --------------------------------------------------------------------------
 
-SCREEN_OFF = "The user didn't allow screen control. Ask them what to do instead."
+SCREEN_OFF = "The user didn't allow screen control this time. Ask them what to do instead."
 # What the desktop app says on a Mac that hasn't given the permissions yet (desktop/src/code/screen.ts `needSetup`).
 SCREEN_SETUP = [
     ("the Accessibility permission", "Accessibility"),

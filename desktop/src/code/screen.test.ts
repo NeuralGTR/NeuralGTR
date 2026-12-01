@@ -104,8 +104,14 @@ const sent = (op: string) => requests().filter((r) => r.op === op);
 
 let mod: typeof import("./screen");
 const platform = process.platform;
-/** macOS's permission checks run wherever the tests do. */
-const asMac = () => Object.defineProperty(process, "platform", { value: "darwin" });
+/**
+ * macOS's permission checks run wherever the tests do. The app starts again as macOS, since what Screen Recording was
+ * at launch is only read on macOS (otherwise a Linux run sees every grant as one that needs a restart).
+ */
+const asMac = () => {
+  Object.defineProperty(process, "platform", { value: "darwin" });
+  mod.useScreenControl(helper);
+};
 /** "Ask before using each app" in Settings. */
 const askEachApp = () => mod.setScreenSettings({ ask: true, access: "allowed" });
 const FIRST_USE = "Let NeuralGTR see and use your screen?";
