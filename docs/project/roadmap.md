@@ -123,7 +123,7 @@ without an account, and the app is free.
 - [x] A sitemap and pages that can become search sitelinks: `/sitemap.xml` from one list of pages, its own page for
       local models, the download and Code on your phone, breadcrumbs and navigation structured data on every page
       (2026-11-30, [web.md](../product/web.md#sitemap-and-sitelinks))
-- [ ] Verify neuralgtr.com in Google Search Console and Bing Webmaster Tools and submit the sitemap (owner)
+- [x] Verify neuralgtr.com in Google Search Console and Bing Webmaster Tools and submit the sitemaps (2026-12-01; DNS records, website and docs sitemaps)
 - [x] A public changelog at `/changelog` from the repository's GitHub Releases: each release on its own page with its
       own share picture and structured data, RSS and Atom feeds, in the sitemap ([web.md](../product/web.md#changelog))
 - [x] A docs site for users at docs.neuralgtr.com: 21 pages written from the internal docs, search, per-page metadata,

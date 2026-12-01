@@ -200,8 +200,9 @@ footer with plain link text, and the structure is spelled out for crawlers.
   `SiteNavigationElement`s (`siteNavigationJsonLd()`), both from the same list (`(site)/layout.tsx`).
 - **The site's address** is `NEURALGTR_SITE_URL` (`lib/site-url.ts`, default `https://neuralgtr.com`, no trailing
   slash); the sitemap, canonical links and structured data all use it.
-- **Submitting it.** In Google Search Console (**Indexing → Sitemaps**) and Bing Webmaster Tools (**Sitemaps**),
-  submit `https://neuralgtr.com/sitemap.xml` once the site is verified ([Search engines and AI crawlers](#search-engines-and-ai-crawlers)).
+- **Submitting it.** Submitted in Google Search Console (**Indexing → Sitemaps**) and Bing Webmaster Tools
+  (**Sitemaps**) on 2026-12-01: `https://neuralgtr.com/sitemap.xml`, and the docs site's own
+  `https://docs.neuralgtr.com/sitemap.xml` (its own site in Bing; covered by the domain property in Google).
 
 ### Search engines and AI crawlers
 
@@ -218,9 +219,12 @@ scripts (check with `curl -s http://localhost:3000/faq`).
 | Page metadata | root layout, `(site)/layout.tsx`, `sitePageMetadata()` | `metadataBase` is the site's address (`SITE_URL`, `lib/site-url.ts`). Each page has its own title (the site layout adds ` · NeuralGTR`; the home page's title is whole), description, canonical link, Open Graph and Twitter cards with the share banner (`app/opengraph-image.png`, `twitter-image.png`). The root sets `applicationName`, keywords and `max-snippet:-1`, `max-image-preview:large` for Google. Signed-in pages keep their own `noindex`. |
 | Structured data (JSON-LD) | `components/site/json-ld.tsx` | Every website page: `Organization` and `WebSite`. Each product page: a free `SoftwareApplication` (`WebApplication` for the browser app and the phone page) with its operating systems, features and the AGPL license while `SOURCE_URL` is set. `/faq`: `FAQPage`. Breadcrumbs and the navigation list come from `components/site/site-map.ts`. |
 
-- **Site verification.** `NEURALGTR_GOOGLE_SITE_VERIFICATION` (Google Search Console's HTML-tag token) and
-  `NEURALGTR_BING_SITE_VERIFICATION` (Bing Webmaster Tools' `msvalidate.01` token) add the ownership tags to every
-  page when set. They are read when the pages are built, so set them before the build (Heroku config vars are).
+- **Site verification.** neuralgtr.com is verified by DNS records at the DNS host, not by tags in the pages: a
+  Google Search Console domain property (a TXT record, covering every subdomain) and Bing Webmaster Tools sites for
+  `neuralgtr.com` and `docs.neuralgtr.com` (a CNAME to `verify.bing.com` each). A self-hosted copy that can't add DNS
+  records can use tags instead: `NEURALGTR_GOOGLE_SITE_VERIFICATION` (Google's HTML-tag token) and
+  `NEURALGTR_BING_SITE_VERIFICATION` (Bing's `msvalidate.01` token) add them to every page when set. They are read when
+  the pages are built, so set them before the build (Heroku config vars are).
 - **Rich results.** Google shows a software app's rich result only with ratings or reviews, which the site doesn't
   have (and won't make up), and shows FAQ rich results only for government and health sites; the markup is still
   read by search engines and AI answers. Check changes with Google's Rich Results Test on the live pages.
