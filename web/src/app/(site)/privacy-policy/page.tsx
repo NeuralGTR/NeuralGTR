@@ -16,6 +16,7 @@ export default function PrivacyPolicyPage() {
   const t = useTranslations("site.legal.privacyPolicy");
   return (
     <LegalPage
+      page="privacy"
       title={t("title")}
       intro={t("intro")}
       sections={[

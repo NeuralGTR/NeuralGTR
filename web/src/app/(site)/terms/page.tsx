@@ -14,6 +14,7 @@ export default function TermsPage() {
   const t = useTranslations("site.legal.terms");
   return (
     <LegalPage
+      page="terms"
       title={t("title")}
       intro={t("intro")}
       sections={[

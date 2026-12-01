@@ -751,11 +751,13 @@
     "updated": "Last updated {date}",
     "contents": "On this page",
     "questions": "Questions about this page? Write to <email></email>.",
+    "readPrivacyPolicy": "Privacy Policy",
+    "readTerms": "Terms of Service",
     "terms": {
       "metaTitle": "Terms of Service",
       "metaDescription": "The rules for using NeuralGTR's website, web app and hosted models.",
       "title": "Terms of Service",
-      "intro": "These terms cover the NeuralGTR service we run: the website, the web app, accounts and the models we host. The NeuralGTR code itself is free software under the GNU AGPL v3.0, and that license, not these terms, decides what you may do with the code.",
+      "intro": "These terms are the agreement between you and NeuralGTR, run by Cemal Shabinas, for using NeuralGTR: the website, the web app, the desktop app, accounts and the models we host. Please read them before you use NeuralGTR.",
       "s1": {
         "title": "Using NeuralGTR",
         "body": "By using the service you agree to these terms. If you don't agree, don't use it. NeuralGTR is free. You can chat without an account; an account adds sync, sharing, scheduled chats and keys kept on our server."
@@ -801,8 +803,8 @@
         "body": "To the extent the law allows, we aren't liable for indirect or consequential losses, lost data or lost profits from using the service. Nothing in these terms limits liability that the law doesn't allow to be limited, or rights you have as a consumer."
       },
       "s12": {
-        "title": "Name and logo",
-        "body": "The NeuralGTR name and logo are not licensed with the code. A fork publishes under its own name."
+        "title": "Using our apps",
+        "body": "You may use the NeuralGTR website, web app and desktop app for personal or work use, free of charge, as these terms allow. Updates to the apps may add, change or remove features. The NeuralGTR name and logo belong to us."
       },
       "s13": {
         "title": "Changes to these terms",
