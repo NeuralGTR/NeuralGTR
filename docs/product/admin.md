@@ -28,10 +28,10 @@ can't use. The rules are in one place, `web/src/lib/accounts/permissions.ts`, sh
 
 | Role | Can |
 | --- | --- |
-| **Admin** | everything: staff and their roles, settings, deleting accounts, exports |
+| **Admin** | everything: staff and their roles, settings, deleting accounts, exports, editing the [docs site](docs-site.md#the-admin-console) |
 | **Moderator** | reports about shared chats, suspending and restoring accounts, the audit log, system health |
-| **Support** | helping people: account details (name, email, daily limit), set-password links, signing out, turning off two-step sign-in, adding accounts, invites, the audit log |
-| **Viewer** | read-only: the overview, accounts, reports, invites, system health |
+| **Support** | helping people: account details (name, email, daily limit), set-password links, signing out, turning off two-step sign-in, adding accounts, invites, the audit log, reading the docs pages |
+| **Viewer** | read-only: the overview, accounts, reports, invites, system health, the docs pages |
 
 - **Anything done to a staff account needs Admin** as well as the action's own permission. Without
   this, Support could change an admin's email, make a set-password link for it and take the
@@ -64,6 +64,8 @@ staff member (`web/src/lib/admin-routes.ts`):
 | `/admin/staff` | `/staff` | staff and who is signed in to the console |
 | `/admin/system` | `/system` | system health |
 | `/admin/settings` | `/settings` | site settings |
+| `/admin/docs` | `/docs` | the docs site's pages ([docs-site.md](docs-site.md#the-admin-console)) |
+| `/admin/docs/<slug>` | `/docs/<slug>` | one docs page's editor |
 
 On the console's own host the proxy rewrites `/users/<id>` to the same page
 (`routeFor` in `web/src/lib/surface.ts`). Moving between sections changes the address without
@@ -152,6 +154,7 @@ database, and nothing is kept.
 | `/api/admin/staff/sessions/[id]` | DELETE | staff.manage | end one console session |
 | `/api/admin/health` | GET | system.view | the system health report |
 | `/api/admin/settings` | GET, PATCH | settings.view / settings.manage | site settings |
+| `/api/admin/docs` | GET, POST | docs.view / docs.manage | docs pages; create a draft; `/[slug]` GET, PUT (draft), POST (publish, unpublish, discard, rebase) ([docs-site.md](docs-site.md#the-admin-console)) |
 
 Actions on a staff account need `staff.manage` too. A missing permission is 403
 `"Your staff role can't do that."`.

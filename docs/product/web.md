@@ -114,7 +114,7 @@ from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-ar
   On phones every page is in one menu (`components/site/phone-menu.tsx`, a `<details>` that closes on navigation).
 - **The footer** has link columns: **Products**, **Learn** (how it works, local models, features, compare,
   privacy, and any page not placed elsewhere), **Get started** (the app, Code, the download, sign in, create an
-  account), **Resources** (FAQ, changelog and, only once `SOURCE_URL` is set, the source code and license) and
+  account), **Resources** (docs, FAQ, changelog and, only once `SOURCE_URL` is set, the source code and license) and
   **Company** (teams, contact). **Download** links
   `/download`, which says when the desktop app is coming until `DOWNLOAD_URL` is set; the header's desktop button
   links there too. Under them, beside the copyright line, small icons for the social accounts (`SOCIAL_LINKS` in `lib/site.ts`, `components/site/social.tsx`: X, Instagram, TikTok, YouTube; the same list is the Organization structured data's `sameAs`) and a **System / Light / Dark** switch
@@ -145,27 +145,40 @@ from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-ar
 
 ### Changelog
 
-`/changelog` lists every release, newest first, with the newest one in full; `/changelog/<slug>` is one release on its
-own page, so each can be linked, shared and found. Entries are written for people who use NeuralGTR, not as commit
-messages, and are grouped into **New**, **Improved** and **Fixed**.
+`/changelog` shows NeuralGTR's [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github),
+newest first, the newest one with its notes in full; `/changelog/<tag>` is one release on its own page, so each can be
+linked, shared and found. Nothing on the page is written by hand: publishing a release on GitHub is what adds it.
 
-- **Entries** are content, not UI text: a typed list in `web/src/lib/changelog/entries.ts` (slug, date, version,
-  title, summary, sections, an optional picture from `public/`). Add a release at the top. A slug never changes once
-  published; set `updated` when an entry is edited later. Items may use `**bold**` for UI names and `` `code` `` for
-  commands and paths, nothing else. `checkEntries()` (`lib/changelog/changelog.ts`) fails the build on a bad entry:
-  a slug that isn't kebab-case or is repeated, a date that isn't a real YYYY-MM-DD, entries out of order, or no items.
-  The same rules as the rest of the site apply: only shipped features, only privacy lines direction.md marks true,
-  nothing private about the organization.
-- **Pages** (`app/(site)/changelog/`) are rendered on the server and prerendered; dates are `<time datetime>`. The
-  page words (headings, **New** / **Improved** / **Fixed**, the feed buttons) are in the `changelog` message catalog.
+- **Writing a release.** Publish it on GitHub with a tag (e.g. `v0.2.0`), a title and notes in Markdown, written for
+  people who use NeuralGTR rather than as commit messages. The first paragraph is the summary the list, the feeds and
+  search engines show. The same rules as the rest of the site apply: only shipped features, only privacy lines
+  direction.md marks true, nothing private about the organization. A tag never changes once published; it is the
+  page's address.
+- **Loading.** `loadReleases()` (`web/src/lib/server/changelog.ts`) asks GitHub's REST API for the repository in
+  `SOURCE_URL` (`lib/site.ts`) and caches the answer for an hour (`"use cache"`; a failure for five minutes, so a
+  short outage heals itself). That is about one call an hour per server, inside GitHub's 60 an hour without a token.
+  `parseReleases()` (`lib/changelog/changelog.ts`) checks the reply where it enters: drafts, releases with no publish
+  date, tags that can't be one path segment and links that aren't GitHub's are dropped. Pre-releases are shown and
+  marked **Pre-release**; the newest stable one is marked **Latest**, as GitHub does.
+- **No releases, or GitHub down.** With no release yet the page says so and points to the feeds. When GitHub can't be
+  reached, refuses or answers something that isn't a list, the page says the releases couldn't be loaded, never an
+  empty list that reads as "no releases".
+- **Private repository.** While the repository is private, GitHub answers 404 without a token: set
+  `NEURALGTR_GITHUB_TOKEN` to a fine-grained token with read-only **Contents** access to that one repository. It's
+  only sent to `api.github.com` and never logged. Once the repository is public, remove it.
+- **Notes** are rendered from Markdown with `react-markdown` + GFM (`ReleaseNotes` in `components/site/changelog.tsx`):
+  raw HTML is dropped, headings are stepped down under the page's own, links open on their site with
+  `rel="nofollow noopener"`, and pictures show as links (their hosts aren't ours). The page words (headings, badges,
+  the empty and error states) are in the `changelog` message catalog.
 - **Search engines.** Each page has its own title, description and canonical link, and `<link rel="alternate">` to
-  both feeds. Each release has its own share picture, `/changelog/<slug>/og.png` (`[slug]/og.png/route.tsx`: the
-  site banner's white lockup on black with the release's title and date), a `BlogPosting` and a `BreadcrumbList`
+  both feeds. Each release has its own share picture, `/changelog/<tag>/og.png` (`[slug]/og.png/route.tsx`: the
+  site banner's white lockup on black with the release's title, tag and date), a `BlogPosting` and a `BreadcrumbList`
   (`lib/changelog/json-ld.ts`); the index is an `ItemList` of the releases, with the site layout's breadcrumb.
-  `changelogSitemap()` lists every release with its last change for `app/sitemap.ts`.
-- **Feeds:** RSS 2.0 at `/changelog/rss.xml` and Atom at `/changelog/atom.xml` (`rssFeed()`, `atomFeed()`), every
-  release in full with absolute links. Check them with `xmllint --noout` or the W3C Feed Validation Service on the live
-  site.
+  `changelogSitemap()` lists every release for `app/sitemap.ts`. Releases known at build time are prerendered; a newer
+  one renders on its first visit.
+- **Feeds:** RSS 2.0 at `/changelog/rss.xml` and Atom at `/changelog/atom.xml` (`rssFeed()`, `atomFeed()`): each
+  release's title, summary and a link to its page, with absolute links. Check them with `xmllint --noout` or the W3C
+  Feed Validation Service on the live site.
 
 ### Sitemap and sitelinks
 

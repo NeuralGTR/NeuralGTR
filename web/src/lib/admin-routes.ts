@@ -6,7 +6,7 @@ import type { Permission } from "@/lib/accounts/permissions";
  * `admin.<domain>/users/<id>` on the console's own host, where the proxy rewrites it to the same page.
  */
 
-export const SECTION_IDS = ["overview", "users", "reports", "invites", "audit", "staff", "system", "settings"] as const;
+export const SECTION_IDS = ["overview", "users", "reports", "invites", "audit", "staff", "system", "settings", "docs"] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
 /** What a staff member needs to open each section (the API checks it again for every call). */
@@ -19,6 +19,7 @@ export const SECTION_PERMISSION: Record<SectionId, Permission> = {
   staff: "staff.manage",
   system: "system.view",
   settings: "settings.view",
+  docs: "docs.view",
 };
 
 export const SECTION_LABELS: Record<SectionId, string> = {
@@ -30,12 +31,15 @@ export const SECTION_LABELS: Record<SectionId, string> = {
   staff: "Staff",
   system: "System",
   settings: "Settings",
+  docs: "Docs",
 };
 
 export interface ConsoleRoute {
   section: SectionId;
   /** An account's own page under Users. */
   userId?: string;
+  /** A docs page's editor under Docs (docs/product/docs-site.md#the-admin-console). */
+  docSlug?: string;
 }
 
 const isSection = (s: string): s is SectionId => (SECTION_IDS as readonly string[]).includes(s);
@@ -46,13 +50,15 @@ export function parseConsolePath(segments: string[]): ConsoleRoute | null {
   if (first === undefined) return { section: "overview" };
   if (!isSection(first) || first === "overview" || rest.length) return null;
   if (second === undefined) return { section: first };
+  if (first === "docs") return /^[a-z0-9-]{1,80}$/.test(second) ? { section: "docs", docSlug: second } : null;
   return first === "users" && /^[\w-]{1,80}$/.test(second) ? { section: "users", userId: second } : null;
 }
 
 /** The path of a route under the console's base (`""` on the console's own host, `/admin` on one host). */
 export function consolePath(base: string, route: ConsoleRoute): string {
   if (route.section === "overview") return base || "/";
-  return `${base}/${route.section}${route.userId ? `/${encodeURIComponent(route.userId)}` : ""}`;
+  const sub = route.userId ?? route.docSlug;
+  return `${base}/${route.section}${sub ? `/${encodeURIComponent(sub)}` : ""}`;
 }
 
 /** The route of a full pathname (`/admin/users/x` or `/users/x`) for a base; null when it isn't one. */

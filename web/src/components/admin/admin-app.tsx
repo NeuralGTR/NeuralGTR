@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Avatar, PageHeader } from "@/components/account/ui";
-import { FileIcon, FlagIcon, MonitorIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon, SparkleIcon, UsersIcon } from "@/components/ui/icons";
+import { FileIcon, FlagIcon, GlobeIcon, MonitorIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon, SparkleIcon, UsersIcon } from "@/components/ui/icons";
 import { api } from "@/lib/accounts/client";
 import type { PublicUser, SessionInfo } from "@/lib/accounts/types";
 import { SECTION_IDS, SECTION_LABELS, SECTION_PERMISSION, consolePath, routeOfPathname, type ConsoleRoute, type SectionId } from "@/lib/admin-routes";
@@ -12,6 +12,7 @@ import { SECTION_IDS, SECTION_LABELS, SECTION_PERMISSION, consolePath, routeOfPa
 import { CommandPalette } from "./command-palette";
 import { ConsoleProvider, makeConsole } from "./console-context";
 import { Audit } from "./sections/audit";
+import { DocsSection } from "./sections/docs";
 import { Invites } from "./sections/invites";
 import { Overview } from "./sections/overview";
 import { Reports } from "./sections/reports";
@@ -31,6 +32,7 @@ const ICONS: Record<SectionId, ReactNode> = {
   staff: <ShieldIcon size={17} />,
   system: <MonitorIcon size={17} />,
   settings: <SettingsIcon size={17} />,
+  docs: <GlobeIcon size={17} />,
 };
 
 /**
@@ -178,7 +180,7 @@ export function AdminApp({ base, initial }: { base: string; initial: ConsoleRout
             ) : route.userId ? (
               <UserPage key={route.userId} id={route.userId} />
             ) : (
-              <Section id={route.section} />
+              <Section id={route.section} docSlug={route.docSlug} />
             )}
           </main>
         </div>
@@ -188,7 +190,7 @@ export function AdminApp({ base, initial }: { base: string; initial: ConsoleRout
   );
 }
 
-function Section({ id }: { id: SectionId }) {
+function Section({ id, docSlug }: { id: SectionId; docSlug?: string }) {
   switch (id) {
     case "overview":
       return <Overview />;
@@ -206,5 +208,7 @@ function Section({ id }: { id: SectionId }) {
       return <System />;
     case "settings":
       return <SettingsSection />;
+    case "docs":
+      return <DocsSection slug={docSlug ?? null} />;
   }
 }

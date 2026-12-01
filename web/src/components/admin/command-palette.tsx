@@ -26,6 +26,7 @@ const KEYWORDS: Partial<Record<string, string>> = {
   staff: "roles sessions team",
   users: "accounts people",
   reports: "moderation flagged",
+  docs: "documentation pages help articles publish",
 };
 
 /**

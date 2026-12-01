@@ -1,0 +1,56 @@
+[
+  {
+    "tag_name": "v0.3.0-beta.1",
+    "name": "Beta: <Teams> & sync",
+    "draft": false,
+    "prerelease": true,
+    "published_at": "2026-03-10T09:30:00Z",
+    "html_url": "https://github.com/yourscemal/NeuralGTR/releases/tag/v0.3.0-beta.1",
+    "body": "## Highlights\n\nTry **team spaces** & `ngtr sync` before they ship.\n\n- One\n- Two"
+  },
+  {
+    "tag_name": "v0.3.0",
+    "name": "",
+    "draft": true,
+    "prerelease": false,
+    "published_at": null,
+    "html_url": "https://github.com/yourscemal/NeuralGTR/releases/tag/untagged-1",
+    "body": "Draft notes"
+  },
+  {
+    "tag_name": "v0.2.0",
+    "name": "Local models",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-02-01T12:00:00Z",
+    "html_url": "https://github.com/yourscemal/NeuralGTR/releases/tag/v0.2.0",
+    "body": "Run models on [your own computer](https://neuralgtr.com/local-models).\r\n\r\n### Fixed\r\n- A crash"
+  },
+  {
+    "tag_name": "../escape",
+    "name": "Bad tag",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-01-20T12:00:00Z",
+    "html_url": "https://github.com/yourscemal/NeuralGTR/releases/tag/x",
+    "body": ""
+  },
+  {
+    "tag_name": "v0.1.1",
+    "name": "Phished",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-01-15T12:00:00Z",
+    "html_url": "https://evil.example/releases/v0.1.1",
+    "body": ""
+  },
+  {
+    "tag_name": "v0.1.0",
+    "name": null,
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-01-02T08:00:00Z",
+    "html_url": "https://github.com/yourscemal/NeuralGTR/releases/tag/v0.1.0",
+    "body": null
+  }
+]

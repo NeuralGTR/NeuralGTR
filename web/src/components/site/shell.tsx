@@ -3,6 +3,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { LogoLockup } from "@/components/ui/icons";
+import { docsBase } from "@/lib/docs/links";
+import { docsUrl } from "@/lib/docs/url";
 import { DOWNLOAD_URL, SOURCE_URL } from "@/lib/site";
 
 import { type Product, siteContent } from "./content";
@@ -161,6 +163,8 @@ export function SiteFooter() {
     {
       title: t("resources"),
       links: [
+        // The docs site: /docs on one host, its own host otherwise (docs/product/docs-site.md#serving).
+        { label: t("docs"), href: docsBase() ? "/docs" : docsUrl() },
         ...resources.map(page),
         // Only once the repository is public: until then nothing here may call the code open source (lib/site.ts).
         ...(SOURCE_URL

@@ -336,6 +336,23 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE device_links ADD COLUMN kind TEXT NOT NULL DEFAULT 'desktop' CHECK (kind IN ('desktop', 'extension'));
   `,
+  // The public docs site's pages written in the admin console (docs/product/docs-site.md#content). A row is a page of
+  // its own, or an edit of the repository page with the same slug (web/content/docs/). `draft` and `published` are
+  // the page's whole Markdown; published null is not on the site. `hidden` takes a repository page off the site.
+  // `base_hash` is the repository page's fingerprint when the edit began (null: no repository page).
+  `
+  CREATE TABLE docs_pages (
+    slug TEXT PRIMARY KEY,
+    draft TEXT NOT NULL,
+    published TEXT,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    base_hash TEXT,
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    published_at BIGINT,
+    updated_by TEXT REFERENCES users(id) ON DELETE SET NULL
+  );
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */
@@ -363,6 +380,7 @@ export const TABLES = [
   "device_links",
   "computers",
   "spend",
+  "docs_pages",
 ] as const;
 
 /** What `migrate` needs from a connection: parameterized queries and multi-statement scripts. */

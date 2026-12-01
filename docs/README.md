@@ -29,6 +29,7 @@ Everything a person using NeuralGTR sees: the chat, search, memory, accounts and
 | [Shared and group chats](product/sharing.md) | Live shared chats, read-only links, server-side encryption, reports and moderation |
 | [Accounts](product/accounts.md) | Optional accounts, passkeys, two-step sign-in, usage limits, security design |
 | [Account sync](product/sync.md) | Chats, projects, memories and settings on every device, encrypted per user |
+| [Docs site](product/docs-site.md) | The public docs at docs.neuralgtr.com: serving, pages, search, SEO and llms.txt, stale pages, editing in the console |
 | [Admin console](product/admin.md) | Staff roles, sections, Cmd+K search, CSV exports, audit log, system health |
 | [Agent host](product/agent-host.md) | Design: NeuralGTR Code's loop in a background process, and the protocol every client drives it with |
 | [Code on your phone](product/phone.md) | Pairing a phone with the desktop app, the encrypted channel, the relay and what it sees |

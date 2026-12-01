@@ -1,0 +1,475 @@
+/* The docs site's look (components/docs/, docs/product/docs-site.md#pages): a reference layout in the manner of the
+   best product docs. Light first, white paper with hairline rules and the website's ink; a fixed sidebar, a reading
+   column of about 45rem, and a table of contents that follows the reader. Dark follows the app's theme rules, like
+   site.css. Everything is scoped to .docs (the site) and .docs-prose (also the console's preview), so the app's
+   styles stay as they are. */
+
+/* In the components layer, so Tailwind utilities on the same element win. */
+@layer components {
+  .docs {
+    --d-bg: #ffffff;
+    --d-subtle: #f8f8f6;
+    --d-hover: #f1f1ee;
+    --d-line: #ebeae6;
+    --d-line-strong: #d6d4ce;
+    --d-text: #17171a;
+    --d-body: #3b3b40;
+    --d-muted: #6f6f76;
+    --d-faint: #9a9aa0;
+    --d-ink: #17171a;
+    --d-on-ink: #ffffff;
+    --d-tint: #eef4fc;
+    --d-tint-line: #a9c8ec;
+    --d-shadow:
+      0 1px 2px rgb(16 16 20 / 0.05), 0 8px 24px -6px rgb(16 16 20 / 0.12);
+    --d-header: 3.75rem;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .docs {
+      --d-bg: #141414;
+      --d-subtle: #191919;
+      --d-hover: #222222;
+      --d-line: #262626;
+      --d-line-strong: #383838;
+      --d-text: #f0f0ee;
+      --d-body: #c9c9c5;
+      --d-muted: #9b9b96;
+      --d-faint: #6e6e6a;
+      --d-ink: #f0f0ee;
+      --d-on-ink: #141414;
+      --d-tint: #18212c;
+      --d-tint-line: #3d5a7d;
+      --d-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 32px -8px rgb(0 0 0 / 0.7);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] .docs {
+    --d-bg: #141414;
+    --d-subtle: #191919;
+    --d-hover: #222222;
+    --d-line: #262626;
+    --d-line-strong: #383838;
+    --d-text: #f0f0ee;
+    --d-body: #c9c9c5;
+    --d-muted: #9b9b96;
+    --d-faint: #6e6e6a;
+    --d-ink: #f0f0ee;
+    --d-on-ink: #141414;
+    --d-tint: #18212c;
+    --d-tint-line: #3d5a7d;
+    --d-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 32px -8px rgb(0 0 0 / 0.7);
+    color-scheme: dark;
+  }
+  .docs {
+    /* The website's tokens point at the docs' own, so shared pieces (the theme switch) match. */
+    --site-bg: var(--d-bg);
+    --site-text: var(--d-text);
+    --site-muted: var(--d-muted);
+    --site-fill: var(--d-hover);
+    --site-fill-2: var(--d-hover);
+    --site-panel: var(--d-subtle);
+    --site-panel-2: var(--d-bg);
+    --site-line: var(--d-line);
+    --site-line-strong: var(--d-line-strong);
+    --site-shadow: var(--d-shadow);
+    background: var(--d-bg);
+    color: var(--d-text);
+    font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .docs ::selection {
+    background: var(--d-tint-line);
+    color: var(--d-text);
+  }
+
+  /* --- Chrome: header, buttons, the sidebar and the table of contents --- */
+
+  .docs-header {
+    height: var(--d-header);
+    background: color-mix(in oklab, var(--d-bg) 86%, transparent);
+    backdrop-filter: saturate(1.4) blur(12px);
+    border-bottom: 1px solid var(--d-line);
+  }
+  .docs-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 2.125rem;
+    border-radius: 0.55rem;
+    padding: 0 0.85rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    background: var(--d-ink);
+    color: var(--d-on-ink);
+    transition: opacity 0.15s;
+  }
+  .docs-button:hover {
+    opacity: 0.86;
+  }
+  .docs-quiet {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 2.125rem;
+    border-radius: 0.55rem;
+    padding: 0 0.7rem;
+    font-size: 0.875rem;
+    color: var(--d-muted);
+    transition:
+      color 0.15s,
+      background 0.15s;
+  }
+  .docs-quiet:hover {
+    color: var(--d-text);
+    background: var(--d-hover);
+  }
+  .docs-kbd {
+    display: inline-flex;
+    align-items: center;
+    height: 1.3rem;
+    min-width: 1.3rem;
+    justify-content: center;
+    border: 1px solid var(--d-line);
+    border-bottom-width: 2px;
+    border-radius: 0.35rem;
+    padding: 0 0.3rem;
+    font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.7rem;
+    color: var(--d-muted);
+    background: var(--d-bg);
+  }
+
+  .docs-sidebar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--d-line-strong) transparent;
+  }
+  .docs-group + .docs-group {
+    margin-top: 1.6rem;
+  }
+  .docs-group-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.45rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--d-text);
+  }
+  .docs-group-title svg {
+    color: var(--d-muted);
+  }
+  .docs-group ul {
+    border-left: 1px solid var(--d-line);
+    margin-left: 0.4rem;
+  }
+  .docs-link {
+    display: block;
+    margin-left: -1px;
+    border-left: 1px solid transparent;
+    padding: 0.3rem 0 0.3rem 0.95rem;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--d-muted);
+    transition:
+      color 0.12s,
+      border-color 0.12s;
+  }
+  .docs-link:hover {
+    color: var(--d-text);
+    border-left-color: var(--d-line-strong);
+  }
+  .docs-link[aria-current="page"] {
+    color: var(--d-text);
+    font-weight: 560;
+    border-left-color: var(--d-ink);
+  }
+  .docs-home-link {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 0.5rem;
+    padding: 0.4rem 0.5rem;
+    margin: 0 -0.5rem 1.4rem;
+    font-size: 0.875rem;
+    color: var(--d-muted);
+  }
+  .docs-home-link:hover,
+  .docs-home-link[aria-current="page"] {
+    color: var(--d-text);
+    background: var(--d-hover);
+  }
+
+  .docs-toc-title {
+    margin-bottom: 0.7rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--d-text);
+  }
+  .docs-toc ul {
+    border-left: 1px solid var(--d-line);
+  }
+  .docs-toc a {
+    display: block;
+    margin-left: -1px;
+    border-left: 1px solid transparent;
+    padding: 0.25rem 0 0.25rem 0.85rem;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--d-muted);
+    transition:
+      color 0.12s,
+      border-color 0.12s;
+  }
+  .docs-toc a[data-depth="3"] {
+    padding-left: 1.6rem;
+  }
+  .docs-toc a:hover {
+    color: var(--d-text);
+  }
+  .docs-toc a[aria-current="location"] {
+    color: var(--d-text);
+    border-left-color: var(--d-ink);
+  }
+
+  .docs-card {
+    display: block;
+    border: 1px solid var(--d-line);
+    border-radius: 0.8rem;
+    background: var(--d-bg);
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  .docs-card:hover {
+    border-color: var(--d-line-strong);
+    box-shadow: var(--d-shadow);
+  }
+  .docs-icon-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid var(--d-line);
+    border-radius: 0.6rem;
+    background: var(--d-subtle);
+    color: var(--d-text);
+  }
+
+  .docs-fold > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .docs-fold > summary::-webkit-details-marker {
+    display: none;
+  }
+  .docs-fold[open] .docs-chevron {
+    transform: rotate(180deg);
+  }
+
+  /* The phone menu: a sheet from the left over a dimmed page. */
+  .docs-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+  }
+  .docs-sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgb(0 0 0 / 0.35);
+    animation: docs-fade 0.15s ease-out;
+  }
+  .docs-sheet-panel {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: min(20rem, 86vw);
+    overflow-y: auto;
+    background: var(--d-bg);
+    border-right: 1px solid var(--d-line);
+    box-shadow: var(--d-shadow);
+    animation: docs-slide 0.18s ease-out;
+  }
+  @keyframes docs-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes docs-slide {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .docs-sheet-backdrop,
+    .docs-sheet-panel {
+      animation: none;
+    }
+  }
+
+  /* --- The page's text --- */
+
+  .docs-prose {
+    font-size: 1rem;
+    line-height: 1.75;
+    color: var(--d-body, var(--foreground));
+    overflow-wrap: anywhere;
+  }
+  .docs-prose > :first-child {
+    margin-top: 0;
+  }
+  .docs-prose p,
+  .docs-prose ul,
+  .docs-prose ol,
+  .docs-prose blockquote,
+  .docs-prose pre,
+  .docs-table {
+    margin: 1.25em 0;
+  }
+  .docs-prose h2,
+  .docs-prose h3 {
+    color: var(--d-text, var(--foreground));
+    scroll-margin-top: calc(var(--d-header, 4rem) + 1.5rem);
+  }
+  .docs-prose h2 {
+    margin: 2.6em 0 0.75em;
+    font-size: 1.5rem;
+    line-height: 1.3;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .docs-prose h3 {
+    margin: 2em 0 0.5em;
+    font-size: 1.125rem;
+    line-height: 1.4;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .docs-prose h2 + h3 {
+    margin-top: 1em;
+  }
+  .docs-anchor {
+    margin-left: 0.35em;
+    color: var(--d-faint, var(--muted));
+    font-weight: 400;
+    text-decoration: none !important;
+    opacity: 0;
+    transition: opacity 0.1s;
+  }
+  .docs-prose h2:hover .docs-anchor,
+  .docs-prose h3:hover .docs-anchor,
+  .docs-anchor:focus-visible {
+    opacity: 1;
+  }
+  .docs-prose a {
+    color: var(--d-text, var(--foreground));
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: var(--d-line-strong, var(--border));
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+    transition: text-decoration-color 0.12s;
+  }
+  .docs-prose a:hover {
+    text-decoration-color: currentColor;
+  }
+  .docs-prose ul {
+    list-style: disc;
+    padding-left: 1.3em;
+  }
+  .docs-prose ol {
+    list-style: decimal;
+    padding-left: 1.4em;
+  }
+  .docs-prose li {
+    padding-left: 0.2em;
+  }
+  .docs-prose li::marker {
+    color: var(--d-faint, var(--muted));
+  }
+  .docs-prose ol > li::marker {
+    color: var(--d-muted, var(--muted));
+    font-size: 0.9em;
+  }
+  .docs-prose li + li {
+    margin-top: 0.45em;
+  }
+  .docs-prose li > ul,
+  .docs-prose li > ol {
+    margin: 0.45em 0;
+  }
+  .docs-prose strong {
+    color: var(--d-text, var(--foreground));
+    font-weight: 600;
+  }
+  /* A quote is used as a note: a tinted box with a rule on its left. */
+  .docs-prose blockquote {
+    border: 1px solid var(--d-tint-line, var(--border));
+    border-left-width: 3px;
+    border-radius: 0.6rem;
+    background: var(--d-tint, var(--hover));
+    padding: 0.85em 1.1em;
+    color: var(--d-body, var(--foreground));
+    font-size: 0.9375rem;
+  }
+  .docs-prose blockquote > :first-child {
+    margin-top: 0;
+  }
+  .docs-prose blockquote > :last-child {
+    margin-bottom: 0;
+  }
+  .docs-prose :not(pre) > code {
+    border: 1px solid var(--d-line, var(--border));
+    border-radius: 0.375rem;
+    background: var(--d-subtle, var(--hover));
+    padding: 0.12em 0.38em;
+    font-family: var(--font-geist-mono), ui-monospace, monospace;
+    font-size: 0.85em;
+    color: var(--d-text, var(--foreground));
+  }
+  .docs-prose pre {
+    overflow-x: auto;
+    border: 1px solid var(--d-line, var(--border));
+    border-radius: 0.75rem;
+    background: var(--d-subtle, var(--hover));
+    padding: 1rem 1.15rem;
+    font-family: var(--font-geist-mono), ui-monospace, monospace;
+    font-size: 0.8125rem;
+    line-height: 1.7;
+    color: var(--d-text, var(--foreground));
+  }
+  .docs-table {
+    overflow-x: auto;
+    border: 1px solid var(--d-line, var(--border));
+    border-radius: 0.75rem;
+  }
+  .docs-prose table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
+  .docs-prose thead {
+    background: var(--d-subtle, var(--hover));
+  }
+  .docs-prose th,
+  .docs-prose td {
+    border-bottom: 1px solid var(--d-line, var(--border));
+    padding: 0.65em 0.9em;
+    text-align: left;
+    vertical-align: top;
+  }
+  .docs-prose tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .docs-prose th {
+    color: var(--d-text, var(--foreground));
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .docs-prose hr {
+    margin: 2.5em 0;
+    border-color: var(--d-line, var(--border));
+  }
+}

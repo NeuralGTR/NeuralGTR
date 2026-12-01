@@ -1,0 +1,47 @@
+{
+  "site": {
+    "docs": "Docs",
+    "documentation": "NeuralGTR documentation",
+    "metaTitle": "NeuralGTR documentation: guides for the private AI workspace",
+    "metaDescription": "How to use NeuralGTR: run AI models on your own computer, bring your own provider keys, the desktop app, Code, privacy and answers to common questions.",
+    "heroLead": "Guides for NeuralGTR, the free, open-source AI workspace for every model: models on your own computer, your own provider keys, or the open models we host.",
+    "home": "Docs home",
+    "mainSite": "Website",
+    "openTheApp": "Open the app",
+    "onThisPage": "On this page",
+    "previous": "Previous",
+    "next": "Next",
+    "reviewed": "Checked against the app on {date, date, long}",
+    "linkToSection": "Link to this section",
+    "pagesIn": "{count, plural, one {# page} other {# pages}}",
+    "skipToContent": "Skip to the page",
+    "docsNav": "Docs pages",
+    "breadcrumb": "Breadcrumb",
+    "pageNav": "Previous and next page",
+    "menu": "Menu",
+    "closeMenu": "Close the menu",
+    "startHere": "Start here",
+    "allSections": "Browse by topic",
+    "editHelp": "Something wrong or missing on this page?",
+    "contact": "Tell us"
+  },
+  "search": {
+    "label": "Search the docs",
+    "placeholder": "Search the docs",
+    "shortcut": "Press / to search",
+    "loading": "Loading the search…",
+    "failed": "The search couldn't load. Check your connection and try again.",
+    "retry": "Try again",
+    "noResults": "Nothing matches “{query}”.",
+    "results": "{count, plural, one {# result} other {# results}}"
+  },
+  "sections": {
+    "start": "Getting started",
+    "apps": "Apps",
+    "models": "Models",
+    "features": "Features",
+    "code": "Code",
+    "privacy": "Privacy and accounts",
+    "help": "Help"
+  }
+}

@@ -5,17 +5,17 @@
 
 import { absoluteUrl } from "@/lib/site-url";
 
-import { entryPath, lastModified, plainText, SECTION_ORDER, type ChangelogEntry } from "./changelog";
+import { plainText, releasePath, summaryOf, type Release } from "./changelog";
 
 /** The Organization the site layout describes in full (components/site/seo.ts, `siteJsonLd`), by its id. */
 const PUBLISHER = { "@type": "Organization", "@id": absoluteUrl("/#organization"), name: "NeuralGTR", url: absoluteUrl("/") };
 
-/** Home › Changelog (› entry), with the names shown on the page. */
-export function breadcrumbLd(home: string, changelog: string, entry?: ChangelogEntry) {
+/** Home › Changelog (› release), with the names shown on the page. */
+export function breadcrumbLd(home: string, changelog: string, release?: Release) {
   const items = [
     { name: home, item: absoluteUrl("/") },
     { name: changelog, item: absoluteUrl("/changelog") },
-    ...(entry ? [{ name: entry.title, item: absoluteUrl(entryPath(entry)) }] : []),
+    ...(release ? [{ name: release.title, item: absoluteUrl(releasePath(release)) }] : []),
   ];
   return {
     "@context": "https://schema.org",
@@ -25,32 +25,31 @@ export function breadcrumbLd(home: string, changelog: string, entry?: ChangelogE
 }
 
 /** The index: every release, newest first. */
-export function itemListLd(entries: ChangelogEntry[], name: string) {
+export function itemListLd(releases: Release[], name: string) {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
     name,
     url: absoluteUrl("/changelog"),
-    numberOfItems: entries.length,
+    numberOfItems: releases.length,
     itemListOrder: "https://schema.org/ItemListOrderDescending",
-    itemListElement: entries.map((e, i) => ({ "@type": "ListItem", position: i + 1, url: absoluteUrl(entryPath(e)), name: e.title })),
+    itemListElement: releases.map((r, i) => ({ "@type": "ListItem", position: i + 1, url: absoluteUrl(releasePath(r)), name: r.title })),
   };
 }
 
-/** One release as a BlogPosting; the body is the items as plain text. */
-export function postingLd(entry: ChangelogEntry) {
-  const url = absoluteUrl(entryPath(entry));
+/** One release as a BlogPosting; the body is its notes as plain text. */
+export function postingLd(release: Release) {
+  const url = absoluteUrl(releasePath(release));
   return {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
-    headline: entry.title,
-    description: entry.summary,
-    articleBody: SECTION_ORDER.flatMap((k) => entry.sections[k] ?? []).map(plainText).join("\n"),
-    datePublished: entry.date,
-    dateModified: lastModified(entry),
+    headline: release.title,
+    ...(release.notes ? { description: summaryOf(release), articleBody: plainText(release.notes) } : {}),
+    datePublished: release.date,
+    dateModified: release.date,
     url,
     mainEntityOfPage: { "@type": "WebPage", "@id": url },
-    image: absoluteUrl(`${entryPath(entry)}/og.png`),
+    image: absoluteUrl(`${releasePath(release)}/og.png`),
     articleSection: "Changelog",
     inLanguage: "en",
     author: PUBLISHER,

@@ -6,6 +6,9 @@
  * - `admin`: the admin console only, on its own host (`admin.<domain>`): `/` is the console, plus
  *   sign-in and the admin API. Everything else is a 404. Admin sign-ins there are separate sessions
  *   with a short lifetime, and they must be strong: a passkey or the two-step code, never a password alone.
+ * - `docs`: the public documentation site only (`docs.<domain>`, docs/product/docs-site.md): `/<slug>` is the page at
+ *   `/docs/<slug>`, plus the docs' own robots.txt, sitemap.xml and llms.txt. Everything else is a 404. The product host
+ *   also serves the docs this way when a request names the docs host (`isDocsHost`), so one process can serve both.
  * - `desktop`: the server inside the NeuralGTR Desktop app (docs/product/desktop.md). The product only, like
  *   `app`, and it answers only the app's own window: a per-launch secret header and a loopback host
  *   (`desktopRequestAllowed`), so other programs and web pages on the machine can't use it.
@@ -15,19 +18,20 @@
  */
 
 import { consoleRewrite } from "./admin-routes";
+import { DOCS_FILES, docsUrl, isDocsSlugPath } from "./docs/url";
 import { isSitePage } from "./site-pages";
 
-export type Surface = "all" | "app" | "admin" | "desktop";
+export type Surface = "all" | "app" | "admin" | "docs" | "desktop";
 
 export function parseSurface(raw: string | undefined): Surface {
   const v = raw?.trim().toLowerCase();
-  return v === "app" || v === "admin" || v === "desktop" ? v : "all";
+  return v === "app" || v === "admin" || v === "docs" || v === "desktop" ? v : "all";
 }
 
 export const surface = (): Surface => parseSurface(process.env.NEURALGTR_SURFACE);
 
-/** Surfaces that serve the product only: the admin console and its API don't exist there. */
-export const productOnly = (s: Surface = surface()): boolean => s === "app" || s === "desktop";
+/** Surfaces without the admin console: the product's, and the docs site's. The console and its API don't exist there. */
+export const productOnly = (s: Surface = surface()): boolean => s === "app" || s === "desktop" || s === "docs";
 
 /** The header the desktop app's main process adds to every request from its window (desktop/src/main.ts). */
 export const DESKTOP_HEADER = "x-neuralgtr-desktop";
@@ -70,6 +74,10 @@ export const isAsset = (p: string) =>
 export type Route = { action: "serve" } | { action: "404" } | { action: "rewrite"; to: string } | { action: "redirect"; to: string };
 
 export function routeFor(s: Surface, pathname: string): Route {
+  if (s === "docs") return docsRoute(pathname);
+  const isDocs = pathname === "/docs" || pathname.startsWith("/docs/");
+  if (isDocs && s === "app") return { action: "redirect", to: `${docsUrl()}${pathname.slice("/docs".length) || "/"}` };
+  if (isDocs && s === "desktop") return { action: "redirect", to: "/app" };
   if (s !== "admin") {
     if (pathname === "/code" || pathname.startsWith("/code/")) return { action: "redirect", to: `/app${pathname}` };
     if (s === "desktop" && isSitePage(pathname)) return { action: "redirect", to: "/app" };
@@ -80,6 +88,20 @@ export function routeFor(s: Surface, pathname: string): Route {
   const section = consoleRewrite(pathname);
   if (section) return { action: "rewrite", to: section };
   if (isAdminPath(pathname) || pathname === "/login" || ADMIN_AUTH.has(pathname) || isAsset(pathname)) return { action: "serve" };
+  return { action: "404" };
+}
+
+/**
+ * The docs host (docs/product/docs-site.md#serving): its paths have no `/docs` prefix. `/` is the docs home, `/<slug>`
+ * a page, and robots.txt, sitemap.xml and llms.txt are the docs' own. `/docs/...` links redirect to the short address,
+ * so each page has one URL. The app, the admin console and every API are a 404 here.
+ */
+export function docsRoute(pathname: string): Route {
+  if (pathname === "/docs" || pathname.startsWith("/docs/")) return { action: "redirect", to: pathname.slice("/docs".length) || "/" };
+  if (pathname === "/") return { action: "rewrite", to: "/docs" };
+  if (DOCS_FILES.has(pathname)) return { action: "rewrite", to: `/docs${pathname}` };
+  if (isAsset(pathname)) return { action: "serve" };
+  if (isDocsSlugPath(pathname)) return { action: "rewrite", to: `/docs${pathname}` };
   return { action: "404" };
 }
 

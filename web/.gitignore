@@ -46,3 +46,6 @@ next-env.d.ts
 
 # next-intl's generated catalog types (next.config.ts, docs/product/i18n.md#typed-keys)
 *.d.json.ts
+
+# the docs site's source dates, written by scripts/docs-sources.mjs (docs/product/docs-site.md#stale-pages)
+/content/docs/sources.json

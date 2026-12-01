@@ -1,15 +1,20 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import sitemap from "@/app/sitemap";
-import { CHANGELOG, changelogUpdated, entryPath } from "@/lib/changelog/changelog";
+import { parseReleases, releasePath } from "@/lib/changelog/changelog";
 import { siteUrl, SITE_URL } from "@/lib/site-url";
+import RELEASES_REPLY from "@/test/fixtures/github/releases.json";
 
 import { siteContent } from "./content";
 
 import { SITE_UPDATED, siteMap, siteNavigationJsonLd, trail } from "./site-map";
+
+// The changelog's releases come from GitHub (lib/server/changelog.ts); the sitemap tests answer with a recorded reply.
+vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {} }));
+const RELEASES = parseReleases(RELEASES_REPLY);
 
 const SITE_DIR = join(__dirname, "../../app/(site)");
 
@@ -72,6 +77,11 @@ describe("trail", () => {
 });
 
 describe("sitemap.xml", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify(RELEASES_REPLY)));
+    return () => vi.unstubAllGlobals();
+  });
+
   it("lists every site page at the site's address, and nothing of the app", async () => {
     const entries = await sitemap();
     const urls = entries.map((e) => e.url);
@@ -80,14 +90,14 @@ describe("sitemap.xml", () => {
     for (const u of urls) expect(u.startsWith(`${SITE_URL}/`), u).toBe(true);
     for (const p of ["/app", "/login", "/account", "/admin", "/share", "/pair"]) expect(urls.some((u) => u.startsWith(`${SITE_URL}${p}`)), p).toBe(false);
     for (const e of entries.filter((x) => siteMap().some((p) => x.url === `${SITE_URL}${p.path}`))) {
-      expect(e.lastModified).toBe(e.url === `${SITE_URL}/changelog` ? changelogUpdated() : SITE_UPDATED);
+      expect(e.lastModified).toBe(e.url === `${SITE_URL}/changelog` ? RELEASES[0].date : SITE_UPDATED);
       expect(e.priority).toBeGreaterThan(0);
     }
   });
 
-  it("lists every changelog entry once, beside the changelog page", async () => {
+  it("lists every release once, beside the changelog page", async () => {
     const urls = (await sitemap()).map((e) => e.url);
-    for (const e of CHANGELOG) expect(urls).toContain(`${SITE_URL}${entryPath(e)}`);
+    for (const r of RELEASES) expect(urls).toContain(`${SITE_URL}${releasePath(r)}`);
     expect(new Set(urls).size).toBe(urls.length);
   });
 

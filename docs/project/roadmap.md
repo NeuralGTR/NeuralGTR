@@ -124,8 +124,14 @@ without an account, and the app is free.
       local models, the download and Code on your phone, breadcrumbs and navigation structured data on every page
       (2026-11-30, [web.md](../product/web.md#sitemap-and-sitelinks))
 - [ ] Verify neuralgtr.com in Google Search Console and Bing Webmaster Tools and submit the sitemap (owner)
-- [x] A public changelog at `/changelog`: each release on its own page with its own share picture and structured
-      data, RSS and Atom feeds, in the sitemap ([web.md](../product/web.md#changelog))
+- [x] A public changelog at `/changelog` from the repository's GitHub Releases: each release on its own page with its
+      own share picture and structured data, RSS and Atom feeds, in the sitemap ([web.md](../product/web.md#changelog))
+- [x] A docs site for users at docs.neuralgtr.com: 21 pages written from the internal docs, search, per-page metadata,
+      TechArticle and breadcrumb structured data, its own sitemap, robots.txt and llms.txt, stale-page checks, and a
+      **Docs** section in the admin console to edit, publish and unpublish pages (2026-11-30,
+      [docs-site.md](../product/docs-site.md))
+- [ ] Point `docs.neuralgtr.com` at the web app and add the domain to the host (owner,
+      [docs-site.md](../product/docs-site.md#serving))
 - [x] Local first in the app: a running local model leads the picker and is the default for new chats
       ([web.md](../product/web.md#model-picker))
 - [x] Local models that fit the computer: its memory and GPU read in the desktop app, recommended models at the right
@@ -231,15 +237,15 @@ build it once in `web/src/lib/` and use it in both.
 - [ ] **Hosting split** (planned 2026-11-30, [decisions](decisions.md#2026-11-30-hosting-split-heroku-a-google-e2-micro-and-modal)):
       the web app on Heroku Basic at `neuralgtr.com`, SearXNG on a free Google e2-micro behind a secret path, GPU
       models on Modal
+  - [x] The web app ready for Cloudflare in front: visitor addresses from `CF-Connecting-IP` (Cloudflare's addresses
+        only) and caching headers (2026-11-30, [hosting.md](../operations/hosting.md#cloudflare))
+  - [ ] Cloudflare set up for `neuralgtr.com` as in [hosting.md](../operations/hosting.md#cloudflare) (owner)
 - [ ] **Load test the hosted models** with the allowance on and record the numbers in hosting.md (owner: needs the GPU key)
 - [x] **Reasoning effort per model:** Settings → Models offers only the levels a model takes (Qwen3.8, gpt-oss and
       external models), and the server drops any other (2026-11-26)
 - [x] **Image and video generation** in chats with any provider that offers it (cost note and cap per AGENTS.md;
       2026-11-27, [web.md](../product/web.md#image-and-video-generation))
 - [x] **Usage and cost per chat:** tokens per reply and per chat and, for the user's own keys, the price from the
-  - [x] The web app ready for Cloudflare in front: visitor addresses from `CF-Connecting-IP` (Cloudflare's addresses
-        only) and caching headers (2026-11-30, [hosting.md](../operations/hosting.md#cloudflare))
-  - [ ] Cloudflare set up for `neuralgtr.com` as in [hosting.md](../operations/hosting.md#cloudflare) (owner)
       model catalog (`lib/chat/chat-usage.ts`, 2026-11-26)
 - [x] **A spending cap** per chat or per day for the user's own keys, from the same usage ([web.md](../product/web.md#spending-limits), 2026-11-26)
 - [x] **Ask about part of a reply:** select text in a reply and comment on it or ask about it, quoted in the

@@ -188,30 +188,33 @@ export default function HomePage() {
       </Section>
 
       <section className={wrap}>
-        <div className="site-invert grid gap-12 overflow-hidden rounded-[var(--site-radius)] px-6 pt-14 sm:px-12 sm:pt-20 lg:grid-cols-[1fr_1.2fr]">
-          <Reveal className="flex flex-col">
-            <Heading eyebrow={t("privacy")} title={t("privateByDefault")}>
-              {t("yourChatsAreYours")}
-            </Heading>
-            <div className="mt-8">
-              <MoreLink href="/privacy">{t("howWeHandleYour")}</MoreLink>
-            </div>
-            <Person name="shades" className="mt-12 hidden h-56 w-auto self-start lg:block" />
-          </Reveal>
-          <ul className="grid content-start gap-3 pb-14 sm:grid-cols-2 sm:pb-20">
-            {PROMISES.slice(0, 4).map((p, i) => (
-              <li key={p.title}>
-                <Reveal delay={i * 0.08} className="site-box h-full p-6">
-                  <ul>
-                    <Tick>
-                      <b className="font-semibold">{p.title}</b>
-                    </Tick>
-                  </ul>
-                  <p className="mt-2 pl-8 text-[15px] leading-6 text-[var(--site-muted)]">{p.body}</p>
-                </Reveal>
-              </li>
-            ))}
-          </ul>
+        {/* The person stands in the left corner on the panel's bottom edge, as tall as the panel; the text and cards sit to his right. */}
+        <div className="site-invert grid gap-12 overflow-hidden rounded-[var(--site-radius)] px-6 pt-14 sm:px-12 sm:pt-20 lg:grid-cols-[auto_1fr] lg:pl-6">
+          <Person name="shades" className="-mb-1 hidden h-[30rem] w-auto self-end lg:block" />
+          <div className="grid content-start gap-10 pb-14 sm:pb-20">
+            <Reveal>
+              <Heading eyebrow={t("privacy")} title={t("privateByDefault")}>
+                {t("yourChatsAreYours")}
+              </Heading>
+              <div className="mt-8">
+                <MoreLink href="/privacy">{t("howWeHandleYour")}</MoreLink>
+              </div>
+            </Reveal>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {PROMISES.slice(0, 4).map((p, i) => (
+                <li key={p.title}>
+                  <Reveal delay={i * 0.08} className="site-box h-full p-6">
+                    <ul>
+                      <Tick>
+                        <b className="font-semibold">{p.title}</b>
+                      </Tick>
+                    </ul>
+                    <p className="mt-2 pl-8 text-[15px] leading-6 text-[var(--site-muted)]">{p.body}</p>
+                  </Reveal>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </section>
 

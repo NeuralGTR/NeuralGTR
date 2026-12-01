@@ -232,15 +232,21 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       reveal.tsx content easing in on scroll, site.css the site's look, theme-switch.tsx; links in lib/site.ts;
                       seo.ts what search engines and AI crawlers read (robots.ts, llms.txt, llms-full.txt, page metadata, JSON-LD via json-ld.tsx;
                       docs/product/web.md#search-engines-and-ai-crawlers);
-                      (site)/changelog/ the public changelog: entries in lib/changelog/entries.ts (content, newest first), changelog.ts the checks,
-                      RSS/Atom feeds and sitemap entries, json-ld.ts; each release at /changelog/<slug> with its own og.png (docs/product/web.md#changelog);
+                      (site)/changelog/ the public changelog: the repository's GitHub Releases, fetched and cached by lib/server/changelog.ts
+                      (NEURALGTR_GITHUB_TOKEN while the repo is private), lib/changelog/changelog.ts the reply's checks, summaries, RSS/Atom feeds
+                      and sitemap entries, json-ld.ts; each release at /changelog/<tag> with its own og.png (docs/product/web.md#changelog);
                       docs/product/web.md#website;
+                      docs/ the public docs site (docs.neuralgtr.com, docs/product/docs-site.md): pages from content/docs/ (+ the console's
+                      docs_pages rows), its own robots.txt, sitemap.xml, llms.txt, llms-full.txt, search.json; logic in lib/docs/ (pages.ts
+                      format + staleness, search.ts, site-files.ts, url.ts the docs host) and lib/server/docs/ (store.ts repository + database,
+                      live.ts the cached published pages), UI in components/docs/, the console's section components/admin/sections/docs.tsx;
                       app/ the app itself: app/page.tsx the chat, app/code/ (ChatApp in its Code view: same shell as chats,
                       docs/product/web.md#code-page); old /code redirects there, and the desktop app's / goes to /app (docs/product/web.md#addresses);
                       share/[token] (read-only link page) and api/shared|share|reports (docs/product/sharing.md); api/summary, api/geo;
                       api/tools (web_search / fetch_url for the model, SSRF-guarded);
                       pair/ (the phone page) and api/relay/[room] (the phone relay, NEURALGTR_PHONE_RELAY; docs/product/phone.md)
-  src/proxy.ts        keeps each host to its routes (NEURALGTR_SURFACE: product vs admin console, lib/surface.ts,
+  content/docs/       the docs site's pages, one Markdown file each with front matter (docs/product/docs-site.md#content)
+  src/proxy.ts        keeps each host to its routes (NEURALGTR_SURFACE: product vs admin console vs docs, lib/surface.ts; the docs host by name, NEURALGTR_DOCS_URL;
                       docs/operations/services.md), redirects /account, /admin (and /app when accounts are required) to /login, and old /code to /app/code
   public/brand/       NeuralGTR lockups (light/dark); public/site/ screenshots on the website and the Code page
   src/components/     React components by feature (chat/, account/, admin/, share/, pairing/ the phone page), shared pieces in ui/;
@@ -332,7 +338,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
   eslint/             no-ui-literals.mjs: the lint rule against hard-coded UI text in migrated files (I18N_FILES in eslint.config.mjs)
   src/types/          shared types
   src/test/           provider-replay.ts (recorded provider traffic replayed in tests, fixtures/providers/; docs/product/agent-host.md#tests)
-  scripts/            sqlite-to-postgres.mts (one-time copy of an old SQLite accounts file into Postgres); record-provider.mts (records a provider fixture)
+  scripts/            sqlite-to-postgres.mts (one-time copy of an old SQLite accounts file into Postgres); record-provider.mts (records a provider fixture);
+                      docs-sources.mjs (before dev and build: each docs page source's last commit day, docs/product/docs-site.md#stale-pages)
 desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/desktop.md): src/main.ts starts the web app's standalone
                       server (build/web, `npm run web`) in a utility process on loopback and opens a locked-down window;
                       src/policy.ts (window, link and permission rules, server env, update feed URL; tested); src/preload.cts

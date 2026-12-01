@@ -181,7 +181,7 @@ On the console's own host:
 
 ## Staff roles
 
-Staff accounts have a role: **Admin** (everything), **Moderator** (reports, suspending accounts,
+Staff accounts have a role: **Admin** (everything, editing the [docs site](docs-site.md) too), **Moderator** (reports, suspending accounts,
 the audit log, system health), **Support** (helping people with their accounts, invites, the audit
 log) or **Viewer** (read-only). The server checks the role on every admin call, and anything done
 to a staff account needs Admin too, so Support can't take over an admin's account. Details, and

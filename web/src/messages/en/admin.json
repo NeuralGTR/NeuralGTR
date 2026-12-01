@@ -360,13 +360,66 @@
     "next": "Next",
     "roles": {
       "admin": "Admin",
-      "adminSummary": "Everything: staff, settings, deleting accounts, exports.",
+      "adminSummary": "Everything: staff, settings, deleting accounts, exports, editing the docs site.",
       "moderator": "Moderator",
       "moderatorSummary": "Reports about shared chats, suspending accounts, the audit log and system health.",
       "support": "Support",
-      "supportSummary": "Helping people: account details, set-password links, signing out, invites, the audit log.",
+      "supportSummary": "Helping people: account details, set-password links, signing out, invites, the audit log, viewing the docs pages.",
       "viewer": "Viewer",
-      "viewerSummary": "Read-only: the overview, accounts, reports, invites and system health."
+      "viewerSummary": "Read-only: the overview, accounts, reports, invites, system health and the docs pages."
     }
+  },
+  "docs": {
+    "intro": "The pages of the public docs site. Pages from the repository can be edited here; an edit replaces the repository's text until it's discarded. Nothing changes on the site until you publish.",
+    "filterAll": "All ({count, number})",
+    "filterStale": "Needs a check ({count, number})",
+    "newPage": "New page",
+    "address": "Address",
+    "addressPlaceholder": "e.g. exporting-chats",
+    "create": "Create draft",
+    "cancel": "Cancel",
+    "noPages": "No pages yet.",
+    "noStalePages": "Every page is up to date.",
+    "reviewedOn": "Checked {date, date, medium}",
+    "view": "View",
+    "status": {
+      "live": "Live",
+      "draft": "Draft",
+      "hidden": "Unpublished"
+    },
+    "origin": {
+      "new": "Console only",
+      "edited": "Edited here"
+    },
+    "unpublishedChanges": "Unpublished changes",
+    "stale": {
+      "reviewOld": "Not checked in 90 days",
+      "neverReviewed": "Never checked",
+      "sourceChanged": "App changed since check",
+      "repoChanged": "Repository page changed"
+    },
+    "backToPages": "← All pages",
+    "lastChange": "Last changed {date, date, medium}{by, select, none {} other { by {by}}}",
+    "openOnSite": "Open on the site",
+    "repoChangedHelp": "The repository's version of this page changed after it was edited here. Compare the two, bring this edit up to date, then mark it checked.",
+    "edit": "Edit",
+    "preview": "Preview",
+    "pageText": "Page text (Markdown with front matter)",
+    "linkToSection": "Link to this section",
+    "saveDraft": "Save draft",
+    "draftSaved": "Draft saved.",
+    "publish": "Publish",
+    "published": "Published. The site shows it within a minute.",
+    "unpublish": "Unpublish",
+    "unpublished": "Unpublished.",
+    "confirmUnpublish": "Take “{title}” off the docs site?",
+    "rebase": "Mark checked against the repository",
+    "rebased": "Marked as checked.",
+    "delete": "Delete page",
+    "deleted": "Page deleted.",
+    "discard": "Discard changes",
+    "discarded": "Back to the repository's text.",
+    "confirmDelete": "Delete “{title}”? This can't be undone.",
+    "confirmDiscard": "Discard the console's changes to “{title}” and go back to the repository's text?"
   }
 }

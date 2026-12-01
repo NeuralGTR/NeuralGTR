@@ -25,7 +25,9 @@ export type Permission =
   | "settings.view"
   | "settings.manage"
   | "system.view"
-  | "data.export";
+  | "data.export"
+  | "docs.view"
+  | "docs.manage"; // write, publish and take down pages on the docs site (docs/product/docs-site.md#the-admin-console)
 
 const ALL: Permission[] = [
   "overview.view",
@@ -43,13 +45,15 @@ const ALL: Permission[] = [
   "settings.manage",
   "system.view",
   "data.export",
+  "docs.view",
+  "docs.manage",
 ];
 
 const GRANTS: Record<StaffRole, ReadonlySet<Permission>> = {
   admin: new Set(ALL),
   moderator: new Set(["overview.view", "users.view", "users.suspend", "reports.view", "reports.resolve", "audit.view", "system.view"]),
-  support: new Set(["overview.view", "users.view", "users.manage", "invites.view", "invites.manage", "audit.view"]),
-  viewer: new Set(["overview.view", "users.view", "reports.view", "invites.view", "system.view"]),
+  support: new Set(["overview.view", "users.view", "users.manage", "invites.view", "invites.manage", "audit.view", "docs.view"]),
+  viewer: new Set(["overview.view", "users.view", "reports.view", "invites.view", "system.view", "docs.view"]),
 };
 
 export const ALL_PERMISSIONS: readonly Permission[] = ALL;

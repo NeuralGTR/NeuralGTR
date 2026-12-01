@@ -431,7 +431,6 @@ gcloud functions logs read billing-shutoff --gen2 --region=us-east1 --limit=5   
 trial nothing is charged at all. Keep a low limit on the card as the real cap. The function itself, the topic and
 the budget stay inside the free tiers.
 
-## Not done yet
 ## Cloudflare
 
 The planned hosting split serves `neuralgtr.com` through Cloudflare's free plan, proxied (the orange cloud), the way
@@ -568,6 +567,7 @@ Cloudflare's address ranges (the same list as above), plus SSH through Google's 
 VM can't be reached around Cloudflare. The secret path ([decisions](../project/decisions.md#2026-11-30-hosting-split-heroku-a-google-e2-micro-and-modal))
 stays: Cloudflare hides the VM, not the search. Add a Bypass cache rule for the host.
 
+## Not done yet
 
 - **Guests are capped by network, not by person:** in `optional` mode anyone with the URL can chat, held to the
   guest allowance (5 minutes of model time per 5 hours per network), the per-minute and concurrent-reply limits
