@@ -242,6 +242,114 @@ build it once in `web/src/lib/` and use it in both.
   - [x] The web app ready for Cloudflare in front: visitor addresses from `CF-Connecting-IP` (Cloudflare's addresses
         only) and caching headers (2026-11-30, [hosting.md](../operations/hosting.md#cloudflare))
   - [x] Cloudflare set up for `neuralgtr.com` as in [hosting.md](../operations/hosting.md#cloudflare) (2026-12-01; HSTS on: 6 months, subdomains, no preload)
+- [x] **Legal pages read for users** (2026-12-01): `/terms` section 12 is now **Using our apps** (personal or work use,
+      free; updates may change features; the name and logo are ours) instead of notes for forks, and `/terms` and
+      `/privacy-policy` have a new layout (`components/site/legal.tsx`: tinted top with the date, a sticky list of
+      sections on wide screens and a fold-out list on phones, numbered sections, a link to the other page). Checked at
+      1440 px and 375 px.
+- [ ] **Sign in and sign up with Google** (owner, 2026-12-01; researched and designed, not started). A NeuralGTR account
+      can be made or opened with Google, and Google can be connected to or disconnected from an existing account in
+      **Account → Security**. Sign-in and account linking are sensitive code (AGENTS.md, Security): review it as such.
+  - **Protocol:** OpenID Connect server flow (authorization code), straight HTTP with no SDK: Google's discovery document
+    `https://accounts.google.com/.well-known/openid-configuration` (`authorization_endpoint`
+    `https://accounts.google.com/o/oauth2/v2/auth`, `token_endpoint` `https://oauth2.googleapis.com/token`). Scope
+    `openid email profile`, `response_type=code`, `prompt=select_account`, a random `state` and `nonce`, and PKCE
+    (`S256`; Google lists it in `code_challenge_methods_supported`). The code is traded server-to-server with the client
+    secret over HTTPS, so per Google's docs the `id_token` from that reply can be read without checking its signature;
+    still check `iss` (`https://accounts.google.com` or `accounts.google.com`), `aud` = our client id, `exp`, and `nonce`.
+    Ask for no refresh token (no `access_type=offline`) and keep no Google tokens: we only need who it is.
+  - **Identity:** key the link on the token's `sub` (stable, never reused; up to 255 ASCII characters), never on the
+    email, which can change. Use `email` only when `email_verified` is true.
+  - **Settings:** `NEURALGTR_GOOGLE_CLIENT_ID` and `NEURALGTR_GOOGLE_CLIENT_SECRET` (a Web OAuth client in Google Cloud →
+    Google Auth Platform; the consent screen's branding needs the home page, `/privacy-policy` and `/terms`). Redirect URI
+    `<site>/api/auth/google/callback`, one per host it runs on (`https://neuralgtr.com/...`, `http://localhost:3000/...`
+    for development). Unset = no Google button and the routes answer 404. Add them to the env tables in
+    docs/product/accounts.md#settings-environment and docs/operations/hosting.md; Heroku config vars, never committed.
+    Google sign-in is free; no cost note needed. The secret is a secret: never logged, never sent to the browser.
+  - **Database:** a new migration at the end of `MIGRATIONS` (`web/src/lib/server/accounts/schema.ts`; never edit a
+    shipped one), and add the table to `TABLES` there (`resetDatabaseForTests` and `scripts/sqlite-to-postgres.mts` use it):
+    `CREATE TABLE user_identities (provider TEXT NOT NULL CHECK (provider IN ('google')), subject TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, email TEXT NOT NULL DEFAULT '', created_at BIGINT
+    NOT NULL, last_used_at BIGINT, PRIMARY KEY (provider, subject)); CREATE INDEX user_identities_user ON
+    user_identities(user_id);` plus `UNIQUE (provider, user_id)` (one Google account per NeuralGTR account).
+    The flow's one-time state can go in `auth_challenges`, but its `purpose` CHECK only allows `'register'`/`'login'`,
+    so the migration must widen it (drop and re-add the constraint with `'google'`), or use a small table of its own
+    (`oauth_states`: id = sha256 of the cookie token, purpose `signin` | `link`, user_id for link, nonce, PKCE verifier,
+    `next`, terms flag, created/expires), swept by `sweepExpired` (`user-admin.ts`) like the other short-lived rows.
+  - **New code:** `web/src/lib/server/accounts/google.ts` (server-only): `googleConfig()`, `startGoogle(purpose, …)` →
+    authorize URL + state cookie token, `finishGoogle(stateToken, code, client)` → claims, `linkGoogle`, `unlinkGoogle`,
+    `signInWithGoogle`. Export through `store.ts`. The token request is to a fixed Google host, not a user-chosen URL,
+    so it doesn't go through the SSRF guard; give it a timeout.
+  - **Routes** (all through `handler`/`userHandler` in `http.ts`; rate-limit per `networkOf(client.ip)` like
+    `/api/auth/passkey`):
+    - `GET /api/auth/google?next=/path&intent=signin|signup` → 302 to Google, sets a 10-minute httpOnly state cookie
+      (`cookie(request, "ngtr_google", token, 600)`, `__Host-` on HTTPS). `next` through `safeNext` (`lib/accounts/client.ts`).
+    - `GET /api/auth/google/callback?code&state` → takes the state (DELETE … RETURNING, once only), compares it with the
+      cookie, trades the code, then: a known `sub` → sign in; else, for sign-up, create the account; for linking, link.
+      Ends with a 302 to `next` (or `/login?google_error=…`) and `signInHeaders(request, token, [clear state cookie])`.
+      Because Google sends the browser back with a top-level GET from accounts.google.com, the session cookie stays
+      `SameSite=Lax` (sent on top-level navigation) and `checkOrigin` skips GET; the state + cookie pair is the CSRF check.
+    - `POST /api/account/google` `{action: "link"}` → returns the authorize URL for a link (re-auth first, below);
+      `DELETE /api/account/google` → unlink.
+  - **Sign-in rules:**
+    - A known `sub` signs in that account: `assertCanSignIn` (suspended, admin-only console), then `startSession(user,
+      client, "google")`. If the account has two-step on, give an `mfa` challenge like a password sign-in
+      (`createSession(…, "mfa")` → `/login` MFA step), since Google is one factor to us. Don't add `"google"` to
+      `STRONG_METHODS`: the admin console still needs a passkey or the code (`adminHandler`), and `ADMIN_AUTH` in
+      `lib/surface.ts` stays without the Google routes (no Google sign-in on the admin host).
+    - An unknown `sub` whose verified email matches an existing account: **don't** link it on its own (account
+      takeover risk: an attacker's Google account with someone's address, or a pre-made account). Send them to `/login`
+      with "An account with this email exists. Sign in, then connect Google in Account → Security."
+    - An unknown `sub` with no account: sign-up, only if sign-up is open (`createUser` checks `getSettings().signup`;
+      invite mode needs the invite code carried through the state). The Terms must be agreed: the `/login` sign-up step
+      keeps the existing checkbox and sends `acceptTerms` into the state, and `termsVersion: LEGAL_VERSION` is saved as
+      today. A sign-in click from the plain sign-in step that would create an account goes to a short "Create an
+      account with Google?" step with the Terms checkbox instead of creating it silently. Name from the token's `name`.
+    - `createUser` today always makes a password (unusable `!unset$…` hash when none is given); keep that for Google
+      accounts. Record `account.signup` with `detail.method: "google"`.
+  - **Accounts with no password:** a Google-made account has an unusable password hash, and every re-auth today is
+    `requirePassword` (email change, 2FA setup/disable, recovery codes, passkey add/remove, account deletion; in
+    `users.ts`, `auth.ts`, and the passkey routes). Add a `has_password`-style check (hash starts with `!unset$`) and
+    let those accept a fresh Google re-auth instead (a link-style round trip with `prompt=login` that sets a short
+    "recently re-authenticated" mark on the session, e.g. 5 minutes), or offer **Set a password** first. Without this
+    those users can't delete their account, which the Privacy Policy promises.
+  - **Connect / disconnect (Account → Security, `components/account/account-page.tsx`):** a **Google** row next to
+    Passkeys and Password: "Not connected" + **Connect Google** (password first, like adding a passkey, so a borrowed
+    session can't add its own way in), or the linked Google email + **Disconnect**. Disconnect needs re-auth and is
+    refused when it is the only way in (no usable password and no passkey: "Set a password first"). Both call
+    `secureSessions` (other devices signed out, this one rotated), as a passkey change does. Audit `account.google_link` /
+    `account.google_unlink`; add them and `methods.google` to the labels in Activity and Devices
+    (`account-page.tsx`, the `account.accountPage` catalog), and to `securityActivity` (it already shows every
+    `account.%`). `toPublic`/`PublicUser` gets `google: boolean` (or the linked email in `AccountDetails`), and
+    `exportAccount` (`admin.ts`) lists the identity (provider, email, dates, not the `sub`, or the `sub` too: it is
+    the user's own data).
+  - **Sign-in page (`components/account/auth-page.tsx`):** a **Continue with Google** button on the sign-in and sign-up
+    steps, under the passkey one, a full-page link to `/api/auth/google?next=…&intent=…` (not a popup). Google's
+    branding rules for the button (its logo and wording) apply. Hide it when `SessionInfo` says Google is off (add
+    `google: boolean` to `SessionInfo`, `/api/auth/session`) and on the admin console. Show `?google_error=` messages.
+    All new words go in `web/src/messages/en/account.json`. Check at 375 px.
+  - **Desktop app and extension:** they sign in by opening the service in the browser (device links,
+    docs/product/desktop.md#signing-in), so Google works there through `/login` with no app change. The account page
+    inside the desktop app goes through `accountRoute` (`desktop/src/account-rules.ts`): `/api/account/google` would be
+    forwarded as `account`, but connecting needs Google's page in a browser, so open it on the service's site like
+    adding a passkey (`site` from `useDesktopAccount`). Test it in a desktop build (desktop/AGENTS.md: build with
+    `NEURALGTR_ACCOUNT_SERVER`).
+  - **Terms and Privacy Policy (same change, bump `LEGAL_VERSION` in `web/src/lib/legal.ts`):** Privacy s3 "With an
+    account": with Google we keep your Google account id and its email and name, and no Google password or tokens;
+    s7 "Who processes data for us": Google, when you sign in with it (under Google's own privacy policy); Terms s2
+    "Your account": you can sign in with Google, and keeping that account safe is on you too. Check the promises in
+    docs/product/direction.md still hold (they do: no new data use).
+  - **Tests** (vitest, real PGlite like `accounts.test.ts`/`passkeys.test.ts`; stub `fetch` for Google's token endpoint
+    with a real-shaped reply): state used once and bound to its cookie; wrong `iss`/`aud`/`nonce`/expired token refused;
+    `email_verified: false` refused; known `sub` signs in; existing email is not auto-linked; sign-up closed/invite
+    honoured; Terms required; suspended account refused; two-step still asked; Google sign-in never opens the admin
+    console; link needs the password and fails when the `sub` is on another account; unlink refused when it's the only
+    way in; both rotate sessions; the migration applies on top of the last one. Run `npm run lint`, `npm test`,
+    `npm run build`.
+  - **Docs:** docs/product/accounts.md (a **Google sign-in** section, the routes in **API routes**, **Security
+    design**), docs/operations/hosting.md (env vars, the redirect URI), docs/project/decisions.md (why: OIDC by hand
+    over a library, no auto-linking by email, Google not a strong method), docs/operations/security.md, and the
+    platform terms note AGENTS.md asks for (Google API Services User Data Policy, branding guidelines).
 - [ ] **Load test the hosted models** with the allowance on and record the numbers in hosting.md (owner: needs the GPU key)
 - [x] **Reasoning effort per model:** Settings → Models offers only the levels a model takes (Qwen3.8, gpt-oss and
       external models), and the server drops any other (2026-11-26)
