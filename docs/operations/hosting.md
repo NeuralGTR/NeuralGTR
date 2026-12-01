@@ -1,27 +1,26 @@
 # Hosting NeuralGTR for free
 
-How to run the whole app (web UI, web search, the model) on free cloud tiers, without the Mac.
-Everything runs on Modal:
+How to run the whole app (website, app, docs, web search, the models) on cloud services, without the Mac. The live
+setup since 2026-12-01 is a split ([decisions.md](../project/decisions.md#2026-11-30-hosting-split-heroku-a-google-e2-micro-and-modal)):
 
 | Piece | Where |
 | --- | --- |
-| Web app and SearXNG | one small Modal CPU container ([`deploy/modal/neuralgtr_web.py`](../../deploy/modal/neuralgtr_web.py)) |
-| Model | a Modal L4 GPU (A10G when no L4 is free) that scales to zero ([`deploy/modal/gtr_gpu.py`](../../deploy/modal/gtr_gpu.py)) |
-| Accounts database | a hosted Postgres with a free tier (e.g. Neon or Supabase) |
-| Address | `https://<workspace>--neuralgtr.modal.run` |
-| Cost | Modal's Starter credits (about $30 a month when this was written) |
+| Website, app and docs | one Heroku **Basic** dyno running [`web/Dockerfile`](../../web/Dockerfile), deployed after CI passes on `main` ([Heroku](#heroku)) |
+| Accounts database | **Heroku Postgres** Essential-0 on the same app |
+| Web search | SearXNG on a free-tier Google Cloud **e2-micro** ([The SearXNG VM](#the-searxng-vm)) |
+| Models | Modal GPUs that scale to zero ([`deploy/modal/gtr_gpu.py`](../../deploy/modal/gtr_gpu.py), [Modal GPU](#modal-gpu)) |
+| Address | `https://neuralgtr.com` (and `docs.neuralgtr.com`) through Cloudflare's free plan ([Cloudflare](#cloudflare)) |
+| Cost | about $7 a month (dyno) + $5 (Postgres), Modal's monthly credits for the GPUs, $0 for the VM inside Google's free tier |
 
-[`web/Dockerfile`](../../web/Dockerfile) builds a plain image of the web app for any other Docker
-host. [services.md](services.md) explains the pieces; [security.md](security.md) the protections.
-An Oracle Cloud VM setup was removed on 2026-11-25 because only Modal is used
-([decisions.md](../project/decisions.md#2026-11-25-oracle-setup-removed)).
-A split is planned (2026-11-30): the web app on Heroku, SearXNG on a free Google e2-micro, the model on Modal
-([decisions.md](../project/decisions.md#2026-11-30-hosting-split-heroku-a-google-e2-micro-and-modal)); only its
-[billing shut-off](#google-cloud-billing-shut-off) is built so far.
+Everything can also run on Modal alone ([Modal only](#modal-only)): the web app and SearXNG in one CPU container.
+[services.md](services.md) explains the pieces; [security.md](security.md) the protections.
+An Oracle Cloud VM setup was removed on 2026-11-25 ([decisions.md](../project/decisions.md#2026-11-25-oracle-setup-removed)).
 
 ## Contents
 
 - [Content rules for this channel](#content-rules-for-this-channel)
+- [Heroku](#heroku)
+- [The SearXNG VM](#the-searxng-vm)
 - [Modal only](#modal-only)
 - [Modal GPU](#modal-gpu)
 - [Web app settings for hosting](#web-app-settings-for-hosting)
@@ -43,7 +42,96 @@ non-graphic replies on sexual topics, while sex education, health, relationships
 stay allowed (`web/src/lib/content-policy.ts`). This is a setting of this distribution channel
 only, as AGENTS.md requires: local use leaves it unset and adds no instruction, the model and its
 data are unchanged, and the CSAM block is always on everywhere. The owner chose this on
-2026-11-10 (docs/project/decisions.md).
+2026-11-10 (docs/project/decisions.md). The Heroku app sets it the same way: its replies come from the same Modal GPUs.
+
+## Heroku
+
+The web app runs as one container on a Heroku **Basic** dyno (always on, so the in-process ticker runs
+[scheduled chats](#scheduled-chats)), app `neuralgtr` in the US region, with Heroku Postgres Essential-0. Heroku builds
+the image itself from [`heroku.yml`](../../heroku.yml) (`web/Dockerfile`, build context `web/`) and sets `PORT`.
+
+```
+browser ── https ──> Cloudflare ── https (Origin CA cert) ──> Heroku router ──> web dyno (Next.js)
+                                                                                 ├─> Heroku Postgres (accounts)
+                                                                                 ├─> search.neuralgtr.com/<secret>/ (SearXNG VM)
+                                                                                 └─> Modal GPUs (models)
+```
+
+### Setup
+
+Once, with the Heroku CLI logged in (`heroku login`):
+
+```bash
+heroku apps:create neuralgtr --stack container --region us
+heroku addons:create heroku-postgresql:essential-0 -a neuralgtr   # sets DATABASE_URL, which the app reads
+heroku config:set -a neuralgtr \
+  NEURALGTR_API_URLS='https://<gpu-url>#<model-id>@<context>,...' NEURALGTR_API_KEY=<same as the Modal secret> \
+  NEURALGTR_DATA_KEY=$(openssl rand -hex 32) NEURALGTR_ADMIN_EMAILS=<you> \
+  NEURALGTR_SURFACE=all NEURALGTR_ADMIN_MFA=required NEURALGTR_ACCOUNTS=optional \
+  NEURALGTR_CONTENT_POLICY=no-explicit NEURALGTR_SCHEDULED_CHATS=on NEURALGTR_PHONE_RELAY=on \
+  NEURALGTR_SITE_URL=https://neuralgtr.com NEURALGTR_PROXY_HOPS=1 NEURALGTR_BEHIND_CLOUDFLARE=1 \
+  NEURALGTR_SEARXNG_URL=https://search.neuralgtr.com/<secret path> PGSSLMODE=no-verify
+```
+
+- **`NEURALGTR_DATA_KEY`** encrypts shared chats, synced data and account keys: losing or changing it loses them all.
+  Keep a copy in a password manager (`heroku config:get NEURALGTR_DATA_KEY -a neuralgtr`).
+- **`PGSSLMODE=no-verify`**: Heroku Postgres requires TLS but signs with its own certificate authority, so node-postgres
+  encrypts without checking the certificate, as Heroku's own guide says. The app reads `DATABASE_URL` (which Heroku
+  changes when it rotates credentials), so don't copy it into `NEURALGTR_DATABASE_URL`.
+- **`NEURALGTR_SURFACE=all`**: one dyno serves the website, the app, the docs (by host, `docs.neuralgtr.com`) and the
+  console at `/admin`, guarded by sign-in with two-step sign-in required ([security.md](security.md#single-host)). A
+  second app with `NEURALGTR_SURFACE=admin` on `admin.neuralgtr.com` would split the console off
+  ([services.md](services.md#product-and-admin-console-are-separate)).
+- Long replies stay open through Heroku's 30-second and 55-second limits ([Cloudflare](#cloudflare)).
+
+### Deploying on every push
+
+[`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml) deploys after the **CI** workflow passes on a push
+to `main`: it pushes exactly the commit CI checked to Heroku's git (`git.heroku.com/neuralgtr.git`), Heroku builds
+the image and releases it (the push fails if either fails), then the job waits for `/api/version` to answer. A commit
+that fails CI is never deployed, and a newer push cancels an older CI run, so only the newest good commit ships. It can
+also be run by hand (**Actions → Deploy → Run workflow**).
+
+It needs one repository secret, **`HEROKU_API_KEY`**: a long-lived token made for it alone,
+`heroku authorizations:create -d "GitHub Actions deploy (neuralgtr)" -S | gh secret set HEROKU_API_KEY`. The app name
+can be changed with the repository variable `HEROKU_APP`. Revoke the token with `heroku authorizations:revoke <id>`.
+
+Only the web app deploys this way. The Modal GPUs ([Modal GPU](#modal-gpu)) and the SearXNG VM change rarely and are
+deployed by hand; the VM updates SearXNG and Caddy to their latest images on every restart.
+
+Without the workflow, deploy by hand from the repository root: `git push https://git.heroku.com/neuralgtr.git main`
+(the Heroku CLI fills in the credentials).
+
+## The SearXNG VM
+
+SearXNG runs on a free-tier Google Cloud **e2-micro** (`searxng`, project `neuralgtr-search`, zone `us-east1-b`,
+Debian 13, 30 GB standard disk) behind Cloudflare at `search.neuralgtr.com`. The project has the
+[billing shut-off](#google-cloud-billing-shut-off), so it can't cost money unnoticed.
+
+- **Caddy** answers on 443 with the Cloudflare Origin certificate and passes only `/<secret path>/...` to SearXNG;
+  everything else is 404. The secret path is in the web app's `NEURALGTR_SEARXNG_URL` and nowhere else (users see
+  "the search engine isn't answering", never the address).
+- **Firewall:** 443 only from Cloudflare's IPv4 ranges, SSH only through Google's IAP range (`35.235.240.0/20`); the
+  default network's SSH and RDP from anywhere are removed. So the VM can't be reached around Cloudflare.
+- [`deploy/searxng/gcp-vm/startup.sh`](../../deploy/searxng/gcp-vm/startup.sh) runs on every boot: Docker, a 1 GB swap
+  file, the latest SearXNG and Caddy images. Its settings come from the instance metadata: `searxng-settings`
+  ([`deploy/searxng/settings.yml`](../../deploy/searxng/settings.yml)), `search-path`, `tls-cert` and `tls-key`. Its
+  own SearXNG secret is made on the VM.
+
+**Create or update it** in Cloud Shell, from `deploy/searxng/gcp-vm/` with `origin.pem`, `origin-key.pem` and
+`search-path` beside the script (never in the repository):
+
+```bash
+./create.sh neuralgtr-search        # prints the external address for the DNS record
+```
+
+Then in Cloudflare: `A search → <address>`, proxied, and a **Bypass cache** rule for the host. Running it again
+updates the firewall and metadata and restarts the VM. To look inside:
+`gcloud compute ssh searxng --zone us-east1-b --tunnel-through-iap`, then `sudo docker logs searxng`.
+
+**Free tier limits:** one e2-micro in us-east1, us-west1 or us-central1, 30 GB of standard disk and its external
+address are free; outbound traffic past 1 GB a month (to North America) is billed, about $0.12 per GB. A search
+answer is a few tens of KB, so that is tens of thousands of searches a month; past it, the shut-off would stop the VM.
 
 ## Modal only
 
@@ -433,7 +521,7 @@ the budget stay inside the free tiers.
 
 ## Cloudflare
 
-The planned hosting split serves `neuralgtr.com` through Cloudflare's free plan, proxied (the orange cloud), the way
+The hosting split serves `neuralgtr.com` through Cloudflare's free plan, proxied (the orange cloud), the way
 most sites on a platform like Heroku do: Cloudflare answers visitors from its edge (TLS, HTTP/3, compression, cached
 website pages, DDoS protection) and passes everything else on to Heroku. This section is the setup, in the order to
 do it. The app's side is done: the visitor's address ([Visitor addresses](#visitor-addresses)) and the caching
@@ -445,12 +533,15 @@ Heroku advises against its automatic certificates (ACM) behind Cloudflare: Let's
 domain to point straight at Heroku. So the origin gets a **Cloudflare Origin CA certificate** instead, which only
 Cloudflare trusts, lasts up to 15 years and never needs renewing.
 
-1. On Heroku: `heroku domains:add neuralgtr.com` (and `www.neuralgtr.com`), and note the DNS target
+1. On Heroku: `heroku domains:add neuralgtr.com` (and `www.neuralgtr.com`, `docs.neuralgtr.com`), and note the DNS target
    `heroku domains` shows (`<name>.herokudns.com`). `heroku certs:auto:disable` if ACM was on.
-2. In Cloudflare, **SSL/TLS → Origin Server → Create certificate** for `neuralgtr.com` and `*.neuralgtr.com`, then
-   upload it to the app: `heroku certs:add origin.pem origin-key.pem`. Keep the private key out of the repository.
+2. Make the key and request on your own computer, so the private key never leaves it:
+   `openssl req -new -newkey rsa:2048 -nodes -keyout origin-key.pem -out origin.csr -subj "/CN=neuralgtr.com" -addext "subjectAltName=DNS:neuralgtr.com,DNS:*.neuralgtr.com"`.
+   In Cloudflare, **SSL/TLS → Origin Server → Create certificate → Use my private key and CSR**, paste `origin.csr`
+   and save the certificate as `origin.pem`. Upload both to the app: `heroku certs:add origin.pem origin-key.pem`
+   (the same certificate serves [the SearXNG VM](#the-searxng-vm)). Keep the private key out of the repository.
 3. **DNS → Records:** `CNAME neuralgtr.com → <name>.herokudns.com`, proxied (Cloudflare flattens a CNAME at the apex),
-   and `CNAME www → <name>.herokudns.com`, proxied.
+   and `CNAME www` and `CNAME docs` to their own targets, proxied.
 4. **SSL/TLS → Overview: Full (strict).** Cloudflare then checks the origin's certificate on every request. Never use
    Flexible: it reaches the origin over plain HTTP.
 
@@ -482,7 +573,7 @@ The app tells Cloudflare what it may keep (`headers()` in `web/next.config.ts`):
 | Paths | `Cache-Control` | |
 | --- | --- | --- |
 | `/_next/static/*` | `public, max-age=31536000, immutable` (Next's own) | file names carry a hash |
-| The website: `/`, `/how-it-works`, `/products`, `/products/*`, `/features`, `/compare`, `/privacy`, `/teams`, `/faq`, `/changelog/*` (feeds too), `/robots.txt`, `/sitemap.xml` | `public, max-age=0, s-maxage=600, stale-while-revalidate=86400` | the edge keeps a page 10 minutes and refreshes it in the background; browsers always ask, so a deploy shows within minutes |
+| The website: `/`, `/how-it-works`, `/products`, `/products/*`, `/features`, `/compare`, `/privacy`, `/teams`, `/faq`, `/local-models`, `/download`, `/contact`, `/changelog/*` (feeds too), `/robots.txt`, `/sitemap.xml` | `public, max-age=0, s-maxage=600, stale-while-revalidate=86400` | the edge keeps a page 10 minutes and refreshes it in the background; browsers always ask, so a deploy shows within minutes |
 | Images and icons outside `/_next/static` (`/brand/*`, `/site/*`, `/icons/*`, the icon and Open Graph images, the manifest) | `public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800` | not hashed, so not kept forever |
 | `/app`, `/account`, `/admin`, `/login`, `/link`, `/pair`, `/share/*` | `private, no-store` | one browser's or account's pages are never stored |
 | `/api/*` | whatever each route sets | a header in the config would replace theirs (streams need `no-cache, no-transform`) |
@@ -490,7 +581,7 @@ The app tells Cloudflare what it may keep (`headers()` in `web/next.config.ts`):
 Cloudflare caches only files with static extensions by default, never HTML, so the website's pages need a rule:
 
 - **Caching → Cache Rules → "Website pages":** when hostname is `neuralgtr.com` and the path is one of the website's
-  paths above (`http.request.uri.path in {"/" "/how-it-works" "/products" "/features" "/compare" "/privacy" "/teams" "/faq" "/robots.txt" "/sitemap.xml"} or starts_with(http.request.uri.path, "/products/") or starts_with(http.request.uri.path, "/changelog")`):
+  paths above (`http.request.uri.path in {"/" "/how-it-works" "/products" "/features" "/compare" "/privacy" "/teams" "/faq" "/local-models" "/download" "/contact" "/robots.txt" "/sitemap.xml"} or starts_with(http.request.uri.path, "/products/") or starts_with(http.request.uri.path, "/changelog")`):
   **Eligible for cache**, Edge TTL **Use cache-control header if present**, Browser TTL **Respect origin**. Keep the
   query string in the cache key (the default): Next's `_rsc` parameter keeps page HTML and navigation data apart.
 - **"Never cache the app":** when the path starts with `/app`, `/api`, `/admin`, `/account`, `/login`, `/link`,
@@ -563,13 +654,10 @@ domain.
 domain registered with Cloudflare gets it by itself). It stops forged DNS answers for the domain. Turn it off at the
 registrar first before ever moving DNS away from Cloudflare, or the domain stops resolving.
 
-### The SearXNG VM later
+### The search host
 
-`search.neuralgtr.com`: an A record to the e2-micro's external address, proxied, with an Origin CA certificate on the
-VM's web server and Full (strict). The VM's firewall (VPC network → Firewall) then allows ports 80 and 443 only from
-Cloudflare's address ranges (the same list as above), plus SSH through Google's IAP range (`35.235.240.0/20`), so the
-VM can't be reached around Cloudflare. The secret path ([decisions](../project/decisions.md#2026-11-30-hosting-split-heroku-a-google-e2-micro-and-modal))
-stays: Cloudflare hides the VM, not the search. Add a Bypass cache rule for the host.
+`search.neuralgtr.com` is an A record to the VM, proxied, with the same Origin certificate and a Bypass cache rule
+([The SearXNG VM](#the-searxng-vm)).
 
 ## Not done yet
 

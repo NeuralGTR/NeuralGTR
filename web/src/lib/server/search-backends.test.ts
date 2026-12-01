@@ -155,4 +155,16 @@ describe("search backends", () => {
     expect(down.output).toContain(says);
     expect(down.output).toContain("Settings → Tools → Search with");
   });
+
+  it("never shows a configured SearXNG address (its secret path) when it is down", async () => {
+    vi.stubEnv("NEURALGTR_SURFACE", "all");
+    vi.stubEnv("NEURALGTR_SEARXNG_URL", "https://search.example.com/s3cret-path");
+    vi.stubGlobal("fetch", async () => {
+      throw new TypeError("fetch failed");
+    });
+    const down = (await (await toolCall(null, "rust")).json()) as { output: string; failed: boolean };
+    expect(down.failed).toBe(true);
+    expect(down.output).toContain("isn't answering. Try again");
+    expect(down.output).not.toContain("s3cret-path");
+  });
 });

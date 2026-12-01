@@ -72,7 +72,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: security },
       ...cached(
-        ["/", "/how-it-works", "/products", "/products/:id", "/features", "/compare", "/privacy", "/teams", "/faq", "/changelog/:path*", "/docs", "/docs/:path*", "/robots.txt", "/sitemap.xml"],
+        ["/", "/how-it-works", "/products", "/products/:id", "/features", "/compare", "/privacy", "/teams", "/faq", "/local-models", "/download", "/contact", "/changelog/:path*", "/docs", "/docs/:path*", "/robots.txt", "/sitemap.xml"],
         page,
       ),
       ...cached(

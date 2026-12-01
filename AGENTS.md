@@ -370,11 +370,14 @@ evals/real-search/    queries.txt: hand-written queries for the frozen real-sear
 deploy/               free hosting on Modal (docs/operations/hosting.md, docs/operations/services.md): modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run each
                       hosted open model as its own app, `::fetch` downloads a GGUF into the volume),
                       modal/neuralgtr_web.py (Modal-only hosting: web app + SearXNG in one CPU container, accounts in a hosted Postgres via NEURALGTR_DATABASE_URL);
-                      web/Dockerfile builds the web image
-  searxng/            self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
+                      web/Dockerfile builds the web image (also on Heroku, from heroku.yml at the root; docs/operations/hosting.md#heroku)
+  searxng/            self-hosted SearXNG for web search (docker-compose.yml, settings.yml); gcp-vm/ the hosted one on a Google
+                      e2-micro: create.sh (firewall, metadata, the VM; run in Cloud Shell) + startup.sh (Docker, SearXNG, Caddy on
+                      443 behind a secret path; docs/operations/hosting.md#the-searxng-vm)
   gcp/billing-shutoff/ Google Cloud billing shut-off: main.py unlinks billing once the budget reports real cost, setup.sh
                       deploys it in Cloud Shell (docs/operations/hosting.md#google-cloud-billing-shut-off)
-.github/workflows/    CI: Python lint/format/tests, web lint/test/build, desktop lint/test; desktop-builds.yml (by hand: every platform's packages)
+.github/workflows/    CI: Python lint/format/tests, web lint/test/build, desktop lint/test; deploy.yml (the web app to Heroku after CI passes on main);
+                      desktop-builds.yml (by hand: every platform's packages)
 .github/ISSUE_TEMPLATE/, pull_request_template.md   issue forms and the PR checklist
 CONTRIBUTING.md, CLA.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
@@ -694,6 +697,8 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
     `desktop/native/input` (key parsing, keycode tables, and the check that input only reaches the approved app).
   - **Terminal service** (Linux, macOS, Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in
     `desktop/native/terminal`, including a real shell in the service; the desktop job builds it before its tests.
+- `.github/workflows/deploy.yml` deploys the web app to Heroku once CI passes on a push to `main` (secret
+  `HEROKU_API_KEY`; docs/operations/hosting.md#deploying-on-every-push), then checks the new release answers.
 - `.github/workflows/cla.yml` asks outside contributors to sign CLA.md on their pull request.
 - `.github/workflows/desktop-builds.yml` builds every package (and installs the AUR one on Arch); it runs by hand and on
   pull requests that change the packaging.

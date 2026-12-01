@@ -2595,7 +2595,7 @@ gone. Where the input helper is installed, the screen tools are offered from the
 
 ## 2026-11-30: Hosting split: Heroku, a Google e2-micro and Modal
 
-The planned hosting (not built yet; the Modal-only hosting in [hosting.md](../operations/hosting.md) runs until it is):
+The hosting split, live since 2026-12-01 ([hosting.md](../operations/hosting.md)); the Modal-only hosting stays documented for self-hosters:
 
 - **Web app on Heroku**, one **Basic** server (always on, 512 MB). It gets the custom domain `neuralgtr.com` with
   HTTPS (through Cloudflare, [below](#2026-11-30-cloudflare-in-front-of-the-web-app)), which Modal's free plan can't give, and Heroku doesn't bill normal bandwidth.
@@ -2611,6 +2611,19 @@ The planned hosting (not built yet; the Modal-only hosting in [hosting.md](../op
   function that disables billing on the project
   ([billing shut-off](../operations/hosting.md#google-cloud-billing-shut-off)), plus a low spending limit on the card.
   Budget data lags by hours, so it stops spending after the first cents are billed, not before.
+
+- **How it was built (2026-12-01):**
+  - **Deploys follow CI.** A `Deploy` workflow runs after `CI` passes on a push to `main` and pushes that commit to
+    Heroku's git, which builds `web/Dockerfile` (`heroku.yml`). A red CI never ships, and the Modal apps and the
+    search VM stay manual: they change rarely and a redeploy restarts them.
+  - **The Origin certificate comes from our own key and request,** so its private key never passes through Cloudflare.
+    One certificate (the domain and `*.` the domain) serves Heroku and the search VM.
+  - **`NEURALGTR_SURFACE=all`** on Heroku: one app serves the website, the app, the docs host and the console, as the
+    proxy already splits them by host and path. The admin console still needs `NEURALGTR_ADMIN_MFA=required`.
+  - **`PGSSLMODE=no-verify`:** Heroku Postgres requires TLS but its certificates aren't signed by a public authority;
+    the connection is still encrypted.
+  - **The search VM's error never shows its address.** A configured `NEURALGTR_SEARXNG_URL` holds the secret path, so
+    "search is down" no longer names it.
 
 ## 2026-11-30: Cloudflare in front of the web app
 

@@ -1,0 +1,52 @@
+# Deploys the web app to Heroku after CI passes on main (docs/operations/hosting.md#deploying-on-every-push).
+# A commit that fails CI is never deployed; a newer push cancels an older CI run, so only the newest commit ships.
+# Heroku builds web/Dockerfile itself (heroku.yml); the model servers on Modal and SearXNG are deployed by hand.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-heroku
+  cancel-in-progress: false
+
+jobs:
+  web:
+    name: Web app to Heroku
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HEROKU_APP: ${{ vars.HEROKU_APP || 'neuralgtr' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Exactly the commit CI passed, with full history (Heroku refuses a shallow push).
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Push to Heroku (it builds and releases the image)
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+        run: |
+          test -n "$HEROKU_API_KEY" || { echo "::error::Set the HEROKU_API_KEY secret (docs/operations/hosting.md#deploying-on-every-push)"; exit 1; }
+          git push --force "https://heroku:${HEROKU_API_KEY}@git.heroku.com/${HEROKU_APP}.git" HEAD:refs/heads/main
+      - name: Check the new release started
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+        run: |
+          # The push above already fails if the build or the release fails; this catches a release that crashes on start.
+          url=$(curl -sf -H "Authorization: Bearer $HEROKU_API_KEY" -H "Accept: application/vnd.heroku+json; version=3" \
+            "https://api.heroku.com/apps/${HEROKU_APP}" | jq -r .web_url)
+          for i in $(seq 1 30); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' "${url}api/version" || true)" = 200 ] && { echo "Live at $url"; exit 0; }
+            sleep 10
+          done
+          echo "::error::${url}api/version did not answer 200 within 5 minutes (heroku logs -a ${HEROKU_APP})"; exit 1

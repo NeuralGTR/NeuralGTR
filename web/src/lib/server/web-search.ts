@@ -94,9 +94,12 @@ function unreachable(e: unknown): Error {
       return new Error(
         `Web search isn't set up on this computer. Choose how to search in ${elsewhere}: your own SearXNG address, or a search API with your own key.`,
       );
-    case "app":
-      return new Error(`The search engine isn't answering. Try again in a moment, or choose another one in ${elsewhere}.`);
     default:
+      // Only the local default gets the address and how to start it. A configured one is a hosted server's, and its
+      // address carries a secret path (docs/operations/hosting.md#the-searxng-vm), so it never reaches a user.
+      if (surface() === "app" || process.env.NEURALGTR_SEARXNG_URL?.trim()) {
+        return new Error(`The search engine isn't answering. Try again in a moment, or choose another one in ${elsewhere}.`);
+      }
       return new Error(`Search engine unreachable at ${SEARXNG_URL}. Start it with \`docker compose -f deploy/searxng/docker-compose.yml up -d\`, or choose another one in ${elsewhere}.`);
   }
 }
