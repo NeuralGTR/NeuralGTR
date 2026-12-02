@@ -8,8 +8,8 @@ import { cleanName, normalizeEmail, passwordProblem } from "@/lib/accounts/valid
 import { hashPassword, newId, newToken, sha256, verifyPassword } from "./crypto";
 import { BREACHED, breachCount } from "./breach";
 import { count, get, run, transaction } from "./db";
-import { AccountError, audit, type Client, getSettings, RESET_HOURS, staffRoleOf, USER_SELECT, type UserRow } from "./core";
-import { revokeSessions, secureSessions } from "./auth";
+import { AccountError, audit, type Client, getSettings, hasPassword, RESET_HOURS, staffRoleOf, USER_SELECT, type UserRow } from "./core";
+import { recentlyReauthenticated, revokeSessions, secureSessions } from "./auth";
 import { type InviteRow } from "./invites";
 
 export const getUser = (id: string) => get<UserRow>(`${USER_SELECT} WHERE u.id = ?`, id);
@@ -40,6 +40,8 @@ export interface CreateUserInput {
   invite?: unknown;
   /** The Terms of Service and Privacy Policy version the person agreed to (self sign-up only). */
   termsVersion?: string;
+  /** How the account was made, for the audit log: "google" (docs/product/accounts.md#google-sign-in). */
+  method?: string;
 }
 
 /**
@@ -93,7 +95,7 @@ export async function createUser(input: CreateUserInput, client: Client, actor?:
         actor: actor ?? id,
         target: id,
         ip: client.ip,
-        detail: { role, ...(staffRole ? { staffRole } : {}), ...(invite ? { invite } : {}), ...(input.termsVersion ? { terms: input.termsVersion } : {}) },
+        detail: { role, ...(staffRole ? { staffRole } : {}), ...(invite ? { invite } : {}), ...(input.termsVersion ? { terms: input.termsVersion } : {}), ...(input.method ? { method: input.method } : {}) },
       });
       return (await getUser(id))!;
     });
@@ -136,7 +138,7 @@ export async function changeEmail(
   keepSession?: string,
 ): Promise<{ user: UserRow; token?: string }> {
   const user = (await getUser(userId))!;
-  await requirePassword(user, password);
+  await requireReauth(user, password, keepSession);
   const next = normalizeEmail(email);
   if (!next) throw new AccountError("Enter a valid email address.");
   if (next === user.email) return { user };
@@ -157,6 +159,17 @@ export async function requirePassword(user: UserRow, password: unknown) {
 }
 
 /**
+ * Re-authentication that works for every account: the password when there is one, else a fresh Google sign-in
+ * (docs/product/accounts.md#accounts-with-no-password), which marks this session for `REAUTH_MINUTES`.
+ */
+export async function requireReauth(user: UserRow, password: unknown, sessionId?: string) {
+  if (hasPassword(user)) return requirePassword(user, password);
+  if (!(await recentlyReauthenticated(sessionId))) {
+    throw new AccountError("Confirm it's you with Google first, then try again.", 403);
+  }
+}
+
+/**
  * Sets a new password, signs out every other device and rotates this device's session token (the
  * usual response to a password change). Returns the new token for this device's cookie.
  */
@@ -168,7 +181,7 @@ export async function changePassword(
   keepSession?: string,
 ): Promise<string | undefined> {
   const user = (await getUser(userId))!;
-  await requirePassword(user, current);
+  await requireReauth(user, current, keepSession);
   await checkNewPassword(next, user.email);
   await setPassword(user, next);
   const token = await secureSessions(userId, keepSession);
@@ -193,9 +206,9 @@ async function setPassword(user: UserRow, password: unknown) {
 }
 
 /** Deletes an account and everything tied to it (sessions, usage, resets cascade). The audit log keeps its id. */
-export async function deleteOwnAccount(userId: string, password: unknown, client: Client) {
+export async function deleteOwnAccount(userId: string, password: unknown, client: Client, sessionId?: string) {
   const user = (await getUser(userId))!;
-  await requirePassword(user, password);
+  await requireReauth(user, password, sessionId);
   if (isActiveFullAdmin(user) && (await activeAdmins()) <= 1) {
     throw new AccountError("You are the only admin. Make someone else an admin first.", 409);
   }

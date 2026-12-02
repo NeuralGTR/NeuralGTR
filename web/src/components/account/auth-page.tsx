@@ -11,7 +11,7 @@ import { cancelPasskeyAutofill, passkeyError, passkeysSupported, signInWithPassk
 import type { SessionInfo } from "@/lib/accounts/types";
 import { PASSWORD_MIN } from "@/lib/accounts/validate";
 
-import { Button, Field, KeyGlyph, Notice } from "./ui";
+import { Button, Field, GoogleGlyph, KeyGlyph, Notice } from "./ui";
 
 type Step = "signin" | "signup" | "mfa" | "reset";
 
@@ -25,8 +25,29 @@ export function AuthPage() {
   const next = safeNext(params.get("next"));
   const resetToken = params.get("reset");
   const [info, setInfo] = useState<SessionInfo | null>(null);
-  const [step, setStep] = useState<Step>(resetToken ? "reset" : params.get("mode") === "signup" ? "signup" : "signin");
-  const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState<Step>(
+    resetToken ? "reset" : params.get("mfa") ? "mfa" : params.get("mode") === "signup" ? "signup" : "signin",
+  );
+  const [error, setError] = useState<string | null>(() => {
+    const code = params.get("google_error");
+    if (!code) return null;
+    const known: Record<string, string> = {
+      terms: t("googleErrors.terms"),
+      denied: t("googleErrors.denied"),
+      expired: t("googleErrors.expired"),
+      email_exists: t("googleErrors.emailExists"),
+      blocked: t("googleErrors.blocked"),
+      unverified: t("googleErrors.unverified"),
+      closed: t("googleErrors.closed"),
+      invite: t("googleErrors.invite"),
+      not_connected: t("googleErrors.notConnected"),
+      already_linked: t("googleErrors.alreadyLinked"),
+      other_linked: t("googleErrors.otherLinked"),
+      only_way: t("googleErrors.onlyWay"),
+      failed: t("googleErrors.failed"),
+    };
+    return known[code] ?? t("googleErrors.failed");
+  });
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [resetEmail, setResetEmail] = useState<string | null>(null);
@@ -152,6 +173,14 @@ export function AuthPage() {
     reset: resetEmail ? t("subtitles.resetFor", { email: resetEmail }) : t("subtitles.checkingLink"),
   }[step];
   const signupOpen = info?.signup !== "closed";
+  const googleHref = (() => {
+    const p = new URLSearchParams({ intent: step === "signup" ? "signup" : "signin", next });
+    if (step === "signup") {
+      p.set("acceptTerms", "1");
+      if (form.invite) p.set("invite", form.invite);
+    }
+    return `/api/auth/google?${p.toString()}`;
+  })();
 
   return (
     <Shell>
@@ -160,6 +189,7 @@ export function AuthPage() {
 
       <form onSubmit={submit} className="mt-7 flex flex-col gap-4" noValidate>
         {done && <Notice kind="ok">{done}</Notice>}
+        {step === "signup" && params.get("google") === "create" && <Notice kind="info">{t("googleCreate")}</Notice>}
         {step === "signup" && (
           <Field label={t("name")} autoComplete="name" value={form.name} onChange={set("name")} placeholder={t("optional")} maxLength={80} />
         )}
@@ -238,6 +268,30 @@ export function AuthPage() {
               <KeyGlyph />
               {t("signInWithA")}
             </Button>
+          </>
+        )}
+        {(step === "signin" || step === "signup") && info?.google && (
+          <>
+            {step === "signup" && (
+              <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
+                <span className="h-px flex-1 bg-border" />
+                {t("or")}
+                <span className="h-px flex-1 bg-border" />
+              </div>
+            )}
+            <a
+              href={googleHref}
+              onClick={(e) => {
+                if (step === "signup" && !agreed) {
+                  e.preventDefault();
+                  setError(t("mustAgree"));
+                }
+              }}
+              className="inline-flex min-h-10 items-center justify-center gap-2.5 rounded-full border border-border bg-background px-4 py-2.5 text-sm font-medium hover:bg-hover"
+            >
+              <GoogleGlyph />
+              {t("continueWithGoogle")}
+            </a>
           </>
         )}
       </form>

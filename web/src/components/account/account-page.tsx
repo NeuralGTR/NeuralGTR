@@ -13,7 +13,7 @@ import type { AccountDetails, PasskeyInfo, PublicUser, SecurityEvent } from "@/l
 import { PASSWORD_MIN } from "@/lib/accounts/validate";
 
 import { AllowanceMeters } from "./allowance-meters";
-import { Avatar, Badge, Bars, Button, Field, KeyGlyph, Notice, PageHeader, Row, SectionNav, Stat } from "./ui";
+import { Avatar, Badge, Bars, Button, Field, GoogleGlyph, KeyGlyph, Notice, PageHeader, Row, SectionNav, Stat } from "./ui";
 
 type SectionId = "profile" | "security" | "devices" | "usage" | "data";
 
@@ -25,6 +25,13 @@ const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
   { id: "data", icon: <DownloadIcon size={17} /> },
 ];
 
+/** Where a Google round trip comes back to, so the person lands on the row they were using. */
+const SECTION_PATHS = {
+  profile: "/account?section=profile",
+  security: "/account?section=security",
+  data: "/account?section=data",
+} as const;
+
 function LockGlyph() {
   return (
     <svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
@@ -35,11 +42,13 @@ function LockGlyph() {
 }
 
 /** /account: the signed-in person's profile, security, devices, usage and data. */
-export function AccountPage() {
+export function AccountPage({ section: initialSection, google: googleResult }: { section?: string; google?: string }) {
   const t = useTranslations("account.accountPage");
   const [data, setData] = useState<AccountDetails | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [section, setSection] = useState<SectionId>("profile");
+  const [section, setSection] = useState<SectionId>(() =>
+    initialSection && SECTIONS.some((x) => x.id === initialSection) ? (initialSection as SectionId) : "profile",
+  );
   const sectionLabels: Record<SectionId, string> = { profile: t("sections.profile"), security: t("sections.security"), devices: t("sections.devices"), usage: t("sections.usage"), data: t("sections.data") };
   const sections = SECTIONS.map((s) => ({ ...s, label: sectionLabels[s.id] }));
 
@@ -65,6 +74,11 @@ export function AccountPage() {
         <SectionNav sections={sections} value={section} onChange={setSection} label={t("accountSections")} />
         <main className="min-h-0 flex-1 overflow-y-auto px-5 pb-10 sm:px-8 md:pt-6">
           <h2 className="mt-6 mb-1 text-2xl font-semibold tracking-tight md:mt-1">{sectionLabels[section]}</h2>
+          {googleResult && (
+            <Notice kind="ok">
+              {googleResult === "linked" ? t("googleLinked") : googleResult === "unlinked" ? t("googleUnlinked") : t("googleConfirmed")}
+            </Notice>
+          )}
           {loadError && <Notice>{loadError}</Notice>}
           {!data && !loadError && <p className="py-6 text-sm text-muted">{t("loading")}</p>}
           {data && section === "profile" && <Profile user={data.user} onChange={load} />}
@@ -97,6 +111,148 @@ function useAction() {
   return { busy, run, notice };
 }
 
+/** A passwordless account confirms its owner with a fresh Google sign-in, which marks the session for 5 minutes. */
+function ConfirmGoogle({ next }: { next: string }) {
+  const t = useTranslations("account.accountPage");
+  const a = useAction();
+  const site = useDesktopAccount().account?.server;
+  // NeuralGTR Desktop: the round trip has to happen in the browser's own session, so the change is made there.
+  if (site) {
+    return (
+      <div className="flex flex-col gap-2 rounded-lg border border-border px-3.5 py-3">
+        <p className="text-sm leading-5 text-muted">{t("confirmInYourBrowserHint")}</p>
+        <a
+          href={`${site}${next}`}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-10 items-center gap-2 self-start rounded-full border border-border px-4 text-sm hover:bg-hover"
+        >
+          <GoogleGlyph />
+          {t("confirmInYourBrowser")}
+        </a>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-border px-3.5 py-3">
+      <p className="text-sm leading-5 text-muted">{t("confirmWithGoogleHint")}</p>
+      {a.notice}
+      <Button
+        className="self-start"
+        busy={a.busy}
+        onClick={() =>
+          void a.run(async () => {
+            const r = await api<{ url: string }>("/api/account/google", { body: { action: "reauth", next } });
+            window.location.href = r.url;
+          })
+        }
+      >
+        <GoogleGlyph />
+        {t("confirmWithGoogle")}
+      </Button>
+    </div>
+  );
+}
+
+/** The Google row in Account → Security: connect it, or disconnect it. */
+function Google({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
+  const t = useTranslations("account.accountPage");
+  const a = useAction();
+  const [password, setPassword] = useState("");
+  const [mode, setMode] = useState<"connect" | "disconnect" | null>(null);
+  const site = useDesktopAccount().account?.server;
+  const link = data.googleLink;
+  const passwordless = !data.user.hasPassword;
+  const close = () => {
+    setMode(null);
+    setPassword("");
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void a.run(async () => {
+      if (mode === "connect") {
+        const r = await api<{ url: string }>("/api/account/google", {
+          body: { action: "link", password, next: SECTION_PATHS.security },
+        });
+        window.location.href = r.url;
+        return;
+      }
+      await api("/api/account/google", { method: "DELETE", body: { password } });
+      close();
+      onChange();
+      return t("googleUnlinked");
+    });
+  };
+
+  return (
+    <Row title={t("google")} hint={link ? t("googleConnected", { email: link.email }) : t("googleHint")} stack>
+      {a.notice}
+      {link ? (
+        site ? (
+          // NeuralGTR Desktop: the round trip belongs to the browser's session, so it's managed on the service's site.
+          <a
+            href={`${site}/account?section=security`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-10 items-center gap-2 self-start rounded-full border border-border px-4 text-sm hover:bg-hover"
+          >
+            <GoogleGlyph />
+            {t("manageGoogleInYourBrowser")}
+          </a>
+        ) : passwordless ? (
+          <Notice kind="info">{t("setPasswordToDisconnect")}</Notice>
+        ) : mode === "disconnect" ? (
+          <form className="flex flex-col gap-3 sm:max-w-md" onSubmit={submit}>
+            <Field label={t("passwordToDisconnect")} type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+            <div className="flex gap-2">
+              <Button type="submit" variant="danger" busy={a.busy} disabled={!passwordless && !password}>
+                {t("disconnectGoogle")}
+              </Button>
+              <Button variant="ghost" onClick={close}>
+                {t("cancel")}
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <Button variant="secondary" className="self-start" onClick={() => setMode("disconnect")}>
+            {t("disconnectGoogle")}
+          </Button>
+        )
+      ) : passwordless ? (
+        <Notice kind="info">{t("setPasswordFirst")}</Notice>
+      ) : site ? (
+        <a
+          href={`${site}/account?section=security`}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-10 items-center gap-2 self-start rounded-full border border-border px-4 text-sm hover:bg-hover"
+        >
+          <GoogleGlyph />
+          {t("connectGoogleInYourBrowser")}
+        </a>
+      ) : mode === "connect" ? (
+        <form className="flex flex-col gap-3 sm:max-w-md" onSubmit={submit}>
+          <Field label={t("passwordToConnect")} type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+          <div className="flex gap-2">
+            <Button type="submit" variant="primary" busy={a.busy} disabled={!password}>
+              {t("connectGoogle")}
+            </Button>
+            <Button variant="ghost" onClick={close}>
+              {t("cancel")}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <Button variant="secondary" className="self-start" onClick={() => setMode("connect")}>
+          <GoogleGlyph />
+          {t("connectGoogle")}
+        </Button>
+      )}
+    </Row>
+  );
+}
+
 function Profile({ user, onChange }: { user: PublicUser; onChange: () => void }) {
   const t = useTranslations("account.accountPage");
   const format = useFormatter();
@@ -114,6 +270,7 @@ function Profile({ user, onChange }: { user: PublicUser; onChange: () => void })
             {user.role === "admin" && <Badge tone="strong">{t("admin")}</Badge>}
             {user.twoFactor && <Badge>{t("n2faOn")}</Badge>}
             {user.passkeys > 0 && <Badge>{t("passkey")}</Badge>}
+            {user.google && <Badge>{t("google")}</Badge>}
           </div>
         </div>
       </Row>
@@ -150,15 +307,16 @@ function Profile({ user, onChange }: { user: PublicUser; onChange: () => void })
           }}
         >
           <Field label={t("email")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-          {email.trim().toLowerCase() !== user.email && (
+          {email.trim().toLowerCase() !== user.email && user.hasPassword && (
             <Field label={t("currentPassword")} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
           )}
+          {email.trim().toLowerCase() !== user.email && !user.hasPassword && <ConfirmGoogle next={SECTION_PATHS.profile} />}
           {emailAction.notice}
           <Button
             type="submit"
             variant="primary"
             busy={emailAction.busy}
-            disabled={email.trim().toLowerCase() === user.email || !password}
+            disabled={email.trim().toLowerCase() === user.email || (user.hasPassword && !password)}
             className="self-start"
           >
             {t("changeEmail")}
@@ -185,6 +343,8 @@ function Security({ data, onChange }: { data: AccountDetails; onChange: () => vo
   };
   return (
     <>
+      {!data.user.hasPassword && <ConfirmGoogle next={SECTION_PATHS.security} />}
+      <Google data={data} onChange={onChange} />
       <Passkeys data={data} onChange={onChange} />
       <Row
         title={t("password")}
@@ -192,7 +352,9 @@ function Security({ data, onChange }: { data: AccountDetails; onChange: () => vo
         stack
       >
         <form className="flex flex-col gap-3 sm:max-w-md" onSubmit={changePassword}>
-          <Field label={t("currentPassword")} type="password" autoComplete="current-password" value={pwForm.current} onChange={(e) => setPwForm({ ...pwForm, current: e.target.value })} />
+          {data.user.hasPassword && (
+            <Field label={t("currentPassword")} type="password" autoComplete="current-password" value={pwForm.current} onChange={(e) => setPwForm({ ...pwForm, current: e.target.value })} />
+          )}
           <Field
             label={t("newPassword")}
             type="password"
@@ -203,7 +365,7 @@ function Security({ data, onChange }: { data: AccountDetails; onChange: () => vo
           />
           <Field label={t("confirmNewPassword")} type="password" autoComplete="new-password" value={pwForm.confirm} onChange={(e) => setPwForm({ ...pwForm, confirm: e.target.value })} />
           {pw.notice}
-          <Button type="submit" variant="primary" busy={pw.busy} disabled={!pwForm.current || !pwForm.next} className="self-start">
+          <Button type="submit" variant="primary" busy={pw.busy} disabled={!((!data.user.hasPassword || pwForm.current) && pwForm.next)} className="self-start">
             {t("changePassword")}
           </Button>
         </form>
@@ -221,6 +383,7 @@ function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => v
   const [password, setPassword] = useState("");
   const [codes, setCodes] = useState<string[] | null>(null);
   const on = data.user.twoFactor;
+  const passwordless = !data.user.hasPassword;
 
   if (codes) {
     return (
@@ -261,9 +424,11 @@ function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => v
             });
           }}
         >
-          <Field label={t("passwordToSetUp")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          {!passwordless && (
+            <Field label={t("passwordToSetUp")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          )}
           {a.notice}
-          <Button type="submit" variant="primary" busy={a.busy} disabled={!password} className="self-start">
+          <Button type="submit" variant="primary" busy={a.busy} disabled={!passwordless && !password} className="self-start">
             {t("setUp")}
           </Button>
         </form>
@@ -310,12 +475,14 @@ function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => v
       )}
       {on && (
         <div className="flex flex-col gap-3 sm:max-w-md">
-          <Field label={t("passwordToChangeTwo")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          {!passwordless && (
+            <Field label={t("passwordToChangeTwo")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          )}
           {a.notice}
           <div className="flex flex-wrap gap-2">
             <Button
               busy={a.busy}
-              disabled={!password}
+              disabled={!passwordless && !password}
               onClick={() =>
                 void a.run(async () => {
                   const r = await api<{ recoveryCodes: string[] }>("/api/account/2fa", { body: { action: "recovery", password } });
@@ -330,7 +497,7 @@ function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => v
             <Button
               variant="danger"
               busy={a.busy}
-              disabled={!password}
+              disabled={!passwordless && !password}
               onClick={() =>
                 void a.run(async () => {
                   await api("/api/account/2fa", { body: { action: "disable", password } });
@@ -363,6 +530,7 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
   }, []);
   // NeuralGTR Desktop: a passkey belongs to the service's web address, so it's added there, in the browser.
   const site = useDesktopAccount().account?.server;
+  const passwordless = !data.user.hasPassword;
   const list = data.passkeys;
   const close = () => {
     setAdding(false);
@@ -431,17 +599,19 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
       {!supported && !site && <Notice kind="info">{t("thisBrowserCanT")}</Notice>}
       {adding || removing ? (
         <form className="flex flex-col gap-3 sm:max-w-md" onSubmit={confirm}>
-          <Field
-            label={removing ? t("passwordToRemove", { name: removing.name }) : t("passwordToAddA")}
-            type="password"
-            autoComplete="current-password"
-            autoFocus
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          {!passwordless && (
+            <Field
+              label={removing ? t("passwordToRemove", { name: removing.name }) : t("passwordToAddA")}
+              type="password"
+              autoComplete="current-password"
+              autoFocus
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          )}
           {a.notice}
           <div className="flex gap-2">
-            <Button type="submit" variant={removing ? "danger" : "primary"} busy={a.busy} disabled={!password}>
+            <Button type="submit" variant={removing ? "danger" : "primary"} busy={a.busy} disabled={!passwordless && !password}>
               {removing ? t("removePasskey") : t("continue")}
             </Button>
             <Button variant="ghost" onClick={close}>
@@ -477,7 +647,7 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
 function Devices({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
   const t = useTranslations("account.accountPage");
   const format = useFormatter();
-  const methodLabels: Record<string, string> = { password: t("methods.password"), totp: t("methods.totp"), recovery: t("methods.recovery"), passkey: t("methods.passkey") };
+  const methodLabels: Record<string, string> = { password: t("methods.password"), totp: t("methods.totp"), recovery: t("methods.recovery"), passkey: t("methods.passkey"), google: t("methods.google") };
   const a = useAction();
   const others = data.sessions.filter((s) => !s.current).length;
   return (
@@ -571,13 +741,15 @@ function Activity() {
     "account.recovery_codes": t("events.accountRecoveryCodes"),
     "account.passkey_add": t("events.accountPasskeyAdd"),
     "account.passkey_remove": t("events.accountPasskeyRemove"),
+    "account.google_link": t("events.accountGoogleLink"),
+    "account.google_unlink": t("events.accountGoogleUnlink"),
     "account.session_revoke": t("events.accountSessionRevoke"),
     "account.sessions_revoke": t("events.accountSessionsRevoke"),
     "admin.user_update": t("events.adminUserUpdate"),
     "admin.reset_link": t("events.adminResetLink"),
     "admin.user_create": t("events.adminUserCreate"),
   };
-  const methodLabels: Record<string, string> = { password: t("methods.password"), totp: t("methods.totp"), recovery: t("methods.recovery"), passkey: t("methods.passkey") };
+  const methodLabels: Record<string, string> = { password: t("methods.password"), totp: t("methods.totp"), recovery: t("methods.recovery"), passkey: t("methods.passkey"), google: t("methods.google") };
   const [events, setEvents] = useState<SecurityEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -660,6 +832,7 @@ function DataSection({ user }: { user: PublicUser }) {
   const a = useAction();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const passwordless = !user.hasPassword;
   return (
     <>
       <Row title={t("exportAccountData")} hint={t("yourProfileDevicesUsage")}>
@@ -678,10 +851,13 @@ function DataSection({ user }: { user: PublicUser }) {
             });
           }}
         >
-          <Field label={t("password")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          {!passwordless && (
+            <Field label={t("password")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          )}
+          {passwordless && <ConfirmGoogle next={SECTION_PATHS.data} />}
           <Field label={t("typeToConfirm", { email: user.email })} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
           {a.notice}
-          <Button type="submit" variant="danger" busy={a.busy} disabled={!password || confirm.trim().toLowerCase() !== user.email} className="self-start">
+          <Button type="submit" variant="danger" busy={a.busy} disabled={(!passwordless && !password) || confirm.trim().toLowerCase() !== user.email} className="self-start">
             {t("deleteMyAccount")}
           </Button>
         </form>

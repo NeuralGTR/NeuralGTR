@@ -20,6 +20,7 @@ redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, 
 - [Guests and the sign-up prompt](#guests-and-the-sign-up-prompt)
 - [For each person (`/account`)](#for-each-person-account)
 - [Passkeys](#passkeys)
+- [Google sign-in](#google-sign-in)
 - [Admin console](#admin-console)
 - [Staff roles](#staff-roles)
 - [Admin panel](#admin-panel)
@@ -45,6 +46,7 @@ redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, 
 | `NEURALGTR_PASSKEY_RP_ID` | the request's host | The domain passkeys are bound to ([Passkeys](#passkeys)). Set it to the main domain (e.g. `example.com`) when the admin console runs on `admin.example.com`, so a passkey works on both. |
 | `NEURALGTR_BREACH_CHECK` | on | `off` turns off the breached-password check ([Security design](#security-design)), for a server that must make no outside calls. |
 | `NEURALGTR_PASSKEY_ORIGINS` | the request's own origin | Comma-separated page origins allowed to use passkeys (e.g. `https://example.com,https://admin.example.com`). Rarely needed: each host's own origin is used by default. |
+| `NEURALGTR_GOOGLE_CLIENT_ID`, `NEURALGTR_GOOGLE_CLIENT_SECRET` | unset | A Google OAuth client for **Continue with Google** ([Google sign-in](#google-sign-in)). Unset: no Google button, and its routes answer 404. |
 
 ## Database
 
@@ -74,6 +76,11 @@ is deleted the first time the app tries it (right or wrong), and expired rows ar
 per computer, its name, platform and pairing offer encrypted with the user's key, tied to the app's session so signing
 the app out (or the session ending) removes it. An account lists up to 10.
 
+`user_identities` holds the outside sign-ins linked to an account ([Google sign-in](#google-sign-in)): the provider,
+its stable id for the person, the account and the email it gave, never a token. `oauth_states` holds a Google round
+trip's one-time state (the hash of its cookie, the nonce, the PKCE verifier, where to return and, for sign-up, the
+invite and Terms flag) for 10 minutes; `sweepExpired` removes it with the other expired rows.
+
 **Moving from the SQLite file** used before 2026-11-25: `cd web && node scripts/sqlite-to-postgres.mts
 .data/neuralgtr.db` copies every table into the database `NEURALGTR_DATABASE_URL` names (or into the
 local PGlite folder without it; stop the dev server first). It refuses if the target already has
@@ -96,24 +103,27 @@ entry names it. Accounts staff add, and accounts made before 2026-12-01, have no
 
 ## For each person (`/account`)
 
-- **Profile:** name and email. Changing the email needs the current password, and signs out every
-  other device.
+- **Profile:** name and email. Changing the email needs the current password (or a fresh Google sign-in for an
+  account with none), and signs out every other device.
 - **Security:**
   - Changing the password needs the current one, and signs out every other device.
   - New passwords are checked against known data breaches ([Security design](#security-design)).
   - **Passkeys** ([below](#passkeys)): add one or more, see when each was last used, remove them.
-    Adding or removing one needs the password.
+    Adding or removing one needs the password (or a fresh Google sign-in).
+  - **Google** ([below](#google-sign-in)): connect a Google account, or disconnect it. Connecting needs the
+    password (or a fresh Google sign-in); disconnecting needs the password, so an account made with Google sets one
+    first.
   - Two-step sign-in uses an authenticator app (TOTP, RFC 6238, 30 s, 6 digits). Starting setup
     needs the password; setup shows a key and an `otpauth://` link. Turning it on gives 10
     one-time recovery codes, and new codes can be generated later. Turning it on or off signs out
     every other device.
   - Removing a passkey signs out every other device too.
 - **Devices:** every signed-in session, with its device, last-seen time and how it signed in
-  (password, two-step code, recovery code or passkey). Each one can be signed out on its own, all
+  (password, two-step code, recovery code, passkey or Google). Each one can be signed out on its own, all
   others at once, or **everywhere** (this device too).
 - **Recent activity** (under Devices): the account's last 50 security events: sign-ins (with the
   device, how and from which IP), wrong passwords and codes, failed passkey sign-ins, refused
-  sign-ins, and every change to the password, email, two-step, passkeys and devices. A sign-in
+  sign-ins, and every change to the password, email, two-step, passkeys, Google and devices. A sign-in
   from a **new device** is marked: a kind of device ("Firefox on Windows") the account hasn't
   signed in from in 180 days. Changes staff made to the account show as "By staff", without who.
   This is the in-app alert; there is no email alert yet ([Limits](#limits-of-this-version)).
@@ -156,6 +166,46 @@ from our database.
   console takes admins only). 20 failed passkey sign-ins for one account in 15 minutes pause them.
 - Verification uses SimpleWebAuthn (`@simplewebauthn/server` and `/browser`, MIT); see
   [decisions.md](../project/decisions.md).
+
+## Google sign-in
+
+A person can create an account or sign in with a Google account, and connect Google to an existing account
+later (Account → Security → Google). It is OpenID Connect's server flow (authorization code) written by hand in
+`web/src/lib/server/accounts/google.ts`, with no SDK.
+
+- **Settings:** `NEURALGTR_GOOGLE_CLIENT_ID` and `NEURALGTR_GOOGLE_CLIENT_SECRET` from a Web OAuth client in
+  Google Cloud → Google Auth Platform. The consent screen's branding needs the home page, `/privacy-policy` and
+  `/terms`. The redirect URI is `<site>/api/auth/google/callback`, one per host the app runs on
+  (`https://neuralgtr.com/...`, `http://localhost:3000/...` for development). Unset, there is no Google button and
+  the routes answer 404. Turn it off only when no account is made with Google, or after those people set a password
+  (an admin can hand out a set-password link): a Google-made account has no other way in.
+- **The round trip:** a random `state` (in an httpOnly `ngtr_google` cookie and, as its hash, in `oauth_states`), a
+  `nonce` and a PKCE verifier; `prompt=select_account` (`login` for a re-auth). Google sends the code back to the
+  callback, which uses the state once (`DELETE ... RETURNING`), compares it with the cookie, trades the code with the
+  client secret over HTTPS and checks the `id_token`'s `iss`, `aud`, `exp` and `nonce`. The token request goes to
+  Google's fixed host with a 10-second timeout, so it needs no SSRF guard. No Google tokens are kept, and no refresh
+  token is asked for: we only need who it is.
+- **Identity:** the link is keyed on Google's `sub`, never on the email (which can change), and the email is used only
+  when `email_verified` is true. `user_identities` allows one Google account per NeuralGTR account.
+- **Signing in:** a known `sub` signs in that account (suspended accounts are refused). If the account has two-step
+  on, the two-step code is still asked: Google is one factor to us. Google is **not** a strong sign-in: the admin
+  console still needs a passkey or the two-step code, and the Google routes don't exist on the admin host.
+- **No linking by email:** an unknown `sub` whose verified email belongs to an existing account is **not** linked:
+  that would let a Google account with someone's address take over their account. They are sent back to `/login` to
+  sign in, then connect Google in Account → Security.
+- **Signing up:** an unknown `sub` with no account creates one only from the sign-up step, with the Terms agreed
+  (`termsVersion: LEGAL_VERSION`); sign-up being closed, or invite mode without a code, is refused. A sign-in click
+  that would create an account opens the sign-up step with the Terms box instead of creating it silently.
+- **Accounts with no password:** a Google-made account has no usable password. Sensitive changes (email, password,
+  two-step, passkeys, deleting the account) then ask for a fresh Google sign-in (`prompt=login`), which marks the
+  session for 5 minutes (`sessions.reauth_at`); the change is repeated within that time.
+- **Connecting:** **Connect Google** asks for the password first (a borrowed session can't add its own way in), then
+  runs a Google round trip. A Google account already linked to another NeuralGTR account is refused. **Disconnect**
+  needs the password, so an account made with Google sets one first (a passkey alone can't confirm a sensitive change
+  later). Both sign out the other devices and rotate this session. Recent activity shows **Google connected** and
+  **Google disconnected**.
+- **The desktop app and the extension** sign in through the browser, so Google works there with no app change; the
+  account page inside the desktop app opens the service's site to connect Google, like adding a passkey.
 
 ## Admin console
 
@@ -335,7 +385,7 @@ one of the GPU's reply slots, reading the prompt and writing the reply (`modelMs
     named `__Host-ngtr_session`: the `__Host-` prefix makes browsers accept it only with Secure,
     `Path=/` and no `Domain`, so a subdomain or a plain-http page can't set or overwrite it. On plain
     http (local development) it is `ngtr_session`. The challenge cookies (`ngtr_mfa`,
-    `ngtr_passkey`) get the same prefix. HTTPS sessions from before the prefix still work until
+    `ngtr_passkey`, `ngtr_google`) get the same prefix. HTTPS sessions from before the prefix still work until
     they end (drop that fallback in `readCookie` after 2027-02-23). The database stores only the
     token's SHA-256.
   - **Lifetime:** a product session ends after 30 days without use (idle; each visit pushes it
@@ -343,19 +393,23 @@ one of the GPU's reply slots, reading the prompt and writing the reply (`modelMs
     an hour idle, 12 hours absolute. The cookie lasts 90 days; the server decides every earlier end.
   - **Rotation:** every sign-in gets a new token, and the session this browser had before is ended,
     never reused or upgraded (no session fixation). After a security change (password, email,
-    two-step on or off, removing a passkey) this device's session gets a new token too, and every
-    other device is signed out. A reset link and suspension sign out every device.
+    two-step on or off, removing a passkey, connecting or disconnecting Google) this device's session gets a new
+    token too, and every other device is signed out. A reset link and suspension sign out every device.
   - **Sign-out** ends every session cookie the browser sent and deletes them.
 - **Two-step sign-in:**
   - After the password step, a 10-minute `ngtr_mfa` cookie allows at most 5 code attempts.
   - Per account, 10 wrong codes in 15 minutes pause the code step, across restarted sign-ins and
     IPs, so knowing the password doesn't buy unlimited guesses at the 6 digits.
   - A time step that has been used once is rejected, and recovery codes work only once.
-  - Starting setup needs the password, so a borrowed session can't lock the owner out with an
-    authenticator of its own.
+  - Starting setup needs the password (or a fresh Google sign-in), so a borrowed session can't lock the owner out
+    with an authenticator of its own.
 - **Passkeys:** public keys only, one-time challenges, user verification required, counter checks
-  ([Passkeys](#passkeys)). Adding or removing one needs the password, so a borrowed session can't
-  plant a way back in.
+  ([Passkeys](#passkeys)). Adding or removing one needs the password (or a fresh Google sign-in), so a borrowed
+  session can't plant a way back in.
+- **Google sign-in** ([above](#google-sign-in)): the state is a one-time row bound to an httpOnly cookie, with a
+  nonce and PKCE; the code is traded server-to-server over HTTPS; the `id_token`'s `iss`, `aud`, `exp` and `nonce`
+  are checked; the link is keyed on `sub`, never the email; an existing email is never linked on its own; Google is
+  not a strong sign-in and its routes answer 404 on the admin host; no Google tokens are kept.
 - **Cross-site writes:** every POST, PATCH and DELETE must come from the same origin, so a
   request from another site is refused (CSRF). A request the browser marks `Sec-Fetch-Site:
   cross-site` is refused even when it has no Origin header.
@@ -367,6 +421,7 @@ one of the GPU's reply slots, reading the prompt and writing the reply (`modelMs
   | Sign-up | 5 per IP an hour |
   | Two-step codes | 20 per IP every 15 minutes, 10 wrong per account every 15 minutes |
   | Passkey sign-in | 30 per IP every 15 minutes, 20 failed per account every 15 minutes |
+  | Google sign-in | 30 per IP every 15 minutes, for starting it and for the callback |
   | Reset links | 30 per IP every 15 minutes |
   | Password checks on account changes | 10 to 20 per user every 15 minutes |
   | Admin calls | 600 a minute |
@@ -385,11 +440,13 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 
 | Route | Methods | What |
 | --- | --- | --- |
-| `/api/auth/session` | GET | mode, current user, sign-up mode, announcement, prompt interval, whether the browser extension is signed in to the account |
+| `/api/auth/session` | GET | mode, current user, sign-up mode, announcement, prompt interval, whether Google sign-in is on, whether the browser extension is signed in to the account |
 | `/api/auth/signup` | POST | `{email, password, name?, invite?}` |
 | `/api/auth/login` | POST | `{email, password}` → signed in, or `{mfa: true}` |
 | `/api/auth/login/verify` | POST | `{code}` (TOTP or recovery code) |
 | `/api/auth/passkey` | POST | `{action: "options"}` → WebAuthn request options; `{action: "verify", response}` → signed in |
+| `/api/auth/google` | GET | `?intent=signin\|signup&next=/path&invite=…&acceptTerms=1` → 302 to Google with a 10-minute `ngtr_google` cookie ([Google sign-in](#google-sign-in)) |
+| `/api/auth/google/callback` | GET | Google's return: signs in, creates the account from the sign-up step, or returns to `/login?google_error=…` |
 | `/api/auth/logout` | POST | end this session |
 | `/api/auth/device/approve` | POST | signed in: `{port, state, challenge, name, approve}` → `{redirect}` to the app's loopback address with a one-time code (or `error=denied`); 30 per account per 10 min ([desktop.md](desktop.md#signing-in)) |
 | `/api/auth/device/token` | POST | NeuralGTR Desktop: `{code, verifier}` → `{token, user}` once; 410 when ended or the verifier doesn't match (30 per IP per min) |
@@ -399,6 +456,7 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 | `/api/account/2fa` | POST | `{action: setup\|enable\|disable\|recovery}` (`setup`, `disable` and `recovery` take `{password}`) |
 | `/api/account/passkeys` | GET, POST | list; `{action: "options", password}` → WebAuthn creation options, `{action: "verify", response, name?}` saves |
 | `/api/account/passkeys/[id]` | PATCH, DELETE | rename `{name}`; remove with `{password}` |
+| `/api/account/google` | POST, DELETE | connect: `{action: "link", password}` → `{url}` to Google (or `{action: "reauth"}` for an account with no password); disconnect: `{password}` |
 | `/api/account/sessions` | DELETE | sign out other devices; `?everywhere=1` this one too (`/[id]` for one) |
 | `/api/account/computers` | GET, PUT, DELETE | Code → Your computers ([remote.md](remote.md#pairing-through-your-account)): list (`{computers, relay}`); NeuralGTR Desktop lists itself `{id, name, platform, room, key}` under its session (10 per account, 409 past that); `?id=` removes one |
 | `/api/account/activity` | GET | the account's last 50 security events (`{events}`) |

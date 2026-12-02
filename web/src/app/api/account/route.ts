@@ -1,7 +1,7 @@
 import type { AccountDetails } from "@/lib/accounts/types";
 import { SESSION_COOKIE, body, clearCookie, json, rateLimit, userHandler } from "@/lib/server/accounts/http";
 import { listPasskeys } from "@/lib/server/accounts/passkeys";
-import { deleteOwnAccount, listSessions, recoveryCodesLeft, toPublic, updateProfile, usageSummary } from "@/lib/server/accounts/store";
+import { deleteOwnAccount, googleLinkFor, listSessions, recoveryCodesLeft, toPublic, updateProfile, usageSummary } from "@/lib/server/accounts/store";
 import { adminLink } from "@/lib/surface";
 
 /** The signed-in account: profile, devices, usage. */
@@ -12,6 +12,7 @@ export const GET = userHandler(async ({ user, sessionId }) =>
     usage: await usageSummary(user),
     recoveryCodesLeft: recoveryCodesLeft(user),
     passkeys: await listPasskeys(user.id),
+    googleLink: await googleLinkFor(user.id),
     passwordChangedAt: user.password_changed_at,
     adminUrl: user.role === "admin" ? adminLink() : null,
   } satisfies AccountDetails),
@@ -24,9 +25,9 @@ export const PATCH = userHandler(async ({ request, user }) => {
 });
 
 /** Deletes the account for good (password required). */
-export const DELETE = userHandler(async ({ request, user, client }) => {
+export const DELETE = userHandler(async ({ request, user, sessionId, client }) => {
   rateLimit(`reauth:${user.id}`, 10, 15 * 60_000);
   const { password } = await body<{ password?: unknown }>(request);
-  await deleteOwnAccount(user.id, password, client);
+  await deleteOwnAccount(user.id, password, client, sessionId);
   return json({ ok: true }, { headers: { "Set-Cookie": clearCookie(request, SESSION_COOKIE) } });
 });

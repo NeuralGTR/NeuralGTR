@@ -12,7 +12,7 @@ export const POST = userHandler(async ({ request, user, sessionId, client }) => 
   const b = await body<{ action?: string; code?: unknown; password?: unknown }>(request);
   switch (b.action) {
     case "setup":
-      return json(await beginTotpSetup(user.id, b.password));
+      return json(await beginTotpSetup(user.id, b.password, sessionId));
     case "enable": {
       const { codes, token } = await enableTotp(user.id, b.code, client, sessionId);
       return json({ recoveryCodes: codes }, { headers: rotatedHeaders(request, token) });
@@ -20,7 +20,7 @@ export const POST = userHandler(async ({ request, user, sessionId, client }) => 
     case "disable":
       return json({ ok: true }, { headers: rotatedHeaders(request, await disableTotp(user.id, b.password, client, sessionId)) });
     case "recovery":
-      return json({ recoveryCodes: await regenerateRecoveryCodes(user.id, b.password, client) });
+      return json({ recoveryCodes: await regenerateRecoveryCodes(user.id, b.password, client, sessionId) });
     default:
       throw new AccountError("Unknown action.");
   }

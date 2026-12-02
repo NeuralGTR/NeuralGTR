@@ -180,6 +180,10 @@ export async function exportAccount(id: string) {
     account: { ...toPublic(user), dailyLimit: user.daily_limit, lastLoginAt: user.last_login_at, passwordChangedAt: user.password_changed_at },
     sessions: await listSessions(id),
     passkeys: await listPasskeys(id),
+    identities: await all(
+      "SELECT provider, email, created_at AS linkedAt, last_used_at AS lastUsedAt FROM user_identities WHERE user_id = ? ORDER BY created_at",
+      id,
+    ),
     usage: await all("SELECT day, model, requests, prompt_tokens, completion_tokens FROM usage WHERE user_id = ? ORDER BY day", id),
     activity: (await auditEntries({ target: id, limit: 1000 })).items,
     synced: await exportSync(id),

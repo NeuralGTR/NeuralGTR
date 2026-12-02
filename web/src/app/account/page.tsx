@@ -8,6 +8,20 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("metaTitle"), robots: { index: false } };
 }
 
-export default function Page() {
-  return <AccountPage />;
+/** The account page reads the query (its section and a Google round trip's result), so it renders per request. */
+export const instant = false;
+
+/** `/account?section=…` opens a section; `?google=linked|reauth` is the return from a Google round trip. */
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ section?: string | string[]; google?: string | string[] }>;
+}) {
+  const p = await searchParams;
+  return (
+    <AccountPage
+      section={typeof p.section === "string" ? p.section : undefined}
+      google={typeof p.google === "string" ? p.google : undefined}
+    />
+  );
 }

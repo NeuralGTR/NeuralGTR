@@ -247,9 +247,11 @@ build it once in `web/src/lib/` and use it in both.
       `/privacy-policy` have a new layout (`components/site/legal.tsx`: tinted top with the date, a sticky list of
       sections on wide screens and a fold-out list on phones, numbered sections, a link to the other page). Checked at
       1440 px and 375 px.
-- [ ] **Sign in and sign up with Google** (owner, 2026-12-01; researched and designed, not started). A NeuralGTR account
+- [x] **Sign in and sign up with Google** (owner, 2026-12-01; done: `web/src/lib/server/accounts/google.ts`,
+      [accounts.md](../product/accounts.md#google-sign-in)). A NeuralGTR account
       can be made or opened with Google, and Google can be connected to or disconnected from an existing account in
-      **Account → Security**. Sign-in and account linking are sensitive code (AGENTS.md, Security): review it as such.
+      **Account → Security**. Sign-in and account linking are sensitive code (AGENTS.md, Security): reviewed as such
+      ([security.md](../operations/security.md#checks-done-2026-11-24)).
   - **Protocol:** OpenID Connect server flow (authorization code), straight HTTP with no SDK: Google's discovery document
     `https://accounts.google.com/.well-known/openid-configuration` (`authorization_endpoint`
     `https://accounts.google.com/o/oauth2/v2/auth`, `token_endpoint` `https://oauth2.googleapis.com/token`). Scope
@@ -315,8 +317,8 @@ build it once in `web/src/lib/` and use it in both.
     those users can't delete their account, which the Privacy Policy promises.
   - **Connect / disconnect (Account → Security, `components/account/account-page.tsx`):** a **Google** row next to
     Passkeys and Password: "Not connected" + **Connect Google** (password first, like adding a passkey, so a borrowed
-    session can't add its own way in), or the linked Google email + **Disconnect**. Disconnect needs re-auth and is
-    refused when it is the only way in (no usable password and no passkey: "Set a password first"). Both call
+    session can't add its own way in), or the linked Google email + **Disconnect**. Disconnect needs the password, so
+    an account made with Google sets one first (a passkey alone can't confirm a sensitive change later). Both call
     `secureSessions` (other devices signed out, this one rotated), as a passkey change does. Audit `account.google_link` /
     `account.google_unlink`; add them and `methods.google` to the labels in Activity and Devices
     (`account-page.tsx`, the `account.accountPage` catalog), and to `securityActivity` (it already shows every

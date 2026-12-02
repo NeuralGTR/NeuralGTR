@@ -764,7 +764,7 @@
       },
       "s2": {
         "title": "Your account",
-        "body": "Give a real email address and keep your password, passkeys and two-step codes to yourself. You are responsible for what happens in your account. You must be at least 13 years old, or older where your country's law requires it, to use NeuralGTR."
+        "body": "Give a real email address and keep your password, passkeys and two-step codes to yourself. You can also sign in with a Google account, which is between you and Google under Google's own terms; we keep only the link to it. You are responsible for what happens in your account. You must be at least 13 years old, or older where your country's law requires it, to use NeuralGTR."
       },
       "s3": {
         "title": "Your content",
@@ -826,7 +826,7 @@
       },
       "s3": {
         "title": "With an account",
-        "body": "We keep your email, your name, a hash of your password (never the password itself), your passkeys' public keys and your two-step sign-in secret. For each signed-in device we keep its IP address, browser or app name and when it was last used, so you can see and end your sessions. We log security events, such as sign-ins and password changes, with the IP address, and we count your requests and tokens per day and model to apply the usage allowance."
+        "body": "We keep your email, your name, a hash of your password (never the password itself), your passkeys' public keys and your two-step sign-in secret. If you sign in with Google or connect it to your account, we keep Google's id for that account and its email address, so we can recognise it next time; we don't keep Google's access or refresh tokens. For each signed-in device we keep its IP address, browser or app name and when it was last used, so you can see and end your sessions. We log security events, such as sign-ins and password changes, with the IP address, and we count your requests and tokens per day and model to apply the usage allowance."
       },
       "s4": {
         "title": "Synced and shared data",
@@ -842,7 +842,7 @@
       },
       "s7": {
         "title": "Who processes data for us",
-        "body": "We use these providers to run the service: Heroku for the web app and its database, Cloudflare for the network in front of it, Google Cloud for the search server, and Modal for the GPUs that run the hosted models. They process data only to provide their service to us."
+        "body": "We use these providers to run the service: Heroku for the web app and its database, Cloudflare for the network in front of it, Google Cloud for the search server and, when you choose to sign in with Google, Google for that sign-in, and Modal for the GPUs that run the hosted models. They process data only to provide their service to us."
       },
       "s8": {
         "title": "Cookies and browser storage",

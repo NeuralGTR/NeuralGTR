@@ -34,7 +34,7 @@ model. It's free, private by default and needs no account.
 | **NeuralGTR Code** | A coding agent in a folder on your computer: sandboxed commands, diffs and git, plan mode, subagents, MCP, a real terminal; also `ngtr` in a terminal. → [Desktop](docs/product/desktop.md) |
 | **Desktop app** | macOS, Windows and Linux, with local models, computer access and screen control. Not released yet; runs from source. → [Desktop](docs/product/desktop.md) |
 | **Everywhere else** | Installable web app, a Chrome extension, VS Code, and your phone paired to the desktop. → [Extension](docs/product/browser-extension.md) · [VS Code](docs/product/vscode.md) · [Phone](docs/product/phone.md) |
-| **Accounts (optional)** | Passkeys, encrypted sync across devices, shared chats, scheduled chats. → [Accounts](docs/product/accounts.md) · [Sync](docs/product/sync.md) |
+| **Accounts (optional)** | Passkeys, Google sign-in, encrypted sync across devices, shared chats, scheduled chats. → [Accounts](docs/product/accounts.md) · [Sync](docs/product/sync.md) |
 | **Hosting** | The whole stack on Modal, with a GPU that scales to zero. → [Hosting](docs/operations/hosting.md) |
 
 ## Quickstart

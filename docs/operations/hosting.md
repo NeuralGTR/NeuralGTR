@@ -467,6 +467,7 @@ The same environment variables as local use (`web/.env.example`), plus:
 | `NEURALGTR_PHONE_RELAY` | `on` runs the relay for phones and browsers paired with NeuralGTR Desktop ([phone.md](../product/phone.md#running-a-relay)), which also offers remote Code at `/app/code` ([remote.md](../product/remote.md)); off by default. It sees only sealed frames, their sizes and times, and IPs |
 | `NEURALGTR_CRON_SECRET` | turns on `POST /api/schedules/tick` for a cron (below); make one with `openssl rand -hex 32` |
 | `NEURALGTR_PASSKEY_RP_ID` | the passkey domain; only needed when the product and admin console run on separate hosts under one domain ([accounts.md](../product/accounts.md#passkeys)) |
+| `NEURALGTR_GOOGLE_CLIENT_ID`, `NEURALGTR_GOOGLE_CLIENT_SECRET` | **Continue with Google** ([accounts.md](../product/accounts.md#google-sign-in)): the Web OAuth client's id and secret from Google Cloud → Google Auth Platform, with `<site>/api/auth/google/callback` as a redirect URI. Unset: no Google button, and its routes answer 404. Removing it later locks out accounts made with Google until an admin hands them a set-password link. The secret is never logged or sent to the browser |
 | `NEURALGTR_GOOGLE_SITE_VERIFICATION`, `NEURALGTR_BING_SITE_VERIFICATION` | the ownership tokens from Google Search Console (HTML tag) and Bing Webmaster Tools (`msvalidate.01`), added to every page; read at build time ([web.md](../product/web.md#search-engines-and-ai-crawlers)) |
 
 ## Scheduled chats

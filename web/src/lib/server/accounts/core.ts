@@ -57,7 +57,12 @@ export interface UserRow {
   last_seen_at: number | null;
   /** How many passkeys the account has (counted by `USER_SELECT`). */
   passkey_count?: number;
+  /** How many Google accounts are linked (counted by `USER_SELECT`; at most one). */
+  google_count?: number;
 }
+
+/** True when the account has a real password (a Google-made or admin-made one has an unusable hash). */
+export const hasPassword = (u: Pick<UserRow, "password_hash">): boolean => !u.password_hash.startsWith("!unset$");
 
 export interface Client {
   ip: string;
@@ -77,11 +82,15 @@ export const toPublic = (u: UserRow): PublicUser => ({
   status: u.status,
   twoFactor: !!u.totp_secret,
   passkeys: u.passkey_count ?? 0,
+  google: (u.google_count ?? 0) > 0,
+  hasPassword: hasPassword(u),
   createdAt: u.created_at,
 });
 
-/** A user row with its passkey count, so `toPublic` needs no second query. */
-export const USER_SELECT = "SELECT u.*, (SELECT COUNT(*) FROM passkeys p WHERE p.user_id = u.id) AS passkey_count FROM users u";
+/** A user row with its passkey and Google counts, so `toPublic` needs no second query. */
+export const USER_SELECT =
+  "SELECT u.*, (SELECT COUNT(*) FROM passkeys p WHERE p.user_id = u.id) AS passkey_count, " +
+  "(SELECT COUNT(*) FROM user_identities i WHERE i.user_id = u.id AND i.provider = 'google') AS google_count FROM users u";
 
 export const passkeyCount = (userId: string) => count("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?", userId);
 

@@ -9,12 +9,17 @@ export {
   utcDay, DEFAULT_SETTINGS, getSettings, updateSettings, cleanLimit, audit, auditEntries, securityActivity, type UserRow, type Client,
 } from "./core";
 export {
-  getUser, getUserByEmail, adminEmails, createUser, updateProfile, changeEmail, requirePassword, changePassword, checkNewPassword,
-  deleteOwnAccount, createResetToken, resetTokenUser, resetPassword, type CreateUserInput,
+  getUser, getUserByEmail, adminEmails, createUser, updateProfile, changeEmail, requirePassword, requireReauth, changePassword,
+  checkNewPassword, deleteOwnAccount, createResetToken, resetTokenUser, resetPassword, type CreateUserInput,
 } from "./users";
 export {
+  googleConfig, googleEnabled, googleLinkFor, startGoogle, finishGoogle, completeGoogle, linkGoogle, unlinkGoogle,
+  GoogleError, GOOGLE_METHOD, GOOGLE_STATE_MINUTES, assertGoogleAllowed,
+  type GoogleConfig, type GoogleOutcome, type GooglePurpose, type OAuthState,
+} from "./google";
+export {
   signIn, assertCanSignIn, STRONG_METHODS, EXTENSION_METHOD, DESKTOP_METHOD, hasExtensionSession, startSession, completeMfa, recentFailures, userForSession, endSession, listSessions,
-  revokeSessions, rotateSession, secureSessions, revokeSession, beginTotpSetup, enableTotp, disableTotp, regenerateRecoveryCodes,
+  revokeSessions, rotateSession, secureSessions, revokeSession, markReauthenticated, recentlyReauthenticated, REAUTH_MINUTES, beginTotpSetup, enableTotp, disableTotp, regenerateRecoveryCodes,
   recoveryCodesLeft, type SignInResult,
 } from "./auth";
 export { createInvite, listInvites, revokeInvite } from "./invites";

@@ -359,6 +359,40 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE users ADD COLUMN terms_version TEXT;
   ALTER TABLE users ADD COLUMN terms_accepted_at BIGINT;
   `,
+  // Signing in with Google (docs/product/accounts.md#google-sign-in): one row per linked Google account, keyed on
+  // Google's stable `sub`, never on the email (which can change). One Google account per NeuralGTR account.
+  // `oauth_states` is the one-time state of a round trip; the database keeps only the hash of the cookie token.
+  // `reauth_at` marks a session that confirmed it was still its owner with a fresh Google sign-in, so a
+  // Google-made account (which has no usable password) can still change its email or delete itself.
+  `
+  CREATE TABLE user_identities (
+    provider TEXT NOT NULL CHECK (provider IN ('google')),
+    subject TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email TEXT NOT NULL DEFAULT '',
+    created_at BIGINT NOT NULL,
+    last_used_at BIGINT,
+    PRIMARY KEY (provider, subject)
+  );
+  CREATE INDEX user_identities_user ON user_identities(user_id);
+  CREATE UNIQUE INDEX user_identities_one ON user_identities(provider, user_id);
+
+  CREATE TABLE oauth_states (
+    id TEXT PRIMARY KEY,                -- SHA-256 of the cookie token; the token itself is never stored
+    purpose TEXT NOT NULL CHECK (purpose IN ('signin', 'signup', 'link', 'reauth')),
+    user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+    nonce TEXT NOT NULL,
+    verifier TEXT NOT NULL,             -- PKCE verifier for the token request
+    next TEXT NOT NULL DEFAULT '',
+    invite TEXT NOT NULL DEFAULT '',
+    accept_terms INTEGER NOT NULL DEFAULT 0,
+    created_at BIGINT NOT NULL,
+    expires_at BIGINT NOT NULL
+  );
+  CREATE INDEX oauth_states_expires ON oauth_states(expires_at);
+
+  ALTER TABLE sessions ADD COLUMN reauth_at BIGINT;
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */
@@ -387,6 +421,8 @@ export const TABLES = [
   "computers",
   "spend",
   "docs_pages",
+  "user_identities",
+  "oauth_states",
 ] as const;
 
 /** What `migrate` needs from a connection: parameterized queries and multi-statement scripts. */

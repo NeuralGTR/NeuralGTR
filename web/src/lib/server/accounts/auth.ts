@@ -10,7 +10,7 @@ import { adminNeedsMfa } from "@/lib/surface";
 import { all, count, get, run } from "./db";
 import { newTotpSecret, otpauthUri, verifyTotp } from "./totp";
 import { AccountError, ADMIN_IDLE_MS, ADMIN_MAX_MS, audit, type Client, DAY_MS, MFA_FIRST, MFA_MINUTES, passkeyCount, SESSION_DAYS, SESSION_MAX_DAYS, sessionSurface, type UserRow } from "./core";
-import { getUser, getUserByEmail, requirePassword } from "./users";
+import { getUser, getUserByEmail, requireReauth } from "./users";
 
 export type SignInResult = { kind: "session"; token: string; user: UserRow } | { kind: "mfa"; token: string };
 
@@ -37,16 +37,19 @@ export async function signIn(emailInput: unknown, password: unknown, client: Cli
   if (needsRehash(user.password_hash)) {
     await run("UPDATE users SET password_hash = ? WHERE id = ?", await hashPassword(password as string), user.id);
   }
-  if (user.totp_secret) return { kind: "mfa", token: await createSession(user.id, client, "mfa") };
+  if (user.totp_secret) return { kind: "mfa", token: await mfaChallenge(user.id, client) };
   return { kind: "session", token: await startSession(user, client, "password"), user };
 }
+
+/** A 10-minute two-step challenge: what a sign-in gets when two-step verification is on, before the code. */
+export const mfaChallenge = (userId: string, client: Client): Promise<string> => createSession(userId, client, "mfa");
 
 /**
  * The account rules every sign-in method checks once it knows who is signing in: the account is
  * active, and on the admin console it is an admin. A password alone never opens the console where a
  * strong sign-in is required: that takes the two-step code (then `completeMfa`) or a passkey.
  */
-export async function assertCanSignIn(user: UserRow, client: Client, via: "password" | "passkey") {
+export async function assertCanSignIn(user: UserRow, client: Client, via: "password" | "passkey" | "google") {
   if (user.status !== "active") {
     await audit("auth.login_blocked", { target: user.id, ip: client.ip });
     throw new AccountError(user.suspended_reason ? `This account is suspended: ${user.suspended_reason}` : "This account is suspended.", 403);
@@ -292,15 +295,29 @@ export async function secureSessions(userId: string, keep?: string): Promise<str
   return keep ? rotateSession(keep) : undefined;
 }
 
+/** How long a fresh sign-in counts as "yes, it is really the account's owner" for a sensitive change. */
+export const REAUTH_MINUTES = 5;
+
+/** Marks this session as just re-authenticated (a fresh Google sign-in for an account with no password). */
+export const markReauthenticated = (sessionId: string) =>
+  run("UPDATE sessions SET reauth_at = ? WHERE id = ? AND kind = 'session'", Date.now(), sessionId);
+
+/** Whether this session confirmed its owner within REAUTH_MINUTES. */
+export async function recentlyReauthenticated(sessionId: string | undefined): Promise<boolean> {
+  if (!sessionId) return false;
+  const row = await get<{ reauth_at: number | null }>("SELECT reauth_at FROM sessions WHERE id = ? AND kind = 'session'", sessionId);
+  return !!row?.reauth_at && row.reauth_at > Date.now() - REAUTH_MINUTES * 60_000;
+}
+
 export async function revokeSession(userId: string, sessionId: string): Promise<boolean> {
   return (await run("DELETE FROM sessions WHERE user_id = ? AND id = ?", userId, sessionId)) > 0;
 }
 
 /** Starts authenticator setup. Needs the password, so a borrowed session can't lock the owner out with its own app. */
-export async function beginTotpSetup(userId: string, password: unknown): Promise<{ secret: string; uri: string }> {
+export async function beginTotpSetup(userId: string, password: unknown, sessionId?: string): Promise<{ secret: string; uri: string }> {
   const user = (await getUser(userId))!;
   if (user.totp_secret) throw new AccountError("Two-step verification is already on.", 409);
-  await requirePassword(user, password);
+  await requireReauth(user, password, sessionId);
   const secret = newTotpSecret();
   await run("UPDATE users SET totp_pending = ? WHERE id = ?", secret, userId);
   return { secret, uri: otpauthUri(secret, user.email) };
@@ -336,7 +353,7 @@ export async function enableTotp(
 /** Turns two-step verification off; signs out other devices and rotates this one, like a password change. */
 export async function disableTotp(userId: string, password: unknown, client: Client, keepSession?: string): Promise<string | undefined> {
   const user = (await getUser(userId))!;
-  await requirePassword(user, password);
+  await requireReauth(user, password, keepSession);
   await clearTotp(userId);
   await audit("account.2fa_disable", { actor: userId, target: userId, ip: client.ip });
   return secureSessions(userId, keepSession);
@@ -345,9 +362,9 @@ export async function disableTotp(userId: string, password: unknown, client: Cli
 export const clearTotp = (userId: string) =>
   run("UPDATE users SET totp_secret = NULL, totp_pending = NULL, recovery_codes = '[]', updated_at = ? WHERE id = ?", Date.now(), userId);
 
-export async function regenerateRecoveryCodes(userId: string, password: unknown, client: Client): Promise<string[]> {
+export async function regenerateRecoveryCodes(userId: string, password: unknown, client: Client, sessionId?: string): Promise<string[]> {
   const user = (await getUser(userId))!;
-  await requirePassword(user, password);
+  await requireReauth(user, password, sessionId);
   if (!user.totp_secret) throw new AccountError("Turn on two-step verification first.", 409);
   const codes = newRecoveryCodes();
   await run("UPDATE users SET recovery_codes = ? WHERE id = ?", JSON.stringify(codes.map((c) => sha256(normalizeRecoveryCode(c)))), userId);

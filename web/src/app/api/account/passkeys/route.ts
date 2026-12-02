@@ -1,7 +1,7 @@
 import { deviceName } from "@/lib/accounts/client";
 import { PASSKEY_COOKIE, body, clearCookie, cookie, json, rateLimit, readCookie, userHandler } from "@/lib/server/accounts/http";
 import { finishRegistration, listPasskeys, registrationOptions, relyingParty } from "@/lib/server/accounts/passkeys";
-import { AccountError, requirePassword } from "@/lib/server/accounts/store";
+import { AccountError, requireReauth } from "@/lib/server/accounts/store";
 
 /** The account's passkeys (names and dates only). */
 export const GET = userHandler(async ({ user }) => json({ passkeys: await listPasskeys(user.id) }));
@@ -11,12 +11,12 @@ export const GET = userHandler(async ({ user }) => json({ passkeys: await listPa
  * own way in) returns the options for `navigator.credentials.create` and a 5-minute challenge cookie;
  * `{action: "verify", response, name?}` checks the browser's answer and saves the passkey.
  */
-export const POST = userHandler(async ({ request, user, client }) => {
+export const POST = userHandler(async ({ request, user, sessionId, client }) => {
   rateLimit(`reauth:${user.id}`, 20, 15 * 60_000);
   const b = await body<{ action?: string; password?: unknown; response?: unknown; name?: unknown }>(request);
   const rp = relyingParty(request);
   if (b.action === "options") {
-    await requirePassword(user, b.password);
+    await requireReauth(user, b.password, sessionId);
     const { options, token } = await registrationOptions(user, rp);
     return json({ options }, { headers: { "Set-Cookie": cookie(request, PASSKEY_COOKIE, token, 300) } });
   }

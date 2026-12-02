@@ -2672,3 +2672,33 @@ the web app, docs-only commits included. Now, as large repositories do:
 - **Deploy skips** a push that changed nothing under `web/` or `heroku.yml` since the commit live on Heroku (read with
   `git ls-remote`), so it stays correct across skipped and combined pushes.
 
+
+## 2026-12-01: Sign in and sign up with Google
+
+- **OpenID Connect by hand, no SDK.** The flow is small (authorize, trade the code, read four claims) and Google's two
+  endpoints are fixed, so `web/src/lib/server/accounts/google.ts` does it with `fetch`, `crypto` and plain SQL. A library
+  would add a dependency and its own state/session model for little gain. PKCE (S256), `state` and `nonce` are in it
+  because that is the current best practice, and the `id_token`'s `iss`, `aud`, `exp` and `nonce` are checked. Its
+  signature isn't: the token came back on our own server-to-server HTTPS call to Google's token endpoint, which is the
+  case Google's own documentation says doesn't need it.
+- **The link is keyed on Google's `sub`, never the email.** The email can change, and matching on it is how account
+  takeovers happen. `user_identities` allows one Google account per NeuralGTR account and one NeuralGTR account per
+  Google account (both unique).
+- **No automatic linking by email.** An unknown Google account whose verified email belongs to an existing NeuralGTR
+  account is refused, not linked: a Google account created with someone's address (or a pre-made account) would
+  otherwise take over theirs. The owner signs in normally and connects Google in Account → Security, where they prove
+  the password or a fresh sign-in first.
+- **Google is one factor, not a strong sign-in.** It doesn't join `STRONG_METHODS`, so the admin console still needs a
+  passkey or the two-step code, and the Google routes are absent from the admin host's allowlist and 404 there. A
+  Google sign-in to an account with two-step on still asks for the code.
+- **No Google tokens are kept.** The token request asks for no offline access, so no refresh token, and the access and
+  id tokens are dropped after the claims are read: we only need who it is. The data is used only to identify the
+  account (Google API Services User Data Policy, Limited Use), and the button follows Google's branding guidelines
+  (its logo and wording). The scopes (`openid email profile`) are not restricted scopes.
+- **Its own `oauth_states` table.** `auth_challenges` has a CHECK constraint for its two purposes; widening a shipped
+  table for a third kind would couple two flows. The state row is keyed on the cookie token's hash, works once
+  (`DELETE ... RETURNING`) and is swept with the other short-lived rows.
+- **Accounts with no password get a fresh Google sign-in instead of `requirePassword`.** A Google-made account has an
+  unusable password hash (`!unset$…`), and the Privacy Policy promises it can be deleted. `requireReauth` accepts the
+  password when there is one, else a re-auth round trip (`prompt=login`) that marks the session for 5 minutes
+  (`sessions.reauth_at`); the sensitive change is repeated within that time.

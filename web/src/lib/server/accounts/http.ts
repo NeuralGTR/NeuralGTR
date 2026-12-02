@@ -44,6 +44,8 @@ export const SESSION_COOKIE = "ngtr_session";
 export const MFA_COOKIE = "ngtr_mfa";
 /** The one-time challenge of a passkey sign-in or setup (5 minutes). */
 export const PASSKEY_COOKIE = "ngtr_passkey";
+/** The one-time state of a Google sign-in round trip (10 minutes, docs/product/accounts.md#google-sign-in). */
+export const GOOGLE_COOKIE = "ngtr_google";
 
 /**
  * On HTTPS every cookie is named with the `__Host-` prefix (`__Host-ngtr_session`): browsers accept

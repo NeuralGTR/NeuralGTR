@@ -21,7 +21,7 @@ the service layout is in [services.md](services.md).
 
 | Asset | Threat | Main defenses |
 | --- | --- | --- |
-| Accounts and sessions | password guessing, phishing, stolen cookies, cross-site requests | scrypt, rate limits (per IP and per account), httpOnly SameSite cookies, origin checks, passkeys, two-step sign-in, password re-check before adding a sign-in method |
+| Accounts and sessions | password guessing, phishing, stolen cookies, cross-site requests | scrypt, rate limits (per IP and per account), httpOnly SameSite cookies, origin checks, passkeys, two-step sign-in, Google sign-in (not a strong method), password or fresh sign-in before adding a way in |
 | The admin console | anyone reaching it, a product bug or session used against it, a staff member doing more than their job | own host and process, staff-only strong sign-in (passkey or two-step; a password-only session is refused), separate short sessions, strict CSP, staff roles checked on every call (anything done to a staff account needs Admin), every action audited ([admin.md](../product/admin.md#staff-roles)) |
 | Shared chats | reading them from the database or a backup | AES-256-GCM at rest (`NEURALGTR_DATA_KEY`), encrypted backups |
 | Synced chats, projects, memories | reading them from the database or a backup | AES-256-GCM per user key, itself encrypted with `NEURALGTR_DATA_KEY` ([sync.md](../product/sync.md)) |
@@ -163,6 +163,27 @@ would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are re
     signed in. Sessions now record their method, and the console takes only passkey or two-step
     sessions.
   - `npm audit`: 0 vulnerabilities after adding `@simplewebauthn/server` and `/browser`.
+
+- **Google sign-in review (2026-12-01)** ([accounts.md](../product/accounts.md#google-sign-in)): the flow was reviewed as
+  sign-in code, not a feature.
+  - **Takeover by email:** the link is keyed on Google's `sub`, and an unknown Google account whose verified email
+    matches an existing account is refused, never linked. Linking needs the password (or a fresh sign-in) and is
+    refused when the Google account is on another account.
+  - **CSRF and replay:** a random `state` lives in an httpOnly `SameSite=Lax` cookie and, as its hash, in
+    `oauth_states`; it works once (`DELETE ... RETURNING`), only with its cookie, and lasts 10 minutes. A `nonce` and
+    PKCE bind the code and the token to this round trip. The callback is a top-level GET from Google, so the session
+    cookie stays `SameSite=Lax` and the state/cookie pair is the check (GETs skip the origin check by design).
+  - **Token and claims:** the code is traded on our own HTTPS call to Google's fixed token host (10 s timeout, no SSRF
+    surface); `iss`, `aud`, `exp` and `nonce` are checked and `email_verified` must be true; no Google tokens are kept.
+  - **Privilege:** Google doesn't join `STRONG_METHODS`, so the admin console still needs a passkey or the two-step
+    code, and the Google routes 404 on the admin host. A Google sign-in still asks for the two-step code when it is on.
+  - **A borrowed session:** connecting Google needs the password; disconnecting needs the password too, so an account
+    made with Google sets one first (a fresh Google sign-in confirms its owner, marked on the session for 5 minutes).
+    Both sign out other devices and rotate this one.
+  - **Limits:** 30 starts and 30 callbacks per IP every 15 minutes; 20 re-auths per account every 15 minutes. Tests
+    (`google.test.ts`, real PGlite, stubbed token endpoint) cover the state once and bound to its cookie, wrong
+    `iss`/`aud`/`nonce`/expired tokens, an unverified email, no auto-linking, sign-up closed/invite/Terms, suspension,
+    two-step, the admin host, link/unlink rules and rotation.
 
 - **Dependency audit (2026-11-25, weekly update check):** `npm audit` 0 vulnerabilities; `pip-audit` no
   known vulnerabilities.

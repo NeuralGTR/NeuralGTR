@@ -28,6 +28,10 @@ export interface PublicUser {
   twoFactor: boolean;
   /** How many passkeys the account has (docs/product/accounts.md#passkeys). */
   passkeys: number;
+  /** A Google account is connected (docs/product/accounts.md#google-sign-in). */
+  google: boolean;
+  /** False for an account made with Google (or by staff before it set one), which signs in another way. */
+  hasPassword: boolean;
   createdAt: number;
 }
 
@@ -56,6 +60,8 @@ export interface SessionInfo {
   appUrl?: string;
   /** True on the admin console's own host (NEURALGTR_SURFACE=admin). */
   console?: boolean;
+  /** Sign-in with Google is set up on this server (`NEURALGTR_GOOGLE_CLIENT_ID` and secret), and this isn't the console. */
+  google?: boolean;
   /**
    * The signed-in account has the browser extension signed in (a live extension session), in this browser or
    * another, so a chat can tell "not set up" from "not connected to this page" (docs/product/browser-extension.md).
@@ -72,7 +78,7 @@ export interface DeviceSession {
   userAgent: string;
   /** A sign-in to the admin console (its own host), not to the product. */
   admin?: boolean;
-  /** How this session signed in: password, totp, recovery or passkey ("" or absent for older sessions). */
+  /** How this session signed in: password, totp, recovery, passkey or google ("" or absent for older sessions). */
   method?: string;
   current: boolean;
 }
@@ -100,6 +106,8 @@ export interface AccountDetails {
   usage: UsageSummary;
   recoveryCodesLeft: number;
   passkeys: PasskeyInfo[];
+  /** The linked Google account, when there is one (docs/product/accounts.md#google-sign-in). */
+  googleLink: { email: string; linkedAt: number; lastUsedAt: number | null } | null;
   passwordChangedAt: number | null;
   /** Where this admin opens the admin console, or null (not an admin, or no link on this host). */
   adminUrl?: string | null;
@@ -114,7 +122,7 @@ export interface SecurityEvent {
   ip: string;
   /** The kind of device, e.g. "Chrome on macOS" (sign-ins). */
   device?: string;
-  /** How it signed in: password, totp, recovery or passkey. */
+  /** How it signed in: password, totp, recovery, passkey or google. */
   method?: string;
   /** A sign-in from a kind of device the account hadn't used in 180 days. */
   newDevice?: boolean;
