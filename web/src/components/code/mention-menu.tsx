@@ -10,14 +10,34 @@ export const mentionKey = (o: MentionOption) => (o.kind === "reference" ? `ref:$
 /**
  * The menu above the composer while an `@` mention is being typed (docs/product/desktop.md#mentions): references,
  * folders and files. The composer keeps the focus and handles the keys (arrows, Tab or Enter to pick, Escape to close).
+ * With nothing to offer it says why (`empty`: the project has no files yet, or none match), so an `@` never goes unanswered.
  */
-export function MentionMenu({ items, active, onPick, onHover }: { items: MentionOption[]; active: number; onPick: (o: MentionOption) => void; onHover: (i: number) => void }) {
+export function MentionMenu({
+  items,
+  active,
+  empty,
+  onPick,
+  onHover,
+}: {
+  items: MentionOption[];
+  active: number;
+  empty: { query: string; noFiles: boolean } | null;
+  onPick: (o: MentionOption) => void;
+  onHover: (i: number) => void;
+}) {
   const t = useTranslations("code.mentionMenu");
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
     list.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active]);
-  if (!items.length) return null;
+  if (!items.length) {
+    if (!empty) return null;
+    return (
+      <p role="status" className="absolute inset-x-0 bottom-full z-20 mb-2 rounded-2xl border border-border bg-background px-4 py-3 text-sm text-muted shadow-[var(--shadow-soft)]">
+        {empty.noFiles ? t("noFiles") : t("noMatch", { query: empty.query })}
+      </p>
+    );
+  }
   return (
     <ul
       ref={list}

@@ -1032,7 +1032,10 @@ function SessionView(props: {
       live = false;
     };
   }, [mentionOpen, project.id]);
-  const mentions = at && mentionable?.project === project.id ? mentionOptions(at.query, mentionable.files, mentionable.references) : [];
+  const listed = at && mentionable?.project === project.id ? mentionable : null;
+  const mentions = at && listed ? mentionOptions(at.query, listed.files, listed.references) : [];
+  // Once the list is in, an `@` with nothing to offer says why instead of doing nothing (an empty new project, say).
+  const mentionEmpty = at && listed && !mentions.length ? { query: at.query, noFiles: !listed.files.length && !listed.references.length } : null;
   const pickMention = (o: MentionOption) => {
     if (!at) return;
     const done = completeMention(draft, caret, at.start, o.kind === "reference" ? o.name : o.path);
@@ -1378,7 +1381,7 @@ function SessionView(props: {
             className={`relative rounded-3xl border bg-background px-4 pt-3 pb-2 shadow-[var(--shadow-soft)] ${dragging ? "border-accent" : "border-border"}`}
           >
             <SlashMenu items={matches} active={Math.min(menuIndex, matches.length - 1)} onPick={pickCommand} onHover={setMenuIndex} />
-            <MentionMenu items={mentions} active={Math.min(menuIndex, mentions.length - 1)} onPick={pickMention} onHover={setMenuIndex} />
+            <MentionMenu items={mentions} active={Math.min(menuIndex, mentions.length - 1)} empty={mentionEmpty} onPick={pickMention} onHover={setMenuIndex} />
             {pluginPrompts.length > 0 && !draft && (
               // One row that scrolls sideways on a phone, so the buttons never wrap over the input.
               <div className="-mx-1 mb-1.5 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
@@ -1424,6 +1427,11 @@ function SessionView(props: {
                 }
               }}
               onKeyDown={(e) => {
+                if (mentionEmpty && e.key === "Escape") {
+                  e.preventDefault();
+                  setMenuClosed(true);
+                  return;
+                }
                 if (mentions.length) {
                   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                     e.preventDefault();

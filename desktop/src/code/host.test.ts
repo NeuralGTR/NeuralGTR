@@ -225,6 +225,21 @@ describe("code:files (the composer's @ menu)", () => {
     expect(await callFromRemote("code:files", { project: p.id })).toMatchObject({ ok: true });
   });
 
+  // A new project started without a folder is an empty, non-git folder: an answer of no files, not an error, so the
+  // composer can say there are none yet.
+  it("answers an empty folder that isn't a repository with no files, and lists what is added later", async () => {
+    const root = path.join(base, "empty");
+    mkdirSync(root);
+    ipc.pick = root;
+    const id = await openProject(root);
+    expect(await value<string[]>(invoke("code:files", { project: id }))).toEqual([]);
+    mkdirSync(path.join(root, "src"));
+    writeFileSync(path.join(root, "src", "app.ts"), "x\n");
+    mkdirSync(path.join(root, "node_modules"));
+    writeFileSync(path.join(root, "node_modules", "dep.js"), "x\n");
+    expect(await value<string[]>(invoke("code:files", { project: id }))).toEqual(["src/app.ts"]);
+  });
+
   it("refuses another site and a project it doesn't know", async () => {
     await expect(invoke("code:files", { project: "nope" })).resolves.toMatchObject({ ok: false });
     await expect(invoke("code:files", {}, "https://evil.example/")).rejects.toThrow("Not allowed.");

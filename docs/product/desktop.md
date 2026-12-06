@@ -889,7 +889,9 @@ To keep your own files out of a shared repo, add this to the project's `.gitigno
 Type `@` in the Code composer to point the agent at something without it having to look: a menu above the box lists
 the project's [references](#references) by name, then its folders and files, best match first (the file name starting
 with what you typed, then containing it, then the path, then its letters in order; `lib/agent/mentions.ts`).
-Arrows move, **Tab** or **Enter** picks, **Esc** closes. A picked folder keeps the menu open inside it.
+Arrows move, **Tab** or **Enter** picks, **Esc** closes. A picked folder keeps the menu open inside it. With nothing to
+offer, the menu says so: the project has no files yet (a new project started without a folder), or nothing matches what
+you typed.
 
 | You type | The message gets |
 | --- | --- |

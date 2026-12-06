@@ -450,7 +450,9 @@
   "mentionMenu": {
     "label": "Files and references",
     "reference": "Reference",
-    "folder": "Folder"
+    "folder": "Folder",
+    "noFiles": "No files in this project yet. Files you or the agent add show up here.",
+    "noMatch": "No file or folder matches “{query}”. Esc closes this."
   },
   "slashMenu": {
     "commands": "Commands",
