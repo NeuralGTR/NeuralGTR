@@ -149,9 +149,17 @@ without an account, and the app is free.
       ([desktop.md](../product/desktop.md#local-models))
 - [ ] **First run sets up a local model:** check the computer's memory and GPU, suggest the best model that fits,
       download and start it in one click, then open a chat; no account, no settings
-- [ ] Owner: scan the whole git history for secrets, then make the repository public
+- [x] Scan the whole git history for secrets and personal details, and move the repository to its own organization,
+      `github.com/NeuralGTR/NeuralGTR` (2026-12-06, [decisions.md](decisions.md#2026-12-06-the-repository-moves-to-the-neuralgtr-organization))
+- [ ] Owner: make the repository public, then in the same sitting:
+  - [ ] Turn on **Discussions** for the repository (not the organization): **Announcements** (maintainers only),
+        **Q&A**, **Ideas**, **Show and tell**; point "Questions and ideas" in `.github/ISSUE_TEMPLATE/config.yml` and the
+        feature request form at them, so Issues stay for bugs
+  - [ ] Protect `main` again: **CI passed** and **cla** required for pull requests, no force-pushes or deletion (a free
+        organization only offers this on public repositories)
+  - [ ] Remove `NEURALGTR_GITHUB_TOKEN` from the hosting: the changelog reads a public repository's releases without one
 - [ ] A short demo (GIF or video) at the top of the README: download, first run, a question about a file, Code
-- [ ] Owner: decide on a contributor agreement before outside contributions (needed only to relicense later)
+- [x] Owner: decide on a contributor agreement before outside contributions (needed only to relicense later): [CLA.md](../../CLA.md), checked by `.github/workflows/cla.yml`
 - [x] **Terms of Service and Privacy Policy** (2026-12-01): `/terms` and `/privacy-policy`, linked from sign-up and the footer ([web.md](../product/web.md#terms-and-privacy-policy)); the owner still reviews the text and decides the governing law
 
 ## Next: bring your own model (see direction.md)
