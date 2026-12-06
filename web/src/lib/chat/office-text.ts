@@ -7,7 +7,6 @@ import { unzipSync, strFromU8 } from "fflate";
  * Pure: bytes in, text out, so it runs the same in the page, in Code and in tests.
  */
 
-export const OFFICE_EXTENSIONS = new Set(["docx", "xlsx"]);
 /** Most rows and columns kept from one sheet; a note says how many were left out. */
 export const MAX_SHEET_ROWS = 5_000;
 export const MAX_SHEET_COLUMNS = 100;

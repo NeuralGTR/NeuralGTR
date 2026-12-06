@@ -59,13 +59,6 @@ export function siteMap(locale: Locale = DEFAULT_LOCALE): SitePage[] {
   ];
 }
 
-/** A page and the pages above it, home first: what the breadcrumbs show. Empty for a path that isn't a site page. */
-export function trail(path: string, pages: SitePage[]): SitePage[] {
-  const out: SitePage[] = [];
-  for (let p = pages.find((x) => x.path === path); p; p = p.parent ? pages.find((x) => x.path === p!.parent) : undefined) out.unshift(p);
-  return out;
-}
-
 /**
  * The site's navigation as SiteNavigationElement structured data (the site layout): the pages the header, its Products
  * menu and the footer link, with the names they show, so search engines can tell the main pages apart.

@@ -190,6 +190,9 @@ without an account, and the app is free.
 Items from the Code list below that chats need as well, for every model (2026-11-25). Where both have it,
 build it once in `web/src/lib/` and use it in both.
 
+- [x] **Quick to load:** the website sends only the messages its interactive parts read, the app's catalogs come
+      with its cached script, and Code, Settings, voice, the canvas, math and code highlighting load after the
+      chat ([web.md](../product/web.md#loading-speed), 2026-12-06)
 - [x] **Repair tool calls** in chats too (`web_search`, `fetch_url`, memory, skills, computer tools, `run_python`):
       one schema-based repair shared with Code (`lib/tools/repair.ts`), so small and local models stop failing
       on `"5"` for 5 or a JSON string (2026-11-25)

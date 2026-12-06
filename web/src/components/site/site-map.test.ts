@@ -10,7 +10,8 @@ import RELEASES_REPLY from "@/test/fixtures/github/releases.json";
 
 import { siteContent } from "./content";
 
-import { SITE_UPDATED, siteMap, siteNavigationJsonLd, trail } from "./site-map";
+import { trail } from "./breadcrumbs";
+import { SITE_UPDATED, siteMap, siteNavigationJsonLd } from "./site-map";
 
 // The changelog's releases come from GitHub (lib/server/changelog.ts); the sitemap tests answer with a recorded reply.
 vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {} }));

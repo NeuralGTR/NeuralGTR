@@ -97,7 +97,7 @@ function ProductsMenu() {
 }
 
 export function SiteHeader() {
-  const { PAGES } = siteContent(useLocale());
+  const { PAGES, PRODUCTS } = siteContent(useLocale());
   const t = useTranslations("site.shell");
   return (
     <header className="sticky top-0 z-30 bg-[var(--site-bg)]">
@@ -117,7 +117,7 @@ export function SiteHeader() {
           <Link href="/app" className="site-btn min-h-9! px-4! text-sm!">
             {t("openTheApp")}
           </Link>
-          <PhoneMenu />
+          <PhoneMenu pages={PAGES.map(({ href, label }) => ({ href, label }))} products={PRODUCTS.map(({ id, icon, name }) => ({ id, icon, name }))} />
         </div>
       </div>
     </header>

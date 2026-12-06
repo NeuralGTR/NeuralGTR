@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import dynamic from "next/dynamic";
 import { chatWindow } from "@/lib/chat/api-client";
 import { imageDescriber } from "@/lib/chat/image-describe";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -56,7 +57,6 @@ import { quoteBlock } from "@/lib/chat/side-question";
 import type { Conversation, Project, SpendLimits } from "@/types/chat";
 
 import { ActionMenu } from "./action-menu";
-import { CanvasPanel } from "./canvas-panel";
 import { DonateDialog } from "./donate-dialog";
 import { RunningModels } from "./running-models";
 import { McpFormDialog } from "./mcp-form-dialog";
@@ -68,22 +68,32 @@ import { MessageList } from "./message-list";
 import { ModelPicker } from "./model-picker";
 import { PreviewPanel } from "./preview-panel";
 import { ProjectDialog } from "./project-dialog";
-import { SchedulesDialog } from "./schedules-dialog";
 import { SearchDialog } from "./search-dialog";
 import { SelectionToolbar } from "./selection-toolbar";
 import { SideQuestionPanel } from "./side-question-panel";
 import type { ModelsTab } from "./models-settings";
-import { SettingsPage, type SettingsSection } from "./settings-page";
+import type { SettingsSection } from "./settings-page";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
 import { useChatSkills } from "@/hooks/use-chat-skills";
-import { CodePage } from "@/components/code/code-page";
-import { CODE_NEW_EVENT, CODE_SEARCH_EVENT, CodeWorkspace } from "@/components/code/code-workspace";
-import { RemoteCode } from "@/components/code/remote-code";
+import { CODE_NEW_EVENT, CODE_SEARCH_EVENT } from "@/components/code/code-events";
 import { desktopBridge, useCodeBridge, useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { UpdateBanner } from "./update-banner";
-import { VoiceMode } from "./voice-mode";
 import { SETUP_KEY, WelcomeDialog, WELCOME_KEY, type Route } from "./welcome-dialog";
+
+/*
+ * Parts that aren't on screen when the chat opens load after it, in their own script, so the chat is ready sooner
+ * (docs/product/web.md#loading-speed). Settings and Schedules stay mounted (closed) as before and load right after the
+ * page; Code, voice mode and the canvas load when they're shown.
+ */
+const SettingsPage = dynamic(() => import("./settings-page").then((m) => m.SettingsPage), { ssr: false });
+const SchedulesDialog = dynamic(() => import("./schedules-dialog").then((m) => m.SchedulesDialog), { ssr: false });
+const VoiceMode = dynamic(() => import("./voice-mode").then((m) => m.VoiceMode), { ssr: false });
+const CanvasPanel = dynamic(() => import("./canvas-panel").then((m) => m.CanvasPanel), { ssr: false });
+const codeLoading = () => <div className="flex-1 bg-background" />;
+const CodePage = dynamic(() => import("@/components/code/code-page").then((m) => m.CodePage), { ssr: false, loading: codeLoading });
+const CodeWorkspace = dynamic(() => import("@/components/code/code-workspace").then((m) => m.CodeWorkspace), { ssr: false, loading: codeLoading });
+const RemoteCode = dynamic(() => import("@/components/code/remote-code").then((m) => m.RemoteCode), { ssr: false, loading: codeLoading });
 
 const SIDEBAR_KEY = "neuralgtr.sidebar";
 

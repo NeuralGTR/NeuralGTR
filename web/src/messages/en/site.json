@@ -56,7 +56,7 @@
   "home": {
     "openSourceAgpl3": "Open source, AGPL-3.0",
     "runAiOnYour": "Run AI on your own computer.",
-    "chatAndCodeWith": "Chat and code with open models that run on your machine. <span>Documents, web search and voice built in. Need a bigger model? Use your own key, or ours.</span>",
+    "chatAndCodeWith": "Chat and code with open models that run on your machine. <span>A quick, light interface with documents, web search and voice built in. Need a bigger model? Use your own key, or ours.</span>",
     "worksWith": "Works with",
     "worksWithTheModels": "Works with the models and servers you already use",
     "yourModelsYourKeys": "Your models. Your keys.",
@@ -619,6 +619,10 @@
       "doINeed": {
         "q": "Do I need an account?",
         "a": "No. The desktop app works without one, and the browser app lets you chat as a guest with your history kept in that browser. An account is optional: it syncs between devices, encrypted, and lets you share chats."
+      },
+      "isItQuick": {
+        "q": "Is it quick?",
+        "a": "The interface is. The website's pages are built ahead of time, and the app loads the chat first: Code, settings, math and code highlighting follow after it or when you use them. How fast an answer comes depends on the model: a local one at your computer's speed, a hosted one at its provider's."
       },
       "isItReally": {
         "q": "Is it really free?",

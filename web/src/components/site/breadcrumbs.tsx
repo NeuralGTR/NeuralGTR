@@ -1,23 +1,29 @@
 "use client";
 
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { absoluteUrl } from "@/lib/site-url";
-import type { Locale } from "@/messages";
 
-import { siteMap, trail } from "./site-map";
 import { wrap } from "./parts";
+import type { SitePage } from "./site-map";
+
+/** A page and the pages above it, home first: what the breadcrumbs show. Empty for a path that isn't a site page. */
+export function trail<P extends Pick<SitePage, "path" | "parent">>(path: string, pages: P[]): P[] {
+  const out: P[] = [];
+  for (let p = pages.find((x) => x.path === path); p; p = p.parent ? pages.find((x) => x.path === p!.parent) : undefined) out.unshift(p);
+  return out;
+}
 
 /**
  * The path to the page above its top (Home › Products › Desktop app), with the same trail as BreadcrumbList structured
  * data for search engines (docs/product/web.md#sitemap-and-sitelinks). Only on pages in siteMap(), never on the home page.
+ * The layout passes the pages in, so the site's words stay on the server instead of in the page's script.
  */
-export function Breadcrumbs() {
-  const locale = useLocale() as Locale;
+export function Breadcrumbs({ pages }: { pages: Pick<SitePage, "path" | "label" | "parent">[] }) {
   const t = useTranslations("site.siteMap");
-  const crumbs = trail(usePathname(), siteMap(locale));
+  const crumbs = trail(usePathname(), pages);
   if (crumbs.length < 2) return null;
   const data = {
     "@context": "https://schema.org",

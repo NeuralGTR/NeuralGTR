@@ -1,15 +1,17 @@
 "use client";
 
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { siteContent } from "./content";
+import type { Product } from "./content";
 import { PRODUCT_LOOK, SiteIcon } from "./parts";
 
-/** Phones and small windows: every page in one menu (a plain <details>, so it opens before the script runs). */
-export function PhoneMenu() {
-  const { PAGES, PRODUCTS } = siteContent(useLocale());
+/**
+ * Phones and small windows: every page in one menu (a plain <details>, so it opens before the script runs). The
+ * header passes the pages and products in, so the site's words stay on the server instead of in the page's script.
+ */
+export function PhoneMenu({ pages: PAGES, products: PRODUCTS }: { pages: { href: string; label: string }[]; products: Pick<Product, "id" | "icon" | "name">[] }) {
   const t = useTranslations("site.phoneMenu");
   // Keyed by the page, so the menu closes after a link in it is followed (the layout stays mounted).
   const pathname = usePathname();

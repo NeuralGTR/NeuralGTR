@@ -9,7 +9,7 @@ OpenAI-compatible APIs.
 - **Basics:** [Run it](#run-it) · [Addresses](#addresses) · [Website](#website) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
 - **Models:** [Model picker](#model-picker) · [Model identity](#model-identity) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost) · [Spending limits](#spending-limits)
 - **Replies:** [Visual answers](#visual-answers) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode) · [Realtime voice](#realtime-voice)
-- **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Installing the web app](#installing-the-web-app) · [Updates](#updates)
+- **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Installing the web app](#installing-the-web-app) · [Updates](#updates) · [Loading speed](#loading-speed)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
 
 ## Run it
@@ -1440,6 +1440,35 @@ A tab opened before a deploy keeps running the old page code against the new ser
 - It waits while a reply is being written, so nothing is cut off, and never reloads by itself.
 - The close button hides it until the next reload. Off in development (the dev server reloads code itself).
 - `/api/version` returns only the build id and reads nothing about the user.
+
+## Loading speed
+
+The interface should open quickly on a slow phone as well as a fast computer, and the website says so (its home page
+and the **Is it quick?** FAQ). What keeps it that way:
+
+| What | How | Where |
+| --- | --- | --- |
+| Website and docs pages | Built ahead of time (prerendered) and cacheable ([caching](../operations/hosting.md#caching)); their words are rendered on the server, and only the few messages their interactive parts read go to the browser | `lib/i18n/website-messages.ts`, [i18n](i18n.md#what-each-page-loads) |
+| The app's words | Every catalog comes with the app's script, which browsers keep between visits, not inside each page's HTML (which is never cached) | `components/i18n/app-i18n-provider.tsx` |
+| Parts not on screen at first | Code, Settings, Schedules, voice mode and the canvas are their own scripts (`next/dynamic`, `ssr: false`): Settings and Schedules load right after the chat, the rest when they're shown | `components/chat/chat-app.tsx` |
+| Math and code highlighting | KaTeX and highlight.js load as soon as a reply has math or a code fence, otherwise when the browser is idle after the first reply shows; until then such text shows as plain source | `components/chat/markdown.tsx` |
+| Office files | The unzip library for Word and Excel files loads when one is attached | `lib/chat/attachments.ts` |
+| The website's drawings | Each figure's paths are in the page once, drawn twice (edge and ink) with `<use>` | `components/site/people.tsx`, `site.css` |
+
+Measured on a production build (2026-12-06), gzipped:
+
+| Page | Before | After |
+| --- | --- | --- |
+| `/app` HTML | 66 KB | 8 KB |
+| `/app` first-load JavaScript | 713 KB | about 490 KB |
+| Website page JavaScript | 277 KB | 214 KB |
+| `/docs` HTML | 73 KB | 15 KB |
+
+When you add something, keep the first load small: a component that isn't on screen when the page opens (a dialog, a
+panel, a mode) or a large library used by few replies is loaded with `next/dynamic` or `import()`, and a constant a
+lazy module shares with the shell lives in a small module of its own (`components/code/code-events.ts`), since a
+static import of anything in a module brings the whole module. `npx next analyze` (in `web/`) shows what each route
+loads and why.
 
 ## Layout and naming
 

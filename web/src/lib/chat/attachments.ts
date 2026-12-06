@@ -3,7 +3,6 @@ import { getFullText, putFullText } from "@/lib/chat/file-store";
 import { focusPassages, pickExcerpts, rankPassages } from "@/lib/search/rank";
 import type { Attachment, ChatMessage } from "@/types/chat";
 import { isDocument } from "@/lib/chat/attachment-content";
-import { OFFICE_EXTENSIONS } from "@/lib/chat/office-text";
 import { translator } from "@/lib/i18n/core";
 
 export { codeRunText, messageContent, messageText, type ContentPart } from "@/lib/chat/attachment-content";
@@ -16,6 +15,8 @@ export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 export const MAX_CHARS_PER_FILE = 100_000;
 export const MAX_FULL_CHARS = 20_000_000;
 
+/** Read by lib/chat/office-text.ts, loaded only when one is attached (it brings the unzip library). */
+const OFFICE_EXTENSIONS = new Set(["docx", "xlsx"]);
 const TEXT_EXTENSIONS = new Set(
   (
     "txt md markdown csv tsv json jsonl yaml yml toml ini cfg conf xml html htm css scss log env " +

@@ -2798,3 +2798,19 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
 - **Fit:** about 20B of its parameters are an n-gram embedding table read a few rows per token; kept in the
   container's RAM (`CPU_TENSORS`, docs/operations/hosting.md#more-open-models), the rest fits one L4.
 - **Fallback:** `DEFAULTS` lists the replaced models after Qwen4, so the defaults hold while a server still runs them.
+
+## 2026-12-06: A quick first load, and where Rust fits
+
+- **What:** the website and docs pages send only the messages their interactive parts read; the app's pages take the
+  catalogs from their (cached) script instead of each page's HTML; Code, Settings, Schedules, voice mode, the canvas,
+  KaTeX, highlight.js and the Office-file unzip load after the chat or when used; the website's drawings are in the
+  page once instead of twice (docs/product/web.md#loading-speed).
+- **Why:** every page carried all 20 catalogs twice (HTML and script, about 60 KB gzipped each), and the chat's first
+  load carried math and code highlighting (about 145 KB gzipped) that most replies never use. `/app`'s HTML went from
+  66 KB to 8 KB gzipped and its first-load JavaScript from 713 KB to about 490 KB; the website's JavaScript from 277 KB
+  to 214 KB. Nothing a visitor sees changed, except that math and highlighted code can show as plain text for a moment
+  the first time they appear.
+- **Rust:** not used for the web app. Its load time goes to the network, React and the browser, not to CPU work a
+  Rust (WebAssembly) module would speed up, and the build already runs on Rust tools (Turbopack, SWC, Tailwind's
+  engine). Rust stays where it's the standard choice: native helpers, CPU-heavy parsing and indexing, and security
+  boundaries (AGENTS.md, "Rust where Rust is the standard choice").

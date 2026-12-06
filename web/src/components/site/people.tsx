@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 import { PEOPLE, type PersonName } from "./people-data";
 
 /** Each person's colour (site.css --peep-1 … --peep-5) and which way they face; some are turned from the originals. */
@@ -27,7 +29,10 @@ export function Person({ name, className = "", label, delay }: { name: PersonNam
   const look = LOOK[name];
   const [, , w, h] = p.viewBox.split(" ").map(Number);
   const turn = look.flip ? ` transform="translate(${w} 0) scale(-1 1)"` : "";
-  const body = `<g${turn}><g class="peep-edge">${p.body}</g><g class="peep-ink">${p.body}</g></g>`;
+  // The drawing is written once and drawn twice, edge under ink: the two <use> copies only set the colours and line
+  // widths that site.css reads, so the page carries each figure's paths once instead of twice.
+  const id = `peep-${useId().replace(/[^\w-]/g, "")}`;
+  const body = `<defs><g id="${id}"${turn}>${p.body}</g></defs><use href="#${id}" class="peep-edge"/><use href="#${id}" class="peep-ink"/>`;
   // The edge's width in the drawing's own units, so every figure gets the same edge at the same height.
   const edge = Math.round(Math.max(w, h) * 0.05);
   const style = { "--peep-colour": `var(--peep-${look.colour})`, "--peep-edge": `${edge}px`, ...(delay === undefined ? {} : { "--sway-delay": `${delay}s` }) } as React.CSSProperties;

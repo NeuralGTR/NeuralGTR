@@ -172,6 +172,13 @@ platform terms win for that distribution channel; flag the conflict to the owner
   and training (the industry standard). Reach for faster languages (Rust, C++,
   CUDA/Metal kernels) only where profiling shows a real bottleneck, the way labs do
   for tokenizers and inference engines. Record such choices in `docs/project/decisions.md`.
+- **Rust where Rust is the standard choice.** Write a part in Rust when that's what well-run projects of its kind
+  do: native helpers and OS-level code (the terminal service, screen input, the Windows sandbox), CPU-heavy work
+  such as parsing, indexing, compression, tokenizers and inference engines, and security boundaries that must not
+  crash or leak memory. Prefer existing Rust tools in the toolchain too (Turbopack and SWC in Next.js, Tailwind's
+  engine, `uv`, `ruff`). Don't rewrite UI, React code, request handlers or glue in Rust: there the time goes to
+  the network, the model and the browser, and a second language only adds a build step. Measure first, and record
+  the choice in `docs/project/decisions.md`.
 
 ## Layout
 
@@ -340,7 +347,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       components/ui/provider-logos.tsx (provider and app logos, MIT, LobeHub Icons; `BrandTile` draws them in their brand colours)
     network/          corporate.ts (proxy, extra certificate authorities, client certificate for every Node process; docs/operations/corporate-networks.md)
   src/messages/       UI strings: <locale>/<namespace>.json ICU catalogs (English only) + index.ts the registry and `Messages` type;
-                      read through next-intl (lib/i18n/request.ts, components/i18n/i18n-provider.tsx), lib/i18n/core.ts outside React,
+                      read through next-intl (lib/i18n/request.ts, components/i18n/i18n-provider.tsx + app-i18n-provider.tsx; the website gets only
+                      lib/i18n/website-messages.ts, docs/product/i18n.md#what-each-page-loads), lib/i18n/core.ts outside React,
                       lib/i18n/locale.ts locale choice, formats.ts named Intl formats, types/i18n.d.ts typed keys; docs/product/i18n.md
   eslint/             no-ui-literals.mjs: the lint rule against hard-coded UI text in migrated files (I18N_FILES in eslint.config.mjs)
   src/types/          shared types
@@ -759,6 +767,10 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   `translator()`, keys written out in full; dates, numbers and lists go through the formatter. Don't add another
   language without the owner. Model prompts and tool descriptions are not UI text and stay where they are.
 - Manage packages with `npm` in `web/` (latest stable versions, same rule as above).
+- **Keep the first load small (docs/product/web.md#loading-speed).** A dialog, panel or mode that isn't on screen
+  when the page opens, or a large library few replies need, loads with `next/dynamic` or `import()`. Website and
+  docs Client Components read only `WEBSITE_CLIENT_MESSAGES` and never import the catalogs (`website-messages.test.ts`).
+  Check a change's weight with `npx next analyze`.
 - **Design for phones on purpose (docs/product/web.md#phones).** Not everything fits or looks organized
   at phone width, so don't just shrink or hide the desktop layout: give phones their own arrangement
   where needed (a menu instead of a row of icons, a different placement, bigger touch targets), never leave a control

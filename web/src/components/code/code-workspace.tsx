@@ -97,6 +97,7 @@ import {
   UploadIcon,
 } from "@/components/ui/icons";
 
+import { CODE_NEW_EVENT, CODE_SEARCH_EVENT } from "./code-events";
 import { AutomationsDialog } from "./automations-dialog";
 import { TurnFiles, reveal } from "./files-panel";
 import { Inspector, type InspectorTab } from "./inspector";
@@ -119,9 +120,6 @@ function readModel(): string {
 }
 
 
-/** Sent by the shell (chat-app.tsx) for ⌘O / File → New and ⌘K / Search while Code is open. */
-export const CODE_NEW_EVENT = "neuralgtr:code-new";
-export const CODE_SEARCH_EVENT = "neuralgtr:code-search";
 
 /** Where the workspace sits in the app's shell (components/chat/chat-app.tsx): the shared sidebar and its state. */
 export interface CodeShell {

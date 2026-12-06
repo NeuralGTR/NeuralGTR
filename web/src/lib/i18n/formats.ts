@@ -34,3 +34,11 @@ export const formats = {
     unit: { type: "unit", style: "short" },
   },
 } satisfies Formats;
+
+/**
+ * use-intl reports a missing `timeZone` once per format. We leave it unset on purpose: dates of the user's own data
+ * show in the zone of the device that shows them. Every other error is reported as usual.
+ */
+export function ignoreTimeZoneFallback(error: { code: string; message: string }) {
+  if (error.code !== "ENVIRONMENT_FALLBACK") console.error(error.message);
+}

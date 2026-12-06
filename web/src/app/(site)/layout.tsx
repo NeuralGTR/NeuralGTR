@@ -16,12 +16,13 @@ export const metadata: Metadata = { title: { template: "%s · NeuralGTR", defaul
 
 export default async function SiteLayout({ children }: LayoutProps<"/">) {
   const locale = (await getLocale()) as Locale;
+  const pages = siteMap(locale);
   return (
     <div className="site flex min-h-dvh flex-col overflow-x-clip">
       <JsonLd data={siteJsonLd(locale)} />
-      <JsonLd data={siteNavigationJsonLd(siteMap(locale), absoluteUrl)} />
+      <JsonLd data={siteNavigationJsonLd(pages, absoluteUrl)} />
       <SiteHeader />
-      <Breadcrumbs />
+      <Breadcrumbs pages={pages.map(({ path, label, parent }) => ({ path, label, parent }))} />
       <main className="flex flex-1 flex-col">{children}</main>
       <SiteFooter />
     </div>

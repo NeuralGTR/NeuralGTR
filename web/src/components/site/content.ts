@@ -286,6 +286,11 @@ export function siteContent(locale: Locale = DEFAULT_LOCALE) {
       a: t("content.faq.doINeed.a"),
     },
     {
+      id: "isItQuick",
+      q: t("content.faq.isItQuick.q"),
+      a: t("content.faq.isItQuick.a"),
+    },
+    {
       id: "isItReally",
       q: t("content.faq.isItReally.q"),
       a: t("content.faq.isItReally.a"),

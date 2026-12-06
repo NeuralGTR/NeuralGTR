@@ -5,6 +5,7 @@ import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { I18nProvider } from "@/components/i18n/i18n-provider";
 import { SHARE_IMAGES } from "@/components/site/seo";
 
+import { pickMessages, WEBSITE_CLIENT_MESSAGES } from "@/lib/i18n/website-messages";
 import { DESKTOP_SCRIPT } from "@/lib/desktop/desktop-app";
 import { SITE_URL } from "@/lib/site-url";
 import { THEME_COLORS, THEME_SCRIPT } from "@/lib/theme";
@@ -89,7 +90,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: DESKTOP_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col">
-        <I18nProvider locale={locale} messages={messages}>
+        {/* Only what the website's client parts read; the app's pages add the rest (components/i18n/app-i18n-provider.tsx). */}
+        <I18nProvider locale={locale} messages={pickMessages(messages, WEBSITE_CLIENT_MESSAGES)}>
           {children}
         </I18nProvider>
       </body>

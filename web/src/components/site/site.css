@@ -253,18 +253,24 @@ a.site-raise:focus-visible {
   color: #1d1c1a;
   overflow: visible;
 }
-.site-person .peep-ink [fill="currentColor"] {
+/* The figure's paths are drawn twice from one copy (people.tsx). A <use> copy takes its look only through inherited
+   properties, not classes or variables: ink shapes (fill="currentColor") fill and line with the copy's colour, and
+   coloured shapes (.peep-fill, no fill of their own) take the copy's fill and line. The edge copy is all the figure's
+   colour with a wide line; the ink copy has thin dark lines and coloured shapes without one. */
+.site-person [fill="currentColor"] {
   stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linejoin: round;
 }
-.site-person .peep-ink .peep-fill {
-  fill: var(--peep-colour, var(--site-panel));
-}
-.site-person .peep-edge * {
-  fill: var(--peep-colour, var(--site-line)) !important;
+.site-person .peep-edge {
+  color: var(--peep-colour, var(--site-line));
+  fill: var(--peep-colour, var(--site-line));
   stroke: var(--peep-colour, var(--site-line));
   stroke-width: var(--peep-edge, 12px);
+  stroke-linejoin: round;
+}
+.site-person .peep-ink {
+  fill: var(--peep-colour, var(--site-panel));
+  stroke: none;
+  stroke-width: 1.6;
   stroke-linejoin: round;
 }
 

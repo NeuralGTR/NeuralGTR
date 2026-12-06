@@ -3,10 +3,8 @@
 import { useTranslations } from "next-intl";
 import "katex/dist/katex.min.css";
 
-import { createContext, memo, useContext, useMemo, type ComponentProps } from "react";
+import { createContext, memo, useContext, useEffect, useMemo, useState, type ComponentProps } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
-import rehypeHighlight from "rehype-highlight";
-import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
@@ -130,10 +128,46 @@ export function normalizeMath(text: string): string {
 }
 
 const remarkPlugins: Options["remarkPlugins"] = [remarkGfm, [remarkMath, { singleDollarTextMath: false }]];
-const rehypePlugins: Options["rehypePlugins"] = [
-  [rehypeKatex, { throwOnError: false, strict: "ignore" }],
-  [rehypeHighlight, { detect: false }],
-];
+type RehypePlugins = NonNullable<Options["rehypePlugins"]>;
+
+/**
+ * Math (KaTeX) and code highlighting are the biggest parts of the chat's script, and most replies need neither, so
+ * they load on their own: right away for text that has math or a fenced code block, otherwise once the browser is
+ * idle after the first reply shows. Until then that text shows as plain math source and unhighlighted code.
+ */
+let rehypeExtras: RehypePlugins | null = null;
+let loadingExtras: Promise<RehypePlugins> | null = null;
+function loadRehypeExtras(): Promise<RehypePlugins> {
+  loadingExtras ??= Promise.all([import("rehype-katex"), import("rehype-highlight")]).then(([katex, highlight]) => {
+    rehypeExtras = [
+      [katex.default, { throwOnError: false, strict: "ignore" }],
+      [highlight.default, { detect: false }],
+    ];
+    return rehypeExtras;
+  });
+  return loadingExtras;
+}
+
+/** Text that the extras change: a code fence, or math in any of the forms normalizeMath reads. */
+const NEEDS_EXTRAS = /```|~~~|\$\$|\\\(|\\\[/;
+
+function useRehypePlugins(text: string): RehypePlugins {
+  const [plugins, setPlugins] = useState(rehypeExtras);
+  const needed = !plugins && NEEDS_EXTRAS.test(text);
+  useEffect(() => {
+    if (plugins) return;
+    let live = true;
+    const done = (p: RehypePlugins) => live && setPlugins(p);
+    if (needed) loadRehypeExtras().then(done, () => {});
+    else if ("requestIdleCallback" in window) {
+      const id = requestIdleCallback(() => loadRehypeExtras().then(done, () => {}));
+      return () => ((live = false), cancelIdleCallback(id));
+    }
+    return () => void (live = false);
+  }, [needed, plugins]);
+  return plugins ?? NO_PLUGINS;
+}
+const NO_PLUGINS: RehypePlugins = [];
 
 /**
  * An assistant reply as GitHub-flavored markdown with code highlighting and math, plus
@@ -151,6 +185,7 @@ export const Markdown = memo(function Markdown({
   interactive?: boolean;
 }) {
   const tr = useTranslations("chat.markdown");
+  const rehypePlugins = useRehypePlugins(text);
   // A quiz or flashcards written as lettered text (lib/visuals/quiz.ts) is drawn interactive, with the
   // reply's text before and after it as usual. Fenced blocks are handled in CodeBlock.
   const split = useMemo(() => {
