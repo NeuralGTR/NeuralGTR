@@ -281,7 +281,7 @@ export async function completeGoogle(
   const mode = (await getSettings()).signup;
   if (mode === "closed") throw new GoogleError("closed", "Sign-up is closed on this server. Ask an admin for an account.", 403);
   if (state.purpose === "signin") return { kind: "create", next };
-  if (!state.accept_terms) throw new GoogleError("terms", "Agree to the Terms of Service and Privacy Policy to create an account.", 400);
+  if (!state.accept_terms) throw new GoogleError("terms", "Confirm you're 18 or older and agree to the Terms of Service and Privacy Policy to create an account.", 400);
   if (mode === "invite" && !state.invite) {
     throw new GoogleError("invite", "Sign-up needs an invite code. Create your account with one on the sign-up page.", 403);
   }

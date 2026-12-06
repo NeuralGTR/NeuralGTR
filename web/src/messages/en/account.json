@@ -221,12 +221,12 @@
       "resetFor": "For {email}.",
       "checkingLink": "Checking your link…"
     },
-    "agreeToTerms": "I agree to the <terms>Terms of Service</terms> and the <privacy>Privacy Policy</privacy>.",
-    "mustAgree": "Agree to the Terms of Service and Privacy Policy to create an account.",
+    "agreeToTerms": "I'm 18 or older, and I agree to the <terms>Terms of Service</terms> and the <privacy>Privacy Policy</privacy>.",
+    "mustAgree": "Confirm you're 18 or older and agree to the Terms of Service and Privacy Policy to create an account.",
     "continueWithGoogle": "Continue with Google",
     "googleCreate": "No NeuralGTR account uses that Google account yet. Check the box below and create one.",
     "googleErrors": {
-      "terms": "Agree to the Terms of Service and Privacy Policy to create an account.",
+      "terms": "Confirm you're 18 or older and agree to the Terms of Service and Privacy Policy to create an account.",
       "denied": "Google sign-in was cancelled.",
       "expired": "That Google sign-in expired. Try again.",
       "emailExists": "An account with this email exists. Sign in with your password, then connect Google in Account → Security.",

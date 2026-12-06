@@ -247,14 +247,14 @@ describe("breached passwords", () => {
   });
 });
 
-describe("sign-up needs the terms agreed", () => {
+describe("sign-up needs the 18+ and terms box ticked", () => {
   const signup = (b: Record<string, unknown>) => signupPost(req("/api/auth/signup", null, { method: "POST", body: JSON.stringify({ email: "new@x.io", password: PW, ...b }) }));
 
   it("refuses a sign-up that didn't agree, even sent straight to the route", async () => {
     for (const acceptTerms of [undefined, false, "true", 1]) {
       const res = await signup({ acceptTerms });
       expect(res.status).toBe(400);
-      expect((await res.json()).error).toMatch(/Terms of Service/);
+      expect((await res.json()).error).toMatch(/18 or older.*Terms of Service/);
     }
     expect(await count("SELECT COUNT(*) AS n FROM users")).toBe(0);
   });

@@ -2737,3 +2737,18 @@ The weekly update check (AGENTS.md#dependencies), run with the owner's go-ahead.
 - **Comparison table:** checked against the products' own pages; nothing found that contradicts a cell (opencode's
   docs mention realtime voice models in its provider settings, but no voice conversation feature), so the table
   stays as it is.
+
+## 2026-12-06: Accounts are for people 18 or older
+
+The owner set an age limit of 18 for accounts. Guests, who need no account, stay under the Terms' general minimum
+(13, or older where local law says).
+
+- **One box, no birth date.** The sign-up form's box now reads "I'm 18 or older, and I agree to the Terms of Service
+  and the Privacy Policy", and `acceptTerms: true` stands for both, on the password sign-up and the Google sign-up
+  alike. Asking for a birth date would collect more about every person to check one fact, against the privacy
+  direction; a confirmation is what comparable services ask, and the Terms let an account found to belong to someone
+  under 18 be closed and its data deleted (Privacy Policy, **Children**).
+- **Terms and Privacy Policy** say so (Terms s2, Privacy s11); `LEGAL_VERSION` is 2026-12-06. Accounts made before
+  this agreed to the earlier version; the app has no in-app notice of a terms change yet, so existing accounts
+  were not asked again.
+- Accounts staff add are the staff's responsibility, as with the rest of the Terms.

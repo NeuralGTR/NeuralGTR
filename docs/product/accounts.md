@@ -95,8 +95,12 @@ sign up every", 0 turns it off), a small card above the message box offers sign-
 **Not now** hides the card until the next round. The counter is kept in the browser
 (`localStorage` key `neuralgtr.signupNudge`), and signing in does not move or upload any chats.
 
-Creating an account needs the **Terms of Service** and **Privacy Policy** agreed: a box on the sign-up form, and
-`/api/auth/signup` refuses a request without `acceptTerms: true`. The account keeps the version agreed to
+Accounts are for people **18 or older**. Creating one needs a single box ticked on the sign-up form: "I'm 18 or
+older, and I agree to the Terms of Service and the Privacy Policy". `/api/auth/signup`, and a Google sign-up
+([Google sign-in](#google-sign-in)), refuse a request without `acceptTerms: true`, which stands for both. NeuralGTR
+asks for no birth date: the confirmation is the age check, and the Terms let an account found to belong to someone
+under 18 be closed. Guests need no account and fall under the Terms' general minimum (13, or older where local law
+says). The account keeps the version agreed to
 (`LEGAL_VERSION`, `web/src/lib/legal.ts`) and when, in `terms_version` and `terms_accepted_at`, and the sign-up's audit
 entry names it. Accounts staff add, and accounts made before 2026-12-01, have none recorded
 ([web.md](web.md#terms-and-privacy-policy)).
@@ -193,7 +197,7 @@ later (Account → Security → Google). It is OpenID Connect's server flow (aut
 - **No linking by email:** an unknown `sub` whose verified email belongs to an existing account is **not** linked:
   that would let a Google account with someone's address take over their account. They are sent back to `/login` to
   sign in, then connect Google in Account → Security.
-- **Signing up:** an unknown `sub` with no account creates one only from the sign-up step, with the Terms agreed
+- **Signing up:** an unknown `sub` with no account creates one only from the sign-up step, with the 18+ and Terms box ticked
   (`termsVersion: LEGAL_VERSION`); sign-up being closed, or invite mode without a code, is refused. A sign-in click
   that would create an account opens the sign-up step with the Terms box instead of creating it silently.
 - **Accounts with no password:** a Google-made account has no usable password. Sensitive changes (email, password,

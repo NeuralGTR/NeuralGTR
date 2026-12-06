@@ -764,7 +764,7 @@
       },
       "s2": {
         "title": "Your account",
-        "body": "Give a real email address and keep your password, passkeys and two-step codes to yourself. You can also sign in with a Google account, which is between you and Google under Google's own terms; we keep only the link to it. You are responsible for what happens in your account. You must be at least 13 years old, or older where your country's law requires it, to use NeuralGTR."
+        "body": "Give a real email address and keep your password, passkeys and two-step codes to yourself. You can also sign in with a Google account, which is between you and Google under Google's own terms; we keep only the link to it. You are responsible for what happens in your account. You must be 18 or older to create or use an account, and at least 13, or older where your country's law requires it, to use NeuralGTR without one."
       },
       "s3": {
         "title": "Your content",
@@ -858,7 +858,7 @@
       },
       "s11": {
         "title": "Children",
-        "body": "NeuralGTR is not for children under 13, or under the age your country's law sets. If you think a child has given us data, write to us and we'll delete it."
+        "body": "Accounts are only for people 18 or older, and NeuralGTR is not for children under 13, or under the age your country's law sets. If we learn that an account belongs to someone under 18, we close it and delete its data. If you think a child has given us data, write to us and we'll delete it."
       },
       "s12": {
         "title": "Changes to this policy",
