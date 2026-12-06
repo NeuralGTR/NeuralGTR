@@ -13,11 +13,12 @@ import { PASSWORD_MIN } from "@/lib/accounts/validate";
 
 import { Button, Field, GoogleGlyph, KeyGlyph, Notice } from "./ui";
 
-type Step = "signin" | "signup" | "mfa" | "reset";
+type Step = "signin" | "signup" | "mfa" | "reset" | "forgot";
 
 /**
  * /login: sign in, create an account, the two-step code, and set-password links
- * (`/login?reset=TOKEN`). `?next=/path` returns there afterwards; `?mode=signup` opens sign-up.
+ * (`/login?reset=TOKEN`), and "Forgot password?" when the server sends email (docs/product/mail.md#forgot-password).
+ * `?next=/path` returns there afterwards; `?mode=signup` opens sign-up.
  */
 export function AuthPage() {
   const t = useTranslations("account.authPage");
@@ -134,6 +135,12 @@ export function AuthPage() {
         await api("/api/auth/signup", { body: { email: form.email, name: form.name, password: form.password, invite: form.invite, acceptTerms: agreed } });
       } else if (step === "mfa") {
         await api("/api/auth/login/verify", { body: { code: form.code } });
+      } else if (step === "forgot") {
+        await api("/api/auth/forgot", { body: { email: form.email } });
+        setDone(t("forgot.sent", { email: form.email }));
+        go("signin");
+        setBusy(false);
+        return;
       } else {
         await api("/api/auth/reset", { body: { token: resetToken, password: form.password } });
         setDone(t("passwordSet"));
@@ -163,7 +170,7 @@ export function AuthPage() {
   }
 
   const adminConsole = info?.console === true;
-  const title = { signin: adminConsole ? t("titles.adminConsole") : t("titles.welcomeBack"), signup: t("titles.signup"), mfa: t("titles.mfa"), reset: t("titles.reset") }[step];
+  const title = { signin: adminConsole ? t("titles.adminConsole") : t("titles.welcomeBack"), signup: t("titles.signup"), mfa: t("titles.mfa"), reset: t("titles.reset"), forgot: t("titles.forgot") }[step];
   const subtitle = {
     signin: adminConsole
       ? t("subtitles.adminConsole")
@@ -171,6 +178,7 @@ export function AuthPage() {
     signup: t("subtitles.signup"),
     mfa: t("subtitles.mfa"),
     reset: resetEmail ? t("subtitles.resetFor", { email: resetEmail }) : t("subtitles.checkingLink"),
+    forgot: t("subtitles.forgot"),
   }[step];
   const signupOpen = info?.signup !== "closed";
   const googleHref = (() => {
@@ -193,7 +201,7 @@ export function AuthPage() {
         {step === "signup" && (
           <Field label={t("name")} autoComplete="name" value={form.name} onChange={set("name")} placeholder={t("optional")} maxLength={80} />
         )}
-        {(step === "signin" || step === "signup") && (
+        {(step === "signin" || step === "signup" || step === "forgot") && (
           <Field
             label={t("email")}
             type="email"
@@ -255,7 +263,15 @@ export function AuthPage() {
         )}
         <Notice>{error}</Notice>
         <Button type="submit" variant="primary" busy={busy} disabled={step === "reset" && !resetEmail} className="mt-1 py-2.5">
-          {step === "signin" ? t("signIn") : step === "signup" ? t("createAccount") : step === "mfa" ? t("verify") : t("setPassword")}
+          {step === "signin"
+            ? t("signIn")
+            : step === "signup"
+              ? t("createAccount")
+              : step === "mfa"
+                ? t("verify")
+                : step === "forgot"
+                  ? t("forgot.send")
+                  : t("setPassword")}
         </Button>
         {step === "signin" && canPasskey && (
           <>
@@ -306,7 +322,19 @@ export function AuthPage() {
           </p>
         )}
         {step === "signin" && !signupOpen && !adminConsole && <p>{t("signUpIsClosed")}</p>}
-        {step === "signin" && <p>{t("forgotYourPasswordAsk")}</p>}
+        {step === "signin" &&
+          (info?.mail ? (
+            <button type="button" onClick={() => go("forgot")} className="self-start text-foreground underline underline-offset-4">
+              {t("forgot.link")}
+            </button>
+          ) : (
+            <p>{t("forgotYourPasswordAsk")}</p>
+          ))}
+        {step === "forgot" && (
+          <button type="button" onClick={() => go("signin")} className="self-start text-foreground underline underline-offset-4">
+            {t("forgot.back")}
+          </button>
+        )}
         {step === "signup" && (
           <p>
             {t("haveAnAccount")}

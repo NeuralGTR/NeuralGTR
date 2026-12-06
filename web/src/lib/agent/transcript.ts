@@ -16,6 +16,8 @@ type ToolItem = Extract<AgentItem, { kind: "tool" }>;
 const QUIET = new Set([
   "run_command",
   "read_file",
+  "read_files",
+  "outline",
   "list_dir",
   "glob",
   "grep",
@@ -71,13 +73,16 @@ export function transcriptEntries(items: readonly AgentItem[]): TranscriptEntry[
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** The files the run's read_files calls read. */
+const filesIn = (tools: readonly ToolItem[]) => tools.reduce((k, t) => k + (t.name === "read_files" && Array.isArray(t.args.files) ? t.args.files.length : 0), 0);
+
 /** The folded row's line: "Ran 4 commands, read 3 files, searched twice", or a lone call's own line ("Read a.ts"). */
 export function lookupsSummary(tools: readonly ToolItem[]): string {
   if (tools.length === 1) return describeCall(tools[0].name, tools[0].args);
   const n = (names: string[]) => tools.filter((t) => names.includes(t.name)).length;
   const parts = [
     [n(["run_command"]), "ran", "command", "commands"],
-    [n(["read_file", "read_computer_file"]), "read", "file", "files"],
+    [n(["read_file", "read_computer_file", "outline"]) + filesIn(tools), "read", "file", "files"],
     [n(["grep", "glob", "search_sessions"]), "searched", "time", "times"],
     [n(["list_dir", "list_computer_dir"]), "listed", "folder", "folders"],
     [n(["web_search"]), "searched the web", "time", "times"],

@@ -23,7 +23,7 @@ export interface SessionStats {
   usage: { input: number; output: number; cached: number };
 }
 
-const READS = new Set(["read_file", "list_dir", "glob", "grep", "git_status", "git_diff"]);
+const READS = new Set(["read_file", "read_files", "outline", "list_dir", "glob", "grep", "git_status", "git_diff"]);
 
 export function sessionStats(items: AgentItem[]): SessionStats {
   const s: SessionStats = { turns: 0, toolCalls: 0, reads: 0, edits: 0, filesChanged: 0, commands: 0, failedCommands: 0, subagents: 0, errors: 0, startedAt: null, tokens: 0, usage: { input: 0, output: 0, cached: 0 } };

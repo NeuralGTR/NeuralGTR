@@ -387,6 +387,11 @@ build it once in `web/src/lib/` and use it in both.
       and retries, wait status, tool runs, spend, Code activity, goals, limits, automations, schedules, model blurbs and
       tags, tips, parse errors of visual answers), default chat titles, slash-menu hints and the **Your data** switches;
       dates, numbers and lists through the formatter ([i18n.md](../product/i18n.md#migrated-areas), 2026-11-30)
+- [x] **Account email** (owner, 2026-12-06): one mail module through Resend for **Forgot your password?** links and
+      security alerts (new device; password, email and two-step changes), with a daily cap; off until configured
+      ([mail.md](../product/mail.md))
+- [ ] **Verify email addresses:** a confirmation link at sign-up and on an email change, now that the server can send
+      email ([mail.md](../product/mail.md); [accounts.md](../product/accounts.md#limits-of-this-version))
 - [ ] **UI strings onto the catalogs, the rest:** errors from `app/api/`, the desktop's other dialogs and menus, `ngtr`
       and the extensions, in that order ([i18n.md](../product/i18n.md#migrated-areas))
 - [ ] **A second language,** when the owner picks one: its catalogs, per-locale rendering and a language setting
@@ -399,6 +404,10 @@ build it once in `web/src/lib/` and use it in both.
 - [x] Redesign the web Code page (`web/src/components/code/code-page.tsx`, owner, 2026-11-26): clear hero, short feature rows, real screenshots of NeuralGTR Code in light and dark (`web/public/site/changes-*`, 1600px; originals in `docs/images/code-shots/`), checked at 375px
 - [x] Owner's decision: let tool-capable models decide when to search (the `web_search` tool, as other assistants do) instead of searching before every reply in auto mode; keep pre-search for **Always** and models without tools (2026-11-26, [search.md](../product/search.md#when-the-search-runs-before-the-reply)). GTR v8 grounded rows use the pre-search format
 - [x] Coding agent in a folder: sandboxed commands, diffs, checkpoints, plan mode, read-only subagents, Inspector
+- [x] **`@` mentions in the Code composer** (owner, 2026-12-06): files, folders, line ranges and references from a menu
+      as you type, attached when sent, with `ngtr`'s syntax ([desktop.md](../product/desktop.md#mentions))
+- [x] **Faster tool use** (owner, 2026-12-06): a reply's reads run at the same time, and `read_files`, `outline` and
+      `list_dir` with `depth` cut the steps a task takes ([desktop.md](../product/desktop.md#tools))
 - [x] **Projects with several folders** (owner, 2026-12-01): pick several folders at once or add them later; kept with the project for every later session, with checkpoints, instructions and the sandbox covering them all ([desktop.md](../product/desktop.md#projects-with-several-folders)); `ngtr` extra folders still open
 - [x] Computer access: terminal and files outside the project, asked in a native dialog every time ([desktop.md](../product/desktop.md#computer-access))
 - [x] Computer access on by default in the desktop app (owner, 2026-11-25): no button to click first, the native dialog is the ask; Settings and Inspector switches turn it off

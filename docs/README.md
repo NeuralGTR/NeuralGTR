@@ -28,6 +28,7 @@ Everything a person using NeuralGTR sees: the chat, search, memory, accounts and
 | [Memory](product/memory.md) | What the model saves, updates and forgets across chats, and how it recalls earlier chats |
 | [Shared and group chats](product/sharing.md) | Live shared chats, read-only links, server-side encryption, reports and moderation |
 | [Accounts](product/accounts.md) | Optional accounts, passkeys, two-step sign-in, usage limits, security design |
+| [Account email](product/mail.md) | Forgot-password links and security alerts through Resend, the daily cap, privacy |
 | [Account sync](product/sync.md) | Chats, projects, memories and settings on every device, encrypted per user |
 | [Docs site](product/docs-site.md) | The public docs at docs.neuralgtr.com: serving, pages, search, SEO and llms.txt, stale pages, editing in the console |
 | [Admin console](product/admin.md) | Staff roles, sections, Cmd+K search, CSV exports, audit log, system health |

@@ -1,0 +1,27 @@
+{
+  "footer": "This email is about your NeuralGTR account. It was sent because of something that happened on the account; NeuralGTR never sends ads.",
+  "notYou": "If this wasn't you, set a new password now and sign out every device from the Account page:",
+  "passwordReset": {
+    "subject": "Set a new NeuralGTR password",
+    "body": "Someone asked to set a new password for the NeuralGTR account {email}. The link works once, for {hours, plural, one {# hour} other {# hours}}.",
+    "button": "Set a new password",
+    "ignore": "If you didn't ask for this, ignore this email: your password stays as it is."
+  },
+  "newDevice": {
+    "subject": "New sign-in to your NeuralGTR account",
+    "body": "Your NeuralGTR account {email} was signed in to from a new device: {device}, at {time} (UTC), from {ip}."
+  },
+  "passwordChanged": {
+    "subject": "Your NeuralGTR password was changed",
+    "body": "The password of your NeuralGTR account {email} was changed at {time} (UTC). Every other device was signed out."
+  },
+  "emailChanged": {
+    "subject": "Your NeuralGTR email address was changed",
+    "body": "The email address of your NeuralGTR account was changed from {email} to {next} at {time} (UTC). Emails about the account now go to the new address."
+  },
+  "twoStepOff": {
+    "subject": "Two-step sign-in was turned off",
+    "body": "Two-step sign-in was turned off for your NeuralGTR account {email} at {time} (UTC)."
+  },
+  "accountLink": "Account page"
+}

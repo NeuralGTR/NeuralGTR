@@ -28,6 +28,8 @@ const CALLS = new Set([
   "code:reveal",
   "code:open",
   "code:instructions",
+  "code:references",
+  "code:files",
   "code:custom",
   "code:agents",
   "code:command",

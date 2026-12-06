@@ -15,6 +15,7 @@ import path from "node:path";
 
 import { managedPolicy } from "../managed-policy.js";
 import { hostPath, onHost } from "./host-command.js";
+import { outlineOf } from "./outline.js";
 import { applyHunks, parsePatch } from "./patch.js";
 import {
   NETWORK_NOTE,
@@ -138,6 +139,43 @@ export async function readFileTool(p: Project, a: { path: string; offset?: numbe
   return { output: text ? numberLines(text, a.offset ?? 1, a.limit ?? 2000) : "(empty file)" };
 }
 
+/** How many files `read_files` reads in one call, and the lines it reads of each when no `limit` is given. */
+export const READ_FILES_MAX = 20;
+const READ_FILES_LINES = 500;
+
+/**
+ * `read_files`: several files (or parts) in one call, each under a `==> path <==` header, so a model reads what a task
+ * needs in one step instead of one step per file. A file that can't be read gets its error under its header; the rest
+ * are still read.
+ */
+export async function readFilesTool(p: Project, a: { files: { path: string; offset?: number; limit?: number }[] }): Promise<ToolResult> {
+  if (!Array.isArray(a.files) || !a.files.length) throw new ToolError("files is required: a list of {path, offset?, limit?}.");
+  if (a.files.length > READ_FILES_MAX) throw new ToolError(`At most ${READ_FILES_MAX} files in one call; split the rest into another call.`);
+  const parts = await Promise.all(
+    a.files.map(async (f) => {
+      const name = typeof f?.path === "string" ? f.path : "(no path)";
+      try {
+        if (typeof f?.path !== "string" || !f.path) throw new ToolError("path is required.");
+        const text = await readText(await safePath(p, f.path));
+        return `==> ${name} <==\n${text ? numberLines(text, f.offset ?? 1, f.limit ?? READ_FILES_LINES) : "(empty file)"}`;
+      } catch (e) {
+        return `==> ${name} <==\nError: ${e instanceof Error ? e.message : String(e)}`;
+      }
+    }),
+  );
+  return { output: parts.join("\n\n") };
+}
+
+/** `outline`: a file's declarations (functions, classes, types, headings) with line numbers (outline.ts). */
+export async function outlineTool(p: Project, a: { path: string }): Promise<ToolResult> {
+  const abs = await safePath(p, a.path);
+  const text = await readText(abs);
+  const lines = outlineOf(text, abs);
+  if (!lines) throw new ToolError(`No outline for ${path.extname(abs) || "this kind of"} file; use grep or read_file.`);
+  const total = text.split("\n").length;
+  return { output: lines.length ? `${rel(p, abs)} (${total} lines)\n${lines.join("\n")}` : `${rel(p, abs)} (${total} lines): no declarations found; use read_file.` };
+}
+
 /** Text artifacts up to 1 MB, pictures up to 4 MB: kept in the session, so a copy of it is what the user opens later. */
 const ARTIFACT_TEXT = 1_000_000;
 const ARTIFACT_IMAGE = 4_000_000;
@@ -175,16 +213,31 @@ export async function writeMedia(p: Project, a: { path: string; data: string }):
   return { output: `Saved ${rel(p, abs)} (${Math.round(bytes.length / 1000)} KB).` };
 }
 
-export async function listDir(p: Project, a: { path?: string }): Promise<ToolResult> {
+/** Entries `list_dir` shows with `depth` before it stops, so a big tree can't flood the context. */
+const LIST_MAX = 1000;
+
+/** A folder's entries (folders end with /); with `depth` 2-5, the folders inside too, indented, in one call. */
+export async function listDir(p: Project, a: { path?: string; depth?: number }): Promise<ToolResult> {
   const abs = await safePath(p, a.path ?? ".");
-  const entries = await readdir(abs, { withFileTypes: true }).catch(() => {
+  const depth = Math.min(5, Math.max(1, Math.floor(Number(a.depth) || 1)));
+  const lines: string[] = [];
+  const walk = async (dir: string, level: number): Promise<void> => {
+    const entries = await readdir(dir, { withFileTypes: true });
+    const sorted = entries
+      .filter((e) => e.name !== ".git" && e.name !== ".DS_Store")
+      .sort((x, y) => Number(y.isDirectory()) - Number(x.isDirectory()) || x.name.localeCompare(y.name));
+    for (const e of sorted) {
+      if (lines.length >= LIST_MAX) return;
+      lines.push(`${"  ".repeat(level)}${e.isDirectory() ? `${e.name}/` : e.name}`);
+      // Dependencies and builds are listed but not opened.
+      if (e.isDirectory() && level + 1 < depth && !SKIP_DIRS.has(e.name)) await walk(path.join(dir, e.name), level + 1).catch(() => undefined);
+    }
+  };
+  await walk(abs, 0).catch(() => {
     throw new ToolError(`No such folder: ${a.path ?? "."}`);
   });
-  const lines = entries
-    .filter((e) => e.name !== ".git" && e.name !== ".DS_Store")
-    .sort((x, y) => Number(y.isDirectory()) - Number(x.isDirectory()) || x.name.localeCompare(y.name))
-    .map((e) => (e.isDirectory() ? `${e.name}/` : e.name));
-  return { output: clip(lines.join("\n") || "(empty folder)", 20_000) };
+  const more = lines.length >= LIST_MAX ? `\n[stopped at ${LIST_MAX} entries; list a subfolder or use a smaller depth]` : "";
+  return { output: clip((lines.join("\n") || "(empty folder)") + more, 20_000) };
 }
 
 export async function globTool(p: Project, a: { pattern: string; path?: string }): Promise<ToolResult> {

@@ -47,6 +47,7 @@ redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, 
 | `NEURALGTR_BREACH_CHECK` | on | `off` turns off the breached-password check ([Security design](#security-design)), for a server that must make no outside calls. |
 | `NEURALGTR_PASSKEY_ORIGINS` | the request's own origin | Comma-separated page origins allowed to use passkeys (e.g. `https://example.com,https://admin.example.com`). Rarely needed: each host's own origin is used by default. |
 | `NEURALGTR_GOOGLE_CLIENT_ID`, `NEURALGTR_GOOGLE_CLIENT_SECRET` | unset | A Google OAuth client for **Continue with Google** ([Google sign-in](#google-sign-in)). Unset: no Google button, and its routes answer 404. |
+| `NEURALGTR_RESEND_API_KEY`, `NEURALGTR_MAIL_FROM` | unset | Account email through Resend: **Forgot your password?** and security alerts ([mail.md](mail.md#setup)). Unset: no email. |
 
 ## Database
 
@@ -130,7 +131,8 @@ entry names it. Accounts staff add, and accounts made before 2026-12-01, have no
   sign-ins, and every change to the password, email, two-step, passkeys, Google and devices. A sign-in
   from a **new device** is marked: a kind of device ("Firefox on Windows") the account hasn't
   signed in from in 180 days. Changes staff made to the account show as "By staff", without who.
-  This is the in-app alert; there is no email alert yet ([Limits](#limits-of-this-version)).
+  This is the in-app alert; when the server sends email, a new device, a password, email or two-step change also
+  gets an email ([mail.md](mail.md#what-it-sends)).
 - **Usage:** requests and tokens per day for the last 30 days, by model, plus today's count
   against the daily limit.
 - **Data and deletion:**
@@ -289,8 +291,9 @@ search, CSV exports, the Staff page and system health are in [admin.md](admin.md
   - An announcement banner shown above the chat.
   - The environment settings (mode, whether admin emails are set) are shown read-only.
 
-There is no email sending yet. Reset and set-password links are created by an admin and
-passed on by hand.
+Admins make reset and set-password links and pass them on by hand. When the server sends email
+([mail.md](mail.md)), people can also get one themselves with **Forgot your password?** on `/login`
+([mail.md](mail.md#forgot-password)).
 
 ## Usage and limits
 
@@ -444,7 +447,7 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 
 | Route | Methods | What |
 | --- | --- | --- |
-| `/api/auth/session` | GET | mode, current user, sign-up mode, announcement, prompt interval, whether Google sign-in is on, whether the browser extension is signed in to the account |
+| `/api/auth/session` | GET | mode, current user, sign-up mode, announcement, prompt interval, whether Google sign-in is on, whether the browser extension is signed in to the account, whether the server sends email (`mail`) |
 | `/api/auth/signup` | POST | `{email, password, name?, invite?}` |
 | `/api/auth/login` | POST | `{email, password}` → signed in, or `{mfa: true}` |
 | `/api/auth/login/verify` | POST | `{code}` (TOTP or recovery code) |
@@ -455,6 +458,7 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 | `/api/auth/device/approve` | POST | signed in: `{port, state, challenge, name, approve}` → `{redirect}` to the app's loopback address with a one-time code (or `error=denied`); 30 per account per 10 min ([desktop.md](desktop.md#signing-in)) |
 | `/api/auth/device/token` | POST | NeuralGTR Desktop: `{code, verifier}` → `{token, user}` once; 410 when ended or the verifier doesn't match (30 per IP per min) |
 | `/api/auth/reset` | GET, POST | check a reset token; `{token, password}` sets the password |
+| `/api/auth/forgot` | POST | `{email}` → `{ok: true}` whether or not it has an account; emails a 1-hour set-password link when it does (5 per network per 15 min; 404 when the server sends no email; [mail.md](mail.md#forgot-password)) |
 | `/api/account` | GET, PATCH, DELETE | details; `{name}`; delete with `{password}` (the page also asks for the email typed out) |
 | `/api/account/email`, `/password` | POST | change, with the current password |
 | `/api/account/2fa` | POST | `{action: setup\|enable\|disable\|recovery}` (`setup`, `disable` and `recovery` take `{password}`) |
@@ -475,8 +479,7 @@ gate first: 401 `{"signIn": true}` in `required` mode without a session, and 429
 - One web process: the rate limits and the live updates of shared chats are in memory. The
   database is already Postgres, so several replicas would need only a shared store for those
   (Redis, or Postgres `LISTEN/NOTIFY` for the updates).
-- No email: there is no verification email, no self-service "forgot password" and no email
-  alert for a new device or a security change (the Account page's Recent activity is the alert
-  for now). Admins make reset links. Sending email needs a provider, which is the owner's choice.
+- Email is optional ([mail.md](mail.md)): without it there is no self-service "forgot password" and no email alerts,
+  and admins make reset links. There is no verification email yet, so an address is not proven to be its owner's.
 - Sync is last-edit-wins per item, so editing the same chat on two devices at once keeps the
   later one ([sync.md](sync.md#not-yet)).

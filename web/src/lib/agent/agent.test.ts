@@ -587,6 +587,36 @@ describe("agent loop", () => {
     expect(sent).not.toContain('"name":"bash"');
   });
 
+  it("runs a reply's reads at the same time, and waits for them before an edit, keeping the calls in order", async () => {
+    const log: string[] = [];
+    const model = fakeModel([
+      {
+        calls: [
+          { name: "read_file", args: { path: "a.ts" } },
+          { name: "grep", args: { pattern: "x" } },
+          { name: "edit_file", args: { path: "b.ts", old_string: "1", new_string: "2" } },
+          { name: "read_files", args: { files: [{ path: "c.ts" }] } },
+        ],
+      },
+    ]);
+    const exec = async (name: string) => {
+      log.push(`start ${name}`);
+      await new Promise((r) => setTimeout(r, name === "read_file" ? 20 : 5));
+      log.push(`end ${name}`);
+      return { output: "ok" };
+    };
+    const { opts } = base({ complete: model.complete, mode: () => "full-auto", exec });
+    const r = await runAgent(opts);
+    expect(log.slice(0, 2)).toEqual(["start read_file", "start grep"]);
+    expect(log.indexOf("start edit_file")).toBeGreaterThan(log.indexOf("end read_file"));
+    expect(r.items.flatMap((x) => (x.kind === "tool" ? [[x.name, x.status]] : []))).toEqual([
+      ["read_file", "done"],
+      ["grep", "done"],
+      ["edit_file", "done"],
+      ["read_files", "done"],
+    ]);
+  });
+
   it("cuts a long output for the model, saves it whole, and offers read_output to read the middle", async () => {
     const long = Array.from({ length: 5000 }, (_, i) => `line ${i + 1}`).join("\n");
     let id = "";

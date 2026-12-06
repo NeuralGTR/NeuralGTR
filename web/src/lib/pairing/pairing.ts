@@ -83,7 +83,7 @@ export function commandsFor(access: Access): ReadonlySet<HostCommand["type"]> {
 }
 
 /**
- * The desktop calls a `full` device may make, for what the Code workspace shows (projects, instructions, worktrees,
+ * The desktop calls a `full` device may make, for what the Code workspace shows (projects, instructions, the files to `@` mention, worktrees,
  * changes, skills). The desktop's main process checks the same list again (desktop/src/code/host.ts callFromRemote).
  * Left out on purpose: the terminal, adding or removing projects, revealing or opening files, the sandbox and network
  * switches, editing skills, hooks and MCP servers, computer access and stopping a tool call by id.
@@ -94,6 +94,7 @@ export const REMOTE_CALLS: ReadonlySet<string> = new Set([
   "code:projects",
   "code:info",
   "code:instructions",
+  "code:files",
   "code:custom",
   "code:agents",
   "code:command",

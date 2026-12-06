@@ -2752,3 +2752,22 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
   this agreed to the earlier version; the app has no in-app notice of a terms change yet, so existing accounts
   were not asked again.
 - Accounts staff add are the staff's responsibility, as with the rest of the Terms.
+
+## 2026-12-06: Account email through Resend
+
+- **Why email now:** the owner asked for one shared mail system for whatever needs it. The first uses are the ones the
+  accounts doc listed as missing: a self-service **Forgot your password?** and email alerts for a new device and
+  security changes (docs/product/mail.md).
+- **Resend** (owner's suggestion, kept): a plain HTTP API (no SDK, one `fetch`), domain setup with SPF and DKIM from
+  its dashboard, and a free plan (100 a day) that covers an account service this size; Pro is $20 a month for 50,000.
+  Postmark and Amazon SES were the alternatives: Postmark costs from the first email, SES needs an AWS account and a
+  sandbox exit. The module keeps the provider behind `sendMail`, so another one is a new transport, not a change for
+  callers.
+- **Account email only.** Emails about the account, never ads or newsletters, so the Privacy Policy's promise holds;
+  Resend is listed among the processors, with open and click tracking off.
+- **No addresses stored for sending:** the cap counts emails per day in `mail_days`; nothing records who got what.
+  Links use `NEURALGTR_SITE_URL`, never the request's host, so a forged `Host` can't redirect a reset link.
+- **Reads in parallel, and batch tools (Code, same day):** a model call per step is what makes an agent slow, so a
+  reply's read-only calls now run at the same time, and `read_files`, `outline` and `list_dir` with `depth` let a
+  model gather in one step what took several. Standard tool schemas, so every model can use them.
+

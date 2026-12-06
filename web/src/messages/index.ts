@@ -16,6 +16,7 @@ import composer from "./en/composer.json" with { type: "json" };
 import desktop from "./en/desktop.json" with { type: "json" };
 import docs from "./en/docs.json" with { type: "json" };
 import localModels from "./en/localModels.json" with { type: "json" };
+import mail from "./en/mail.json" with { type: "json" };
 import pages from "./en/pages.json" with { type: "json" };
 import pairing from "./en/pairing.json" with { type: "json" };
 import settings from "./en/settings.json" with { type: "json" };
@@ -27,7 +28,7 @@ import ui from "./en/ui.json" with { type: "json" };
 import updates from "./en/updates.json" with { type: "json" };
 
 /** Every namespace, keyed by its file name; a new file is added here. `desktop` is the desktop main process's (desktop/src/i18n.ts). */
-const en = { account, admin, changelog, chat, code, common, composer, desktop, docs, localModels, pages, pairing, settings, share, shortcuts, sidebar, site, ui, updates };
+const en = { account, admin, changelog, chat, code, common, composer, desktop, docs, localModels, mail, pages, pairing, settings, share, shortcuts, sidebar, site, ui, updates };
 
 export type Messages = typeof en;
 export type Namespace = keyof Messages;

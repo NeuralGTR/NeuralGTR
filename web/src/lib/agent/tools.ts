@@ -74,6 +74,29 @@ export const TOOL_DEFS: ToolDef[] = [
     ),
   },
   {
+    name: "read_files",
+    kind: "read",
+    description:
+      "Read several text files (or parts of them) in one call, each under a ==> path <== header with numbered lines. Use it instead of one read_file per step when you already know the files you need. At most 20 files; 500 lines of each unless you give offset/limit.",
+    parameters: obj(
+      {
+        files: {
+          type: "array",
+          description: "The files to read",
+          items: obj({ path: str("Path relative to the project folder"), offset: int("First line to read (1-based)"), limit: int("How many lines") }, ["path"]),
+        },
+      },
+      ["files"],
+    ),
+  },
+  {
+    name: "outline",
+    kind: "read",
+    description:
+      "A file's outline: its functions, classes, types and headings, each with its line number, without reading the whole file. Use it on a long file to find the part you need, then read_file just those lines (offset/limit).",
+    parameters: obj({ path: str("Path relative to the project folder") }, ["path"]),
+  },
+  {
     name: "show_artifact",
     kind: "read",
     description:
@@ -100,9 +123,10 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: "list_dir",
     kind: "read",
-    description: "List a folder in the project (folders end with /).",
+    description: "List a folder in the project (folders end with /). With depth 2-5, the folders inside it too, indented, so one call shows the layout.",
     parameters: obj({
       path: str("Folder relative to the project; default the project root"),
+      depth: int("How many levels to list (default 1, at most 5)"),
     }),
   },
   {
@@ -744,6 +768,12 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
   switch (name) {
     case "read_file":
       return `Read ${s("path")}`;
+    case "read_files": {
+      const files = Array.isArray(args.files) ? args.files.map((f) => String((f as { path?: unknown })?.path ?? "")).filter(Boolean) : [];
+      return files.length === 1 ? `Read ${files[0]}` : `Read ${files.length} files`;
+    }
+    case "outline":
+      return `Outlined ${s("path")}`;
     case "generate_image":
     case "generate_video":
       return describeMediaCall(name, args);

@@ -15,9 +15,11 @@ import {
   globTool,
   grepTool,
   listDir,
+  outlineTool,
   projectInstructions,
   readBackground,
   readFileTool,
+  readFilesTool,
   run,
   runCommand,
   sandboxAvailable,
@@ -51,6 +53,29 @@ describe("file tools", () => {
     expect((await listDir(p, {})).output).toBe("src/\nREADME.md");
     expect((await globTool(p, { pattern: "**/*.ts" })).output).toBe(path.join("src", "a.ts"));
     expect((await grepTool(p, { pattern: "const b" })).output).toContain("a.ts:2:");
+  });
+  it("reads several files in one call, each under its header, with a failing one reported in place", async () => {
+    const r = await readFilesTool(p, { files: [{ path: "src/a.ts", offset: 2, limit: 1 }, { path: "nope.ts" }, { path: "../x" }, { path: "README.md" }] });
+    expect(r.output.split("\n\n")).toEqual([
+      "==> src/a.ts <==\n2\texport const b = 2;\n[1 more lines; read on with offset 3]",
+      expect.stringMatching(/^==> nope\.ts <==\nError: No such file/),
+      expect.stringMatching(/^==> \.\.\/x <==\nError: .*outside/),
+      "==> README.md <==\n1\t# hi\n2\t",
+    ]);
+    await expect(readFilesTool(p, { files: [] })).rejects.toThrow(/files is required/);
+    await expect(readFilesTool(p, { files: Array.from({ length: 21 }, () => ({ path: "README.md" })) })).rejects.toThrow(/At most 20/);
+  });
+  it("lists folders to a depth, opening neither dependencies nor builds", async () => {
+    mkdirSync(path.join(p.root, "src", "lib"));
+    writeFileSync(path.join(p.root, "src", "lib", "x.ts"), "");
+    mkdirSync(path.join(p.root, "node_modules", "pkg"), { recursive: true });
+    expect((await listDir(p, { depth: 3 })).output).toBe("node_modules/\nsrc/\n  lib/\n    x.ts\n  a.ts\nREADME.md");
+    expect((await listDir(p, { depth: 99, path: "src" })).output).toBe("lib/\n  x.ts\na.ts");
+  });
+  it("outlines a file with line numbers, and says when it can't", async () => {
+    expect((await outlineTool(p, { path: "src/a.ts" })).output).toBe("src/a.ts (3 lines)\n1: export const a = 1;\n2: export const b = 2;");
+    writeFileSync(path.join(p.root, "data.bin"), "x");
+    await expect(outlineTool(p, { path: "data.bin" })).rejects.toThrow(/No outline/);
   });
   it("edits and writes, reporting before and after", async () => {
     const r = await editFile(p, { path: "src/a.ts", old_string: "a = 1", new_string: "a = 3" });

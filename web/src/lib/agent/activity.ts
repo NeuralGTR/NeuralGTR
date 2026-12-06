@@ -23,7 +23,10 @@ export function toolActivity(name: string, args: Record<string, unknown>): strin
   const path = str(args.path);
   switch (name) {
     case "read_file":
+    case "outline":
       return t("activity.reading", { path });
+    case "read_files":
+      return t("activity.readingFiles", { count: Array.isArray(args.files) ? args.files.length : 0 });
     case "edit_file":
     case "multi_edit":
       return t("activity.editing", { path });

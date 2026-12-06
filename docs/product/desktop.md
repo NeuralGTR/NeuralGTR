@@ -883,6 +883,31 @@ To keep your own files out of a shared repo, add this to the project's `.gitigno
 .neuralgtr/*.local.*
 ```
 
+### Mentions
+
+Type `@` in the Code composer to point the agent at something without it having to look: a menu above the box lists
+the project's [references](#references) by name, then its folders and files, best match first (the file name starting
+with what you typed, then containing it, then the path, then its letters in order; `lib/agent/mentions.ts`).
+Arrows move, **Tab** or **Enter** picks, **Esc** closes. A picked folder keeps the menu open inside it.
+
+| You type | The message gets |
+| --- | --- |
+| `@src/app.ts` | the file's numbered lines, attached |
+| `@src/app.ts#20-45`, `@src/app.ts#L37-42`, `@src/app.ts#L12` | only those lines |
+| `@src/` | the folder's entries |
+| `@docs` (a reference's name) | a note to read what the message needs from that reference |
+
+- Files are read when the message is sent, by the agent host through the same `read_file` and `list_dir` as the
+  agent (inside the project only, never hooks), and attached, so the agent starts with them instead of spending a
+  step reading. A file that can't be read (binary, over 2 MB) shows why, and the message still goes; an `@word` that
+  isn't a file (`@here`) stays text, and an e-mail address is never a mention. A path with a space is written
+  `@my\ file.txt`.
+- The list comes from `git ls-files` (tracked and untracked files, minus ignored ones), or a walk that skips build
+  folders where the project isn't a repository: `code:files` (`desktop/src/code/project-files.ts`), read again each
+  time the menu opens. A paired device with full control lists files too ([remote.md](remote.md)); references
+  aren't offered there, since a project's list may need approval on the computer first.
+- [`ngtr`](#ngtr) uses the same syntax and matching, and also attaches pictures.
+
 ### References
 
 References are folders and git repositories outside the project that the agent may read: your product's docs, a
@@ -1551,7 +1576,8 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
   followed by reading only what each save appends.
 
 - **Files in a message:** `@path` attaches a file from the project (or `~/…`) to the message, `@src/a.ts#20-45` or
-  `@src/a.ts#L37-42` only those lines, with a note of which (`desktop/cli/attach.ts`). Images go as pictures; a binary
+  `@src/a.ts#L37-42` only those lines, with a note of which (the same syntax as the app's [mentions](#mentions);
+  `desktop/cli/attach.ts`). Images go as pictures; a binary
   file, a PDF or a text file over 2 MB without a range is refused with the reason, and the message is still sent. An
   `@word` that isn't a file (`@here`) stays text, and an e-mail address is never one.
 - **Shell lines:** a message that starts with `!` (`!npm test`) runs that command in the project, through the same
@@ -2017,13 +2043,20 @@ process, `desktop/src/code/tools.ts`):
 
 | Group | Tools |
 | --- | --- |
-| Read | `read_file`, `list_dir`, `glob`, `grep`, `git_status`, `git_diff` (the uncommitted changes, or with `ref` a commit, a range such as `main...ngtr/task-1`; `stat` for a file summary), `git_log`, `search_sessions` ([finding past work](#finding-past-work)), `skill` ([skills](#skills-and-slash-commands)), `read_terminal` (your [terminal](#terminal)) |
+| Read | `read_file`, `read_files` (up to 20 files or ranges in one call, each under a `==> path <==` header; 500 lines of each by default), `outline` (a file's functions, classes, types or headings with line numbers, by line patterns for JS/TS, Python, Go, Rust, the JVM languages, Swift, C/C++, Ruby, PHP, shell, Markdown, CSS and SQL; `desktop/src/code/outline.ts`), `list_dir` (with `depth` up to 5, the folders inside too, at most 1,000 entries; dependencies and builds listed but not opened), `glob`, `grep`, `git_status`, `git_diff` (the uncommitted changes, or with `ref` a commit, a range such as `main...ngtr/task-1`; `stat` for a file summary), `git_log`, `search_sessions` ([finding past work](#finding-past-work)), `skill` ([skills](#skills-and-slash-commands)), `read_terminal` (your [terminal](#terminal)) |
 | Edit | `edit_file` (exact string replace, which smaller models handle best; the same text on both sides is reported as "no change needed", not a failure, so a model doesn't loop re-reading an edit it already made; when the text isn't found exactly, the usual slips are forgiven if the match is still unique: line numbers copied from `read_file`, CRLF, trailing spaces, other indentation (the new text takes the file's), `\n` written as an escape; otherwise the error shows the closest lines to copy from; `replaceExact` in `desktop/src/code/rules.ts`; every Code request turns the server's DRY repeat penalty off (`dry_multiplier: 0`), since it pushes the model away from text already in the context and so bends copied `old_string`s), `multi_edit` (several replacements in one file, all or none), `apply_patch` ([several files in one patch](#apply-patch)), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
 | Run | `run_command` (sandboxed, with a timeout; one still running at its timeout moves to the background instead of being killed, unless all 5 background slots are taken; with **Network** off, a download or install that fails, or any failure that names a DNS or connect error, gets a note saying the network is off and retrying won't help, `networkBlocked` in `desktop/src/code/rules.ts`), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` |
 | Web | `web_search`, `fetch_url`, run on our server like in chats ([web.md](web.md#tools)) |
 | Show | `show_artifact` (a page, picture, document or diagram the agent made, as a card you open; [artifacts](#artifacts)) |
 | Make | `generate_image`, `generate_video` (with your own provider, saved in the project; only when one of your providers makes them; [pictures and videos](#pictures-and-videos)) |
 | The page | `update_todos`, `task` ([subagents](#subagents); `edit: true` for [one that edits](#subagents-that-edit)), `propose_plan`, `ask_user` (a question with clickable choices; the turn ends and the answer comes as the next message), `run_script` ([code mode](#code-mode); off by default) |
+
+Reads that need no OK (`read_file`, `read_files`, `outline`, `list_dir`, `glob`, `grep`, the git reads, `web_search`,
+`fetch_url`, `reference`, `search_sessions`, `skill`) run at the same time when a reply asks for several, up to 8 at
+once; any other call waits until the reads before it are done, so an edit or command always follows them in order
+(`PARALLEL_READS` in `web/src/lib/agent/loop.ts`). The agent's browser and MCP tools stay one at a time. The prompt
+asks for independent reads in one reply, `read_files` for files it already knows, `list_dir` with `depth` and
+`outline` on long files, so a task takes fewer steps.
 
 Plan mode gets the reading, web and page tools only; read-only subagents get the reading and web tools. A
 screenshot from computer access is sent to the model as an image after the tool results. Pull requests

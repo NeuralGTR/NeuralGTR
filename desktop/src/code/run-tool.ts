@@ -32,6 +32,8 @@ import {
   multiEdit,
   readBackground,
   readFileTool,
+  readFilesTool,
+  outlineTool,
   runCommand,
   showArtifact,
   startBackground,
@@ -48,8 +50,10 @@ type ProjectWithId = Project & { id: string };
 
 const TOOLS: Record<string, (p: ProjectWithId, a: Args, signal: AbortSignal) => Promise<ToolResult>> = {
   read_file: (p, a) => readFileTool(p, a as { path: string }),
+  read_files: (p, a) => readFilesTool(p, a as { files: { path: string }[] }),
+  outline: (p, a) => outlineTool(p, a as { path: string }),
   skill: (p, a) => skillTool(p, a as { name?: string; file?: string }),
-  list_dir: (p, a) => listDir(p, a as { path?: string }),
+  list_dir: (p, a) => listDir(p, a as { path?: string; depth?: number }),
   glob: (p, a) => globTool(p, a as { pattern: string }),
   grep: (p, a) => grepTool(p, a as { pattern: string }),
   edit_file: (p, a) => editFile(p, a as { path: string; old_string: string; new_string: string }),

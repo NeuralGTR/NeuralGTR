@@ -67,6 +67,8 @@ export interface SessionInfo {
    * another, so a chat can tell "not set up" from "not connected to this page" (docs/product/browser-extension.md).
    */
   extension?: boolean;
+  /** This server sends account email (docs/product/mail.md), so the sign-in page offers "Forgot password?". */
+  mail?: boolean;
 }
 
 export interface DeviceSession {

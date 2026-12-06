@@ -447,6 +447,11 @@
     "confirmDelete": "Delete the skill {name} and its folder?",
     "deleted": "Deleted {name}."
   },
+  "mentionMenu": {
+    "label": "Files and references",
+    "reference": "Reference",
+    "folder": "Folder"
+  },
   "slashMenu": {
     "commands": "Commands",
     "yours": " · yours"
@@ -546,6 +551,7 @@
   },
   "activity": {
     "reading": "Reading {path}",
+    "readingFiles": "Reading {count, plural, one {# file} other {# files}}",
     "editing": "Editing {path}",
     "writing": "Writing {path}",
     "patching": "Applying a patch",

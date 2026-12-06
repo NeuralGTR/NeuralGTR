@@ -28,7 +28,10 @@ import type { Attachment } from "@/types/chat";
 
 import type { AskPlugin, LocalPlugin } from "../src/code/local-calls.js";
 
-import { cleanPaste, clipboardImage, completeMention, fileAttachment, matchFiles, mentionAt, mentionAttachments, pastedImagePath, projectFiles, resolvePath, shellAttachment } from "./attach.js";
+import { completeMention, matchFiles, mentionAt } from "@/lib/agent/mentions";
+
+import { projectFiles } from "../src/code/project-files.js";
+import { cleanPaste, clipboardImage, fileAttachment, mentionAttachments, pastedImagePath, resolvePath, shellAttachment } from "./attach.js";
 
 import { filterPalette, keepRedo, lastUndoable, sessionChoices, type RedoEntry } from "./commands.js";
 import { parseUnifiedDiff, untrackedFile, type DiffView } from "./diffview.js";

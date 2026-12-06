@@ -10,7 +10,7 @@ export {
 } from "./core";
 export {
   getUser, getUserByEmail, adminEmails, createUser, updateProfile, changeEmail, requirePassword, requireReauth, changePassword,
-  checkNewPassword, deleteOwnAccount, createResetToken, resetTokenUser, resetPassword, type CreateUserInput,
+  checkNewPassword, deleteOwnAccount, createResetToken, requestPasswordReset, SELF_RESET_HOURS, resetTokenUser, resetPassword, type CreateUserInput,
 } from "./users";
 export {
   googleConfig, googleEnabled, googleLinkFor, startGoogle, finishGoogle, completeGoogle, linkGoogle, unlinkGoogle,

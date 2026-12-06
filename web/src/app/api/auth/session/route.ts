@@ -1,6 +1,7 @@
 import type { SessionInfo } from "@/lib/accounts/types";
 import { accountsMode, currentUser, json } from "@/lib/server/accounts/http";
 import { getSettings, googleEnabled, hasExtensionSession, toPublic } from "@/lib/server/accounts/store";
+import { mailEnabled } from "@/lib/server/mail/mail";
 import { adminLink, appLink, surface } from "@/lib/surface";
 
 /** Who is signed in, and how accounts work on this server. The app asks this once on load. */
@@ -22,5 +23,6 @@ export async function GET(request: Request) {
     console,
     google: !console && googleEnabled(),
     extension: s ? await hasExtensionSession(s.user.id) : false,
+    mail: mailEnabled(),
   } satisfies SessionInfo);
 }

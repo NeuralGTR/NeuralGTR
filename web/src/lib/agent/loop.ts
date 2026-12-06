@@ -449,6 +449,12 @@ export const backgroundNote = (lines: readonly string[]) =>
 
 /** Tools whose output is a page of something the model can already read in parts: never cut and saved again. */
 const PAGED = new Set(["read_output", "read_file"]);
+/**
+ * Calls that only read and keep no state between calls, so several in one reply can run at the same time. Not the
+ * agent's browser (one page, in order), MCP tools (a server may not take calls at once) or anything that edits or runs.
+ */
+const PARALLEL_READS = new Set(["read_file", "read_files", "outline", "list_dir", "glob", "grep", "git_status", "git_diff", "git_log", "web_search", "fetch_url", "reference", "search_sessions", "skill"]);
+const MAX_PARALLEL_READS = 8;
 /** Tools a script can't call: the ones that end the turn, ask the user, keep the task list, start subagents or work with other sessions, and itself. */
 const NOT_IN_SCRIPTS = new Set(["run_script", "task", "ask_user", "propose_plan", "update_todos", "read_output", "start_helper", "wait_for_sessions", "merge_helper", "message_session"]);
 
@@ -827,6 +833,9 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
 
       // Subagents run alongside the other calls of the reply; the next model call waits for all of them.
       const subagents: Promise<void>[] = [];
+      // Reads that need no OK run at the same time (docs/product/desktop.md#tools); any other call waits for them first,
+      // so an edit or command always sees the reads before it in the reply done, in order.
+      const reads: Promise<unknown>[] = [];
       for (const call of calls) {
         const fixed = repairToolCall(call, tools);
         const args = fixed.ok ? fixed.args : {};
@@ -839,6 +848,12 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           status: "running",
           output: "",
         };
+        if (fixed.ok && !o.signal.aborted && PARALLEL_READS.has(call.name) && !o.needsApproval(call.name, args)) {
+          if (reads.length >= MAX_PARALLEL_READS) await Promise.all(reads.splice(0));
+          reads.push(callTool(tool, mainPlace));
+          continue;
+        }
+        await Promise.all(reads.splice(0));
         if (o.signal.aborted) {
           set([...items, { ...tool, status: "stopped" }]);
           continue;
@@ -938,6 +953,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         }
         await callTool(tool, mainPlace);
       }
+      await Promise.all(reads);
       await Promise.all(subagents);
       if (starting) return o.signal.aborted ? "stopped" : "done";
     }

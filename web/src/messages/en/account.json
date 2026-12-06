@@ -211,7 +211,8 @@
       "welcomeBack": "Welcome back",
       "signup": "Create your account",
       "mfa": "Two-step verification",
-      "reset": "Set a new password"
+      "reset": "Set a new password",
+      "forgot": "Forgot your password?"
     },
     "subtitles": {
       "adminConsole": "Sign in with an admin account''s passkey, or its password and two-step code.",
@@ -219,7 +220,14 @@
       "signup": "Free. Your chats, projects and memories sync across your devices, encrypted.",
       "mfa": "Enter the 6-digit code from your authenticator app, or one of your recovery codes.",
       "resetFor": "For {email}.",
-      "checkingLink": "Checking your link…"
+      "checkingLink": "Checking your link…",
+      "forgot": "Enter your account's email address. If it has an account, we'll send a link to set a new password."
+    },
+    "forgot": {
+      "link": "Forgot your password?",
+      "send": "Send link",
+      "sent": "If {email} has an account, a link to set a new password is on its way. It works once, for an hour.",
+      "back": "Back to sign in"
     },
     "agreeToTerms": "I'm 18 or older, and I agree to the <terms>Terms of Service</terms> and the <privacy>Privacy Policy</privacy>.",
     "mustAgree": "Confirm you're 18 or older and agree to the Terms of Service and Privacy Policy to create an account.",

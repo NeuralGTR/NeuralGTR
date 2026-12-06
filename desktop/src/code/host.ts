@@ -41,6 +41,7 @@ import {
 } from "./skills.js";
 import { addCatalog, readCatalogs, refreshCatalog, refreshDue, removeCatalog } from "./skill-catalogs.js";
 import { readZip } from "./zip.js";
+import { projectFiles } from "./project-files.js";
 import { approvalDetail, referencesForPrompt, setReferenceApproval } from "./references.js";
 import { approveFile, forget, isTrusted } from "./trust.js";
 import { blocks, hookNote, hooksHash, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
@@ -593,6 +594,8 @@ export function installCodeHost(): void {
     });
   });
   handle("code:references", async (_e, a) => referencesForPrompt(project(a.project)));
+  // The project's files for the composer's `@` menu (docs/product/desktop.md#mentions).
+  handle("code:files", async (_e, a) => projectFiles(project(a.project).root));
   // Skills and custom slash commands (docs/product/desktop.md#skills-and-slash-commands), read fresh each time.
   // Without a project (chats, Settings → Skills) only your own skills count: ~/.neuralgtr/skills and ~/.agents/skills.
   const skillHost = (a: Args): Project => (a.project ? project(a.project) : { root: path.join(app.getPath("userData"), "no-project"), network: false });

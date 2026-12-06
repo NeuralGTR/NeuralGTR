@@ -26,6 +26,7 @@ import { sessionTranscript } from "./compaction";
 import { limitState } from "./limits";
 import { settleInstructions } from "./instruction-updates";
 import { goalActive, goalCheckPrompt, goalContinue, goalMessage, goalTransition, madeProgress, parseVerdict, startGoal, type GoalState } from "./goal";
+import { mentionedFiles } from "./mentions";
 import { agentSystemPrompt, referenceMentions, subagentSystemPrompt } from "./prompt";
 import { searchSessions, sessionSearchReport, type HitField } from "./session-search";
 import { allowedMode, readPolicy } from "@/lib/managed-policy";
@@ -423,6 +424,18 @@ export function createHost(env: HostEnv): AgentHost {
         }
       const mentioned = referenceMentions(text, refs.references).filter((m) => !attachments.some((a) => a.name === m.name));
       attachments = [...attachments, ...mentioned.map((m): Attachment => ({ id: newId(), name: m.name, size: m.text.length, kind: "text", text: m.text, truncated: false }))];
+      // `@path` mentions (docs/product/desktop.md#mentions): the file's lines or folder's entries, read now so the agent
+      // starts with them instead of spending a tool round reading.
+      const files = await mentionedFiles(
+        text,
+        refs.references.map((r) => r.name),
+        (tool, args) => env.call<ToolRunResult>("code:tool", { project: ctx.project.id, name: tool, args, hooks: false, format: false, diagnostics: false }),
+      );
+      for (const error of files.errors) items.push({ kind: "error", id: newId(), text: error });
+      attachments = [
+        ...attachments,
+        ...files.attachments.filter((f) => !attachments.some((a) => a.name === f.name)).map((f): Attachment => ({ id: newId(), name: f.name, size: f.text.length, kind: "text", text: f.text, truncated: false })),
+      ];
       // Images for a model that can't see: described once by one of our vision models (lib/chat/image-describe.ts).
       if (ctx.describer && attachments.some((a) => a.kind === "image")) {
         try {

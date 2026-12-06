@@ -214,6 +214,23 @@ describe("screen:set-settings (Settings → Tools → Screen control)", () => {
   });
 });
 
+describe("code:files (the composer's @ menu)", () => {
+  it("lists the project's files the way git sees them, ignored ones left out, for the window and a paired device", async () => {
+    const p = await addProject("files");
+    mkdirSync(path.join(p.root, "src"));
+    writeFileSync(path.join(p.root, "src", "new.ts"), "x\n");
+    writeFileSync(path.join(p.root, ".gitignore"), "secret.env\n");
+    writeFileSync(path.join(p.root, "secret.env"), "K=1\n");
+    expect((await value<string[]>(invoke("code:files", { project: p.id }))).sort()).toEqual([".gitignore", "a.txt", "src/new.ts"]);
+    expect(await callFromRemote("code:files", { project: p.id })).toMatchObject({ ok: true });
+  });
+
+  it("refuses another site and a project it doesn't know", async () => {
+    await expect(invoke("code:files", { project: "nope" })).resolves.toMatchObject({ ok: false });
+    await expect(invoke("code:files", {}, "https://evil.example/")).rejects.toThrow("Not allowed.");
+  });
+});
+
 describe("code:task-worktree (an editing subagent's worktree)", () => {
   it.each(["main", "ngtr/session-abc", "ngtr/task-../../x", "ngtr/task-ABC", "feature/ngtr/task-1"])("refuses to continue the branch %s, from the window and the agent host", async (branch) => {
     const p = await addProject("repo");

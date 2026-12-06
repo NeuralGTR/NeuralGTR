@@ -546,6 +546,7 @@ const REMOTE_CALLS = new Set([
   "code:projects",
   "code:info",
   "code:instructions",
+  "code:files",
   "code:custom",
   "code:agents",
   "code:command",

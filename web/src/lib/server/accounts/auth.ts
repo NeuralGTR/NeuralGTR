@@ -10,7 +10,8 @@ import { adminNeedsMfa } from "@/lib/surface";
 import { all, count, get, run } from "./db";
 import { newTotpSecret, otpauthUri, verifyTotp } from "./totp";
 import { AccountError, ADMIN_IDLE_MS, ADMIN_MAX_MS, audit, type Client, DAY_MS, MFA_FIRST, MFA_MINUTES, passkeyCount, SESSION_DAYS, SESSION_MAX_DAYS, sessionSurface, type UserRow } from "./core";
-import { getUser, getUserByEmail, requireReauth } from "./users";
+import { accountAlert, getUser, getUserByEmail, requireReauth } from "./users";
+import { mailLink } from "@/lib/server/mail/mail";
 
 export type SignInResult = { kind: "session"; token: string; user: UserRow } | { kind: "mfa"; token: string };
 
@@ -87,6 +88,7 @@ export async function startSession(user: UserRow, client: Client, method: string
   const token = await createSession(user.id, client, "session", method);
   await run("UPDATE users SET last_login_at = ?, last_seen_at = ? WHERE id = ?", Date.now(), Date.now(), user.id);
   await audit("auth.login", { actor: user.id, target: user.id, ip: client.ip, detail: { method, device, ...(isNew ? { newDevice: true } : {}) } });
+  if (isNew) accountAlert(user.email, { kind: "new-device", email: user.email, device, ip: client.ip, at: Date.now(), accountLink: mailLink("/account") });
   return token;
 }
 
@@ -356,6 +358,7 @@ export async function disableTotp(userId: string, password: unknown, client: Cli
   await requireReauth(user, password, keepSession);
   await clearTotp(userId);
   await audit("account.2fa_disable", { actor: userId, target: userId, ip: client.ip });
+  accountAlert(user.email, { kind: "two-step-off", email: user.email, at: Date.now(), accountLink: mailLink("/account") });
   return secureSessions(userId, keepSession);
 }
 

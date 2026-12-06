@@ -393,6 +393,14 @@ export const MIGRATIONS: string[] = [
 
   ALTER TABLE sessions ADD COLUMN reauth_at BIGINT;
   `,
+  // Account email (docs/product/mail.md): how many went out each UTC day, for the daily cap. Never an address or
+  // what was sent.
+  `
+  CREATE TABLE mail_days (
+    day TEXT PRIMARY KEY,               -- YYYY-MM-DD, UTC
+    sent INTEGER NOT NULL DEFAULT 0
+  );
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */
@@ -423,6 +431,7 @@ export const TABLES = [
   "docs_pages",
   "user_identities",
   "oauth_states",
+  "mail_days",
 ] as const;
 
 /** What `migrate` needs from a connection: parameterized queries and multi-statement scripts. */

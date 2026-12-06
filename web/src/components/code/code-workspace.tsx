@@ -60,6 +60,7 @@ import { agentReady, type Mode } from "@/lib/agent/tools";
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 import { usePlugins } from "@/lib/desktop/plugins-client";
 import { allowedMode, modesFor } from "@/lib/managed-policy";
+import { completeMention, mentionAt, mentionOptions, type MentionOption } from "@/lib/agent/mentions";
 import { matchCommands, parseCommand, skillMessage, slashCommands, type CustomList, type SlashCommand } from "@/lib/agent/commands";
 import { onSkillsOff, skillsOff } from "@/lib/agent/skill-settings";
 import { emptyAssistant, lookupsState, lookupsSummary, sessionAsMessages, transcriptEntries } from "@/lib/agent/transcript";
@@ -99,6 +100,7 @@ import {
 import { AutomationsDialog } from "./automations-dialog";
 import { TurnFiles, reveal } from "./files-panel";
 import { Inspector, type InspectorTab } from "./inspector";
+import { MentionMenu } from "./mention-menu";
 import { SlashMenu } from "./slash-menu";
 import { ToolCard } from "./tool-card";
 import { GoalBar } from "./goal-bar";
@@ -1013,6 +1015,40 @@ function SessionView(props: {
     input.current?.focus();
   };
 
+  // `@` mentions (docs/product/desktop.md#mentions): the project's files and references, read again each time the menu opens.
+  const [caret, setCaret] = useState(0);
+  const [mentionable, setMentionable] = useState<{ project: string; files: string[]; references: { name: string; source: string }[] } | null>(null);
+  const at = matches.length || menuClosed ? null : mentionAt(draft, caret);
+  const mentionOpen = at !== null;
+  useEffect(() => {
+    if (!mentionOpen) return;
+    let live = true;
+    void Promise.all([
+      codeCall<string[]>("code:files", { project: project.id }).catch(() => [] as string[]),
+      // A paired device lists files only: a project's references may need the computer's approval first.
+      isRemoteCode() ? null : codeCall<{ references?: { name: string; source: string }[] }>("code:references", { project: project.id }).catch(() => null),
+    ]).then(([files, refs]) => {
+      if (live) setMentionable({ project: project.id, files: Array.isArray(files) ? files : [], references: Array.isArray(refs?.references) ? refs.references : [] });
+    });
+    return () => {
+      live = false;
+    };
+  }, [mentionOpen, project.id]);
+  const mentions = at && mentionable?.project === project.id ? mentionOptions(at.query, mentionable.files, mentionable.references) : [];
+  const pickMention = (o: MentionOption) => {
+    if (!at) return;
+    const done = completeMention(draft, caret, at.start, o.kind === "reference" ? o.name : o.path);
+    setDraft(done.text);
+    setCaret(done.cursor);
+    setMenuIndex(0);
+    requestAnimationFrame(() => {
+      const el = input.current;
+      if (!el) return;
+      el.focus();
+      el.selectionStart = el.selectionEnd = done.cursor;
+    });
+  };
+
   // Commenting on code, asking about part of a reply, and side questions (docs/product/desktop.md#commenting-on-code).
   const toComposer = (text: string) => {
     setDraft((d) => (d.trim() ? `${d.trimEnd()}\n\n${text}` : text));
@@ -1344,6 +1380,7 @@ function SessionView(props: {
             className={`relative rounded-3xl border bg-background px-4 pt-3 pb-2 shadow-[var(--shadow-soft)] ${dragging ? "border-accent" : "border-border"}`}
           >
             <SlashMenu items={matches} active={Math.min(menuIndex, matches.length - 1)} onPick={pickCommand} onHover={setMenuIndex} />
+            <MentionMenu items={mentions} active={Math.min(menuIndex, mentions.length - 1)} onPick={pickMention} onHover={setMenuIndex} />
             {pluginPrompts.length > 0 && !draft && (
               // One row that scrolls sideways on a phone, so the buttons never wrap over the input.
               <div className="-mx-1 mb-1.5 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
@@ -1376,9 +1413,11 @@ function SessionView(props: {
               value={draft}
               onChange={(e) => {
                 setDraft(e.target.value);
+                setCaret(e.target.selectionStart);
                 setMenuIndex(0);
                 setMenuClosed(false);
               }}
+              onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
               onPaste={(e) => {
                 const files = [...e.clipboardData.files];
                 if (files.length) {
@@ -1387,6 +1426,23 @@ function SessionView(props: {
                 }
               }}
               onKeyDown={(e) => {
+                if (mentions.length) {
+                  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setMenuIndex((i) => (i + (e.key === "ArrowDown" ? 1 : mentions.length - 1)) % mentions.length);
+                    return;
+                  }
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setMenuClosed(true);
+                    return;
+                  }
+                  if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing)) {
+                    e.preventDefault();
+                    pickMention(mentions[Math.min(menuIndex, mentions.length - 1)]);
+                    return;
+                  }
+                }
                 if (matches.length) {
                   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                     e.preventDefault();
@@ -1417,10 +1473,12 @@ function SessionView(props: {
                 }
               }}
               role="combobox"
-              aria-expanded={matches.length > 0}
-              aria-controls="slash-menu"
+              aria-expanded={matches.length > 0 || mentions.length > 0}
+              aria-controls={mentions.length ? "mention-menu" : "slash-menu"}
               aria-autocomplete="list"
-              aria-activedescendant={matches.length ? `slash-${matches[Math.min(menuIndex, matches.length - 1)]?.name}` : undefined}
+              aria-activedescendant={
+                mentions.length ? `mention-${Math.min(menuIndex, mentions.length - 1)}` : matches.length ? `slash-${matches[Math.min(menuIndex, matches.length - 1)]?.name}` : undefined
+              }
               rows={2}
               placeholder={
                 props.running

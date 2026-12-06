@@ -11,6 +11,8 @@ import { count, get, run, transaction } from "./db";
 import { AccountError, audit, type Client, getSettings, hasPassword, RESET_HOURS, staffRoleOf, USER_SELECT, type UserRow } from "./core";
 import { recentlyReauthenticated, revokeSessions, secureSessions } from "./auth";
 import { type InviteRow } from "./invites";
+import { mailEnabled, mailLink, sendMail } from "@/lib/server/mail/mail";
+import type { MailMessage } from "@/lib/server/mail/templates";
 
 export const getUser = (id: string) => get<UserRow>(`${USER_SELECT} WHERE u.id = ?`, id);
 export const getUserByEmail = (email: string) => get<UserRow>(`${USER_SELECT} WHERE u.email = ?`, email);
@@ -147,6 +149,8 @@ export async function changeEmail(
     throw uniqueEmail(e);
   });
   await audit("account.email_change", { actor: userId, target: userId, ip: client.ip, detail: { from: user.email, to: next } });
+  // To the old address: if someone else made the change, its owner is the one who needs to know.
+  accountAlert(user.email, { kind: "email-changed", email: user.email, next, at: Date.now(), accountLink: mailLink("/account") });
   const token = await secureSessions(userId, keepSession);
   return { user: (await getUser(userId))!, token };
 }
@@ -186,6 +190,7 @@ export async function changePassword(
   await setPassword(user, next);
   const token = await secureSessions(userId, keepSession);
   await audit("account.password_change", { actor: userId, target: userId, ip: client.ip });
+  accountAlert(user.email, { kind: "password-changed", email: user.email, at: Date.now(), accountLink: mailLink("/account") });
   return token;
 }
 
@@ -216,24 +221,56 @@ export async function deleteOwnAccount(userId: string, password: unknown, client
   await audit("account.delete", { actor: userId, target: userId, ip: client.ip, detail: { email: user.email } });
 }
 
-/** A one-time link (24 h) to set a password. There is no email sending yet, so an admin hands it out. */
-export async function createResetToken(userId: string, actor: string, client: Client): Promise<{ token: string; expiresAt: number }> {
+/** A one-time link to set a password, replacing any earlier one; the database keeps only its hash. */
+async function newResetToken(userId: string, createdBy: string, hours: number): Promise<{ token: string; expiresAt: number }> {
   const token = newToken();
-  const expiresAt = Date.now() + RESET_HOURS * 60 * 60_000;
+  const expiresAt = Date.now() + hours * 60 * 60_000;
   await transaction(async () => {
     await run("DELETE FROM password_resets WHERE user_id = ?", userId);
     await run(
       "INSERT INTO password_resets (id, user_id, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
       sha256(token),
       userId,
-      actor,
+      createdBy,
       Date.now(),
       expiresAt,
     );
   });
-  await audit("admin.reset_link", { actor, target: userId, ip: client.ip });
   return { token, expiresAt };
 }
+
+/** A set-password link (24 h) an admin makes and hands out. */
+export async function createResetToken(userId: string, actor: string, client: Client): Promise<{ token: string; expiresAt: number }> {
+  const reset = await newResetToken(userId, actor, RESET_HOURS);
+  await audit("admin.reset_link", { actor, target: userId, ip: client.ip });
+  return reset;
+}
+
+/** How long a link from "Forgot password?" works, and how often one account can be sent one. */
+export const SELF_RESET_HOURS = 1;
+const SELF_RESET_EVERY_MS = 10 * 60_000;
+
+/**
+ * "Forgot password?" (docs/product/mail.md#forgot-password): emails a one-hour set-password link to an active account
+ * with that address. The caller answers the same whether or not there is one, and the email goes out in the
+ * background, so neither the reply nor its timing says whether an address has an account. At most one link per account
+ * every 10 minutes; the route limits requests per network too.
+ */
+export async function requestPasswordReset(emailInput: unknown, client: Client): Promise<void> {
+  if (!mailEnabled()) throw new AccountError("This server doesn't send email. Ask an admin for a set-password link.", 404);
+  const email = normalizeEmail(emailInput);
+  if (!email) throw new AccountError("Enter a valid email address.");
+  const user = await getUserByEmail(email);
+  if (!user || user.status !== "active") return;
+  const recent = await count("SELECT COUNT(*) AS n FROM password_resets WHERE user_id = ? AND created_by = ? AND created_at > ?", user.id, user.id, Date.now() - SELF_RESET_EVERY_MS);
+  if (recent) return;
+  const { token } = await newResetToken(user.id, user.id, SELF_RESET_HOURS);
+  await audit("account.reset_request", { actor: user.id, target: user.id, ip: client.ip });
+  void sendMail(user.email, { kind: "password-reset", email: user.email, link: mailLink(`/login?reset=${encodeURIComponent(token)}`), hours: SELF_RESET_HOURS });
+}
+
+/** A security alert to the account's address (docs/product/mail.md#security-alerts); nothing when mail is off. */
+export const accountAlert = (to: string, message: MailMessage) => void sendMail(to, message);
 
 export async function resetTokenUser(token: unknown): Promise<UserRow | null> {
   if (typeof token !== "string") return null;
@@ -245,13 +282,14 @@ export async function resetTokenUser(token: unknown): Promise<UserRow | null> {
 /** Uses a reset link: new password, every device signed out. The user then signs in normally. */
 export async function resetPassword(token: unknown, password: unknown, client: Client) {
   const user = await resetTokenUser(token);
-  if (!user) throw new AccountError("This link has expired or was already used. Ask an admin for a new one.", 410);
+  if (!user) throw new AccountError("This link has expired or was already used. Ask for a new one.", 410);
   await checkNewPassword(password, user.email);
   // Marking the link used is what claims it, so it works once even if sent twice at the same moment.
   if (!(await run("UPDATE password_resets SET used_at = ? WHERE id = ? AND used_at IS NULL", Date.now(), sha256(token as string)))) {
-    throw new AccountError("This link has expired or was already used. Ask an admin for a new one.", 410);
+    throw new AccountError("This link has expired or was already used. Ask for a new one.", 410);
   }
   await setPassword(user, password);
   await revokeSessions(user.id);
   await audit("account.password_reset", { actor: user.id, target: user.id, ip: client.ip });
+  accountAlert(user.email, { kind: "password-changed", email: user.email, at: Date.now(), accountLink: mailLink("/account") });
 }
