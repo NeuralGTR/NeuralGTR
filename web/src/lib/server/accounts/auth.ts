@@ -8,7 +8,7 @@ import { normalizeEmail } from "@/lib/accounts/validate";
 import { hashPassword, needsRehash, newRecoveryCodes, newToken, normalizeRecoveryCode, sha256, verifyPassword } from "./crypto";
 import { adminNeedsMfa } from "@/lib/surface";
 import { all, count, get, run } from "./db";
-import { newTotpSecret, otpauthUri, verifyTotp } from "./totp";
+import { newTotpSecret, openTotpSecret, otpauthUri, sealTotpSecret, verifyTotp } from "./totp";
 import { AccountError, ADMIN_IDLE_MS, ADMIN_MAX_MS, audit, type Client, DAY_MS, MFA_FIRST, MFA_MINUTES, passkeyCount, SESSION_DAYS, SESSION_MAX_DAYS, sessionSurface, type UserRow } from "./core";
 import { accountAlert, getUser, getUserByEmail, requireReauth } from "./users";
 import { mailLink } from "@/lib/server/mail/mail";
@@ -159,7 +159,7 @@ export function recentFailures(userId: string, action: string, windowMs: number)
 /** "totp" or "recovery" when the code is good (and uses it up), else null. */
 async function checkSecondFactor(user: UserRow, code: unknown): Promise<string | null> {
   if (typeof code !== "string" || !user.totp_secret) return null;
-  const step = verifyTotp(user.totp_secret, code);
+  const step = verifyTotp(openTotpSecret(user.id, user.totp_secret), code);
   // Each write only lands if the row is still as read, so a code can't be used twice at once.
   if (step !== null && step > user.totp_last_step) {
     if (await run("UPDATE users SET totp_last_step = ? WHERE id = ? AND totp_last_step < ?", step, user.id, step)) return "totp";
@@ -321,7 +321,7 @@ export async function beginTotpSetup(userId: string, password: unknown, sessionI
   if (user.totp_secret) throw new AccountError("Two-step verification is already on.", 409);
   await requireReauth(user, password, sessionId);
   const secret = newTotpSecret();
-  await run("UPDATE users SET totp_pending = ? WHERE id = ?", secret, userId);
+  await run("UPDATE users SET totp_pending = ? WHERE id = ?", sealTotpSecret(userId, secret), userId);
   return { secret, uri: otpauthUri(secret, user.email) };
 }
 
@@ -338,7 +338,7 @@ export async function enableTotp(
 ): Promise<{ codes: string[]; token?: string }> {
   const user = (await getUser(userId))!;
   if (!user.totp_pending) throw new AccountError("Start the setup again.", 409);
-  const step = typeof code === "string" ? verifyTotp(user.totp_pending, code) : null;
+  const step = typeof code === "string" ? verifyTotp(openTotpSecret(userId, user.totp_pending), code) : null;
   if (step === null) throw new AccountError("That code is not right. Check the time on your phone and try again.");
   const codes = newRecoveryCodes();
   await run(

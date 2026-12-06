@@ -244,7 +244,8 @@ exposing it anywhere.
 SearXNG is the default and costs nothing. Anyone can search through their own SearXNG or a paid search API with their
 own key instead: **Settings → Tools → Search with** picks **Your own SearXNG** (takes its address) or **Exa**, **Tavily**,
 **Firecrawl** or **Parallel** (takes the key). The key is
-kept in that browser (`lib/search/device-search.ts`) and goes with each request in the `X-NeuralGTR-Search` header, like
+kept on that device (`lib/search/device-search.ts`; in the desktop app, encrypted with the system keychain, as
+[device provider keys](providers.md#where-keys-are-kept) are) and goes with each request in the `X-NeuralGTR-Search` header, like
 a [device provider key](providers.md); the server uses it for that request only, never stores or logs it, and these
 calls aren't counted on the System page. Everything else stays the same: each backend's results become the same hits
 SearXNG gives (`lib/server/search-backends.ts`), so ranking, page reading, citations, deep research and the `web_search`

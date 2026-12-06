@@ -14,6 +14,7 @@ import { useSyncExternalStore } from "react";
 import { streamCompletion } from "@/lib/chat/api-client";
 import { describeAttachments } from "@/lib/chat/image-describe";
 import { codeCall, desktopBridge, desktopCall, onDesktopEvent, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
+import { deviceKeysReady } from "@/lib/desktop/device-keys";
 import { onDeviceConnections, providerHeaders } from "@/lib/models/device-providers";
 import { PROVIDERS_HEADER } from "@/lib/models/providers";
 import { SEARCH_HEADER } from "@/lib/search/backends";
@@ -141,7 +142,9 @@ function backgroundLink(): Link {
     const rules = Object.fromEntries(projects.map((p) => [p.id, readRules(p.id)]));
     await desktopCall("agent:config", { settings: codeSettings(), skillsOff: [...skillsOff()], rules }).catch(() => undefined);
   };
-  const pushProviders = () => {
+  // Once it's known where the keys live, so an empty list read while loading never replaces the kept one.
+  const pushProviders = async () => {
+    await deviceKeysReady();
     const h = providerHeaders();
     return desktopCall("agent:providers", { value: h[PROVIDERS_HEADER] ?? null, search: h[SEARCH_HEADER] ?? null }).catch(() => undefined);
   };

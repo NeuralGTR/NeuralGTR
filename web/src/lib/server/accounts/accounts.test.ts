@@ -35,7 +35,7 @@ import {
   usageSummary,
   userForSession,
 } from "./store";
-import { base32Decode, base32Encode, hotp, stepAt, verifyTotp } from "./totp";
+import { base32Decode, base32Encode, hotp, openTotpSecret, sealPlainTotpSecrets, stepAt, verifyTotp } from "./totp";
 
 const client = { ip: "127.0.0.1", userAgent: "vitest" };
 const PW = "correct horse battery";
@@ -129,6 +129,11 @@ describe("accounts", () => {
     // Enable with the previous step's code, so the current one is still unused for sign-in.
     const { codes } = await enableTotp(u.id, hotp(secret, stepAt(Date.now()) - 1), client);
     expect(codes).toHaveLength(10);
+    // The database holds the secret encrypted, never as the base32 an authenticator app takes.
+    const [stored] = await dbAll<{ totp_secret: string }>("SELECT totp_secret FROM users WHERE id = ?", u.id);
+    expect(stored.totp_secret).not.toContain(secret);
+    expect(openTotpSecret(u.id, stored.totp_secret)).toBe(secret);
+    expect(() => openTotpSecret("someone-else", stored.totp_secret)).toThrow();
     const first = await signIn("a@x.io", PW, client);
     expect(first.kind).toBe("mfa");
     await expect(completeMfa(first.token, "000000", client)).rejects.toThrow(AccountError);
@@ -192,6 +197,30 @@ describe("database", () => {
       await pg.transaction((tx) => migrate({ query: (t, p) => tx.query(t, p), exec: async (q) => void (await tx.exec(q)) }));
       const { rows } = await pg.query<{ version: number }>("SELECT version FROM schema_version");
       expect(rows).toEqual([{ version: MIGRATIONS.length }]);
+    } finally {
+      await pg.close();
+    }
+  });
+
+  it("encrypts two-step secrets stored in plain text before, and leaves encrypted ones alone", async () => {
+    const pg = await PGlite.create();
+    try {
+      const conn = { query: (t: string, p?: unknown[]) => pg.query<Record<string, unknown>>(t, p), exec: async (q: string) => void (await pg.exec(q)) };
+      await migrate(conn);
+      await pg.query(
+        "INSERT INTO users (id, email, password_hash, totp_secret, totp_pending, created_at, updated_at) VALUES ('u1', 'a@x.io', 'x', 'JBSWY3DPEHPK3PXP', NULL, 0, 0), ('u2', 'b@x.io', 'x', NULL, 'KRSXG5CTMVRXEZLU', 0, 0), ('u3', 'c@x.io', 'x', NULL, NULL, 0, 0)",
+      );
+      await sealPlainTotpSecrets(conn);
+      const read = async () =>
+        (await pg.query<{ id: string; totp_secret: string | null; totp_pending: string | null }>("SELECT id, totp_secret, totp_pending FROM users ORDER BY id")).rows;
+      const [u1, u2, u3] = await read();
+      expect(openTotpSecret("u1", u1.totp_secret!)).toBe("JBSWY3DPEHPK3PXP");
+      expect(u1.totp_pending).toBeNull();
+      expect(openTotpSecret("u2", u2.totp_pending!)).toBe("KRSXG5CTMVRXEZLU");
+      expect(u3).toEqual({ id: "u3", totp_secret: null, totp_pending: null });
+      // Opening the database again changes nothing.
+      await sealPlainTotpSecrets(conn);
+      expect(await read()).toEqual([u1, u2, u3]);
     } finally {
       await pg.close();
     }

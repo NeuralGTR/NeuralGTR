@@ -3,8 +3,9 @@
  * process (web/src/lib/agent/node/host-main.ts, bundled by scripts/build-agent.mjs), started with the app, not in the
  * window. This side starts it, passes the window's protocol commands in and
  * its events out to every app window, and answers its tool calls with the same handlers and checks as the window's
- * (`callFromHost`, an allowlist). It also keeps the window's This-device provider connections for it, encrypted with
- * the OS keychain (`safeStorage`), so model calls work without the window, and the paired phones
+ * (`callFromHost`, an allowlist). It also keeps the window's This-device keys (provider connections and search backend,
+ * device-keys.ts), encrypted with the OS keychain (`safeStorage`): the window reads them from here instead of its own
+ * Local Storage, which is plain text on disk, and model calls work without the window. And the paired phones
  * (docs/product/phone.md): their keys are kept here, encrypted the same way, and the host connects them.
  */
 
@@ -20,6 +21,7 @@ import { accountRequest, browserLinkKey, signedInService, watchAccount } from ".
 import { appendLog } from "../log-file.js";
 import { networkChildEnv } from "../network-electron.js";
 import { isAppUrl } from "../policy.js";
+import { deviceKeysFrom, parseDeviceKeys, serializeDeviceKeys, type DeviceKeys } from "./device-keys.js";
 import { mainLogFile, useDiagnostics } from "../troubleshooting.js";
 import { callFromHost, callFromRemote, fromApp } from "./host.js";
 
@@ -60,8 +62,6 @@ interface PushTarget {
 const MAX_PHONES = 10;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-/** A This-device connection list is a few KB; anything far bigger isn't one. */
-const MAX_PROVIDERS = 200_000;
 
 function hostScript(): string {
   const dir = app.isPackaged ? path.join(process.resourcesPath, "agent-host") : path.join(here, "..", "..", "build", "agent-host");
@@ -70,18 +70,20 @@ function hostScript(): string {
 
 const providersFile = () => path.join(app.getPath("userData"), "code-providers.bin");
 
-function loadProviders(): string | null {
+function loadDeviceKeys(): DeviceKeys {
   try {
-    if (!safeStorage.isEncryptionAvailable()) return null;
-    return safeStorage.decryptString(readFileSync(providersFile()));
+    if (!safeStorage.isEncryptionAvailable()) return deviceKeysFrom(null);
+    return parseDeviceKeys(safeStorage.decryptString(readFileSync(providersFile())));
   } catch {
-    return null;
+    return deviceKeysFrom(null);
   }
 }
 
-function saveProviders(value: string | null): void {
+function saveDeviceKeys(keys: DeviceKeys): void {
   try {
-    // Without the keychain they aren't written down; the host keeps them in memory until the app quits.
+    // Without the keychain they aren't written down; the host keeps them in memory until the app quits, and the window
+    // keeps its own copy in Local Storage (web/src/lib/desktop/device-keys.ts).
+    const value = serializeDeviceKeys(keys);
     if (!value) rmSync(providersFile(), { force: true });
     else if (safeStorage.isEncryptionAvailable()) writeFileSync(providersFile(), safeStorage.encryptString(value), { mode: 0o600 });
   } catch {
@@ -262,9 +264,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
   };
   let stopping = false;
   let nextId = 0;
-  let providers = loadProviders();
-  // The page's search backend (its key included) is kept in memory only: the page sends it again each time it opens.
-  let search: string | null = null;
+  let keys = loadDeviceKeys();
   const waiting = new Map<number, (r: Result) => void>();
   let phones = loadPhones();
   // Pairing through the account: the host keeps an offer open on the signed-in service; it is listed there under this
@@ -386,7 +386,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
       }
     });
     // Session logs (docs/product/agent-host.md#session-logs) stay behind NEURALGTR_SESSION_LOG until they are the default.
-    proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers, search, phones, sessionLog: process.env.NEURALGTR_SESSION_LOG === "1" });
+    proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers: keys.providers, search: keys.search, phones, sessionLog: process.env.NEURALGTR_SESSION_LOG === "1" });
     proc.postMessage({ t: "lobby", relay: lobbyRelay() });
     proc.postMessage({ t: "browser-account", key: browserKey });
     child = proc;
@@ -419,14 +419,14 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     start().postMessage({ t: "config", config });
     return { ok: true, value: true };
   });
+  // The window's This-device keys: read when it opens (with whether the keychain keeps them), written on every change.
+  handle("agent:providers-get", async () => ({ ok: true, value: { ...keys, keychain: safeStorage.isEncryptionAvailable() } }));
   handle("agent:providers", async (a) => {
-    const value = typeof a.value === "string" && a.value.length <= MAX_PROVIDERS ? a.value : null;
-    const nextSearch = typeof a.search === "string" && a.search.length <= 2000 ? a.search : null;
-    if (value === providers && nextSearch === search) return { ok: true, value: true };
-    if (value !== providers) saveProviders(value);
-    providers = value;
-    search = nextSearch;
-    child?.postMessage({ t: "providers", value, search });
+    const next = deviceKeysFrom({ providers: a.value, search: a.search });
+    if (next.providers === keys.providers && next.search === keys.search) return { ok: true, value: true };
+    saveDeviceKeys(next);
+    keys = next;
+    child?.postMessage({ t: "providers", value: keys.providers, search: keys.search });
     return { ok: true, value: true };
   });
 

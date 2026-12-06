@@ -4,6 +4,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdirSync } from "node:fs";
 
 import { MIGRATIONS, migrate, TABLES } from "./schema";
+import { sealPlainTotpSecrets } from "./totp";
 
 /**
  * The account database: Postgres (docs/product/accounts.md#database). It holds accounts, sessions, invites,
@@ -122,7 +123,10 @@ async function open(): Promise<Database> {
   const url = databaseUrl();
   const d = url ? await openPostgres(url) : await openPglite(pgliteDir());
   try {
-    await d.transaction((c) => migrate(c));
+    await d.transaction(async (c) => {
+      await migrate(c);
+      await sealPlainTotpSecrets(c);
+    });
   } catch (e) {
     await d.close().catch(() => {});
     throw e;

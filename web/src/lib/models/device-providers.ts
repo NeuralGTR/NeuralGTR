@@ -1,16 +1,19 @@
-import { encodeDeviceConnections, normalizeConnection, PROVIDERS_HEADER, type DeviceConnection } from "@/lib/models/providers";
+import { deviceKey, LOCAL_KEYS, onDeviceKeysLoaded, storeDeviceKey } from "@/lib/desktop/device-keys";
+import { decodeDeviceConnections, encodeDeviceConnections, normalizeConnection, PROVIDERS_HEADER, type DeviceConnection } from "@/lib/models/providers";
 import { searchHeaders } from "@/lib/search/device-search";
 
 /**
- * Provider connections kept in this browser (docs/product/providers.md): the key stays in this device's
- * storage and goes with each model request in a header; the server never stores it. Guests keep
- * their connections here; signed-in users choose between this and their account.
+ * Provider connections kept on this device (docs/product/providers.md): the key stays here (browser storage, or the
+ * system keychain in NeuralGTR Desktop: lib/desktop/device-keys.ts) and goes with each model request in a header; the
+ * server never stores it. Guests keep their connections here; signed-in users choose between this and their account.
  */
 
-const KEY = "neuralgtr.providers.v1";
+const KEY = LOCAL_KEYS.providers;
 const listeners = new Set<() => void>();
 
 export function deviceConnections(): DeviceConnection[] {
+  const kept = deviceKey("providers");
+  if (kept !== undefined) return decodeDeviceConnections(kept);
   try {
     const raw = window.localStorage.getItem(KEY);
     const list = raw ? (JSON.parse(raw) as unknown[]) : [];
@@ -29,18 +32,24 @@ export function deviceConnections(): DeviceConnection[] {
 }
 
 export function setDeviceConnections(list: DeviceConnection[]): void {
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(list));
-  } catch {
-    // Storage blocked: connections last until the tab closes (in memory only via the caller).
-  }
+  storeDeviceKey("providers", list.length ? encodeDeviceConnections(list) : null, () => {
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(list));
+    } catch {
+      // Storage blocked: connections last until the tab closes (in memory only via the caller).
+    }
+  });
   for (const fn of listeners) fn();
 }
 
-/** Called when this device's connections change (the model list refreshes). */
+/** Called when this device's connections change, or are first read from the desktop keychain (the model list refreshes). */
 export function onDeviceConnections(fn: () => void): () => void {
   listeners.add(fn);
-  return () => listeners.delete(fn);
+  const off = onDeviceKeysLoaded(fn);
+  return () => {
+    listeners.delete(fn);
+    off();
+  };
 }
 
 /**

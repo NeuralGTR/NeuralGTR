@@ -1,6 +1,7 @@
 "use client";
 
 import { desktopBridge, desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
+import { deviceKeysReady } from "@/lib/desktop/device-keys";
 import { deviceConnections, setDeviceConnections } from "@/lib/models/device-providers";
 import { isLocalLabel, localLabel } from "@/lib/models/local-label";
 import type { DeviceConnection } from "@/lib/models/providers";
@@ -151,6 +152,8 @@ export async function syncLocalModels(): Promise<LocalStatus | null> {
   const b = desktopBridge();
   if (!b) return null;
   const status = await desktopCall<LocalStatus>("local-models:status");
+  // Read once the keychain's list is in, so the write below can't replace it with one made from nothing.
+  await deviceKeysReady();
   const cur = deviceConnections();
   const next = withLocalConnections(cur, status.models, b.platform);
   if (!same(cur, next)) setDeviceConnections(next);

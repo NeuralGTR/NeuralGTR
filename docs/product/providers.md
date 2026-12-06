@@ -61,6 +61,12 @@ providers allow it only in their own apps ([decisions.md](../project/decisions.m
 - **This device** (guests, and anyone who chooses it): in the browser's storage. The browser sends
   the connections with each model request in the `X-NeuralGTR-Providers` header; the server uses
   them for that request only and never stores them. They don't sync.
+  In **NeuralGTR Desktop** they're encrypted with the system keychain (Keychain on macOS, DPAPI on Windows, the
+  Secret Service on Linux) in the app's data folder, not in the window's Local Storage, which Electron writes to disk
+  as plain text. The main process keeps them and the window reads them from there (`lib/desktop/device-keys.ts`,
+  `desktop/src/code/device-keys.ts`); the search backend's key is kept the same way. Keys an earlier version left in
+  Local Storage move into the keychain on the first launch, and the plain copies are deleted (Chromium may keep old
+  bytes on disk until it compacts that storage). Without a keychain the app keeps them as a browser does.
 - **Account** (signed in): AES-256-GCM with the user's own key (the one [sync.md](sync.md) uses),
   the row's identity as associated data. Header values are encrypted the same way. Listings return
   the key's last four characters and the header names only; a key is never sent back to the browser.

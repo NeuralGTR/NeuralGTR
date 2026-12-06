@@ -21,7 +21,7 @@ the service layout is in [services.md](services.md).
 
 | Asset | Threat | Main defenses |
 | --- | --- | --- |
-| Accounts and sessions | password guessing, phishing, stolen cookies, cross-site requests | scrypt, rate limits (per IP and per account), httpOnly SameSite cookies, origin checks, passkeys, two-step sign-in, Google sign-in (not a strong method), password or fresh sign-in before adding a way in |
+| Accounts and sessions | password guessing, phishing, stolen cookies, cross-site requests | scrypt, rate limits (per IP and per account), two-step secrets encrypted with `NEURALGTR_DATA_KEY` and recovery codes hashed, httpOnly SameSite cookies, origin checks, passkeys, two-step sign-in, Google sign-in (not a strong method), password or fresh sign-in before adding a way in |
 | The admin console | anyone reaching it, a product bug or session used against it, a staff member doing more than their job | own host and process, staff-only strong sign-in (passkey or two-step; a password-only session is refused), separate short sessions, strict CSP, staff roles checked on every call (anything done to a staff account needs Admin), every action audited ([admin.md](../product/admin.md#staff-roles)) |
 | Shared chats | reading them from the database or a backup | AES-256-GCM at rest (`NEURALGTR_DATA_KEY`), encrypted backups |
 | Synced chats, projects, memories | reading them from the database or a backup | AES-256-GCM per user key, itself encrypted with `NEURALGTR_DATA_KEY` ([sync.md](../product/sync.md)) |
@@ -130,7 +130,8 @@ its redirects are refused the same way.
 API keys and extra header values saved to an account are encrypted with AES-256-GCM under the
 user's own key, with the row's identity as associated data; they are never logged or sent back to
 the browser (listings show the last four characters and the header names). Keys kept on the device
-arrive in a request header, are used for that request only and are never stored. Header names that
+arrive in a request header, are used for that request only and are never stored on the server (in the desktop app,
+the device keeps them encrypted with the system keychain). Header names that
 would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are refused. Details:
 [providers.md](../product/providers.md).
 

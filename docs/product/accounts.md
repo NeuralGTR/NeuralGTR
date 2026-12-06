@@ -408,6 +408,10 @@ one of the GPU's reply slots, reading the prompt and writing the reply (`modelMs
   - Per account, 10 wrong codes in 15 minutes pause the code step, across restarted sign-ins and
     IPs, so knowing the password doesn't buy unlimited guesses at the 6 digits.
   - A time step that has been used once is rejected, and recovery codes work only once.
+  - The authenticator secret is stored encrypted (AES-256-GCM under `NEURALGTR_DATA_KEY`, the account as associated
+    data), so a copy of the database or a backup can't make codes; recovery codes are stored as hashes. Secrets from
+    before this was added are encrypted when the server opens the database (`sealPlainTotpSecrets`,
+    `lib/server/accounts/totp.ts`).
   - Starting setup needs the password (or a fresh Google sign-in), so a borrowed session can't lock the owner out
     with an authenticator of its own.
 - **Passkeys:** public keys only, one-time challenges, user verification required, counter checks

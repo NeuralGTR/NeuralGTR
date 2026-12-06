@@ -87,6 +87,7 @@ const CALLS = new Set([
   "agent:snapshot",
   "agent:config",
   "agent:providers",
+  "agent:providers-get",
   "account:status",
   "account:sign-in",
   "account:reopen",

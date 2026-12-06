@@ -2,6 +2,8 @@ import "server-only";
 
 import { createHmac, randomBytes } from "node:crypto";
 
+import { decrypt, encrypt } from "../sharing/crypto";
+
 /**
  * Time-based one-time passwords (RFC 6238, the scheme every authenticator app uses): HMAC-SHA1,
  * 6 digits, 30-second steps. Secrets are 160 random bits, shown to the user as base32.
@@ -42,6 +44,30 @@ export function base32Decode(text: string): Buffer {
     }
   }
   return Buffer.from(out);
+}
+
+/**
+ * How a secret is stored (`users.totp_secret`, `totp_pending`): AES-256-GCM under `NEURALGTR_DATA_KEY` with the account
+ * as associated data, so a copy of the database or a backup can't make codes, and a value moved to another account
+ * doesn't decrypt. Pending and active secrets share the context, so enabling copies one column to the other in SQL.
+ */
+const secretContext = (userId: string) => `totp:${userId}`;
+export const sealTotpSecret = (userId: string, secret: string) => encrypt(secret, secretContext(userId));
+export const openTotpSecret = (userId: string, stored: string) => decrypt(stored, secretContext(userId));
+
+/**
+ * Encrypts secrets stored before they were (plain base32, which never starts with `v1.`). Runs with the migrations
+ * when the database opens, so every read after it sees only encrypted values.
+ */
+export async function sealPlainTotpSecrets(c: { query(text: string, params: unknown[]): Promise<{ rows: Record<string, unknown>[] }> }) {
+  const { rows } = await c.query(
+    "SELECT id, totp_secret, totp_pending FROM users WHERE totp_secret NOT LIKE 'v1.%' OR totp_pending NOT LIKE 'v1.%'",
+    [],
+  );
+  for (const r of rows as { id: string; totp_secret: string | null; totp_pending: string | null }[]) {
+    const seal = (v: string | null) => (v === null || v.startsWith("v1.") ? v : sealTotpSecret(r.id, v));
+    await c.query("UPDATE users SET totp_secret = $1, totp_pending = $2 WHERE id = $3", [seal(r.totp_secret), seal(r.totp_pending), r.id]);
+  }
 }
 
 export function newTotpSecret(): string {

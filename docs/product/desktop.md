@@ -63,7 +63,7 @@ or security-boundary work, and only once profiling or a missing OS feature shows
 | Command sandbox | macOS Seatbelt, Linux bubblewrap, Windows restricted token (Rust helper) | **as built:** one policy per project (`projectPolicy` in `desktop/src/code/rules.ts`) run by `/usr/bin/sandbox-exec` on macOS, bubblewrap (`bwrap`) on Linux ([The sandbox on Linux](#the-sandbox-on-linux)) or `ngtr-sandbox.exe` on Windows ([The sandbox on Windows](#the-sandbox-on-windows)) |
 | Code structure (repo map) | tree-sitter (existing Node bindings) | not built yet |
 | Terminal | a Rust terminal service | **as built:** one sandboxed shell per project in `ngtr-terminal` (`desktop/native/terminal`: portable-pty, vt100), a pseudo-terminal (ConPTY on Windows) that outlives the app, so no native Node module; bash over FIFOs when the service is missing ([Terminal](#terminal)) |
-| Secrets | Electron `safeStorage` (Keychain on macOS) | provider keys stay where the web app keeps them; never in the agent's commands |
+| Secrets | Electron `safeStorage` (Keychain on macOS) | This-device provider and search keys encrypted with it, never in the window's Local Storage ([providers.md](providers.md#where-keys-are-kept)); never in the agent's commands |
 | Local models | llama-server (C++), as `scripts/serve/gguf.sh` runs it | **as built:** the user's Homebrew `llama-server`, or one bundled in `Resources/bin` |
 
 Why Electron, not Tauri or fully native: the app, its server logic and the agent are TypeScript on
@@ -242,7 +242,8 @@ APPLE_API_ISSUER=... npm run make`.
 On a Mac, sign local packages too (`APPLE_SIGN_IDENTITY` alone is enough; notarization stays off). An unsigned
 package is signed ad hoc, so every rebuild looks like a new app to macOS. The keychain then refuses it the
 **NeuralGTR Safe Storage** item an earlier build made (`errSecAuthFailed` in the log). The app can't use the keychain,
-so it keeps the account session, MCP secrets and paired phones only until it quits.
+so it keeps the account session, MCP secrets and paired phones only until it quits, and This-device provider keys in
+the window's storage as a browser does.
 
 ## Native feel
 
