@@ -95,6 +95,17 @@
 }
 
 @layer base {
+  /* No scrolling past the page's top or bottom (the rubber band that shows empty space behind the site,
+     the docs and the app), and a scroll area at its end doesn't drag the page along. Vertical only, so a
+     two-finger swipe still goes back and forward; it also turns off pull-to-refresh on phones, which in
+     the app would reload mid-reply (docs/product/web.md#interface). */
+  html,
+  .overflow-auto,
+  .overflow-y-auto,
+  .docs-sheet-panel {
+    overscroll-behavior-y: none;
+  }
+
   body {
     background: var(--backdrop);
     color: var(--foreground);

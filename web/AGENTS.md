@@ -95,3 +95,11 @@ there, so calling them directly breaks the app.
 - Guard any other secure-only API (`crypto.subtle`, service workers, the microphone, passkeys) and give
   the user a working fallback or a plain message saying it needs HTTPS. Server code (`lib/server/`,
   `app/api/`) isn't affected.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
