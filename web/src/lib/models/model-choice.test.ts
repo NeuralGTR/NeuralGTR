@@ -42,10 +42,13 @@ describe("chooseModel", () => {
     expect(chooseModel([lookalike, { id: "qwen3.6-35b-a3b" }], "", true)).toBe("qwen3.6-35b-a3b");
   });
 
-  it("defaults to Qwen3.6 35B for chats and Qwen3.8 27B for Code", () => {
-    const served = [{ id: "qwen3.8-27b" }, { id: "qwen3.6-35b-a3b" }, ...list];
-    expect(chooseModel(served, "", true)).toBe("qwen3.6-35b-a3b");
-    expect(chooseModel(served, "", true, "code")).toBe("qwen3.8-27b");
+  it("defaults to Qwen4 35B for chats and Code, then the models it replaced", () => {
+    const served = [{ id: "qwen3.8-27b" }, { id: "qwen3.6-35b-a3b" }, { id: "qwen4-35b-a3b" }, ...list];
+    expect(chooseModel(served, "", true)).toBe("qwen4-35b-a3b");
+    expect(chooseModel(served, "", true, "code")).toBe("qwen4-35b-a3b");
+    const before = [{ id: "gemma-4-26b-a4b" }, { id: "qwen3.8-27b" }, { id: "qwen3.6-35b-a3b" }];
+    expect(chooseModel(before, "", true)).toBe("qwen3.6-35b-a3b");
+    expect(chooseModel(before, "", true, "code")).toBe("qwen3.8-27b");
     // A saved pick of another model we serve stays, on a new visit too.
     expect(chooseModel(served, "gtr-1-9b-ft-chat", true)).toBe("gtr-1-9b-ft-chat");
     // GTR next when the default isn't served, then any other model before a research one.

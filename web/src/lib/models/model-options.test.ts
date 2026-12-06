@@ -52,6 +52,7 @@ describe("effort choices", () => {
   it("offers each of our models only the levels its template takes", () => {
     expect(effortChoices("gpt-oss-20b")).toEqual(["low", "medium", "high"]);
     expect(effortChoices("qwen3.8-27b")).toEqual(["low", "medium", "xhigh"]);
+    expect(effortChoices("qwen4-35b-a3b")).toEqual(["low", "high", "xhigh"]);
     expect(effortChoices("mistral-small-3.2-24b")).toEqual([]);
   });
 

@@ -31,6 +31,12 @@ describe("model strengths", () => {
     expect(best.has("gtr-1-9b-ft-chat")).toBe(false);
   });
 
+  it("gives Qwen4 35B chat and coding, and leaves vision to Qwen3.8 27B", () => {
+    const best = bestFor([...all, { id: "qwen4-35b-a3b" }]);
+    expect(best.get("qwen4-35b-a3b")).toEqual(["chat", "coding"]);
+    expect(best.get("qwen3.8-27b")).toEqual(["vision"]);
+  });
+
   it("moves the badge when the best model is gone", () => {
     const best = bestFor([gtr, gemma, oss]);
     // GTR and Gemma tie on chat: the one listed first (GTR) keeps it.
@@ -65,7 +71,7 @@ describe("model strengths", () => {
         },
         "coding",
       ),
-    ).toBe(10);
+    ).toBe(9);
   });
 
   it("marks mixture-of-experts models fast", () => {
@@ -86,6 +92,8 @@ describe("model strengths", () => {
     ["gemma-4-31b-it-qat-q4-0", "Gemma 4 31B"],
     ["gpt-oss-20b-mxfp4", "gpt-oss 20B"],
     ["qwen3.6-35b-a3b-gguf-2", "Qwen3.6 35B"],
+    ["ext:abc:unsloth/qwen4-35b-a3b-ud-iq4-xs", "Qwen4 35B"],
+    ["qwen4-35b-a3b-heretic-iq4-xs", undefined],
     ["gtr-1-9b-ft-chat", "GTR-1 9B"],
     ["local-x/qwen3.5-9b-the-defiant-fable-uncnr-heretic-neo-m", undefined],
     ["qwen3.5-9b-abliterated-q4-k-m", undefined],

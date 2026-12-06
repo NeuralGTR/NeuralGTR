@@ -38,9 +38,13 @@ interface Known {
 
 // Newest and biggest first within a family, so a longer id matches its own row.
 const KNOWN: Known[] = [
+  // Ahead of Qwen3.8 27B on its card's chart: DeepSWE 61.8 vs 42.2, Terminal Bench 4.1 21.2 vs 5.6, NL2Repo 51.7 vs
+  // 42.3, VideoIndex 52.9 vs 51.9; Chartography level (27.8), GPQA 86.9 vs 89.2. No OSWorld number, so 3.8 keeps vision.
+  // Effort applies only while thinking is on; high is the template's default ("off" is thinking off).
+  { name: /qwen4-35b-a3b/i, title: "Qwen4 35B", maker: "Qwen", blurb: "qwen4", chat: 10, coding: 10, vision: 9, fast: true, efforts: ["low", "high", "xhigh"] },
   // OSWorld-Verified 84.3, AndroidWorld 81.9, SWE-bench Pro 61.7, LiveCodeBench v6 90.3 (model card).
   // Effort applies only while thinking is on; xhigh is the template's default.
-  { name: /qwen3\.8-27b/i, title: "Qwen3.8 27B", maker: "Qwen", blurb: "qwen38", chat: 8, coding: 10, vision: 10, efforts: ["low", "medium", "xhigh"] },
+  { name: /qwen3\.8-27b/i, title: "Qwen3.8 27B", maker: "Qwen", blurb: "qwen38", chat: 8, coding: 9, vision: 10, efforts: ["low", "medium", "xhigh"] },
   // SWE-bench Verified 73.4, Pro 49.5; MMLU-Pro 85.2 (model card).
   { name: /qwen3\.6-35b-a3b/i, title: "Qwen3.6 35B", maker: "Qwen", blurb: "qwen36", chat: 9, coding: 8, vision: 7, fast: true },
   { name: /qwen3\.5-35b-a3b/i, title: "Qwen3.5 35B", maker: "Qwen", blurb: "qwen35", chat: 8, coding: 7, vision: 6, fast: true },

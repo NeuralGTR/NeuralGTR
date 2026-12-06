@@ -599,12 +599,12 @@ NeuralGTR hosts open models made by others on its own servers: any model on our 
 id isn't a `gtr-*` id. They are full models on offer, not experiments. Each keeps its own name and maker, sits
 in the picker's **Hosted open models** section, and is tagged Not fine-tuned, since we run it as its maker
 (or the build's author) ships it. Picking one needs no extra step, and a saved pick stays on the
-next visit. When no model was picked yet (or the saved one is gone), chats start on **Qwen3.6 35B** and Code on
-**Qwen3.8 27B** (`DEFAULTS` and `chooseModel` in `lib/models/model-choice.ts`), then the first
-other model. The system prompt tells each one its own name.
+next visit. When no model was picked yet (or the saved one is gone), chats and Code start on **Qwen4 35B**
+(`DEFAULTS` and `chooseModel` in `lib/models/model-choice.ts`; while a server still runs the models it replaced,
+Qwen3.6 35B for chats and Qwen3.8 27B for Code), then the first other model. The system prompt tells each one its own name.
 On Modal each one runs as its own scale-to-zero GPU app
 ([hosting.md](../operations/hosting.md#more-open-models)). Five are served, from four families:
-Qwen3.6-35B-A3B, Qwen3.8-27B (the vision and computer-use pick), Gemma 4 26B-A4B, Mistral Small 3.2 24B and
+Qwen4-35B-A3B (the default), Qwen3.8-27B (the vision and computer-use pick), Gemma 4 26B-A4B, Mistral Small 3.2 24B and
 gpt-oss-20b, all builds with the refusals removed.
 
 ## Research models
@@ -754,7 +754,7 @@ Off with Settings → Visual answers, and never in Research mode.
 
 ## Images for text-only models
 
-Some models can't read images (Qwen3.6 35B and gpt-oss on our servers run without a vision file, to keep
+Some models can't read images (Qwen4 35B and gpt-oss on our servers run without a vision file, to keep
 their memory for long chats). Picking an image for one of our models that can't see still works: when the
 message is sent, our strongest model that reads images (Qwen3.8 27B, by the vision ranks of
 [Best for](#best-for)) describes each picture once, writing out all the text in it, and the chosen model gets

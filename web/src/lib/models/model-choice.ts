@@ -18,8 +18,11 @@ export const offeredModels = (list: ModelInfo[]): ModelInfo[] => (GTR_HIDDEN ? l
 export const isLocalModel = (m: Pick<ModelInfo, "provider">): boolean =>
   !!m.provider && m.provider.id.startsWith("local") && isLocalLabel(m.provider.label);
 
-/** The default model of each place among the ones we serve: Qwen3.6 35B for chats, Qwen3.8 27B for Code. */
-const DEFAULTS: Record<"chat" | "code", RegExp> = { chat: /^qwen3\.6-35b/, code: /^qwen3\.8-27b/ };
+/**
+ * The default model of each place among the ones we serve, best first: Qwen4 35B for both, then the model it
+ * replaced there while a server still runs that one (docs/operations/hosting.md#more-open-models).
+ */
+const DEFAULTS: Record<"chat" | "code", RegExp[]> = { chat: [/^qwen4-35b/, /^qwen3\.6-35b/], code: [/^qwen4-35b/, /^qwen3\.8-27b/] };
 
 /**
  * Which model a chat (or Code) uses after the model list loads (docs/product/web.md#research-models).
@@ -40,7 +43,7 @@ export function chooseModel(list: ModelInfo[], current: string, firstLoad: boole
   if (saved && !(saved.research && firstLoad && own.some(everyday))) return current;
   return (
     (place === "chat" ? list.find(isLocalModel) : undefined) ??
-    own.find((m) => everyday(m) && DEFAULTS[place].test(m.id)) ??
+    DEFAULTS[place].map((d) => own.find((m) => everyday(m) && d.test(m.id))).find(Boolean) ??
     own.find((m) => everyday(m) && /^gtr-/.test(m.id)) ??
     own.find(everyday) ??
     own[0]

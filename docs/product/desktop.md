@@ -1536,7 +1536,7 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | Option | Default | What it does |
 | --- | --- | --- |
 | `--server <url>` | `NGTR_SERVER`, or `http://127.0.0.1:3000` | The NeuralGTR server model requests go to (`/api/models`, `/api/chat`), as a guest. |
-| `--model <id>` | `NGTR_MODEL`, or the app's Code default ([Qwen3.8 27B](web.md#hosted-open-models) when served; never a research model or one of your own providers'); with `--standalone`, your providers' first | The model; `id#fast` or `id#deep` also sets the session's [variant](#model-variants) (an unknown variant is refused). |
+| `--model <id>` | `NGTR_MODEL`, or the app's Code default ([Qwen4 35B](web.md#hosted-open-models) when served; never a research model or one of your own providers'); with `--standalone`, your providers' first | The model; `id#fast` or `id#deep` also sets the session's [variant](#model-variants) (an unknown variant is refused). |
 | `--mode <mode>` | `ask` | `ask`, `auto-edit`, `full-auto` or `plan`. |
 | `--no-input` | off; on when stdin isn't a terminal | Never ask: a call that needs approval is denied. |
 | `--sandbox` | off | Run commands in the sandbox, as in a project with it on in the app (macOS, Linux with bubblewrap, or Windows with `ngtr-sandbox.exe` beside `ngtr`, which the npm package packed on Windows carries). |

@@ -609,7 +609,7 @@
     "other": "{first, select, true {Used {count, plural, one {# tool} other {# tools}}} other {used {count, plural, one {# more tool} other {# more tools}}}}",
     "runningPython": "Running Python…"
   },
-  "modelBlurb": "{model, select, qwen38 {Strongest at code and at reading screens} qwen36 {Fast all-rounder with a long memory} qwen35 {Fast all-rounder} gtr9b {Our own model, tuned for this app} qwen35small {Small and quick} gemma26 {Fast, natural writer, good with images} gemma31 {Natural writer, good with images} mistralSmall {Steady, plain-spoken writer that reads images} gptOss {Fast step-by-step reasoning, text only} other {}}",
+  "modelBlurb": "{model, select, qwen4 {Fast, strongest at code and long agent work} qwen38 {Strongest at reading screens, strong at code} qwen36 {Fast all-rounder with a long memory} qwen35 {Fast all-rounder} gtr9b {Our own model, tuned for this app} qwen35small {Small and quick} gemma26 {Fast, natural writer, good with images} gemma31 {Natural writer, good with images} mistralSmall {Steady, plain-spoken writer that reads images} gptOss {Fast step-by-step reasoning, text only} other {}}",
   "modelTags": {
     "filtered": "Filtered",
     "filteredHere": "This app keeps sexual content non-graphic on this deployment.",

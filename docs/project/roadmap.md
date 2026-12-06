@@ -90,7 +90,7 @@ their open items are dropped. Model versions: [model-versions.md](../models/mode
        update the comment in `web/src/lib/chat/api-client.ts`, the `GTR_HIDDEN` notes in AGENTS.md, model-versions.md (line "GTR is hidden
        in the app until v8 is ready"), docs/product/web.md (the `GTR_HIDDEN` note in the model picker section) and README.md
        ("GTR Family (hidden until v8)"). Decide with the owner whether GTR becomes the
-       default chat model again (now Qwen3.6 35B for chats, Qwen3.8 27B for Code).
+       default chat model again (now Qwen4 35B for chats and Code).
      - Docs: model-versions.md v8 row → **served**, v6 → previous; README models section if it names v6.
      - Checks: `cd web && npm run lint && npm test && npm run build`, `uv run pytest -q`, `uv run ruff check .`, then commit.
   5. **Clean up:** `uvx modal app stop neuralgtr-v8` and `uvx modal app stop neuralgtr-base` (both scale to zero, so they cost nothing while

@@ -2783,3 +2783,18 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
   is checked.
 - **Links:** every link to the repository (`SOURCE_URL` in `web/src/lib/site.ts`, the README badge, the issue forms,
   the Linux packaging, the docs pages) points at the new address.
+
+## 2026-12-06: Qwen4 35B, the default for chats and Code
+
+- **What:** Qwen4-35B-A3B (Apache-2.0, released 2026-12-04, the first open Qwen 4 model) replaces Qwen3.6-35B-A3B on
+  its Modal app and becomes the default model for chats and Code. The build served is
+  synthetic0x/Qwen4-35B-A3B-Heretic-GGUF (refusals removed, like the rest; its card reports 0 of 32 refusals).
+- **Why:** on Qwen's published chart it is ahead of Qwen3.8 27B, our Code default until now, on coding and agent work
+  (DeepSWE 61.8 vs 42.2, Terminal Bench 4.1 21.2 vs 5.6, NL2Repo 51.7 vs 42.3, AutomationBench 57.9 vs 48.2) and
+  video (52.9 vs 51.9), level on charts, a little behind on GPQA (86.9 vs 89.2), and as a mixture of experts it writes
+  several times faster than the dense 27B. Qwen3.8 beat Qwen3.6 already, so Qwen4 beats the old chat default too.
+- **Qwen3.8 27B stays** as the vision and computer-use model: Qwen4 publishes no OSWorld score, and its vision is off
+  on the L4 to keep room for long chats. Images sent to Qwen4 are described by Qwen3.8 as before.
+- **Fit:** about 20B of its parameters are an n-gram embedding table read a few rows per token; kept in the
+  container's RAM (`CPU_TENSORS`, docs/operations/hosting.md#more-open-models), the rest fits one L4.
+- **Fallback:** `DEFAULTS` lists the replaced models after Qwen4, so the defaults hold while a server still runs them.

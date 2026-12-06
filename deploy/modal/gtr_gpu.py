@@ -56,6 +56,10 @@ SETTINGS = {
     # that comes back after others took its slot starts from its cached prefix instead of re-reading it
     # (docs/operations/hosting.md#context-windows). Its default is 8192; 0 turns it off.
     "CACHE_RAM": os.environ.get("CACHE_RAM", "12288"),
+    # Tensors kept in the container's RAM instead of the GPU (a regex for llama-server's --override-tensor). Qwen4's
+    # n-gram embedding table (`per_layer_token_embd`, ~14 GB at 4-bit) is read a few rows per token, so it stays out
+    # of the L4 and the rest fits; raise MEMORY by its size (docs/operations/hosting.md#more-open-models).
+    "CPU_TENSORS": os.environ.get("CPU_TENSORS", ""),
 }
 PARALLEL = int(SETTINGS["PARALLEL"])
 MAX_GPUS = int(os.environ.get("MAX_GPUS", "1"))
@@ -128,6 +132,8 @@ def serve() -> None:
         os.environ["DRY"],
         *os.environ["SAMPLING"].split(),
     ]
+    if os.environ.get("CPU_TENSORS"):
+        args += ["--override-tensor", f"{os.environ['CPU_TENSORS']}=CPU"]
     if os.environ.get("MMPROJ_FILE"):
         args += ["--mmproj", f"/models/{os.environ['MMPROJ_FILE']}", "--video-fps", os.environ["VIDEO_FPS"]]
     subprocess.Popen(args)

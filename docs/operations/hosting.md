@@ -277,7 +277,7 @@ The first message to a sleeping model waits while it loads (about a minute). Eve
 
 | Model id | App / label | File (size) | Vision / video | Context per chat / pool / chats | Sampling |
 | --- | --- | --- | --- | --- | --- |
-| `qwen3.6-35b-a3b` | `neuralgtr-exp` / `neuralgtr-exp-gpu` | `Qwen3.6-35B-A3B-uncensored-heretic.i1-IQ4_XS.gguf` (18.7 GB) | off / no | 262,144 / 262,144 / 4 | default (Qwen) |
+| `qwen4-35b-a3b` | `neuralgtr-exp` / `neuralgtr-exp-gpu` | `Qwen4-35B-A3B-Heretic-IQ4_XS.gguf` (33.6 GB, ~14 GB of it in RAM) | off / no | 262,144 / 262,144 / 4 | default (Qwen) + `--presence-penalty 1.5` |
 | `qwen3.8-27b` | `neuralgtr-qwen27` / `neuralgtr-qwen27-gpu` | `Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-IQ4_XS.gguf` (15.7 GB) | on / yes | 131,072 / 131,072 / 4 | default (Qwen) |
 | `gemma-4-26b-a4b` | `neuralgtr-gemma` / `neuralgtr-gemma-gpu` | `gemma-4-26B-A4B-it-ultra-uncensored-heretic-Q4_K_M.gguf` (16.8 GB) | on / yes | 131,072 / 131,072 / 4 | `--temp 1.0 --top-k 64 --top-p 0.95 --min-p 0` |
 | `mistral-small-3.2-24b` | `neuralgtr-mistral` / `neuralgtr-mistral-gpu` | `Huihui-Mistral-Small-3.2-24B-Instruct-2506-abliterated-llamacppfixed.Q4_K_M.gguf` (14.3 GB) | on / no | 65,536 / 65,536 / 2 | `--temp 0.15 --top-p 1.0 --min-p 0` |
@@ -299,6 +299,16 @@ APP=neuralgtr-gemma LABEL=neuralgtr-gemma-gpu MODEL_ID=gemma-4-26b-a4b \
   uvx modal deploy deploy/modal/gtr_gpu.py
 ```
 
+Qwen4 35B also keeps its n-gram table in the container's RAM (`CPU_TENSORS`) and gets the RAM for it (`MEMORY`):
+
+```bash
+uvx modal run deploy/modal/gtr_gpu.py::fetch --url https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF/resolve/main/Qwen4-35B-A3B-Heretic-IQ4_XS.gguf --name Qwen4-35B-A3B-Heretic-IQ4_XS.gguf
+APP=neuralgtr-exp LABEL=neuralgtr-exp-gpu MODEL_ID=qwen4-35b-a3b MODEL_FILE=Qwen4-35B-A3B-Heretic-IQ4_XS.gguf \
+  CTX=262144 KV_POOL=262144 PARALLEL=4 CPU_TENSORS=per_layer_token_embd MEMORY=30720 \
+  SAMPLING="--temp 0.7 --top-k 20 --top-p 0.8 --min-p 0 --presence-penalty 1.5" \
+  uvx modal deploy deploy/modal/gtr_gpu.py
+```
+
 Add each URL to `NEURALGTR_API_URLS` with its id and context, `+vision` when vision is on and
 `+video` when the app should offer video:
 `https://<workspace>--neuralgtr-gemma-gpu.modal.run#gemma-4-26b-a4b@131072+vision+video`.
@@ -306,10 +316,15 @@ Then give it its ranks in `web/src/lib/models/model-strengths.ts` ([web.md](../p
 
 Notes per model:
 
-- **Qwen3.6-35B-A3B** replaced Qwen3.5-35B-A3B on 2026-11-25 in the same app (same URL). A mixture of
-  experts (about 3B parameters used per token), so it runs about as fast as the 9B. Its KV cache lives
-  only in the full-attention layers (about 11 KB a token at q8_0), so the whole 262K pool is under
-  3 GB. Vision is off to keep that room.
+- **Qwen4-35B-A3B** replaced Qwen3.6-35B-A3B on 2026-12-06 in the same app (same URL), and is the default for
+  chats and Code ([decisions.md](../project/decisions.md#2026-12-06-qwen4-35b-the-default-for-chats-and-code)). A
+  mixture of experts (about 3-4B parameters used per token). Its file is bigger than the L4 because of a ~20B-parameter
+  n-gram embedding table, but each token reads only a few rows of it, so `CPU_TENSORS=per_layer_token_embd` keeps it
+  in the container's RAM and the ~19.5 GB left goes on the GPU, about what Qwen3.6 used. Its KV cache lives only in
+  the 10 sparse-attention layers of 40 (about 11 KB a token at q8_0), so the 262K pool is about 3 GB. Vision is off to
+  keep that room; the context and speed are to be measured on the first deploy (if 262K doesn't fit, 131,072). It
+  needs a llama.cpp build from 2026-12-03 or later (the image's `server-cuda` tag is the latest). Sampling is Qwen's
+  non-thinking set, plus the presence penalty its card recommends without thinking.
 - **Qwen3.8-27B** is dense, so it is the slowest here (the whole model is read for every token), but
   it is the strongest at vision and computer use (OSWorld-Verified 84.3, AndroidWorld 81.9 on its
   model card): the pick for screenshots, the desktop app's computer access and a future browser
@@ -319,7 +334,7 @@ Notes per model:
 
 <a id="context-sizes"></a>**Why not every model's full trained context:** each context is the largest that
 fits the L4 (23,034 MiB usable) beside the weights, the vision file and the compute buffers, measured on a real
-L4 on 2026-11-26 with a 20K-token prompt. GTR, Qwen3.6 and gpt-oss get all they were trained for. Qwen3.8 (21.1 GB
+L4 on 2026-11-26 with a 20K-token prompt. GTR, Qwen3.6 and gpt-oss got all they were trained for (Qwen4 is trained to 1M; it gets 262K). Qwen3.8 (21.1 GB
 used at 131K) and Mistral (19.9 GB at 64K) are at the edge. Gemma fit 262K for text (22.1 GB) but ran out of
 memory encoding a 2-minute video, so it serves 131K. Reasons in
 [decisions.md](../project/decisions.md#2026-11-26-longer-contexts-video-and-effort-on-the-hosted-models).
@@ -334,7 +349,7 @@ Measured on 2026-11-25 (one short reply on a warm L4, `llama-server` slots as li
 
 | Model | Writing speed | Vision check |
 | --- | --- | --- |
-| Qwen3.6-35B-A3B | 111 tok/s | off |
+| Qwen3.6-35B-A3B (replaced 2026-12-06) | 111 tok/s | off |
 | Qwen3.8-27B | 27 tok/s | read a screenshot's heading and buttons correctly |
 | Gemma 4 26B-A4B | 89 tok/s | correct |
 | Mistral Small 3.2 24B | 31 tok/s | correct |
