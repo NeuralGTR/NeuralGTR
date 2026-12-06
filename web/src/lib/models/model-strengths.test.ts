@@ -5,6 +5,7 @@ import {
   isFast,
   makerFromName,
   modelCard,
+  modelTitle,
   rankedFor,
   rankedStrengths,
   strengthScore,
@@ -118,5 +119,19 @@ describe("makerFromName", () => {
     ["my-own-finetune", undefined],
   ])("%s is made by %s", (name, maker) => {
     expect(makerFromName(name)).toBe(maker);
+  });
+});
+
+describe("modelTitle", () => {
+  // The one name every app shows for a model (web, desktop, extension, ngtr).
+  it.each([
+    [{ id: "qwen4-35b-a3b" }, undefined, "Qwen4 35B"],
+    [{ id: "unsloth/Qwen3.8-27B-UD-Q4_K_XL" }, undefined, "Qwen3.8 27B"],
+    [{ id: "qwen4-35b-a3b" }, "My model", "My model"],
+    [{ id: "qwen4-35b-a3b" }, "   ", "Qwen4 35B"],
+    [{ id: "Qwen3.5-9B-Abliterated" }, undefined, "Qwen3.5-9B-Abliterated"],
+    [{ id: "ext:abc:claude-sonnet" }, undefined, "claude-sonnet"],
+  ])("%o with alias %o → %s", (m, alias, want) => {
+    expect(modelTitle(m, alias)).toBe(want);
   });
 });

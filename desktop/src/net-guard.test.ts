@@ -10,7 +10,9 @@ vi.mock("node:dns", async (orig) => {
   };
 });
 
-const { guardedGet, httpsUrl, isPublicIp } = await import("./net-guard");
+import { isPublicIp } from "@/lib/search/url-guard";
+
+const { guardedGet, httpsUrl } = await import("./net-guard");
 
 describe("net guard", () => {
   it.each([
@@ -27,7 +29,7 @@ describe("net guard", () => {
     ["fd00::1", false],
     ["fe80::1", false],
     ["2002:0a00:0001::", false],
-  ])("isPublicIp(%s) = %s", (ip, want) => {
+  ])("only public addresses (the SSRF guard's isPublicIp): %s → %s", (ip, want) => {
     expect(isPublicIp(ip)).toBe(want);
   });
 

@@ -3,58 +3,17 @@
  * only, no user name or password in the URL, a size cap and a time limit. With `publicOnly` (the default), the host
  * must resolve only to public addresses, checked in the connection's own DNS lookup, so a name can't resolve to a
  * public address for a check and a private one for the request. Redirects are followed only to URLs that pass the
- * same rules. The same address rules as the web app's SSRF guard (web/src/lib/search/url-guard.ts), which the
- * desktop main process can't import. docs/operations/security.md
+ * same rules. Public addresses are the web app's SSRF guard's (web/src/lib/search/url-guard.ts `isPublicIp`).
+ * docs/operations/security.md
  */
 
 import { lookup } from "node:dns";
 import { request } from "node:https";
 import type { LookupFunction } from "node:net";
 
-export class NetError extends Error {}
+import { isPublicIp } from "@/lib/search/url-guard";
 
-/** Whether `ip` is a public unicast address (not loopback, private, link-local, carrier NAT, multicast, ...). */
-export function isPublicIp(ip: string): boolean {
-  const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip);
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    return !(
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 198 && (b === 18 || b === 19)) ||
-      a >= 224
-    );
-  }
-  const v6 = ip.toLowerCase().replace(/^\[|\]$/g, "");
-  if (!v6.includes(":")) return false;
-  const dotted = /^(?:::ffff:|::|64:ff9b::)(\d+\.\d+\.\d+\.\d+)$/.exec(v6);
-  if (dotted) return isPublicIp(dotted[1]);
-  const hex = /^(?:::ffff:|::|64:ff9b::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(v6);
-  if (hex) {
-    const [hi, lo] = [parseInt(hex[1], 16), parseInt(hex[2], 16)];
-    return isPublicIp(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
-  }
-  const sixToFour = /^2002:([0-9a-f]{1,4}):([0-9a-f]{1,4})(?::|$)/.exec(v6);
-  if (sixToFour) {
-    const [hi, lo] = [parseInt(sixToFour[1], 16), parseInt(sixToFour[2], 16)];
-    if (!isPublicIp(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return false;
-  }
-  return !(
-    v6 === "::" ||
-    v6 === "::1" ||
-    /^::ffff:/.test(v6) ||
-    /^f[cd]/.test(v6) ||
-    /^fe[89a-f]/.test(v6) ||
-    /^ff/.test(v6) ||
-    /^100::/.test(v6) ||
-    /^2001:db8:/.test(v6)
-  );
-}
+export class NetError extends Error {}
 
 /** The URL if it may be fetched: https, a real host, no credentials; with `publicOnly`, no local names or private IPs. */
 export function httpsUrl(raw: string, publicOnly = true): URL | null {

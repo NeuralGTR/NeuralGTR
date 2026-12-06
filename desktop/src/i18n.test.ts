@@ -1,17 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { pickLocale, translator } from "./i18n";
+import { systemLocale, translator } from "./i18n";
 
 // Contract: the main process formats the web app's catalogs (web/src/messages) with ICU, in the closest locale it has.
-describe("pickLocale", () => {
-  it.each([
-    [["en-GB", "de"], ["en"], "en"],
-    [["pt-BR"], ["en", "pt-BR"], "pt-BR"],
-    [["pt-PT", "en"], ["en", "pt"], "pt"],
-    [["ja"], ["en"], "en"],
-    [[], ["en"], "en"],
-  ])("%j with %j → %s", (preferred, available, want) => {
-    expect(pickLocale(preferred, available)).toBe(want);
+describe("systemLocale", () => {
+  it.each([[["en-GB", "de"]], [["ja"]], [[]]])("%j → a locale with a catalog (only English so far)", (preferred) => {
+    expect(systemLocale(preferred)).toBe("en");
   });
 });
 

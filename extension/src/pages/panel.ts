@@ -15,8 +15,7 @@ import { markModelActive, modelWarm } from "@/lib/chat/wait-status";
 import { BROWSER_PROTOCOL, BROWSER_PROMPT, describeBrowserCall, type FromExtension, type ToExtension, USER_BROWSER_TOOLS } from "@/lib/browser/tools";
 import { identityBlock } from "@/lib/models/identity";
 import { chooseModel, offeredModels } from "@/lib/models/model-choice";
-import { modelCard } from "@/lib/models/model-strengths";
-import { modelName } from "@/lib/models/providers";
+import { modelTitle } from "@/lib/models/model-strengths";
 import { repairToolCall } from "@/lib/tools/repair";
 
 import { askServerAccess, authHeaders, cleanServer, hasServerAccess, loadAccount, serverSession, setServer, signIn, signOut } from "../account";
@@ -668,7 +667,7 @@ function renderModels() {
   }
   select.disabled = false;
   for (const m of list) {
-    const o = el("option", "", modelCard(m)?.title ?? modelName(m.id));
+    const o = el("option", "", modelTitle(m));
     o.value = m.id;
     if (m.provider) o.textContent += ` · ${m.provider.label}`;
     select.append(o);
@@ -944,7 +943,7 @@ async function openCheck() {
     access,
     reachable,
     account: session ? { mode: session.mode, email: session.user?.email ?? null } : null,
-    model: info ? { name: modelCard(info)?.title ?? modelName(info.id), tools: info.tools !== false } : null,
+    model: info ? { name: modelTitle(info), tools: info.tools !== false } : null,
     pages: st.callers.filter((c) => c.from === origin).length,
     desktop: { linked: st.links.length > 0, connected: st.links.some((l) => l.connected) },
   });

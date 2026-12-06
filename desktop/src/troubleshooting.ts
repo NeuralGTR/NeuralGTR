@@ -10,16 +10,13 @@ import path from "node:path";
 
 import { BrowserWindow, app, dialog, shell, type MenuItemConstructorOptions, type MessageBoxOptions } from "electron";
 
+import type { Diagnose } from "@/lib/agent/node/diagnostics";
+
 import { tailLog } from "./log-file.js";
 import { updatesEnabled } from "./updates.js";
 
 export const mainLogFile = () => path.join(app.getPath("logs"), "main.log");
 
-/** web/src/lib/agent/node/diagnostics.ts Diagnose */
-type Diagnose =
-  | { what: "cpu-profile"; ms: number }
-  | { what: "heap-snapshot"; dir: string }
-  | { what: "report"; app: string; facts: Record<string, unknown>; log: string; titles: boolean };
 type Result = { ok: true; value: unknown } | { ok: false; error: string };
 
 let host: ((d: Diagnose) => Promise<Result>) | null = null;

@@ -4,8 +4,8 @@
  * `ngtr`, `--no-bell` and `--no-notify`).
  *
  * This file only decides what to announce, from the host's `run.changed` events; whoever shows it (the page in a web
- * browser, `ngtr`'s full-screen interface) checks whether you're looking and makes the sound. The desktop app's main
- * process does the same in desktop/src/code/agent-host.ts (it can't import the web app's code).
+ * browser, `ngtr`'s full-screen interface, the desktop app's main process in desktop/src/code/agent-host.ts) checks
+ * whether you're looking and makes the sound.
  */
 
 import type { RunView } from "./protocol";

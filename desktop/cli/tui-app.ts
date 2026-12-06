@@ -23,6 +23,8 @@ import { applyEvent, type Approval, type CodeSession, type CommandRun, type Host
 import type { Mode } from "@/lib/agent/tools";
 import { sessionAsMessages } from "@/lib/agent/transcript";
 import { identityBlock } from "@/lib/models/identity";
+import { shortTokens } from "@/lib/models/catalog";
+import { modelTitle } from "@/lib/models/model-strengths";
 
 import type { Attachment } from "@/types/chat";
 
@@ -192,7 +194,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       project: o.project,
       root: ctx.project.root,
       branch,
-      model: ctx.model,
+      model: modelTitle({ id: ctx.model }),
       mode,
       sandbox: ctx.sandbox,
       plugins: plugins.filter((p) => p.approved).length,
@@ -649,7 +651,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       menu = {
         kind: "pick",
         title: "Model",
-        items: list.map((m) => ({ label: m.id, detail: m.context_length ? `${Math.round(m.context_length / 1000)}K context` : undefined, hint: m.id === ctx.model ? "current" : undefined })),
+        items: list.map((m) => ({ label: modelTitle(m), detail: [m.provider?.label, m.context_length ? `${shortTokens(m.context_length)} context` : ""].filter(Boolean).join(" · ") || undefined, hint: m.id === ctx.model ? "current" : undefined })),
         selected: Math.max(0, list.findIndex((m) => m.id === ctx.model)),
         pick: (i) => {
           const m = list[i];
@@ -657,7 +659,7 @@ export function runTui(o: TuiOptions): Promise<void> {
           ctx.modelInfo = m;
           ctx.contextTokens = m.context_length ?? ctx.contextTokens;
           void o.host.handle({ type: "session.set", id: sessionId, set: { model: m.id } });
-          note = `Model: ${m.id}`;
+          note = `Model: ${modelTitle(m)}`;
         },
       };
     };

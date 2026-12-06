@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { commandBlock, commandText, deleteSkill, fillCommand, listAgents, exportSkill, frontMatter, runCommandFile, shellQuote, splitArgs, getSkill, installSkill, listCustom, nestedInstructions, saveSkill, skillFromFiles, skillTool } from "./skills";
+import { commandBlock, commandText, deleteSkill, fillCommand, listAgents, exportSkill, runCommandFile, shellQuote, splitArgs, getSkill, installSkill, listCustom, nestedInstructions, saveSkill, skillFromFiles, skillTool } from "./skills";
 import { readZip, writeZip } from "./zip";
 import type { Project } from "./tools";
 
@@ -28,13 +28,6 @@ beforeEach(() => {
   put(path.join(home, ".neuralgtr/skills/pdf/SKILL.md"), "---\nname: PDF Tools\ndescription: >\n  Read and fill\n  PDF forms.\n---\nUse pdftotext.\n");
   put(path.join(p.root, ".neuralgtr/commands/ship.md"), "---\ndescription: Test, then commit\n---\nRun the tests for $ARGUMENTS, then commit.\n");
   put(path.join(home, ".neuralgtr/commands/standup.md"), "Summarize git_log for today.\n");
-});
-
-describe("front matter", () => {
-  it("reads flat and folded values and returns the body", () => {
-    expect(frontMatter("---\nname: a\ndescription: \"b c\"\n---\nbody")).toEqual({ meta: { name: "a", description: "b c" }, body: "body" });
-    expect(frontMatter("no front matter").meta).toEqual({});
-  });
 });
 
 describe("skills and commands", () => {

@@ -1,9 +1,9 @@
 /**
  * Corporate networks (docs/operations/corporate-networks.md): a proxy, extra certificate authorities (an antivirus or
  * an HTTPS-inspecting gateway that re-signs traffic) and a client certificate, for every Node process of NeuralGTR
- * that talks to the internet: the desktop app's bundled server and agent host, and `ngtr`. The desktop app's main
- * process does the same in desktop/src/network.ts (it can't import the web app's code) and hands the result to its
- * processes as the `NEURALGTR_*` variables below.
+ * that talks to the internet: the desktop app's main process, bundled server and agent host, and `ngtr`. The main
+ * process (desktop/src/network-electron.ts, Chromium's part in desktop/src/network.ts) hands them to its processes as
+ * the `NEURALGTR_*` variables below.
  *
  * Settings come from `~/.neuralgtr/network.json` (one file for the desktop app and `ngtr`), with environment
  * variables over it. Node only: nothing here runs in a browser.
@@ -52,7 +52,8 @@ export const NETWORK_ENV = {
 /** Where the shared settings file is. */
 export const networkFile = (home = os.homedir()) => path.join(home, ".neuralgtr", "network.json");
 
-const LOOPBACK = ["localhost", "127.0.0.1", "::1", ".localhost"];
+/** Hosts that never go through a proxy: our own servers and local models are on loopback. */
+export const LOOPBACK = ["localhost", "127.0.0.1", "::1", ".localhost"];
 const list = (v: unknown): string[] =>
   (Array.isArray(v) ? v.map(String) : typeof v === "string" ? v.split(/[,;\n]/) : []).map((x) => x.trim()).filter(Boolean);
 const files = (v: unknown): string[] =>

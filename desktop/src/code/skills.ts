@@ -15,6 +15,8 @@ import { mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from 
 import os from "node:os";
 import path from "node:path";
 
+import { frontMatter, skillMarkdown, skillSlug } from "@/lib/tools/skill-file";
+
 import { ToolError, clip, isInside, resolveInside } from "./rules.js";
 import { locate, readText, runCommand, type Project, type ToolResult } from "./tools.js";
 import { writeZip, type ZipEntry } from "./zip.js";
@@ -43,32 +45,8 @@ const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const MAX_SKILLS = 100;
 const MAX_TEXT = 60_000;
 
-/** The `---` front matter of a Markdown file as flat `key: value` pairs, and the body after it. */
-export function frontMatter(text: string): { meta: Record<string, string>; body: string } {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text.replace(/^\uFEFF/, ""));
-  if (!m) return { meta: {}, body: text.trim() };
-  const meta: Record<string, string> = {};
-  let key = "";
-  for (const line of m[1].split(/\r?\n/)) {
-    const kv = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line);
-    if (kv) {
-      key = kv[1].toLowerCase();
-      meta[key] = kv[2].trim().replace(/^(["'])(.*)\1$/, "$2");
-    } else if (key && /^\s+\S/.test(line)) {
-      // A folded value continues on indented lines.
-      meta[key] = `${meta[key]} ${line.trim()}`.trim().replace(/^[>|]-?\s*/, "");
-    }
-  }
-  return { meta, body: text.slice(m[0].length).trim() };
-}
-
-/** Normalizes a name to the slash-command form (lowercase, dashes). */
-export const slug = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64);
+// The SKILL.md format (front matter, the name's form, writing one) is the web app's (lib/tools/skill-file.ts).
+const slug = skillSlug;
 
 /** Where skills and commands are read from, project folders first. */
 export function searchDirs(root: string, home = os.homedir()) {
@@ -335,12 +313,6 @@ export async function getSkill(p: Project, name: string, home?: string): Promise
   if (!s) throw new ToolError(`No skill "${name}".`);
   const { body } = frontMatter(await readFile(path.join(s.where, "SKILL.md"), "utf8"));
   return { ...s.info, body, files: await skillFiles(s.where) };
-}
-
-/** The text of a SKILL.md. */
-export function skillMarkdown(name: string, description: string, body: string): string {
-  const desc = description.replace(/\s+/g, " ").trim();
-  return `---\nname: ${name}\ndescription: ${JSON.stringify(desc)}\n---\n\n${body.trim()}\n`;
 }
 
 /**

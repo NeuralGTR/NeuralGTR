@@ -35,6 +35,8 @@ import {
   type UtilityProcess,
 } from "electron";
 
+import { DESKTOP_HEADER } from "@/lib/surface";
+
 import { accountForward, installAccount, startRelay } from "./account.js";
 import { installAgentHost } from "./code/agent-host.js";
 import { installCodeHost, stopAllCommands } from "./code/host.js";
@@ -58,7 +60,6 @@ const currentPolicyJson = () => {
   return p ? JSON.stringify(p) : "";
 };
 
-const DESKTOP_HEADER = "x-neuralgtr-desktop"; // web/src/lib/surface.ts
 
 // neuralgtr://app behaves like an https origin: secure context (mic, storage), fetch, streaming replies.
 protocol.registerSchemesAsPrivileged([

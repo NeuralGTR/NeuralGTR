@@ -23,31 +23,16 @@ import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "no
 import os from "node:os";
 import path from "node:path";
 
+import { decide, formatStatement, parseStatement, policyList, refusalText, teamStatements, type Decision } from "@/lib/agent/policy";
+import { MODES as MODE_LIST, type Mode } from "@/lib/agent/tools";
+import type { ManagedPolicy } from "@/lib/managed-policy";
+
 import { guardedGet } from "./net-guard.js";
 
-import { judgeCommand, shellDialect } from "./shell-parse.js";
+// The policy's shape is the web module's (web/src/lib/managed-policy.ts), which the agent host and the page read.
+export type { ManagedPolicy };
 
-export const MODES = ["ask", "auto-edit", "full-auto", "plan"] as const;
-export type Mode = (typeof MODES)[number];
-
-export interface ManagedPolicy {
-  /** Command rules (the same format as saved approvals): `deny` is never run, `allow` runs without asking in Ask mode. */
-  commands: { allow: string[]; deny: string[] };
-  /** The permission modes users may pick; null is all of them. */
-  modes: Mode[] | null;
-  /** "required": every project's commands run in the sandbox, and it can't be turned off. */
-  sandbox: "required" | null;
-  /** Tool names never offered or run (`*` wildcards: `browser_*`, `mcp__*`, `*`). */
-  tools: { deny: string[] };
-  /** Permission rules in the shared vocabulary ("allow command(npm test)", "deny mcp__*"), after the keys above. */
-  rules: string[];
-  /** Bring-your-own-model limits: provider kinds allowed (null: all), and for custom endpoints the origins allowed (null: any). */
-  providers: { allow: string[] | null; endpoints: string[] | null };
-  /** The problem with the file, when it couldn't be used (the policy is then the locked one). */
-  error?: string;
-  /** Where the team's settings come from when the file names a URL, and when they were last fetched (for Settings). */
-  remote?: { url: string; fetched: string | null; note?: string };
-}
+const MODES: readonly Mode[] = MODE_LIST.map((m) => m.id);
 
 /** What a broken policy file means: nothing runs and no external provider is used, until the admin fixes it. */
 export const LOCKED: Omit<ManagedPolicy, "error"> = {
@@ -168,7 +153,7 @@ export function parsePolicyFile(text: string): { policy: ManagedPolicy; source: 
 }
 
 /** The policy's rules as written-out statements, in its own order. */
-const statementTexts = (p: ManagedPolicy) => policyStatements(p).map((s) => `${s.effect} ${s.target}`);
+const statementTexts = (p: ManagedPolicy) => teamStatements(p).map(formatStatement);
 const both = <T>(a: T[] | null, b: T[] | null): T[] | null => (a && b ? a.filter((x) => b.includes(x)) : (a ?? b));
 
 /**
@@ -327,72 +312,15 @@ export function managedPolicy(): ManagedPolicy | null {
   return policy;
 }
 
-const wildcard = (pattern: string, name: string) => new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`).test(name);
-
 /*
- * Permission rules (docs/product/desktop.md#permission-rules). The agent host's twin is web/src/lib/agent/policy.ts
- * (the main process can't import the web app's code); the two are tested on the same cases, and the shell parser
- * both use (./shell-parse.ts) is a copy of web/src/lib/agent/shell-parse.ts, kept identical by a test.
+ * Permission rules (docs/product/desktop.md#permission-rules): the team's rules judged by the same code as in the
+ * agent host (web/src/lib/agent/policy.ts, with its shell parser), so a rule means the same everywhere.
  */
 
-/** A rule: "allow" or "deny", then a tool name pattern (`mcp__*`) or `command(<command rule>)`. */
-export interface Statement {
-  effect: "allow" | "deny";
-  target: string;
-}
-
-/** Tools whose `command` argument `command(...)` rules look at. */
-const COMMAND_TOOLS = new Set(["run_command", "start_background", "run_terminal"]);
-const CHAINING = /[;&|`$<>(){}\n]/;
-
-/** "deny command(git push *)" or "allow mcp__docs__*" as a rule, or null when it isn't one. */
-export function parseStatement(text: string): Statement | null {
-  const m = /^(allow|deny) (.+)$/.exec(text.trim().replace(/\s+/g, " "));
-  if (!m) return null;
-  const effect = m[1] as Statement["effect"];
-  const command = /^command\((.+)\)$/.exec(m[2]);
-  if (command) {
-    const rule = command[1].trim();
-    // An allow rule never covers a whole shell (a lone `*`) or a rule with chaining characters; a deny rule may be `*`.
-    if (CHAINING.test(rule) || (rule === "*" && effect === "allow")) return null;
-    return { effect, target: `command(${rule})` };
-  }
-  return /^[\w*-]{1,100}$/.test(m[2]) ? { effect, target: m[2] } : null;
-}
-
-/** Whether a tool-name rule applies to a call (`command(...)` rules are judged over the whole line in policyDecision). */
-const nameMatches = (s: Statement, name: string) => !s.target.startsWith("command(") && wildcard(s.target, name);
-
-/** The policy as rules, in order: its command allows, command denies, tool denies, then its `rules`. */
-export function policyStatements(policy: ManagedPolicy): Statement[] {
-  return [
-    ...policy.commands.allow.map((r): Statement => ({ effect: "allow", target: `command(${r})` })),
-    ...policy.commands.deny.map((r): Statement => ({ effect: "deny", target: `command(${r})` })),
-    ...policy.tools.deny.map((t): Statement => ({ effect: "deny", target: t })),
-    ...policy.rules.flatMap((r) => parseStatement(r) ?? []),
-  ];
-}
-
-export interface Decision extends Statement {
-  /** Why the command couldn't be read for sure, when that is why a deny rule refuses it. */
-  unreadable?: string;
-}
-
-/**
- * The policy's rule that decides a call, or null when none does: the last tool-name rule that matches, or for a
- * command tool the judgement of its `command(...)` rules over the parsed line (shell-parse.ts), whichever comes later.
- */
+/** The policy's rule that decides a call, or null when none does (`decide` over the team's rules alone). */
 export function policyDecision(policy: ManagedPolicy | null, name: string, args: Record<string, unknown>): Decision | null {
   if (!policy) return null;
-  const rules = policyStatements(policy);
-  const byName = rules.findLastIndex((s) => nameMatches(s, name));
-  if (!COMMAND_TOOLS.has(name)) return byName >= 0 ? rules[byName] : null;
-  const commandRules = rules.flatMap((s, index) => (s.target.startsWith("command(") ? [{ effect: s.effect, rule: s.target.slice(8, -1), index }] : []));
-  const j = judgeCommand(String(args.command ?? ""), shellDialect(process.platform), commandRules);
-  const byCommand = j.verdict === "none" ? -1 : commandRules[j.rule].index;
-  if (byName > byCommand) return rules[byName];
-  if (byCommand < 0) return null;
-  return j.verdict === "deny" && j.unreadable ? { ...rules[byCommand], unreadable: j.unreadable } : rules[byCommand];
+  return decide(policyList({ project: [], user: [], team: teamStatements(policy) }), name, args);
 }
 
 /**
@@ -403,9 +331,5 @@ export function policyRefusal(policy: ManagedPolicy | null, name: string, args: 
   if (!policy) return null;
   if (policy.error) return policy.error;
   const d = policyDecision(policy, name, args);
-  if (d?.effect !== "deny") return null;
-  if (d.unreadable) return `Not run: this command can't be checked against your organization's deny rules because ${d.unreadable} (rule "${d.target}" may apply). Run it as plain commands, or ask the user.`;
-  return d.target.startsWith("command(")
-    ? `Not run: your organization's policy blocks this command (rule "${d.target}"). Do it another way, or ask the user.`
-    : `Not run: your organization's policy turns off ${name} (rule "${d.target}"). Do it another way, or ask the user.`;
+  return d?.effect === "deny" ? refusalText(d, name) : null;
 }

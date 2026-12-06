@@ -44,7 +44,6 @@ import {
   ConnectionError,
   isExternalModel,
   MAX_CONNECTIONS,
-  modelName,
   normalizeConnection,
   PROVIDER_KINDS,
   PROVIDERS,
@@ -52,6 +51,7 @@ import {
   type DeviceConnection,
   type ProviderKind,
 } from "@/lib/models/providers";
+import { modelTitle } from "@/lib/models/model-strengths";
 import { exportConfig, parseConfig } from "@/lib/models/workspace-config";
 import { parseLimit } from "@/lib/chat/chat-usage";
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
@@ -319,7 +319,7 @@ export function ModelsSettings({
   const num = (v: string) =>
     v.trim() === "" || !Number.isFinite(Number(v)) ? undefined : Number(v);
   const label = (m: ModelInfo) =>
-    `${settings.modelOptions[m.id]?.alias ?? modelName(m.id)}${m.provider ? ` (${m.provider.label})` : ""}`;
+    `${modelTitle(m, settings.modelOptions[m.id]?.alias)}${m.provider ? ` (${m.provider.label})` : ""}`;
 
   const importConfig = async (file: File) => {
     try {

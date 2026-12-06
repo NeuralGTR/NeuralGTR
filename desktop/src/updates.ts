@@ -14,12 +14,12 @@ import { fileURLToPath } from "node:url";
 
 import { app, autoUpdater, dialog } from "electron";
 
-import { availableLocales, pickLocale, translator } from "./i18n.js";
+import { systemLocale, translator } from "./i18n.js";
 import { updateFeedUrl } from "./policy.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FOUR_HOURS = 4 * 60 * 60 * 1000;
-const t = translator("desktop.updates", () => pickLocale(app.getPreferredSystemLanguages(), availableLocales()));
+const t = translator("desktop.updates", () => systemLocale(app.getPreferredSystemLanguages()));
 
 type State = "off" | "idle" | "checking" | "downloading" | "ready" | "error";
 let state: State = "off";

@@ -10,7 +10,8 @@ import type { Schedules } from "@/hooks/use-schedules";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { createId } from "@/lib/chat/conversation-store";
 import { deviceConnections } from "@/lib/models/device-providers";
-import { modelName } from "@/lib/models/providers";
+import type { ModelOptions } from "@/lib/models/model-options";
+import { modelTitle } from "@/lib/models/model-strengths";
 import { createSchedule, deleteSchedule, pauseSchedule, runScheduleNow } from "@/lib/schedules/client";
 import { schedulesOf } from "@/lib/schedules/schedules-machine";
 import {
@@ -29,6 +30,8 @@ interface SchedulesDialogProps {
   /** NeuralGTR Desktop, not signed in: the dialog offers signing in instead of the list. */
   signedOut?: boolean;
   models: ModelInfo[];
+  /** The user's per-model options: their aliases name the models here as everywhere else. */
+  modelOptions?: Record<string, ModelOptions>;
   /** The model chats use now: the form starts on it. */
   defaultModel: string;
   /** Chats that exist in this browser (a schedule's chat appears with its first run). */
@@ -81,8 +84,9 @@ function SignInFirst() {
   );
 }
 
-function SchedulesBody({ schedules, models, defaultModel, chatIds, onOpenChat, onClose }: SchedulesDialogProps) {
+function SchedulesBody({ schedules, models, modelOptions, defaultModel, chatIds, onOpenChat, onClose }: SchedulesDialogProps) {
   const t = useTranslations("chat.schedulesDialog");
+  const nameOf = (id: string) => modelTitle({ id }, modelOptions?.[id]?.alias);
   const [action, setAction] = useState<Action>({ status: "idle" });
   const [adding, setAdding] = useState(false);
   const list = schedulesOf(schedules.state);
@@ -120,6 +124,7 @@ function SchedulesBody({ schedules, models, defaultModel, chatIds, onOpenChat, o
             <ScheduleRow
               key={s.id}
               s={s}
+              modelName={nameOf(s.model)}
               busy={busy}
               hasChat={chatIds.has(s.chatId)}
               onOpen={() => {
@@ -140,6 +145,7 @@ function SchedulesBody({ schedules, models, defaultModel, chatIds, onOpenChat, o
       {adding ? (
         <ScheduleForm
           models={models}
+          nameOf={nameOf}
           defaultModel={defaultModel}
           busy={busy}
           onCancel={() => setAdding(false)}
@@ -171,6 +177,7 @@ function SchedulesBody({ schedules, models, defaultModel, chatIds, onOpenChat, o
 
 function ScheduleRow(props: {
   s: Schedule;
+  modelName: string;
   busy: boolean;
   hasChat: boolean;
   onOpen: () => void;
@@ -195,7 +202,7 @@ function ScheduleRow(props: {
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{s.title}</p>
           <p className="text-xs text-muted">
-            {describeCadence(s.cadence)} ({s.tz}) · {modelName(s.model)}
+            {describeCadence(s.cadence)} ({s.tz}) · {props.modelName}
             {s.search ? t("searchesTheWeb") : ""}
           </p>
           <p className="text-xs text-muted">{s.paused ? t("paused") : next ? t("next", { next }) : ""}</p>
@@ -226,6 +233,7 @@ type Kind = Cadence["kind"];
 
 function ScheduleForm(props: {
   models: ModelInfo[];
+  nameOf: (id: string) => string;
   defaultModel: string;
   busy: boolean;
   onCancel: () => void;
@@ -329,7 +337,7 @@ function ScheduleForm(props: {
           <select value={model} onChange={(e) => setModel(e.target.value)} className={input}>
             {models.map((m) => (
               <option key={m.id} value={m.id}>
-                {modelName(m.id)}
+                {props.nameOf(m.id)}
                 {m.provider ? ` (${m.provider.label})` : ""}
               </option>
             ))}

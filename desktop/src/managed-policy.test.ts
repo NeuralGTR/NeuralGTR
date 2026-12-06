@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { readFileSync } from "node:fs";
 
-import { LOCKED, parsePolicy, parseStatement, policyDecision, policyPath, policyRefusal } from "./managed-policy";
+import { LOCKED, parsePolicy, policyDecision, policyPath, policyRefusal } from "./managed-policy";
 
 const realPlatform = process.platform;
 afterEach(() => Object.defineProperty(process, "platform", { value: realPlatform }));
@@ -105,30 +104,8 @@ describe("managed policy file", () => {
   it("the locked policy (a broken file) refuses every tool and command", () => {
     const locked = { ...LOCKED, error: "broken" };
     expect(policyRefusal(locked, "read_file", {})).toBe("broken");
-    expect(policyDecision(LOCKED, "anything", {})).toEqual({ effect: "deny", target: "*" });
+    expect(policyDecision(LOCKED, "anything", {})).toEqual({ effect: "deny", target: "*", layer: "team" });
     expect(policyDecision(LOCKED, "run_command", { command: "ls" })?.effect).toBe("deny");
     expect(policyRefusal(null, "run_command", { command: "rm -rf /" })).toBeNull();
-  });
-
-  it.each([
-    ["allow command(npm test)", { effect: "allow", target: "command(npm test)" }],
-    ["deny   command(*)", { effect: "deny", target: "command(*)" }],
-    ["deny mcp__*", { effect: "deny", target: "mcp__*" }],
-    ["allow command(*)", null],
-    ["deny command(a | b)", null],
-    ["allow rm -rf", null],
-    ["maybe read_file", null],
-  ])("reads the rule %j", (text, want) => {
-    expect(parseStatement(text)).toEqual(want);
-  });
-});
-
-describe("the shell parser copy", () => {
-  // The main process can't import the web app's code, so it carries a copy of the agent host's parser; both must
-  // judge commands the same way, or the team's rules would mean one thing in the host and another here.
-  it("is the same file as the agent host's", () => {
-    const web = readFileSync(new URL("../../web/src/lib/agent/shell-parse.ts", import.meta.url), "utf8");
-    const here = readFileSync(new URL("./shell-parse.ts", import.meta.url), "utf8");
-    expect(here).toBe(web);
   });
 });

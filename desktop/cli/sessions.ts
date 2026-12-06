@@ -7,6 +7,8 @@ import type { ModelInfo } from "@/lib/chat/api-client";
 import { MODEL_VARIANTS, splitModel } from "@/lib/agent/agents";
 import type { CodeSession } from "@/lib/agent/protocol";
 import { exportSession, importSession, SESSION_FORMAT, SessionFileError } from "@/lib/agent/session-export";
+import { priceLabel, shortTokens } from "@/lib/models/catalog";
+import { modelTitle } from "@/lib/models/model-strengths";
 
 /** A session by its id or the start of it; null when none or more than one match. */
 export function findSession(list: readonly CodeSession[], id: string): CodeSession | null {
@@ -88,11 +90,13 @@ export function pickModel(models: readonly ModelInfo[], asked: string): { model:
 /** `ngtr models`: id, provider, window and price per million tokens. */
 export function modelsText(list: readonly ModelInfo[]): string {
   if (!list.length) return "No models.\n";
+  // The id first (what --model takes), then the name the app shows for it when that says more.
   const rows = list.map((m) => [
     m.id,
+    modelTitle(m) === m.id ? "" : modelTitle(m),
     m.provider?.label ?? "NeuralGTR",
-    m.context_length ? `${Math.round(m.context_length / 1000)}K` : "",
-    m.pricing ? `$${m.pricing.input}/$${m.pricing.output} per M` : "",
+    m.context_length ? shortTokens(m.context_length) : "",
+    m.pricing ? `${priceLabel(m.pricing).label} per M` : "",
     m.vision ? "vision" : "",
   ]);
   const widths = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));

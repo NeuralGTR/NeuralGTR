@@ -11,8 +11,7 @@
  * part known only when the command runs (`$VAR`, `$(…)`, a glob, `{a,b}`) counts as anything for deny rules, and
  * for allow rules only where the rule already covers whatever it could become.
  *
- * Pure and dependency-free: desktop/src/shell-parse.ts is a byte-for-byte copy for the desktop main process (which
- * can't import the web app's code), kept identical by a desktop test. Edit this file, then copy it there.
+ * Pure and dependency-free: the agent host, ngtr and the desktop main process (the team's policy) all use this file.
  */
 
 export type Dialect = "posix" | "cmd" | "powershell";

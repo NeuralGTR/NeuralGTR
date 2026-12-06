@@ -66,7 +66,7 @@ const KNOWN: Known[] = [
  */
 const VARIANT = /^(instruct|it|chat|thinking|gguf|mlx|awq|gptq|qat|imatrix|i1|ud|mtp|\d+|[if]\d+|bf16|(mx)?fp\d+|i?q\d\w*|[kmsl]|xs|xxs|xl)$/i;
 
-function known(m: ModelInfo): Known | undefined {
+function known(m: Pick<ModelInfo, "id">): Known | undefined {
   const name = modelName(m.id);
   for (const k of KNOWN) {
     const hit = k.name.exec(name);
@@ -96,6 +96,15 @@ export function modelCard(m: ModelInfo): { title: string; maker: string; blurb: 
   const t = translator("chat");
   const k = known(m);
   return k && { title: k.title, maker: k.maker, blurb: t("modelBlurb", { model: k.blurb }) };
+}
+
+/**
+ * The one name every surface shows for a model (the web and desktop app's picker, chat header, schedules and Code, the
+ * browser extension, ngtr): the alias the user gave it, else our name for a model we know ("Qwen4 35B"), else its id
+ * without the provider prefix. Don't build a model's name any other way, or the same model reads differently per app.
+ */
+export function modelTitle(m: Pick<ModelInfo, "id">, alias?: string): string {
+  return alias?.trim() || known(m)?.title || modelName(m.id);
 }
 
 /**

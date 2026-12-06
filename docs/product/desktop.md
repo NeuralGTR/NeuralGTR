@@ -79,7 +79,7 @@ Discord, Notion, Figma) ship Electron and add native code where it pays. Record 
 ```
 desktop/src/          main process: main.ts, menu.ts, policy.ts, preload.cts, updates.ts,
                       local-models.ts + local-rules.ts, code/ (the agent's tools, sandbox, checkpoints)
-desktop/scripts/      build-web.mjs, build-info.mjs (update feed fixed at build time), release-feed.mjs
+desktop/scripts/      build-main.mjs (the main process bundle), build-web.mjs, build-info.mjs (update feed fixed at build time), release-feed.mjs
 web/src/lib/agent/    agent loop, tools' schemas and permissions, system prompt, sessions, diffs (tested)
 web/src/components/code/   the Code workspace: sessions, tool cards, diffs, Inspector (overview, files, changes)
 desktop/native/       Rust, when a part needs it (nothing yet)
@@ -87,6 +87,26 @@ desktop/native/       Rust, when a part needs it (nothing yet)
 
 The agent core lives in `web/src/lib/agent/` because it runs in the page; cloud coding can lift it
 into a package when a second user of it exists.
+
+### Shared code
+
+Every part of the desktop app is built from the web app's code with the `@/` alias (`web/src/…`), so a feature,
+rule or name written once works the same in the web app, the desktop app, `ngtr` and the browser extension:
+
+| Part | Built by | Output |
+| --- | --- | --- |
+| Main process and preload | `scripts/build-main.mjs` (esbuild; `electron` stays external) | `dist/main.js`, `dist/preload.cjs` |
+| Agent host | `scripts/build-agent.mjs` | `build/agent-host/host.cjs` |
+| `ngtr` | `scripts/build-cli.mjs` | `build/cli/ngtr.cjs` |
+| The window and bundled server | `scripts/build-web.mjs` (the Next.js standalone build) | `build/web/` |
+
+Type checking is `npm run lint` (`tsconfig.json` resolves `@/` like the bundles). The main process imports, rather
+than copies: the corporate-network settings (`lib/network/corporate.ts`; only Chromium's proxy is in
+`src/network.ts`), the team policy's rules and shell parser (`lib/agent/policy.ts`, `lib/agent/shell-parse.ts`),
+the SSRF guard's address rules, the log file, the `SKILL.md` format (`lib/tools/skill-file.ts`), the paired
+devices' call list, the attention notifications and its words (`lib/i18n/core.ts`). How a model is named is one
+function for every app, `modelTitle` in `lib/models/model-strengths.ts`. Only Electron's own parts (windows, IPC,
+`safeStorage`, Chromium's session) live only in `desktop/src`.
 
 ### Changes in the web app
 
@@ -1623,7 +1643,7 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | `ngtr session delete <id> [--yes]` | Delete a session (asks first unless `--yes`). |
 | `ngtr session export <id> [--out <file>] [--strip]` | A session as the app's session file (`neuralgtr-code-session/v1`, [Exporting and importing a session](#exporting-and-importing-a-session)), to stdout or a file. `--strip` is the app's **Export to share**: secrets, file contents and paths removed. |
 | `ngtr session import <file>` | Read a session file into this folder as a new session (`-` reads stdin): one from the app's **Export session** or `ngtr session export`, or `ngtr`'s older export (a list of sessions, `neuralgtr-code-sessions/v1`). Each import gets a new id, as in the app. |
-| `ngtr models [--json]` | The models the server (or the keys, with `--standalone`) offers: id, provider, window, price. |
+| `ngtr models [--json]` | The models the server (or the keys, with `--standalone`) offers: id, the name the app shows for it, provider, window, price. |
 | `ngtr reload [--pid <n>]` | Running `ngtr`s re-read the models, skills, commands and plugins. |
 | `ngtr debug config` | The settings `ngtr` runs with, as JSON: version, install, server, which key variables are set (names only, never keys). |
 | `ngtr debug paths` | Where `ngtr` keeps its state, sessions, your own files and the project's. |
@@ -2418,8 +2438,8 @@ substitution, `bash -c '…'`, `cmd /c …`, `find -exec`, script blocks and wra
 The project's rules from before this list (two lists, **Allowed without asking** and **Never run**) are read into it
 once, the allow rules first, so a deny still wins as it did. Deny rules keep the agent off commands; they aren't a
 security boundary (a script the agent writes to a file and then runs is a new command the rules can't see into): the
-sandbox is, when it is on. The desktop main process checks the team's rules again with a copy of the same parser
-(`desktop/src/shell-parse.ts`, kept identical by a test).
+sandbox is, when it is on. The desktop main process checks the team's rules again with the same code
+(`desktop/src/managed-policy.ts` imports `lib/agent/policy.ts`).
 
 ### Managed policy
 

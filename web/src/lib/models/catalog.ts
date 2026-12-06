@@ -122,7 +122,12 @@ export function lookupModel(catalog: Catalog | null, kind: ProviderKind, model: 
 
 const dollars = (n: number) => `$${n >= 10 ? Math.round(n) : n >= 1 ? +n.toFixed(2) : +n.toPrecision(2)}`;
 
-/** The picker's price fact: "$3 / $15" (in / out per million tokens), "Free" when both are 0. */
+/** A context window in short: 131072 → "131K", 1048576 → "1M". The same in every app's model list (picker, ngtr). */
+export function shortTokens(n: number): string {
+  return n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}K` : String(n);
+}
+
+/** A model's price fact, in every app's model list: "$3 / $15" (in / out per million tokens), "Free" when both are 0. */
 export function priceLabel(p: ModelPricing): { label: string; note: string } {
   const t = translator("chat");
   if (!p.input && !p.output) return { label: t("price.free"), note: t("price.freeNote") };

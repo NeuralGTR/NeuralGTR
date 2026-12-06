@@ -6,11 +6,11 @@ import { useEffect, useRef, useState } from "react";
 import { BoltIcon, CheckIcon, ChevronDownIcon, ImageIcon, KeyIcon, LogoMark, MonitorIcon, VideoIcon } from "@/components/ui/icons";
 import { BrandTile } from "@/components/ui/provider-logos";
 import { chatWindow, type ModelInfo } from "@/lib/chat/api-client";
-import { priceLabel } from "@/lib/models/catalog";
+import { priceLabel, shortTokens } from "@/lib/models/catalog";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { isLocalModel } from "@/lib/models/model-choice";
 import { customModelId, type ModelOptions } from "@/lib/models/model-options";
-import { bestFor, isFast, makerFromName, modelCard, rankedFor, rankedStrengths, type Strength } from "@/lib/models/model-strengths";
+import { bestFor, isFast, makerFromName, modelCard, modelTitle, rankedFor, rankedStrengths, type Strength } from "@/lib/models/model-strengths";
 import { isGtrFineTune, modelFamily, modelTags } from "@/lib/models/model-tags";
 import { modelName, type ProviderInfo } from "@/lib/models/providers";
 
@@ -35,11 +35,6 @@ interface ModelPickerProps {
 
 /** Above this many models a filter box appears (providers like OpenRouter list hundreds). */
 const FILTER_FROM = 12;
-
-/** 131072 -> "131K", for the row's context size. */
-export function shortTokens(n: number): string {
-  return n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}K` : String(n);
-}
 
 const tag = "rounded-md bg-surface px-1.5 py-px text-[10.5px] leading-4 font-medium text-muted";
 const heading = "flex items-baseline justify-between gap-2 px-2.5 pt-3 pb-1";
@@ -124,7 +119,7 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
 
   // Chats fit history into the chat window of our hosted models; Code uses the whole window.
   const windowOf = (m: ModelInfo) => (forChat ? chatWindow(m) : m.context_length);
-  const nameOf = (id: string) => options[id]?.alias ?? modelCard({ id })?.title ?? modelName(id);
+  const nameOf = (id: string) => modelTitle({ id }, options[id]?.alias);
   const q = filter.trim().toLowerCase();
   const shown = q ? models.filter((m) => `${m.id} ${nameOf(m.id)} ${m.provider?.label ?? ""}`.toLowerCase().includes(q)) : models;
   const own = shown.filter((m) => !m.provider);

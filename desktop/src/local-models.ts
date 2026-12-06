@@ -22,7 +22,7 @@ import { pipeline } from "node:stream/promises";
 
 import { BrowserWindow, app, dialog, ipcMain, type IpcMainInvokeEvent } from "electron";
 
-import { availableLocales, pickLocale, translator } from "./i18n.js";
+import { systemLocale, translator } from "./i18n.js";
 import { isAppUrl } from "./policy.js";
 import { commandEnv } from "./code/rules.js";
 import { IDLE, busy, transition, type DownloadEvent, type DownloadState } from "./local-download-machine.js";
@@ -66,7 +66,7 @@ interface Running {
   log: string;
 }
 
-const t = translator("desktop.localModels", () => pickLocale(app.getPreferredSystemLanguages(), availableLocales()));
+const t = translator("desktop.localModels", () => systemLocale(app.getPreferredSystemLanguages()));
 
 /** A Hugging Face error status in words. */
 function httpError(status: number): Error {

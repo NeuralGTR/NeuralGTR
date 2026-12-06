@@ -33,9 +33,9 @@ import { contextUsage } from "@/lib/chat/context-usage";
 import { chatUsage, spendState } from "@/lib/chat/chat-usage";
 import { useLocalModels } from "@/hooks/use-local-models";
 import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop/desktop-app";
-import { externalModelId, modelName } from "@/lib/models/providers";
+import { externalModelId } from "@/lib/models/providers";
 import { identityBlock } from "@/lib/models/identity";
-import { modelCard } from "@/lib/models/model-strengths";
+import { modelTitle } from "@/lib/models/model-strengths";
 import { schedulesOffered } from "@/lib/schedules/schedules-machine";
 import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/chat/canvas";
 import { onChoice } from "@/lib/visuals/choices";
@@ -523,7 +523,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
           ? {
               ...usage,
               contextLength: chatWindow(currentModel),
-              model: chat.settings.modelOptions[currentModel.id]?.alias ?? modelName(currentModel.id),
+              model: modelTitle(currentModel, chat.settings.modelOptions[currentModel.id]?.alias),
               where: currentModel.provider ? `${currentModel.provider.label}, your key` : "NeuralGTR servers",
               messages: messages.length,
               summarized: !!chat.active?.summary,
@@ -981,7 +981,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
       {view !== "code" && <SelectionToolbar onQuote={(text) => toComposer(quoteBlock(text))} onSide={side.open} />}
       <SideQuestionPanel
         state={side.state}
-        model={chat.settings.modelOptions[chat.settings.model]?.alias ?? modelCard({ id: chat.settings.model })?.title ?? modelName(chat.settings.model)}
+        model={modelTitle({ id: chat.settings.model }, chat.settings.modelOptions[chat.settings.model]?.alias)}
         onAsk={side.ask}
         onStop={side.stop}
         onAgain={side.again}
@@ -1028,6 +1028,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
         schedules={chat.schedules}
         signedOut={isDesktopApp && !me}
         models={chat.models}
+        modelOptions={chat.settings.modelOptions}
         defaultModel={chat.settings.model}
         chatIds={new Set(chat.conversations.map((c) => c.id))}
         onOpenChat={(id) => {

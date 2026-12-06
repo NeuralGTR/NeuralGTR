@@ -65,7 +65,7 @@ import { matchCommands, parseCommand, skillMessage, slashCommands, type CustomLi
 import { onSkillsOff, skillsOff } from "@/lib/agent/skill-settings";
 import { emptyAssistant, lookupsState, lookupsSummary, sessionAsMessages, transcriptEntries } from "@/lib/agent/transcript";
 import { codeCommentBlock } from "@/lib/agent/code-comment";
-import { modelName } from "@/lib/models/providers";
+import { modelTitle } from "@/lib/models/model-strengths";
 import { quoteBlock, withQuestion } from "@/lib/chat/side-question";
 import { codeSideRequest, useSideQuestion } from "@/hooks/use-side-question";
 import { LongText, Quoted } from "@/components/chat/long-text";
@@ -1644,7 +1644,7 @@ function SessionView(props: {
       <SideQuestionPanel
         state={side.state}
         subject="session"
-        model={props.model ? modelName(props.model) : "the session's model"}
+        model={props.model ? modelTitle({ id: props.model }, props.modelOptions?.[props.model]?.alias) : "the session's model"}
         onAsk={side.ask}
         onStop={side.stop}
         onAgain={side.again}

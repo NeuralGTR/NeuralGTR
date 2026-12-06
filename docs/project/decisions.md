@@ -2327,7 +2327,8 @@ command. Command rules are now judged by a parser (`web/src/lib/agent/shell-pars
   known only at run time counts as anything for deny rules. This can refuse a harmless line when a team has deny
   rules; the agent is told to run it as plain commands, which always works.
 - **One file, two copies:** the desktop main process re-checks the team's rules and can't import the web app's code,
-  so `desktop/src/shell-parse.ts` is a byte-for-byte copy, and a desktop test fails when the two differ.
+  so `desktop/src/shell-parse.ts` is a byte-for-byte copy, and a desktop test fails when the two differ. (Replaced
+  2026-12-07: the main process is bundled and imports the parser; see "The desktop main process is bundled".)
 
 ## 2026-11-28: Corporate networks through Node's own proxy support and undici
 
@@ -2567,7 +2568,8 @@ The owner decided to stop building our own models. The whole GTR family is archi
 - **Catalogs as JSON beside the web code** (`web/src/messages/<locale>/<namespace>.json`): plain data every package
   can read. Code bundled with the `@/` alias (`ngtr`, the agent host, the extensions) imports `lib/i18n/core.ts`; the
   desktop main process, compiled apart, reads the JSON with `intl-messageformat` (new dependency, BSD-3-Clause), and
-  `scripts/build-messages.mjs` copies it into a packaged app. `use-intl` (MIT) and `next-intl` (MIT) are direct
+  `scripts/build-messages.mjs` copies it into a packaged app. (Replaced 2026-12-07: the bundled main process uses
+  `lib/i18n/core.ts` too, and both are gone.) `use-intl` (MIT) and `next-intl` (MIT) are direct
   dependencies of the web app.
 - **Checks instead of review.** A custom ESLint rule (`web/eslint/no-ui-literals.mjs`) scoped to migrated files,
   rather than `react/jsx-no-literals`, because that rule can't tell `title="Close"` from `className="px-2"` and
@@ -2840,3 +2842,22 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
 - **Checked on the L4 (2026-12-06):** all five load the official file (`/props`), quote their own id, and the three
   with vision read a test screenshot correctly. The official gpt-oss declines to repeat other system-prompt text, even
   when told it may; that is the stock model, and it will refuse more often than the builds before.
+
+## 2026-12-07: The desktop main process is bundled and shares the web app's code
+
+- **What:** the main process and preload are bundled with esbuild (`desktop/scripts/build-main.mjs`), like `ngtr`
+  and the agent host already were, and import `web/src` by the `@/` alias. `tsc` only type-checks (`npm run lint`).
+- **Why:** compiled file by file with `tsc`, the main process couldn't import the web app's code, so it kept its
+  own copies: the shell parser, the corporate-network settings, the team policy's rule evaluation and its types, the
+  SSRF guard's address rules, the log file, the `SKILL.md` reader and writer, the remote-call list, the attention
+  notifications and a second message formatter. Copies drift: desktop's `applyNetwork` had lost the web one's undo,
+  and its `SKILL.md` reader didn't undo the `JSON.stringify` its writer used, so a description with a quote gained a
+  backslash on every save. Bundling the main process is the usual Electron setup (Electron Forge's and
+  electron-vite's templates do it).
+- **Also:** how a model is named is now one function, `modelTitle` (`lib/models/model-strengths.ts`), used by the web
+  app's picker, chat, schedules and Code, the extension and `ngtr`, which had each built the name differently
+  (some skipped the user's alias, some our name for the model, `ngtr` showed the raw id).
+- **Rule:** when two apps need the same logic, it lives once in `web/src/lib` and the others import it; only what
+  needs Electron, Chrome's extension APIs or a terminal stays in its own folder (AGENTS.md).
+- **Dependencies:** `undici` and `intl-messageformat` are no longer desktop dependencies (the bundle takes `undici`
+  from the web package); `scripts/build-messages.mjs` and `dist/messages` are gone.

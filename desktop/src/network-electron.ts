@@ -5,7 +5,9 @@
 
 import { app, dialog, session } from "electron";
 
-import { NetworkError, applyNetwork, chromiumProxy, loadNetworkSettings, networkEnv, parseNetworkSettings, proxyFromResolved, type NetworkSettings } from "./network.js";
+import { NetworkError, applyNetwork, loadNetworkSettings, networkEnv, parseNetworkSettings, type NetworkSettings } from "@/lib/network/corporate";
+
+import { chromiumProxy, proxyFromResolved } from "./network.js";
 
 let childEnv: Record<string, string> = {};
 

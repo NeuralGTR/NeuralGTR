@@ -1,8 +1,12 @@
 /**
  * Your own chat skills in a browser (docs/product/web.md#skills), kept in this browser's storage. In NeuralGTR
  * Desktop your skills are `SKILL.md` folders in ~/.neuralgtr/skills instead, shared with Code; this store is
- * only used where there is no desktop app.
+ * only used where there is no desktop app. The file format is skill-file.ts.
  */
+
+import { frontMatter, skillMarkdown as skillFile, skillSlug } from "./skill-file";
+
+export { skillSlug };
 
 export interface StoredSkill {
   name: string;
@@ -14,13 +18,6 @@ const KEY = "neuralgtr.skills.mine";
 const MAX = 100;
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const listeners = new Set<() => void>();
-
-export const skillSlug = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64);
 
 export function browserSkills(): StoredSkill[] {
   try {
@@ -63,35 +60,11 @@ export function onBrowserSkills(fn: () => void): () => void {
   return () => listeners.delete(fn);
 }
 
-/** A skill as a `SKILL.md` file (front matter with name and description, then the instructions), for export. */
-export function skillMarkdown(s: StoredSkill): string {
-  return `---\nname: ${s.name}\ndescription: ${JSON.stringify(s.description.replace(/\s+/g, " ").trim())}\n---\n\n${s.body.trim()}\n`;
-}
+/** A skill as a `SKILL.md` file, for export. */
+export const skillMarkdown = (s: StoredSkill): string => skillFile(s.name, s.description, s.body);
 
-const unquote = (v: string) => {
-  if (/^".*"$/.test(v))
-    try {
-      return String(JSON.parse(v));
-    } catch {
-      return v.slice(1, -1);
-    }
-  return v.replace(/^'(.*)'$/, "$1");
-};
-
-/** A skill from a `SKILL.md` file (flat or folded `name` and `description` values); the name falls back to `fallback`. */
+/** A `SKILL.md` (or plain instructions) as a skill; the name falls back to `fallback` when the file has none. */
 export function parseSkillMarkdown(text: string, fallback: string): StoredSkill {
-  const m = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
-  const meta: Record<string, string> = {};
-  if (m) {
-    let key = "";
-    for (const line of m[1].split(/\r?\n/)) {
-      const kv = /^([\w-]+):\s*(.*)$/.exec(line);
-      if (kv) {
-        key = kv[1];
-        meta[key] = /^[>|][-+]?$/.test(kv[2]) ? "" : unquote(kv[2]);
-      } else if (key && /^\s+\S/.test(line)) meta[key] = `${meta[key]} ${line.trim()}`.trim();
-    }
-  }
-  const body = (m ? m[2] : text).trim();
+  const { meta, body } = frontMatter(text);
   return { name: skillSlug(meta.name || fallback), description: meta.description ?? "", body };
 }

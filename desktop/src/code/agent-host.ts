@@ -17,6 +17,10 @@ import { fileURLToPath } from "node:url";
 
 import { BrowserWindow, Notification, app, dialog, ipcMain, safeStorage, shell, utilityProcess, type UtilityProcess } from "electron";
 
+import { attentionWatcher } from "@/lib/agent/attention";
+import type { RunView } from "@/lib/agent/protocol";
+import { MAX_PHONES } from "@/lib/pairing/pairing";
+
 import { accountRequest, browserLinkKey, signedInService, watchAccount } from "../account.js";
 import { appendLog } from "../log-file.js";
 import { networkChildEnv } from "../network-electron.js";
@@ -58,13 +62,12 @@ interface PushTarget {
   auth: string;
   vapid: { publicKey: string; privateKey: string };
 }
-/** web/src/lib/pairing/pairing.ts MAX_PHONES */
-const MAX_PHONES = 10;
 
+// The main process is one bundle, dist/main.js (scripts/build-main.mjs), so this is dist/.
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 function hostScript(): string {
-  const dir = app.isPackaged ? path.join(process.resourcesPath, "agent-host") : path.join(here, "..", "..", "build", "agent-host");
+  const dir = app.isPackaged ? path.join(process.resourcesPath, "agent-host") : path.join(here, "..", "build", "agent-host");
   return path.join(dir, "host.cjs");
 }
 
@@ -186,7 +189,7 @@ type Seen =
   | { type: "session.put"; session: { id: string; title: string } }
   | { type: "session.changed"; id: string; change: { title?: string } }
   | { type: "session.deleted"; id: string }
-  | { type: "run.changed"; id: string; run: { pending: unknown } | null }
+  | { type: "run.changed"; id: string; run: RunView | null }
   | { type: "automations.changed"; automations: { enabled: boolean }[] };
 
 /** What keeps the app running without a window (src/lifecycle.ts). */
@@ -212,10 +215,9 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
 
   // Attention (docs/product/desktop.md#attention): a session that needs an answer or finished, while no window of the
   // app is in front, gets a system notification and a sound, each as Settings → Code says (sent with the page's config;
-  // both on until it is). The web app's twin is web/src/lib/agent/attention.ts.
+  // both on until it is).
   let attention = { sound: true, notify: true };
-  const started = new Map<string, number>();
-  const waitingShown = new Set<string>();
+  let watch = attentionWatcher();
   const announce = (kind: "waiting" | "finished", session: string, title: string, body: string) => {
     if (BrowserWindow.getFocusedWindow()) return;
     // Phones that turned notifications on (docs/product/phone.md#notifications), whatever this computer's own settings.
@@ -226,18 +228,10 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
       n.show();
     } else if (attention.sound) shell.beep();
   };
-  const noticeRun = (id: string, run: { pending: unknown } | null) => {
-    const name = titles.get(id) ?? "A session";
-    if (run) {
-      if (!started.has(id)) started.set(id, Date.now());
-      if (!run.pending) return void waitingShown.delete(id);
-      if (waitingShown.has(id)) return;
-      waitingShown.add(id);
-      return announce("waiting", id, "Code is waiting for you", `“${name}” needs your answer before it can go on.`);
-    }
-    waitingShown.delete(id);
-    if (!started.delete(id)) return;
-    announce("finished", id, "Code finished", `“${name}” is done and waiting for your next message.`);
+  // What to announce is the agent host's and ngtr's rule too (web/src/lib/agent/attention.ts), with the same words.
+  const noticeRun = (id: string, run: RunView | null) => {
+    const a = watch(id, run, titles.get(id) ?? "");
+    if (a) announce(a.kind, id, a.title, a.body);
   };
 
   const seen = (ev: Seen) => {
@@ -375,7 +369,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     proc.on("exit", () => {
       child = null;
       running.clear();
-      waitingShown.clear();
+      watch = attentionWatcher();
       report();
       for (const done of waiting.values()) done({ ok: false, error: "The agent host stopped. Send the message again." });
       waiting.clear();

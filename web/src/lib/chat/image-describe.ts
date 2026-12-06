@@ -1,6 +1,5 @@
 import { streamCompletion, type ModelInfo } from "@/lib/chat/api-client";
-import { modelCard, rankedFor } from "@/lib/models/model-strengths";
-import { modelName } from "@/lib/models/providers";
+import { modelTitle, rankedFor } from "@/lib/models/model-strengths";
 import type { Attachment } from "@/types/chat";
 
 /**
@@ -34,7 +33,7 @@ export function screenModel(models: ModelInfo[], model: string): ModelInfo | nul
 }
 
 /** A short name for the describer, shown with the image ("Described by Qwen3.8 27B"). */
-export const describerName = (m: ModelInfo) => modelCard(m)?.title ?? modelName(m.id);
+export const describerName = (m: ModelInfo) => modelTitle(m);
 
 /** Describes one image with `describer`; throws a user-facing Error when it fails. */
 export async function describeImage(dataUrl: string, describer: ModelInfo, signal: AbortSignal): Promise<string> {

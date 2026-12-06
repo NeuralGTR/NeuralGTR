@@ -6,6 +6,8 @@
 
 import path from "node:path";
 
+import { remoteCallAllowed } from "@/lib/pairing/pairing";
+
 /** Thrown for anything the agent may not do; its message goes back to the model as the tool's result. */
 export class ToolError extends Error {}
 
@@ -537,34 +539,7 @@ export function openableUrl(raw: unknown): string | null {
 }
 
 /**
- * Calls a paired device with full access may make (docs/product/remote.md), checked here again after the agent host
- * checked them (web/src/lib/pairing/pairing.ts REMOTE_CALLS and REMOTE_TOOLS; keep the lists the same): what the Code
- * workspace shows. Never the terminal, adding or removing projects, revealing or opening files, the sandbox or network
- * switches, editing skills, hooks or MCP servers, computer access or stopping a tool call by id.
+ * Calls a paired device with full access may make (docs/product/remote.md): the agent host's list (web/src/lib/pairing/
+ * pairing.ts `remoteCallAllowed`), checked here again in the main process before any handler runs.
  */
-const REMOTE_CALLS = new Set([
-  "code:projects",
-  "code:info",
-  "code:instructions",
-  "code:files",
-  "code:custom",
-  "code:agents",
-  "code:command",
-  "code:command-run",
-  "code:skill-get",
-  "code:worktree-status",
-  "code:worktree-create",
-  "code:worktree-merge",
-  "code:worktree-remove",
-  "code:diff-since",
-  "code:commit",
-  "code:tool",
-]);
-const REMOTE_TOOLS = new Set(["git_status", "git_diff", "glob", "read_file", "list_dir", "skill"]);
-
-export function remoteCallAllowed(channel: string, arg: unknown): boolean {
-  if (!REMOTE_CALLS.has(channel)) return false;
-  if (channel !== "code:tool") return true;
-  const name = (arg as { name?: unknown } | null)?.name;
-  return typeof name === "string" && REMOTE_TOOLS.has(name);
-}
+export { remoteCallAllowed };

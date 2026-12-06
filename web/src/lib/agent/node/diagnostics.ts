@@ -6,7 +6,7 @@
  * Node only (node:fs, node:inspector).
  */
 
-import { appendFileSync, existsSync, readFileSync, renameSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync } from "node:fs";
 import { Session } from "node:inspector/promises";
 import os from "node:os";
 import path from "node:path";
@@ -82,11 +82,15 @@ export async function cpuProfile(ms: number): Promise<string> {
 /** A log file is kept under this size; the older half moves to `<file>.1` (so at most twice this on disk). */
 export const LOG_MAX_BYTES = 1024 * 1024;
 
-/** Appends one line per call to `file`, with the time and level, rotating at LOG_MAX_BYTES. Never throws. */
+/**
+ * Appends one entry per call to `file` (its folder made if missing), with the time and level, the lines of a stack
+ * indented, rotating at LOG_MAX_BYTES. Never throws. The agent host's, ngtr's and the desktop main process's log.
+ */
 export function logTo(file: string) {
   return (level: "error" | "warn" | "info", ...parts: unknown[]) => {
     try {
-      const text = parts.map((p) => (p instanceof Error ? (p.stack ?? p.message) : typeof p === "string" ? p : safeJson(p))).join(" ");
+      const text = parts.map((p) => (p instanceof Error ? (p.stack ?? p.message) : typeof p === "string" ? p : safeJson(p))).join(" ").trimEnd();
+      mkdirSync(path.dirname(file), { recursive: true });
       if (existsSync(file) && statSync(file).size > LOG_MAX_BYTES) renameSync(file, `${file}.1`);
       appendFileSync(file, `${new Date().toISOString()} ${level} ${text.replace(/\n/g, "\n    ")}\n`, { mode: 0o600 });
     } catch {
