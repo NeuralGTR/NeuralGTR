@@ -124,17 +124,21 @@ function serverScript(): string {
   return path.join(dir, "server.js");
 }
 
+/**
+ * Waits until the bundled server answers. It asks the smallest route there is (`/api/version`, the build id) and asks
+ * again every 25 ms: the launch waits on this, and a refused loopback connection costs next to nothing.
+ */
 async function waitForServer(origin: string, token: string, timeoutMs = 30_000): Promise<void> {
   const until = Date.now() + timeoutMs;
   while (Date.now() < until) {
     if (!server) throw new Error("The web server stopped while starting.");
     try {
-      const res = await fetch(`${origin}/`, { headers: { [DESKTOP_HEADER]: token } });
+      const res = await fetch(`${origin}/api/version`, { headers: { [DESKTOP_HEADER]: token } });
       if (res.status < 500) return;
     } catch {
       // not listening yet
     }
-    await new Promise((r) => setTimeout(r, 150));
+    await new Promise((r) => setTimeout(r, 25));
   }
   throw new Error("The web server didn't start in time.");
 }
@@ -250,7 +254,11 @@ function serveApp(serverOrigin: string, token: string): void {
   });
 }
 
-async function createWindow(origin: string): Promise<void> {
+/**
+ * Opens the window at once and shows the chat when `ready` settles (at launch: once the bundled server answers), so a
+ * click on the app gets a window right away. The background colour (or the Mac's sidebar material) fills it meanwhile.
+ */
+async function createWindow(origin: string, ready: Promise<void> = Promise.resolve()): Promise<void> {
   const ses = session.fromPartition("persist:neuralgtr");
 
   const state = loadWindowState();
@@ -262,7 +270,6 @@ async function createWindow(origin: string): Promise<void> {
     y: state?.y,
     minWidth: 380,
     minHeight: 500,
-    show: false,
     title: "NeuralGTR",
     // A native Mac window: the traffic lights sit in the sidebar's top row (the page leaves room for
     // them, web/src/app/globals.css) and the sidebar shows the desktop through it (vibrancy).
@@ -288,7 +295,6 @@ async function createWindow(origin: string): Promise<void> {
   });
   if (state?.maximized) win.maximize();
   lifeEvent({ type: "window-opened" });
-  win.once("ready-to-show", () => win.show());
   win.on("close", () => saveWindowState(win));
   // Pinch-zoom is a web page thing; View -> Zoom still works.
   win.webContents.setVisualZoomLevelLimits(1, 1).catch(() => {});
@@ -306,7 +312,8 @@ async function createWindow(origin: string): Promise<void> {
   });
 
   // The chat; the web app's / is its website (docs/product/web.md#addresses).
-  await win.loadURL(`${origin}/app`);
+  await ready;
+  if (!win.isDestroyed()) await win.loadURL(`${origin}/app`);
 }
 
 async function start(): Promise<void> {
@@ -318,6 +325,10 @@ async function start(): Promise<void> {
   const port = await freePort();
   const serverOrigin = `http://127.0.0.1:${port}`;
   const origin = APP_ORIGIN;
+  // The window opens now and shows the chat once everything below is ready (docs/product/desktop.md#startup).
+  lockDown(origin);
+  let markReady: () => void = () => undefined;
+  const firstWindow = createWindow(origin, new Promise<void>((resolve) => (markReady = resolve)));
   // Corporate networks (docs/operations/corporate-networks.md): before anything goes out.
   await useNetwork({ ...envFileSettings(), ...process.env });
   // Team settings from a URL (docs/product/desktop.md#team-settings-from-a-url): fetched before the server starts, which
@@ -328,7 +339,6 @@ async function start(): Promise<void> {
   server = startServer(port, token, await startRelay());
   await waitForServer(serverOrigin, token);
   serveApp(serverOrigin, token);
-  lockDown(origin);
   installAppMenu();
   // The Windows command sandbox (docs/product/desktop.md#the-sandbox-on-windows), shipped in the app's resources.
   useSandboxHelper(app.isPackaged ? path.join(process.resourcesPath, "bin", "ngtr-sandbox.exe") : path.join(here, "..", "build", "bin", "ngtr-sandbox.exe"));
@@ -351,7 +361,8 @@ async function start(): Promise<void> {
   agentHost = installAgentHost({ origin: serverOrigin, token }, (w) => lifeEvent({ type: "work", ...w }), () => showWindow());
   installLocalModels();
   installUpdates();
-  await createWindow(origin);
+  markReady();
+  await firstWindow;
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) void createWindow(origin);
   });

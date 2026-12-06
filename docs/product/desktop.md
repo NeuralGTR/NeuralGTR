@@ -15,6 +15,7 @@ checked against current sources before they are built.
 - [Architecture](#architecture)
 - [What is built (phase 1)](#what-is-built-phase-1)
 - [Native feel](#native-feel)
+- [Startup](#startup)
 - [Updates](#updates)
 - [Signing in](#signing-in)
 - [Security](#security)
@@ -269,6 +270,22 @@ The app should feel like a Mac app, not a web page in a frame:
 
 The page learns it is in the app from `window.neuralgtrDesktop` (the preload, `desktop/src/preload.cts`),
 which `DESKTOP_SCRIPT` turns into `<html data-desktop="<platform>">` before first paint.
+
+## Startup
+
+Opening the app should answer the click at once (`start()` in `desktop/src/main.ts`):
+
+1. The window opens straight away, before anything else. Until the chat is ready it shows the window's background
+   (the sidebar material on a Mac, the theme's colour elsewhere).
+2. Meanwhile the main process sets up the network settings and the team policy, starts the bundled web server and asks
+   its smallest route (`/api/version`) every 25 ms until it answers.
+3. Then the helpers start (menus, Code's host, local models, updates) and the window loads the chat.
+
+Measured on an Apple silicon Mac (2026-12-06, warm launches): the window shows about 0.35 s after the click and the
+chat about 1 s after. Before this order the window stayed hidden until the chat was drawn, at about 1 s. The first
+launch after an install takes a few seconds longer while macOS checks the new app. Most of the rest is Electron and
+Chromium starting; a Rust shell (Tauri) would start a little faster but draw with each system's own web view, so the
+app stays on Electron (docs/project/decisions.md, 2026-12-06).
 
 ## Updates
 

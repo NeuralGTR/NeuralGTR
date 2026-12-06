@@ -2818,3 +2818,8 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
   Rust (WebAssembly) module would speed up, and the build already runs on Rust tools (Turbopack, SWC, Tailwind's
   engine). Rust stays where it's the standard choice: native helpers, CPU-heavy parsing and indexing, and security
   boundaries (AGENTS.md, "Rust where Rust is the standard choice").
+- **Desktop shell:** the app stays on Electron. Timed on an Apple silicon Mac, a warm launch shows the chat in about
+  1 s, most of it Electron and Chromium starting. Tauri (Rust) starts faster but draws with each system's own web view
+  (WebKit on macOS and Linux), which renders differently and, for at least one similar app (OpenCode's desktop app),
+  more slowly, which is why that app moved from Tauri to Electron. Instead the window now opens at once and the chat
+  fills it when the bundled server answers (docs/product/desktop.md#startup).
