@@ -1238,10 +1238,12 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   that are on, the open chat, the chosen theme and the selected model get a grey fill.
 - **Loading:** a reply that has not started shows three grey dots (`.typing-dot`); they stop
   moving under `prefers-reduced-motion`.
-- **No scrolling past the edges:** the website, the docs and the app don't bounce past their top or
-  bottom, and a scroll area (the chat, the sidebar, a menu) that reaches its end doesn't drag the page
-  along (`overscroll-behavior-y: none` in `globals.css`). Vertical only, so the two-finger swipe back
-  and forward still works; it also turns off pull-to-refresh on phones.
+- **Scrolling past the edges:** the app behaves like an app: the page doesn't bounce past its top or
+  bottom or pull to refresh (a pull would reload it mid-reply), and a scroll area (the chat, the
+  sidebar, a menu) that reaches its end doesn't drag the page along (`overscroll-behavior-y: none` in
+  `globals.css`). The website and the docs behave like documents: they keep the browser's own bounce
+  and pull-to-refresh, and the page's canvas takes their background, so the bounce shows the page's
+  colour rather than a band of another. Vertical only, so the two-finger swipe back still works.
 - **Private chat:** a dashed grey line around the chat (`.frame-private`).
 - **Plain words:** labels are everyday language ("New chat", "Search chats", "Private"), with
   no jargon.

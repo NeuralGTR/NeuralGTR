@@ -95,15 +95,25 @@
 }
 
 @layer base {
-  /* No scrolling past the page's top or bottom (the rubber band that shows empty space behind the site,
-     the docs and the app), and a scroll area at its end doesn't drag the page along. Vertical only, so a
-     two-finger swipe still goes back and forward; it also turns off pull-to-refresh on phones, which in
-     the app would reload mid-reply (docs/product/web.md#interface). */
+  /* Scrolling past the edges, as big sites do it (docs/product/web.md#interface). The app is an app: the
+     page doesn't bounce or pull to refresh (a pull would reload it mid-reply), and a scroll area at its end
+     doesn't drag the page along. The website and the docs are documents: they keep the browser's own
+     bounce and pull-to-refresh, and the page's canvas takes their background (site.css, docs.css), so the
+     bounce shows the page's colour, not a band of another. Vertical only, so swiping back still works. */
   html,
   .overflow-auto,
   .overflow-y-auto,
   .docs-sheet-panel {
     overscroll-behavior-y: none;
+  }
+  html:has(.site, .docs) {
+    overscroll-behavior-y: auto;
+  }
+  html:has(.site) {
+    background: var(--site-bg);
+  }
+  html:has(.docs) {
+    background: var(--d-bg);
   }
 
   body {

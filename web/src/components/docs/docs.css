@@ -6,7 +6,8 @@
 
 /* In the components layer, so Tailwind utilities on the same element win. */
 @layer components {
-  .docs {
+  .docs,
+  :root:has(.docs) {
     --d-bg: #ffffff;
     --d-subtle: #f8f8f6;
     --d-hover: #f1f1ee;
@@ -26,7 +27,8 @@
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .docs {
+    :root:not([data-theme="light"]) .docs,
+    :root:not([data-theme="light"]):has(.docs) {
       --d-bg: #141414;
       --d-subtle: #191919;
       --d-hover: #222222;
@@ -44,7 +46,8 @@
       color-scheme: dark;
     }
   }
-  :root[data-theme="dark"] .docs {
+  :root[data-theme="dark"] .docs,
+  :root[data-theme="dark"]:has(.docs) {
     --d-bg: #141414;
     --d-subtle: #191919;
     --d-hover: #222222;

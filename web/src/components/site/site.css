@@ -5,7 +5,8 @@
    sway a little; all of it stops under reduced motion, and none of it hides content when scripts don't run. Scoped to
    .site so the app's tokens stay untouched. */
 
-.site {
+.site,
+:root:has(.site) {
   --site-bg: #fafaf8;
   --site-panel: #f1f0ec;
   --site-panel-2: #ffffff;
@@ -34,7 +35,8 @@
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .site {
+  :root:not([data-theme="light"]) .site,
+  :root:not([data-theme="light"]):has(.site) {
     --site-bg: #171717;
     --site-panel: #212121;
     --site-panel-2: #2a2a2a;
@@ -61,7 +63,8 @@
     color-scheme: dark;
   }
 }
-:root[data-theme="dark"] .site {
+:root[data-theme="dark"] .site,
+:root[data-theme="dark"]:has(.site) {
   --site-bg: #171717;
   --site-panel: #212121;
   --site-panel-2: #2a2a2a;
