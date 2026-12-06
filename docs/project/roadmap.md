@@ -149,6 +149,24 @@ without an account, and the app is free.
       ([desktop.md](../product/desktop.md#local-models))
 - [ ] **First run sets up a local model:** check the computer's memory and GPU, suggest the best model that fits,
       download and start it in one click, then open a chat; no account, no settings
+- [ ] **Local models load when asked for and unload when idle** (2026-12-06): a chat or Code session that picks a
+      downloaded model starts it, an idle model stops after a time the user sets, and several can run at once, an older
+      one stopping when memory runs short; **Start** and **Stop** stay for doing it by hand
+      ([desktop.md](../product/desktop.md#local-models))
+- [ ] **MLX on Apple silicon** (2026-12-06): a second engine for local models on Macs, chosen per model where it is
+      faster than llama.cpp, with MLX models in the Hugging Face search; the engine is updated with the app
+- [ ] **Speculative decoding for local models** (2026-12-06): a small draft model, or the model's own MTP layers
+      (as `scripts/serve/gguf.sh` already does), picked automatically where it helps and switchable per model
+- [ ] **A local API for other apps** (2026-12-06): off by default; when turned on, the running local models answer
+      OpenAI-compatible (`/v1/chat/completions`, `/v1/embeddings`, speech) and Anthropic-style requests on 127.0.0.1
+      with a key the app shows, so editors and other coding tools can use them; a model loads when a request names it.
+      With it, one step that points another coding tool or editor at a local model. Security review first (loopback
+      only, the key, which origins may call it)
+- [ ] **Local models from your other devices** (2026-12-06): a computer without a window (the agent host's background
+      service, or a server) runs local models that the user's own paired devices use, encrypted end to end like the phone
+      relay ([phone.md](../product/phone.md#the-relay)); off by default
+- [ ] **Speed check for local models** (2026-12-06): how fast a model reads the prompt and writes on this computer
+      (tokens per second), from **Your models**, to compare sizes and settings
 - [x] Scan the whole git history for secrets and personal details, and move the repository to its own organization,
       `github.com/NeuralGTR/NeuralGTR` (2026-12-06, [decisions.md](decisions.md#2026-12-06-the-repository-moves-to-the-neuralgtr-organization))
 - [ ] Owner: make the repository public, then in the same sitting:
@@ -408,6 +426,41 @@ build it once in `web/src/lib/` and use it in both.
       and the extensions, in that order ([i18n.md](../product/i18n.md#migrated-areas))
 - [ ] **A second language,** when the owner picks one: its catalogs, per-locale rendering and a language setting
       ([i18n.md](../product/i18n.md#adding-a-language))
+
+### Workspace and teams (2026-12-06)
+Gaps found when comparing NeuralGTR with other open-source AI workspaces and local-model apps. Every item keeps the
+privacy promises in [direction.md](../product/direction.md); one that would change what is collected updates the terms
+and privacy policy first.
+
+- [ ] **Knowledge bases:** named collections of documents (files, folders, links) indexed once and attached to a
+      project, a chat or a model preset, searched with the same hybrid search as attachments
+      ([web.md](../product/web.md)); kept on the device, or synced encrypted with an account, and shared with a team
+- [ ] **Text from scans:** OCR for scanned PDFs and photos of pages in attachments and knowledge bases, with a
+      local model where one can do it; transcripts of video links where the site offers them
+- [ ] **Model presets:** a saved model with its own name, system prompt, options, knowledge and tools, picked like a
+      model; shareable with a team. Extends Code's [model variants](#agents-ngtr-and-remote-machines-2026-11-27) to chats
+- [ ] **Prompt library:** saved prompts with variables (typed fields, the clipboard, the date) used with `/` in the
+      composer; your own, or shared with a team
+- [ ] **Compare models:** one message answered by two or more models side by side, the user keeping the reply they
+      prefer; picks and thumbs up/down stay on the device and can show a personal leaderboard. Never used for training
+      (direction.md)
+- [ ] **Image editing:** edit an attached or generated image with a prompt (and a mask), on providers that offer it
+      ([web.md](../product/web.md#image-and-video-generation))
+- [ ] **A code runner on a server:** run Python with any package (a Jupyter kernel or a sandboxed container the user
+      or their team runs) where the in-browser runner can't; the in-browser one stays the default
+- [ ] **Plugins for chats on the server:** a team's own filters and actions around a reply (before the request,
+      after the reply, a button on a message), sandboxed like Code's [plugins](../product/desktop.md#plugins);
+      security review first
+- [ ] **Teams:** user groups, with which models, tools, knowledge and presets each group may use, held on the server
+      ([accounts.md](../product/accounts.md#staff-roles) has staff roles only)
+- [ ] **Company sign-in:** any OIDC provider next to Google, SCIM to add and remove people from the company's
+      directory, LDAP for self-hosted teams
+- [ ] **Working together:** shared notes, channels where people and a model talk in one thread, comments on a
+      reply, and notifications for them
+- [ ] **Webhooks** for a self-hosted team: sign-ups, finished scheduled chats and reports sent to an address the team
+      sets (through the SSRF guard)
+- [ ] **Several web servers at once** for big self-hosted teams: shared state (rate limits, reply streams, the
+      relay) in a store such as Redis instead of one process's memory
 
 ## Next: NeuralGTR Code (see desktop.md)
 - [x] Desktop parity (owner, 2026-11-26): Scheduled and sharing in the desktop app, the account page inside the app (password, two-step, sessions, export, deletion; session rotation kept), synced data cleared on every sign-out ([desktop.md](../product/desktop.md#signing-in), [sync.md](../product/sync.md#signing-out))
@@ -861,6 +914,12 @@ listed above are left out). Roughly in order of value for the effort.
       [cloud coding](#next-neuralgtr-code-see-desktopmd)
 - [ ] **Projects on other machines:** open a project over SSH (the agent host runs on the server) and in a WSL
       distro on Windows, in the desktop app and `ngtr`
+- [ ] **A headless agent host with the web app in front** (2026-12-06): `ngtr serve` runs the agent host on a server
+      or a computer without a window, and the web app's Code view connects to it (signed in, never open to the network
+      without a key)
+- [ ] **Share a Code session as a link** (2026-12-06): **Export to share**'s stripped session published as a
+      read-only link through the account's [sharing](../product/sharing.md), with the same removal of secrets, file
+      contents and paths
 - [x] **Push notifications to a paired phone,** encrypted for that phone, when a session needs an answer or finishes
       (2026-11-28, standard Web Push with a VAPID key per pairing, no accounts or env vars;
       [phone.md](../product/phone.md#notifications))
