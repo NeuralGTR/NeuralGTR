@@ -7,7 +7,7 @@ body:
       value: |
         Check the [roadmap](https://github.com/NeuralGTR/NeuralGTR/blob/main/docs/project/roadmap.md) first: if your idea is there, say which item.
         Ideas that don't fit [the direction](https://github.com/NeuralGTR/NeuralGTR/blob/main/docs/product/direction.md) may be declined;
-        please agree on a feature here before writing code ([what we're looking for](https://github.com/NeuralGTR/NeuralGTR/blob/main/CONTRIBUTING.md#what-were-looking-for)).
+        talk new ideas over in [Ideas](https://github.com/NeuralGTR/NeuralGTR/discussions/categories/ideas) first, and agree on a feature here before writing code ([what we're looking for](https://github.com/NeuralGTR/NeuralGTR/blob/main/CONTRIBUTING.md#what-were-looking-for)).
   - type: textarea
     id: problem
     attributes:

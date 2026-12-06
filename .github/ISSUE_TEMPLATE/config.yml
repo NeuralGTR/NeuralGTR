@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Question or help
+    url: https://github.com/NeuralGTR/NeuralGTR/discussions/categories/q-a
+    about: Ask how to use, run or build NeuralGTR. Issues are for bugs and agreed features.
+  - name: An idea to talk over
+    url: https://github.com/NeuralGTR/NeuralGTR/discussions/categories/ideas
+    about: Start an idea here; once it's agreed, it becomes a feature request.
   - name: Security problem
     url: https://github.com/NeuralGTR/NeuralGTR/security/advisories/new
     about: Report security problems privately, not as a public issue.

@@ -87,5 +87,7 @@ And make sure that:
 
 ## Reporting problems
 
-Bugs and ideas: open an issue. Security problems: please don't open a public issue. Follow
-[SECURITY.md](SECURITY.md) instead.
+- **Bugs:** open an issue with the bug report form.
+- **Questions:** ask in [Q&A](https://github.com/NeuralGTR/NeuralGTR/discussions/categories/q-a) in Discussions.
+- **Ideas:** start in [Ideas](https://github.com/NeuralGTR/NeuralGTR/discussions/categories/ideas) in Discussions; an agreed idea becomes a feature request issue.
+- **Security problems:** please don't post them in public. Follow [SECURITY.md](SECURITY.md) instead.

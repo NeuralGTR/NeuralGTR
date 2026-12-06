@@ -28,6 +28,7 @@ export default function ContactPage() {
     ? [
         { text: t("security"), link: t("securityLink"), href: `${SOURCE_URL}/security/advisories/new` },
         { text: t("bugs"), link: t("bugsLink"), href: `${SOURCE_URL}/issues/new/choose` },
+        { text: t("questions"), link: t("questionsLink"), href: `${SOURCE_URL}/discussions` },
       ]
     : [];
   return (
@@ -51,7 +52,7 @@ export default function ContactPage() {
           ))}
         </ul>
         {github.length > 0 && (
-          <ul className="mt-6 grid gap-x-6 gap-y-3 md:grid-cols-2">
+          <ul className="mt-6 grid gap-x-6 gap-y-3 md:grid-cols-2 lg:grid-cols-3">
             {github.map((g) => (
               <li key={g.href} className="px-2 text-sm leading-6 text-[var(--site-muted)]">
                 {g.text}{" "}

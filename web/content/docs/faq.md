@@ -39,6 +39,10 @@ Yes, under the GNU AGPL v3.0. The code is on [GitHub](https://github.com/NeuralG
 
 Yes. The whole app can be self-hosted, models included. See the [source code](https://github.com/NeuralGTR/NeuralGTR) for how to run it.
 
+## Where do I ask a question?
+
+In [Discussions](https://github.com/NeuralGTR/NeuralGTR/discussions) on GitHub: **Q&A** for questions and **Ideas** for suggestions. Search there first, someone may have asked already.
+
 ## Where do I report a problem?
 
 Open an issue on [GitHub](https://github.com/NeuralGTR/NeuralGTR/issues). For a security problem, follow the repository's security policy and report it privately. See [Troubleshooting](/troubleshooting) for a bug report you can attach.

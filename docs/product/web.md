@@ -71,7 +71,7 @@ header and footer (`(site)/layout.tsx`, `components/site/shell.tsx`):
 | `/features` | Search, documents, charts, voice, memory and Python, each with a scene, then the rest |
 | `/compare` | The comparison (below) and notes for people coming from other apps |
 | `/privacy`, `/teams`, `/faq` | The promises, self-hosting and team controls, questions and answers |
-| `/contact` | How to reach us: two choices, people using the app and companies, each an **Email us** link to `CONTACT_EMAIL` (`neuralgtr@gmail.com` for now) with its own subject; security reports and bugs on GitHub; then the social accounts. Plain `mailto:` links, no form, so nothing is stored on our side |
+| `/contact` | How to reach us: two choices, people using the app and companies, each an **Email us** link to `CONTACT_EMAIL` (`neuralgtr@gmail.com` for now) with its own subject; security reports, bugs, and questions and ideas (Discussions) on GitHub; then the social accounts. Plain `mailto:` links, no form, so nothing is stored on our side |
 | `/download` | The desktop app for macOS, Windows and Linux (each with its packages), what it does, and the other ways in |
 | `/changelog` and `/changelog/<slug>` | Every release, newest first, and each release on its own page ([Changelog](#changelog)) |
 

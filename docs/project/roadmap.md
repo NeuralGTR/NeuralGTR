@@ -152,9 +152,10 @@ without an account, and the app is free.
 - [x] Scan the whole git history for secrets and personal details, and move the repository to its own organization,
       `github.com/NeuralGTR/NeuralGTR` (2026-12-06, [decisions.md](decisions.md#2026-12-06-the-repository-moves-to-the-neuralgtr-organization))
 - [ ] Owner: make the repository public, then in the same sitting:
-  - [ ] Turn on **Discussions** for the repository (not the organization): **Announcements** (maintainers only),
-        **Q&A**, **Ideas**, **Show and tell**; point "Questions and ideas" in `.github/ISSUE_TEMPLATE/config.yml` and the
-        feature request form at them, so Issues stay for bugs
+  - [x] **Discussions** on for the repository (not the organization, 2026-12-06): **Announcements**, **Q&A**, **Ideas**,
+        **Show and tell**, with forms for Q&A and Ideas (`.github/DISCUSSION_TEMPLATE/`); the issue chooser, the feature
+        request form, CONTRIBUTING.md, the FAQ and the contact page point questions and ideas there, so Issues stay for
+        bugs and agreed features
   - [ ] Protect `main` again: **CI passed** and **cla** required for pull requests, no force-pushes or deletion (a free
         organization only offers this on public repositories)
   - [ ] Remove `NEURALGTR_GITHUB_TOKEN` from the hosting: the changelog reads a public repository's releases without one

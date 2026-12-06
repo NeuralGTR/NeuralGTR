@@ -385,7 +385,7 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
                       deploys it in Cloud Shell (docs/operations/hosting.md#google-cloud-billing-shut-off)
 .github/workflows/    CI: Python lint/format/tests, web lint/test/build, desktop lint/test; deploy.yml (the web app to Heroku after CI passes on main);
                       desktop-builds.yml (by hand: every platform's packages)
-.github/ISSUE_TEMPLATE/, pull_request_template.md   issue forms and the PR checklist
+.github/ISSUE_TEMPLATE/, DISCUSSION_TEMPLATE/, pull_request_template.md   issue forms, Discussions forms (Q&A, Ideas) and the PR checklist
 CONTRIBUTING.md, CLA.md, TRADEMARKS.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 configs/mixes/        SFT data mixes for open-weight fine-tunes (`export-sft --mix`, e.g. v8.yaml; SFTConfig keys)

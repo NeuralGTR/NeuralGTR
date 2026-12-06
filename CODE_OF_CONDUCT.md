@@ -1,6 +1,6 @@
 # Code of conduct
 
-NeuralGTR's discussions (issues, pull requests, reviews) should be useful and respectful for
+NeuralGTR's discussions (Discussions, issues, pull requests, reviews) should be useful and respectful for
 everyone, whatever their background, experience or views.
 
 ## Expected

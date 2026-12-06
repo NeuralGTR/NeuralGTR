@@ -743,8 +743,10 @@
     },
     "security": "Found a security problem?",
     "securityLink": "Report it privately on GitHub",
-    "bugs": "Found a bug or have an idea?",
+    "bugs": "Found a bug?",
     "bugsLink": "Open an issue on GitHub",
+    "questions": "Have a question or an idea?",
+    "questionsLink": "Ask in Discussions on GitHub",
     "follow": "Follow NeuralGTR"
   },
   "legal": {
