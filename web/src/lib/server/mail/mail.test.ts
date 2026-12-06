@@ -29,7 +29,7 @@ beforeEach(async () => {
   await resetDatabaseForTests();
   resetRateLimitsForTests();
   vi.stubEnv("NEURALGTR_RESEND_API_KEY", "re_test");
-  vi.stubEnv("NEURALGTR_MAIL_FROM", "NeuralGTR <no-reply@example.com>");
+  vi.stubEnv("NEURALGTR_MAIL_FROM", "NeuralGTR <noreply@example.com>");
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
 });
@@ -53,7 +53,7 @@ describe("sending", () => {
   it("sends through Resend with text and HTML, tagged with its kind", async () => {
     const { sent } = resend();
     expect(await sendMail("sam@example.com", reset)).toEqual({ ok: true, id: "email-1" });
-    expect(sent[0]).toMatchObject({ from: "NeuralGTR <no-reply@example.com>", to: ["sam@example.com"], subject: "Set a new NeuralGTR password", tags: [{ name: "kind", value: "password_reset" }] });
+    expect(sent[0]).toMatchObject({ from: "NeuralGTR <noreply@example.com>", to: ["sam@example.com"], subject: "Set a new NeuralGTR password", tags: [{ name: "kind", value: "password_reset" }] });
     expect(sent[0].text).toContain("https://neuralgtr.com/login?reset=abc");
     expect(sent[0].html).toContain('href="https://neuralgtr.com/login?reset=abc"');
   });

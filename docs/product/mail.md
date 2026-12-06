@@ -18,7 +18,7 @@ free plan that fits an account service this size, and per-domain sending with SP
 | Setting | Value |
 | --- | --- |
 | `NEURALGTR_RESEND_API_KEY` | the key (`re_…`); never logged or sent to the browser |
-| `NEURALGTR_MAIL_FROM` | the sender, on the verified domain: `NeuralGTR <no-reply@neuralgtr.com>` |
+| `NEURALGTR_MAIL_FROM` | the sender, on the verified domain: `NeuralGTR <noreply@neuralgtr.com>` |
 | `NEURALGTR_MAIL_REPLY_TO` | optional: where replies go, e.g. `hello@neuralgtr.com` |
 | `NEURALGTR_MAIL_DAILY_CAP` | optional: emails per UTC day (default 90) |
 | `NEURALGTR_SITE_URL` | the site's address; links in emails point here (default `https://neuralgtr.com`), so a self-hosted server sets its own |

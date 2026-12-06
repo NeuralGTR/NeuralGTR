@@ -10,7 +10,7 @@ import { renderMail, type MailMessage } from "./templates";
  * daily cap and the rules. Off unless configured. Sending never throws: an email is a courtesy on top of what the app
  * already did (the reset link exists, the Account page shows the sign-in), so a failure is logged and the caller goes on.
  *
- * - `NEURALGTR_RESEND_API_KEY` + `NEURALGTR_MAIL_FROM` ("NeuralGTR <no-reply@example.com>", a domain verified in
+ * - `NEURALGTR_RESEND_API_KEY` + `NEURALGTR_MAIL_FROM` ("NeuralGTR <noreply@example.com>", a domain verified in
  *   Resend): sends through Resend's HTTP API.
  * - `NEURALGTR_MAIL=log` (development only, never in production): prints the email to the server log instead.
  * - `NEURALGTR_MAIL_DAILY_CAP` (default 90, under Resend's free 100 a day): emails per UTC day, counted in the database.
@@ -29,7 +29,7 @@ function transport(env = process.env): Transport | null {
   const key = env.NEURALGTR_RESEND_API_KEY?.trim() || "";
   if (key && /@[^\s@>]+\.[^\s@>]+>?$/.test(from)) return { kind: "resend", key, from, replyTo: env.NEURALGTR_MAIL_REPLY_TO?.trim() || "" };
   // Printing emails (and the reset links in them) to a production log would leak them, so `log` is development only.
-  if (env.NEURALGTR_MAIL === "log" && env.NODE_ENV !== "production") return { kind: "log", from: from || "NeuralGTR <no-reply@localhost>" };
+  if (env.NEURALGTR_MAIL === "log" && env.NODE_ENV !== "production") return { kind: "log", from: from || "NeuralGTR <noreply@localhost>" };
   return null;
 }
 
