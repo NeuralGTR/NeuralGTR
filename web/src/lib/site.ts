@@ -10,7 +10,7 @@ export const DOWNLOAD_URL: string | null = null;
  * The public source repository. Null hides every "open source" mention: the code is AGPL-3.0, but pages say it only
  * while anyone can read the repository (docs/product/direction.md).
  */
-export const SOURCE_URL: string | null = "https://github.com/yourscemal/NeuralGTR";
+export const SOURCE_URL: string | null = "https://github.com/NeuralGTR/NeuralGTR";
 
 /** Where people and companies write to us (the /contact page and the footer). */
 export const CONTACT_EMAIL = "neuralgtr@gmail.com";

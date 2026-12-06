@@ -33,12 +33,12 @@ In the desktop app, with a local model, yes. Web search and hosted models need t
 
 ## Is it open source?
 
-Yes, under the GNU AGPL v3.0. The code is on [GitHub](https://github.com/yourscemal/NeuralGTR).
+Yes, under the GNU AGPL v3.0. The code is on [GitHub](https://github.com/NeuralGTR/NeuralGTR).
 
 ## Can I host it myself?
 
-Yes. The whole app can be self-hosted, models included. See the [source code](https://github.com/yourscemal/NeuralGTR) for how to run it.
+Yes. The whole app can be self-hosted, models included. See the [source code](https://github.com/NeuralGTR/NeuralGTR) for how to run it.
 
 ## Where do I report a problem?
 
-Open an issue on [GitHub](https://github.com/yourscemal/NeuralGTR/issues). For a security problem, follow the repository's security policy and report it privately. See [Troubleshooting](/troubleshooting) for a bug report you can attach.
+Open an issue on [GitHub](https://github.com/NeuralGTR/NeuralGTR/issues). For a security problem, follow the repository's security policy and report it privately. See [Troubleshooting](/troubleshooting) for a bug report you can attach.

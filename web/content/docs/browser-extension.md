@@ -11,7 +11,7 @@ sources: docs/product/browser-extension.md
 
 ## Availability
 
-The extension is coming soon to the Chrome Web Store. Until then, developers can build it from the [source code](https://github.com/yourscemal/NeuralGTR) and load it unpacked in Chrome or Edge 125 or later.
+The extension is coming soon to the Chrome Web Store. Until then, developers can build it from the [source code](https://github.com/NeuralGTR/NeuralGTR) and load it unpacked in Chrome or Edge 125 or later.
 
 ## Using it
 

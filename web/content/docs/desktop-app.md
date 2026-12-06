@@ -11,7 +11,7 @@ NeuralGTR Desktop is the main way to use NeuralGTR: the whole workspace as an ap
 
 ## Availability
 
-The desktop app isn't available to download yet. It's coming soon for macOS, Windows and Linux. Until then, developers can build it and run it from the [source code](https://github.com/yourscemal/NeuralGTR).
+The desktop app isn't available to download yet. It's coming soon for macOS, Windows and Linux. Until then, developers can build it and run it from the [source code](https://github.com/NeuralGTR/NeuralGTR).
 
 ## What it adds to the web app
 

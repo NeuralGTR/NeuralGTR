@@ -26,7 +26,7 @@ describe("loadReleases", () => {
     const list = await loadReleases();
     expect(list.status === "ok" && list.releases.map((r) => r.tag)).toEqual(["v0.3.0-beta.1", "v0.2.0", "v0.1.0"]);
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://api.github.com/repos/yourscemal/NeuralGTR/releases?per_page=100");
+    expect(url).toBe("https://api.github.com/repos/NeuralGTR/NeuralGTR/releases?per_page=100");
     expect(new Headers(init.headers).get("authorization")).toBeNull();
   });
 

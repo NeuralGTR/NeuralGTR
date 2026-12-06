@@ -2771,3 +2771,16 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
   reply's read-only calls now run at the same time, and `read_files`, `outline` and `list_dir` with `depth` let a
   model gather in one step what took several. Standard tool schemas, so every model can use them.
 
+
+## 2026-12-06: The repository moves to the NeuralGTR organization
+
+- **Where:** `github.com/NeuralGTR/NeuralGTR`, an organization of its own instead of the owner's personal account. A
+  product-named organization reads as a product, can be handed to a company in one step, and has room for more
+  repositories (for example a private one for paid team features) and for members with their own roles.
+- **A new repository, not a transfer:** the old repository's pull request refs still pointed at commits from before the
+  history was cleaned of personal details, and those refs can't be changed or deleted. A transfer would have carried
+  them along, so the cleaned history was pushed to a new repository instead. Commits, dates and authors are unchanged;
+  the old pull request pages and Actions run history stay behind, and the old repository is deleted once the new one
+  is checked.
+- **Links:** every link to the repository (`SOURCE_URL` in `web/src/lib/site.ts`, the README badge, the issue forms,
+  the Linux packaging, the docs pages) points at the new address.

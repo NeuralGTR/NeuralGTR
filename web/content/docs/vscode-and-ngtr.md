@@ -11,7 +11,7 @@ sources: docs/product/desktop.md#ngtr, docs/product/vscode.md
 
 ## Availability
 
-`ngtr` and the VS Code extension are coming soon, with the desktop app. Until then, developers can build both from the [source code](https://github.com/yourscemal/NeuralGTR). `ngtr` needs Node.js 22 or later.
+`ngtr` and the VS Code extension are coming soon, with the desktop app. Until then, developers can build both from the [source code](https://github.com/NeuralGTR/NeuralGTR). `ngtr` needs Node.js 22 or later.
 
 ## Using ngtr
 
