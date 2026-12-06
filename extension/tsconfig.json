@@ -7,8 +7,8 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
+    "allowArbitraryExtensions": true,
     "types": ["chrome"],
-    "baseUrl": ".",
     "paths": { "@/*": ["../web/src/*"] }
   },
   "include": ["src", "scripts"]

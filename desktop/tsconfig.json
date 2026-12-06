@@ -7,6 +7,7 @@
     "outDir": "dist",
     "rootDir": "src",
     "sourceMap": true,
+    "allowArbitraryExtensions": true,
     "skipLibCheck": true,
     "types": ["node"]
   },

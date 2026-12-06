@@ -2702,3 +2702,38 @@ the web app, docs-only commits included. Now, as large repositories do:
   unusable password hash (`!unset$…`), and the Privacy Policy promises it can be deleted. `requireReauth` accepts the
   password when there is one, else a re-auth round trip (`prompt=login`) that marks the session for 5 minutes
   (`sessions.reauth_at`); the sensitive change is repeated within that time.
+
+## 2026-12-06: Update check
+
+The weekly update check (AGENTS.md#dependencies), run with the owner's go-ahead.
+
+- **Python 3.15.2** is still the latest stable release (3.16 is in alpha). `uv lock --upgrade`: FastAPI 0.165.2, httpx
+  0.29, huggingface-hub 2.6, pandas 3.1.2, uvicorn 0.55 and patch releases.
+- **Web, desktop, extension and VS Code packages:** Next 16.5, the Anthropic SDK 1.17, Electron 45.6.1, ESLint 10.16,
+  vitest 5.1.2 and type packages.
+- **TypeScript 5.9 → 6.0.3, held at 6.0:** typescript-eslint 8.74 accepts TypeScript up to 6.0, not 7. TypeScript 6
+  reports `baseUrl` as deprecated (dropped from `extension/tsconfig.json`; `paths` works without it) and, where the
+  next-intl `.d.json.ts` declarations exist beside the catalogs, needs `allowArbitraryExtensions` in every tsconfig
+  that reaches `web/src/messages` (the web app already had it; the desktop app's two and the extension's now do).
+  Try TypeScript 7 again at the next check.
+- **Anthropic SDK 1.17 reports a stream that drops mid-reply as `APIConnectionError`**, a subclass of `APIError`. The
+  adapter (`lib/server/providers/anthropic.ts`) took every `APIError` for the provider's own answer, so a dropped
+  connection ended a Code turn instead of continuing it (caught by `provider-replay.test.ts`). It now treats
+  `APIConnectionError` as a cut, as before.
+- **Rust:** toolchain 1.100.1; `cargo update` in each crate; `windows-sys` 0.61 → 0.101 (screen control's input helper
+  and the Windows sandbox; both build and pass clippy for `x86_64-pc-windows-msvc`, and CI runs them on Windows).
+  **`zbus` held at 5.x:** zbus 6 drops the blocking API that the Wayland portal code (`desktop/native/input/src/portal.rs`)
+  is written on, and the port can only be tested on a Wayland desktop.
+- **Node 26** is still the current LTS (`lts/*`, `node:26` images). Docker images use rolling tags; the Modal images
+  keep `add_python="3.12"`.
+- **GitHub Actions:** setup-uv 10.4.0 → 10.4.2; download-artifact v7 → v8 (it now fails on a digest mismatch, which is
+  what we want).
+- **Audits:** `pip-audit` no known vulnerabilities; `npm audit fix` cleared a low-severity `minimatch` advisory in the
+  web app, the extension and the VS Code extension (0 left). The desktop app keeps 12 advisories (1 high in `tar`,
+  11 moderate from `glob` 7): all in Electron Forge's packaging tools (`node-gyp` in `@electron/rebuild`, and the
+  deb, rpm and Squirrel makers), which run only when the app is packaged and never ship in it. They only read
+  Electron's own headers and our build output, so no outside archive or path reaches them. `npm audit fix --force`
+  would downgrade the Squirrel maker, so we wait for Forge's dependencies to move; re-check at the next update check.
+- **Comparison table:** checked against the products' own pages; nothing found that contradicts a cell (opencode's
+  docs mention realtime voice models in its provider settings, but no voice conversation feature), so the table
+  stays as it is.

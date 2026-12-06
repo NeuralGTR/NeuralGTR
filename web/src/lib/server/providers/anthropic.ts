@@ -197,7 +197,8 @@ export async function anthropicChat(conn: ResolvedConnection, model: string, bod
         // An error the provider sent in the stream (overloaded, a bad request) is the provider's answer. Anything
         // else is the connection breaking mid-reply: break ours too, as a piped OpenAI-compatible body does, so the
         // page reads it as a cut and the agent loop continues from what came (lib/chat/api-client.ts StreamCut).
-        if (!(e instanceof Anthropic.APIError)) return controller.error(e);
+        // The SDK reports that break as APIConnectionError, an APIError subclass, so it is checked first.
+        if (!(e instanceof Anthropic.APIError) || e instanceof Anthropic.APIConnectionError) return controller.error(e);
         emit({ error: `${conn.label}: ${e.message}` });
       }
       controller.close();

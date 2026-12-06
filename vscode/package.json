@@ -41,8 +41,8 @@
     "@types/vscode": "^1.146.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
-    "globals": "^17.14.0",
-    "typescript": "^5.9.3",
+    "globals": "^17.15.0",
+    "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2"
   }
