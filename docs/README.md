@@ -93,4 +93,3 @@ Where GTR training ran when the budget was zero or small. Archived with the mode
 | --- | --- |
 | [Kaggle](compute/kaggle.md) | Training `gtr-1-mini` for free on Kaggle's 2x T4, session by session |
 | [Rented GPU](compute/rent-gpu.md) | Finishing `gtr-1-mini` on one rented GPU in a few hours |
-| [TPU Research Cloud](compute/trc-application.md) | Draft TRC application and what TRC requires |

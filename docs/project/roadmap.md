@@ -22,7 +22,7 @@ their open items are dropped. Model versions: [model-versions.md](../models/mode
 ## Archived: gtr-1-mini
 - [x] Kaggle 2x T4 config + time-limited runs (`--max-hours`, docs/compute/kaggle.md)
 - [ ] Pretrain + SFT gtr-1-mini on Kaggle (free quota)
-- [ ] Owner: decide on TPU Research Cloud (docs/compute/trc-application.md)
+- [ ] ~~Decide on TPU Research Cloud~~ dropped (GTR archived, 2026-11-30)
 - [x] HellaSwag benchmark (`neuralgtr bench`) next to perplexity
 - [x] Frequent checkpoints, snapshots and off-machine sync (`keep_ckpts`, `sync_cmd`)
 - [x] Train the 32k tokenizer and tokenize 2B tokens + 294K chat conversations locally (4.5 GB)

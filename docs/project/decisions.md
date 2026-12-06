@@ -103,8 +103,7 @@ quotas change; data and notebook stay private.
 
 TPU Research Cloud expects participants to share research publicly and to follow
 Google's AI Principles; that conflicts with the proprietary license and possibly
-the few-refusals goal, and TPUs need a torch_xla/JAX port. Draft in
-`docs/compute/trc-application.md`; applying is the owner's call.
+the few-refusals goal, and TPUs need a torch_xla/JAX port. Applying is the owner's call.
 
 ## 2026-11-09: Open-weight fine-tune track
 

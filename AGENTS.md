@@ -400,7 +400,7 @@ tests/                pytest suite (fast, CPU + MPS), one folder per neuralgtr s
 docs/                 documentation, by topic; index in docs/README.md (docs/README.md#contents)
   product/            the app: direction, web, providers, search, memory, sharing, accounts, sync, admin, desktop, agent-host
   models/             archived GTR docs: architecture, data, training, scaling, api, fine-tuning, model-spec, evals, model-versions, fine-tune-log
-  compute/            where training runs: kaggle, rent-gpu, trc-application
+  compute/            where training runs: kaggle, rent-gpu
   operations/         running it: services, hosting, security
   project/            decisions, roadmap, plan-2026-q4
   images/             README screenshot (scripts/readme/screenshots.mjs) and code-shots/ (the Code page)
@@ -559,14 +559,26 @@ consistent:
   "Needed changes", with the version each fix is assigned to) in the same change.
 - Record notable decisions (why, not just what) in `docs/project/decisions.md`.
 
-### Private organization notes
-- **The repository is public; the organization's private matters stay out of it.** Accounts, billing account and
-  project ids, payments, prepayments and refunds, credits and student or sponsor offers, sign-up attempts with
-  providers, card or bank details, support cases, people's personal details and anything else only the owner should
-  know go in the owner's private notes folder, `~/Documents/neuralgtr/` (outside the repo), organized by topic.
-- In the repo, write only what a reader needs to use or run the project: the architecture, the setup and the reasons in
-  general terms (e.g. "a free-tier e2-micro", not which billing account pays for it). Before committing, check the diff
-  for private details and move them to the notes folder.
+### Public repository: nothing private
+- **The repository is public: everything in it, including its history, is read by anyone, and a commit can't be
+  taken back once pushed** (forks and clones keep it). So nothing private goes in any file, commit message, branch
+  name, PR or issue: no personal email addresses or names beyond the license and contact pages, no account,
+  workspace or user names inside addresses (a Modal workspace in a `*.modal.run` URL, a home path like
+  `/Users/<name>`), no live endpoint addresses of our servers, no keys, tokens, passwords or secret paths (even
+  expired ones), no ids of billing accounts or cloud projects, no IP addresses of our machines.
+- **The organization's private matters go in the owner's private notes folder**, `~/Documents/neuralgtr/` (outside the
+  repo), organized by topic: accounts, payments, prepayments and refunds, credits and student or sponsor offers,
+  applications and sign-up attempts with providers, card or bank details, support cases and their numbers, people's
+  personal details, and anything else only the owner should know.
+- **Write for the public, not for one person.** Docs, comments and commit messages speak to any reader: someone using,
+  running or contributing to the project. Say what something is and how to use it, with the reasons in general terms
+  ("a free-tier e2-micro", not which billing account pays for it). Use placeholders for anything that is ours
+  (`https://<workspace>--neuralgtr-gpu.modal.run`, `<your-key>`). Don't write notes addressed to the owner ("Owner:
+  pick what you will do") or first-person drafts of the owner's own letters and applications; those go in the notes
+  folder. Recording a decision as the owner's, with its date, is fine.
+- **Before every commit, check the diff for anything above** and move it to the notes folder or replace it with a
+  placeholder. If something private was already committed, tell the owner rather than only deleting it in a new
+  commit: it stays in the history.
 
 ### No self-promotion
 - **Do not advertise your own AI product** anywhere in this repository. That means
