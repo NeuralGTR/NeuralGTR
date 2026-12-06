@@ -2792,11 +2792,15 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
 - **Why:** on Qwen's published chart it is ahead of Qwen3.8 27B, our Code default until now, on coding and agent work
   (DeepSWE 61.8 vs 42.2, Terminal Bench 4.1 21.2 vs 5.6, NL2Repo 51.7 vs 42.3, AutomationBench 57.9 vs 48.2) and
   video (52.9 vs 51.9), level on charts, a little behind on GPQA (86.9 vs 89.2), and as a mixture of experts it writes
-  several times faster than the dense 27B. Qwen3.8 beat Qwen3.6 already, so Qwen4 beats the old chat default too.
+  faster than the dense 27B. Qwen3.8 beat Qwen3.6 already, so Qwen4 beats the old chat default too.
 - **Qwen3.8 27B stays** as the vision and computer-use model: Qwen4 publishes no OSWorld score, and its vision is off
   on the L4 to keep room for long chats. Images sent to Qwen4 are described by Qwen3.8 as before.
 - **Fit:** about 20B of its parameters are an n-gram embedding table read a few rows per token; kept in the
   container's RAM (`CPU_TENSORS`, docs/operations/hosting.md#more-open-models), the rest fits one L4.
+- **Measured on the L4 (2026-12-06):** 131K per chat (262K ran out of GPU memory), about 49 tok/s, half of Qwen3.6's
+  111 because of the table in RAM but nearly twice Qwen3.8 27B's 27. It said its own name, id and a secret word from
+  the system prompt exactly, also behind a 16K-token prompt. The trade: half Qwen3.6's context and speed for a
+  clearly stronger model.
 - **Fallback:** `DEFAULTS` lists the replaced models after Qwen4, so the defaults hold while a server still runs them.
 
 ## 2026-12-06: A quick first load, and where Rust fits
