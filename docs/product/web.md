@@ -605,7 +605,7 @@ Qwen3.6 35B for chats and Qwen3.8 27B for Code), then the first other model. The
 On Modal each one runs as its own scale-to-zero GPU app
 ([hosting.md](../operations/hosting.md#more-open-models)). Five are served, from four families:
 Qwen4-35B-A3B (the default), Qwen3.8-27B (the vision and computer-use pick), Gemma 4 26B-A4B, Mistral Small 3.2 24B and
-gpt-oss-20b, all builds with the refusals removed.
+gpt-oss-20b, each its maker's official open weights, unmodified.
 
 ## Research models
 

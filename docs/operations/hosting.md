@@ -277,14 +277,15 @@ The first message to a sleeping model waits while it loads (about a minute). Eve
 
 | Model id | App / label | File (size) | Vision / video | Context per chat / pool / chats | Sampling |
 | --- | --- | --- | --- | --- | --- |
-| `qwen4-35b-a3b` | `neuralgtr-exp` / `neuralgtr-exp-gpu` | `Qwen4-35B-A3B-Heretic-IQ4_XS.gguf` (33.6 GB, ~14 GB of it in RAM) | off / no | 131,072 / 131,072 / 4 | default (Qwen) + `--presence-penalty 1.5` |
-| `qwen3.8-27b` | `neuralgtr-qwen27` / `neuralgtr-qwen27-gpu` | `Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-IQ4_XS.gguf` (15.7 GB) | on / yes | 131,072 / 131,072 / 4 | default (Qwen) |
-| `gemma-4-26b-a4b` | `neuralgtr-gemma` / `neuralgtr-gemma-gpu` | `gemma-4-26B-A4B-it-ultra-uncensored-heretic-Q4_K_M.gguf` (16.8 GB) | on / yes | 131,072 / 131,072 / 4 | `--temp 1.0 --top-k 64 --top-p 0.95 --min-p 0` |
-| `mistral-small-3.2-24b` | `neuralgtr-mistral` / `neuralgtr-mistral-gpu` | `Huihui-Mistral-Small-3.2-24B-Instruct-2506-abliterated-llamacppfixed.Q4_K_M.gguf` (14.3 GB) | on / no | 65,536 / 65,536 / 2 | `--temp 0.15 --top-p 1.0 --min-p 0` |
-| `gpt-oss-20b` | `neuralgtr-gptoss` / `neuralgtr-gptoss-gpu` | `huihui-ai_Huihui-gpt-oss-20b-BF16-abliterated-MXFP4_MOE.gguf` (12.1 GB) | no / no | 131,072 / 131,072 / 4 | `--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0` |
+| `qwen4-35b-a3b` | `neuralgtr-exp` / `neuralgtr-exp-gpu` | `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf` + `-00002` (32.0 GB, ~14 GB of it in RAM) | off / no | 131,072 / 131,072 / 4 | default (Qwen) + `--presence-penalty 1.5` |
+| `qwen3.8-27b` | `neuralgtr-qwen27` / `neuralgtr-qwen27-gpu` | `Qwen3.8-27B-UD-IQ4_XS.gguf` (14.4 GB) | on / yes | 131,072 / 131,072 / 4 | default (Qwen) |
+| `gemma-4-26b-a4b` | `neuralgtr-gemma` / `neuralgtr-gemma-gpu` | `gemma-4-26B-A4B-it-UD-Q4_K_M.gguf` (16.9 GB) | on / yes | 131,072 / 131,072 / 4 | `--temp 1.0 --top-k 64 --top-p 0.95 --min-p 0` |
+| `mistral-small-3.2-24b` | `neuralgtr-mistral` / `neuralgtr-mistral-gpu` | `Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf` (14.3 GB) | on / no | 65,536 / 65,536 / 2 | `--temp 0.15 --top-p 1.0 --min-p 0` |
+| `gpt-oss-20b` | `neuralgtr-gptoss` / `neuralgtr-gptoss-gpu` | `gpt-oss-20b-MXFP4.gguf` (12.1 GB) | no / no | 131,072 / 131,072 / 4 | `--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0` |
 
-Sources and licenses are in [data.md](../models/data.md#base-model-for-the-fine-tune-track); all are
-Apache-2.0. Why these: [decisions.md](../project/decisions.md#2026-11-25-five-more-open-models-on-modal).
+Every model is its maker's own open weights, unmodified, quantized by Unsloth or ggml-org (official builds only,
+owner's decision 2026-12-06: no community builds with the refusals removed). Sources and licenses are in
+[data.md](../models/data.md#base-model-for-the-fine-tune-track); all are Apache-2.0. Why these: [decisions.md](../project/decisions.md#2026-11-25-five-more-open-models-on-modal).
 `SAMPLING` sets the server's default sampling for a model (a request's own values win); without it a
 model gets Qwen's non-thinking settings (`--temp 0.7 --top-k 20 --top-p 0.8 --min-p 0`). The DRY repeat
 penalty is off on every model (`DRY=0`, passed to `llama-server` explicitly, since current builds turn it
@@ -292,18 +293,19 @@ on when no flag is given); it made models misquote their own id and words from t
 volume, then deployed with its row's settings, for example:
 
 ```bash
-uvx modal run deploy/modal/gtr_gpu.py::fetch --url https://huggingface.co/llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic-GGUF/resolve/main/gemma-4-26B-A4B-it-ultra-uncensored-heretic-Q4_K_M.gguf --name gemma-4-26B-A4B-it-ultra-uncensored-heretic-Q4_K_M.gguf
+uvx modal run deploy/modal/gtr_gpu.py::fetch --url https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/resolve/main/gemma-4-26B-A4B-it-UD-Q4_K_M.gguf --name gemma-4-26B-A4B-it-UD-Q4_K_M.gguf
+uvx modal run deploy/modal/gtr_gpu.py::fetch --url https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/resolve/main/mmproj-BF16.gguf --name gemma-4-26B-A4B-it-official-mmproj-BF16.gguf
 APP=neuralgtr-gemma LABEL=neuralgtr-gemma-gpu MODEL_ID=gemma-4-26b-a4b \
-  MODEL_FILE=gemma-4-26B-A4B-it-ultra-uncensored-heretic-Q4_K_M.gguf MMPROJ_FILE=gemma-4-26B-A4B-it-mmproj-BF16.gguf \
+  MODEL_FILE=gemma-4-26B-A4B-it-UD-Q4_K_M.gguf MMPROJ_FILE=gemma-4-26B-A4B-it-official-mmproj-BF16.gguf \
   CTX=131072 KV_POOL=131072 PARALLEL=4 SAMPLING="--temp 1.0 --top-k 64 --top-p 0.95 --min-p 0" \
   uvx modal deploy deploy/modal/gtr_gpu.py
 ```
 
-Qwen4 35B also keeps its n-gram table in the container's RAM (`CPU_TENSORS`) and gets the RAM for it (`MEMORY`):
+Qwen4 35B comes in two parts (both fetched into the volume; `MODEL_FILE` names the first), keeps its n-gram table
+in the container's RAM (`CPU_TENSORS`) and gets the RAM for it (`MEMORY`):
 
 ```bash
-uvx modal run deploy/modal/gtr_gpu.py::fetch --url https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF/resolve/main/Qwen4-35B-A3B-Heretic-IQ4_XS.gguf --name Qwen4-35B-A3B-Heretic-IQ4_XS.gguf
-APP=neuralgtr-exp LABEL=neuralgtr-exp-gpu MODEL_ID=qwen4-35b-a3b MODEL_FILE=Qwen4-35B-A3B-Heretic-IQ4_XS.gguf \
+APP=neuralgtr-exp LABEL=neuralgtr-exp-gpu MODEL_ID=qwen4-35b-a3b MODEL_FILE=Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf \
   CTX=131072 KV_POOL=131072 PARALLEL=4 CPU_TENSORS=per_layer_token_embd MEMORY=30720 \
   SAMPLING="--temp 0.7 --top-k 20 --top-p 0.8 --min-p 0 --presence-penalty 1.5" \
   uvx modal deploy deploy/modal/gtr_gpu.py
@@ -325,7 +327,7 @@ Notes per model:
   1.2 GB on a real L4 (2026-12-06), so it serves 131K. Vision is off to keep that room. It needs a llama.cpp build
   from 2026-12-03 or later: Modal keeps the image it pulled first, so deploy once with `MODAL_FORCE_BUILD=1` to
   pull the current `server-cuda` (an old one stops at `unknown pre-tokenizer type: 'qwen4'`). Reading the table from
-  RAM costs speed: it writes at about 49 tok/s, under Qwen3.6's 111 but well over Qwen3.8 27B's 27. Sampling is
+  RAM costs speed: it writes at about 49-57 tok/s, under Qwen3.6's 111 but well over Qwen3.8 27B's 27. Sampling is
   Qwen's non-thinking set, plus the presence penalty its card recommends without thinking.
 - **Qwen3.8-27B** is dense, so it is the slowest here (the whole model is read for every token), but
   it is the strongest at vision and computer use (OSWorld-Verified 84.3, AndroidWorld 81.9 on its
@@ -351,7 +353,7 @@ Measured on 2026-11-25 (one short reply on a warm L4, `llama-server` slots as li
 
 | Model | Writing speed | Vision check |
 | --- | --- | --- |
-| Qwen4-35B-A3B (2026-12-06) | 49 tok/s (45 with a 16K-token prompt, read at 2,400 tok/s) | off |
+| Qwen4-35B-A3B (2026-12-06) | 57 tok/s official build (49 for the earlier one; 45 with a 16K-token prompt, read at 2,400 tok/s) | off |
 | Qwen3.6-35B-A3B (replaced 2026-12-06) | 111 tok/s | off |
 | Qwen3.8-27B | 27 tok/s | read a screenshot's heading and buttons correctly |
 | Gemma 4 26B-A4B | 89 tok/s | correct |
@@ -359,7 +361,9 @@ Measured on 2026-11-25 (one short reply on a warm L4, `llama-server` slots as li
 | gpt-oss-20b | 100 tok/s | no vision |
 
 A cold start (GPU wake plus loading the file) took 1.5 to 4 minutes; the web app shows "Starting the GPU…"
-meanwhile. Asked who they are, the external models name their makers (Qwen, Google, Mistral, and ChatGPT for
+meanwhile. Since the official builds (2026-12-06) each model behaves as its maker ships it: all five quote their own
+id from the system prompt, and they read the same test screenshot correctly; the official gpt-oss won't repeat other
+text from the system prompt even when told it may (OpenAI's own behaviour). Asked who they are, the external models name their makers (Qwen, Google, Mistral, and ChatGPT for
 gpt-oss): each is told its own name.
 
 ### Check after the first deploy

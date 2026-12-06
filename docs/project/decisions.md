@@ -2823,3 +2823,20 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
   (WebKit on macOS and Linux), which renders differently and, for at least one similar app (OpenCode's desktop app),
   more slowly, which is why that app moved from Tauri to Electron. Instead the window now opens at once and the chat
   fills it when the bundled server answers (docs/product/desktop.md#startup).
+
+## 2026-12-06: Official open weights for every hosted model
+
+- **What:** every hosted open model (Qwen4 35B, Qwen3.8 27B, Gemma 4 26B, Mistral Small 3.2 24B, gpt-oss-20b) is now
+  served from its maker's own weights, unmodified, quantized by Unsloth or ggml-org, instead of community builds
+  with the refusals removed (heretic, abliterated). Owner's decision.
+- **Why:** the official weights are what the makers tested and published; a weight edit that removes refusals can
+  also cost quality and follow-through in ways nobody measured. Each model now behaves the way its maker ships it,
+  in line with "external models follow their providers' rules" (AGENTS.md).
+- **Ids:** the servers answer to the plain ids (`qwen3.8-27b`, not `qwen3.8-27b-uncensored`), so the app's names,
+  ranks, effort levels and defaults (`KNOWN`, `DEFAULTS`) match them again; the suffixed ids had matched none.
+- **Same sizes:** each official build is the same 4-bit type and about the same size as the build it replaces, so the
+  contexts measured on the L4 stay.
+- **Unchanged:** NeuralGTR adds no content filter of its own; the hosted channel's `no-explicit` setting still applies.
+- **Checked on the L4 (2026-12-06):** all five load the official file (`/props`), quote their own id, and the three
+  with vision read a test screenshot correctly. The official gpt-oss declines to repeat other system-prompt text, even
+  when told it may; that is the stock model, and it will refuse more often than the builds before.
