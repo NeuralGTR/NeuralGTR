@@ -54,6 +54,16 @@ describe("normalizeConnection", () => {
     expect(moved.baseUrl).toBe("http://192.168.1.20:11434/v1");
     expect(() => normalizeConnection({ kind: "ollama", baseUrl: "file:///tmp/x" })).toThrow(ConnectionError);
   });
+  it("offers LM Studio as a local preset without a key", () => {
+    const c = normalizeConnection({ kind: "lmstudio" });
+    expect(c.label).toBe("LM Studio");
+    expect(c.baseUrl).toBe(PROVIDERS.lmstudio.baseUrl);
+    expect(c.key).toBe("");
+    // A local server may run on another port or host, so the address stays editable.
+    const moved = normalizeConnection({ kind: "lmstudio", baseUrl: "http://192.168.1.20:1234/v1/" });
+    expect(moved.baseUrl).toBe("http://192.168.1.20:1234/v1");
+    expect(() => normalizeConnection({ kind: "lmstudio", baseUrl: "file:///tmp/x" })).toThrow(ConnectionError);
+  });
   it("takes extra headers and refuses ones we set ourselves", () => {
     expect(normalizeHeaders("OpenAI-Organization: org-1\nX-Team:  blue ")).toEqual({ "OpenAI-Organization": "org-1", "X-Team": "blue" });
     expect(() => normalizeHeaders("Host: other.example")).toThrow(/set by NeuralGTR/);

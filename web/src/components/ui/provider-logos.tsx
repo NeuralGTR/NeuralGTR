@@ -100,6 +100,7 @@ const PROVIDER_BRANDS: Record<ProviderKind, Brand | undefined> = {
   openrouter: { bg: "#6566f1", fg: WHITE },
   custom: undefined,
   ollama: { bg: "#0d0d0d", fg: WHITE },
+  lmstudio: { bg: "#f97316", fg: WHITE },
 };
 const MAKER_BRANDS: Record<string, Brand | undefined> = {
   Qwen: { bg: "#615ced", fg: WHITE },
