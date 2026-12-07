@@ -249,6 +249,26 @@ download of the release zips (the repository is private): at a release, set `pkg
 `makepkg --printsrcinfo > .SRCINFO`, then push `PKGBUILD`, `.SRCINFO`, `neuralgtr.sh`, `neuralgtr.desktop` and the
 repository's `LICENSE` to `ssh://aur@aur.archlinux.org/neuralgtr-bin.git`.
 
+#### Homebrew
+
+NeuralGTR's own tap, the public repository `NeuralGTR/homebrew-tap`, has `ngtr` as a formula (macOS and Linux) and the Mac
+app as a cask:
+
+```bash
+brew install neuralgtr/tap/ngtr              # ngtr, from npm, with Homebrew's Node
+brew install --cask neuralgtr/tap/neuralgtr  # the notarized Mac app, from the GitHub release
+```
+
+Both files are kept here, in `desktop/packaging/homebrew/` (`Formula/ngtr.rb`, `Casks/neuralgtr.rb`), and copied to the
+tap at each release; `desktop/src/packaging.test.ts` checks they carry the app's version and a SHA-256. At a release:
+set the formula's `url` to npm's tarball for the new version and its `sha256` to that tarball's
+(`curl -sL <url> | shasum -a 256`), set the cask's `version` and `sha256` to the notarized universal zip's, check them in
+a local tap (`brew tap-new --no-git neuralgtr/localtest`, `brew trust`, then `brew style`, `brew audit --strict` and an
+install), and push both to the tap. A Homebrew install of `ngtr` knows it is one (`installKind` in
+`desktop/cli/upkeep.ts`): `ngtr upgrade` and `ngtr uninstall` say to use `brew upgrade ngtr` and `brew uninstall ngtr`
+instead of changing npm's copy behind Homebrew's back. Homebrew's own lists (homebrew-core, homebrew-cask) only take
+projects that are already widely used; the tap is how a newer one ships.
+
 - **One web build for every processor:** the bundled web app is built with images unoptimized
   (`NEXT_IMAGES_UNOPTIMIZED=1` in `desktop/scripts/build-web.mjs`) and without `sharp`, the only native module it
   had, so the same files serve the x64 and arm64 apps and the universal Mac app can merge them.
@@ -1846,11 +1866,14 @@ overwritten: `/theme` then applies only for that run and says why.
 #### Installing ngtr from npm
 
 `npm run cli:pack` (`desktop/scripts/pack-cli.mjs`) builds `ngtr` and packs it as the npm package `@neuralgtr/ngtr`:
-one bundled file and no dependencies, Node 22 or later. Until it is published, install it from the file:
+one bundled file and no dependencies, Node 22 or later. It is on npm, and in the Homebrew tap ([Homebrew](#homebrew)):
 
 ```bash
-npm install -g ./build/neuralgtr-ngtr-0.1.0.tgz
+npm install -g @neuralgtr/ngtr
+brew install neuralgtr/tap/ngtr
 ```
+
+To try a build before publishing it, install the file: `npm install -g ./build/neuralgtr-ngtr-<version>.tgz`.
 
 Publishing is the owner's step (`npm publish --access public ./build/neuralgtr-ngtr-<version>.tgz`, signed in to the
 `@neuralgtr` scope on npm). The package carries the app's licence (`AGPL-3.0-only`, [Licensing](../../AGENTS.md#licensing)).

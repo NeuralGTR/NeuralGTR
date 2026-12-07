@@ -18,6 +18,8 @@ describe("upgrade", () => {
 
   it.each([
     ["/usr/local/lib/node_modules/@neuralgtr/ngtr/ngtr.cjs", "npm"],
+    ["/opt/homebrew/Cellar/ngtr/0.1.0/libexec/lib/node_modules/@neuralgtr/ngtr/ngtr.cjs", "homebrew"],
+    ["/home/linuxbrew/.linuxbrew/Cellar/ngtr/0.2.1/libexec/lib/node_modules/@neuralgtr/ngtr/ngtr.cjs", "homebrew"],
     ["/Applications/NeuralGTR.app/Contents/Resources/cli/ngtr.cjs", "app"],
     ["/opt/NeuralGTR/resources/cli/ngtr.cjs", "app"],
     ["/Users/me/dev/neuralgtr/desktop/build/cli/ngtr.cjs", "source"],

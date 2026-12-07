@@ -374,7 +374,7 @@ desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/des
                       loopback, hardware and fit, the size to download, Hugging Face GGUF search) + local-download-machine.ts (one download at a time; docs/product/desktop.md#local-models); llama-server.json + scripts/fetch-llama.mjs the llama.cpp build every package bundles in resources/llama (pinned by SHA-256, docs/product/desktop.md#the-bundled-llama-server); src/network.ts + network-electron.ts (corporate networks in the main process); src/log-file.ts + troubleshooting.ts (Help → Troubleshooting, docs/operations/troubleshooting.md); src/i18n.ts the main process's words from web/src/messages (`desktop` namespace, through lib/i18n/core.ts, docs/product/i18n.md#outside-react); src/updates.ts (autoUpdater, feed fixed at build time by
                       scripts/build-info.mjs; scripts/release-feed.mjs writes a release's feed); forge.config.js (packaging,
                       signing, notarization, fuses; zip, Squirrel, deb, rpm, AppImage; docs/product/desktop.md#builds); packaging/ the packages made from
-                      the packaged Linux app by their own tools (flatpak/ manifest, snap/snapcraft.yaml, aur/PKGBUILD + .SRCINFO; checked by
+                      the packaged Linux app by their own tools (flatpak/ manifest, snap/snapcraft.yaml, aur/PKGBUILD + .SRCINFO, homebrew/ the tap's ngtr formula and Mac app cask; checked by
                       src/packaging.test.ts); assets/ app icon (scripts/make_icon.py); Rust parts in desktop/native/: terminal/ the terminal service `ngtr-terminal` (above); input/ screen control's input helper `ngtr-input` (above); sandbox-win/ the Windows
                       command sandbox `ngtr-sandbox.exe` (a restricted low-integrity token per command; with the network off, as a hidden sandbox account behind a firewall rule set up once, account.rs; built by scripts/build-sandbox.mjs into build/bin/<arch>/,
                       tests/sandbox.rs runs it on Windows in CI; docs/product/desktop.md#the-sandbox-on-windows); src/managed-policy.ts the team policy file (docs/product/desktop.md#managed-policy), web side web/src/lib/managed-policy.ts;
@@ -668,13 +668,19 @@ consistent:
   that breaks a user's setup bumps MINOR (`0.2.0`), a release with only fixes bumps PATCH (`0.1.1`). 1.0.0 is the owner's
   call. Never write versions any other way (`v1`, `0.1`, dates, build numbers).
 - **One version for what ships together:** the desktop app and `ngtr` share `version` in `desktop/package.json`
-  (`scripts/pack-cli.mjs` gives it to `@neuralgtr/ngtr`), and the Linux packaging files carry it too (Snap, AUR, Flatpak
-  metainfo; `desktop/src/packaging.test.ts` checks). Change them together, in one commit that does only that:
+  (`scripts/pack-cli.mjs` gives it to `@neuralgtr/ngtr`), and the packaging files carry it too (Snap, AUR, Flatpak
+  metainfo, the Homebrew formula and cask; `desktop/src/packaging.test.ts` checks). Change them together, in one commit that does only that:
   `Release vX.Y.Z`.
 - **Tags and releases:** that commit on `main` is tagged `vX.Y.Z` and published as a GitHub Release named
   `NeuralGTR X.Y.Z`, with every package, `ngtr`'s `.tgz` and notes written for users (they are the public changelog,
   docs/product/web.md#changelog). A test build is a pre-release, `vX.Y.Z-beta.N`, marked **Pre-release** on GitHub so the
   changelog never shows it as the latest, and no update feed is written for it (`npm run feed` is for releases).
+- **Every way to install it gets the release:** `ngtr` on npm (`@neuralgtr/ngtr`), the Homebrew tap
+  (`NeuralGTR/homebrew-tap`: the `ngtr` formula and the `neuralgtr` cask, each with the new file's SHA-256, checked with
+  `brew style` and `brew audit --strict` before pushing), and the Linux stores once they're published. Each is updated in
+  the same release, never left on the last one (docs/product/desktop.md#homebrew). An install method that can't update
+  itself says how to (`installKind` in `desktop/cli/upkeep.ts`: npm, Homebrew, the app, a checkout); a new one is added
+  there in the same change.
 - **A version is never reused.** npm, the stores and the update feed refuse or mishandle a number they've seen, so a
   broken release is fixed by the next PATCH, never by replacing its files.
 - **The browser and VS Code extensions version on their own**, when they go to their store, still SemVer but without a

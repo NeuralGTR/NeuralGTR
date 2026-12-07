@@ -10,7 +10,7 @@
  * Bundled by scripts/build-cli.mjs into build/cli/ngtr.cjs.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import v8 from "node:v8";
 import os from "node:os";
 import path from "node:path";
@@ -366,7 +366,14 @@ async function main(): Promise<void> {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
 
   if (o.command === "plugins") return pluginsCommand(dir, project.root, o.task);
-  const script = process.argv[1] ?? "ngtr";
+  // The file itself, not the `bin/ngtr` link npm and Homebrew put on PATH: where it lives says how it was installed.
+  const script = (() => {
+    try {
+      return realpathSync(process.argv[1] ?? "ngtr");
+    } catch {
+      return process.argv[1] ?? "ngtr";
+    }
+  })();
   const where = paths(dir, project.root, script);
   if (o.command === "upgrade") {
     process.exitCode = await upgrade(VERSION, script, o.check);

@@ -14,11 +14,15 @@ import { cpuProfile } from "@/lib/agent/node/diagnostics";
 
 export const PACKAGE = "@neuralgtr/ngtr";
 
-/** How this `ngtr` came to be: the npm package, inside the desktop app, or built from a checkout (`npm run cli`). */
-export type Install = "npm" | "app" | "source";
+/**
+ * How this `ngtr` came to be: Homebrew's formula (the npm package inside `Cellar/ngtr`, docs/product/desktop.md#homebrew),
+ * the npm package, inside the desktop app, or built from a checkout (`npm run cli`). Each upgrades its own way.
+ */
+export type Install = "homebrew" | "npm" | "app" | "source";
 
 export function installKind(script: string): Install {
   const p = script.split(path.sep).join("/");
+  if (/\/Cellar\/ngtr\/[^/]+\/libexec\//.test(p)) return "homebrew";
   if (p.includes(`/node_modules/${PACKAGE}/`)) return "npm";
   if (/\.app\/Contents\/Resources\/|\/resources\/(app|bin|cli)\//i.test(p)) return "app";
   return "source";
@@ -41,9 +45,13 @@ function latestVersion(): Promise<string | null> {
 const run = (args: string[]) =>
   new Promise<number>((resolve) => spawn(npm, args, { stdio: "inherit", shell: process.platform === "win32" }).on("exit", (code) => resolve(code ?? 1)).on("error", () => resolve(1)));
 
-/** `ngtr upgrade [--check]`: the npm package upgrades itself; the app and a checkout say what to do instead. */
+/** `ngtr upgrade [--check]`: the npm package upgrades itself; Homebrew, the app and a checkout say what to do instead. */
 export async function upgrade(version: string, script: string, check: boolean): Promise<number> {
   const kind = installKind(script);
+  if (kind === "homebrew") {
+    process.stdout.write("This ngtr was installed with Homebrew: upgrade it with brew upgrade ngtr.\n");
+    return 0;
+  }
   if (kind === "app") {
     process.stdout.write("This ngtr comes with the NeuralGTR app: it updates with the app (NeuralGTR → Check for Updates).\n");
     return 0;
@@ -84,6 +92,10 @@ export async function uninstall(script: string, stateDir: string, opts: { purge:
       process.stdout.write("Kept it.\n");
       return 1;
     }
+  }
+  if (kind === "homebrew") {
+    process.stdout.write("This ngtr was installed with Homebrew: remove it with brew uninstall ngtr.\n");
+    return 0;
   }
   if (kind === "app") {
     process.stdout.write("This ngtr comes with the NeuralGTR app: it goes when the app is removed.\n");

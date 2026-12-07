@@ -63,3 +63,16 @@ describe("the bundled llama-server", () => {
     for (const name of ["make", "make:mac", "make:win", "make:linux"]) expect(scripts[name], name).toMatch(/fetch-llama\.mjs[^&]*&& electron-forge make/);
   });
 });
+
+// docs/product/desktop.md#homebrew: the tap's formula and cask (copied to NeuralGTR/homebrew-tap at each release) carry the
+// version being released, with a SHA-256 for its file.
+describe("the Homebrew tap", () => {
+  it.each<[string, RegExp]>([
+    ["packaging/homebrew/Formula/ngtr.rb", /^\s*url "https:\/\/registry\.npmjs\.org\/@neuralgtr\/ngtr\/-\/ngtr-([^"]+)\.tgz"$/m],
+    ["packaging/homebrew/Casks/neuralgtr.rb", /^\s*version "([^"]+)"$/m],
+  ])("%s is the app's version, with a SHA-256", (file, re) => {
+    const text = read(file);
+    expect(re.exec(text)?.[1], file).toBe(version);
+    expect(text, file).toMatch(/^\s*sha256 "[0-9a-f]{64}"$/m);
+  });
+});
