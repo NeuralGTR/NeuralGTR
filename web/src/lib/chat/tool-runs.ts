@@ -54,6 +54,20 @@ const turnPart = (e: ChatEntry) => e.kind === "tools" || e.message.role === "ass
  */
 export const sameTurn = (e: ChatEntry, next: ChatEntry | undefined): boolean => !!next && turnPart(e) && turnPart(next);
 
+/**
+ * The model's replies in the turn that row `i` belongs to, first to last. The turn's last reply carries the actions for
+ * all of them: versions live on the first (a regenerated turn starts there), and copy and read-aloud take every part.
+ */
+export function turnReplies(entries: readonly ChatEntry[], i: number): ChatMessage[] {
+  let start = i;
+  while (start > 0 && sameTurn(entries[start - 1], entries[start])) start--;
+  let end = i;
+  while (sameTurn(entries[end], entries[end + 1])) end++;
+  return entries
+    .slice(start, end + 1)
+    .flatMap((e) => (e.kind === "message" && e.message.role === "assistant" && !e.message.codeRun ? [e.message] : []));
+}
+
 /** Each kind of call the summary counts, as its `toolRuns.kind` message's `kind`. */
 const KINDS: [test: (tool: string | undefined) => boolean, kind: string][] = [
   [(t) => t === undefined || t === "run_python", "python"],

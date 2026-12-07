@@ -41,6 +41,11 @@ interface MessageBubbleProps {
   isLast: boolean;
   /** More of this reply's turn follows (a search, then the answer): its actions wait for the turn's last message. */
   step?: boolean;
+  /**
+   * On a turn's last reply, when the turn has more than one: all of its replies, first to last. The actions act on the
+   * whole turn: its versions are the first reply's, and copy takes every part.
+   */
+  turn?: { parts: ChatMessage[]; onBranch: (to: number) => void };
   busy: boolean;
   onRegenerate: () => void;
   onContinue: () => void;
@@ -425,12 +430,15 @@ function MemoryNote({ changes }: { changes: MemoryChange[] }) {
   );
 }
 
-function AssistantMessage({ message, isStreaming, isLast, step, busy, onRegenerate, onContinue, onBranch, speech, shared, provider, files, citations }: MessageBubbleProps) {
+function AssistantMessage({ message, isStreaming, isLast, step, turn, busy, onRegenerate, onContinue, onBranch, speech, shared, provider, files, citations }: MessageBubbleProps) {
   const t = useTranslations("chat.messageBubble");
   const sources = message.search?.sources ?? [];
   // What is shown and copied: with its [n] citations linked, or without them (the default).
   const shown = citations ? linkCitations(message.content, sources) : stripCitations(message.content, sources);
-  const copied = citations ? message.content : stripCitations(message.content, sources);
+  const plain = (m: ChatMessage) => (citations ? m.content : stripCitations(m.content, m.search?.sources ?? []));
+  const copied = turn ? turn.parts.map(plain).filter(Boolean).join("\n\n") : plain(message);
+  // Versions of a turn of several replies live on its first one.
+  const versions = turn?.parts[0].branches ? { message: turn.parts[0], onBranch: turn.onBranch } : { message, onBranch };
   const waiting = isStreaming && !message.content && !message.reasoning;
   const stats = message.stats;
   const perSecond = stats && stats.ms > 0 ? (stats.tokens / stats.ms) * 1000 : 0;
@@ -474,20 +482,20 @@ function AssistantMessage({ message, isStreaming, isLast, step, busy, onRegenera
           </button>
         </div>
       )}
-      {!isStreaming && !(step && !message.branches) && (
+      {!isStreaming && !step && (
         <div
           className={`-ml-1.5 flex items-center gap-0.5 transition-opacity ${
-            isLast || (message.branches && message.branches.tails.length > 1)
+            isLast || (versions.message.branches && versions.message.branches.tails.length > 1)
               ? ""
               : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100"
           }`}
         >
-          <BranchSwitch message={message} busy={busy} onBranch={onBranch} />
-          {message.content && <CopyButton text={copied} className={actionBtn} />}
-          {message.content && (
+          <BranchSwitch message={versions.message} busy={busy} onBranch={versions.onBranch} />
+          {copied && <CopyButton text={copied} className={actionBtn} />}
+          {copied && (
             <button
               type="button"
-              onClick={() => openCanvas({ title: canvasTitle(message.content, "markdown"), language: "markdown", content: message.content })}
+              onClick={() => openCanvas({ title: canvasTitle(copied, "markdown"), language: "markdown", content: copied })}
               aria-label={t("editInCanvas")}
               title={t("editInCanvas")}
               className={actionBtn}
@@ -495,7 +503,7 @@ function AssistantMessage({ message, isStreaming, isLast, step, busy, onRegenera
               <CanvasIcon size={15} />
             </button>
           )}
-          {speech && message.content && (
+          {speech && copied && (
             <button
               type="button"
               onClick={speech.toggle}

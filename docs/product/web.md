@@ -889,8 +889,9 @@ results back, up to 12 rounds per message (Settings → Tools → **Tool rounds 
 | `continue_in_code` | NeuralGTR Desktop, not in private or shared chats | The app's **Continue in Code** dialog: the user picks the project and starts the session ([Continue in Code](#continue-in-code)) |
 
 The calls stay out of the way of the answer, and the parts of one reply (words before a search, the search line, the
-answer) sit close together as one turn, with the reply's actions only under its last part (`sameTurn` in
-`web/src/lib/chat/tool-runs.ts`). A run of calls (Python included) folds into one quiet line that
+answer) sit close together as one turn, with the reply's actions only under its last part (`sameTurn` and
+`turnReplies` in `web/src/lib/chat/tool-runs.ts`). They act on the whole turn: copy, edit in canvas and read aloud take
+every part, and the ‹ 1/2 › versions of a regenerated turn show there too, not under its first part. A run of calls (Python included) folds into one quiet line that
 says what they did ("Searched the web twice, read 3 pages", a lone call's own line such as "Recalled: …", or
 what the running one does now, with **· 1 failed** after it when one failed), as in Code's transcript
 ([desktop.md](desktop.md#a-quieter-transcript)). It opens to a line per call with its one-line summary

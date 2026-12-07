@@ -7,7 +7,7 @@ import { ArrowDownIcon } from "@/components/ui/icons";
 import { useSpeech } from "@/hooks/use-speech";
 import type { ChatMessage } from "@/types/chat";
 
-import { chatEntries, sameTurn } from "@/lib/chat/tool-runs";
+import { chatEntries, sameTurn, turnReplies } from "@/lib/chat/tool-runs";
 
 import { MessageBubble, ToolRuns } from "./message-bubble";
 
@@ -108,10 +108,16 @@ export function MessageList({
                 </div>
               );
             const m = e.message;
+            const step = sameTurn(e, entries[i + 1]);
+            // The turn's last reply carries the actions for every part of it (words, calls, more words).
+            const parts = !step && m.role === "assistant" ? turnReplies(entries, i) : [];
+            const turn = parts.length > 1 ? { parts, onBranch: (to: number) => onBranch(parts[0].id, to) } : undefined;
+            const spoken = turn ? parts.map((p) => p.content).filter(Boolean).join("\n\n") : m.content;
             return (
               <div key={m.id} className={gap}>
                 <MessageBubble
-                  step={sameTurn(e, entries[i + 1])}
+                  step={step}
+                  turn={turn}
                   message={m}
                   isStreaming={isStreaming && m.id === last.id && m.role === "assistant"}
                   isLast={m.id === last.id && m.role === "assistant"}
@@ -137,7 +143,7 @@ export function MessageList({
                     speech.supported
                       ? {
                           speaking: speech.speakingId === m.id,
-                          toggle: () => (speech.speakingId === m.id ? speech.stop() : speech.speak(m.id, m.content)),
+                          toggle: () => (speech.speakingId === m.id ? speech.stop() : speech.speak(m.id, spoken)),
                         }
                       : undefined
                   }
