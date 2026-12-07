@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -17,6 +17,8 @@ const ui = vi.hoisted(() => ({
   restarted: 0,
   userData: "",
   workspaces: [] as unknown[],
+  shared: [] as number[],
+  live: [] as Record<string, unknown>[],
 }));
 
 vi.mock("electron", () => {
@@ -46,7 +48,7 @@ vi.mock("electron", () => {
     isMinimized: () => false,
     show: () => {},
     restore: () => {},
-    webContents: { getURL: () => "neuralgtr://app/", send: (channel: string, data: unknown) => channel === "screen:setup" && ui.setup.push(data) },
+    webContents: { getURL: () => "neuralgtr://app/", send: (channel: string, data: unknown) => (channel === "screen:setup" ? ui.setup.push(data) : channel === "screen:live" && ui.live.push(data as Record<string, unknown>)) },
   };
   const display = { id: 1, bounds: { x: 0, y: 0, width: 1600, height: 900 }, workArea: { x: 0, y: 25, width: 1600, height: 875 }, scaleFactor: 1 };
   const keys = new Set<string>();
@@ -65,8 +67,11 @@ vi.mock("electron", () => {
     shell: { openExternal: async (u: string) => void ui.opened.push(u) },
     systemPreferences: { isTrustedAccessibilityClient: () => ui.trusted, getMediaAccessStatus: () => ui.recording },
     desktopCapturer: {
-      getSources: async () => {
+      getSources: async (o: { types: string[] }) => {
         if (ui.captureFails) throw new Error("Failed to get sources.");
+        // Windows: one source per window id the system shares (the helper lists the windows).
+        if (o.types.includes("window"))
+          return ui.shared.map((id) => ({ id: `window:${id}:0`, name: `window ${id}`, thumbnail: { isEmpty: () => false, getSize: () => ({ width: 800, height: 600 }), toJPEG: () => Buffer.from("jpeg") } }));
         return [{ display_id: "1", thumbnail: { isEmpty: () => false, getSize: () => ({ width: 1600, height: 900 }), toJPEG: () => Buffer.from("jpeg") } }];
       },
     },
@@ -86,7 +91,7 @@ require("readline").createInterface({ input: process.stdin }).on("line", (line) 
   const cfg = JSON.parse(fs.readFileSync(${JSON.stringify(config)}, "utf8"));
   fs.appendFileSync(${JSON.stringify(log)}, line + "\\n");
   const r = JSON.parse(line);
-  const reply = r.op === "hello" ? { trusted: cfg.trusted !== false, identifies: true } : r.op === "at" ? { app: r.x < 800 ? cfg.left : cfg.right } : r.op === "front" ? { app: cfg.front } : {};
+  const reply = r.op === "hello" ? { trusted: cfg.trusted !== false, identifies: true, background: cfg.background !== false } : r.op === "at" ? { app: r.x < 800 ? cfg.left : cfg.right } : r.op === "front" ? { app: cfg.front } : r.op === "windows" ? { windows: cfg.windows ?? [] } : r.op === "app_click" ? { how: "pressed" } : {};
   process.stdout.write(JSON.stringify({ ok: true, ...reply }) + "\\n");
 });
 `,
@@ -98,8 +103,8 @@ const terminal = { pid: 502, name: "Terminal", path: "/System/Applications/Utili
 const onePassword = { pid: 503, name: "1Password", path: "/Applications/1Password.app/Contents/MacOS/1Password", window: 11 };
 const ownApp = { pid: process.pid, name: "NeuralGTR", path: process.execPath, window: 12 };
 
-const setup = (c: { left?: object; right?: object; front?: object | null; trusted?: boolean }) => writeFileSync(config, JSON.stringify({ left: textEdit, right: terminal, front: textEdit, ...c }));
-const requests = (): { op: string; pid?: number }[] => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
+const setup = (c: { left?: object; right?: object; front?: object | null; trusted?: boolean; background?: boolean; windows?: object[] }) => writeFileSync(config, JSON.stringify({ left: textEdit, right: terminal, front: textEdit, ...c }));
+const requests = (): { op: string; pid?: number; window?: number; fx?: number; fy?: number; text?: string }[] => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
 const sent = (op: string) => requests().filter((r) => r.op === op);
 
 let mod: typeof import("./screen");
@@ -118,7 +123,7 @@ const FIRST_USE = "Let NeuralGTR see and use your screen?";
 
 beforeEach(async () => {
   vi.resetModules();
-  Object.assign(ui, { answers: [], asked: [], captureFails: false, trusted: true, recording: "granted", opened: [], setup: [], restarted: 0, workspaces: [] });
+  Object.assign(ui, { answers: [], asked: [], captureFails: false, trusted: true, recording: "granted", opened: [], setup: [], restarted: 0, workspaces: [], shared: [], live: [] });
   ui.userData = mkdtempSync(path.join(dir, "user-"));
   mod = await import("./screen");
   mod.useScreenControl(helper);
@@ -130,6 +135,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   mod.stopScreenControl();
+  mod.stopAppControl();
   Object.defineProperty(process, "platform", { value: platform });
   rmSync(ui.userData, { recursive: true, force: true });
 });
@@ -137,9 +143,9 @@ afterEach(() => {
 describe.skipIf(process.platform === "win32")("screen control in the main process", () => {
   it("is on by default where the helper is installed, and off without it, asking and running nothing", async () => {
     mod.setScreenSettings({ ask: false, access: "unset" });
-    expect(mod.screenStatus()).toEqual({ enabled: true, installed: true });
+    expect(mod.screenStatus()).toEqual({ enabled: true, installed: true, background: true });
     mod.useScreenControl(path.join(dir, "missing"));
-    expect(mod.screenStatus()).toEqual({ enabled: false, installed: false });
+    expect(mod.screenStatus()).toEqual({ enabled: false, installed: false, background: false });
     await expect(mod.screenTool("screen_click", { x: 1, y: 1 })).rejects.toThrow("isn't installed");
     expect(ui.asked).toEqual([]);
     expect(requests()).toEqual([]);
@@ -163,13 +169,13 @@ describe.skipIf(process.platform === "win32")("screen control in the main proces
     ui.answers = [1];
     await expect(mod.screenTool("screen_screenshot", {})).rejects.toThrow("said no to screen control");
     expect(requests()).toEqual([]);
-    expect(mod.screenStatus()).toEqual({ enabled: false, installed: true });
+    expect(mod.screenStatus()).toEqual({ enabled: false, installed: true, background: true });
     await expect(mod.screenTool("screen_screenshot", {})).rejects.toThrow("Settings → Tools → Screen control");
     expect(ui.asked).toEqual([FIRST_USE]);
     expect(requests()).toEqual([]);
     // Turning it on in Settings is the user's yes.
     mod.setScreenSettings({ ask: false, access: "allowed" });
-    expect(mod.screenStatus()).toEqual({ enabled: true, installed: true });
+    expect(mod.screenStatus()).toEqual({ enabled: true, installed: true, background: true });
     await mod.screenTool("screen_screenshot", {});
     expect(ui.asked).toEqual([FIRST_USE]);
   });
@@ -344,5 +350,150 @@ describe.skipIf(process.platform === "win32")("screen control in the main proces
     await expect(mod.screenTool("screen_screenshot", {})).rejects.toThrow("Screen Recording");
     expect(ui.setup).toHaveLength(1);
     await expect(mod.screenTool("screen_click", { x: 100, y: 200 })).rejects.toThrow("Take a screenshot first");
+  });
+});
+
+/** An app's window as the helper lists it (front to back), in its own units. */
+const win = (app: { pid: number; name: string; path: string }, window: number, title: string, x = 0) => ({ ...app, window, title, x, y: 0, width: 800, height: 600 });
+const notes = { pid: 601, name: "Notes", path: "/System/Applications/Notes.app/Contents/MacOS/Notes" };
+
+describe.skipIf(process.platform === "win32")("background app control in the main process", () => {
+  beforeEach(() => {
+    vi.stubEnv("WAYLAND_DISPLAY", "");
+    vi.stubEnv("XDG_SESSION_TYPE", "");
+    setup({ windows: [win(ownApp, 12, "NeuralGTR"), win(notes, 21, "Shopping"), win(notes, 22, "Ideas"), win(textEdit, 9, "draft.txt"), win(terminal, 10, "zsh"), win(onePassword, 11, "Vault")] });
+    ui.shared = [9, 10, 11, 12, 21, 22];
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("pictures one window and clicks in it by its place in the window, with no glow, bar or Esc key", async () => {
+    const shot = await mod.screenTool("app_screenshot", { app: "notes", window: "ideas" });
+    expect(shot.output).toContain('Notes\'s window "Ideas", 800×600');
+    expect(shot.image).toMatch(/^data:image\/jpeg;base64,/);
+    const click = await mod.screenTool("app_click", { app: "Notes", x: 400, y: 150 });
+    expect(click.output).toContain("pressed the control there");
+    expect(sent("app_click")).toEqual([expect.objectContaining({ pid: 601, window: 22, fx: 0.5, fy: 0.25 })]);
+    await mod.screenTool("app_type", { app: "Notes", text: "milk" });
+    expect(sent("app_type")).toEqual([expect.objectContaining({ pid: 601, window: 22, text: "milk" })]);
+    // Nothing of the whole-screen control: no overlay windows, no global Esc, no screen-wide input.
+    expect(ui.workspaces).toEqual([]);
+    expect(sent("click").length + sent("type").length + sent("at").length).toBe(0);
+  });
+
+  it("refuses what screen control refuses, and points that aren't in the app's last picture", async () => {
+    // (call, why) — each refused before anything is sent to the window.
+    const cases: [string, Record<string, unknown>, string][] = [
+      ["app_click", { app: "TextEdit", x: 1, y: 1 }, "Take an app_screenshot of TextEdit first"],
+      ["app_screenshot", { app: "1Password" }, "holds passwords"],
+      ["app_type", { app: "Terminal", text: "rm -rf ~" }, "read-only"],
+      ["app_key", { app: "1Password", keys: "Enter" }, "holds passwords"],
+      ["app_screenshot", { app: "NeuralGTR" }, "No open window"],
+      ["app_screenshot", { app: "Mail" }, "Open apps: Notes, TextEdit, Terminal, 1Password."],
+      ["app_screenshot", { app: "Notes", window: "Recipes" }, 'no window titled "Recipes"'],
+      ["app_screenshot", { app: "" }, "app must be"],
+    ];
+    for (const [name, args, why] of cases) await expect(mod.screenTool(name, args), name).rejects.toThrow(why);
+    await mod.screenTool("app_screenshot", { app: "Terminal" });
+    await mod.screenTool("app_screenshot", { app: "TextEdit" });
+    await expect(mod.screenTool("app_click", { app: "TextEdit", x: 800, y: 1 })).rejects.toThrow("outside the last app_screenshot");
+    expect(sent("app_click").length + sent("app_type").length + sent("app_key").length).toBe(0);
+  });
+
+  it("lists the apps with what they may be used for", async () => {
+    const list = await mod.screenTool("app_list", {});
+    expect(list.output).toContain('- Notes: "Shopping", "Ideas"');
+    expect(list.output).toContain("- Terminal (read-only: screenshots only)");
+    expect(list.output).toContain("- 1Password (off limits");
+  });
+
+  it("asks the first use, and per app only with Ask before using each app on", async () => {
+    mod.setScreenSettings({ ask: false, access: "unset" });
+    ui.answers = [1];
+    await expect(mod.screenTool("app_list", {})).rejects.toThrow("said no to screen control");
+    expect(ui.asked).toEqual([FIRST_USE]);
+    mod.setScreenSettings({ ask: true, access: "allowed" });
+    ui.answers = [1, 0];
+    await expect(mod.screenTool("app_screenshot", { app: "Notes" })).rejects.toThrow("didn't allow NeuralGTR to use Notes");
+    await mod.screenTool("app_screenshot", { app: "Notes" });
+    await mod.screenTool("app_click", { app: "Notes", x: 1, y: 1 });
+    expect(ui.asked.slice(1)).toEqual(["Let it use Notes in the background?", "Let it use Notes in the background?"]);
+    // Turning the questions on again forgets the apps allowed so far.
+    mod.setScreenSettings({ ask: true, access: "allowed" });
+    ui.answers = [1];
+    await expect(mod.screenTool("app_screenshot", { app: "Notes" })).rejects.toThrow("didn't allow");
+  });
+
+  it("reminds the model in every whole-screen picture to go back to the app_* tools, where they work", async () => {
+    const shot = await mod.screenTool("screen_screenshot", {});
+    expect(shot.output).toContain("use the app_* tools instead");
+    mod.stopScreenControl();
+    vi.stubEnv("WAYLAND_DISPLAY", "wayland-0");
+    Object.defineProperty(process, "platform", { value: "linux" });
+    expect((await mod.screenTool("screen_screenshot", {})).output).not.toContain("app_* tools");
+  });
+
+  it("shows the window live in the app's own window, with a pointer where the model clicked, until control stops", async () => {
+    await expect(mod.showLiveApp()).rejects.toThrow("Nothing is being shown");
+    await mod.screenTool("app_screenshot", { app: "Notes", window: "Ideas" });
+    await vi.waitFor(() => expect(ui.live[0]).toMatchObject({ app: "Notes", title: "Ideas", image: expect.stringMatching(/^data:image\/jpeg;base64,/) }));
+    expect(ui.live[0]).not.toHaveProperty("point");
+    await mod.screenTool("app_click", { app: "Notes", x: 400, y: 150 });
+    await vi.waitFor(() => expect(ui.live.at(-1)).toMatchObject({ point: { x: 0.5, y: 0.25 } }), { timeout: 2000 });
+    // Show window brings forward only the window being shown, whatever the page might ask for.
+    await mod.showLiveApp();
+    expect(sent("show")).toEqual([expect.objectContaining({ pid: 601, window: 22 })]);
+    mod.stopAppControl();
+    expect(ui.live.at(-1)).toEqual({ ended: true });
+    await expect(mod.showLiveApp()).rejects.toThrow("Nothing is being shown");
+  });
+
+  it("opens only installed apps, in the background, and waits for the window; refused apps stay closed", async () => {
+    // Linux's installed apps: .desktop entries in XDG_DATA_DIRS; `gio launch` starts one (here it opens a window).
+    const share = mkdtempSync(path.join(dir, "share-"));
+    mkdirSync(path.join(share, "applications"));
+    const desktop = (id: string, body: string) => writeFileSync(path.join(share, "applications", `${id}.desktop`), `[Desktop Entry]\nType=Application\n${body}\n`);
+    desktop("org.gnome.gedit", "Name=Text Editor\nExec=gedit %U");
+    desktop("bitwarden", "Name=Bitwarden\nExec=/opt/Bitwarden/bitwarden");
+    desktop("org.gnome.Terminal", "Name=Terminal\nExec=gnome-terminal");
+    const bin = mkdtempSync(path.join(dir, "bin-"));
+    writeFileSync(
+      path.join(bin, "gio"),
+      `#!${process.execPath}
+const fs = require("fs");
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ op: "gio", args: process.argv.slice(2) }) + "\\n");
+const cfg = JSON.parse(fs.readFileSync(${JSON.stringify(config)}, "utf8"));
+cfg.windows.push({ pid: 701, name: "gedit", path: "/usr/bin/gedit", window: 70, title: "Untitled Document 1", x: 0, y: 0, width: 800, height: 600 });
+fs.writeFileSync(${JSON.stringify(config)}, JSON.stringify(cfg));
+`,
+    );
+    chmodSync(path.join(bin, "gio"), 0o755);
+    vi.stubEnv("XDG_DATA_DIRS", share);
+    vi.stubEnv("HOME", dir);
+    vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
+    Object.defineProperty(process, "platform", { value: "linux" });
+
+    const opened = await mod.screenTool("app_open", { app: "text editor" });
+    expect(opened.output).toContain('Text Editor is open in the background. Its windows, front to back: "Untitled Document 1"');
+    expect(sent("gio")).toEqual([{ op: "gio", args: ["launch", path.join(share, "applications", "org.gnome.gedit.desktop")] }]);
+    // Refused apps, programs that aren't installed apps, and NeuralGTR are never started.
+    for (const [app, why] of [
+      ["Bitwarden", "holds passwords"],
+      ["terminal", "use run_terminal"],
+      ["rm", 'No app called "rm" is installed'],
+    ])
+      await expect(mod.screenTool("app_open", { app }), app).rejects.toThrow(why);
+    expect(sent("gio")).toHaveLength(1);
+  });
+
+  it("says where background control can't run, and when the system won't share the window", async () => {
+    setup({ background: false, windows: [] });
+    await expect(mod.screenTool("app_list", {})).rejects.toThrow("Use the screen_* tools instead");
+    mod.stopAppControl();
+    setup({ windows: [win(notes, 21, "Shopping")] });
+    ui.shared = [];
+    await expect(mod.screenTool("app_screenshot", { app: "Notes" })).rejects.toThrow("minimized or on another desktop");
+    vi.stubEnv("WAYLAND_DISPLAY", "wayland-0");
+    Object.defineProperty(process, "platform", { value: "linux" });
+    expect(mod.screenStatus().background).toBe(false);
   });
 });

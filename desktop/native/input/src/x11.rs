@@ -1,20 +1,25 @@
 //! Linux on X11: XTest for input, the window manager's stacking list (_NET_CLIENT_LIST_STACKING) for which app is
 //! where, and _NET_ACTIVE_WINDOW for which app has the keyboard. Characters the keyboard map lacks are typed through a
 //! spare keycode that is mapped for the moment and put back, the way xdotool does it.
+//!
+//! Background control of one app (docs/product/desktop.md#background-app-control) sends the events to that window
+//! (XSendEvent, as `xdotool --window` does) instead of through XTest, so the pointer and the keyboard stay the user's.
+//! Some apps ignore events sent this way (they're marked as sent); the screen tools remain for those. Only characters
+//! on the keyboard map can be typed this way, since borrowing a keycode would change the user's own keyboard.
 
 use std::thread::sleep;
 use std::time::Duration;
 
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{
-    AtomEnum, BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT, ConnectionExt as _, KEY_PRESS_EVENT, KEY_RELEASE_EVENT, MOTION_NOTIFY_EVENT,
-    MapState, Window,
+    AtomEnum, BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT, ButtonPressEvent, ClientMessageEvent, ConnectionExt as _, EventMask,
+    KEY_PRESS_EVENT, KEY_RELEASE_EVENT, KeyButMask, KeyPressEvent, MOTION_NOTIFY_EVENT, MapState, Window,
 };
 use x11rb::protocol::xtest::ConnectionExt as _;
 use x11rb::rust_connection::RustConnection;
 
-use crate::keys::{Combo, Key, char_keysym, keysym, mod_keysym};
-use crate::{AppInfo, Backend, Button, Point};
+use crate::keys::{Combo, Key, Mod, char_keysym, keysym, mod_keysym};
+use crate::{AppInfo, Backend, Button, Point, WinInfo};
 
 const STEP: Duration = Duration::from_millis(12);
 
@@ -142,6 +147,115 @@ impl X11 {
             self.fake(KEY_RELEASE_EVENT, s, 0, 0)?;
         }
         Ok(())
+    }
+}
+
+/// The modifier state bits for a combination (Cmd is Ctrl here, as in the rest of screen control).
+pub fn mod_state(mods: &[Mod], shift: bool) -> u16 {
+    let mut s = if shift { 1 } else { 0 };
+    for m in mods {
+        s |= match m {
+            Mod::Shift => 1,
+            Mod::Cmd | Mod::Ctrl => 4,
+            Mod::Alt => 8,
+            Mod::Meta => 64,
+        };
+    }
+    s
+}
+
+impl X11 {
+    /// The window's place on the screen and its size, if it is mapped.
+    fn frame(&self, win: Window) -> Option<(i32, i32, u32, u32)> {
+        let attrs = self.conn.get_window_attributes(win).ok()?.reply().ok()?;
+        if attrs.map_state != MapState::VIEWABLE {
+            return None;
+        }
+        let g = self.conn.get_geometry(win).ok()?.reply().ok()?;
+        let t = self.conn.translate_coordinates(win, self.root, 0, 0).ok()?.reply().ok()?;
+        Some((t.dst_x.into(), t.dst_y.into(), g.width.into(), g.height.into()))
+    }
+
+    fn title(&self, win: Window) -> String {
+        let (Ok(name), Ok(utf8)) = (self.atom("_NET_WM_NAME"), self.atom("UTF8_STRING")) else {
+            return String::new();
+        };
+        self.conn
+            .get_property(false, win, name, utf8, 0, 256)
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .map(|r| String::from_utf8_lossy(&r.value).into_owned())
+            .unwrap_or_default()
+    }
+
+    /// The deepest child of the window under a screen point, and the point in it.
+    fn child_at(&self, top: Window, x: i16, y: i16) -> Result<(Window, i16, i16), String> {
+        let mut win = top;
+        loop {
+            let t = self
+                .conn
+                .translate_coordinates(self.root, win, x, y)
+                .map_err(err)?
+                .reply()
+                .map_err(err)?;
+            if t.child == 0 {
+                return Ok((win, t.dst_x, t.dst_y));
+            }
+            win = t.child;
+        }
+    }
+
+    fn send_button(&self, win: Window, press: bool, b: u8, at: (i16, i16, i16, i16)) -> Result<(), String> {
+        let e = ButtonPressEvent {
+            response_type: if press { BUTTON_PRESS_EVENT } else { BUTTON_RELEASE_EVENT },
+            detail: b,
+            sequence: 0,
+            time: x11rb::CURRENT_TIME,
+            root: self.root,
+            event: win,
+            child: 0,
+            root_x: at.0,
+            root_y: at.1,
+            event_x: at.2,
+            event_y: at.3,
+            state: KeyButMask::default(),
+            same_screen: true,
+        };
+        let mask = if press {
+            EventMask::BUTTON_PRESS
+        } else {
+            EventMask::BUTTON_RELEASE
+        };
+        self.conn.send_event(true, win, mask, e).map_err(err)?;
+        Ok(())
+    }
+
+    fn send_key(&self, win: Window, code: u8, state: u16) -> Result<(), String> {
+        for press in [true, false] {
+            let e = KeyPressEvent {
+                response_type: if press { KEY_PRESS_EVENT } else { KEY_RELEASE_EVENT },
+                detail: code,
+                sequence: 0,
+                time: x11rb::CURRENT_TIME,
+                root: self.root,
+                event: win,
+                child: 0,
+                root_x: 0,
+                root_y: 0,
+                event_x: 0,
+                event_y: 0,
+                state: KeyButMask::from(state),
+                same_screen: true,
+            };
+            let mask = if press { EventMask::KEY_PRESS } else { EventMask::KEY_RELEASE };
+            self.conn.send_event(true, win, mask, e).map_err(err)?;
+        }
+        Ok(())
+    }
+
+    /// Where a window's keys go: the toolkit routes them to its focused control from the top-level window.
+    fn key_target(&self, w: &WinInfo) -> Window {
+        w.app.window as Window
     }
 }
 
@@ -277,11 +391,113 @@ impl Backend for X11 {
         }
         self.sync()
     }
+
+    fn background(&self) -> bool {
+        true
+    }
+
+    fn windows(&mut self) -> Result<Vec<WinInfo>, String> {
+        let mut list = Vec::new();
+        // The stacking list is bottom to top; ours is front to back.
+        for win in self.windows_prop(self.root, "_NET_CLIENT_LIST_STACKING")?.into_iter().rev() {
+            let Some((x, y, width, height)) = self.frame(win) else { continue };
+            if width < 40 || height < 40 {
+                continue;
+            }
+            let Some(app) = self.app_of(win)? else { continue };
+            list.push(WinInfo {
+                app,
+                title: self.title(win),
+                x: x.into(),
+                y: y.into(),
+                width: width.into(),
+                height: height.into(),
+            });
+        }
+        Ok(list)
+    }
+
+    fn app_click(&mut self, w: &WinInfo, x: f64, y: f64, button: Button, count: u32) -> Result<String, String> {
+        let (rx, ry) = (x.round() as i16, y.round() as i16);
+        let (win, ex, ey) = self.child_at(w.app.window as Window, rx, ry)?;
+        let b = match button {
+            Button::Left => 1,
+            Button::Middle => 2,
+            Button::Right => 3,
+        };
+        for _ in 0..count {
+            self.send_button(win, true, b, (rx, ry, ex, ey))?;
+            self.send_button(win, false, b, (rx, ry, ex, ey))?;
+        }
+        self.sync()?;
+        Ok("clicked".into())
+    }
+
+    fn show(&mut self, w: &WinInfo) -> Result<(), String> {
+        // Ask the window manager to activate it (_NET_ACTIVE_WINDOW, source 2: a pager acting for the user).
+        let atom = self.atom("_NET_ACTIVE_WINDOW")?;
+        let e = ClientMessageEvent::new(32, w.app.window as Window, atom, [2, x11rb::CURRENT_TIME, 0, 0, 0]);
+        self.conn
+            .send_event(
+                false,
+                self.root,
+                EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
+                e,
+            )
+            .map_err(err)?;
+        self.sync()
+    }
+
+    fn app_scroll(&mut self, w: &WinInfo, x: f64, y: f64, dx: i32, dy: i32) -> Result<(), String> {
+        let (rx, ry) = (x.round() as i16, y.round() as i16);
+        let (win, ex, ey) = self.child_at(w.app.window as Window, rx, ry)?;
+        for (n, b) in [(dy, if dy > 0 { 5 } else { 4 }), (dx, if dx > 0 { 7 } else { 6 })] {
+            for _ in 0..n.unsigned_abs() {
+                self.send_button(win, true, b, (rx, ry, ex, ey))?;
+                self.send_button(win, false, b, (rx, ry, ex, ey))?;
+            }
+        }
+        self.sync()
+    }
+
+    fn app_key(&mut self, w: &WinInfo, combo: &Combo) -> Result<(), String> {
+        let map = self.mapping()?;
+        let (sym, shift) = keysym(combo.key);
+        let (code, level) = self.find(&map, sym).ok_or("That key isn't on this keyboard.")?;
+        self.send_key(self.key_target(w), code, mod_state(&combo.mods, shift || level))?;
+        self.sync()
+    }
+
+    fn app_type(&mut self, w: &WinInfo, text: &str) -> Result<(), String> {
+        let map = self.mapping()?;
+        let target = self.key_target(w);
+        // Look every character up first, so nothing is typed when one can't be.
+        let mut codes = Vec::new();
+        for c in text.chars() {
+            let sym = if c == '\n' { keysym(Key::Enter).0 } else { char_keysym(c) };
+            let (code, level) = self.find(&map, sym).ok_or_else(|| {
+                format!("\"{c}\" isn't on this keyboard, so it can't be typed in the background. Use screen_type for it.")
+            })?;
+            codes.push((code, if level { 1 } else { 0 }));
+        }
+        for (code, state) in codes {
+            self.send_key(target, code, state)?;
+        }
+        self.sync()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn modifier_state_bits() {
+        assert_eq!(mod_state(&[], false), 0);
+        assert_eq!(mod_state(&[], true), 1);
+        assert_eq!(mod_state(&[Mod::Cmd, Mod::Shift], false), 5);
+        assert_eq!(mod_state(&[Mod::Alt, Mod::Meta], false), 72);
+    }
 
     #[test]
     fn names_apps_by_class() {

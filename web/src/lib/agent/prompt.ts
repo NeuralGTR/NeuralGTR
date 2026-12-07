@@ -30,7 +30,7 @@ export interface PromptContext {
   instructions: string | null;
   /** Computer access on: the computer tools are offered too (docs/product/desktop.md#computer-access). */
   computer?: boolean;
-  /** Screen control on (docs/product/desktop.md#screen-control): the screen_* tools are offered too. */
+  /** Screen control on (docs/product/desktop.md#screen-control): the app_* and screen_* tools are offered too. */
   screen?: boolean;
   /** The user's own browser is paired through the extension: the user_browser_* tools are offered (docs/product/browser-extension.md). */
   userBrowser?: boolean;

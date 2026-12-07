@@ -2598,9 +2598,20 @@ chats and Code can take a screenshot and then click, type, scroll and press keys
 (X11, and Wayland through the system's portal). Nothing needs to be turned on first. **Settings → Tools → Screen
 control** turns it off or on again.
 
-The model gets five standard tools (`web/src/lib/desktop/screen.ts`), offered with the computer tools only while the app
-reports screen control on (`screen:status`: installed, and the user hasn't said no), so any model that calls tools can
-use them:
+It works two ways. [Background app control](#background-app-control) (the `app_*` tools) uses one named app's window
+while the user keeps working: the pointer, the keyboard and the app in front stay theirs. Whole-screen control (the
+`screen_*` tools, below) takes over the screen, for tasks that span apps or an app that ignores background input.
+
+**Every model works in the background unless it can't** (owner, 2026-12-07). The prompt (`SCREEN_PROMPT`) tells it to
+always use the `app_*` tools and to treat the whole screen as a last resort, never a shortcut: only for a step the
+`app_*` tools can't do (two apps at once, an app with no window in `app_list`, or an `app_*` call that failed or changed
+nothing), saying why first and going back as soon as it can. Each `screen_*` tool's description starts with the same
+rule, for models that read only the tool list, and every whole-screen picture's result reminds the model to switch
+back (where background control works), so it holds for models that skip the prompt too.
+
+The whole-screen tools are five standard ones (`web/src/lib/desktop/screen.ts`), offered with the computer tools only
+while the app reports screen control on (`screen:status`: installed, and the user hasn't said no), so any model that
+calls tools can use them:
 
 | Tool | What it does |
 | --- | --- |
@@ -2610,7 +2621,7 @@ use them:
 | `screen_type` | types up to 2,000 characters into the app that has the keyboard |
 | `screen_key` | a key or shortcut (`Enter`, `cmd+s`, `ctrl+shift+t`; `cmd` is Ctrl outside macOS) |
 
-Plan mode gets only `screen_screenshot`.
+Plan mode gets only the tools that look: `screen_screenshot`, `app_list` and `app_screenshot`.
 
 **Only a model that sees uses the screen.** Clicking at the right point needs the model to look at the screenshot
 itself, so the screen tools go only to a model that reads images (`vision` in the model list):
@@ -2688,6 +2699,81 @@ Builds signed with the Developer ID certificate ([builds](#builds)) keep them ac
 | Windows | `SendInput` (per-monitor DPI aware) | the window stack (`EnumWindows`, cloaked windows skipped), the foreground window |
 | Linux, X11 | XTest (a spare key for characters the keyboard map lacks) | the window manager's stacking list and active window (`_NET_WM_PID`) |
 | Linux, Wayland | the RemoteDesktop portal (pointer, scroll, keys by keysym) | not available: every action is asked about |
+
+#### Background app control
+
+The `app_*` tools work in one app the model names, in the background: nothing glows, the pointer doesn't move and the
+keyboard stays with the app the user is in. They are offered with the screen tools, to the same models, under the same
+first-use answer, refused apps and **Ask before using each app** (which asks **Let it use** the app **in the background?**
+before its first picture).
+
+| Tool | What it does |
+| --- | --- |
+| `app_list` | the apps with open windows, front to back, with their window titles and what each may be used for |
+| `app_open` | starts an installed app, or asks a running one with no window for one, without bringing it forward ([Opening an app](#opening-an-app)) |
+| `app_screenshot` | a picture of one app's window (its frontmost, or the one whose title is given), even when other windows cover it |
+| `app_click` | a click at a point in that app's latest picture |
+| `app_scroll` | scrolls the view under such a point |
+| `app_type` | types into the app's focused field (up to 2,000 characters; a newline is Enter) |
+| `app_key` | a key or shortcut in that app |
+
+The model names the app as `app_list` shows it (`findApp` in `desktop/src/code/screen-rules.ts`: the exact name or
+program first, then the only one that starts with or contains it). Points are kept as a place in the window, so a
+window that moved since its picture is still clicked in the right spot. The picture comes from the system's window
+capture (`desktopCapturer`), and `ngtr-input` lists the windows and sends the input, checking right before each action
+that the window is still there and still the approved app's. NeuralGTR's own windows are never listed or used. It ends
+by itself after 2 minutes without a call, forgetting the apps allowed; the chat's **Stop** ends the turn as usual.
+
+How each system delivers input to one window without the user's pointer and keyboard:
+
+| Platform | Click | Typing and keys |
+| --- | --- | --- |
+| macOS | the app's own Accessibility hit test: a button, checkbox, menu item or link under the point is pressed, a text field gets the cursor; anything else gets a click posted to the app's process for that window | the focused field's selected text is set (inserted at the cursor); fields that don't take it, and every key, get key events posted to the process |
+| Windows | mouse messages posted to the child control under the point | characters (`WM_CHAR`) and key messages posted to the control with the app's focus |
+| Linux, X11 | button events sent to the window under the point (`XSendEvent`) | key events sent to the window; only characters on the keyboard map |
+| Linux, Wayland | not available: Wayland doesn't say which window is which, so the tools answer that and the model uses the whole-screen tools | |
+
+Known limits, where the whole-screen tools remain: on macOS a posted click (not a press) can bring some apps forward,
+and some apps (games, some web views) ignore posted events; on Windows, apps that read the keyboard's state directly may
+not see a posted modifier (`ctrl+s`), and apps running as administrator refuse the messages; on X11 some apps ignore sent
+events (Firefox among them). A window that is minimized or on another desktop has no picture; the model is told to ask
+the user to bring it back.
+
+#### Opening an app
+
+When the app the user means isn't open, or has no window, the model starts it with `app_open` instead of a terminal
+command or script. It opens only apps the system lists as installed, never a program the model names, so it can't run
+commands:
+
+| Platform | Installed apps | How it starts one |
+| --- | --- | --- |
+| macOS | `.app` bundles in `/Applications`, `/Applications/Utilities`, `/System/Applications` (and its `Utilities`) and `~/Applications` | `open -g -a <bundle>`: started, or asked to reopen (most apps then make a window), without coming forward |
+| Windows | shortcuts in the Start menu (`%ProgramData%` and `%APPDATA%`), without uninstallers | the shortcut is opened; Windows may bring the app forward, since it has no way to start one behind the others |
+| Linux | `.desktop` entries in `XDG_DATA_DIRS`, Flatpak's and Snap's exports and `~/.local/share` (hidden ones skipped) | `gio launch <entry>` (on the computer itself from inside the Flatpak) |
+
+The name is matched exactly, by its start, or by the start of one of its words ("excel" is Microsoft Excel), never in
+the middle of a word, so a loose name can't start the wrong app (`findInstalled` in `desktop/src/code/screen-rules.ts`).
+Password managers, terminals, system settings and NeuralGTR itself are never opened, by the same lists screen control
+uses. With **Ask before using each app** on, it asks **Let it open** the app **and use it in the background?**, and that
+yes covers using it too. It then waits up to 10 seconds for the app's window (matched by its name or its program's,
+since a `.desktop` "Text Editor" runs as `gedit`) and answers with its windows, or that it has none yet.
+
+#### The live view
+
+While a reply uses an app in the background, the chat (and the Code session) shows that app's window live, under the
+reply that is running: the app's name and a red **Live** dot top left, **Show window** and a collapse button top right,
+and below them a picture of the window about every 0.7 seconds, with a pointer where the model last clicked or
+scrolled. It is the one tool display that shows open while it runs (owner, 2026-12-07; web/AGENTS.md#tool-calls-stay-quiet),
+since watching the model work is the point; the calls themselves stay one quiet line, and the view goes when the reply
+ends, 20 seconds after the model's last `app_*` call, or when background control stops.
+
+- The main process sends the pictures (`screen:live`, `watchLive` in `desktop/src/code/screen.ts`) only to NeuralGTR's
+  own windows, and only of the window the model is using; the page checks each one where it enters
+  (`parseLive` in `web/src/lib/desktop/live-view.ts`, a pure machine driven by `hooks/use-app-live.ts`).
+- **Show window** brings that window to the front for the user (`screen:show-app`, the helper's `show`). It acts only on
+  the window the view shows at that moment, never on one the page names, and the model has no tool for it: background
+  control never takes the screen on its own. If the app has closed or the system refuses, the card says so.
+- Pictures are kept nowhere: they go from the capture to the window and are dropped with the next one.
 
 #### Screen control on Linux
 

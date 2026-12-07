@@ -148,6 +148,18 @@ export const MonitorIcon = (p: IconProps) => (
     <path d="M8 20h8M12 16v4" />
   </Icon>
 );
+/** Two arrows pointing in: shrink a panel (the live view). */
+export const CollapseIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M14 10l6-6M14 10V5.5M14 10h4.5M10 14l-6 6M10 14v4.5M10 14H5.5" />
+  </Icon>
+);
+/** Two arrows pointing out: open a panel again. */
+export const ExpandIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M20 4l-6 6M20 4h-4.5M20 4v4.5M4 20l6-6M4 20h4.5M4 20v-4.5" />
+  </Icon>
+);
 
 export const MicIcon = (p: IconProps) => (
   <Icon {...p}>

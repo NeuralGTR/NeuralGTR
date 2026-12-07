@@ -21,7 +21,7 @@ import { isAppUrl } from "../policy.js";
 import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
 import { runExtraTool } from "./extras.js";
 import { SCREEN_TOOLS } from "./screen-rules.js";
-import { SCREEN_ACCESS, openScreenSettings, restartForScreenControl, screenPermissions, screenSettings, screenStatus, screenTool, setScreenSettings, stopScreenControl } from "./screen.js";
+import { SCREEN_ACCESS, openScreenSettings, restartForScreenControl, screenPermissions, screenSettings, screenStatus, screenTool, setScreenSettings, stopAppControl, showLiveApp, stopScreenControl } from "./screen.js";
 import { EXTRA_TOOLS, SCRATCH_DIR, ToolError, addFolders, approvalText, computerPolicy, canPreview, isInside, nextScratchName, projectFolderAllowed, remoteCallAllowed } from "./rules.js";
 import {
   commandBlock,
@@ -944,6 +944,11 @@ export function installCodeHost(): void {
     setTimeout(restartForScreenControl, 100);
     return true;
   });
+  // The live view's Show window (docs/product/desktop.md#the-live-view): only the window the view shows now.
+  handle("screen:show-app", async () => {
+    await showLiveApp();
+    return true;
+  });
 
   handle("code:abort", async (_e, a) => {
     running.get(String(a.callId))?.abort();
@@ -994,4 +999,5 @@ export function stopAllCommands(): void {
   closeConnections();
   stopLanguageServers();
   stopScreenControl();
+  stopAppControl();
 }

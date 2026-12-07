@@ -55,6 +55,7 @@ import { importSession, SessionFileError } from "@/lib/agent/session-export";
 import { errorSummary, readAttachments } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
 import type { HandoffStart } from "@/hooks/use-code-handoff";
+import { AppLiveView } from "@/components/chat/app-live-view";
 import { AttachmentChip } from "@/components/chat/attachment-chip";
 import { ContextMeter, type ContextInfo } from "@/components/chat/context-meter";
 import { agentReady, type Mode } from "@/lib/agent/tools";
@@ -1392,6 +1393,8 @@ function SessionView(props: {
                   </div>
                 ),
             )}
+            {/* The app the agent is using in the background, live while the turn runs (docs/product/desktop.md#the-live-view). */}
+            <AppLiveView active={!!props.running} />
             {props.running && !props.pendingTool && items.at(-1)?.kind !== "assistant" && <p className="animate-pulse text-sm text-muted">{tr("working")}</p>}
           </div>
         </div>

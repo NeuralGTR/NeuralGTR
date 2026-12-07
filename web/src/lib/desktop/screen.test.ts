@@ -6,9 +6,10 @@ import { chatToolSet, chatToolSpecs, chatToolsPrompt, describeToolCall, offeredT
 import { repairToolCall } from "@/lib/tools/repair";
 
 import { isComputerTool } from "./computer";
+import { SCREEN_PROMPT, SCREEN_TOOLS } from "./screen";
 
 const names = (tools: readonly unknown[]) => (tools as { function: { name: string } }[]).map((t) => t.function.name);
-const SCREEN = ["screen_screenshot", "screen_click", "screen_scroll", "screen_type", "screen_key"];
+const SCREEN = ["screen_screenshot", "screen_click", "screen_scroll", "screen_type", "screen_key", "app_list", "app_screenshot", "app_click", "app_scroll", "app_type", "app_key"];
 
 /** A fresh copy of the module, so its cached answer from the desktop app starts unknown. */
 async function screenModule() {
@@ -28,7 +29,7 @@ describe("screen control tools", () => {
     expect(names(toolsFor("ask", { computer: true, screen: true }))).toEqual(expect.arrayContaining(SCREEN));
     const plan = names(toolsFor("plan", { computer: true, screen: true }));
     expect(plan).toContain("screen_screenshot");
-    expect(plan.filter((n) => n.startsWith("screen_"))).toEqual(["screen_screenshot"]);
+    expect(plan.filter((n) => SCREEN.includes(n)).sort()).toEqual(["app_list", "app_screenshot", "screen_screenshot"]);
   });
 
   it("replace take_screenshot, so the model can't pick the screenshot that asks every time", () => {
@@ -45,12 +46,24 @@ describe("screen control tools", () => {
 
   it("leave every question to the desktop app's dialogs, in every mode", () => {
     for (const mode of ["ask", "auto-edit", "full-auto"] as const) expect(needsApproval("screen_click", { x: 1, y: 2 }, mode, { allowed: true })).toBe(false);
+    expect(needsApproval("app_type", { app: "Notes", text: "hi" }, "ask", { allowed: true })).toBe(false);
     expect(isComputerTool("screen_type")).toBe(true);
+    expect(isComputerTool("app_click")).toBe(true);
+  });
+
+  it("say in every whole-screen tool's own description that it is the last resort, so a model that skims the prompt still knows", () => {
+    for (const t of SCREEN_TOOLS) {
+      const d = t.function.description;
+      if (t.function.name.startsWith("screen_")) expect(d, t.function.name).toMatch(/^Last resort: takes over the user's whole screen/);
+      else expect(d, t.function.name).not.toContain("Last resort");
+    }
+    expect(SCREEN_PROMPT).toContain("last resort, never a shortcut");
   });
 
   it("tell the Code agent about the screen only when offered", () => {
     const base = { projectName: "p", root: "/r", platform: "darwin", sandbox: false, network: true, mode: "ask" as const, instructions: null, computer: true };
     expect(agentSystemPrompt({ ...base, screen: true })).toContain("screen_screenshot");
+    expect(agentSystemPrompt({ ...base, screen: true })).toContain("Always work in the background with the app_* tools");
     expect(agentSystemPrompt(base)).not.toContain("screen_screenshot");
   });
 

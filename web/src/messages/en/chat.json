@@ -662,5 +662,13 @@
     "call": "{kind, select, image {{running, select, true {Making a picture} other {Made a picture}}} other {{running, select, true {Making a video} other {Made a video}}}}",
     "serverAnswered": "The server answered {status}.",
     "callWith": "{kind, select, image {{running, select, true {Making a picture} other {Made a picture}}} other {{running, select, true {Making a video} other {Made a video}}}}: {prompt}"
+  },
+  "liveView": {
+    "live": "Live",
+    "alt": "{app}, live",
+    "showWindow": "Show window",
+    "collapse": "Hide the live view",
+    "expand": "Show the live view",
+    "showFailed": "Couldn't bring {app} forward."
   }
 }

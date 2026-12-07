@@ -55,7 +55,9 @@ skills, in chats and in Code) are steps and never flood the conversation.
 - **Failures stay folded.** A failed call marks its line (**Failed**, **· 1 failed** on the run) and the model
   reports what matters in its answer; the error text waits behind the click.
 - **Only a result that is the answer shows open**: a picture or video the model made, a visual answer, a
-  question for the user. A new tool's display follows these rules; don't give it a card of its own.
+  question for the user. A new tool's display follows these rules; don't give it a card of its own. The one
+  exception is the live view of background app control (owner, 2026-12-07; docs/product/desktop.md#the-live-view):
+  a picture of the app being used, open while the reply runs and gone when it ends.
 
 ## UI text lives in the catalogs
 

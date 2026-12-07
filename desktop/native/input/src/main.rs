@@ -8,6 +8,12 @@
 //! is posted: every click, scroll, key and typing names the process id the main process approved, and the helper
 //! looks again right before posting. If another app is there now, or the window is NeuralGTR's own (its approval
 //! dialogs), nothing is posted.
+//!
+//! It also controls one app in the background (docs/product/desktop.md#background-app-control): it lists the apps'
+//! windows, and clicks, scrolls, types and presses keys in one named window without moving the user's pointer or
+//! taking their keyboard (the Accessibility API and events posted to the process on macOS, window messages on Windows,
+//! events sent to the window on X11). Each of those names the window and its process, and the helper checks both
+//! again right before posting.
 
 mod keys;
 #[cfg(target_os = "macos")]
@@ -35,6 +41,28 @@ pub struct AppInfo {
     /// The window's id (CGWindowID, HWND, X11 window), 0 for "the focused app".
     pub window: u64,
 }
+
+/// An app's window, for background control: where it is (in the backend's own units, as `at` takes them) and its title.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct WinInfo {
+    #[serde(flatten)]
+    pub app: AppInfo,
+    pub title: String,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl WinInfo {
+    /// A point given as a fraction of the window → the same point on the screen.
+    pub fn point(&self, fx: f64, fy: f64) -> (f64, f64) {
+        (self.x + fx * self.width, self.y + fy * self.height)
+    }
+}
+
+/// Where background control isn't possible (Wayland).
+pub const NO_BACKGROUND: &str = "Background app control isn't available on this system. Use the screen tools instead.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -70,6 +98,34 @@ pub trait Backend {
     fn scroll(&mut self, p: Point, dx: i32, dy: i32) -> Result<(), String>;
     fn key(&mut self, combo: &keys::Combo) -> Result<(), String>;
     fn type_text(&mut self, text: &str) -> Result<(), String>;
+
+    // ── Background control of one app's window ──
+
+    /// Whether this backend can use an app's window without the pointer and the keyboard.
+    fn background(&self) -> bool {
+        false
+    }
+    /// The apps' normal windows on screen, front to back (also windows covered by others).
+    fn windows(&mut self) -> Result<Vec<WinInfo>, String> {
+        Err(NO_BACKGROUND.into())
+    }
+    /// A click at `(x, y)` on the screen, delivered to this window only. Returns how it was done, for the model.
+    fn app_click(&mut self, _w: &WinInfo, _x: f64, _y: f64, _button: Button, _count: u32) -> Result<String, String> {
+        Err(NO_BACKGROUND.into())
+    }
+    fn app_scroll(&mut self, _w: &WinInfo, _x: f64, _y: f64, _dx: i32, _dy: i32) -> Result<(), String> {
+        Err(NO_BACKGROUND.into())
+    }
+    fn app_key(&mut self, _w: &WinInfo, _combo: &keys::Combo) -> Result<(), String> {
+        Err(NO_BACKGROUND.into())
+    }
+    fn app_type(&mut self, _w: &WinInfo, _text: &str) -> Result<(), String> {
+        Err(NO_BACKGROUND.into())
+    }
+    /// Brings the window to the front: only when the user asks (the live view's Show window), never for the model.
+    fn show(&mut self, _w: &WinInfo) -> Result<(), String> {
+        Err(NO_BACKGROUND.into())
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -130,6 +186,56 @@ enum Request {
         text: String,
         pid: Option<u32>,
     },
+    Windows,
+    #[serde(rename = "app_click")]
+    AppClick {
+        #[serde(flatten)]
+        at: AppAt,
+        button: Button,
+        #[serde(default = "one")]
+        count: u32,
+    },
+    #[serde(rename = "app_scroll")]
+    AppScroll {
+        #[serde(flatten)]
+        at: AppAt,
+        #[serde(default)]
+        dx: i32,
+        #[serde(default)]
+        dy: i32,
+    },
+    #[serde(rename = "app_key")]
+    AppKey {
+        #[serde(flatten)]
+        to: AppWindow,
+        keys: String,
+    },
+    Show {
+        #[serde(flatten)]
+        to: AppWindow,
+    },
+    #[serde(rename = "app_type")]
+    AppType {
+        #[serde(flatten)]
+        to: AppWindow,
+        text: String,
+    },
+}
+
+/// The approved app's process and the window in it.
+#[derive(Debug, Clone, Copy, Deserialize)]
+struct AppWindow {
+    pid: u32,
+    window: u64,
+}
+
+/// A point in that window, as a fraction of it (the window may have moved since its screenshot).
+#[derive(Debug, Clone, Copy, Deserialize)]
+struct AppAt {
+    pid: u32,
+    window: u64,
+    fx: f64,
+    fy: f64,
 }
 
 fn one() -> u32 {
@@ -161,9 +267,43 @@ fn check(b: &mut dyn Backend, found: Option<AppInfo>, pid: Option<u32>, parent: 
     Ok(())
 }
 
+/// The window, as it is now, if it is still there and still the approved app's (and not NeuralGTR's own).
+fn window(b: &mut dyn Backend, to: AppWindow, parent: u32) -> Result<WinInfo, String> {
+    if to.pid == parent || to.pid == std::process::id() {
+        return Err("That's NeuralGTR's own window: it can't be clicked or typed into.".into());
+    }
+    let w = b
+        .windows()?
+        .into_iter()
+        .find(|w| w.app.window == to.window)
+        .ok_or("That window isn't there any more (closed or minimized). Take a new app_screenshot.")?;
+    if w.app.pid != to.pid {
+        return Err("That window belongs to another app now. Take a new app_screenshot.".into());
+    }
+    Ok(w)
+}
+
+fn window_at(b: &mut dyn Backend, at: AppAt, parent: u32) -> Result<(WinInfo, f64, f64), String> {
+    if !(0.0..1.0).contains(&at.fx) || !(0.0..1.0).contains(&at.fy) {
+        return Err("That point is outside the window.".into());
+    }
+    let w = window(
+        b,
+        AppWindow {
+            pid: at.pid,
+            window: at.window,
+        },
+        parent,
+    )?;
+    let (x, y) = w.point(at.fx, at.fy);
+    Ok((w, x, y))
+}
+
 fn handle(b: &mut dyn Backend, req: Request, parent: u32) -> Result<Value, String> {
     match req {
-        Request::Hello { prompt } => Ok(json!({ "backend": b.name(), "trusted": b.trusted(prompt), "identifies": b.identifies_apps() })),
+        Request::Hello { prompt } => Ok(
+            json!({ "backend": b.name(), "trusted": b.trusted(prompt), "identifies": b.identifies_apps(), "background": b.background() }),
+        ),
         Request::Record { prompt } => Ok(json!({ "allowed": b.may_record(prompt) })),
         Request::Start => b.start().map(|_| json!({})),
         Request::At { x, y, skip } => Ok(json!({ "app": b.at(x, y, &skip)? })),
@@ -198,6 +338,40 @@ fn handle(b: &mut dyn Backend, req: Request, parent: u32) -> Result<Value, Strin
             let found = if b.identifies_apps() { b.front()? } else { None };
             check(b, found, pid, parent)?;
             b.type_text(&text).map(|_| json!({}))
+        }
+        Request::Windows => {
+            let me = std::process::id();
+            let list: Vec<WinInfo> = b
+                .windows()?
+                .into_iter()
+                .filter(|w| w.app.pid != parent && w.app.pid != me)
+                .collect();
+            Ok(json!({ "windows": list }))
+        }
+        Request::AppClick { at, button, count } => {
+            if !(1..=3).contains(&count) {
+                return Err("count must be 1, 2 or 3.".into());
+            }
+            let (w, x, y) = window_at(b, at, parent)?;
+            b.app_click(&w, x, y, button, count).map(|how| json!({ "how": how }))
+        }
+        Request::AppScroll { at, dx, dy } => {
+            let (w, x, y) = window_at(b, at, parent)?;
+            b.app_scroll(&w, x, y, dx.clamp(-MAX_SCROLL, MAX_SCROLL), dy.clamp(-MAX_SCROLL, MAX_SCROLL))
+                .map(|_| json!({}))
+        }
+        Request::AppKey { to, keys } => {
+            let combo = keys::parse(&keys)?;
+            let w = window(b, to, parent)?;
+            b.app_key(&w, &combo).map(|_| json!({}))
+        }
+        Request::Show { to } => {
+            let w = window(b, to, parent)?;
+            b.show(&w).map(|_| json!({}))
+        }
+        Request::AppType { to, text } => {
+            let w = window(b, to, parent)?;
+            b.app_type(&w, &text).map(|_| json!({}))
         }
     }
 }
@@ -339,6 +513,128 @@ mod tests {
             self.posted.push(format!("type {text}"));
             Ok(())
         }
+        fn background(&self) -> bool {
+            !self.wayland
+        }
+        fn windows(&mut self) -> Result<Vec<WinInfo>, String> {
+            if self.wayland {
+                return Err(NO_BACKGROUND.into());
+            }
+            let win = |pid: u32, name: &str, window: u64, x: f64| WinInfo {
+                app: AppInfo {
+                    pid,
+                    name: name.into(),
+                    path: String::new(),
+                    window,
+                },
+                title: format!("{name} window"),
+                x,
+                y: 100.0,
+                width: 400.0,
+                height: 200.0,
+            };
+            Ok(vec![
+                win(1, "NeuralGTR", 6, 500.0),
+                win(10, "TextEdit", 5, 0.0),
+                win(11, "Notes", 7, 100.0),
+            ])
+        }
+        fn app_click(&mut self, w: &WinInfo, x: f64, y: f64, button: Button, count: u32) -> Result<String, String> {
+            self.posted.push(format!("app_click {} {x} {y} {button:?} {count}", w.app.window));
+            Ok("pressed".into())
+        }
+        fn app_scroll(&mut self, w: &WinInfo, x: f64, y: f64, dx: i32, dy: i32) -> Result<(), String> {
+            self.posted.push(format!("app_scroll {} {x} {y} {dx} {dy}", w.app.window));
+            Ok(())
+        }
+        fn app_key(&mut self, w: &WinInfo, combo: &keys::Combo) -> Result<(), String> {
+            self.posted.push(format!("app_key {} {combo:?}", w.app.window));
+            Ok(())
+        }
+        fn app_type(&mut self, w: &WinInfo, text: &str) -> Result<(), String> {
+            self.posted.push(format!("app_type {} {text}", w.app.window));
+            Ok(())
+        }
+        fn show(&mut self, w: &WinInfo) -> Result<(), String> {
+            self.posted.push(format!("show {}", w.app.window));
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn background_control_reaches_only_the_named_window() {
+        // (request, posted)
+        let cases: &[(&str, Option<&str>)] = &[
+            (
+                r#"{"op":"app_click","pid":10,"window":5,"fx":0.5,"fy":0.25,"button":"left"}"#,
+                Some("app_click 5 200 150 Left 1"),
+            ),
+            (
+                r#"{"op":"app_click","pid":11,"window":7,"fx":0,"fy":0,"button":"right","count":2}"#,
+                Some("app_click 7 100 100 Right 2"),
+            ),
+            // The window is another app's now.
+            (r#"{"op":"app_click","pid":11,"window":5,"fx":0.5,"fy":0.5,"button":"left"}"#, None),
+            // The window is gone.
+            (r#"{"op":"app_click","pid":10,"window":42,"fx":0.5,"fy":0.5,"button":"left"}"#, None),
+            // NeuralGTR's own window, even when named with its own pid.
+            (r#"{"op":"app_click","pid":1,"window":6,"fx":0.5,"fy":0.5,"button":"left"}"#, None),
+            // Outside the window.
+            (r#"{"op":"app_click","pid":10,"window":5,"fx":1,"fy":0.5,"button":"left"}"#, None),
+            (r#"{"op":"app_click","pid":10,"window":5,"fx":-0.1,"fy":0.5,"button":"left"}"#, None),
+            (
+                r#"{"op":"app_click","pid":10,"window":5,"fx":0.5,"fy":0.5,"button":"left","count":4}"#,
+                None,
+            ),
+            // No window named.
+            (r#"{"op":"app_click","pid":10,"fx":0.5,"fy":0.5,"button":"left"}"#, None),
+            (
+                r#"{"op":"app_scroll","pid":10,"window":5,"fx":0.5,"fy":0.5,"dy":999}"#,
+                Some("app_scroll 5 200 200 0 50"),
+            ),
+            (r#"{"op":"app_type","pid":10,"window":5,"text":"hi"}"#, Some("app_type 5 hi")),
+            (r#"{"op":"app_type","pid":1,"window":6,"text":"hi"}"#, None),
+            (
+                r#"{"op":"app_key","pid":11,"window":7,"keys":"cmd+s"}"#,
+                Some("app_key 7 Combo { mods: [Cmd], key: Char('s') }"),
+            ),
+            (r#"{"op":"app_key","pid":11,"window":7,"keys":"cmd+banana"}"#, None),
+            (r#"{"op":"app_key","pid":10,"window":7,"keys":"cmd+s"}"#, None),
+            (r#"{"op":"show","pid":11,"window":7}"#, Some("show 7")),
+            (r#"{"op":"show","pid":1,"window":6}"#, None),
+            (r#"{"op":"show","pid":10,"window":7}"#, None),
+        ];
+        for (line, posted) in cases {
+            let mut b = Fake::default();
+            let r = answer(&mut b, line, 1);
+            assert_eq!(r["ok"], json!(posted.is_some()), "{line}: {r}");
+            assert_eq!(b.posted.first().map(String::as_str), *posted, "{line}");
+            if posted.is_none() {
+                assert!(r["error"].as_str().is_some_and(|e| !e.is_empty()), "{line}");
+            }
+        }
+    }
+
+    #[test]
+    fn lists_windows_without_neuralgtrs_own() {
+        let mut b = Fake::default();
+        let r = answer(&mut b, r#"{"op":"windows"}"#, 1);
+        let names: Vec<&str> = r["windows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|w| w["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(names, ["TextEdit", "Notes"]);
+        assert_eq!(r["windows"][0]["window"], json!(5));
+        assert_eq!(r["windows"][0]["width"], json!(400.0));
+        // Wayland has no background control: it says so, and hello tells the main process not to offer it.
+        let mut b = Fake {
+            wayland: true,
+            ..Default::default()
+        };
+        assert_eq!(answer(&mut b, r#"{"op":"windows"}"#, 1)["ok"], json!(false));
+        assert_eq!(answer(&mut b, r#"{"op":"hello"}"#, 1)["background"], json!(false));
     }
 
     #[test]
@@ -421,7 +717,10 @@ mod tests {
         let r = answer(&mut b, r#"{"op":"at","x":10,"y":10,"skip":[99]}"#, 1);
         assert_eq!(r["app"]["name"], json!("TextEdit"));
         let r = answer(&mut b, r#"{"op":"hello"}"#, 1);
-        assert_eq!(r, json!({ "ok": true, "backend": "fake", "trusted": true, "identifies": true }));
+        assert_eq!(
+            r,
+            json!({ "ok": true, "backend": "fake", "trusted": true, "identifies": true, "background": true })
+        );
         // Where the system has no Screen Recording permission, recording is always allowed.
         let r = answer(&mut b, r#"{"op":"record","prompt":true}"#, 1);
         assert_eq!(r, json!({ "ok": true, "allowed": true }));

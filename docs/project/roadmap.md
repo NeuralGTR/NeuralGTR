@@ -497,7 +497,10 @@ and privacy policy first.
       read-only; standard tools for any model
 - [x] Screen control on by default (owner, 2026-11-30): `NEURALGTR_SCREEN_CONTROL` removed; the first use asks once in a
       native dialog and keeps the answer, a no turns it off until **Settings → Tools → Screen control** turns it on
-- [ ] Use screen control by hand on Windows and Linux (X11 and Wayland), not only in CI ([#47](https://github.com/NeuralGTR/NeuralGTR/issues/47))
+- [x] Background app control (2026-12-07; [desktop.md](../product/desktop.md#background-app-control)): the `app_*` tools use one
+      named app's window without the user's pointer or keyboard, on macOS, Windows and X11; the model prefers them to the
+      whole screen, starts an installed app with `app_open` instead of a command, and the chat shows the window live
+- [ ] Use screen control by hand on Windows and Linux (X11 and Wayland), background app control included, not only in CI ([#47](https://github.com/NeuralGTR/NeuralGTR/issues/47))
 - [ ] ~~GTR image rows for screen control~~ dropped (GTR archived, 2026-11-30): screenshots with the right point to click, once the SFT export carries
       images (text rows are in v9's mix, [model-versions.md](../models/model-versions.md#needed-changes))
 - [x] Several Code sessions on the same project at once, each shown with what it is doing (owner, 2026-11-25; [desktop.md](../product/desktop.md#several-sessions-and-worktrees))

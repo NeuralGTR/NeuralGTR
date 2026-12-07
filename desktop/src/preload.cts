@@ -83,6 +83,7 @@ const CALLS = new Set([
   "screen:settings",
   "screen:set-settings",
   "screen:restart",
+  "screen:show-app",
   "agent:command",
   "agent:snapshot",
   "agent:config",
@@ -111,7 +112,7 @@ const CALLS = new Set([
   "local-models:stop",
   "local-models:remove",
 ]);
-const EVENTS = new Set(["local-models:changed", "local-models:progress", "code:terminal", "code:browser-state", "agent:event", "agent:rules", "agent:reset", "phone:changed", "phone:paired", "account:changed", "mcp:form", "screen:setup"]);
+const EVENTS = new Set(["local-models:changed", "local-models:progress", "code:terminal", "code:browser-state", "agent:event", "agent:rules", "agent:reset", "phone:changed", "phone:paired", "account:changed", "mcp:form", "screen:setup", "screen:live"]);
 
 contextBridge.exposeInMainWorld(
   "neuralgtrDesktop",

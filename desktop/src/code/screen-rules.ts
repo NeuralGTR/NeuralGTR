@@ -6,7 +6,9 @@
 
 import { ToolError } from "./rules.js";
 
-export const SCREEN_TOOLS = new Set(["screen_screenshot", "screen_click", "screen_scroll", "screen_type", "screen_key"]);
+/** Background app control's tools: one named app, without the user's pointer or keyboard (docs/product/desktop.md#background-app-control). */
+export const APP_TOOLS = new Set(["app_list", "app_open", "app_screenshot", "app_click", "app_scroll", "app_type", "app_key"]);
+export const SCREEN_TOOLS = new Set(["screen_screenshot", "screen_click", "screen_scroll", "screen_type", "screen_key", ...APP_TOOLS]);
 
 /** Without a call for this long, screen control ends by itself (the glow goes, approvals are forgotten). */
 export const IDLE_MS = 2 * 60_000;
@@ -106,7 +108,7 @@ function names(app: Pick<ScreenApp, "name" | "path">): string[] {
     s
       .trim()
       .toLowerCase()
-      .replace(/\.(exe|app)$/, "")
+      .replace(/\.(exe|app|lnk|desktop)$/, "")
       // "1Password 7", "KeePass 2.57": the version isn't part of the name.
       .replace(/\s+v?\d+(\.\d+)*$/, "");
   const file = app.path.split(/[\\/]/).pop() ?? "";
@@ -218,6 +220,181 @@ export function parseScreenCall(name: string, a: Record<string, unknown>): Scree
   }
 }
 
+// ── Background app control ────────────────────────────────────────────────────────────────────────────────────────
+
+/** An app's window as `ngtr-input` lists it (front to back), in the helper's own units. */
+export interface AppWindow extends ScreenApp {
+  window: number;
+  title: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export type AppAction =
+  | { kind: "list" }
+  | { kind: "open"; app: string }
+  | { kind: "screenshot"; app: string; window: string | null }
+  | { kind: "click"; app: string; x: number; y: number; button: "left" | "right" | "middle"; count: 1 | 2 | 3 }
+  | { kind: "scroll"; app: string; x: number; y: number; dx: number; dy: number }
+  | { kind: "type"; app: string; text: string }
+  | { kind: "key"; app: string; keys: string };
+
+/** Checks an app tool's arguments as the model sent them; the point and key rules are the screen tools'. */
+export function parseAppCall(name: string, a: Record<string, unknown>): AppAction {
+  if (name === "app_list") return { kind: "list" };
+  const app = typeof a.app === "string" ? a.app.trim() : "";
+  if (!app || app.length > 100) throw new ToolError("app must be the app's name, as app_list shows it.");
+  switch (name) {
+    case "app_open":
+      return { kind: "open", app };
+    case "app_screenshot": {
+      const w = typeof a.window === "string" && a.window.trim() ? a.window.trim().slice(0, 200) : null;
+      return { kind: "screenshot", app, window: w };
+    }
+    case "app_click":
+    case "app_scroll":
+    case "app_type":
+    case "app_key": {
+      const s = parseScreenCall(name.replace("app_", "screen_"), a);
+      if (s.kind === "screenshot") throw new ToolError(`Unknown tool ${name}.`);
+      return { ...s, app };
+    }
+    default:
+      throw new ToolError(`Unknown tool ${name}.`);
+  }
+}
+
+const lower = (s: string) => s.trim().toLowerCase();
+
+/**
+ * The windows of the app the model named, front to back: its name or program as app_list shows it, exactly first,
+ * then the only app whose name starts with it or contains it. Throws with the open apps when none or several match.
+ */
+/**
+ * The apps (or windows) whose name or program is `name`: the exact ones first, else those whose name starts with it,
+ * else those with a word that starts with it, else (with `anywhere`) those that contain it. The model writes "notes",
+ * "textedit.app" or "Excel".
+ */
+function matchName<T extends Pick<ScreenApp, "name" | "path">>(items: readonly T[], name: string, anywhere = true): T[] {
+  const want = lower(name).replace(/\.(app|exe|lnk|desktop)$/, "");
+  const pick = (test: (n: string) => boolean) => items.filter((w) => names(w).some(test));
+  let found = pick((n) => n === want);
+  if (!found.length) found = pick((n) => n.startsWith(want));
+  if (!found.length) found = pick((n) => n.split(/[\s._-]+/).some((word) => word.startsWith(want)));
+  if (!found.length && anywhere) found = pick((n) => n.includes(want));
+  return found;
+}
+
+/**
+ * The windows of the app the model named, front to back: its name or program as app_list shows it, exactly first,
+ * then the only app whose name starts with it or contains it. Throws with the open apps when none or several match.
+ */
+export function findApp(windows: readonly AppWindow[], name: string): AppWindow[] {
+  const found = matchName([...new Map(windows.map((w) => [w.pid, w])).values()], name);
+  const distinct = [...new Set(found.map((w) => lower(w.name)))];
+  if (!found.length)
+    throw new ToolError(`No open window of "${name}". Open apps: ${openApps(windows)}. Use one of these names, or app_open to start "${name}".`);
+  if (distinct.length > 1) throw new ToolError(`"${name}" matches ${distinct.length} apps: ${found.map((w) => w.name).join(", ")}. Name one exactly.`);
+  // Several processes of one app (two copies): the frontmost one's windows.
+  return windows.filter((w) => w.pid === found[0].pid);
+}
+
+// ── Opening apps ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * An app installed on this computer, as app_open finds it. `path` is what the refused lists check (the .app bundle,
+ * the .desktop entry's program, the Start menu shortcut); `launch` is what starts it (the bundle, the .desktop file,
+ * the shortcut). Only these can be opened: never a program the model names, so app_open can't run commands.
+ */
+export interface InstalledApp {
+  name: string;
+  path: string;
+  launch: string;
+}
+
+/** A .desktop file's app (freedesktop Desktop Entry), or null for one that isn't a shown application. */
+export function parseDesktopEntry(text: string, file: string): InstalledApp | null {
+  const entry = /^\[Desktop Entry\]\s*$([\s\S]*?)(?=^\[|(?![\s\S]))/m.exec(text)?.[1] ?? "";
+  const field = (k: string) => new RegExp(`^${k}\\s*=\\s*(.*)$`, "m").exec(entry)?.[1].trim() ?? "";
+  if (field("Type") !== "Application" || /^true$/i.test(field("NoDisplay")) || /^true$/i.test(field("Hidden"))) return null;
+  const name = field("Name");
+  // The program: Exec's first word, past `env VAR=x` and quotes; the refused lists match its file name.
+  const words = field("Exec").match(/"[^"]*"|\S+/g) ?? [];
+  let i = 0;
+  if (words[i] === "env") for (i++; i < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i]); i++);
+  const program = (words[i] ?? "").replace(/^"|"$/g, "");
+  return name ? { name, path: program, launch: file } : null;
+}
+
+/**
+ * The installed app the model named, or why not: its exact name or program, else the only one whose name starts with
+ * it or has a word that does ("excel" is Microsoft Excel). Never a name found inside a word ("rm" isn't "Firmware"),
+ * since a wrong match would start the wrong app.
+ */
+export function findInstalled(apps: readonly InstalledApp[], name: string): InstalledApp {
+  const found = matchName(apps, name, false);
+  const distinct = [...new Map(found.map((a) => [lower(a.name), a])).values()];
+  if (!distinct.length) throw new ToolError(`No app called "${name}" is installed. Check the name with the user.`);
+  if (distinct.length > 1) {
+    const exact = distinct.filter((a) => lower(a.name) === lower(name));
+    if (exact.length === 1) return exact[0];
+    const some = distinct.slice(0, 8).map((a) => a.name);
+    throw new ToolError(`"${name}" matches ${distinct.length} apps: ${some.join(", ")}${distinct.length > 8 ? ", …" : ""}. Name one exactly.`);
+  }
+  return distinct[0];
+}
+
+/** Why app_open won't start this app, or null: refused and read-only apps, and NeuralGTR itself, stay closed. */
+export function openRefusal(app: Pick<ScreenApp, "name" | "path">, own: boolean): string | null {
+  if (own) return "That's NeuralGTR itself: it's already open.";
+  const c = classifyApp(app);
+  if (c.kind === "blocked") return `${app.name} holds passwords or approvals, so screen control won't open it. Ask the user to do this step.`;
+  if (c.kind === "read-only")
+    return `${app.name} is read-only for screen control, so it won't open it. ${c.terminal ? "For a command, use run_terminal (the user approves each one)." : "Ask the user to do this step."}`;
+  return null;
+}
+
+/** The window to use: the one whose title contains `title`, else the app's frontmost. */
+export function pickWindow(wins: readonly AppWindow[], title: string | null): AppWindow {
+  if (!title) return wins[0];
+  const w = wins.find((x) => lower(x.title).includes(lower(title)));
+  if (!w) throw new ToolError(`${wins[0].name} has no window titled "${title}". Its windows: ${wins.map((x) => `"${x.title || "untitled"}"`).join(", ")}.`);
+  return w;
+}
+
+/** The open apps by name, front to back, each once. */
+export const openApps = (windows: readonly AppWindow[]) => [...new Set(windows.map((w) => w.name))].join(", ") || "none";
+
+/** app_list's answer: each app with its windows, and what it may be used for. */
+export function describeApps(windows: readonly AppWindow[]): string {
+  if (!windows.length) return "No app windows are open (minimized windows and other desktops don't count).";
+  const byApp = new Map<number, AppWindow[]>();
+  for (const w of windows) byApp.set(w.pid, [...(byApp.get(w.pid) ?? []), w]);
+  const lines = [...byApp.values()].map((ws) => {
+    const c = classifyApp(ws[0]);
+    const note = c.kind === "blocked" ? " (off limits: holds passwords or approvals)" : c.kind === "read-only" ? " (read-only: screenshots only)" : "";
+    const titles = ws.map((w) => `"${w.title || "untitled"}"`).join(", ");
+    return `- ${ws[0].name}${note}: ${titles}`;
+  });
+  return `Open apps, front to back:\n${lines.join("\n")}\nUse app_screenshot with one of these names to see it.`;
+}
+
+/** The last picture of an app's window: x and y in app_click are its pixels. */
+export interface AppShot {
+  pid: number;
+  window: number;
+  width: number;
+  height: number;
+}
+
+/** A point in an app's last picture → the same point as a fraction of its window (where the window is now). */
+export function toWindow(shot: AppShot, x: number, y: number): { fx: number; fy: number } {
+  if (x >= shot.width || y >= shot.height) throw new ToolError(`(${x}, ${y}) is outside the last app_screenshot, which is ${shot.width}×${shot.height}.`);
+  return { fx: x / shot.width, fy: y / shot.height };
+}
+
 // ── Screenshots and points ────────────────────────────────────────────────────────────────────────────────────────
 
 export interface Rect {
@@ -258,8 +435,22 @@ export function toScreen(shot: Shot, x: number, y: number) {
 export const START_QUESTION = {
   message: "Let NeuralGTR see and use your screen?",
   detail:
-    "It takes screenshots and sends them to the model you chose, and clicks, types and scrolls in your apps when you ask it to. Terminals, system settings and password managers stay off limits. You can change your answer in Settings → Tools → Screen control.\n\nWhile it works, the edges of the screen glow. Press Esc or Stop to end it at any time.",
+    "It takes screenshots of your screen or of one app's window and sends them to the model you chose, and clicks, types and scrolls in your apps when you ask it to, in the background where it can. Terminals, system settings and password managers stay off limits. You can change your answer in Settings → Tools → Screen control.\n\nWhen it uses your whole screen, the edges glow; press Esc or Stop to end it. Working in one app in the background, it leaves your pointer and keyboard alone.",
 };
+
+export function openQuestion(app: Pick<ScreenApp, "name">): { message: string; detail: string } {
+  return {
+    message: `Let it open ${app.name} and use it in the background?`,
+    detail: `It starts ${app.name} without bringing it in front of what you're doing, then can see its windows and click, type, scroll and press keys in them until it hasn't used ${app.name} for ${IDLE_MS / 60_000} minutes. Only allow apps you'd let someone use for you.`,
+  };
+}
+
+export function backgroundQuestion(app: Pick<ScreenApp, "name">): { message: string; detail: string } {
+  return {
+    message: `Let it use ${app.name} in the background?`,
+    detail: `It can see ${app.name}'s windows and click, type, scroll and press keys in them while you keep using your computer, until it hasn't used ${app.name} for ${IDLE_MS / 60_000} minutes. Only allow apps you'd let someone use for you.`,
+  };
+}
 
 export function appQuestion(app: ScreenApp): { message: string; detail: string } {
   return {

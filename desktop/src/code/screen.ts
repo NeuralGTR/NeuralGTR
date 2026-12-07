@@ -13,10 +13,17 @@
  *
  * While it runs the screen's edges glow and NeuralGTR's cursor glides to each point (an overlay window that ignores
  * the mouse, like the browser extension's in a tab), and a bar offers Pause and Stop; Esc stops it too.
+ *
+ * Background app control (the app_* tools, docs/product/desktop.md#background-app-control) uses one named app's
+ * window instead: a picture of that window alone, and input the helper delivers to that window without the user's
+ * pointer or keyboard, so the user keeps working. It shares the first-use answer, the refused apps and "Ask before
+ * using each app" (asked per app, before its first picture), but has no glow, bar or Esc key: nothing on the screen
+ * moves. The chat's own Stop ends the turn; it ends by itself after IDLE_MS without a call.
  */
 
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 
@@ -24,10 +31,26 @@ import { BrowserWindow, app, desktopCapturer, dialog, globalShortcut, screen, se
 
 import { isAppUrl } from "../policy.js";
 
+import { hostPath, onHost } from "./host-command.js";
 import { ToolError } from "./rules.js";
 import {
+  APP_TOOLS,
   IDLE_MS,
+  SHOT_WIDTH,
   START_QUESTION,
+  backgroundQuestion,
+  describeApps,
+  findApp,
+  findInstalled,
+  openQuestion,
+  openRefusal,
+  parseDesktopEntry,
+  type InstalledApp,
+  parseAppCall,
+  pickWindow,
+  toWindow,
+  type AppShot,
+  type AppWindow,
   actionQuestion,
   appKey,
   appQuestion,
@@ -69,7 +92,10 @@ export function useScreenControl(file: string): void {
  * For the page: whether to offer the screen tools (`enabled`: installed, and the user hasn't said no) and whether this
  * copy has screen control at all (`installed`, so Settings can offer to turn it back on).
  */
-export const screenStatus = () => ({ enabled: binary !== null && screenSettings().access !== "denied", installed: binary !== null });
+export const screenStatus = () => ({ enabled: binary !== null && screenSettings().access !== "denied", installed: binary !== null, background: backgroundPossible() });
+
+/** Background app control needs a system that says which window is which: not Wayland (as `ngtr-input` decides). */
+const backgroundPossible = () => binary !== null && !(process.platform === "linux" && (process.env.XDG_SESSION_TYPE === "wayland" || !!process.env.WAYLAND_DISPLAY));
 
 // ── Setup and settings ────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -178,6 +204,7 @@ export function setScreenSettings(s: ScreenSettings): ScreenSettings {
   writeFileSync(settingsFile(), JSON.stringify(s));
   // Turning the questions on (or screen control off) applies now: apps allowed so far are asked about again.
   if ((s.ask || s.access === "denied") && isOn(phase)) stopScreenControl();
+  if (s.ask || s.access === "denied") stopAppControl();
   return s;
 }
 
@@ -361,6 +388,13 @@ function teardown(): void {
   for (const r of resumers.splice(0)) r.reject(new ToolError(STOPPED));
 }
 
+/**
+ * Added to every whole-screen picture where background control works: the prompt tells the model to use the screen
+ * only as a last resort, and this reminds every model, whether or not it followed the prompt (docs/product/desktop.md#screen-control).
+ */
+const WHOLE_SCREEN_NOTE =
+  "The whole-screen tools are taking over the user's screen, pointer and keyboard. For any step in a single app, use the app_* tools instead (app_screenshot, app_click, app_type, ...) so the user gets their computer back.";
+
 const STOPPED = "The user stopped screen control. Don't use the screen tools again unless they ask.";
 
 /** Ends screen control (the app is quitting, or the user's Stop). */
@@ -415,17 +449,22 @@ async function ask(q: { message: string; detail: string }, allow = "Allow"): Pro
   return r.response === 0;
 }
 
+/** The first use ever asks, and the answer is kept: a no turns the tools off until Settings turns them on again. */
+async function firstUse(): Promise<void> {
+  const s = screenSettings();
+  if (s.access !== "unset") return;
+  const yes = await ask(START_QUESTION);
+  setScreenSettings({ ...s, access: yes ? "allowed" : "denied" });
+  if (!yes) throw new ToolError(DENIED);
+}
+
 async function start(): Promise<void> {
   if (isOn(phase)) return;
   if (!binary) throw new ToolError("Screen control isn't installed in this copy of NeuralGTR.");
   needSetup();
-  const s = screenSettings();
-  if (s.access === "unset") {
-    // The first use ever: the answer is kept, so a no turns the tools off until Settings turns them on again.
-    const yes = await ask(START_QUESTION);
-    setScreenSettings({ ...s, access: yes ? "allowed" : "denied" });
-    if (!yes) throw new ToolError(DENIED);
-  } else if (s.ask && !(await ask(START_QUESTION, "Start"))) throw new ToolError("The user didn't allow screen control this time. Ask them what to do instead.");
+  const asked = screenSettings().access === "unset";
+  await firstUse();
+  if (!asked && screenSettings().ask && !(await ask(START_QUESTION, "Start"))) throw new ToolError("The user didn't allow screen control this time. Ask them what to do instead.");
   const h = new Helper(binary);
   try {
     // The setup asks for Accessibility in the window; the helper's own system prompt stays off.
@@ -501,7 +540,7 @@ async function screenshot(display: number | null): Promise<ToolResult> {
     const image = `data:image/jpeg;base64,${src.thumbnail.toJPEG(70).toString("base64")}`;
     const where = all.length > 1 ? ` (screen ${display ?? 0} of ${all.length})` : "";
     return {
-      output: `Took a screenshot${where}, ${width}×${height}; it's attached. screen_click and screen_scroll take x and y in this picture's pixels.${inFront ? ` In front: ${inFront.name}.` : ""}`,
+      output: `Took a screenshot${where}, ${width}×${height}; it's attached. screen_click and screen_scroll take x and y in this picture's pixels.${inFront ? ` In front: ${inFront.name}.` : ""}${backgroundPossible() ? ` ${WHOLE_SCREEN_NOTE}` : ""}`,
       image,
     };
   } finally {
@@ -581,11 +620,311 @@ async function act(a: Exclude<ScreenAction, { kind: "screenshot" }>): Promise<To
   return { output: `Pressed ${a.keys}${target ? ` in ${target.name}` : ""}.` };
 }
 
+// ── Background app control ────────────────────────────────────────────────────────────────────────────────────────
+
+/** Its own helper, started on the first app call and ended after IDLE_MS without one (with the approvals). */
+let bgHelper: Helper | null = null;
+let bgIdle: ReturnType<typeof setTimeout> | null = null;
+/** Apps allowed this time with "Ask before using each app" on (app keys). */
+const bgApproved = new Set<string>();
+/** Each app's last picture, by process id: app_click's x and y are its pixels. */
+const appShots = new Map<number, AppShot>();
+
+/** Ends background app control: the helper goes, and apps are asked about again next time. */
+export function stopAppControl(): void {
+  endLive();
+  bgHelper?.kill();
+  bgHelper = null;
+  if (bgIdle) clearTimeout(bgIdle);
+  bgIdle = null;
+  bgApproved.clear();
+  appShots.clear();
+}
+
+async function appHelper(): Promise<Helper> {
+  if (bgHelper) return bgHelper;
+  const h = new Helper(binary!);
+  try {
+    const hello = await h.call({ op: "hello", prompt: false });
+    if (!hello.trusted) needSetup(false);
+    if (hello.background !== true) throw new ToolError(NO_BACKGROUND);
+  } catch (e) {
+    h.kill();
+    throw e;
+  }
+  bgHelper = h;
+  return h;
+}
+
+const NO_BACKGROUND = "Background app control isn't available on this system (Wayland doesn't say which window is which). Use the screen_* tools instead.";
+
+/** The apps' windows, front to back; NeuralGTR's own are never among them (the helper leaves them out too). */
+async function appWindows(h: Helper): Promise<AppWindow[]> {
+  const list = ((await h.call({ op: "windows" })).windows as AppWindow[] | undefined) ?? [];
+  return list.filter((w) => w.pid !== process.pid);
+}
+
+/** May the model use this app? Refused apps throw; with "Ask before using each app" on, it is asked about once. */
+async function allowApp(w: AppWindow, action: "input" | "screenshot"): Promise<void> {
+  const why = refusal(w, action, w.pid === process.pid);
+  if (why) throw new ToolError(why);
+  const key = appKey(w);
+  if (!screenSettings().ask || bgApproved.has(key)) return;
+  if (!(await ask(backgroundQuestion(w)))) throw new ToolError(`The user didn't allow NeuralGTR to use ${w.name}. Ask them what to do instead.`);
+  bgApproved.add(key);
+}
+
+/** One window's picture at most `width` wide, as the system has it even when other windows cover it; null if not shared. */
+async function captureWindow(w: AppWindow, width: number): Promise<Electron.NativeImage | null> {
+  const size = shotSize({ x: 0, y: 0, width: w.width, height: w.height });
+  const scale = Math.min(1, width / size.width);
+  const thumbnailSize = { width: Math.round(size.width * scale), height: Math.round(size.height * scale) };
+  const sources = await desktopCapturer.getSources({ types: ["window"], thumbnailSize, fetchWindowIcons: false }).catch(() => []);
+  // Sources are "window:<id>:<n>"; on X11 the id can be the window manager's frame, so the title is the fallback.
+  const byId = sources.find((s) => s.id.split(":")[1] === String(w.window));
+  const byTitle = w.title ? sources.filter((s) => s.name === w.title) : [];
+  const src = byId ?? (byTitle.length === 1 ? byTitle[0] : undefined);
+  return src && !src.thumbnail.isEmpty() ? src.thumbnail : null;
+}
+
+/** The model's picture of one window: x and y in app_click are its pixels. */
+async function windowShot(w: AppWindow): Promise<ToolResult> {
+  const img = await captureWindow(w, SHOT_WIDTH);
+  if (!img) {
+    if (process.platform === "darwin" && screenPermissions().screenRecording !== "granted") needSetup();
+    throw new ToolError(`No picture of ${w.name}'s window: the system didn't share it (it may be minimized or on another desktop). Ask the user to bring it back, or use screen_screenshot.`);
+  }
+  const { width, height } = img.getSize();
+  appShots.set(w.pid, { pid: w.pid, window: w.window, width, height });
+  return {
+    output: `A picture of ${w.name}'s window "${w.title || "untitled"}", ${width}×${height}; it's attached. app_click and app_scroll take x and y in this picture's pixels. The user's own screen and pointer aren't touched.`,
+    image: `data:image/jpeg;base64,${img.toJPEG(70).toString("base64")}`,
+  };
+}
+
+// ── Opening apps ──────────────────────────────────────────────────────────────────────────────────────────────────
+// app_open (docs/product/desktop.md#opening-an-app): starts an installed app, or asks a running one for a window,
+// without bringing it in front of the user. Only apps the system lists as installed can be opened, never a program
+// the model names, so it can't run commands; refused and read-only apps stay closed.
+
+/** How long app_open waits for the app's first window. */
+const OPEN_WAIT_MS = 10_000;
+
+/** The apps installed here: .app bundles on macOS, Start menu shortcuts on Windows, .desktop entries on Linux. */
+function installedApps(): InstalledApp[] {
+  const list = (dir: string) => {
+    try {
+      return readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return [];
+    }
+  };
+  const home = os.homedir();
+  const apps: InstalledApp[] = [];
+  if (process.platform === "darwin") {
+    for (const dir of ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities", path.join(home, "Applications")])
+      for (const e of list(dir))
+        if (e.name.endsWith(".app")) {
+          const bundle = path.join(dir, e.name);
+          apps.push({ name: e.name.slice(0, -4), path: `${bundle}/`, launch: bundle });
+        }
+  } else if (process.platform === "win32") {
+    const walk = (dir: string, depth: number) => {
+      for (const e of list(dir)) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory() && depth < 3) walk(p, depth + 1);
+        else if (/\.lnk$/i.test(e.name) && !/uninstall/i.test(e.name)) apps.push({ name: e.name.slice(0, -4), path: p, launch: p });
+      }
+    };
+    for (const root of [process.env.ProgramData, process.env.APPDATA]) if (root) walk(path.join(root, "Microsoft", "Windows", "Start Menu", "Programs"), 0);
+  } else {
+    // Later folders win for the same id, as XDG_DATA_DIRS orders them: the user's own entries last.
+    const data = (process.env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":").filter(Boolean);
+    const dirs = [...data, "/var/lib/flatpak/exports/share", "/var/lib/snapd/desktop", path.join(home, ".local/share/flatpak/exports/share"), path.join(home, ".local/share")];
+    const byId = new Map<string, InstalledApp>();
+    for (const d of [...dirs].reverse()) {
+      const dir = path.join(d, "applications");
+      for (const e of list(hostPath(dir))) {
+        if (!e.name.endsWith(".desktop") || byId.has(e.name)) continue;
+        try {
+          const found = parseDesktopEntry(readFileSync(path.join(hostPath(dir), e.name), "utf8"), path.join(dir, e.name));
+          byId.set(e.name, found ?? { name: "", path: "", launch: "" });
+        } catch {
+          // An unreadable entry is skipped.
+        }
+      }
+    }
+    apps.push(...[...byId.values()].filter((a) => a.name));
+  }
+  return apps;
+}
+
+/** Starts the app without activating it (macOS `open -g`; Windows opens the shortcut; Linux `gio launch`). */
+async function launchApp(a: InstalledApp): Promise<void> {
+  if (process.platform === "win32") {
+    const err = await shell.openPath(a.launch);
+    if (err) throw new ToolError(`Couldn't open ${a.name}: ${err}`);
+    return;
+  }
+  const [cmd, args, env] =
+    process.platform === "darwin" ? ["/usr/bin/open", ["-g", "-a", a.launch], {}] : onHost("gio", ["launch", a.launch], os.homedir(), {});
+  const fail = await new Promise<string | null>((resolve) => {
+    const p = spawn(cmd, args, { env: { ...env, PATH: process.env.PATH ?? "/usr/bin:/bin" }, stdio: ["ignore", "ignore", "pipe"] });
+    let err = "";
+    p.stderr.on("data", (d: Buffer) => (err += d.toString()));
+    p.on("error", (e) => resolve(e.message));
+    p.on("exit", (code) => resolve(code === 0 ? null : err.trim() || `exit ${code}`));
+  });
+  if (fail) throw new ToolError(`Couldn't open ${a.name}: ${fail.slice(0, 300)}`);
+}
+
+async function openApp(h: Helper, name: string): Promise<ToolResult> {
+  const found = findInstalled(installedApps(), name);
+  const why = openRefusal(found, false);
+  if (why) throw new ToolError(why);
+  if (screenSettings().ask && !(await ask(openQuestion(found)))) throw new ToolError(`The user didn't allow NeuralGTR to open ${found.name}. Ask them what to do instead.`);
+  // Its windows: by the installed name, else by its program's name (a .desktop "Text Editor" runs as gedit).
+  const program = found.path.endsWith("/") ? "" : path.basename(found.path).replace(/\.(exe|lnk)$/i, "");
+  const windowsOf = (all: AppWindow[]) => {
+    for (const n of [found.name, program].filter(Boolean))
+      try {
+        return findApp(all, n);
+      } catch {
+        // Try the next name.
+      }
+    return [];
+  };
+  const had = windowsOf(await appWindows(h));
+  await launchApp(found);
+  // A running app is asked to reopen, which gives most apps a window: wait briefly for a new one, or for a starting
+  // app's first window.
+  const until = Date.now() + (had.length ? 2000 : OPEN_WAIT_MS);
+  let wins = had;
+  while (Date.now() < until) {
+    await wait(400);
+    wins = windowsOf(await appWindows(h));
+    if (wins.length > had.length) break;
+  }
+  if (!wins.length)
+    return { output: `Started ${found.name} in the background, but it has no window yet (it may still be starting, or be waiting in a dialog). Call app_list in a moment.` };
+  // Opening it was the user's yes for using it too.
+  if (screenSettings().ask) bgApproved.add(appKey(wins[0]));
+  const titles = wins.map((w) => `"${w.title || "untitled"}"`).join(", ");
+  return { output: `${found.name} is open in the background. Its windows, front to back: ${titles}. Take an app_screenshot of ${wins[0].name} to see it.` };
+}
+
+// ── The live view ─────────────────────────────────────────────────────────────────────────────────────────────────
+// While the model uses an app in the background, the chat (or Code session) that is replying shows that window live
+// (docs/product/desktop.md#the-live-view): a small picture of it sent to the app's windows (`screen:live`) every
+// LIVE_EVERY_MS, from the model's first call until LIVE_FOR_MS after its last one; `{ ended: true }` then closes it.
+// Only the window the model is using is pictured, and only into NeuralGTR's own windows.
+
+const LIVE_EVERY_MS = 700;
+/** The model thinks between calls; the view stays this long after the last one, and the next call extends it. */
+const LIVE_FOR_MS = 20_000;
+const LIVE_WIDTH = 720;
+
+/** The window being watched, until when, and where in it (fractions) the model last clicked or scrolled; null when closed. */
+let live: { window: AppWindow; until: number; point?: { x: number; y: number } } | null = null;
+/** The loop that sends frames, while one runs. */
+let liveLoop: Promise<void> | null = null;
+
+function sendLive(data: Record<string, unknown>): void {
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed() && isAppUrl(w.webContents.getURL())) w.webContents.send("screen:live", data);
+}
+
+function watchLive(w: AppWindow, point?: { x: number; y: number }): void {
+  // The pointer stays where it last acted while the model looks or types in the same window.
+  const keep = live?.window.window === w.window ? live.point : undefined;
+  live = { window: w, until: Date.now() + LIVE_FOR_MS, point: point ?? keep };
+  liveLoop ??= (async () => {
+    while (live && Date.now() < live.until) {
+      const watched: AppWindow = live.window;
+      const img = await captureWindow(watched, LIVE_WIDTH);
+      if (img && live?.window.window === watched.window)
+        sendLive({
+          app: watched.name,
+          title: watched.title,
+          image: `data:image/jpeg;base64,${img.toJPEG(60).toString("base64")}`,
+          ...img.getSize(),
+          ...(live.point && { point: live.point }),
+        });
+      await wait(LIVE_EVERY_MS);
+    }
+    endLive();
+  })().finally(() => {
+    liveLoop = null;
+  });
+}
+
+function endLive(): void {
+  if (!live) return;
+  live = null;
+  sendLive({ ended: true });
+}
+
+/**
+ * The live view's **Show window** (`screen:show-app`): brings the watched window to the front for the user. Only the
+ * window the view shows right now, never one the page names, so a page can't raise any app it likes.
+ */
+export async function showLiveApp(): Promise<void> {
+  if (!live) throw new Error("Nothing is being shown.");
+  const w = live.window;
+  await (await appHelper()).call({ op: "show", pid: w.pid, window: w.window });
+}
+
+async function appTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+  const a = parseAppCall(name, args);
+  needSetup();
+  await firstUse();
+  const h = await appHelper();
+  if (bgIdle) clearTimeout(bgIdle);
+  bgIdle = setTimeout(stopAppControl, IDLE_MS);
+  if (a.kind === "open") return openApp(h, a.app);
+  const all = await appWindows(h);
+  if (a.kind === "list") return { output: describeApps(all) };
+  const wins = findApp(all, a.app);
+  if (a.kind === "screenshot") {
+    const w = pickWindow(wins, a.window);
+    await allowApp(w, "screenshot");
+    const shot = await windowShot(w);
+    watchLive(w);
+    return shot;
+  }
+  await allowApp(wins[0], "input");
+  // Points need the app's last picture (its window, which may have moved since); keys and typing go to that window,
+  // or the app's frontmost one.
+  const shot = appShots.get(wins[0].pid);
+  const w = (shot && wins.find((x) => x.window === shot.window)) ?? wins[0];
+  const to = { pid: w.pid, window: w.window };
+  if (a.kind === "click" || a.kind === "scroll") {
+    if (!shot || shot.window !== w.window) throw new ToolError(`Take an app_screenshot of ${w.name} first: x and y are pixels in it.`);
+    const at = { ...to, ...toWindow(shot, a.x, a.y) };
+    watchLive(w, { x: at.fx, y: at.fy });
+    if (a.kind === "scroll") {
+      await h.call({ op: "app_scroll", ...at, dx: a.dx, dy: a.dy });
+      return { output: `Scrolled ${a.dy ? (a.dy > 0 ? "down" : "up") : a.dx > 0 ? "right" : "left"} at (${a.x}, ${a.y}) in ${w.name}, in the background.` };
+    }
+    const r = await h.call({ op: "app_click", ...at, button: a.button, count: a.count });
+    const what = a.count === 2 ? "Double-clicked" : a.count === 3 ? "Triple-clicked" : a.button === "right" ? "Right-clicked" : "Clicked";
+    const how = r.how === "pressed" ? " (pressed the control there)" : r.how === "focused" ? " (put the cursor in the field there)" : "";
+    return { output: `${what} at (${a.x}, ${a.y}) in ${w.name}${how}, in the background. Take an app_screenshot to see what changed.` };
+  }
+  watchLive(w);
+  if (a.kind === "type") {
+    await h.call({ op: "app_type", ...to, text: a.text }, CALL_MS + a.text.length * 20);
+    return { output: `Typed ${a.text.length} characters in ${w.name}, in the background.` };
+  }
+  await h.call({ op: "app_key", ...to, keys: a.keys });
+  return { output: `Pressed ${a.keys} in ${w.name}, in the background.` };
+}
+
 /** Runs one screen tool call (from `computer:tool`); refusals and errors come back as ToolErrors. */
 export function screenTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
   const run = async (): Promise<ToolResult> => {
     if (!binary) throw new ToolError("Screen control isn't installed in this copy of NeuralGTR.");
     if (screenSettings().access === "denied") throw new ToolError(DENIED);
+    if (APP_TOOLS.has(name)) return appTool(name, args);
     const a = parseScreenCall(name, args);
     await start();
     touch();

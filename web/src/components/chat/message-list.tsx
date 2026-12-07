@@ -9,6 +9,7 @@ import type { ChatMessage } from "@/types/chat";
 
 import { chatEntries, sameTurn, turnReplies } from "@/lib/chat/tool-runs";
 
+import { AppLiveView } from "./app-live-view";
 import { MessageBubble, ToolRuns } from "./message-bubble";
 
 /** Shared chats: who you are and what you may do (docs/product/sharing.md). */
@@ -151,6 +152,8 @@ export function MessageList({
               </div>
             );
           })}
+          {/* The app the model is using in the background, live while this reply runs (desktop app only). */}
+          <AppLiveView active={isStreaming} className="mt-3" />
         </div>
       </div>
       {!atBottom && (
