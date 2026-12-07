@@ -1420,7 +1420,6 @@ function SessionView(props: {
               e.preventDefault();
               void submit();
             }}
-            data-part="composer"
             className={`relative rounded-3xl border bg-background px-4 pt-3 pb-2 shadow-[var(--shadow-soft)] ${dragging ? "border-accent" : "border-border"}`}
           >
             <SlashMenu items={matches} active={Math.min(menuIndex, matches.length - 1)} onPick={pickCommand} onHover={setMenuIndex} />

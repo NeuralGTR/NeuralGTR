@@ -36,7 +36,6 @@ import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop/desktop-app";
 import { externalModelId } from "@/lib/models/providers";
 import { identityBlock } from "@/lib/models/identity";
 import { modelTitle } from "@/lib/models/model-strengths";
-import { isLocalLabel } from "@/lib/models/local-label";
 import { schedulesOffered } from "@/lib/schedules/schedules-machine";
 import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/chat/canvas";
 import { onChoice } from "@/lib/visuals/choices";
@@ -531,21 +530,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const messages = chat.active?.messages ?? [];
   const isEmpty = messages.length === 0;
   const currentModel = chat.models.find((m) => m.id === chat.settings.model);
-  // The experimental new look (docs/product/web.md#new-look): globals.css styles it from <html data-look>.
-  const calm = !!chat.settings.newLook;
-  useEffect(() => {
-    if (!calm) return;
-    document.documentElement.dataset.look = "calm";
-    return () => void delete document.documentElement.dataset.look;
-  }, [calm]);
-  // Where the chat goes, said under the message box in the new look.
-  const runsOn = !currentModel
-    ? ""
-    : !currentModel.provider
-      ? t("runsOn.hosted")
-      : isLocalLabel(currentModel.provider.label)
-        ? t("runsOn.local", { where: currentModel.provider.label })
-        : t("runsOn.key", { provider: currentModel.provider.label });
   const usage = contextUsage(messages, chat.active?.summary ? estimateTokens(chat.active.summary.text) : 0);
   const lastStats = messages.findLast((m) => m.role === "assistant" && m.stats)?.stats;
   // Ask about part of a reply, and side questions (docs/product/web.md#ask-about-part-of-a-reply).
@@ -616,7 +600,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
       queue={chat.queue}
       onSendNow={chat.sendNow}
       onUnqueue={chat.unqueue}
-      modelPicker={isPhone || calm ? undefined : picker("up")}
+      modelPicker={isPhone ? undefined : picker("up")}
       insert={insert}
     />
   );
@@ -624,7 +608,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   return (
     // `relative` makes this box clip absolutely placed pieces too (screen-reader text, popovers): without it they
     // escape `overflow-hidden`, sit where a long transcript would put them and make the whole window scroll.
-    <div data-part="shell" className="relative flex h-dvh overflow-hidden bg-background text-foreground">
+    <div className="relative flex h-dvh overflow-hidden bg-background text-foreground">
       {/* Sidebar: a light grey column with a hairline edge; the chat fills the rest. */}
       <div
         className={`fixed inset-y-0 left-0 z-40 w-[280px] transition-transform duration-200 md:static md:z-auto md:transition-[margin] ${
@@ -711,7 +695,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
             if (!isDesktop) setMobileOpen(false);
           }}
           codeSlot={codeHere ? setCodeSlot : undefined}
-          calm={calm}
           account={<AccountMenu info={account.info} error={account.error} onRetry={() => void account.refresh()} onSignOut={() => void chat.accountSync.syncNow().finally(account.signOut)} />}
         />
       </div>
@@ -742,7 +725,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
         )}
         <Activity mode={view === "chat" ? "visible" : "hidden"}>
           <main
-            data-part="main"
             className={`flex min-w-0 flex-1 flex-col overflow-hidden bg-background ${isPrivate ? "frame-private" : ""}`}
             inert={!isDesktop && mobileOpen}
           >
@@ -754,7 +736,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
               <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("openSidebar")} className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}>
                 <SidebarIcon />
               </button>
-              {(isPhone || calm) && <div className="flex min-w-0 flex-1 justify-center">{picker("down")}</div>}
+              {isPhone && <div className="flex min-w-0 flex-1 justify-center">{picker("down")}</div>}
               {!desktopOpen && (
                 <>
                   <button
@@ -944,7 +926,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 }
               />
             )}
-            <div data-part="dock" className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4 max-sm:order-2 max-sm:px-3 max-sm:pb-3 sm:px-6">
+            <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4 max-sm:order-2 max-sm:px-3 max-sm:pb-3 sm:px-6">
               {awaitingPlace && (
                 <LocationPrompt
                   message={awaitingPlace[0]}
@@ -961,18 +943,11 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 </p>
               )}
               {composer}
-              {calm && runsOn ? (
-                <p className="mt-2.5 text-center text-xs text-muted">
+              {!isEmpty && (
+                <p className="mt-2 text-center text-xs text-muted">
                   {isPrivate ? t("privateChatNotSaved2") : ""}
-                  {runsOn}
+                  {t("aiCanMakeMistakes")}
                 </p>
-              ) : (
-                !isEmpty && (
-                  <p className="mt-2 text-center text-xs text-muted">
-                    {isPrivate ? t("privateChatNotSaved2") : ""}
-                    {t("aiCanMakeMistakes")}
-                  </p>
-                )
               )}
             </div>
             {isEmpty && (

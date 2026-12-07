@@ -89,7 +89,6 @@ export function Inspector(props: {
   const tabs = remote ? TABS.filter((t) => t.id !== "terminal" && t.id !== "browser") : TABS;
   return (
     <aside
-      data-part="inspector"
       aria-label={tr("inspector")}
       className={`flex h-full w-full flex-col border-l border-border bg-background max-lg:shadow-[var(--shadow)] lg:shrink-0 ${props.tab === "browser" && !remote ? "lg:w-[min(760px,55vw)]" : "lg:w-[380px]"}`}
     >

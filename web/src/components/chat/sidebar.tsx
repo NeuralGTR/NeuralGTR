@@ -66,8 +66,6 @@ interface SidebarProps {
   onChats?: () => void;
   /** Receives the element Code renders its projects into while `view` is "code". */
   codeSlot?: (el: HTMLElement | null) => void;
-  /** The experimental new look (docs/product/web.md#new-look): search becomes a field-like row at the top. */
-  calm?: boolean;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -164,7 +162,7 @@ export function Sidebar(props: SidebarProps) {
     );
 
   return (
-    <aside data-part="sidebar" className="flex h-full w-full flex-col border-r border-border bg-sidebar">
+    <aside className="flex h-full w-full flex-col border-r border-border bg-sidebar">
       {/* The desktop app shows no logo: the top row holds the window's buttons and the sidebar button (globals.css). */}
       <div data-titlebar="sidebar" className="flex h-16 items-center justify-between pr-3 pl-5">
         <div data-logo="titlebar" className="flex items-center">
@@ -177,17 +175,6 @@ export function Sidebar(props: SidebarProps) {
 
       <div className="px-3 pb-2">
         {/* In Code these act on Code sessions: ⌘O starts one, ⌘K searches them (code-workspace.tsx). */}
-        {!inCode && props.calm && (
-          <button
-            type="button"
-            onClick={props.onSearch}
-            className="mb-3 flex h-10 w-full items-center gap-2.5 rounded-full border border-border/60 bg-foreground/[0.03] px-3.5 text-sm text-muted transition-colors hover:text-foreground"
-          >
-            <SearchIcon size={16} />
-            {t("searchChats")}
-            <kbd className="ml-auto hidden font-sans text-xs md:inline">{SEARCH_KEYS}</kbd>
-          </button>
-        )}
         {!inCode && (
           <>
             <button
@@ -200,13 +187,11 @@ export function Sidebar(props: SidebarProps) {
               {t("newChat")}
               <kbd className="ml-auto hidden font-sans text-xs font-normal text-muted md:inline">{NEW_CHAT_KEYS}</kbd>
             </button>
-            {!props.calm && (
-              <button type="button" onClick={props.onSearch} className={rowBtn}>
-                <SearchIcon size={17} />
-                {t("searchChats")}
-                <kbd className="ml-auto hidden font-sans text-xs text-muted md:inline">{SEARCH_KEYS}</kbd>
-              </button>
-            )}
+            <button type="button" onClick={props.onSearch} className={rowBtn}>
+              <SearchIcon size={17} />
+              {t("searchChats")}
+              <kbd className="ml-auto hidden font-sans text-xs text-muted md:inline">{SEARCH_KEYS}</kbd>
+            </button>
             {props.onSchedules && (
               <button type="button" onClick={props.onSchedules} className={rowBtn}>
                 <ClockIcon size={17} />

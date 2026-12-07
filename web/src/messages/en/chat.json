@@ -67,11 +67,6 @@
     "freeAndPrivateNo2": "Free and private. No account needed, and your history stays in this browser.",
     "replyingTo": "Replying to {typing}…",
     "aiCanMakeMistakes": "AI can make mistakes. Check important info.",
-    "runsOn": {
-      "hosted": "Runs on NeuralGTR's servers · chats are never used for training",
-      "local": "Runs on {where} · the model is on your computer",
-      "key": "Sent to {provider} with your key"
-    },
     "privateChatNotSaved2": "Private chat: not saved, no memory. ",
     "greeting": "{part, select, morning {Good morning} afternoon {Good afternoon} other {Good evening}}",
     "suggestions": {

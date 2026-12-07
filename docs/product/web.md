@@ -9,7 +9,7 @@ OpenAI-compatible APIs.
 - **Basics:** [Run it](#run-it) · [Addresses](#addresses) · [Website](#website) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
 - **Models:** [Model picker](#model-picker) · [Model identity](#model-identity) · [NeuralGTR products](#neuralgtr-products) · [Continue in Code](#continue-in-code) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost) · [Spending limits](#spending-limits)
 - **Replies:** [Visual answers](#visual-answers) · [Thinking in the reply](#thinking-in-the-reply) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode) · [Realtime voice](#realtime-voice)
-- **Interface:** [Design](#design) · [New look](#new-look) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Installing the web app](#installing-the-web-app) · [Updates](#updates) · [Loading speed](#loading-speed)
+- **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Installing the web app](#installing-the-web-app) · [Updates](#updates) · [Loading speed](#loading-speed)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
 
 ## Run it
@@ -1412,25 +1412,6 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   ⌘B toggle sidebar, ⌘/ shortcuts, Enter to send, Shift+Enter for a new line,
   Esc to stop a reply or close a dialog.
 - The view follows a streaming reply unless you scroll up; a button jumps back down.
-
-### New look
-
-An experimental calmer layout, off by default: **Settings → General → New look**. It changes only how the app is
-laid out, never what it does, so every feature is where it was. `newLook` in the chat settings (synced like the rest)
-makes `ChatApp` set `data-look="calm"` on `<html>`, and the styles under `:root[data-look="calm"]` at the end of
-`globals.css` do the rest, keyed on `data-part` markers (`shell`, `sidebar`, `main`, `dock`, `composer`,
-`inspector`):
-
-- the sidebar sits on the window's background, with search as a field-like row at the top;
-- the chat and Code are one rounded panel each (on wider screens), Code's inspector a translucent panel beside it;
-- the model picker moves to the middle of the header, and a line under the message box says where the chat runs
-  (NeuralGTR's servers, a model on this computer, or the provider your key goes to);
-- the message box floats as frosted glass over the end of the chat (your messages keep their bubble, so they read
-  as yours);
-- menus, pickers and popovers are frosted glass.
-
-Phones keep their own arrangement ([Phones](#phones)); only the message box and menus change
-there. Once it is the default, the switch and the old styles go.
 
 ### Phones
 

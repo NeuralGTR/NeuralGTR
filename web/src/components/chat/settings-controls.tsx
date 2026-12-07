@@ -35,7 +35,7 @@ export function Group({ title, hint, children, tone }: { title?: string; hint?: 
           {hint && <p className="mt-0.5 text-xs leading-4 text-muted">{hint}</p>}
         </div>
       )}
-      <div data-part="group" className={`rounded-2xl border bg-background px-4 sm:px-5 ${tone === "danger" ? "border-danger/30" : "border-border"}`}>{children}</div>
+      <div className={`rounded-2xl border bg-background px-4 sm:px-5 ${tone === "danger" ? "border-danger/30" : "border-border"}`}>{children}</div>
     </section>
   );
 }
