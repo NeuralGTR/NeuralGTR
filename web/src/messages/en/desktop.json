@@ -31,6 +31,7 @@
     "slow": "The model took too long to load.",
     "emptySearch": "Type what to search for.",
     "unknown": "Unknown model.",
+    "notAModel": "That file is a model's image add-on (mmproj) or imatrix file, not a model. Pick the model's own .gguf file.",
     "addTitle": "Add a GGUF model",
     "addButton": "Add",
     "addFilter": "GGUF models"

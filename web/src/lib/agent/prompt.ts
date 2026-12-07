@@ -17,6 +17,8 @@ import type { Mode } from "./tools";
 export interface PromptContext {
   /** Which model this is and where it runs (lib/models/identity.ts `identityBlock`). */
   identity?: string;
+  /** NeuralGTR's other products and which are connected (lib/models/products.ts `productsBlock`). */
+  products?: string;
   projectName: string;
   root: string;
   /** The project's other folders, by full path (docs/product/desktop.md#projects-with-several-folders). */
@@ -128,6 +130,7 @@ export function agentSystemPrompt(o: PromptContext): string {
     "- The user may send a message while you work; it arrives between your steps and is part of this task: take it into account right away.",
     "- A change happens only through a tool call: to fix something, call edit_file (or another file tool) and then run the check. Saying what you will do or did is not doing it.",
     "- When you finish, lead with the outcome (done, partly done, or blocked and why), then say in a few lines what you changed and how you checked it. Report only what your tool calls in this task did: never say you changed a file or ran a test unless a tool result shows it. Don't paste whole files back.",
+    ...(o.products ? ["", o.products] : []),
     "",
     `Today is ${now.toISOString().slice(0, 10)}.`,
   ];

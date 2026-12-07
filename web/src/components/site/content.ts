@@ -40,11 +40,13 @@ export const KEYS = [
 
 /**
  * The comparison (/compare). Only features each product has publicly, kept conservative: a cell that needs a
- * qualifier says it in words instead of a tick. Columns follow RIVALS (Ollama checked 2026-11-30 on ollama.com: the
- * app chats with files, web search is an API that needs an Ollama account, `ollama launch` starts other coding tools). Check every cell against the products' own pages when you change it,
- * and update COMPARED_AS_OF. Names and logos belong to their owners.
+ * qualifier says it in words instead of a tick. Columns follow RIVALS; every cell was checked 2026-12-07 on the
+ * products' own pages (chatgpt.com, claude.com and code.claude.com, opencode.ai, lmstudio.ai, ollama.com,
+ * openinterpreter.com and its GitHub). LM Studio's agent is Bionic, a separate app, so cells that only Bionic earns
+ * say so. Check every cell against the products' own pages when you change it, and update COMPARED_AS_OF. Names and
+ * logos belong to their owners.
  */
-export const COMPARED_AS_OF = "2026-11";
+export const COMPARED_AS_OF = "2026-12";
 export type Mark = boolean | string;
 export const RIVALS: { name: string; logo?: "openai"; app?: string }[] = [
   { name: "ChatGPT", logo: "openai" },
@@ -52,6 +54,7 @@ export const RIVALS: { name: string; logo?: "openai"; app?: string }[] = [
   { name: "opencode", app: "opencode" },
   { name: "LM Studio", app: "LM Studio" },
   { name: "Ollama", app: "Ollama" },
+  { name: "Open Interpreter" },
 ];
 
 /** The website's words in a locale (the `site` catalog's `content` messages), with the structure they hang on. */
@@ -239,21 +242,39 @@ export function siteContent(locale: Locale = DEFAULT_LOCALE) {
     [t("content.teams.sandboxedAgent.title"), t("content.teams.sandboxedAgent.body")],
   ];
 
-  const COMPARE: { feature: string; marks: [Mark, Mark, Mark, Mark, Mark, Mark] }[] = [
-    { feature: t("content.compare.runsModelsOn.feature"), marks: [true, false, false, t("content.compare.runsModelsOn.marks.throughALocal"), true, true] },
-    { feature: t("content.compare.modelsFromAny.feature"), marks: [true, false, false, true, false, false] },
-    { feature: t("content.compare.useItWithout.feature"), marks: [true, t("content.compare.useItWithout.marks.limited"), false, true, true, true] },
-    { feature: t("content.compare.chatWithYour.feature"), marks: [true, true, true, false, true, true] },
-    { feature: t("content.compare.webSearch.feature"), marks: [true, true, true, true, t("content.compare.webSearch.marks.withAPlugin"), t("content.compare.webSearch.marks.withAnAccount")] },
-    { feature: t("content.compare.voiceConversations.feature"), marks: [true, true, true, false, false, false] },
-    { feature: t("content.compare.codingAgentThat.feature"), marks: [true, t("content.compare.codingAgentThat.marks.separateApp"), t("content.compare.codingAgentThat.marks.separateApp"), true, false, t("content.compare.codingAgentThat.marks.launchesOtherTools")] },
-    // Computer use (checked 2026-11-30): ChatGPT's desktop app (Computer Use plugin, macOS and Windows) and Claude's
-    // (macOS and Windows) click and type in your apps; opencode controls only its desktop app's attached browser; LM
-    // Studio (incl. Bionic) and Ollama ship none. Ours is screen control in the desktop app (macOS, Windows, Linux).
-    { feature: t("content.compare.usesYourApps.feature"), marks: [true, true, true, t("content.compare.usesYourApps.marks.browserOnly"), false, false] },
-    { feature: t("content.compare.freeToUse.feature"), marks: [true, t("content.compare.freeToUse.marks.freeTier"), t("content.compare.freeToUse.marks.freeTier"), true, true, true] },
+  /** Columns: NeuralGTR, then RIVALS in order. */
+  type Marks = [Mark, Mark, Mark, Mark, Mark, Mark, Mark];
+  const COMPARE: { feature: string; marks: Marks }[] = [
+    // opencode and Open Interpreter reach local models through Ollama or LM Studio.
+    { feature: t("content.compare.runsModelsOn.feature"), marks: [true, false, false, t("content.compare.runsModelsOn.marks.throughALocal"), true, true, t("content.compare.runsModelsOn.marks.throughALocal")] },
+    // Ollama's OpenAI and Anthropic APIs point those SDKs at Ollama, not the other way round.
+    { feature: t("content.compare.modelsFromAny.feature"), marks: [true, false, false, true, false, false, true] },
+    { feature: t("content.compare.useItWithout.feature"), marks: [true, t("content.compare.useItWithout.marks.limited"), false, true, true, true, true] },
+    { feature: t("content.compare.chatWithYour.feature"), marks: [true, true, true, false, true, true, true] },
+    { feature: t("content.compare.webSearch.feature"), marks: [true, true, true, true, t("content.compare.webSearch.marks.inBionic"), t("content.compare.webSearch.marks.withAnAccount"), true] },
+    // opencode's voice is in its phone apps; Bionic and Open Interpreter take speech in but don't answer aloud.
+    { feature: t("content.compare.voiceConversations.feature"), marks: [true, true, true, t("content.compare.voiceConversations.marks.inItsPhoneApps"), t("content.compare.voiceConversations.marks.voiceInputOnly"), false, t("content.compare.voiceConversations.marks.voiceInputOnly")] },
+    // Claude's desktop app has Claude Code in its Code tab.
+    { feature: t("content.compare.codingAgentThat.feature"), marks: [true, t("content.compare.codingAgentThat.marks.separateApp"), true, true, t("content.compare.codingAgentThat.marks.inBionic"), t("content.compare.codingAgentThat.marks.launchesOtherTools"), true] },
+    // Computer use: ChatGPT's and Claude's desktop apps on macOS and Windows (Claude: "not yet available on Linux");
+    // opencode only the browser its desktop app attaches; Bionic's home page claims "computer control" without
+    // describing it; Ollama none; Interpreter Desktop clicks and types in apps. Ours: macOS, Windows and Linux.
+    { feature: t("content.compare.usesYourApps.feature"), marks: [true, t("content.compare.usesYourApps.marks.macosAndWindows"), t("content.compare.usesYourApps.marks.macosAndWindows"), t("content.compare.usesYourApps.marks.browserOnly"), t("content.compare.usesYourApps.marks.claimedForBionic"), false, true] },
+    // ChatGPT Remote, Claude Code Remote Control and opencode's phone apps; Bionic's Agent Remote Control is between
+    // computers (phones not named); Open Interpreter's remote is a terminal client.
+    { feature: t("content.compare.steerFromYourPhone.feature"), marks: [true, true, true, true, t("content.compare.steerFromYourPhone.marks.fromAnotherComputer"), false, false] },
+    // The link to a session on your computer: ours through a relay that can't read it (docs/product/phone.md); Claude
+    // Code Remote Control "through the Anthropic API over TLS", with the transcript on Anthropic's servers; Bionic
+    // "end-to-end encrypted over LM Link", between computers; ChatGPT Remote, opencode's pairing and Open
+    // Interpreter's remote client don't say; Ollama has no remote.
+    { feature: t("content.compare.endToEnd.feature"), marks: [true, t("content.compare.endToEnd.marks.notStated"), t("content.compare.endToEnd.marks.inTransitOnly"), t("content.compare.endToEnd.marks.notStated"), t("content.compare.endToEnd.marks.inBionic"), false, t("content.compare.endToEnd.marks.notStated")] },
+    // ChatGPT's desktop app is for macOS and Windows; Claude for Linux is in beta; Ollama's app is macOS and Windows,
+    // with the command line on Linux.
+    { feature: t("content.compare.desktopOnAll.feature"), marks: [true, false, t("content.compare.desktopOnAll.marks.linuxInBeta"), true, true, t("content.compare.desktopOnAll.marks.commandLineOnLinux"), true] },
+    // Open Interpreter is Apache-2.0, but its site names no price for the desktop app.
+    { feature: t("content.compare.freeToUse.feature"), marks: [true, t("content.compare.freeToUse.marks.freeTier"), t("content.compare.freeToUse.marks.freeTier"), true, true, true, t("content.compare.freeToUse.marks.appPriceNotStated")] },
     // Only once the repository is public (lib/site.ts).
-    ...(SOURCE_URL ? [{ feature: t("content.compare.openSourceCode.feature"), marks: [true, false, false, true, false, true] as [Mark, Mark, Mark, Mark, Mark, Mark] }] : []),
+    ...(SOURCE_URL ? [{ feature: t("content.compare.openSourceCode.feature"), marks: [true, false, false, true, false, true, true] as Marks }] : []),
   ];
 
   const SWITCHING = [

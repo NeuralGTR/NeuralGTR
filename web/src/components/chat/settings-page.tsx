@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeftIcon,
   BulbIcon,
+  CloseIcon,
   CanvasIcon,
   CodeIcon,
   DownloadIcon,
@@ -101,12 +102,6 @@ const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
   { id: "data", icon: <DownloadIcon size={17} /> },
 ];
 
-/** The side menu in three groups, the settings people change most first; the headings show on wide screens only. */
-const NAV_GROUPS: { id: "basics" | "chats" | "more"; sections: SectionId[] }[] = [
-  { id: "basics", sections: ["general", "models"] },
-  { id: "chats", sections: ["responses", "tools", "memory", "voice", "skills"] },
-  { id: "more", sections: ["code", "data"] },
-];
 
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
@@ -153,18 +148,44 @@ function PluginThemes({ current, onPick }: { current: CustomTheme | null; onPick
   );
 }
 
+/** The colours a theme preview is drawn in: a small window with a sidebar, a message and a reply. */
+const PREVIEW = {
+  light: { bg: "#ffffff", side: "#f4f4f4", line: "#dcdcdc", bubble: "#ececec" },
+  dark: { bg: "#212121", side: "#171717", line: "#3d3d3d", bubble: "#323232" },
+};
+
+function ThemePreview({ kind }: { kind: "light" | "dark" }) {
+  const c = PREVIEW[kind];
+  return (
+    <span className="flex h-full w-full" style={{ background: c.bg }}>
+      <span className="flex w-1/4 flex-col gap-1 p-1.5" style={{ background: c.side }}>
+        <span className="h-1 w-full rounded-full" style={{ background: c.line }} />
+        <span className="h-1 w-3/4 rounded-full" style={{ background: c.line }} />
+        <span className="h-1 w-4/5 rounded-full" style={{ background: c.line }} />
+      </span>
+      <span className="flex flex-1 flex-col gap-1.5 p-2">
+        <span className="h-2.5 w-2/5 self-end rounded-full" style={{ background: c.bubble }} />
+        <span className="h-1 w-4/5 rounded-full" style={{ background: c.line }} />
+        <span className="h-1 w-3/5 rounded-full" style={{ background: c.line }} />
+        <span className="mt-auto h-3 w-full rounded-md border" style={{ borderColor: c.line }} />
+      </span>
+    </span>
+  );
+}
+
 const THEMES: { value: Theme; icon: ReactNode }[] = [
-  { value: "system", icon: <MonitorIcon size={18} /> },
-  { value: "light", icon: <SunIcon size={18} /> },
-  { value: "dark", icon: <MoonIcon size={18} /> },
+  { value: "system", icon: <MonitorIcon size={14} /> },
+  { value: "light", icon: <SunIcon size={14} /> },
+  { value: "dark", icon: <MoonIcon size={14} /> },
 ];
 
 /**
- * Settings as a full-screen page over the app. A native <dialog> opened with showModal()
- * gives the focus trap and Esc for free; it is sized to fill the window.
+ * Settings as a large panel over the chat (full screen on phones). A native <dialog> opened with showModal() gives the
+ * focus trap and Esc for free; a click on the dimmed chat around it closes it, like the app's other dialogs.
  */
 export function SettingsPage(props: SettingsPageProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const pressedBackdrop = useRef(false);
   const { open } = props;
 
   useEffect(() => {
@@ -179,7 +200,12 @@ export function SettingsPage(props: SettingsPageProps) {
       ref={ref}
       onClose={props.onClose}
       aria-labelledby="settings-title"
-      className="m-0 h-dvh max-h-none w-screen max-w-none bg-background p-0 text-foreground"
+      onPointerDown={(e) => (pressedBackdrop.current = e.target === ref.current)}
+      onClick={(e) => {
+        if (pressedBackdrop.current && e.target === ref.current) props.onClose();
+        pressedBackdrop.current = false;
+      }}
+      className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-background p-0 text-foreground backdrop:bg-black/40 backdrop:backdrop-blur-[3px] md:m-auto md:h-[min(46rem,calc(100dvh-4rem))] md:w-[min(64rem,calc(100vw-4rem))] md:rounded-2xl md:border md:border-border md:shadow-pop"
     >
       {/* Mounted only while open, so its local state (section, confirmations, drafts) resets on close. */}
       {open && <SettingsBody {...props} />}
@@ -210,7 +236,6 @@ function SettingsBody(props: SettingsPageProps) {
   const saved = props.conversations.filter((c) => c.messages.length > 0);
   const current = SECTIONS.find((s) => s.id === section)!;
   const themeLabels: Record<Theme, string> = { system: tr("themes.system"), light: tr("themes.light"), dark: tr("themes.dark") };
-  const navLabels = { basics: tr("navGroups.basics"), chats: tr("navGroups.chats"), more: tr("navGroups.more") };
   const intros: Record<SectionId, string> = {
     general: tr("intros.general"),
     models: tr("intros.models"),
@@ -248,8 +273,9 @@ function SettingsBody(props: SettingsPageProps) {
   };
 
   return (
-    <div className="flex h-full flex-col">
-      <header data-titlebar="page" className="flex h-16 shrink-0 items-center gap-3 border-b border-border px-3 sm:px-5">
+    <div className="flex h-full flex-col md:flex-row">
+      {/* Phones: a top bar with the way back, then the sections as a scrolling row of tabs. */}
+      <header data-titlebar="page" className="flex h-14 shrink-0 items-center gap-2 px-3 md:hidden">
         <button
           type="button"
           onClick={onClose}
@@ -264,64 +290,86 @@ function SettingsBody(props: SettingsPageProps) {
         </h1>
       </header>
 
-      <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col md:flex-row">
-        {/* Sections: a side menu on desktop, a scrolling row of tabs on phones. */}
-        <nav
-          aria-label={tr("settingsSections")}
-          className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3 py-2 md:w-60 md:flex-col md:gap-5 md:overflow-y-auto md:border-b-0 md:px-4 md:py-6"
-        >
-          {NAV_GROUPS.map((g) => (
-            <div key={g.id} className="flex shrink-0 gap-1 md:flex-col">
-              <p className="px-3 pb-1 text-[11px] font-medium tracking-wide text-muted uppercase max-md:hidden">{navLabels[g.id]}</p>
-              {g.sections
-                .filter((id) => desktop || id !== "code")
-                .map((id) => SECTIONS.find((s) => s.id === id)!)
-                .map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setSection(s.id)}
-                    aria-current={section === s.id ? "page" : undefined}
-                    className={`flex min-h-9 shrink-0 items-center gap-3 rounded-full px-3.5 py-2 text-sm whitespace-nowrap transition-colors md:rounded-lg md:px-3 ${
-                      section === s.id ? "bg-hover font-medium text-foreground" : "text-foreground/80 hover:bg-hover hover:text-foreground"
-                    }`}
-                  >
-                    <span className={`max-md:hidden ${section === s.id ? "" : "text-muted"}`}>{s.icon}</span>
-                    {sectionLabels[s.id]}
-                  </button>
-                ))}
-            </div>
+      {/* Wider screens: the sections down the panel's left side. */}
+      <aside className="flex shrink-0 flex-col border-b border-border md:w-56 md:border-r md:border-b-0 md:bg-sidebar">
+        <p className="px-6 pt-6 pb-3 text-lg font-semibold tracking-tight max-md:hidden" aria-hidden>
+          {tr("settings")}
+        </p>
+        <nav aria-label={tr("settingsSections")} className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-1 md:flex-col md:gap-0.5 md:overflow-y-auto md:pb-4">
+          {/* One list, the settings people change most first (SECTIONS' order). */}
+          {SECTIONS.filter((s) => desktop || s.id !== "code").map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setSection(s.id)}
+              aria-current={section === s.id ? "page" : undefined}
+              className={`flex min-h-9 shrink-0 items-center gap-3 rounded-full px-3.5 py-2 text-sm whitespace-nowrap transition-colors md:rounded-lg md:px-3 ${
+                section === s.id ? "bg-hover font-medium text-foreground" : "text-foreground/80 hover:bg-hover hover:text-foreground"
+              }`}
+            >
+              <span className={`max-md:hidden ${section === s.id ? "" : "text-muted"}`}>{s.icon}</span>
+              {sectionLabels[s.id]}
+            </button>
           ))}
         </nav>
+      </aside>
 
-        <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-8 md:pt-6">
-          <div className="mx-auto flex max-w-3xl flex-col gap-8">
-            <div className="mt-6 md:mt-1">
-              <h2 className="text-2xl font-semibold tracking-tight">{sectionLabels[current.id]}</h2>
-              <p className="mt-1 text-sm leading-6 text-muted">{intros[current.id]}</p>
-            </div>
+      <main className="relative min-h-0 flex-1 overflow-y-auto">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={tr("backToChat")}
+          title={tr("backToChatEsc")}
+          className="sticky top-3 z-10 float-right mr-3 flex h-9 w-9 items-center justify-center rounded-full bg-background text-muted transition-colors hover:bg-hover hover:text-foreground max-md:hidden"
+        >
+          <CloseIcon size={18} />
+        </button>
+        <div className="mx-auto flex max-w-2xl flex-col gap-8 px-4 pb-12 sm:px-8">
+          <div className="mt-6 md:mt-7">
+            <h2 className="text-xl font-semibold tracking-tight">{sectionLabels[current.id]}</h2>
+            <p className="mt-1 text-sm leading-6 text-muted">{intros[current.id]}</p>
+          </div>
 
             {section === "general" && (
               <>
                 <ManagedPolicyRow />
                 <Group title={tr("groups.look")}>
                   <Row title={tr("appearance")} hint={tr("matchYourSystemOr")} stack>
-                    <div className="grid grid-cols-3 gap-3 sm:max-w-md" role="radiogroup" aria-label={tr("theme")}>
-                      {THEMES.map((t) => (
-                        <button
-                          key={t.value}
-                          type="button"
-                          role="radio"
-                          aria-checked={!props.customTheme && props.theme === t.value}
-                          onClick={() => props.onThemeChange(t.value)}
-                          className={`flex flex-col items-center gap-2 rounded-xl border px-3 py-4 text-sm transition-colors ${
-                            !props.customTheme && props.theme === t.value ? "border-foreground font-medium" : "border-border hover:bg-hover"
-                          }`}
-                        >
-                          {t.icon}
-                          {themeLabels[t.value]}
-                        </button>
-                      ))}
+                    <div className="grid grid-cols-3 gap-3 sm:max-w-lg" role="radiogroup" aria-label={tr("theme")}>
+                      {THEMES.map((t) => {
+                        const on = !props.customTheme && props.theme === t.value;
+                        return (
+                          <button
+                            key={t.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            onClick={() => props.onThemeChange(t.value)}
+                            className="group flex flex-col gap-2 text-left text-sm"
+                          >
+                            <span
+                              className={`relative block aspect-[16/10] overflow-hidden rounded-xl border transition-[border-color,box-shadow] ${
+                                on ? "border-foreground ring-2 ring-foreground/15" : "border-border group-hover:border-muted"
+                              }`}
+                            >
+                              {t.value === "system" ? (
+                                <>
+                                  <ThemePreview kind="light" />
+                                  <span className="absolute inset-0" style={{ clipPath: "polygon(55% 0, 100% 0, 100% 100%, 35% 100%)" }}>
+                                    <ThemePreview kind="dark" />
+                                  </span>
+                                </>
+                              ) : (
+                                <ThemePreview kind={t.value === "dark" ? "dark" : "light"} />
+                              )}
+                            </span>
+                            <span className={`flex items-center gap-1.5 px-0.5 ${on ? "font-medium" : "text-foreground/80"}`}>
+                              <span className="text-muted">{t.icon}</span>
+                              {themeLabels[t.value]}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                     <PluginThemes current={props.customTheme} onPick={props.onCustomTheme} />
                   </Row>
@@ -625,7 +673,6 @@ function SettingsBody(props: SettingsPageProps) {
             )}
           </div>
         </main>
-      </div>
     </div>
   );
 }

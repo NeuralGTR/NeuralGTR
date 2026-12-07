@@ -44,6 +44,16 @@ describe("normalizeConnection", () => {
     expect(c.baseUrl).toBe("http://localhost:11434/v1");
     expect(c.models).toEqual(["a", "b"]);
   });
+  it("offers Ollama as a local preset without a key", () => {
+    const c = normalizeConnection({ kind: "ollama" });
+    expect(c.label).toBe("Ollama");
+    expect(c.baseUrl).toBe(PROVIDERS.ollama.baseUrl);
+    expect(c.key).toBe("");
+    // A local server may run on another port or host, so the address stays editable.
+    const moved = normalizeConnection({ kind: "ollama", baseUrl: "http://192.168.1.20:11434/v1/" });
+    expect(moved.baseUrl).toBe("http://192.168.1.20:11434/v1");
+    expect(() => normalizeConnection({ kind: "ollama", baseUrl: "file:///tmp/x" })).toThrow(ConnectionError);
+  });
   it("offers LM Studio as a local preset without a key", () => {
     const c = normalizeConnection({ kind: "lmstudio" });
     expect(c.label).toBe("LM Studio");

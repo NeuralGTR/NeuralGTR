@@ -6,7 +6,9 @@ import type { RIVALS } from "./content";
 /**
  * Each product's tile in its own app icon's colours, taken from the icon on its own site (checked 2026-11-30):
  * ChatGPT black on white, Claude's orange mark, opencode white on near-black, LM Studio white on its purple
- * gradient, Ollama black on white. Marks from the same MIT icon set as the app's provider logos. Names and logos belong to their owners.
+ * gradient, Ollama black on white, Open Interpreter a light ring on near-black. Marks from the same MIT icon set as
+ * the app's provider logos; Open Interpreter's, which isn't in it, is its plain ring logo (`logo/dark.svg` in its
+ * repository), drawn here with a thicker line so it reads at this size. Names and logos belong to their owners.
  */
 const TILES: Record<string, { background: string; color: string }> = {
   ChatGPT: { background: "#ffffff", color: "#000000" },
@@ -14,6 +16,7 @@ const TILES: Record<string, { background: string; color: string }> = {
   opencode: { background: "#131010", color: "#ffffff" },
   "LM Studio": { background: "linear-gradient(135deg, #6b74ed, #5018c0)", color: "#ffffff" },
   Ollama: { background: "#ffffff", color: "#000000" },
+  "Open Interpreter": { background: "#171717", color: "#f5f5f5" },
 };
 
 export function RivalMark({ rival, size = 44 }: { rival: (typeof RIVALS)[number] | "neuralgtr"; size?: number }) {
@@ -32,7 +35,15 @@ export function RivalMark({ rival, size = 44 }: { rival: (typeof RIVALS)[number]
   const ring = tile.background === "#ffffff" ? "ring-1 ring-black/10" : "";
   return (
     <span className={`${box} ${ring}`} style={{ width: size, height: size, ...tile }}>
-      {rival.logo ? <ProviderLogo kind={rival.logo} size={Math.round(size * 0.55)} /> : rival.app && <AppLogo name={rival.app} size={Math.round(size * 0.55)} />}
+      {rival.logo ? (
+        <ProviderLogo kind={rival.logo} size={Math.round(size * 0.55)} />
+      ) : rival.app ? (
+        <AppLogo name={rival.app} size={Math.round(size * 0.55)} />
+      ) : (
+        <svg width={Math.round(size * 0.55)} height={Math.round(size * 0.55)} viewBox="0 0 24 24" aria-hidden>
+          <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="1.75" />
+        </svg>
+      )}
     </span>
   );
 }

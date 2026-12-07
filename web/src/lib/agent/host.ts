@@ -9,6 +9,7 @@ import { generateMedia, madeNote } from "@/lib/media/client";
 import { isMediaTool, mediaPath } from "@/lib/media/media";
 import type { CodeProject, ToolRunResult } from "@/lib/desktop/desktop-bridge";
 import { identityBlock } from "@/lib/models/identity";
+import { productsBlock } from "@/lib/models/products";
 import { parseExternalId } from "@/lib/models/providers";
 import { isUserBrowserTool } from "@/lib/browser/tools";
 import { isComputerTool } from "@/lib/desktop/computer";
@@ -114,6 +115,8 @@ export interface HostEnv {
    * (the desktop app's background process) has them; without it the automation commands fail.
    */
   automations?: { load: () => Promise<Automation[]>; save: (list: Automation[]) => Promise<void> };
+  /** Which app this host runs in, for what the model is told about it (lib/models/products.ts); the desktop app when unset. */
+  app?: "desktop" | "ngtr";
   /** The desktop app runs the agent's browser (`code:browser`); `ngtr` has none. */
   browser?: boolean;
   /** The desktop app keeps the projects' worktrees, so the agent gets its worktree tools (`code:agent-worktree-*`); `ngtr` doesn't. */
@@ -632,6 +635,7 @@ export function createHost(env: HostEnv): AgentHost {
         items,
         system: agentSystemPrompt({
           identity: identityBlock(sameModel ? (ctx.modelInfo ?? ctx.model) : picked.model, "code"),
+          products: productsBlock({ here: env.app === "ngtr" ? "ngtr" : "code", browser: userBrowserPaired(), computer: sessions.get(id)?.computer !== false, screen: seesScreen && sessions.get(id)?.computer !== false }),
           projectName: ctx.project.name,
           root: ctx.project.root,
           folders: ctx.project.folders,

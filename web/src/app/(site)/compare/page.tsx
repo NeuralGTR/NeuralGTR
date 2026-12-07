@@ -49,7 +49,7 @@ export default function ComparePage() {
                   <span className="text-sm font-normal text-[var(--site-muted)]">{t("asOf", { comparedAsOf: asOf })}</span>
                 </th>
                 {cols.map((c, i) => (
-                  <th key={c.name} scope="col" className={`px-3 pt-7 pb-5 text-center align-bottom ${i === 0 ? "rounded-t-2xl bg-[var(--tint-sky)]" : ""}`}>
+                  <th key={c.name} scope="col" className={`px-3 pt-7 pb-5 text-center align-top ${i === 0 ? "rounded-t-2xl bg-[var(--tint-sky)]" : ""}`}>
                     <span className="flex flex-col items-center gap-2.5">
                       {i === 0 ? <RivalMark rival="neuralgtr" size={40} /> : <RivalMark rival={RIVALS[i - 1]} size={40} />}
                       <span className="text-sm font-semibold">{c.name}</span>

@@ -87,18 +87,22 @@ describe("the browser round trip", () => {
 });
 
 describe("service addresses", () => {
+  // [typed, from a run from source, in the installed app]. The dev server is for runs from source only: they share the
+  // data folder with the installed app, whose saved sign-in to it would send every account request there.
   it.each([
-    ["https://neuralgtr.example/", "https://neuralgtr.example"],
-    ["https://neuralgtr.example/some/path", "https://neuralgtr.example"],
-    ["http://localhost:3000", "http://localhost:3000"],
-    ["http://127.0.0.1:3000", "http://127.0.0.1:3000"],
-    ["http://neuralgtr.example", null],
-    ["http://192.168.1.5:3000", null],
-    ["https://user:pw@neuralgtr.example", null],
-    ["file:///etc/passwd", null],
-    ["not a url", null],
-  ])("%s -> %s", (raw, want) => {
-    expect(accountOrigin(raw)).toBe(want);
+    ["https://neuralgtr.example/", "https://neuralgtr.example", "https://neuralgtr.example"],
+    ["https://neuralgtr.example/some/path", "https://neuralgtr.example", "https://neuralgtr.example"],
+    ["https://localhost:3000", "https://localhost:3000", "https://localhost:3000"],
+    ["http://localhost:3000", "http://localhost:3000", null],
+    ["http://127.0.0.1:3000", "http://127.0.0.1:3000", null],
+    ["http://neuralgtr.example", null, null],
+    ["http://192.168.1.5:3000", null, null],
+    ["https://user:pw@neuralgtr.example", null, null],
+    ["file:///etc/passwd", null, null],
+    ["not a url", null, null],
+  ])("%s -> %s from source, %s installed", (raw, fromSource, installed) => {
+    expect(accountOrigin(raw, { local: true })).toBe(fromSource);
+    expect(accountOrigin(raw, { local: false })).toBe(installed);
   });
 });
 

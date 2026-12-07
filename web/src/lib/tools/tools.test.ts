@@ -49,7 +49,7 @@ describe("memory tools", () => {
 describe("chat tool sets", () => {
   it("offers memory tools only where memory is used, and web tools only with search on", () => {
     const base = { computer: false, webSearch: false, autoSearch: true, research: false, memory: true, privateOrShared: false, seesScreen: false };
-    expect(chatToolSet(base)).toEqual({ computer: false, screen: false, browser: false, web: true, memory: true, skills: false, mcp: [], media: [] });
+    expect(chatToolSet(base)).toEqual({ computer: false, screen: false, browser: false, web: true, memory: true, skills: false, mcp: [], media: [], code: false });
     expect(chatToolSet({ ...base, privateOrShared: true }).memory).toBe(false);
     expect(chatToolSet({ ...base, autoSearch: false }).web).toBe(false);
     const set = chatToolSet(base);
@@ -57,7 +57,20 @@ describe("chat tool sets", () => {
     expect(offeredTool("remember", set)).toBe(true);
     expect(offeredTool("run_terminal", set)).toBe(false);
     expect(chatToolsPrompt(set)).toContain("web_search");
-    expect(chatToolsPrompt({ computer: false, screen: false, browser: false, web: false, memory: false, skills: false, mcp: [], media: [] })).toBe("");
+    expect(chatToolsPrompt({ computer: false, screen: false, browser: false, web: false, memory: false, skills: false, mcp: [], media: [], code: false })).toBe("");
+  });
+
+  it("offers continue_in_code where Code is on this computer, never in a private or shared chat", () => {
+    const base = { computer: false, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false, seesScreen: false };
+    const names = (s: ReturnType<typeof chatToolSet>) => (chatToolSpecs(s) as { function: { name: string } }[]).map((t) => t.function.name);
+    expect(names(chatToolSet(base))).toEqual([]);
+    const desktop = chatToolSet({ ...base, code: true });
+    expect(names(desktop)).toEqual(["continue_in_code"]);
+    expect(offeredTool("continue_in_code", desktop)).toBe(true);
+    expect(offeredTool("continue_in_code", chatToolSet(base))).toBe(false);
+    expect(chatToolSet({ ...base, code: true, privateOrShared: true }).code).toBe(false);
+    expect(chatToolsPrompt(desktop)).toContain("call continue_in_code");
+    expect(describeToolCall("continue_in_code", { task: "x", project: "site" }, true)).toBe("Moving the task to Code (site)");
   });
 
   it("offers picture and video generation only for the kinds the user's providers make, never in private or shared chats", () => {

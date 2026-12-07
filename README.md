@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img alt="A NeuralGTR chat with a bar chart and a table drawn in the reply" src="docs/images/app-chat-dark.png" width="100%">
+  <img alt="A lease attached to a NeuralGTR chat, asked whether it can be ended early, and the answer citing its clauses" src="docs/images/demo.gif" width="100%">
 </p>
 
 **NeuralGTR** is an AI workspace (chat, files, search, memory and a coding agent) that works with any model:
@@ -70,8 +70,9 @@ document search, voice): [Web app](docs/product/web.md).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Bug fixes and items still open on the [roadmap](docs/project/roadmap.md)
-are the most welcome; open an issue before other larger work. Contributors sign the [Contributor License Agreement](CLA.md) once,
+See [CONTRIBUTING.md](CONTRIBUTING.md). Bug fixes and issues labelled [`help wanted`](https://github.com/NeuralGTR/NeuralGTR/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)
+are the most welcome (start with [`good first issue`](https://github.com/NeuralGTR/NeuralGTR/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22));
+talk over other larger work first. Contributors sign the [Contributor License Agreement](CLA.md) once,
 on their first pull request. Report security problems privately: [SECURITY.md](SECURITY.md).
 
 ## License

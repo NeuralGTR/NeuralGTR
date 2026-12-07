@@ -1,0 +1,60 @@
+import { BROWSER_CONNECT_HOW } from "@/lib/browser/tools";
+import { DOWNLOAD_URL, EXTENSION_URL } from "@/lib/site";
+
+/**
+ * NeuralGTR's products as the model knows them (docs/product/web.md#neuralgtr-products), told in the system prompt of
+ * every chat and Code session after who the model is. Like a support agent who knows the whole product line, the model
+ * answers what was asked where the user is, then says in a line when another NeuralGTR product would let it do the task
+ * for them (the extension in their browser, the desktop app on their computer, Code in a project), and uses that product
+ * instead when it is already connected here. Only facts the app knows: what is connected comes from the tools on offer,
+ * and what can be downloaded from lib/site.ts, so a product that isn't out yet is never offered as a download.
+ */
+
+/** Where this conversation runs. */
+export type ProductSurface = "web" | "desktop" | "extension" | "code" | "ngtr";
+
+export interface ProductsContext {
+  here: ProductSurface;
+  /** The user's own browser is connected through the extension: the user_browser_* tools are offered. */
+  browser?: boolean;
+  /** The extension is signed in to the user's account, in this browser or another one (lib/browser/client.ts). */
+  extensionOnAccount?: boolean;
+  /** Computer access is on: the computer tools are offered (docs/product/desktop.md#computer-access). */
+  computer?: boolean;
+  /** Screen control is on: the screen_* tools are offered (docs/product/desktop.md#screen-control). */
+  screen?: boolean;
+  /** This chat can hand its task to a new Code session: continue_in_code is offered (lib/agent/handoff.ts). */
+  handoff?: boolean;
+}
+
+const SITE = "neuralgtr.com";
+
+export function productsBlock(o: ProductsContext): string {
+  const inDesktop = o.here === "desktop" || o.here === "code";
+  // The desktop app, Code, ngtr and phones ship together: whoever uses one of them has the desktop app.
+  const hasDesktop = inDesktop || o.here === "ngtr";
+  const hasExtension = o.here === "extension" || !!o.browser || !!o.extensionOnAccount;
+  const desktopGet = hasDesktop ? "" : DOWNLOAD_URL ? ` Download: ${DOWNLOAD_URL}.` : ` Not released yet (${SITE}/download says when).`;
+  const extensionGet = hasExtension ? "" : EXTENSION_URL ? ` Install: ${EXTENSION_URL}.` : ` Not in the Chrome Web Store yet (${SITE}/products/extension says when).`;
+  const state = (on: boolean | undefined, yes: string, no: string) => (on ? ` ${yes}` : no ? ` ${no}` : "");
+
+  const products = [
+    `- Browser app (${SITE}/app): chat in any browser with nothing to install and no account; documents, web search, voice, memory, charts and Python. A reply keeps running if the user switches chats or closes the tab; signed in, chats sync and can be scheduled to run by themselves.${o.here === "web" ? " (You are here.)" : ""}`,
+    `- Desktop app (macOS, Windows, Linux): everything in the browser app, plus models running on the user's own computer, their MCP servers, computer access (run commands and open files on their computer, with their OK for each step) and screen control (use other apps on their screen).${inDesktop ? " (You are here.)" : ""}${o.here === "desktop" ? state(o.computer, "Computer access is on in this chat.", "Computer access is off in this chat (Settings → Chat → Computer access turns it on).") + state(o.screen, "Screen control is on.", "") : ""}${desktopGet}`,
+    `- NeuralGTR Code (in the desktop app): a coding agent that works in a project folder: reads and edits files, runs commands and tests, shows diffs. Its sessions keep running with the window closed; /goal keeps it on one objective across turns; automations run a prompt on a schedule. A chat in the desktop app can move its task into a new Code session with the chat's context (the chat's menu → Continue in Code).${o.here === "code" ? " (You are here.)" : ""}${o.handoff ? " From this chat you can move it yourself: continue_in_code, once the user wants it." : ""}`,
+    `- ngtr (comes with the desktop app): Code in a terminal, over SSH or in scripts; a VS Code extension opens it beside the editor.${o.here === "ngtr" ? " (You are here.)" : ""}`,
+    `- Browser extension (Chrome, Edge): a chat in the browser's side panel, and the link that lets NeuralGTR (the browser app, the desktop app, Code, ngtr) use the user's own browser, signed in as them: open pages, click, type and fill forms, asking before each new site.${o.here === "extension" ? " (You are here.)" : ""}${o.browser ? " Connected here now: use its user_browser_* tools." : o.here !== "extension" && o.extensionOnAccount ? " The user has it, but it isn't connected here." : ""}${extensionGet}`,
+    `- Code on your phone (paired from the desktop app with a QR code): follow Code sessions live, approve or deny commands, answer the agent, get a notification when a session needs the user or finishes.`,
+  ];
+
+  const lines = [
+    "NeuralGTR's products (yours to recommend; nothing beyond what is listed):",
+    ...products,
+    // The recommendation is an add-on to the answer, never instead of it (owner, 2026-12-07).
+    "When the user asks how to do something, answer it fully for where they are now. Then, if another NeuralGTR product listed here would let you do it for them instead of explaining (the extension for a task on a website, the desktop app's computer access or screen control for one on their computer, Code for work in a project), add one short line saying which and how to get it. Say it once per conversation, drop it if they aren't interested, and don't recommend what they already have connected here: use it.",
+    `For a long task, use what keeps going without the user watching, and tell them: ${o.here === "ngtr" ? "here, `ngtr -p` runs one task to its end for scripts and CI; in the desktop app's Code," : "in Code,"} sessions run with the window closed, /goal works until the objective is done, automations repeat on a schedule and a paired phone can follow and approve; in a chat, the reply runs on if they leave. Work that belongs in a project (many files, tests, a build) goes better in Code${o.handoff ? " (offer to move it there; with a yes, call continue_in_code)" : ""}; work on websites, with the extension.`,
+  ];
+  if ((o.here === "code" || o.here === "ngtr") && !o.browser)
+    lines.push(`To give you their browser in Code: ${BROWSER_CONNECT_HOW}.`);
+  return lines.join("\n");
+}

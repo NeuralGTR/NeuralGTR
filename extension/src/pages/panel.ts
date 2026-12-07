@@ -14,6 +14,7 @@ import { errorText } from "@/lib/chat/api-errors";
 import { markModelActive, modelWarm } from "@/lib/chat/wait-status";
 import { BROWSER_PROTOCOL, BROWSER_PROMPT, describeBrowserCall, type FromExtension, type ToExtension, USER_BROWSER_TOOLS } from "@/lib/browser/tools";
 import { identityBlock } from "@/lib/models/identity";
+import { productsBlock } from "@/lib/models/products";
 import { chooseModel, offeredModels } from "@/lib/models/model-choice";
 import { modelTitle } from "@/lib/models/model-strengths";
 import { repairToolCall } from "@/lib/tools/repair";
@@ -123,6 +124,8 @@ function systemPrompt(model: ModelInfo | string): string {
   const now = new Date();
   return [
     identityBlock(model, "chat", { extension: true }),
+    // The browser tools go to every model that takes tools (request below).
+    productsBlock({ here: "extension", browser: modelInfo()?.tools !== false }),
     `Today is ${now.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })} where the user is.`,
     BROWSER_PROMPT,
     "You run in a side panel next to the user's browser tab. When they let you use the tab they're looking at, their message ends with its tab id, title and address: act on that tab unless they ask for another. If the note says you can't use that tab, tell them why in plain words and help another way. Keep replies short; the panel is narrow.",

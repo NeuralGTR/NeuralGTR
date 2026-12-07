@@ -124,6 +124,8 @@ describe("quantizations", () => {
     { path: "M-Q8_0.gguf", size: 3.5 * GB },
     { path: "M-BF16.gguf", size: 7 * GB },
     { path: "mmproj-M-F16.gguf", size: 0.5 * GB },
+    { path: "M.mmproj-Q8_0.gguf", size: 0.6 * GB },
+    { path: "M.imatrix.gguf", size: 0.01 * GB },
     { path: "Big/M-Q6_K-00002-of-00002.gguf", size: 2 * GB },
     { path: "Big/M-Q6_K-00001-of-00002.gguf", size: 2 * GB },
     { path: "Half-Q5_K_M-00001-of-00002.gguf", size: 2 * GB },

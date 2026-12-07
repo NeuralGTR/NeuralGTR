@@ -27,7 +27,7 @@ interface SchedulesDialogProps {
   open: boolean;
   onClose: () => void;
   schedules: Schedules;
-  /** NeuralGTR Desktop, not signed in: the dialog offers signing in instead of the list. */
+  /** NeuralGTR Desktop with no account to show: the dialog offers signing in (or says the service isn't answering) instead of the list. */
   signedOut?: boolean;
   models: ModelInfo[];
   /** The user's per-model options: their aliases name the models here as everywhere else. */
@@ -62,6 +62,14 @@ function SignInFirst() {
   const t = useTranslations("chat.schedulesDialog");
   const desktop = useDesktopAccount();
   const [signingIn, setSigningIn] = useState(false);
+  // Signed in, but the service didn't say who (the account menu says so too): another sign-in wouldn't help.
+  if (desktop.account?.status === "signed-in") {
+    return (
+      <p role="status" className="px-6 pt-2 pb-6 text-sm leading-6 text-muted">
+        {t("serviceUnavailable", { host: new URL(desktop.account.server).host })}
+      </p>
+    );
+  }
   return (
     <div className="flex flex-col gap-4 px-6 pt-2 pb-6">
       <p className="text-sm leading-6 text-muted">

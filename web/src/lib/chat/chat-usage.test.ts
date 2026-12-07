@@ -62,6 +62,14 @@ describe("chatUsage", () => {
     expect(u).toEqual({ replies: 3, input: 1500, output: 170, estimated: true, cost: 0.01, unpriced: 2 });
   });
 
+  it("costs every version of a regenerated reply, while counting tokens of the version shown", () => {
+    const shown = reply("b2", { tokens: 10, ms: 1, input: 100, cost: 0.02 });
+    const old = reply("b1", { tokens: 30, ms: 1, input: 100, cost: 0.05 });
+    const u = chatUsage([{ ...shown, branches: { tails: [[old], [shown]], index: 1 } }]);
+    expect(u.output).toBe(10);
+    expect(u.cost).toBeCloseTo(0.07);
+  });
+
   it("has no cost at all when nothing was priced (hosted models only)", () => {
     expect(chatUsage([reply("a", { tokens: 5, ms: 1, input: 9 })]).cost).toBeNull();
   });

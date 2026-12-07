@@ -54,6 +54,7 @@ import { teamOrder } from "@/lib/agent/team";
 import { importSession, SessionFileError } from "@/lib/agent/session-export";
 import { errorSummary, readAttachments } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
+import type { HandoffStart } from "@/hooks/use-code-handoff";
 import { AttachmentChip } from "@/components/chat/attachment-chip";
 import { ContextMeter, type ContextInfo } from "@/components/chat/context-meter";
 import { agentReady, type Mode } from "@/lib/agent/tools";
@@ -145,7 +146,7 @@ export interface CodeShell {
  * sessions in the sidebar, the session in the main column. Sessions keep running in the background while
  * another one is open, and while chats are open.
  */
-export function CodeWorkspace({ shell }: { shell: CodeShell }) {
+export function CodeWorkspace({ shell, handoff, onHandoffTaken }: { shell: CodeShell; handoff?: HandoffStart | null; onHandoffTaken?: (key: string) => void }) {
   const t = useTranslations("code.codeWorkspace");
   const code = useCodeState();
   useLocalModels();
@@ -334,6 +335,32 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   };
   /** Whether a project's commands run in the sandbox: where the platform has one, once turned on. */
   const sandboxOn = (p: CodeProject) => info.sandbox && p.sandbox === true;
+
+  // A chat's task handed to Code (docs/product/web.md#continue-in-code): a new session in the chosen project, whose
+  // first message goes out as soon as the session has a model (SessionView `start`). The project list is read again,
+  // since the dialog may have opened a folder this window hasn't listed yet.
+  const [start, setStart] = useState<{ sessionId: string; text: string; attachments: Attachment[] } | null>(null);
+  const takenHandoff = useRef<string | null>(null);
+  useEffect(() => {
+    if (!handoff || takenHandoff.current === handoff.key) return;
+    takenHandoff.current = handoff.key;
+    codeCall<CodeProject[]>("code:projects").then(
+      (list) => {
+        onHandoffTaken?.(handoff.key);
+        setProjects(list);
+        const p = list.find((x) => x.id === handoff.projectId);
+        if (!p) return window.alert(t("handoffProjectGone"));
+        const s = createSession(p.id);
+        setProjectId(p.id);
+        setSessionId(s.id);
+        setStart({ sessionId: s.id, text: handoff.text, attachments: handoff.attachments });
+      },
+      (e: Error) => {
+        onHandoffTaken?.(handoff.key);
+        window.alert(e.message);
+      },
+    );
+  }, [handoff, onHandoffTaken, t]);
 
 
   // ⌘O: a new session in the open project (or a new folderless one); ⌘K: find a session by name.
@@ -525,6 +552,8 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
             helpers={sessions.filter((s) => s.lead === session.id).length}
             onOpenSession={setSessionId}
             onNew={() => setSessionId(createSession(project.id, session.mode === "plan" ? (session.workMode ?? "ask") : session.mode).id)}
+            start={start?.sessionId === session.id ? start : undefined}
+            onStarted={() => setStart(null)}
           />
         ) : project ? (
           <NoSession
@@ -928,6 +957,9 @@ function SessionView(props: {
   helpers: number;
   onOpenSession: (id: string) => void;
   onNew: () => void;
+  /** A chat's task handed to this new session: sent as its first message once the session has a model. */
+  start?: { text: string; attachments: Attachment[] };
+  onStarted?: () => void;
 }) {
   const tr = useTranslations("code.codeWorkspace");
   const modeText = useModeText();
@@ -974,6 +1006,16 @@ function SessionView(props: {
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [session.items]);
   useEffect(() => input.current?.focus(), []);
+  // A handed-off task (props.start) goes out as soon as there is a model to run it.
+  const { start: startMsg, onStarted } = props;
+  const startCtx = startMsg && !session.items.length ? props.ctx : null;
+  const started = useRef(false);
+  useEffect(() => {
+    if (!startCtx || !startMsg || started.current) return;
+    started.current = true;
+    void send(session.id, startMsg.text, startCtx, startMsg.attachments);
+    onStarted?.();
+  }, [startCtx, startMsg, onStarted, session.id]);
 
   const selected = props.models.find((m) => m.id === props.model);
   // Images also work with a model that can't see when one of our vision models can describe them.

@@ -6,8 +6,7 @@ import { useState } from "react";
 import { DownloadIcon } from "@/components/ui/icons";
 import { BrandTile } from "@/components/ui/provider-logos";
 import { useLocalStatus } from "@/hooks/use-local-models";
-import { desktopCall } from "@/lib/desktop/desktop-bridge";
-import { downloadBusy, downloadShare, getAndStart } from "@/lib/models/local-models";
+import { downloadBusy, downloadShare, getAndStart, startLocalModel } from "@/lib/models/local-models";
 import { makerFromName } from "@/lib/models/model-strengths";
 
 import { FitNote, gbOf, getBtn, ModelSearchResults } from "./local-models-settings";
@@ -34,7 +33,7 @@ export function LocalOffer({ query }: { query: string }) {
   const start = (id: string) => {
     setError(null);
     setStarting(id);
-    desktopCall("local-models:start", { id }).then(
+    startLocalModel(id).then(
       () => setStarting(null),
       (e: unknown) => (setStarting(null), setError(e instanceof Error ? e.message : String(e))),
     );

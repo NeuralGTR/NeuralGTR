@@ -51,6 +51,9 @@ const REQUEST_TIMEOUT = 15_000;
 
 type Result = { ok: true; value: unknown } | { ok: false; error: string };
 
+/** A run from source (`npm start`) may use the local dev server; the installed app may not (accountOrigin). */
+const fromSource = () => ({ local: !app.isPackaged });
+
 const accountFile = () => path.join(app.getPath("userData"), "account.bin");
 const featuresFile = () => path.join(app.getPath("userData"), "account-features.json");
 
@@ -61,7 +64,7 @@ const featuresFile = () => path.join(app.getPath("userData"), "account-features.
 function buildServer(): string {
   try {
     const info = JSON.parse(readFileSync(path.join(here, "build-info.json"), "utf8")) as { accountServer?: string | null };
-    const set = info.accountServer && accountOrigin(info.accountServer);
+    const set = info.accountServer && accountOrigin(info.accountServer, fromSource());
     if (set) return set;
   } catch {
     // no build info: a run from source before `npm run build`
@@ -79,7 +82,8 @@ function load(): AccountState {
   try {
     if (!safeStorage.isEncryptionAvailable()) return startAccount(buildServer());
     const s = JSON.parse(safeStorage.decryptString(readFileSync(accountFile()))) as Saved;
-    const server = accountOrigin(s.server);
+    // A sign-in a run from source made to the local dev server is left to it (accountOrigin): signed out here.
+    const server = accountOrigin(s.server, fromSource());
     if (!server || typeof s.token !== "string" || !s.user?.id) return startAccount(buildServer());
     return { status: "signed-in", attempt: 0, server, token: s.token, user: s.user };
   } catch {
@@ -463,8 +467,8 @@ export function installAccount(): void {
   handle("account:status", view);
   handle("account:sign-in", (a) => {
     // No address: the one the app already has (the build's service, or the last one used).
-    const server = accountOrigin(typeof a.server === "string" && a.server.trim() ? a.server : state.server);
-    if (!server) return { ok: false, error: "Give the service's https address (http only for localhost)." };
+    const server = accountOrigin(typeof a.server === "string" && a.server.trim() ? a.server : state.server, fromSource());
+    if (!server) return { ok: false, error: app.isPackaged ? "Give the service's https address." : "Give the service's https address (http only for localhost)." };
     // Without the keychain the session isn't written down ("save" skips it): signed in until the app quits.
     dispatch({ type: "start", server });
     return view();

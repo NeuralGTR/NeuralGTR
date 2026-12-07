@@ -3,16 +3,15 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
-import { BoltIcon, CheckIcon, ChevronDownIcon, ImageIcon, KeyIcon, LogoMark, MonitorIcon, VideoIcon } from "@/components/ui/icons";
-import { BrandTile } from "@/components/ui/provider-logos";
+import { BoltIcon, CheckIcon, ChevronDownIcon, ImageIcon, KeyIcon, MonitorIcon, VideoIcon } from "@/components/ui/icons";
 import { chatWindow, type ModelInfo } from "@/lib/chat/api-client";
 import { priceLabel, shortTokens } from "@/lib/models/catalog";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
+import { takeStartedModel } from "@/lib/models/local-models";
 import { isLocalModel } from "@/lib/models/model-choice";
 import { customModelId, type ModelOptions } from "@/lib/models/model-options";
-import { bestFor, isFast, makerFromName, modelCard, modelTitle, rankedFor, rankedStrengths, type Strength } from "@/lib/models/model-strengths";
+import { bestFor, isFast, modelCard, modelTitle, rankedFor, rankedStrengths, type Strength } from "@/lib/models/model-strengths";
 import { isGtrFineTune, modelFamily, modelTags } from "@/lib/models/model-tags";
-import { modelName, type ProviderInfo } from "@/lib/models/providers";
 
 import { LocalOffer } from "./local-model-offer";
 
@@ -45,40 +44,6 @@ const footerBtn =
 const best = "inline-flex items-center rounded-full bg-foreground px-2 py-px text-[10.5px] leading-4 font-medium text-background";
 
 /**
- * A model's little square, in its brand's colours: the NeuralGTR mark for our own models, the provider's logo for the
- * user's own keys, the maker's logo for hosted open models and models on this computer (read from the name when we
- * don't know the model), a letter otherwise. Models on this computer carry a small screen in the corner.
- */
-function Avatar({ m, provider }: { m: ModelInfo; provider?: ProviderInfo }) {
-  const t = useTranslations("chat.modelPicker");
-  if (modelFamily(m) === "gtr")
-    return (
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-foreground text-background">
-        <LogoMark size={16} />
-      </span>
-    );
-  const local = isLocalModel(m);
-  const maker = modelCard(m)?.maker ?? makerFromName(m.id);
-  const name = provider?.label ?? maker ?? modelName(m.id);
-  const tile =
-    provider && !local && provider.kind !== "custom" ? (
-      <BrandTile kind={provider.kind} name={name} />
-    ) : (
-      <BrandTile maker={maker} kind={!maker && provider ? provider.kind : undefined} name={maker ?? modelName(m.id)} />
-    );
-  return (
-    <span className="relative shrink-0" title={maker && !provider ? t("madeBy", { maker }) : undefined}>
-      {tile}
-      {local && (
-        <span className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full border border-border bg-background text-muted" aria-hidden>
-          <MonitorIcon size={10} />
-        </span>
-      )}
-    </span>
-  );
-}
-
-/**
  * The model menu in the composer toolbar, opening upward, in sections, local first (docs/product/web.md#model-picker):
  * On this computer (models running in NeuralGTR Desktop), Your own models (the user's providers, and a button that
  * opens Settings → Models, where the warning about third-party providers sits), Hosted open models (made by others,
@@ -97,6 +62,14 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
   // Room above the message box when the menu opened (on the start screen the box sits mid-page).
   const [room, setRoom] = useState(544);
   const ref = useRef<HTMLDivElement>(null);
+
+  // A local model the user just started (here, or in Settings) becomes the model once it runs. Only a picker that is on
+  // screen takes it, so the chat's and Code's pickers don't both switch.
+  useEffect(() => {
+    if (!ref.current?.checkVisibility()) return;
+    const started = takeStartedModel(models);
+    if (started && started !== value) onChange(started);
+  }, [models, value, onChange]);
 
   useEffect(() => {
     if (!open) return;
@@ -173,7 +146,6 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
           onClick={() => (m.research && m.id !== value ? setConfirm(m.id) : pick(m.id))}
           className="flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-hover aria-selected:bg-hover"
         >
-          <Avatar m={m} provider={m.provider} />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <span className="truncate text-sm font-medium" title={m.id}>

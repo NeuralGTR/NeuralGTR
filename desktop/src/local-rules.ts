@@ -191,11 +191,17 @@ export interface Quant {
 
 const SPLIT = /-(\d{5})-of-(\d{5})\.gguf$/i;
 
+/**
+ * A vision projector or importance-matrix file, not a model llama-server can run on its own. Repositories name them
+ * `mmproj-M-F16.gguf` or `M.mmproj-Q8_0.gguf`, so the word can be anywhere in the file's name.
+ */
+export const notAModel = (file: string) => /mmproj|imatrix/i.test(file.split("/").pop() ?? file);
+
 /** A repository's .gguf files as quantizations (split files joined, the vision projector and imatrix files left out), smallest first. */
 export function groupQuants(files: { path: string; size: number }[]): Quant[] {
   const groups = new Map<string, Quant>();
   for (const f of files) {
-    if (!repoPathOk(f.path) || /(^|\/)mmproj|imatrix/i.test(f.path)) continue;
+    if (!repoPathOk(f.path) || notAModel(f.path)) continue;
     const quant = quantOf(f.path);
     if (!quant) continue;
     const split = SPLIT.exec(f.path);

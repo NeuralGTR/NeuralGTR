@@ -253,7 +253,7 @@
       "perModel": "One model at a time",
       "file": "Back up your setup"
     },
-    "providerBlurb": "{kind, select, openai {GPT models} anthropic {Claude models} deepseek {Chat and reasoning models} gemini {Gemini models} xai {Grok models} mistral {Mistral and Codestral models} groq {Open models, very fast} cerebras {Open models, very fast} together {Open models in the cloud} fireworks {Open models in the cloud} openrouter {Hundreds of models, one key} lmstudio {Run local models on your machine} custom {Ollama, vLLM, a gateway} other {}}"
+    "providerBlurb": "{kind, select, openai {GPT models} anthropic {Claude models} deepseek {Chat and reasoning models} gemini {Gemini models} xai {Grok models} mistral {Mistral and Codestral models} groq {Open models, very fast} cerebras {Open models, very fast} together {Open models in the cloud} fireworks {Open models in the cloud} openrouter {Hundreds of models, one key} ollama {Run models locally} lmstudio {Run local models on your machine} custom {vLLM, a gateway} other {}}"
   },
   "phones": {
     "phonesAndBrowsers": "Phones and browsers",
@@ -457,11 +457,6 @@
       "rules": "Rules (the last that matches decides): {list}",
       "fetched": "Fetched from {url} on {when}",
       "from": "From {url}"
-    },
-    "navGroups": {
-      "basics": "Basics",
-      "chats": "Chats",
-      "more": "More"
     },
     "intros": {
       "general": "How the app looks, where you are, and the connection to the model server.",

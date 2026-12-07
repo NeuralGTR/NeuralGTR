@@ -7,7 +7,7 @@ import { CheckIcon, ChevronDownIcon, ChipIcon, DownloadIcon, FolderIcon, LinkIco
 import { BrandTile } from "@/components/ui/provider-logos";
 import { useLocalStatus, useModelSearch } from "@/hooks/use-local-models";
 import { desktopBridge, desktopCall } from "@/lib/desktop/desktop-bridge";
-import { downloadBusy, downloadShare, getAndStart, type DownloadState, type Fit, type Hardware, type LocalModel, type LocalStatus } from "@/lib/models/local-models";
+import { downloadBusy, downloadShare, getAndStart, startLocalModel, type DownloadState, type Fit, type Hardware, type LocalModel, type LocalStatus } from "@/lib/models/local-models";
 import { makerFromName } from "@/lib/models/model-strengths";
 
 /** File sizes as Hugging Face shows them (GB of 10^9 bytes), one decimal under 10. */
@@ -223,17 +223,18 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
   const platform = desktopBridge()?.platform;
   const device = deviceOf(platform);
 
-  const act = async (key: string, channel: string, arg?: unknown) => {
+  const run = async (key: string, work: () => Promise<unknown>) => {
     setBusy(key);
     setError(null);
     try {
-      await desktopCall<LocalStatus>(channel, arg);
+      await work();
     } catch (e) {
       setError(message(e));
     } finally {
       setBusy(null);
     }
   };
+  const act = (key: string, channel: string, arg?: unknown) => run(key, () => desktopCall<LocalStatus>(channel, arg));
 
   const downloading = !!status && downloadBusy(status.download);
   const get = (repo: string) => {
@@ -274,7 +275,7 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
                 <button
                   type="button"
                   disabled={!!busy || !status.server}
-                  onClick={() => void act(m.id, m.running ? "local-models:stop" : "local-models:start", { id: m.id })}
+                  onClick={() => void (m.running ? act(m.id, "local-models:stop", { id: m.id }) : run(m.id, () => startLocalModel(m.id)))}
                   className={m.running ? quietBtn : getBtn}
                 >
                   {busy === m.id ? "…" : m.running ? t("installed.stop") : t("installed.start")}

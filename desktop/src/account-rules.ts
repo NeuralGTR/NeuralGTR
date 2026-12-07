@@ -111,9 +111,12 @@ export function readCallback(url: URL, state: string): { code: string } | { erro
 
 /**
  * A service address as typed: its origin, or null. HTTPS only, except a local one (`http://localhost`, `127.0.0.1`)
- * for running the web app next to the desktop app while developing. No user name or password in it.
+ * for running the web app next to the desktop app while developing: only a run from source (`local`) takes it. A run
+ * from source and the installed app share the data folder, so a sign-in to the dev server must not carry over to the
+ * installed app, which would then send its account requests to a server that isn't the service it was built for.
+ * No user name or password in it.
  */
-export function accountOrigin(raw: string): string | null {
+export function accountOrigin(raw: string, { local }: { local: boolean }): string | null {
   let u: URL;
   try {
     u = new URL(raw.trim().replace(/\/+$/, ""));
@@ -121,8 +124,8 @@ export function accountOrigin(raw: string): string | null {
     return null;
   }
   if (u.username || u.password) return null;
-  const local = u.hostname === "localhost" || u.hostname === "127.0.0.1";
-  if (u.protocol !== "https:" && !(u.protocol === "http:" && local)) return null;
+  const isLocal = u.hostname === "localhost" || u.hostname === "127.0.0.1";
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && isLocal && local)) return null;
   return u.origin;
 }
 

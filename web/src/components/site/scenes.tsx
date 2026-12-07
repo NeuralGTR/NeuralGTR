@@ -844,6 +844,60 @@ export function PythonScene() {
   );
 }
 
+/**
+ * A phone drawn in code in the shape of a current large iPhone (iPhone 17 Pro Max: 163.4 × 78 mm, even thin bezels,
+ * the Dynamic Island, Action button and volume keys on the left, side button and Camera Control on the right). Drawn
+ * rather than Apple's product images, whose terms cover showing App Store apps; the frame is a neutral metal so it
+ * sits on light and dark pages, and the screen follows the theme.
+ */
+function IPhone({ time, children }: { time: string; children: ReactNode }) {
+  const metal = "linear-gradient(90deg, #6f7277, #c9cbcf 12%, #8b8e93 50%, #c9cbcf 88%, #6f7277)";
+  const key = (side: "left" | "right", top: string, height: string) => (
+    <span
+      className={`absolute w-[3px] ${side === "left" ? "-left-[2px] rounded-l-[2px]" : "-right-[2px] rounded-r-[2px]"}`}
+      style={{ top, height, background: "linear-gradient(180deg, #9a9da2, #5d6065)" }}
+    />
+  );
+  return (
+    <div className="relative aspect-[78/163.4] w-[14.5rem] shrink-0 drop-shadow-xl">
+      {key("left", "17%", "5%")}
+      {key("left", "25%", "8.5%")}
+      {key("left", "35.5%", "8.5%")}
+      {key("right", "25.5%", "13%")}
+      {key("right", "55%", "6.5%")}
+      <div className="h-full rounded-[2.15rem] p-[2.5px]" style={{ background: metal }}>
+        <div className="h-full rounded-[2rem] bg-[#060606] p-[7px]">
+          <div className="relative flex h-full flex-col overflow-hidden rounded-[1.6rem] bg-[var(--site-panel)]">
+            <span className="absolute top-[9px] left-1/2 h-[20px] w-[28%] -translate-x-1/2 rounded-full bg-black" />
+            <div className="flex h-[38px] shrink-0 items-center justify-between px-4 pt-[2px] text-[11px] font-semibold tabular-nums">
+              <span>{time}</span>
+              <span className="flex items-center gap-[3px]">
+                <svg width="13" height="9" viewBox="0 0 15 10" fill="currentColor" aria-hidden>
+                  <rect x="0" y="7" width="2.6" height="3" rx="0.6" />
+                  <rect x="4" y="5" width="2.6" height="5" rx="0.6" />
+                  <rect x="8" y="2.5" width="2.6" height="7.5" rx="0.6" />
+                  <rect x="12" y="0" width="2.6" height="10" rx="0.6" />
+                </svg>
+                <svg width="12" height="10" viewBox="0 0 13 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+                  <path d="M1 3.6a8 8 0 0 1 11 0M3 6a5 5 0 0 1 7 0" />
+                  <circle cx="6.5" cy="8.6" r="0.9" fill="currentColor" stroke="none" />
+                </svg>
+                <svg width="19" height="9" viewBox="0 0 22 10" aria-hidden>
+                  <rect x="0.5" y="0.5" width="18.5" height="9" rx="2.6" fill="none" stroke="currentColor" opacity="0.4" />
+                  <rect x="2" y="2" width="13" height="6" rx="1.4" fill="currentColor" />
+                  <rect x="20" y="3.3" width="1.5" height="3.4" rx="0.7" fill="currentColor" opacity="0.4" />
+                </svg>
+              </span>
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col gap-2.5 px-3.5 pt-1 pb-6">{children}</div>
+            <span className="absolute bottom-[6px] left-1/2 h-[4px] w-[36%] -translate-x-1/2 rounded-full bg-[var(--site-text)] opacity-80" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Code on a phone (docs/product/phone.md): the session list, a session waiting for an answer, Allow, the tests pass. */
 export function PhoneScene() {
   const tr = useTranslations("site.scenes");
@@ -853,9 +907,8 @@ export function PhoneScene() {
         const open = t > 3000;
         const allowed = t > 6200;
         return (
-          <div className="flex min-h-[360px] justify-center bg-[var(--site-sunk)] p-5">
-            <div className="flex w-full max-w-[15rem] flex-col gap-2.5 rounded-[1.75rem] border-4 border-[var(--site-fill-2)] bg-[var(--site-panel)] p-3.5">
-              <span className="mx-auto mb-1 h-1.5 w-12 rounded-full bg-[var(--site-fill-2)]" />
+          <div className="flex min-h-[360px] justify-center bg-[var(--site-sunk)] px-5 py-6">
+            <IPhone time={tr("phoneTime")}>
               {!open ? (
                 <>
                   <p className={`text-[11px] ${muted}`}>{tr("phoneSessions")}</p>
@@ -891,6 +944,98 @@ export function PhoneScene() {
                   )}
                   <p className="mt-auto rounded-xl border border-[var(--site-line)] px-2.5 py-1.5 text-[11px] text-[var(--site-muted)]">{tr("phoneSteer")}</p>
                 </>
+              )}
+            </IPhone>
+          </div>
+        );
+      }}
+    </Scene>
+  );
+}
+
+/**
+ * Screen control in the desktop app (docs/product/desktop.md#screen-control): the model looks, clicks a cell and types,
+ * while the screen's edges glow and the Pause / Stop bar sits at the top.
+ */
+export function ScreenScene() {
+  const tr = useTranslations("site.scenes");
+  const rows = [
+    { label: tr("screenRent"), value: "1,450" },
+    { label: tr("screenFood"), value: "612" },
+    { label: tr("screenTravel"), value: "230" },
+    { label: tr("screenBills"), value: "188" },
+  ];
+  return (
+    <Scene
+      duration={14000}
+      title={tr.rich("screenTitle", { span: (chunks) => <span className={muted}>{chunks}</span> })}
+      label={tr("screenLabel")}
+    >
+      {(t) => {
+        const working = t > 1200 && t < 7600;
+        // The cursor glides from the middle of the screen to the first empty cell, then down the column as it types.
+        const row = Math.min(3, Math.max(0, Math.floor((t - 4000) / 750)));
+        const glide = prog(t, 2600, 3600);
+        // In px inside the sheet: from below it to the value column (rows are about 24 px under a 28 px title).
+        const x = 40 + (80 - 40) * glide;
+        const top = 150 + (36 + row * 24 - 150) * (t < 4000 ? glide : 1);
+        const filled = (i: number) => t > 4000 + i * 750 + 500;
+        const answer = tr("screenDone");
+        const a = stream([answer], t, 8000, 50);
+        return (
+          <div className="flex min-h-[360px] flex-col">
+            <div
+              className="relative flex-1 bg-[var(--site-sunk)] p-4 transition-shadow duration-500 sm:p-6"
+              style={{ boxShadow: working ? "inset 0 0 0 3px var(--site-text), inset 0 0 28px var(--site-fill-2)" : "none" }}
+            >
+              {working && (
+                <div className="absolute top-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-[var(--site-panel)] px-2 py-1 text-[11px] shadow-sm">
+                  <LogoMark size={12} />
+                  <Chip>{tr("screenPause")}</Chip>
+                  <Chip strong>{tr("screenStop")}</Chip>
+                </div>
+              )}
+              <div className="relative mx-auto mt-9 max-w-sm">
+                <div className="rounded-md overflow-hidden border border-[var(--site-line)] bg-[var(--site-panel)] text-[12px]">
+                  <p className={`border-b border-[var(--site-line)] px-3 py-1.5 text-[11px] ${muted}`}>{tr("screenApp")}</p>
+                  <div className="site-mono grid grid-cols-[1.6rem_1fr_1fr] text-[11px]">
+                    {rows.map((r, i) => (
+                      <div key={r.label} className="contents">
+                        <span className={`border-b border-[var(--site-line)] px-1.5 py-1 ${muted}`}>{i + 4}</span>
+                        <span className="border-b border-l border-[var(--site-line)] px-2 py-1">{r.label}</span>
+                        <span
+                          className={`border-b border-l border-[var(--site-line)] px-2 py-1 text-right ${t > 3600 && row === i && working ? "bg-[var(--site-fill-2)]" : ""}`}
+                        >
+                          {filled(i) ? r.value : ""}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                {working && t > 2600 && (
+                  <span className="pointer-events-none absolute" style={{ left: `${x}%`, top }}>
+                    <svg width="14" height="18" viewBox="0 0 14 18" className="drop-shadow">
+                      <path d="M1 1 L1 15 L5 11 L8 17 L10 16 L7 10 L13 10 Z" fill="var(--site-text)" stroke="var(--site-bg)" strokeWidth="1" />
+                    </svg>
+                    {t > 3600 && t < 4100 && <span className="absolute -top-2 -left-2 size-5 rounded-full border-2 border-[var(--site-text)] opacity-60" />}
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="space-y-2 border-t border-[var(--site-line)] p-4">
+              <Bubble>{tr("screenAsk")}</Bubble>
+              {t > 1800 && <Step icon="computer">{tr("screenShot")}</Step>}
+              {t > 3600 && <Step icon="check">{tr("screenClick")}</Step>}
+              {t > 4000 && (
+                <Step icon={t > 7200 ? "check" : "code"} live={t <= 7200} t={t}>
+                  {tr("screenType")}
+                </Step>
+              )}
+              {t > 8000 && (
+                <p className="pt-1 text-[13px] leading-5">
+                  {a[0]}
+                  {a[0].length < answer.length && <Caret />}
+                </p>
               )}
             </div>
           </div>

@@ -359,23 +359,53 @@
   animation: tip-ring 1.4s ease-in-out 2;
 }
 
-/* Chats ↔ Code (switchView in components/chat/chat-app.tsx): a short cross-fade of the page, so what stays the same
-   (most of the sidebar) stays still and only what changes fades. Scoped to that switch. */
+/* Chats ↔ Code (switchView in components/chat/chat-app.tsx). Only what changes moves: the main column and the sidebar's
+   list (when Code fills it) slide a few pixels toward where you're going while they fade. The rest of
+   the window (the sidebar's top and bottom) is the root snapshot, which doesn't animate, so it holds still. The names
+   are set only during this switch, so no other view transition picks them up. */
+:root[data-view-switch="code"] {
+  --view-dir: 1;
+}
+:root[data-view-switch="chat"] {
+  --view-dir: -1;
+}
+:root[data-view-switch] .app-main {
+  view-transition-name: app-main;
+}
+:root[data-view-switch] .app-nav[data-swaps] {
+  view-transition-name: app-nav;
+}
+:root[data-view-switch]::view-transition-old(root),
+:root[data-view-switch]::view-transition-new(root) {
+  animation: none;
+}
+:root[data-view-switch]::view-transition-group(*) {
+  animation-duration: 0.28s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes view-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--view-dir) * -10px));
+  }
+}
 @keyframes view-in {
   from {
     opacity: 0;
+    transform: translateX(calc(var(--view-dir) * 14px));
   }
 }
-:root[data-view-switch]::view-transition-old(root) {
-  /* The old view stays put under the new one, so the fade never dips toward the background. */
-  animation: none;
+:root[data-view-switch]::view-transition-old(app-main),
+:root[data-view-switch]::view-transition-old(app-nav) {
+  animation: view-out 0.12s ease-in both;
 }
-:root[data-view-switch]::view-transition-new(root) {
-  animation: view-in 0.22s ease-out both;
+:root[data-view-switch]::view-transition-new(app-main),
+:root[data-view-switch]::view-transition-new(app-nav) {
+  animation: view-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) 0.04s both;
 }
 /* The browser's default blend adds the two images, which would flash brighter midway. */
-:root[data-view-switch]::view-transition-old(root),
-:root[data-view-switch]::view-transition-new(root) {
+:root[data-view-switch]::view-transition-old(*),
+:root[data-view-switch]::view-transition-new(*) {
   mix-blend-mode: normal;
 }
 

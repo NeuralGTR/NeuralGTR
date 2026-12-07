@@ -13,7 +13,7 @@ export function Row({ title, hint, children, stack }: { title: string; hint?: Re
         stack ? "" : "sm:flex-row sm:items-center sm:justify-between sm:gap-8"
       }`}
     >
-      <div className="min-w-0 sm:max-w-md">
+      <div className="min-w-0 sm:max-w-lg">
         <p className="text-sm font-medium">{title}</p>
         {hint && <p className="mt-0.5 text-[13px] leading-5 text-muted">{hint}</p>}
       </div>

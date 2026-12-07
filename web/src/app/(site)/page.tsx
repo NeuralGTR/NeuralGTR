@@ -5,10 +5,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { KEYS, RIVALS, siteContent } from "@/components/site/content";
-import { EngineMark, Eyebrow, Heading, MoreLink, PRODUCT_LOOK, SiteIcon, Section, Tick, wrap } from "@/components/site/parts";
+import { EngineMark, Eyebrow, Heading, MoreLink, PRODUCT_LOOK, SiteIcon, type SiteIconName, Section, Tick, wrap } from "@/components/site/parts";
 import { Person } from "@/components/site/people";
 import { Reveal } from "@/components/site/reveal";
-import { CodeScene, HeroScene, LocalModelScene, RoutesScene, SearchScene } from "@/components/site/scenes";
+import { CodeScene, HeroScene, LocalModelScene, PhoneScene, RoutesScene, ScreenScene } from "@/components/site/scenes";
 import { Actions, EndCta, Status } from "@/components/site/shell";
 import { RivalMark } from "@/components/site/rival-mark";
 import { ProviderLogo } from "@/components/ui/provider-logos";
@@ -52,12 +52,24 @@ function productSpan(i: number, count: number): string {
 }
 
 /**
- * The website's home page (docs/product/web.md#website): what NeuralGTR is, the app at work, then a short tour that
- * links to the pages with the details. The app itself is at /app; the desktop app's / goes there (lib/surface.ts).
+ * The website's home page (docs/product/web.md#website): NeuralGTR as a workspace for every model rather than one more
+ * chatbot, the app at work, what a chat app won't do, then links to the pages with the details. Every claim here is
+ * one the app keeps today. The app itself is at /app; the desktop app's / goes there (lib/surface.ts).
  */
 export default function HomePage() {
-  const { ENGINES, FEATURES, PRODUCTS, PROMISES } = siteContent(useLocale());
+  const { ENGINES, PRODUCTS, PROMISES } = siteContent(useLocale());
   const t = useTranslations("site.home");
+  /** What sets the app apart from a chat app: every line one the app keeps today. */
+  const standout: { icon: SiteIconName; title: string; body: string }[] = [
+    { icon: "bolt", title: t("standout.quick.title"), body: t("standout.quick.body") },
+    { icon: "lock", title: t("standout.encrypted.title"), body: t("standout.encrypted.body") },
+    { icon: "phone", title: t("standout.anyBrowser.title"), body: t("standout.anyBrowser.body") },
+    { icon: "computer", title: t("standout.desktop.title"), body: t("standout.desktop.body") },
+    { icon: "shield", title: t("standout.sandbox.title"), body: t("standout.sandbox.body") },
+    { icon: "team", title: t("standout.together.title"), body: t("standout.together.body") },
+    { icon: "terminal", title: t("standout.away.title"), body: t("standout.away.body") },
+    { icon: "key", title: t("standout.anyModel.title"), body: t("standout.anyModel.body") },
+  ];
   return (
     <>
       <section className={`${wrap} flex flex-col items-center pt-16 text-center sm:pt-24`}>
@@ -68,9 +80,9 @@ export default function HomePage() {
             <SiteIcon name="arrow" size={1.5} />
           </a>
         )}
-        <h1 className="site-display max-w-4xl text-[2.75rem] text-balance sm:text-7xl">{t("runAiOnYour")}</h1>
+        <h1 className="site-display max-w-4xl text-[2.75rem] text-balance sm:text-7xl">{t("oneInterfaceForEvery")}</h1>
         <p className="mt-6 max-w-2xl text-lg leading-8 text-pretty sm:text-[1.375rem] sm:leading-9">
-          {t.rich("chatAndCodeWith", { span: (chunks) => <span className="text-[var(--site-muted)]">{chunks}</span> })}
+          {t.rich("runOpenModelsOn", { span: (chunks) => <span className="text-[var(--site-muted)]">{chunks}</span> })}
         </p>
         <div className="mt-10 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
           <Actions />
@@ -110,9 +122,9 @@ export default function HomePage() {
       <section className={`${wrap} py-28 text-center sm:py-40`}>
         <Reveal>
           <p className="site-display mx-auto max-w-4xl text-[2.5rem] text-balance sm:text-7xl">
-            {t("yourModelsYourKeys")}
+            {t("notAnotherChatbot")}
             <br />
-            <span className="text-[var(--site-muted)]">{t("yourComputer")}</span>
+            <span className="text-[var(--site-muted)]">{t("aWorkspaceForYour")}</span>
           </p>
         </Reveal>
       </section>
@@ -127,8 +139,19 @@ export default function HomePage() {
           <p>{t("pickARecommendedModel")}</p>
           <p>{t("anyGgufFromHugging")}</p>
         </Row>
+        <Row flip eyebrow={t("code")} title={t("anAgentInYour")} more={["/products/code", t("more.code")]} scene={<CodeScene />}>
+          <p>{t("itReadsEditsTests")}</p>
+          <p>{t("runSeveralSessionsAt")}</p>
+        </Row>
+        <Row eyebrow={t("screenControl")} title={t("yourWholeDesktopNot")} more={["/products/desktop", t("more.screen")]} scene={<ScreenScene />}>
+          <p>{t("askAndTheModel")}</p>
+          <p>{t("itNeverTouchesPassword")}</p>
+        </Row>
+        <Row flip eyebrow={t("remoteCoding")} title={t("codeOnYourComputer")} more={["/products/phone", t("more.phone")]} scene={<PhoneScene />}>
+          <p>{t("pairYourPhoneOr")}</p>
+          <p>{t("noAppToInstall")}</p>
+        </Row>
         <Row
-          flip
           eyebrow={t("everyModel")}
           title={t("anyProviderWithYour")}
           more={["/how-it-works", t("more.howItWorks")]}
@@ -137,16 +160,31 @@ export default function HomePage() {
           <p>{t("addAKeyFor")}</p>
           <p>{t("switchForAnyChat")}</p>
         </Row>
-        <Row eyebrow={t("code")} title={t("anAgentThatWorks")} more={["/products/code", t("more.code")]} scene={<CodeScene />}>
-          <p>{t("itReadsEditsAnd")}</p>
-          <p>{t("inTheDesktopApp")}</p>
-        </Row>
-        <Row flip eyebrow={t("builtIn")} title={t("searchDocumentsAndVoice")} more={["/features", t("more.features")]} scene={<SearchScene />}>
-          <p>{t("answersFromTheWeb")}</p>
-        </Row>
       </div>
 
       <Section className="mt-12">
+        <Reveal>
+          <Heading eyebrow={t("beyondChat")} title={t("whatAChatApp")} center>
+            {t("localRunnersCodingAgents")}
+          </Heading>
+        </Reveal>
+        <ul className="mt-14 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {standout.map((f, i) => (
+            <li key={f.title}>
+              <Reveal delay={(i % 4) * 0.06} className="site-box h-full p-6">
+                <SiteIcon name={f.icon} size={3} />
+                <p className="mt-5 font-semibold">{f.title}</p>
+                <p className="mt-2 text-[15px] leading-6 text-[var(--site-muted)]">{f.body}</p>
+              </Reveal>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-8 text-center">
+          <MoreLink href="/features">{t("more.features")}</MoreLink>
+        </div>
+      </Section>
+
+      <Section>
         <Reveal>
           <Heading eyebrow={t("products")} title={t("oneWorkspaceWhereverYou")} center>
             {t("theSameModelsChats")}
@@ -171,19 +209,6 @@ export default function HomePage() {
               </li>
             );
           })}
-          <li className="flex sm:col-span-2 lg:col-span-6">
-            <Link href="/features" className="site-box site-raise group flex w-full flex-col gap-6 p-6 sm:p-7 lg:flex-row lg:items-center">
-              <span className="site-display shrink-0 text-2xl">{t("inEveryProduct")}</span>
-              <span className="flex flex-1 flex-wrap gap-2">
-                {FEATURES.map((f) => (
-                  <span key={f.title} className="inline-flex items-center gap-2 rounded-full bg-[var(--site-bg)] px-3.5 py-2 text-sm">
-                    <SiteIcon name={f.icon} size={2} /> {f.title}
-                  </span>
-                ))}
-              </span>
-              <SiteIcon name="arrow" size={3} className="transition-transform duration-200 group-hover:translate-x-1" />
-            </Link>
-          </li>
         </ul>
       </Section>
 

@@ -5,6 +5,7 @@
  */
 
 import { errorText } from "@/lib/chat/api-errors";
+import { endText, newSplit, pushText, type SplitState } from "@/lib/chat/thinking";
 import type { FinishReason, SearchInfo, ToolCall } from "@/types/chat";
 
 export interface Usage {
@@ -50,9 +51,11 @@ export interface ReplyProgress {
   usage: Usage | null;
   /** Streamed tool calls arrive in pieces, keyed by index. */
   calls: ToolCall[];
+  /** Thinking written into the text, moved to the reasoning (lib/chat/thinking.ts). */
+  split: SplitState;
 }
 
-export const newProgress = (): ReplyProgress => ({ bytes: 0, finish: null, usage: null, calls: [] });
+export const newProgress = (): ReplyProgress => ({ bytes: 0, finish: null, usage: null, calls: [], split: newSplit() });
 
 /** The connection broke while a reply was being read (not a stop, not an error the server sent). */
 export class ConnectionLost extends Error {}
@@ -80,6 +83,11 @@ export async function readReply(
   const decoder = new TextDecoder();
   try {
     await readEvents(reader, decoder, handlers, onChunk, progress);
+  } catch (e) {
+    // Stopped or cut off: what was held to tell thinking from the answer is part of the reply so far (a stopped reply
+    // keeps it, and a reply followed again from here goes on after it).
+    flushHeld(progress, handlers, false);
+    throw e;
   } finally {
     reader.releaseLock();
   }
@@ -123,6 +131,8 @@ async function readEvents(
           delta: {
             content?: string;
             reasoning_content?: string;
+            /** What some OpenAI-compatible servers (vLLM, Ollama, OpenRouter) call reasoning_content. */
+            reasoning?: string;
             tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[];
           };
           finish_reason: FinishReason | "tool_calls";
@@ -135,8 +145,14 @@ async function readEvents(
       if (chunk.neuralgtr?.search) handlers.onSearch?.(chunk.neuralgtr.search);
       if (chunk.usage) progress.usage = chunk.usage;
       const choice = chunk.choices?.[0];
-      if (choice?.delta.reasoning_content) handlers.onReasoning?.(choice.delta.reasoning_content);
-      if (choice?.delta.content) handlers.onDelta(choice.delta.content);
+      const thought = choice?.delta.reasoning_content || choice?.delta.reasoning;
+      if (thought) handlers.onReasoning?.(thought);
+      if (choice?.delta.content) {
+        const r = pushText(progress.split, choice.delta.content);
+        progress.split = r.state;
+        if (r.reasoning) handlers.onReasoning?.(r.reasoning);
+        if (r.text) handlers.onDelta(r.text);
+      }
       for (const t of choice?.delta.tool_calls ?? []) {
         const c = (calls[t.index ?? 0] ??= { id: "", name: "", arguments: "" });
         if (t.id) c.id = t.id;
@@ -147,9 +163,15 @@ async function readEvents(
       if (choice?.finish_reason) progress.finish = choice.finish_reason === "tool_calls" ? "stop" : choice.finish_reason;
     }
   }
-  handlers.onFinish(
-    progress.finish,
-    progress.usage,
-    calls.filter((c) => c?.name).map((c, i) => ({ ...c, id: c.id || `call_${i}` })),
-  );
+  const toolCalls = calls.filter((c) => c?.name).map((c, i) => ({ ...c, id: c.id || `call_${i}` }));
+  flushHeld(progress, handlers, toolCalls.length > 0);
+  handlers.onFinish(progress.finish, progress.usage, toolCalls);
+}
+
+/** Hands on the text held back by the thinking split (lib/chat/thinking.ts) and starts it afresh. */
+function flushHeld(progress: ReplyProgress, handlers: StreamHandlers, toolCalls: boolean) {
+  const held = endText(progress.split, toolCalls);
+  progress.split = newSplit();
+  if (held.reasoning) handlers.onReasoning?.(held.reasoning);
+  if (held.text) handlers.onDelta(held.text);
 }

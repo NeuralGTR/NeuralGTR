@@ -10,7 +10,7 @@
  *   `X-NeuralGTR-Providers` header and never stored on the server. Guests use this.
  */
 
-export type ProviderKind = "openai" | "anthropic" | "deepseek" | "gemini" | "xai" | "mistral" | "groq" | "cerebras" | "together" | "fireworks" | "openrouter" | "custom" | "lmstudio";
+export type ProviderKind = "openai" | "anthropic" | "deepseek" | "gemini" | "xai" | "mistral" | "groq" | "cerebras" | "together" | "fireworks" | "openrouter" | "ollama" | "lmstudio" | "custom";
 
 export interface ProviderPreset {
   label: string;
@@ -36,8 +36,9 @@ export const PROVIDERS: Record<ProviderKind, ProviderPreset> = {
   together: { label: "Together AI", baseUrl: "https://api.together.xyz/v1", keysUrl: "https://api.together.ai/settings/api-keys", editableUrl: false, keyOptional: false },
   fireworks: { label: "Fireworks AI", baseUrl: "https://api.fireworks.ai/inference/v1", keysUrl: "https://fireworks.ai/account/api-keys", editableUrl: false, keyOptional: false },
   openrouter: { label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", keysUrl: "https://openrouter.ai/keys", editableUrl: false, keyOptional: false },
-  custom: { label: "Custom (OpenAI-compatible)", baseUrl: "", editableUrl: true, keyOptional: true },
+  ollama: { label: "Ollama", baseUrl: "http://127.0.0.1:11434/v1", editableUrl: true, keyOptional: true },
   lmstudio: { label: "LM Studio", baseUrl: "http://127.0.0.1:1234/v1", editableUrl: true, keyOptional: true },
+  custom: { label: "Custom (OpenAI-compatible)", baseUrl: "", editableUrl: true, keyOptional: true },
 };
 
 export const PROVIDER_KINDS = Object.keys(PROVIDERS) as ProviderKind[];

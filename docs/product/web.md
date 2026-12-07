@@ -7,8 +7,8 @@ OpenAI-compatible APIs.
 ## Contents
 
 - **Basics:** [Run it](#run-it) · [Addresses](#addresses) · [Website](#website) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
-- **Models:** [Model picker](#model-picker) · [Model identity](#model-identity) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost) · [Spending limits](#spending-limits)
-- **Replies:** [Visual answers](#visual-answers) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode) · [Realtime voice](#realtime-voice)
+- **Models:** [Model picker](#model-picker) · [Model identity](#model-identity) · [NeuralGTR products](#neuralgtr-products) · [Continue in Code](#continue-in-code) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost) · [Spending limits](#spending-limits)
+- **Replies:** [Visual answers](#visual-answers) · [Thinking in the reply](#thinking-in-the-reply) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode) · [Realtime voice](#realtime-voice)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Installing the web app](#installing-the-web-app) · [Updates](#updates) · [Loading speed](#loading-speed)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
 
@@ -64,7 +64,7 @@ header and footer (`(site)/layout.tsx`, `components/site/shell.tsx`):
 
 | Page | What it says |
 | --- | --- |
-| `/` | What it is (a free app for running AI on your own computer), **Open in your browser** and the download, the app at work, a strip of what it works with, feature rows (local models, your own keys, Code, search and documents), the products, the privacy promises, a comparison teaser, a closing call |
+| `/` | What it is (one interface for every model: a workspace, not one more chatbot), **Open in your browser** and the download, the app at work, a strip of what it works with, feature rows (local models, Code, screen control, remote coding from a phone or browser, your own keys), a grid of what a chat app won't do (start-up speed, the encrypted remote link, the sandbox, sessions that work together, automations), the products, the privacy promises, a comparison teaser, a closing call. It shows only what makes someone want to install and use the app; chat features (search, documents, voice) are on `/features` |
 | `/how-it-works` | The three routes (your computer, your own key, our hosted models) with where your messages go, the picker, local models, providers, ways in |
 | `/local-models` | Running open models on your own computer: three steps, what fits your machine, the local servers it connects to, why it is private |
 | `/products` and `/products/<id>` | Desktop, Code, `ngtr`, the Chrome extension, the browser app and Code on your phone: each with its own page, an animated scene, what it does and whether it is out yet |
@@ -97,8 +97,8 @@ from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-ar
   its own site, and Claude shows the Claude app's mark rather than Anthropic's.
 - **Animated scenes, not still pictures.** `components/site/scenes.tsx` draws short looping clips of real flows in
   code: a chat about a contract answered by a local model offline, the picker switching routes, a local model
-  downloading and starting, Code fixing a bug (read, diff, **Allow** / **Deny**, tests, checkpoint), `ngtr` in a
-  terminal, the extension asking before it reads a site, and one per feature. They follow the theme, weigh nothing
+  downloading and starting, Code fixing a bug (read, diff, **Allow** / **Deny**, tests, checkpoint), screen control filling in a spreadsheet
+  (screenshot, click, typing, the glow and the **Pause** / **Stop** bar), `ngtr` in a terminal, the extension asking before it reads a site, and one per feature. They follow the theme, weigh nothing
   and play only while on screen; each has a pause button, a text description for screen readers, and shows its last
   frame still under **Reduce motion**. Keep their steps and labels the app's own; when the UI they show changes,
   change them too. Product pages for Code and the browser app also show a real screenshot. The clips use the
@@ -119,12 +119,15 @@ from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-ar
   `/download`, which says when the desktop app is coming until `DOWNLOAD_URL` is set; the header's desktop button
   links there too. Under them, beside the copyright line, small icons for the social accounts (`SOCIAL_LINKS` in `lib/site.ts`, `components/site/social.tsx`: X, Instagram, TikTok, YouTube; the same list is the Organization structured data's `sameAs`) and a **System / Light / Dark** switch
   (`components/site/theme-switch.tsx`) saves the same choice as Settings in the app (`lib/theme.ts`).
-- **The comparison** (`/compare`) puts NeuralGTR next to ChatGPT, Claude, opencode, LM Studio and Ollama: local models,
-  any provider with your own keys, no account, chat with documents, web search, voice, a coding agent, free, and
-  (only once `SOURCE_URL` is set) open-source code. A plain tick means yes and a short dash no; NeuralGTR's column
-  is a soft tinted band. Each product shows its own mark (`components/site/rival-mark.tsx`, same icon set). Cells are
-  conservative: where a product has a feature with a catch, the cell says it in words (**Limited**, **Separate
-  app**, **Through a local server**, **With a plugin**, **With an account**, **Launches other tools**). `COMPARED_AS_OF` in `content.ts` is
+- **The comparison** (`/compare`) puts NeuralGTR next to ChatGPT, Claude, opencode, LM Studio, Ollama and Open
+  Interpreter: local models, any provider with your own keys, no account, chat with documents, web search, voice, a
+  coding agent, using your apps (computer use), steering coding sessions from your phone, whether that remote link is end-to-end encrypted, a desktop app on all three
+  systems, free, and (only once `SOURCE_URL` is set) open-source code. A plain tick means yes and a short dash no;
+  NeuralGTR's column is a soft tinted band. Each product shows its own mark (`components/site/rival-mark.tsx`, same
+  icon set; initials where the set has none). LM Studio's agent is Bionic, a separate app, and cells only Bionic earns
+  say so. Cells are conservative: where a product has a feature with a catch, the cell says it in words (**Limited**,
+  **Separate app**, **In its Bionic app**, **Through a local server**, **With an account**, **macOS and Windows**,
+  **Voice input only**, **In transit only (TLS)**, **Not stated**, **Launches other tools**). `COMPARED_AS_OF` in `content.ts` is
   the date it was checked; check every cell against the products' own pages and bump it when you change it. On
   phones each feature is a card, NeuralGTR first.
 - **Only real features.** Every product and feature named exists today; a limit or setting is described as it
@@ -365,13 +368,13 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   excerpts get up to half the model's context (16K characters at most), and the
   reply at least 3072 tokens. Progress shows as "Researching (round n)".
 - **Projects:** a project groups chats with shared instructions and files
-  (sidebar → Projects → New). Its instructions and files go into the system
+  (sidebar → Projects → New, which then opens a new chat in it). Its instructions and files go into the system
   prompt of every chat in it; large files are cut to the excerpts that best match
-  the question, like attachments. Projects live in `localStorage`. To move an
-  existing chat, open its `...` menu (in the history or inside a project) →
-  **Move to project**, pick a project or **New project...**, or **Remove from
-  project** to put it back in the history (`moveToProject` in
-  `lib/chat/conversation-store.ts`).
+  the question, like attachments. Projects live in `localStorage`. Clicking a project opens or closes the list of
+  its chats under it (the project of the open chat opens by itself); its **+** starts a new chat in it. To move an
+  existing chat, drag it onto a project (on a computer), or open its `...` menu (in the history or inside a project)
+  → **Move to project**, pick a project or **New project...** (the chat goes into the project once it's made), or
+  **Remove from project** to put it back in the history (`moveToProject` in `lib/chat/conversation-store.ts`).
 - **Versions (branching):** editing a message or regenerating a reply keeps the
   old version: ‹ 1/2 › arrows on the message switch between versions, each with
   its own following messages (`lib/chat/branches.ts`).
@@ -498,11 +501,9 @@ order, each a short label:
 Each section heading has a short note on the right (made by NeuralGTR, on our servers, with your keys). Each
 row has three lines, so it reads at a glance:
 
-1. An avatar: a tile in the brand's own colours (`BrandTile` in `components/ui/provider-logos.tsx`), the
-   provider's logo for the user's own models, otherwise the maker's (`makerFromName` in
-   `lib/models/model-strengths.ts`, for local and hosted models), with a small screen badge on local models. Then the
-   model's name, and a "Best for …" pill when it ranks highest for a use ([Best for](#best-for)),
-   or a Research chip.
+1. The model's name, and a "Best for …" pill when it ranks highest for a use ([Best for](#best-for)),
+   or a Research chip. Rows have no logo: not every model has one we can show, and a list where some rows
+   have a logo and others don't reads as broken.
 2. One line on what it is good at ("Strongest at code and at reading screens"), and "via <provider>" for the
    user's own models.
 3. A quiet facts line: **Images** (reads images), **Video** (watches videos, [Video](#video)) and **Fast** (a mixture
@@ -577,6 +578,57 @@ note can be limited to chats or to Code when the slip shows only there
 Slips many models make are fixed in the shared wording or forgiven by the parsers instead (a quiz written as a
 question block, a callout with its marker repeated).
 
+## NeuralGTR products
+
+The model also knows NeuralGTR's other products, so it can point the user at the one that would do a task for them
+(`productsBlock` in `lib/models/products.ts`, right after the identity in every chat, the extension's side panel and
+every Code session; not in scheduled chats, which run with no one reading). It lists the browser app, the desktop app,
+NeuralGTR Code, `ngtr`, the browser extension and Code on your phone, a line each, marks the one the conversation runs
+in, and says what is connected here now: the user's browser through the extension (its tools are offered), computer
+access and screen control in a desktop chat, the extension signed in to the account but in another browser.
+
+- **Answer first, recommend second.** Asked how to do something, the model answers in full for where the user is,
+  then adds one line when another product would let it do the task instead of explaining it: the extension for a task
+  on a website, the desktop app's computer access or screen control for one on the computer, Code for work in a
+  project. Once per conversation, dropped if the user isn't interested.
+- **Connected beats recommended.** What is connected here is used, never recommended again.
+- **Long tasks go where they keep running:** Code sessions run with the window closed, `/goal` works until the
+  objective is done, automations repeat on a schedule, a paired phone follows and approves, `ngtr -p` runs one task
+  to its end in scripts and CI, and a chat's [reply runs on](#background-replies) when the tab closes.
+- **Only real links.** A download is offered only once it exists: `DOWNLOAD_URL` and `EXTENSION_URL` in
+  `lib/site.ts`; while they are unset the model says the product isn't out yet and where the site says when. Someone
+  already in the desktop app, Code or `ngtr` has the desktop app, so it isn't offered to them.
+
+How to connect the extension stays in one place (`BROWSER_CONNECT_HOW`, `lib/browser/tools.ts`), used by the chat's
+"not connected" line and by Code's products block. When a product gains or loses something the list names, change
+`products.ts` in the same change. The model also knows a desktop chat can move its task to Code
+([Continue in Code](#continue-in-code)) and, where that is offered, offers it for project work and calls it on a yes.
+
+## Continue in Code
+
+In the desktop app a chat's task can move into a new [NeuralGTR Code](desktop.md#the-coding-agent) session with its
+context, so work that started as a question ("how would I add dark mode to my site?") carries on where the files are.
+
+- **From the chat's menu:** **Continue in Code** in a chat's **⋯** menu in the sidebar (not in shared chats).
+- **From the model:** the `continue_in_code` tool, offered in desktop chats that aren't private or shared (a private
+  chat isn't kept, and the session would keep its words). The model calls it when the user asks to do the task in Code
+  or says yes after it offers; its `task` is written for an agent that hasn't seen the chat, and `project` names a
+  folder when the user named one.
+
+Either way the app opens the **Continue in Code** dialog (`components/chat/handoff-dialog.tsx`): the goal (the model's
+`task`, or from the menu the user's latest message), a tick for **Include the chat's latest messages**, and the
+project, picked from Code's projects (the one the model named, or the only one there is) or with **Open a folder…**.
+Nothing starts until the user presses **Start in Code**; closing it, or stopping the reply that asked, tells the model
+it was cancelled. On start the app switches to Code, makes a session in that project and sends its first message as
+soon as the session has a model: the goal, then `Context from the chat "<title>":` and the chat's latest messages
+(user and assistant, oldest first, tool runs left out; each cut at 2,000 characters, about 8,000 in all, saying how
+many earlier ones were left out), with the files attached to them (at most 10, the newest) as the message's files.
+The chat stays as it was; the model's reply ends with a line saying the work goes on in Code.
+
+The message and the tool are in `lib/agent/handoff.ts`, the dialog's lifecycle in `lib/agent/handoff-machine.ts`
+(driven by `hooks/use-code-handoff.ts`), and the Code side in `components/code/code-workspace.tsx` (`handoff`,
+SessionView `start`).
+
 ## Open models
 
 Any GGUF chat model from Hugging Face can sit in the picker. The default third
@@ -618,7 +670,7 @@ is used.
 
 ## Context meter
 
-A small ring in the message box (`components/chat/context-meter.tsx`) shows how full the model's
+A small ring in the message box (`components/chat/context-meter.tsx`), with the chat's running [cost or tokens](#usage-and-cost) beside it, shows how full the model's
 context window is: grey, then the text colour from 70%, red from 90%. Clicking it opens a card with
 the share and "X of Y tokens", a bar, the model, where it runs (NeuralGTR servers or the provider),
 the number of messages, the longest reply allowed, the last reply's length and speed, and the draft
@@ -643,9 +695,13 @@ as `~` and marked as an estimate.
   ([prompt caching](providers.md#prompt-caching)); cache writes are priced as plain input.
 - **NeuralGTR's own models** have no per-token price (they are limited per day instead,
   [accounts.md](accounts.md#usage-and-limits)), so they show tokens only.
-- **Per chat:** the [context meter](#context-meter)'s card adds the replies up ("This chat: X in · Y out") and,
-  when any reply was priced, the cost, with how many replies had no price. Only the versions shown count: an earlier
-  version of a regenerated reply doesn't. The app's helper calls (titles, summaries, search plans) aren't counted.
+- **Per chat:** the chat's running total sits beside the [context meter](#context-meter)'s ring: its cost so far on
+  your own keys, or its tokens for a chat with no priced reply (hidden on phones, where the cost still shows). It
+  grows as each request of a reply finishes, tool rounds included, never from a guess mid-stream. The card adds the
+  replies up ("This chat: X in · Y out") and, when any reply was priced, the cost, with how many replies had no
+  price. Tokens count the versions shown; the cost also counts earlier versions of a regenerated reply, since each
+  was paid for (the same total the chat's [spending limit](#spending-limits) sees). The app's helper calls (titles,
+  summaries, search plans) aren't counted.
 
 ## Spending limits
 
@@ -752,6 +808,29 @@ Off with Settings → Visual answers, and never in Research mode.
   (`sft.visual_examples`, [data.md](../models/data.md#visual-answer-conversations)), measured by
   `eval-chat --suite visuals`.
 
+## Thinking in the reply
+
+The reply is what the user reads; a model's thinking goes in the folded **Thought it through** pill above it. Servers
+that separate reasoning send it as `reasoning_content` (llama.cpp with `--reasoning-format deepseek`, Anthropic's
+thinking) or `reasoning` (vLLM, Ollama, OpenRouter); the reader takes both. But models of every family also slip it
+into the text, mostly with Think off: they plan out loud before the answer or a tool call ("The user wants Snake. Let
+me build… I should… Actually, I can just…"). Two layers keep it out, for any model:
+
+- **The prompt:** the identity block every chat and Code session starts with (`lib/models/identity.ts`) asks the model
+  to write the reply to the user, not plan out loud, with one short sentence before a tool call.
+- **The fallback** (`lib/chat/thinking.ts`, run by the shared reply reader `lib/chat/sse.ts`, so chats, the
+  extension's panel, Code and `ngtr` all get it): `<think>…</think>` at the start of the text goes to the reasoning,
+  and so does self-talk at the start of a reply. Self-talk begins by talking about the user in the third person ("The
+  user wants…", "Okay, so the user…") or with gpt-oss's "We need to…", with planning in the same paragraph ("Let me",
+  "I should", "maybe"), so an answer about a user (a user story) isn't taken for it. The paragraphs that go on
+  planning ("Let me…", "Actually…", "their computer", a list under a line ending in ":") follow it; the first one that
+  doesn't is the answer, with everything after it. Text is held only while its first words could still be self-talk,
+  and a planning paragraph until it ends, so answers stream from their first word and planning never flashes up and
+  vanishes. A reply is never left empty: without a tool call, the last paragraph is the answer.
+
+Checked on 2026-12-07 with the hosted models told to plan out loud: Mistral Small's and Qwen4's planning (before a
+file write) moved into the pill, gpt-oss's came as reasoning anyway, and answers written to the user were untouched.
+
 ## Images for text-only models
 
 Some models can't read images (Qwen4 35B and gpt-oss on our servers run without a vision file, to keep
@@ -807,6 +886,7 @@ results back, up to 12 rounds per message (Settings → Tools → **Tool rounds 
 | `user_browser_*` (tabs, navigate, snapshot, find, read, click, type, fill, select, press, scroll, hover, screenshot, wait, console, network) | The NeuralGTR browser extension is connected to this page (or, in NeuralGTR Desktop, paired with the app), not in shared chats | Your own Chrome, in its **NeuralGTR** tab group; it acts there without asking unless you turn a question on in the extension's settings ([Browser extension](browser-extension.md)) |
 | `generate_image`, `generate_video` | One of your providers makes pictures or videos (OpenAI, xAI, Google Gemini), not in private or shared chats | Your provider, through our server's `api/media` ([Image and video generation](#image-and-video-generation)) |
 | `mcp__<server>__<tool>` | NeuralGTR Desktop with **MCP servers in chats** on, not in shared chats | Your MCP servers, started by the desktop app; a tool that may change something is asked about in a native dialog ([MCP servers in chats](desktop.md#mcp-servers-in-chats)) |
+| `continue_in_code` | NeuralGTR Desktop, not in private or shared chats | The app's **Continue in Code** dialog: the user picks the project and starts the session ([Continue in Code](#continue-in-code)) |
 
 The calls stay out of the way of the answer, and the parts of one reply (words before a search, the search line, the
 answer) sit close together as one turn, with the reply's actions only under its last part (`sameTurn` in
@@ -1279,7 +1359,11 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   **Pinned** group, then history grouped by Today / Yesterday / Previous 7 days /
   Previous 30 days / Older (blank chats are hidden). Each chat's ⋯ menu has Pin,
   Rename (or double-click the title), Export as Markdown, and Delete (click again
-  on **Delete this chat**, tinted red, to confirm). It collapses on desktop and is a drawer on phones.
+  on **Delete this chat**, tinted red, to confirm). On a computer chats can also be dragged: onto a project to move
+  them in, onto **Pinned** to pin them (and take them out of their project, so they show there), onto the history
+  to unpin them and take them out of any project, or onto **Drop here for a new project**, which opens the new
+  project dialog with the chat going in. Drop places that aren't on screen (Pinned with nothing pinned, the history
+  when it's empty) show while a chat is dragged. It collapses on desktop and is a drawer on phones.
 - **Header:** model picker (lists the models of every configured server, with
   each model's context length and whether it reads images), the active
   project, and the **Private chat** toggle (incognito icon, ⇧⌘P).
@@ -1302,14 +1386,14 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   button for **voice input**: local Whisper when its server runs
   (`scripts/serve/whisper.sh`, `/api/transcribe`), otherwise the browser's
   dictation where supported (typing or sending ends it).
-- **Settings page:** a full-screen page over the app (Settings in the sidebar; the back
-  arrow or Esc returns to the chat).
-  - **Layout:** a section menu on the left in three groups, the most used first. **Basics** has General and Models;
-    **Chats** has Responses, Tools, Memory, Voice and Skills; **More** has Code (desktop only) and Your data. On phones
-    the menu is a scrolling row of tabs without the headings.
-  - **Sections:** each starts with a one-line intro. Its options sit in titled cards, the ones people change most at
+- **Settings:** a large panel over the dimmed chat (Settings in the sidebar; the ✕, Esc or a click outside it returns
+  to the chat). On phones it fills the screen, with a back arrow.
+  - **Layout:** the section menu down the panel's left side, under the title, as one list, the most used first:
+    General, Models, Responses, Tools, Memory, Voice, Skills, Code (desktop only) and Your data. On phones the menu is
+    a scrolling row of tabs.
+  - **Sections:** each starts with its name and a one-line intro. Its options sit in titled cards, the ones people change most at
     the top, and risky actions (reset, delete) in a red card last (`Group` in `components/chat/settings-controls.tsx`).
-  - **General:** a team's managed policy first (desktop), then **Look and feel** (theme: system / light / dark, plus
+  - **General:** a team's managed policy first (desktop), then **Look and feel** (theme: system / light / dark, each drawn as a small preview of the app, plus
     themes from approved [plugins](desktop.md#plugins) in the desktop app; tips; keyboard shortcuts), **About you**
     (location), **Connection** (reconnect to the model server), and **Reset**.
   - **Models:** see [Model picker](#model-picker).
@@ -1508,16 +1592,21 @@ web/src/
 
 ## README images
 
-The README's screenshot is `docs/images/app-chat-dark.png`. Regenerate it after a visible UI change
-with the dev server running on :3000:
+The README shows `docs/images/demo.gif`, a short recording of the chat: a lease attached, a question typed, the
+answer streaming in. `docs/images/app-chat-dark.png` is the chat with a chart, used for the website's screenshot.
+Regenerate both after a visible UI change with the dev server running on :3000 and ffmpeg installed (it encodes the
+GIF; `brew install ffmpeg`):
 
 ```bash
 node scripts/readme/screenshots.mjs
 ```
 
 It starts headless Chrome on a throwaway profile (`--chrome PATH` for another install, `--url` for
-another server), loads the app (`/app`) with sample chats put in `localStorage` and captures the
-desktop chat with a chart (dark). No model is called; the chats shown are sample data.
+another server, `--only shot` or `--only demo` for one of the two), loads the app (`/app`) with sample chats put in
+`localStorage`, captures the desktop chat with a chart (dark), then records the demo as a run of screenshots turned
+into a GIF. No model is called: a stand-in for the page's `fetch` answers `/api/models` with a sample list of the
+hosted open models and `/api/chat` with a sample reply streamed word by word, and refuses every other call that would
+reach a model. The chats, the lease and the reply are sample data.
 
 The Code screenshots (`docs/images/code-shots/changes-*.png`) are a real session in NeuralGTR Desktop, since the Code
 workspace runs only there: a small sample project with two failing tests (a `slugify` function, `node --test`), the

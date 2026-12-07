@@ -437,6 +437,7 @@ async function main(): Promise<void> {
     return localCall(channel, arg);
   }) as <T>(channel: string, arg?: unknown) => Promise<T>;
   const host = createHost({
+    app: "ngtr",
     call,
     pluginEngine: o.plugins ? quickjs : undefined,
     complete: streamCompletion,

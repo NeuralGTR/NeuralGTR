@@ -19,6 +19,10 @@ describe("identityBlock", () => {
     expect(text).toContain("Otherwise don't mention any of this.");
   });
 
+  it("asks every model to write the reply to the user, not think out loud in it", () => {
+    for (const where of ["chat", "code"] as const) expect(identityBlock("mistral-small-3.2-24b", where)).toContain("don't think or plan out loud in it");
+  });
+
   it("calls GTR NeuralGTR's own model, and says Code runs in the desktop app", () => {
     const text = identityBlock("gtr-1-9b-ft-chat", "code");
     expect(text).toContain("GTR-1 9B (model id gtr-1-9b-ft-chat), NeuralGTR's own model");

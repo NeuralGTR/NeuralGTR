@@ -2501,6 +2501,10 @@ the rule against naming other AI companies (AGENTS.md, No self-promotion), limit
 - **Dated.** The note under the table gives the month it was checked (`COMPARED_AS_OF`); re-check every cell when the
   table changes, and in the weekly update check.
 - **Our own column stays honest too:** the open-source row appears only once the repository is public.
+- **2026-12-07:** Open Interpreter added as a column, and rows for using your apps, steering coding sessions from a
+  phone, whether that remote link is end-to-end encrypted, and a desktop app on all three systems; every cell
+  re-checked on the products' own pages. Where a product's pages don't say how its remote link is protected, the cell
+  says **Not stated** rather than guessing either way.
 
 ## 2026-11-29: The website's look
 
@@ -2739,6 +2743,26 @@ The weekly update check (AGENTS.md#dependencies), run with the owner's go-ahead.
   docs mention realtime voice models in its provider settings, but no voice conversation feature), so the table
   stays as it is.
 
+## 2026-12-07: Update check
+
+Run a day after the last one, with the owner's go-ahead, to clear the Dependabot alerts that the repository showed
+once it was public (all in `desktop/package-lock.json`).
+
+- **`tar` forced to 8.x in the desktop app** (`overrides` in `desktop/package.json`): the only copy was `node-gyp`'s,
+  inside Electron Forge's `@electron/rebuild`, which still asks for 7.x. tar 8 keeps the CommonJS `require("tar")`
+  that `node-gyp` uses (checked by loading `node-gyp/lib/install`), so the high advisories are gone. Drop the override
+  once `node-gyp` depends on tar 8 itself.
+- **`glob` 7 stays** (11 moderate advisories, one Dependabot alert): it comes from `@electron/asar` 3 and the deb, rpm
+  and Squirrel makers, which still need glob 7's API, and the advisory (an absolute `ignore` pattern not applied) only
+  touches packaging our own build output. Same reasoning as "2026-12-06: Update check"; re-check at the next one.
+- **Packages:** `fflate` 0.8.4 in the web app; no Python changes; `cargo update` in the terminal service. The
+  input helper's crate was left alone this time, since screen-control work on it was in progress.
+- **Held, unchanged:** TypeScript 6.0 (typescript-eslint 8.74 still accepts up to 6.0), `zbus` 5.x.
+- **Still current:** every GitHub Action and Docker tag, Node 26, Rust 1.100.1, Python 3.15. The CLA action
+  (`contributor-assistant/github-action` v2.6.1) has no newer release; GitHub runs it on Node 24 with a warning.
+- **Audits:** `pip-audit` no known vulnerabilities; `npm audit` 0 in the web app and both extensions, and in the
+  desktop app only the `glob` 7 advisories above.
+
 ## 2026-12-06: Accounts are for people 18 or older
 
 The owner set an age limit of 18 for accounts. Guests, who need no account, stay under the Terms' general minimum
@@ -2842,6 +2866,47 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
 - **Checked on the L4 (2026-12-06):** all five load the official file (`/props`), quote their own id, and the three
   with vision read a test screenshot correctly. The official gpt-oss declines to repeat other system-prompt text, even
   when told it may; that is the stock model, and it will refuse more often than the builds before.
+
+## 2026-12-07: The roadmap is the direction, GitHub Issues are the work
+
+- **What:** the repository is public. Every open roadmap item has a GitHub issue, and the roadmap links to it. Labels
+  say how to take an issue (`good first issue`, `help wanted`, `needs design`, `needs testing`, `security review`,
+  `owner only`) and which part it touches (`area: …`); launch work is in the **Launch** milestone. CONTRIBUTING.md,
+  the PR template, the feature-request form and the README send contributors to the labels, and contributors claim an
+  issue by commenting before they start. Big features agree on a short design in their issue before code, then are
+  split into smaller issues.
+- **Why:** this is how large open-source projects take contributions. A checklist in a file can't be claimed,
+  discussed, assigned or searched, and its items are often too big for a first pull request; issues and labels are
+  where people look (GitHub lists `good first issue` on the repository's contribute page).
+- **Keeping them in step:** AGENTS.md (Roadmap and issues): new planned work gets an issue in the same change, and
+  ticking an item goes with closing its issue.
+
+## 2026-12-07: The model knows every NeuralGTR product
+
+- **What:** every chat, the extension's side panel and every Code session tell the model NeuralGTR's products, which
+  one it runs in and what is connected (`web/src/lib/models/products.ts`,
+  [web.md](../product/web.md#neuralgtr-products)). Asked how to do something, it answers for where the user is, then
+  recommends in one line the product that would do the task for them, and uses a connected one instead. Owner's
+  decision, with the rule that the products work as one workspace and carry long tasks to the end (AGENTS.md).
+- **Why:** a model only knows the app it was told about. Without the list it can't say that the extension could do a
+  web task for the user, or that Code keeps running with the window closed.
+- **Limits:** the answer always comes first, the recommendation once per conversation; a download is offered only
+  when its link exists (`DOWNLOAD_URL`, `EXTENSION_URL`), so the model never sends people to a page that isn't there.
+- **Cost:** about 650 tokens more per system prompt; it is fixed text per setting, so it stays in the provider's
+  prompt cache.
+
+## 2026-12-07: A chat's task continues in Code
+
+- **What:** in the desktop app a chat can move its task into a new Code session in a project the user picks, with the
+  goal and the chat's latest messages (and their files) as the session's first message: from the chat's menu
+  (**Continue in Code**) or by the model's `continue_in_code` tool ([web.md](../product/web.md#continue-in-code)).
+  The first step of the roadmap item "Hand a task from one product to another with its context".
+- **Why:** a question asked in a chat often becomes work on a project; copying it into Code by hand loses the context,
+  and the products are meant to work as one workspace (AGENTS.md).
+- **Limits:** the user always picks the project and presses **Start in Code**; the model's call only opens the dialog,
+  so a model can't start work on a folder by itself. Not offered in private chats (the session would keep what the
+  chat doesn't) or shared ones (other people's words). The context is the latest messages within about 8,000
+  characters, not a summary: no extra model call, and the user sees exactly what goes along.
 
 ## 2026-12-07: The desktop main process is bundled and shares the web app's code
 

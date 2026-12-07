@@ -80,12 +80,14 @@
     "contextWindow": "Context window",
     "ofTokens": "{about, select, true {about } other {}}{used, number} of {total, number} tokens",
     "tokensThisModelDoesn": "{about, select, true {about } other {}}{used, number} tokens · this model doesn''t report its window",
-    "costIsForYour": "Cost is for your own keys, at the provider's list price (models.dev). Titles, summaries and search plans aren't counted.",
+    "costIsForYour": "Cost is for your own keys, at the provider's list price (models.dev), and includes earlier versions of regenerated replies. Titles, summaries and search plans aren't counted.",
     "tokensOfThisChat": "Tokens of this chat's replies. NeuralGTR's own models have no per-token price; your own keys show a cost.",
     "thisChatOutgrewThe": "This chat outgrew the window, so its older messages are summarized and it keeps going.",
     "rows": {
       "labelFull": "Context {pct, number}% full",
       "label": "Context",
+      "labelWithTotal": "{ring} · this chat so far: {total}",
+      "tokensShort": "{count} tokens",
       "model": "Model",
       "runsOn": "Runs on",
       "messages": "Messages",
@@ -146,6 +148,22 @@
     "quiz": "quiz",
     "flashcards": "flashcards"
   },
+  "handoffDialog": {
+    "title": "Continue in Code",
+    "intro": "{via, select, tool {The model suggests moving this task to NeuralGTR Code. Pick the project folder and check the task; nothing starts until you do.} other {Start a NeuralGTR Code session in a project folder with this chat's task. Code reads and edits the files there and runs commands, asking as your settings say.}}",
+    "goal": "What should Code do?",
+    "goalPlaceholder": "The goal, what was decided, and what done looks like",
+    "include": "{count, plural, =0 {Include the chat's messages (there are none yet)} one {Include the chat's latest message} other {Include the chat's # latest messages}}",
+    "includeHint": "{files, plural, =0 {They go after the goal in the session's first message.} one {They go after the goal in the session's first message, with # attached file.} other {They go after the goal in the session's first message, with # attached files.}}",
+    "project": "Project",
+    "loading": "Reading your projects…",
+    "noProjects": "No projects yet. Open a folder to start.",
+    "openFolder": "Open a folder…",
+    "timeout": "Your projects didn't load. Close this and try again.",
+    "failed": "Couldn't read your projects: {error}",
+    "cancel": "Cancel",
+    "start": "Start in Code"
+  },
   "mcpFormDialog": {
     "asks": "{server} asks",
     "theMcpServerAsks": "The MCP server {server} asks for this while one of its tools runs. What you send goes to that server only. Don't give it passwords or keys.",
@@ -201,7 +219,6 @@
     "scrollToLatestMessage": "Scroll to latest message"
   },
   "modelPicker": {
-    "madeBy": "Made by {maker}",
     "research": "Research",
     "bestFor": "Best for {join}",
     "ranksHighestOfThe": "Ranks highest of the models on offer, from its maker's published benchmarks",
@@ -314,7 +331,8 @@
     "timesAreInYour": "Times are in your time zone ({tz}).",
     "cancel": "Cancel",
     "saveSchedule": "Save schedule",
-    "confirmDelete": "Delete “{title}”? Its chat stays."
+    "confirmDelete": "Delete “{title}”? Its chat stays.",
+    "serviceUnavailable": "{host} isn't answering, so your schedules can't be shown right now. Try again in a moment."
   },
   "screenSetupDialog": {
     "restartingNeuralgtr": "Restarting NeuralGTR",

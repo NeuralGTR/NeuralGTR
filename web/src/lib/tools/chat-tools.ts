@@ -9,6 +9,7 @@
 
 import { BROWSER_PROMPT, USER_BROWSER_TOOLS, describeBrowserCall, isUserBrowserTool } from "@/lib/browser/tools";
 import { computerPrompt, computerTools, describeComputerCall, isComputerTool } from "@/lib/desktop/computer";
+import { HANDOFF_PROMPT, HANDOFF_TOOL, describeHandoffCall, isHandoffTool } from "@/lib/agent/handoff";
 import { SCREEN_PROMPT, SCREEN_TOOLS, isScreenTool, screenControlKnown } from "@/lib/desktop/screen";
 import { describeMediaCall, isMediaTool, mediaKindOf, mediaToolSpecs, type MediaKind } from "@/lib/media/media";
 
@@ -31,6 +32,8 @@ export interface ChatToolSet {
   mcp: readonly McpToolInfo[];
   /** What the user's providers can make (generate_image / generate_video); empty in private and shared chats. */
   media: readonly MediaKind[];
+  /** continue_in_code (lib/agent/handoff.ts): the desktop app, never a private or shared chat. */
+  code: boolean;
 }
 
 /** Which tool sets a chat gets: web tools with search on (not during deep research, which searches itself), memory tools in chats that use memory. */
@@ -47,6 +50,8 @@ export function chatToolSet(o: {
   privateOrShared: boolean;
   /** A model that sees can control the screen (lib/chat/image-describe.ts screenModel); false keeps the screen tools away. */
   seesScreen: boolean;
+  /** Code is on this computer (the desktop app): the chat can hand its task to a Code session. */
+  code?: boolean;
 }): ChatToolSet {
   return {
     computer: o.computer,
@@ -58,21 +63,23 @@ export function chatToolSet(o: {
     mcp: o.mcp ?? [],
     // Not in shared chats (the others would spend the owner's provider) or private ones (the file would stay in this browser).
     media: o.privateOrShared ? [] : (o.media ?? []),
+    // A private chat isn't kept, and a Code session would keep its words; a shared one is other people's too.
+    code: !!o.code && !o.privateOrShared,
   };
 }
 
 export function chatToolSpecs(set: ChatToolSet): unknown[] {
-  return [...(set.web ? WEB_TOOLS : []), ...(set.memory ? MEMORY_TOOLS : []), ...(set.computer ? computerTools(set.screen) : []), ...(set.screen ? SCREEN_TOOLS : []), ...(set.browser ? USER_BROWSER_TOOLS : []), ...(set.skills ? [SKILL_TOOL] : []), ...mcpToolSpecs(set.mcp), ...mediaToolSpecs(set.media)];
+  return [...(set.web ? WEB_TOOLS : []), ...(set.memory ? MEMORY_TOOLS : []), ...(set.computer ? computerTools(set.screen) : []), ...(set.screen ? SCREEN_TOOLS : []), ...(set.browser ? USER_BROWSER_TOOLS : []), ...(set.skills ? [SKILL_TOOL] : []), ...mcpToolSpecs(set.mcp), ...mediaToolSpecs(set.media), ...(set.code ? [HANDOFF_TOOL] : [])];
 }
 
 /** The system-prompt lines for the offered sets. */
 export function chatToolsPrompt(set: ChatToolSet): string {
-  return [set.web ? WEB_TOOLS_PROMPT : "", set.memory ? MEMORY_TOOLS_PROMPT : "", set.computer ? computerPrompt(set.screen) : "", set.screen ? SCREEN_PROMPT : "", set.browser ? BROWSER_PROMPT : "", mcpPrompt(set.mcp)].filter(Boolean).join("\n");
+  return [set.web ? WEB_TOOLS_PROMPT : "", set.memory ? MEMORY_TOOLS_PROMPT : "", set.computer ? computerPrompt(set.screen) : "", set.screen ? SCREEN_PROMPT : "", set.browser ? BROWSER_PROMPT : "", mcpPrompt(set.mcp), set.code ? HANDOFF_PROMPT : ""].filter(Boolean).join("\n");
 }
 
 /** Whether a call is one of the offered tools (anything else, e.g. a tool from an earlier setting, is ignored). */
 export function offeredTool(name: string, set: ChatToolSet): boolean {
-  return (set.web && isWebTool(name)) || (set.memory && isMemoryTool(name)) || (set.computer && isComputerTool(name) && (set.screen ? name !== "take_screenshot" : !isScreenTool(name))) || (set.browser && isUserBrowserTool(name)) || (set.skills && isSkillTool(name)) || (isMcpTool(name) && set.mcp.some((t) => t.name === name)) || (isMediaTool(name) && set.media.includes(mediaKindOf(name)));
+  return (set.web && isWebTool(name)) || (set.memory && isMemoryTool(name)) || (set.computer && isComputerTool(name) && (set.screen ? name !== "take_screenshot" : !isScreenTool(name))) || (set.browser && isUserBrowserTool(name)) || (set.skills && isSkillTool(name)) || (isMcpTool(name) && set.mcp.some((t) => t.name === name)) || (isMediaTool(name) && set.media.includes(mediaKindOf(name))) || (set.code && isHandoffTool(name));
 }
 
 export function describeToolCall(name: string, args: Record<string, unknown>, running = false): string {
@@ -81,6 +88,7 @@ export function describeToolCall(name: string, args: Record<string, unknown>, ru
   if (isUserBrowserTool(name)) return describeBrowserCall(name, args, running);
   if (isMcpTool(name)) return describeMcpCall(name, running);
   if (isMediaTool(name)) return describeMediaCall(name, args, running);
+  if (isHandoffTool(name)) return describeHandoffCall(args, running);
   if (isSkillTool(name)) return `Using the skill ${String(args.name ?? "")}${typeof args.file === "string" ? ` (${args.file})` : ""}`;
   return describeComputerCall(name, args, running);
 }

@@ -27,6 +27,9 @@ export function identityBlock(model: ModelInfo | string, where: "chat" | "code",
     `About you: you are ${who}, running in ${app}. This conversation is served by ${served}.`,
     // Models fill gaps from training: a misquoted id, a guessed size or website, "running on <maker>'s servers" (probed 2026-11-26).
     "When asked which model you are or where you are running, say this plainly, with the name and model id exactly as written here. Add nothing this doesn't say (no parameter count, website or company servers): what your training says about where you run doesn't apply here. Don't claim to be a different model, and don't say you are NeuralGTR itself: NeuralGTR is the app you run in. Otherwise don't mention any of this.",
+    // With thinking off, models of every family planned out loud in the reply ("The user wants Snake. Let me…",
+    // 2026-12-07); lib/chat/thinking.ts folds what still slips through.
+    "Your reply is what the user reads, so write it to them: don't think or plan out loud in it (no \"The user wants…\", no weighing options or \"Actually…\"). Before a tool call, one short sentence on what you're doing is enough.",
     // What this model's family needs on top of the shared prompt (lib/models/family-prompts.ts).
     familyNotes(m, where),
   ]

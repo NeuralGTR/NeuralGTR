@@ -111,11 +111,38 @@ export async function getAndStart(repo: string, file?: string): Promise<{ starte
   }
   if (!got.id) return null;
   try {
-    await desktopCall("local-models:start", { id: got.id });
+    await startLocalModel(got.id);
     return null;
   } catch (e) {
     return { started: true, error: message(e) };
   }
+}
+
+/**
+ * The local model the user last started (or downloaded to start). The model picker on screen switches to it once it
+ * runs and joins the model list (`takeStartedModel`), so Start never needs a second click to use the model.
+ */
+let started: string | null = null;
+
+/** Starts a downloaded model and marks it to be picked once it runs; a failed start unmarks it. */
+export async function startLocalModel(id: string): Promise<void> {
+  started = id;
+  try {
+    await desktopCall("local-models:start", { id });
+  } catch (e) {
+    if (started === id) started = null;
+    throw e;
+  }
+}
+
+/** The model list's id for the model `startLocalModel` started, once it's in `models` (then it's unmarked). */
+export function takeStartedModel(models: readonly { id: string; provider?: { id: string } }[]): string | null {
+  if (!started) return null;
+  const conn = localConnectionId(started);
+  const m = models.find((x) => x.provider?.id === conn);
+  if (!m) return null;
+  started = null;
+  return m.id;
 }
 
 export const LOCAL_PREFIX = "local";

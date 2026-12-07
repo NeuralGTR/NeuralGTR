@@ -50,13 +50,16 @@ export interface ChatUsage {
   output: number;
   /** Some replies' counts are estimates (the server reported no usage). */
   estimated: boolean;
-  /** Dollars of the priced replies; null when none was priced. */
+  /**
+   * Dollars the chat has cost so far; null when no reply was priced. Unlike the token counts it includes the earlier
+   * versions of a regenerated reply, since each was paid for (the same total the chat's spending limit sees).
+   */
   cost: number | null;
   /** Replies without a price (our hosted models, or a provider the catalog doesn't price). */
   unpriced: number;
 }
 
-/** The chat's replies added up (the versions shown; earlier versions of a regenerated reply aren't counted). */
+/** The chat's replies added up: tokens of the versions shown, and the cost of every version (see `cost`). */
 export function chatUsage(messages: readonly ChatMessage[]): ChatUsage {
   const u: ChatUsage = { replies: 0, input: 0, output: 0, estimated: false, cost: null, unpriced: 0 };
   for (const m of messages) {
@@ -67,8 +70,10 @@ export function chatUsage(messages: readonly ChatMessage[]): ChatUsage {
     u.output += s.tokens;
     if (s.estimated) u.estimated = true;
     if (s.cost === undefined) u.unpriced += 1;
-    else u.cost = (u.cost ?? 0) + s.cost;
+    else u.cost = 0;
   }
+  const paid = spent(messages);
+  if (u.cost !== null || paid > 0) u.cost = paid;
   return u;
 }
 
