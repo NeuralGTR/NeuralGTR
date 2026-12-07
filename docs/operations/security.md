@@ -186,6 +186,9 @@ would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are re
     `iss`/`aud`/`nonce`/expired tokens, an unverified email, no auto-linking, sign-up closed/invite/Terms, suspension,
     two-step, the admin host, link/unlink rules and rotation.
 
+- **Dependency audit (2026-12-07, update check):** `pip-audit` no known vulnerabilities; `npm audit` 0 in the web app
+  and both extensions. The desktop app's `tar` advisories are fixed (tar 8 forced); the `glob` 7 ones in Electron
+  Forge's packaging tools remain, which never ship in the app (docs/project/decisions.md, "2026-12-07: Update check").
 - **Dependency audit (2026-12-06, weekly update check):** `pip-audit` no known vulnerabilities; `npm audit` 0 in the web
   app and both extensions. The desktop app has 12 advisories (`tar`, `glob` 7) in Electron Forge's packaging tools only,
   which never ship in the app (docs/project/decisions.md, "2026-12-06: Update check").

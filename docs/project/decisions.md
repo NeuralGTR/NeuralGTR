@@ -2743,6 +2743,26 @@ The weekly update check (AGENTS.md#dependencies), run with the owner's go-ahead.
   docs mention realtime voice models in its provider settings, but no voice conversation feature), so the table
   stays as it is.
 
+## 2026-12-07: Update check
+
+Run a day after the last one, with the owner's go-ahead, to clear the Dependabot alerts that the repository showed
+once it was public (all in `desktop/package-lock.json`).
+
+- **`tar` forced to 8.x in the desktop app** (`overrides` in `desktop/package.json`): the only copy was `node-gyp`'s,
+  inside Electron Forge's `@electron/rebuild`, which still asks for 7.x. tar 8 keeps the CommonJS `require("tar")`
+  that `node-gyp` uses (checked by loading `node-gyp/lib/install`), so the high advisories are gone. Drop the override
+  once `node-gyp` depends on tar 8 itself.
+- **`glob` 7 stays** (11 moderate advisories, one Dependabot alert): it comes from `@electron/asar` 3 and the deb, rpm
+  and Squirrel makers, which still need glob 7's API, and the advisory (an absolute `ignore` pattern not applied) only
+  touches packaging our own build output. Same reasoning as "2026-12-06: Update check"; re-check at the next one.
+- **Packages:** `fflate` 0.8.4 in the web app; no Python changes; `cargo update` in the terminal service. The
+  input helper's crate was left alone this time, since screen-control work on it was in progress.
+- **Held, unchanged:** TypeScript 6.0 (typescript-eslint 8.74 still accepts up to 6.0), `zbus` 5.x.
+- **Still current:** every GitHub Action and Docker tag, Node 26, Rust 1.100.1, Python 3.15. The CLA action
+  (`contributor-assistant/github-action` v2.6.1) has no newer release; GitHub runs it on Node 24 with a warning.
+- **Audits:** `pip-audit` no known vulnerabilities; `npm audit` 0 in the web app and both extensions, and in the
+  desktop app only the `glob` 7 advisories above.
+
 ## 2026-12-06: Accounts are for people 18 or older
 
 The owner set an age limit of 18 for accounts. Guests, who need no account, stay under the Terms' general minimum
