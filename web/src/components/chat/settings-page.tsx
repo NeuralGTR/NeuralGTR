@@ -179,6 +179,7 @@ export function SettingsPage(props: SettingsPageProps) {
       ref={ref}
       onClose={props.onClose}
       aria-labelledby="settings-title"
+      data-part="settings"
       className="m-0 h-dvh max-h-none w-screen max-w-none bg-background p-0 text-foreground"
     >
       {/* Mounted only while open, so its local state (section, confirmations, drafts) resets on close. */}
@@ -268,6 +269,7 @@ function SettingsBody(props: SettingsPageProps) {
         {/* Sections: a side menu on desktop, a scrolling row of tabs on phones. */}
         <nav
           aria-label={tr("settingsSections")}
+          data-part="settings-nav"
           className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3 py-2 md:w-60 md:flex-col md:gap-5 md:overflow-y-auto md:border-b-0 md:px-4 md:py-6"
         >
           {NAV_GROUPS.map((g) => (
@@ -294,7 +296,7 @@ function SettingsBody(props: SettingsPageProps) {
           ))}
         </nav>
 
-        <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-8 md:pt-6">
+        <main data-part="settings-body" className="min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-8 md:pt-6">
           <div className="mx-auto flex max-w-3xl flex-col gap-8">
             <div className="mt-6 md:mt-1">
               <h2 className="text-2xl font-semibold tracking-tight">{sectionLabels[current.id]}</h2>

@@ -347,7 +347,7 @@ function UserMessage({ message, busy, onEdit, onBranch, shared }: MessageBubbleP
   }
 
   return (
-    <div data-part="question" className="group flex flex-col items-end gap-1">
+    <div className="group flex flex-col items-end gap-1">
       <AuthorLabel shared={shared} align="end" />
       {message.steer && <span className="px-1 text-xs text-muted">{t("sentWhileItWorked")}</span>}
       {message.scheduled && <span className="px-1 text-xs text-muted">{t("scheduled")}</span>}

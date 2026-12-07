@@ -1419,17 +1419,17 @@ An experimental calmer layout, off by default: **Settings → General → New lo
 laid out, never what it does, so every feature is where it was. `newLook` in the chat settings (synced like the rest)
 makes `ChatApp` set `data-look="calm"` on `<html>`, and the styles under `:root[data-look="calm"]` at the end of
 `globals.css` do the rest, keyed on `data-part` markers (`shell`, `sidebar`, `main`, `dock`, `composer`,
-`question`, `inspector`):
+`inspector`):
 
 - the sidebar sits on the window's background, with search as a field-like row at the top;
 - the chat and Code are one rounded panel each (on wider screens), Code's inspector a translucent panel beside it;
 - the model picker moves to the middle of the header, and a line under the message box says where the chat runs
   (NeuralGTR's servers, a model on this computer, or the provider your key goes to);
-- the message box floats as frosted glass over the end of the chat, and your messages are a quiet line with a rule
-  beside it instead of a bubble;
+- the message box floats as frosted glass over the end of the chat (your messages keep their bubble, so they read
+  as yours);
 - menus, pickers and popovers are frosted glass.
 
-Phones keep their own arrangement ([Phones](#phones)); only the colours of the composer, messages and menus change
+Phones keep their own arrangement ([Phones](#phones)); only the message box and menus change
 there. Once it is the default, the switch and the old styles go.
 
 ### Phones

@@ -702,22 +702,32 @@ html[data-desktop] :is(button, nav, aside, header, [role="menu"], [role="tablist
 :root[data-look="calm"] [data-part="dock"] > * {
   pointer-events: auto;
 }
-/* Your message is a quiet line with a rule beside it, not a bubble. */
-:root[data-look="calm"] [data-part="question"] {
-  align-items: flex-start;
+/* Settings: the same window background, its sections as a quiet list, the page in one rounded panel, and each
+   group a soft card instead of a bordered box. */
+:root[data-look="calm"] [data-part="settings"] {
+  background: radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--sidebar) 88%, var(--foreground)) 0%, var(--sidebar) 55%);
 }
-:root[data-look="calm"] [data-part="question"] > [title],
-:root[data-look="calm"] [data-part="question"] > div:first-child,
-:root[data-look="calm"] [data-part="question"] > div:has(> [class*="rounded-3xl"]) {
-  align-items: flex-start;
-  max-width: 100%;
+:root[data-look="calm"] [data-part="settings"] > div > header {
+  border-bottom-color: transparent;
 }
-:root[data-look="calm"] [data-part="question"] .rounded-3xl:is(.bg-accent-soft, .bg-surface) {
-  border-radius: 0;
-  background: transparent;
-  border-left: 2px solid var(--border);
-  padding: 2px 0 2px 16px;
-  color: color-mix(in srgb, var(--foreground) 75%, transparent);
+:root[data-look="calm"] [data-part="settings-nav"] button {
+  border-radius: 9999px;
+}
+:root[data-look="calm"] [data-part="settings"] [data-part="group"] {
+  border-radius: 22px;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--foreground) 3.5%, transparent);
+}
+@media (min-width: 768px) {
+  :root[data-look="calm"] [data-part="settings-body"] {
+    margin: 0 10px 10px 0;
+    border-radius: 24px;
+    border: 1px solid var(--panel-edge);
+    background: var(--background);
+  }
+  :root[data-look="calm"] [data-part="settings"] > div > div {
+    max-width: none;
+  }
 }
 /* Menus, pickers and popovers are frosted glass. */
 :root[data-look="calm"] :is([role="menu"], [role="listbox"]).shadow-pop,
