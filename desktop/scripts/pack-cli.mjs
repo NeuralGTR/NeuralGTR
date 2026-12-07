@@ -1,7 +1,7 @@
 // The npm package for `ngtr` (docs/product/desktop.md#installing-ngtr-from-npm): builds build/cli/ngtr.cjs, puts it in
 // build/ngtr-package/ with its own package.json and README, and packs it with `npm pack` into
 // build/neuralgtr-ngtr-<version>.tgz. The bundle is one file with no dependencies, so the package has none either.
-// Publishing it (`npm publish build/neuralgtr-ngtr-<version>.tgz`) is the owner's step.
+// Publishing it (`npm publish --access public ./build/neuralgtr-ngtr-<version>.tgz`) is the owner's step.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -34,6 +34,10 @@ writeFileSync(
       engines: { node: ">=22" },
       license: app.license,
       author: app.author,
+      // npm's package page links these, and provenance (publishing from CI) checks the repository.
+      homepage: "https://neuralgtr.com",
+      repository: { type: "git", url: "git+https://github.com/NeuralGTR/NeuralGTR.git", directory: "desktop" },
+      bugs: "https://github.com/NeuralGTR/NeuralGTR/issues",
     },
     null,
     2,

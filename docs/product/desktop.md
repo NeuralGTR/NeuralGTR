@@ -1852,7 +1852,7 @@ one bundled file and no dependencies, Node 22 or later. Until it is published, i
 npm install -g ./build/neuralgtr-ngtr-0.1.0.tgz
 ```
 
-Publishing is the owner's step (`npm publish --access public build/neuralgtr-ngtr-<version>.tgz`, signed in to the
+Publishing is the owner's step (`npm publish --access public ./build/neuralgtr-ngtr-<version>.tgz`, signed in to the
 `@neuralgtr` scope on npm). The package carries the app's licence (`AGPL-3.0-only`, [Licensing](../../AGENTS.md#licensing)).
 
 ### Settings

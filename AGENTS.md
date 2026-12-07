@@ -663,6 +663,26 @@ consistent:
     says never), tell the owner the check is due and **ask for permission before running it**;
     run it as soon as they agree, in its own commit, and update the date.
 
+### Versions and releases
+- **Semantic Versioning** ([semver.org](https://semver.org)): `MAJOR.MINOR.PATCH`. Until 1.0.0, a new feature or anything
+  that breaks a user's setup bumps MINOR (`0.2.0`), a release with only fixes bumps PATCH (`0.1.1`). 1.0.0 is the owner's
+  call. Never write versions any other way (`v1`, `0.1`, dates, build numbers).
+- **One version for what ships together:** the desktop app and `ngtr` share `version` in `desktop/package.json`
+  (`scripts/pack-cli.mjs` gives it to `@neuralgtr/ngtr`), and the Linux packaging files carry it too (Snap, AUR, Flatpak
+  metainfo; `desktop/src/packaging.test.ts` checks). Change them together, in one commit that does only that:
+  `Release vX.Y.Z`.
+- **Tags and releases:** that commit on `main` is tagged `vX.Y.Z` and published as a GitHub Release named
+  `NeuralGTR X.Y.Z`, with every package, `ngtr`'s `.tgz` and notes written for users (they are the public changelog,
+  docs/product/web.md#changelog). A test build is a pre-release, `vX.Y.Z-beta.N`, marked **Pre-release** on GitHub so the
+  changelog never shows it as the latest, and no update feed is written for it (`npm run feed` is for releases).
+- **A version is never reused.** npm, the stores and the update feed refuse or mishandle a number they've seen, so a
+  broken release is fixed by the next PATCH, never by replacing its files.
+- **The browser and VS Code extensions version on their own**, when they go to their store, still SemVer but without a
+  `-beta` part (Chrome accepts only numbers): `extension/package.json` and `extension/public/manifest.json` move together.
+- The rest isn't released on its own (`web/package.json`, the Rust helpers' `Cargo.toml`, `pyproject.toml`): leave
+  their versions alone. The API's `/v1` and `API_VERSION`, `LEGAL_VERSION` and `EVAL_SET_VERSION` keep the rules given
+  where they're described.
+
 ### Code
 The model rules below (configs, checkpoints, the gate, evals, preference data) cover the archived GTR code.
 - Architecture changes go through `ModelConfig`; never hard-code sizes.
