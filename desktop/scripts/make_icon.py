@@ -2,7 +2,8 @@
 # tray), assets/icon-512.png (the Flatpak, Snap and AUR packages' menu icon, a standard icon theme size),
 # assets/icon.ico (Windows) and assets/icon.icns (macOS, needs macOS's iconutil), on the macOS icon grid, an
 # 824 px rounded square on a 1024 px canvas, and assets/trayTemplate.png + @2x (the macOS menu bar: the N alone in
-# black on clear, which macOS tints to match the bar like every other app's). Run: uv run --with pillow scripts/make_icon.py
+# black on clear, which macOS tints to match the bar like every other app's).
+# Run: uv run --with pillow scripts/make_icon.py
 import pathlib
 import subprocess
 import tempfile
