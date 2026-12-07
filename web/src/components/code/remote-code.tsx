@@ -50,15 +50,20 @@ const reduce = (m: Machine, ev: RemoteEvent): Machine => {
  * over to that computer, so the Code view shows the same workspace as the desktop app. It stays mounted while the workspace shows, since it holds the connection: `workspace` once ready, else
  * `frame` around a status card. While this browser isn't paired it shows `page` (the page about Code) with a Code
  * Remotely button; once chosen, this browser goes straight to how to pair, without the page.
+ *
+ * `synced`: the browser is signed in, so instead of the page and the waiting card it shows the account's synced Code
+ * sessions (components/code/synced-code.tsx), whose computers say whether they're on; pairing by link stays a click away.
  */
 export function RemoteCode({
   workspace,
   frame,
   page,
+  synced,
 }: {
   workspace: ReactNode;
   frame: (content: ReactNode) => ReactNode;
   page: (action: ReactNode) => ReactNode;
+  synced?: (pairByLink: () => void) => ReactNode;
 }) {
   const t = useTranslations("code.remoteCode");
   const phone = usePhone();
@@ -68,6 +73,8 @@ export function RemoteCode({
     saveChosen(on);
     setChosen(on);
   };
+  // Signed in: pairing by link is chosen for this visit only; the synced sessions are where Code opens.
+  const [byLink, setByLink] = useState(false);
   const [m, dispatch] = useReducer(reduce, {
     state: startRemote(),
     effects: [],
@@ -145,6 +152,12 @@ export function RemoteCode({
   const s = m.state;
   if (s.status === "ready") return <>{workspace}</>;
   const ps = phone.state;
+  if (synced) {
+    // Paired by link, or the paired computer is off: the sessions show, each computer saying whether it's on.
+    const unpaired = ps.status === "insecure" || ps.status === "unpaired";
+    if (unpaired && byLink) return <>{frame(<ConnectCard insecure={ps.status === "insecure"} onBack={() => setByLink(false)} />)}</>;
+    if (unpaired || s.status === "off" || s.status === "checking") return <>{synced(() => setByLink(true))}</>;
+  }
   const remoteButton = (
     <button
       type="button"

@@ -401,6 +401,11 @@ export const MIGRATIONS: string[] = [
     sent INTEGER NOT NULL DEFAULT 0
   );
   `,
+  // Code sessions in account sync (docs/product/sync.md#code-sessions): one more kind of synced item.
+  `
+  ALTER TABLE sync_items DROP CONSTRAINT sync_items_kind_check;
+  ALTER TABLE sync_items ADD CONSTRAINT sync_items_kind_check CHECK (kind IN ('conversation', 'project', 'memory', 'settings', 'code-session'));
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */

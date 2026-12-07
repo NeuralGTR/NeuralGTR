@@ -15,6 +15,7 @@ import {
   restartMcp,
   renameSession,
   setComputerAccess,
+  setSessionLocal,
   setMode,
   stop,
   untrustHooks,
@@ -191,6 +192,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
   const modeText = useModeText();
   const { session, project } = props;
   const { policy } = useManagedPolicy();
+  const remote = useRemoteCode();
   const stats = useMemo(() => sessionStats(session.items), [session.items]);
   const checkpoints = session.items.filter((it): it is Checkpoint => it.kind === "checkpoint");
   const [title, setTitle] = useState(session.title);
@@ -300,6 +302,15 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
             <Switch on={session.computer !== false} onChange={(on) => setComputerAccess(session.id, on)} label={tr("computerAccess")} />
           </span>
         </Row>
+        {/* Changed only at the computer: a paired browser never sees a session that has it on (docs/product/desktop.md#sessions-kept-to-this-computer). */}
+        {!remote && (
+          <Row label={tr("otherDevices")}>
+            <span className="flex items-center gap-3">
+              <span className="flex-1 text-muted">{session.local ? tr("keptToThisComputer") : tr("onYourOtherDevices")}</span>
+              <Switch on={!session.local} onChange={(on) => setSessionLocal(session.id, !on)} label={tr("showOnOtherDevices")} />
+            </span>
+          </Row>
+        )}
         <Row label={tr("agentsMd")}>{instructions === null ? "…" : instructions === "yes" ? tr("foundReadBeforeEvery") : tr("noneAtTheRoot")}</Row>
         <Row label={tr("git")}>{repo === null ? "…" : repo ? tr("aGitRepository") : tr("notAGitRepository")}</Row>
         <Row label={tr("hooks")}>

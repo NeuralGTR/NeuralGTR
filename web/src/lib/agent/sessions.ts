@@ -215,6 +215,13 @@ export function attachRemoteHost(client: Pick<AgentClient, "command" | "view" | 
 
 export const loadSessions = (): Promise<void> => link.load();
 
+/** The view now, and a listener for every change to it (outside React: lib/agent/session-sync.ts). */
+export const codeView = (): HostView => view;
+export function onCodeView(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
 export function useCodeState(): HostView {
   return useSyncExternalStore(
     (fn) => {
@@ -257,6 +264,8 @@ export const setSessionModel = (id: string, model: string) => void link.handle({
 export const setSessionAgent = (id: string, set: { agent?: string; variant?: string }) => void link.handle({ type: "session.set", id, set });
 /** Turns computer access on or off for a session; it applies from the next step. */
 export const setComputerAccess = (id: string, on: boolean) => void link.handle({ type: "session.set", id, set: { computer: on } });
+/** Keeps a session to this computer, or not (docs/product/desktop.md#sessions-kept-to-this-computer). */
+export const setSessionLocal = (id: string, local: boolean) => void link.handle({ type: "session.set", id, set: { local } });
 /** Switching to plan mode remembers the mode to go back to when the plan is approved. */
 export const setMode = (id: string, mode: Mode) => void link.handle({ type: "session.set", id, set: { mode } });
 /** Clears the sidebar's unread dot, or moves a session in or out of the archive (docs/product/desktop.md#finding-past-work). */

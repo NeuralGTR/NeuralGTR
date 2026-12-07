@@ -51,6 +51,11 @@ export interface CodeSession {
   /** Computer access: terminal commands and files outside the project, each asked about in the app (docs/product/desktop.md#computer-access). */
   computer?: boolean;
   /**
+   * Only on this computer (docs/product/desktop.md#sessions-kept-to-this-computer): left out of sync and of what paired
+   * phones and browsers see, and no remote command reaches it. Changed only at the computer (lib/pairing/remote-guard.ts).
+   */
+  local?: boolean;
+  /**
    * The automation that started this session (docs/product/desktop.md#automations). No one is there to answer: only
    * saved rules apply, and a call that would need asking is denied.
    */
@@ -116,7 +121,7 @@ export interface CommandRun {
 }
 
 /** Session fields a client may change with `session.set`. */
-export type SessionSettings = Partial<Pick<CodeSession, "title" | "model" | "variant" | "agent" | "computer" | "mode" | "unread" | "archived">>;
+export type SessionSettings = Partial<Pick<CodeSession, "title" | "model" | "variant" | "agent" | "computer" | "mode" | "unread" | "archived" | "local">>;
 
 export type HostCommand =
   | { type: "session.create"; session: CodeSession }

@@ -1,5 +1,6 @@
 "use client";
 
+import { takeOpenAfterConnect } from "@/lib/pairing/computers";
 import { useFormatter, useTranslations } from "next-intl";
 import { mediaKinds } from "@/lib/media/media";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -220,6 +221,16 @@ export function CodeWorkspace({ shell, handoff, onHandoffTaken }: { shell: CodeS
   const workProject = session?.workProjectId ? (projects.find((p) => p.id === session.workProjectId) ?? null) : project;
   // A session uses the model it last ran with (or was picked in), when that model is still offered; a new one the last pick.
   const model = session?.model && models.some((m) => m.id === session.model) ? session.model : lastModel;
+
+  // Continued from the synced sessions (components/code/synced-code.tsx): open that session once it's in the view.
+  const [wanted, setWanted] = useState<string | null>(() => (remote ? takeOpenAfterConnect() : null));
+  const wantedSession = wanted ? code.sessions[wanted] : undefined;
+  if (wantedSession) {
+    // Set while rendering (React's way to follow a change): the session opens in this same render.
+    setWanted(null);
+    setProjectId(wantedSession.projectId);
+    setSessionId(wantedSession.id);
+  }
 
   // A lead's helper sessions get worktrees the agent host made: read the project list again when one isn't in it yet.
   const unknownWorktrees = sessions

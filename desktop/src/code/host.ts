@@ -53,6 +53,7 @@ import { isTool, runHooks, runTool, turnEndHooks } from "./run-tool.js";
 import { stopLanguageServers } from "./lsp.js";
 import { loadPlugins, pluginSummary, type Plugin } from "./plugins.js";
 import { Snapshots } from "./snapshots.js";
+import { computerId, computerName } from "./this-computer.js";
 import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalKeys, terminalResize, terminalState, type TerminalState } from "./terminal.js";
 import { backgroundEnded, gitCommit, locate, networkOffReady, projectInstructions, projectRoots, sandboxAvailable, sandboxCovers, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
 import { createWorktree, finishTaskWorktree, mergeHelper, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
@@ -259,7 +260,8 @@ export function installCodeHost(): void {
     });
   };
 
-  handle("code:info", async () => ({ sandbox: sandboxAvailable(), platform: process.platform }));
+  // `computer`: what this computer's synced Code sessions carry (docs/product/sync.md#code-sessions).
+  handle("code:info", async () => ({ sandbox: sandboxAvailable(), platform: process.platform, computer: { id: computerId(), name: computerName(), platform: process.platform } }));
   // The managed policy in force (docs/product/desktop.md#managed-policy), so the page can show what is locked. Enforced
   // here in the main process either way.
   handle("code:managed-policy", async () => ({ policy: managedPolicy(), path: policyPath() }));

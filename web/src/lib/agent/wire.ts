@@ -61,6 +61,8 @@ export interface ServeOptions {
   guard?: (cmd: HostCommand) => Promise<HostCommand>;
   /** Answers `call` messages; without it every call is refused. It checks the channel itself. */
   call?: (channel: string, arg: unknown) => Promise<unknown>;
+  /** What this client may see: the view and each event as sent, or null to leave an event out (lib/pairing/remote-guard.ts). */
+  shown?: { view: (v: HostView) => HostView; event: (ev: HostEvent) => HostEvent | null };
 }
 
 /**
@@ -93,8 +95,16 @@ export function serveHost(host: AgentHost, send: (m: ServerMessage) => void, opt
           unsubscribe?.();
           // Taken and subscribed with no await between, so no event falls in the gap.
           const missed = host.since(m.since);
-          const caught: Caught = missed && m.since > 0 ? { events: missed } : { snapshot: host.snapshot() };
-          unsubscribe = host.subscribe((ev) => !closed && send({ t: "event", ev }));
+          const shown = opts.shown;
+          const caught: Caught =
+            missed && m.since > 0
+              ? { events: shown ? missed.flatMap((ev) => shown.event(ev) ?? []) : missed }
+              : { snapshot: shown ? shown.view(host.snapshot()) : host.snapshot() };
+          unsubscribe = host.subscribe((ev) => {
+            if (closed) return;
+            const out = shown ? shown.event(ev) : ev;
+            if (out) send({ t: "event", ev: out });
+          });
           return caught;
         });
       if (m.t === "call") {

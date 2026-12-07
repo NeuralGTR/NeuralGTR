@@ -524,8 +524,8 @@ and privacy policy first.
 - [x] Per-session worktrees (opt-in) so parallel sessions can work on separate branches and be merged after review ([desktop.md](../product/desktop.md#worktrees))
 - [x] **Accounts and sync in the desktop app** (2026-11-26): sign in to the hosted NeuralGTR service from the app
       by approving it once in the browser (guest mode stays); chats, projects, memories, settings and scheduled chats
-      sync the way the web app's do. Code sessions and automations stay on their computer and don't sync
-      ([desktop.md](../product/desktop.md#signing-in))
+      sync the way the web app's do. Code sessions and automations run only on their computer; a short copy of each
+      session syncs to be seen in a browser (2026-12-07) ([desktop.md](../product/desktop.md#signing-in))
 - [ ] Every platform (owner, 2026-11-25): macOS on Apple silicon and Intel (separate or universal builds),
       Windows (x64 and arm64), and Linux on every common distribution and package format
       (deb, rpm, AppImage, Flatpak, Snap, AUR; check the current list when this starts), each with a working command sandbox ([#5](https://github.com/NeuralGTR/NeuralGTR/issues/5))
@@ -649,6 +649,13 @@ the cost. Each item works with any model, not only GTR.
   - [x] Pairing through your account: the computer list (**Code → Your computers**) and the first-time approval
     in a native dialog on the desktop (2026-11-26)
   - [x] Flag dropped: remote Code runs wherever the relay does (2026-11-26)
+  - [x] Synced Code sessions (2026-12-07, [sync.md](../product/sync.md#code-sessions)): a signed-in browser's `/app/code`
+    lists every computer's sessions instead of the page about Code; **Continue on …** pairs with the session's computer
+    when it's on. Listing the computer in the account is on by default
+  - [x] Sessions kept to their computer (2026-12-07, [desktop.md](../product/desktop.md#sessions-kept-to-this-computer)):
+    per session, not synced and out of every paired device's reach
+  - [x] A large workspace no longer stays on **Waiting for your computer**: the browser waits for the computer's
+    answer instead of asking again every 4 seconds (2026-12-07)
 - [ ] **Cloud coding:** the same Code workspace with a host in a hosted sandbox instead of your computer, joining
       the relay as one more computer (needs a sandbox provider and a GitHub App; cost note and cap per AGENTS.md) ([#51](https://github.com/NeuralGTR/NeuralGTR/issues/51))
 - [x] **Installable web app** (PWA) for the chats and Code (3aaaa9e, 2026-11-27)

@@ -11,10 +11,11 @@ import { randomUUID } from "node:crypto";
 
 import { createChannel, exportKey, importKey, offerToFragment, startPairing, type PairingOffer } from "@/lib/pairing/channel";
 import { accessOf, commandsFor, PAIRING_TTL_MS, remoteCallAllowed, type Access, type PhonePairing, type PushReply, type PushRequest, type PushTarget, type VapidKeys } from "@/lib/pairing/pairing";
-import { guardCommand, type DesktopFacts } from "@/lib/pairing/remote-guard";
+import { guardCommand, keepLocal, RemoteSessions, type DesktopFacts } from "@/lib/pairing/remote-guard";
 import { connectRelay, relayOrigin, RelayPostError, type RelayLink, type RelayState } from "@/lib/pairing/relay-client";
 
 import type { AgentHost } from "../host";
+import type { HostEvent, HostView } from "../protocol";
 import { serveHost, type Connection, type ServeOptions } from "../wire";
 import { pushEndpointAllowed, pushSender, vapidKeys, type PushMessage } from "./web-push";
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
@@ -71,18 +72,25 @@ export function phoneLinks(
   lobby: Lobby,
   onPush: (id: string, push: PushTarget | null) => void,
 ): PhoneLinks {
+  // Sessions kept to this computer: followed before any connection hears an event, and left out of what devices see.
+  const kept = new RemoteSessions((id) => host.snapshot().sessions[id]);
+  kept.seed(host.snapshot());
+  host.subscribe((ev) => kept.see(ev));
+  const shown = { view: (v: HostView) => kept.view(v), event: (ev: HostEvent) => kept.event(ev) };
+
   // What a connection may do, from the pairing's access. Facts are read fresh for every command, so a project removed
   // or a sandbox turned off a moment ago is what counts.
   const serving = (p: PhonePairing): ServeOptions => {
     const access = accessOf(p);
-    if (access !== "full") return { allow: commandsFor(access) };
+    if (access !== "full") return { allow: commandsFor(access), shown, guard: async (cmd) => keepLocal(cmd, kept.isLocal) };
     const facts = async (): Promise<DesktopFacts> => {
       const [projects, info] = await Promise.all([remote("code:projects") as Promise<CodeProject[]>, remote("code:info") as Promise<{ sandbox: boolean; platform: string }>]);
       return { projects, sandbox: info.sandbox, platform: info.platform };
     };
     return {
       allow: commandsFor(access),
-      guard: async (cmd) => guardCommand(cmd, await facts()),
+      shown,
+      guard: async (cmd) => guardCommand(cmd, await facts(), kept.isLocal),
       call: async (channel, arg) => {
         if (!remoteCallAllowed(channel, arg)) throw new Error("This device can't do that.");
         return remote(channel, arg);
@@ -230,6 +238,8 @@ export function phoneLinks(
       for (const p of list) if (!links.has(p.id)) links.set(p.id, { same: same(p), close: connect(p) });
     },
     notify(m) {
+      // A session kept to this computer doesn't reach phones, not even its title.
+      if (kept.isLocal(m.session)) return;
       for (const p of current.values()) {
         if (!p.push) continue;
         const target = p.push;

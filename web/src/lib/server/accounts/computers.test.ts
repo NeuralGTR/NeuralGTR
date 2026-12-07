@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { DELETE, GET, PUT } from "@/app/api/account/computers/route";
 import { POST as logoutPost } from "@/app/api/auth/logout/route";
 
-import { MAX_COMPUTERS } from "./computers";
-import { all, resetDatabaseForTests } from "./db";
+import { MAX_COMPUTERS, ONLINE_MS } from "./computers";
+import { all, resetDatabaseForTests, run } from "./db";
 import { resetRateLimitsForTests } from "./http";
 import { createUser, signIn } from "./store";
 
@@ -35,7 +35,8 @@ const req = (method: string, cookie: string, body?: unknown, query = "") =>
     headers: { cookie, "content-type": "application/json" },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-const list = async (cookie: string) => ((await (await GET(req("GET", cookie))).json()) as { computers: { id: string; name: string; room: string; key: string }[] }).computers;
+const list = async (cookie: string) =>
+  ((await (await GET(req("GET", cookie))).json()) as { computers: { id: string; name: string; room: string; key: string; online: boolean }[] }).computers;
 
 describe("/api/account/computers", () => {
   it("lists a computer for the same account only, encrypted at rest", async () => {
@@ -47,6 +48,14 @@ describe("/api/account/computers", () => {
     expect(await list(await signedIn("b@example.com"))).toEqual([]);
     const [row] = await all<{ data: string }>("SELECT data FROM computers");
     expect(row.data).not.toContain(c.room);
+  });
+
+  it("is on while the app keeps listing it, and off once it hasn't for a while", async () => {
+    const app = await signedIn("a@example.com");
+    await PUT(req("PUT", app, computer()));
+    expect((await list(app))[0].online).toBe(true);
+    await run("UPDATE computers SET updated_at = ?", Date.now() - ONLINE_MS - 1);
+    expect((await list(app))[0].online).toBe(false);
   });
 
   it("goes when the app's session ends (signing the app out)", async () => {

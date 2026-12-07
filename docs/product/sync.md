@@ -1,6 +1,6 @@
 # Account sync
 
-When someone is signed in, their chats, projects, memories and settings are saved to their
+When someone is signed in, their chats, projects, memories, settings and a short copy of their Code sessions are saved to their
 account, encrypted, and kept the same on every device they sign in on. Guests keep everything in
 the browser as before; signing in is still optional.
 
@@ -12,6 +12,7 @@ Code: `web/src/lib/server/sync/store.ts` (encrypted store), `web/src/app/api/syn
 ## Contents
 
 - [What syncs](#what-syncs)
+- [Code sessions](#code-sessions)
 - [Encryption at rest](#encryption-at-rest)
 - [How it syncs](#how-it-syncs)
 - [Signing out](#signing-out)
@@ -32,7 +33,30 @@ Code: `web/src/lib/server/sync/store.ts` (encrypted store), `web/src/app/api/syn
 | Private chats | never | they are never saved anywhere |
 | Shared and group chats | no | they are already on the server ([sharing.md](sharing.md)) |
 | Empty chats | no | a "New chat" with no messages |
-| Code sessions and automations | no | they run on the computer they belong to and stay there; drive them from elsewhere with [remote control](remote.md) |
+| Code sessions | a short copy, from the desktop app | what was asked, the replies and a count of tool calls, to see them in a browser ([Code sessions](#code-sessions)); they still run on their computer |
+| Code sessions kept to their computer | never | [desktop.md](desktop.md#sessions-kept-to-this-computer) |
+| Automations | no | they run on the computer they belong to |
+
+## Code sessions
+
+NeuralGTR Desktop, signed in with sync on, copies its Code sessions into the account so `/app/code` in a browser
+lists every session from every computer and shows what happened in each, even while that computer is off.
+
+- **What a copy holds** (`web/src/lib/sync/code-sessions.ts`): the session's title, its project's name (never its
+  path), the computer's id and name, and the last 40 entries of the transcript: the user's messages, the agent's
+  replies (each cut at 2,000 characters) and one line per run of tool calls with how many ran and failed. Never tool
+  arguments or output, files, diffs or screenshots. A computer syncs its 30 most recent sessions; helper sessions and
+  sessions with no message yet stay out.
+- **Who writes it.** Only the computer that runs a session (`web/src/lib/agent/session-sync.ts`, at most every 5
+  seconds, after the agent host's sessions have loaded); every other device keeps what it pulls. Deleting a session on
+  the computer deletes its copy everywhere.
+- **Kept to the computer.** A session with **Other devices** off in its Inspector isn't synced; turning it off removes
+  the copy ([desktop.md](desktop.md#sessions-kept-to-this-computer)).
+- **Only for clients that ask.** `GET /api/sync` leaves `code-session` items out unless the request has `code=1`, so
+  apps from before them never read one as something else.
+- **Sending a message** goes to the computer, not through sync: with that computer on and listed in the account, the
+  session's **Continue on …** pairs the browser with it, after one approval on the computer
+  ([remote.md](remote.md#from-your-synced-sessions)).
 
 ## Encryption at rest
 
@@ -106,10 +130,11 @@ quota refuses the push with a message to delete some chats or attachments.
 
 | Route | Method | Body / query | Answer |
 | --- | --- | --- | --- |
-| `/api/sync` | GET | `?since=REV` | `{rev, items, more, usage: {items, bytes}}` |
+| `/api/sync` | GET | `?since=REV&code=1` (`code`: include Code sessions) | `{rev, items, more, usage: {items, bytes}}` |
 | `/api/sync` | POST | `{changes: SyncItem[]}` | `{rev, rejected}` |
 
-`SyncItem` is `{kind: "conversation"|"project"|"memory"|"settings", id, stamp, deleted?, data?}`.
+`SyncItem` is `{kind: "conversation"|"project"|"memory"|"settings"|"code-session", id, stamp, deleted?, data?}`;
+`GET` includes `code-session` items only with `&code=1`.
 Both routes need a signed-in session (`userHandler`, the same origin checks as every account
 route) and answer 404 when accounts are off. The account export (`/api/account/export`) includes
 the synced data, decrypted, under `synced`.

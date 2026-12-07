@@ -11,7 +11,7 @@ import { quickjs } from "./node/script-engine";
 import type { PluginInfo } from "./plugins";
 import { createClient, type Transport } from "./sdk";
 import { serveHost, type ServerMessage } from "./wire";
-import { guardCommand } from "@/lib/pairing/remote-guard";
+import { guardCommand, RemoteSessions } from "@/lib/pairing/remote-guard";
 import { FULL_COMMANDS, remoteCallAllowed } from "@/lib/pairing/pairing";
 import type { AgentItem } from "./loop";
 import { applyEvent, emptyView, firstChange, type CodeSession, type HostEvent, type HostView, type RunContext } from "./protocol";
@@ -840,9 +840,13 @@ describe("a remote device with full access", () => {
   function remote(host: ReturnType<typeof setup>["host"], facts: { projects: CodeProject[]; sandbox: boolean }) {
     const out: ServerMessage[] = [];
     const calls: { channel: string; arg: unknown }[] = [];
+    const kept = new RemoteSessions((id) => host.snapshot().sessions[id]);
+    kept.seed(host.snapshot());
+    host.subscribe((ev) => kept.see(ev));
     const conn = serveHost(host, (m) => out.push(JSON.parse(JSON.stringify(m)) as ServerMessage), {
       allow: FULL_COMMANDS,
-      guard: async (cmd) => guardCommand(cmd, { ...facts, platform: "darwin" }),
+      shown: { view: (v) => kept.view(v), event: (ev) => kept.event(ev) },
+      guard: async (cmd) => guardCommand(cmd, { ...facts, platform: "darwin" }, kept.isLocal),
       call: async (channel, arg) => {
         if (!remoteCallAllowed(channel, arg)) throw new Error("This device can't do that.");
         calls.push({ channel, arg });
@@ -891,6 +895,41 @@ describe("a remote device with full access", () => {
     r.receive({ t: "call", id: 1, channel, arg });
     await tick();
     expect(replies(r.out)[0]).toMatchObject(ok ? { ok: true, value: "ok" } : { ok: false, error: "This device can't do that." });
+  });
+
+  it("never sees or reaches a session kept to the computer, and sees it again once it isn't", async () => {
+    const t = setup([]);
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.create", session: session({ id: "s2" }) });
+    await t.host.handle({ type: "session.set", id: "s1", set: { local: true } });
+    const r = remote(t.host, { projects: [project], sandbox: true });
+    r.receive({ t: "subscribe", id: 1, since: 0 });
+    await tick();
+    const snap = replies(r.out)[0] as { value: { snapshot: { sessions: Record<string, unknown> } } };
+    expect(Object.keys(snap.value.snapshot.sessions)).toEqual(["s2"]);
+    for (const [id, cmd] of [
+      [2, { type: "session.send", id: "s1", text: "go", ctx }],
+      [3, { type: "session.stop", id: "s1" }],
+      [4, { type: "session.set", id: "s1", set: { local: false } }],
+      [5, { type: "session.set", id: "s2", set: { local: true } }],
+    ] as const)
+      r.receive({ t: "command", id, cmd });
+    for (let k = 0; k < 5; k++) await tick();
+    expect(replies(r.out).slice(1).map((m) => (m.t === "reply" && !m.ok ? m.error : "ok"))).toEqual([
+      "That session is kept to the computer it runs on.",
+      "That session is kept to the computer it runs on.",
+      "That session is kept to the computer it runs on.",
+      "Only the computer can change where a session shows.",
+    ]);
+    expect(t.view().sessions.s1.items).toEqual([]);
+    // Changed at the computer: it leaves the device's list, then comes back whole.
+    await t.host.handle({ type: "session.set", id: "s2", set: { local: true } });
+    await t.host.handle({ type: "session.set", id: "s2", set: { local: false } });
+    const events = r.out.flatMap((m) => (m.t === "event" ? [m.ev] : []));
+    expect(events.map((e) => [e.type, "id" in e ? e.id : e.type === "session.put" ? e.session.id : ""])).toEqual([
+      ["session.deleted", "s2"],
+      ["session.put", "s2"],
+    ]);
   });
 
   it("refuses calls on a connection that doesn't serve them (a phone, the window's stdio)", async () => {

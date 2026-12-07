@@ -1,9 +1,13 @@
 /** Account sync (docs/product/sync.md): what the browser and /api/sync exchange. */
 
-export const SYNC_KINDS = ["conversation", "project", "memory", "settings"] as const;
+/**
+ * `code-session`: a Code session's compact transcript, written by the computer it runs on (lib/sync/code-sessions.ts).
+ * Pulled only by clients that ask for it (`code=1`), so apps from before it never read one as something else.
+ */
+export const SYNC_KINDS = ["conversation", "project", "memory", "settings", "code-session"] as const;
 export type SyncKind = (typeof SYNC_KINDS)[number];
 
-/** One synced thing: a chat, a project, a memory, or the settings (id "settings"). */
+/** One synced thing: a chat, a project, a memory, the settings (id "settings") or a Code session. */
 export interface SyncItem {
   kind: SyncKind;
   id: string;
@@ -14,7 +18,7 @@ export interface SyncItem {
   data?: unknown;
 }
 
-/** GET /api/sync?since=REV */
+/** GET /api/sync?since=REV(&code=1) */
 export interface PullResponse {
   rev: number;
   items: SyncItem[];

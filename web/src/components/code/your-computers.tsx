@@ -4,16 +4,8 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { offerToFragment } from "@/lib/pairing/channel";
+import type { ListedComputer as Listed } from "@/lib/pairing/computers";
 
-/** A computer as app/api/account/computers lists it. */
-interface Listed {
-  id: string;
-  name: string;
-  platform: string;
-  room: string;
-  key: string;
-  updatedAt: number;
-}
 
 type ListState =
   | { status: "loading" }

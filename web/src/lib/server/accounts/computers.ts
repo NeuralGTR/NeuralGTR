@@ -16,6 +16,8 @@ import { all, count, run } from "./db";
  */
 
 export const MAX_COMPUTERS = 10;
+/** A listed computer says it's on every 2 minutes (desktop/src/code/agent-host.ts); not heard from in this long, it's off. */
+export const ONLINE_MS = 5 * 60_000;
 const PLATFORMS = new Set(["darwin", "win32", "linux"]);
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
 /** A raw P-256 public key (65 bytes) in base64url. */
@@ -28,9 +30,11 @@ export interface Computer {
   room: string;
   key: string;
   updatedAt: number;
+  /** Heard from within ONLINE_MS: the app is open on it (or was, moments ago). */
+  online: boolean;
 }
 
-type Listed = Omit<Computer, "updatedAt">;
+type Listed = Omit<Computer, "updatedAt" | "online">;
 
 /** The desktop's PUT body, checked, or a 400. */
 export function cleanComputer(raw: unknown): Listed {
@@ -52,7 +56,13 @@ export async function listComputers(userId: string): Promise<Computer[]> {
   );
   if (!rows.length) return [];
   const key = await userKey(userId);
-  return rows.map((r) => ({ ...(JSON.parse(decryptWith(key, r.data, context(userId, r.id))) as Listed), id: r.id, updatedAt: Number(r.updated_at) }));
+  const now = Date.now();
+  return rows.map((r) => ({
+    ...(JSON.parse(decryptWith(key, r.data, context(userId, r.id))) as Listed),
+    id: r.id,
+    updatedAt: Number(r.updated_at),
+    online: now - Number(r.updated_at) < ONLINE_MS,
+  }));
 }
 
 /** Lists (or updates) the computer under the session that sent it. */

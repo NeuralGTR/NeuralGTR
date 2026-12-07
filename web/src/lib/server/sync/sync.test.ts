@@ -54,6 +54,16 @@ describe("account sync store", () => {
     expect((await pull(ana.id, since.rev)).items).toEqual([]);
   });
 
+  it("pulls Code sessions only for clients that ask for them", async () => {
+    const session = { kind: "code-session" as const, id: "s1", stamp: 3, data: { id: "s1", title: "Fix the build" } };
+    await push(ana.id, [chat("c1", "a", 1), session]);
+    // An app from before Code sessions synced would read one as some other kind.
+    expect((await pull(ana.id, 0)).items.map((i) => i.kind)).toEqual(["conversation"]);
+    expect((await pull(ana.id, 0, true)).items).toEqual([chat("c1", "a", 1), session]);
+    // Either way the revision moves past them, so nothing is asked for again.
+    expect((await pull(ana.id, 0)).rev).toBe((await pull(ana.id, 0, true)).rev);
+  });
+
   it("keeps the newest edit and returns the server's version for an older one", async () => {
     await push(ana.id, [chat("c1", "new", 20)]);
     const res = await push(ana.id, [chat("c1", "old", 10)]);

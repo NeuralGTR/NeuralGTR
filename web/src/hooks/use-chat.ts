@@ -18,6 +18,7 @@ import {
   type Usage,
 } from "@/lib/chat/api-client";
 import { useAccountSync } from "@/hooks/use-account-sync";
+import { setSyncedCodeSessions, useSyncedCodeSessions } from "@/lib/sync/code-sessions";
 import { featureOff, useDesktopAccount } from "@/hooks/use-desktop-account";
 import { useSchedules } from "@/hooks/use-schedules";
 import { contextOverflow, documentBudget, estimateTokens, messageText, shrinkFor, withFullTexts, withVideos } from "@/lib/chat/attachments";
@@ -308,16 +309,21 @@ export function useChat(me: ChatIdentity | null = null) {
     setProjects([]);
     setMemories([]);
     setSettings(DEFAULT_SETTINGS);
+    setSyncedCodeSessions([]);
   }, [abortAll, setMemories]);
   // The desktop app can turn sync and scheduled chats off (Settings → Your data): then they run as if signed out.
   const desktopAccount = useDesktopAccount().account;
+  // Code sessions from every computer in the account (lib/sync/code-sessions.ts; this computer's own are written in by
+  // lib/agent/session-sync.ts in the desktop app).
+  const codeSessions = useSyncedCodeSessions();
   const accountSync = useAccountSync({
     meId: featureOff(desktopAccount, "sync") ? null : (me?.id ?? null),
-    data: { conversations, projects, memories, settings },
+    data: { conversations, projects, memories, settings, codeSessions },
     setConversations,
     setProjects,
     setMemories,
     setSettings,
+    setCodeSessions: setSyncedCodeSessions,
     resetLocal,
     replyingRef,
   });

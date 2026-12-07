@@ -1486,7 +1486,10 @@ The addresses live in `lib/donate.ts`.
 The sidebar's **Code** entry (under New chat and Search chats) switches to `/app/code` inside the same shell as
 chats (`components/chat/chat-app.tsx`; `app/app/code/page.tsx` renders `ChatApp` with `initialView="code"`). The
 sidebar stays as it is, with the same width, **Settings** and **Account** (plus **Donate**, which chats keep in their header); only the main column
-changes, without loading a page (`history.pushState`, and Back returns). In a browser the main column is a
+changes, without loading a page (`history.pushState`, and Back returns). In a browser signed in to an account, the
+main column lists the account's synced Code sessions from every computer, with each session's messages and whether its
+computer is on to continue it (`src/components/code/synced-code.tsx`, [sync.md](sync.md#code-sessions),
+[remote.md](remote.md#from-your-synced-sessions)). Signed out, it is a
 page about NeuralGTR Code (`src/components/code/code-page.tsx`, `embedded`): a short hero with the Mac download
 ("Coming soon" until the app is released), a real screenshot of a finished session with its Changes panel in the
 page's theme (`web/public/site/changes-{light,dark}.png`, taken from the desktop app at 2560 px and resized to 1600), and

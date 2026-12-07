@@ -4,11 +4,15 @@
  * answers): its project (with the folder), whether the sandbox is on, the platform. From a remote device those are
  * taken from the computer instead, so a device can't name a folder that isn't a project, claim the sandbox is on to
  * skip the command approvals, or turn on computer access. Anything it can't match is refused.
+ *
+ * Sessions kept to this computer (`local`, docs/product/desktop.md#sessions-kept-to-this-computer) are out of every
+ * paired device's reach, whatever its access: `keepLocal` refuses commands for them, and `RemoteSessions` leaves them out
+ * of what a device is sent.
  */
 
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 
-import type { HostCommand, RunContext } from "@/lib/agent/protocol";
+import type { CodeSession, HostCommand, HostEvent, HostView, RunContext } from "@/lib/agent/protocol";
 
 /** What the computer says now: its projects (code:projects) and whether it can sandbox (code:info). */
 export interface DesktopFacts {
@@ -33,8 +37,21 @@ function context(ctx: RunContext, facts: DesktopFacts): RunContext {
   return { ...rest, project, sandbox: facts.sandbox && project.sandbox === true, platform: facts.platform };
 }
 
-/** The command as the host should run it, or throws why it can't. Commands outside the device's access never get here. */
-export function guardCommand(cmd: HostCommand, facts: DesktopFacts): HostCommand {
+export const KEPT_LOCAL = "That session is kept to the computer it runs on.";
+
+/** Refuses a command for a session kept to this computer, from a device of any access. */
+export function keepLocal(cmd: HostCommand, isLocal: (id: string) => boolean): HostCommand {
+  if ("id" in cmd && cmd.type.startsWith("session.") && isLocal(cmd.id)) throw new Error(KEPT_LOCAL);
+  if (cmd.type === "session.set" && cmd.set.local !== undefined) throw new Error("Only the computer can change where a session shows.");
+  if (cmd.type === "session.create" && cmd.session.local) return { ...cmd, session: { ...cmd.session, local: undefined } };
+  return cmd;
+}
+
+/**
+ * The command as the host should run it, or throws why it can't. Commands outside the device's access never get here.
+ */
+export function guardCommand(raw: HostCommand, facts: DesktopFacts, isLocal: (id: string) => boolean): HostCommand {
+  const cmd = keepLocal(raw, isLocal);
   switch (cmd.type) {
     case "session.send":
     case "session.approve-plan":
@@ -53,5 +70,61 @@ export function guardCommand(cmd: HostCommand, facts: DesktopFacts): HostCommand
     }
     default:
       return cmd;
+  }
+}
+
+/**
+ * Which sessions are kept to this computer, followed from the host's own events, and what a paired device is sent:
+ * those sessions left out of its view, and their events too. A session that becomes local goes from the device's list
+ * (as if deleted); one that stops being local comes back whole.
+ */
+export class RemoteSessions {
+  readonly #local = new Set<string>();
+  readonly #session: (id: string) => CodeSession | undefined;
+
+  constructor(session: (id: string) => CodeSession | undefined) {
+    this.#session = session;
+  }
+
+  isLocal = (id: string) => this.#local.has(id);
+
+  /** Follows one of the host's events; call it before any device's `event` for the same one. */
+  see(ev: HostEvent): void {
+    const mark = (id: string, local: boolean | undefined) => (local ? this.#local.add(id) : this.#local.delete(id));
+    if (ev.type === "sessions.loaded") for (const s of ev.sessions) mark(s.id, s.local);
+    else if (ev.type === "session.put") mark(ev.session.id, ev.session.local);
+    else if (ev.type === "session.changed" && "local" in ev.change) mark(ev.id, ev.change.local);
+    else if (ev.type === "session.deleted") this.#local.delete(ev.id);
+  }
+
+  /** Starts from a snapshot (the host loaded before anything was followed). */
+  seed(view: HostView): void {
+    for (const s of Object.values(view.sessions)) if (s.local) this.#local.add(s.id);
+  }
+
+  view(v: HostView): HostView {
+    const keep = <T>(rec: Record<string, T>) => Object.fromEntries(Object.entries(rec).filter(([id]) => !this.#local.has(id)));
+    return { ...v, sessions: keep(v.sessions), running: keep(v.running) };
+  }
+
+  event(ev: HostEvent): HostEvent | null {
+    switch (ev.type) {
+      case "sessions.loaded":
+        return { ...ev, sessions: ev.sessions.filter((s) => !s.local) };
+      case "session.put":
+        return ev.session.local ? { type: "session.deleted", seq: ev.seq, id: ev.session.id } : ev;
+      case "session.changed": {
+        if ("local" in ev.change) {
+          if (ev.change.local) return { type: "session.deleted", seq: ev.seq, id: ev.id };
+          const s = this.#session(ev.id);
+          return s && !s.local ? { type: "session.put", seq: ev.seq, session: s } : null;
+        }
+        return this.#local.has(ev.id) ? null : ev;
+      }
+      case "run.changed":
+        return this.#local.has(ev.id) ? null : ev;
+      default:
+        return ev;
+    }
   }
 }

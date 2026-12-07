@@ -69,8 +69,11 @@ const currentRev = async (userId: string) => (await get<{ sync_rev: number }>("S
 /** Rows read per query while pulling (the 8 MB cap usually ends a pull first). */
 const PULL_BATCH = 100;
 
-/** Everything written after revision `since`, oldest first, up to about 8 MB. */
-export async function pull(userId: string, since: number): Promise<PullResponse> {
+/**
+ * Everything written after revision `since`, oldest first, up to about 8 MB. Code sessions only with `code`: clients
+ * from before them would read one as some other kind.
+ */
+export async function pull(userId: string, since: number, code = false): Promise<PullResponse> {
   const key = await userKey(userId);
   const items: SyncItem[] = [];
   let size = 0;
@@ -79,9 +82,11 @@ export async function pull(userId: string, since: number): Promise<PullResponse>
   // Read in batches rather than all at once, so a large account doesn't load every row into memory.
   outer: for (;;) {
     const rows = await all<Row>(
-      "SELECT kind, id, rev, stamp, deleted, data FROM sync_items WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ?",
+      "SELECT kind, id, rev, stamp, deleted, data FROM sync_items WHERE user_id = ? AND rev > ? AND kind <> ? ORDER BY rev LIMIT ?",
       userId,
       last,
+      // No kind is "", so with `code` nothing is left out.
+      code ? "" : "code-session",
       PULL_BATCH,
     );
     for (const r of rows) {
@@ -162,7 +167,7 @@ export async function syncUsage(userId: string): Promise<{ items: number; bytes:
 
 /** All of the user's synced data, decrypted (the account export). */
 export async function exportSync(userId: string): Promise<Record<SyncKind, unknown[]>> {
-  const out: Record<SyncKind, unknown[]> = { conversation: [], project: [], memory: [], settings: [] };
+  const out: Record<SyncKind, unknown[]> = { conversation: [], project: [], memory: [], settings: [], "code-session": [] };
   const rows = await all<Row>("SELECT kind, id, rev, stamp, deleted, data FROM sync_items WHERE user_id = ? AND deleted = 0 ORDER BY kind, id", userId);
   if (!rows.length) return out;
   const key = await userKey(userId);

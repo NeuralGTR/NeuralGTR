@@ -98,6 +98,7 @@ const codeLoading = () => <div className="flex-1 bg-background" />;
 const CodePage = dynamic(() => import("@/components/code/code-page").then((m) => m.CodePage), { ssr: false, loading: codeLoading });
 const CodeWorkspace = dynamic(() => import("@/components/code/code-workspace").then((m) => m.CodeWorkspace), { ssr: false, loading: codeLoading });
 const RemoteCode = dynamic(() => import("@/components/code/remote-code").then((m) => m.RemoteCode), { ssr: false, loading: codeLoading });
+const SyncedCode = dynamic(() => import("@/components/code/synced-code").then((m) => m.SyncedCode), { ssr: false, loading: codeLoading });
 
 const SIDEBAR_KEY = "neuralgtr.sidebar";
 
@@ -207,7 +208,11 @@ function ChatView({ initialView }: { initialView: AppView }) {
     // It stays out of the first load (docs/product/web.md#loading-speed).
     if (codeOpened) return;
     const load = () =>
-      void (bridge ? import("@/components/code/code-workspace") : remoteOn ? import("@/components/code/remote-code") : import("@/components/code/code-page"));
+      void (bridge
+        ? import("@/components/code/code-workspace")
+        : remoteOn
+          ? import("@/components/code/remote-code")
+          : import("@/components/code/code-page"));
     if (typeof window.requestIdleCallback !== "function") {
       const id = window.setTimeout(load, 2000);
       return () => window.clearTimeout(id);
@@ -222,6 +227,20 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const user = account.info?.user ?? null;
   const me = useMemo(() => (user ? { id: user.id, name: user.name || user.email.split("@")[0] } : null), [user]);
   const chat = useChat(me);
+  // The desktop app signed in with sync on: this computer's Code sessions go to the account (docs/product/sync.md#code-sessions).
+  const syncCode = bridge && !!me && !featureOff(desktopAccount, "sync");
+  useEffect(() => {
+    if (!syncCode) return;
+    let stop: (() => void) | null = null;
+    let left = false;
+    void import("@/lib/agent/session-sync").then((m) => {
+      if (!left) stop = m.syncOwnCodeSessions();
+    });
+    return () => {
+      left = true;
+      stop?.();
+    };
+  }, [syncCode]);
   // Sharing (docs/product/sharing.md): which chat the share dialog is for, and what is being reported.
   const [shareFor, setShareFor] = useState<string | null>(null);
   const [reportFor, setReportFor] = useState<{ chatId?: string; messageId?: string } | null>(null);
@@ -720,8 +739,16 @@ function ChatView({ initialView }: { initialView: AppView }) {
             {bridge ? (
               codeWorkspace
             ) : remoteOn ? (
-              // In a browser: a paired computer's Code, when this browser has full access to one (docs/product/remote.md).
-              <RemoteCode workspace={codeWorkspace} frame={codeFrame} page={(action) => <CodePage embedded action={action} />} />
+              // In a browser: a paired computer's Code, when this browser has full access to one (docs/product/remote.md);
+              // signed in, the account's synced sessions until then (docs/product/sync.md#code-sessions).
+              <RemoteCode
+                workspace={codeWorkspace}
+                frame={codeFrame}
+                page={(action) => <CodePage embedded action={action} />}
+                synced={me ? (pairByLink) => <SyncedCode frame={codeFrame} relayOffered onPairByLink={pairByLink} /> : undefined}
+              />
+            ) : me ? (
+              <SyncedCode frame={codeFrame} relayOffered={false} />
             ) : (
               codeFrame(<CodePage embedded />)
             )}

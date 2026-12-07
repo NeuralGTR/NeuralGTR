@@ -4,10 +4,11 @@ import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 import type { RunContext } from "@/lib/agent/protocol";
 
 import { accessOf, commandsFor } from "./pairing";
-import { guardCommand } from "./remote-guard";
+import { guardCommand, keepLocal, KEPT_LOCAL } from "./remote-guard";
 
 const project: CodeProject = { id: "p1", name: "proj", root: "/proj", network: true, addedAt: 0, sandbox: true };
 const ctx: RunContext = { project, model: "m", contextTokens: 1000, sandbox: false, platform: "darwin" };
+const noneLocal = () => false;
 
 describe("the computer's check of a remote command's run context", () => {
   it.each([
@@ -15,7 +16,7 @@ describe("the computer's check of a remote command's run context", () => {
     ["sandbox off when the computer can't sandbox", { sandbox: false }, { ...project }, false],
     ["sandbox off when the project has it off, whatever the device says", { sandbox: true }, { ...project, sandbox: false }, false],
   ])("%s", (_n, info, stored, sandbox) => {
-    const out = guardCommand({ type: "session.send", id: "s1", text: "go", ctx: { ...ctx, sandbox: !sandbox } }, { projects: [stored], sandbox: info.sandbox, platform: "linux" });
+    const out = guardCommand({ type: "session.send", id: "s1", text: "go", ctx: { ...ctx, sandbox: !sandbox } }, { projects: [stored], sandbox: info.sandbox, platform: "linux" }, noneLocal);
     expect(out.type === "session.send" && out.ctx).toMatchObject({ sandbox, platform: "linux", project: stored });
   });
 
@@ -23,13 +24,32 @@ describe("the computer's check of a remote command's run context", () => {
     const out = guardCommand(
       { type: "session.approve-plan", id: "s1", ctx: { ...ctx, project: { ...project, root: "/" }, extra: { anything: 1 } } },
       { projects: [project], sandbox: true, platform: "darwin" },
+      noneLocal,
     );
     expect(out.type === "session.approve-plan" && out.ctx.project.root).toBe("/proj");
     expect(out.type === "session.approve-plan" && "extra" in out.ctx).toBe(false);
   });
 
   it("resolves a rewind's project on the computer", () => {
-    expect(() => guardCommand({ type: "session.rewind", id: "s1", itemId: "i", project: { ...project, id: "x" } }, { projects: [project], sandbox: true, platform: "darwin" })).toThrow(/isn't on this computer/);
+    expect(() => guardCommand({ type: "session.rewind", id: "s1", itemId: "i", project: { ...project, id: "x" } }, { projects: [project], sandbox: true, platform: "darwin" }, noneLocal)).toThrow(/isn't on this computer/);
+  });
+});
+
+describe("sessions kept to the computer", () => {
+  const local = (id: string) => id === "kept";
+  it.each([
+    ["steering it", { type: "session.steer", id: "kept", text: "go" }],
+    ["answering for it", { type: "session.answer", id: "kept", approval: { kind: "allow" } }],
+    ["stopping it", { type: "session.stop", id: "kept" }],
+    ["deleting it", { type: "session.delete", id: "kept" }],
+  ] as const)("refuses %s, from a device of any access", (_n, cmd) => {
+    expect(() => keepLocal(cmd as never, local)).toThrow(KEPT_LOCAL);
+  });
+
+  it("lets a device reach other sessions, but never change where one shows", () => {
+    const steer = { type: "session.steer" as const, id: "other", text: "go" };
+    expect(keepLocal(steer, local)).toBe(steer);
+    expect(() => keepLocal({ type: "session.set", id: "other", set: { local: true } }, local)).toThrow(/Only the computer/);
   });
 });
 

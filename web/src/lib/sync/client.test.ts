@@ -17,6 +17,7 @@ const data = (conversations: Conversation[], memories: LocalData["memories"] = [
   projects: [],
   memories,
   settings: DEFAULT_SETTINGS,
+  codeSessions: [],
 });
 const keys = (o: object) => Object.keys(o).sort();
 
@@ -77,6 +78,18 @@ describe("account sync client", () => {
     expect(detectChanges({ ...s, pending: {}, tooBig }, d, 2).pending["conversation:c"]).toBeUndefined();
   });
 
+  it("keeps Code sessions from the account, and never reads one as the settings", () => {
+    const session = { id: "s1", computer: { id: "mac-1234", name: "Studio", platform: "darwin" }, project: "site", title: "Fix the build", createdAt: 1, updatedAt: 2, entries: [], earlier: 0 };
+    const s = detectChanges(emptyState("u1"), data([]), 1);
+    let r = mergeRemote(data([]), s, [{ kind: "code-session", id: "s1", stamp: 5, data: session }]);
+    expect(r.data.codeSessions).toEqual([session]);
+    expect(r.data.settings).toBe(DEFAULT_SETTINGS);
+    // Kept as pulled: nothing to send back.
+    expect(detectChanges(r.state, r.data, 6).pending["code-session:s1"]).toBeUndefined();
+    r = mergeRemote(r.data, r.state, [{ kind: "code-session", id: "s1", stamp: 9, deleted: true }]);
+    expect(r.data.codeSessions).toEqual([]);
+  });
+
   it("keeps the location on each device", () => {
     const here = { ...data([]), settings: { ...DEFAULT_SETTINGS, location: "Berlin" } };
     const s = detectChanges(emptyState("u1"), here, 1);
@@ -96,7 +109,7 @@ describe("signing out", () => {
     vi.stubGlobal("window", { localStorage });
     return store;
   };
-  const local = { "neuralgtr.conversations.v1": "[]", "neuralgtr.memory.v1": "[]", "neuralgtr.projects.v1": "[]", "neuralgtr.settings.v1": "{}", "neuralgtr.theme": "dark" };
+  const local = { "neuralgtr.conversations.v1": "[]", "neuralgtr.memory.v1": "[]", "neuralgtr.projects.v1": "[]", "neuralgtr.settings.v1": "{}", "neuralgtr.code-sessions.v1": "[]", "neuralgtr.theme": "dark" };
 
   it("removes everything that came from the account, and keeps what is only this device's", () => {
     const store = storage(local);
@@ -108,6 +121,6 @@ describe("signing out", () => {
   it("leaves a guest's data alone", () => {
     const store = storage(local);
     expect(clearSyncedLocalData()).toBe(false);
-    expect(store.size).toBe(5);
+    expect(store.size).toBe(6);
   });
 });

@@ -8,9 +8,11 @@
  *  2. Pull: the server's changes since `rev`; `mergeRemote` applies them unless a pending local
  *     edit is newer.
  *  3. Push the pending changes; refused ones (the server had newer) are applied like pulled ones.
- * Private chats, shared chats (synced by sharing, docs/product/sharing.md) and empty chats never sync.
+ * Private chats, shared chats (synced by sharing, docs/product/sharing.md) and empty chats never sync. Code sessions
+ * (lib/sync/code-sessions.ts) are written by the computer they run on; other devices only keep them.
  */
 
+import { CODE_SESSIONS_KEY, type SyncedCodeSession } from "@/lib/sync/code-sessions";
 import { ID_PATTERN, type SyncItem, type SyncKind } from "@/lib/sync/types";
 import type { ChatSettings, Conversation, Memory, Project } from "@/types/chat";
 
@@ -19,6 +21,7 @@ export interface LocalData {
   projects: Project[];
   memories: Memory[];
   settings: ChatSettings;
+  codeSessions: SyncedCodeSession[];
 }
 
 interface Entry {
@@ -80,6 +83,7 @@ export function localItems(data: LocalData): Map<string, { kind: SyncKind; id: s
   for (const p of data.projects) if (ID_PATTERN.test(p.id)) add("project", p.id, p);
   for (const m of data.memories) if (ID_PATTERN.test(m.id)) add("memory", m.id, m);
   add("settings", "settings", syncedSettings(data.settings));
+  for (const c of data.codeSessions) if (ID_PATTERN.test(c.id)) add("code-session", c.id, c);
   return out;
 }
 
@@ -153,7 +157,7 @@ export function markPushed(state: SyncState, pushed: SyncItem[]): SyncState {
 export function mergeRemote(data: LocalData, state: SyncState, remote: SyncItem[]): { data: LocalData; state: SyncState; changed: boolean } {
   const items = { ...state.items };
   const pending = { ...state.pending };
-  let { conversations, projects, memories, settings } = data;
+  let { conversations, projects, memories, settings, codeSessions } = data;
   let changed = false;
   for (const r of remote) {
     const k = itemKey(r.kind, r.id);
@@ -171,11 +175,12 @@ export function mergeRemote(data: LocalData, state: SyncState, remote: SyncItem[
       return next;
     };
     const drop = <T extends { id: string }>(list: T[]) => (list.some((x) => x.id === r.id) ? list.filter((x) => x.id !== r.id) : list);
-    const before = { conversations, projects, memories, settings };
+    const before = { conversations, projects, memories, settings, codeSessions };
     if (r.kind === "conversation") conversations = r.deleted ? drop(conversations) : upsert(conversations, r.data as Conversation);
     else if (r.kind === "project") projects = r.deleted ? drop(projects) : upsert(projects, r.data as Project);
     else if (r.kind === "memory") memories = r.deleted ? drop(memories) : upsert(memories, r.data as Memory);
-    else if (!r.deleted && JSON.stringify(syncedSettings(settings)) !== JSON.stringify(r.data)) {
+    else if (r.kind === "code-session") codeSessions = r.deleted ? drop(codeSessions) : upsert(codeSessions, r.data as SyncedCodeSession);
+    else if (r.kind === "settings" && !r.deleted && JSON.stringify(syncedSettings(settings)) !== JSON.stringify(r.data)) {
       const { location: _ignored, ...remoteSettings } = r.data as Partial<ChatSettings>;
       void _ignored;
       settings = { ...settings, ...remoteSettings };
@@ -184,11 +189,12 @@ export function mergeRemote(data: LocalData, state: SyncState, remote: SyncItem[
       before.conversations !== conversations ||
       before.projects !== projects ||
       before.memories !== memories ||
-      before.settings !== settings
+      before.settings !== settings ||
+      before.codeSessions !== codeSessions
     )
       changed = true;
   }
-  return { data: { conversations, projects, memories, settings }, state: { ...state, items, pending }, changed };
+  return { data: { conversations, projects, memories, settings, codeSessions }, state: { ...state, items, pending }, changed };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -196,7 +202,7 @@ export function mergeRemote(data: LocalData, state: SyncState, remote: SyncItem[
 
 const STATE_KEY = "neuralgtr.sync.v1";
 /** The local copies of account data: cleared on sign-out so the next person here doesn't see them. */
-const LOCAL_DATA_KEYS = ["neuralgtr.conversations.v1", "neuralgtr.memory.v1", "neuralgtr.projects.v1", "neuralgtr.settings.v1"];
+const LOCAL_DATA_KEYS = ["neuralgtr.conversations.v1", "neuralgtr.memory.v1", "neuralgtr.projects.v1", "neuralgtr.settings.v1", CODE_SESSIONS_KEY];
 
 export function loadSyncState(): SyncState {
   try {

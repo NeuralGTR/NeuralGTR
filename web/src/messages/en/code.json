@@ -344,7 +344,11 @@
       "notStarted": "Not started"
     },
     "confirmDelete": "Delete “{title}”? Its changes to files stay.",
-    "tabs": "{tab, select, overview {Overview} files {Files} changes {Changes} terminal {Terminal} browser {Browser} other {Skills}}"
+    "tabs": "{tab, select, overview {Overview} files {Files} changes {Changes} terminal {Terminal} browser {Browser} other {Skills}}",
+    "otherDevices": "Other devices",
+    "onYourOtherDevices": "Shown on your phone and browsers, and synced",
+    "keptToThisComputer": "Only on this computer: not synced, and paired devices can't see or control it",
+    "showOnOtherDevices": "Show on other devices"
   },
   "remoteCode": {
     "codeRemotely": "Code Remotely",
@@ -628,5 +632,29 @@
     "app": "{name, select, plan {Plan first: read only, then propose a plan} goal {Keep working across turns until a goal is met} ask {Ask before edits and commands} autoEdit {Edit and run commands without asking} fullAuto {Also delete files and use MCP tools without asking} new {Start a new session} btw {Ask a side question, even while it works; not added to the session} skills {Manage skills: create, edit, turn off, import, export} importSkill {Import a skill (.zip or folder)} exportSkill {Export a skill as a .zip} other {}}",
     "appHint": "{name, select, plan {the task} goal {the goal} btw {the question} exportSkill {skill name} other {}}",
     "commandHint": "arguments"
+  },
+  "syncedCode": {
+    "sessions": "Code sessions",
+    "untitled": "New session",
+    "allSessions": "All sessions",
+    "projectOn": "{project} on {computer}",
+    "earlier": "{count, plural, one {# earlier message is} other {# earlier messages are}} only on {computer}.",
+    "tools": "{count, plural, one {Used a tool} other {Used # tools}}{failed, plural, =0 {} other { · # failed}}",
+    "computerOn": "On",
+    "computerOff": "Off",
+    "send": {
+      "on": "{computer} is on. Continue this session from here; the first time, {computer} asks you to let this browser in.",
+      "continueOn": "Continue on {computer}",
+      "off": "{computer} is off (last seen {when}). Open NeuralGTR on it to send messages from here.",
+      "unlisted": "To send messages from here, open NeuralGTR on {computer} and turn on <strong>Settings → Code → Phones and browsers → Connect through your account</strong>.",
+      "unavailable": "Messages to {computer} can''t be sent from the browser on this site. Use NeuralGTR on {computer}.",
+      "checking": "Checking whether {computer} is on…"
+    },
+    "empty": {
+      "title": "Your Code sessions show up here",
+      "body": "NeuralGTR Code runs on your own computer, in NeuralGTR Desktop. Sign in there with this account and every session shows here, from every computer. Whenever that computer is on, you can continue a session from this browser.",
+      "download": "Download NeuralGTR Desktop",
+      "pairByLink": "Pair with a link instead"
+    }
   }
 }

@@ -1302,7 +1302,7 @@ export function createHost(env: HostEnv): AgentHost {
       case "session.set": {
         const s = sessions.get(cmd.id);
         if (!s) return;
-        const { title, model, variant, agent, computer, mode, unread, archived } = cmd.set;
+        const { title, model, variant, agent, computer, mode, unread, archived, local } = cmd.set;
         const change: Partial<CodeSession> = {};
         if (title !== undefined) {
           const t = title.replace(/\s+/g, " ").trim().slice(0, 80);
@@ -1317,6 +1317,7 @@ export function createHost(env: HostEnv): AgentHost {
         if (mode !== undefined) Object.assign(change, mode === "plan" && s.mode !== "plan" ? { mode, workMode: s.mode } : { mode });
         if (unread !== undefined && unread !== !!s.unread) change.unread = unread;
         if (archived !== undefined && archived !== !!s.archived) change.archived = archived;
+        if (local !== undefined && local !== !!s.local) change.local = local;
         if (Object.keys(change).length) patch(cmd.id, change);
         return;
       }

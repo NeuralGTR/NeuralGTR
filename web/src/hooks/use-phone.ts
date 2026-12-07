@@ -14,6 +14,11 @@ import { connectRelay, RelayPostError, type RelayLink } from "@/lib/pairing/rela
 
 /** How often the phone says hello again while the computer hasn't answered. */
 const HELLO_MS = 4_000;
+/**
+ * How long a subscription may take before it is asked for again. Its answer is the whole Code view, which can take a
+ * while through the relay; asking again sooner only makes the computer start sending it over, behind the first copy.
+ */
+const SUBSCRIBE_MS = 90_000;
 /** How long a scanned link's join keeps trying to reach the computer. */
 const JOIN_MS = 60_000;
 /** How long a notification request waits for the computer's answer. */
@@ -169,15 +174,24 @@ async function connect(attempt: number, dispatch: (e: PhoneEvent) => void, setVi
   // One notification request at a time: the computer answers each in order.
   let pushWaiting: ((r: PushReply) => void) | null = null;
   let live = false;
+  /** When the subscription now on its way was asked for (null: none is). */
+  let asked: number | null = null;
   // Subscribe (again) from the last seq this page has; live once the computer answered with the view.
-  const subscribe = () =>
+  const subscribe = () => {
+    const at = Date.now();
+    asked = at;
     void client.connect().then(
       () => {
+        if (asked !== at) return;
+        asked = null;
         live = true;
         dispatch({ type: "live", attempt });
       },
-      () => {},
+      () => {
+        if (asked === at) asked = null;
+      },
     );
+  };
   const transport: Transport = {
     send: (msg) => void channel.send(JSON.stringify(msg)).catch(() => {}),
     onMessage: (fn) => {
@@ -229,9 +243,10 @@ async function connect(attempt: number, dispatch: (e: PhoneEvent) => void, setVi
     },
     onState: (state) => dispatch({ type: "relay", attempt, state }),
   });
-  // Until the computer answers (the app was closed, the Mac asleep, a message lost), try again now and then.
+  // Until the computer answers (the app was closed, the Mac asleep, a message lost), try again now and then; a
+  // subscription on its way is waited for, unless it's been so long that it must have been lost.
   const timer = setInterval(() => {
-    if (live) return;
+    if (live || (asked !== null && Date.now() - asked < SUBSCRIBE_MS)) return;
     if (channel.peered()) subscribe();
     else void channel.open().catch(() => {});
   }, HELLO_MS);

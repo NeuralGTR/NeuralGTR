@@ -2561,6 +2561,15 @@ instead for another address. The fetched policy has the same format as the file,
   even offline against a user who edits their own files belong in the file itself.
 - `ngtr` uses the copy the app last fetched.
 
+### Sessions kept to this computer
+
+Each session's Inspector has an **Other devices** switch, on by default. Turned off, the session is **only on this
+computer**: it isn't synced to the account ([sync.md](sync.md#code-sessions); a copy already there is removed), and
+paired phones and browsers neither see it nor reach it, whatever their access: no remote command, steer, answer or
+notification ([remote.md](remote.md#what-stays-on-the-computer)). Only the computer changes it: the switch is hidden in a
+paired browser's workspace, and the host refuses a device's `session.set` with `local` (`keepLocal` in
+`web/src/lib/pairing/remote-guard.ts`). The session keeps working as before on the computer.
+
 ### Computer access
 
 Coding work often needs the rest of the computer: installing a tool with `brew` or `npm -g`, `git push`

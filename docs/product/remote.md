@@ -10,6 +10,7 @@ device asks. Pairing, the encrypted channel and the relay are the same as for ph
 ## Contents
 
 - [Using it](#using-it)
+- [From your synced sessions](#from-your-synced-sessions)
 - [Pairing through your account](#pairing-through-your-account)
 - [Access levels](#access-levels)
 - [How the workspace connects](#how-the-workspace-connects)
@@ -21,12 +22,10 @@ device asks. Pairing, the encrypted channel and the relay are the same as for ph
 
 ## Using it
 
-Through your account (both signed in to the same NeuralGTR account):
-
-1. In NeuralGTR Desktop, **Settings → Code → Phones and browsers**, turn on **Connect through your account**.
-2. In the browser, open **Code**, press **Code Remotely** and pick the computer under **Your computers**.
-3. The computer asks in a native dialog, showing the browser's name and a six-digit code the browser shows too.
-   Choose what it may do (**Full control**, **Answer and steer**, **Watch only**) or **Don't allow**.
+Through your account (both signed in to the same NeuralGTR account): open **Code** in the browser. It lists your
+synced sessions; pick one and press **Continue on …** ([From your synced sessions](#from-your-synced-sessions)). The
+computer asks in a native dialog, showing the browser's name and a six-digit code the browser shows too. Choose what
+it may do (**Full control**, **Answer and steer**, **Watch only**) or **Don't allow**.
 
 With a QR code or link (no account needed):
 
@@ -37,12 +36,32 @@ With a QR code or link (no account needed):
 3. `/app/code` shows the whole Code workspace: projects, sessions, the transcript, approvals, the Inspector's changes,
    files and skills, the worktree menu, and new sessions and turns, all running on the computer with its models.
 
-A browser that isn't paired sees the page about Code with a **Code Remotely** button beside the download; it shows
-these steps instead of the page, and the browser remembers the choice (`neuralgtr.code.remote` in local storage), so
-`/app/code` opens on them from then on (**About NeuralGTR Code** goes back to the page). They list **Your computers** when
-the browser is signed in. A device with **Answer and steer** or
-**Watch only** stays on the phone page. If the computer is offline, `/app/code` says
-it's waiting for it and keeps trying; **Unpair** forgets the pairing in this browser.
+A signed-out browser that isn't paired sees the page about Code with a **Code Remotely** button beside the download; it
+shows these steps instead of the page, and the browser remembers the choice (`neuralgtr.code.remote` in local storage),
+so `/app/code` opens on them from then on (**About NeuralGTR Code** goes back to the page). A signed-in browser sees its
+synced sessions instead, with **Pair with a link instead** when it has none. A device with **Answer and steer** or
+**Watch only** stays on the phone page. If a paired computer is offline, a signed-out browser's `/app/code` says it's
+waiting for it and keeps trying (a signed-in one shows the synced sessions meanwhile); **Unpair** forgets the pairing in
+this browser.
+
+## From your synced sessions
+
+A browser signed in to the account opens `/app/code` on the account's Code sessions
+([sync.md](sync.md#code-sessions); `web/src/components/code/synced-code.tsx`): grouped by computer, each with a dot
+that says whether it's on, and the chosen session's messages, read-only. Where the message box would be, it says what
+sending from here needs (`computerReach` in `web/src/lib/pairing/computers.ts`):
+
+| The session's computer | What it shows |
+| --- | --- |
+| On and listed in the account | **Continue on …**: opens `/pair` with the computer's offer, the computer asks once, and `/app/code` opens the whole workspace on that session |
+| Listed, not heard from in 5 minutes | it's off, since when, and to open NeuralGTR on it |
+| Not listed | to turn on **Connect through your account** on it |
+| This site runs no relay | that messages can't be sent from the browser here |
+
+A listed computer says it's still on every 2 minutes (`LISTED_BEAT_MS` in `desktop/src/code/agent-host.ts`), and the
+list reports `online` for one heard from in the last 5 minutes (`ONLINE_MS` in `web/src/lib/server/accounts/computers.ts`).
+The session to open is kept in session storage (`neuralgtr.code.open`) across the trip to `/pair`. A browser pairs with
+one computer at a time: continuing a session on another computer pairs with that one instead.
 
 ## Access levels
 
@@ -62,7 +81,8 @@ when they could act, else **Watch only**.
 The account only carries the pairing offer a QR code would show; the pairing itself is the same
 ([phone.md](phone.md#the-channel)):
 
-- **The standing offer.** With **Connect through your account** on (off by default) and the app signed in, the agent
+- **The standing offer.** With **Connect through your account** on (on unless turned off; the computer still asks
+  before any browser gets in) and the app signed in, the agent
   host keeps one offer open on the service's relay (`lobby` in `web/src/lib/agent/node/phones.ts`), and the main
   process lists it with `PUT /api/account/computers`: this computer's random id, its name and platform, the room and
   the public key, encrypted with the user's key on the service ([accounts.md](accounts.md#database)).
@@ -97,6 +117,11 @@ it's the relay connection (`web/src/lib/pairing/remote-bridge.ts`):
 once the channel is live it checks access with one `code:info` call (15 s timeout). A refusal means the device
 doesn't have full access, and the page links back to `/pair`.
 
+The channel is live once the computer answers the browser's `subscribe` with its view, which can take a while through
+the relay (every session, sent in 256 KB parts). The browser waits up to 90 seconds for that answer before asking again
+(`SUBSCRIBE_MS` in `web/src/hooks/use-phone.ts`): asking every few seconds made the computer start the whole view over
+each time, so a large workspace could stay on **Waiting for your computer** for minutes.
+
 ## What the computer checks
 
 A remote device is not trusted with anything it sends. Everything is checked on the computer, twice for calls:
@@ -118,6 +143,11 @@ A remote device is not trusted with anything it sends. Everything is checked on 
 
 ## What stays on the computer
 
+A session with **Other devices** off in its Inspector ([desktop.md](desktop.md#sessions-kept-to-this-computer)) is out of
+reach of every paired device, whatever its access: the host leaves it out of the view and events a device is sent
+(`RemoteSessions` in `web/src/lib/pairing/remote-guard.ts`), refuses every command for it (`keepLocal`), sends no phone
+notification about it, and refuses a device's attempt to change the switch. It isn't synced either.
+
 Whatever the level: computer access (files and terminal outside the project), turning the sandbox off, and approving
 a project's hooks or MCP files keep asking in the desktop's native dialog. The relay sees only sealed frames
 ([phone.md](phone.md#what-the-relay-sees)).
@@ -131,8 +161,10 @@ A server offers remote Code wherever it runs the relay: `NEURALGTR_PHONE_RELAY=o
 ## Not yet
 
 - A browser that was turned down isn't told: it keeps waiting until you go back and pick the computer again.
-- Code sessions and automations don't sync between computers: each runs on the machine it belongs to
-  ([sync.md](sync.md#what-syncs)).
+- Automations don't sync, and a Code session runs only on its own computer: the account has a read-only copy of it
+  ([sync.md](sync.md#code-sessions)).
+- While a browser is paired and connected to one computer, its Code view is that computer's workspace; another
+  computer's synced sessions show again once it isn't connected.
 - **Cloud coding:** a host in a hosted sandbox joining the relay as one more computer.
 
 ## Code
@@ -143,6 +175,8 @@ A server offers remote Code wherever it runs the relay: `NEURALGTR_PHONE_RELAY=o
 | Guard for full-control commands | `web/src/lib/pairing/remote-guard.ts` |
 | Browser bridge, connection state machine | `web/src/lib/pairing/remote-bridge.ts`, `remote-machine.ts`, `web/src/components/code/remote-code.tsx` |
 | Is it offered here | `web/src/app/api/remote/route.ts` |
-| Your computers (list, offers, approval) | `web/src/components/code/your-computers.tsx`, `web/src/app/api/account/computers/route.ts`, `web/src/lib/server/accounts/computers.ts`, `desktop/src/code/agent-host.ts` |
+| Your computers (list, offers, approval) | `web/src/components/code/your-computers.tsx`, `web/src/app/api/account/computers/route.ts`, `web/src/lib/server/accounts/computers.ts`, `desktop/src/code/agent-host.ts`, `desktop/src/code/this-computer.ts` |
+| Synced sessions in a browser, whether a computer can be reached | `web/src/components/code/synced-code.tsx`, `web/src/lib/pairing/computers.ts` |
+| Sessions kept to the computer | `web/src/lib/pairing/remote-guard.ts` (`keepLocal`, `RemoteSessions`), `web/src/lib/agent/node/phones.ts` |
 | Host side (serving by level, answering calls) | `web/src/lib/agent/node/phones.ts`, `host-process.ts` |
 | Main-process check | `desktop/src/code/rules.ts`, `desktop/src/code/host.ts` (`callFromRemote`), `agent-host.ts` |

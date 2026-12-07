@@ -9,9 +9,7 @@
  * (docs/product/phone.md): their keys are kept here, encrypted the same way, and the host connects them.
  */
 
-import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { hostname } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -27,6 +25,7 @@ import { networkChildEnv } from "../network-electron.js";
 import { isAppUrl } from "../policy.js";
 import { deviceKeysFrom, parseDeviceKeys, serializeDeviceKeys, type DeviceKeys } from "./device-keys.js";
 import { mainLogFile, useDiagnostics } from "../troubleshooting.js";
+import { computerId, computerName } from "./this-computer.js";
 import { callFromHost, callFromRemote, fromApp } from "./host.js";
 
 type Result = { ok: true; value: unknown } | { ok: false; error: string };
@@ -115,31 +114,21 @@ function asPushTarget(v: unknown): PushTarget | null {
 }
 
 const listedFile = () => path.join(app.getPath("userData"), "computer-listed.txt");
-const computerIdFile = () => path.join(app.getPath("userData"), "computer-id.txt");
-
-/** Whether the person chose to list this computer in their account (Settings -> Code -> Phones and browsers). Off by default. */
+/**
+ * Whether this computer lists itself in the account it's signed in to (Settings -> Code -> Phones and browsers). On
+ * until the person turns it off: a browser of the same account can then ask to continue its Code sessions, and the
+ * computer still asks in a native dialog before that browser gets anything (docs/product/remote.md).
+ */
 function loadListed(): boolean {
   try {
-    return readFileSync(listedFile(), "utf8").trim() === "on";
+    return readFileSync(listedFile(), "utf8").trim() !== "off";
   } catch {
-    return false;
+    return true;
   }
 }
 
-/** This computer's own random id in the account's list, made once. */
-function computerId(): string {
-  try {
-    const id = readFileSync(computerIdFile(), "utf8").trim();
-    if (/^[A-Za-z0-9_-]{8,64}$/.test(id)) return id;
-  } catch {
-    // made below
-  }
-  const id = randomBytes(16).toString("base64url");
-  writeFileSync(computerIdFile(), id);
-  return id;
-}
-
-const computerName = () => hostname().replace(/\.local$/, "").slice(0, 60);
+/** How often a listed computer says it's still on: the web app shows a computer not heard from in 5 minutes as off. */
+const LISTED_BEAT_MS = 2 * 60_000;
 
 /**
  * The native question for a browser that asked through the account (docs/product/remote.md#pairing-through-your-account):
@@ -276,6 +265,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     publish();
   };
   watchAccount(syncLobby);
+  setInterval(() => offer && lobbyRelay() && publish(), LISTED_BEAT_MS).unref();
   // The extension pairs through the account while the app is signed in (docs/product/browser-extension.md#through-your-account).
   // Fetched again on every sign-in change; a late answer for an earlier sign-in is dropped.
   let browserKey: string | null = null;
