@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeftIcon,
   BulbIcon,
+  CloseIcon,
   CanvasIcon,
   CodeIcon,
   DownloadIcon,
@@ -153,20 +154,6 @@ function PluginThemes({ current, onPick }: { current: CustomTheme | null; onPick
   );
 }
 
-function BackButton({ onClose, label, title }: { onClose: () => void; label: string; title: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClose}
-      aria-label={label}
-      title={title}
-      className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground"
-    >
-      <ArrowLeftIcon size={19} />
-    </button>
-  );
-}
-
 /** The colours a theme preview is drawn in: a small window with a sidebar, a message and a reply. */
 const PREVIEW = {
   light: { bg: "#ffffff", side: "#f4f4f4", line: "#dcdcdc", bubble: "#ececec" },
@@ -199,11 +186,12 @@ const THEMES: { value: Theme; icon: ReactNode }[] = [
 ];
 
 /**
- * Settings as a full-screen page over the app. A native <dialog> opened with showModal()
- * gives the focus trap and Esc for free; it is sized to fill the window.
+ * Settings as a large panel over the chat (full screen on phones). A native <dialog> opened with showModal() gives the
+ * focus trap and Esc for free; a click on the dimmed chat around it closes it, like the app's other dialogs.
  */
 export function SettingsPage(props: SettingsPageProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const pressedBackdrop = useRef(false);
   const { open } = props;
 
   useEffect(() => {
@@ -218,7 +206,12 @@ export function SettingsPage(props: SettingsPageProps) {
       ref={ref}
       onClose={props.onClose}
       aria-labelledby="settings-title"
-      className="m-0 h-dvh max-h-none w-screen max-w-none bg-background p-0 text-foreground"
+      onPointerDown={(e) => (pressedBackdrop.current = e.target === ref.current)}
+      onClick={(e) => {
+        if (pressedBackdrop.current && e.target === ref.current) props.onClose();
+        pressedBackdrop.current = false;
+      }}
+      className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-background p-0 text-foreground backdrop:bg-black/40 backdrop:backdrop-blur-[3px] md:m-auto md:h-[min(46rem,calc(100dvh-4rem))] md:w-[min(64rem,calc(100vw-4rem))] md:rounded-2xl md:border md:border-border md:shadow-pop"
     >
       {/* Mounted only while open, so its local state (section, confirmations, drafts) resets on close. */}
       {open && <SettingsBody {...props} />}
@@ -290,21 +283,26 @@ function SettingsBody(props: SettingsPageProps) {
     <div className="flex h-full flex-col md:flex-row">
       {/* Phones: a top bar with the way back, then the sections as a scrolling row of tabs. */}
       <header data-titlebar="page" className="flex h-14 shrink-0 items-center gap-2 px-3 md:hidden">
-        <BackButton onClose={onClose} label={tr("backToChat")} title={tr("backToChatEsc")} />
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={tr("backToChat")}
+          title={tr("backToChatEsc")}
+          className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground"
+        >
+          <ArrowLeftIcon size={19} />
+        </button>
         <h1 id="settings-title" className="text-lg font-semibold tracking-tight">
           {tr("settings")}
         </h1>
       </header>
 
-      {/* Wide screens: a side column like the app's sidebar, the way back and the title on top. */}
-      <aside className="flex shrink-0 flex-col border-b border-border md:w-64 md:border-r md:border-b-0 md:bg-sidebar lg:w-72">
-        <div data-titlebar="settings" className="flex h-14 shrink-0 items-center gap-2 px-3 max-md:hidden">
-          <BackButton onClose={onClose} label={tr("backToChat")} title={tr("backToChatEsc")} />
-          <p className="text-[15px] font-semibold tracking-tight" aria-hidden>
-            {tr("settings")}
-          </p>
-        </div>
-        <nav aria-label={tr("settingsSections")} className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-1 md:flex-col md:gap-5 md:overflow-y-auto md:pt-2 md:pb-6">
+      {/* Wider screens: the sections down the panel's left side. */}
+      <aside className="flex shrink-0 flex-col border-b border-border md:w-56 md:border-r md:border-b-0 md:bg-sidebar">
+        <p className="px-6 pt-6 pb-3 text-lg font-semibold tracking-tight max-md:hidden" aria-hidden>
+          {tr("settings")}
+        </p>
+        <nav aria-label={tr("settingsSections")} className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-1 md:flex-col md:gap-4 md:overflow-y-auto md:pb-4">
           {NAV_GROUPS.map((g) => (
             <div key={g.id} className="flex shrink-0 gap-1 md:flex-col md:gap-0.5">
               <p className="px-3 pb-1 text-[11px] font-medium tracking-wide text-muted uppercase max-md:hidden">{navLabels[g.id]}</p>
@@ -318,9 +316,7 @@ function SettingsBody(props: SettingsPageProps) {
                     onClick={() => setSection(s.id)}
                     aria-current={section === s.id ? "page" : undefined}
                     className={`flex min-h-9 shrink-0 items-center gap-3 rounded-full px-3.5 py-2 text-sm whitespace-nowrap transition-colors md:rounded-lg md:px-3 ${
-                      section === s.id
-                        ? "bg-hover font-medium text-foreground md:bg-background md:shadow-sm md:ring-1 md:ring-border"
-                        : "text-foreground/80 hover:bg-hover hover:text-foreground"
+                      section === s.id ? "bg-hover font-medium text-foreground" : "text-foreground/80 hover:bg-hover hover:text-foreground"
                     }`}
                   >
                     <span className={`max-md:hidden ${section === s.id ? "" : "text-muted"}`}>{s.icon}</span>
@@ -332,18 +328,20 @@ function SettingsBody(props: SettingsPageProps) {
         </nav>
       </aside>
 
-      <main className="min-h-0 flex-1 overflow-y-auto">
-        {/* The window's drag strip in the desktop app, and room for the window buttons on Windows and Linux. */}
-        <div data-titlebar="panel" className="sticky top-0 z-10 h-6 bg-background max-md:hidden" />
-        <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 pb-16 sm:px-8">
-          <div className="mt-6 flex items-start gap-4 md:mt-4">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-foreground max-sm:hidden" aria-hidden>
-              {SECTIONS.find((s) => s.id === current.id)!.icon}
-            </span>
-            <div className="min-w-0">
-              <h2 className="text-2xl font-semibold tracking-tight">{sectionLabels[current.id]}</h2>
-              <p className="mt-1 text-sm leading-6 text-muted">{intros[current.id]}</p>
-            </div>
+      <main className="relative min-h-0 flex-1 overflow-y-auto">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={tr("backToChat")}
+          title={tr("backToChatEsc")}
+          className="sticky top-3 z-10 float-right mr-3 flex h-9 w-9 items-center justify-center rounded-full bg-background text-muted transition-colors hover:bg-hover hover:text-foreground max-md:hidden"
+        >
+          <CloseIcon size={18} />
+        </button>
+        <div className="mx-auto flex max-w-2xl flex-col gap-8 px-4 pb-12 sm:px-8">
+          <div className="mt-6 md:mt-7">
+            <h2 className="text-xl font-semibold tracking-tight">{sectionLabels[current.id]}</h2>
+            <p className="mt-1 text-sm leading-6 text-muted">{intros[current.id]}</p>
           </div>
 
             {section === "general" && (

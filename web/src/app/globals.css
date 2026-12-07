@@ -603,8 +603,7 @@ html[data-desktop] :is(.shadow-pop, [role="dialog"], [role="menu"], [role="listb
    row when the sidebar is closed or a drawer. */
 html[data-desktop="darwin"] [data-titlebar="sidebar"],
 html[data-desktop="darwin"] [data-titlebar="main"][data-sidebar-closed],
-html[data-desktop="darwin"] [data-titlebar="page"],
-html[data-desktop="darwin"] [data-titlebar="settings"] {
+html[data-desktop="darwin"] [data-titlebar="page"] {
   padding-left: 92px;
 }
 /* No brand logo in the desktop app (the window and Dock already say NeuralGTR): the sidebar's top row
