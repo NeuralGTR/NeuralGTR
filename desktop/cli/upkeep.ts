@@ -5,7 +5,7 @@
  */
 
 import { execFile, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import v8 from "node:v8";
@@ -199,9 +199,12 @@ export function registerRunning(
         answer(file);
       });
   };
-  watchFile(cmd, { interval: 1000, persistent: false }, check);
+  // Polled rather than watched: `watchFile` takes its first look a moment after it starts, so a command written in
+  // that moment counts as already there and is never seen as a change. Unref'd so it never keeps ngtr running.
+  const timer = setInterval(check, 1000);
+  timer.unref();
   const stop = () => {
-    unwatchFile(cmd, check);
+    clearInterval(timer);
     rmSync(entry, { force: true });
     rmSync(cmd, { force: true });
   };
