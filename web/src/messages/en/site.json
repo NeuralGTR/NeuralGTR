@@ -395,7 +395,7 @@
         "line": "The agent as a command, for SSH and scripts",
         "title": "Code in your terminal",
         "lead": "ngtr is the same coding agent as a command: a full-screen interface in your terminal, or one-shot runs for scripts and CI. A VS Code extension opens it beside your editor with the file you're in.",
-        "status": "Comes with the desktop app",
+        "status": "With the desktop app, or from npm and Homebrew",
         "statusSoon": "Coming soon, with the desktop app",
         "points": {
           "theSameAgent": "The same agent, tools and permissions as Code in the desktop app",

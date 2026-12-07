@@ -4,7 +4,7 @@
  */
 
 /** Where the desktop app downloads from (the repository's latest release). Null: "Coming soon". */
-export const DOWNLOAD_URL: string | null = null;
+export const DOWNLOAD_URL: string | null = "https://github.com/NeuralGTR/NeuralGTR/releases/latest";
 
 /** The browser extension's Chrome Web Store page. Null: not in the store yet (the model says so, lib/models/products.ts). */
 export const EXTENSION_URL: string | null = null;

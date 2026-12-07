@@ -141,8 +141,9 @@ without an account, and the app is free.
 - [x] Settings reorganized: grouped menu, titled cards with the most used settings first, Models in three tabs, provider
       and maker logos in their brand colours
 - [ ] Each product's own UI (web app, desktop, extension, phone page) reworked for privacy-minded users and teams ([#16](https://github.com/NeuralGTR/NeuralGTR/issues/16))
-- [ ] Publish the desktop builds as GitHub Releases and set `DOWNLOAD_URL` in `web/src/lib/site.ts` (the website and
-      the Code page then link to it instead of **Coming soon**); `SOURCE_URL` is set (the repository is public) ([#2](https://github.com/NeuralGTR/NeuralGTR/issues/2))
+- [x] Publish the desktop builds as GitHub Releases and set `DOWNLOAD_URL` in `web/src/lib/site.ts` (the website and
+      the Code page link to the latest release); 0.1.0 published 2026-12-07 with every package, `ngtr` on npm and the
+      Homebrew tap ([#2](https://github.com/NeuralGTR/NeuralGTR/issues/2))
 - [ ] Publish the browser extension in the Chrome Web Store and set `EXTENSION_URL` in `web/src/lib/site.ts` (the
       model then gives its link when it recommends it) ([#4](https://github.com/NeuralGTR/NeuralGTR/issues/4))
 - [ ] Publish the Flatpak, Snap and AUR packages on Flathub, the Snap Store and the AUR (built and checked by
