@@ -59,6 +59,8 @@ import {
   selectMemories,
 } from "@/lib/chat/memory";
 import { identityBlock } from "@/lib/models/identity";
+import { productsBlock } from "@/lib/models/products";
+import { handoffResult, isHandoffTool, requestHandoff } from "@/lib/agent/handoff";
 import { describeAttachments, describeImage, describerName, imageDescriber, screenModel } from "@/lib/chat/image-describe";
 import { helperModel } from "@/lib/models/model-options";
 import { outgoing, withSpeakers } from "@/lib/chat/outgoing";
@@ -161,6 +163,7 @@ function toolsOf(settings: ChatSettings, conv: Conversation | undefined, models:
     skills: settings.skills,
     media,
     privateOrShared: !!conv?.private || !!conv?.shared,
+    code: !!desktopBridge(),
   });
 }
 
@@ -591,9 +594,12 @@ export function useChat(me: ChatIdentity | null = null) {
           }
         }
         const locality = browserLocality(settings.location);
+        const offered = toolsOf(settings, conv, models, mcpTools, mediaKinds(models));
         const system = [
           // Which model this is and where it runs (lib/models/identity.ts); the user's own prompts below can override it.
           identityBlock(models.find((m) => m.id === settings.model) ?? settings.model, "chat", { desktop: !!desktopBridge() }),
+          // The other NeuralGTR products, and which are connected here (lib/models/products.ts).
+          productsBlock({ here: desktopBridge() ? "desktop" : "web", browser: offered.browser, extensionOnAccount: accountHasExtension(), computer: offered.computer, screen: offered.screen, handoff: offered.code }),
           settings.systemPrompt.trim(),
           // This model's own instructions (Settings → Models).
           settings.modelOptions[settings.model]?.systemPrompt?.trim() ?? "",
@@ -601,7 +607,7 @@ export function useChat(me: ChatIdentity | null = null) {
           localityBlock(locality),
           // Tables, charts, diagrams, quizzes (lib/visuals/visuals.ts); skipped for small-context models.
           settings.visuals && context >= VISUALS_MIN_CONTEXT ? VISUALS_PROMPT : "",
-          chatToolsPrompt(toolsOf(settings, conv, models, mcpTools, mediaKinds(models))),
+          chatToolsPrompt(offered),
           // Without the extension on this page a model asked to use the browser says how to connect it, knowing whether
           // the account has one signed in elsewhere (shared chats never get it).
           !browserState().connected && !conv?.shared ? browserNotConnectedPrompt(accountHasExtension()) : "",
@@ -693,6 +699,7 @@ export function useChat(me: ChatIdentity | null = null) {
           mcpTools: toolsOf(settings, conv, models, mcpTools).mcp as McpToolInfo[],
           memoryTools: toolsOf(settings, conv, models).memory,
           screenTools: toolsOf(settings, conv, models).screen,
+          codeHandoff: toolsOf(settings, conv, models).code,
           mediaTools: [...toolsOf(settings, conv, models, [], mediaKinds(models)).media],
           skillsTool: skillList.length > 0,
           // read_output once a tool result in this chat was cut and saved (lib/tools/tool-output.ts).
@@ -944,6 +951,7 @@ export function useChat(me: ChatIdentity | null = null) {
           mcpTools: set.mcp as McpToolInfo[],
           mediaTools: [...set.media],
           screenTools: set.screen,
+          codeHandoff: set.code,
           outputTool: result.history.some((m) => m.codeRun?.outputId),
           managedPolicy: currentPolicy(),
         }) as ToolSchema[];
@@ -1008,6 +1016,15 @@ export function useChat(me: ChatIdentity | null = null) {
               return { output: madeNote(name, made, "It is shown to the user in the chat."), ok: true, media: { kind: mediaKindOf(name), id } };
             },
             (e: unknown) => ({ output: e instanceof Error ? e.message : String(e), ok: false }),
+          );
+        } else if (isHandoffTool(name)) {
+          // The user picks the project and confirms in the app's dialog; a stopped reply closes it (docs/product/web.md#continue-in-code).
+          const shown = conversationsRef.current.find((c) => c.id === convId);
+          out = handoffResult(
+            await requestHandoff(
+              { id: call.id, goal: String(args.task ?? ""), chat: { title: shown?.title ?? "", messages: (shown?.messages ?? []).filter((m) => m.id !== run.id) }, projectHint: typeof args.project === "string" ? args.project : undefined, via: "tool" },
+              controller.signal,
+            ),
           );
         } else out = { output: `${name} isn't available.`, ok: false };
         // A screenshot for a model that can't see: described once by one of our vision models (lib/chat/image-describe.ts).

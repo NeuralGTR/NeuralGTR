@@ -346,6 +346,8 @@
     "keyboardShortcuts": "Keyboard shortcuts",
     "workWithoutTheMouse": "Work without the mouse.",
     "showShortcuts": "Show shortcuts",
+    "newLook": "New look (experimental)",
+    "newLookHint": "A calmer, rounder layout with see-through menus and a floating message box. Everything works the same; turn it off to go back.",
     "showTips": "Show tips",
     "smallHintsNextTo": "Small hints next to features you haven't used yet, one at a time. Turning this on shows them again.",
     "resetSettings": "Reset settings",

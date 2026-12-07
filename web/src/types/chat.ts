@@ -323,6 +323,8 @@ export interface ChatSettings {
   location: string;
   /** First-run feature tips next to their controls (docs/product/web.md#tips; Settings -> General -> Show tips). */
   tips: boolean;
+  /** The experimental new look (docs/product/web.md#new-look; Settings -> General -> New look). */
+  newLook: boolean;
   /** The model for titles, memory and chat summaries ("" = the chat's own model). */
   helperModel: string;
   /** Per-model options by model id (lib/models/model-options.ts). */

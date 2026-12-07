@@ -325,6 +325,9 @@ function SettingsBody(props: SettingsPageProps) {
                     </div>
                     <PluginThemes current={props.customTheme} onPick={props.onCustomTheme} />
                   </Row>
+                  <Row title={tr("newLook")} hint={tr("newLookHint")}>
+                    <Switch checked={!!settings.newLook} onChange={(v) => onChange({ ...settings, newLook: v })} label={tr("newLook")} />
+                  </Row>
                   <Row title={tr("showTips")} hint={tr("smallHintsNextTo")}>
                     <Switch
                       checked={settings.tips !== false}

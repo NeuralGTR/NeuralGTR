@@ -50,6 +50,8 @@ interface SidebarProps {
   onExport: (id: string) => void;
   /** Opens the share dialog for a chat (docs/product/sharing.md). */
   onShare: (id: string) => void;
+  /** Desktop app: move a chat's task into a new Code session (docs/product/web.md#continue-in-code); unset elsewhere. */
+  onContinueInCode?: (id: string) => void;
   onOpenSettings: () => void;
   /** Opens the Donate dialog. */
   onDonate?: () => void;
@@ -64,6 +66,8 @@ interface SidebarProps {
   onChats?: () => void;
   /** Receives the element Code renders its projects into while `view` is "code". */
   codeSlot?: (el: HTMLElement | null) => void;
+  /** The experimental new look (docs/product/web.md#new-look): search becomes a field-like row at the top. */
+  calm?: boolean;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -107,6 +111,8 @@ const idleRow = "text-foreground/85 hover:bg-hover hover:text-foreground";
 
 export function Sidebar(props: SidebarProps) {
   const t = useTranslations("sidebar");
+  // Code fills the sidebar only where it runs here (NeuralGTR Desktop, or a paired computer); in a browser the chats stay.
+  const inCode = props.view === "code" && !!props.codeSlot;
   // Keys are written out in full so the catalog check can find them (docs/product/i18n.md#keys).
   const groupNames: Record<ChatGroup, string> = {
     pinned: t("groups.pinned"),
@@ -152,12 +158,13 @@ export function Sidebar(props: SidebarProps) {
         onNewProject={() => props.onEditProject("new")}
         onExport={() => props.onExport(c.id)}
         onShare={() => props.onShare(c.id)}
+        onContinueInCode={props.onContinueInCode ? () => props.onContinueInCode?.(c.id) : undefined}
         onDelete={() => props.onDelete(c.id)}
       />
     );
 
   return (
-    <aside className="flex h-full w-full flex-col border-r border-border bg-sidebar">
+    <aside data-part="sidebar" className="flex h-full w-full flex-col border-r border-border bg-sidebar">
       {/* The desktop app shows no logo: the top row holds the window's buttons and the sidebar button (globals.css). */}
       <div data-titlebar="sidebar" className="flex h-16 items-center justify-between pr-3 pl-5">
         <div data-logo="titlebar" className="flex items-center">
@@ -170,7 +177,18 @@ export function Sidebar(props: SidebarProps) {
 
       <div className="px-3 pb-2">
         {/* In Code these act on Code sessions: ⌘O starts one, ⌘K searches them (code-workspace.tsx). */}
-        {!(props.view === "code" && props.codeSlot) && (
+        {!inCode && props.calm && (
+          <button
+            type="button"
+            onClick={props.onSearch}
+            className="mb-3 flex h-10 w-full items-center gap-2.5 rounded-full border border-border/60 bg-foreground/[0.03] px-3.5 text-sm text-muted transition-colors hover:text-foreground"
+          >
+            <SearchIcon size={16} />
+            {t("searchChats")}
+            <kbd className="ml-auto hidden font-sans text-xs md:inline">{SEARCH_KEYS}</kbd>
+          </button>
+        )}
+        {!inCode && (
           <>
             <button
               type="button"
@@ -182,11 +200,13 @@ export function Sidebar(props: SidebarProps) {
               {t("newChat")}
               <kbd className="ml-auto hidden font-sans text-xs font-normal text-muted md:inline">{NEW_CHAT_KEYS}</kbd>
             </button>
-            <button type="button" onClick={props.onSearch} className={rowBtn}>
-              <SearchIcon size={17} />
-              {t("searchChats")}
-              <kbd className="ml-auto hidden font-sans text-xs text-muted md:inline">{SEARCH_KEYS}</kbd>
-            </button>
+            {!props.calm && (
+              <button type="button" onClick={props.onSearch} className={rowBtn}>
+                <SearchIcon size={17} />
+                {t("searchChats")}
+                <kbd className="ml-auto hidden font-sans text-xs text-muted md:inline">{SEARCH_KEYS}</kbd>
+              </button>
+            )}
             {props.onSchedules && (
               <button type="button" onClick={props.onSchedules} className={rowBtn}>
                 <ClockIcon size={17} />
@@ -195,7 +215,7 @@ export function Sidebar(props: SidebarProps) {
             )}
           </>
         )}
-        {props.view === "code" && props.codeSlot && props.onChats && (
+        {inCode && props.onChats && (
           <button
             type="button"
             onClick={props.onChats}
@@ -224,9 +244,12 @@ export function Sidebar(props: SidebarProps) {
         )}
       </div>
 
-      {/* In NeuralGTR Desktop, Code's projects take the chat list's place; in a browser there are none, so the chats stay. */}
-      {props.view === "code" && props.codeSlot && <CodeSlot onSlot={props.codeSlot} className="min-h-0 flex-1 overflow-y-auto" />}
-      <nav className={`flex-1 overflow-y-auto px-3 pb-3 ${props.view === "code" && props.codeSlot ? "hidden" : ""}`} aria-label={t("history")}>
+      {/* What the switch changes (it slides with the main column, switchView in chat-app.tsx). In NeuralGTR Desktop,
+          Code's projects take the chat list's place; the slot stays mounted so Code keeps its place there while hidden.
+          In a browser there are none, so the chats stay. */}
+      <div className="app-nav flex min-h-0 flex-1 flex-col" data-swaps={props.codeSlot ? "" : undefined}>
+        {props.codeSlot && <CodeSlot onSlot={props.codeSlot} className={`min-h-0 flex-1 overflow-y-auto ${inCode ? "" : "hidden"}`} />}
+        <nav className={`flex-1 overflow-y-auto px-3 pb-3 ${inCode ? "hidden" : ""}`} aria-label={t("history")}>
         <section className="mt-2">
           <h3 className={`${groupLabel} flex items-center justify-between`}>
             {t("projects.heading")}
@@ -282,7 +305,8 @@ export function Sidebar(props: SidebarProps) {
             </ul>
           </section>
         ))}
-      </nav>
+        </nav>
+      </div>
 
       <div className="flex flex-col gap-1 p-3">
         {/* Chats have Donate in their header (and the phone's More menu); Code has no header, so it's here. */}
@@ -346,11 +370,12 @@ interface ChatRowProps {
   onNewProject: () => void;
   onExport: () => void;
   onShare: () => void;
+  onContinueInCode?: () => void;
   onDelete: () => void;
 }
 
 function ChatRow(props: ChatRowProps) {
-  const { chat, projects, active, menuOpen, onSelect, onMenu, onRename, onTogglePin, onMove, onNewProject, onExport, onShare, onDelete } =
+  const { chat, projects, active, menuOpen, onSelect, onMenu, onRename, onTogglePin, onMove, onNewProject, onExport, onShare, onContinueInCode, onDelete } =
     props;
   const t = useTranslations("sidebar.chat");
   const tc = useTranslations("common.actions");
@@ -515,6 +540,12 @@ function ChatRow(props: ChatRowProps) {
                 <DownloadIcon size={15} />
                 {t("export")}
               </button>
+              {onContinueInCode && !chat.shared && (
+                <button type="button" role="menuitem" onClick={run(onContinueInCode)} className={item}>
+                  <CodeIcon size={15} />
+                  {t("continueInCode")}
+                </button>
+              )}
               {confirmDelete ? (
                 <button
                   type="button"

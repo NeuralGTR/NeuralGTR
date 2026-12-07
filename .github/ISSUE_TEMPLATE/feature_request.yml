@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Check the [roadmap](https://github.com/NeuralGTR/NeuralGTR/blob/main/docs/project/roadmap.md) first: if your idea is there, say which item.
+        Search the [open issues](https://github.com/NeuralGTR/NeuralGTR/issues) first: every [roadmap](https://github.com/NeuralGTR/NeuralGTR/blob/main/docs/project/roadmap.md) item has one, so if your idea is there, comment on that issue instead.
         Ideas that don't fit [the direction](https://github.com/NeuralGTR/NeuralGTR/blob/main/docs/product/direction.md) may be declined;
         talk new ideas over in [Ideas](https://github.com/NeuralGTR/NeuralGTR/discussions/categories/ideas) first, and agree on a feature here before writing code ([what we're looking for](https://github.com/NeuralGTR/NeuralGTR/blob/main/CONTRIBUTING.md#what-were-looking-for)).
   - type: textarea

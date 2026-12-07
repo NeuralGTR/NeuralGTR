@@ -383,6 +383,7 @@ export function Composer({
         </ul>
       )}
       <div
+        data-part="composer"
         className={`rounded-[28px] border bg-background shadow-soft ${
           dragging ? "border-dashed border-foreground" : "border-border"
         }`}

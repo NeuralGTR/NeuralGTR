@@ -19,7 +19,18 @@ const rowBtn = "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm tran
  * NeuralGTR service instead (docs/product/desktop.md#signing-in): "Sign in" opens its dialog, and Account opens the
  * service's account page in the browser.
  */
-export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onSignOut: () => void }) {
+export function AccountMenu({
+  info,
+  error,
+  onRetry,
+  onSignOut,
+}: {
+  info: SessionInfo | null;
+  /** Why the last session check failed (useAccount), if it did. */
+  error?: string | null;
+  onRetry: () => void;
+  onSignOut: () => void;
+}) {
   const t = useTranslations("account.accountMenu");
   const [open, setOpen] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
@@ -39,6 +50,23 @@ export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onS
       document.removeEventListener("keydown", close);
     };
   }, [open]);
+
+  if (desktop.account?.status === "signed-in" && !info?.user) {
+    // The app is signed in, but the service didn't say who (down, unreachable, failing): signing in again wouldn't
+    // help, so say what happened and offer to ask again. Nothing syncs until it answers.
+    if (!info) return null;
+    return (
+      <div role="status" className="px-1 pb-1">
+        <p className="px-2 pb-2 text-xs leading-5 text-muted">
+          {t("serviceUnavailable", { email: desktop.account.user.email, host: hostOf(desktop.account.server) })}
+          {error ? ` ${error}` : ""}
+        </p>
+        <button type="button" onClick={onRetry} className="w-full rounded-full border border-border px-3 py-2 text-center text-sm hover:bg-hover">
+          {t("tryAgain")}
+        </button>
+      </div>
+    );
+  }
 
   if (onDesktop && (!info?.user || desktop.account?.status !== "signed-in")) {
     return (
@@ -120,6 +148,14 @@ export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onS
     </div>
   );
 }
+
+const hostOf = (server: string) => {
+  try {
+    return new URL(server).host;
+  } catch {
+    return server;
+  }
+};
 
 const menuItem = "flex h-9 w-full items-center gap-2.5 px-3 text-left text-sm transition-colors hover:bg-hover max-md:h-11";
 

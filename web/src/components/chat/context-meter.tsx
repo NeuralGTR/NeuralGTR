@@ -58,13 +58,17 @@ export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number
     };
   }, [open]);
 
-  const total = info.used + draft;
-  const share = contextShare(total, info.contextLength);
+  const used = info.used + draft;
+  const share = contextShare(used, info.contextLength);
   const pct = Math.round(Math.min(share, 1) * 100);
   const tone = share >= 0.9 ? "text-danger" : share >= 0.7 ? "text-foreground" : "text-muted";
   const r = 7;
   const c = 2 * Math.PI * r;
-  const label = info.contextLength ? t("rows.labelFull", { pct }) : t("rows.label");
+  const spent = info.chat;
+  // The chat's running total beside the ring: its cost on your own keys, else its tokens (hosted models have no price).
+  const total = spent?.cost != null ? formatCost(spent.cost) : spent?.replies ? t("rows.tokensShort", { count: format.number(spent.input + spent.output, { notation: "compact" }) }) : null;
+  const ring = info.contextLength ? t("rows.labelFull", { pct }) : t("rows.label");
+  const label = total ? t("rows.labelWithTotal", { ring, total }) : ring;
 
   const rows: [string, string][] = [
     [t("rows.model"), info.model],
@@ -75,7 +79,6 @@ export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number
   if (info.lastReply)
     rows.push([t("rows.lastReply"), t("rows.lastReplyValue", { count: info.lastReply.tokens, perSecond: info.lastReply.perSecond ? Math.round(info.lastReply.perSecond) : 0 })]);
   if (draft) rows.push([t("rows.draft"), t("rows.tokens", { count: draft, about: String(!info.exact) })]);
-  const spent = info.chat;
   if (spent?.replies) {
     rows.push([t("rows.thisChat"), t("rows.thisChatValue", { input: spent.input, output: spent.output, about: String(!!spent.estimated) })]);
     if (spent.cost !== null) rows.push([t("rows.cost"), t("rows.costValue", { cost: formatCost(spent.cost), unpriced: spent.unpriced ?? 0 })]);
@@ -91,7 +94,7 @@ export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number
         aria-expanded={open}
         aria-label={label}
         title={label}
-        className={`flex h-9 w-8 items-center justify-center rounded-full transition-colors @max-md:h-10 @max-md:w-9 hover:bg-hover ${tone}`}
+        className={`flex h-9 min-w-8 items-center justify-center gap-1.5 rounded-full transition-colors @max-md:h-10 @max-md:min-w-9 hover:bg-hover ${total ? "px-2" : ""} ${tone}`}
       >
         <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden className="-rotate-90">
           <circle cx="9" cy="9" r={r} fill="none" stroke="var(--border)" strokeWidth="2.25" />
@@ -104,10 +107,15 @@ export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number
             strokeWidth="2.25"
             strokeLinecap="round"
             strokeDasharray={c}
-            strokeDashoffset={c * (1 - Math.max(Math.min(share, 1), total ? 0.04 : 0))}
+            strokeDashoffset={c * (1 - Math.max(Math.min(share, 1), used ? 0.04 : 0))}
             className="transition-[stroke-dashoffset] duration-500"
           />
         </svg>
+        {total && (
+          <span key={total} className={`animate-fade-up text-xs text-muted tabular-nums ${spent?.cost == null ? "@max-md:hidden" : ""}`}>
+            {total}
+          </span>
+        )}
       </button>
       {open && (
         <div
@@ -121,14 +129,14 @@ export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number
           </div>
           <p className="mt-0.5 text-xs text-muted tabular-nums">
             {info.contextLength
-              ? t("ofTokens", { about: String(!info.exact), used: total, total: info.contextLength })
-              : t("tokensThisModelDoesn", { about: String(!info.exact), used: total })}
+              ? t("ofTokens", { about: String(!info.exact), used, total: info.contextLength })
+              : t("tokensThisModelDoesn", { about: String(!info.exact), used })}
           </p>
           {info.contextLength ? (
             <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface">
               <div
                 className={`h-full rounded-full transition-[width] duration-500 ${share >= 0.9 ? "bg-danger" : "bg-foreground"}`}
-                style={{ width: `${Math.max(pct, total ? 2 : 0)}%` }}
+                style={{ width: `${Math.max(pct, used ? 2 : 0)}%` }}
               />
             </div>
           ) : null}

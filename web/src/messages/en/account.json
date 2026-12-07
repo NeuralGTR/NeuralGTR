@@ -9,7 +9,9 @@
     "enjoyingNeuralgtr": "Enjoying NeuralGTR?",
     "toKeepYourChats": "to keep your chats and memories on every device (encrypted) and see your usage. Optional: you can keep chatting as you are, and your chats stay in this browser.",
     "createAFreeAccount": "Create a free account",
-    "notNow": "Not now"
+    "notNow": "Not now",
+    "serviceUnavailable": "Signed in as {email}, but {host} isn't answering, so nothing syncs for now.",
+    "tryAgain": "Try again"
   },
   "accountPage": {
     "account": "Account",

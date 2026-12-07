@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { chatWindow } from "@/lib/chat/api-client";
 import { imageDescriber } from "@/lib/chat/image-describe";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Activity, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import {
@@ -36,6 +36,7 @@ import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop/desktop-app";
 import { externalModelId } from "@/lib/models/providers";
 import { identityBlock } from "@/lib/models/identity";
 import { modelTitle } from "@/lib/models/model-strengths";
+import { isLocalLabel } from "@/lib/models/local-label";
 import { schedulesOffered } from "@/lib/schedules/schedules-machine";
 import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/chat/canvas";
 import { onChoice } from "@/lib/visuals/choices";
@@ -60,6 +61,9 @@ import { ActionMenu } from "./action-menu";
 import { DonateDialog } from "./donate-dialog";
 import { RunningModels } from "./running-models";
 import { McpFormDialog } from "./mcp-form-dialog";
+import { useCodeHandoff, type HandoffStart } from "@/hooks/use-code-handoff";
+import { requestHandoff } from "@/lib/agent/handoff";
+import { uuid } from "@/lib/secure-context";
 import { ScreenSetupDialog } from "./screen-setup-dialog";
 import { Composer } from "./composer";
 import { FeatureTips } from "./feature-tips";
@@ -89,6 +93,7 @@ import { SETUP_KEY, WelcomeDialog, WELCOME_KEY, type Route } from "./welcome-dia
 const SettingsPage = dynamic(() => import("./settings-page").then((m) => m.SettingsPage), { ssr: false });
 const SchedulesDialog = dynamic(() => import("./schedules-dialog").then((m) => m.SchedulesDialog), { ssr: false });
 const VoiceMode = dynamic(() => import("./voice-mode").then((m) => m.VoiceMode), { ssr: false });
+const HandoffDialog = dynamic(() => import("./handoff-dialog").then((m) => m.HandoffDialog), { ssr: false });
 const CanvasPanel = dynamic(() => import("./canvas-panel").then((m) => m.CanvasPanel), { ssr: false });
 const codeLoading = () => <div className="flex-1 bg-background" />;
 const CodePage = dynamic(() => import("@/components/code/code-page").then((m) => m.CodePage), { ssr: false, loading: codeLoading });
@@ -110,16 +115,16 @@ function dayPart(): "morning" | "afternoon" | "evening" {
   return h < 5 ? "evening" : h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
 }
 
-/** `initialView`: "code" on /code, where NeuralGTR Code opens in this same shell (docs/product/web.md#code-page). */
 /**
- * Chats ↔ Code without a cut: the browser cross-fades the old page into the new one (a view transition; the look is
- * in globals.css). flushSync renders the new view inside the transition's callback, so its snapshot is the new view.
- * Without the API (older browsers) or with reduced motion, the view just changes.
+ * Chats ↔ Code without a cut. Both views stay mounted once opened (React `Activity`), so a switch never reloads Code
+ * or loses a chat's place; the browser then animates only what changes (a view transition): the main column and the
+ * sidebar's list slide a little toward where you're going and fade, and the rest of the window holds still (globals.css). flushSync renders the new view inside the transition's callback, so its
+ * snapshot is the new view. Without the API (older browsers) or with reduced motion, the view just changes.
  */
 function switchView(next: AppView, set: (v: AppView) => void) {
   const smooth = typeof document.startViewTransition === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!smooth) return set(next);
-  document.documentElement.dataset.viewSwitch = "";
+  document.documentElement.dataset.viewSwitch = next;
   const t = document.startViewTransition(() => flushSync(() => set(next)));
   void t.finished.finally(() => delete document.documentElement.dataset.viewSwitch);
 }
@@ -171,25 +176,44 @@ function ChatView({ initialView }: { initialView: AppView }) {
   // Chats and Code share this shell: switching keeps the sidebar (its width, account, Donate, Settings) and only
   // swaps the middle of the sidebar and the main column. The address follows (/app or /app/code) without a page load.
   const [view, setViewState] = useState<AppView>(initialView);
+  // Code mounts the first time it's opened and then stays, hidden while chats are open.
+  const [codeOpened, setCodeOpened] = useState(initialView === "code");
+  const setView = useCallback((next: AppView) => {
+    if (next === "code") setCodeOpened(true);
+    setViewState(next);
+  }, []);
   const [codeSlot, setCodeSlot] = useState<HTMLElement | null>(null);
   const bridge = useDesktopBridge();
   // Code's workspace runs here in the desktop app, or in a browser connected to a paired computer (docs/product/remote.md).
   const codeHere = useCodeBridge();
   const remoteOn = useRemoteCodeOffered(bridge);
   const goView = useCallback((next: AppView) => {
-    switchView(next, setViewState);
+    switchView(next, setView);
     const path = next === "code" ? "/app/code" : "/app";
     if (window.location.pathname !== path) window.history.pushState(null, "", path);
-  }, []);
+  }, [setView]);
   useEffect(() => {
-    const onPop = () => switchView(viewOf(window.location.pathname), setViewState);
+    const onPop = () => switchView(viewOf(window.location.pathname), setView);
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, []);
+  }, [setView]);
   useEffect(() => {
     // Switching views loads no page, so the tab title has to follow both ways (app/app/code/page.tsx sets the first one).
     document.title = view === "code" ? "Code · NeuralGTR" : "NeuralGTR";
   }, [view]);
+  useEffect(() => {
+    // Code's script loads once the page is idle, so the first switch shows Code at once instead of a blank column.
+    // It stays out of the first load (docs/product/web.md#loading-speed).
+    if (codeOpened) return;
+    const load = () =>
+      void (bridge ? import("@/components/code/code-workspace") : remoteOn ? import("@/components/code/remote-code") : import("@/components/code/code-page"));
+    if (typeof window.requestIdleCallback !== "function") {
+      const id = window.setTimeout(load, 2000);
+      return () => window.clearTimeout(id);
+    }
+    const id = window.requestIdleCallback(load, { timeout: 5000 });
+    return () => window.cancelIdleCallback(id);
+  }, [codeOpened, bridge, remoteOn]);
   const account = useAccount();
   // Sharing needs accounts; the desktop app can turn it off (Settings → Your data).
   const desktopAccount = useDesktopAccount().account;
@@ -300,8 +324,21 @@ function ChatView({ initialView }: { initialView: AppView }) {
     }
   }, []);
 
+  // A chat's task moved into a new Code session (docs/product/web.md#continue-in-code): the dialog's driver, and the
+  // session the Code workspace starts once it opens.
+  const [handoffStart, setHandoffStart] = useState<HandoffStart | null>(null);
+  const onHandoffStart = useCallback(
+    (s: HandoffStart) => {
+      setHandoffStart(s);
+      goView("code");
+    },
+    [goView],
+  );
+  const handoff = useCodeHandoff(!!bridge, onHandoffStart);
   const codeWorkspace = (
     <CodeWorkspace
+      handoff={handoffStart}
+      onHandoffTaken={(key) => setHandoffStart((h) => (h?.key === key ? null : h))}
       shell={{
         navSlot: codeSlot,
         sidebarOpen: sidebarVisible,
@@ -492,6 +529,21 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const messages = chat.active?.messages ?? [];
   const isEmpty = messages.length === 0;
   const currentModel = chat.models.find((m) => m.id === chat.settings.model);
+  // The experimental new look (docs/product/web.md#new-look): globals.css styles it from <html data-look>.
+  const calm = !!chat.settings.newLook;
+  useEffect(() => {
+    if (!calm) return;
+    document.documentElement.dataset.look = "calm";
+    return () => void delete document.documentElement.dataset.look;
+  }, [calm]);
+  // Where the chat goes, said under the message box in the new look.
+  const runsOn = !currentModel
+    ? ""
+    : !currentModel.provider
+      ? t("runsOn.hosted")
+      : isLocalLabel(currentModel.provider.label)
+        ? t("runsOn.local", { where: currentModel.provider.label })
+        : t("runsOn.key", { provider: currentModel.provider.label });
   const usage = contextUsage(messages, chat.active?.summary ? estimateTokens(chat.active.summary.text) : 0);
   const lastStats = messages.findLast((m) => m.role === "assistant" && m.stats)?.stats;
   // Ask about part of a reply, and side questions (docs/product/web.md#ask-about-part-of-a-reply).
@@ -562,7 +614,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
       queue={chat.queue}
       onSendNow={chat.sendNow}
       onUnqueue={chat.unqueue}
-      modelPicker={isPhone ? undefined : picker("up")}
+      modelPicker={isPhone || calm ? undefined : picker("up")}
       insert={insert}
     />
   );
@@ -570,7 +622,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   return (
     // `relative` makes this box clip absolutely placed pieces too (screen-reader text, popovers): without it they
     // escape `overflow-hidden`, sit where a long transcript would put them and make the whole window scroll.
-    <div className="relative flex h-dvh overflow-hidden bg-background text-foreground">
+    <div data-part="shell" className="relative flex h-dvh overflow-hidden bg-background text-foreground">
       {/* Sidebar: a light grey column with a hairline edge; the chat fills the rest. */}
       <div
         className={`fixed inset-y-0 left-0 z-40 w-[280px] transition-transform duration-200 md:static md:z-auto md:transition-[margin] ${
@@ -629,6 +681,15 @@ function ChatView({ initialView }: { initialView: AppView }) {
             setMobileOpen(false);
             setShareFor(id);
           }}
+          onContinueInCode={
+            bridge
+              ? (id) => {
+                  const c = chat.conversations.find((x) => x.id === id);
+                  setMobileOpen(false);
+                  if (c) void requestHandoff({ id: uuid(), goal: "", chat: { title: c.title, messages: c.messages }, via: "menu" });
+                }
+              : undefined
+          }
           onDonate={() => {
             setDonateOpen(true);
             setMobileOpen(false);
@@ -648,7 +709,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
             if (!isDesktop) setMobileOpen(false);
           }}
           codeSlot={codeHere ? setCodeSlot : undefined}
-          account={<AccountMenu info={account.info} onSignOut={() => void chat.accountSync.syncNow().finally(account.signOut)} />}
+          calm={calm}
+          account={<AccountMenu info={account.info} error={account.error} onRetry={() => void account.refresh()} onSignOut={() => void chat.accountSync.syncNow().finally(account.signOut)} />}
         />
       </div>
       {mobileOpen && (
@@ -662,269 +724,283 @@ function ChatView({ initialView }: { initialView: AppView }) {
 
       {/* Main column: flat and full height. A private chat gets a dashed line. */}
       {/* While the phone drawer is open, the page behind it is out of reach (modal drawer). */}
-      {view === "code" ? (
-        bridge ? (
-          codeWorkspace
-        ) : remoteOn ? (
-          // In a browser: a paired computer's Code, when this browser has full access to one (docs/product/remote.md).
-          <RemoteCode workspace={codeWorkspace} frame={codeFrame} page={(action) => <CodePage embedded action={action} />} />
-        ) : (
-          codeFrame(<CodePage embedded />)
-        )
-      ) : (
-        <main
-          className={`flex min-w-0 flex-1 flex-col overflow-hidden bg-background ${isPrivate ? "frame-private" : ""}`}
-          inert={!isDesktop && mobileOpen}
-        >
-          <header
-            data-titlebar="main"
-            data-sidebar-closed={desktopOpen ? undefined : ""}
-            className="relative flex h-16 shrink-0 items-center gap-1 px-3 max-sm:h-14 max-sm:px-2 sm:px-4"
+      {/* Both views live in one box the switch animates (switchView); the hidden one keeps its state. */}
+      <div className="app-main relative flex min-w-0 flex-1">
+        {codeOpened && (
+          <Activity mode={view === "code" ? "visible" : "hidden"}>
+            {bridge ? (
+              codeWorkspace
+            ) : remoteOn ? (
+              // In a browser: a paired computer's Code, when this browser has full access to one (docs/product/remote.md).
+              <RemoteCode workspace={codeWorkspace} frame={codeFrame} page={(action) => <CodePage embedded action={action} />} />
+            ) : (
+              codeFrame(<CodePage embedded />)
+            )}
+          </Activity>
+        )}
+        <Activity mode={view === "chat" ? "visible" : "hidden"}>
+          <main
+            data-part="main"
+            className={`flex min-w-0 flex-1 flex-col overflow-hidden bg-background ${isPrivate ? "frame-private" : ""}`}
+            inert={!isDesktop && mobileOpen}
           >
-            <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("openSidebar")} className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}>
-              <SidebarIcon />
-            </button>
-            {isPhone && <div className="flex min-w-0 flex-1 justify-center">{picker("down")}</div>}
-            {!desktopOpen && (
-              <>
+            <header
+              data-titlebar="main"
+              data-sidebar-closed={desktopOpen ? undefined : ""}
+              className="relative flex h-16 shrink-0 items-center gap-1 px-3 max-sm:h-14 max-sm:px-2 sm:px-4"
+            >
+              <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("openSidebar")} className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}>
+                <SidebarIcon />
+              </button>
+              {(isPhone || calm) && <div className="flex min-w-0 flex-1 justify-center">{picker("down")}</div>}
+              {!desktopOpen && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => toggleDesktop(true)}
+                    aria-label={t("openSidebar")}
+                    title={t("openSidebarB")}
+                    className={`${iconBtn} hidden md:flex`}
+                  >
+                    <SidebarIcon />
+                  </button>
+                  {/* Only when there is a chat to leave: on an empty new chat it would do nothing. */}
+                  {chat.active && (
+                    <button type="button" onClick={startNew} aria-label={t("newChat")} title={t("newChatO")} className={`${iconBtn} hidden md:flex`}>
+                      <PlusIcon size={18} />
+                    </button>
+                  )}
+                </>
+              )}
+              {activeProject && (
                 <button
                   type="button"
-                  onClick={() => toggleDesktop(true)}
-                  aria-label={t("openSidebar")}
-                  title={t("openSidebarB")}
-                  className={`${iconBtn} hidden md:flex`}
+                  onClick={() => setProjectOpen(activeProject)}
+                  title={t("projectSettings")}
+                  className="flex min-w-0 items-center max-sm:hidden gap-1.5 rounded-full px-3 py-1.5 text-sm text-muted hover:bg-hover hover:text-foreground"
                 >
-                  <SidebarIcon />
+                  <FolderIcon size={15} />
+                  <span className="max-w-40 truncate">{activeProject.name}</span>
                 </button>
-                {/* Only when there is a chat to leave: on an empty new chat it would do nothing. */}
-                {chat.active && (
-                  <button type="button" onClick={startNew} aria-label={t("newChat")} title={t("newChatO")} className={`${iconBtn} hidden md:flex`}>
-                    <PlusIcon size={18} />
-                  </button>
-                )}
-              </>
-            )}
-            {activeProject && (
+              )}
+              {chat.active && !isPrivate && sharingOn && (
+                <button
+                  type="button"
+                  onClick={() => setShareFor(chat.active!.id)}
+                  data-tip="share"
+                  title={chat.active.shared ? t("peopleInThisChat") : t("shareThisChatOr")}
+                  className={`ml-auto flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors max-sm:hidden ${
+                    chat.active.shared ? "bg-accent-soft text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
+                  }`}
+                >
+                  {chat.active.shared ? <UsersIcon size={16} /> : <ShareIcon size={16} />}
+                  <span className="hidden sm:inline">{chat.active.shared ? t("shared", { members: chat.active.shared.members }) : t("share")}</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setProjectOpen(activeProject)}
-                title={t("projectSettings")}
-                className="flex min-w-0 items-center max-sm:hidden gap-1.5 rounded-full px-3 py-1.5 text-sm text-muted hover:bg-hover hover:text-foreground"
+                onClick={() => setDonateOpen(true)}
+                aria-label={t("donate")}
+                title={t("supportNeuralgtrWithA")}
+                className={`${chat.active && !isPrivate && sharingOn ? "" : "ml-auto"} flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm text-muted max-sm:hidden transition-colors hover:bg-hover hover:text-foreground`}
               >
-                <FolderIcon size={15} />
-                <span className="max-w-40 truncate">{activeProject.name}</span>
+                <HeartIcon size={16} />
+                <span className="hidden sm:inline">{t("donate")}</span>
               </button>
-            )}
-            {chat.active && !isPrivate && sharingOn && (
+              {bridge && <RunningModels onManage={() => openSettings("models", "local")} />}
+              {isPrivate && !!chat.active?.messages.length && (
+                <button
+                  type="button"
+                  onClick={chat.saveChat}
+                  title={t("keepThisChatSave")}
+                  className="flex h-9 items-center max-sm:hidden gap-1.5 rounded-full px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
+                >
+                  <SaveIcon size={16} />
+                  <span className="hidden sm:inline">{t("saveChat")}</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setShareFor(chat.active!.id)}
-                data-tip="share"
-                title={chat.active.shared ? t("peopleInThisChat") : t("shareThisChatOr")}
-                className={`ml-auto flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors max-sm:hidden ${
-                  chat.active.shared ? "bg-accent-soft text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
+                onClick={togglePrivate}
+                aria-pressed={isPrivate}
+                aria-label={isPrivate ? t("turnOffPrivateChat") : t("privateChat")}
+                title={isPrivate ? t("leavePrivateChatP") : t("privateChatNotSaved")}
+                className={`flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors max-sm:h-10 max-sm:w-10 max-sm:justify-center max-sm:px-0 ${isPrivate ? "" : "max-sm:hidden"} ${
+                  isPrivate
+                    ? "border-transparent bg-accent-soft font-medium text-accent-ink"
+                    : "border-border text-muted hover:bg-hover hover:text-foreground"
                 }`}
               >
-                {chat.active.shared ? <UsersIcon size={16} /> : <ShareIcon size={16} />}
-                <span className="hidden sm:inline">{chat.active.shared ? t("shared", { members: chat.active.shared.members }) : t("share")}</span>
+                <IncognitoIcon size={16} />
+                <span className="hidden sm:inline">{t("private")}</span>
               </button>
+              {isPhone && (
+                <ActionMenu
+                  label={t("more")}
+                  direction="down"
+                  align="right"
+                  buttonClassName={`${iconBtn} h-10 w-10 aria-expanded:bg-hover aria-expanded:text-foreground`}
+                  items={[
+                    ...(chat.active && !isPrivate && sharingOn
+                      ? [
+                          {
+                            label: chat.active.shared ? t("shared", { members: chat.active.shared.members }) : t("share"),
+                            icon: chat.active.shared ? UsersIcon : ShareIcon,
+                            onSelect: () => setShareFor(chat.active!.id),
+                          },
+                        ]
+                      : []),
+                    ...(activeProject
+                      ? [{ label: activeProject.name, hint: t("projectSettings"), icon: FolderIcon, onSelect: () => setProjectOpen(activeProject) }]
+                      : []),
+                    ...(isPrivate && chat.active?.messages.length
+                      ? [{ label: t("saveChat"), hint: t("keepItInYour"), icon: SaveIcon, onSelect: chat.saveChat }]
+                      : []),
+                    { label: t("privateChat"), hint: t("notSavedNoMemory"), icon: IncognitoIcon, onSelect: togglePrivate, on: isPrivate },
+                    { label: t("donate"), hint: t("keepNeuralgtrFree"), icon: HeartIcon, onSelect: () => setDonateOpen(true) },
+                  ]}
+                >
+                  <MoreIcon size={18} />
+                </ActionMenu>
+              )}
+              <button type="button" onClick={startNew} aria-label={t("newChat")} className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}>
+                <EditIcon size={17} />
+              </button>
+            </header>
+
+            {!online && (
+              <div className="mx-auto mt-2 mb-2 flex w-full max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
+                <p className="min-w-0 flex-1 truncate rounded-full bg-surface px-4 py-2 text-sm text-muted" title={chat.serverError ?? ""}>
+                  {t("canTReachThe", { serverError: chat.serverError ?? "" })}
+                </p>
+                <button type="button" onClick={chat.refreshModels} className="shrink-0 rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
+                  {t("retry")}
+                </button>
+              </div>
             )}
-            <button
-              type="button"
-              onClick={() => setDonateOpen(true)}
-              aria-label={t("donate")}
-              title={t("supportNeuralgtrWithA")}
-              className={`${chat.active && !isPrivate && sharingOn ? "" : "ml-auto"} flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm text-muted max-sm:hidden transition-colors hover:bg-hover hover:text-foreground`}
-            >
-              <HeartIcon size={16} />
-              <span className="hidden sm:inline">{t("donate")}</span>
-            </button>
-            {bridge && <RunningModels onManage={() => openSettings("models", "local")} />}
-            {isPrivate && !!chat.active?.messages.length && (
-              <button
-                type="button"
-                onClick={chat.saveChat}
-                title={t("keepThisChatSave")}
-                className="flex h-9 items-center max-sm:hidden gap-1.5 rounded-full px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
-              >
-                <SaveIcon size={16} />
-                <span className="hidden sm:inline">{t("saveChat")}</span>
-              </button>
+
+            {chat.sync.notice && (
+              <div className="mx-auto mt-1 mb-2 flex w-full max-w-3xl items-center gap-3 px-4 sm:px-6">
+                <p role="status" className="min-w-0 flex-1 rounded-xl border border-border px-4 py-2.5 text-sm leading-5">
+                  {chat.sync.notice}
+                </p>
+                <button type="button" onClick={chat.sync.dismissNotice} className="shrink-0 rounded-full px-3 py-2 text-sm text-muted hover:bg-hover">
+                  {t("dismiss")}
+                </button>
+              </div>
             )}
-            <button
-              type="button"
-              onClick={togglePrivate}
-              aria-pressed={isPrivate}
-              aria-label={isPrivate ? t("turnOffPrivateChat") : t("privateChat")}
-              title={isPrivate ? t("leavePrivateChatP") : t("privateChatNotSaved")}
-              className={`flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors max-sm:h-10 max-sm:w-10 max-sm:justify-center max-sm:px-0 ${isPrivate ? "" : "max-sm:hidden"} ${
-                isPrivate
-                  ? "border-transparent bg-accent-soft font-medium text-accent-ink"
-                  : "border-border text-muted hover:bg-hover hover:text-foreground"
-              }`}
-            >
-              <IncognitoIcon size={16} />
-              <span className="hidden sm:inline">{t("private")}</span>
-            </button>
-            {isPhone && (
-              <ActionMenu
-                label={t("more")}
-                direction="down"
-                align="right"
-                buttonClassName={`${iconBtn} h-10 w-10 aria-expanded:bg-hover aria-expanded:text-foreground`}
-                items={[
-                  ...(chat.active && !isPrivate && sharingOn
-                    ? [
-                        {
-                          label: chat.active.shared ? t("shared", { members: chat.active.shared.members }) : t("share"),
-                          icon: chat.active.shared ? UsersIcon : ShareIcon,
-                          onSelect: () => setShareFor(chat.active!.id),
-                        },
-                      ]
-                    : []),
-                  ...(activeProject
-                    ? [{ label: activeProject.name, hint: t("projectSettings"), icon: FolderIcon, onSelect: () => setProjectOpen(activeProject) }]
-                    : []),
-                  ...(isPrivate && chat.active?.messages.length
-                    ? [{ label: t("saveChat"), hint: t("keepItInYour"), icon: SaveIcon, onSelect: chat.saveChat }]
-                    : []),
-                  { label: t("privateChat"), hint: t("notSavedNoMemory"), icon: IncognitoIcon, onSelect: togglePrivate, on: isPrivate },
-                  { label: t("donate"), hint: t("keepNeuralgtrFree"), icon: HeartIcon, onSelect: () => setDonateOpen(true) },
-                ]}
-              >
-                <MoreIcon size={18} />
-              </ActionMenu>
-            )}
-            <button type="button" onClick={startNew} aria-label={t("newChat")} className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}>
-              <EditIcon size={17} />
-            </button>
-          </header>
 
-          {!online && (
-            <div className="mx-auto mt-2 mb-2 flex w-full max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
-              <p className="min-w-0 flex-1 truncate rounded-full bg-surface px-4 py-2 text-sm text-muted" title={chat.serverError ?? ""}>
-                {t("canTReachThe", { serverError: chat.serverError ?? "" })}
-              </p>
-              <button type="button" onClick={chat.refreshModels} className="shrink-0 rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
-                {t("retry")}
-              </button>
-            </div>
-          )}
-
-          {chat.sync.notice && (
-            <div className="mx-auto mt-1 mb-2 flex w-full max-w-3xl items-center gap-3 px-4 sm:px-6">
-              <p role="status" className="min-w-0 flex-1 rounded-xl border border-border px-4 py-2.5 text-sm leading-5">
-                {chat.sync.notice}
-              </p>
-              <button type="button" onClick={chat.sync.dismissNotice} className="shrink-0 rounded-full px-3 py-2 text-sm text-muted hover:bg-hover">
-                {t("dismiss")}
-              </button>
-            </div>
-          )}
-
-          {account.info?.announcement && (
-            <div className="mx-auto mt-1 mb-2 w-full max-w-3xl px-4 sm:px-6">
-              <p role="status" className="rounded-xl border border-border px-4 py-2.5 text-sm leading-5 whitespace-pre-line">
-                {account.info.announcement}
-              </p>
-            </div>
-          )}
-
-          {/* One Composer at a fixed tree position, so a draft survives switching between the
-              start screen and a chat. The flexible blocks around it center it when empty. */}
-          {isEmpty ? (
-            // On phones the greeting sits mid-screen and the message box at the bottom, in thumb reach.
-            <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-end px-4 pb-7 max-sm:justify-center max-sm:pb-4 sm:px-6">
-              <div className="animate-fade-up px-1">
-                <h1 className="text-[28px] leading-[1.25] font-semibold tracking-[-0.02em] sm:text-[36px]">
-                  <span className="block">{isPrivate ? t("privateChat") : t("greeting", { part: dayPart() })}</span>
-                  <span className="mt-1 block text-muted/70">{isPrivate ? t("nothingHereIsSaved") : t("whatSOnYour")}</span>
-                </h1>
-                <p className="mt-4 text-sm leading-6 text-muted">
-                  {isPrivate
-                    ? t("thisChatDoesNot")
-                    : account.info?.user
-                      ? t("freeAndPrivateYour")
-                      : isDesktopApp
-                        ? t("freeAndPrivateNo")
-                        : t("freeAndPrivateNo2")}
+            {account.info?.announcement && (
+              <div className="mx-auto mt-1 mb-2 w-full max-w-3xl px-4 sm:px-6">
+                <p role="status" className="rounded-xl border border-border px-4 py-2.5 text-sm leading-5 whitespace-pre-line">
+                  {account.info.announcement}
                 </p>
               </div>
-            </div>
-          ) : (
-            <MessageList
-              conversationId={chat.activeId ?? ""}
-              messages={messages}
-              isStreaming={chat.isStreaming}
-              onRegenerate={chat.regenerate}
-              onContinue={chat.continueReply}
-              onEdit={chat.editMessage}
-              onBranch={chat.switchBranch}
-              provider={chat.models.find((m) => m.id === chat.settings.model)?.provider?.label}
-              citations={!!chat.settings.citations}
-              shared={
-                chat.active?.shared && me
-                  ? {
-                      meId: me.id,
-                      owner: chat.active.shared.role === "owner",
-                      onReport: (messageId) => setReportFor({ chatId: chat.active!.shared!.id, messageId }),
-                      onRemove: (messageId) => void chat.sync.removeMessage(chat.active!.id, messageId),
-                    }
-                  : undefined
-              }
-            />
-          )}
-          <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4 max-sm:order-2 max-sm:px-3 max-sm:pb-3 sm:px-6">
-            {awaitingPlace && (
-              <LocationPrompt
-                message={awaitingPlace[0]}
-                onLocation={sendWithPlace}
-                onSkip={() => sendWithoutPlace(false)}
-                onNever={() => sendWithoutPlace(true)}
+            )}
+
+            {/* One Composer at a fixed tree position, so a draft survives switching between the
+                start screen and a chat. The flexible blocks around it center it when empty. */}
+            {isEmpty ? (
+              // On phones the greeting sits mid-screen and the message box at the bottom, in thumb reach.
+              <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-end px-4 pb-7 max-sm:justify-center max-sm:pb-4 sm:px-6">
+                <div className="animate-fade-up px-1">
+                  <h1 className="text-[28px] leading-[1.25] font-semibold tracking-[-0.02em] sm:text-[36px]">
+                    <span className="block">{isPrivate ? t("privateChat") : t("greeting", { part: dayPart() })}</span>
+                    <span className="mt-1 block text-muted/70">{isPrivate ? t("nothingHereIsSaved") : t("whatSOnYour")}</span>
+                  </h1>
+                  <p className="mt-4 text-sm leading-6 text-muted">
+                    {isPrivate
+                      ? t("thisChatDoesNot")
+                      : account.info?.user
+                        ? t("freeAndPrivateYour")
+                        : isDesktopApp
+                          ? t("freeAndPrivateNo")
+                          : t("freeAndPrivateNo2")}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <MessageList
+                conversationId={chat.activeId ?? ""}
+                messages={messages}
+                isStreaming={chat.isStreaming}
+                onRegenerate={chat.regenerate}
+                onContinue={chat.continueReply}
+                onEdit={chat.editMessage}
+                onBranch={chat.switchBranch}
+                provider={chat.models.find((m) => m.id === chat.settings.model)?.provider?.label}
+                citations={!!chat.settings.citations}
+                shared={
+                  chat.active?.shared && me
+                    ? {
+                        meId: me.id,
+                        owner: chat.active.shared.role === "owner",
+                        onReport: (messageId) => setReportFor({ chatId: chat.active!.shared!.id, messageId }),
+                        onRemove: (messageId) => void chat.sync.removeMessage(chat.active!.id, messageId),
+                      }
+                    : undefined
+                }
               />
             )}
-            <UpdateBanner busy={chat.isStreaming} />
-            {nudge && promptEvery > 0 && <SignupNudge signupOpen={account.info?.signup !== "closed"} onDismiss={dismissNudge} />}
-            {chat.sync.typing && (
-              <p role="status" className="mb-2 px-2 text-xs text-muted">
-                {t("replyingTo", { typing: chat.sync.typing })}
-              </p>
-            )}
-            {composer}
-            {!isEmpty && (
-              <p className="mt-2 text-center text-xs text-muted">
-                {isPrivate ? t("privateChatNotSaved2") : ""}
-                {t("aiCanMakeMistakes")}
-              </p>
-            )}
-          </div>
-          {isEmpty && (
-            // Phones: one row of suggestions above the message box, swiped sideways.
-            <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-6 max-sm:order-1 max-sm:flex-none max-sm:px-0 max-sm:pb-2 sm:px-6">
-              <div className="grid grid-cols-1 gap-3 max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-3 max-sm:overflow-x-auto max-sm:px-3 max-sm:[scrollbar-width:none] sm:grid-cols-2">
-                {SUGGESTIONS.map((s) => {
-                  const prompt = t("suggestions.prompt", { id: s.id });
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => sendOrAsk(prompt)}
-                      disabled={!online || chat.isStreaming}
-                      className="flex flex-col gap-2 rounded-2xl border border-border bg-background px-4 py-3.5 text-left transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-50 max-sm:w-[72%] max-sm:shrink-0 max-sm:snap-start max-sm:gap-1 max-sm:py-3"
-                    >
-                      <span className="flex items-center gap-2 text-[13px] text-muted">
-                        <s.icon size={15} />
-                        {t("suggestions.label", { id: s.id })}
-                      </span>
-                      <span className="text-[15px] leading-snug font-medium">{prompt}</span>
-                    </button>
-                  );
-                })}
-              </div>
+            <div data-part="dock" className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4 max-sm:order-2 max-sm:px-3 max-sm:pb-3 sm:px-6">
+              {awaitingPlace && (
+                <LocationPrompt
+                  message={awaitingPlace[0]}
+                  onLocation={sendWithPlace}
+                  onSkip={() => sendWithoutPlace(false)}
+                  onNever={() => sendWithoutPlace(true)}
+                />
+              )}
+              <UpdateBanner busy={chat.isStreaming} />
+              {nudge && promptEvery > 0 && <SignupNudge signupOpen={account.info?.signup !== "closed"} onDismiss={dismissNudge} />}
+              {chat.sync.typing && (
+                <p role="status" className="mb-2 px-2 text-xs text-muted">
+                  {t("replyingTo", { typing: chat.sync.typing })}
+                </p>
+              )}
+              {composer}
+              {calm && runsOn ? (
+                <p className="mt-2.5 text-center text-xs text-muted">
+                  {isPrivate ? t("privateChatNotSaved2") : ""}
+                  {runsOn}
+                </p>
+              ) : (
+                !isEmpty && (
+                  <p className="mt-2 text-center text-xs text-muted">
+                    {isPrivate ? t("privateChatNotSaved2") : ""}
+                    {t("aiCanMakeMistakes")}
+                  </p>
+                )
+              )}
             </div>
-          )}
-        </main>
-      )}
+            {isEmpty && (
+              // Phones: one row of suggestions above the message box, swiped sideways.
+              <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-6 max-sm:order-1 max-sm:flex-none max-sm:px-0 max-sm:pb-2 sm:px-6">
+                <div className="grid grid-cols-1 gap-3 max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-3 max-sm:overflow-x-auto max-sm:px-3 max-sm:[scrollbar-width:none] sm:grid-cols-2">
+                  {SUGGESTIONS.map((s) => {
+                    const prompt = t("suggestions.prompt", { id: s.id });
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => sendOrAsk(prompt)}
+                        disabled={!online || chat.isStreaming}
+                        className="flex flex-col gap-2 rounded-2xl border border-border bg-background px-4 py-3.5 text-left transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-50 max-sm:w-[72%] max-sm:shrink-0 max-sm:snap-start max-sm:gap-1 max-sm:py-3"
+                      >
+                        <span className="flex items-center gap-2 text-[13px] text-muted">
+                          <s.icon size={15} />
+                          {t("suggestions.label", { id: s.id })}
+                        </span>
+                        <span className="text-[15px] leading-snug font-medium">{prompt}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </main>
+        </Activity>
+      </div>
       {chat.canvas?.open && !preview && (
         <CanvasPanel canvas={chat.canvas} busy={chat.isStreaming} onChange={setCanvas} onEdit={chat.editCanvas} onStop={chat.stop} />
       )}
@@ -976,6 +1052,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
       />
       <DonateDialog open={donateOpen} onClose={() => setDonateOpen(false)} />
       {isDesktopApp && <McpFormDialog />}
+      {handoff.state.status !== "idle" && <HandoffDialog state={handoff.state} dispatch={handoff.dispatch} onStart={handoff.start} onCancel={handoff.cancel} />}
       {isDesktopApp && <ScreenSetupDialog />}
       {/* Code has its own, which also comments on selected code (components/code/code-workspace.tsx). */}
       {view !== "code" && <SelectionToolbar onQuote={(text) => toComposer(quoteBlock(text))} onSide={side.open} />}

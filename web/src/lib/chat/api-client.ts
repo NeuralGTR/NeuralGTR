@@ -130,6 +130,8 @@ export function chatTools(
   settings: Pick<ChatSettings, "codeTool" | "computerAccess" | "browserTools" | "mcpTools" | "webSearch" | "autoSearch" | "research" | "memoryTools" | "skillsTool" | "mediaTools" | "outputTool" | "noTools" | "managedPolicy"> & {
     /** The chat's model can control the screen (or the chat switches to one that can): screen tools while it's on. */
     screenTools?: boolean;
+    /** Code is on this computer: continue_in_code (lib/agent/handoff.ts), use-chat leaves it out of private and shared chats. */
+    codeHandoff?: boolean;
   },
 ): unknown[] {
   if (settings.noTools) return [];
@@ -145,6 +147,7 @@ export function chatTools(
     media: settings.mediaTools,
     privateOrShared: false,
     seesScreen: !!settings.screenTools,
+    code: !!settings.codeHandoff,
   });
   const all = [...(settings.codeTool ? [RUN_PYTHON_TOOL] : []), ...chatToolSpecs(set), ...(settings.outputTool ? [READ_OUTPUT_TOOL] : [])];
   // Tools a team's managed policy turns off are never offered (docs/product/desktop.md#managed-policy).

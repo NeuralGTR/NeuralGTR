@@ -6,13 +6,13 @@
     "localAndCloudModels": "Local and cloud models, in one free app.",
     "neuralgtrComparedWith": "NeuralGTR compared with {join}",
     "asOf": "As of {comparedAsOf}",
-    "comparedAsOfFrom": "Compared as of {comparedAsOf}, from each product's public pages; products change, so check theirs too. ChatGPT, Claude, opencode, LM Studio and Ollama are trademarks of their owners, shown only to compare. “Separate app” means the company offers a coding agent as a different product.",
+    "comparedAsOfFrom": "Compared as of {comparedAsOf}, from each product's public pages; products change, so check theirs too. ChatGPT, Claude, opencode, LM Studio, Ollama and Open Interpreter are trademarks of their owners, shown only to compare. “Separate app” means the company offers a coding agent as a different product; Bionic is LM Studio's separate agent app.",
     "comingFromAnotherApp": "Coming from another app?",
     "from": "From {from}",
     "compare": "Compare",
     "switching": "Switching",
     "metaTitle": "Compare",
-    "metaDescription": "How NeuralGTR compares with ChatGPT, Claude, opencode, LM Studio and Ollama: local models, your own keys, no account, free."
+    "metaDescription": "How NeuralGTR compares with ChatGPT, Claude, opencode, LM Studio, Ollama and Open Interpreter: local models, your own keys, desktop control, encrypted remote coding, no account, free."
   },
   "faq": {
     "questionsAnswered": "Questions, answered.",
@@ -55,26 +55,16 @@
   },
   "home": {
     "openSourceAgpl3": "Open source, AGPL-3.0",
-    "runAiOnYour": "Run AI on your own computer.",
-    "chatAndCodeWith": "Chat and code with open models that run on your machine. <span>A quick, light interface with documents, web search and voice built in. Need a bigger model? Use your own key, or ours.</span>",
     "worksWith": "Works with",
     "worksWithTheModels": "Works with the models and servers you already use",
-    "yourModelsYourKeys": "Your models. Your keys.",
-    "yourComputer": "Your computer.",
     "modelsThatRunOn": "Models that run on your machine.",
     "pickARecommendedModel": "Pick a recommended model and the desktop app downloads and starts it. Your chats never leave the computer, and it works offline.",
     "anyGgufFromHugging": "Any GGUF from Hugging Face runs too, or connect the Ollama or LM Studio server you already have.",
     "anyProviderWithYour": "Any provider, with your own key.",
     "addAKeyFor": "Add a key for OpenAI, Anthropic, Gemini, OpenRouter or any OpenAI-compatible server, next to the models on your computer and the free hosted ones.",
     "switchForAnyChat": "Switch for any chat. The app always shows which model you're using, and where your messages go.",
-    "anAgentThatWorks": "An agent that works in your projects.",
-    "itReadsEditsAnd": "It reads, edits and tests your code, and saves checkpoints you can rewind to. You decide what it may do without asking.",
-    "inTheDesktopApp": "In the desktop app, in your terminal with ngtr, and with whichever model you choose.",
-    "searchDocumentsAndVoice": "Search, documents and voice.",
-    "answersFromTheWeb": "Answers from the web cite their sources with numbers you can click. Long PDFs are searched in full, and you can talk instead of type.",
     "theSameModelsChats": "The same models, chats and settings in each.",
     "oneWorkspaceWhereverYou": "One workspace, wherever you work.",
-    "inEveryProduct": "In every product",
     "yourChatsAreYours": "Your chats are yours. These are promises the app keeps today.",
     "privateByDefault": "Private by default.",
     "howWeHandleYour": "How we handle your data",
@@ -85,7 +75,6 @@
     "localModels": "Local models",
     "everyModel": "Every model",
     "code": "Code",
-    "builtIn": "Built in",
     "products": "Products",
     "privacy": "Privacy",
     "compare": "Compare",
@@ -94,9 +83,63 @@
       "desktop": "The desktop app",
       "howItWorks": "How it works",
       "code": "NeuralGTR Code",
+      "screen": "Desktop control",
+      "phone": "Code on your phone",
       "features": "Every feature"
     },
-    "metaDescription": "A free, open-source AI workspace for every model: run open models on your own computer, use your own API keys, or our hosted models. Private by default, no account needed."
+    "metaDescription": "A free, open-source AI workspace for every model: run open models on your own computer, use your own API keys, or our hosted models. Private by default, no account needed.",
+    "oneInterfaceForEvery": "One interface for every AI model.",
+    "runOpenModelsOn": "Run open models on your computer, bring your own keys, or use ours. <span>Then put them to work: an agent in your projects, control of your desktop's apps, and every session on your phone.</span>",
+    "notAnotherChatbot": "Not another chatbot.",
+    "aWorkspaceForYour": "A workspace for your models.",
+    "anAgentInYour": "An agent in your projects.",
+    "itReadsEditsTests": "It reads, edits and tests your code, shows every change as a diff, and saves checkpoints you can rewind to. You decide what it may do without asking.",
+    "runSeveralSessionsAt": "Run several sessions at once, each on its own git worktree, or let them split a task between them. Goal mode keeps going until the tests show it's done.",
+    "screenControl": "Screen control",
+    "yourWholeDesktopNot": "Your whole desktop, not just a chat box.",
+    "askAndTheModel": "Ask, and the model takes a screenshot, then clicks, types and scrolls in your apps on macOS, Windows and Linux. The screen's edges glow while it works, and Esc stops it.",
+    "itNeverTouchesPassword": "It never touches password managers or sign-in prompts, and only reads terminals and system settings. Any model that calls tools can use it.",
+    "remoteCoding": "Remote coding",
+    "codeOnYourComputer": "Code on your computer, from anywhere.",
+    "pairYourPhoneOr": "Pair your phone or any browser and follow your sessions live: allow a command, answer the agent, steer or stop a turn, or start new work with full control.",
+    "noAppToInstall": "No app to install, and end-to-end encrypted: the relay in between passes messages along but can't read them.",
+    "beyondChat": "Beyond chat",
+    "whatAChatApp": "What a chat app won't do for you.",
+    "localRunnersCodingAgents": "Local model runners, coding agents and chat apps each do part of this. NeuralGTR does it in one free app.",
+    "standout": {
+      "quick": {
+        "title": "Opens in about a second",
+        "body": "The window shows about 0.35 s after you click and the chat a second later, on an Apple silicon Mac."
+      },
+      "encrypted": {
+        "title": "End-to-end encrypted remote",
+        "body": "A phone or browser talks to your computer through a relay that can't read your sessions."
+      },
+      "anyBrowser": {
+        "title": "Code from any browser",
+        "body": "Pair a phone or a laptop and choose what it may do: watch, answer and steer, or full control."
+      },
+      "desktop": {
+        "title": "Screen control everywhere",
+        "body": "Clicks and types in your apps on macOS, Windows and Linux, Wayland included."
+      },
+      "sandbox": {
+        "title": "A sandbox on every system",
+        "body": "Turn it on per project: the agent's commands run walled off on macOS, Linux and Windows."
+      },
+      "together": {
+        "title": "Sessions that work together",
+        "body": "Sessions in a project split a task, hold the files they edit and message each other."
+      },
+      "away": {
+        "title": "Works while you're away",
+        "body": "Automations run a prompt on a schedule, and a notification tells you when a session needs you."
+      },
+      "anyModel": {
+        "title": "Every model, one place",
+        "body": "A model on your computer, any provider with your key, or our hosted ones. Switch for any chat."
+      }
+    }
   },
   "privacy": {
     "yourChatsAreYours": "Your chats are yours. These are promises the app keeps today, and the one choice that matters most is yours: where the model that answers runs.",
@@ -263,7 +306,22 @@
     "phoneWaiting": "Waiting for your answer",
     "phoneFinished": "Finished",
     "phonePassed": "12 passed",
-    "phoneSteer": "Steer the agent…"
+    "phoneSteer": "Steer the agent…",
+    "screenTitle": "NeuralGTR <span>· screen control</span>",
+    "screenLabel": "Screen control in the desktop app: asked to fill in last month's totals in a budget spreadsheet, the model takes a screenshot, clicks a cell and types the totals while the screen's edges glow, with Pause and Stop at the top.",
+    "screenAsk": "Put last month's totals into the budget sheet.",
+    "screenShot": "Took a screenshot",
+    "screenClick": "Clicked cell B4 in Budget",
+    "screenType": "Typed 4 totals",
+    "screenDone": "Done: rent, food, travel and bills are filled in for November.",
+    "screenPause": "Pause",
+    "screenStop": "Stop",
+    "screenApp": "Budget — Sheets",
+    "screenRent": "Rent",
+    "screenFood": "Food",
+    "screenTravel": "Travel",
+    "screenBills": "Bills",
+    "phoneTime": "9:41"
   },
   "shell": {
     "openInYourBrowser": "Open in your browser",
@@ -555,30 +613,59 @@
       "webSearch": {
         "feature": "Web search",
         "marks": {
-          "withAPlugin": "With a plugin",
+          "inBionic": "In its Bionic app",
           "withAnAccount": "With an account"
         }
       },
       "voiceConversations": {
-        "feature": "Voice conversations"
+        "feature": "Voice conversations",
+        "marks": {
+          "inItsPhoneApps": "In its phone apps",
+          "voiceInputOnly": "Voice input only"
+        }
       },
       "codingAgentThat": {
         "feature": "Coding agent that edits your project",
         "marks": {
           "separateApp": "Separate app",
+          "inBionic": "In its Bionic app",
           "launchesOtherTools": "Launches other tools"
         }
       },
       "usesYourApps": {
         "feature": "Uses the apps on your computer (computer use)",
         "marks": {
-          "browserOnly": "Its browser only"
+          "browserOnly": "Its browser only",
+          "macosAndWindows": "macOS and Windows",
+          "claimedForBionic": "Claimed for Bionic, not described"
+        }
+      },
+      "steerFromYourPhone": {
+        "feature": "Steer coding sessions from your phone",
+        "marks": {
+          "fromAnotherComputer": "From another computer, in Bionic"
+        }
+      },
+      "endToEnd": {
+        "feature": "Remote link end-to-end encrypted",
+        "marks": {
+          "notStated": "Not stated",
+          "inTransitOnly": "In transit only (TLS)",
+          "inBionic": "In its Bionic app"
+        }
+      },
+      "desktopOnAll": {
+        "feature": "Desktop app for macOS, Windows and Linux",
+        "marks": {
+          "linuxInBeta": "Linux in beta",
+          "commandLineOnLinux": "Command line only on Linux"
         }
       },
       "freeToUse": {
         "feature": "Free to use",
         "marks": {
-          "freeTier": "Free tier"
+          "freeTier": "Free tier",
+          "appPriceNotStated": "Desktop app's price not stated"
         }
       },
       "openSourceCode": {

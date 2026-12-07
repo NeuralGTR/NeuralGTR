@@ -10,16 +10,35 @@ So we prefer, in this order:
 
 1. **Fixes for bugs, security problems, crashes and data loss**, and anything else that breaks the app for
    people today.
-2. **Work on what's still open in the [roadmap](docs/project/roadmap.md).** Comment on or open an issue for the
-   item first, so two people don't build the same thing.
+2. **Issues labelled [`help wanted`](https://github.com/NeuralGTR/NeuralGTR/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22).**
+   Comment on the issue to claim it before you start, so two people don't build the same thing. New here? Start
+   with [`good first issue`](https://github.com/NeuralGTR/NeuralGTR/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 3. **Small improvements** that clearly fit [the direction](docs/product/direction.md): docs, tests, speed,
    accessibility, platform gaps.
 
-New features that aren't on the roadmap are welcome as **ideas in an issue** before any code. We may close
+New features that aren't in an issue yet are welcome as **ideas in Discussions** before any code. We may close
 issues and decline pull requests, even good ones, when they don't fit the direction, would be costly to keep
 working, or touch something we've decided against (for example new work on our archived models). It isn't
 personal, and we'll say why. You're always free to keep such changes in your own fork, under its own name
 ([trademark policy](TRADEMARKS.md)).
+
+## Finding something to work on
+
+Every open item of the [roadmap](docs/project/roadmap.md) has an issue, and the roadmap links to it. The roadmap
+says where the project is going; the issues are the work. Their labels tell you how to take one:
+
+| Label | What it means |
+| --- | --- |
+| `good first issue` | Small and well described: a good first pull request |
+| `help wanted` | Open for contributions: comment to claim it, then open a pull request that closes it |
+| `needs design` | A big feature: agree on a short design in the issue first (what it does, how it fits the code that's there, privacy and security, how it's tested); it's then split into smaller issues |
+| `needs testing` | No code needed: try something on a real machine (Windows, Linux, a particular terminal) and report what happened |
+| `security review` | Touches a security boundary (sign-in, keys, the sandbox, the SSRF guard): expect a careful review |
+| `owner only` | Needs the maintainer's accounts, signing keys or a decision; listed so you can see where it stands |
+| `area: …` | Which part of the project: web, desktop, Code, extension, local models, providers, accounts, docs |
+
+If you claimed an issue and can't go on, say so in the issue so someone else can take it. A claim with no activity
+for two weeks is open again.
 
 ## Contributor License Agreement
 

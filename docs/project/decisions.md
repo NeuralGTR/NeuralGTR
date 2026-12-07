@@ -2501,6 +2501,10 @@ the rule against naming other AI companies (AGENTS.md, No self-promotion), limit
 - **Dated.** The note under the table gives the month it was checked (`COMPARED_AS_OF`); re-check every cell when the
   table changes, and in the weekly update check.
 - **Our own column stays honest too:** the open-source row appears only once the repository is public.
+- **2026-12-07:** Open Interpreter added as a column, and rows for using your apps, steering coding sessions from a
+  phone, whether that remote link is end-to-end encrypted, and a desktop app on all three systems; every cell
+  re-checked on the products' own pages. Where a product's pages don't say how its remote link is protected, the cell
+  says **Not stated** rather than guessing either way.
 
 ## 2026-11-29: The website's look
 
@@ -2842,6 +2846,47 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
 - **Checked on the L4 (2026-12-06):** all five load the official file (`/props`), quote their own id, and the three
   with vision read a test screenshot correctly. The official gpt-oss declines to repeat other system-prompt text, even
   when told it may; that is the stock model, and it will refuse more often than the builds before.
+
+## 2026-12-07: The roadmap is the direction, GitHub Issues are the work
+
+- **What:** the repository is public. Every open roadmap item has a GitHub issue, and the roadmap links to it. Labels
+  say how to take an issue (`good first issue`, `help wanted`, `needs design`, `needs testing`, `security review`,
+  `owner only`) and which part it touches (`area: …`); launch work is in the **Launch** milestone. CONTRIBUTING.md,
+  the PR template, the feature-request form and the README send contributors to the labels, and contributors claim an
+  issue by commenting before they start. Big features agree on a short design in their issue before code, then are
+  split into smaller issues.
+- **Why:** this is how large open-source projects take contributions. A checklist in a file can't be claimed,
+  discussed, assigned or searched, and its items are often too big for a first pull request; issues and labels are
+  where people look (GitHub lists `good first issue` on the repository's contribute page).
+- **Keeping them in step:** AGENTS.md (Roadmap and issues): new planned work gets an issue in the same change, and
+  ticking an item goes with closing its issue.
+
+## 2026-12-07: The model knows every NeuralGTR product
+
+- **What:** every chat, the extension's side panel and every Code session tell the model NeuralGTR's products, which
+  one it runs in and what is connected (`web/src/lib/models/products.ts`,
+  [web.md](../product/web.md#neuralgtr-products)). Asked how to do something, it answers for where the user is, then
+  recommends in one line the product that would do the task for them, and uses a connected one instead. Owner's
+  decision, with the rule that the products work as one workspace and carry long tasks to the end (AGENTS.md).
+- **Why:** a model only knows the app it was told about. Without the list it can't say that the extension could do a
+  web task for the user, or that Code keeps running with the window closed.
+- **Limits:** the answer always comes first, the recommendation once per conversation; a download is offered only
+  when its link exists (`DOWNLOAD_URL`, `EXTENSION_URL`), so the model never sends people to a page that isn't there.
+- **Cost:** about 650 tokens more per system prompt; it is fixed text per setting, so it stays in the provider's
+  prompt cache.
+
+## 2026-12-07: A chat's task continues in Code
+
+- **What:** in the desktop app a chat can move its task into a new Code session in a project the user picks, with the
+  goal and the chat's latest messages (and their files) as the session's first message: from the chat's menu
+  (**Continue in Code**) or by the model's `continue_in_code` tool ([web.md](../product/web.md#continue-in-code)).
+  The first step of the roadmap item "Hand a task from one product to another with its context".
+- **Why:** a question asked in a chat often becomes work on a project; copying it into Code by hand loses the context,
+  and the products are meant to work as one workspace (AGENTS.md).
+- **Limits:** the user always picks the project and presses **Start in Code**; the model's call only opens the dialog,
+  so a model can't start work on a folder by itself. Not offered in private chats (the session would keep what the
+  chat doesn't) or shared ones (other people's words). The context is the latest messages within about 8,000
+  characters, not a summary: no extra model call, and the user sees exactly what goes along.
 
 ## 2026-12-07: The desktop main process is bundled and shares the web app's code
 

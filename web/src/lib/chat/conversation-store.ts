@@ -33,6 +33,7 @@ export const DEFAULT_SETTINGS: ChatSettings = {
   realtimeVoiceName: "marin",
   location: "",
   tips: true,
+  newLook: false,
   tipsSeen: [],
   helperModel: "",
   modelOptions: {},

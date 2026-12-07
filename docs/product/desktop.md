@@ -363,7 +363,14 @@ its hash is stored.
 
 The service is the one the app was built with (`NEURALGTR_ACCOUNT_SERVER`); a run from source without it uses the local
 dev server, `http://localhost:3000`, and a packaged build without it asks once. **Use another server** in the dialog
-takes another address (`https://` only, `http://` for `localhost`).
+takes another address (`https://` only; a run from source also takes `http://localhost` and `http://127.0.0.1`).
+A run from source and the installed app share the data folder, so the installed app ignores a saved sign-in to a
+local `http://` server (`accountOrigin` in `desktop/src/account-rules.ts`) and starts signed out instead of sending
+its account requests to a dev server.
+
+When the app is signed in but the service doesn't answer who is signed in (it's down, unreachable or failing), the
+account menu says so, **Signed in as {email}, but {host} isn't answering**, with the reason and **Try again**, rather
+than offering to sign in again; nothing syncs until it answers, and **Scheduled** says the same.
 
 The session token is kept encrypted with the system keychain (`safeStorage`, `account.bin` in the app's data folder)
 and never reaches the page. Without a keychain the app still signs in, but keeps the session only until it quits, and
@@ -447,13 +454,20 @@ nothing syncs, as when signed out.
 
 **NeuralGTR Code**, the app's `/app/code` page (**File → Open Code**, ⌘⇧C, or **Code** in the sidebar). It
 opens in the same window shell as chats: the sidebar keeps its width, **Settings** and **Account**
-(Code adds **Donate** there, since it has no chat header), and switching between chats and Code changes only what is in the sidebar's middle (chats, or
-Code's projects, with **← Chats** above **Code** to go back) and the main column, without loading a new page
-(`components/chat/chat-app.tsx`; the address is `/app/code` or `/app`, and Back works). The new view fades in over the old
-one (a view transition, about a fifth of a second; none with reduced motion). In Code the sidebar drops
+(Code adds **Donate** there, since it has no chat header), and switching between chats and Code changes only what is in the
+sidebar's middle (chats, or Code's projects, with **← Chats** above **Code** to go back) and the main column, without loading a new page (`components/chat/chat-app.tsx`;
+the address is `/app/code` or `/app`, and Back works). Both views stay mounted once opened (React `Activity`), so a switch
+never reloads Code, and a chat keeps its draft and place; Code's script is fetched while the app is idle, so the first switch
+shows it at once. Only what changes moves: the main column and the sidebar's list slide a few pixels toward the view you
+picked as they fade (a view transition, about a quarter of a second, scoped in
+`globals.css`; none with reduced motion). In Code the sidebar drops
 **New chat** and **Search chats**, and a project's **+** and **⋯** buttons show on hover; ⌘O (**File → New Chat**) starts a new session in the open project, and ⌘K
 (**Search Chats**) opens **Search sessions** above the project list (`CODE_NEW_EVENT`, `CODE_SEARCH_EVENT` in
 `code-workspace.tsx`). In chats both act on chats as before.
+
+A chat's task can move into a new session here with the chat's context: **Continue in Code** in a chat's **⋯** menu, or
+the model's `continue_in_code` tool, opens a dialog to pick the project and check the goal, then starts the session with
+the goal and the chat's latest messages as its first message ([Continue in Code](web.md#continue-in-code)).
 
 Every tool step of a turn is one request to `/api/chat`. Steps have their own per-minute limit (120, apart
 from the messages-per-minute setting) and share the replies-at-once and daily limits with chats

@@ -38,6 +38,7 @@
     "removeFromProject": "Remove from project",
     "newProject": "New project…",
     "export": "Export as Markdown",
+    "continueInCode": "Continue in Code",
     "confirmDelete": "{role, select, owner {Delete for everyone} member {Leave and delete} other {Delete this chat}}"
   }
 }

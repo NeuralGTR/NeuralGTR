@@ -130,8 +130,8 @@ without an account, and the app is free.
       TechArticle and breadcrumb structured data, its own sitemap, robots.txt and llms.txt, stale-page checks, and a
       **Docs** section in the admin console to edit, publish and unpublish pages (2026-11-30,
       [docs-site.md](../product/docs-site.md))
-- [ ] Point `docs.neuralgtr.com` at the web app and add the domain to the host (owner,
-      [docs-site.md](../product/docs-site.md#serving))
+- [x] Point `docs.neuralgtr.com` at the web app and add the domain to the host (2026-12-07) (owner,
+      [docs-site.md](../product/docs-site.md#serving)) ([#1](https://github.com/NeuralGTR/NeuralGTR/issues/1))
 - [x] Local first in the app: a running local model leads the picker and is the default for new chats
       ([web.md](../product/web.md#model-picker))
 - [x] Local models that fit the computer: its memory and GPU read in the desktop app, recommended models at the right
@@ -140,44 +140,56 @@ without an account, and the app is free.
       ([desktop.md](../product/desktop.md#local-models))
 - [x] Settings reorganized: grouped menu, titled cards with the most used settings first, Models in three tabs, provider
       and maker logos in their brand colours
-- [ ] Each product's own UI (web app, desktop, extension, phone page) reworked for privacy-minded users and teams
+- [ ] Each product's own UI (web app, desktop, extension, phone page) reworked for privacy-minded users and teams ([#16](https://github.com/NeuralGTR/NeuralGTR/issues/16))
 - [ ] Publish the desktop builds as GitHub Releases and set `DOWNLOAD_URL` in `web/src/lib/site.ts` (the website and
-      the Code page then link to it instead of **Coming soon**); set `SOURCE_URL` when the repository is public
-- [ ] Owner: a signed and notarized macOS build (Apple Developer Program), so the download opens without warnings
-- [ ] Owner: GitHub Sponsors once the repository is public; then add `.github/FUNDING.yml` so the repo shows **Sponsor**
+      the Code page then link to it instead of **Coming soon**); `SOURCE_URL` is set (the repository is public) ([#2](https://github.com/NeuralGTR/NeuralGTR/issues/2))
+- [ ] Publish the browser extension in the Chrome Web Store and set `EXTENSION_URL` in `web/src/lib/site.ts` (the
+      model then gives its link when it recommends it) ([#4](https://github.com/NeuralGTR/NeuralGTR/issues/4))
+- [x] The model knows every NeuralGTR product: it answers, then recommends the one that would do the task (the
+      extension for websites, the desktop app for the computer, Code for projects), and uses what is connected
+      (2026-12-07, [web.md](../product/web.md#neuralgtr-products))
+- [x] A desktop chat's task continues in a new Code session with its context: the chat's menu or the model's
+      `continue_in_code` (2026-12-07, [web.md](../product/web.md#continue-in-code))
+- [ ] Hand a task from one product to another with its context, the rest: the extension's side-panel chat into the
+      desktop app or the account, a Code session continued in `ngtr` and back ([#15](https://github.com/NeuralGTR/NeuralGTR/issues/15))
+- [ ] Owner: a signed and notarized macOS build (Apple Developer Program), so the download opens without warnings ([#3](https://github.com/NeuralGTR/NeuralGTR/issues/3))
+- [ ] Owner: GitHub Sponsors once the repository is public; then add `.github/FUNDING.yml` so the repo shows **Sponsor** ([#6](https://github.com/NeuralGTR/NeuralGTR/issues/6))
 - [ ] **Bundle llama-server** in the desktop app on every platform, so local models need no `brew install llama.cpp`
-      ([desktop.md](../product/desktop.md#local-models))
+      ([desktop.md](../product/desktop.md#local-models)) ([#7](https://github.com/NeuralGTR/NeuralGTR/issues/7))
 - [ ] **First run sets up a local model:** check the computer's memory and GPU, suggest the best model that fits,
-      download and start it in one click, then open a chat; no account, no settings
+      download and start it in one click, then open a chat; no account, no settings ([#8](https://github.com/NeuralGTR/NeuralGTR/issues/8))
 - [ ] **Local models load when asked for and unload when idle** (2026-12-06): a chat or Code session that picks a
       downloaded model starts it, an idle model stops after a time the user sets, and several can run at once, an older
       one stopping when memory runs short; **Start** and **Stop** stay for doing it by hand
-      ([desktop.md](../product/desktop.md#local-models))
+      ([desktop.md](../product/desktop.md#local-models)) ([#9](https://github.com/NeuralGTR/NeuralGTR/issues/9))
 - [ ] **MLX on Apple silicon** (2026-12-06): a second engine for local models on Macs, chosen per model where it is
-      faster than llama.cpp, with MLX models in the Hugging Face search; the engine is updated with the app
+      faster than llama.cpp, with MLX models in the Hugging Face search; the engine is updated with the app ([#10](https://github.com/NeuralGTR/NeuralGTR/issues/10))
 - [ ] **Speculative decoding for local models** (2026-12-06): a small draft model, or the model's own MTP layers
-      (as `scripts/serve/gguf.sh` already does), picked automatically where it helps and switchable per model
+      (as `scripts/serve/gguf.sh` already does), picked automatically where it helps and switchable per model ([#11](https://github.com/NeuralGTR/NeuralGTR/issues/11))
 - [ ] **A local API for other apps** (2026-12-06): off by default; when turned on, the running local models answer
       OpenAI-compatible (`/v1/chat/completions`, `/v1/embeddings`, speech) and Anthropic-style requests on 127.0.0.1
       with a key the app shows, so editors and other coding tools can use them; a model loads when a request names it.
       With it, one step that points another coding tool or editor at a local model. Security review first (loopback
-      only, the key, which origins may call it)
+      only, the key, which origins may call it) ([#12](https://github.com/NeuralGTR/NeuralGTR/issues/12))
 - [ ] **Local models from your other devices** (2026-12-06): a computer without a window (the agent host's background
       service, or a server) runs local models that the user's own paired devices use, encrypted end to end like the phone
-      relay ([phone.md](../product/phone.md#the-relay)); off by default
+      relay ([phone.md](../product/phone.md#the-relay)); off by default ([#13](https://github.com/NeuralGTR/NeuralGTR/issues/13))
 - [ ] **Speed check for local models** (2026-12-06): how fast a model reads the prompt and writes on this computer
-      (tokens per second), from **Your models**, to compare sizes and settings
+      (tokens per second), from **Your models**, to compare sizes and settings ([#14](https://github.com/NeuralGTR/NeuralGTR/issues/14))
 - [x] Scan the whole git history for secrets and personal details, and move the repository to its own organization,
       `github.com/NeuralGTR/NeuralGTR` (2026-12-06, [decisions.md](decisions.md#2026-12-06-the-repository-moves-to-the-neuralgtr-organization))
-- [ ] Owner: make the repository public, then in the same sitting:
+- [x] Owner: make the repository public (2026-12-07), then in the same sitting:
   - [x] **Discussions** on for the repository (not the organization, 2026-12-06): **Announcements**, **Q&A**, **Ideas**,
         **Show and tell**, with forms for Q&A and Ideas (`.github/DISCUSSION_TEMPLATE/`); the issue chooser, the feature
         request form, CONTRIBUTING.md, the FAQ and the contact page point questions and ideas there, so Issues stay for
         bugs and agreed features
-  - [ ] Protect `main` again: **CI passed** and **cla** required for pull requests, no force-pushes or deletion (a free
+  - [x] Protect `main` again (2026-12-07): **CI passed** and **cla** required for pull requests, no force-pushes or deletion (a free
         organization only offers this on public repositories)
-  - [ ] Remove `NEURALGTR_GITHUB_TOKEN` from the hosting: the changelog reads a public repository's releases without one
-- [ ] A short demo (GIF or video) at the top of the README: download, first run, a question about a file, Code
+  - [x] Remove `NEURALGTR_GITHUB_TOKEN` from the hosting: the changelog reads a public repository's releases without one
+        (2026-12-07: never set on Heroku; on a Modal-only deploy, drop it from the `neuralgtr-web` secret if it's there)
+- [x] A short demo GIF at the top of the README: a question about a file (2026-12-07, `scripts/readme/screenshots.mjs`,
+      [web.md](../product/web.md#readme-images))
+- [ ] The README demo, the rest: download, first run and Code, once the desktop download is published ([#65](https://github.com/NeuralGTR/NeuralGTR/issues/65))
 - [x] Owner: decide on a contributor agreement before outside contributions (needed only to relicense later): [CLA.md](../../CLA.md), checked by `.github/workflows/cla.yml`
 - [x] **Terms of Service and Privacy Policy** (2026-12-01): `/terms` and `/privacy-policy`, linked from sign-up and the footer ([web.md](../product/web.md#terms-and-privacy-policy)); the owner still reviews the text and decides the governing law
 
@@ -195,14 +207,14 @@ without an account, and the app is free.
       chat models only in the list, catalog prices ([providers.md](../product/providers.md#providers), 2026-11-26)
 - [ ] More provider adapters (Bedrock, Vertex, Azure) and presets for local hosts (Ollama, LM Studio; they work as
       Custom today); sign-ins with a provider subscription only where that provider's terms allow it. Prompt
-      caching is under [Durable agent core](#durable-agent-core-and-editor-clients-2026-11-26)
+      caching is under [Durable agent core](#durable-agent-core-and-editor-clients-2026-11-26) ([#17](https://github.com/NeuralGTR/NeuralGTR/issues/17), [#18](https://github.com/NeuralGTR/NeuralGTR/issues/18), [#19](https://github.com/NeuralGTR/NeuralGTR/issues/19), [#20](https://github.com/NeuralGTR/NeuralGTR/issues/20), [#21](https://github.com/NeuralGTR/NeuralGTR/issues/21))
 - [ ] **OpenAI Responses API** next to `/chat/completions` for OpenAI models: reasoning carried between turns,
       the provider's own compaction for Code (an encrypted checkpoint that only works with the same model, so a
-      model switch goes on from the full conversation), and its WebSocket mode
+      model switch goes on from the full conversation), and its WebSocket mode ([#22](https://github.com/NeuralGTR/NeuralGTR/issues/22))
 - [ ] ~~Later: one-command self-hosting of GTR~~ dropped (GTR archived, 2026-11-30) (GGUF exports published under a license the owner picks, `ollama run` / LM Studio steps, a one-line installer); needs the license decision first
-- [ ] Store builds: report button on replies, age rating, `no-explicit` for the hosted models
+- [ ] Store builds: report button on replies, age rating, `no-explicit` for the hosted models ([#23](https://github.com/NeuralGTR/NeuralGTR/issues/23))
 - [ ] Owner: end-to-end encryption, explicit content on the web (age checks, payment processor); a paid plan only if
-      one is ever added (the app is free, direction.md)
+      one is ever added (the app is free, direction.md) ([#24](https://github.com/NeuralGTR/NeuralGTR/issues/24))
 
 ## Next: chats (see web.md)
 Items from the Code list below that chats need as well, for every model (2026-11-25). Where both have it,
@@ -256,7 +268,7 @@ build it once in `web/src/lib/` and use it in both.
       [desktop.md](../product/desktop.md#signing-in-to-mcp-servers))
 - [x] **Video input** on the hosted models that can watch (Qwen3.8 27B, Gemma 4 26B): a **Video** tag in the picker,
       clips up to 2 minutes, refused on other models with a pointer to the tag (2026-11-26, [web.md](../product/web.md#video))
-- [ ] **Video input with the user's own providers** that take video (each has its own format)
+- [ ] **Video input with the user's own providers** that take video (each has its own format) ([#25](https://github.com/NeuralGTR/NeuralGTR/issues/25))
 - [x] **Longest context that fits** on every hosted model: Qwen3.8 and Gemma 131K, Mistral 64K per chat (2026-11-26,
       [hosting.md](../operations/hosting.md#context-sizes))
 - [x] **Usage allowance in model time** on our hosted models: 5-hour and weekly windows per account, a guest
@@ -382,7 +394,7 @@ build it once in `web/src/lib/` and use it in both.
     design**), docs/operations/hosting.md (env vars, the redirect URI), docs/project/decisions.md (why: OIDC by hand
     over a library, no auto-linking by email, Google not a strong method), docs/operations/security.md, and the
     platform terms note AGENTS.md asks for (Google API Services User Data Policy, branding guidelines).
-- [ ] **Load test the hosted models** with the allowance on and record the numbers in hosting.md (owner: needs the GPU key)
+- [ ] **Load test the hosted models** with the allowance on and record the numbers in hosting.md (owner: needs the GPU key) ([#26](https://github.com/NeuralGTR/NeuralGTR/issues/26))
 - [x] **Reasoning effort per model:** Settings → Models offers only the levels a model takes (Qwen3.8, gpt-oss and
       external models), and the server drops any other (2026-11-26)
 - [x] **Image and video generation** in chats with any provider that offers it (cost note and cap per AGENTS.md;
@@ -404,7 +416,7 @@ build it once in `web/src/lib/` and use it in both.
 - [ ] **Smaller images before sending:** scale an attached image or screenshot down to a maximum size and byte
       count the model takes, instead of sending it as it is (screenshots done in 1922d65, 2026-11-27; the web app
       and desktop Code already scale attached images to 1,024 px JPEG, `MAX_IMAGE_SIDE` in `lib/chat/attachments.ts`;
-      `ngtr`'s attached and pasted images, `desktop/cli/attach.ts`, still go as they are)
+      `ngtr`'s attached and pasted images, `desktop/cli/attach.ts`, still go as they are) ([#27](https://github.com/NeuralGTR/NeuralGTR/issues/27))
 - [x] **Realtime voice:** speech-to-speech with a provider's realtime model where the user has one, next to
       today's speech-to-text → model → text-to-speech voice mode (bd6ae78, 2026-11-27)
 - [x] **Translation layer:** message catalogs in ICU MessageFormat for the web app, the desktop main process and
@@ -421,11 +433,11 @@ build it once in `web/src/lib/` and use it in both.
       security alerts (new device; password, email and two-step changes), with a daily cap; off until configured
       ([mail.md](../product/mail.md))
 - [ ] **Verify email addresses:** a confirmation link at sign-up and on an email change, now that the server can send
-      email ([mail.md](../product/mail.md); [accounts.md](../product/accounts.md#limits-of-this-version))
+      email ([mail.md](../product/mail.md); [accounts.md](../product/accounts.md#limits-of-this-version)) ([#28](https://github.com/NeuralGTR/NeuralGTR/issues/28))
 - [ ] **UI strings onto the catalogs, the rest:** errors from `app/api/`, the desktop's other dialogs and menus, `ngtr`
-      and the extensions, in that order ([i18n.md](../product/i18n.md#migrated-areas))
+      and the extensions, in that order ([i18n.md](../product/i18n.md#migrated-areas)) ([#29](https://github.com/NeuralGTR/NeuralGTR/issues/29), [#30](https://github.com/NeuralGTR/NeuralGTR/issues/30), [#31](https://github.com/NeuralGTR/NeuralGTR/issues/31), [#32](https://github.com/NeuralGTR/NeuralGTR/issues/32))
 - [ ] **A second language,** when the owner picks one: its catalogs, per-locale rendering and a language setting
-      ([i18n.md](../product/i18n.md#adding-a-language))
+      ([i18n.md](../product/i18n.md#adding-a-language)) ([#33](https://github.com/NeuralGTR/NeuralGTR/issues/33))
 
 ### Workspace and teams (2026-12-06)
 Gaps found when comparing NeuralGTR with other open-source AI workspaces and local-model apps. Every item keeps the
@@ -434,33 +446,33 @@ and privacy policy first.
 
 - [ ] **Knowledge bases:** named collections of documents (files, folders, links) indexed once and attached to a
       project, a chat or a model preset, searched with the same hybrid search as attachments
-      ([web.md](../product/web.md)); kept on the device, or synced encrypted with an account, and shared with a team
+      ([web.md](../product/web.md)); kept on the device, or synced encrypted with an account, and shared with a team ([#34](https://github.com/NeuralGTR/NeuralGTR/issues/34))
 - [ ] **Text from scans:** OCR for scanned PDFs and photos of pages in attachments and knowledge bases, with a
-      local model where one can do it; transcripts of video links where the site offers them
+      local model where one can do it; transcripts of video links where the site offers them ([#35](https://github.com/NeuralGTR/NeuralGTR/issues/35))
 - [ ] **Model presets:** a saved model with its own name, system prompt, options, knowledge and tools, picked like a
-      model; shareable with a team. Extends Code's [model variants](#agents-ngtr-and-remote-machines-2026-11-27) to chats
+      model; shareable with a team. Extends Code's [model variants](#agents-ngtr-and-remote-machines-2026-11-27) to chats ([#36](https://github.com/NeuralGTR/NeuralGTR/issues/36))
 - [ ] **Prompt library:** saved prompts with variables (typed fields, the clipboard, the date) used with `/` in the
-      composer; your own, or shared with a team
+      composer; your own, or shared with a team ([#37](https://github.com/NeuralGTR/NeuralGTR/issues/37))
 - [ ] **Compare models:** one message answered by two or more models side by side, the user keeping the reply they
       prefer; picks and thumbs up/down stay on the device and can show a personal leaderboard. Never used for training
-      (direction.md)
+      (direction.md) ([#38](https://github.com/NeuralGTR/NeuralGTR/issues/38))
 - [ ] **Image editing:** edit an attached or generated image with a prompt (and a mask), on providers that offer it
-      ([web.md](../product/web.md#image-and-video-generation))
+      ([web.md](../product/web.md#image-and-video-generation)) ([#45](https://github.com/NeuralGTR/NeuralGTR/issues/45))
 - [ ] **A code runner on a server:** run Python with any package (a Jupyter kernel or a sandboxed container the user
-      or their team runs) where the in-browser runner can't; the in-browser one stays the default
+      or their team runs) where the in-browser runner can't; the in-browser one stays the default ([#39](https://github.com/NeuralGTR/NeuralGTR/issues/39))
 - [ ] **Plugins for chats on the server:** a team's own filters and actions around a reply (before the request,
       after the reply, a button on a message), sandboxed like Code's [plugins](../product/desktop.md#plugins);
-      security review first
+      security review first ([#40](https://github.com/NeuralGTR/NeuralGTR/issues/40))
 - [ ] **Teams:** user groups, with which models, tools, knowledge and presets each group may use, held on the server
-      ([accounts.md](../product/accounts.md#staff-roles) has staff roles only)
+      ([accounts.md](../product/accounts.md#staff-roles) has staff roles only) ([#41](https://github.com/NeuralGTR/NeuralGTR/issues/41))
 - [ ] **Company sign-in:** any OIDC provider next to Google, SCIM to add and remove people from the company's
-      directory, LDAP for self-hosted teams
+      directory, LDAP for self-hosted teams ([#42](https://github.com/NeuralGTR/NeuralGTR/issues/42))
 - [ ] **Working together:** shared notes, channels where people and a model talk in one thread, comments on a
-      reply, and notifications for them
+      reply, and notifications for them ([#43](https://github.com/NeuralGTR/NeuralGTR/issues/43))
 - [ ] **Webhooks** for a self-hosted team: sign-ups, finished scheduled chats and reports sent to an address the team
-      sets (through the SSRF guard)
+      sets (through the SSRF guard) ([#46](https://github.com/NeuralGTR/NeuralGTR/issues/46))
 - [ ] **Several web servers at once** for big self-hosted teams: shared state (rate limits, reply streams, the
-      relay) in a store such as Redis instead of one process's memory
+      relay) in a store such as Redis instead of one process's memory ([#44](https://github.com/NeuralGTR/NeuralGTR/issues/44))
 
 ## Next: NeuralGTR Code (see desktop.md)
 - [x] Desktop parity (owner, 2026-11-26): Scheduled and sharing in the desktop app, the account page inside the app (password, two-step, sessions, export, deletion; session rotation kept), synced data cleared on every sign-out ([desktop.md](../product/desktop.md#signing-in), [sync.md](../product/sync.md#signing-out))
@@ -484,7 +496,7 @@ and privacy policy first.
       read-only; standard tools for any model
 - [x] Screen control on by default (owner, 2026-11-30): `NEURALGTR_SCREEN_CONTROL` removed; the first use asks once in a
       native dialog and keeps the answer, a no turns it off until **Settings → Tools → Screen control** turns it on
-- [ ] Use screen control by hand on Windows and Linux (X11 and Wayland), not only in CI
+- [ ] Use screen control by hand on Windows and Linux (X11 and Wayland), not only in CI ([#47](https://github.com/NeuralGTR/NeuralGTR/issues/47))
 - [ ] ~~GTR image rows for screen control~~ dropped (GTR archived, 2026-11-30): screenshots with the right point to click, once the SFT export carries
       images (text rows are in v9's mix, [model-versions.md](../models/model-versions.md#needed-changes))
 - [x] Several Code sessions on the same project at once, each shown with what it is doing (owner, 2026-11-25; [desktop.md](../product/desktop.md#several-sessions-and-worktrees))
@@ -506,7 +518,7 @@ and privacy policy first.
       ([desktop.md](../product/desktop.md#signing-in))
 - [ ] Every platform (owner, 2026-11-25): macOS on Apple silicon and Intel (separate or universal builds),
       Windows (x64 and arm64), and Linux on every common distribution and package format
-      (deb, rpm, AppImage, Flatpak, Snap, AUR; check the current list when this starts), each with a working command sandbox
+      (deb, rpm, AppImage, Flatpak, Snap, AUR; check the current list when this starts), each with a working command sandbox ([#5](https://github.com/NeuralGTR/NeuralGTR/issues/5))
   - [x] Zip packages for macOS, Windows and Linux (`maker-zip` in `desktop/forge.config.js`)
   - [x] Intel and arm builds: a universal Mac app, Windows x64 and arm64, Linux x64 and arm64 (`npm run make:mac|win|linux`,
         the **Desktop builds** workflow; [desktop.md](../product/desktop.md#builds))
@@ -532,7 +544,7 @@ and privacy policy first.
         ([desktop.md](../product/desktop.md#the-full-screen-interface)). Designed with opencode's TUI as a reference
         only, nothing copied.
     - [ ] Check it by hand in real terminals (iTerm2, Terminal.app light and dark, 80 and 50 columns); so far checked
-          in a rendered preview and the tests
+          in a rendered preview and the tests ([#48](https://github.com/NeuralGTR/NeuralGTR/issues/48))
   - [x] `npm run cli`'s `import.meta` warning: `ngtr` never reads PDFs; the warning came from the agent loop importing
         the attachment module, now split (`web/src/lib/chat/attachment-content.ts`) so `ngtr` doesn't bundle the PDF code
 
@@ -628,7 +640,7 @@ the cost. Each item works with any model, not only GTR.
     in a native dialog on the desktop (2026-11-26)
   - [x] Flag dropped: remote Code runs wherever the relay does (2026-11-26)
 - [ ] **Cloud coding:** the same Code workspace with a host in a hosted sandbox instead of your computer, joining
-      the relay as one more computer (needs a sandbox provider and a GitHub App; cost note and cap per AGENTS.md)
+      the relay as one more computer (needs a sandbox provider and a GitHub App; cost note and cap per AGENTS.md) ([#51](https://github.com/NeuralGTR/NeuralGTR/issues/51))
 - [x] **Installable web app** (PWA) for the chats and Code (3aaaa9e, 2026-11-27)
 - [x] **Plugins:** typed hook points in the loop (system prompt, before and after a tool, turn end) run in QuickJS,
       and UI plugins with themes and slots, approval-gated like hooks and MCP files are today
@@ -638,7 +650,7 @@ the cost. Each item works with any model, not only GTR.
 - [x] **A browser extension** (NeuralGTR for Chrome, `extension/`): chats, Code and `ngtr` use your own browser,
       signed in, in a NeuralGTR tab group, asked per site in the extension's own window; `/browser` and plain asking
       (2026-11-26, [browser-extension.md](../product/browser-extension.md))
-  - [ ] Publish it in the Chrome Web Store (store listing, privacy form; owner)
+  - [ ] Publish it in the Chrome Web Store (store listing, privacy form; owner) ([#4](https://github.com/NeuralGTR/NeuralGTR/issues/4))
   - [x] **Extension v2: account sign-in, its own side-panel chat, a new look** (2026-11-26): sign in to your
         NeuralGTR account through `chrome.identity` (a bearer-only extension session), a chat in Chrome's side panel
         with your models and the browser tools on the page you're on, and popup and approval pages in the web app's
@@ -672,7 +684,7 @@ the cost. Each item works with any model, not only GTR.
 - [x] **Language-server diagnostics after edits** ([desktop.md](../product/desktop.md#diagnostics-after-edits), 2026-11-26)
 - [ ] **Deeper tests** of the agent loop and tools: a test for every rule the loop and the tools must keep
       (started 2026-11-28: whole turns against providers' streams, cuts, stops, parallel calls and refused keys in
-      `provider-replay.test.ts`, [agent-host.md](../product/agent-host.md#tests); the tools' own rules are next)
+      `provider-replay.test.ts`, [agent-host.md](../product/agent-host.md#tests); the tools' own rules are next) ([#52](https://github.com/NeuralGTR/NeuralGTR/issues/52))
 
 ### Durable agent core and editor clients (2026-11-26)
 The next layer for NeuralGTR Code: sessions that survive crashes, lower cost per turn, one local service every
@@ -781,9 +793,9 @@ client attaches to, and reach into editors. In rough order; each works with any 
 
 - [ ] **One local agent service:** the agent host as one long-lived background service that the desktop window,
       `ngtr` and the browser extension all attach to (several clients may watch one session), with a typed client
-      generated from the protocol instead of written by hand
+      generated from the protocol instead of written by hand ([#53](https://github.com/NeuralGTR/NeuralGTR/issues/53))
 - [ ] **Editor clients:** the Agent Client Protocol (ACP) so NeuralGTR Code runs inside editors that speak it
-      (Zed, JetBrains), and a VS Code extension
+      (Zed, JetBrains), and a VS Code extension ([#54](https://github.com/NeuralGTR/NeuralGTR/issues/54))
   - [x] A first VS Code extension before ACP: a key that opens `ngtr` in a split terminal and passes the open file
         or selection as `@path#L37-42` (e0d495e, 2026-11-28, [vscode.md](../product/vscode.md))
 - [x] **One policy vocabulary:** managed policy, permission rules and saved approvals as one list of allow/deny
@@ -795,12 +807,12 @@ client attaches to, and reach into editors. In rough order; each works with any 
 - [x] **More web search backends** with the user's own key (Exa, Tavily, Firecrawl, Parallel) next to SearXNG, in
       Settings → Tools → **Search with**, key kept in the browser (2026-11-27,
       [search.md](../product/search.md#search-backends))
-  - [ ] For `ngtr` and scheduled chats (no browser behind them): a key from the environment or the account
+  - [ ] For `ngtr` and scheduled chats (no browser behind them): a key from the environment or the account ([#55](https://github.com/NeuralGTR/NeuralGTR/issues/55))
   - [x] **Your own SearXNG** as a backend (an address instead of a key; one on this computer works in the desktop app
         and `ngtr`), and a failed search that says how to set search up where the server runs (2026-11-30,
         [search.md](../product/search.md#your-own-searxng))
   - [ ] Web search that works in the desktop app with no setup (for example through the hosted SearXNG, with a notice
-        of where queries go): the owner's decision, privacy and cost first
+        of where queries go): the owner's decision, privacy and cost first ([#56](https://github.com/NeuralGTR/NeuralGTR/issues/56))
 - [x] **An artifact tool** in Code: the agent publishes a file or page the user can open from the session
       (`show_artifact`, 2026-11-27, [desktop.md](../product/desktop.md#artifacts))
 - [x] **A persistent terminal service:** terminals owned by a small native service that keeps real terminal state
@@ -817,9 +829,9 @@ client attaches to, and reach into editors. In rough order; each works with any 
 - [x] **Test infrastructure:** provider traffic replayed in tests through the real adapters (OpenAI-compatible,
       Anthropic, OpenRouter, llama-server; no network in CI) and full-flow simulations of the agent host with a
       client on the wire (2026-11-28, [agent-host.md](../product/agent-host.md#tests))
-  - [ ] Stories for `ngtr`'s full-screen components
+  - [ ] Stories for `ngtr`'s full-screen components ([#57](https://github.com/NeuralGTR/NeuralGTR/issues/57))
   - [ ] Fixtures recorded from the real providers with `web/scripts/record-provider.mts` (today's are written by
-        hand to their documented formats)
+        hand to their documented formats) ([#58](https://github.com/NeuralGTR/NeuralGTR/issues/58))
 
 ### Agents, ngtr and remote machines (2026-11-27)
 What NeuralGTR Code still lacks next to opencode, from a comparison of the two on 2026-11-27 (items already
@@ -850,7 +862,7 @@ listed above are left out). Roughly in order of value for the effort.
   - [ ] Left: the Windows quoting of arguments inside a block (`shellQuote` in `desktop/src/code/skills.ts`: `"…"`,
         refusing `"`, `%`, `!` and newlines, trailing backslashes doubled since 2026-11-28) has only unit tests (a table
         of cmd.exe and MSVCRT cases; the POSIX side round-trips through real bash). Try it on a real Windows machine:
-        it can't be run here
+        it can't be run here ([#49](https://github.com/NeuralGTR/NeuralGTR/issues/49))
 - [x] **A real shell parser for permission rules** (4683834, 2026-11-27): split commands into their subcommands and `cd` targets with a
       parser for Bash, Zsh, sh and PowerShell instead of the regex in `web/src/lib/agent/policy.ts`; a command it
       can't read (`eval`, broken quoting, heredocs it doesn't follow) is asked about, or refused when a deny rule
@@ -889,7 +901,7 @@ listed above are left out). Roughly in order of value for the effort.
         the Inspector had only the worktree's)
   - [ ] Left: try **Export session**, **Export to share** and **Import a session…** in the desktop app's window, also
         at 375 px. Not done: the web app has no Code workspace to click, and rebuilding the desktop app needs the account
-        service address (desktop/AGENTS.md); only the unit tests ran
+        service address (desktop/AGENTS.md); only the unit tests ran ([#50](https://github.com/NeuralGTR/NeuralGTR/issues/50))
   - [x] One format (2026-11-28): `ngtr session export [--strip]` writes `neuralgtr-code-session/v1` and
         `ngtr session import` reads it through the app's `importSession`, plus `ngtr`'s older files; tested both ways
         (`desktop/cli/sessions.test.ts`)
@@ -905,21 +917,21 @@ listed above are left out). Roughly in order of value for the effort.
 - [ ] **`ngtr` for scripts, more:** `--file` (attach files), `--session <id>`, `--agent`, `--archived` (kept out of
       lists) for `-p`; `ngtr session list|delete|export|import`, `ngtr mcp add|auth|logout`, `ngtr models`,
       `ngtr reload` and `ngtr debug config|paths|heap-dump` (all but `--agent`: 42c8b2a, 5bd113a; `--agent` is parsed
-      and waits on custom agents in `-p`)
+      and waits on custom agents in `-p`) ([#59](https://github.com/NeuralGTR/NeuralGTR/issues/59))
 - [x] **`ngtr` without a NeuralGTR server:** provider keys from the environment (`--standalone`), so it runs in CI
       with the user's own key (42c8b2a, 2026-11-28, [desktop.md](../product/desktop.md#without-a-neuralgtr-server))
 - [ ] **Coding agent in GitHub and GitLab:** `/ngtr fix this` in an issue or pull request comment runs `ngtr` on
       the repository's own Actions runner with the user's key, on a new branch, and opens a pull request; set up
       with `ngtr github install` (a workflow file and secrets). Needs no sandbox provider, unlike
-      [cloud coding](#next-neuralgtr-code-see-desktopmd)
+      [cloud coding](#next-neuralgtr-code-see-desktopmd) ([#60](https://github.com/NeuralGTR/NeuralGTR/issues/60))
 - [ ] **Projects on other machines:** open a project over SSH (the agent host runs on the server) and in a WSL
-      distro on Windows, in the desktop app and `ngtr`
+      distro on Windows, in the desktop app and `ngtr` ([#61](https://github.com/NeuralGTR/NeuralGTR/issues/61))
 - [ ] **A headless agent host with the web app in front** (2026-12-06): `ngtr serve` runs the agent host on a server
       or a computer without a window, and the web app's Code view connects to it (signed in, never open to the network
-      without a key)
+      without a key) ([#62](https://github.com/NeuralGTR/NeuralGTR/issues/62))
 - [ ] **Share a Code session as a link** (2026-12-06): **Export to share**'s stripped session published as a
       read-only link through the account's [sharing](../product/sharing.md), with the same removal of secrets, file
-      contents and paths
+      contents and paths ([#63](https://github.com/NeuralGTR/NeuralGTR/issues/63))
 - [x] **Push notifications to a paired phone,** encrypted for that phone, when a session needs an answer or finishes
       (2026-11-28, standard Web Push with a VAPID key per pairing, no accounts or env vars;
       [phone.md](../product/phone.md#notifications))
@@ -951,4 +963,4 @@ listed above are left out). Roughly in order of value for the effort.
       common words in `lib/search/verify.ts`, `location.ts`), synthetic training rows (identity,
       grounded, visuals: English only), date and number formats, plus hardcoded model ids, URLs
       and limits that belong in config. Output: a list of what to make language-aware or
-      configurable, by priority.
+      configurable, by priority. ([#64](https://github.com/NeuralGTR/NeuralGTR/issues/64))

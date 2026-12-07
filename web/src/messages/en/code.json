@@ -86,6 +86,7 @@
     }
   },
   "codeWorkspace": {
+    "handoffProjectGone": "The project picked for the chat's task isn't open in Code any more. Open the folder and try Continue in Code again.",
     "openFolder": "Open folders…",
     "openFoldersHint": "Pick one folder, or several with ⌘ or Ctrl: the first is the main folder. Add more later from the project's menu.",
     "startWithoutAFolder": "Start without a folder",

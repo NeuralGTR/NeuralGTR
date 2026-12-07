@@ -6,6 +6,9 @@
 /** Where the desktop app downloads from (the repository's latest release). Null: "Coming soon". */
 export const DOWNLOAD_URL: string | null = null;
 
+/** The browser extension's Chrome Web Store page. Null: not in the store yet (the model says so, lib/models/products.ts). */
+export const EXTENSION_URL: string | null = null;
+
 /**
  * The public source repository. Null hides every "open source" mention: the code is AGPL-3.0, but pages say it only
  * while anyone can read the repository (docs/product/direction.md).
