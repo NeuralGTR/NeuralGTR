@@ -2753,6 +2753,10 @@ From top to bottom:
   (`local-models:files`). Gated models say they need their terms accepted on Hugging Face.
 - **Add from a file or a link:** pick a `.gguf` on disk (it stays where it is), or paste a Hugging Face link to one.
 
+A model you start (**Start** here or in the model picker, or **Get**, which downloads and then starts) becomes the
+model in use as soon as it's running: the model picker on screen switches to it (`startLocalModel` and
+`takeStartedModel` in `web/src/lib/models/local-models.ts`), so there's no second click to pick it.
+
 Choosing the size (`pickQuant`): Q4_K_M, or Q5_K_M / Q6_K / Q8_0 when that needs at most half the room that fits.
 Otherwise the best quantization that fits, otherwise the smallest. Full-precision files are used only when there is
 nothing else. Split files download as one model. A repository's image add-on and imatrix files (`mmproj` or

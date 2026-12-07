@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { localConnectionId, withLocalConnections, type LocalModel } from "./local-models";
+import { localConnectionId, startLocalModel, takeStartedModel, withLocalConnections, type LocalModel } from "./local-models";
 import { normalizeConnection, type DeviceConnection } from "./providers";
 
 const model = (id: string, running: LocalModel["running"]): LocalModel => ({
@@ -61,5 +61,26 @@ describe("local models", () => {
       key: "",
     };
     expect(withLocalConnections([openai, stale], [], "darwin")).toEqual([openai]);
+  });
+});
+
+describe("a started local model becomes the model", () => {
+  const listed = (modelId: string) => ({ id: `ext:${modelId}`, provider: { id: localConnectionId(modelId) } });
+  const bridge = (answer: { ok: true; value: unknown } | { ok: false; error: string }) =>
+    vi.stubGlobal("window", { neuralgtrDesktop: { platform: "darwin", call: async () => answer, on: () => () => {} } });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is picked once it runs and joins the list, then only once", async () => {
+    bridge({ ok: true, value: null });
+    await startLocalModel("qwen-q4");
+    expect(takeStartedModel([])).toBeNull(); // still loading: not in the list yet
+    expect(takeStartedModel([{ id: "hosted" }, listed("qwen-q4")])).toBe("ext:qwen-q4");
+    expect(takeStartedModel([listed("qwen-q4")])).toBeNull();
+  });
+
+  it("is not picked when the start failed", async () => {
+    bridge({ ok: false, error: "no llama-server" });
+    await expect(startLocalModel("qwen-q4")).rejects.toThrow("no llama-server");
+    expect(takeStartedModel([listed("qwen-q4")])).toBeNull();
   });
 });

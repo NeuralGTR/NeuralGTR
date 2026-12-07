@@ -7,6 +7,7 @@ import { BoltIcon, CheckIcon, ChevronDownIcon, ImageIcon, KeyIcon, MonitorIcon, 
 import { chatWindow, type ModelInfo } from "@/lib/chat/api-client";
 import { priceLabel, shortTokens } from "@/lib/models/catalog";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
+import { takeStartedModel } from "@/lib/models/local-models";
 import { isLocalModel } from "@/lib/models/model-choice";
 import { customModelId, type ModelOptions } from "@/lib/models/model-options";
 import { bestFor, isFast, modelCard, modelTitle, rankedFor, rankedStrengths, type Strength } from "@/lib/models/model-strengths";
@@ -61,6 +62,14 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
   // Room above the message box when the menu opened (on the start screen the box sits mid-page).
   const [room, setRoom] = useState(544);
   const ref = useRef<HTMLDivElement>(null);
+
+  // A local model the user just started (here, or in Settings) becomes the model once it runs. Only a picker that is on
+  // screen takes it, so the chat's and Code's pickers don't both switch.
+  useEffect(() => {
+    if (!ref.current?.checkVisibility()) return;
+    const started = takeStartedModel(models);
+    if (started && started !== value) onChange(started);
+  }, [models, value, onChange]);
 
   useEffect(() => {
     if (!open) return;
