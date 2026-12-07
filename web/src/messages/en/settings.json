@@ -458,11 +458,6 @@
       "fetched": "Fetched from {url} on {when}",
       "from": "From {url}"
     },
-    "navGroups": {
-      "basics": "Basics",
-      "chats": "Chats",
-      "more": "More"
-    },
     "intros": {
       "general": "How the app looks, where you are, and the connection to the model server.",
       "models": "Models on this computer, your own API keys, and how each model behaves.",

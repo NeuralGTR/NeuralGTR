@@ -102,12 +102,6 @@ const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
   { id: "data", icon: <DownloadIcon size={17} /> },
 ];
 
-/** The side menu in three groups, the settings people change most first; the headings show on wide screens only. */
-const NAV_GROUPS: { id: "basics" | "chats" | "more"; sections: SectionId[] }[] = [
-  { id: "basics", sections: ["general", "models"] },
-  { id: "chats", sections: ["responses", "tools", "memory", "voice", "skills"] },
-  { id: "more", sections: ["code", "data"] },
-];
 
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
@@ -242,7 +236,6 @@ function SettingsBody(props: SettingsPageProps) {
   const saved = props.conversations.filter((c) => c.messages.length > 0);
   const current = SECTIONS.find((s) => s.id === section)!;
   const themeLabels: Record<Theme, string> = { system: tr("themes.system"), light: tr("themes.light"), dark: tr("themes.dark") };
-  const navLabels = { basics: tr("navGroups.basics"), chats: tr("navGroups.chats"), more: tr("navGroups.more") };
   const intros: Record<SectionId, string> = {
     general: tr("intros.general"),
     models: tr("intros.models"),
@@ -302,28 +295,21 @@ function SettingsBody(props: SettingsPageProps) {
         <p className="px-6 pt-6 pb-3 text-lg font-semibold tracking-tight max-md:hidden" aria-hidden>
           {tr("settings")}
         </p>
-        <nav aria-label={tr("settingsSections")} className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-1 md:flex-col md:gap-4 md:overflow-y-auto md:pb-4">
-          {NAV_GROUPS.map((g) => (
-            <div key={g.id} className="flex shrink-0 gap-1 md:flex-col md:gap-0.5">
-              <p className="px-3 pb-1 text-[11px] font-medium tracking-wide text-muted uppercase max-md:hidden">{navLabels[g.id]}</p>
-              {g.sections
-                .filter((id) => desktop || id !== "code")
-                .map((id) => SECTIONS.find((s) => s.id === id)!)
-                .map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setSection(s.id)}
-                    aria-current={section === s.id ? "page" : undefined}
-                    className={`flex min-h-9 shrink-0 items-center gap-3 rounded-full px-3.5 py-2 text-sm whitespace-nowrap transition-colors md:rounded-lg md:px-3 ${
-                      section === s.id ? "bg-hover font-medium text-foreground" : "text-foreground/80 hover:bg-hover hover:text-foreground"
-                    }`}
-                  >
-                    <span className={`max-md:hidden ${section === s.id ? "" : "text-muted"}`}>{s.icon}</span>
-                    {sectionLabels[s.id]}
-                  </button>
-                ))}
-            </div>
+        <nav aria-label={tr("settingsSections")} className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-1 md:flex-col md:gap-0.5 md:overflow-y-auto md:pb-4">
+          {/* One list, the settings people change most first (SECTIONS' order). */}
+          {SECTIONS.filter((s) => desktop || s.id !== "code").map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setSection(s.id)}
+              aria-current={section === s.id ? "page" : undefined}
+              className={`flex min-h-9 shrink-0 items-center gap-3 rounded-full px-3.5 py-2 text-sm whitespace-nowrap transition-colors md:rounded-lg md:px-3 ${
+                section === s.id ? "bg-hover font-medium text-foreground" : "text-foreground/80 hover:bg-hover hover:text-foreground"
+              }`}
+            >
+              <span className={`max-md:hidden ${section === s.id ? "" : "text-muted"}`}>{s.icon}</span>
+              {sectionLabels[s.id]}
+            </button>
           ))}
         </nav>
       </aside>

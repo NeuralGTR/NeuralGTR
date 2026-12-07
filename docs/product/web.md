@@ -1388,9 +1388,9 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   dictation where supported (typing or sending ends it).
 - **Settings:** a large panel over the dimmed chat (Settings in the sidebar; the ✕, Esc or a click outside it returns
   to the chat). On phones it fills the screen, with a back arrow.
-  - **Layout:** the section menu down the panel's left side, under the title, in three groups, the most used first. **Basics** has General and Models; **Chats** has Responses, Tools,
-    Memory, Voice and Skills; **More** has Code (desktop only) and Your data. On phones the menu is a scrolling row of
-    tabs without the headings.
+  - **Layout:** the section menu down the panel's left side, under the title, as one list, the most used first:
+    General, Models, Responses, Tools, Memory, Voice, Skills, Code (desktop only) and Your data. On phones the menu is
+    a scrolling row of tabs.
   - **Sections:** each starts with its name and a one-line intro. Its options sit in titled cards, the ones people change most at
     the top, and risky actions (reset, delete) in a red card last (`Group` in `components/chat/settings-controls.tsx`).
   - **General:** a team's managed policy first (desktop), then **Look and feel** (theme: system / light / dark, each drawn as a small preview of the app, plus
