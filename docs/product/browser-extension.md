@@ -99,7 +99,9 @@ A server that doesn't require accounts needs no sign-in. With accounts off, conn
 <host>**: Chrome's access question, nothing else) and the panel chats as a guest. With accounts optional it chats as
 a guest too, and **Sign in** in the **More** menu (or in the connection check) adds your account for your own models
 and keys; a sign-in you close part-way, or a session that ends, leaves you a guest rather than locked out. Only a
-server that requires accounts shows the sign-in screen first.
+server that requires accounts shows the sign-in screen first. A guest's chat carries no cookies, so the service lets it
+in from the extension's own origin (`chrome-extension://…`) even though its cross-site check refuses other sites' pages
+(`gate` in `web/src/lib/server/accounts/http.ts`).
 
 ## Checking the connection
 

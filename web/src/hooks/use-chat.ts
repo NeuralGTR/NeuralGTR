@@ -87,7 +87,7 @@ import { isMemoryTool, runMemoryTool } from "@/lib/tools/memory-tools";
 import { isWebTool, runWebTool } from "@/lib/tools/web-tools";
 import { chatSkills, isSkillTool, loadChatSkill, parseSkillCommand, ranSkillPrompt, skillsPrompt } from "@/lib/tools/skill-tools";
 import { desktopBridge } from "@/lib/desktop/desktop-bridge";
-import { asksForScreen, isScreenTool, screenControlOn } from "@/lib/desktop/screen";
+import { asksForScreen, isScreenTool, screenControlOn, screenUseEnded } from "@/lib/desktop/screen";
 import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/visuals/quiz";
 import { pruneFullTexts, putFullText } from "@/lib/chat/file-store";
 import { generateMedia, madeNote } from "@/lib/media/client";
@@ -262,6 +262,8 @@ export function useChat(me: ChatIdentity | null = null) {
     if (aborts.current.get(convId) !== controller) return;
     aborts.current.delete(convId);
     setStreamingIds((s) => toggleId(s, convId, false));
+    // The last reply running has ended: screen control, if a reply used it, ends too.
+    if (!aborts.current.size) screenUseEnded();
   }, []);
   const abortChat = useCallback((convId: string) => aborts.current.get(convId)?.abort(), []);
   const abortAll = useCallback(() => aborts.current.forEach((c) => c.abort()), []);

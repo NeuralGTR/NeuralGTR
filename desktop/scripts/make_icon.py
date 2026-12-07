@@ -1,7 +1,8 @@
 # Makes the app icons from the web app's brand icon (web/src/app/icon.png): assets/icon.png (Linux packages, the
 # tray), assets/icon-512.png (the Flatpak, Snap and AUR packages' menu icon, a standard icon theme size),
 # assets/icon.ico (Windows) and assets/icon.icns (macOS, needs macOS's iconutil), on the macOS icon grid, an
-# 824 px rounded square on a 1024 px canvas. Run: uv run --with pillow scripts/make_icon.py
+# 824 px rounded square on a 1024 px canvas, and assets/trayTemplate.png + @2x (the macOS menu bar: the N alone in
+# black on clear, which macOS tints to match the bar like every other app's). Run: uv run --with pillow scripts/make_icon.py
 import pathlib
 import subprocess
 import tempfile
@@ -30,3 +31,15 @@ with tempfile.TemporaryDirectory() as tmp:
         icon.resize((px * 2, px * 2), Image.LANCZOS).save(iconset / f"icon_{px}x{px}@2x.png")
     subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(here / "assets/icon.icns")], check=True)
 print("assets/icon.icns")
+
+# The menu bar icon: the white N as the alpha of a black glyph, 16 pt tall in an 18 pt image (and @2x).
+mark = src.convert("L").point(lambda v: 255 if v > 128 else 0)
+glyph = mark.crop(mark.getbbox())
+for scale, name in ((1, "trayTemplate.png"), (2, "trayTemplate@2x.png")):
+    box, tall = 18 * scale, 16 * scale
+    alpha = glyph.resize((round(glyph.width * tall / glyph.height), tall), Image.LANCZOS)
+    tray = Image.new("RGBA", (box, box), (0, 0, 0, 0))
+    black = Image.new("RGBA", alpha.size, (0, 0, 0, 255))
+    tray.paste(black, ((box - alpha.width) // 2, (box - tall) // 2), alpha)
+    tray.save(here / "assets" / name)
+print("assets/trayTemplate.png")

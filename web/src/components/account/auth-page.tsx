@@ -199,7 +199,7 @@ export function AuthPage() {
         {done && <Notice kind="ok">{done}</Notice>}
         {step === "signup" && params.get("google") === "create" && <Notice kind="info">{t("googleCreate")}</Notice>}
         {step === "signup" && (
-          <Field label={t("name")} autoComplete="name" value={form.name} onChange={set("name")} placeholder={t("optional")} maxLength={80} />
+          <Field label={t("name")} autoComplete="name" value={form.name} onChange={set("name")} required maxLength={80} />
         )}
         {(step === "signin" || step === "signup" || step === "forgot") && (
           <Field
@@ -314,7 +314,7 @@ export function AuthPage() {
 
       <div className="mt-6 flex flex-col gap-3 text-sm text-muted">
         {step === "signin" && signupOpen && (
-          <p>
+          <p className="flex flex-wrap gap-x-1.5">
             {t("newHere")}
             <button type="button" onClick={() => go("signup")} className="text-foreground underline underline-offset-4">
               {t("createAnAccount")}
@@ -336,7 +336,7 @@ export function AuthPage() {
           </button>
         )}
         {step === "signup" && (
-          <p>
+          <p className="flex flex-wrap gap-x-1.5">
             {t("haveAnAccount")}
             <button type="button" onClick={() => go("signin")} className="text-foreground underline underline-offset-4">
               {t("signIn")}

@@ -13,6 +13,7 @@ import { productsBlock } from "@/lib/models/products";
 import { parseExternalId } from "@/lib/models/providers";
 import { isUserBrowserTool } from "@/lib/browser/tools";
 import { isComputerTool } from "@/lib/desktop/computer";
+import { isScreenTool } from "@/lib/desktop/screen";
 import { isWebTool, type runWebTool } from "@/lib/tools/web-tools";
 import type { Attachment } from "@/types/chat";
 import type { ModelInfo } from "@/lib/chat/api-client";
@@ -397,6 +398,8 @@ export function createHost(env: HostEnv): AgentHost {
     save(id);
     let left: AgentItem[] = [];
     let end: "done" | "stopped" | "failed" | "waiting" = "failed";
+    // Whether this turn used the screen tools: when it ends, screen control ends with it (docs/product/desktop.md#screen-control).
+    let usedScreen = false;
     try {
       const items: AgentItem[] = [...s0.items];
       const prefs = env.settings();
@@ -811,7 +814,10 @@ export function createHost(env: HostEnv): AgentHost {
               ...(card ? { artifact: { title, path, lang: "image" as const, content: `data:${made.mime};base64,${made.data}` } } : {}),
             };
           }
-          if (isComputerTool(name)) return env.call<ToolRunResult>("computer:tool", { project: ctx.project.id, name, args, callId });
+          if (isComputerTool(name)) {
+            if (isScreenTool(name)) usedScreen = true;
+            return env.call<ToolRunResult>("computer:tool", { project: ctx.project.id, name, args, callId });
+          }
           if (isUserBrowserTool(name)) {
             if (!env.userBrowser) throw new Error("The user's browser isn't available here.");
             const r = await env.userBrowser.call(name, args, abort.signal, { label: s0.title });
@@ -947,6 +953,7 @@ export function createHost(env: HostEnv): AgentHost {
             ? "waiting"
             : "done";
     } finally {
+      if (usedScreen) void env.call("screen:done").catch(() => undefined);
       left = abort.signal.aborted ? [] : (runs.get(id)?.queue ?? []);
       setRun(id, null);
       // Marked until the user opens it (the page clears it at once when the session is open). A new turn brings it back.

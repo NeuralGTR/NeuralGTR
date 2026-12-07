@@ -33,6 +33,13 @@ describe("waitStage", () => {
     expect(waitStage(5000, { provider: "OpenAI" })?.title).toBe("Waiting for OpenAI…");
     expect(waitStage(60_000, { provider: "OpenAI" })?.title).not.toMatch(/GPU/);
   });
+
+  it("says the provider is working before it suggests busy servers", () => {
+    // Writing a long tool call or reading screenshots takes a provider's model well over 20 s.
+    expect(waitStage(30_000, { provider: "Anthropic" })?.title).toBe("Anthropic is working on it…");
+    expect(JSON.stringify(waitStage(60_000, { provider: "Anthropic" }))).not.toMatch(/busy/);
+    expect(waitStage(95_000, { provider: "Anthropic" })?.detail).toMatch(/busy/);
+  });
 });
 
 describe("a model on this computer", () => {

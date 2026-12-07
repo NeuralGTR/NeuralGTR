@@ -35,6 +35,21 @@ export type ScreenToolName = (typeof SCREEN_TOOL_NAMES)[number];
 
 export const isScreenTool = (name: string): name is ScreenToolName => (SCREEN_TOOL_NAMES as readonly string[]).includes(name);
 
+/** Whether a reply in this window used the screen tools since screen control was last ended here. */
+let usedScreen = false;
+export const markScreenUsed = () => void (usedScreen = true);
+
+/**
+ * When the replies that used the screen have ended, screen control ends with them: the glow, the bar and the Esc key go,
+ * and the NeuralGTR window comes back in front (`screen:done`, docs/product/desktop.md#screen-control). Code turns do the
+ * same in the agent host.
+ */
+export function screenUseEnded(): void {
+  if (!usedScreen) return;
+  usedScreen = false;
+  void desktopCall("screen:done").catch(() => undefined);
+}
+
 /** Starts every screen_* tool description, so a model reading only the tool list still knows the rule. */
 const LAST =
   "Last resort: takes over the user's whole screen, pointer and keyboard. Use it only when the app_* tools can't do this step (the task needs two apps at once, or an app_* call failed or changed nothing).";

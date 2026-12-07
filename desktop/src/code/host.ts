@@ -21,7 +21,7 @@ import { isAppUrl } from "../policy.js";
 import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
 import { runExtraTool } from "./extras.js";
 import { SCREEN_TOOLS } from "./screen-rules.js";
-import { SCREEN_ACCESS, openScreenSettings, restartForScreenControl, screenPermissions, screenSettings, screenStatus, screenTool, setScreenSettings, stopAppControl, showLiveApp, stopScreenControl } from "./screen.js";
+import { SCREEN_ACCESS, openScreenSettings, restartForScreenControl, screenPermissions, screenSettings, screenStatus, screenTool, screenTurnEnded, setScreenSettings, stopAppControl, showLiveApp, stopScreenControl } from "./screen.js";
 import { EXTRA_TOOLS, SCRATCH_DIR, ToolError, addFolders, approvalText, computerPolicy, canPreview, isInside, nextScratchName, projectFolderAllowed, remoteCallAllowed } from "./rules.js";
 import {
   commandBlock,
@@ -134,6 +134,8 @@ const HOST_CHANNELS = new Set([
   "computer:tool",
   // Whether screen control is on (docs/product/desktop.md#screen-control): the host offers the screen tools only then.
   "screen:status",
+  // A turn that used the screen ended: screen control ends with it and the window comes back.
+  "screen:done",
   "code:abort",
   "code:background-ended",
   "code:checkpoint",
@@ -924,6 +926,11 @@ export function installCodeHost(): void {
   });
 
   handle("screen:status", async () => screenStatus());
+  // A reply or turn that used the screen tools ended (docs/product/desktop.md#screen-control). It only ever ends control.
+  handle("screen:done", async () => {
+    screenTurnEnded();
+    return true;
+  });
   // The window's screen control setup and settings (docs/product/desktop.md#screen-control). Not for the agent host.
   handle("screen:permissions", async () => screenPermissions());
   handle("screen:open-settings", async (_e, a) => {

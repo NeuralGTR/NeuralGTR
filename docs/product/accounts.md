@@ -452,7 +452,7 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 | Route | Methods | What |
 | --- | --- | --- |
 | `/api/auth/session` | GET | mode, current user, sign-up mode, announcement, prompt interval, whether Google sign-in is on, whether the browser extension is signed in to the account, whether the server sends email (`mail`) |
-| `/api/auth/signup` | POST | `{email, password, name?, invite?}` |
+| `/api/auth/signup` | POST | `{email, password, name, invite?, acceptTerms}`; the name is required (emails greet you by it) |
 | `/api/auth/login` | POST | `{email, password}` → signed in, or `{mfa: true}` |
 | `/api/auth/login/verify` | POST | `{code}` (TOTP or recovery code) |
 | `/api/auth/passkey` | POST | `{action: "options"}` → WebAuthn request options; `{action: "verify", response}` → signed in |

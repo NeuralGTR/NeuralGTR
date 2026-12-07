@@ -1507,7 +1507,8 @@ agent's page only; summaries in `desktop/src/code/browser-devtools.ts`):
 
 Code's turns run in the app's background process, the [agent host](agent-host.md), not in the window. Closing the
 last window doesn't stop them:
-- The app stays in the **tray** (the menu bar on macOS) while turns run or automations are on, with a count, and the
+- The app stays in the **tray** (the menu bar on macOS, where its icon is a template image that the bar tints like other
+  apps', `assets/trayTemplate.png` from `scripts/make_icon.py`) while turns run or automations are on, with a count, and the
   Dock icon shows the number of running turns. **Open NeuralGTR** brings the window back, where the sessions are as
   they are now; **Quit and stop running turns** ends them.
 - On Windows and Linux the app quits by itself when the last turn ends and no automation is on. On macOS it stays
@@ -2673,7 +2674,10 @@ refuses if it isn't.
 where it lands, as the [browser extension](browser-extension.md) does in a tab. A bar at the top of the screen offers
 **Pause** and **Stop**, and **Esc** stops it from anywhere (a model's own Escape key still reaches the app). The glow and
 the bar ignore the mouse, are kept out of screenshots, and run with no Node, no navigation and no permissions. Screen
-control ends by itself after 2 minutes without a call; ending it forgets every app approval.
+control ends when the reply or Code turn that used it ends (`screen:done`, sent by the chat when its last running reply
+ends and by the agent host when a turn ends): the glow, the bar and the Esc key go, and the NeuralGTR window comes back in
+front with the answer. Otherwise it ends by itself after 2 minutes without a call; ending it forgets every app approval.
+Background app control never took the screen, so a turn's end only closes its [live view](#the-live-view).
 
 **Setting up on macOS.** macOS asks the user to allow two things: **Accessibility** (input, and seeing which app is
 where) and **Screen Recording** (screenshots). When a screen tool finds one missing, the app window opens **Set up screen

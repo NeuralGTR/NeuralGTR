@@ -6,7 +6,7 @@
  */
 
 import { desktopCall, type ToolRunResult } from "./desktop-bridge";
-import { SCREEN_TOOL_NAMES, describeScreenCall, isScreenTool, type ScreenToolName } from "./screen";
+import { SCREEN_TOOL_NAMES, describeScreenCall, isScreenTool, markScreenUsed, type ScreenToolName } from "./screen";
 
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: "object", properties, required, additionalProperties: false });
 const str = (description: string) => ({ type: "string", description });
@@ -116,6 +116,7 @@ export const ACTING_COMPUTER_TOOLS: readonly string[] = ["run_terminal", "write_
 
 /** Runs one call in the desktop app (after the user's OK there). A refusal or error comes back as the tool's text. */
 export async function runComputerTool(name: ComputerToolName, args: Record<string, unknown>, opts: { callId?: string; project?: string } = {}): Promise<ToolRunResult & { ok: boolean }> {
+  if (isScreenTool(name)) markScreenUsed();
   try {
     const r = await desktopCall<ToolRunResult>("computer:tool", { name, args, ...(opts.callId ? { callId: opts.callId } : {}), ...(opts.project ? { project: opts.project } : {}) });
     return { ...r, ok: r.exitCode === undefined || r.exitCode === 0 };

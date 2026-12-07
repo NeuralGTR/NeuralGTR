@@ -137,6 +137,27 @@ describe("agent host", () => {
     expect(t.events.map((e) => e.seq)).toEqual(t.events.map((_, k) => k + 1));
   });
 
+  it("ends screen control when a turn that used the screen ends, and only then", async () => {
+    const t = setup([{ calls: [{ name: "app_list", args: {} }] }, { text: "Done." }, { text: "Hi." }], {
+      call: async <T,>(channel: string, arg?: unknown) => {
+        t.calls.push({ channel, arg });
+        if (channel === "screen:status") return { enabled: true, installed: true } as T;
+        if (channel === "computer:tool") return { output: "Notes" } as T;
+        if (channel === "code:custom") return { skills: [], commands: [] } as T;
+        if (channel === "code:mcp-tools") return { servers: [] } as T;
+        if (channel === "code:background-ended" || channel === "code:restore" || channel === "code:nested-instructions") return [] as T;
+        return null as T;
+      },
+    });
+    await t.host.handle({ type: "session.create", session: session({ mode: "full-auto" }) });
+    const seeing = { ...ctx, modelInfo: { vision: true } } as RunContext;
+    await t.host.handle({ type: "session.send", id: "s1", text: "what is open?", ctx: seeing });
+    expect(t.calls.filter((c) => c.channel === "computer:tool")).toHaveLength(1);
+    expect(t.calls.filter((c) => c.channel === "screen:done")).toHaveLength(1);
+    await t.host.handle({ type: "session.send", id: "s1", text: "hi", ctx: seeing });
+    expect(t.calls.filter((c) => c.channel === "screen:done")).toHaveLength(1);
+  });
+
   it("keeps a session's system prompt when AGENTS.md changes, and tells the agent what changed before the next message", async () => {
     let agents = "Use tabs.";
     const t = setup([], {

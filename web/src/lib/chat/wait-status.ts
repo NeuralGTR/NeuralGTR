@@ -64,8 +64,11 @@ export function waitStage(elapsedMs: number, { provider, warm, files }: WaitCont
     return elapsedMs < 60_000
       ? { title: t("waitStatus.localReading"), detail: t("waitStatus.localReadingDetail") }
       : { title: t("waitStatus.localSlow"), detail: t("waitStatus.localSlowDetail") };
+  // A provider's model is often still at work after 20 s (writing a long tool call, reading pictures, thinking it doesn't
+  // stream), so only a much longer wait suggests its servers are busy.
   if (provider) {
     if (elapsedMs < 20_000) return { title: t("waitStatus.waitingFor", { provider }) };
+    if (elapsedMs < 90_000) return { title: t("waitStatus.providerWorking", { provider }), detail: t("waitStatus.providerWorkingDetail") };
     return { title: t("waitStatus.providerSlow", { provider }), detail: t("waitStatus.providerSlowDetail") };
   }
   if (warm) {

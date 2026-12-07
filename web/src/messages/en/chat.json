@@ -581,6 +581,8 @@
     "localReadingDetail": "Models on your own computer take a moment with long chats and pages.",
     "localSlow": "Your computer is taking a while…",
     "localSlowDetail": "It may be short on memory. Closing other apps or choosing a smaller model helps.",
+    "providerWorking": "{provider} is working on it…",
+    "providerWorkingDetail": "Long chats, pictures and tool steps take a little longer.",
     "providerSlow": "{provider} is taking a while…",
     "providerSlowDetail": "Their servers may be busy. You can stop and try again.",
     "readingFiles": "Reading your files…",

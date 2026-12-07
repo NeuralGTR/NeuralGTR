@@ -78,6 +78,7 @@ const CALLS = new Set([
   "code:terminal-close",
   "computer:tool",
   "screen:status",
+  "screen:done",
   "screen:permissions",
   "screen:open-settings",
   "screen:settings",

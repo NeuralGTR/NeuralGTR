@@ -80,8 +80,14 @@ let tray: Tray | null = null;
 let showWindow: () => void = () => undefined;
 
 function trayIcon() {
-  const file = app.isPackaged ? path.join(process.resourcesPath, "icon.png") : path.join(here, "..", "assets", "icon.png");
-  return nativeImage.createFromPath(file).resize({ width: 18, height: 18 });
+  const dir = app.isPackaged ? process.resourcesPath : path.join(here, "..", "assets");
+  // macOS: a black-on-clear template (with its @2x beside it) that the menu bar tints to match, like other apps' icons.
+  if (process.platform === "darwin") {
+    const image = nativeImage.createFromPath(path.join(dir, "trayTemplate.png"));
+    image.setTemplateImage(true);
+    return image;
+  }
+  return nativeImage.createFromPath(path.join(dir, "icon.png")).resize({ width: 18, height: 18 });
 }
 
 function lifeEvent(ev: LifeEvent): void {

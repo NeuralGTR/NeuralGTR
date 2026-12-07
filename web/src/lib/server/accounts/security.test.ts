@@ -9,7 +9,7 @@ import { LEGAL_VERSION } from "@/lib/legal";
 
 import { breachCount } from "./breach";
 import { all, count, resetDatabaseForTests, run } from "./db";
-import { HOST_PREFIX, cookie, readCookie, resetRateLimitsForTests, sessionCookie, userHandler } from "./http";
+import { HOST_PREFIX, cookie, gate, readCookie, resetRateLimitsForTests, sessionCookie, userHandler } from "./http";
 import { deletePasskey } from "./passkeys";
 import {
   SESSION_DAYS,
@@ -163,6 +163,20 @@ describe("sign-in", () => {
     const r = await route(new Request("http://localhost/api/account", { method: "POST", headers: { "sec-fetch-site": "cross-site" } }));
     expect(r.status).toBe(403);
   });
+
+  it("lets the extension chat signed out from its own origin, but not with a session cookie or from a web page", async () => {
+    await createUser({ email: "g@x.io", password: PW }, client);
+    const { token } = await session("g@x.io");
+    const headers = { origin: "chrome-extension://abc", "sec-fetch-site": "cross-site" };
+    const guest = await gate(req("/api/chat", null, { method: "POST", headers }));
+    expect(guest).not.toBeInstanceOf(Response);
+    const withCookie = await gate(req("/api/chat", token, { method: "POST", headers }));
+    expect(withCookie).toBeInstanceOf(Response);
+    expect((withCookie as Response).status).toBe(403);
+    // A web page without cookies is still refused: it could spend a visitor's guest allowance.
+    const page = await gate(req("/api/chat", null, { method: "POST", headers: { origin: "https://evil.example", "sec-fetch-site": "cross-site" } }));
+    expect((page as Response).status).toBe(403);
+  });
 });
 
 describe("cookies", () => {
@@ -248,13 +262,22 @@ describe("breached passwords", () => {
 });
 
 describe("sign-up needs the 18+ and terms box ticked", () => {
-  const signup = (b: Record<string, unknown>) => signupPost(req("/api/auth/signup", null, { method: "POST", body: JSON.stringify({ email: "new@x.io", password: PW, ...b }) }));
+  const signup = (b: Record<string, unknown>) => signupPost(req("/api/auth/signup", null, { method: "POST", body: JSON.stringify({ email: "new@x.io", name: "Ada", password: PW, ...b }) }));
 
   it("refuses a sign-up that didn't agree, even sent straight to the route", async () => {
     for (const acceptTerms of [undefined, false, "true", 1]) {
       const res = await signup({ acceptTerms });
       expect(res.status).toBe(400);
       expect((await res.json()).error).toMatch(/18 or older.*Terms of Service/);
+    }
+    expect(await count("SELECT COUNT(*) AS n FROM users")).toBe(0);
+  });
+
+  it("refuses a sign-up without a name, since account emails greet the person by it", async () => {
+    for (const name of [undefined, "", "   ", 7]) {
+      const res = await signup({ name, acceptTerms: true });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("Enter your name.");
     }
     expect(await count("SELECT COUNT(*) AS n FROM users")).toBe(0);
   });

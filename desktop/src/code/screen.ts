@@ -402,6 +402,24 @@ export function stopScreenControl(): void {
   send({ type: "stop" });
 }
 
+/**
+ * A reply or Code turn that used the screen tools ended (`screen:done`): whole-screen control ends with it (the glow,
+ * the bar and the Esc key go, rather than staying until IDLE_MS) and NeuralGTR's window comes back in front, where the
+ * answer is; the live view of a background app closes. Background app control keeps its approvals until IDLE_MS, and
+ * since it never took the screen, the user's own app stays in front.
+ */
+export function screenTurnEnded(): void {
+  endLive();
+  if (!isOn(phase)) return;
+  stopScreenControl();
+  const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && isAppUrl(w.webContents.getURL()));
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  if (process.platform === "darwin") app.focus({ steal: true });
+  win.focus();
+}
+
 function stopKey(): void {
   if (!globalShortcut.isRegistered("Escape")) globalShortcut.register("Escape", stopScreenControl);
 }

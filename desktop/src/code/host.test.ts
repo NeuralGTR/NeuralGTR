@@ -214,6 +214,15 @@ describe("screen:set-settings (Settings → Tools → Screen control)", () => {
   });
 });
 
+describe("screen:done (a reply or turn that used the screen ended)", () => {
+  it("is answered for the window and the agent host, never another page or a paired device", async () => {
+    expect(await invoke("screen:done", {})).toEqual({ ok: true, value: true });
+    expect(await callFromHost("screen:done", {})).toEqual({ ok: true, value: true });
+    await expect(invoke("screen:done", {}, "https://evil.example/")).rejects.toThrow("Not allowed.");
+    expect(await callFromRemote("screen:done", {})).toMatchObject({ ok: false });
+  });
+});
+
 describe("code:files (the composer's @ menu)", () => {
   it("lists the project's files the way git sees them, ignored ones left out, for the window and a paired device", async () => {
     const p = await addProject("files");

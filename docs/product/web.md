@@ -1131,11 +1131,12 @@ slow app (`lib/chat/wait-status.ts`, `WaitLine` in `message-bubble.tsx`):
 | --- | --- | --- | --- | --- |
 | 2.5 s | Connecting to the model… (Reading your files… with attachments) | Working on it… (Reading your files… with attachments) | Waiting for *provider*… | Your computer is reading the request… (it is already running, so never "Waiting for" it) |
 | 7 s | Starting the GPU… (up to a minute after a quiet spell) | | | |
-| 20 s | | | *provider* is taking a while… | |
+| 20 s | | | *provider* is working on it… (long chats, pictures and tool steps take longer) | |
 | 30 s | Loading the model… | | | |
 | 45 s | | Taking longer than usual… | | |
 | 60 s | | | | Your computer is taking a while… (short on memory? close other apps or pick a smaller model) |
 | 75 s | Still starting… (stop and try again) | | | |
+| 90 s | | | *provider* is taking a while… (their servers may be busy) | |
 
 The hosted GPU scales to zero after a quiet spell ([hosting.md](../operations/hosting.md)), which is what the
 GPU lines are for. They show only when the GPU may really be off: the browser notes when our model

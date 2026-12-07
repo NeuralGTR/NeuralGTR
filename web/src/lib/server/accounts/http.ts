@@ -187,6 +187,9 @@ export async function currentUser(request: Request, opts: { bearer?: boolean } =
   return s?.method === EXTENSION_METHOD ? null : s;
 }
 
+/** A browser extension's own pages (Chrome's and Firefox's schemes). */
+const EXTENSION_ORIGIN = /^(chrome|moz)-extension:\/\/[a-z0-9-]+$/i;
+
 /**
  * Blocks cross-site writes: a state-changing request must come from our own origin. Browsers
  * send Origin on every POST/PATCH/DELETE fetch, and Sec-Fetch-Site on every request (refused when
@@ -433,8 +436,11 @@ export async function gate(request: Request, opts: { count?: boolean; hosted?: b
   if (old) return json({ error: old, upgrade: true }, { status: 426 });
   let user: UserRow | null = null;
   if (mode !== "off") {
+    // The extension's side panel chats signed out from its own origin with no cookies (credentials: "omit"), so there is
+    // no sign-in to spend. A web page can't claim an extension's origin, so other sites still can't use a guest's
+    // allowance from a visitor's browser.
     try {
-      checkOrigin(request);
+      if (sessionTokens(request).length || !EXTENSION_ORIGIN.test(request.headers.get("origin") ?? "")) checkOrigin(request);
     } catch (e) {
       return errorResponse(e);
     }
