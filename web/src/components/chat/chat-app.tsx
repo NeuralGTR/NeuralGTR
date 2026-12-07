@@ -121,8 +121,10 @@ function dayPart(): "morning" | "afternoon" | "evening" {
  * sidebar's list slide a little toward where you're going and fade, and the rest of the window holds still (globals.css). flushSync renders the new view inside the transition's callback, so its
  * snapshot is the new view. Without the API (older browsers) or with reduced motion, the view just changes.
  */
-function switchView(next: AppView, set: (v: AppView) => void) {
-  const smooth = typeof document.startViewTransition === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function switchView(current: AppView, next: AppView, set: (v: AppView) => void) {
+  // Only a real switch slides: opening a chat or a project while chats are open calls this too.
+  const smooth =
+    current !== next && typeof document.startViewTransition === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!smooth) return set(next);
   document.documentElement.dataset.viewSwitch = next;
   const t = document.startViewTransition(() => flushSync(() => set(next)));
@@ -188,15 +190,15 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const codeHere = useCodeBridge();
   const remoteOn = useRemoteCodeOffered(bridge);
   const goView = useCallback((next: AppView) => {
-    switchView(next, setView);
+    switchView(view, next, setView);
     const path = next === "code" ? "/app/code" : "/app";
     if (window.location.pathname !== path) window.history.pushState(null, "", path);
-  }, [setView]);
+  }, [setView, view]);
   useEffect(() => {
-    const onPop = () => switchView(viewOf(window.location.pathname), setView);
+    const onPop = () => switchView(view, viewOf(window.location.pathname), setView);
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [setView]);
+  }, [setView, view]);
   useEffect(() => {
     // Switching views loads no page, so the tab title has to follow both ways (app/app/code/page.tsx sets the first one).
     document.title = view === "code" ? "Code · NeuralGTR" : "NeuralGTR";
