@@ -153,10 +153,49 @@ function PluginThemes({ current, onPick }: { current: CustomTheme | null; onPick
   );
 }
 
+function BackButton({ onClose, label, title }: { onClose: () => void; label: string; title: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClose}
+      aria-label={label}
+      title={title}
+      className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground"
+    >
+      <ArrowLeftIcon size={19} />
+    </button>
+  );
+}
+
+/** The colours a theme preview is drawn in: a small window with a sidebar, a message and a reply. */
+const PREVIEW = {
+  light: { bg: "#ffffff", side: "#f4f4f4", line: "#dcdcdc", bubble: "#ececec" },
+  dark: { bg: "#212121", side: "#171717", line: "#3d3d3d", bubble: "#323232" },
+};
+
+function ThemePreview({ kind }: { kind: "light" | "dark" }) {
+  const c = PREVIEW[kind];
+  return (
+    <span className="flex h-full w-full" style={{ background: c.bg }}>
+      <span className="flex w-1/4 flex-col gap-1 p-1.5" style={{ background: c.side }}>
+        <span className="h-1 w-full rounded-full" style={{ background: c.line }} />
+        <span className="h-1 w-3/4 rounded-full" style={{ background: c.line }} />
+        <span className="h-1 w-4/5 rounded-full" style={{ background: c.line }} />
+      </span>
+      <span className="flex flex-1 flex-col gap-1.5 p-2">
+        <span className="h-2.5 w-2/5 self-end rounded-full" style={{ background: c.bubble }} />
+        <span className="h-1 w-4/5 rounded-full" style={{ background: c.line }} />
+        <span className="h-1 w-3/5 rounded-full" style={{ background: c.line }} />
+        <span className="mt-auto h-3 w-full rounded-md border" style={{ borderColor: c.line }} />
+      </span>
+    </span>
+  );
+}
+
 const THEMES: { value: Theme; icon: ReactNode }[] = [
-  { value: "system", icon: <MonitorIcon size={18} /> },
-  { value: "light", icon: <SunIcon size={18} /> },
-  { value: "dark", icon: <MoonIcon size={18} /> },
+  { value: "system", icon: <MonitorIcon size={14} /> },
+  { value: "light", icon: <SunIcon size={14} /> },
+  { value: "dark", icon: <MoonIcon size={14} /> },
 ];
 
 /**
@@ -248,30 +287,26 @@ function SettingsBody(props: SettingsPageProps) {
   };
 
   return (
-    <div className="flex h-full flex-col">
-      <header data-titlebar="page" className="flex h-16 shrink-0 items-center gap-3 border-b border-border px-3 sm:px-5">
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={tr("backToChat")}
-          title={tr("backToChatEsc")}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground"
-        >
-          <ArrowLeftIcon size={19} />
-        </button>
+    <div className="flex h-full flex-col md:flex-row">
+      {/* Phones: a top bar with the way back, then the sections as a scrolling row of tabs. */}
+      <header data-titlebar="page" className="flex h-14 shrink-0 items-center gap-2 px-3 md:hidden">
+        <BackButton onClose={onClose} label={tr("backToChat")} title={tr("backToChatEsc")} />
         <h1 id="settings-title" className="text-lg font-semibold tracking-tight">
           {tr("settings")}
         </h1>
       </header>
 
-      <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col md:flex-row">
-        {/* Sections: a side menu on desktop, a scrolling row of tabs on phones. */}
-        <nav
-          aria-label={tr("settingsSections")}
-          className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3 py-2 md:w-60 md:flex-col md:gap-5 md:overflow-y-auto md:border-b-0 md:px-4 md:py-6"
-        >
+      {/* Wide screens: a side column like the app's sidebar, the way back and the title on top. */}
+      <aside className="flex shrink-0 flex-col border-b border-border md:w-64 md:border-r md:border-b-0 md:bg-sidebar lg:w-72">
+        <div data-titlebar="settings" className="flex h-14 shrink-0 items-center gap-2 px-3 max-md:hidden">
+          <BackButton onClose={onClose} label={tr("backToChat")} title={tr("backToChatEsc")} />
+          <p className="text-[15px] font-semibold tracking-tight" aria-hidden>
+            {tr("settings")}
+          </p>
+        </div>
+        <nav aria-label={tr("settingsSections")} className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-1 md:flex-col md:gap-5 md:overflow-y-auto md:pt-2 md:pb-6">
           {NAV_GROUPS.map((g) => (
-            <div key={g.id} className="flex shrink-0 gap-1 md:flex-col">
+            <div key={g.id} className="flex shrink-0 gap-1 md:flex-col md:gap-0.5">
               <p className="px-3 pb-1 text-[11px] font-medium tracking-wide text-muted uppercase max-md:hidden">{navLabels[g.id]}</p>
               {g.sections
                 .filter((id) => desktop || id !== "code")
@@ -283,7 +318,9 @@ function SettingsBody(props: SettingsPageProps) {
                     onClick={() => setSection(s.id)}
                     aria-current={section === s.id ? "page" : undefined}
                     className={`flex min-h-9 shrink-0 items-center gap-3 rounded-full px-3.5 py-2 text-sm whitespace-nowrap transition-colors md:rounded-lg md:px-3 ${
-                      section === s.id ? "bg-hover font-medium text-foreground" : "text-foreground/80 hover:bg-hover hover:text-foreground"
+                      section === s.id
+                        ? "bg-hover font-medium text-foreground md:bg-background md:shadow-sm md:ring-1 md:ring-border"
+                        : "text-foreground/80 hover:bg-hover hover:text-foreground"
                     }`}
                   >
                     <span className={`max-md:hidden ${section === s.id ? "" : "text-muted"}`}>{s.icon}</span>
@@ -293,35 +330,62 @@ function SettingsBody(props: SettingsPageProps) {
             </div>
           ))}
         </nav>
+      </aside>
 
-        <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-8 md:pt-6">
-          <div className="mx-auto flex max-w-3xl flex-col gap-8">
-            <div className="mt-6 md:mt-1">
+      <main className="min-h-0 flex-1 overflow-y-auto">
+        {/* The window's drag strip in the desktop app, and room for the window buttons on Windows and Linux. */}
+        <div data-titlebar="panel" className="sticky top-0 z-10 h-6 bg-background max-md:hidden" />
+        <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 pb-16 sm:px-8">
+          <div className="mt-6 flex items-start gap-4 md:mt-4">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-foreground max-sm:hidden" aria-hidden>
+              {SECTIONS.find((s) => s.id === current.id)!.icon}
+            </span>
+            <div className="min-w-0">
               <h2 className="text-2xl font-semibold tracking-tight">{sectionLabels[current.id]}</h2>
               <p className="mt-1 text-sm leading-6 text-muted">{intros[current.id]}</p>
             </div>
+          </div>
 
             {section === "general" && (
               <>
                 <ManagedPolicyRow />
                 <Group title={tr("groups.look")}>
                   <Row title={tr("appearance")} hint={tr("matchYourSystemOr")} stack>
-                    <div className="grid grid-cols-3 gap-3 sm:max-w-md" role="radiogroup" aria-label={tr("theme")}>
-                      {THEMES.map((t) => (
-                        <button
-                          key={t.value}
-                          type="button"
-                          role="radio"
-                          aria-checked={!props.customTheme && props.theme === t.value}
-                          onClick={() => props.onThemeChange(t.value)}
-                          className={`flex flex-col items-center gap-2 rounded-xl border px-3 py-4 text-sm transition-colors ${
-                            !props.customTheme && props.theme === t.value ? "border-foreground font-medium" : "border-border hover:bg-hover"
-                          }`}
-                        >
-                          {t.icon}
-                          {themeLabels[t.value]}
-                        </button>
-                      ))}
+                    <div className="grid grid-cols-3 gap-3 sm:max-w-lg" role="radiogroup" aria-label={tr("theme")}>
+                      {THEMES.map((t) => {
+                        const on = !props.customTheme && props.theme === t.value;
+                        return (
+                          <button
+                            key={t.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            onClick={() => props.onThemeChange(t.value)}
+                            className="group flex flex-col gap-2 text-left text-sm"
+                          >
+                            <span
+                              className={`relative block aspect-[16/10] overflow-hidden rounded-xl border transition-[border-color,box-shadow] ${
+                                on ? "border-foreground ring-2 ring-foreground/15" : "border-border group-hover:border-muted"
+                              }`}
+                            >
+                              {t.value === "system" ? (
+                                <>
+                                  <ThemePreview kind="light" />
+                                  <span className="absolute inset-0" style={{ clipPath: "polygon(55% 0, 100% 0, 100% 100%, 35% 100%)" }}>
+                                    <ThemePreview kind="dark" />
+                                  </span>
+                                </>
+                              ) : (
+                                <ThemePreview kind={t.value === "dark" ? "dark" : "light"} />
+                              )}
+                            </span>
+                            <span className={`flex items-center gap-1.5 px-0.5 ${on ? "font-medium" : "text-foreground/80"}`}>
+                              <span className="text-muted">{t.icon}</span>
+                              {themeLabels[t.value]}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                     <PluginThemes current={props.customTheme} onPick={props.onCustomTheme} />
                   </Row>
@@ -625,7 +689,6 @@ function SettingsBody(props: SettingsPageProps) {
             )}
           </div>
         </main>
-      </div>
     </div>
   );
 }

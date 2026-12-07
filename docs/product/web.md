@@ -1388,12 +1388,13 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   dictation where supported (typing or sending ends it).
 - **Settings page:** a full-screen page over the app (Settings in the sidebar; the back
   arrow or Esc returns to the chat).
-  - **Layout:** a section menu on the left in three groups, the most used first. **Basics** has General and Models;
-    **Chats** has Responses, Tools, Memory, Voice and Skills; **More** has Code (desktop only) and Your data. On phones
-    the menu is a scrolling row of tabs without the headings.
-  - **Sections:** each starts with a one-line intro. Its options sit in titled cards, the ones people change most at
+  - **Layout:** a side column like the app's sidebar, with the back arrow and the title on top and the section menu
+    under them in three groups, the most used first. **Basics** has General and Models; **Chats** has Responses, Tools,
+    Memory, Voice and Skills; **More** has Code (desktop only) and Your data. On phones a top bar holds the back arrow,
+    and the menu is a scrolling row of tabs without the headings.
+  - **Sections:** each starts with its icon, its name and a one-line intro. Its options sit in titled cards, the ones people change most at
     the top, and risky actions (reset, delete) in a red card last (`Group` in `components/chat/settings-controls.tsx`).
-  - **General:** a team's managed policy first (desktop), then **Look and feel** (theme: system / light / dark, plus
+  - **General:** a team's managed policy first (desktop), then **Look and feel** (theme: system / light / dark, each drawn as a small preview of the app, plus
     themes from approved [plugins](desktop.md#plugins) in the desktop app; tips; keyboard shortcuts), **About you**
     (location), **Connection** (reconnect to the model server), and **Reset**.
   - **Models:** see [Model picker](#model-picker).
