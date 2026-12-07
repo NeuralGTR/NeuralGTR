@@ -370,11 +370,11 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 - **Projects:** a project groups chats with shared instructions and files
   (sidebar → Projects → New). Its instructions and files go into the system
   prompt of every chat in it; large files are cut to the excerpts that best match
-  the question, like attachments. Projects live in `localStorage`. To move an
-  existing chat, open its `...` menu (in the history or inside a project) →
-  **Move to project**, pick a project or **New project...**, or **Remove from
-  project** to put it back in the history (`moveToProject` in
-  `lib/chat/conversation-store.ts`).
+  the question, like attachments. Projects live in `localStorage`. Clicking a project opens or closes the list of
+  its chats under it (the project of the open chat opens by itself); its **+** starts a new chat in it. To move an
+  existing chat, drag it onto a project (on a computer), or open its `...` menu (in the history or inside a project)
+  → **Move to project**, pick a project or **New project...** (the chat goes into the project once it's made), or
+  **Remove from project** to put it back in the history (`moveToProject` in `lib/chat/conversation-store.ts`).
 - **Versions (branching):** editing a message or regenerating a reply keeps the
   old version: ‹ 1/2 › arrows on the message switch between versions, each with
   its own following messages (`lib/chat/branches.ts`).
@@ -1359,7 +1359,11 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   **Pinned** group, then history grouped by Today / Yesterday / Previous 7 days /
   Previous 30 days / Older (blank chats are hidden). Each chat's ⋯ menu has Pin,
   Rename (or double-click the title), Export as Markdown, and Delete (click again
-  on **Delete this chat**, tinted red, to confirm). It collapses on desktop and is a drawer on phones.
+  on **Delete this chat**, tinted red, to confirm). On a computer chats can also be dragged: onto a project to move
+  them in, onto **Pinned** to pin them (and take them out of their project, so they show there), onto the history
+  to unpin them and take them out of any project, or onto **Drop here for a new project**, which opens the new
+  project dialog with the chat going in. Drop places that aren't on screen (Pinned with nothing pinned, the history
+  when it's empty) show while a chat is dragged. It collapses on desktop and is a drawer on phones.
 - **Header:** model picker (lists the models of every configured server, with
   each model's context length and whether it reads images), the active
   project, and the **Private chat** toggle (incognito icon, ⇧⌘P).

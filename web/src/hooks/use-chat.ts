@@ -1284,6 +1284,11 @@ export function useChat(me: ChatIdentity | null = null) {
     [updateConversation],
   );
 
+  const setPinned = useCallback(
+    (id: string, pinned: boolean) => updateConversation(id, (c) => (!!c.pinned === pinned ? c : { ...c, pinned })),
+    [updateConversation],
+  );
+
   /** Adds chats from a backup, skipping ones already here (same id). Returns how many were added. */
   const importChats = useCallback(
     (incoming: Conversation[]) => {
@@ -1428,6 +1433,7 @@ export function useChat(me: ChatIdentity | null = null) {
     continueReply,
     renameChat,
     togglePin,
+    setPinned,
     moveChat,
     importChats,
     stop,

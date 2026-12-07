@@ -13,7 +13,9 @@
     "newTitle": "New project",
     "empty": "A folder of chats that share instructions and files.",
     "newChatIn": "New chat in {project}",
-    "edit": "Edit project {project}"
+    "edit": "Edit project {project}",
+    "noChats": "No chats yet.",
+    "dropNew": "Drop here for a new project"
   },
   "empty": "Your chats will show up here.",
   "groups": {
@@ -40,5 +42,7 @@
     "export": "Export as Markdown",
     "continueInCode": "Continue in Code",
     "confirmDelete": "{role, select, owner {Delete for everyone} member {Leave and delete} other {Delete this chat}}"
-  }
+  },
+  "dropToPin": "Drop here to pin",
+  "dropToChats": "Drop here to take it out of Pinned and projects"
 }

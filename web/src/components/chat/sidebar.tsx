@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import Link from "next/link";
@@ -35,8 +35,8 @@ interface SidebarProps {
   activeId: string | null;
   /** New chat inside a project. */
   onNewInProject: (projectId: string) => void;
-  /** Opens the project dialog (`"new"` creates one). */
-  onEditProject: (project: Project | "new") => void;
+  /** Opens the project dialog (`"new"` creates one; `withChat` is a chat moved into the new project once it's saved). */
+  onEditProject: (project: Project | "new", withChat?: string) => void;
   onSelect: (id: string) => void;
   onNew: () => void;
   onSearch: () => void;
@@ -47,6 +47,8 @@ interface SidebarProps {
   onTogglePin: (id: string) => void;
   /** Moves a chat into a project, or out of any project (`projectId` undefined). */
   onMove: (id: string, projectId?: string) => void;
+  /** Pins or unpins a chat. */
+  onSetPinned: (id: string, pinned: boolean) => void;
   onExport: (id: string) => void;
   /** Opens the share dialog for a chat (docs/product/sharing.md). */
   onShare: (id: string) => void;
@@ -74,6 +76,59 @@ const NEW_CHAT_KEYS = "⌘O";
 const SEARCH_KEYS = "⌘K";
 /** About the height of a chat's options menu (px): below this much room it opens upward. */
 const MENU_ROOM = 290;
+
+/** What a dragged chat row carries (its id), so drops from elsewhere (files, text) are ignored. */
+const CHAT_DRAG = "application/x-neuralgtr-chat";
+
+/**
+ * A place a dragged chat can be dropped: a project, Pinned, the chat list, a new project. It lights up while a chat
+ * is over it. The counter keeps it lit while the pointer crosses its children (each fires its own enter and leave).
+ */
+function DropTarget({ onDrop, className, overClass, children, as: Tag = "div" }: {
+  onDrop: (chatId: string) => void;
+  className?: string;
+  overClass: string;
+  children: ReactNode;
+  as?: "div" | "section" | "li";
+}) {
+  const depth = useRef(0);
+  const [over, setOver] = useState(false);
+  const ours = (e: DragEvent) => e.dataTransfer.types.includes(CHAT_DRAG);
+  return (
+    <Tag
+      className={`${className ?? ""} ${over ? overClass : ""}`}
+      onDragEnter={(e: DragEvent) => {
+        if (!ours(e)) return;
+        e.preventDefault();
+        depth.current++;
+        setOver(true);
+      }}
+      onDragOver={(e: DragEvent) => {
+        if (!ours(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+      }}
+      onDragLeave={(e: DragEvent) => {
+        if (!ours(e)) return;
+        depth.current = Math.max(0, depth.current - 1);
+        if (!depth.current) setOver(false);
+      }}
+      onDrop={(e: DragEvent) => {
+        if (!ours(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        depth.current = 0;
+        setOver(false);
+        const id = e.dataTransfer.getData(CHAT_DRAG);
+        if (id) onDrop(id);
+      }}
+    >
+      {children}
+    </Tag>
+  );
+}
+
+const dropLit = "rounded-lg bg-accent/10 ring-1 ring-accent/40";
 
 type ChatGroup = "pinned" | "today" | "yesterday" | "week" | "month" | "older";
 const GROUP_ORDER: ChatGroup[] = ["pinned", "today", "yesterday", "week", "month", "older"];
@@ -128,6 +183,46 @@ export function Sidebar(props: SidebarProps) {
   const activeProject = props.conversations.find((c) => c.id === props.activeId)?.projectId;
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  // Projects whose chats are listed under them. Opening a chat in a project opens that project (set while rendering
+  // when the open chat's project changes, React's way to adjust state to a prop).
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set(activeProject ? [activeProject] : []));
+  const expand = (id: string, open = true) =>
+    setExpanded((s) => (s.has(id) === open ? s : open ? new Set([...s, id]) : new Set([...s].filter((x) => x !== id))));
+  const [seenProject, setSeenProject] = useState(activeProject);
+  if (seenProject !== activeProject) {
+    setSeenProject(activeProject);
+    if (activeProject && !expanded.has(activeProject)) setExpanded(new Set([...expanded, activeProject]));
+  }
+  // A project made with a chat in it (a chat dropped on "new project") opens, so the chat stays in sight.
+  const [seenProjects, setSeenProjects] = useState(props.projects);
+  if (seenProjects !== props.projects) {
+    setSeenProjects(props.projects);
+    const known = new Set(seenProjects.map((p) => p.id));
+    const fresh = props.projects.filter((p) => !known.has(p.id)).map((p) => p.id);
+    if (fresh.length) setExpanded(new Set([...expanded, ...fresh]));
+  }
+  // The chat being dragged, so the drop places (Pinned, a new project) show while it moves.
+  const [dragging, setDragging] = useState<string | null>(null);
+  const chatById = (id: string) => props.conversations.find((c) => c.id === id);
+  /** Into a project (opened, so the chat stays in sight). */
+  const dropInProject = (projectId: string) => (id: string) => {
+    if (chatById(id)?.projectId !== projectId) props.onMove(id, projectId);
+    expand(projectId);
+  };
+  /** Into Pinned: pinned, and out of its project so it shows there. */
+  const dropInPinned = (id: string) => {
+    const c = chatById(id);
+    if (!c) return;
+    if (c.projectId) props.onMove(id, undefined);
+    if (!c.pinned) props.onSetPinned(id, true);
+  };
+  /** Onto the chat list: a plain chat again, out of Pinned and any project. */
+  const dropInChats = (id: string) => {
+    const c = chatById(id);
+    if (!c) return;
+    if (c.projectId) props.onMove(id, undefined);
+    if (c.pinned) props.onSetPinned(id, false);
+  };
 
   /** One chat in a list: its row with the options menu, or the rename field. */
   const chatItem = (c: Conversation) =>
@@ -152,8 +247,16 @@ export function Sidebar(props: SidebarProps) {
         onMenu={(open) => setMenuFor(open ? c.id : null)}
         onRename={() => setRenaming(c.id)}
         onTogglePin={() => props.onTogglePin(c.id)}
-        onMove={(projectId) => props.onMove(c.id, projectId)}
-        onNewProject={() => props.onEditProject("new")}
+        onMove={(projectId) => {
+          props.onMove(c.id, projectId);
+          if (projectId) expand(projectId);
+        }}
+        onNewProject={() => props.onEditProject("new", c.id)}
+        onDragStart={() => {
+          setMenuFor(null);
+          setDragging(c.id);
+        }}
+        onDragEnd={() => setDragging(null)}
         onExport={() => props.onExport(c.id)}
         onShare={() => props.onShare(c.id)}
         onContinueInCode={props.onContinueInCode ? () => props.onContinueInCode?.(c.id) : undefined}
@@ -242,25 +345,37 @@ export function Sidebar(props: SidebarProps) {
               {t("projects.new")}
             </button>
           </h3>
-          {props.projects.length === 0 && (
+          {props.projects.length === 0 && !dragging && (
             <p className="px-3 pb-1 text-xs leading-5 text-muted">{t("projects.empty")}</p>
           )}
           <ul>
             {props.projects.map((p) => {
               const chats = started.filter((c) => c.projectId === p.id);
-              const open = activeProject === p.id;
+              const open = expanded.has(p.id);
               return (
-                <li key={p.id}>
+                <DropTarget as="li" key={p.id} onDrop={dropInProject(p.id)} overClass={dropLit}>
                   <div className="group flex items-center">
                     <button
                       type="button"
-                      onClick={() => props.onNewInProject(p.id)}
-                      title={t("projects.newChatIn", { project: p.name })}
-                      className={`flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-hover ${open ? "font-medium" : ""}`}
+                      onClick={() => expand(p.id, !open)}
+                      aria-expanded={open}
+                      className={`flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-hover ${activeProject === p.id ? "font-medium" : ""}`}
                     >
-                      <FolderIcon size={16} />
+                      <span className="relative flex size-4 shrink-0 items-center justify-center">
+                        <FolderIcon size={16} className="transition-opacity group-hover:opacity-0" />
+                        <ChevronDownIcon size={14} className={`absolute text-muted opacity-0 transition group-hover:opacity-100 ${open ? "" : "-rotate-90"}`} />
+                      </span>
                       <span className="truncate">{p.name}</span>
-                      {chats.length > 0 && <span className="ml-auto text-xs text-muted">{chats.length}</span>}
+                      {chats.length > 0 && <span className="ml-auto text-xs text-muted group-hover:hidden max-md:hidden">{chats.length}</span>}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => props.onNewInProject(p.id)}
+                      aria-label={t("projects.newChatIn", { project: p.name })}
+                      title={t("projects.newChatIn", { project: p.name })}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted opacity-0 group-hover:opacity-100 hover:bg-hover hover:text-foreground focus:opacity-100 max-md:opacity-100"
+                    >
+                      <PlusIcon size={15} />
                     </button>
                     <button
                       type="button"
@@ -271,24 +386,60 @@ export function Sidebar(props: SidebarProps) {
                       <MoreIcon size={16} />
                     </button>
                   </div>
-                  {open && chats.length > 0 && (
+                  {open && (
                     <ul className="ml-5 border-l border-border pl-1.5">
                       {chats.map(chatItem)}
+                      {chats.length === 0 && <li className="px-3 py-1.5 text-xs text-muted">{t("projects.noChats")}</li>}
                     </ul>
                   )}
-                </li>
+                </DropTarget>
               );
             })}
           </ul>
+          {dragging && (
+            <DropTarget
+              onDrop={(id) => props.onEditProject("new", id)}
+              className="mt-1 flex items-center gap-3 rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted"
+              overClass="border-accent/60 bg-accent/10 text-foreground"
+            >
+              <PlusIcon size={15} />
+              {t("projects.dropNew")}
+            </DropTarget>
+          )}
         </section>
-        {groups.length === 0 && <p className="px-3 py-3 text-xs leading-5 text-muted">{t("empty")}</p>}
+        {dragging && !groups.some(([g]) => g === "pinned") && (
+          <DropTarget
+            as="section"
+            onDrop={dropInPinned}
+            className="mt-5 rounded-lg border border-dashed border-border"
+            overClass="border-accent/60 bg-accent/10"
+          >
+            <h3 className={groupLabel}>{groupNames.pinned}</h3>
+            <p className="flex items-center gap-2 px-3 pb-2 text-xs text-muted">
+              <PinIcon size={13} />
+              {t("dropToPin")}
+            </p>
+          </DropTarget>
+        )}
+        {groups.length === 0 && !dragging && <p className="px-3 py-3 text-xs leading-5 text-muted">{t("empty")}</p>}
+        {dragging && !groups.some(([g]) => g !== "pinned") && (
+          <DropTarget
+            as="section"
+            onDrop={dropInChats}
+            className="mt-5 rounded-lg border border-dashed border-border"
+            overClass="border-accent/60 bg-accent/10"
+          >
+            <h3 className={groupLabel}>{t("chats")}</h3>
+            <p className="px-3 pb-2 text-xs text-muted">{t("dropToChats")}</p>
+          </DropTarget>
+        )}
         {groups.map(([group, items]) => (
-          <section key={group} className="mt-5">
+          <DropTarget as="section" key={group} onDrop={group === "pinned" ? dropInPinned : dropInChats} className="mt-5" overClass={dropLit}>
             <h3 className={groupLabel}>{groupNames[group]}</h3>
             <ul>
               {items.map(chatItem)}
             </ul>
-          </section>
+          </DropTarget>
         ))}
         </nav>
       </div>
@@ -353,6 +504,8 @@ interface ChatRowProps {
   onTogglePin: () => void;
   onMove: (projectId?: string) => void;
   onNewProject: () => void;
+  onDragStart: () => void;
+  onDragEnd: () => void;
   onExport: () => void;
   onShare: () => void;
   onContinueInCode?: () => void;
@@ -362,6 +515,7 @@ interface ChatRowProps {
 function ChatRow(props: ChatRowProps) {
   const { chat, projects, active, menuOpen, onSelect, onMenu, onRename, onTogglePin, onMove, onNewProject, onExport, onShare, onContinueInCode, onDelete } =
     props;
+  const [lifted, setLifted] = useState(false);
   const t = useTranslations("sidebar.chat");
   const tc = useTranslations("common.actions");
   // Members can't rename a shared chat (the owner names it for everyone).
@@ -429,7 +583,22 @@ function ChatRow(props: ChatRowProps) {
   };
 
   return (
-    <li ref={ref} className="group relative">
+    <li
+      ref={ref}
+      className={`group relative ${lifted ? "opacity-40" : ""}`}
+      // Drag a chat onto a project, Pinned or the chat list (the drop places are in Sidebar); phones use the menu.
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData(CHAT_DRAG, chat.id);
+        e.dataTransfer.effectAllowed = "move";
+        setLifted(true);
+        props.onDragStart();
+      }}
+      onDragEnd={() => {
+        setLifted(false);
+        props.onDragEnd();
+      }}
+    >
       <button
         type="button"
         onClick={onSelect}

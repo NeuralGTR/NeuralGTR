@@ -301,6 +301,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const [schedulesOpen, setSchedulesOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [projectOpen, setProjectOpen] = useState<Project | "new" | null>(null);
+  // A chat that goes into the project being made (dropped on "new project", or its menu's New project…).
+  const [projectChat, setProjectChat] = useState<string | null>(null);
   const [donateOpen, setDonateOpen] = useState(false);
   // First visit on this device: the welcome (docs/product/web.md#welcome), before any tips.
   const [welcomeOpen, setWelcomeOpen] = useState(loadWelcome);
@@ -624,8 +626,9 @@ function ChatView({ initialView }: { initialView: AppView }) {
             chat.newChat(id);
             setMobileOpen(false);
           }}
-          onEditProject={(p) => {
+          onEditProject={(p, withChat) => {
             setMobileOpen(false);
+            setProjectChat(withChat ?? null);
             setProjectOpen(p);
           }}
           activeId={chat.activeId}
@@ -659,6 +662,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
           onRename={chat.renameChat}
           onTogglePin={chat.togglePin}
           onMove={chat.moveChat}
+          onSetPinned={chat.setPinned}
           onExport={(id) => {
             const c = chat.conversations.find((x) => x.id === id);
             if (c) downloadFile(`${fileSlug(c.title)}.md`, conversationToMarkdown(c), "text/markdown");
@@ -1046,7 +1050,18 @@ function ChatView({ initialView }: { initialView: AppView }) {
           toComposer(`${quote ? quoteBlock(quote) : ""}${question}`);
         }}
       />
-      <ProjectDialog project={projectOpen} onSave={chat.saveProject} onDelete={chat.deleteProject} onClose={() => setProjectOpen(null)} />
+      <ProjectDialog
+        project={projectOpen}
+        onSave={(p) => {
+          chat.saveProject(p);
+          if (projectChat && projectOpen === "new") chat.moveChat(projectChat, p.id);
+        }}
+        onDelete={chat.deleteProject}
+        onClose={() => {
+          setProjectOpen(null);
+          setProjectChat(null);
+        }}
+      />
       <SettingsPage
         open={settingsOpen}
         section={settingsSection}
