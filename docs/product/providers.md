@@ -35,7 +35,8 @@ model list and headers. The model picker's "Connect your own API key" opens it.
 | Together AI | `https://api.together.xyz/v1` (fixed) | standard fields plus penalties and `seed` |
 | Fireworks AI | `https://api.fireworks.ai/inference/v1` (fixed) | standard fields plus penalties and `seed` |
 | OpenRouter | `https://openrouter.ai/api/v1` (fixed) | extra samplers (`top_k`, `min_p`, `repetition_penalty`) pass; Think turns on `reasoning`; its `delta.reasoning` stream is renamed to `reasoning_content` |
-| Custom | any OpenAI-compatible server | vLLM, Ollama, LM Studio, llama-server, a gateway. Gets the request as the app sends it. The key is optional |
+| Ollama | `http://127.0.0.1:11434/v1` (editable) | local server, OpenAI-compatible; the key is optional. Local/private addresses only work where they're allowed (`NEURALGTR_LOCAL_PROVIDERS=1` on a self-hosted or desktop install) |
+| Custom | any OpenAI-compatible server | vLLM, LM Studio, llama-server, a gateway. Gets the request as the app sends it. The key is optional |
 
 The model lists of Mistral, Groq, Cerebras, Together and Fireworks also hold speech, embedding, image,
 moderation and rerank models; only the chat models are shown (`isHostedChatModel` in `openai.ts`).
