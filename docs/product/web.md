@@ -501,11 +501,9 @@ order, each a short label:
 Each section heading has a short note on the right (made by NeuralGTR, on our servers, with your keys). Each
 row has three lines, so it reads at a glance:
 
-1. An avatar: a tile in the brand's own colours (`BrandTile` in `components/ui/provider-logos.tsx`), the
-   provider's logo for the user's own models, otherwise the maker's (`makerFromName` in
-   `lib/models/model-strengths.ts`, for local and hosted models), with a small screen badge on local models. Then the
-   model's name, and a "Best for …" pill when it ranks highest for a use ([Best for](#best-for)),
-   or a Research chip.
+1. The model's name, and a "Best for …" pill when it ranks highest for a use ([Best for](#best-for)),
+   or a Research chip. Rows have no logo: not every model has one we can show, and a list where some rows
+   have a logo and others don't reads as broken.
 2. One line on what it is good at ("Strongest at code and at reading screens"), and "via <provider>" for the
    user's own models.
 3. A quiet facts line: **Images** (reads images), **Video** (watches videos, [Video](#video)) and **Fast** (a mixture

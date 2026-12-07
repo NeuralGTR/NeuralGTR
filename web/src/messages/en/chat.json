@@ -219,7 +219,6 @@
     "scrollToLatestMessage": "Scroll to latest message"
   },
   "modelPicker": {
-    "madeBy": "Made by {maker}",
     "research": "Research",
     "bestFor": "Best for {join}",
     "ranksHighestOfThe": "Ranks highest of the models on offer, from its maker's published benchmarks",
