@@ -2755,7 +2755,9 @@ From top to bottom:
 
 Choosing the size (`pickQuant`): Q4_K_M, or Q5_K_M / Q6_K / Q8_0 when that needs at most half the room that fits.
 Otherwise the best quantization that fits, otherwise the smallest. Full-precision files are used only when there is
-nothing else. Split files download as one model.
+nothing else. Split files download as one model. A repository's image add-on and imatrix files (`mmproj` or
+`imatrix` anywhere in the name, `notAModel`) are never offered as a size, and a file or link to one is refused: llama-server
+can't run them on their own.
 
 Whether it fits (`fitOf`): a model needs about its size × 1.1 + 1.5 GB.
 - On Apple silicon it fits within 60% of memory (70% above 36 GB), and is **tight** up to 85%.

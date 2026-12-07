@@ -37,6 +37,7 @@ import {
   parseNvidiaSmi,
   parseSearch,
   parseTree,
+  notAModel,
   pickQuant,
   repoIdOk,
   resolveUrl,
@@ -109,7 +110,8 @@ function dispatch(e: DownloadEvent): DownloadState {
 function load(): LocalModel[] {
   try {
     const list = JSON.parse(readFileSync(listFile(), "utf8")) as LocalModel[];
-    return Array.isArray(list) ? list.filter((m) => existsSync(m.path)) : [];
+    // A projector saved by an older build (it could download one as a model) can never load, so it isn't listed.
+    return Array.isArray(list) ? list.filter((m) => existsSync(m.path) && !notAModel(m.path)) : [];
   } catch {
     return [];
   }
@@ -301,6 +303,7 @@ async function startDownload(a: Record<string, unknown>): Promise<string | null>
   const repo = a.repo;
   const url = typeof a.url === "string" ? a.url.trim() : "";
   if (!repoIdOk(repo) && !modelDownloadAllowed(url)) throw new Error(t("badLink"));
+  if (!repoIdOk(repo) && notAModel(new URL(url).pathname)) throw new Error(t("notAModel"));
   const label = repoIdOk(repo) ? repo.split("/")[1].replace(/-GGUF$/i, "") : decodeURIComponent(new URL(url).pathname.split("/").pop() ?? "model.gguf");
   // Claim the one download slot before the first await.
   dispatch({ type: "start", id, label });
@@ -425,6 +428,7 @@ export function installLocalModels(): void {
     const picked = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
     const file = picked.filePaths[0];
     if (picked.canceled || !file) return status();
+    if (notAModel(file)) throw new Error(t("notAModel"));
     const list = load();
     if (!list.some((m) => m.path === file)) {
       list.push({ id: modelIdFromName(path.basename(file), list.map((m) => m.id)), name: path.basename(file, ".gguf"), path: file, size: statSync(file).size, managed: false });
