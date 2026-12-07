@@ -10,18 +10,18 @@ their open items are dropped. Model versions: [model-versions.md](../models/mode
 - [x] Architecture, tokenizer, data pipeline, training loop, SFT, CLI, API, tests
 - [x] Smoke run end to end on the M4 (prepare → train → SFT → chat/API)
 - [x] CSAM filter in SFT data (`involves_minor_sexual`, always on)
-- [ ] CSAM filter in pretraining data and a serving-time block
+- [ ] ~~CSAM filter in pretraining data and a serving-time block~~ dropped (GTR archived, 2026-11-30)
 - [x] Line-buffered CLI output so redirected logs update live
-- [ ] MPS throughput: profile attention/LM-head on MPS (currently ~24K tok/s)
+- [ ] ~~MPS throughput: profile attention/LM-head on MPS (currently ~24K tok/s)~~ dropped (GTR archived, 2026-11-30)
 - [x] Full 5M pretraining run on the M4 (val loss 3.87, ~24K tok/s; see training.md)
 - [x] SFT run (val loss 2.40); output follows the chat format but has little real knowledge, as expected at 5M
 - [x] Web chat UI (`web/`, Next.js + TypeScript) over the OpenAI-compatible API
 - [x] Identity conversations in SFT data (model answers "I'm GTR, made by NeuralGTR")
-- [ ] Larger/more varied chat data so SFT can run longer without overfitting
+- [ ] ~~Larger/more varied chat data so SFT can run longer without overfitting~~ dropped (GTR archived, 2026-11-30)
 
 ## Archived: gtr-1-mini
 - [x] Kaggle 2x T4 config + time-limited runs (`--max-hours`, docs/compute/kaggle.md)
-- [ ] Pretrain + SFT gtr-1-mini on Kaggle (free quota)
+- [ ] ~~Pretrain + SFT gtr-1-mini on Kaggle (free quota)~~ dropped (GTR archived, 2026-11-30)
 - [ ] ~~Decide on TPU Research Cloud~~ dropped (GTR archived, 2026-11-30)
 - [x] HellaSwag benchmark (`neuralgtr bench`) next to perplexity
 - [x] Frequent checkpoints, snapshots and off-machine sync (`keep_ckpts`, `sync_cmd`)
@@ -38,7 +38,7 @@ their open items are dropped. Model versions: [model-versions.md](../models/mode
 - [x] Account sync: chats, projects, memories and settings, encrypted per user ([sync.md](../product/sync.md))
 - [x] Memory evals: the helpers suite scores the memory add / update / delete call, and the app-context suite
       checks that replies use stored memories (`neuralgtr/evals/skill_evals.py`)
-- [ ] Memory-quality eval for recall: which memories are ranked in, and the add / update guards
+- [ ] ~~Memory-quality eval for recall: which memories are ranked in, and the add / update guards~~ dropped (GTR archived, 2026-11-30)
 - [x] Deep research mode; hands-free voice mode (local Whisper + in-browser Kokoro voice)
 - [x] Speculative decoding for GGUF serving (MTP head, ~1.6x); API versioning policy
 - [x] Fine-tunes that call tools and cite [n] (v4 superseded by v5; v6 served; v8 trained 2026-11-27, [model-versions.md](../models/model-versions.md))
@@ -54,7 +54,7 @@ their open items are dropped. Model versions: [model-versions.md](../models/mode
   - [x] Evals fixed: a model cut off by max tokens inside a tool call (v6 looped in `run_python`) left arguments that aren't JSON, and
     llama-server answered 500 to the next request, which ended the whole run. `history_call` (`neuralgtr/evals/suites.py`, used by
     `agent_evals.py` too) re-encodes them as the app's `toolArguments` does; test in `tests/evals/test_evals.py`. Not committed yet
-- [ ] What's left for v8, in order:
+- [ ] ~~What's left for v8, in order~~ dropped (GTR archived, 2026-11-30); the plan as it stood:
   1. **Finish eval set v2 on all three models** (started 2026-11-28 on the fixed code, all three in parallel; our own suites first, then
      `general`). A run is done when both of its reports exist; if a run dies, rerun only that model. Each model, from the repo root:
 
@@ -103,7 +103,7 @@ their open items are dropped. Model versions: [model-versions.md](../models/mode
 - [x] Export the chat data for it (`export-sft --model-id`, 295K conversations)
 - [x] LoRA fine-tune (QLoRA on Kaggle), refusal/bias/identity evals, GGUF, local serving (v3-v6)
 - [x] Base-agnostic recipe (settings only, loss mask from the chat template) and a release gate ([model-spec.md](../models/model-spec.md))
-- [ ] A bigger base (27B-70B) on a rented 80 GB GPU; multi-GPU (FSDP) fine-tuning for bigger ones
+- [ ] ~~A bigger base (27B-70B) on a rented 80 GB GPU; multi-GPU (FSDP) fine-tuning for bigger ones~~ dropped (GTR archived, 2026-11-30)
 
 ## Next: launch, local first and free (see direction.md)
 The 2026-11-29 direction: the desktop app is the main product, a local model is the default, everything works
@@ -790,7 +790,7 @@ client attaches to, and reach into editors. In rough order; each works with any 
    - Code's UI and `ngtr` onto the message catalogs ([i18n.md](../product/i18n.md#migrated-areas)).
    - Deeper tests: a test for every rule the loop and tools keep.
    - Cloud coding (needs a sandbox provider and a GitHub App).
-8. **Weekly update check:** last run 2026-11-25, due 2026-12-02 (ask the owner first, AGENTS.md).
+8. **Weekly update check:** last run 2026-12-07, due 2026-12-14 (ask the owner first, AGENTS.md).
 
 - [ ] **One local agent service:** the agent host as one long-lived background service that the desktop window,
       `ngtr` and the browser extension all attach to (several clients may watch one session), with a typed client
@@ -943,15 +943,15 @@ listed above are left out). Roughly in order of value for the effort.
       attach to a bug report (nothing private by default) (8286d2c, [troubleshooting.md](../operations/troubleshooting.md), 2026-11-28)
 
 ## Archived: gtr-1-lite and beyond
-- [ ] Multi-GPU DDP run; FSDP if memory requires it
+- [ ] ~~Multi-GPU DDP run; FSDP if memory requires it~~ dropped (GTR archived, 2026-11-30)
 - [x] RoPE scaling (YaRN / linear) and a long-context stage config (`gtr-1-mini-long`, 1K → 4K)
-- [ ] Long-document data source for the long-context stage; larger data mix (code, math, multilingual)
+- [ ] ~~Long-document data source for the long-context stage; larger data mix (code, math, multilingual)~~ dropped (GTR archived, 2026-11-30)
 - [x] Safetensors export (`neuralgtr export`) and safe checkpoint loading
-- [ ] Quantized inference (int8/int4) for local use
+- [ ] ~~Quantized inference (int8/int4) for local use~~ dropped (GTR archived, 2026-11-30)
 - [x] Hosted serving: unified KV cache (full context per chat), 8 batched replies on Modal, load test
 - [x] Share links, export of a shared chat, live group chats ([sharing.md](../product/sharing.md))
-- [ ] Concurrent users: export to the Hugging Face Llama format and serve with a
-      standard inference engine (vLLM, llama.cpp) instead of hand-writing batching
+- [ ] ~~Concurrent users: export to the Hugging Face Llama format and serve with a
+      standard inference engine (vLLM, llama.cpp) instead of hand-writing batching~~ dropped (GTR archived, 2026-11-30)
 - [x] CI on GitHub Actions (ruff lint/format, pytest, web lint + build)
 - [x] Branch protection on `main` (required CI checks, no force-push or deletion)
 
