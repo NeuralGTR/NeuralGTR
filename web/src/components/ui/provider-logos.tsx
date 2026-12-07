@@ -99,6 +99,7 @@ const PROVIDER_BRANDS: Record<ProviderKind, Brand | undefined> = {
   fireworks: { bg: "#5019c5", fg: WHITE },
   openrouter: { bg: "#6566f1", fg: WHITE },
   custom: undefined,
+  lmstudio: { bg: "#f97316", fg: WHITE },
 };
 const MAKER_BRANDS: Record<string, Brand | undefined> = {
   Qwen: { bg: "#615ced", fg: WHITE },
