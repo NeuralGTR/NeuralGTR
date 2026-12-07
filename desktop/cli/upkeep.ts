@@ -11,6 +11,7 @@ import path from "node:path";
 import v8 from "node:v8";
 
 import { cpuProfile } from "@/lib/agent/node/diagnostics";
+import { newer } from "@/lib/semver";
 
 export const PACKAGE = "@neuralgtr/ngtr";
 
@@ -26,14 +27,6 @@ export function installKind(script: string): Install {
   if (p.includes(`/node_modules/${PACKAGE}/`)) return "npm";
   if (/\.app\/Contents\/Resources\/|\/resources\/(app|bin|cli)\//i.test(p)) return "app";
   return "source";
-}
-
-/** A newer version than `current` ("v0.1.0" or "0.1.0"), comparing major.minor.patch. */
-export function newer(latest: string, current: string): boolean {
-  const parts = (v: string) => v.replace(/^v/, "").split("-")[0].split(".").map((n) => Number(n) || 0);
-  const [a, b] = [parts(latest), parts(current)];
-  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
-  return false;
 }
 
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";

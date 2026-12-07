@@ -2941,3 +2941,17 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
   needs Electron, Chrome's extension APIs or a terminal stays in its own folder (AGENTS.md).
 - **Dependencies:** `undici` and `intl-messageformat` are no longer desktop dependencies (the bundle takes `undici`
   from the web package); `scripts/build-messages.mjs` and `dist/messages` are gone.
+
+## 2026-12-07: The website serves the desktop app's update feed
+
+- **Problem:** the update code was built for a static feed in a storage bucket (the repository was private then), and
+  no bucket was ever set up, so 0.1.0 shipped without a feed and can't update itself. Windows and Linux had no updates.
+- **Decision:** the website answers `/updates/desktop/<platform>-<arch>/<file>` from the latest stable GitHub Release
+  (`web/src/lib/changelog/update-feed.ts`, using the release list the changelog already fetches and caches). Publishing
+  a release is the only step: nothing to upload elsewhere, no new paid service. macOS and Windows install updates through
+  Squirrel (Squirrel.Windows needs no code signing certificate to update); Linux's deb, rpm and AppImage have no updater,
+  so the app says when a new version is out and opens its release page.
+- **Not chosen:** `update.electronjs.org` (free for public repositories) would send every installed copy's checks to a
+  third party, and it can't tell Windows x64 from arm64 packages in one release. A storage bucket is one more account,
+  bill and upload step.
+- **Privacy:** a check carries only the app version and system, and nothing is stored; the privacy policy says so.

@@ -241,6 +241,7 @@ describe("updates", () => {
   it("builds the per-platform https feed address", () => {
     expect(updateFeedUrl("https://u.example.com/desktop/", "darwin", "arm64", "0.2.0")).toBe("https://u.example.com/desktop/darwin-arm64/RELEASES.json?v=0.2.0");
     expect(updateFeedUrl("https://u.example.com/d", "win32", "x64", "1")).toBe("https://u.example.com/d/win32-x64");
+    expect(updateFeedUrl("https://u.example.com/d", "linux", "arm64", "1")).toBe("https://u.example.com/d/linux-arm64/latest.json");
     expect(updateFeedUrl("http://u.example.com/d", "darwin", "arm64", "1")).toBeNull();
     expect(updateFeedUrl(null, "darwin", "arm64", "1")).toBeNull();
     expect(updateFeedUrl("not a url", "darwin", "arm64", "1")).toBeNull();

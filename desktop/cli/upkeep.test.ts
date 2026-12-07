@@ -4,18 +4,9 @@ import path from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { awaitAnswer, installKind, newer, registerRunning, runningList, sendControl } from "./upkeep";
+import { awaitAnswer, installKind, registerRunning, runningList, sendControl } from "./upkeep";
 
 describe("upgrade", () => {
-  it.each([
-    ["0.2.0", "0.1.9", true],
-    ["v1.0.0", "0.9.9", true],
-    ["0.1.0", "0.1.0", false],
-    ["0.1.0-beta", "0.1.0", false],
-    ["0.1.10", "0.1.9", true],
-    ["0.1.0", "0.2.0", false],
-  ])("%s newer than %s: %s", (a, b, want) => expect(newer(a, b)).toBe(want));
-
   it.each([
     ["/usr/local/lib/node_modules/@neuralgtr/ngtr/ngtr.cjs", "npm"],
     ["/opt/homebrew/Cellar/ngtr/0.1.0/libexec/lib/node_modules/@neuralgtr/ngtr/ngtr.cjs", "homebrew"],

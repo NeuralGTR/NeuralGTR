@@ -79,7 +79,7 @@ Discord, Notion, Figma) ship Electron and add native code where it pays. Record 
 ```
 desktop/src/          main process: main.ts, menu.ts, policy.ts, preload.cts, updates.ts,
                       local-models.ts + local-rules.ts, code/ (the agent's tools, sandbox, checkpoints)
-desktop/scripts/      build-main.mjs (the main process bundle), build-web.mjs, build-info.mjs (update feed fixed at build time), release-feed.mjs
+desktop/scripts/      build-main.mjs (the main process bundle), build-web.mjs, build-info.mjs (update feed fixed at build time), release-assets.mjs (a release's files, [Publishing a release](#publishing-a-release))
 web/src/lib/agent/    agent loop, tools' schemas and permissions, system prompt, sessions, diffs (tested)
 web/src/components/code/   the Code workspace: sessions, tool cards, diffs, Inspector (overview, files, changes)
 desktop/native/       Rust, when a part needs it (nothing yet)
@@ -332,36 +332,51 @@ app stays on Electron (docs/project/decisions.md, 2026-12-06).
 
 ## Updates
 
-**Needed before the first public release.** An app downloaded outside the store must update
-itself; without it, every user stays on the first version they installed, security fixes included.
+Status (2026-12-07): built for every system; live from 0.1.1. Version 0.1.0 was built without a feed and doesn't update
+itself: its users download a newer version once, by hand.
 
 How it works (`desktop/src/updates.ts`):
 
-- **Mechanism:** Electron's built-in `autoUpdater` (Squirrel.Mac, which only accepts updates signed
-  with the same Developer ID) and the zip that `npm run make` produces.
-- **Feed:** the repo is private, so `update.electronjs.org` (public GitHub repos only) doesn't fit.
-  A static feed on our own storage (for example Cloudflare R2 or S3 behind our domain):
-  `<feed>/darwin-<arch>/RELEASES.json` next to the zip. The feed's address is fixed when the app is
-  built (`NEURALGTR_UPDATE_FEED=https://... npm run make`, written to `dist/build-info.json`); it
-  must be https (`updateFeedUrl` in `src/policy.ts`, tested). Builds without it, and runs from
-  source, don't update themselves. The same build step takes `NEURALGTR_ACCOUNT_SERVER` (the account service's
-  address the sign-in box starts with, [Signing in](#signing-in)).
-- **Publishing a release:** bump `version` in `desktop/package.json`, `npm run make` signed, then
-  `npm run feed -- https://<feed> "notes"` writes `out/feed/darwin-<arch>/` (the zip and its
-  `RELEASES.json`); upload that folder as is.
-- **Behavior:** the first check 10 seconds after launch, then every 4 hours; the download happens in
-  the background, then a "Restart Now / Later" prompt, so a running task is never cut off without
-  asking. **Check for Updates…** in the app menu (File menu on Windows and Linux) checks now and says
-  when the app is up to date. One channel for now; beta can be a second feed address.
-- **Safety:** the feed is HTTPS only; Squirrel checks the code signature before installing, so a
-  tampered zip is refused. Release notes shown from the feed.
-- **Privacy:** the update check sends only the app version and platform, no identifiers.
-- **Windows and Linux:** not yet. Windows needs a signed installer (Squirrel.Windows or NSIS with
-  `electron-updater`) and so a code signing certificate; Linux updates through AppImage or a distro
-  package.
+- **Feed:** the website serves it, built from the latest stable GitHub Release (`web/src/app/updates/desktop/`, the
+  rules in `web/src/lib/changelog/update-feed.ts`, tested): no storage bucket, nothing to upload besides the release
+  itself. The feed's address is fixed when the app is built, `NEURALGTR_UPDATE_FEED=https://neuralgtr.com/updates/desktop`
+  (written to `dist/build-info.json` by `scripts/build-info.mjs`, the repository variable of the same name for the
+  **Desktop builds** workflow). It must be https (`updateFeedUrl` in `src/policy.ts`, tested). Builds without it, and
+  runs from source, don't update themselves. The same build step takes `NEURALGTR_ACCOUNT_SERVER` (the account
+  service's address the sign-in box starts with, [Signing in](#signing-in)).
 
-Status: built; it starts working once the owner has a signing identity and a storage bucket for
-the feed.
+  | System | The app asks for | The feed answers |
+  | --- | --- | --- |
+  | macOS | `darwin-<arch>/RELEASES.json?v=<version>` | Squirrel.Mac's JSON, pointing at the release's universal zip |
+  | Windows | `win32-<arch>/RELEASES`, then the package it names | the release's `RELEASES-<arch>`, then a redirect to `NeuralGTR-<version>-<arch>-full.nupkg` |
+  | Linux | `linux-<arch>/latest.json` | the latest version, its name and its release page |
+
+  A pre-release is never offered. GitHub unreachable is a 503, so the app tries again at its next check.
+- **macOS and Windows** update themselves through Electron's `autoUpdater` (Squirrel.Mac, which only accepts updates
+  signed with the same Developer ID, and Squirrel.Windows, which the Windows installer already is). The download
+  happens in the background, then a "Restart Now / Later" prompt, so a running task is never cut off without asking.
+- **Linux:** the deb, rpm and AppImage have no updater, so the app says once per version that a new one is out, with
+  **Download** opening its release page; the new package installs over the old one and keeps chats and settings. The
+  Snap and Flatpak update through their stores once they're published there.
+- **When:** the first check 10 seconds after launch, then every 4 hours. **Check for Updates…** in the app menu (File
+  menu on Windows and Linux) checks now and says when the app is up to date.
+- **Safety:** the feed is HTTPS only, and only ever hands out files of the repository's own release on github.com;
+  Squirrel.Mac checks the code signature before installing, so a tampered zip is refused.
+- **Privacy:** the check sends only the app version and system in the URL, no identifiers, and nothing is stored
+  (the privacy policy says so). The download itself comes from GitHub.
+
+### Publishing a release
+
+1. Bump `version` in `desktop/package.json` and the packaging files in one `Release vX.Y.Z` commit (AGENTS.md, Versions
+   and releases), push it, and run the **Desktop builds** workflow on it (by hand) with `NEURALGTR_UPDATE_FEED` and
+   `NEURALGTR_ACCOUNT_SERVER` set as repository variables.
+2. Build, sign and notarize the Mac app on a Mac with the same two variables ([Builds](#builds)), and publish `ngtr`'s
+   new version on npm.
+3. `gh run download <run id>` into an empty folder, then `npm run release:assets -- <that folder>`: it puts every
+   package in `out/release/<version>/` under the names the feed reads, with `SHA256SUMS.txt`.
+4. `gh release create vX.Y.Z --target <the release commit> --title "NeuralGTR X.Y.Z" --notes-file <notes> out/release/<version>/*`.
+   From then on the feed offers it to every installed copy.
+5. Update the Homebrew tap ([Homebrew](#homebrew)).
 
 ## Signing in
 
@@ -2989,8 +3004,7 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
   does. *Verify* its current terms and record them in [decisions.md](../project/decisions.md), as AGENTS.md
   requires for a new platform.
 - Every bundled executable (llama-server and its libraries, the terminal service, the input helper, the sandbox helper) signed and notarized with the app.
-- Auto-update from our own static feed (the repo is private). *Verify:* Electron Forge vs
-  electron-builder for packaging and updates.
+- Auto-update from our own feed, which the website builds from the latest GitHub Release ([Updates](#updates)).
 - Model weights downloaded on demand, never bundled.
 
 ## Phases
@@ -3007,7 +3021,7 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
 4. **Windows and Linux:** done: frameless windows with the system's buttons, x64 and arm64 builds, the Windows
    installer, `.deb`, `.rpm`, AppImage, Flatpak, Snap and the AUR package, the command sandbox on Linux (bubblewrap)
    and Windows (restricted token; network off after a one-time administrator setup), and the Code terminal on Windows
-   (the terminal service). Left: Windows code signing (certificate) and updates for both.
+   (the terminal service), and updates on both ([Updates](#updates)). Left: Windows code signing (certificate).
 5. **Cloud coding:** not started; needs a hosted sandbox and a GitHub App (owner).
 
 ## What is left
@@ -3017,10 +3031,9 @@ Needs the owner (accounts, money or keys):
 | Item | What is needed |
 | --- | --- |
 | Signed, notarized macOS build | `APPLE_SIGN_IDENTITY` and notarization keys on the build machine |
-| Updates live | a storage bucket behind our domain for the feed, then `NEURALGTR_UPDATE_FEED` at build time |
 | Sign-in and sync | `NEURALGTR_ACCOUNT_SERVER` at build time (the service's address); built ([Signing in](#signing-in)) |
 | Hosted models in the app | a way for the app to reach the hosted models with the account's session (the GPU key can't ship in the app), for computers too small for a local model; local models are the default (docs/product/direction.md) |
-| Signed Windows installer and updates | a Windows code signing certificate (`WINDOWS_CERTIFICATE_FILE`, `WINDOWS_CERTIFICATE_PASSWORD`); the installer itself is built ([Builds](#builds)) |
+| Signed Windows installer | a Windows code signing certificate (so SmartScreen stops warning; updates work without it) (`WINDOWS_CERTIFICATE_FILE`, `WINDOWS_CERTIFICATE_PASSWORD`); the installer itself is built ([Builds](#builds)) |
 | Cloud coding | a hosted sandbox provider and a GitHub App |
 | Flatpak, Snap and AUR published | the owner's Flathub (a submission the owner writes and sends: Flathub accepts none made with AI tools), Snap Store (classic review) and AUR accounts, and a public download of the release zips for the AUR package ([Builds](#builds)) |
 | DMG | wait for Forge's DMG maker to drop `appdmg`'s vulnerable packages, or build the DMG with `hdiutil` |

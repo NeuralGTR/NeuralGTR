@@ -42,6 +42,7 @@ describe("parseReleases", () => {
       notes: "Run models on [your own computer](https://neuralgtr.com/local-models).\r\n\r\n### Fixed\r\n- A crash",
       url: "https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.2.0",
       prerelease: false,
+      assets: expect.any(Array),
     });
   });
 

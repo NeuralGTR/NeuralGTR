@@ -23,6 +23,14 @@ export interface Release {
   /** The release on GitHub. */
   url: string;
   prerelease: boolean;
+  /** The release's files (the packages), each with its download address on GitHub; the desktop app's update feed reads them. */
+  assets: ReleaseAsset[];
+}
+
+export interface ReleaseAsset {
+  name: string;
+  /** `https://github.com/<owner>/<repo>/releases/download/...`, the only kind kept. */
+  url: string;
 }
 
 /** Tags that are safe as one path segment. Releases with any other tag are left out. */
@@ -46,7 +54,13 @@ export function parseReleases(json: unknown): Release[] {
     const url = str(r.html_url);
     if (!tag || !TAG.test(tag) || !date || !url?.startsWith("https://github.com/")) continue;
     if (out.some((x) => x.tag === tag)) continue;
-    out.push({ tag, title: str(r.name)?.trim() || tag, date, notes: str(r.body)?.trim() ?? "", url, prerelease: r.prerelease === true });
+    const assets: ReleaseAsset[] = [];
+    for (const a of Array.isArray(r.assets) ? (r.assets as Record<string, unknown>[]) : []) {
+      const name = str(a?.name);
+      const href = str(a?.browser_download_url);
+      if (name && href?.startsWith("https://github.com/") && a.state === "uploaded") assets.push({ name, url: href });
+    }
+    out.push({ tag, title: str(r.name)?.trim() || tag, date, notes: str(r.body)?.trim() ?? "", url, prerelease: r.prerelease === true, assets });
   }
   return out.sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1));
 }

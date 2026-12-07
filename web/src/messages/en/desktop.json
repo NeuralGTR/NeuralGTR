@@ -9,9 +9,14 @@
     "restartNow": "Restart Now",
     "later": "Later",
     "off": "Updates are off in this build.",
-    "offDetail": "Development and unsigned builds don't update themselves.",
+    "offDetail": "Builds made without an update feed, and runs from source, don't update themselves.",
     "checking": "Checking for updates…",
-    "downloading": "Downloading the update…"
+    "downloading": "Downloading the update…",
+    "available": "{name} is available",
+    "availableDetail": "This copy of NeuralGTR (version {version}) can't install updates itself. Download the new version and install it over this one: your chats and settings stay.",
+    "download": "Download",
+    "serverAnswered": "The update server answered {status}.",
+    "badAnswer": "The update server's answer wasn't understood."
   },
   "localModels": {
     "gated": "This model asks you to accept its terms on Hugging Face first, which the app can't do for you. Pick another model.",

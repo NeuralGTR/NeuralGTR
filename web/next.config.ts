@@ -63,7 +63,7 @@ const nextConfig: NextConfig = {
     // pages are the same for everyone (prerendered, no cookies read), so the edge keeps them 10 minutes and serves a
     // stale copy while it refetches; browsers always check (max-age=0), so a deploy shows within minutes. Images and
     // icons outside /_next/static aren't hashed: an hour in browsers, a day at the edge. Pages for one browser or
-    // account are never stored anywhere. /api is left to its routes: a header here would replace theirs (the replies'
+    // account are never stored anywhere. /api and the desktop update feed (/updates) are left to their routes: a header here would replace theirs (the replies'
     // streams need `no-cache, no-transform`), and a CDN doesn't store them anyway.
     const page = [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=600, stale-while-revalidate=86400" }];
     const file = [{ key: "Cache-Control", value: "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" }];

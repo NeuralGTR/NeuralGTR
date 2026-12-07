@@ -125,7 +125,8 @@ export function parseEnvFile(text: string): Record<string, string> {
 
 /**
  * The update feed for this platform (docs/product/desktop.md#updates): `<feed>/<platform>-<arch>/RELEASES.json`
- * on macOS (Squirrel.Mac's JSON format), `<feed>/<platform>-<arch>` elsewhere. HTTPS only; null when the
+ * on macOS (Squirrel.Mac's JSON format), `<feed>/<platform>-<arch>` on Windows (Squirrel.Windows adds `/RELEASES`),
+ * `<feed>/<platform>-<arch>/latest.json` on Linux (the newest version, for the app to say so). HTTPS only; null when the
  * build has no feed. The URL carries only the platform and the version, nothing about the user.
  */
 export function updateFeedUrl(feed: string | null | undefined, platform: string, arch: string, version: string): string | null {
@@ -139,7 +140,8 @@ export function updateFeedUrl(feed: string | null | undefined, platform: string,
   if (base.protocol !== "https:" || base.username || base.password) return null;
   const root = base.toString().replace(/\/+$/, "");
   const dir = `${root}/${encodeURIComponent(platform)}-${encodeURIComponent(arch)}`;
-  return platform === "darwin" ? `${dir}/RELEASES.json?v=${encodeURIComponent(version)}` : dir;
+  if (platform === "darwin") return `${dir}/RELEASES.json?v=${encodeURIComponent(version)}`;
+  return platform === "linux" ? `${dir}/latest.json` : dir;
 }
 
 /**

@@ -11,7 +11,9 @@ NeuralGTR Desktop is the main way to use NeuralGTR: the whole workspace as an ap
 
 ## Availability
 
-The desktop app isn't available to download yet. It's coming soon for macOS, Windows and Linux. Until then, developers can build it and run it from the [source code](https://github.com/NeuralGTR/NeuralGTR).
+Download it for macOS (13 or later), Windows (10 or later) and Linux from the [download page](https://neuralgtr.com/download). On a Mac you can also install it with Homebrew: `brew install --cask neuralgtr/tap/neuralgtr`.
+
+The app keeps itself up to date. On macOS and Windows it downloads a new version in the background and asks before restarting, so nothing you have running is cut off. On Linux it tells you when a new version is out and opens its download; install it over the old one and your chats and settings stay. **Check for Updates…** in the app menu checks now. The Windows installer isn't code-signed yet, so Windows may warn you the first time: choose **More info → Run anyway**.
 
 ## What it adds to the web app
 

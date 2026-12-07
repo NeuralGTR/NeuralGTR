@@ -911,7 +911,7 @@
       "intro": "This policy explains what data the NeuralGTR service handles, why, and the choices you have. NeuralGTR is run by Cemal Shabinas, who is responsible for your data here. For the short version, see our privacy promises.",
       "s1": {
         "title": "Without an account",
-        "body": "Guests' chats, memories and settings stay in their own browser. The desktop app keeps them on your computer. We don't create a profile of you."
+        "body": "Guests' chats, memories and settings stay in their own browser. The desktop app keeps them on your computer. To keep itself up to date, it asks our website every few hours whether there's a new version, sending only its version and system; the update itself downloads from GitHub. We don't create a profile of you."
       },
       "s2": {
         "title": "Your messages",

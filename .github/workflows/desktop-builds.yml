@@ -25,10 +25,13 @@ on:
 permissions:
   contents: read
 
-# The account service the builds sign in to (desktop/scripts/build-info.mjs); set it as the repository variable
-# NEURALGTR_ACCOUNT_SERVER (Settings → Secrets and variables → Actions → Variables). Unset, a build asks for it.
+# Fixed in the builds at build time (desktop/scripts/build-info.mjs), as repository variables (Settings → Secrets and
+# variables → Actions → Variables): NEURALGTR_ACCOUNT_SERVER, the account service the builds sign in to (unset, a build
+# asks for it), and NEURALGTR_UPDATE_FEED, where they look for updates (https://<site>/updates/desktop, docs/product/
+# desktop.md#updates; unset, a build doesn't update itself).
 env:
   NEURALGTR_ACCOUNT_SERVER: ${{ vars.NEURALGTR_ACCOUNT_SERVER }}
+  NEURALGTR_UPDATE_FEED: ${{ vars.NEURALGTR_UPDATE_FEED }}
 
 concurrency:
   group: desktop-builds-${{ github.ref }}

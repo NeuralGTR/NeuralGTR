@@ -54,3 +54,22 @@ export async function releasesOrNone(): Promise<Release[]> {
   const list = await loadReleases();
   return list.status === "ok" ? list.releases : [];
 }
+
+/**
+ * A small text file of a release (the update feed's Windows `RELEASES-<arch>` list), cached like the releases. Only
+ * the repository's own release files on github.com are fetched; null when it couldn't be read.
+ */
+export async function releaseFileText(url: string): Promise<string | null> {
+  "use cache";
+  const repo = sourceRepo();
+  if (!repo || !url.startsWith(`https://github.com/${repo.owner}/${repo.repo}/releases/download/`)) return null;
+  try {
+    const res = await fetch(url, { headers: { "User-Agent": "NeuralGTR-website" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const text = res.ok ? await res.text() : null;
+    cacheLife(text !== null && text.length <= 64_000 ? { stale: 300, revalidate: 3_600, expire: 86_400 } : { stale: 60, revalidate: 300, expire: 600 });
+    return text !== null && text.length <= 64_000 ? text : null;
+  } catch {
+    cacheLife({ stale: 60, revalidate: 300, expire: 600 });
+    return null;
+  }
+}

@@ -24,7 +24,54 @@
     "prerelease": false,
     "published_at": "2026-02-01T12:00:00Z",
     "html_url": "https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.2.0",
-    "body": "Run models on [your own computer](https://neuralgtr.com/local-models).\r\n\r\n### Fixed\r\n- A crash"
+    "body": "Run models on [your own computer](https://neuralgtr.com/local-models).\r\n\r\n### Fixed\r\n- A crash",
+    "assets": [
+      {
+        "name": "NeuralGTR-darwin-universal-0.2.0.zip",
+        "state": "uploaded",
+        "browser_download_url": "https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.2.0/NeuralGTR-darwin-universal-0.2.0.zip"
+      },
+      {
+        "name": "NeuralGTR-0.2.0-x64-Setup.exe",
+        "state": "uploaded",
+        "browser_download_url": "https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.2.0/NeuralGTR-0.2.0-x64-Setup.exe"
+      },
+      {
+        "name": "NeuralGTR-0.2.0-x64-full.nupkg",
+        "state": "uploaded",
+        "browser_download_url": "https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.2.0/NeuralGTR-0.2.0-x64-full.nupkg"
+      },
+      {
+        "name": "RELEASES-x64",
+        "state": "uploaded",
+        "browser_download_url": "https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.2.0/RELEASES-x64"
+      },
+      {
+        "name": "NeuralGTR-0.2.0-arm64-full.nupkg",
+        "state": "uploaded",
+        "browser_download_url": "https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.2.0/NeuralGTR-0.2.0-arm64-full.nupkg"
+      },
+      {
+        "name": "RELEASES-arm64",
+        "state": "uploaded",
+        "browser_download_url": "https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.2.0/RELEASES-arm64"
+      },
+      {
+        "name": "neuralgtr_0.2.0_amd64.deb",
+        "state": "uploaded",
+        "browser_download_url": "https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.2.0/neuralgtr_0.2.0_amd64.deb"
+      },
+      {
+        "name": "half-uploaded.zip",
+        "state": "open",
+        "browser_download_url": "https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.2.0/half-uploaded.zip"
+      },
+      {
+        "name": "elsewhere.zip",
+        "state": "uploaded",
+        "browser_download_url": "https://example.com/elsewhere.zip"
+      }
+    ]
   },
   {
     "tag_name": "../escape",
