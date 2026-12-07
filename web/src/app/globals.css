@@ -707,11 +707,12 @@ html[data-desktop] :is(button, nav, aside, header, [role="menu"], [role="tablist
   align-items: flex-start;
 }
 :root[data-look="calm"] [data-part="question"] > [title],
+:root[data-look="calm"] [data-part="question"] > div:first-child,
 :root[data-look="calm"] [data-part="question"] > div:has(> [class*="rounded-3xl"]) {
   align-items: flex-start;
   max-width: 100%;
 }
-:root[data-look="calm"] [data-part="question"] .rounded-3xl.bg-accent-soft {
+:root[data-look="calm"] [data-part="question"] .rounded-3xl:is(.bg-accent-soft, .bg-surface) {
   border-radius: 0;
   background: transparent;
   border-left: 2px solid var(--border);

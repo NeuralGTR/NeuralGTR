@@ -1420,6 +1420,7 @@ function SessionView(props: {
               e.preventDefault();
               void submit();
             }}
+            data-part="composer"
             className={`relative rounded-3xl border bg-background px-4 pt-3 pb-2 shadow-[var(--shadow-soft)] ${dragging ? "border-accent" : "border-border"}`}
           >
             <SlashMenu items={matches} active={Math.min(menuIndex, matches.length - 1)} onPick={pickCommand} onHover={setMenuIndex} />
@@ -1857,7 +1858,7 @@ function Item(props: {
           </p>
         );
       return (
-        <div id={`item-${it.id}`} className="group flex scroll-mt-20 flex-col items-end gap-1">
+        <div id={`item-${it.id}`} data-part="question" className="group flex scroll-mt-20 flex-col items-end gap-1">
           <div className="flex max-w-[85%] flex-col items-end gap-1">
             <LongText text={it.command ?? it.text} title={it.command ? it.text : undefined} className="rounded-3xl bg-surface px-4 py-2.5 text-[15px] break-words whitespace-pre-wrap">
               {it.command ? <span className="font-mono text-[14px]">{it.command}</span> : <Quoted text={it.text} />}
