@@ -205,9 +205,10 @@ without an account, and the app is free.
       once a day, shown in the picker (`lib/models/catalog.ts`, [providers.md](../product/providers.md#model-catalog), 2026-11-26)
 - [x] Presets for Mistral, Groq, Cerebras, Together and Fireworks: fixed address, the fields each one's docs list,
       chat models only in the list, catalog prices ([providers.md](../product/providers.md#providers), 2026-11-26)
-- [ ] More provider adapters (Bedrock, Vertex, Azure) and presets for local hosts (Ollama, LM Studio; they work as
-      Custom today); sign-ins with a provider subscription only where that provider's terms allow it. Prompt
-      caching is under [Durable agent core](#durable-agent-core-and-editor-clients-2026-11-26) ([#17](https://github.com/NeuralGTR/NeuralGTR/issues/17), [#18](https://github.com/NeuralGTR/NeuralGTR/issues/18), [#19](https://github.com/NeuralGTR/NeuralGTR/issues/19), [#20](https://github.com/NeuralGTR/NeuralGTR/issues/20), [#21](https://github.com/NeuralGTR/NeuralGTR/issues/21))
+- [x] Presets for local hosts: Ollama and LM Studio, with their default local address (editable) and no key needed
+      ([providers.md](../product/providers.md#providers), 2026-12-07; [#20](https://github.com/NeuralGTR/NeuralGTR/issues/20), [#21](https://github.com/NeuralGTR/NeuralGTR/issues/21))
+- [ ] More provider adapters (Bedrock, Vertex, Azure); sign-ins with a provider subscription only where that
+      provider's terms allow it. Prompt caching is under [Durable agent core](#durable-agent-core-and-editor-clients-2026-11-26) ([#17](https://github.com/NeuralGTR/NeuralGTR/issues/17), [#18](https://github.com/NeuralGTR/NeuralGTR/issues/18), [#19](https://github.com/NeuralGTR/NeuralGTR/issues/19))
 - [ ] **OpenAI Responses API** next to `/chat/completions` for OpenAI models: reasoning carried between turns,
       the provider's own compaction for Code (an encrypted checkpoint that only works with the same model, so a
       model switch goes on from the full conversation), and its WebSocket mode ([#22](https://github.com/NeuralGTR/NeuralGTR/issues/22))
