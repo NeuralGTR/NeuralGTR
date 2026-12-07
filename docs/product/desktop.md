@@ -65,7 +65,7 @@ or security-boundary work, and only once profiling or a missing OS feature shows
 | Code structure (repo map) | tree-sitter (existing Node bindings) | not built yet |
 | Terminal | a Rust terminal service | **as built:** one sandboxed shell per project in `ngtr-terminal` (`desktop/native/terminal`: portable-pty, vt100), a pseudo-terminal (ConPTY on Windows) that outlives the app, so no native Node module; bash over FIFOs when the service is missing ([Terminal](#terminal)) |
 | Secrets | Electron `safeStorage` (Keychain on macOS) | This-device provider and search keys encrypted with it, never in the window's Local Storage ([providers.md](providers.md#where-keys-are-kept)); never in the agent's commands |
-| Local models | llama-server (C++), as `scripts/serve/gguf.sh` runs it | **as built:** the user's Homebrew `llama-server`, or one bundled in `Resources/bin` |
+| Local models | llama-server (C++), as `scripts/serve/gguf.sh` runs it | **as built:** llama.cpp's own release build, bundled in `resources/llama` ([The bundled llama-server](#the-bundled-llama-server)); the user's own `llama-server` when a build from source has none |
 
 Why Electron, not Tauri or fully native: the app, its server logic and the agent are TypeScript on
 Node. Tauri would mean the system browser engine (Safari's on macOS: voice, OPFS, the Python runner
@@ -258,7 +258,10 @@ settings (`NEURALGTR_API_URLS`, `NEURALGTR_API_KEY`, ...) come from `<userData>/
 `web/.env.local` while developing, or from the environment the app was launched with; only
 `NEURALGTR_*` keys are read. Signed builds:
 `APPLE_SIGN_IDENTITY="Developer ID Application: ..." APPLE_API_KEY=... APPLE_API_KEY_ID=...
-APPLE_API_ISSUER=... npm run make`.
+APPLE_API_ISSUER=... npm run make` (an App Store Connect API key), or instead of the three `APPLE_API_*`,
+`APPLE_KEYCHAIN_PROFILE=<name>` for a login saved once with
+`xcrun notarytool store-credentials <name> --apple-id <apple id> --team-id <team id>` (it asks for an app-specific
+password from account.apple.com and keeps it in the keychain).
 
 On a Mac, sign local packages too (`APPLE_SIGN_IDENTITY` alone is enough; notarization stays off). An unsigned
 package is signed ad hoc, so every rebuild looks like a new app to macOS. The keychain then refuses it the
@@ -2817,12 +2820,27 @@ The first time the desktop app opens it asks **Where should your chats run?**
 
 | Choice | What happens | Where messages go |
 | --- | --- | --- |
-| **On this computer** (recommended) | Opens Settings → Models, where a recommended model downloads and starts in one click | Nowhere: they stay on the computer |
+| **On this computer** (recommended) | One click gets the best model for this computer and starts it, then the dialog closes into a chat with it (below) | Nowhere: they stay on the computer |
 | **With your own API key** | Opens Settings → Models to connect a provider | That provider, under its terms |
 | **NeuralGTR's hosted models** | Closes; chats use the hosted default | Our servers, to be answered (no training, no message text in logs) |
 
 Closing it without a choice is the same as the hosted one. Whatever is picked, the model button under the
 message box names where each chat goes ([Model picker](web.md#model-picker)).
+
+**On this computer in one click** (`firstRunPick` and `runFirstRun` in `web/src/lib/models/local-models.ts`, the
+dialog's lifecycle in `web/src/lib/models/first-run-machine.ts`): the card names what it will do, read from the
+computer's memory and GPU ([Local models](#local-models)):
+
+- a model already here that fits: **Starts** it;
+- else the largest recommended model that fits (`top` in `suggestions`), at the size picked for this computer:
+  **Gets** it (its size in GB on the card), then starts it.
+
+The dialog stays open with the download's progress, then **Starting…**, and closes into the chat with the model picked
+(`takeStartedModel`). It can be closed at any time: the download goes on in the header's **N models running**, and the
+model is still picked when it runs. A failure stays on the card in plain words, and a click tries again. A model here
+that may not fit is never started on its own (on a computer short of memory that can stall everything). When there is
+nothing to do in one click (no llama-server, a download already running, or no recommended model fits), the card
+opens Settings → Models instead, as before. No account and no settings are needed.
 
 ## Local models
 
@@ -2868,9 +2886,36 @@ download is saved in `<userData>/models` and shows its progress, with **Cancel**
 said in plain words (gated, not found, rate limited, disk full).
 
 **Start** runs llama-server on 127.0.0.1 on a free port (`-ngl 99`, flash attention, the model's chat template,
-reasoning split out), and waits until it answers `/health`. Until a build bundles llama.cpp, it needs Homebrew's on
-macOS, or `llama-server` in /usr/local/bin or /usr/bin on Linux. Windows has no way yet, and the page says so; finding
-and downloading still work everywhere.
+reasoning split out), and waits until it answers `/health`. The app brings its own llama-server on every system
+([The bundled llama-server](#the-bundled-llama-server)), so nothing needs installing.
+
+### The bundled llama-server
+
+Every package carries llama.cpp's `llama-server` and the libraries it loads in `resources/llama` (`llamaServer()` in
+`desktop/src/local-models.ts`), so local models run with nothing else installed. It is llama.cpp's own release build
+(MIT, its `LICENSE` beside it), pinned in `desktop/llama-server.json`: a stable release (`release`), its build tag, and
+for each system and processor one archive with its SHA-256. `desktop/scripts/fetch-llama.mjs` (`npm run llama`, and
+every `make*` script) downloads each archive from llama.cpp's GitHub release, refuses one whose SHA-256 differs, keeps
+only `llama-server`, its libraries and the licenses, and on this computer's processor runs `llama-server --version` so a
+missing library shows at build time. `forge.config.js` copies the folder into each package; a package without it is not
+made.
+
+| System | Build | GPU |
+| --- | --- | --- |
+| macOS (universal) | `macos-arm64` and `macos-x64`, joined with `lipo` into one folder (`build/llama/universal`) | Metal on Apple silicon; CPU on Intel |
+| Windows x64, arm64 | `win-vulkan-x64`, `win-vulkan-arm64` | Vulkan (NVIDIA, AMD, Intel, Qualcomm drivers); CPU when there is none |
+| Linux x64, arm64 (every package) | `ubuntu-vulkan-x64`, `ubuntu-vulkan-arm64` | Vulkan; CPU when there is no Vulkan driver |
+
+Vulkan rather than CUDA or ROCm: one build reaches every vendor's GPU in about 40 MB, where CUDA's is about 400 MB and
+needs NVIDIA's runtime. The Vulkan and CPU code are separate libraries that llama.cpp loads only when the computer has
+them, so the same build runs without a GPU. On macOS the Intel half has no Metal library; the universal join keeps the
+Apple silicon one as it is (`osxUniversal.x64ArchFiles` in `forge.config.js`). Signing covers these files like the rest of
+the app ([Builds](#builds)).
+
+**Updates:** the version moves with the app. The weekly update check (AGENTS.md) bumps `llama-server.json` to the
+newest stable release (its build tag is the release's `nightly-tag.txt`) with the new archives' SHA-256, as GitHub
+lists them. A build from source without `npm run llama` falls back to the user's own llama-server (Homebrew's, or one in
+`/usr/local/bin`, `/usr/bin` or on `PATH`), and the page says how to get one when there is none.
 
 A running model joins the model picker as one of this device's connections, **This Mac: name**
 (`web/src/lib/models/local-models.ts`), so chats and Code use it like any other provider. It comes first in the
@@ -2911,7 +2956,7 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
   Store Review Guidelines then don't apply. The Apple Developer Program License Agreement still
   does. *Verify* its current terms and record them in [decisions.md](../project/decisions.md), as AGENTS.md
   requires for a new platform.
-- Every bundled executable (llama-server, the sandbox helper) signed and notarized with the app.
+- Every bundled executable (llama-server and its libraries, the terminal service, the input helper, the sandbox helper) signed and notarized with the app.
 - Auto-update from our own static feed (the repo is private). *Verify:* Electron Forge vs
   electron-builder for packaging and updates.
 - Model weights downloaded on demand, never bundled.
@@ -2948,7 +2993,7 @@ Needs the owner (accounts, money or keys):
 | Flatpak, Snap and AUR published | the owner's Flathub (a submission the owner writes and sends: Flathub accepts none made with AI tools), Snap Store (classic review) and AUR accounts, and a public download of the release zips for the AUR package ([Builds](#builds)) |
 | DMG | wait for Forge's DMG maker to drop `appdmg`'s vulnerable packages, or build the DMG with `hdiutil` |
 
-Can be built without the owner: the rest of the agent's target and bundling llama-server in the app. Signing `ngtr-sandbox.exe` comes with the Windows certificate.
+Can be built without the owner: the rest of the agent's target. Signing `ngtr-sandbox.exe` comes with the Windows certificate.
 
 ## Owner decisions (2026-11-25)
 

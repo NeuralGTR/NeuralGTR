@@ -145,6 +145,9 @@ without an account, and the app is free.
       the Code page then link to it instead of **Coming soon**); `SOURCE_URL` is set (the repository is public) ([#2](https://github.com/NeuralGTR/NeuralGTR/issues/2))
 - [ ] Publish the browser extension in the Chrome Web Store and set `EXTENSION_URL` in `web/src/lib/site.ts` (the
       model then gives its link when it recommends it) ([#4](https://github.com/NeuralGTR/NeuralGTR/issues/4))
+- [ ] Publish the Flatpak, Snap and AUR packages on Flathub, the Snap Store and the AUR (built and checked by
+      `desktop/packaging/` and the **Desktop builds** workflow; publishing needs the project's accounts there,
+      [desktop.md](../product/desktop.md#builds)) ([#5](https://github.com/NeuralGTR/NeuralGTR/issues/5))
 - [x] The model knows every NeuralGTR product: it answers, then recommends the one that would do the task (the
       extension for websites, the desktop app for the computer, Code for projects), and uses what is connected
       (2026-12-07, [web.md](../product/web.md#neuralgtr-products))
@@ -152,12 +155,15 @@ without an account, and the app is free.
       `continue_in_code` (2026-12-07, [web.md](../product/web.md#continue-in-code))
 - [ ] Hand a task from one product to another with its context, the rest: the extension's side-panel chat into the
       desktop app or the account, a Code session continued in `ngtr` and back ([#15](https://github.com/NeuralGTR/NeuralGTR/issues/15))
-- [ ] Owner: a signed and notarized macOS build (Apple Developer Program), so the download opens without warnings ([#3](https://github.com/NeuralGTR/NeuralGTR/issues/3))
+- [x] Owner: a signed and notarized macOS build (2026-12-07): Developer ID signing, notarized with `APPLE_KEYCHAIN_PROFILE`
+      (or an App Store Connect API key), so the download opens without warnings ([desktop.md](../product/desktop.md#builds)) ([#3](https://github.com/NeuralGTR/NeuralGTR/issues/3))
 - [ ] Owner: GitHub Sponsors once the repository is public; then add `.github/FUNDING.yml` so the repo shows **Sponsor** ([#6](https://github.com/NeuralGTR/NeuralGTR/issues/6))
-- [ ] **Bundle llama-server** in the desktop app on every platform, so local models need no `brew install llama.cpp`
-      ([desktop.md](../product/desktop.md#local-models)) ([#7](https://github.com/NeuralGTR/NeuralGTR/issues/7))
-- [ ] **First run sets up a local model:** check the computer's memory and GPU, suggest the best model that fits,
-      download and start it in one click, then open a chat; no account, no settings ([#8](https://github.com/NeuralGTR/NeuralGTR/issues/8))
+- [x] **Bundle llama-server** in the desktop app on every platform (2026-12-07): llama.cpp's own release build (Metal on
+      macOS, Vulkan with a CPU fallback on Windows and Linux), pinned by SHA-256, so local models need nothing installed
+      ([desktop.md](../product/desktop.md#the-bundled-llama-server)) ([#7](https://github.com/NeuralGTR/NeuralGTR/issues/7))
+- [x] **First run sets up a local model** (2026-12-07): **On this computer** in the first-run question gets the best
+      model that fits this computer and starts it in one click, with its progress, then opens the chat with it; no account,
+      no settings ([desktop.md](../product/desktop.md#first-run)) ([#8](https://github.com/NeuralGTR/NeuralGTR/issues/8))
 - [ ] **Local models load when asked for and unload when idle** (2026-12-06): a chat or Code session that picks a
       downloaded model starts it, an idle model stops after a time the user sets, and several can run at once, an older
       one stopping when memory runs short; **Start** and **Stop** stay for doing it by hand

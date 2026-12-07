@@ -46,3 +46,20 @@ describe("Linux packages", () => {
     for (const f of list("source").filter((s) => s !== "LICENSE")) expect(existsSync(path.join(root, "packaging/aur", f)), f).toBe(true);
   });
 });
+
+// docs/product/desktop.md#the-bundled-llama-server: every package the make scripts build carries llama-server, so
+// each system and processor has an archive pinned to one release build and a SHA-256.
+describe("the bundled llama-server", () => {
+  const pin = JSON.parse(read("llama-server.json")) as { build: string; archives: Record<string, { file: string; sha256: string }> };
+  it.each(["darwin-arm64", "darwin-x64", "win32-x64", "win32-arm64", "linux-x64", "linux-arm64"])("is pinned for %s", (key) => {
+    const a = pin.archives[key];
+    expect(a, key).toBeDefined();
+    expect(a.file.startsWith(`llama-${pin.build}-bin-`), a.file).toBe(true);
+    expect(a.sha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("is fetched by every make script before packaging", () => {
+    const scripts = (JSON.parse(read("package.json")) as { scripts: Record<string, string> }).scripts;
+    for (const name of ["make", "make:mac", "make:win", "make:linux"]) expect(scripts[name], name).toMatch(/fetch-llama\.mjs[^&]*&& electron-forge make/);
+  });
+});

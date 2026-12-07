@@ -1,0 +1,13 @@
+{
+  "$comment": "The llama.cpp build bundled with the app (scripts/fetch-llama.mjs, docs/product/desktop.md#the-bundled-llama-server): a stable release's build, one archive per system and processor, each checked against its SHA-256. Bump with the weekly update check.",
+  "release": "v1.1.1",
+  "build": "b12977",
+  "archives": {
+    "darwin-arm64": { "file": "llama-b12977-bin-macos-arm64.tar.gz", "sha256": "3eca6041c3a4e1a42c56136c34b88c55f5dc52028b8947f3e688548de1d7b1c9" },
+    "darwin-x64": { "file": "llama-b12977-bin-macos-x64.tar.gz", "sha256": "3c8fd1a9910907f13bb47481499222bad2ad47d23772347cb1c16663ace83a0f" },
+    "linux-x64": { "file": "llama-b12977-bin-ubuntu-vulkan-x64.tar.gz", "sha256": "0c594d3959fc30b3bec61f7a6a488552bc78d97f3793ebd9e96400a4c168381a" },
+    "linux-arm64": { "file": "llama-b12977-bin-ubuntu-vulkan-arm64.tar.gz", "sha256": "de471cf4f19b56cf41e08ea224ab821977a5d04073e493719e1b37fea0148611" },
+    "win32-x64": { "file": "llama-b12977-bin-win-vulkan-x64.zip", "sha256": "7eb25d19b6279242eadcd6bca45a1ffb2660b7de7fe074014ae6e2dc739c511f" },
+    "win32-arm64": { "file": "llama-b12977-bin-win-vulkan-arm64.zip", "sha256": "11536dfbebeeecb78a628d7d25cc21cc620f685e90d1493b8cbf334078f79563" }
+  }
+}

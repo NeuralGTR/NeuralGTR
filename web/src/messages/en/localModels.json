@@ -5,7 +5,7 @@
     "disk": "{free, number} GB free for models"
   },
   "server": {
-    "missing": "Running models here needs llama.cpp, which this version of the app doesn't include yet. You can still find and download models.",
+    "missing": "Running models here needs llama.cpp, and this copy of the app doesn't include it (a build from source without npm run llama). You can still find and download models.",
     "mac": "Install it with <code>brew install llama.cpp</code>, then come back here.",
     "linux": "Install llama.cpp so <code>llama-server</code> is on your PATH (or in /usr/local/bin or /usr/bin), then come back here.",
     "windows": "Install it with <code>winget install llama.cpp</code>, then restart NeuralGTR."

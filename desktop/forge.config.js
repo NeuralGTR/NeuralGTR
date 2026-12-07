@@ -1,14 +1,15 @@
 // Packaging, signing and notarization (docs/product/desktop.md#distribution).
-// Signing runs only when APPLE_SIGN_IDENTITY is set ("Developer ID Application: ..."); notarization only when
-// APPLE_API_KEY (path to the .p8 key), APPLE_API_KEY_ID and APPLE_API_ISSUER are set too. Without them the
-// build is unsigned, for local testing only. On Windows the installer is signed only when WINDOWS_CERTIFICATE_FILE
+// Signing runs only when APPLE_SIGN_IDENTITY is set ("Developer ID Application: ..."); notarization only when, as well,
+// APPLE_API_KEY (path to the .p8 key), APPLE_API_KEY_ID and APPLE_API_ISSUER are set (an App Store Connect API key), or
+// APPLE_KEYCHAIN_PROFILE names a login saved with `xcrun notarytool store-credentials` (an Apple ID with an
+// app-specific password, kept in the keychain). Without them the build is unsigned, for local testing only. On Windows the installer is signed only when WINDOWS_CERTIFICATE_FILE
 // (a .pfx) and WINDOWS_CERTIFICATE_PASSWORD are set.
 //
 // Builds per platform and processor (docs/product/desktop.md#builds): `npm run make:mac` (one universal app for Apple
 // silicon and Intel), `make:win` (x64 and arm64), `make:linux` (x64 and arm64). Each runs on its own system. The Flatpak,
 // Snap and AUR packages are made from `make:linux`'s packaged app by their own tools (packaging/, `make:flatpak`,
 // `make:snap`).
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 
 import { FuseV1Options, FuseVersion } from "@electron/fuses";
@@ -18,7 +19,9 @@ const identity = process.env.APPLE_SIGN_IDENTITY;
 const notarize =
   identity && process.env.APPLE_API_KEY && process.env.APPLE_API_KEY_ID && process.env.APPLE_API_ISSUER
     ? { appleApiKey: process.env.APPLE_API_KEY, appleApiKeyId: process.env.APPLE_API_KEY_ID, appleApiIssuer: process.env.APPLE_API_ISSUER }
-    : undefined;
+    : identity && process.env.APPLE_KEYCHAIN_PROFILE
+      ? { keychainProfile: process.env.APPLE_KEYCHAIN_PROFILE }
+      : undefined;
 
 const winCert = process.env.WINDOWS_CERTIFICATE_FILE;
 
@@ -60,6 +63,9 @@ export default {
       ? { identity, optionsForFile: () => ({ hardenedRuntime: true, entitlements: "entitlements.mac.plist" }) }
       : { identity: "-", identityValidation: false, optionsForFile: () => ({ hardenedRuntime: false }) },
     osxNotarize: notarize,
+    // The bundled llama-server is joined for both processors already (build/llama/universal, scripts/fetch-llama.mjs),
+    // so both halves carry the same files; the universal join keeps them as they are.
+    osxUniversal: { x64ArchFiles: "Contents/Resources/llama/**" },
   },
   makers: [
     { name: "@electron-forge/maker-zip", platforms: ["darwin", "win32", "linux"] },
@@ -86,8 +92,15 @@ export default {
     // Each package gets the terminal service built for its processor (scripts/build-terminal.mjs,
     // docs/product/desktop.md#terminal) and screen control's input helper (scripts/build-input.mjs,
     // docs/product/desktop.md#screen-control), and each Windows package the command sandbox (scripts/build-sandbox.mjs,
-    // docs/product/desktop.md#the-sandbox-on-windows), in resources/bin. A package without them is not made.
+    // docs/product/desktop.md#the-sandbox-on-windows), in resources/bin; and llama.cpp's llama-server for local models
+    // in resources/llama (scripts/fetch-llama.mjs, the universal folder on macOS; docs/product/desktop.md#the-bundled-llama-server).
+    // A package without them is not made.
     packageAfterCopy: async (_config, buildPath, _electronVersion, platform, arch) => {
+      const llama = path.resolve("build", "llama", platform === "darwin" && existsSync(path.resolve("build", "llama", "universal")) ? "universal" : arch);
+      if (!existsSync(llama)) throw new Error(`No llama-server for ${platform} ${arch}: run node scripts/fetch-llama.mjs ${arch} first.`);
+      const llamaOut = path.join(buildPath, "..", "llama");
+      rmSync(llamaOut, { recursive: true, force: true });
+      cpSync(llama, llamaOut, { recursive: true });
       const bin = path.join(buildPath, "..", "bin");
       mkdirSync(bin, { recursive: true });
       const terminal = platform === "win32" ? "ngtr-terminal.exe" : "ngtr-terminal";

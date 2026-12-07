@@ -697,7 +697,7 @@
       },
       "whatDoI": {
         "q": "What do I need to run a model locally?",
-        "a": "The desktop app, and a computer with enough memory for the model you pick: a small model runs on most laptops from the last few years, bigger ones want 16–32 GB. Download a recommended model or any GGUF from Hugging Face in the app, or point it at a server you already run, like Ollama or LM Studio. For now the app runs models with llama.cpp installed next to it (on a Mac: brew install llama.cpp)."
+        "a": "The desktop app, and a computer with enough memory for the model you pick: a small model runs on most laptops from the last few years, bigger ones want 16–32 GB. Download a recommended model or any GGUF from Hugging Face in the app, or point it at a server you already run, like Ollama or LM Studio. The app brings its own llama.cpp, so there's nothing else to install."
       },
       "doesAnythingLeave": {
         "q": "Does anything leave my computer with a local model?",

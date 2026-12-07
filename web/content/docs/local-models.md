@@ -43,5 +43,4 @@ Connect it as a custom provider: see [Bring your own provider](/providers#local-
 
 ## Current limits
 
-- Running a model needs llama.cpp's `llama-server`: Homebrew's on macOS, or one in `/usr/local/bin` or `/usr/bin` on Linux. Windows can find and download models, but can't run them yet.
 - Downloads come only from Hugging Face, one at a time.

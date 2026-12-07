@@ -18,6 +18,8 @@ on:
       - desktop/scripts/build-sandbox.mjs
       - desktop/scripts/build-terminal.mjs
       - desktop/scripts/build-input.mjs
+      - desktop/scripts/fetch-llama.mjs
+      - desktop/llama-server.json
       - .github/workflows/desktop-builds.yml
 
 permissions:
@@ -87,6 +89,7 @@ jobs:
             if (-not (Test-Path "out/NeuralGTR-win32-$arch/resources/bin/ngtr-sandbox.exe")) { throw "no sandbox in the $arch package" }
             if (-not (Test-Path "out/NeuralGTR-win32-$arch/resources/bin/ngtr-terminal.exe")) { throw "no terminal service in the $arch package" }
             if (-not (Test-Path "out/NeuralGTR-win32-$arch/resources/bin/ngtr-input.exe")) { throw "no input helper in the $arch package" }
+            if (-not (Test-Path "out/NeuralGTR-win32-$arch/resources/llama/llama-server.exe")) { throw "no llama-server in the $arch package" }
           }
           $exe = (Resolve-Path "out/NeuralGTR-win32-x64/resources/bin/ngtr-sandbox.exe").Path
           $dir = (New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/sandbox-check").FullName

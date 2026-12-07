@@ -25,7 +25,7 @@ The hosted models have a usage allowance. The message says when it frees up. You
 
 ## A local model won't start
 
-On macOS, install llama.cpp with Homebrew (`brew install llama.cpp`). On Linux, put `llama-server` in `/usr/local/bin` or `/usr/bin`. Windows can't run local models yet. If a model is marked **May not fit**, try a smaller one ([Local models](/local-models#will-it-fit)).
+The desktop app brings its own llama.cpp, so nothing needs installing. If the app says llama-server is missing, reinstall the app from the [download page](/desktop-app). If a model is marked **May not fit**, try a smaller one ([Local models](/local-models#will-it-fit)).
 
 ## Behind a company network
 

@@ -26,7 +26,7 @@
     "noFiles": "This model has no GGUF files the app can run.",
     "noDisk": "There isn't enough free disk space: it needs about {need} GB and {free} GB is free.",
     "exists": "{name} is already downloaded.",
-    "noServer": "llama-server isn't installed. Install llama.cpp, then try again.",
+    "noServer": "This copy of NeuralGTR has no llama-server. Reinstall the app, or install llama.cpp, then try again.",
     "stopped": "The model stopped while loading: {log}",
     "slow": "The model took too long to load.",
     "emptySearch": "Type what to search for.",

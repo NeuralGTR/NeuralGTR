@@ -557,6 +557,12 @@
     "routes": {
       "local": "On this computer",
       "localText": "Download a free open model (from 2.5 GB) and run it here. Nothing you send leaves your computer, and it works offline.",
+      "localGet": "Gets {name} ({size, number} GB), the best fit for this {device, select, mac {Mac} other {computer}}, and starts it. Nothing you send leaves your computer, and it works offline.",
+      "localStart": "Starts {name}, already on this {device, select, mac {Mac} other {computer}}. Nothing you send leaves your computer, and it works offline.",
+      "localDownloading": "Downloading {name}…",
+      "localStarting": "Starting {name}…",
+      "localLater": "You can close this: the download goes on, and the model is picked for your chats when it’s ready.",
+      "localFailed": "{error} Click to try again, or pick another way.",
       "key": "With your own API key",
       "keyText": "OpenAI, Anthropic, Gemini, OpenRouter or any OpenAI-compatible server. Chats go to that provider, under its terms.",
       "hosted": "NeuralGTR''s hosted models",

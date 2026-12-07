@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { localConnectionId, startLocalModel, takeStartedModel, withLocalConnections, type LocalModel } from "./local-models";
+import { firstRunPick, localConnectionId, startLocalModel, takeStartedModel, withLocalConnections, type LocalModel, type LocalStatus, type Suggestion } from "./local-models";
 import { normalizeConnection, type DeviceConnection } from "./providers";
 
 const model = (id: string, running: LocalModel["running"]): LocalModel => ({
@@ -83,4 +83,28 @@ describe("a started local model becomes the model", () => {
     await expect(startLocalModel("qwen-q4")).rejects.toThrow("no llama-server");
     expect(takeStartedModel([listed("qwen-q4")])).toBeNull();
   });
+});
+
+describe("the first run's one click", () => {
+  const fit = (level: "fits" | "tight" | "too-big") => ({ level, need: 2, memory: 16, gpu: true, diskShort: false });
+  const sug = (repo: string, top: boolean): Suggestion => ({ repo, name: repo, quant: "Q4_K_M", size: 5e9, fit: fit("fits"), recommended: true, top });
+  const status = (over: Partial<LocalStatus>): LocalStatus => ({
+    server: "/app/llama/llama-server",
+    hardware: { platform: "darwin", arch: "arm64", memory: 16e9, cpus: 8, gpu: null, freeDisk: null },
+    models: [],
+    suggestions: [sug("small", false), sug("best", true)],
+    download: { status: "idle" },
+    ...over,
+  });
+  const big = { ...model("big", null), fit: fit("too-big") };
+
+  it.each<[string, LocalStatus | null, ReturnType<typeof firstRunPick>]>([
+    ["gets the top pick when nothing is here", status({}), { kind: "get", repo: "best", name: "best", size: 5e9 }],
+    ["starts a model that is already here, one that fits first", status({ models: [big, model("ok", null)] }), { kind: "start", id: "ok", name: "ok" }],
+    ["gets the top pick when the model here may not fit", status({ models: [big] }), { kind: "get", repo: "best", name: "best", size: 5e9 }],
+    ["does nothing without llama-server", status({ server: null }), null],
+    ["does nothing while a download runs", status({ download: { status: "preparing", id: 1, label: "x" } }), null],
+    ["does nothing when no model fits", status({ suggestions: [sug("small", false)] }), null],
+    ["does nothing outside the desktop app", null, null],
+  ])("%s", (_name, s, want) => expect(firstRunPick(s)).toEqual(want));
 });

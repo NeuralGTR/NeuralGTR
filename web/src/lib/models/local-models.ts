@@ -119,6 +119,48 @@ export async function getAndStart(repo: string, file?: string): Promise<{ starte
 }
 
 /**
+ * What the desktop app's first run does for **On this computer** (docs/product/desktop.md#first-run): start a model
+ * that is already here and fits, or get the best one for this computer (the largest recommended, `top`) and start it, in one
+ * click. Null when that can't happen here (no llama-server, a download running, or nothing that fits): the choice then
+ * opens Settings → Models instead.
+ */
+export type FirstRun = { kind: "start"; id: string; name: string } | { kind: "get"; repo: string; name: string; size: number };
+
+export function firstRunPick(status: LocalStatus | null): FirstRun | null {
+  if (!status?.server || downloadBusy(status.download)) return null;
+  // A model here that may not fit isn't started on its own: on a computer short of memory that can stall everything.
+  const here = status.models.find((m) => m.fit.level !== "too-big");
+  if (here) return { kind: "start", id: here.id, name: here.name };
+  const top = status.suggestions.find((s) => s.top);
+  return top ? { kind: "get", repo: top.repo, name: top.name, size: top.size } : null;
+}
+
+/**
+ * Runs a first-run pick to its end: "started", "cancelled" (the download was cancelled, from the header), or the
+ * error to show. A failed download reports through the download state, so it is read back from there.
+ */
+export async function runFirstRun(pick: FirstRun): Promise<"started" | "cancelled" | { error: string }> {
+  const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+  if (pick.kind === "start") {
+    try {
+      await startLocalModel(pick.id);
+      return "started";
+    } catch (e) {
+      return { error: message(e) };
+    }
+  }
+  const r = await getAndStart(pick.repo);
+  if (r) return { error: r.error };
+  try {
+    const s = await desktopCall<LocalStatus>("local-models:status");
+    if (s.download.status === "failed") return { error: s.download.error };
+    return s.models.some((m) => m.running?.ready) ? "started" : "cancelled";
+  } catch (e) {
+    return { error: message(e) };
+  }
+}
+
+/**
  * The local model the user last started (or downloaded to start). The model picker on screen switches to it once it
  * runs and joins the model list (`takeStartedModel`), so Start never needs a second click to use the model.
  */

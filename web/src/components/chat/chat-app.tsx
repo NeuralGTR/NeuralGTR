@@ -1023,10 +1023,10 @@ function ChatView({ initialView }: { initialView: AppView }) {
         onClose={closeWelcome}
         onChoose={
           bridge
-            ? (route: Route) => {
+            ? (route: Route, ready?: boolean) => {
                 closeWelcome();
-                // A model on this computer and your own key are both set up in Settings → Models.
-                if (route !== "hosted") openSettings("models");
+                // A model on this computer that the dialog couldn't set up, and your own key, are set up in Settings → Models.
+                if (route === "key" || (route === "local" && !ready)) openSettings("models");
               }
             : undefined
         }

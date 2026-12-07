@@ -18,6 +18,7 @@ import { createServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
+import { fileURLToPath } from "node:url";
 import { pipeline } from "node:stream/promises";
 
 import { BrowserWindow, app, dialog, ipcMain, type IpcMainInvokeEvent } from "electron";
@@ -127,10 +128,14 @@ function onPath(name: string): string | null {
   return null;
 }
 
-/** llama-server: bundled with the app when packaged with it, else the user's own (Homebrew, winget, a package). */
+/**
+ * llama-server: the one bundled with the app (resources/llama, docs/product/desktop.md#the-bundled-llama-server; from
+ * source, build/llama/<arch> after `npm run llama`), else the user's own (Homebrew, winget, a package).
+ */
 export function llamaServer(): string | null {
   const exe = process.platform === "win32" ? "llama-server.exe" : "llama-server";
-  const bundled = path.join(process.resourcesPath ?? "", "bin", exe);
+  // From source this file runs as dist/main.js, so build/ is beside dist/.
+  const bundled = app.isPackaged ? path.join(process.resourcesPath, "llama", exe) : path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "build", "llama", process.arch, exe);
   const candidates = [bundled, "/opt/homebrew/bin/llama-server", "/usr/local/bin/llama-server", "/usr/bin/llama-server"];
   return candidates.find((c) => c && existsSync(c)) ?? onPath(exe);
 }

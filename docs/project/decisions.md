@@ -2881,6 +2881,21 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
 - **Keeping them in step:** AGENTS.md (Roadmap and issues): new planned work gets an issue in the same change, and
   ticking an item goes with closing its issue.
 
+## 2026-12-07: The desktop app bundles llama.cpp's own build
+
+- **What:** every desktop package carries llama.cpp's `llama-server` from its GitHub release (MIT), pinned with a
+  SHA-256 per archive in `desktop/llama-server.json` and fetched by `desktop/scripts/fetch-llama.mjs`
+  (docs/product/desktop.md#the-bundled-llama-server). First-run setup gets and starts a model in one click
+  (docs/product/desktop.md#first-run).
+- **Why:** a local model is the default (docs/product/direction.md), and needing `brew install llama.cpp` (and having no
+  way at all on Windows) stopped most people before their first chat. llama.cpp's own builds are what LM Studio-style
+  apps and Ollama's ancestors ship; building it ourselves would add a C++ toolchain per platform for no gain.
+- **Which build:** Metal on macOS, Vulkan on Windows and Linux. One Vulkan build reaches NVIDIA, AMD, Intel and
+  Qualcomm GPUs in about 40 MB and falls back to the CPU (its backends load only when present); CUDA's is about 400 MB
+  and NVIDIA only. A CUDA option can come later if Vulkan proves slower on NVIDIA cards.
+- **Supply chain:** only the pinned archives, refused on a SHA-256 mismatch; the version moves with the weekly update
+  check, never on its own.
+
 ## 2026-12-07: The model knows every NeuralGTR product
 
 - **What:** every chat, the extension's side panel and every Code session tell the model NeuralGTR's products, which

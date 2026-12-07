@@ -1,10 +1,15 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import type { ComponentType } from "react";
+import { useReducer, useRef, type ComponentType } from "react";
 
 import { BoltIcon, GlobeIcon, HeartIcon, LinkIcon, LogoMark, MonitorIcon, ShieldIcon, type IconProps } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/modal";
+import { useLocalStatus } from "@/hooks/use-local-models";
+import { FIRST_RUN_IDLE, firstRunBusy, firstRunError, firstRunTransition } from "@/lib/models/first-run-machine";
+import { downloadBusy, downloadShare, firstRunPick, runFirstRun } from "@/lib/models/local-models";
+
+import { gbOf } from "./local-models-settings";
 
 /** Set once the welcome has been closed on this device. */
 export const WELCOME_KEY = "neuralgtr.welcome";
@@ -24,13 +29,39 @@ interface Point {
 interface WelcomeDialogProps {
   open: boolean;
   onClose: () => void;
-  /** In the desktop app: ask where chats should run instead of the browser welcome. */
-  onChoose?: (route: Route) => void;
+  /**
+   * In the desktop app: ask where chats should run instead of the browser welcome. `ready`: a local model was set up
+   * in the dialog itself (docs/product/desktop.md#first-run), so nothing more needs opening.
+   */
+  onChoose?: (route: Route, ready?: boolean) => void;
 }
 
 /** The first-run welcome (docs/product/web.md#welcome): what NeuralGTR stands for, shown once per device. */
 export function WelcomeDialog({ open, onClose, onChoose }: WelcomeDialogProps) {
   const t = useTranslations("chat.welcomeDialog");
+  // On this computer in one click: the best model for it, downloaded and started while the dialog shows how far it is.
+  const status = useLocalStatus();
+  const [run, dispatch] = useReducer(firstRunTransition, FIRST_RUN_IDLE);
+  const attempt = useRef(0);
+  const pick = run.status === "working" ? run.pick : firstRunPick(status);
+  const device = status?.hardware.platform === "darwin" ? "mac" : "other";
+  const setUpHere = () => {
+    if (!pick || firstRunBusy(run)) return;
+    const id = ++attempt.current;
+    dispatch({ type: "start", attempt: id, pick });
+    void runFirstRun(pick).then((r) => {
+      if (typeof r === "object") return dispatch({ type: "failed", attempt: id, error: r.error });
+      dispatch({ type: "done", attempt: id });
+      if (r === "started") onChoose?.("local", true);
+    });
+  };
+  const d = status?.download;
+  const share = d ? downloadShare(d) : null;
+  const localText = !pick
+    ? t("routes.localText")
+    : pick.kind === "get"
+      ? t("routes.localGet", { name: pick.name, size: gbOf(pick.size), device })
+      : t("routes.localStart", { name: pick.name, device });
   // Only promises docs/product/direction.md marks true.
   const POINTS: Point[] = [
     { title: t("points.private"), text: t("points.privateText"), icon: ShieldIcon },
@@ -41,7 +72,7 @@ export function WelcomeDialog({ open, onClose, onChoose }: WelcomeDialogProps) {
   // The desktop app's first question (docs/product/desktop.md#first-run). Every line about where data goes is one
   // docs/product/direction.md marks true.
   const ROUTES: { route: Route; title: string; tag?: string; text: string; icon: ComponentType<IconProps> }[] = [
-    { route: "local", title: t("routes.local"), tag: t("routes.recommended"), text: t("routes.localText"), icon: MonitorIcon },
+    { route: "local", title: t("routes.local"), tag: t("routes.recommended"), text: localText, icon: MonitorIcon },
     { route: "key", title: t("routes.key"), text: t("routes.keyText"), icon: LinkIcon },
     { route: "hosted", title: t("routes.hosted"), text: t("routes.hostedText"), icon: GlobeIcon },
   ];
@@ -61,7 +92,8 @@ export function WelcomeDialog({ open, onClose, onChoose }: WelcomeDialogProps) {
               <button
                 key={r.route}
                 type="button"
-                onClick={() => onChoose(r.route)}
+                onClick={() => (r.route === "local" && pick ? setUpHere() : onChoose(r.route))}
+                aria-busy={r.route === "local" && firstRunBusy(run) ? true : undefined}
                 data-autofocus={i === 0 ? true : undefined}
                 className={`animate-fade-up flex gap-3.5 rounded-2xl border p-4 text-left transition-colors hover:bg-hover ${
                   i === 0 ? "border-foreground/40" : "border-border"
@@ -77,6 +109,27 @@ export function WelcomeDialog({ open, onClose, onChoose }: WelcomeDialogProps) {
                     {r.tag && <span className="rounded-full bg-foreground px-2 py-px text-[10.5px] leading-4 text-background">{r.tag}</span>}
                   </span>
                   <span className="mt-0.5 text-[13px] leading-5 text-muted">{r.text}</span>
+                  {r.route === "local" && run.status === "working" && (
+                    <span className="mt-2.5 flex flex-col gap-1.5" aria-live="polite">
+                      <span className="text-[13px] font-medium">
+                        {d && downloadBusy(d) ? t("routes.localDownloading", { name: run.pick.name }) : t("routes.localStarting", { name: run.pick.name })}
+                      </span>
+                      {d && downloadBusy(d) && (
+                        <span className="h-1 overflow-hidden rounded-full bg-surface">
+                          <span
+                            className={`block h-full rounded-full bg-accent ${share === null ? "w-1/4 animate-pulse" : ""}`}
+                            style={share === null ? undefined : { width: `${Math.max(2, share * 100)}%` }}
+                          />
+                        </span>
+                      )}
+                      {run.pick.kind === "get" && <span className="text-xs text-muted">{t("routes.localLater")}</span>}
+                    </span>
+                  )}
+                  {r.route === "local" && firstRunError(run) && (
+                    <span className="mt-2 text-xs text-danger" role="alert">
+                      {t("routes.localFailed", { error: firstRunError(run)! })}
+                    </span>
+                  )}
                 </span>
               </button>
             ))}
