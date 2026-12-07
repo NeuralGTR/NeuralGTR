@@ -389,7 +389,14 @@ export function Sidebar(props: SidebarProps) {
                   {open && (
                     <ul className="ml-5 border-l border-border pl-1.5">
                       {chats.map(chatItem)}
-                      {chats.length === 0 && <li className="px-3 py-1.5 text-xs text-muted">{t("projects.noChats")}</li>}
+                      {chats.length === 0 && (
+                        <li>
+                          <button type="button" onClick={() => props.onNewInProject(p.id)} className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm text-muted hover:bg-hover hover:text-foreground">
+                            <PlusIcon size={14} />
+                            {t("newChat")}
+                          </button>
+                        </li>
+                      )}
                     </ul>
                   )}
                 </DropTarget>

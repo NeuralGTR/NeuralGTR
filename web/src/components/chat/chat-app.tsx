@@ -1054,7 +1054,13 @@ function ChatView({ initialView }: { initialView: AppView }) {
         project={projectOpen}
         onSave={(p) => {
           chat.saveProject(p);
-          if (projectChat && projectOpen === "new") chat.moveChat(projectChat, p.id);
+          if (projectOpen !== "new") return;
+          // A new project holds the chat it was made for, or opens a new chat in it, ready to type.
+          if (projectChat) chat.moveChat(projectChat, p.id);
+          else {
+            goView("chat");
+            chat.newChat(p.id);
+          }
         }}
         onDelete={chat.deleteProject}
         onClose={() => {

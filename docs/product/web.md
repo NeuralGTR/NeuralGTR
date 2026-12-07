@@ -368,7 +368,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   excerpts get up to half the model's context (16K characters at most), and the
   reply at least 3072 tokens. Progress shows as "Researching (round n)".
 - **Projects:** a project groups chats with shared instructions and files
-  (sidebar → Projects → New). Its instructions and files go into the system
+  (sidebar → Projects → New, which then opens a new chat in it). Its instructions and files go into the system
   prompt of every chat in it; large files are cut to the excerpts that best match
   the question, like attachments. Projects live in `localStorage`. Clicking a project opens or closes the list of
   its chats under it (the project of the open chat opens by itself); its **+** starts a new chat in it. To move an
