@@ -7,7 +7,7 @@
 name: neuralgtr
 title: NeuralGTR
 base: core24
-version: "0.1.0"
+version: "0.1.1"
 summary: A free AI workspace for local models
 description: |
   Run open models on your own computer and use them for chats, documents and a coding agent. Nothing you send to

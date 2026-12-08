@@ -1,6 +1,6 @@
 pkgbase = neuralgtr-bin
 	pkgdesc = A free AI workspace for local models: chats, documents and a coding agent, or bring any model
-	pkgver = 0.1.0
+	pkgver = 0.1.1
 	pkgrel = 1
 	url = https://github.com/NeuralGTR/NeuralGTR
 	arch = x86_64
@@ -24,9 +24,9 @@ pkgbase = neuralgtr-bin
 	sha256sums = SKIP
 	sha256sums = SKIP
 	sha256sums = SKIP
-	source_x86_64 = NeuralGTR-linux-x64-0.1.0.zip::https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.1.0/NeuralGTR-linux-x64-0.1.0.zip
+	source_x86_64 = NeuralGTR-linux-x64-0.1.1.zip::https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.1.1/NeuralGTR-linux-x64-0.1.1.zip
 	sha256sums_x86_64 = SKIP
-	source_aarch64 = NeuralGTR-linux-arm64-0.1.0.zip::https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.1.0/NeuralGTR-linux-arm64-0.1.0.zip
+	source_aarch64 = NeuralGTR-linux-arm64-0.1.1.zip::https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.1.1/NeuralGTR-linux-arm64-0.1.1.zip
 	sha256sums_aarch64 = SKIP
 
 pkgname = neuralgtr-bin
