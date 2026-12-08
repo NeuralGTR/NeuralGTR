@@ -3,7 +3,7 @@
 # notarized universal zip.
 cask "neuralgtr" do
   version "0.1.1"
-  sha256 "de33fa3f9ed732307fc6feb7944e6beabff5946a3fd30b0842f6e8af29e7da4d"
+  sha256 "2c75c73335a35435ed699349f3dc421521cbc045a2378b8a407d0f489bb9fe36"
 
   url "https://github.com/NeuralGTR/NeuralGTR/releases/download/v#{version}/NeuralGTR-darwin-universal-#{version}.zip",
       verified: "github.com/NeuralGTR/NeuralGTR/"
