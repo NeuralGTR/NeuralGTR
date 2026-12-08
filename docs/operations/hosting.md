@@ -111,7 +111,13 @@ that changes nothing under `web/` or `heroku.yml` since the commit live on Herok
 passes), so docs and desktop commits don't restart the app. It can also be run by hand (**Actions → Deploy → Run
 workflow**), which always deploys.
 
-It needs one repository secret, **`HEROKU_API_KEY`**: a long-lived token made for it alone,
+The check and the push are two jobs, and only the push runs in the **`production`** environment, so every real deploy,
+and only those, is listed in the repository's **Deployments** with its commit and a link to the site (GitHub creates the
+environment on the first deploy). Under **Settings → Environments → production** you can limit deploys to `main` or
+require an approval before each one.
+
+It needs one repository secret, **`HEROKU_API_KEY`** (a repository secret rather than an environment one, since the check
+reads it too): a long-lived token made for it alone,
 `heroku authorizations:create -d "GitHub Actions deploy (neuralgtr)" -S | gh secret set HEROKU_API_KEY`. The app name
 can be changed with the repository variable `HEROKU_APP`. Revoke the token with `heroku authorizations:revoke <id>`.
 

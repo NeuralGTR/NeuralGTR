@@ -19,18 +19,21 @@ concurrency:
   group: deploy-heroku
   cancel-in-progress: false
 
+# Two jobs, so that only a real deploy is recorded in the repository's Deployments (the production environment, with the
+# site's address): `check` decides, `web` pushes. Both read HEROKU_API_KEY as a repository secret.
 jobs:
-  web:
-    name: Web app to Heroku
+  check:
+    name: Did the web app change?
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     env:
       HEROKU_APP: ${{ vars.HEROKU_APP || 'neuralgtr' }}
+    outputs:
+      deploy: ${{ steps.changed.outputs.deploy }}
     steps:
       - uses: actions/checkout@v7
         with:
-          # Exactly the commit CI passed, with full history (Heroku refuses a shallow push).
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
@@ -50,14 +53,31 @@ jobs:
           else
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           fi
+
+  web:
+    name: Web app to Heroku
+    needs: check
+    if: needs.check.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://neuralgtr.com
+    env:
+      HEROKU_APP: ${{ vars.HEROKU_APP || 'neuralgtr' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Exactly the commit CI passed, with full history (Heroku refuses a shallow push).
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
       - name: Push to Heroku (it builds and releases the image)
-        if: steps.changed.outputs.deploy == 'true'
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
         run: |
           git push --force "https://heroku:${HEROKU_API_KEY}@git.heroku.com/${HEROKU_APP}.git" HEAD:refs/heads/main
       - name: Check the new release started
-        if: steps.changed.outputs.deploy == 'true'
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
         run: |
