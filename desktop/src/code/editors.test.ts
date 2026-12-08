@@ -14,7 +14,8 @@ describe("opening in your editor", () => {
     const bin = mkdtempSync(path.join(os.tmpdir(), "editors-"));
     writeFileSync(path.join(bin, "code"), "#!/bin/sh\n");
     chmodSync(path.join(bin, "code"), 0o755);
-    writeFileSync(path.join(bin, "cursor.cmd"), "@echo off\n");
+    // Named as PATHEXT spells it: Windows ignores case, but the Linux runner's disk does not.
+    writeFileSync(path.join(bin, "cursor.CMD"), "@echo off\n");
     expect(onPath("code", { PATH: bin }, "linux")).toBe(path.join(bin, "code"));
     expect(onPath("cursor", { PATH: bin, PATHEXT: ".EXE;.CMD" }, "win32")?.toLowerCase()).toBe(path.join(bin, "cursor.cmd").toLowerCase());
     expect(onPath("zed", { PATH: bin }, "linux")).toBeNull();
