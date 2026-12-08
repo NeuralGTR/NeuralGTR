@@ -152,6 +152,10 @@ without an account, and the app is free.
 - [x] Publish the desktop builds as GitHub Releases and set `DOWNLOAD_URL` in `web/src/lib/site.ts` (the website and
       the Code page link to the latest release); 0.1.0 published 2026-12-07 with every package, `ngtr` on npm and the
       Homebrew tap ([#2](https://github.com/NeuralGTR/NeuralGTR/issues/2))
+- [ ] **Separate Mac downloads for Apple silicon and Intel** (2026-12-08): a disk image and an update zip for each
+      processor instead of one universal app, so every Mac download and update is about half the size; the download
+      button picks the visitor's, and universal installs move to theirs at the next update
+      ([desktop.md](../product/desktop.md#builds)) ([#72](https://github.com/NeuralGTR/NeuralGTR/issues/72))
 - [ ] Publish the browser extension in the Chrome Web Store and set `EXTENSION_URL` in `web/src/lib/site.ts` (the
       model then gives its link when it recommends it) ([#4](https://github.com/NeuralGTR/NeuralGTR/issues/4))
 - [ ] Publish the Flatpak, Snap and AUR packages on Flathub, the Snap Store and the AUR (built and checked by
