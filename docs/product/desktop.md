@@ -1775,7 +1775,8 @@ ngtr mcp remove github
 
 #### Chats in ngtr
 
-`ngtr chat` is a plain conversation with a model, without the coding agent's project tools (`desktop/cli/chat.ts`). It
+`ngtr chat` is a plain conversation with a model, without the coding agent's project tools (`desktop/cli/chat.ts`), so
+it runs in any folder, your home folder too, like `ngtr login`, `ngtr account` and `ngtr models`. It
 uses the same service, account, models and keys as the rest of `ngtr`, and the app's chat prompt (who the model is,
 NeuralGTR's products, your date and place). Web search runs on the server as in a chat with **Auto search**
 (`--search auto`, the default: it searches when a message needs it; `on` every message, `off` never), and only the

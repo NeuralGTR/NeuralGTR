@@ -411,10 +411,14 @@ async function main(): Promise<void> {
   } catch (e) {
     return fail(e instanceof Error ? e.message : String(e));
   }
+  // Commands that never touch the folder's files (chats, the account, saved models) run anywhere, the home folder too;
+  // the rest are the agent's and keep to a project folder.
+  const anywhere = ["talk", "login", "logout", "account", "models"].includes(o.command);
   const project = (() => {
     try {
       return { ...localProject(o.dir), ...(o.sandbox ? { sandbox: true } : {}) };
     } catch (e) {
+      if (anywhere) return { id: "local:chat", name: "ngtr", root: path.resolve(o.dir), network: true };
       return fail(e instanceof Error ? e.message : String(e));
     }
   })();
