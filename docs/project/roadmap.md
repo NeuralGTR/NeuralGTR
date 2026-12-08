@@ -138,7 +138,7 @@ without an account, and the app is free.
 - [x] First-party usage statistics for the website, docs and app: visits, sources and campaigns, countries and cities,
       devices, app events, web vitals, a live count, in the console's **Analytics** section; on by default, off with one
       switch that deletes what was counted (2026-12-08, [analytics.md](../product/analytics.md))
-- [ ] Point `admin.neuralgtr.com` at the web app and turn on Cloudflare's visitor location headers (owner,
+- [x] Point `admin.neuralgtr.com` at the web app and turn on Cloudflare's visitor location headers (2026-12-08,
       [hosting.md](../operations/hosting.md#the-admin-host))
 - [x] Local first in the app: a running local model leads the picker and is the default for new chats
       ([web.md](../product/web.md#model-picker))
