@@ -1,7 +1,10 @@
 # Admin console
 
-The console is where staff look after NeuralGTR: accounts, usage, reports about shared chats,
-invites, the audit log, staff, system health and site settings. Private chats are not there:
+The console is where staff look after NeuralGTR: accounts, usage, how the site is used
+([analytics](analytics.md)), reports about shared chats, invites, the audit log, staff, system health and site
+settings. It is an app of its own, on its own host (`admin.<domain>`), with its own layout: a sidebar of grouped
+sections (Insights, People, Trust and safety, Platform), the signed-in staff member with links to the product,
+their account and signing out, and a breadcrumb header. Private chats are not there:
 they never reach the server ([direction.md](direction.md)).
 
 Where it runs, and how sign-in works there (strong sign-in, separate sessions, its own host), is
@@ -28,10 +31,10 @@ can't use. The rules are in one place, `web/src/lib/accounts/permissions.ts`, sh
 
 | Role | Can |
 | --- | --- |
-| **Admin** | everything: staff and their roles, settings, deleting accounts, exports, editing the [docs site](docs-site.md#the-admin-console) |
+| **Admin** | everything: staff and their roles, settings, deleting accounts, exports, editing the [docs site](docs-site.md#the-admin-console), analytics |
 | **Moderator** | reports about shared chats, suspending and restoring accounts, the audit log, system health |
 | **Support** | helping people: account details (name, email, daily limit), set-password links, signing out, turning off two-step sign-in, adding accounts, invites, the audit log, reading the docs pages |
-| **Viewer** | read-only: the overview, accounts, reports, invites, system health, the docs pages |
+| **Viewer** | read-only: the overview, analytics, accounts, reports, invites, system health, the docs pages |
 
 - **Anything done to a staff account needs Admin** as well as the action's own permission. Without
   this, Support could change an admin's email, make a set-password link for it and take the
@@ -56,6 +59,7 @@ staff member (`web/src/lib/admin-routes.ts`):
 | On one host | On the console's own host | What |
 | --- | --- | --- |
 | `/admin` | `admin.<domain>/` | Overview |
+| `/admin/analytics` | `/analytics` | how the website, docs and app are used ([analytics.md](analytics.md#the-console)) |
 | `/admin/users` | `/users` | accounts: search, filters (staff roles too), sort |
 | `/admin/users/<id>` | `/users/<id>` | one account: usage, devices, actions, recent activity |
 | `/admin/reports` | `/reports` | reports about shared chats ([sharing.md](sharing.md#moderation)) |
@@ -72,7 +76,7 @@ On the console's own host the proxy rewrites `/users/<id>` to the same page
 reloading; back and forward work. A section the role can't open isn't in the menu, and opening its
 address says so.
 
-On phones the sidebar becomes one menu at the top, the search button shrinks to an icon, and
+On phones the sidebar becomes a drawer opened from the top bar, the search button shrinks to an icon, and
 the account list shows fewer columns.
 
 ## Search: Cmd+K

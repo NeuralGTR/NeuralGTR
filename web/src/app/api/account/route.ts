@@ -2,6 +2,7 @@ import type { AccountDetails } from "@/lib/accounts/types";
 import { SESSION_COOKIE, body, clearCookie, json, rateLimit, userHandler } from "@/lib/server/accounts/http";
 import { listPasskeys } from "@/lib/server/accounts/passkeys";
 import { deleteOwnAccount, googleLinkFor, listSessions, recoveryCodesLeft, toPublic, updateProfile, usageSummary } from "@/lib/server/accounts/store";
+import { requestSurface } from "@/lib/server/request-surface";
 import { adminLink } from "@/lib/surface";
 
 /** The signed-in account: profile, devices, usage. */
@@ -14,7 +15,7 @@ export const GET = userHandler(async ({ user, sessionId }) =>
     passkeys: await listPasskeys(user.id),
     googleLink: await googleLinkFor(user.id),
     passwordChangedAt: user.password_changed_at,
-    adminUrl: user.role === "admin" ? adminLink() : null,
+    adminUrl: user.role === "admin" ? adminLink(await requestSurface()) : null,
   } satisfies AccountDetails),
 );
 

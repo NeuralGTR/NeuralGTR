@@ -91,6 +91,21 @@ export function requestAddress(headers: Headers, opts: { hops: number; cloudflar
   return opts.cloudflare ? cloudflareVisitor(peer, headers.get("cf-connecting-ip")) : peer;
 }
 
+/**
+ * Where Cloudflare places a visitor (docs/product/analytics.md#countries): its `CF-IPCountry` header, and with the
+ * "Add visitor location headers" transform on, `CF-Region` and `CF-IPCity`. Believed, like `CF-Connecting-IP`, only
+ * when `cloudflare` is on and the request came from a Cloudflare edge; otherwise all three are "" (unknown).
+ */
+export function cloudflareLocation(headers: Headers, opts: { hops: number; cloudflare: boolean }): { country: string; region: string; city: string } {
+  const none = { country: "", region: "", city: "" };
+  if (!opts.cloudflare || !isCloudflare(visitorAddress(headers.get("x-forwarded-for"), headers.get("x-real-ip"), opts.hops))) return none;
+  const country = (headers.get("cf-ipcountry") ?? "").toUpperCase();
+  // XX is "no country", T1 is Tor: neither is a place.
+  if (!/^[A-Z]{2}$/.test(country) || country === "XX" || country === "T1") return none;
+  const text = (v: string | null) => (v ?? "").replace(/[\x00-\x1f]/g, "").trim().slice(0, 80);
+  return { country, region: text(headers.get("cf-region")), city: text(headers.get("cf-ipcity")) };
+}
+
 /** `NEURALGTR_BEHIND_CLOUDFLARE`: `1` (or `true`, `on`) when the site is proxied by Cloudflare; anything else is off. */
 export function behindCloudflare(value: string | undefined): boolean {
   return ["1", "true", "on", "yes"].includes(value?.trim().toLowerCase() ?? "");

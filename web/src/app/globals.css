@@ -22,6 +22,9 @@
   --accent-ink: #0d0d0d;
   --accent-soft: #f1f1f1;
   --danger: #d0342c;
+  /* Status green (live dot) and its text ink for a change for the better (docs/product/analytics.md#the-console). */
+  --good: #0aac23;
+  --good-ink: #006c10;
   --code: #f7f7f7;
   --overlay: rgb(0 0 0 / 0.35);
   --shadow: 0 2px 4px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.08);
@@ -45,6 +48,8 @@
     --accent-ink: #ffffff;
     --accent-soft: #303030;
     --danger: #ff6b61;
+    --good: #0aac23;
+    --good-ink: #53c556;
     --code: #171717;
     --overlay: rgb(0 0 0 / 0.6);
     --shadow: 0 2px 4px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.4);
@@ -67,6 +72,8 @@
   --accent-ink: #ffffff;
   --accent-soft: #303030;
   --danger: #ff6b61;
+  --good: #0aac23;
+  --good-ink: #53c556;
   --code: #171717;
   --overlay: rgb(0 0 0 / 0.6);
   --shadow: 0 2px 4px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.4);

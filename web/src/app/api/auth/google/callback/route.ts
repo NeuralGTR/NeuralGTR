@@ -43,7 +43,7 @@ export const GET = handler(async ({ request, client }) => {
 
   if (url.searchParams.get("error")) return errorPage("denied");
   try {
-    assertGoogleAllowed();
+    await assertGoogleAllowed();
     const { state, claims } = await finishGoogle(
       url.searchParams.get("state"),
       readCookie(request, GOOGLE_COOKIE),

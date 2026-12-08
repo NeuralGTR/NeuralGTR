@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getLocale } from "next-intl/server";
 
+import { AnalyticsBeacon } from "@/components/analytics/analytics-beacon";
 import { Breadcrumbs } from "@/components/site/breadcrumbs";
 import { JsonLd } from "@/components/site/json-ld";
 import { siteJsonLd } from "@/components/site/seo";
@@ -25,6 +26,7 @@ export default async function SiteLayout({ children }: LayoutProps<"/">) {
       <Breadcrumbs pages={pages.map(({ path, label, parent }) => ({ path, label, parent }))} />
       <main className="flex flex-1 flex-col">{children}</main>
       <SiteFooter />
+      <AnalyticsBeacon />
     </div>
   );
 }

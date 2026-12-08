@@ -28,6 +28,7 @@ import { ReportDialog } from "@/components/share/report-dialog";
 import { ShareDialog } from "@/components/share/share-dialog";
 import { AccountMenu, SignupNudge } from "@/components/account/account-menu";
 import { NUDGE_KEY, nudgeAfterSend } from "@/lib/accounts/client";
+import { analyticsBlocked, setAnalyticsChoice } from "@/lib/analytics/client";
 import { estimateTokens } from "@/lib/chat/attachments";
 import { contextUsage } from "@/lib/chat/context-usage";
 import { chatUsage, spendState } from "@/lib/chat/chat-usage";
@@ -227,6 +228,10 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const user = account.info?.user ?? null;
   const me = useMemo(() => (user ? { id: user.id, name: user.name || user.email.split("@")[0] } : null), [user]);
   const chat = useChat(me);
+  // Analytics turned off on another device (the synced setting) turns them off in this browser too, never on.
+  useEffect(() => {
+    if (chat.settings.analytics === false && !analyticsBlocked()) void setAnalyticsChoice(false);
+  }, [chat.settings.analytics]);
   // The desktop app signed in with sync on: this computer's Code sessions go to the account (docs/product/sync.md#code-sessions).
   const syncCode = bridge && !!me && !featureOff(desktopAccount, "sync");
   useEffect(() => {

@@ -55,11 +55,12 @@ export async function assertCanSignIn(user: UserRow, client: Client, via: "passw
     await audit("auth.login_blocked", { target: user.id, ip: client.ip });
     throw new AccountError(user.suspended_reason ? `This account is suspended: ${user.suspended_reason}` : "This account is suspended.", 403);
   }
-  if (sessionSurface() === "admin" && user.role !== "admin") {
+  const where = await sessionSurface();
+  if (where === "admin" && user.role !== "admin") {
     await audit("auth.login_blocked", { target: user.id, ip: client.ip, detail: { surface: "admin" } });
     throw new AccountError("This sign-in is for admins only.", 403);
   }
-  if (via === "password" && sessionSurface() === "admin" && adminNeedsMfa() && !user.totp_secret) {
+  if (via === "password" && where === "admin" && adminNeedsMfa("admin") && !user.totp_secret) {
     await audit("auth.login_blocked", { target: user.id, ip: client.ip, detail: { surface: "admin", reason: "no two-step sign-in" } });
     throw new AccountError((await passkeyCount(user.id)) ? "Sign in to the admin console with your passkey." : MFA_FIRST, 403);
   }
@@ -177,7 +178,7 @@ async function checkSecondFactor(user: UserRow, code: unknown): Promise<string |
 async function createSession(userId: string, client: Client, kind: "session" | "mfa", method = ""): Promise<string> {
   const token = newToken();
   const now = Date.now();
-  const where = sessionSurface();
+  const where = await sessionSurface();
   const expires = now + (kind === "mfa" ? MFA_MINUTES * 60_000 : where === "admin" ? ADMIN_IDLE_MS : SESSION_DAYS * DAY_MS);
   // SESSION_DAYS < SESSION_MAX_DAYS, so a new product session starts at its idle expiry.
   await run(
@@ -209,7 +210,7 @@ export async function userForSession(
 ): Promise<{ user: UserRow; sessionId: string; method: string } | null> {
   if (!token) return null;
   const id = sha256(token);
-  const where = sessionSurface();
+  const where = await sessionSurface();
   const row = await get<{ user_id: string; created_at: number; expires_at: number; last_seen_at: number; method: string }>(
     "SELECT * FROM sessions WHERE id = ? AND kind = 'session' AND surface = ?",
     id,

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { adminHeaders, adminLink, adminNeedsMfa, appLink, desktopRequestAllowed, parseSurface, productOnly, routeFor } from "./surface";
+import { isDocsHost } from "./docs/url";
+import { adminHeaders, adminLink, adminNeedsMfa, appLink, desktopRequestAllowed, hostSurface, isAdminHost, parseSurface, productOnly, routeFor } from "./surface";
 
 afterEach(() => {
   delete process.env.NEURALGTR_ADMIN_URL;
@@ -89,5 +90,38 @@ describe("surfaces", () => {
     expect(h["Content-Security-Policy"]).toContain("frame-ancestors 'none'");
     expect(h["Content-Security-Policy"]).not.toContain("unsafe-eval");
     expect(h["Cache-Control"]).toBe("no-store");
+  });
+});
+
+describe("one process for several hosts", () => {
+  it("serves the console's host as the admin surface only from a product process", () => {
+    process.env.NEURALGTR_ADMIN_URL = "https://admin.example.com/";
+    expect(isAdminHost("admin.example.com")).toBe(true);
+    expect(isAdminHost("ADMIN.example.com")).toBe(true);
+    expect(isAdminHost("example.com")).toBe(false);
+    expect(isAdminHost("admin.example.com.evil.io")).toBe(false);
+    expect(isAdminHost("admin.localhost:3000")).toBe(true);
+    for (const base of ["app", "all"] as const) {
+      expect(hostSurface(base, "admin.example.com", isDocsHost)).toBe("admin");
+      expect(hostSurface(base, "example.com", isDocsHost)).toBe(base);
+      expect(hostSurface(base, "docs.neuralgtr.com", isDocsHost)).toBe("docs");
+    }
+    // A desktop or docs process never becomes the console, whatever Host a request names.
+    expect(hostSurface("desktop", "admin.example.com", isDocsHost)).toBe("desktop");
+    expect(hostSurface("docs", "admin.example.com", isDocsHost)).toBe("docs");
+  });
+
+  it("matches no production host when NEURALGTR_ADMIN_URL is unset", () => {
+    expect(isAdminHost("admin.neuralgtr.com")).toBe(false);
+    expect(hostSurface("app", "admin.neuralgtr.com", isDocsHost)).toBe("app");
+  });
+
+  it("links the product to the console's own address once it has one", () => {
+    expect(adminLink("all")).toBe("/admin");
+    process.env.NEURALGTR_ADMIN_URL = "https://admin.example.com";
+    expect(adminLink("all")).toBe("https://admin.example.com");
+    expect(adminLink("app")).toBe("https://admin.example.com");
+    process.env.NEURALGTR_ADMIN_URL = "not a url";
+    expect(adminLink("app")).toBeNull();
   });
 });

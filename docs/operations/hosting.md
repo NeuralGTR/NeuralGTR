@@ -67,7 +67,8 @@ heroku addons:create heroku-postgresql:essential-0 -a neuralgtr   # sets DATABAS
 heroku config:set -a neuralgtr \
   NEURALGTR_API_URLS='https://<gpu-url>#<model-id>@<context>,...' NEURALGTR_API_KEY=<same as the Modal secret> \
   NEURALGTR_DATA_KEY=$(openssl rand -hex 32) NEURALGTR_ADMIN_EMAILS=<you> \
-  NEURALGTR_SURFACE=all NEURALGTR_ADMIN_MFA=required NEURALGTR_ACCOUNTS=optional \
+  NEURALGTR_SURFACE=app NEURALGTR_ADMIN_URL=https://admin.neuralgtr.com NEURALGTR_APP_URL=https://neuralgtr.com \
+  NEURALGTR_PASSKEY_RP_ID=neuralgtr.com NEURALGTR_ADMIN_MFA=required NEURALGTR_ACCOUNTS=optional \
   NEURALGTR_CONTENT_POLICY=no-explicit NEURALGTR_SCHEDULED_CHATS=on NEURALGTR_PHONE_RELAY=on \
   NEURALGTR_SITE_URL=https://neuralgtr.com NEURALGTR_PROXY_HOPS=1 NEURALGTR_BEHIND_CLOUDFLARE=1 \
   NEURALGTR_SEARXNG_URL=https://search.neuralgtr.com/<secret path> PGSSLMODE=no-verify
@@ -78,11 +79,26 @@ heroku config:set -a neuralgtr \
 - **`PGSSLMODE=no-verify`**: Heroku Postgres requires TLS but signs with its own certificate authority, so node-postgres
   encrypts without checking the certificate, as Heroku's own guide says. The app reads `DATABASE_URL` (which Heroku
   changes when it rotates credentials), so don't copy it into `NEURALGTR_DATABASE_URL`.
-- **`NEURALGTR_SURFACE=all`**: one dyno serves the website, the app, the docs (by host, `docs.neuralgtr.com`) and the
-  console at `/admin`, guarded by sign-in with two-step sign-in required ([security.md](security.md#single-host)). A
-  second app with `NEURALGTR_SURFACE=admin` on `admin.neuralgtr.com` would split the console off
-  ([services.md](services.md#product-and-admin-console-are-separate)).
+- **`NEURALGTR_SURFACE=app`** with **`NEURALGTR_ADMIN_URL`**: one dyno serves the website, the app, the docs (by host,
+  `docs.neuralgtr.com`) and the console (by host, `admin.neuralgtr.com`); `neuralgtr.com/admin` answers 404
+  ([The admin host](#the-admin-host)).
+- **`NEURALGTR_PASSKEY_RP_ID=neuralgtr.com`** binds passkeys to the main domain, so one made on `neuralgtr.com` also
+  signs in to the console ([accounts.md](../product/accounts.md#passkeys)).
 - Long replies stay open through Heroku's 30-second and 55-second limits ([Cloudflare](#cloudflare)).
+
+### The admin host
+
+The console lives on `admin.neuralgtr.com`, answered by the same dyno, which picks the console by host name
+([services.md](services.md#one-process-several-hosts)). To set it up:
+
+1. `heroku domains:add admin.neuralgtr.com -a neuralgtr`, and note its DNS target.
+2. In Cloudflare, `CNAME admin → <its target>.herokudns.com`, proxied. The Origin certificate already covers
+   `*.neuralgtr.com` ([DNS and the certificate](#dns-and-the-certificate)).
+3. `heroku config:set -a neuralgtr NEURALGTR_SURFACE=app NEURALGTR_ADMIN_URL=https://admin.neuralgtr.com NEURALGTR_APP_URL=https://neuralgtr.com NEURALGTR_PASSKEY_RP_ID=neuralgtr.com`.
+
+The console takes only a strong sign-in, so turn on two-step sign-in or add a passkey at `neuralgtr.com/account` before
+switching, or nobody can get in. Console sessions are their own (an hour idle, 12 hours at most), so signing in on the
+product doesn't sign you in there.
 
 ### Deploying on every push
 
@@ -485,6 +501,8 @@ The same environment variables as local use (`web/.env.example`), plus:
 | `NEURALGTR_GEOCODER_URL` | city lookup for Settings → Location → Detect; OpenStreetMap's Nominatim by default (1 request a second, cached), `off` to turn it off |
 | `NEURALGTR_ADMIN_EMAILS` | your email, so you are the admin; set it before the URL is public, otherwise the first sign-up becomes admin |
 | `NEURALGTR_ADMIN_MFA` | `required` (default): the console needs a strong sign-in, a passkey or the two-step code |
+| `NEURALGTR_ADMIN_URL`, `NEURALGTR_APP_URL` | the console's own address and the product's ([The admin host](#the-admin-host)) |
+| `NEURALGTR_ANALYTICS` | `off` stops the [usage statistics](../product/analytics.md#running-it) everywhere; on by default |
 | `NEURALGTR_SCHEDULED_CHATS` | `on` runs scheduled chats ([web.md](../product/web.md#scheduled-chats)); off by default. Limits: `NEURALGTR_SCHEDULES_PER_USER` (default 10), `NEURALGTR_SCHEDULE_RUNS_PER_DAY` (default 12) |
 | `NEURALGTR_PHONE_RELAY` | `on` runs the relay for phones and browsers paired with NeuralGTR Desktop ([phone.md](../product/phone.md#running-a-relay)), which also offers remote Code at `/app/code` ([remote.md](../product/remote.md)); off by default. It sees only sealed frames, their sizes and times, and IPs |
 | `NEURALGTR_CRON_SECRET` | turns on `POST /api/schedules/tick` for a cron (below); make one with `openssl rand -hex 32` |
@@ -559,7 +577,7 @@ Heroku advises against its automatic certificates (ACM) behind Cloudflare: Let's
 domain to point straight at Heroku. So the origin gets a **Cloudflare Origin CA certificate** instead, which only
 Cloudflare trusts, lasts up to 15 years and never needs renewing.
 
-1. On Heroku: `heroku domains:add neuralgtr.com` (and `www.neuralgtr.com`, `docs.neuralgtr.com`), and note the DNS target
+1. On Heroku: `heroku domains:add neuralgtr.com` (and `www.neuralgtr.com`, `docs.neuralgtr.com`, `admin.neuralgtr.com`), and note the DNS target
    `heroku domains` shows (`<name>.herokudns.com`). `heroku certs:auto:disable` if ACM was on.
 2. Make the key and request on your own computer, so the private key never leaves it:
    `openssl req -new -newkey rsa:2048 -nodes -keyout origin-key.pem -out origin.csr -subj "/CN=neuralgtr.com" -addext "subjectAltName=DNS:neuralgtr.com,DNS:*.neuralgtr.com"`.
@@ -567,7 +585,7 @@ Cloudflare trusts, lasts up to 15 years and never needs renewing.
    and save the certificate as `origin.pem`. Upload both to the app: `heroku certs:add origin.pem origin-key.pem`
    (the same certificate serves [the SearXNG VM](#the-searxng-vm)). Keep the private key out of the repository.
 3. **DNS → Records:** `CNAME neuralgtr.com → <name>.herokudns.com`, proxied (Cloudflare flattens a CNAME at the apex),
-   and `CNAME www` and `CNAME docs` to their own targets, proxied.
+   and `CNAME www`, `CNAME docs` and `CNAME admin` to their own targets, proxied.
 4. **SSL/TLS → Overview: Full (strict).** Cloudflare then checks the origin's certificate on every request. Never use
    Flexible: it reaches the origin over plain HTTP.
 
@@ -662,11 +680,16 @@ changes to its ranges ahead of time (`https://www.cloudflare.com/ips/`); update 
 
 ### Analytics
 
-A proxied site already gets Cloudflare's traffic numbers (requests, visitors, countries, bots) under **Analytics &
-Logs**, with no script on the page. **Web Analytics**, Cloudflare's cookieless page-view script, is not added: its
-automatic setup would put the script on every page, the app included, and the website doesn't use it yet. If it's
-wanted on the website only, it is a script tag in `web/src/app/(site)/layout.tsx` behind a setting for its token, and
-the privacy page says so ([direction.md](../product/direction.md#1-private-by-default)).
+The site counts its own visits ([analytics.md](../product/analytics.md)); Cloudflare's part is to say where a visit
+comes from. Turn on **Rules → Settings → Managed Transforms → Add visitor location headers**: Cloudflare then sends
+`CF-IPCountry`, `CF-Region` and `CF-IPCity` with each request, which the app believes only from Cloudflare's own
+addresses, like the visitor's address ([Visitor addresses](#visitor-addresses), `cloudflareLocation` in
+`web/src/lib/server/accounts/address.ts`). Without it the console shows countries only (from `CF-IPCountry`, sent while **Network → IP
+Geolocation** is on, as it is by default) and no regions or cities.
+
+A proxied site also gets Cloudflare's own traffic numbers (requests, bots, threats) under **Analytics & Logs**.
+Cloudflare's **Web Analytics** script is not added: the site's own counting covers it, without a second company's
+script on the page.
 
 ### Email
 

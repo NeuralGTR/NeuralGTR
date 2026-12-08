@@ -911,7 +911,7 @@
       "intro": "This policy explains what data the NeuralGTR service handles, why, and the choices you have. NeuralGTR is run by Cemal Shabinas, who is responsible for your data here. For the short version, see our privacy promises.",
       "s1": {
         "title": "Without an account",
-        "body": "Guests' chats, memories and settings stay in their own browser. The desktop app keeps them on your computer. To keep itself up to date, it asks our website every few hours whether there's a new version, sending only its version and system; the update itself downloads from GitHub. We don't create a profile of you."
+        "body": "Guests' chats, memories and settings stay in their own browser. The desktop app keeps them on your computer. To keep itself up to date, it asks our website every few hours whether there's a new version, sending only its version and system; the update itself downloads from GitHub. Apart from the usage statistics below, which you can turn off, we don't create a profile of you."
       },
       "s2": {
         "title": "Your messages",
@@ -929,25 +929,29 @@
         "title": "Web search",
         "body": "When a chat searches the web, the search words go to our own search server, which asks public search engines for you, or to the search service whose key you added. Pages the model opens are fetched by our server."
       },
+      "stats": {
+        "title": "Usage statistics",
+        "body": "To see how NeuralGTR is used and where it is slow, we count visits to the website, the docs and the web app: the pages you open (with ids in links hidden), the site you came from and any campaign tag in the link, your country, region and city as our network provider Cloudflare reports them from your IP address, your device type, browser, system, language and screen size, how fast pages load, and which features you start, such as a new chat, voice mode or a web search, with the provider type but never the model or what you typed. To tell visits apart we set a cookie with a random id, which we store only as a keyed hash; we don't store your IP address with these counts, and they are never linked to your account, your chats or your name. They stay on our own servers, no analytics company receives them, and only our staff see them, as totals. We don't count visits from the desktop app, and we stop counting when your browser sends a Global Privacy Control signal. You can turn this off at any time with Analytics choices at the bottom of every page or in Settings → Your data; turning it off deletes what was counted for that browser."
+      },
       "s6": {
         "title": "What we don't do",
         "body": "We don't train models on your chats; if that ever changes it will be opt-in only. We don't show ads and we don't sell or rent your data."
       },
       "s7": {
         "title": "Who processes data for us",
-        "body": "We use these providers to run the service: Heroku for the web app and its database, Cloudflare for the network in front of it, Google Cloud for the search server and, when you choose to sign in with Google, Google for that sign-in, Modal for the GPUs that run the hosted models, and Resend to deliver account emails (your address and the email itself). They process data only to provide their service to us."
+        "body": "We use these providers to run the service: Heroku for the web app and its database, Cloudflare for the network in front of it (it also tells us the country and city of a visit for the usage statistics), Google Cloud for the search server and, when you choose to sign in with Google, Google for that sign-in, Modal for the GPUs that run the hosted models, and Resend to deliver account emails (your address and the email itself). They process data only to provide their service to us."
       },
       "s8": {
         "title": "Cookies and browser storage",
-        "body": "We use only the cookies the service needs: the one that keeps you signed in and short-lived ones during sign-in. Your preferences and guest chats live in your browser's storage. We don't use advertising cookies."
+        "body": "We use the cookies the service needs: the one that keeps you signed in and short-lived ones during sign-in. For the usage statistics we also set a cookie with a random visitor id, kept for 13 months and never extended, and, if you turn them off, a cookie that remembers that choice. Your preferences and guest chats live in your browser's storage. We don't use advertising or third-party cookies."
       },
       "s9": {
         "title": "How long we keep it",
-        "body": "We keep your account data until you delete your account. A device's session ends after 30 days without use and 90 days after sign-in at the latest. Deleting your account removes it and the data tied to it; copies in the hosting provider's backups are gone once those backups expire."
+        "body": "We keep your account data until you delete your account. Usage statistics are deleted after 13 months, or as soon as you turn them off. A device's session ends after 30 days without use and 90 days after sign-in at the latest. Deleting your account removes it and the data tied to it; copies in the hosting provider's backups are gone once those backups expire."
       },
       "s10": {
         "title": "Your choices and rights",
-        "body": "In Account settings you can export your data as a file, change your name, email and password, end sessions on other devices and delete your account. Depending on where you live, you may also have the right to ask what we hold about you, have it corrected or erased, object to its use or complain to your data protection authority. Write to us and we'll answer."
+        "body": "In Account settings you can export your data as a file, change your name, email and password, end sessions on other devices and delete your account. You can turn the usage statistics off at any time in Settings → Your data or with Analytics choices at the bottom of every page. Depending on where you live, you may also have the right to ask what we hold about you, have it corrected or erased, object to its use or complain to your data protection authority. Write to us and we'll answer."
       },
       "s11": {
         "title": "Children",
@@ -958,5 +962,16 @@
         "body": "When we change this policy we update this page and its date. For important changes we'll also say so in the app before they apply."
       }
     }
+  },
+  "analyticsChoice": {
+    "link": "Analytics choices",
+    "title": "Analytics",
+    "what": "We count visits to improve NeuralGTR: the pages you open, where you came from, your country, device and browser, how fast pages load, and which app features get used. We never record what you type or which account you use, and we don't share it with anyone.",
+    "count": "Count my visits",
+    "offNote": "Off for this browser. What was counted for it has been deleted.",
+    "gpc": "Your browser sends Global Privacy Control, so this browser is never counted.",
+    "failed": "That didn't save. Check your connection and try again.",
+    "policy": "Privacy Policy",
+    "done": "Done"
   }
 }

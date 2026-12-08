@@ -6,12 +6,13 @@ import type { Permission } from "@/lib/accounts/permissions";
  * `admin.<domain>/users/<id>` on the console's own host, where the proxy rewrites it to the same page.
  */
 
-export const SECTION_IDS = ["overview", "users", "reports", "invites", "audit", "staff", "system", "settings", "docs"] as const;
+export const SECTION_IDS = ["overview", "analytics", "users", "staff", "invites", "reports", "audit", "system", "docs", "settings"] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
 /** What a staff member needs to open each section (the API checks it again for every call). */
 export const SECTION_PERMISSION: Record<SectionId, Permission> = {
   overview: "overview.view",
+  analytics: "analytics.view",
   users: "users.view",
   reports: "reports.view",
   invites: "invites.view",
@@ -22,17 +23,13 @@ export const SECTION_PERMISSION: Record<SectionId, Permission> = {
   docs: "docs.view",
 };
 
-export const SECTION_LABELS: Record<SectionId, string> = {
-  overview: "Overview",
-  users: "Users",
-  reports: "Reports",
-  invites: "Invites",
-  audit: "Audit log",
-  staff: "Staff",
-  system: "System",
-  settings: "Settings",
-  docs: "Docs",
-};
+/** The console's sidebar: sections in groups, in order. Names come from the `admin.nav` messages. */
+export const SECTION_GROUPS: readonly { id: "insights" | "people" | "trust" | "platform"; sections: readonly SectionId[] }[] = [
+  { id: "insights", sections: ["overview", "analytics"] },
+  { id: "people", sections: ["users", "staff", "invites"] },
+  { id: "trust", sections: ["reports", "audit"] },
+  { id: "platform", sections: ["system", "docs", "settings"] },
+];
 
 export interface ConsoleRoute {
   section: SectionId;

@@ -11,6 +11,7 @@
 import type { Attachment } from "@/types/chat";
 import { useSyncExternalStore } from "react";
 
+import { track } from "@/lib/analytics/client";
 import { streamCompletion } from "@/lib/chat/api-client";
 import { describeAttachments } from "@/lib/chat/image-describe";
 import { codeCall, desktopBridge, desktopCall, onDesktopEvent, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
@@ -249,6 +250,7 @@ export function createSession(projectId: string, mode: Mode = codeSettings().def
     mode,
   };
   void link.handle({ type: "session.create", session: s });
+  track("code_session_started");
   return s;
 }
 

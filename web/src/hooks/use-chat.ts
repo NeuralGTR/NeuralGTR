@@ -60,10 +60,12 @@ import {
   selectMemories,
 } from "@/lib/chat/memory";
 import { identityBlock } from "@/lib/models/identity";
+import { isLocalModel } from "@/lib/models/model-choice";
 import { productsBlock } from "@/lib/models/products";
 import { handoffResult, isHandoffTool, requestHandoff } from "@/lib/agent/handoff";
 import { describeAttachments, describeImage, describerName, imageDescriber, screenModel } from "@/lib/chat/image-describe";
 import { helperModel } from "@/lib/models/model-options";
+import { track } from "@/lib/analytics/client";
 import { outgoing, withSpeakers } from "@/lib/chat/outgoing";
 import { runPython } from "@/lib/chat/python-runner";
 import { isComputerTool, runComputerTool, stopComputerTool } from "@/lib/desktop/computer";
@@ -93,7 +95,7 @@ import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/vi
 import { pruneFullTexts, putFullText } from "@/lib/chat/file-store";
 import { generateMedia, madeNote } from "@/lib/media/client";
 import { isMediaTool, mediaKindOf, mediaKinds, type MediaKind } from "@/lib/media/media";
-import { parseExternalId } from "@/lib/models/providers";
+import { isExternalModel, parseExternalId } from "@/lib/models/providers";
 import { denseScores, fitDocumentsHybrid } from "@/lib/chat/retrieval";
 import { VISUALS_MIN_CONTEXT, VISUALS_PROMPT, visualHint, visualRequest, visualSkipsSearch } from "@/lib/visuals/visuals";
 import { markModelActive } from "@/lib/chat/wait-status";
@@ -1145,6 +1147,12 @@ export function useChat(me: ChatIdentity | null = null) {
       const title = active.messages.length
         ? undefined
         : titleFrom(text.trim() || attachments.map((a) => a.name).join(", "));
+      // Counts only (docs/product/analytics.md#app-events): which kind of model, never which one or what was said.
+      if (!active.messages.length) {
+        const chosen = models.find((m) => m.id === settings.model);
+        track("chat_started", { provider: chosen && isLocalModel(chosen) ? "local" : isExternalModel(settings.model) ? "own" : "hosted" });
+      }
+      if (settings.research || settings.webSearch) track("web_search", { mode: settings.research ? "research" : "on" });
       const reply = await respond(active.id, [...active.messages, { ...userMsg, createdAt: Date.now() }], { title });
       const said = messageText({ content: userMsg.content });
       if (settings.memory && !active.private && !active.shared && reply.trim() && MEMORY_HINT.test(said)) {
@@ -1190,7 +1198,7 @@ export function useChat(me: ChatIdentity | null = null) {
       }
       return reply;
     },
-    [active, respond, helper, settings.memory, updateConversation, memoriesRef, setMemories],
+    [active, respond, helper, settings.memory, settings.model, settings.research, settings.webSearch, models, updateConversation, memoriesRef, setMemories],
   );
 
   const busy = isStreaming || replying || (!!active?.shared && !!sync.typing);

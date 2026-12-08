@@ -336,6 +336,11 @@ export interface ChatSettings {
   spendLimits?: SpendLimits;
   /** Tips already closed, by id (lib/feature-tips.ts); they never show again. */
   tipsSeen: string[];
+  /**
+   * False once the person turned analytics off in Settings (docs/product/analytics.md#turning-it-off). Synced, so their
+   * other signed-in devices turn it off too; it never turns a browser back on by itself.
+   */
+  analytics?: boolean;
 }
 
 /** "stopped" is set by the app when you stop a reply; providers only send "stop" and "length". */

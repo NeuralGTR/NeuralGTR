@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { LogoLockup } from "@/components/ui/icons";
+import { track } from "@/lib/analytics/client";
 import { api, safeNext } from "@/lib/accounts/client";
 import { cancelPasskeyAutofill, passkeyError, passkeysSupported, signInWithPasskey, signInWithPasskeyAutofill } from "@/lib/accounts/passkeys";
 import type { SessionInfo } from "@/lib/accounts/types";
@@ -133,6 +134,7 @@ export function AuthPage() {
         }
       } else if (step === "signup") {
         await api("/api/auth/signup", { body: { email: form.email, name: form.name, password: form.password, invite: form.invite, acceptTerms: agreed } });
+        track("signup", { method: "password" });
       } else if (step === "mfa") {
         await api("/api/auth/login/verify", { body: { code: form.code } });
       } else if (step === "forgot") {

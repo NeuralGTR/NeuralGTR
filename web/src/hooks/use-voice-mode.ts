@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { recognizerClass } from "@/hooks/use-dictation";
+import { track } from "@/lib/analytics/client";
 import { openMic, type Mic } from "@/lib/voice/mic";
 import { isRecognizerOutage, recognizerFailed, speechEngine, transcribeSamples, type Transcript } from "@/lib/voice/transcribe";
 import { createSpeaker, outputLevel, warmUpVoice, type Speaker } from "@/lib/voice/tts";
@@ -285,6 +286,7 @@ export function useVoiceMode(options: VoiceModeOptions) {
     setHeard("");
     setStatus("starting");
     setDetail(tv("startingMic"));
+    track("voice_started");
     const { naturalVoice, model } = opts.current;
     if (naturalVoice) warmUpVoice();
     wake(model);

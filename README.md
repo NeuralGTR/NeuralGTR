@@ -35,7 +35,7 @@ model. It's free, private by default and needs no account.
 | **Desktop app** | macOS, Windows and Linux, with local models, computer access and screen control (one app in the background, or the whole screen). Not released yet; runs from source. → [Desktop](docs/product/desktop.md) |
 | **Everywhere else** | Installable web app, a Chrome extension, VS Code, and your phone paired to the desktop. → [Extension](docs/product/browser-extension.md) · [VS Code](docs/product/vscode.md) · [Phone](docs/product/phone.md) |
 | **Accounts (optional)** | Passkeys, Google sign-in, encrypted sync across devices, shared chats, scheduled chats, password reset and security alerts by email. → [Accounts](docs/product/accounts.md) · [Sync](docs/product/sync.md) · [Email](docs/product/mail.md) |
-| **Hosting** | The whole stack on Modal, with a GPU that scales to zero. → [Hosting](docs/operations/hosting.md) |
+| **Hosting** | The whole stack on Modal, with a GPU that scales to zero; an admin console on its own host with first-party usage statistics. → [Hosting](docs/operations/hosting.md) · [Admin](docs/product/admin.md) · [Usage statistics](docs/product/analytics.md) |
 
 ## Quickstart
 

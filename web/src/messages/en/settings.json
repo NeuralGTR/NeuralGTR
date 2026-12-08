@@ -481,10 +481,16 @@
       "computer": "This computer",
       "account": "Account",
       "backups": "Backups",
-      "danger": "Delete"
+      "danger": "Delete",
+      "privacy": "Privacy"
     },
     "accountFeature": "{id, select, providers {Your account''s providers} sync {Sync} schedules {Scheduled chats} sharing {Shared chats} other {}}",
-    "accountFeatureHint": "{id, select, providers {Use the provider keys saved in your account. Chats and Code with those models go through the service, which adds the key.} sync {Keep chats, projects, memories and settings the same as on your other devices (encrypted on the service).} schedules {Chats that run on the service at set times, also while this computer is off.} sharing {Share links and chatting with others, kept on the service.} other {}}"
+    "accountFeatureHint": "{id, select, providers {Use the provider keys saved in your account. Chats and Code with those models go through the service, which adds the key.} sync {Keep chats, projects, memories and settings the same as on your other devices (encrypted on the service).} schedules {Chats that run on the service at set times, also while this computer is off.} sharing {Share links and chatting with others, kept on the service.} other {}}",
+    "analytics": "Share usage statistics",
+    "analyticsHint": "Counts which pages you open, where you came from, your country, device and browser, how fast pages load and which features you use. Never what you type or which account you are. Turning it off deletes what was counted for this browser.",
+    "analyticsGpc": "Your browser sends Global Privacy Control, so it is never counted.",
+    "analyticsFailed": "That didn't save. Check your connection and try again.",
+    "analyticsDesktop": "The desktop app sends no usage statistics."
   },
   "skillCatalogs": {
     "skillCatalogs": "Skill catalogs",

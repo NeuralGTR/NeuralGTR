@@ -7,7 +7,7 @@ import { Avatar } from "@/components/account/ui";
 import { SearchIcon } from "@/components/ui/icons";
 import { api } from "@/lib/accounts/client";
 import type { AdminUserRow, Page } from "@/lib/accounts/types";
-import { SECTION_IDS, SECTION_LABELS, SECTION_PERMISSION, type ConsoleRoute } from "@/lib/admin-routes";
+import { SECTION_IDS, SECTION_PERMISSION, type ConsoleRoute } from "@/lib/admin-routes";
 
 import { useConsole } from "./console-context";
 
@@ -27,6 +27,7 @@ const KEYWORDS: Partial<Record<string, string>> = {
   users: "accounts people",
   reports: "moderation flagged",
   docs: "documentation pages help articles publish",
+  analytics: "traffic visitors views countries referrers events vitals",
 };
 
 /**
@@ -35,6 +36,7 @@ const KEYWORDS: Partial<Record<string, string>> = {
  */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const tr = useTranslations("admin.commandPalette");
+  const nav = useTranslations("admin.nav");
   const c = useConsole();
   const [q, setQ] = useState("");
   const [users, setUsers] = useState<AdminUserRow[]>([]);
@@ -73,13 +75,13 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const items = useMemo<Item[]>(() => {
     const term = q.trim().toLowerCase();
     const sections = SECTION_IDS.filter((s) => c.can(SECTION_PERMISSION[s]))
-      .filter((s) => !term || `${SECTION_LABELS[s]} ${KEYWORDS[s] ?? ""}`.toLowerCase().includes(term))
-      .map((s): Item => ({ key: `s:${s}`, label: SECTION_LABELS[s], hint: tr("section"), route: { section: s } }));
+      .filter((s) => !term || `${nav("section", { id: s })} ${KEYWORDS[s] ?? ""}`.toLowerCase().includes(term))
+      .map((s): Item => ({ key: `s:${s}`, label: nav("section", { id: s }), hint: tr("section"), route: { section: s } }));
     const people = users.map(
       (u): Item => ({ key: `u:${u.id}`, label: u.name || u.email, hint: u.name ? u.email : undefined, route: { section: "users", userId: u.id }, user: u }),
     );
     return [...sections, ...people];
-  }, [q, users, c, tr]);
+  }, [q, users, c, tr, nav]);
 
   if (!open) return null;
   const pick = (i: Item | undefined) => {

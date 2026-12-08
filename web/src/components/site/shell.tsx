@@ -7,6 +7,7 @@ import { docsBase } from "@/lib/docs/links";
 import { docsUrl } from "@/lib/docs/url";
 import { DOWNLOAD_URL, SOURCE_URL } from "@/lib/site";
 
+import { AnalyticsChoice } from "./analytics-choice";
 import { type Product, siteContent } from "./content";
 import { Person } from "./people";
 import type { PersonName } from "./people-data";
@@ -207,6 +208,7 @@ export function SiteFooter() {
           <p>{t("n2026NeuralgtrFreeWith")}</p>
           <div className="flex flex-wrap items-center gap-4">
             <SocialLinks label={t("followUs")} />
+            <AnalyticsChoice className="hover:text-[var(--site-text)]" />
             <ThemeSwitch />
           </div>
         </div>

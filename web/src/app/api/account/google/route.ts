@@ -15,7 +15,7 @@ import {
  */
 export const POST = userHandler(async ({ request, user, sessionId }) => {
   rateLimit(`reauth:${user.id}`, 20, 15 * 60_000);
-  assertGoogleAllowed();
+  await assertGoogleAllowed();
   const b = await body<{ action?: string; password?: unknown; next?: unknown }>(request);
   if (b.action !== "link" && b.action !== "reauth") throw new AccountError("Unknown action.");
   if (b.action === "link") await requireReauth(user, b.password, sessionId);
@@ -27,7 +27,7 @@ export const POST = userHandler(async ({ request, user, sessionId }) => {
 /** Disconnects Google. Refused without a password (it confirms sensitive changes later); other devices are signed out. */
 export const DELETE = userHandler(async ({ request, user, sessionId, client }) => {
   rateLimit(`reauth:${user.id}`, 20, 15 * 60_000);
-  assertGoogleAllowed();
+  await assertGoogleAllowed();
   const b = await body<{ password?: unknown }>(request);
   const { token } = await unlinkGoogle(user.id, b.password, client, sessionId);
   return json({ ok: true }, { headers: rotatedHeaders(request, token) });

@@ -269,11 +269,12 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       api/tools (web_search / fetch_url for the model, SSRF-guarded);
                       pair/ (the phone page) and api/relay/[room] (the phone relay, NEURALGTR_PHONE_RELAY; docs/product/phone.md)
   content/docs/       the docs site's pages, one Markdown file each with front matter (docs/product/docs-site.md#content)
-  src/proxy.ts        keeps each host to its routes (NEURALGTR_SURFACE: product vs admin console vs docs, lib/surface.ts; the docs host by name, NEURALGTR_DOCS_URL;
-                      docs/operations/services.md), redirects /account, /admin (and /app when accounts are required) to /login, and old /code to /app/code
+  src/proxy.ts        keeps each host to its routes (NEURALGTR_SURFACE: product vs admin console vs docs, lib/surface.ts; the docs and admin hosts by name, NEURALGTR_DOCS_URL,
+                      NEURALGTR_ADMIN_URL, passed on in the x-neuralgtr-surface header that lib/server/request-surface.ts reads; docs/operations/services.md#one-process-several-hosts), redirects /account, /admin (and /app when accounts are required) to /login, and old /code to /app/code
   public/brand/       NeuralGTR lockups (light/dark); public/site/ screenshots on the website and the Code page
   src/components/     React components by feature (chat/, account/, admin/, share/, pairing/ the phone page), shared pieces in ui/;
-                      admin/ is the console (docs/product/admin.md): admin-app.tsx shell, sections/ one file per section, command-palette.tsx (Cmd+K)
+                      admin/ is the console (docs/product/admin.md): admin-app.tsx shell, sections/ one file per section (analytics.tsx + analytics-chart.tsx the Analytics section), command-palette.tsx (Cmd+K);
+                      analytics/analytics-beacon.tsx counts pages, time, vitals and download clicks in the website, docs and app layouts; site/analytics-choice.tsx the footer's off switch
   src/hooks/          use-*.ts React hooks; use-chat.ts (conversations and replies) builds on use-memories.ts and use-models.ts; use-mode-text.ts the Code permission modes' words
   src/lib/            logic by feature; small shared helpers at the top (surface.ts host rules, site-pages.ts the website's paths (shared with the extension), site-url.ts the site's address (NEURALGTR_SITE_URL), secure-context.ts uuid() and
                       copyText() for plain-HTTP pages (web/AGENTS.md), content-policy.ts hosted-channel
@@ -334,6 +335,9 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       hooks/use-phone.ts, components/chat/phones-settings.tsx (Settings → Code → Phones and browsers)
     schedules/        scheduled chats (docs/product/web.md#scheduled-chats): schedules.ts types + next run, client.ts, merge.ts
                       (runs into chats), schedules-machine.ts; hooks/use-schedules.ts, components/chat/schedules-dialog.tsx
+    analytics/        first-party usage statistics (docs/product/analytics.md): events.ts the beacon format, closed event lists, path cleaning; client.ts sending + the off
+                      switch; consent.ts cookies; choice-machine.ts; report.ts the console's query and report types; server side in lib/server/analytics/ (store.ts visits,
+                      reports, retention; settings.ts NEURALGTR_ANALYTICS), routes api/analytics (+ /choice) and api/admin/analytics
     accounts/, sharing/, sync/   shared types and browser clients (sync/code-sessions.ts: Code sessions' synced copies,
                       written in the desktop app by lib/agent/session-sync.ts, listed in a browser by components/code/synced-code.tsx;
                       docs/product/sync.md#code-sessions); staff roles in accounts/permissions.ts (checked by adminHandler)

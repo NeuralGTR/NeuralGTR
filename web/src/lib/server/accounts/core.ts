@@ -5,7 +5,7 @@ import "server-only";
 import type { AdminSettings, AuditEntry, PublicUser, Role, SecurityEvent, SignupMode, UserStatus } from "@/lib/accounts/types";
 import type { StaffRole } from "@/lib/accounts/permissions";
 import { normalizeEmail } from "@/lib/accounts/validate";
-import { surface } from "@/lib/surface";
+import { requestSurface } from "@/lib/server/request-surface";
 import { all, count, run, transaction } from "./db";
 
 /** A failure the user should see, with its HTTP status. */
@@ -32,7 +32,7 @@ export const ADMIN_IDLE_MS = 60 * 60_000;
 export const ADMIN_MAX_MS = 12 * 60 * 60_000;
 
 /** Sessions made by this process: 'admin' on the admin host, 'app' everywhere else. */
-export const sessionSurface = (): "app" | "admin" => (surface() === "admin" ? "admin" : "app");
+export const sessionSurface = async (): Promise<"app" | "admin"> => ((await requestSurface()) === "admin" ? "admin" : "app");
 export const RESET_HOURS = 24;
 
 export interface UserRow {

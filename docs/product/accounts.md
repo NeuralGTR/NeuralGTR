@@ -39,9 +39,9 @@ redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, 
 | `NEURALGTR_DATABASE_URL` | unset | A Postgres server, e.g. `postgres://user:pass@host/db?sslmode=require` ([Database](#database)). `DATABASE_URL` works too. |
 | `NEURALGTR_DB` | `web/.data/pglite` | Without a URL: the folder of the built-in Postgres (PGlite). `.data/` sits next to the app's working directory and is gitignored. |
 | `NEURALGTR_DATABASE_POOL` | `5` | Connections the web process keeps open to the Postgres server. |
-| `NEURALGTR_SURFACE` | `all` | `all`: product and admin console on one host (local). `app`: the product only. `admin`: the admin console only ([Admin console](#admin-console)). |
-| `NEURALGTR_ADMIN_URL` | unset | With `app`: where the "Admin panel" links go (e.g. `https://admin.example.com`). Unset: no link. |
-| `NEURALGTR_APP_URL` | unset | With `admin`: the product's address, for links back to it and for reset and invite links. |
+| `NEURALGTR_SURFACE` | `all` | `all`: product and admin console on one host (local). `app`: the product only. `admin`: the admin console only ([Admin console](#admin-console)). An `app` or `all` process also answers the admin host as the console ([services.md](../operations/services.md#one-process-several-hosts)). |
+| `NEURALGTR_ADMIN_URL` | unset | The console's own address (e.g. `https://admin.example.com`): requests to its host get the console, and the product's "Admin panel" links go there. Unset: with `app`, no console and no link; with `all`, `/admin`. Locally `admin.localhost:<port>` is the console's host without it. |
+| `NEURALGTR_APP_URL` | unset | The product's address as the console sees it (e.g. `https://example.com`), for links back to it and for reset and invite links; needed whenever the console has its own host. |
 | `NEURALGTR_ADMIN_MFA` | `required` with `admin`, else `optional` | Whether admin calls need a strong sign-in: a passkey or the two-step code, not a password alone. |
 | `NEURALGTR_PASSKEY_RP_ID` | the request's host | The domain passkeys are bound to ([Passkeys](#passkeys)). Set it to the main domain (e.g. `example.com`) when the admin console runs on `admin.example.com`, so a passkey works on both. |
 | `NEURALGTR_BREACH_CHECK` | on | `off` turns off the breached-password check ([Security design](#security-design)), for a server that must make no outside calls. |
@@ -217,10 +217,11 @@ later (Account → Security → Google). It is OpenID Connect's server flow (aut
 
 On Modal, and locally (`NEURALGTR_SURFACE` unset or `all`), the console is `/admin` on the same
 host as the product, still with the strong sign-in and separate sessions below
-([security.md](../operations/security.md#single-host)). A host with its own domains can run it on
-`admin.<domain>` in its own container: the same image with `NEURALGTR_SURFACE=admin`
-([services.md](../operations/services.md)); the product host (`app`) then answers 404 for `/admin` and
-`/api/admin/*`.
+([security.md](../operations/security.md#single-host)). A host with its own domains runs it on
+`admin.<domain>`: either in the same process, which picks the console by host name when
+`NEURALGTR_ADMIN_URL` is set ([services.md](../operations/services.md#one-process-several-hosts); the hosted
+stack does this), or in its own container with `NEURALGTR_SURFACE=admin`. The product host (`app`) then answers
+404 for `/admin` and `/api/admin/*`. Locally, `http://admin.localhost:3000` opens the console the same way.
 
 On the console's own host:
 

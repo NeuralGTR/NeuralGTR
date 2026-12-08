@@ -12,6 +12,7 @@ export const STAFF_ROLES: readonly StaffRole[] = ["admin", "moderator", "support
 
 export type Permission =
   | "overview.view"
+  | "analytics.view" // site and app analytics: counts only, never one person (docs/product/analytics.md)
   | "users.view"
   | "users.manage" // name, email, daily limit, set-password links, sign out, turn off two-step, add accounts
   | "users.suspend"
@@ -31,6 +32,7 @@ export type Permission =
 
 const ALL: Permission[] = [
   "overview.view",
+  "analytics.view",
   "users.view",
   "users.manage",
   "users.suspend",
@@ -53,7 +55,7 @@ const GRANTS: Record<StaffRole, ReadonlySet<Permission>> = {
   admin: new Set(ALL),
   moderator: new Set(["overview.view", "users.view", "users.suspend", "reports.view", "reports.resolve", "audit.view", "system.view"]),
   support: new Set(["overview.view", "users.view", "users.manage", "invites.view", "invites.manage", "audit.view", "docs.view"]),
-  viewer: new Set(["overview.view", "users.view", "reports.view", "invites.view", "system.view", "docs.view"]),
+  viewer: new Set(["overview.view", "analytics.view", "users.view", "reports.view", "invites.view", "system.view", "docs.view"]),
 };
 
 export const ALL_PERMISSIONS: readonly Permission[] = ALL;

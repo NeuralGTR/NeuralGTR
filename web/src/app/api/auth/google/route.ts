@@ -9,7 +9,7 @@ import { assertGoogleAllowed, startGoogle } from "@/lib/server/accounts/store";
  */
 export const GET = handler(async ({ request, client }) => {
   rateLimit(`google:ip:${networkOf(client.ip)}`, 30, 15 * 60_000);
-  assertGoogleAllowed();
+  await assertGoogleAllowed();
   const url = new URL(request.url);
   const intent = url.searchParams.get("intent") === "signup" ? "signup" : "signin";
   const next = safeNext(url.searchParams.get("next"));

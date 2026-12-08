@@ -1,20 +1,28 @@
 "use client";
 
-import { createElement, useCallback, useEffect, useState } from "react";
+import { createElement, useCallback, useEffect, useRef, useState } from "react";
 
 import { Notice } from "@/components/account/ui";
 import { api } from "@/lib/accounts/client";
 
-/** Loads `path` (an admin API route), with a reload function and the error, if any. Null `path` loads nothing. */
+/**
+ * Loads `path` (an admin API route), with a reload function and the error, if any. Null `path` loads nothing. When
+ * `path` changes (another range or filter), an answer for an earlier one that arrives late is dropped.
+ */
 export function useAdminData<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const latest = useRef(0);
   const reload = useCallback(async () => {
     if (!path) return;
+    const attempt = ++latest.current;
     try {
-      setData(await api<T>(path));
+      const value = await api<T>(path);
+      if (attempt !== latest.current) return;
+      setData(value);
       setError(null);
     } catch (e) {
+      if (attempt !== latest.current) return;
       setError(e instanceof Error ? e.message : String(e));
     }
   }, [path]);

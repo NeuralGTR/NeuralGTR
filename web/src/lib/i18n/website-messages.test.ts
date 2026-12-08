@@ -71,7 +71,7 @@ describe("website messages", () => {
     const all = messagesFor("en");
     const picked = pickMessages(all, WEBSITE_CLIENT_MESSAGES);
     expect(Object.keys(picked).sort()).toEqual(["docs", "site", "ui"]);
-    expect(picked.site).toEqual({ phoneMenu: all.site.phoneMenu, themeSwitch: all.site.themeSwitch, scenes: all.site.scenes, siteMap: all.site.siteMap });
+    expect(picked.site).toEqual({ phoneMenu: all.site.phoneMenu, themeSwitch: all.site.themeSwitch, analyticsChoice: all.site.analyticsChoice, scenes: all.site.scenes, siteMap: all.site.siteMap });
     for (const p of WEBSITE_CLIENT_MESSAGES) expect(p.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], picked)).toBeDefined();
   });
 });

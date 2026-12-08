@@ -14,7 +14,7 @@ browser ── https ──> Modal web container (neuralgtr_web.py)
 
 | Service | What it does | Reaches |
 | --- | --- | --- |
-| `web` | the product and the admin console: chat UI, account pages, sharing, `/admin`, the model and search proxies | the GPU, SearXNG, the database, web pages (SSRF-guarded) |
+| `web` | the product and the admin console: chat UI, account pages, sharing, the console (on `admin.<domain>`), first-party [usage statistics](../product/analytics.md), the model and search proxies | the GPU, SearXNG, the database, web pages (SSRF-guarded) |
 | SearXNG | web search (self-hosted metasearch), in the web container on 127.0.0.1 only | search engines |
 | Modal GPU | the chat model, scales to zero (`deploy/modal/gtr_gpu.py`); each hosted open model is its own GPU app | nothing but its key-protected API |
 | Postgres | accounts, usage, shared chats, synced data ([accounts.md](../product/accounts.md#database)), with a hosted provider | nothing |
@@ -42,7 +42,7 @@ twice, once per surface:
 | `docs` | the public docs site only: `/` is the docs home, `/<slug>` a page, plus its robots.txt, sitemap.xml and llms.txt; everything else 404 ([docs-site.md](../product/docs-site.md#serving)). An `app` or `all` process also serves the docs this way for requests to the docs host (`NEURALGTR_DOCS_URL`) | a docs container on `docs.<domain>`, or the product's own |
 | `admin` | `/` is the console (and its sections, `/users/<id>`, `/system`, ...), plus `/login`, sign-in and `/api/admin/*`; everything else 404 | a console container on `admin.<domain>` |
 
-What the split gives, when run on two hosts:
+What the split gives, when run on two hosts (or on two host names, below):
 
 - **Separate origins.** Browsers keep cookies and scripts per host, so a bug in the chat (say,
   injected script in a rendered reply) can't read or use the console's session, and the console
@@ -62,6 +62,25 @@ What the split gives, when run on two hosts:
 
 Both surfaces use one Postgres database. Whichever starts first runs the migrations (an advisory
 lock keeps it to one).
+
+## One process, several hosts
+
+A host with custom domains doesn't need a second container for the console: one `app` (or `all`) process
+answers every host name and picks the surface per request, the way it already serves the docs host
+(`hostSurface` in `web/src/lib/surface.ts`, called by `web/src/proxy.ts`):
+
+| Request's host | Surface |
+| --- | --- |
+| the host of `NEURALGTR_ADMIN_URL` (`admin.<domain>`; `admin.localhost:<port>` locally) | `admin` |
+| the host of `NEURALGTR_DOCS_URL` (`docs.<domain>`) | `docs` |
+| any other | the process's own (`app`) |
+
+The proxy writes the chosen surface into a request header, `x-neuralgtr-surface`, replacing any copy the
+browser sent, and server code reads it with `requestSurface()` (`web/src/lib/server/request-surface.ts`).
+So the admin host gets everything an `admin` container would: its own sessions, two-step sign-in, the
+console's stricter headers, and 404 for every product page; the product host still answers 404 for
+`/admin` and `/api/admin/*`. What it doesn't get is a separate process: a crash takes both down. The
+hosted stack runs this way on Heroku ([hosting.md](hosting.md#the-admin-host)).
 
 ## Why not more microservices
 

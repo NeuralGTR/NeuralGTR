@@ -4,11 +4,12 @@ import { unstable_rethrow } from "next/navigation";
 
 import { can, permissionsFor, type Permission, type StaffRole } from "@/lib/accounts/permissions";
 import type { AccountsMode } from "@/lib/accounts/types";
+import { requestSurface } from "@/lib/server/request-surface";
 import { adminNeedsMfa, productOnly } from "@/lib/surface";
 
 import { blockingMeter, rateLimitHeaders, untilText } from "@/lib/accounts/allowance";
 
-import { behindCloudflare, networkOf, proxyHops, requestAddress } from "./address";
+import { behindCloudflare, cloudflareLocation, networkOf, proxyHops, requestAddress } from "./address";
 import { GUEST_SITE_SHARE, accountSubject, allowanceStatus, guestSubject, monthEnd, recordSpend, siteMonth } from "./allowance";
 import { clientTooOld, parseMinClients } from "./client-version";
 import {
@@ -156,6 +157,9 @@ export function clientOf(request: Request): Client {
   return { ip, userAgent: request.headers.get("user-agent") ?? "" };
 }
 
+/** Where Cloudflare says the visitor is, when this server is behind it (`cloudflareLocation`). */
+export const locationOf = (request: Request) => cloudflareLocation(request.headers, { hops: PROXY_HOPS, cloudflare: BEHIND_CLOUDFLARE });
+
 /** The key a per-address limit counts against: the address, or its /64 for IPv6. */
 export { networkOf };
 
@@ -195,7 +199,7 @@ const EXTENSION_ORIGIN = /^(chrome|moz)-extension:\/\/[a-z0-9-]+$/i;
  * send Origin on every POST/PATCH/DELETE fetch, and Sec-Fetch-Site on every request (refused when
  * `cross-site`, even if a browser or extension left Origin out); SameSite=Lax cookies are the third layer.
  */
-function checkOrigin(request: Request) {
+export function checkOrigin(request: Request) {
   if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return;
   // The extension's requests come from its own origin with its token; they carry no cookie that counts (currentUser).
   if (bearerToken(request)) return;
@@ -370,11 +374,12 @@ const NO_PERMISSION = "Your staff role can't do that.";
  */
 export function adminHandler(perms: Permission | Permission[], fn: (ctx: Staff) => Promise<Response> | Response) {
   const needed = Array.isArray(perms) ? perms : [perms];
-  return userHandler((ctx) => {
-    if (productOnly()) throw new AccountError("Not found.", 404);
+  return userHandler(async (ctx) => {
+    const s = await requestSurface();
+    if (productOnly(s)) throw new AccountError("Not found.", 404);
     const staffRole = staffRoleOf(ctx.user);
     if (!staffRole) throw new AccountError("Staff only.", 403);
-    if (adminNeedsMfa() && !strongSession(ctx)) throw new AccountError(MFA_FIRST, 403);
+    if (adminNeedsMfa(s) && !strongSession(ctx)) throw new AccountError(MFA_FIRST, 403);
     rateLimit(`admin:${ctx.user.id}`, 600, 60_000);
     const require = (...p: Permission[]) => {
       if (!p.every((x) => can(staffRole, x))) throw new AccountError(NO_PERMISSION, 403);

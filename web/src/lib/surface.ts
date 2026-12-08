@@ -30,6 +30,40 @@ export function parseSurface(raw: string | undefined): Surface {
 
 export const surface = (): Surface => parseSurface(process.env.NEURALGTR_SURFACE);
 
+/**
+ * The header the proxy sets on every request it passes on: the surface that request is served as. The proxy drops any
+ * copy a client sent first, so route handlers and pages can trust it (`requestSurface()` in lib/server/request-surface.ts).
+ */
+export const SURFACE_HEADER = "x-neuralgtr-surface";
+
+/** The admin console's own address (`NEURALGTR_ADMIN_URL`, e.g. https://admin.example.com), or null. No trailing slash. */
+export function adminUrl(raw = process.env.NEURALGTR_ADMIN_URL): string | null {
+  const v = raw?.trim().replace(/\/+$/, "");
+  return v && /^https?:\/\/[^/\s]+$/.test(v) ? v : null;
+}
+
+/**
+ * Whether a request's Host header names the admin console's host: the host of `NEURALGTR_ADMIN_URL`, or
+ * `admin.localhost` on any port (local development; browsers resolve *.localhost to this computer).
+ */
+export function isAdminHost(host: string | null | undefined, base = adminUrl()): boolean {
+  if (!host) return false;
+  const h = host.toLowerCase();
+  return (base !== null && h === new URL(base).host) || /^admin\.localhost(:\d{1,5})?$/.test(h);
+}
+
+/**
+ * The surface one request is served as. A product process (`app`, or `all` in development) also answers for the docs
+ * host and the admin console's host, as those surfaces, so one process can serve all three addresses with each kept
+ * to its own routes and sessions (docs/operations/services.md#one-process-several-hosts). Other surfaces are fixed.
+ */
+export function hostSurface(base: Surface, host: string | null | undefined, docs: (h: string | null | undefined) => boolean): Surface {
+  if (base !== "app" && base !== "all") return base;
+  if (isAdminHost(host)) return "admin";
+  if (docs(host)) return "docs";
+  return base;
+}
+
 /** Surfaces without the admin console: the product's, and the docs site's. The console and its API don't exist there. */
 export const productOnly = (s: Surface = surface()): boolean => s === "app" || s === "desktop" || s === "docs";
 
@@ -100,7 +134,8 @@ export function docsRoute(pathname: string): Route {
   if (pathname === "/docs" || pathname.startsWith("/docs/")) return { action: "redirect", to: pathname.slice("/docs".length) || "/" };
   if (pathname === "/") return { action: "rewrite", to: "/docs" };
   if (DOCS_FILES.has(pathname)) return { action: "rewrite", to: `/docs${pathname}` };
-  if (isAsset(pathname)) return { action: "serve" };
+  // The docs pages' analytics beacon and the switch that turns it off (docs/product/analytics.md).
+  if (isAsset(pathname) || pathname === "/api/analytics" || pathname === "/api/analytics/choice") return { action: "serve" };
   if (isDocsSlugPath(pathname)) return { action: "rewrite", to: `/docs${pathname}` };
   return { action: "404" };
 }
@@ -110,10 +145,9 @@ export function docsRoute(pathname: string): Route {
  * (e.g. https://admin.example.com) when the console runs on its own host, or null (no link).
  */
 export function adminLink(s: Surface = surface()): string | null {
-  if (s === "all") return "/admin";
   if (s === "admin") return "/";
   if (s === "desktop") return null;
-  return process.env.NEURALGTR_ADMIN_URL?.trim().replace(/\/$/, "") || null;
+  return adminUrl() ?? (s === "all" ? "/admin" : null);
 }
 
 /** The product's address as seen from the admin console (`NEURALGTR_APP_URL`); "" on one host. */

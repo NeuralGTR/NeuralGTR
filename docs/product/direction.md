@@ -58,6 +58,7 @@ Privacy is the main promise, so every claim we make must be true today. Status a
 | With a local model in the desktop app, chats never leave the computer | true ([desktop.md](desktop.md#local-models)) |
 | The app works without an account | true: the desktop app runs with accounts off, and the web app lets guests chat |
 | The code is open source | licensed AGPL-3.0 and the repository is public (`SOURCE_URL` in `web/src/lib/site.ts`, set 2026-11-29), so the website says it and links to the code |
+| Usage statistics are first-party, never include what people type or who they are, and turn off with one switch that deletes what was counted | true ([analytics.md](analytics.md)) |
 | Message text is not written to server logs | true (checked 2026-11-24: the web app logs no message text; llama-server must run without verbose logging) |
 | The phone relay can't read the Code sessions it passes between a paired phone or browser and the desktop app | true: end-to-end encrypted; it sees room ids, frame sizes and times, and IPs ([phone.md](phone.md#what-the-relay-sees)) |
 | "We can't read your chats" | **not true**: encryption is server-side, and the server sees each message when it forwards it to the model. Never claim this unless end-to-end encryption is built (owner's call; see [decisions.md](../project/decisions.md)) |

@@ -132,6 +132,14 @@ without an account, and the app is free.
       [docs-site.md](../product/docs-site.md))
 - [x] Point `docs.neuralgtr.com` at the web app and add the domain to the host (2026-12-07) (owner,
       [docs-site.md](../product/docs-site.md#serving)) ([#1](https://github.com/NeuralGTR/NeuralGTR/issues/1))
+- [x] The admin console as an app of its own on `admin.neuralgtr.com`: the same process picks it by host name, with
+      its own layout (grouped sidebar, account menu, breadcrumbs) (2026-12-08,
+      [services.md](../operations/services.md#one-process-several-hosts), [admin.md](../product/admin.md))
+- [x] First-party usage statistics for the website, docs and app: visits, sources and campaigns, countries and cities,
+      devices, app events, web vitals, a live count, in the console's **Analytics** section; on by default, off with one
+      switch that deletes what was counted (2026-12-08, [analytics.md](../product/analytics.md))
+- [ ] Point `admin.neuralgtr.com` at the web app and turn on Cloudflare's visitor location headers (owner,
+      [hosting.md](../operations/hosting.md#the-admin-host))
 - [x] Local first in the app: a running local model leads the picker and is the default for new chats
       ([web.md](../product/web.md#model-picker))
 - [x] Local models that fit the computer: its memory and GPU read in the desktop app, recommended models at the right

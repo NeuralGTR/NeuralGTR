@@ -2955,3 +2955,22 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
   third party, and it can't tell Windows x64 from arm64 packages in one release. A storage bucket is one more account,
   bill and upload step.
 - **Privacy:** a check carries only the app version and system, and nothing is stored; the privacy policy says so.
+
+## 2026-12-08: The console on its own host, and first-party usage statistics
+
+- **Problem:** the console was `neuralgtr.com/admin`, on the product's origin, so its session cookie and pages shared a
+  host with the chat. And there was no way to see how the website, docs and app are used.
+- **Decision (owner):** the console moves to `admin.neuralgtr.com`, served by the same dyno, which picks the surface
+  by host name and passes it on in a header the proxy always overwrites ([services.md](../operations/services.md#one-process-several-hosts)).
+  It gets the separate origin, sessions, two-step sign-in and headers of a separate container, without a second dyno.
+- **Decision (owner):** usage statistics are counted by our own code into our own database, with a first-party cookie
+  so returning visitors and visits can be told apart, on by default with an off switch on every page and in Settings
+  ([analytics.md](../product/analytics.md)). Country and city come from Cloudflare's headers; the server stores no
+  IP address, a keyed hash instead of the visitor id, and nothing a person typed.
+- **Not chosen:** a hosted analytics product (Google Analytics, Plausible, PostHog Cloud) would send every visit to a
+  second company and add a script to the app; Cloudflare Web Analytics has no events, campaigns or app areas; counting
+  without a cookie (a daily hash of IP and user agent, as Plausible does) can't show returning visitors or visits over
+  days, which the owner wanted.
+- **Privacy:** the Privacy Policy gained a **Usage statistics** section and its cookies, processors, retention and
+  choices sections changed (`LEGAL_VERSION` 2026-12-08). Global Privacy Control turns counting off; turning it off
+  deletes that browser's rows; rows are kept 13 months.

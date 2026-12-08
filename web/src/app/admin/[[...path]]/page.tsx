@@ -5,7 +5,7 @@ import { Suspense } from "react";
 
 import { AdminApp } from "@/components/admin/admin-app";
 import { parseConsolePath } from "@/lib/admin-routes";
-import { surface } from "@/lib/surface";
+import { requestSurface } from "@/lib/server/request-surface";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("pages.admin");
@@ -29,5 +29,5 @@ async function Console({ params }: { params: Promise<{ path?: string[] }> }) {
   const { path = [] } = await params;
   const route = parseConsolePath(path);
   if (!route) notFound();
-  return <AdminApp base={surface() === "admin" ? "" : "/admin"} initial={route} />;
+  return <AdminApp base={(await requestSurface()) === "admin" ? "" : "/admin"} initial={route} />;
 }

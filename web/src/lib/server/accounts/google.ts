@@ -15,7 +15,7 @@ import "server-only";
 
 import { LEGAL_VERSION } from "@/lib/legal";
 import { normalizeEmail } from "@/lib/accounts/validate";
-import { surface } from "@/lib/surface";
+import { requestSurface } from "@/lib/server/request-surface";
 
 import { assertCanSignIn, markReauthenticated, mfaChallenge, secureSessions, startSession } from "./auth";
 import { AccountError, audit, type Client, getSettings, hasPassword, type UserRow } from "./core";
@@ -369,6 +369,6 @@ export async function unlinkGoogle(
 }
 
 /** Google sign-in is a product feature only: the admin console keeps its passkey and two-step sign-in. */
-export function assertGoogleAllowed(): void {
-  if (surface() === "admin") throw new GoogleError("off", "Not found.", 404);
+export async function assertGoogleAllowed(): Promise<void> {
+  if ((await requestSurface()) === "admin") throw new GoogleError("off", "Not found.", 404);
 }

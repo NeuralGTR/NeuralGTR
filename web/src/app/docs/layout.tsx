@@ -3,8 +3,10 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { AnalyticsBeacon } from "@/components/analytics/analytics-beacon";
 import { DocsMobileBar, DocsSidebar, Groups, type NavGroup } from "@/components/docs/docs-nav";
 import { DocsSearch } from "@/components/docs/docs-search";
+import { AnalyticsChoice } from "@/components/site/analytics-choice";
 import { ThemeSwitch } from "@/components/site/theme-switch";
 import { LogoLockup } from "@/components/ui/icons";
 import { docsBase, siteHome } from "@/lib/docs/links";
@@ -101,10 +103,12 @@ export default async function DocsLayout({ children }: LayoutProps<"/docs">) {
             <a href={`${home}app`} className="hover:text-[var(--d-text)]">
               {t("openTheApp")}
             </a>
+            <AnalyticsChoice className="hover:text-[var(--d-text)]" policyHref={`${home}privacy-policy`} />
           </div>
           <ThemeSwitch />
         </div>
       </footer>
+      <AnalyticsBeacon />
     </div>
   );
 }

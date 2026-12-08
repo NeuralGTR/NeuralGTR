@@ -20,6 +20,7 @@ import {
   SunIcon,
   TerminalIcon,
 } from "@/components/ui/icons";
+import { useAnalyticsChoice } from "@/hooks/use-analytics-choice";
 import type { AccountSync } from "@/hooks/use-account-sync";
 import { ACCOUNT_FEATURES, featureOff, useDesktopAccount } from "@/hooks/use-desktop-account";
 import type { ModelInfo } from "@/lib/chat/api-client";
@@ -608,6 +609,7 @@ function SettingsBody(props: SettingsPageProps) {
                     {props.accountSync && props.accountSync.status !== "off" && <SyncRow sync={props.accountSync} />}
                   </Group>
                 )}
+                <PrivacyGroup desktop={desktop} onChange={(on) => set("analytics", on)} />
                 <Group title={tr("groups.backups")}>
                   <Row title={tr("exportChats")} hint={tr("downloadAllSavedChats", { length: saved.length })}>
                     <button
@@ -744,6 +746,40 @@ function LocationRow({ value, onChange }: { value: string; onChange: (v: string)
         </p>
       </div>
     </Row>
+  );
+}
+
+/**
+ * Settings → Your data → Privacy: the analytics switch for this browser (docs/product/analytics.md#turning-it-off). The
+ * choice is saved in the synced settings too, so turning it off here turns it off on the person's other devices.
+ */
+function PrivacyGroup({ desktop, onChange }: { desktop: boolean; onChange: (on: boolean) => void }) {
+  const tr = useTranslations("settings.page");
+  const choice = useAnalyticsChoice(onChange);
+  return (
+    <Group title={tr("groups.privacy")}>
+      <Row
+        title={tr("analytics")}
+        hint={
+          <>
+            {tr("analyticsHint")}
+            {(desktop || choice.gpc || choice.failed) && (
+              <span role="status" className={`mt-1 block ${choice.failed ? "text-danger" : ""}`}>
+                {desktop ? tr("analyticsDesktop") : choice.gpc ? tr("analyticsGpc") : tr("analyticsFailed")}
+              </span>
+            )}
+          </>
+        }
+      >
+        <Switch
+          checked={!desktop && choice.on && !choice.gpc}
+          onChange={(v) => {
+            if (!desktop && !choice.gpc && !choice.busy) choice.set(v);
+          }}
+          label={tr("analytics")}
+        />
+      </Row>
+    </Group>
   );
 }
 

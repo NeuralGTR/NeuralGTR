@@ -9,6 +9,7 @@ export const WEBSITE_CLIENT_MESSAGES = [
   "ui.icons",
   "site.phoneMenu",
   "site.themeSwitch",
+  "site.analyticsChoice",
   "site.scenes",
   "site.siteMap",
   "docs.site",

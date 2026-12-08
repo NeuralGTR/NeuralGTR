@@ -25,6 +25,7 @@ export default function PrivacyPolicyPage() {
         { title: t("s3.title"), body: t("s3.body") },
         { title: t("s4.title"), body: t("s4.body") },
         { title: t("s5.title"), body: t("s5.body") },
+        { title: t("stats.title"), body: t("stats.body") },
         { title: t("s6.title"), body: t("s6.body") },
         { title: t("s7.title"), body: t("s7.body") },
         { title: t("s8.title"), body: t("s8.body") },
