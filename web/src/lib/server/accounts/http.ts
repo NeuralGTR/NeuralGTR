@@ -15,7 +15,7 @@ import { clientTooOld, parseMinClients } from "./client-version";
 import {
   AccountError,
   DEFAULT_SETTINGS,
-  EXTENSION_METHOD,
+  BEARER_METHODS,
   MFA_FIRST,
   SESSION_MAX_DAYS,
   STRONG_METHODS,
@@ -185,10 +185,10 @@ export async function currentUser(request: Request, opts: { bearer?: boolean } =
   if (bearer || request.headers.has("authorization")) {
     if (!bearer || !opts.bearer) return null;
     const s = await userForSession(bearer, clientOf(request));
-    return s?.method === EXTENSION_METHOD ? s : null;
+    return s && BEARER_METHODS.has(s.method) ? s : null;
   }
   const s = await userForSession(readCookie(request, SESSION_COOKIE), clientOf(request));
-  return s?.method === EXTENSION_METHOD ? null : s;
+  return s && BEARER_METHODS.has(s.method) ? null : s;
 }
 
 /** A browser extension's own pages (Chrome's and Firefox's schemes). */

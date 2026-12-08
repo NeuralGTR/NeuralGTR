@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getLocale } from "next-intl/server";
 
 import { KEYS, siteContent } from "@/components/site/content";
-import { EngineMark, Heading, MoreLink, PageHero, SiteIcon, Section } from "@/components/site/parts";
+import { EngineMark, Heading, MoreLink, PageHero, Section } from "@/components/site/parts";
 import { LocalModelScene, RoutesScene } from "@/components/site/scenes";
 import { EndCta } from "@/components/site/shell";
 import { ProviderLogo } from "@/components/ui/provider-logos";
@@ -25,33 +25,29 @@ export default function HowItWorksPage() {
   ];
   return (
     <>
-      <PageHero icon="question" eyebrow={tr("howItWorks")} tint="sky" person="point" title={tr("oneAppYouChoose")}>
+      <PageHero icon="question" tint="sky" person="point" title={tr("oneAppYouChoose")}>
         {tr("neuralgtrIsTheApp2")}
       </PageHero>
 
       <Section>
-        <ol className="grid gap-8 md:grid-cols-3">
-          {ROUTES.map((r, i) => (
-            <li key={r.title} className="site-box flex flex-col p-6 sm:p-7">
-              <span className="flex items-center justify-between">
-                <span className="flex size-10 items-center justify-center rounded-full bg-[var(--site-text)] text-lg text-[var(--site-bg)]">{i + 1}</span>
-                <SiteIcon name={r.icon} size={3} />
-              </span>
-              <h2 className="site-display mt-6 text-xl font-semibold">{r.title}</h2>
-              <p className="mt-1 text-xs text-[var(--site-muted)]">{r.where}</p>
-              <p className="mt-4 flex-1 text-sm leading-6">{r.body}</p>
-              <p className="mt-6 rounded-2xl bg-[var(--site-bg)] p-4 text-sm leading-6">
-                <span className="block text-xs text-[var(--site-muted)]">{tr("whereYourMessagesGo")}</span>
+        <ul className="grid gap-x-10 gap-y-10 md:grid-cols-3">
+          {ROUTES.map((r) => (
+            <li key={r.title} className="flex flex-col border-t border-[var(--site-line)] pt-6">
+              <h2 className="text-xl font-semibold">{r.title}</h2>
+              <p className="mt-1 text-sm text-[var(--site-muted)]">{r.where}</p>
+              <p className="mt-4 flex-1 text-[15px] leading-6">{r.body}</p>
+              <p className="mt-5 text-sm leading-6 text-[var(--site-muted)]">
+                <span className="block font-medium text-[var(--site-text)]">{tr("whereYourMessagesGo")}</span>
                 {r.data}
               </p>
             </li>
           ))}
-        </ol>
+        </ul>
       </Section>
 
       <Section className="pt-0 sm:pt-0">
         <div className="grid items-center gap-12 lg:grid-cols-[1fr_1.2fr]">
-          <Heading eyebrow={tr("alwaysVisible")} title={tr("thePickerShowsWhere")}>
+          <Heading title={tr("thePickerShowsWhere")}>
             {tr("everyChatNamesIts")}
           </Heading>
           <RoutesScene />
@@ -63,7 +59,7 @@ export default function HowItWorksPage() {
           <div className="grid items-center gap-12 lg:grid-cols-[1.2fr_1fr]">
             <LocalModelScene />
             <div>
-              <Heading eyebrow={tr("localModels")} title={tr("aModelOnYour")}>
+              <Heading title={tr("aModelOnYour")}>
                 {local.a}
               </Heading>
               <ul className="mt-8 flex flex-wrap gap-2">
@@ -79,24 +75,24 @@ export default function HowItWorksPage() {
       </section>
 
       <Section>
-        <Heading eyebrow={tr("yourOwnKeys")} title={tr("bringTheModelsYou")}>
+        <Heading title={tr("bringTheModelsYou")}>
           {tr("addAKeyOnce")}
         </Heading>
-        <ul className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+        <ul className="mt-10 flex flex-wrap gap-x-8 gap-y-4">
           {KEYS.map((k) => (
-            <li key={k.kind} className="site-box flex flex-col items-center gap-3 p-5">
-              <ProviderLogo kind={k.kind} size={28} />
-              <span className="text-[13px]">{k.name}</span>
+            <li key={k.kind} className="flex items-center gap-2.5 text-[15px]">
+              <ProviderLogo kind={k.kind} size={22} />
+              {k.name}
             </li>
           ))}
         </ul>
       </Section>
 
       <Section className="pt-0 sm:pt-0">
-        <Heading eyebrow={tr("waysIn")} title={tr("whereYouUseIt")} />
+        <Heading title={tr("whereYouUseIt")} />
         <div className="mt-10 grid gap-6 md:grid-cols-3">
           {waysIn.map(([t, b]) => (
-            <div key={t} className="border-l-2 border-[var(--site-text)] pl-5">
+            <div key={t} className="border-t border-[var(--site-line)] pt-5">
               <h3 className="font-semibold">{t}</h3>
               <p className="mt-2 text-sm leading-6 text-[var(--site-muted)]">{b}</p>
             </div>

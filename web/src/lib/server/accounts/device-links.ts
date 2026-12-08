@@ -12,6 +12,9 @@ import "server-only";
  * Chrome's sign-in window (chrome.identity.launchWebAuthFlow) hands to that extension alone, and the session it gets is
  * an extension session, which works only as a bearer token on the chat routes (http.ts).
  *
+ * `ngtr login` (docs/product/desktop.md#ngtr-and-your-account) uses the desktop app's loopback flow with `client=cli`;
+ * its session is bearer-only like the extension's, so a token read from the terminal's config can't change the account.
+ *
  * A link someone else made and sent you gives them nothing: approving it sends the code to your own computer, and
  * without their verifier the code is useless anyway. Only the hash of the code is stored; it lasts two minutes and
  * is used once.
@@ -22,7 +25,7 @@ import { timingSafeEqual } from "node:crypto";
 import { AccountError, audit, toPublic, type Client, type UserRow } from "./core";
 import { newToken, sha256 } from "./crypto";
 import { get, run } from "./db";
-import { DESKTOP_METHOD, EXTENSION_METHOD, assertCanSignIn, startSession } from "./auth";
+import { CLI_METHOD, DESKTOP_METHOD, EXTENSION_METHOD, assertCanSignIn, startSession } from "./auth";
 import { getUser } from "./users";
 
 export const CODE_MINUTES = 2;
@@ -32,33 +35,34 @@ const B64URL = /^[A-Za-z0-9_-]+$/;
 /** A Chrome extension id: 32 letters a to p. */
 const EXTENSION_ID = /^[a-p]{32}$/;
 
-export type LinkKind = "desktop" | "extension";
+export type LinkKind = "desktop" | "extension" | "cli";
 
 export interface LinkRequest {
-  /** Where the code goes: the desktop app's loopback port, or the extension's id. */
-  to: { kind: "desktop"; port: number } | { kind: "extension"; id: string };
+  /** Where the code goes: the desktop app's (or ngtr's) loopback port, or the extension's id. */
+  to: { kind: "desktop" | "cli"; port: number } | { kind: "extension"; id: string };
   state: string;
   challenge: string;
   name: string;
 }
 
 /** The app's request as /link received it, checked, or a 400. */
-export function cleanLinkRequest(raw: { port?: unknown; extension?: unknown; state?: unknown; challenge?: unknown; name?: unknown }): LinkRequest {
+export function cleanLinkRequest(raw: { port?: unknown; client?: unknown; extension?: unknown; state?: unknown; challenge?: unknown; name?: unknown }): LinkRequest {
   const bad = () => new AccountError("This sign-in link isn't from a NeuralGTR app.", 400);
   let to: LinkRequest["to"];
   if (raw.extension !== undefined) {
-    if (raw.port !== undefined || typeof raw.extension !== "string" || !EXTENSION_ID.test(raw.extension)) throw bad();
+    if (raw.port !== undefined || raw.client !== undefined || typeof raw.extension !== "string" || !EXTENSION_ID.test(raw.extension)) throw bad();
     to = { kind: "extension", id: raw.extension };
   } else {
     const port = typeof raw.port === "number" ? raw.port : typeof raw.port === "string" ? Number(raw.port) : NaN;
     if (!Number.isInteger(port) || port < 1024 || port > 65535) throw bad();
-    to = { kind: "desktop", port };
+    if (raw.client !== undefined && raw.client !== "cli") throw bad();
+    to = { kind: raw.client === "cli" ? "cli" : "desktop", port };
   }
   const { state, challenge } = raw;
   if (typeof state !== "string" || state.length < 16 || state.length > 128 || !B64URL.test(state)) throw bad();
   // S256: the base64url SHA-256 of the verifier, always 43 characters.
   if (typeof challenge !== "string" || challenge.length !== 43 || !B64URL.test(challenge)) throw bad();
-  const fallback = to.kind === "extension" ? "NeuralGTR for Chrome" : "NeuralGTR Desktop";
+  const fallback = to.kind === "extension" ? "NeuralGTR for Chrome" : to.kind === "cli" ? "ngtr" : "NeuralGTR Desktop";
   const name = (typeof raw.name === "string" ? raw.name.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 60) : "") || fallback;
   return { to, state, challenge, name };
 }
@@ -105,7 +109,7 @@ const ended = () => new AccountError("This sign-in has ended. Sign in again from
 
 /**
  * The app trades the code and its verifier for a product session (30 days idle, 90 at most), listed under the account's
- * devices. The extension's is an "extension" session: a bearer token for the chat routes only (http.ts currentUser).
+ * devices. The extension's and ngtr's are bearer tokens for the chat routes only (http.ts currentUser).
  */
 export async function redeemDeviceLink(code: unknown, verifier: unknown, client: Client): Promise<{ token: string; user: ReturnType<typeof toPublic> }> {
   if (typeof code !== "string" || code.length > 100 || typeof verifier !== "string" || verifier.length < 43 || verifier.length > 128) {
@@ -122,6 +126,6 @@ export async function redeemDeviceLink(code: unknown, verifier: unknown, client:
   const user = await getUser(row.user_id);
   if (!user) throw ended();
   await assertCanSignIn(user, client, "password");
-  const token = await startSession(user, client, row.kind === "extension" ? EXTENSION_METHOD : DESKTOP_METHOD);
+  const token = await startSession(user, client, row.kind === "extension" ? EXTENSION_METHOD : row.kind === "cli" ? CLI_METHOD : DESKTOP_METHOD);
   return { token, user: toPublic(user) };
 }

@@ -46,7 +46,7 @@ LM Studio ([Bring your own model](docs/product/providers.md)). The desktop app r
 cd web && npm install && npm run dev   # the app at http://localhost:3000/app
 ```
 
-`ngtr`, NeuralGTR Code in a terminal, installs from npm or Homebrew
+`ngtr`, NeuralGTR Code and chats in a terminal (`ngtr login` for your account, `ngtr models add` for your own models), installs from npm or Homebrew
 ([ngtr](docs/product/desktop.md#ngtr)):
 
 ```bash

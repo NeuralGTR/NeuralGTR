@@ -270,7 +270,7 @@ export function HeroScene() {
                   {!sent && t > 300 && <Caret />}
                 </span>
                 <Chip>
-                  <span className="site-pulse size-1.5 rounded-full bg-current" /> <span className="truncate">{tr("thisComputer")}</span>
+                  <span className="truncate">{tr("thisComputer")}</span>
                 </Chip>
               </div>
             </div>
@@ -633,7 +633,7 @@ export function LocalModelScene() {
                     </span>
                   ) : (
                     <Chip strong>
-                      <span className="site-pulse size-1.5 rounded-full bg-current" /> {tr("running")}
+                      {tr("running")}
                     </Chip>
                   )}
                   {it && state === "download" && <Blocks p={p} className="w-full" />}
@@ -915,7 +915,7 @@ export function PhoneScene() {
                   <div className={`rounded-md p-2.5 ${t > 2200 ? "bg-[var(--site-fill-2)]" : "bg-[var(--site-fill)]"}`}>
                     <p className="text-[13px] font-semibold">{tr("csvImporter")}</p>
                     <p className="mt-0.5 flex items-center gap-1.5 text-[11px]">
-                      <span className="site-pulse size-1.5 rounded-full bg-current" /> {tr("phoneWaiting")}
+                      {tr("phoneWaiting")}
                     </p>
                   </div>
                   <div className="rounded-md bg-[var(--site-panel-2)] p-2.5">

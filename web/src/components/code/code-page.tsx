@@ -86,13 +86,13 @@ export function CodePage({
           <div className="mt-2 flex w-full flex-col items-center gap-2 sm:w-auto">
             <div className="flex w-full flex-col items-center gap-2 sm:w-auto sm:flex-row">
               {DOWNLOAD_URL ? (
-                <a
-                  href={DOWNLOAD_URL}
+                <Link
+                  href="/download"
                   className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-6 text-sm font-medium text-accent-foreground hover:opacity-90 sm:w-auto"
                 >
                   <MonitorIcon size={16} />
                   {t("downloadNeuralgtrDesktop")}
-                </a>
+                </Link>
               ) : (
                 <button
                   type="button"

@@ -40,5 +40,12 @@
     "addTitle": "Add a GGUF model",
     "addButton": "Add",
     "addFilter": "GGUF models"
+  },
+  "install": {
+    "moveTitle": "Move NeuralGTR to your Applications folder?",
+    "moveDetail": "It's running from your Downloads folder now. In Applications it can keep itself up to date and you'll find it in Launchpad.",
+    "move": "Move to Applications",
+    "notNow": "Not Now",
+    "moveFailed": "Couldn't move NeuralGTR to Applications"
   }
 }

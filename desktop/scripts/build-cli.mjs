@@ -23,7 +23,13 @@ await build({
   // `--standalone` uses the web app's server-side provider code in this process (cli/standalone.ts); `server-only`
   // only guards against bundling it into a page, so it is an empty module here.
   alias: { "@": path.join(web, "src"), "server-only": path.join(web, "node_modules", "server-only", "empty.js") },
-  define: { "process.env.NODE_ENV": '"production"', __NGTR_VERSION__: JSON.stringify(`v${version}`) },
+  // NEURALGTR_ACCOUNT_SERVER: the service ngtr uses when no --server, NGTR_SERVER or ngtr login names one
+  // (docs/product/desktop.md#ngtr-and-your-account); unset, a local build uses http://127.0.0.1:3000.
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    __NGTR_VERSION__: JSON.stringify(`v${version}`),
+    __NGTR_SERVER__: JSON.stringify(process.env.NEURALGTR_ACCOUNT_SERVER?.trim() || ""),
+  },
   logLevel: "warning",
 });
 chmodSync(outfile, 0o755);

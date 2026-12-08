@@ -27,6 +27,9 @@ export function messageText(m: Pick<ChatMessage, "content" | "attachments" | "co
 }
 
 /** Attachments the model reads as text (documents), as opposed to pictures and videos. */
+/** Rough token estimate (~4 characters per token for English text). */
+export const estimateTokens = (text: string) => Math.ceil(text.length / 4);
+
 export const isDocument = (a: Attachment) => a.kind !== "image" && a.kind !== "video";
 
 export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } } | { type: "video_url"; video_url: { url: string } };

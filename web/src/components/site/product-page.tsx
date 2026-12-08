@@ -8,7 +8,7 @@ import type { Locale } from "@/messages";
 
 import { type ProductId, siteContent } from "./content";
 import { JsonLd } from "./json-ld";
-import { Eyebrow, PageHero, PRODUCT_LOOK, SiteIcon, Section, Tick, wrap } from "./parts";
+import { PageHero, PRODUCT_LOOK, SiteIcon, Section, Tick, wrap } from "./parts";
 import { productJsonLd, productPageMetadata } from "./seo";
 import { Actions, EndCta, Status } from "./shell";
 
@@ -41,15 +41,15 @@ export function ProductPage({ id, scene, children }: { id: ProductId; scene: Rea
   return (
     <>
       <JsonLd data={productJsonLd(p)} />
-      <PageHero icon={p.icon} eyebrow={p.name} title={p.title} tint={PRODUCT_LOOK[id].tint} person={PRODUCT_LOOK[id].person} actions={id === "web" ? <Actions /> : undefined}>
+      <PageHero icon={p.icon} title={p.title} tint={PRODUCT_LOOK[id].tint} person={PRODUCT_LOOK[id].person} actions={id === "web" ? <Actions /> : undefined}>
         {p.lead}
       </PageHero>
       <Section>
         <div className="grid items-start gap-12 lg:grid-cols-[1.25fr_1fr]">
           {scene}
           <div>
-            <Status product={p} />
-            <h2 className="site-display mt-5 text-3xl sm:text-4xl">{t("whatItDoes")}</h2>
+            <Status product={p} className="mb-4" />
+            <h2 className="site-display text-3xl sm:text-4xl">{t("whatItDoes")}</h2>
             <ul className="mt-6 space-y-3.5">
               {p.points.map((pt) => (
                 <Tick key={pt}>{pt}</Tick>
@@ -61,14 +61,13 @@ export function ProductPage({ id, scene, children }: { id: ProductId; scene: Rea
       {children}
       <section>
         <div className={`${wrap} pt-8`}>
-          <Eyebrow>{t("alsoInNeuralgtr")}</Eyebrow>
-          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <h2 className="text-lg font-semibold">{t("alsoInNeuralgtr")}</h2>
+          <ul className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
             {others.map((o) => (
-              <li key={o.id} className="flex">
-                <Link href={`/products/${o.id}`} data-tint={PRODUCT_LOOK[o.id].tint} className="site-box site-raise group flex w-full items-center gap-3 p-5">
+              <li key={o.id}>
+                <Link href={`/products/${o.id}`} className="flex items-center gap-2 text-[15px] text-[var(--site-muted)] hover:text-[var(--site-text)]">
                   <SiteIcon name={o.icon} size={2} />
-                  <span className="min-w-0 flex-1 text-sm font-semibold">{o.name}</span>
-                  <SiteIcon name="arrow" size={1.5} className="transition-transform duration-100 group-hover:translate-x-1" />
+                  {o.name}
                 </Link>
               </li>
             ))}

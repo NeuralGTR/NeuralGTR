@@ -33,6 +33,7 @@ import { estimateTokens } from "@/lib/chat/attachments";
 import { contextUsage } from "@/lib/chat/context-usage";
 import { chatUsage, spendState } from "@/lib/chat/chat-usage";
 import { useLocalModels } from "@/hooks/use-local-models";
+import { chooseModel } from "@/lib/models/model-choice";
 import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop/desktop-app";
 import { externalModelId } from "@/lib/models/providers";
 import { identityBlock } from "@/lib/models/identity";
@@ -456,7 +457,11 @@ function ChatView({ initialView }: { initialView: AppView }) {
 
   // The desktop app's native menus (File -> New Chat, View -> Toggle Sidebar, ...; lib/desktop/desktop-app.ts).
   const isDesktopApp = useIsDesktopApp();
-  useLocalModels();
+  useLocalModels(
+    chat.settings.model,
+    // The chosen local model was deleted: the chat picks another, as on a first visit.
+    () => chat.setSettings((s) => ({ ...s, model: chooseModel(chat.models, "", false) })),
+  );
   const desktopCommands = useMemo(
     () => ({
       "new-chat": () => (inCode ? window.dispatchEvent(new Event(CODE_NEW_EVENT)) : startNew()),

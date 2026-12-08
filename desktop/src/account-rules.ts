@@ -94,8 +94,8 @@ export function viewOf(s: AccountState): AccountView {
 }
 
 /** The service's /link page for one attempt: where the browser opens. */
-export function linkPageUrl(server: string, q: { port: number; state: string; challenge: string; name: string }): string {
-  return `${server}/link?${new URLSearchParams({ port: String(q.port), state: q.state, challenge: q.challenge, name: q.name })}`;
+export function linkPageUrl(server: string, q: { port: number; state: string; challenge: string; name: string; client?: "cli" }): string {
+  return `${server}/link?${new URLSearchParams({ port: String(q.port), ...(q.client ? { client: q.client } : {}), state: q.state, challenge: q.challenge, name: q.name })}`;
 }
 
 /**

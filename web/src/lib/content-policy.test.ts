@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyPolicy, NO_EXPLICIT_INSTRUCTION, parsePolicy } from "./content-policy";
+import { applyPolicy, NO_EXPLICIT_INSTRUCTION, parsePolicy, policyFor } from "./content-policy";
 
 const chat = [{ role: "user", content: "hi" }];
 
@@ -29,5 +29,11 @@ describe("content policy", () => {
     const out = applyPolicy([{ role: "system", content: [{ type: "text", text: "Be brief." }] }, ...chat], "no-explicit");
     expect(out).toHaveLength(2);
     expect(JSON.stringify(out[0].content)).toContain("non-graphic");
+  });
+
+  it("covers only the models the deployment hosts, never the user's own keys or local models", () => {
+    expect(policyFor("no-explicit", false)).toBe("no-explicit");
+    expect(policyFor("no-explicit", true)).toBe("none");
+    expect(applyPolicy([{ role: "user", content: "hi" }], policyFor("no-explicit", true))).toEqual([{ role: "user", content: "hi" }]);
   });
 });

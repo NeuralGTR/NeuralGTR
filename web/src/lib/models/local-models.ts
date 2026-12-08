@@ -4,7 +4,7 @@ import { desktopBridge, desktopCall, onDesktopEvent } from "@/lib/desktop/deskto
 import { deviceKeysReady } from "@/lib/desktop/device-keys";
 import { deviceConnections, setDeviceConnections } from "@/lib/models/device-providers";
 import { isLocalLabel, localLabel } from "@/lib/models/local-label";
-import type { DeviceConnection } from "@/lib/models/providers";
+import { parseExternalId, type DeviceConnection } from "@/lib/models/providers";
 
 /**
  * Local models in NeuralGTR Desktop (docs/product/desktop.md#local-models): GGUF files that llama-server runs
@@ -188,6 +188,25 @@ export function takeStartedModel(models: readonly { id: string; provider?: { id:
 }
 
 export const LOCAL_PREFIX = "local";
+
+/** The local model a chat's model id names (`ext:<its connection>:<model id>`), or null for any other model. */
+export function localModelOf(chatModelId: string): string | null {
+  const p = parseExternalId(chatModelId);
+  return p && p.connectionId === localConnectionId(p.model) ? p.model : null;
+}
+
+/**
+ * What the chat's chosen model needs in the desktop app (docs/product/desktop.md#local-models): a local model that is
+ * downloaded but not running is started again (`start`), since the chat would otherwise go to another model, perhaps
+ * one with other rules, without the user knowing. One that was deleted is `gone`, and the chat picks another.
+ */
+export function chosenLocal(status: LocalStatus, chatModelId: string): { action: "start"; id: string } | { action: "gone" } | null {
+  const id = localModelOf(chatModelId);
+  if (!id) return null;
+  const m = status.models.find((x) => x.id === id);
+  if (!m) return { action: "gone" };
+  return m.running ? null : { action: "start", id };
+}
 
 /** A stable connection id for a local model (providers.ts wants 6-20 lowercase letters and digits). */
 export function localConnectionId(modelId: string): string {

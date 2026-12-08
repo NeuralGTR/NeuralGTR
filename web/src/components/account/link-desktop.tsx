@@ -16,7 +16,8 @@ import { Button, Notice } from "./ui";
  * /link?port&state&challenge&name: the browser half of signing NeuralGTR Desktop in (docs/product/desktop.md#signing-in).
  * The app opened this page and waits on this computer; one Continue sends the browser back to it, signed in.
  * With `extension=<id>` instead of `port` it signs in the browser extension (docs/product/browser-extension.md#signing-in),
- * opened in Chrome's sign-in window; its session only chats, so the page says that rather than "sync".
+ * opened in Chrome's sign-in window; its session only chats, so the page says that rather than "sync". With
+ * `client=cli` it signs in ngtr, whose session also only chats and codes.
  */
 export function LinkDesktop() {
   const t = useTranslations("account.linkDesktop");
@@ -25,6 +26,8 @@ export function LinkDesktop() {
   const here = `/link?${query.toString()}`;
   const [state, dispatch] = useReducer(transition, undefined, startLink);
   const extension = !!params && "extension" in params;
+  // ngtr signs in through the desktop app's loopback flow (docs/product/desktop.md#ngtr-and-your-account).
+  const cli = !!params && "client" in params && params.client === "cli";
 
   useEffect(() => {
     if (!params) return;
@@ -84,12 +87,12 @@ export function LinkDesktop() {
             {(state.status === "ask" || state.status === "deciding") && (
               <>
                 <div>
-                  <h1 className="text-xl font-semibold tracking-tight">{extension ? t("signInToNeuralgtr") : t("signInToNeuralgtr2")}</h1>
+                  <h1 className="text-xl font-semibold tracking-tight">{extension ? t("signInToNeuralgtr") : cli ? t("signInToNgtr") : t("signInToNeuralgtr2")}</h1>
                   <p className="mt-2 text-sm leading-6 text-muted">
                     {t.rich("willSignInAs", {
                       name: state.ask.name,
                       email: state.ask.email,
-                      extension: String(extension),
+                      kind: extension ? "extension" : cli ? "cli" : "desktop",
                       b: (chunks) => <strong className="font-medium text-foreground">{chunks}</strong>,
                     })}
                   </p>

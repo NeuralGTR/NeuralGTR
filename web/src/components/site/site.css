@@ -1,26 +1,26 @@
-/* The website's look (components/site/, docs/product/web.md#website): warm paper neutrals, Geist headings set large and
+/* The website's look (components/site/, docs/product/web.md#website): plain neutrals, Geist headings set large and
    tight, rounded tiles with no borders, a few soft tints that tell the products apart, ink pill buttons like the app's,
    and the hand-drawn people (people.tsx). Light or dark follows the app's theme rules (the system setting unless
-   data-theme picks one); dark uses the app's charcoal. Motion: content eases up as it scrolls into view and the people
-   sway a little; all of it stops under reduced motion, and none of it hides content when scripts don't run. Scoped to
+   data-theme picks one); dark uses the app's charcoal. Motion: the people sway a little and the scenes play; all of it
+   stops under reduced motion, and nothing waits for a script to be shown. Scoped to
    .site so the app's tokens stay untouched. */
 
 .site,
 :root:has(.site) {
-  --site-bg: #fafaf8;
-  --site-panel: #f1f0ec;
+  --site-bg: #fafafa;
+  --site-panel: #f2f2f3;
   --site-panel-2: #ffffff;
-  --site-line: #e3e1db;
-  --site-line-strong: #b9b6ad;
+  --site-line: #e4e4e7;
+  --site-line-strong: #b4b4b9;
   --site-text: #171717;
-  --site-muted: #66655f;
-  --site-fill: #e9e7e1;
-  --site-fill-2: #dedbd3;
-  --site-sunk: #f1f0ec;
+  --site-muted: #62626a;
+  --site-fill: #ebebed;
+  --site-fill-2: #dfdfe2;
+  --site-sunk: #f2f2f3;
   --ink: #171717;
-  --paper: #fafaf8;
+  --paper: #fafafa;
   /* Product tints: soft enough that ink reads on all of them. */
-  --tint-sand: #f3e7d3;
+  --tint-sand: #ececee;
   --tint-sage: #dfeadb;
   --tint-sky: #dde8f2;
   --tint-lilac: #e8e1f1;
@@ -49,7 +49,7 @@
     --site-sunk: #1c1c1c;
     --ink: #ededea;
     --paper: #171717;
-    --tint-sand: #2b2824;
+    --tint-sand: #262626;
     --tint-sage: #242a24;
     --tint-sky: #23282e;
     --tint-lilac: #28252e;
@@ -77,7 +77,7 @@
   --site-sunk: #1c1c1c;
   --ink: #ededea;
   --paper: #171717;
-  --tint-sand: #2b2824;
+  --tint-sand: #262626;
   --tint-sage: #242a24;
   --tint-sky: #23282e;
   --tint-lilac: #28252e;
@@ -291,23 +291,7 @@ a.site-raise:focus-visible {
   animation: site-blink 1s steps(1) infinite;
 }
 
-.site-pulse {
-  animation: site-pulse 2s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  /* Content eases up as it scrolls into view. reveal.tsx sets data-reveal (hidden) only once its script runs, and
-     data-in when the content comes into view, so a page whose scripts never load still shows everything. */
-  [data-reveal][data-in] {
-    transition:
-      opacity 0.7s ease,
-      transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
-    transition-delay: var(--reveal-delay, 0s);
-  }
-  [data-reveal]:not([data-in]) {
-    opacity: 0;
-    transform: translateY(28px);
-  }
   /* People sway a little, each on its own beat (--sway-delay). */
   .site-sway {
     transform-origin: 50% 100%;
@@ -334,16 +318,10 @@ a.site-raise:focus-visible {
     opacity: 0;
   }
 }
-@keyframes site-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .site-marquee,
-  .site-caret::after,
-  .site-pulse {
+  .site-caret::after {
     animation: none;
   }
   .site-raise,

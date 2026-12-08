@@ -15,9 +15,11 @@ import v8 from "node:v8";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline/promises";
+import { Readable, Writable } from "node:stream";
 
 import { fetchModels, streamCompletion, type ModelInfo } from "@/lib/chat/api-client";
 import { chooseModel } from "@/lib/models/model-choice";
+import { parseExternalId } from "@/lib/models/providers";
 import { describeAttachments, imageDescriber } from "@/lib/chat/image-describe";
 import { DEFAULT_CODE_SETTINGS } from "@/lib/agent/code-settings";
 import { DEFAULT_ATTENTION, type AttentionSettings } from "@/lib/agent/attention";
@@ -42,6 +44,8 @@ import { localCalls, localProject, pluginApprovals, type AskPlugin } from "../sr
 import { sandboxAvailable, useSandboxHelper } from "../src/code/tools.js";
 
 import { fileAttachment, mentionAttachments, resolvePath, shellAttachment } from "./attach.js";
+import { addProvider, login, logout, providerConnections, providersText, readAccount, readProviders, removeProvider, serviceOrigin } from "./account.js";
+import { lastChat, runChat } from "./chat.js";
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
 import { followSession } from "./log.js";
 import { addUserServer, mcpAuth, mcpCalls, mcpListText, openInBrowser, remoteServer, removeUserServer } from "./mcp.js";
@@ -51,11 +55,25 @@ import { awaitAnswer, installKind, paths, registerRunning, runningList, sendCont
 import { statsText } from "./stats.js";
 import { runTui } from "./tui-app.js";
 
-const HELP = `ngtr: NeuralGTR Code in your terminal
+declare const __NGTR_SERVER__: string | undefined;
+/**
+ * The NeuralGTR service a build talks to when nothing else is named (NEURALGTR_ACCOUNT_SERVER at build time,
+ * scripts/build-cli.mjs): ngtr from npm or Homebrew works as a guest there, or signed in with ngtr login. A build
+ * without it (a checkout) uses the web app running next to it.
+ */
+const DEFAULT_SERVER = typeof __NGTR_SERVER__ === "string" && __NGTR_SERVER__ ? __NGTR_SERVER__ : "http://127.0.0.1:3000";
+
+const HELP = `ngtr: NeuralGTR in your terminal: Code, and chats
 
 Usage:
   ngtr [options] [task]        talk to the agent in this folder (task: the first message)
   ngtr -p <task> [options]     do one task, print the reply, exit (1 if it failed)
+  ngtr chat [message]          a plain chat with a model, no project tools (-c goes on with the last chat;
+                               --search auto|on|off; @path attaches a file; /help inside)
+  ngtr chat -p <message>       one question, the reply on stdout (or pipe the message in)
+  ngtr login [--server <url>]  sign in to your NeuralGTR account in your browser: your models, keys and allowance
+  ngtr logout                  sign out (the session ends on the service too)
+  ngtr account                 which account and service ngtr uses
   ngtr host [options]          serve agent-protocol/v1 over stdio, one JSON message per line
   ngtr plugins                 list the plugins for this folder and whether each is on
   ngtr plugins off <name>      turn a plugin off again (it is asked about the next time)
@@ -72,7 +90,12 @@ Usage:
   ngtr mcp remove <name>       remove one of yours
   ngtr mcp auth <name>         sign in to a remote server that asks for it (OAuth, in your browser)
   ngtr mcp logout <name>       forget that sign-in
-  ngtr models [--json]         the models ngtr can use (from the server, or the environment's keys)
+  ngtr models [--json]         the models ngtr can use (from the server, your added models, or the environment's keys)
+  ngtr models add <provider> [--key <key>]   add a provider's models with your key (anthropic, openai, openrouter,
+                               gemini, ...); without --key it asks, unseen
+  ngtr models add <url> [--key <key>] [--name <n>] [--models a,b]   an OpenAI-compatible server (Ollama, LM Studio, vLLM)
+  ngtr models keys             the models you added (names only)
+  ngtr models remove <name>    remove one
   ngtr reload                  running ngtrs re-read skills, commands, plugins, MCP servers and models
   ngtr debug config|paths      what ngtr runs with, and where it keeps things (no keys shown)
   ngtr debug logs              where ngtr's log is, and its last lines
@@ -84,7 +107,8 @@ Usage:
   ngtr uninstall [--purge]     remove ngtr (--purge: its saved sessions too, after asking)
 
 Options:
-  --server <url>   NeuralGTR server for model requests (NGTR_SERVER, default http://127.0.0.1:3000)
+  --server <url>   NeuralGTR server for model requests (NGTR_SERVER; default the one ngtr login signed in to,
+                   else ${DEFAULT_SERVER}, as a guest)
   --standalone     no NeuralGTR server: models straight from your providers, with keys from the environment
                    (ANTHROPIC_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY, GEMINI_API_KEY, ... or NGTR_BASE_URL +
                    NGTR_API_KEY; web search with NGTR_SEARCH=<exa|tavily|firecrawl|parallel>:<key>) (NGTR_STANDALONE=1)
@@ -118,9 +142,9 @@ Options:
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
 
-type Command = "chat" | "print" | "host" | "plugins" | "stats" | "log" | "session" | "mcp" | "models" | "reload" | "debug" | "upgrade" | "uninstall";
+type Command = "chat" | "print" | "talk" | "login" | "logout" | "account" | "host" | "plugins" | "stats" | "log" | "session" | "mcp" | "models" | "reload" | "debug" | "upgrade" | "uninstall";
 /** Commands named by the first word; the rest of the words are theirs (`args`). */
-const SUBCOMMANDS = new Set<Command>(["host", "plugins", "stats", "log", "session", "mcp", "models", "reload", "debug", "upgrade", "uninstall"]);
+const SUBCOMMANDS = new Set<Command>(["login", "logout", "account", "host", "plugins", "stats", "log", "session", "mcp", "models", "reload", "debug", "upgrade", "uninstall"]);
 
 interface Options {
   command: Command;
@@ -128,6 +152,14 @@ interface Options {
   /** The words after a subcommand (`ngtr session delete abc` → ["delete", "abc"]). */
   args: string[];
   server: string;
+  /** --server or NGTR_SERVER named it; otherwise the signed-in service (ngtr login), then the built-in default. */
+  serverGiven: boolean;
+  /** `ngtr chat`: web search on the server (auto searches when a message needs it). */
+  search: "auto" | "on" | "off";
+  /** `ngtr models add --key/--name/--models`. */
+  key: string | null;
+  name: string | null;
+  modelIds: string[];
   /** No NeuralGTR server: the environment's provider keys, in this process (cli/standalone.ts). */
   standalone: boolean;
   /** With a server: send the environment's keys along (env-keys.ts `envHeaders`). */
@@ -187,7 +219,12 @@ function parseArgs(argv: string[]): Options {
     command: "chat",
     task: "",
     args: [],
-    server: process.env.NGTR_SERVER || "http://127.0.0.1:3000",
+    server: process.env.NGTR_SERVER || DEFAULT_SERVER,
+    serverGiven: !!process.env.NGTR_SERVER,
+    search: "auto",
+    key: null,
+    name: null,
+    modelIds: [],
     standalone: truthy(process.env.NGTR_STANDALONE),
     envKeys: truthy(process.env.NGTR_ENV_KEYS),
     model: process.env.NGTR_MODEL || null,
@@ -239,7 +276,16 @@ function parseArgs(argv: string[]): Options {
     } else if (a === "-p" || a === "--print") {
       o.command = "print";
       o.task = value(i++, a);
-    } else if (a === "--server") o.server = value(i++, a);
+    } else if (a === "--server") {
+      o.server = value(i++, a);
+      o.serverGiven = true;
+    } else if (a === "--search") {
+      const v = value(i++, a);
+      if (v !== "auto" && v !== "on" && v !== "off") fail("--search is auto, on or off.");
+      o.search = v;
+    } else if (a === "--key") o.key = value(i++, a);
+    else if (a === "--name") o.name = value(i++, a);
+    else if (a === "--models") o.modelIds = value(i++, a).split(",").map((m) => m.trim()).filter(Boolean);
     else if (a === "--standalone") o.standalone = true;
     else if (a === "--env-keys") o.envKeys = true;
     else if (a === "--model") o.model = value(i++, a);
@@ -304,6 +350,14 @@ function parseArgs(argv: string[]): Options {
     else if (a.startsWith("-")) fail(`Unknown option ${a}. See ngtr --help.`);
     else rest.push(a);
   }
+  // `ngtr chat [message]` (and `ngtr chat -p <message>`): a plain chat, not the coding agent (cli/chat.ts).
+  if (rest[0] === "chat" && (o.command === "chat" || o.command === "print")) {
+    rest.shift();
+    o.args = [o.command === "print" ? "once" : ""];
+    o.task = o.command === "print" ? [o.task, ...rest].join(" ") : rest.join(" ");
+    o.command = "talk";
+    rest.splice(0);
+  }
   if (SUBCOMMANDS.has(rest[0] as Command) && o.command === "chat") {
     o.command = rest[0] as Command;
     rest.shift();
@@ -317,6 +371,8 @@ function parseArgs(argv: string[]): Options {
     if (o.format === "json") fail("ngtr log prints text or stream-json.");
   }
   if (o.format !== "text" && o.command !== "print" && o.command !== "log") fail("--output-format goes with -p or log.");
+  if (o.search !== "auto" && o.command !== "talk") fail("--search goes with ngtr chat.");
+  if ((o.key || o.name || o.modelIds.length) && !(o.command === "models" && o.args[0] === "add")) fail("--key, --name and --models go with ngtr models add.");
   if ((o.from || o.follow) && o.command !== "log") fail("--from and --follow go with ngtr log.");
   if (o.all && o.command !== "stats" && o.command !== "session") fail("--all goes with ngtr stats or ngtr session list.");
   if (o.json && o.command !== "session" && o.command !== "models" && o.command !== "mcp") fail("--json goes with ngtr session list, ngtr models or ngtr mcp list.");
@@ -365,6 +421,30 @@ async function main(): Promise<void> {
   const dir = stateDir();
   mkdirSync(dir, { recursive: true, mode: 0o700 });
 
+  // Signed in (ngtr login): that service, unless --server or NGTR_SERVER names another.
+  const account = readAccount(dir);
+  if (account && !o.serverGiven) o.server = account.server;
+  if (o.command === "login") {
+    if (o.args.length) fail("ngtr login takes no arguments; --server names the service.");
+    const server = serviceOrigin(o.server) ?? fail(`${o.server} isn't a NeuralGTR service's address (https, or http on this computer).`);
+    try {
+      const a = await login(dir, server, openInBrowser);
+      process.stdout.write(`Signed in to ${a.server} as ${a.email}. ngtr now uses your account's models, keys and allowance there.\n`);
+    } catch (e) {
+      fail(e instanceof Error ? e.message : String(e));
+    }
+    return;
+  }
+  if (o.command === "logout") {
+    const a = await logout(dir);
+    process.stdout.write(a ? `Signed out of ${a.server}.\n` : "ngtr isn't signed in.\n");
+    return;
+  }
+  if (o.command === "account") {
+    process.stdout.write(account ? `Signed in to ${account.server} as ${account.email}.\n` : `Not signed in: ngtr uses ${o.server} as a guest. ngtr login signs in.\n`);
+    return;
+  }
+
   if (o.command === "plugins") return pluginsCommand(dir, project.root, o.task);
   // The file itself, not the `bin/ngtr` link npm and Homebrew put on PATH: where it lives says how it was installed.
   const script = (() => {
@@ -392,12 +472,20 @@ async function main(): Promise<void> {
   if (o.command === "debug") return debugCommand(o, where, project.root);
   if (o.command === "mcp") return mcpCommand(o, dir, project.root);
 
+  // Models added with `ngtr models add` (account.ts): kept in ngtr's folder, sent with every request.
+  if (o.command === "models" && o.args.length) return modelsCommand(o, dir);
+  const saved = providerConnections(readProviders(dir));
   // The keys in the environment (env-keys.ts): what --standalone runs on, or what --env-keys sends to the server.
   const envConns = o.standalone || o.envKeys ? envConnections(process.env) : [];
   const envSearch = o.standalone || o.envKeys ? envSearchBackend(process.env) : null;
-  const local = o.standalone ? standalone(envConns, envSearch) : null;
-  if (local && !envConns.length) fail("--standalone needs a provider key in the environment: ANTHROPIC_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY, GEMINI_API_KEY, DEEPSEEK_API_KEY, XAI_API_KEY, MISTRAL_API_KEY, GROQ_API_KEY, CEREBRAS_API_KEY, TOGETHER_API_KEY, FIREWORKS_API_KEY, or NGTR_BASE_URL (+ NGTR_API_KEY) for an OpenAI-compatible server.");
+  const local = o.standalone ? standalone([...saved, ...envConns], envSearch) : null;
+  if (local && !envConns.length && !saved.length) fail("--standalone needs a provider key in the environment: ANTHROPIC_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY, GEMINI_API_KEY, DEEPSEEK_API_KEY, XAI_API_KEY, MISTRAL_API_KEY, GROQ_API_KEY, CEREBRAS_API_KEY, TOGETHER_API_KEY, FIREWORKS_API_KEY, or NGTR_BASE_URL (+ NGTR_API_KEY) for an OpenAI-compatible server.");
   const extra = o.envKeys ? envHeaders(envConns, envSearch) : {};
+  // Models added with ngtr models add are called from this computer, never through the server: their keys stay here,
+  // and a server on this computer or your network (Ollama, LM Studio) is reachable while the service isn't.
+  const mine = !local && saved.length ? standalone(saved, null) : null;
+  // The account's session goes only to the service it came from.
+  const bearer = account && new URL(o.server).origin === account.server ? account.token : null;
 
   // The host's request code uses the app's own paths ("/api/chat"): they go to the server (or, with --standalone, to
   // cli/standalone.ts in this process). Other URLs go as they are.
@@ -405,15 +493,49 @@ async function main(): Promise<void> {
   const send = globalThis.fetch.bind(globalThis);
   // It names itself to the server (`NeuralGTR-ngtr/<version>`), so a server that no longer answers this version says
   // so (NEURALGTR_MIN_CLIENT, web/src/lib/server/accounts/client-version.ts).
-  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-    if (!(typeof input === "string" && input.startsWith("/"))) return send(input, init);
-    if (local) return local.fetch(input, init);
+  const toServer = (input: string, init?: RequestInit) => {
     const headers = new Headers(init?.headers);
     if (!headers.has("user-agent")) headers.set("user-agent", `NeuralGTR-ngtr/${VERSION.replace(/^v/, "")}`);
     for (const [k, v] of Object.entries(extra)) if (!headers.has(k)) headers.set(k, v);
+    if (bearer) headers.set("authorization", `Bearer ${bearer}`);
     return send(`${origin}${input}`, { ...init, headers });
   };
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (!(typeof input === "string" && input.startsWith("/"))) return send(input, init);
+    if (local) return local.fetch(input, init);
+    if (!mine) return toServer(input, init);
+    const route = input.split("?")[0];
+    if (route === "/api/chat" && typeof init?.body === "string") {
+      const id = parseExternalId((JSON.parse(init.body) as { model?: string }).model)?.connectionId;
+      if (id && mine.connections.some((c) => c.id === id)) return mine.fetch(input, init);
+    }
+    if (route !== "/api/models") return toServer(input, init);
+    // The server's models and your own, in one list; your own alone when the server can't be reached.
+    const [server, own] = await Promise.all([toServer(input, init).catch(() => null), mine.fetch(input, init)]);
+    const ownList = ((await own.json()) as { data: unknown[] }).data;
+    if (!server?.ok) return ownList.length ? Response.json({ data: ownList }) : (server ?? Response.json({ error: `Couldn't reach ${origin}.` }, { status: 502 }));
+    const list = (await server.json()) as { data?: unknown[] };
+    return Response.json({ ...list, data: [...(list.data ?? []), ...ownList] });
+  };
   const serverName = local ? "your providers (--standalone)" : origin;
+
+  if (o.command === "talk") {
+    const models = await fetchModels().catch((e: unknown) => fail(local ? `Couldn't list your providers' models (${e instanceof Error ? e.message : String(e)}).` : `Couldn't reach ${origin} (${e instanceof Error ? e.message : String(e)}). Pass --server, sign in with ngtr login, or run --standalone with a provider key.`));
+    const picked = o.model ? pickModel(models, o.model) : null;
+    if (picked && "error" in picked) return fail(picked.error);
+    const model = picked ? picked.model : local ? models[0]?.id : chooseModel(models, "", true);
+    if (!model) return fail(models.length ? `${serverName} only offers models from your own providers; pick one with --model (ngtr models lists them).` : `${serverName} offers no models.`);
+    const resume = o.resume ? lastChat(dir) : null;
+    if (o.resume && !resume) return fail("There's no chat to go on with yet.");
+    // Piped input is one question, after the message if there is one (`git diff | ngtr chat "review this"`): the reply,
+    // then exit.
+    const piped = !process.stdin.isTTY ? (await new Response(Readable.toWeb(process.stdin) as ReadableStream).text()).trim() : "";
+    const first = [o.task, piped].filter(Boolean).join("\n\n");
+    const once = o.args[0] === "once" || !process.stdin.isTTY;
+    if (once && !first) return fail("ngtr chat -p needs a message.");
+    process.exitCode = await runChat({ dir, root: process.cwd(), models, model, search: o.search, first, once, resume, out: process.stdout, err: process.stderr });
+    return;
+  }
 
   const rules: Record<string, string[]> = {};
   // Who is asked about a plugin that isn't on yet: the full-screen interface's card, a line on stderr in the plain
@@ -486,7 +608,6 @@ async function main(): Promise<void> {
   if (o.command === "session") return sessionCommand(o, host, project);
 
   if (o.command === "models") {
-    if (o.args.length) fail("ngtr models takes no arguments.");
     const list = await fetchModels().catch((e: unknown) => fail(`Couldn't list models from ${serverName} (${e instanceof Error ? e.message : String(e)}).`));
     if (o.json) process.stdout.write(`${JSON.stringify(list.map((m) => ({ id: m.id, provider: m.provider?.label ?? null, context_length: m.context_length ?? null, vision: !!m.vision, pricing: m.pricing ?? null })))}\n`);
     else process.stdout.write(modelsText(list));
@@ -994,6 +1115,42 @@ function jsonPrinter(old: ReadonlySet<string>, emit: (event: Record<string, unkn
 void main();
 
 /** `ngtr mcp list|add|remove|auth|logout` (docs/product/desktop.md#mcp-servers-in-ngtr). */
+/** `ngtr models add|remove|keys` (account.ts): models of ngtr's own, kept in its folder. */
+async function modelsCommand(o: Options, dir: string): Promise<void> {
+  const [sub, what, ...more] = o.args;
+  if (sub === "keys") {
+    if (what) fail("ngtr models keys takes no arguments.");
+    process.stdout.write(providersText(readProviders(dir)));
+    return;
+  }
+  if (sub === "remove") {
+    if (!what || more.length) fail("ngtr models remove <name> (ngtr models keys lists them).");
+    process.stdout.write(removeProvider(dir, what) ? `Removed ${what}.\n` : `ngtr has no model added as ${what}.\n`);
+    return;
+  }
+  if (sub !== "add") fail(`Unknown: ngtr models ${o.args.join(" ")}. Use ngtr models, ngtr models add, ngtr models remove or ngtr models keys.`);
+  if (!what || more.length) fail("ngtr models add <provider> [--key <key>], or ngtr models add <address> [--key <key>] [--name <name>] [--models a,b] for an OpenAI-compatible server.");
+  // A key on the command line stays in the shell's history: without --key it is read from stdin, unseen when typed.
+  let key = o.key ?? "";
+  if (!key && !/^https?:\/\//i.test(what)) key = await readSecret(`${what} API key: `);
+  const r = addProvider(dir, what, { key, name: o.name ?? undefined, models: o.modelIds });
+  if ("error" in r) fail(r.error);
+  process.stdout.write(`Added ${r.name}. Its models are in ngtr models (--model picks one); ngtr calls it from this computer, so the key never goes to the server.\n`);
+}
+
+/** A line from stdin: typed without echo in a terminal, or read whole when piped. */
+async function readSecret(prompt: string): Promise<string> {
+  if (!process.stdin.isTTY) return (await new Response(Readable.toWeb(process.stdin) as ReadableStream).text()).trim();
+  process.stderr.write(prompt);
+  const rl = readline.createInterface({ input: process.stdin, output: new Writable({ write: (_c, _e, done) => done() }), terminal: true });
+  try {
+    return (await rl.question("")).trim();
+  } finally {
+    rl.close();
+    process.stderr.write("\n");
+  }
+}
+
 async function mcpCommand(o: Options, state: string, root: string): Promise<void> {
   const [sub, name, ...words] = o.args;
   const need = () => name ?? fail(`ngtr mcp ${sub} needs a server name.`);

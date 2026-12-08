@@ -166,6 +166,21 @@ describe("desktop sign-in", () => {
     expect((await who(me))?.email).toBe("a@example.com");
   });
 
+  it("ngtr's session (client=cli) comes back to its loopback port and works only as a bearer token", async () => {
+    const me = await signedIn("a@example.com");
+    const { verifier, link } = appLink();
+    const back = await codeFrom(await approve({ ...link, client: "cli", name: "" }, me));
+    expect(back.origin).toBe(`http://127.0.0.1:${link.port}`);
+    const { token } = (await (await redeem(back.searchParams.get("code"), verifier)).json()) as { token: string };
+    const who = async (headers: Record<string, string>) => ((await (await sessionGet(new Request("http://localhost/api/auth/session", { headers }))).json()) as { user: { email: string } | null }).user;
+    expect((await who({ authorization: `Bearer ${token}` }))?.email).toBe("a@example.com");
+    expect(await who({ cookie: `ngtr_session=${token}` })).toBeNull();
+    expect((await passkeysGet(new Request("http://localhost/api/account/passkeys", { headers: { authorization: `Bearer ${token}` } }))).status).toBe(401);
+    // Only ngtr's own client name; never together with an extension.
+    for (const bad of [{ ...link, client: "other" }, { state: link.state, challenge: link.challenge, extension: EXT_ID, client: "cli" }])
+      expect((await approve(bad, me)).status).toBe(400);
+  });
+
   it("the browser-link key goes to the extension and the desktop app of one account alike, never to a browser's session", async () => {
     const sessionOf = async (me: Record<string, string>, extension: boolean) => {
       const { verifier, link } = appLink();

@@ -5,6 +5,16 @@ import { chooseModel, GTR_HIDDEN, offeredModels } from "./model-choice";
 const list = [{ id: "gtr-1-nano-chat", research: true }, { id: "gtr-1-9b-ft-chat" }, { id: "gtr-1-mini-chat" }];
 
 describe("chooseModel", () => {
+  it("holds on to a stopped local model in the desktop app instead of moving the chat to another", () => {
+    const local = "ext:localabc12:lfm2.5-24b-uncensored";
+    const keep = (id: string) => id === local;
+    expect(chooseModel(list, local, false, "chat", keep)).toBe(local);
+    expect(chooseModel(list, local, true, "chat", keep)).toBe(local);
+    // Without the desktop app's rule (a browser), a model that isn't served is replaced.
+    expect(chooseModel(list, local, false)).toBe("gtr-1-9b-ft-chat");
+    expect(chooseModel(list, "gone", false, "chat", keep)).toBe("gtr-1-9b-ft-chat");
+  });
+
   it("keeps the saved everyday model", () => {
     expect(chooseModel(list, "gtr-1-mini-chat", true)).toBe("gtr-1-mini-chat");
   });

@@ -3,7 +3,7 @@
  * exists, and the pages say so plainly instead of linking nowhere.
  */
 
-/** Where the desktop app downloads from (the repository's latest release). Null: "Coming soon". */
+/** The latest release on GitHub, with every file and checksum; set once the desktop app is out. The site's buttons start a download through /download/<package> (lib/changelog/downloads.ts). Null: "Coming soon". */
 export const DOWNLOAD_URL: string | null = "https://github.com/NeuralGTR/NeuralGTR/releases/latest";
 
 /** The browser extension's Chrome Web Store page. Null: not in the store yet (the model says so, lib/models/products.ts). */

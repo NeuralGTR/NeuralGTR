@@ -4,16 +4,36 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
-import { watchLocalModels, type DownloadState, type LocalStatus, type RepoFiles, type SearchResult } from "@/lib/models/local-models";
+import { chosenLocal, startLocalModel, watchLocalModels, type DownloadState, type LocalStatus, type RepoFiles, type SearchResult } from "@/lib/models/local-models";
 import { IDLE, openRepo, transition, type SearchState } from "@/lib/models/local-search-machine";
 
 /** Hugging Face can be slow; past this a search or a file list ends as failed instead of loading forever. */
 const TIMEOUT = 25_000;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** In NeuralGTR Desktop: running local models appear in the model picker (lib/models/local-models.ts). */
-export function useLocalModels(): void {
-  useEffect(() => watchLocalModels(), []);
+/**
+ * In NeuralGTR Desktop: running local models appear in the model picker (lib/models/local-models.ts), and the chat's
+ * chosen local model is started again when it isn't running (once per model per window, so a model that fails to
+ * start isn't retried in a loop). `onGone` runs when the chosen one was deleted, for the chat to pick another.
+ */
+export function useLocalModels(model: string, onGone: () => void): void {
+  const latest = useRef({ model, onGone });
+  useEffect(() => {
+    latest.current = { model, onGone };
+  }, [model, onGone]);
+  const tried = useRef(new Set<string>());
+  useEffect(
+    () =>
+      watchLocalModels((s) => {
+        const need = chosenLocal(s, latest.current.model);
+        if (need?.action === "gone") latest.current.onGone();
+        if (need?.action === "start" && !tried.current.has(need.id) && !s.models.some((m) => m.running && !m.running.ready)) {
+          tried.current.add(need.id);
+          startLocalModel(need.id).catch(() => undefined);
+        }
+      }),
+    [],
+  );
 }
 
 /**

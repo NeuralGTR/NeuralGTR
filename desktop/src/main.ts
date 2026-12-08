@@ -50,6 +50,7 @@ import { logConsole } from "./log-file.js";
 import { installAppMenu, installContextMenu } from "./menu.js";
 import { mainLogFile } from "./troubleshooting.js";
 import { networkChildEnv, useNetwork } from "./network-electron.js";
+import { offerMoveToApplications } from "./install-place.js";
 import { installUpdates } from "./updates.js";
 
 import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv, squirrelEvent } from "./policy.js";
@@ -326,6 +327,8 @@ async function createWindow(origin: string, ready: Promise<void> = Promise.resol
 async function start(): Promise<void> {
   // The log file Help → Troubleshooting shows and bug reports read (docs/operations/troubleshooting.md#logs).
   logConsole(mainLogFile());
+  // Opened from Downloads on a Mac: offer to move to Applications first (it quits and opens again from there).
+  if (await offerMoveToApplications()) return;
   // While developing, the Dock shows Electron's icon unless we set ours (the packaged app has it in its bundle).
   if (!app.isPackaged && process.platform === "darwin") app.dock?.setIcon(path.join(here, "..", "assets", "icon.png"));
   const token = randomBytes(32).toString("base64url");

@@ -85,22 +85,11 @@ export const PRODUCT_LOOK: Record<ProductId, { tint: Tint; person: PersonName }>
   phone: { tint: "sky", person: "walk" },
 };
 
-/** A small label above a heading: a dot and a word or two. */
-export function Eyebrow({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <p className={`inline-flex items-center gap-2 text-sm font-medium text-[var(--site-muted)] ${className}`}>
-      <span aria-hidden className="size-1.5 rounded-full bg-current" />
-      {children}
-    </p>
-  );
-}
-
-/** A section heading: eyebrow, display title, optional lead. */
-export function Heading({ eyebrow, title, children, center = false }: { eyebrow: string; title: ReactNode; children?: ReactNode; center?: boolean }) {
+/** A section heading: display title, optional lead. */
+export function Heading({ title, children, center = false }: { title: ReactNode; children?: ReactNode; center?: boolean }) {
   return (
     <div className={center ? "mx-auto flex max-w-3xl flex-col items-center text-center" : ""}>
-      <Eyebrow>{eyebrow}</Eyebrow>
-      <h2 className="site-display mt-4 text-[2.25rem] text-balance sm:text-6xl">{title}</h2>
+      <h2 className="site-display text-[2.25rem] text-balance sm:text-6xl">{title}</h2>
       {children && <p className={`${lead} ${center ? "mx-auto" : ""}`}>{children}</p>}
     </div>
   );
@@ -109,7 +98,6 @@ export function Heading({ eyebrow, title, children, center = false }: { eyebrow:
 /** The top of every page but the home page: a tinted panel with the page's title and lead, and a person beside it. */
 export function PageHero({
   icon,
-  eyebrow,
   title,
   children,
   actions,
@@ -117,7 +105,6 @@ export function PageHero({
   person = "stand",
 }: {
   icon: SiteIconName;
-  eyebrow: string;
   title: ReactNode;
   children?: ReactNode;
   actions?: ReactNode;
@@ -131,8 +118,7 @@ export function PageHero({
           <span className="mb-8 flex size-12 items-center justify-center rounded-full bg-[var(--site-bg)]">
             <SiteIcon name={icon} size={3} />
           </span>
-          <Eyebrow>{eyebrow}</Eyebrow>
-          <h1 className="site-display mt-4 max-w-3xl text-[2.5rem] text-balance sm:text-6xl">{title}</h1>
+          <h1 className="site-display max-w-3xl text-[2.5rem] text-balance sm:text-6xl">{title}</h1>
           {children && <p className={lead}>{children}</p>}
           {actions && <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">{actions}</div>}
         </div>
@@ -154,14 +140,11 @@ export function Tick({ children }: { children: ReactNode }) {
   );
 }
 
-/** A link to another page of the site, with an arrow. */
+/** A link to another page of the site. */
 export function MoreLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="group inline-flex items-center gap-2 rounded-full bg-[var(--site-fill)] py-2 pr-3 pl-4 text-sm font-medium hover:bg-[var(--site-fill-2)]">
+    <Link href={href} className="text-[15px] font-medium underline decoration-[var(--site-line-strong)] underline-offset-4 hover:decoration-[var(--site-text)]">
       {children}
-      <span className="flex size-6 items-center justify-center rounded-full bg-[var(--site-text)] text-[var(--site-bg)] transition-transform duration-200 group-hover:translate-x-0.5">
-        <SiteIcon name="arrow" size={1.5} />
-      </span>
     </Link>
   );
 }

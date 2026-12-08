@@ -2,6 +2,7 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
 
 import { Markdown } from "@/components/chat/markdown";
 import { ArrowLeftIcon, CodeIcon, MonitorIcon, TerminalIcon } from "@/components/ui/icons";
@@ -178,13 +179,13 @@ function Empty({ onPairByLink }: { onPairByLink?: () => void }) {
       <p className="text-sm leading-6 text-muted">{t("empty.body")}</p>
       <div className="flex w-full flex-col items-center gap-2 pt-2 sm:w-auto sm:flex-row">
         {DOWNLOAD_URL && (
-          <a
-            href={DOWNLOAD_URL}
+          <Link
+            href="/download"
             className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-6 text-sm font-medium text-accent-foreground hover:opacity-90 sm:w-auto"
           >
             <MonitorIcon size={16} />
             {t("empty.download")}
-          </a>
+          </Link>
         )}
         {onPairByLink && (
           <button type="button" onClick={onPairByLink} className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-border px-6 text-sm hover:bg-hover sm:w-auto">

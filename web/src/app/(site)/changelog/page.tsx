@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 
 import { PillLink, ReleaseDate, ReleaseNotes, ReleaseTags } from "@/components/site/changelog";
 import { JsonLd } from "@/components/site/json-ld";
-import { Eyebrow, lead, SiteIcon, wrap } from "@/components/site/parts";
+import { lead, SiteIcon, wrap } from "@/components/site/parts";
 import { EndCta } from "@/components/site/shell";
 import { FEED_PATHS, latestRelease, releasePath, releasesUrl, summaryOf } from "@/lib/changelog/changelog";
 import { itemListLd } from "@/lib/changelog/json-ld";
@@ -44,10 +44,7 @@ export default async function ChangelogPage() {
     <>
       {releases.length > 0 && <JsonLd data={itemListLd(releases, t("feedTitle"))} />}
       <header className={`${wrap} pt-10 sm:pt-16`}>
-        <Eyebrow>
-          <SiteIcon name="bolt" size={2} /> {t("eyebrow")}
-        </Eyebrow>
-        <h1 className="site-display mt-4 text-[2.5rem] text-balance sm:text-6xl">{t("title")}</h1>
+        <h1 className="site-display text-[2.5rem] text-balance sm:text-6xl">{t("title")}</h1>
         <p className={lead}>{t("intro")}</p>
         <div className="mt-8 flex flex-wrap gap-2">
           {github && (
@@ -99,7 +96,7 @@ export default async function ChangelogPage() {
                     aria-label={t("readRelease", { title: r.title })}
                     className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline"
                   >
-                    {t("readNotes")} <SiteIcon name="arrow" size={2} />
+                    {t("readNotes")}
                   </Link>
                 </article>
               </li>

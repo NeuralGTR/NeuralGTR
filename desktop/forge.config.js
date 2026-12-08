@@ -69,6 +69,9 @@ export default {
   },
   makers: [
     { name: "@electron-forge/maker-zip", platforms: ["darwin", "win32", "linux"] },
+    // The Mac download: the usual window with the app and an Applications folder to drag it to. The zip above stays for
+    // the update feed (Squirrel.Mac installs from a zip, docs/product/desktop.md#updates).
+    { name: "@electron-forge/maker-dmg", platforms: ["darwin"], config: { name: "NeuralGTR", icon: "assets/icon.icns", format: "ULFO" } },
     {
       // Windows installer (Squirrel.Windows: installs per user, no admin prompt, the same updater format as Electron's).
       name: "@electron-forge/maker-squirrel",

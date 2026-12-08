@@ -821,11 +821,20 @@ resolves the path inside the project (symlinks included) and opens only `.html`,
 ### Projects with several folders
 
 A project can span more than one folder, for work that crosses repositories (an app and its API, a
-library and the program that uses it). Pick several folders together in **Open folders…** (⌘- or
-Ctrl-click in the dialog; the first one is the main folder), or use **Add folders…** in the project's
-menu (**⋯** next to its name) later; each extra folder has a
-remove button there. The folders are kept with the project in `code-projects.json`, so every later
-session in that project has them all without opening them again.
+library and the program that uses it). **Open folders…** opens a dialog where folders are added one at
+a time with **Add a folder…** or dropped from Finder or Explorer; the first one is the main folder
+(**Make main** changes it), and **Open** starts the project. **Add folders…** in the project's menu
+(**⋯** next to its name) opens the same dialog to add more later; each extra folder has a remove button
+in that menu. The folders are kept with the project in `code-projects.json`, so every later session in
+that project has them all without opening them again.
+
+- **Where paths come from.** The page never sends a path. Each folder picked in the native dialog
+  (`code:pick-folder`) or dropped on the dialog is kept by the main process under a random id for that
+  window, and `code:add-project` / `code:add-folder` take those ids (`folders`). A dropped folder's path
+  comes from Electron for the real dropped file (`webUtils.getPathForFile` in the preload, sent on
+  `code:stage-dropped`, which isn't in the page's call list). Each is checked to be a folder and not the
+  home folder or a system folder before it gets an id. On a paired computer
+  ([remote control](remote.md)) **Open folders…** asks in that computer's own dialog.
 
 - **Paths.** Relative paths point into the main folder; files in the other folders are named by their
   full path (`locate` in `desktop/src/code/tools.ts` picks the folder that holds a file and refuses
@@ -842,6 +851,24 @@ session in that project has them all without opening them again.
   home folder or a system folder, no folder inside another). A worktree session gets the same folders;
   an editing subagent's or helper's copy works only in its own copy.
 - `ngtr` does not take extra folders yet.
+
+### Opening in your editor
+
+A project's menu in the Code sidebar has **Open in VS Code** (or another editor) for up to three editors installed on
+this computer, so the project opens where you write code. The main process finds them (`desktop/src/code/editors.ts`):
+on macOS by their app in `/Applications`, `~/Applications` or Setapp, elsewhere by their command on `PATH`.
+
+| Editor | Command it looks for |
+| --- | --- |
+| VS Code, Cursor, Windsurf, VSCodium | `code`, `cursor`, `windsurf`, `codium` (these also open a file at a line) |
+| Zed, Sublime Text | `zed`, `subl` |
+| IntelliJ IDEA, WebStorm, PyCharm | `idea`, `webstorm`, `pycharm` |
+| Xcode | macOS only |
+
+- The page asks with `code:editors` (the list) and `code:open-editor` (`{ project, editor, path?, line? }`). It names
+  the project by id; a path is resolved inside the project and refused outside it, and only the window can ask.
+- The editor starts as its own program, outside the sandbox, the way you'd open it yourself. On Windows an editor's
+  `.cmd` launcher runs through `cmd.exe` with its arguments quoted.
 
 ### Starting without a folder
 
@@ -1058,6 +1085,7 @@ Skills**; kept on this device, `lib/agent/skill-settings.ts`): it leaves the men
 | `/fix [bug]` | Finds and fixes a bug (or, alone, whatever the project's checks report). |
 | `/explain [what]` | Explains part of the code; changes nothing. |
 | `/commit [message]` | Commits the changes with `git_commit` (still asked), in the style of `git_log`. |
+| `/pr [what]` | Pushes the branch and opens a pull request with the GitHub CLI (`gh pr create`), titled and described from the branch's changes and the project's template; makes a branch first when on the default one. The push and `gh` are commands, asked as your mode asks; without `gh` it gives the push's compare address. Never merges. |
 | `/create-skill [what for]` | The agent writes a new skill for the project (`.neuralgtr/skills/<name>/SKILL.md`), asking what it is for if you didn't say. |
 | `/browser [task]` | Does a task in your own Chrome through the [browser extension](browser-extension.md) (paired in **Settings → Code → Browser extension**). Plain asking works too: the `user_browser_*` tools are offered whenever a browser is paired. |
 
@@ -1609,15 +1637,20 @@ on a new branch from the branch the project is on), not in the project folder:
 
 ### ngtr
 
-`ngtr` is NeuralGTR Code in a terminal (`desktop/cli/ngtr.ts`). It runs the same agent host in its own process, with
-the same tools, sandbox and checkpoints (`desktop/src/code/local-calls.ts`), in the folder it is started in. It needs
-no desktop app, only Node and a NeuralGTR server for the models, or a provider key in the environment
+`ngtr` is NeuralGTR Code in a terminal (`desktop/cli/ngtr.ts`), and plain chats too ([chats in ngtr](#chats-in-ngtr)).
+It runs the same agent host in its own process, with the same tools, sandbox and checkpoints
+(`desktop/src/code/local-calls.ts`), in the folder it is started in. It needs no desktop app, only Node and a NeuralGTR
+service for the models (neuralgtr.com as a guest by default, or [your account](#ngtr-and-your-account)), models of your
+own ([`ngtr models add`](#ngtr-and-your-account)), or a provider key in the environment
 ([without a NeuralGTR server](#without-a-neuralgtr-server)).
 
 ```bash
 cd desktop && npm run cli          # builds build/cli/ngtr.cjs; npm link puts `ngtr` on your PATH
 cd desktop && npm run cli:pack     # the npm package: build/neuralgtr-ngtr-<version>.tgz
 ngtr                               # talk to the agent in this folder
+ngtr chat                          # a plain chat with a model, no project tools
+ngtr login                         # sign in to your account in the browser
+ngtr models add anthropic          # your own provider (asks for the key, unseen), or an OpenAI-compatible address
 ngtr -p "fix the failing test"     # one task: the reply on stdout, tool lines on stderr, exit 1 if it failed
 ngtr -p "..." --output-format json # the same, with one JSON result on stdout at the end (for scripts and CI)
 ngtr stats                         # sessions, tool calls, tokens and cost in this folder (--all: every folder)
@@ -1628,7 +1661,7 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `--server <url>` | `NGTR_SERVER`, or `http://127.0.0.1:3000` | The NeuralGTR server model requests go to (`/api/models`, `/api/chat`), as a guest. |
+| `--server <url>` | `NGTR_SERVER`, else the service `ngtr login` signed in to, else the build's (`NEURALGTR_ACCOUNT_SERVER` when it was built: neuralgtr.com for npm and Homebrew; `http://127.0.0.1:3000` from a checkout) | The NeuralGTR server model requests go to (`/api/models`, `/api/chat`): signed in to it, or as a guest. |
 | `--model <id>` | `NGTR_MODEL`, or the app's Code default ([Qwen4 35B](web.md#hosted-open-models) when served; never a research model or one of your own providers'); with `--standalone`, your providers' first | The model; `id#fast` or `id#deep` also sets the session's [variant](#model-variants) (an unknown variant is refused). |
 | `--mode <mode>` | `ask` | `ask`, `auto-edit`, `full-auto` or `plan`. |
 | `--no-input` | off; on when stdin isn't a terminal | Never ask: a call that needs approval is denied. |
@@ -1739,6 +1772,50 @@ ngtr mcp remove github
   only in the project, temp folders and package caches). The team's [managed policy](#managed-policy) and your own
   hooks apply to each call. A server that asks for a sign-in says so in the transcript: `ngtr mcp auth <name>`.
   Servers stop when `ngtr` ends.
+
+#### Chats in ngtr
+
+`ngtr chat` is a plain conversation with a model, without the coding agent's project tools (`desktop/cli/chat.ts`). It
+uses the same service, account, models and keys as the rest of `ngtr`, and the app's chat prompt (who the model is,
+NeuralGTR's products, your date and place). Web search runs on the server as in a chat with **Auto search**
+(`--search auto`, the default: it searches when a message needs it; `on` every message, `off` never), and only the
+sources the reply cites are listed under it. Links in a message are read; `@path` attaches a file as in Code.
+
+```bash
+ngtr chat                                  # a chat; /new, /model <id>, /search auto|on|off, /exit inside
+ngtr chat -c                               # go on with the last chat
+ngtr chat -p "what's new in Node 24?"      # one question: the reply on stdout, exit 1 if it failed
+git diff | ngtr chat "review this"         # piped input goes after the message, as one question
+```
+
+Chats are kept in `ngtr`'s folder (`chats/`, private to you), each as its messages and the names of attached files
+(not their contents). Memory, charts, Python and the other chat tools are the browser and desktop apps'.
+
+#### ngtr and your account
+
+`ngtr login` signs `ngtr` in to your NeuralGTR account the way the desktop app signs in
+([Signing in](#signing-in)): it waits on a loopback port, opens the service's `/link` page in your browser with
+`client=cli` and a PKCE challenge, and trades the code for a session once you approve. The session is **ngtr's only**:
+a bearer token the service accepts on the chat and model routes, never as a cookie, so it can't change your account
+(`CLI_METHOD` in `web/src/lib/server/accounts/auth.ts`). It is listed with your account's other sessions and ends with
+`ngtr logout`. Signed in, `ngtr` uses your account's providers, usage allowance and models. `ngtr account` says which
+account and service it uses; `--server` or `NGTR_SERVER` to another address sends no session there.
+
+`ngtr models add` adds models of your own, kept in `ngtr`'s folder (`providers.json`, private to you):
+
+```bash
+ngtr models add anthropic                  # a provider's models; asks for the key without showing it (or --key, or stdin)
+ngtr models add http://127.0.0.1:11434/v1 --name ollama        # an OpenAI-compatible server (Ollama, LM Studio, vLLM)
+ngtr models add https://example.com/v1 --key sk-... --models a,b   # one that lists no models
+ngtr models keys                           # what you added (names, never keys)
+ngtr models remove ollama
+```
+
+`ngtr` calls these from your computer with the web app's provider code (`desktop/cli/standalone.ts`), never through the
+server, so their keys stay on your computer and a server on your computer or network works while `ngtr` uses
+neuralgtr.com. They are listed in `ngtr models` beside the service's (`--model` takes the listed id or the provider's own
+model name). A chat with one of them has no web search unless you give `ngtr` a search engine
+([below](#without-a-neuralgtr-server)).
 
 #### Without a NeuralGTR server
 
@@ -2156,7 +2233,7 @@ asks for independent reads in one reply, `read_files` for files it already knows
 
 Plan mode gets the reading, web and page tools only; read-only subagents get the reading and web tools. A
 screenshot from computer access is sent to the model as an image after the tool results. Pull requests
-still go through the user's own `gh` or git remote, with computer access.
+go through your own `git push` and GitHub CLI (`gh`) as commands (`/pr`).
 
 Any tool call that fails the same way a second time in one turn (same tool, same arguments, same output) gets a
 note that repeating it won't help; a third try of that exact call isn't run (`sameFailures` in

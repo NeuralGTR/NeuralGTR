@@ -5,10 +5,12 @@ import { useFormatter, useTranslations } from "next-intl";
 import { mediaKinds } from "@/lib/media/media";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 
 import { fetchModels, type ModelInfo } from "@/lib/chat/api-client";
 import { codeCall, isRemoteCode, onDesktopEvent, useRemoteCode, type CodeProject } from "@/lib/desktop/desktop-bridge";
 import { useLocalModels } from "@/hooks/use-local-models";
+import { localModelOf } from "@/lib/models/local-models";
 import { onDeviceConnections } from "@/lib/models/device-providers";
 import { chooseModel } from "@/lib/models/model-choice";
 import { withCustomModels, type ModelOptions } from "@/lib/models/model-options";
@@ -111,6 +113,8 @@ import { GoalBar } from "./goal-bar";
 import { RewindMenu } from "./rewind-menu";
 import { WorktreeMenu } from "./worktree-menu";
 
+const FoldersDialog = dynamic(() => import("./folders-dialog").then((m) => m.FoldersDialog));
+
 const MODEL_KEY = "neuralgtr.code.model";
 const iconBtn = "flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground";
 
@@ -151,17 +155,26 @@ export interface CodeShell {
 export function CodeWorkspace({ shell, handoff, onHandoffTaken }: { shell: CodeShell; handoff?: HandoffStart | null; onHandoffTaken?: (key: string) => void }) {
   const t = useTranslations("code.codeWorkspace");
   const code = useCodeState();
-  useLocalModels();
   const [info, setInfo] = useState<{ sandbox: boolean; platform: string }>({
     sandbox: false,
     platform: "darwin",
   });
   const [projects, setProjects] = useState<CodeProject[]>([]);
   const [projectId, setProjectId] = useState<string | null>(null);
+  // The folders dialog: `null` opens a new project, a project adds folders to it (docs/product/desktop.md#projects-with-several-folders).
+  const [foldersFor, setFoldersFor] = useState<{ project: CodeProject | null } | null>(null);
+  // The editors installed on this computer, for "Open in …" (docs/product/desktop.md#opening-in-your-editor).
+  const [editors, setEditors] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    if (!isRemoteCode()) codeCall<{ id: string; name: string }[]>("code:editors").then(setEditors, () => undefined);
+  }, []);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [listed, setModels] = useState<ModelInfo[]>([]);
   const [lastModel, setModelState] = useState("");
   const [modelError, setModelError] = useState<string | null>(null);
+  // The chosen local model is started again when it isn't running; deleted, Code picks its default
+  // (docs/product/desktop.md#local-models).
+  useLocalModels(lastModel, () => setModelState(chooseModel(listed, "", false, "code")));
   const sidebar = shell.sidebarOpen;
   const setSidebar = (open: boolean) => (open ? shell.openSidebar() : shell.closeOnPhone());
   const [error, setError] = useState<string | null>(null);
@@ -190,7 +203,7 @@ export function CodeWorkspace({ shell, handoff, onHandoffTaken }: { shell: CodeS
         (list) => {
           setModels(list);
           setModelError(null);
-          setModelState((cur) => chooseModel(list, cur || readModel(), !cur, "code"));
+          setModelState((cur) => chooseModel(list, cur || readModel(), !cur, "code", isRemoteCode() ? undefined : (id) => localModelOf(id) !== null));
         },
         (e: Error) => setModelError(e.message),
       );
@@ -240,14 +253,18 @@ export function CodeWorkspace({ shell, handoff, onHandoffTaken }: { shell: CodeS
     if (unknownWorktrees) codeCall<CodeProject[]>("code:projects").then(setProjects, () => undefined);
   }, [unknownWorktrees]);
 
+  const opened = (p: CodeProject) => {
+    setProjects((list) => [p, ...list.filter((x) => x.id !== p.id)]);
+    setProjectId(p.id);
+    setSessionId(createSession(p.id).id);
+  };
+  // In this app, the folders dialog; on a paired computer (docs/product/remote.md) its own native dialog asks there.
   const openFolder = async () => {
     setError(null);
+    if (!isRemoteCode()) return setFoldersFor({ project: null });
     try {
       const p = await codeCall<CodeProject | null>("code:add-project");
-      if (!p) return;
-      setProjects((list) => [p, ...list.filter((x) => x.id !== p.id)]);
-      setProjectId(p.id);
-      setSessionId(createSession(p.id).id);
+      if (p) opened(p);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -278,11 +295,11 @@ export function CodeWorkspace({ shell, handoff, onHandoffTaken }: { shell: CodeS
     }
   };
 
-  // A project's other folders (docs/product/desktop.md#projects-with-several-folders): picked in the desktop app's own
-  // dialog, kept with the project for every session in it.
-  const changeFolders = async (channel: "code:add-folder" | "code:remove-folder", p: CodeProject, folder?: string) => {
+  // A project's other folders (docs/product/desktop.md#projects-with-several-folders), kept with the project for every
+  // session in it: added in the folders dialog, taken out from the project's menu.
+  const removeFolder = async (p: CodeProject, folder: string) => {
     try {
-      await codeCall<CodeProject>(channel, { project: p.id, folder });
+      await codeCall<CodeProject>("code:remove-folder", { project: p.id, folder });
     } catch (e) {
       window.alert(e instanceof Error ? e.message : String(e));
     }
@@ -504,8 +521,10 @@ export function CodeWorkspace({ shell, handoff, onHandoffTaken }: { shell: CodeS
             }}
             onNewWorktree={() => void newWorktreeSession(p)}
             onReveal={() => void codeCall("code:reveal", { project: p.id })}
-            onAddFolder={() => void changeFolders("code:add-folder", p)}
-            onRemoveFolder={(folder) => void changeFolders("code:remove-folder", p, folder)}
+            editors={editors}
+            onOpenEditor={(editor) => void codeCall("code:open-editor", { project: p.id, editor }).catch((e: unknown) => window.alert(e instanceof Error ? e.message : String(e)))}
+            onAddFolder={() => setFoldersFor({ project: p })}
+            onRemoveFolder={(folder) => void removeFolder(p, folder)}
             onNetwork={(on) => void setNetwork(p, on)}
             canSandbox={info.sandbox}
             onSandbox={(on) => void setSandbox(p, on)}
@@ -523,6 +542,19 @@ export function CodeWorkspace({ shell, handoff, onHandoffTaken }: { shell: CodeS
   return (
     <>
       {shell.navSlot && createPortal(nav, shell.navSlot)}
+      {foldersFor && (
+        <FoldersDialog
+          open
+          project={foldersFor.project}
+          onClose={() => setFoldersFor(null)}
+          onSaved={(p) => {
+            const adding = !!foldersFor.project;
+            setFoldersFor(null);
+            if (adding) void codeCall<CodeProject[]>("code:projects").then(setProjects, () => undefined);
+            else opened(p);
+          }}
+        />
+      )}
       <AutomationsDialog
         open={!!automationsFor}
         onClose={() => setAutomationsFor(null)}
@@ -607,6 +639,9 @@ function ProjectGroup(props: {
   onImport: (session: CodeSession) => void;
   onNewWorktree: () => void;
   onReveal: () => void;
+  /** The editors installed here; the menu offers the first three. */
+  editors: { id: string; name: string }[];
+  onOpenEditor: (editor: string) => void;
   onAddFolder: () => void;
   onRemoveFolder: (folder: string) => void;
   onNetwork: (on: boolean) => void;
@@ -711,6 +746,18 @@ function ProjectGroup(props: {
                     <FolderIcon size={15} /> {t("showInFinder")}
                   </button>
                 )}
+                {!remote &&
+                  props.editors.slice(0, 3).map((e) => (
+                    <button
+                      key={e.id}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => (setMenu(false), props.onOpenEditor(e.id))}
+                      className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
+                    >
+                      <CodeIcon size={15} /> {t("openInEditor", { editor: e.name })}
+                    </button>
+                  ))}
                 {!remote && !p.scratch && (
                   <button
                     type="button"

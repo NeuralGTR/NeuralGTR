@@ -10,7 +10,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -19,6 +19,7 @@ import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent } f
 import { managedPolicy, policyPath, policyRefusal } from "../managed-policy.js";
 import { isAppUrl } from "../policy.js";
 import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
+import { installedEditors, openInEditor } from "./editors.js";
 import { runExtraTool } from "./extras.js";
 import { SCREEN_TOOLS } from "./screen-rules.js";
 import { SCREEN_ACCESS, openScreenSettings, restartForScreenControl, screenPermissions, screenSettings, screenStatus, screenTool, screenTurnEnded, setScreenSettings, stopAppControl, showLiveApp, stopScreenControl } from "./screen.js";
@@ -108,6 +109,14 @@ const readAllowed = new Set<string>();
 
 /** Running tool calls, so the page's stop button can end a long command. */
 const running = new Map<string, AbortController>();
+
+const isDirectory = (p: string) => {
+  try {
+    return statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+};
 
 export function fromApp(e: IpcMainInvokeEvent): void {
   if (!isAppUrl(e.senderFrame?.url ?? "")) throw new Error("Not allowed.");
@@ -284,10 +293,46 @@ export function installCodeHost(): void {
     return picked.canceled ? [] : picked.filePaths.map((f) => path.resolve(f));
   };
 
-  // A project with one folder, or several picked together (docs/product/desktop.md#projects-with-several-folders): the
-  // first is the main folder, the rest are kept with the project, so every later session in it has them all.
-  handle("code:add-project", async (e) => {
-    const [root, ...more] = await pickFolders(e, "Open project folders", "Open");
+  // The folders dialog (docs/product/desktop.md#projects-with-several-folders) gathers folders one pick or drop at a
+  // time before the project opens. The main process keeps each under a random id for the window that picked it, and
+  // the page sends back only those ids, never a path: a folder still comes only from the native dialog or a real drop.
+  const staged = new Map<number | undefined, Map<string, string>>();
+  const stage = (e: IpcMainInvokeEvent | null, dirs: string[]) => {
+    const mine = staged.get(e?.sender?.id) ?? new Map<string, string>();
+    staged.set(e?.sender?.id, mine);
+    return dirs.map((dir) => {
+      if (!isDirectory(dir)) throw new ToolError(`${path.basename(dir)} isn't a folder.`);
+      if (!projectFolderAllowed(dir, os.homedir())) throw new ToolError(`${dir} can't be part of a project: pick a project folder, not your whole home folder or a system folder.`);
+      if (mine.size >= 64) mine.delete(mine.keys().next().value as string);
+      const id = randomUUID();
+      mine.set(id, dir);
+      return { id, name: path.basename(dir), path: dir };
+    });
+  };
+  // Folders the page sent back by id: undefined when it sent none (the old one-dialog way), else every one must be known.
+  const stagedFolders = (e: IpcMainInvokeEvent | null, ids: unknown): string[] | undefined => {
+    if (ids === undefined) return undefined;
+    const mine = staged.get(e?.sender?.id);
+    if (!Array.isArray(ids) || !ids.length || ids.length > 64) throw new ToolError("Add a folder first.");
+    return ids.map((id) => {
+      const dir = typeof id === "string" ? mine?.get(id) : undefined;
+      if (!dir) throw new ToolError("That folder isn't picked any more. Add it again.");
+      return dir;
+    });
+  };
+  handle("code:pick-folder", async (e) => stage(e, await pickFolders(e, "Add folders", "Add")));
+  // Not in the preload's CALLS: only its drop handler sends this, with the paths Electron gives for files the user
+  // dropped (webUtils.getPathForFile), so a page can't name a path of its own.
+  handle("code:stage-dropped", async (e, a) => {
+    const paths = Array.isArray(a.paths) ? a.paths.filter((x): x is string => typeof x === "string" && path.isAbsolute(x)).slice(0, 64) : [];
+    return stage(e, paths.map((x) => path.resolve(x)));
+  });
+
+  // A project with one folder, or several (docs/product/desktop.md#projects-with-several-folders): the first is the
+  // main folder, the rest are kept with the project, so every later session in it has them all. `folders` are ids
+  // from the folders dialog; without them the native dialog asks.
+  handle("code:add-project", async (e, a) => {
+    const [root, ...more] = stagedFolders(e, a.folders) ?? (await pickFolders(e, "Open project folders", "Open"));
     if (!root) return null;
     if (!projectFolderAllowed(root, os.homedir())) throw new ToolError("Pick a project folder, not your whole home folder or a system folder.");
     const list = load();
@@ -325,7 +370,7 @@ export function installCodeHost(): void {
   };
   handle("code:add-folder", async (e, a) => {
     const p = project(a.project);
-    const picked = await pickFolders(e, `Add folders to ${p.name}`, "Add");
+    const picked = stagedFolders(e, a.folders) ?? (await pickFolders(e, `Add folders to ${p.name}`, "Add"));
     if (!picked.length) return p;
     return setFolders(a.project, (x) => addFolders(x.root, x.folders ?? [], picked, os.homedir()));
   });
@@ -573,6 +618,18 @@ export function installCodeHost(): void {
     if (!isInside(realpathSync(root), realpathSync(abs))) throw new ToolError(`${String(a.path)} points outside the project folder.`);
     return abs;
   };
+
+  // The user's editors (docs/product/desktop.md#opening-in-your-editor): which are installed, and opening the project or
+  // one of its files in one. Window only: the agent opens nothing in an editor.
+  handle("code:editors", async () => installedEditors());
+  handle("code:open-editor", async (_e, a) => {
+    const target = a.path ? projectFile(a) : project(a.project).root;
+    const line = typeof a.line === "number" && Number.isInteger(a.line) && a.line > 0 ? a.line : null;
+    await openInEditor(String(a.editor ?? ""), target, line).catch((err: unknown) => {
+      throw new ToolError(err instanceof Error ? err.message : String(err));
+    });
+    return true;
+  });
 
   handle("code:reveal", async (_e, a) => {
     shell.showItemInFolder(a.path ? projectFile(a) : project(a.project).root);

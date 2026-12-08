@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { firstRunPick, localConnectionId, startLocalModel, takeStartedModel, withLocalConnections, type LocalModel, type LocalStatus, type Suggestion } from "./local-models";
-import { normalizeConnection, type DeviceConnection } from "./providers";
+import { chosenLocal, firstRunPick, localConnectionId, localModelOf, startLocalModel, takeStartedModel, withLocalConnections, type LocalModel, type LocalStatus, type Suggestion } from "./local-models";
+import { externalModelId, normalizeConnection, type DeviceConnection } from "./providers";
 
 const model = (id: string, running: LocalModel["running"]): LocalModel => ({
   id,
@@ -107,4 +107,31 @@ describe("the first run's one click", () => {
     ["does nothing when no model fits", status({ suggestions: [sug("small", false)] }), null],
     ["does nothing outside the desktop app", null, null],
   ])("%s", (_name, s, want) => expect(firstRunPick(s)).toEqual(want));
+});
+
+describe("the chosen local model", () => {
+  // The chat's id of a local model, as the picker lists it once it runs.
+  const chatId = (id: string) => externalModelId(localConnectionId(id), id);
+  const status = (models: LocalModel[]): LocalStatus => ({
+    server: "/app/llama/llama-server",
+    hardware: { platform: "darwin", arch: "arm64", memory: 16e9, cpus: 8, gpu: null, freeDisk: null },
+    models,
+    suggestions: [],
+    download: { status: "idle" },
+  });
+  const ready = { port: 5000, ready: true, url: "http://127.0.0.1:5000/v1" };
+
+  it("knows a local model's chat id, and no other model's", () => {
+    expect(localModelOf(chatId("lfm2.5-24b-uncensored"))).toBe("lfm2.5-24b-uncensored");
+    expect(localModelOf("ext:abc123:gpt-x")).toBeNull();
+    expect(localModelOf(externalModelId("localzzzzz", "other"))).toBeNull();
+    expect(localModelOf("qwen4-35b")).toBeNull();
+  });
+
+  it.each<[string, LocalModel[], string, ReturnType<typeof chosenLocal>]>([
+    ["starts it again when it stopped", [model("a", null)], chatId("a"), { action: "start", id: "a" }],
+    ["leaves it alone while it runs", [model("a", ready)], chatId("a"), null],
+    ["lets the chat pick another when it was deleted", [model("b", null)], chatId("a"), { action: "gone" }],
+    ["leaves other models alone", [model("a", null)], "qwen4-35b", null],
+  ])("%s", (_name, models, chosen, want) => expect(chosenLocal(status(models), chosen)).toEqual(want));
 });

@@ -10,7 +10,7 @@ export default function WebPage() {
   return (
     <ProductPage id="web" scene={<SearchScene />}>
       <Section className="pt-0 sm:pt-0">
-        <Heading eyebrow={t("theRealThing")} title={t("theWholeAppIn")}>
+        <Heading title={t("theWholeAppIn")}>
           {t("theSameChatSettings")}
         </Heading>
         <div className="mt-10">

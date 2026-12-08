@@ -18,7 +18,7 @@ export {
   type GoogleConfig, type GoogleOutcome, type GooglePurpose, type OAuthState,
 } from "./google";
 export {
-  signIn, assertCanSignIn, STRONG_METHODS, EXTENSION_METHOD, DESKTOP_METHOD, hasExtensionSession, startSession, completeMfa, recentFailures, userForSession, endSession, listSessions,
+  signIn, assertCanSignIn, STRONG_METHODS, EXTENSION_METHOD, CLI_METHOD, BEARER_METHODS, DESKTOP_METHOD, hasExtensionSession, startSession, completeMfa, recentFailures, userForSession, endSession, listSessions,
   revokeSessions, rotateSession, secureSessions, revokeSession, markReauthenticated, recentlyReauthenticated, REAUTH_MINUTES, beginTotpSetup, enableTotp, disableTotp, regenerateRecoveryCodes,
   recoveryCodesLeft, type SignInResult,
 } from "./auth";

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { applyPolicy } from "@/lib/content-policy";
+import { applyPolicy, policyFor } from "@/lib/content-policy";
 import { identityBlock } from "@/lib/models/identity";
 import { isExternalModel, parseExternalId } from "@/lib/models/providers";
 import { describeCadence } from "@/lib/schedules/schedules";
@@ -84,7 +84,7 @@ async function reply(s: DueSchedule, user: UserRow, signal: AbortSignal): Promis
       { role: "system", content: system },
       { role: "user", content },
     ],
-    CONTENT_POLICY,
+    policyFor(CONTENT_POLICY, isExternalModel(s.model)),
   );
   await recordRequest(user.id, s.model);
   const res = await chatCompletions(

@@ -76,6 +76,20 @@ export const BUILT_IN_SKILLS: BuiltInSkill[] = [
     "Commit the current changes: check git_status and git_diff, then call git_commit with the message the task gives (or one based on it), or else a short message that describes the change in the style of the project's recent commits (git_log). Don't push.",
   ),
   skill(
+    "pr",
+    "Push the branch and open a pull request",
+    [
+      "Open a pull request for the work on this branch.",
+      "",
+      "1. git_status and git_branch: if you're on the default branch (main or master), make a new branch named for the change with git_branch first. If there are uncommitted changes, commit them with git_commit (in the style of git_log) only when the task says to or they're clearly this work; otherwise ask.",
+      "2. Read what the branch changes against its base (git_log, and git_diff with ref `<base>...HEAD`, stat first), so the title and description match it.",
+      "3. Push with run_command: `git push -u origin <branch>` (it needs the network; if it fails, show the error and stop).",
+      "4. Open it with run_command: `gh pr create --base <base> --title \"<title>\" --body \"<description>\"`: a short title in the project's style, and a description of what changed and why and how it was checked, nothing else. Follow the project's pull request template if it has one (.github/pull_request_template.md). Without the GitHub CLI, or for another host, give the address from the push's output (or the remote's compare page) instead.",
+      "",
+      "Report the pull request's address. Don't merge it.",
+    ].join("\n"),
+  ),
+  skill(
     "create-skill",
     "Write a new skill for this project",
     [

@@ -11,7 +11,7 @@ export default function DesktopPage() {
     <ProductPage id="desktop" scene={<LocalModelScene />}>
       <Section className="pt-0 sm:pt-0">
         <div className="grid items-center gap-12 lg:grid-cols-[1fr_1.25fr]">
-          <Heading eyebrow={t("offline")} title={t("turnTheWiFi")}>
+          <Heading title={t("turnTheWiFi")}>
             {t("withALocalModel")}
           </Heading>
           <HeroScene />

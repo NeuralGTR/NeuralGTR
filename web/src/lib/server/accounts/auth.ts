@@ -72,6 +72,10 @@ export async function assertCanSignIn(user: UserRow, client: Client, via: "passw
  * sign-out), never as a cookie.
  */
 export const EXTENSION_METHOD = "extension";
+/** ngtr's sessions (`ngtr login`, docs/product/desktop.md#ngtr-and-your-account): bearer-only like the extension's. */
+export const CLI_METHOD = "cli";
+/** Sessions that are a bearer token on the routes that accept one, and never a cookie. */
+export const BEARER_METHODS: ReadonlySet<string> = new Set([EXTENSION_METHOD, CLI_METHOD]);
 /** NeuralGTR Desktop's sessions (device-links.ts), held by its main process and never by a page. */
 export const DESKTOP_METHOD = "desktop";
 

@@ -72,19 +72,22 @@ header and footer (`(site)/layout.tsx`, `components/site/shell.tsx`):
 | `/compare` | The comparison (below) and notes for people coming from other apps |
 | `/privacy`, `/teams`, `/faq` | The promises, self-hosting and team controls, questions and answers |
 | `/contact` | How to reach us: two choices, people using the app and companies, each an **Email us** link to `CONTACT_EMAIL` (`neuralgtr@gmail.com` for now) with its own subject; security reports, bugs, and questions and ideas (Discussions) on GitHub; then the social accounts. Plain `mailto:` links, no form, so nothing is stored on our side |
-| `/download` | The desktop app for macOS, Windows and Linux (each with its packages), what it does, and the other ways in |
+| `/download` | One screen: the file for the visitor's computer, then one line per system with its packages |
 | `/changelog` and `/changelog/<slug>` | Every release, newest first, and each release on its own page ([Changelog](#changelog)) |
 
 Everything the pages say comes from the `site` message catalog (`messages/en/site.json`) through
 `siteContent(locale)` in `components/site/content.ts`, so the pages, the menu and the footer agree; page titles come
 from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-areas)).
 
-- **Look.** A calm, rounded look of the site's own (`components/site/site.css`): warm paper neutrals, the app's
-  charcoal in dark mode, large tight Geist headings, rounded tiles with no borders, soft tints that tell the products
-  apart (`PRODUCT_LOOK` in `components/site/parts.tsx`), ink pill buttons like the app's, and line icons in the app's
-  style (`SiteIcon`). Pages open with a centred statement; feature rows alternate sides, short copy next to a live
-  scene, and content eases up as it scrolls into view (`components/site/reveal.tsx`; nothing is hidden without
-  scripts or with **Reduce motion**). It follows the light or dark theme like the app, scoped to `.site`.
+- **Look.** A plain, rounded look of the site's own (`components/site/site.css`): neutral greys, the app's charcoal
+  in dark mode, large tight Geist headings, soft tints that tell the products apart (`PRODUCT_LOOK` in
+  `components/site/parts.tsx`), ink pill buttons like the app's, and line icons in the app's style (`SiteIcon`). Pages
+  open with a centred statement; feature rows alternate sides, short copy next to a live scene. It follows the light or
+  dark theme like the app, scoped to `.site`.
+- **What the site avoids.** Lists of points are plain text divided by hairlines, not a tile each; headings have no
+  small label above them; buttons and links carry no arrows; a product that anyone can use has no status badge (one
+  that isn't out yet says so in plain text); nothing pulses, glows or fades in as it scrolls; and the copy has no
+  numbered sections, invented figures or two-word slogans.
 - **People.** Hand-drawn people (`components/site/people.tsx`, after Open Peeps, CC0) stand beside page tops, product
   tiles and the closing call, and sway a little. They are restyled for the site: heavier dark ink lines, a flat colour
   each (`--peep-1` … `--peep-5` in `site.css`), a sticker edge in that colour so they read on light and dark tiles, and

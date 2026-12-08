@@ -29,10 +29,11 @@ export type LinkEvent =
 
 export const startLink = (): LinkState => ({ status: "loading", attempt: 1 });
 
-export type LinkParams = ({ port: string } | { extension: string }) & { state: string; challenge: string; name: string };
+export type LinkParams = ({ port: string; client?: "cli" } | { extension: string }) & { state: string; challenge: string; name: string };
 
 /**
- * The page's query, as far as the page can tell: the desktop app's `port`, or the browser extension's id as
+ * The page's query, as far as the page can tell: the desktop app's `port` (with `client=cli`, ngtr's, which signs in
+ * for chats and Code only: docs/product/desktop.md#ngtr-and-your-account), or the browser extension's id as
  * `extension` (docs/product/browser-extension.md#signing-in). The server checks it properly when the person decides.
  */
 export function linkParams(q: URLSearchParams): LinkParams | null {
@@ -46,7 +47,9 @@ export function linkParams(q: URLSearchParams): LinkParams | null {
   if (extension !== null && port !== null) return null;
   if (extension !== null) return /^[a-p]{32}$/.test(extension) ? { extension, state, challenge, name: name || "NeuralGTR for Chrome" } : null;
   if (port === null || !/^\d{4,5}$/.test(port)) return null;
-  return { port, state, challenge, name: name || "NeuralGTR Desktop" };
+  const client = q.get("client");
+  if (client === "cli") return { port, client, state, challenge, name: name || "ngtr" };
+  return client === null ? { port, state, challenge, name: name || "NeuralGTR Desktop" } : null;
 }
 
 export function transition(s: LinkState, ev: LinkEvent): LinkState {

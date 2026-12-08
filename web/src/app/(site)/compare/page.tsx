@@ -34,7 +34,7 @@ export default function ComparePage() {
   const cols = [{ name: "NeuralGTR" }, ...RIVALS];
   return (
     <>
-      <PageHero icon="chart" tint="sky" person="stand" eyebrow={t("compare")} title={t("localAndCloudModels")}>
+      <PageHero icon="chart" tint="sky" person="stand" title={t("localAndCloudModels")}>
         {t("neuralgtrNextToThe")}
       </PageHero>
 
@@ -103,10 +103,10 @@ export default function ComparePage() {
       <section className="px-4 sm:px-6">
         <div className="site-invert mx-auto max-w-6xl rounded-[var(--site-radius)]">
         <Section>
-          <Heading eyebrow={t("switching")} title={t("comingFromAnotherApp")} />
+          <Heading title={t("comingFromAnotherApp")} />
           <ul className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {SWITCHING.map((s) => (
-              <li key={s.from} className="site-box p-6">
+              <li key={s.from} className="border-t border-[var(--site-line)] pt-5">
                 <p className="text-sm text-[var(--site-muted)]">{t("from", { from: s.from })}</p>
                 <p className="mt-3 text-sm leading-6">{s.body}</p>
               </li>

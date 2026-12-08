@@ -5,7 +5,7 @@ import type { Attachment, ChatMessage } from "@/types/chat";
 import { isDocument } from "@/lib/chat/attachment-content";
 import { translator } from "@/lib/i18n/core";
 
-export { codeRunText, messageContent, messageText, type ContentPart } from "@/lib/chat/attachment-content";
+export { codeRunText, estimateTokens, messageContent, messageText, type ContentPart } from "@/lib/chat/attachment-content";
 
 /**
  * Largest file we read; the most characters a message keeps of one file (saved chats live in
@@ -414,8 +414,6 @@ export function isEditable(target: EventTarget | null): boolean {
   return target.isContentEditable || target.closest("input, textarea, select, [contenteditable='true'], [contenteditable='']") !== null;
 }
 
-/** Rough token estimate (~4 characters per token for English text). */
-export const estimateTokens = (text: string) => Math.ceil(text.length / 4);
 
 /**
  * Characters per token assumed when cutting documents to fit. Lower than prose's ~4: logs,

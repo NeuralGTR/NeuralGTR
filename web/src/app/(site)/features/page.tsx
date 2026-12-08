@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getLocale } from "next-intl/server";
 
 import { siteContent } from "@/components/site/content";
-import { PageHero, SiteIcon, Section } from "@/components/site/parts";
+import { PageHero, Section } from "@/components/site/parts";
 import { ChartScene, DocsScene, MemoryScene, PythonScene, SearchScene, VoiceScene } from "@/components/site/scenes";
 import { EndCta } from "@/components/site/shell";
 import { sitePageMetadata } from "@/components/site/seo";
@@ -20,7 +20,7 @@ export default function FeaturesPage() {
   const tr = useTranslations("site.features");
   return (
     <>
-      <PageHero icon="bolt" tint="peach" person="walk" eyebrow={tr("features")} title={tr("everythingYouDExpect")}>
+      <PageHero icon="bolt" tint="peach" person="walk" title={tr("everythingYouDExpect")}>
         {tr("everyFeatureWorksWith")}
       </PageHero>
       <Section>
@@ -30,9 +30,7 @@ export default function FeaturesPage() {
             return (
               <li key={f.title}>
                 <Scene />
-                <h2 className="mt-7 flex items-center gap-2.5 text-lg font-semibold">
-                  <SiteIcon name={f.icon} size={2} /> {f.title}
-                </h2>
+                <h2 className="mt-7 text-lg font-semibold">{f.title}</h2>
                 <p className="mt-1.5 text-sm leading-6 text-[var(--site-muted)]">{f.body}</p>
               </li>
             );

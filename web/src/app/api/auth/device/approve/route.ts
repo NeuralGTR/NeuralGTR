@@ -8,6 +8,6 @@ import { decideDeviceLink } from "@/lib/server/accounts/device-links";
  */
 export const POST = userHandler(async ({ request, user, client }) => {
   rateLimit(`device-approve:${user.id}`, 30, 10 * 60_000);
-  const b = await body<{ port?: unknown; extension?: unknown; state?: unknown; challenge?: unknown; name?: unknown; approve?: unknown }>(request);
+  const b = await body<{ port?: unknown; client?: unknown; extension?: unknown; state?: unknown; challenge?: unknown; name?: unknown; approve?: unknown }>(request);
   return json(await decideDeviceLink(b, b.approve === true, user, client));
 });

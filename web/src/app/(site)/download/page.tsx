@@ -1,11 +1,11 @@
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import type { Metadata } from "next";
 import { getLocale } from "next-intl/server";
 import Link from "next/link";
 
-import { siteContent } from "@/components/site/content";
-import { Eyebrow, PageHero, PRODUCT_LOOK, SiteIcon, Section, Tick } from "@/components/site/parts";
-import { Actions, EndCta, Status } from "@/components/site/shell";
+import { wrap } from "@/components/site/parts";
+import { DownloadForThisComputer } from "@/components/site/download-button";
+import { Actions } from "@/components/site/shell";
 import { DOWNLOAD_URL } from "@/lib/site";
 import { sitePageMetadata } from "@/components/site/seo";
 import type { Locale } from "@/messages";
@@ -14,73 +14,105 @@ export async function generateMetadata(): Promise<Metadata> {
   return sitePageMetadata("/download", (await getLocale()) as Locale);
 }
 
+const link = "underline underline-offset-4 hover:text-[var(--site-text)]";
+// Each file starts at once through /download/<package> (a route handler, so a plain link rather than a client-side one).
+const fileHref = (pkg: string) => `/download/${pkg}`;
+
 /**
- * /download: the desktop app for each system (docs/product/desktop.md#builds). Until DOWNLOAD_URL is set (lib/site.ts)
- * it says plainly that the app isn't out yet and points to the browser app.
+ * /download: the desktop app for each system (docs/product/desktop.md#builds), kept to one screen: a title, the file
+ * for the visitor's own computer, then one line per system. Every link starts its file at once through
+ * /download/<package> (lib/changelog/downloads.ts). Until DOWNLOAD_URL is set (lib/site.ts) it says plainly that the app
+ * isn't out yet and points to the browser app.
  */
 export default function DownloadPage() {
-  const { PRODUCTS, product } = siteContent(useLocale());
   const t = useTranslations("site.download");
-  const desktop = product("desktop");
-  const platforms: [string, string][] = [
-    [t("macos"), t("macosDetail")],
-    [t("windows"), t("windowsDetail")],
-    [t("linux"), t("linuxDetail")],
+  const shell = useTranslations("site.shell");
+  // Each system: its name, what it needs and how to install it, and its files (x64 first, then the Arm build if any).
+  const platforms: { id: string; name: string; steps: string; files: { pkg: string; label: string; arm?: string }[] }[] = [
+    { id: "macos", name: t("macos"), steps: t("macosSteps"), files: [{ pkg: "mac", label: t("download") }] },
+    { id: "windows", name: t("windows"), steps: t("windowsSteps"), files: [{ pkg: "windows", label: t("download"), arm: "windows-arm" }] },
+    {
+      id: "linux",
+      name: t("linux"),
+      steps: t("linuxSteps"),
+      files: [
+        { pkg: "linux-deb", label: t("deb"), arm: "linux-deb-arm" },
+        { pkg: "linux-rpm", label: t("rpm"), arm: "linux-rpm-arm" },
+        { pkg: "linux-appimage", label: t("appimage"), arm: "linux-appimage-arm" },
+      ],
+    },
   ];
-  const more = PRODUCTS.filter((p) => p.id !== "desktop");
   return (
-    <>
-      <PageHero icon="computer" eyebrow={t("eyebrow")} tint="sand" person="stand" title={t("title")} actions={<Actions />}>
-        {t("lead")}
-      </PageHero>
-
-      <Section>
-        <Status product={desktop} />
-        {!DOWNLOAD_URL && <p className="mt-4 max-w-2xl text-[15px] leading-7 text-[var(--site-muted)]">{t("comingSoon")}</p>}
-        <h2 className="site-display mt-10 text-3xl sm:text-4xl">{t("platformsTitle")}</h2>
-        <ul className="mt-8 grid gap-6 md:grid-cols-3">
-          {platforms.map(([name, detail]) => (
-            <li key={name} data-tint="sand" className="site-box flex flex-col p-6 sm:p-7">
-              <SiteIcon name="computer" size={3} />
-              <h3 className="site-display mt-5 text-2xl">{name}</h3>
-              <p className="mt-2 flex-1 text-sm leading-6 text-[var(--site-muted)]">{detail}</p>
-              {DOWNLOAD_URL && (
-                <a href={DOWNLOAD_URL} className="site-btn mt-6 w-fit">
-                  {t("downloadFor", { platform: name })}
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
-        <ul className="mt-10 max-w-2xl space-y-3">
-          {desktop.points.map((pt) => (
-            <Tick key={pt}>{pt}</Tick>
-          ))}
-        </ul>
-      </Section>
-
-      <section>
-        <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
-          <Eyebrow>{t("alsoTitle")}</Eyebrow>
-          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {more.map((p) => (
-              <li key={p.id} className="flex">
-                <Link href={`/products/${p.id}`} data-tint={PRODUCT_LOOK[p.id].tint} className="site-box site-raise group flex w-full flex-col gap-3 p-5">
-                  <span className="flex items-center gap-3">
-                    <SiteIcon name={p.icon} size={2} />
-                    <span className="min-w-0 flex-1 text-sm font-semibold">{p.name}</span>
-                    <SiteIcon name="arrow" size={1.5} className="transition-transform duration-100 group-hover:translate-x-1" />
-                  </span>
-                  <span className="text-sm leading-6 text-[var(--site-muted)]">{p.line}</span>
-                  <Status product={p} />
-                </Link>
+    <section className={`${wrap} max-w-4xl pt-10 pb-20 sm:pt-14 sm:pb-24`}>
+      <h1 className="site-display text-[2.5rem] text-balance sm:text-[3.5rem]">{t("title")}</h1>
+      <p className="mt-4 max-w-2xl text-lg leading-8 text-pretty text-[var(--site-muted)]">{t("lead")}</p>
+      {DOWNLOAD_URL ? (
+        <>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+            {/* The file for the visitor's own computer; phones and unknown systems see only the list below. */}
+            <DownloadForThisComputer labels={{ mac: t("forThisMac"), windows: t("forThisWindows"), windowsArm: t("forThisWindowsArm"), linux: t("forThisLinux") }} />
+            <Link href="/app" className={`text-[15px] text-[var(--site-muted)] ${link}`}>
+              {shell("openInYourBrowser")}
+            </Link>
+          </div>
+          <ul className="mt-12 border-t border-[var(--site-line)]">
+            {platforms.map((p) => (
+              <li key={p.id} id={p.id} className="grid scroll-mt-24 gap-3 border-b border-[var(--site-line)] py-5 sm:grid-cols-[8rem_1fr] sm:gap-8">
+                <h2 className="text-lg font-semibold">{p.name}</h2>
+                <div>
+                  <div className="flex flex-wrap gap-2">
+                    {p.files.map((f) => (
+                      <a key={f.pkg} href={fileHref(f.pkg)} className="site-btn site-ghost min-h-10 px-4 text-sm">
+                        {f.label}
+                      </a>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-sm leading-6 text-[var(--site-muted)]">
+                    {p.steps}{" "}
+                    {p.files.some((f) => f.arm) &&
+                      (p.files.length === 1 ? (
+                        <a href={fileHref(p.files[0].arm!)} className={link}>
+                          {t("armVersion")}
+                        </a>
+                      ) : (
+                        t.rich("armFiles", {
+                          deb: (s) => (
+                            <a href={fileHref("linux-deb-arm")} className={link}>
+                              {s}
+                            </a>
+                          ),
+                          rpm: (s) => (
+                            <a href={fileHref("linux-rpm-arm")} className={link}>
+                              {s}
+                            </a>
+                          ),
+                          appimage: (s) => (
+                            <a href={fileHref("linux-appimage-arm")} className={link}>
+                              {s}
+                            </a>
+                          ),
+                        })
+                      ))}
+                  </p>
+                </div>
               </li>
             ))}
           </ul>
-        </div>
-      </section>
-
-      <EndCta />
-    </>
+          <p className="mt-6 text-sm text-[var(--site-muted)]">
+            {t("keepsUpToDate")}{" "}
+            <a href={DOWNLOAD_URL} className={link}>
+              {t("allFiles")}
+            </a>
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="mt-4 max-w-2xl text-[15px] leading-7 text-[var(--site-muted)]">{t("comingSoon")}</p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Actions />
+          </div>
+        </>
+      )}
+    </section>
   );
 }

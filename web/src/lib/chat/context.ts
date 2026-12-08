@@ -1,4 +1,4 @@
-import { estimateTokens, messageText } from "@/lib/chat/attachments";
+import { estimateTokens, messageText } from "@/lib/chat/attachment-content";
 import { checkpointBlock, checkpointPrompt } from "@/lib/chat/checkpoint";
 import type { ChatMessage, ChatSummary } from "@/types/chat";
 

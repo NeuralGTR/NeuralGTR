@@ -5,14 +5,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { KEYS, RIVALS, siteContent } from "@/components/site/content";
-import { EngineMark, Eyebrow, Heading, MoreLink, PRODUCT_LOOK, SiteIcon, type SiteIconName, Section, Tick, wrap } from "@/components/site/parts";
+import { EngineMark, Heading, MoreLink, PRODUCT_LOOK, SiteIcon, Section, Tick, wrap } from "@/components/site/parts";
 import { Person } from "@/components/site/people";
-import { Reveal } from "@/components/site/reveal";
 import { CodeScene, HeroScene, LocalModelScene, PhoneScene, RoutesScene, ScreenScene } from "@/components/site/scenes";
 import { Actions, EndCta, Status } from "@/components/site/shell";
 import { RivalMark } from "@/components/site/rival-mark";
 import { ProviderLogo } from "@/components/ui/provider-logos";
-import { SOURCE_URL } from "@/lib/site";
 import { sitePageMetadata } from "@/components/site/seo";
 import type { Locale } from "@/messages";
 
@@ -21,18 +19,17 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** A feature told in two columns: the words on one side, the app doing it on the other (sides alternate). */
-function Row({ eyebrow, title, children, more, scene, flip = false }: { eyebrow: string; title: string; children: ReactNode; more: [string, string]; scene: ReactNode; flip?: boolean }) {
+function Row({ title, children, more, scene, flip = false }: { title: string; children: ReactNode; more: [string, string]; scene: ReactNode; flip?: boolean }) {
   return (
     <div className="grid items-center gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
-      <Reveal className={flip ? "lg:order-2" : ""}>
-        <Eyebrow>{eyebrow}</Eyebrow>
-        <h3 className="site-display mt-4 text-[2rem] text-balance sm:text-5xl">{title}</h3>
+      <div className={flip ? "lg:order-2" : ""}>
+        <h3 className="site-display text-[2rem] text-balance sm:text-5xl">{title}</h3>
         <div className="mt-5 space-y-4 text-lg leading-8 text-[var(--site-muted)] text-pretty">{children}</div>
         <div className="mt-8">
           <MoreLink href={more[0]}>{more[1]}</MoreLink>
         </div>
-      </Reveal>
-      <Reveal delay={0.1}>{scene}</Reveal>
+      </div>
+      <div>{scene}</div>
     </div>
   );
 }
@@ -60,26 +57,19 @@ export default function HomePage() {
   const { ENGINES, PRODUCTS, PROMISES } = siteContent(useLocale());
   const t = useTranslations("site.home");
   /** What sets the app apart from a chat app: every line one the app keeps today. */
-  const standout: { icon: SiteIconName; title: string; body: string }[] = [
-    { icon: "bolt", title: t("standout.quick.title"), body: t("standout.quick.body") },
-    { icon: "lock", title: t("standout.encrypted.title"), body: t("standout.encrypted.body") },
-    { icon: "phone", title: t("standout.anyBrowser.title"), body: t("standout.anyBrowser.body") },
-    { icon: "computer", title: t("standout.desktop.title"), body: t("standout.desktop.body") },
-    { icon: "shield", title: t("standout.sandbox.title"), body: t("standout.sandbox.body") },
-    { icon: "team", title: t("standout.together.title"), body: t("standout.together.body") },
-    { icon: "terminal", title: t("standout.away.title"), body: t("standout.away.body") },
-    { icon: "key", title: t("standout.anyModel.title"), body: t("standout.anyModel.body") },
+  const standout: { title: string; body: string }[] = [
+    { title: t("standout.quick.title"), body: t("standout.quick.body") },
+    { title: t("standout.encrypted.title"), body: t("standout.encrypted.body") },
+    { title: t("standout.anyBrowser.title"), body: t("standout.anyBrowser.body") },
+    { title: t("standout.desktop.title"), body: t("standout.desktop.body") },
+    { title: t("standout.sandbox.title"), body: t("standout.sandbox.body") },
+    { title: t("standout.together.title"), body: t("standout.together.body") },
+    { title: t("standout.away.title"), body: t("standout.away.body") },
+    { title: t("standout.anyModel.title"), body: t("standout.anyModel.body") },
   ];
   return (
     <>
       <section className={`${wrap} flex flex-col items-center pt-16 text-center sm:pt-24`}>
-        {/* Only once the repository is public: until then nothing may call the code open source (lib/site.ts). */}
-        {SOURCE_URL && (
-          <a href={SOURCE_URL} className="mb-7 inline-flex items-center gap-2 rounded-full bg-[var(--site-fill)] px-4 py-1.5 text-sm hover:bg-[var(--site-fill-2)]">
-            {t("openSourceAgpl3")}
-            <SiteIcon name="arrow" size={1.5} />
-          </a>
-        )}
         <h1 className="site-display max-w-4xl text-[2.75rem] text-balance sm:text-7xl">{t("oneInterfaceForEvery")}</h1>
         <p className="mt-6 max-w-2xl text-lg leading-8 text-pretty sm:text-[1.375rem] sm:leading-9">
           {t.rich("runOpenModelsOn", { span: (chunks) => <span className="text-[var(--site-muted)]">{chunks}</span> })}
@@ -120,18 +110,15 @@ export default function HomePage() {
       </section>
 
       <section className={`${wrap} py-28 text-center sm:py-40`}>
-        <Reveal>
-          <p className="site-display mx-auto max-w-4xl text-[2.5rem] text-balance sm:text-7xl">
-            {t("notAnotherChatbot")}
-            <br />
-            <span className="text-[var(--site-muted)]">{t("aWorkspaceForYour")}</span>
-          </p>
-        </Reveal>
+        <p className="site-display mx-auto max-w-4xl text-[2.5rem] text-balance sm:text-7xl">
+          {t("notAnotherChatbot")}
+          <br />
+          <span className="text-[var(--site-muted)]">{t("aWorkspaceForYour")}</span>
+        </p>
       </section>
 
       <div className={`${wrap} space-y-28 sm:space-y-40`}>
         <Row
-          eyebrow={t("localModels")}
           title={t("modelsThatRunOn")}
           more={["/products/desktop", t("more.desktop")]}
           scene={<LocalModelScene />}
@@ -139,20 +126,19 @@ export default function HomePage() {
           <p>{t("pickARecommendedModel")}</p>
           <p>{t("anyGgufFromHugging")}</p>
         </Row>
-        <Row flip eyebrow={t("code")} title={t("anAgentInYour")} more={["/products/code", t("more.code")]} scene={<CodeScene />}>
+        <Row flip title={t("anAgentInYour")} more={["/products/code", t("more.code")]} scene={<CodeScene />}>
           <p>{t("itReadsEditsTests")}</p>
           <p>{t("runSeveralSessionsAt")}</p>
         </Row>
-        <Row eyebrow={t("screenControl")} title={t("yourWholeDesktopNot")} more={["/products/desktop", t("more.screen")]} scene={<ScreenScene />}>
+        <Row title={t("yourWholeDesktopNot")} more={["/products/desktop", t("more.screen")]} scene={<ScreenScene />}>
           <p>{t("askAndTheModel")}</p>
           <p>{t("itNeverTouchesPassword")}</p>
         </Row>
-        <Row flip eyebrow={t("remoteCoding")} title={t("codeOnYourComputer")} more={["/products/phone", t("more.phone")]} scene={<PhoneScene />}>
+        <Row flip title={t("codeOnYourComputer")} more={["/products/phone", t("more.phone")]} scene={<PhoneScene />}>
           <p>{t("pairYourPhoneOr")}</p>
           <p>{t("noAppToInstall")}</p>
         </Row>
         <Row
-          eyebrow={t("everyModel")}
           title={t("anyProviderWithYour")}
           more={["/how-it-works", t("more.howItWorks")]}
           scene={<RoutesScene />}
@@ -163,19 +149,15 @@ export default function HomePage() {
       </div>
 
       <Section className="mt-12">
-        <Reveal>
-          <Heading eyebrow={t("beyondChat")} title={t("whatAChatApp")} center>
-            {t("localRunnersCodingAgents")}
-          </Heading>
-        </Reveal>
-        <ul className="mt-14 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {standout.map((f, i) => (
-            <li key={f.title}>
-              <Reveal delay={(i % 4) * 0.06} className="site-box h-full p-6">
-                <SiteIcon name={f.icon} size={3} />
-                <p className="mt-5 font-semibold">{f.title}</p>
-                <p className="mt-2 text-[15px] leading-6 text-[var(--site-muted)]">{f.body}</p>
-              </Reveal>
+        <Heading title={t("whatAChatApp")} center>
+          {t("localRunnersCodingAgents")}
+        </Heading>
+        {/* A plain list in two columns, divided by hairlines: no tiles or icons. */}
+        <ul className="mx-auto mt-14 grid max-w-5xl gap-x-12 sm:grid-cols-2">
+          {standout.map((f) => (
+            <li key={f.title} className="border-t border-[var(--site-line)] py-6">
+              <p className="font-semibold">{f.title}</p>
+              <p className="mt-1.5 text-[15px] leading-6 text-[var(--site-muted)]">{f.body}</p>
             </li>
           ))}
         </ul>
@@ -185,11 +167,9 @@ export default function HomePage() {
       </Section>
 
       <Section>
-        <Reveal>
-          <Heading eyebrow={t("products")} title={t("oneWorkspaceWhereverYou")} center>
-            {t("theSameModelsChats")}
-          </Heading>
-        </Reveal>
+        <Heading title={t("oneWorkspaceWhereverYou")} center>
+          {t("theSameModelsChats")}
+        </Heading>
         <ul className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
           {PRODUCTS.map((p, i) => {
             const look = PRODUCT_LOOK[p.id];
@@ -200,9 +180,7 @@ export default function HomePage() {
                     <SiteIcon name={p.icon} size={3} />
                     <span className="site-display mt-6 text-2xl">{p.name}</span>
                     <span className="mt-2 flex-1 text-[15px] leading-6 text-[var(--site-muted)]">{p.line}</span>
-                    <span className="mt-6">
-                      <Status product={p} />
-                    </span>
+                    <Status product={p} className="mt-4" />
                   </span>
                   {i < 2 && <Person name={look.person} className="mt-6 -mb-3 hidden h-56 w-auto shrink-0 self-end pr-4 sm:block" />}
                 </Link>
@@ -217,26 +195,18 @@ export default function HomePage() {
         <div className="site-invert grid gap-12 overflow-hidden rounded-[var(--site-radius)] px-6 pt-14 sm:px-12 sm:pt-20 lg:grid-cols-[auto_1fr] lg:pl-6">
           <Person name="shades" className="-mb-1 hidden h-[30rem] w-auto self-end lg:block" />
           <div className="grid content-start gap-10 pb-14 sm:pb-20">
-            <Reveal>
-              <Heading eyebrow={t("privacy")} title={t("privateByDefault")}>
-                {t("yourChatsAreYours")}
-              </Heading>
+            <div>
+              <Heading title={t("privateByDefault")}>{t("yourChatsAreYours")}</Heading>
               <div className="mt-8">
                 <MoreLink href="/privacy">{t("howWeHandleYour")}</MoreLink>
               </div>
-            </Reveal>
-            <ul className="grid gap-3 sm:grid-cols-2">
-              {PROMISES.slice(0, 4).map((p, i) => (
-                <li key={p.title}>
-                  <Reveal delay={i * 0.08} className="site-box h-full p-6">
-                    <ul>
-                      <Tick>
-                        <b className="font-semibold">{p.title}</b>
-                      </Tick>
-                    </ul>
-                    <p className="mt-2 pl-8 text-[15px] leading-6 text-[var(--site-muted)]">{p.body}</p>
-                  </Reveal>
-                </li>
+            </div>
+            <ul className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
+              {PROMISES.slice(0, 4).map((p) => (
+                <Tick key={p.title}>
+                  <b className="font-semibold">{p.title}</b>
+                  <span className="mt-1 block text-[15px] leading-6 text-[var(--site-muted)]">{p.body}</span>
+                </Tick>
               ))}
             </ul>
           </div>
@@ -245,18 +215,16 @@ export default function HomePage() {
 
       <Section>
         <div className="grid items-center gap-10 lg:grid-cols-[1fr_1fr]">
-          <Reveal>
-            <Heading eyebrow={t("compare")} title={t("localAndCloudModels")}>
-              {t("howNeuralgtrStandsNext")}
-            </Heading>
+          <div>
+            <Heading title={t("localAndCloudModels")}>{t("howNeuralgtrStandsNext")}</Heading>
             <div className="mt-8">
               <MoreLink href="/compare">{t("seeTheComparison")}</MoreLink>
             </div>
-          </Reveal>
+          </div>
           {/* Wraps with the last row centred, so an odd count never leaves a hole on phones. */}
           <ul className="flex flex-wrap justify-center gap-3">
             {RIVALS.map((r) => (
-              <li key={r.name} className="site-box flex basis-[calc((100%-1.5rem)/3)] flex-col items-center gap-3 px-3 py-5 text-center">
+              <li key={r.name} className="flex basis-[calc((100%-1.5rem)/3)] flex-col items-center gap-3 px-3 py-5 text-center">
                 <RivalMark rival={r} />
                 <span className="text-sm text-[var(--site-muted)]">{t("vs", { name: r.name })}</span>
               </li>

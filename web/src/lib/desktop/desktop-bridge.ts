@@ -14,6 +14,7 @@ export interface Bridge {
   platform: string;
   call?: (channel: string, arg?: unknown) => Promise<Result<unknown>>;
   on?: (channel: string, fn: (data: unknown) => void) => () => void;
+  dropFolders?: (files: File[]) => Promise<Result<unknown>>;
 }
 
 export function desktopBridge(): Bridge | null {
@@ -38,6 +39,22 @@ export async function desktopCall<T>(channel: string, arg?: unknown): Promise<T>
   const b = desktopBridge();
   if (!b?.call) throw new Error("This needs NeuralGTR Desktop.");
   const r = (await b.call(channel, arg)) as Result<T>;
+  if (!r.ok) throw new Error(r.error);
+  return r.value;
+}
+
+/** A folder the Code folders dialog gathered; the main process keeps its path, the page sends back only `id`. */
+export interface PickedFolder {
+  id: string;
+  name: string;
+  path: string;
+}
+
+/** Folders the user dropped on the page, handed to the main process (only real dropped files have a path). */
+export async function desktopDropFolders(files: File[]): Promise<PickedFolder[]> {
+  const b = desktopBridge();
+  if (!b?.dropFolders) throw new Error("This needs NeuralGTR Desktop.");
+  const r = (await b.dropFolders(files)) as Result<PickedFolder[]>;
   if (!r.ok) throw new Error(r.error);
   return r.value;
 }

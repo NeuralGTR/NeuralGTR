@@ -2,7 +2,7 @@ import type { Metadata, MetadataRoute } from "next";
 
 import { translator } from "@/lib/i18n/core";
 import { CONTACT_EMAIL, DOWNLOAD_URL, SOCIAL_LINKS, SOURCE_URL } from "@/lib/site";
-import { SITE_URL } from "@/lib/site-url";
+import { absoluteUrl, SITE_URL } from "@/lib/site-url";
 import type { Surface } from "@/lib/surface";
 import { DEFAULT_LOCALE, type Locale } from "@/messages";
 
@@ -182,7 +182,7 @@ export function siteJsonLd(locale: Locale = DEFAULT_LOCALE) {
 /** One product as a SoftwareApplication (WebApplication for the browser app), free. */
 export function productJsonLd(p: Product) {
   const facts = APP_FACTS[p.id];
-  const download = p.available && p.id !== "web" && DOWNLOAD_URL ? { downloadUrl: DOWNLOAD_URL } : {};
+  const download = p.available && p.id !== "web" && DOWNLOAD_URL ? { downloadUrl: absoluteUrl("/download") } : {};
   return {
     "@context": "https://schema.org",
     "@type": facts.type,

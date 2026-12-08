@@ -6,7 +6,7 @@
  * call again.
  */
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 const CALLS = new Set([
   "code:info",
@@ -16,6 +16,7 @@ const CALLS = new Set([
   "code:projects",
   "code:add-project",
   "code:add-folder",
+  "code:pick-folder",
   "code:remove-folder",
   "code:new-scratch",
   "code:remove-project",
@@ -27,6 +28,8 @@ const CALLS = new Set([
   "code:set-network",
   "code:reveal",
   "code:open",
+  "code:editors",
+  "code:open-editor",
   "code:instructions",
   "code:references",
   "code:files",
@@ -121,6 +124,15 @@ contextBridge.exposeInMainWorld(
     platform: process.platform,
     /** Calls the main process; resolves to { ok: true, value } or { ok: false, error }. */
     call: (channel: string, arg?: unknown) => (CALLS.has(channel) ? ipcRenderer.invoke(channel, arg) : Promise.resolve({ ok: false, error: "Unknown call." })),
+    /**
+     * Folders the user dropped on the Code folders dialog, kept by the main process (docs/product/desktop.md#projects-with-several-folders).
+     * Takes only File objects: Electron gives the path of a real dropped file, so the page can't name a path itself.
+     */
+    dropFolders: (files: unknown) => {
+      const list = Array.isArray(files) ? files : [];
+      const paths = list.filter((f) => f instanceof File).map((f) => webUtils.getPathForFile(f)).filter((p: string) => !!p);
+      return paths.length ? ipcRenderer.invoke("code:stage-dropped", { paths }) : Promise.resolve({ ok: true, value: [] });
+    },
     /** Listens to a main-process event; returns a function that stops listening. */
     on: (channel: string, fn: (data: unknown) => void) => {
       if (!EVENTS.has(channel) || typeof fn !== "function") return () => {};

@@ -440,6 +440,11 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX analytics_events_visitor ON analytics_events(visitor, ts);
   CREATE INDEX analytics_events_session ON analytics_events(session);
   `,
+  // `ngtr login` (docs/product/desktop.md#ngtr-and-your-account): one more kind of sign-in code.
+  `
+  ALTER TABLE device_links DROP CONSTRAINT device_links_kind_check;
+  ALTER TABLE device_links ADD CONSTRAINT device_links_kind_check CHECK (kind IN ('desktop', 'extension', 'cli'));
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */

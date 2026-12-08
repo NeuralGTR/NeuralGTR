@@ -9,14 +9,11 @@
     "comparedAsOfFrom": "Compared as of {comparedAsOf}, from each product's public pages; products change, so check theirs too. ChatGPT, Claude, opencode, LM Studio, Ollama and Open Interpreter are trademarks of their owners, shown only to compare. “Separate app” means the company offers a coding agent as a different product; Bionic is LM Studio's separate agent app.",
     "comingFromAnotherApp": "Coming from another app?",
     "from": "From {from}",
-    "compare": "Compare",
-    "switching": "Switching",
     "metaTitle": "Compare",
     "metaDescription": "How NeuralGTR compares with ChatGPT, Claude, opencode, LM Studio, Ollama and Open Interpreter: local models, your own keys, desktop control, encrypted remote coding, no account, free."
   },
   "faq": {
     "questionsAnswered": "Questions, answered.",
-    "faq": "FAQ",
     "metaTitle": "Questions",
     "metaDescription": "Answers about NeuralGTR: what it costs, what you need to run models on your computer, what leaves your machine, and using it at work."
   },
@@ -24,13 +21,12 @@
     "everyFeatureWorksWith": "Every feature works with local models, your own keys and ours, in the desktop app and the browser.",
     "everythingYouDExpect": "Everything you'd expect, with any model.",
     "andMore": "And more",
-    "features": "Features",
     "metaTitle": "Features",
     "metaDescription": "Web search with sources, long documents, charts, voice, memory you control and Python, with any model."
   },
   "howItWorks": {
     "neuralgtrIsTheApp2": "NeuralGTR is the app you chat and code in. The model that answers can run in one of three places; switch for any chat, and the app always shows which one you're using.",
-    "oneAppYouChoose": "One app. You choose where the AI runs.",
+    "oneAppYouChoose": "One app, and you choose where the AI runs.",
     "whereYourMessagesGo": "Where your messages go",
     "everyChatNamesIts": "Every chat names its model and where it runs, on the picker next to the message box. Change it and the next message goes to the new place, and only there.",
     "thePickerShowsWhere": "The picker shows where each chat goes.",
@@ -39,11 +35,6 @@
     "bringTheModelsYou": "Bring the models you already pay for.",
     "whereYouUseIt": "Where you use it.",
     "allProducts": "All products",
-    "howItWorks": "How it works",
-    "alwaysVisible": "Always visible",
-    "localModels": "Local models",
-    "yourOwnKeys": "Your own keys",
-    "waysIn": "Ways in",
     "metaTitle": "How it works",
     "metaDescription": "NeuralGTR is the app you chat and code in. The model that answers runs on your computer, at a provider you pick, or on our servers.",
     "desktopApp": "Desktop app",
@@ -54,7 +45,6 @@
     "terminalAndChromeBody": "Extra ways in: ngtr and the Chrome extension connect to the desktop app on your computer, or to your account."
   },
   "home": {
-    "openSourceAgpl3": "Open source, AGPL-3.0",
     "worksWith": "Works with",
     "worksWithTheModels": "Works with the models and servers you already use",
     "modelsThatRunOn": "Models that run on your machine.",
@@ -72,12 +62,6 @@
     "localAndCloudModels": "Local and cloud models, in one free app.",
     "seeTheComparison": "See the comparison",
     "vs": "vs {name}",
-    "localModels": "Local models",
-    "everyModel": "Every model",
-    "code": "Code",
-    "products": "Products",
-    "privacy": "Privacy",
-    "compare": "Compare",
     "metaTitle": "NeuralGTR · Your private AI workspace, for every model",
     "more": {
       "desktop": "The desktop app",
@@ -95,15 +79,12 @@
     "anAgentInYour": "An agent in your projects.",
     "itReadsEditsTests": "It reads, edits and tests your code, shows every change as a diff, and saves checkpoints you can rewind to. You decide what it may do without asking.",
     "runSeveralSessionsAt": "Run several sessions at once, each on its own git worktree, or let them split a task between them. Goal mode keeps going until the tests show it's done.",
-    "screenControl": "Screen control",
     "yourWholeDesktopNot": "Your whole desktop, not just a chat box.",
     "askAndTheModel": "Ask, and the model takes a screenshot, then clicks, types and scrolls in your apps on macOS, Windows and Linux. The screen's edges glow while it works, and Esc stops it.",
     "itNeverTouchesPassword": "It never touches password managers or sign-in prompts, and only reads terminals and system settings. Any model that calls tools can use it.",
-    "remoteCoding": "Remote coding",
     "codeOnYourComputer": "Code on your computer, from anywhere.",
     "pairYourPhoneOr": "Pair your phone or any browser and follow your sessions live: allow a command, answer the agent, steer or stop a turn, or start new work with full control.",
     "noAppToInstall": "No app to install, and end-to-end encrypted: the relay in between passes messages along but can't read them.",
-    "beyondChat": "Beyond chat",
     "whatAChatApp": "What a chat app won't do for you.",
     "localRunnersCodingAgents": "Local model runners, coding agents and chat apps each do part of this. NeuralGTR does it in one free app.",
     "standout": {
@@ -147,21 +128,17 @@
     "itDependsOnThe": "It depends on the model you pick, and the app shows it.",
     "seeForYourself": "See for yourself.",
     "readThePolicy": "Read the full privacy policy.",
-    "privacy": "Privacy",
-    "whereYourMessagesGo": "Where your messages go",
     "metaTitle": "Privacy",
     "metaDescription": "No account needed, no training on your chats, no ads, and you choose where every chat goes."
   },
   "productsCode": {
     "codeInTheDesktop": "Code in the desktop app: the session on the left, the changes it made on the right.",
     "everyChangeAsA": "Every change, as a diff you can rewind.",
-    "neuralgtrCodeShowingA": "NeuralGTR Code showing a session and the diff of the files it changed",
-    "theRealThing": "The real thing"
+    "neuralgtrCodeShowingA": "NeuralGTR Code showing a session and the diff of the files it changed"
   },
   "productsDesktop": {
     "withALocalModel": "With a local model, your chat goes to the model on your own computer and nowhere else. Documents, charts and memory all work without the network; only what you ask for online, like web search, goes out.",
-    "turnTheWiFi": "Turn the Wi-Fi off. It still answers.",
-    "offline": "Offline"
+    "turnTheWiFi": "Turn the Wi-Fi off. It still answers."
   },
   "products": {
     "theSameModelsChats": "The same models, chats and settings in each. Start in the browser today; the desktop app runs models on your own computer.",
@@ -174,16 +151,13 @@
   "productsWeb": {
     "theSameChatSettings": "The same chat, settings and features as the desktop app.",
     "theWholeAppIn": "The whole app, in a browser tab.",
-    "theNeuralgtrChatIn": "The NeuralGTR chat in a browser",
-    "theRealThing": "The real thing"
+    "theNeuralgtrChatIn": "The NeuralGTR chat in a browser"
   },
   "teams": {
     "runItOnYour": "Run it on your own terms.",
     "withTheDesktopApp": "With the desktop app and a local model, a chat goes to the model on loopback and works with the network off.",
     "localModelsKeepCompany": "Local models keep company data on company machines.",
     "tryItBeforeYou": "Try it before you roll it out.",
-    "forTeams": "For teams",
-    "nothingLeavesTheLaptop": "Nothing leaves the laptop",
     "metaTitle": "Teams",
     "metaDescription": "Self-host NeuralGTR, keep models on staff laptops, and manage it with a team policy and an admin console.",
     "talkToUs": "Talk to us about your team"
@@ -326,8 +300,8 @@
   "shell": {
     "openInYourBrowser": "Open in your browser",
     "downloadForFree": "Download for free",
-    "desktopAppComingSoon": "Desktop app · Coming soon",
-    "now": "Now",
+    "desktopAppComingSoon": "Desktop app coming soon",
+    "soon": "Soon",
     "neuralgtrHome": "NeuralGTR home",
     "site": "Site",
     "aFreeAiWorkspace": "A free AI workspace for models on your own computer, and any other model you choose. Private by default, no account needed.",
@@ -705,19 +679,19 @@
       },
       "doINeed": {
         "q": "Do I need an account?",
-        "a": "No. The desktop app works without one, and the browser app lets you chat as a guest with your history kept in that browser. An account is optional: it syncs between devices, encrypted, and lets you share chats."
+        "a": "No, the desktop app works without one, and the browser app lets you chat as a guest with your history kept in that browser. An account is optional: it syncs between devices, encrypted, and lets you share chats."
       },
       "isItQuick": {
         "q": "Is it quick?",
         "a": "The interface is. The website's pages are built ahead of time, and the app loads the chat first: Code, settings, math and code highlighting follow after it or when you use them. How fast an answer comes depends on the model: a local one at your computer's speed, a hosted one at its provider's."
       },
       "isItReally": {
-        "q": "Is it really free?",
-        "a": "Yes. No paid plan and no ads. Local models and your own keys have no limits from us; the hosted models have a fair-use allowance so they stay free for everyone."
+        "q": "Is it free?",
+        "a": "Yes, with no paid plan and no ads. Local models and your own keys have no limits from us; the hosted models have a fair-use allowance so they stay free for everyone."
       },
       "canMyCompany": {
         "q": "Can my company run it on its own servers?",
-        "a": "Yes. The app and its search engine self-host from one container image, pointed at your own model servers, with accounts, passkeys and an admin console. The desktop app reads a team policy file your IT can manage."
+        "a": "Yes, the app and its search engine self-host from one container image, pointed at your own model servers, with accounts, passkeys and an admin console. The desktop app reads a team policy file your IT can manage."
       },
       "whatHappensWhen": {
         "q": "What happens when I use a cloud provider's model?",
@@ -773,10 +747,8 @@
   "localModelsPage": {
     "metaTitle": "Local AI models on your own computer",
     "metaDescription": "Run open AI models on your own computer with NeuralGTR Desktop: pick one sized for your machine, it downloads from Hugging Face and runs with llama.cpp, offline and private. Or connect Ollama, LM Studio or any OpenAI-compatible server.",
-    "eyebrow": "Local models",
     "title": "Run AI on your own computer.",
     "lead": "Your chats go to a model on your machine and nowhere else. NeuralGTR Desktop picks one that fits your computer, downloads it and starts it, and it keeps working with the Wi-Fi off.",
-    "stepsEyebrow": "How it works",
     "stepsTitle": "Three steps, no terminal.",
     "pickTitle": "Pick a model",
     "pickBody": "Recommended open models, each shown at the size your computer can run. Or search Hugging Face for any GGUF model, community fine-tunes included.",
@@ -784,13 +756,10 @@
     "downloadBody": "From Hugging Face, one at a time, with its progress and a Cancel button. The size is chosen for your memory and GPU.",
     "runTitle": "It runs on your machine",
     "runBody": "llama.cpp serves it on your computer only, and it joins the model picker like any other model. Chats, documents, memory and Code all use it.",
-    "fitEyebrow": "Fits your computer",
     "fitTitle": "Sized for the memory you have.",
     "fitBody": "The app reads your memory, GPU and free disk space and judges every model against them: Apple silicon's shared memory, an NVIDIA GPU, or the processor alone. Nothing is blocked; a model that may be slow or may not fit says how much it needs before you start.",
-    "serversEyebrow": "Already run models?",
     "serversTitle": "Use the server you have.",
     "serversBody": "Connect Ollama, LM Studio, vLLM or any OpenAI-compatible server you already run, and its models show up in the same picker.",
-    "privateEyebrow": "Private",
     "privateTitle": "Nothing leaves the computer.",
     "platforms": "Running models works on macOS and Linux today. On Windows you can already find and download them; running them there is on the way.",
     "moreDesktop": "More about the desktop app",
@@ -801,24 +770,31 @@
   "download": {
     "metaTitle": "Download for macOS, Windows and Linux",
     "metaDescription": "NeuralGTR Desktop is free for macOS (Apple silicon and Intel), Windows and Linux (deb, rpm, AppImage, Flatpak, Snap and AUR). Run AI models on your own computer, with no account.",
-    "eyebrow": "Download",
-    "title": "NeuralGTR for your computer.",
-    "lead": "One free app for macOS, Windows and Linux: models on your own computer, your own keys, Code and everything in the browser app. No account needed.",
+    "title": "Download NeuralGTR",
+    "lead": "The free desktop app for macOS, Windows and Linux. Run models on your own computer, use your own keys, and work on projects with Code, with no account.",
     "comingSoon": "The desktop app isn't out yet. Use NeuralGTR in your browser today; the downloads will be here with the first release.",
-    "platformsTitle": "Every platform gets every feature.",
-    "macos": "macOS",
-    "macosDetail": "One app for Apple silicon and Intel Macs.",
+    "forThisMac": "Download for Mac",
+    "forThisWindows": "Download for Windows",
+    "forThisWindowsArm": "Download for Windows on Arm",
+    "forThisLinux": "Download for Linux",
+    "macos": "Mac",
     "windows": "Windows",
-    "windowsDetail": "An installer for x64 and Arm, with no admin prompt.",
     "linux": "Linux",
-    "linuxDetail": "deb, rpm and AppImage for x64 and Arm, plus Flatpak, Snap and AUR.",
-    "downloadFor": "Download for {platform}",
-    "alsoTitle": "More ways in"
+    "download": "Download",
+    "deb": ".deb (Ubuntu, Debian)",
+    "rpm": ".rpm (Fedora, openSUSE)",
+    "appimage": "AppImage",
+    "macosSteps": "For Apple silicon and Intel, macOS 13 or later. Open the file and drag NeuralGTR into Applications.",
+    "windowsSteps": "Open the installer and NeuralGTR starts when it's done. If Windows warns about a new app, choose More info, then Run anyway.",
+    "linuxSteps": "Open the .deb or .rpm with your software center, or allow the AppImage to run as a program.",
+    "armVersion": "Download for Arm",
+    "armFiles": "For Arm: <deb>.deb</deb>, <rpm>.rpm</rpm> or <appimage>AppImage</appimage>.",
+    "keepsUpToDate": "The app keeps itself up to date.",
+    "allFiles": "All files and checksums, plus Flatpak and Snap"
   },
   "contact": {
     "metaTitle": "Contact",
     "metaDescription": "Get in touch with NeuralGTR: questions about the app, teams and companies, press and partnerships. Email neuralgtr@gmail.com or follow along on X, Instagram, TikTok and YouTube.",
-    "eyebrow": "Contact",
     "title": "Get in touch.",
     "lead": "Email us at {email}. A person reads every message.",
     "emailUs": "Email us",

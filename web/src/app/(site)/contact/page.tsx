@@ -2,7 +2,7 @@ import { useTranslations } from "next-intl";
 import type { Metadata } from "next";
 import { getLocale } from "next-intl/server";
 
-import { PageHero, Section, SiteIcon, type SiteIconName } from "@/components/site/parts";
+import { PageHero, Section } from "@/components/site/parts";
 import { EndCta } from "@/components/site/shell";
 import { sitePageMetadata } from "@/components/site/seo";
 import { SocialMark } from "@/components/site/social";
@@ -20,9 +20,9 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default function ContactPage() {
   const t = useTranslations("site.contact");
-  const choices: { icon: SiteIconName; title: string; body: string; subject: string }[] = [
-    { icon: "chat", title: t("people.title"), body: t("people.body"), subject: t("people.subject") },
-    { icon: "team", title: t("companies.title"), body: t("companies.body"), subject: t("companies.subject") },
+  const choices: { title: string; body: string; subject: string }[] = [
+    { title: t("people.title"), body: t("people.body"), subject: t("people.subject") },
+    { title: t("companies.title"), body: t("companies.body"), subject: t("companies.subject") },
   ];
   const github = SOURCE_URL
     ? [
@@ -33,20 +33,17 @@ export default function ContactPage() {
     : [];
   return (
     <>
-      <PageHero icon="mail" eyebrow={t("eyebrow")} tint="peach" person="wave" title={t("title")}>
+      <PageHero icon="mail" tint="peach" person="wave" title={t("title")}>
         {t("lead", { email: CONTACT_EMAIL })}
       </PageHero>
       <Section className="sm:py-20!">
-        <ul className="grid gap-6 md:grid-cols-2">
+        <ul className="grid gap-x-12 gap-y-10 md:grid-cols-2">
           {choices.map((c) => (
-            <li key={c.title} className="site-box flex flex-col p-7 sm:p-9">
-              <span className="flex size-11 items-center justify-center rounded-full bg-[var(--site-text)] text-[var(--site-bg)]">
-                <SiteIcon name={c.icon} size={2.25} />
-              </span>
-              <h2 className="site-display mt-6 text-2xl font-semibold">{c.title}</h2>
+            <li key={c.title} className="flex flex-col border-t border-[var(--site-line)] pt-6">
+              <h2 className="site-display text-2xl font-semibold">{c.title}</h2>
               <p className="mt-3 flex-1 leading-7 text-[var(--site-muted)]">{c.body}</p>
               <a href={contactHref(c.subject)} className="site-btn mt-8 w-fit">
-                {t("emailUs")} <SiteIcon name="arrow" size={2} />
+                {t("emailUs")}
               </a>
             </li>
           ))}

@@ -30,7 +30,7 @@ describe("productsBlock", () => {
 
   it("never offers a download that doesn't exist yet", () => {
     const web = productsBlock({ here: "web" });
-    if (DOWNLOAD_URL) expect(web).toContain(`Download: ${DOWNLOAD_URL}.`);
+    if (DOWNLOAD_URL) expect(web).toContain("Download: neuralgtr.com/download.");
     else expect(web).toContain("Not released yet (neuralgtr.com/download says when).");
     if (EXTENSION_URL) expect(web).toContain(`Install: ${EXTENSION_URL}.`);
     else expect(web).toContain("Not in the Chrome Web Store yet");

@@ -19,7 +19,7 @@ export default function FaqPage() {
   return (
     <>
       <JsonLd data={faqJsonLd(FAQ)} />
-      <PageHero icon="question" tint="lilac" person="think" eyebrow={t("faq")} title={t("questionsAnswered")} />
+      <PageHero icon="question" tint="lilac" person="think" title={t("questionsAnswered")} />
       <Section>
         <div className="mx-auto max-w-3xl space-y-4">
           {FAQ.map((f, i) => (

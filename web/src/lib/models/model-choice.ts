@@ -35,9 +35,13 @@ const DEFAULTS: Record<"chat" | "code", RegExp[]> = { chat: [/^qwen4-35b/, /^qwe
  * The user's own external models (docs/product/providers.md) are never picked for them: a chat goes to
  * another company only when someone chose that model, so with only those listed the choice is left
  * to the user ("").
+ * `keep` holds on to a saved choice that isn't listed right now: in the desktop app a local model that stopped (the
+ * app restarted, say) stays the choice and is started again (lib/models/local-models.ts `chosenLocal`), instead of
+ * the chat quietly moving to another model.
  */
-export function chooseModel(list: ModelInfo[], current: string, firstLoad: boolean, place: "chat" | "code" = "chat"): string {
+export function chooseModel(list: ModelInfo[], current: string, firstLoad: boolean, place: "chat" | "code" = "chat", keep?: (id: string) => boolean): string {
   const saved = list.find((m) => m.id === current);
+  if (!saved && current && keep?.(current)) return current;
   const own = list.filter((m) => !m.provider);
   const everyday = (m: ModelInfo) => !m.research;
   if (saved && !(saved.research && firstLoad && own.some(everyday))) return current;

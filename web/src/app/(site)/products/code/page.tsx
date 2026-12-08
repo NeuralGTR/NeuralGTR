@@ -10,7 +10,7 @@ export default function CodePage() {
   return (
     <ProductPage id="code" scene={<CodeScene />}>
       <Section className="pt-0 sm:pt-0">
-        <Heading eyebrow={t("theRealThing")} title={t("everyChangeAsA")}>
+        <Heading title={t("everyChangeAsA")}>
           {t("codeInTheDesktop")}
         </Heading>
         <div className="mt-10">

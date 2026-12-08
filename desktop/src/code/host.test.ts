@@ -167,6 +167,44 @@ describe("projects with several folders (code:add-project, code:add-folder, code
     expect((await projects()).find((x) => x.id === p.id)?.folders).toBeUndefined();
   });
 
+  it("opens a project from folders gathered in the folders dialog, by the ids the main process gave", async () => {
+    const main = repo(path.join(base, "app"));
+    const api = repo(path.join(base, "api"));
+    const web = repo(path.join(base, "web"));
+    type Picked = { id: string; name: string; path: string };
+    ipc.pick = main;
+    const [a] = await value<Picked[]>(invoke("code:pick-folder", {}));
+    expect(a).toMatchObject({ name: "app", path: main });
+    // Dropped folders come through the preload's own channel, with the paths Electron gave for the dropped files.
+    const [b] = await value<Picked[]>(invoke("code:stage-dropped", { paths: [api] }));
+    const p = await value<P>(invoke("code:add-project", { folders: [a.id, b.id] }));
+    expect(p).toMatchObject({ root: main, folders: [api] });
+
+    ipc.pick = web;
+    const [c] = await value<Picked[]>(invoke("code:pick-folder", {}));
+    expect(await value<P>(invoke("code:add-folder", { project: p.id, folders: [c.id] }))).toMatchObject({ folders: [api, web] });
+  });
+
+  it("refuses folder ids it didn't give, paths that aren't folders, and the home folder", async () => {
+    const file = path.join(base, "file.txt");
+    writeFileSync(file, "x");
+    for (const [channel, arg, error] of [
+      ["code:add-project", { folders: ["not-an-id"] }, "isn't picked any more"],
+      ["code:add-project", { folders: [] }, "Add a folder first"],
+      ["code:add-project", { folders: "x" }, "Add a folder first"],
+      ["code:stage-dropped", { paths: [file] }, "isn't a folder"],
+      ["code:stage-dropped", { paths: [path.join(base, "home")] }, "not your whole home folder"],
+    ] as const) {
+      mkdirSync(path.join(base, "home"), { recursive: true });
+      expect(await invoke(channel, arg)).toEqual({ ok: false, error: expect.stringContaining(error) });
+    }
+    // Relative paths are dropped, not resolved against the app's own folder.
+    expect(await value(invoke("code:stage-dropped", { paths: ["app"] }))).toEqual([]);
+    // Another site's page can't gather folders.
+    await expect(invoke("code:pick-folder", {}, "https://example.com/")).rejects.toThrow("Not allowed.");
+    expect(await callFromHost("code:pick-folder", {})).toEqual({ ok: false, error: "Not allowed." });
+  });
+
   it("is the window's only: the agent host can't add a folder", async () => {
     const p = await addProject("app");
     expect(await callFromHost("code:add-folder", { project: p.id })).toEqual({ ok: false, error: "Not allowed." });
@@ -191,6 +229,16 @@ describe("projects with several folders (code:add-project, code:add-folder, code
     expect(existsSync(path.join(api, "new.txt"))).toBe(false);
     expect(readFileSync(path.join(api, "a.txt"), "utf8")).toBe("one\n");
     expect(readFileSync(path.join(main, "a.txt"), "utf8")).toBe("one\n");
+  });
+});
+
+describe("opening in your editor (code:editors, code:open-editor)", () => {
+  it("lists only installed editors, refuses an unknown one and a path outside the project, and is the window's only", async () => {
+    const p = await addProject("app");
+    expect(Array.isArray(await value(invoke("code:editors", {})))).toBe(true);
+    expect(await invoke("code:open-editor", { project: p.id, editor: "no-such-editor" })).toEqual({ ok: false, error: "That editor isn't installed on this computer." });
+    expect(await invoke("code:open-editor", { project: p.id, editor: "vscode", path: "../../etc/hosts" })).toEqual({ ok: false, error: expect.stringMatching(/outside the project|doesn't exist/) });
+    expect(await callFromHost("code:open-editor", { project: p.id, editor: "vscode" })).toEqual({ ok: false, error: "Not allowed." });
   });
 });
 

@@ -1,7 +1,7 @@
 // Gathers a release's files into out/release/<version>/ under the names the GitHub Release and the update feed use
 // (docs/product/desktop.md#publishing-a-release, web/src/lib/changelog/update-feed.ts):
 //   node scripts/release-assets.mjs <folder of the Desktop builds run's artifacts (gh run download)>
-// The Mac zip comes from this computer's notarized build (out/make/zip/darwin/universal), ngtr's .tgz from npm.
+// The Mac zip and disk image come from this computer's notarized build (out/make), ngtr's .tgz from npm.
 // Windows' Squirrel files get the processor in their names (RELEASES-<arch>, NeuralGTR-<v>-<arch>-full.nupkg), since
 // one release holds both; the feed serves each under the name Squirrel asks for. SHA256SUMS.txt lists every file.
 import { createHash } from "node:crypto";
@@ -32,6 +32,8 @@ const one = (dir, test) => {
 };
 
 put(path.join(root, "out", "make", "zip", "darwin", "universal", `NeuralGTR-darwin-universal-${version}.zip`));
+// The Mac download (the website's button); the zip above is for the update feed.
+put(path.join(root, "out", "make", "NeuralGTR.dmg"), `NeuralGTR-${version}-universal.dmg`);
 for (const arch of ["x64", "arm64"]) {
   const sq = path.join(ci, "neuralgtr-Windows", "squirrel.windows", arch);
   put(path.join(sq, `NeuralGTR-${version} Setup.exe`), `NeuralGTR-${version}-${arch}-Setup.exe`);

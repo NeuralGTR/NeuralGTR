@@ -25,15 +25,10 @@ import { ThemeSwitch } from "./theme-switch";
 const wrap = "mx-auto w-full max-w-6xl px-4 sm:px-6";
 const navLink = "rounded-full px-3.5 py-2 text-sm font-medium text-[var(--site-muted)] hover:bg-[var(--site-fill)] hover:text-[var(--site-text)]";
 
-/** A product's availability, honestly: "Available now" only for what anyone can use today. */
+/** A product that isn't out yet says so in plain text; one anyone can use today needs no label. */
 export function Status({ product, className = "" }: { product: Product; className?: string }) {
-  return (
-    <span
-      className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs ${product.available ? "bg-[var(--site-text)] text-[var(--site-bg)]" : "bg-[var(--site-fill)] text-[var(--site-muted)]"} ${className}`}
-    >
-      <span className={`size-1.5 rounded-full bg-current ${product.available ? "site-pulse" : ""}`} /> {product.status}
-    </span>
-  );
+  if (product.available) return null;
+  return <span className={`block text-sm text-[var(--site-muted)] ${className}`}>{product.status}</span>;
 }
 
 /** The two ways in: the download leads once there is one; until then the browser app does. */
@@ -42,15 +37,15 @@ export function Actions() {
   const ghost = "site-btn site-ghost";
   const open = (style: string) => (
     <Link href="/app" className={style}>
-      {t("openInYourBrowser")} <SiteIcon name="arrow" size={2} />
+      {t("openInYourBrowser")}
     </Link>
   );
   if (DOWNLOAD_URL) {
     return (
       <>
-        <a href={DOWNLOAD_URL} className="site-btn">
+        <Link href="/download" className="site-btn">
           {t("downloadForFree")}
-        </a>
+        </Link>
         {open(ghost)}
       </>
     );
@@ -88,7 +83,8 @@ function ProductsMenu() {
                 <span className="block text-sm font-semibold">{p.name}</span>
                 <span className="block text-xs leading-5 text-[var(--site-muted)]">{p.line}</span>
               </span>
-              {p.available && <span className="ml-auto shrink-0 rounded-full bg-[var(--site-text)] px-2 py-0.5 text-[11px] text-[var(--site-bg)]">{t("now")}</span>}
+              {/* Only the exception is marked: what isn't out yet. */}
+              {!p.available && <span className="ml-auto shrink-0 rounded-full bg-[var(--site-fill)] px-2 py-0.5 text-[11px] text-[var(--site-muted)]">{t("soon")}</span>}
             </Link>
           ))}
         </div>

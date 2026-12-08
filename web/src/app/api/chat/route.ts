@@ -1,6 +1,6 @@
 import { joinMessage, splitMessage } from "@/lib/chat/attachment-text";
 import { ownWords } from "@/lib/chat/side-question";
-import { applyPolicy } from "@/lib/content-policy";
+import { applyPolicy, policyFor } from "@/lib/content-policy";
 import { readPolicy, toolOff } from "@/lib/managed-policy";
 import { localityFacts } from "@/lib/chat/context";
 import { contentText as textOf, withText, type Content } from "@/lib/chat/message-content";
@@ -119,7 +119,8 @@ async function reply(request: Request, parsed: ChatBody, { user, release, charge
       if (user) recordTokens(user.id, String(body.model ?? ""), u.prompt_tokens, u.completion_tokens).catch(console.error);
     });
   // Hosting channels whose terms require it set NEURALGTR_CONTENT_POLICY (docs/operations/hosting.md); unset locally.
-  body.messages = applyPolicy(body.messages, CONTENT_POLICY);
+  // Only for the models this deployment hosts: the user's own keys and local models follow their own rules.
+  body.messages = applyPolicy(body.messages, policyFor(CONTENT_POLICY, isExternalModel(body.model)));
   const last = body.messages.at(-1);
   // Attached documents come first in the message, then what the user typed (lib/chat/attachment-text.ts).
   const { files, typed } = splitMessage(last ? textOf(last.content) : "");

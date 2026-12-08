@@ -18,15 +18,14 @@ export default function TeamsPage() {
   const selfHost = FAQ.find((f) => f.id === "canMyCompany")!;
   return (
     <>
-      <PageHero icon="team" eyebrow={tr("forTeams")} tint="sage" person="talk" title={tr("runItOnYour")}>
+      <PageHero icon="team" tint="sage" person="talk" title={tr("runItOnYour")}>
         {selfHost.a}
       </PageHero>
       <Section>
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {TEAMS.map(([t, b], i) => (
-            <li key={t} className="site-box p-6 sm:p-7">
-              <span className="flex size-9 items-center justify-center rounded-full bg-[var(--site-text)] text-sm text-[var(--site-bg)]">{String(i + 1).padStart(2, "0")}</span>
-              <h2 className="site-display mt-5 text-lg font-semibold">{t}</h2>
+          {TEAMS.map(([t, b]) => (
+            <li key={t} className="border-t border-[var(--site-line)] pt-5">
+              <h2 className="text-lg font-semibold">{t}</h2>
               <p className="mt-2 text-sm leading-6 text-[var(--site-muted)]">{b}</p>
             </li>
           ))}
@@ -40,7 +39,7 @@ export default function TeamsPage() {
         <Section>
           <div className="flex flex-col gap-8 md:flex-row md:items-center">
             <SiteIcon name="lock" size={6} />
-            <Heading eyebrow={tr("nothingLeavesTheLaptop")} title={tr("localModelsKeepCompany")}>
+            <Heading title={tr("localModelsKeepCompany")}>
               {tr("withTheDesktopApp")}
             </Heading>
           </div>

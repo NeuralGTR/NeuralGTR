@@ -88,7 +88,7 @@
   "codeWorkspace": {
     "handoffProjectGone": "The project picked for the chat's task isn't open in Code any more. Open the folder and try Continue in Code again.",
     "openFolder": "Open folders…",
-    "openFoldersHint": "Pick one folder, or several with ⌘ or Ctrl: the first is the main folder. Add more later from the project's menu.",
+    "openFoldersHint": "Open a project with one folder or several. Add more later from the project's menu.",
     "startWithoutAFolder": "Start without a folder",
     "searchSessions": "Search sessions",
     "projects": "Projects",
@@ -105,6 +105,7 @@
     "importASession": "Import a session…",
     "aSessionSomeoneExported": "A session someone exported as a .json file",
     "showInFinder": "Show in Finder",
+    "openInEditor": "Open in {editor}",
     "addFolders": "Add folders…",
     "addFoldersHint": "More folders this project works in. Every session in it can read and edit them.",
     "removeFolder": "Take {folder} out of this project",
@@ -656,5 +657,21 @@
       "download": "Download NeuralGTR Desktop",
       "pairByLink": "Pair with a link instead"
     }
+  },
+  "foldersDialog": {
+    "openTitle": "Open a project",
+    "addTitle": "Add folders to {name}",
+    "openIntro": "Add the folders this project works in, one at a time or by dropping them here. The first one is the main folder; every session in the project can read and edit all of them.",
+    "addIntro": "Add more folders this project works in. Every session in it can read and edit them.",
+    "empty": "No folders yet.",
+    "add": "Add a folder…",
+    "addAnother": "Add another folder…",
+    "dropHint": "Or drop folders here from Finder or Explorer.",
+    "main": "Main folder",
+    "makeMain": "Make main",
+    "remove": "Remove {name}",
+    "cancel": "Cancel",
+    "openButton": "{count, plural, =0 {Open} one {Open} other {Open # folders}}",
+    "addButton": "{count, plural, =0 {Add} one {Add folder} other {Add # folders}}"
   }
 }

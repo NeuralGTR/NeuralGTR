@@ -4,7 +4,9 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 import { fetchModels, type ModelInfo } from "@/lib/chat/api-client";
+import { desktopBridge } from "@/lib/desktop/desktop-bridge";
 import { onDeviceConnections } from "@/lib/models/device-providers";
+import { localModelOf } from "@/lib/models/local-models";
 import { chooseModel } from "@/lib/models/model-choice";
 import { withCustomModels } from "@/lib/models/model-options";
 import type { ChatSettings } from "@/types/chat";
@@ -25,7 +27,9 @@ export function useModels(customModels: ChatSettings["customModels"], setSetting
     const firstLoad = !modelsLoaded.current && list.length > 0;
     if (list.length) modelsLoaded.current = true;
     setSettings((s) => {
-      const model = chooseModel(withCustomModels(list, s.customModels), s.model, firstLoad);
+      // In the desktop app a chosen local model that isn't running stays chosen; useLocalModels starts it again.
+      const keep = desktopBridge() ? (id: string) => localModelOf(id) !== null : undefined;
+      const model = chooseModel(withCustomModels(list, s.customModels), s.model, firstLoad, "chat", keep);
       return model === s.model ? s : { ...s, model };
     });
   }, [setSettings, t]);

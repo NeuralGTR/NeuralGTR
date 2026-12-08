@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 
 import { PillLink, ReleaseDate, ReleaseNotes, ReleaseTags } from "@/components/site/changelog";
 import { JsonLd } from "@/components/site/json-ld";
-import { SiteIcon, wrap } from "@/components/site/parts";
+import { wrap } from "@/components/site/parts";
 import { EndCta } from "@/components/site/shell";
 import { FEED_PATHS, latestRelease, releasePath, summaryOf } from "@/lib/changelog/changelog";
 import { breadcrumbLd, postingLd } from "@/lib/changelog/json-ld";
@@ -121,7 +121,7 @@ export default async function ReleasePage({ params }: PageProps<"/changelog/[slu
         </nav>
         <p className="mt-8">
           <Link href="/changelog" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium hover:underline">
-            <SiteIcon name="arrow" size={2} className="rotate-180" /> {t("allReleases")}
+            {t("allReleases")}
           </Link>
         </p>
       </article>
