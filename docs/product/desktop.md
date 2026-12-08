@@ -143,8 +143,10 @@ function for every app, `modelTitle` in `lib/models/model-strengths.ts`. Only El
   permissions the window gets.
 - `forge.config.js`: bundle id `com.neuralgtr.desktop`, the web server as an extra resource, fuses,
   microphone and location usage strings, signing and notarization from environment variables, and the
-  packages for each platform ([Builds](#builds)). No DMG yet: Forge's DMG maker pulls in packages with known
-  vulnerabilities (`appdmg`, rechecked 2026-11-25).
+  packages for each platform ([Builds](#builds)). Its `postMake` hook makes the Mac disk image with macOS's own
+  `hdiutil` (the app beside an Applications link), then signs, notarizes and staples it like the app; Forge's DMG
+  maker isn't used, since its `appdmg` has packages with known vulnerabilities and native modules that don't build on
+  current Node.
 - `assets/icon.icns`: the app icon, made from the brand icon by `scripts/make_icon.py`.
 
 Run it while developing:
@@ -171,7 +173,7 @@ runs all three and keeps the files as the run's artifacts. Its builds are unsign
 
 | Command | Builds | Packages |
 | --- | --- | --- |
-| `npm run make:mac` | one universal app (Apple silicon and Intel) | zip (no DMG yet) |
+| `npm run make:mac` | one universal app (Apple silicon and Intel) | DMG (`out/make/NeuralGTR.dmg`, the download) and zip (for updates) |
 | `npm run make:win` | x64 and arm64 | Squirrel installer (`Setup.exe`, per user, no admin prompt) and zip |
 | `npm run make:linux` | x64 and arm64 | `.deb` (Debian, Ubuntu), `.rpm` (Fedora, openSUSE), AppImage (any distribution) and zip |
 | `npm run make:flatpak` | this computer's processor, after `make:linux` | a Flatpak bundle (`out/make/flatpak/NeuralGTR.flatpak`, [Flatpak](#flatpak)) |
@@ -3088,7 +3090,7 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
 ## Phases
 
 1. **Shell:** done: the shell, the surface, the icon, packaging, native feel, the update system.
-   Left (owner): a signed and notarized build, the feed's storage, a DMG, sign-in and sync with the
+   Left (owner): a signed and notarized build, the feed's storage, sign-in and sync with the
    hosted service, hosted models in the app for computers too small for a local model.
 2. **Coding agent:** done: the Code workspace, tools, macOS sandbox, checkpoints, plan mode,
    permissions, review and commit, skills (built in, made, imported and exported in the app),
@@ -3114,7 +3116,6 @@ Needs the owner (accounts, money or keys):
 | Signed Windows installer | a Windows code signing certificate (so SmartScreen stops warning; updates work without it) (`WINDOWS_CERTIFICATE_FILE`, `WINDOWS_CERTIFICATE_PASSWORD`); the installer itself is built ([Builds](#builds)) |
 | Cloud coding | a hosted sandbox provider and a GitHub App |
 | Flatpak, Snap and AUR published | the owner's Flathub (a submission the owner writes and sends: Flathub accepts none made with AI tools), Snap Store (classic review) and AUR accounts, and a public download of the release zips for the AUR package ([Builds](#builds)) |
-| DMG | wait for Forge's DMG maker to drop `appdmg`'s vulnerable packages, or build the DMG with `hdiutil` |
 
 Can be built without the owner: the rest of the agent's target. Signing `ngtr-sandbox.exe` comes with the Windows certificate.
 

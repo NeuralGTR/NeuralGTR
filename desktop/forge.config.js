@@ -9,7 +9,9 @@
 // silicon and Intel), `make:win` (x64 and arm64), `make:linux` (x64 and arm64). Each runs on its own system. The Flatpak,
 // Snap and AUR packages are made from `make:linux`'s packaged app by their own tools (packaging/, `make:flatpak`,
 // `make:snap`).
-import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { FuseV1Options, FuseVersion } from "@electron/fuses";
@@ -69,9 +71,6 @@ export default {
   },
   makers: [
     { name: "@electron-forge/maker-zip", platforms: ["darwin", "win32", "linux"] },
-    // The Mac download: the usual window with the app and an Applications folder to drag it to. The zip above stays for
-    // the update feed (Squirrel.Mac installs from a zip, docs/product/desktop.md#updates).
-    { name: "@electron-forge/maker-dmg", platforms: ["darwin"], config: { name: "NeuralGTR", icon: "assets/icon.icns", format: "ULFO" } },
     {
       // Windows installer (Squirrel.Windows: installs per user, no admin prompt, the same updater format as Electron's).
       name: "@electron-forge/maker-squirrel",
@@ -118,6 +117,36 @@ export default {
       const sandbox = path.resolve("build", "bin", arch, "ngtr-sandbox.exe");
       if (!existsSync(sandbox)) throw new Error(`No command sandbox for Windows ${arch}: run node scripts/build-sandbox.mjs ${arch} first.`);
       copyFileSync(sandbox, path.join(bin, "ngtr-sandbox.exe"));
+    },
+    // The Mac download, out/make/NeuralGTR.dmg: the app beside an Applications folder to drag it to. The zip stays for
+    // the update feed (Squirrel.Mac installs from a zip, docs/product/desktop.md#updates). Made with macOS's own hdiutil
+    // rather than Forge's DMG maker, whose appdmg needs native modules that don't build on current Node. Signed,
+    // notarized and stapled like the app when the settings above are there.
+    postMake: async (_config, results) => {
+      for (const r of results) {
+        if (r.platform !== "darwin") continue;
+        const app = path.resolve("out", `NeuralGTR-darwin-${r.arch}`, "NeuralGTR.app");
+        if (!existsSync(app)) throw new Error(`No packaged app at ${app} to put in the disk image.`);
+        const dmg = path.resolve("out", "make", "NeuralGTR.dmg");
+        const stage = mkdtempSync(path.join(os.tmpdir(), "neuralgtr-dmg-"));
+        try {
+          execFileSync("ditto", [app, path.join(stage, "NeuralGTR.app")]);
+          symlinkSync("/Applications", path.join(stage, "Applications"));
+          execFileSync("hdiutil", ["create", "-quiet", "-volname", "NeuralGTR", "-srcfolder", stage, "-fs", "HFS+", "-format", "ULFO", "-ov", dmg]);
+        } finally {
+          rmSync(stage, { recursive: true, force: true });
+        }
+        if (identity) execFileSync("codesign", ["--sign", identity, "--timestamp", dmg], { stdio: "inherit" });
+        if (notarize) {
+          const login = notarize.keychainProfile
+            ? ["--keychain-profile", notarize.keychainProfile]
+            : ["--key", notarize.appleApiKey, "--key-id", notarize.appleApiKeyId, "--issuer", notarize.appleApiIssuer];
+          execFileSync("xcrun", ["notarytool", "submit", dmg, ...login, "--wait"], { stdio: "inherit" });
+          execFileSync("xcrun", ["stapler", "staple", dmg], { stdio: "inherit" });
+        }
+        r.artifacts.push(dmg);
+      }
+      return results;
     },
   },
   plugins: [

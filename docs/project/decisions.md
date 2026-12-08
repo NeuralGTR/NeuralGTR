@@ -2974,3 +2974,13 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
 - **Privacy:** the Privacy Policy gained a **Usage statistics** section and its cookies, processors, retention and
   choices sections changed (`LEGAL_VERSION` 2026-12-08). Global Privacy Control turns counting off; turning it off
   deletes that browser's rows; rows are kept 13 months.
+
+## 2026-12-08: The Mac disk image is made with hdiutil
+
+The Mac download is a disk image (the app beside an Applications link), made by a `postMake` hook in
+`desktop/forge.config.js` with macOS's own `hdiutil`, then signed, notarized and stapled like the app. Forge's DMG maker
+was tried for 0.1.1 and dropped the same day: its `appdmg` dependency failed to install both on a Mac with Node 26 and on
+the CI runner (its native modules, `fs-xattr` and `macos-alias`, need Node headers the build couldn't get), and it
+brings packages with known vulnerabilities, the reason it was kept out before (2026-11-25). `hdiutil` ships with
+macOS, so the disk image needs no npm package at all. It has no custom background or icon layout; the Finder shows the
+two items side by side.
