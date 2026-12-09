@@ -463,8 +463,10 @@ build it once in `web/src/lib/` and use it in both.
 - [x] **Account email** (owner, 2026-12-06): one mail module through Resend for **Forgot your password?** links and
       security alerts (new device; password, email and two-step changes), with a daily cap; off until configured
       ([mail.md](../product/mail.md))
-- [ ] **Verify email addresses:** a confirmation link at sign-up and on an email change, now that the server can send
-      email ([mail.md](../product/mail.md); [accounts.md](../product/accounts.md#limits-of-this-version)) ([#28](https://github.com/NeuralGTR/NeuralGTR/issues/28))
+- [x] **Verify email addresses:** a confirmation link at sign-up and on an email change; until confirmed, no security
+      alerts and no sharing ([mail.md](../product/mail.md#confirming-the-address), 2026-12-09)
+- [x] **Bot check on sign-up and Forgot password:** Cloudflare Turnstile, off until its keys are set, failing closed
+      ([accounts.md](../product/accounts.md#bot-check), 2026-12-09)
 - [ ] **UI strings onto the catalogs, the rest:** errors from `app/api/`, the desktop's other dialogs and menus, `ngtr`
       and the extensions, in that order ([i18n.md](../product/i18n.md#migrated-areas)) ([#29](https://github.com/NeuralGTR/NeuralGTR/issues/29), [#30](https://github.com/NeuralGTR/NeuralGTR/issues/30), [#31](https://github.com/NeuralGTR/NeuralGTR/issues/31), [#32](https://github.com/NeuralGTR/NeuralGTR/issues/32))
 - [ ] **A second language,** when the owner picks one: its catalogs, per-locale rendering and a language setting

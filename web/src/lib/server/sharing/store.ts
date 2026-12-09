@@ -23,6 +23,7 @@ import type { ChatMessage } from "@/types/chat";
 import { newId, newToken, sha256 } from "../accounts/crypto";
 import { all, count, get, run, transaction } from "../accounts/db";
 import { AccountError, audit, getUser, getUserByEmail, type Client, type UserRow } from "../accounts/store";
+import { mailEnabled } from "../mail/mail";
 
 import { decrypt, encrypt } from "./crypto";
 import { publish } from "./events";
@@ -229,6 +230,11 @@ async function detail(chat: ChatRow, user: UserRow, role: SharedRole): Promise<S
 
 /** Shares a chat: copies its title and messages to the server, with you as its owner. */
 export async function createShared(user: UserRow, input: { title?: unknown; messages?: unknown }, client: Client): Promise<SharedChatDetail> {
+  // A share can be opened by anyone with its link, so it waits for a confirmed address where the server can confirm one
+  // (docs/product/mail.md#confirming-the-address): a throwaway account can't publish pages under someone else's email.
+  if (mailEnabled() && user.email_verified_at === null) {
+    throw new AccountError("Confirm your email address before sharing a chat. Open the link we emailed you, or send a new one from your Account page.", 403);
+  }
   const raw = Array.isArray(input.messages) ? input.messages : [];
   if (raw.length > SHARE_LIMITS.messagesPerChat) throw new AccountError("That chat is too long to share.", 413);
   const messages = raw.map(cleanMessage);

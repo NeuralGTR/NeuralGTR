@@ -109,4 +109,5 @@ export async function sweepExpired() {
   await run("DELETE FROM device_links WHERE expires_at < ?", now);
   await run("DELETE FROM oauth_states WHERE expires_at < ?", now);
   await run("DELETE FROM password_resets WHERE expires_at < ? OR used_at IS NOT NULL", now - DAY_MS);
+  await run("DELETE FROM email_verifications WHERE expires_at < ?", now);
 }

@@ -81,7 +81,7 @@ export function AccountPage({ section: initialSection, google: googleResult }: {
           )}
           {loadError && <Notice>{loadError}</Notice>}
           {!data && !loadError && <p className="py-6 text-sm text-muted">{t("loading")}</p>}
-          {data && section === "profile" && <Profile user={data.user} onChange={load} />}
+          {data && section === "profile" && <Profile user={data.user} mail={data.mail} onChange={load} />}
           {data && section === "security" && <Security data={data} onChange={load} />}
           {data && section === "devices" && <Devices data={data} onChange={load} />}
           {data && section === "usage" && <Usage data={data} />}
@@ -253,7 +253,7 @@ function Google({ data, onChange }: { data: AccountDetails; onChange: () => void
   );
 }
 
-function Profile({ user, onChange }: { user: PublicUser; onChange: () => void }) {
+function Profile({ user, mail, onChange }: { user: PublicUser; mail: boolean; onChange: () => void }) {
   const t = useTranslations("account.accountPage");
   const format = useFormatter();
   const [name, setName] = useState(user.name);
@@ -261,6 +261,7 @@ function Profile({ user, onChange }: { user: PublicUser; onChange: () => void })
   const [password, setPassword] = useState("");
   const nameAction = useAction();
   const emailAction = useAction();
+  const confirmAction = useAction();
   return (
     <>
       <Row title={t("you")} hint={t("memberSince", { value: format.dateTime(new Date(user.createdAt), "short") })}>
@@ -302,10 +303,29 @@ function Profile({ user, onChange }: { user: PublicUser; onChange: () => void })
               await api("/api/account/email", { body: { email, password } });
               setPassword("");
               onChange();
-              return t("emailChanged");
+              return t("emailChanged", { confirm: mail ? "yes" : "no" });
             });
           }}
         >
+          {mail && !user.emailVerified && (
+            <div className="flex flex-col gap-2 rounded-lg border border-border px-3.5 py-3">
+              <p className="text-sm leading-5 text-muted">{t("emailNotConfirmed", { email: user.email })}</p>
+              {confirmAction.notice}
+              <Button
+                busy={confirmAction.busy}
+                onClick={() =>
+                  void confirmAction.run(async () => {
+                    const r = await api<{ confirmed: boolean }>("/api/account/email/confirm", { body: {} });
+                    if (r.confirmed) onChange();
+                    return t("confirmLinkSent", { email: user.email });
+                  })
+                }
+                className="self-start"
+              >
+                {t("sendConfirmLink")}
+              </Button>
+            </div>
+          )}
           <Field label={t("email")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
           {email.trim().toLowerCase() !== user.email && user.hasPassword && (
             <Field label={t("currentPassword")} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
@@ -736,6 +756,7 @@ function Activity() {
     "account.password_change": t("events.accountPasswordChange"),
     "account.password_reset": t("events.accountPasswordReset"),
     "account.email_change": t("events.accountEmailChange"),
+    "account.email_confirm": t("events.accountEmailConfirm"),
     "account.2fa_enable": t("events.account2faEnable"),
     "account.2fa_disable": t("events.account2faDisable"),
     "account.recovery_codes": t("events.accountRecoveryCodes"),

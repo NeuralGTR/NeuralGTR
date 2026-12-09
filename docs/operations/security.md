@@ -220,9 +220,11 @@ would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are re
 
 ## Known gaps
 
-- **No email:** no verification email, no self-service password reset and no emailed security
-  alerts (new device, password changed); admins hand out reset links, and new-device sign-ins
-  show only in the account's Recent activity.
+- **Without email configured** ([mail.md](../product/mail.md)): no confirmation of addresses, no self-service password
+  reset and no emailed security alerts; admins hand out reset links, and new-device sign-ins show only in the account's
+  Recent activity.
+- **Sign-up abuse:** with the [bot check](../product/accounts.md#bot-check) off, a script with many addresses can make
+  5 accounts per address an hour. Turn it on for a server open to the public.
 - **Outside call for new passwords:** the breached-password check sends the first 5 hex
   characters of a password's SHA-1 to the Pwned Passwords API (k-anonymity, padded). Set
   `NEURALGTR_BREACH_CHECK=off` for a server that must make no outside calls.

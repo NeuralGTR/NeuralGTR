@@ -460,6 +460,21 @@ export const MIGRATIONS: string[] = [
     updated_at BIGINT NOT NULL
   );
   `,
+  // Confirmed email addresses (docs/product/mail.md#confirming-the-address): when the account last proved it gets mail at
+  // its address, and the one-time links that prove it. Accounts made before this were never asked; they count as
+  // confirmed, so they keep getting their security alerts.
+  `
+  ALTER TABLE users ADD COLUMN email_verified_at BIGINT;
+  UPDATE users SET email_verified_at = created_at;
+  CREATE TABLE email_verifications (
+    id TEXT PRIMARY KEY,                -- sha256 of the link's token
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email TEXT NOT NULL,                -- the address it was sent to: after an email change the link confirms nothing
+    created_at BIGINT NOT NULL,
+    expires_at BIGINT NOT NULL
+  );
+  CREATE INDEX email_verifications_user ON email_verifications(user_id);
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */
@@ -468,6 +483,7 @@ export const TABLES = [
   "sessions",
   "invites",
   "password_resets",
+  "email_verifications",
   "usage",
   "settings",
   "audit",

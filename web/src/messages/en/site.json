@@ -899,7 +899,7 @@
       },
       "s3": {
         "title": "With an account",
-        "body": "We keep your email, your name, a hash of your password (never the password itself), your passkeys' public keys and your two-step sign-in secret. If you sign in with Google or connect it to your account, we keep Google's id for that account and its email address, so we can recognise it next time; we don't keep Google's access or refresh tokens. For each signed-in device we keep its IP address, browser or app name and when it was last used, so you can see and end your sessions. We log security events, such as sign-ins and password changes, with the IP address, and we count your requests and tokens per day and model to apply the usage allowance. We email you only about your account: a link to set a new password when you ask for one, and an alert when it is signed in to from a new device or its password, email or two-step sign-in changes. We never send ads or newsletters."
+        "body": "We keep your email and when you confirmed it, your name, a hash of your password (never the password itself), your passkeys' public keys and your two-step sign-in secret. If you sign in with Google or connect it to your account, we keep Google's id for that account and its email address, so we can recognise it next time; we don't keep Google's access or refresh tokens. For each signed-in device we keep its IP address, browser or app name and when it was last used, so you can see and end your sessions. We log security events, such as sign-ins and password changes, with the IP address, and we count your requests and tokens per day and model to apply the usage allowance. We email you only about your account: a link to confirm your email address when you create an account with a password or change the address, a link to set a new password when you ask for one, and an alert when it is signed in to from a new device or its password, email or two-step sign-in changes. Until your address is confirmed, we send it no alerts and you can't share chats. We never send ads or newsletters."
       },
       "s4": {
         "title": "Synced and shared data",
@@ -919,7 +919,7 @@
       },
       "s7": {
         "title": "Who processes data for us",
-        "body": "We use these providers to run the service: Heroku for the web app and its database, Cloudflare for the network in front of it (it also tells us the country and city of a visit for the usage statistics), Google Cloud for the search server and, when you choose to sign in with Google, Google for that sign-in, Modal for the GPUs that run the hosted models, and Resend to deliver account emails (your address and the email itself). They process data only to provide their service to us."
+        "body": "We use these providers to run the service: Heroku for the web app and its database, Cloudflare for the network in front of it (it also tells us the country and city of a visit for the usage statistics, and, when you create an account or ask for a link to set a new password, its Turnstile check uses your IP address and browser details to tell people from bots), Google Cloud for the search server and, when you choose to sign in with Google, Google for that sign-in, Modal for the GPUs that run the hosted models, and Resend to deliver account emails (your address and the email itself). They process data only to provide their service to us."
       },
       "s8": {
         "title": "Cookies and browser storage",

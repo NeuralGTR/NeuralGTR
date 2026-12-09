@@ -288,7 +288,7 @@ export async function completeGoogle(
   let user: UserRow;
   try {
     user = await createUser(
-      { email: claims.email, name: claims.name, invite: state.invite, termsVersion: LEGAL_VERSION, method: GOOGLE_METHOD },
+      { email: claims.email, name: claims.name, invite: state.invite, termsVersion: LEGAL_VERSION, method: GOOGLE_METHOD, emailVerified: true },
       client,
     );
   } catch (e) {

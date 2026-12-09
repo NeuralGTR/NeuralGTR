@@ -348,7 +348,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       minute into the database for the System page; docs/product/admin.md#system-health);
                       accounts/ (Postgres: store.ts one import for core, users, auth (sign-in, sessions, TOTP), invites, usage and user-admin; db.ts plain SQL via pg, PGlite locally and in tests, schema.ts migrations; accounts,
                       sessions (30 d idle, 90 d absolute, rotated on sign-in and security changes, `__Host-` cookies on HTTPS), TOTP,
-                      passkeys.ts WebAuthn via @simplewebauthn, device-links.ts desktop sign-in links, breach.ts breached-password check (NEURALGTR_BREACH_CHECK), usage,
+                      passkeys.ts WebAuthn via @simplewebauthn, device-links.ts desktop sign-in links, breach.ts breached-password check (NEURALGTR_BREACH_CHECK), bot-check.ts the Turnstile bot check on sign-up and Forgot password (NEURALGTR_TURNSTILE_*, docs/product/accounts.md#bot-check), usage,
                       allowance.ts the usage allowance in model time (spend table; the arithmetic in lib/accounts/allowance.ts, docs/product/accounts.md#usage-allowance),
                       address.ts visitor address from the proxy's X-Forwarded-For entry + IPv6 /64 (NEURALGTR_PROXY_HOPS),
                       client-version.ts 426 for too-old desktop/ngtr (NEURALGTR_MIN_CLIENT), admin; NEURALGTR_ACCOUNTS, NEURALGTR_ADMIN_EMAILS, NEURALGTR_DATABASE_URL, NEURALGTR_DB);

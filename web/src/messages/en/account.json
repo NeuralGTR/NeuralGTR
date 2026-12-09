@@ -142,6 +142,7 @@
       "accountPasswordChange": "Password changed",
       "accountPasswordReset": "Password set with a reset link",
       "accountEmailChange": "Email changed",
+      "accountEmailConfirm": "Email address confirmed",
       "account2faEnable": "Two-step verification turned on",
       "account2faDisable": "Two-step verification turned off",
       "accountRecoveryCodes": "New recovery codes made",
@@ -163,7 +164,10 @@
       "google": "Google"
     },
     "activityDetails": "{when}{device, select, none {} other { · {device}}}{method, select, none {} other { · with {method}}}{ip, select, none {} other { · {ip}}}",
-    "emailChanged": "Email changed. Your other devices were signed out.",
+    "emailChanged": "Email changed. Your other devices were signed out.{confirm, select, yes { Open the link we sent to the new address to confirm it.} other {}}",
+    "emailNotConfirmed": "{email} isn't confirmed yet. Open the link we emailed you to confirm it: until then you can't share chats, and security alerts aren't sent to it.",
+    "sendConfirmLink": "Send a new link",
+    "confirmLinkSent": "A new link is on its way to {email}. It works for 24 hours.",
     "passwordsDontMatch": "The new passwords don''t match.",
     "passwordChanged": "Password changed. Your other devices were signed out.",
     "twoStepOff": "Two-step verification is off. Your other devices were signed out.",
@@ -213,7 +217,8 @@
       "signup": "Create your account",
       "mfa": "Two-step verification",
       "reset": "Set a new password",
-      "forgot": "Forgot your password?"
+      "forgot": "Forgot your password?",
+      "confirm": "Confirm your email address"
     },
     "subtitles": {
       "adminConsole": "Sign in with an admin account''s passkey, or its password and two-step code.",
@@ -222,7 +227,8 @@
       "mfa": "Enter the 6-digit code from your authenticator app, or one of your recovery codes.",
       "resetFor": "For {email}.",
       "checkingLink": "Checking your link…",
-      "forgot": "Enter your account's email address. If it has an account, we'll send a link to set a new password."
+      "forgot": "Enter your account's email address. If it has an account, we'll send a link to set a new password.",
+      "confirmed": "{email} is confirmed. Thanks!"
     },
     "forgot": {
       "link": "Forgot your password?",
@@ -232,6 +238,9 @@
     },
     "agreeToTerms": "I'm 18 or older, and I agree to the <terms>Terms of Service</terms> and the <privacy>Privacy Policy</privacy>.",
     "mustAgree": "Confirm you're 18 or older and agree to the Terms of Service and Privacy Policy to create an account.",
+    "botCheckNeeded": "Wait for the check that you're not a bot to finish, then try again.",
+    "continue": "Continue",
+    "openAccount": "Go to your Account page",
     "continueWithGoogle": "Continue with Google",
     "googleCreate": "No NeuralGTR account uses that Google account yet. Check the box below and create one.",
     "googleErrors": {
@@ -249,6 +258,11 @@
       "onlyWay": "Set a password first, so you can confirm changes after Google is disconnected.",
       "failed": "Google sign-in didn't work. Try again."
     }
+  },
+  "botCheck": {
+    "didntLoad": "The check that you're not a bot didn't load. If something in your browser blocks it, allow challenges.cloudflare.com, then try again.",
+    "didntWork": "The check that you're not a bot ran into a problem.",
+    "tryAgain": "Try again"
   },
   "desktopSignIn": {
     "finishSigningInIn": "Finish signing in in your browser",

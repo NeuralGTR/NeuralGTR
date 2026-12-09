@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SharedEvent } from "@/lib/sharing/types";
 
@@ -54,6 +54,21 @@ beforeEach(async () => {
   owner = await createUser({ email: "owner@x.io", name: "Olive Owner", password: PW }, client);
   ana = await createUser({ email: "ana@x.io", name: "Ana", password: PW }, client);
   bo = await createUser({ email: "bo@x.io", password: PW }, client);
+});
+
+describe("who may share", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("waits for a confirmed email address where the server sends email", async () => {
+    vi.stubEnv("NEURALGTR_RESEND_API_KEY", "re_test");
+    vi.stubEnv("NEURALGTR_MAIL_FROM", "NeuralGTR <noreply@example.com>");
+    expect(await statusOf(() => createShared(owner, { title: "Spam", messages: [] }, client))).toBe(403);
+    const confirmed = await createUser({ email: "gia@x.io", emailVerified: true }, client);
+    expect(await statusOf(() => createShared(confirmed, { title: "Trip", messages: [] }, client))).toBe(200);
+    // Without email the server can't confirm anyone, so nobody waits.
+    vi.unstubAllEnvs();
+    expect(await statusOf(() => createShared(owner, { title: "Trip", messages: [] }, client))).toBe(200);
+  });
 });
 
 describe("encryption at rest", () => {

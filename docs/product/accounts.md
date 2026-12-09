@@ -21,6 +21,7 @@ redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, 
 - [For each person (`/account`)](#for-each-person-account)
 - [Passkeys](#passkeys)
 - [Google sign-in](#google-sign-in)
+- [Bot check](#bot-check)
 - [Admin console](#admin-console)
 - [Staff roles](#staff-roles)
 - [Admin panel](#admin-panel)
@@ -47,7 +48,8 @@ redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, 
 | `NEURALGTR_BREACH_CHECK` | on | `off` turns off the breached-password check ([Security design](#security-design)), for a server that must make no outside calls. |
 | `NEURALGTR_PASSKEY_ORIGINS` | the request's own origin | Comma-separated page origins allowed to use passkeys (e.g. `https://example.com,https://admin.example.com`). Rarely needed: each host's own origin is used by default. |
 | `NEURALGTR_GOOGLE_CLIENT_ID`, `NEURALGTR_GOOGLE_CLIENT_SECRET` | unset | A Google OAuth client for **Continue with Google** ([Google sign-in](#google-sign-in)). Unset: no Google button, and its routes answer 404. |
-| `NEURALGTR_RESEND_API_KEY`, `NEURALGTR_MAIL_FROM` | unset | Account email through Resend: **Forgot your password?** and security alerts ([mail.md](mail.md#setup)). Unset: no email. |
+| `NEURALGTR_RESEND_API_KEY`, `NEURALGTR_MAIL_FROM` | unset | Account email through Resend: links that confirm an address, **Forgot your password?** and security alerts ([mail.md](mail.md#setup)). Unset: no email. |
+| `NEURALGTR_TURNSTILE_SITE_KEY`, `NEURALGTR_TURNSTILE_SECRET_KEY` | unset | Cloudflare Turnstile keys for the bot check on sign-up and **Forgot your password?** ([Bot check](#bot-check)). Unset (or only one set): no bot check. |
 
 ## Database
 
@@ -212,6 +214,33 @@ later (Account → Security → Google). It is OpenID Connect's server flow (aut
   **Google disconnected**.
 - **The desktop app and the extension** sign in through the browser, so Google works there with no app change; the
   account page inside the desktop app opens the service's site to connect Google, like adding a passkey.
+
+## Bot check
+
+A server open to the public can ask for a bot check on the two forms that anyone can send without an account:
+**Create your account** and **Forgot your password?**. It uses [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/),
+which most people pass without doing anything, with no picture puzzles, and is free. It is off
+until both keys are set, so a self-hosted or local server never depends on it.
+
+1. In Cloudflare: **Turnstile → Add widget**, with the site's host names (e.g. `neuralgtr.com`), widget mode
+   **Managed**.
+2. Set `NEURALGTR_TURNSTILE_SITE_KEY` (public; the page draws the widget with it) and `NEURALGTR_TURNSTILE_SECRET_KEY`
+   (secret; never logged or sent to the browser) on the web app.
+
+How it works:
+
+- `/api/auth/session` tells the page the site key (`botCheck`), and the form loads Cloudflare's script only on those
+  two steps (`components/account/bot-check.tsx`; its lifecycle in `lib/accounts/bot-check-machine.ts`). Each token
+  works once, so after a submit the widget starts a new round.
+- The routes send the token, the secret and the visitor's address to Cloudflare's `siteverify` and go on only when it
+  says yes (`requireHuman`, `lib/server/accounts/bot-check.ts`). A missing or refused token is refused (400, 403);
+  when Cloudflare can't be reached the request is refused too (503), never let through.
+- Google sign-up doesn't ask: Google does its own checks. Sign-in doesn't either: it is limited per address and per
+  account ([Security design](#security-design)).
+- If the script is blocked (an ad blocker, a strict network), the form says so and offers **Try again**.
+- Tests: `lib/server/accounts/bot-check.test.ts` (Cloudflare stubbed as `fetch`), `lib/accounts/bot-check-machine.test.ts`.
+- Local testing: Cloudflare's [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)
+  always pass (`1x00000000000000000000AA` with `1x0000000000000000000000000000000AA`) or always fail.
 
 ## Admin console
 
@@ -430,11 +459,12 @@ one of the GPU's reply slots, reading the prompt and writing the reply (`modelMs
   | Action | Limit |
   | --- | --- |
   | Sign-in | 30 per IP and 10 per email, every 15 minutes; 20 wrong passwords per account in 15 minutes pause password sign-in for it (counted in the database, so across IPs and restarts; a passkey still works) |
-  | Sign-up | 5 per IP an hour |
+  | Sign-up | 5 per IP an hour, and the [bot check](#bot-check) when it is on |
   | Two-step codes | 20 per IP every 15 minutes, 10 wrong per account every 15 minutes |
   | Passkey sign-in | 30 per IP every 15 minutes, 20 failed per account every 15 minutes |
   | Google sign-in | 30 per IP every 15 minutes, for starting it and for the callback |
-  | Reset links | 30 per IP every 15 minutes |
+  | Reset links | 30 per IP every 15 minutes; **Forgot your password?** 5 per IP every 15 minutes and one email per account every 10 minutes |
+  | Email confirmation | 30 links opened per IP every 15 minutes; one new link per address every 10 minutes |
   | Password checks on account changes | 10 to 20 per user every 15 minutes |
   | Admin calls | 600 a minute |
 
@@ -452,8 +482,9 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 
 | Route | Methods | What |
 | --- | --- | --- |
-| `/api/auth/session` | GET | mode, current user, sign-up mode, announcement, prompt interval, whether Google sign-in is on, whether the browser extension is signed in to the account, whether the server sends email (`mail`) |
-| `/api/auth/signup` | POST | `{email, password, name, invite?, acceptTerms}`; the name is required (emails greet you by it) |
+| `/api/auth/session` | GET | mode, current user, sign-up mode, announcement, prompt interval, whether Google sign-in is on, whether the browser extension is signed in to the account, whether the server sends email (`mail`), the bot check's site key or null (`botCheck`) |
+| `/api/auth/signup` | POST | `{email, password, name, invite?, acceptTerms, botCheck?}`; the name is required (emails greet you by it); `botCheck` is the [bot check](#bot-check)'s token when it is on; emails a link to confirm the address |
+| `/api/auth/confirm-email` | POST | `{token}` from a confirmation link → `{email}`; 410 when it has expired or no longer matches the account's address ([mail.md](mail.md#confirming-the-address)) |
 | `/api/auth/login` | POST | `{email, password}` → signed in, or `{mfa: true}` |
 | `/api/auth/login/verify` | POST | `{code}` (TOTP or recovery code) |
 | `/api/auth/passkey` | POST | `{action: "options"}` → WebAuthn request options; `{action: "verify", response}` → signed in |
@@ -463,9 +494,10 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 | `/api/auth/device/approve` | POST | signed in: `{port, state, challenge, name, approve}` → `{redirect}` to the app's loopback address with a one-time code (or `error=denied`); 30 per account per 10 min ([desktop.md](desktop.md#signing-in)) |
 | `/api/auth/device/token` | POST | NeuralGTR Desktop: `{code, verifier}` → `{token, user}` once; 410 when ended or the verifier doesn't match (30 per IP per min) |
 | `/api/auth/reset` | GET, POST | check a reset token; `{token, password}` sets the password |
-| `/api/auth/forgot` | POST | `{email}` → `{ok: true}` whether or not it has an account; emails a 1-hour set-password link when it does (5 per network per 15 min; 404 when the server sends no email; [mail.md](mail.md#forgot-password)) |
+| `/api/auth/forgot` | POST | `{email, botCheck?}` → `{ok: true}` whether or not it has an account; emails a 1-hour set-password link when it does (5 per network per 15 min; 404 when the server sends no email; [mail.md](mail.md#forgot-password)) |
 | `/api/account` | GET, PATCH, DELETE | details; `{name}`; delete with `{password}` (the page also asks for the email typed out) |
-| `/api/account/email`, `/password` | POST | change, with the current password |
+| `/api/account/email`, `/password` | POST | change, with the current password; a new email is sent a confirmation link |
+| `/api/account/email/confirm` | POST | send a new confirmation link → `{ok, confirmed}`; 429 within 10 minutes of the last one, 404 when the server sends no email |
 | `/api/account/2fa` | POST | `{action: setup\|enable\|disable\|recovery}` (`setup`, `disable` and `recovery` take `{password}`) |
 | `/api/account/passkeys` | GET, POST | list; `{action: "options", password}` → WebAuthn creation options, `{action: "verify", response, name?}` saves |
 | `/api/account/passkeys/[id]` | PATCH, DELETE | rename `{name}`; remove with `{password}` |
@@ -485,6 +517,6 @@ gate first: 401 `{"signIn": true}` in `required` mode without a session, and 429
   database is already Postgres, so several replicas would need only a shared store for those
   (Redis, or Postgres `LISTEN/NOTIFY` for the updates).
 - Email is optional ([mail.md](mail.md)): without it there is no self-service "forgot password" and no email alerts,
-  and admins make reset links. There is no verification email yet, so an address is not proven to be its owner's.
+  and admins make reset links, and addresses can't be confirmed ([mail.md](mail.md#confirming-the-address)).
 - Sync is last-edit-wins per item, so editing the same chat on two devices at once keeps the
   later one ([sync.md](sync.md#not-yet)).

@@ -53,6 +53,8 @@ export interface UserRow {
   created_at: number;
   updated_at: number;
   password_changed_at: number | null;
+  /** When the account last proved it gets mail at `email` (docs/product/mail.md#confirming-the-address); null = not yet. */
+  email_verified_at: number | null;
   last_login_at: number | null;
   last_seen_at: number | null;
   /** How many passkeys the account has (counted by `USER_SELECT`). */
@@ -84,6 +86,7 @@ export const toPublic = (u: UserRow): PublicUser => ({
   passkeys: u.passkey_count ?? 0,
   google: (u.google_count ?? 0) > 0,
   hasPassword: hasPassword(u),
+  emailVerified: u.email_verified_at !== null,
   createdAt: u.created_at,
 });
 

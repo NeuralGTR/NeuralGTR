@@ -32,6 +32,8 @@ export interface PublicUser {
   google: boolean;
   /** False for an account made with Google (or by staff before it set one), which signs in another way. */
   hasPassword: boolean;
+  /** The account has confirmed its email address (docs/product/mail.md#confirming-the-address). */
+  emailVerified: boolean;
   createdAt: number;
 }
 
@@ -69,6 +71,11 @@ export interface SessionInfo {
   extension?: boolean;
   /** This server sends account email (docs/product/mail.md), so the sign-in page offers "Forgot password?". */
   mail?: boolean;
+  /**
+   * The Turnstile site key when sign-up and "Forgot password?" ask for the bot check (docs/product/accounts.md#bot-check),
+   * or null when it is off.
+   */
+  botCheck?: string | null;
 }
 
 export interface DeviceSession {
@@ -111,6 +118,8 @@ export interface AccountDetails {
   /** The linked Google account, when there is one (docs/product/accounts.md#google-sign-in). */
   googleLink: { email: string; linkedAt: number; lastUsedAt: number | null } | null;
   passwordChangedAt: number | null;
+  /** This server sends account email, so an unconfirmed address can be sent a link (docs/product/mail.md#confirming-the-address). */
+  mail: boolean;
   /** Where this admin opens the admin console, or null (not an admin, or no link on this host). */
   adminUrl?: string | null;
 }

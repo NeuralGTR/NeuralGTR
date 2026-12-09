@@ -91,6 +91,10 @@ From `SHARE_LIMITS` in `lib/sharing/types.ts`:
 
 Messages also count against the normal chat rate limits ([accounts.md](accounts.md#usage-and-limits)).
 
+Where the server sends email, sharing a chat needs a confirmed email address ([mail.md](mail.md#confirming-the-address)):
+a share can be opened by anyone with its link, so a throwaway account can't publish pages under an address it doesn't
+own. Sharing answers 403 until the address is confirmed.
+
 ## API routes
 
 | Route | Methods | What |

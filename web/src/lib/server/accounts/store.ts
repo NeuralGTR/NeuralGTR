@@ -10,7 +10,8 @@ export {
 } from "./core";
 export {
   getUser, getUserByEmail, adminEmails, createUser, updateProfile, changeEmail, requirePassword, requireReauth, changePassword,
-  checkNewPassword, deleteOwnAccount, createResetToken, requestPasswordReset, SELF_RESET_HOURS, resetTokenUser, resetPassword, type CreateUserInput,
+  checkNewPassword, deleteOwnAccount, createResetToken, requestPasswordReset, SELF_RESET_HOURS, resetTokenUser, resetPassword, sendEmailConfirmation,
+  confirmEmail, CONFIRM_HOURS, type CreateUserInput,
 } from "./users";
 export {
   googleConfig, googleEnabled, googleLinkFor, startGoogle, finishGoogle, completeGoogle, linkGoogle, unlinkGoogle,
@@ -24,4 +25,5 @@ export {
 } from "./auth";
 export { createInvite, listInvites, revokeInvite } from "./invites";
 export { limitFor, requestsToday, recordRequest, recordTokens, usageSummary } from "./usage";
+export { botCheckSiteKey, requireHuman } from "./bot-check";
 export { adminUpdateUser, adminDeleteUser, sweepExpired, type AdminPatch } from "./user-admin";

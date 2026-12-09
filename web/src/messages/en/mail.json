@@ -7,6 +7,12 @@
     "button": "Set a new password",
     "ignore": "If you didn't ask for this, ignore this email: your password stays as it is."
   },
+  "confirmEmail": {
+    "subject": "Confirm your NeuralGTR email address",
+    "body": "Confirm that {email} is the email address of your NeuralGTR account. The link works for {hours, plural, one {# hour} other {# hours}}.",
+    "button": "Confirm email address",
+    "ignore": "If you didn't create a NeuralGTR account, ignore this email: until the address is confirmed, it gets no other emails about the account except a password reset link someone asks for."
+  },
   "newDevice": {
     "subject": "New sign-in to your NeuralGTR account",
     "body": "Your NeuralGTR account {email} was signed in to from a new device: {device}, at {time} (UTC), from {ip}."

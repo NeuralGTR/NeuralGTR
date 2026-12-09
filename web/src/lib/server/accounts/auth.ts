@@ -93,7 +93,7 @@ export async function startSession(user: UserRow, client: Client, method: string
   const token = await createSession(user.id, client, "session", method);
   await run("UPDATE users SET last_login_at = ?, last_seen_at = ? WHERE id = ?", Date.now(), Date.now(), user.id);
   await audit("auth.login", { actor: user.id, target: user.id, ip: client.ip, detail: { method, device, ...(isNew ? { newDevice: true } : {}) } });
-  if (isNew) accountAlert(user.email, { kind: "new-device", email: user.email, device, ip: client.ip, at: Date.now(), accountLink: mailLink("/account") });
+  if (isNew) accountAlert(user, { kind: "new-device", email: user.email, device, ip: client.ip, at: Date.now(), accountLink: mailLink("/account") });
   return token;
 }
 
@@ -363,7 +363,7 @@ export async function disableTotp(userId: string, password: unknown, client: Cli
   await requireReauth(user, password, keepSession);
   await clearTotp(userId);
   await audit("account.2fa_disable", { actor: userId, target: userId, ip: client.ip });
-  accountAlert(user.email, { kind: "two-step-off", email: user.email, at: Date.now(), accountLink: mailLink("/account") });
+  accountAlert(user, { kind: "two-step-off", email: user.email, at: Date.now(), accountLink: mailLink("/account") });
   return secureSessions(userId, keepSession);
 }
 

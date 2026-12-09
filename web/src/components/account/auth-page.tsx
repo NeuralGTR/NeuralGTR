@@ -12,13 +12,16 @@ import { cancelPasskeyAutofill, passkeyError, passkeysSupported, signInWithPassk
 import type { SessionInfo } from "@/lib/accounts/types";
 import { PASSWORD_MIN } from "@/lib/accounts/validate";
 
+import { BotCheck } from "./bot-check";
 import { Button, Field, GoogleGlyph, KeyGlyph, Notice } from "./ui";
 
-type Step = "signin" | "signup" | "mfa" | "reset" | "forgot";
+type Step = "signin" | "signup" | "mfa" | "reset" | "forgot" | "confirm";
 
 /**
  * /login: sign in, create an account, the two-step code, and set-password links
  * (`/login?reset=TOKEN`), and "Forgot password?" when the server sends email (docs/product/mail.md#forgot-password).
+ * `/login?confirm=TOKEN` confirms an email address (docs/product/mail.md#confirming-the-address). Sign-up and "Forgot
+ * password?" show the bot check when the server has it on (docs/product/accounts.md#bot-check).
  * `?next=/path` returns there afterwards; `?mode=signup` opens sign-up.
  */
 export function AuthPage() {
@@ -26,9 +29,10 @@ export function AuthPage() {
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const resetToken = params.get("reset");
+  const confirmToken = params.get("confirm");
   const [info, setInfo] = useState<SessionInfo | null>(null);
   const [step, setStep] = useState<Step>(
-    resetToken ? "reset" : params.get("mfa") ? "mfa" : params.get("mode") === "signup" ? "signup" : "signin",
+    confirmToken ? "confirm" : resetToken ? "reset" : params.get("mfa") ? "mfa" : params.get("mode") === "signup" ? "signup" : "signin",
   );
   const [error, setError] = useState<string | null>(() => {
     const code = params.get("google_error");
@@ -53,6 +57,9 @@ export function AuthPage() {
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [resetEmail, setResetEmail] = useState<string | null>(null);
+  const [confirmedEmail, setConfirmedEmail] = useState<string | null>(null);
+  const [botToken, setBotToken] = useState<string | null>(null);
+  const [botRound, setBotRound] = useState(0);
   const [canPasskey, setCanPasskey] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [form, setForm] = useState({ email: "", name: "", password: "", confirm: "", invite: params.get("invite") ?? "", code: "" });
@@ -64,7 +71,7 @@ export function AuthPage() {
     api<SessionInfo>("/api/auth/session")
       .then((s) => {
         setInfo(s);
-        if (s.user && !resetToken) window.location.replace(next);
+        if (s.user && !resetToken && !confirmToken) window.location.replace(next);
       })
       .catch(() => setInfo({ mode: "off", user: null, signup: "closed", announcement: "", signupPromptEvery: 0 }));
     if (resetToken) {
@@ -72,7 +79,12 @@ export function AuthPage() {
         .then((r) => setResetEmail(r.email))
         .catch((e: Error) => setError(e.message));
     }
-  }, [next, resetToken]);
+    if (confirmToken) {
+      api<{ email: string }>("/api/auth/confirm-email", { body: { token: confirmToken } })
+        .then((r) => setConfirmedEmail(r.email))
+        .catch((e: Error) => setError(e.message));
+    }
+  }, [next, resetToken, confirmToken]);
 
   // Passkey first: while the sign-in form is open, the email field's autofill offers this site's passkeys.
   const [autofillRound, setAutofillRound] = useState(0);
@@ -123,6 +135,13 @@ export function AuthPage() {
       setError(t("passwordsDontMatch"));
       return;
     }
+    const botCheck = (step === "signup" || step === "forgot") && info?.botCheck ? botToken : undefined;
+    if (botCheck === null) {
+      setError(t("botCheckNeeded"));
+      return;
+    }
+    // The token works once: whatever the answer, the widget starts a new round.
+    if (botCheck) setBotRound((r) => r + 1);
     setBusy(true);
     try {
       if (step === "signin") {
@@ -133,12 +152,12 @@ export function AuthPage() {
           return;
         }
       } else if (step === "signup") {
-        await api("/api/auth/signup", { body: { email: form.email, name: form.name, password: form.password, invite: form.invite, acceptTerms: agreed } });
+        await api("/api/auth/signup", { body: { email: form.email, name: form.name, password: form.password, invite: form.invite, acceptTerms: agreed, botCheck } });
         track("signup", { method: "password" });
       } else if (step === "mfa") {
         await api("/api/auth/login/verify", { body: { code: form.code } });
       } else if (step === "forgot") {
-        await api("/api/auth/forgot", { body: { email: form.email } });
+        await api("/api/auth/forgot", { body: { email: form.email, botCheck } });
         setDone(t("forgot.sent", { email: form.email }));
         go("signin");
         setBusy(false);
@@ -167,6 +186,25 @@ export function AuthPage() {
         <Link href="/app" className="mt-6 inline-block text-sm underline underline-offset-4">
           {t("backToChat")}
         </Link>
+      </Shell>
+    );
+  }
+
+  if (step === "confirm") {
+    return (
+      <Shell>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("titles.confirm")}</h1>
+        <p className="mt-2 text-sm leading-5 text-muted">
+          {confirmedEmail ? t("subtitles.confirmed", { email: confirmedEmail }) : error ? null : t("subtitles.checkingLink")}
+        </p>
+        <div className="mt-7 flex flex-col gap-4">
+          <Notice>{error}</Notice>
+          {(confirmedEmail || error) && (
+            <Link href={confirmedEmail ? next : "/account"} className="self-start text-sm text-foreground underline underline-offset-4">
+              {confirmedEmail ? t("continue") : t("openAccount")}
+            </Link>
+          )}
+        </div>
       </Shell>
     );
   }
@@ -263,6 +301,7 @@ export function AuthPage() {
             </span>
           </label>
         )}
+        {(step === "signup" || step === "forgot") && info?.botCheck && <BotCheck siteKey={info.botCheck} round={botRound} onToken={setBotToken} />}
         <Notice>{error}</Notice>
         <Button type="submit" variant="primary" busy={busy} disabled={step === "reset" && !resetEmail} className="mt-1 py-2.5">
           {step === "signin"

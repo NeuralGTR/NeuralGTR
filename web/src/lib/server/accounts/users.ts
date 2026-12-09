@@ -44,6 +44,8 @@ export interface CreateUserInput {
   termsVersion?: string;
   /** How the account was made, for the audit log: "google" (docs/product/accounts.md#google-sign-in). */
   method?: string;
+  /** The address is already proven (Google says it's verified), so no confirmation email is needed. */
+  emailVerified?: boolean;
 }
 
 /**
@@ -79,8 +81,8 @@ export async function createUser(input: CreateUserInput, client: Client, actor?:
       const staffRole: StaffRole | null = role === "admin" ? (input.staffRole ?? (input.role ? "viewer" : "admin")) : null;
       const id = newId("usr");
       await run(
-        `INSERT INTO users (id, email, name, password_hash, role, staff_role, created_at, updated_at, password_changed_at, terms_version, terms_accepted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users (id, email, name, password_hash, role, staff_role, created_at, updated_at, password_changed_at, terms_version, terms_accepted_at, email_verified_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         email,
         name,
@@ -92,6 +94,7 @@ export async function createUser(input: CreateUserInput, client: Client, actor?:
         input.password !== undefined ? now : null,
         input.termsVersion ?? null,
         input.termsVersion ? now : null,
+        input.emailVerified ? now : null,
       );
       await audit(actor ? "admin.user_create" : "account.signup", {
         actor: actor ?? id,
@@ -145,14 +148,17 @@ export async function changeEmail(
   if (!next) throw new AccountError("Enter a valid email address.");
   if (next === user.email) return { user };
   if (await getUserByEmail(next)) throw new AccountError("An account with that email already exists.", 409);
-  await run("UPDATE users SET email = ?, updated_at = ? WHERE id = ?", next, Date.now(), userId).catch((e) => {
+  // The new address isn't proven yet: it gets a confirmation link (pending links named the old one and stop working).
+  await run("UPDATE users SET email = ?, email_verified_at = NULL, updated_at = ? WHERE id = ?", next, Date.now(), userId).catch((e) => {
     throw uniqueEmail(e);
   });
   await audit("account.email_change", { actor: userId, target: userId, ip: client.ip, detail: { from: user.email, to: next } });
   // To the old address: if someone else made the change, its owner is the one who needs to know.
-  accountAlert(user.email, { kind: "email-changed", email: user.email, next, at: Date.now(), accountLink: mailLink("/account") });
+  accountAlert(user, { kind: "email-changed", email: user.email, next, at: Date.now(), accountLink: mailLink("/account") });
   const token = await secureSessions(userId, keepSession);
-  return { user: (await getUser(userId))!, token };
+  const updated = (await getUser(userId))!;
+  await sendEmailConfirmation(updated);
+  return { user: updated, token };
 }
 
 /** Re-authentication for sensitive changes: throws 403 unless `password` is the account's password. */
@@ -190,7 +196,7 @@ export async function changePassword(
   await setPassword(user, next);
   const token = await secureSessions(userId, keepSession);
   await audit("account.password_change", { actor: userId, target: userId, ip: client.ip });
-  accountAlert(user.email, { kind: "password-changed", email: user.email, at: Date.now(), accountLink: mailLink("/account") });
+  accountAlert(user, { kind: "password-changed", email: user.email, at: Date.now(), accountLink: mailLink("/account") });
   return token;
 }
 
@@ -269,8 +275,67 @@ export async function requestPasswordReset(emailInput: unknown, client: Client):
   void sendMail(user.email, { kind: "password-reset", email: user.email, link: mailLink(`/login?reset=${encodeURIComponent(token)}`), hours: SELF_RESET_HOURS });
 }
 
-/** A security alert to the account's address (docs/product/mail.md#security-alerts); nothing when mail is off. */
-export const accountAlert = (to: string, message: MailMessage) => void sendMail(to, message);
+/**
+ * A security alert to the account's address (docs/product/mail.md#what-it-sends); nothing when mail is off. Only a
+ * confirmed address gets one: until then the address may belong to someone who never made the account.
+ */
+export function accountAlert(user: Pick<UserRow, "email" | "email_verified_at">, message: MailMessage) {
+  if (user.email_verified_at !== null) void sendMail(user.email, message);
+}
+
+/** How long an email confirmation link works, and how often one account can be sent one. */
+export const CONFIRM_HOURS = 24;
+const CONFIRM_EVERY_MS = 10 * 60_000;
+
+/**
+ * Emails a link that confirms the account's address (docs/product/mail.md#confirming-the-address), replacing any earlier
+ * one. "sent", or why not: mail is off, the address is already confirmed, or one went out in the last 10 minutes (the
+ * per-account limit, so a script can't use an account to mail its address over and over).
+ */
+export async function sendEmailConfirmation(user: UserRow): Promise<"sent" | "off" | "confirmed" | "recent"> {
+  if (!mailEnabled()) return "off";
+  if (user.email_verified_at !== null) return "confirmed";
+  const token = newToken();
+  const now = Date.now();
+  const claimed = await transaction(async () => {
+    await run("SELECT id FROM users WHERE id = ? FOR UPDATE", user.id);
+    // Per address, so a link to a newly changed address isn't held back by one to the old address.
+    const recent = await count("SELECT COUNT(*) AS n FROM email_verifications WHERE user_id = ? AND email = ? AND created_at > ?", user.id, user.email, now - CONFIRM_EVERY_MS);
+    if (recent) return false;
+    await run("DELETE FROM email_verifications WHERE user_id = ?", user.id);
+    await run(
+      "INSERT INTO email_verifications (id, user_id, email, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
+      sha256(token),
+      user.id,
+      user.email,
+      now,
+      now + CONFIRM_HOURS * 60 * 60_000,
+    );
+    return true;
+  });
+  if (!claimed) return "recent";
+  void sendMail(user.email, { kind: "confirm-email", email: user.email, link: mailLink(`/login?confirm=${encodeURIComponent(token)}`), hours: CONFIRM_HOURS });
+  return "sent";
+}
+
+/**
+ * Uses a confirmation link: the address it was sent to is confirmed, if it is still the account's. Opening it again
+ * (a second tab, a page that loaded twice) only answers that it's done; the link is swept when it expires.
+ */
+export async function confirmEmail(token: unknown, client: Client): Promise<UserRow> {
+  const gone = new AccountError("This link has expired or was already used. Send a new one from your Account page.", 410);
+  if (typeof token !== "string" || !token) throw gone;
+  const row = await get<{ user_id: string; email: string; expires_at: number }>("SELECT user_id, email, expires_at FROM email_verifications WHERE id = ?", sha256(token));
+  if (!row || row.expires_at < Date.now()) throw gone;
+  // Only the address the link went to: after an email change the old link proves nothing about the new one.
+  if (!(await run("UPDATE users SET email_verified_at = ? WHERE id = ? AND email = ? AND email_verified_at IS NULL", Date.now(), row.user_id, row.email))) {
+    const user = await getUser(row.user_id);
+    if (user?.email === row.email && user.email_verified_at !== null) return user;
+    throw gone;
+  }
+  await audit("account.email_confirm", { actor: row.user_id, target: row.user_id, ip: client.ip });
+  return (await getUser(row.user_id))!;
+}
 
 export async function resetTokenUser(token: unknown): Promise<UserRow | null> {
   if (typeof token !== "string") return null;
@@ -291,5 +356,5 @@ export async function resetPassword(token: unknown, password: unknown, client: C
   await setPassword(user, password);
   await revokeSessions(user.id);
   await audit("account.password_reset", { actor: user.id, target: user.id, ip: client.ip });
-  accountAlert(user.email, { kind: "password-changed", email: user.email, at: Date.now(), accountLink: mailLink("/account") });
+  accountAlert(user, { kind: "password-changed", email: user.email, at: Date.now(), accountLink: mailLink("/account") });
 }

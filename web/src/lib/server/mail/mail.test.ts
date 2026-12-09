@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { POST as confirmRoute } from "@/app/api/auth/confirm-email/route";
 import { POST as forgot } from "@/app/api/auth/forgot/route";
+import { POST as signup } from "@/app/api/auth/signup/route";
 import { resetDatabaseForTests } from "@/lib/server/accounts/db";
 import { resetRateLimitsForTests } from "@/lib/server/accounts/http";
-import { changePassword, createUser, resetTokenUser } from "@/lib/server/accounts/store";
+import { changeEmail, changePassword, createUser, getUser, resetTokenUser, sendEmailConfirmation } from "@/lib/server/accounts/store";
 
 import { mailEnabled, sendMail } from "./mail";
 import { renderMail } from "./templates";
@@ -102,12 +104,65 @@ describe("forgot password", () => {
   });
 });
 
+const post = (route: (r: Request) => Promise<Response>, path: string, body: unknown, ip = "10.0.0.1") =>
+  route(new Request(`http://localhost${path}`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip }, body: JSON.stringify(body) }));
+
+/** The token in an email's link (`?reset=` or `?confirm=`). */
+const linkToken = (mail: Record<string, unknown>, param: string) => decodeURIComponent(new RegExp(`${param}=([^\\s"&]+)`).exec(String(mail.text))![1]);
+
+describe("confirming the address", () => {
+  it("sends a new account a link that confirms its address, and opening it again only says it's done", async () => {
+    const { sent, fetch } = resend();
+    const res = await post(signup, "/api/auth/signup", { email: "sam@example.com", name: "Sam", password: PW, acceptTerms: true });
+    expect(((await res.json()) as { user: { emailVerified: boolean } }).user.emailVerified).toBe(false);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect(sent[0]).toMatchObject({ to: ["sam@example.com"], subject: "Confirm your NeuralGTR email address", tags: [{ name: "kind", value: "confirm_email" }] });
+    const token = linkToken(sent[0], "confirm");
+    const first = await post(confirmRoute, "/api/auth/confirm-email", { token });
+    expect([first.status, await first.json()]).toEqual([200, { email: "sam@example.com" }]);
+    expect((await post(confirmRoute, "/api/auth/confirm-email", { token })).status).toBe(200);
+    expect((await post(confirmRoute, "/api/auth/confirm-email", { token: "made-up" })).status).toBe(410);
+  });
+
+  it("sends at most one link per address every 10 minutes, and none to an address Google already verified", async () => {
+    resend();
+    const u = await createUser({ email: "sam@example.com", password: PW }, client);
+    expect(await sendEmailConfirmation(u)).toBe("sent");
+    expect(await sendEmailConfirmation(u)).toBe("recent");
+    const g = await createUser({ email: "gia@example.com", emailVerified: true }, client);
+    expect(await sendEmailConfirmation(g)).toBe("confirmed");
+  });
+
+  it("after an email change, an old link confirms nothing and the new address gets its own", async () => {
+    const { sent, fetch } = resend();
+    const u = await createUser({ email: "sam@example.com", password: PW }, client);
+    await sendEmailConfirmation(u);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    const old = linkToken(sent[0], "confirm");
+    await changeEmail(u.id, "sam@new.example.com", PW, client);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    // No alert to the old address: it was never confirmed. Only the new address's link went out.
+    expect(sent[1].to).toEqual(["sam@new.example.com"]);
+    expect((await post(confirmRoute, "/api/auth/confirm-email", { token: old })).status).toBe(410);
+    expect((await getUser(u.id))?.email_verified_at).toBeNull();
+    expect((await post(confirmRoute, "/api/auth/confirm-email", { token: linkToken(sent[1], "confirm") })).status).toBe(200);
+    expect((await getUser(u.id))?.email_verified_at).not.toBeNull();
+  });
+});
+
 describe("security alerts", () => {
-  it("emails the account when its password changes", async () => {
+  it("emails a confirmed address when the password changes, and an unconfirmed one nothing", async () => {
     const { sent, fetch } = resend();
     const u = await createUser({ email: "sam@example.com", password: PW }, client);
     await changePassword(u.id, PW, "another long passphrase here", client);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(fetch).not.toHaveBeenCalled();
+
+    await sendEmailConfirmation(u);
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-    expect(sent[0]).toMatchObject({ to: ["sam@example.com"], subject: "Your NeuralGTR password was changed" });
+    await post(confirmRoute, "/api/auth/confirm-email", { token: linkToken(sent[0], "confirm") });
+    await changePassword(u.id, "another long passphrase here", "a third long passphrase", client);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(sent[1]).toMatchObject({ to: ["sam@example.com"], subject: "Your NeuralGTR password was changed" });
   });
 });

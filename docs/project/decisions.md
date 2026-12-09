@@ -3019,3 +3019,22 @@ two items side by side.
   - **Windows signing** with Azure Artifact Signing, the cheapest kind SmartScreen trusts; built in but off until the
     owner can pay for it (about US$10 a month), so Windows users see SmartScreen's warning until then.
 
+## 2026-12-09: Confirmed email addresses and a bot check on sign-up
+
+- **Problem:** anyone could make accounts with a script (5 per address an hour) under any email address, including
+  someone else's. Security alerts then went to an address whose owner never made the account, and a throwaway account
+  could publish shared-chat pages. Once confirmation emails exist, scripted sign-ups could also use up the day's email
+  cap before real people's reset links.
+- **Decision:** do what most sign-up forms do.
+  - **Confirm the address** with a 24-hour link at sign-up with a password and after an email change (Google sign-up is
+    already verified; older accounts count as confirmed). Until then the account gets no security alerts and can't
+    share chats; everything else works, so a slow inbox never locks anyone out. Nothing waits on a server that sends no
+    email.
+  - **Bot check** on the two forms anyone can send without an account (sign-up, Forgot password): Cloudflare Turnstile,
+    because Cloudflare already sits in front of the hosted service (no new processor), it is free, usually passes
+    without a puzzle, and needs no change to the security headers. Self-hosted proof-of-work (ALTCHA and the like) keeps
+    out fewer bots; reCAPTCHA or hCaptcha would add a new provider. It is off until its keys are set, and fails closed when
+    Cloudflare can't be reached.
+  - **Not done:** blocking disposable email domains. Its lists also catch the relay addresses privacy-minded people
+    use, and confirmation plus the bot check already cover the abuse.
+- **Privacy Policy:** says when the address is confirmed and the Turnstile check under Cloudflare.

@@ -8,6 +8,7 @@ import { translator } from "@/lib/i18n/core";
  */
 export type MailMessage =
   | { kind: "password-reset"; email: string; link: string; hours: number }
+  | { kind: "confirm-email"; email: string; link: string; hours: number }
   | { kind: "new-device"; email: string; device: string; ip: string; at: number; accountLink: string }
   | { kind: "password-changed"; email: string; at: number; accountLink: string }
   | { kind: "email-changed"; email: string; next: string; at: number; accountLink: string }
@@ -54,6 +55,13 @@ export function renderMail(m: MailMessage): RenderedMail {
         t("passwordReset.subject"),
         [t("passwordReset.body", { email: m.email, hours: m.hours }), t("passwordReset.ignore")],
         { label: t("passwordReset.button"), href: m.link },
+        footer,
+      );
+    case "confirm-email":
+      return build(
+        t("confirmEmail.subject"),
+        [t("confirmEmail.body", { email: m.email, hours: m.hours }), t("confirmEmail.ignore")],
+        { label: t("confirmEmail.button"), href: m.link },
         footer,
       );
     case "new-device":
