@@ -146,7 +146,7 @@
     "reading": "Reading {reading, number}…",
     "addToTheTask": "Add to the task: read before the next step",
     "describeTheTaskIt": "Describe the task; it explores and proposes a plan first",
-    "describeTheTaskOr": "Describe the task, or / for commands and skills",
+    "describeTheTaskOr": "Describe the task, @ for files, / for commands and skills",
     "attachFiles": "Attach files",
     "attachImagesTextCode": "Attach images, text, code, PDF or zip",
     "attachTextCodePdf": "Attach text, code, PDF or zip",
