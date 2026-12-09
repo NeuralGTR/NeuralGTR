@@ -313,8 +313,9 @@ export async function accountForward(req: Request, url: URL): Promise<Response |
   const route = accountRoute(req.method, url.pathname);
   if (!route) return null;
   if (route !== "account" && !features[route]) return Response.json({ error: featureOffMessage(route) }, { status: 403 });
-  // A provider saved or removed in Settings → Models: the relay lists the account's providers afresh.
-  if (route === "providers" && req.method !== "GET") providerList = null;
+  // Settings read, saved or removed a provider or the search engine (here, or after another device did, which the
+  // page hears from GET /api/sync/events): the relay lists the account's providers afresh.
+  if (route === "providers") providerList = null;
   const { server, token } = state;
   const headers = new Headers();
   for (const h of ["content-type", "accept"]) {
@@ -413,7 +414,8 @@ async function relayRequest(req: IncomingMessage, res: ServerResponse): Promise<
 
 /**
  * The bundled server's way to the account's providers (web/src/lib/server/providers/relay.ts): a loopback listener that
- * only answers with the per-launch secret the server was started with, and only these two requests. The session
+ * only answers with the per-launch secret the server was started with, and only these two requests (the second also
+ * runs a web search with the account's search engine). The session
  * token is added here, so the server never has it.
  */
 export function startRelay(): Promise<{ url: string; secret: string }> {

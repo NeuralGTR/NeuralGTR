@@ -51,6 +51,10 @@ export function usePhone() {
   const offer = useRef<PairingOffer | null | undefined>(undefined);
   /** The link came from Code -> Your computers: the computer asks before it answers (docs/product/remote.md). */
   const viaAccount = useRef(false);
+  /** The account's id of the computer the link is for (`computer=` beside `via=account`). */
+  const linkComputer = useRef<string | null>(null);
+  /** The account's id of the computer this browser is paired with, when it was paired through the account. */
+  const [pairedComputer, setPairedComputer] = useState<string | null>(null);
 
   const disconnect = () => {
     if (!link.current) return;
@@ -62,14 +66,20 @@ export function usePhone() {
   useEffect(() => {
     if (offer.current === undefined) {
       offer.current = offerFromFragment(window.location.hash);
-      viaAccount.current = new URLSearchParams(window.location.hash.slice(1)).get("via") === "account";
+      const q = new URLSearchParams(window.location.hash.slice(1));
+      viaAccount.current = q.get("via") === "account";
+      linkComputer.current = viaAccount.current ? q.get("computer") : null;
       // The link's key must not stay in the address bar or the history.
       if (window.location.hash) history.replaceState(null, "", window.location.pathname);
     }
     const secure = window.isSecureContext && !!globalThis.crypto?.subtle;
     void (async () => {
-      const kept = secure ? !!(await loadPairing()) : false;
-      dispatch({ type: "start", secure, link: !!offer.current, kept });
+      const kept = secure ? await loadPairing() : undefined;
+      setPairedComputer(kept?.computer ?? null);
+      // Already paired with the computer this link asks: connect with that pairing. Joining again would make the
+      // computer ask to allow this browser once more, every time.
+      const again = !!kept && !!linkComputer.current && kept.computer === linkComputer.current;
+      dispatch({ type: "start", secure, link: !!offer.current && !again, kept: !!kept });
     })();
     // A code scanned while this page is already open only changes the hash: start over with it.
     const rescan = () => offerFromFragment(window.location.hash) && window.location.reload();
@@ -85,8 +95,9 @@ export function usePhone() {
       if (done.current.has(e)) continue;
       done.current.add(e);
       if (e.type === "disconnect") disconnect();
-      if (e.type === "clear") void clearPairing();
-      if (e.type === "join") void join(e.attempt, offer.current ?? null, viaAccount.current, dispatch);
+      if (e.type === "clear") void clearPairing().then(() => setPairedComputer(null));
+      if (e.type === "join")
+        void join(e.attempt, offer.current ?? null, viaAccount.current ? { computer: linkComputer.current } : null, dispatch).then((c) => c !== undefined && setPairedComputer(c));
       if (e.type === "connect") {
         disconnect();
         void connect(e.attempt, dispatch, setView).then((l) => (link.current = l));
@@ -101,6 +112,8 @@ export function usePhone() {
 
   return {
     state: m.state,
+    /** The account's id of the computer this browser is paired with (null: none, or paired with a link). */
+    pairedComputer,
     view,
     command,
     /** The SDK client while connected: a remote Code workspace runs on it (components/code/remote-code.tsx). */
@@ -114,14 +127,22 @@ export function usePhone() {
   };
 }
 
-async function join(attempt: number, offer: PairingOffer | null, viaAccount: boolean, dispatch: (e: PhoneEvent) => void) {
+/** Joins the offer and keeps the pairing; resolves to the paired computer's account id (null for a link), or undefined when it failed. */
+async function join(
+  attempt: number,
+  offer: PairingOffer | null,
+  account: { computer: string | null } | null,
+  dispatch: (e: PhoneEvent) => void,
+): Promise<string | null | undefined> {
   const t = translator("pairing");
-  if (!offer)
-    return dispatch({
+  if (!offer) {
+    dispatch({
       type: "failed",
       attempt,
       error: t("phone.linkIncomplete"),
     });
+    return undefined;
+  }
   try {
     const j = await joinPairing(offer, deviceName(navigator.userAgent));
     const relay = connectRelay({
@@ -146,8 +167,10 @@ async function join(attempt: number, offer: PairingOffer | null, viaAccount: boo
     } finally {
       relay.close();
     }
-    await savePairing({ room: offer.room, key: j.key, pairedAt: Date.now() });
-    dispatch({ type: "joined", attempt, code: viaAccount ? j.code : null });
+    const computer = account?.computer ?? null;
+    await savePairing({ room: offer.room, key: j.key, pairedAt: Date.now(), ...(computer ? { computer } : {}) });
+    dispatch({ type: "joined", attempt, code: account ? j.code : null });
+    return computer;
   } catch (e) {
     const why =
       e instanceof RelayPostError && e.status === 409
@@ -156,6 +179,7 @@ async function join(attempt: number, offer: PairingOffer | null, viaAccount: boo
           ? e.message
           : String(e);
     dispatch({ type: "failed", attempt, error: why });
+    return undefined;
   }
 }
 

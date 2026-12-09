@@ -54,6 +54,7 @@ sending from here needs (`computerReach` in `web/src/lib/pairing/computers.ts`):
 | The session's computer | What it shows |
 | --- | --- |
 | On and listed in the account | **Continue on …**: opens `/pair` with the computer's offer, the computer asks once, and `/app/code` opens the whole workspace on that session |
+| On, and this browser is already paired with it | it's connecting, and the workspace opens on the session shown once the computer answers; nothing is asked again |
 | Listed, not heard from in 5 minutes | it's off, since when, and to open NeuralGTR on it |
 | Not listed | to turn on **Connect through your account** on it |
 | This site runs no relay | that messages can't be sent from the browser here |
@@ -88,6 +89,10 @@ The account only carries the pairing offer a QR code would show; the pairing its
   the public key, encrypted with the user's key on the service ([accounts.md](accounts.md#database)).
 - **The browser.** **Your computers** (`web/src/components/code/your-computers.tsx`) lists them; **Connect** opens
   `/pair` with the offer, which joins as a scanned code does and shows the six-digit code while it waits.
+- **Asked once per browser.** The link carries the computer's id (`computer=`, `pairLink` in
+  `web/src/lib/pairing/computers.ts`), and the browser keeps it with its pairing (`computer` in
+  `web/src/lib/pairing/phone-store.ts`). Asking the same computer again connects with that pairing instead of joining
+  anew, so the computer's question comes only the first time (a pairing made before this was kept asks one more time).
 - **The approval.** A join that proves it holds the offer's key opens a native dialog on the computer
   (`approveBrowser` in `desktop/src/code/agent-host.ts`); the page can't answer it. Until the person chooses, the
   browser gets nothing. Allowed or not, the offer is used up and a new one is listed, so a copied offer is worthless.
@@ -115,7 +120,10 @@ it's the relay connection (`web/src/lib/pairing/remote-bridge.ts`):
 
 `web/src/components/code/remote-code.tsx` drives it with a state machine (`web/src/lib/pairing/remote-machine.ts`):
 once the channel is live it checks access with one `code:info` call (15 s timeout). A refusal means the device
-doesn't have full access, and the page links back to `/pair`.
+doesn't have full access, and the page links back to `/pair`. When the relay stream drops, the workspace stays open
+as it was (the open session, drafts) with **Reconnecting to your computer…** on top, still attached to the same
+client; when that connection is back it carries on, with the SDK catching up from its last event, and nothing is
+checked again. Only a new connection or losing the pairing takes the workspace down.
 
 The channel is live once the computer answers the browser's `subscribe` with its view, which can take a while through
 the relay (every session, sent in 256 KB parts). The browser waits up to 90 seconds for that answer before asking again

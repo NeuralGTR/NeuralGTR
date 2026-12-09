@@ -22,6 +22,17 @@ const data = (conversations: Conversation[], memories: LocalData["memories"] = [
 const keys = (o: object) => Object.keys(o).sort();
 
 describe("account sync client", () => {
+  it("syncs the preferences as one item, and takes a newer copy", () => {
+    const prefs = { theme: "dark" as const, code: {} as never, skillsOff: [] };
+    const withPrefs = { ...data([]), preferences: prefs };
+    const s = detectChanges(emptyState("u1"), withPrefs, 5);
+    expect(keys(s.pending)).toEqual(["preferences:preferences", "settings:settings"]);
+    const theirs = { ...prefs, theme: "light" as const };
+    const r = mergeRemote(withPrefs, s, [{ kind: "preferences", id: "preferences", stamp: 10, data: theirs }]);
+    expect(r.changed).toBe(true);
+    expect(r.data.preferences).toEqual(theirs);
+  });
+
   it("queues new and changed items, never private, shared or empty chats", () => {
     const d = data([conv("a"), conv("p", "x", { private: true }), conv("s", "x", { shared: { id: "s1", role: "owner" } as never }), { ...conv("e"), messages: [] }]);
     const s = detectChanges(emptyState("u1"), d, 5);

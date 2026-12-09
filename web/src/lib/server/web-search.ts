@@ -16,7 +16,7 @@ import type { SearchInfo, SearchSource } from "@/types/chat";
 
 import { SEARCH_CHARS, SEARCH_PAGES, SEARXNG_URL } from "./config";
 import { timed } from "./health";
-import { backendSearch, currentSearchBackend } from "./search-backends";
+import { activeSearch, currentSearchBackend } from "./search-backends";
 import { askModel } from "./models";
 
 /** Pages slower than this fall back to their search snippet; the reply waits on the slowest page. */
@@ -73,8 +73,8 @@ export async function planSearch(
 
 /** One query: through the user's own search backend (an API or their SearXNG) when the request names one, otherwise ours. */
 async function searx(query: string, signal: AbortSignal, extra: Record<string, string> = {}): Promise<SearxResult[]> {
-  const backend = currentSearchBackend();
-  if (backend) return backendSearch(backend, query, signal, extra);
+  const active = currentSearchBackend();
+  if (active) return activeSearch(active, query, signal, extra);
   const url = `${SEARXNG_URL}/search?${new URLSearchParams({ q: query, format: "json", ...extra })}`;
   const res = await timed("search", SEARXNG_URL, () => fetch(url, { signal: timeout(signal, 10_000), headers: { Accept: "application/json" } }), signal);
   if (!res.ok) throw new Error(`SearXNG returned ${res.status}`);

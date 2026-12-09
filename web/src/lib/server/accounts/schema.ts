@@ -445,6 +445,21 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE device_links DROP CONSTRAINT device_links_kind_check;
   ALTER TABLE device_links ADD CONSTRAINT device_links_kind_check CHECK (kind IN ('desktop', 'extension', 'cli'));
   `,
+  // Synced preferences (docs/product/sync.md#what-syncs): the theme and Code's settings, one more kind of synced item.
+  // A search engine kept in the account (docs/product/search.md#search-backends): the key (or SearXNG address) is
+  // encrypted with the user's own key like a provider key, and never sent back to the browser. The kind is checked
+  // in code (normalizeSearchBackend).
+  `
+  ALTER TABLE sync_items DROP CONSTRAINT sync_items_kind_check;
+  ALTER TABLE sync_items ADD CONSTRAINT sync_items_kind_check CHECK (kind IN ('conversation', 'project', 'memory', 'settings', 'code-session', 'preferences'));
+  CREATE TABLE search_backends (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    secret TEXT NOT NULL,               -- encrypted JSON of the backend (its key, or its address)
+    hint TEXT NOT NULL DEFAULT '',      -- a key's last four characters, or the SearXNG host, shown in Settings
+    updated_at BIGINT NOT NULL
+  );
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */
@@ -462,6 +477,7 @@ export const TABLES = [
   "reports",
   "sync_items",
   "provider_keys",
+  "search_backends",
   "passkeys",
   "auth_challenges",
   "service_calls",

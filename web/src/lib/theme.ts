@@ -65,12 +65,21 @@ export function loadTheme(): Theme {
   }
 }
 
+const listeners = new Set<() => void>();
+
 export function saveTheme(theme: Theme): void {
   try {
     window.localStorage.setItem(THEME_KEY, theme);
   } catch {
     // Storage blocked: the theme still applies for this visit.
   }
+  listeners.forEach((fn) => fn());
+}
+
+/** Called when the saved theme changes (here, or from another device through account sync). */
+export function onTheme(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
 }
 
 /** Runs before first paint (inlined in the root layout) so a saved theme (or a plugin's) never flashes. */

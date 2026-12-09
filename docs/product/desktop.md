@@ -1975,8 +1975,10 @@ Publishing is the owner's step (`npm publish --access public ./build/neuralgtr-n
 
 ### Settings
 
-**Settings → Code** (`web/src/components/chat/code-settings.tsx`, stored on this device by
-`web/src/lib/agent/code-settings.ts`) holds Code's defaults; changes apply from the next message:
+**Settings → Code** (`web/src/components/chat/code-settings.tsx`, stored by `web/src/lib/agent/code-settings.ts`)
+holds Code's defaults; changes apply from the next message. Signed in, they follow the account to your other computers
+([sync.md](sync.md#what-syncs)), except permissions for new sessions, computer access and your own permission rules,
+which stay on each computer:
 
 | Setting | Default | What it does |
 | --- | --- | --- |

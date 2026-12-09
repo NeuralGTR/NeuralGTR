@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 
-import { ID_PATTERN, SYNC_KINDS, type PullResponse, type PushResponse, type SyncItem, type SyncKind } from "@/lib/sync/types";
+import { ID_PATTERN, OPT_IN, SYNC_KINDS, type PullResponse, type PushResponse, type SyncItem, type SyncKind } from "@/lib/sync/types";
 
 import { all, count, get, run, transaction } from "../accounts/db";
 import { AccountError } from "../accounts/store";
@@ -70,10 +70,12 @@ const currentRev = async (userId: string) => (await get<{ sync_rev: number }>("S
 const PULL_BATCH = 100;
 
 /**
- * Everything written after revision `since`, oldest first, up to about 8 MB. Code sessions only with `code`: clients
- * from before them would read one as some other kind.
+ * Everything written after revision `since`, oldest first, up to about 8 MB. The `OPT_IN` kinds only when in `extra`:
+ * clients from before them would read one as some other kind.
  */
-export async function pull(userId: string, since: number, code = false): Promise<PullResponse> {
+export async function pull(userId: string, since: number, extra: readonly SyncKind[] = []): Promise<PullResponse> {
+  const left = (Object.keys(OPT_IN) as SyncKind[]).filter((k) => !extra.includes(k));
+  const skip = left.length ? ` AND kind NOT IN (${left.map(() => "?").join(", ")})` : "";
   const key = await userKey(userId);
   const items: SyncItem[] = [];
   let size = 0;
@@ -82,11 +84,10 @@ export async function pull(userId: string, since: number, code = false): Promise
   // Read in batches rather than all at once, so a large account doesn't load every row into memory.
   outer: for (;;) {
     const rows = await all<Row>(
-      "SELECT kind, id, rev, stamp, deleted, data FROM sync_items WHERE user_id = ? AND rev > ? AND kind <> ? ORDER BY rev LIMIT ?",
+      `SELECT kind, id, rev, stamp, deleted, data FROM sync_items WHERE user_id = ? AND rev > ?${skip} ORDER BY rev LIMIT ?`,
       userId,
       last,
-      // No kind is "", so with `code` nothing is left out.
-      code ? "" : "code-session",
+      ...left,
       PULL_BATCH,
     );
     for (const r of rows) {
@@ -167,7 +168,7 @@ export async function syncUsage(userId: string): Promise<{ items: number; bytes:
 
 /** All of the user's synced data, decrypted (the account export). */
 export async function exportSync(userId: string): Promise<Record<SyncKind, unknown[]>> {
-  const out: Record<SyncKind, unknown[]> = { conversation: [], project: [], memory: [], settings: [], "code-session": [] };
+  const out: Record<SyncKind, unknown[]> = { conversation: [], project: [], memory: [], settings: [], "code-session": [], preferences: [] };
   const rows = await all<Row>("SELECT kind, id, rev, stamp, deleted, data FROM sync_items WHERE user_id = ? AND deleted = 0 ORDER BY kind, id", userId);
   if (!rows.length) return out;
   const key = await userKey(userId);

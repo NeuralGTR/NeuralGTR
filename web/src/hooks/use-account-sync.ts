@@ -16,13 +16,17 @@ import {
   type SyncState,
 } from "@/lib/sync/client";
 import type { SyncedCodeSession } from "@/lib/sync/code-sessions";
+import type { Preferences } from "@/lib/sync/preferences";
 import type { PullResponse, PushResponse, SyncItem } from "@/lib/sync/types";
 import type { ChatSettings, Conversation, Memory, Project } from "@/types/chat";
 
 /** Wait this long after the last local change before syncing (ms), but no longer than MAX_WAIT. */
-const DEBOUNCE = 3_000;
-const MAX_WAIT = 20_000;
-/** Check for changes from other devices this often while the page is visible (ms). */
+const DEBOUNCE = 1_000;
+const MAX_WAIT = 5_000;
+/**
+ * Check for changes from other devices this often while the page is visible (ms). Changes normally arrive at once
+ * through GET /api/sync/events; this catches one a dropped stream missed.
+ */
 const POLL = 60_000;
 
 export type AccountSyncStatus = "off" | "idle" | "syncing" | "error";
@@ -47,6 +51,9 @@ interface Options {
   setMemories: Dispatch<SetStateAction<Memory[]>>;
   setSettings: Dispatch<SetStateAction<ChatSettings>>;
   setCodeSessions: Dispatch<SetStateAction<SyncedCodeSession[]>>;
+  setPreferences: (p: Preferences) => void;
+  /** Called when the account's providers or search engine changed on another device (read them again). */
+  onProvidersChanged?: () => void;
   /** Another account signed in on this browser: start from empty local data. */
   resetLocal: () => void;
   /** Chats with a reply running: changes from other devices to them wait until it ends. */
@@ -57,7 +64,19 @@ interface Options {
  * Keeps this browser's chats, projects, memories, settings and Code sessions in step with the signed-in account
  * (docs/product/sync.md). The server stores them encrypted; the newest edit of each item wins.
  */
-export function useAccountSync({ meId, data, setConversations, setProjects, setMemories, setSettings, setCodeSessions, resetLocal, replyingRef }: Options): AccountSync {
+export function useAccountSync({
+  meId,
+  data,
+  setConversations,
+  setProjects,
+  setMemories,
+  setSettings,
+  setCodeSessions,
+  setPreferences,
+  onProvidersChanged,
+  resetLocal,
+  replyingRef,
+}: Options): AccountSync {
   const t = useTranslations("chat.sync");
   const dataRef = useRef(data);
   const stateRef = useRef<SyncState | null>(null);
@@ -89,8 +108,9 @@ export function useAccountSync({ meId, data, setConversations, setProjects, setM
       setMemories(withList("memories"));
       setSettings(withList("settings"));
       setCodeSessions(withList("codeSessions"));
+      if (merged.data.preferences && merged.data.preferences !== dataRef.current.preferences) setPreferences(merged.data.preferences);
     },
-    [setConversations, setProjects, setMemories, setSettings, setCodeSessions, replyingRef],
+    [setConversations, setProjects, setMemories, setSettings, setCodeSessions, setPreferences, replyingRef],
   );
 
   // A change made while a cycle ran gets another cycle right after (through a ref: no self-reference).
@@ -120,7 +140,7 @@ export function useAccountSync({ meId, data, setConversations, setProjects, setM
 
       // Pull what other devices changed.
       for (let page = 0; page < 50; page++) {
-        const res: PullResponse & { usage: AccountSync["usage"] } = await api(`/api/sync?since=${stateRef.current.rev}&code=1`);
+        const res: PullResponse & { usage: AccountSync["usage"] } = await api(`/api/sync?since=${stateRef.current.rev}&code=1&prefs=1`);
         apply(res.items);
         stateRef.current = { ...stateRef.current, rev: res.rev };
         setUsage(res.usage);
@@ -198,7 +218,7 @@ export function useAccountSync({ meId, data, setConversations, setProjects, setM
       void cycle();
     }, wait);
     return () => clearTimeout(id);
-  }, [meId, data.conversations, data.projects, data.memories, data.settings, data.codeSessions, cycle]);
+  }, [meId, data.conversations, data.projects, data.memories, data.settings, data.codeSessions, data.preferences, cycle]);
 
   // Other devices' changes: poll while visible, and on coming back to the tab.
   useEffect(() => {
@@ -215,6 +235,34 @@ export function useAccountSync({ meId, data, setConversations, setProjects, setM
       document.removeEventListener("visibilitychange", tick);
     };
   }, [meId, cycle]);
+
+  // Other devices' changes as they happen: the server says when the account was written to, and this pulls it then.
+  const providersRef = useRef(onProvidersChanged);
+  useEffect(() => {
+    providersRef.current = onProvidersChanged;
+  });
+  useEffect(() => {
+    if (!meId || typeof EventSource === "undefined") return;
+    const events = new EventSource("/api/sync/events");
+    events.onmessage = (m) => {
+      let e: { type?: unknown; rev?: unknown };
+      try {
+        e = JSON.parse(String(m.data)) as typeof e;
+      } catch {
+        return;
+      }
+      // Our own push comes back too: nothing to pull when we already have that revision.
+      if (e.type === "sync" && typeof e.rev === "number" && e.rev > (stateRef.current?.rev ?? 0)) void cycleRef.current();
+      if (e.type === "providers") providersRef.current?.();
+    };
+    // Reconnected after a drop: anything written meanwhile is pulled now (the first open follows sign-in's own sync).
+    let opened = false;
+    events.onopen = () => {
+      if (opened) void cycleRef.current();
+      opened = true;
+    };
+    return () => events.close();
+  }, [meId]);
 
   const syncNow = useCallback(() => cycle(), [cycle]);
   return { status: meId ? status : "off", lastSyncedAt, error, tooBig, usage, syncNow };

@@ -338,7 +338,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
     analytics/        first-party usage statistics (docs/product/analytics.md): events.ts the beacon format, closed event lists, path cleaning; client.ts sending + the off
                       switch; consent.ts cookies; choice-machine.ts; report.ts the console's query and report types; server side in lib/server/analytics/ (store.ts visits,
                       reports, retention; settings.ts NEURALGTR_ANALYTICS), routes api/analytics (+ /choice) and api/admin/analytics
-    accounts/, sharing/, sync/   shared types and browser clients (sync/code-sessions.ts: Code sessions' synced copies,
+    accounts/, sharing/, sync/   shared types and browser clients (sync/preferences.ts: the theme and Code's settings as one synced item; sync/code-sessions.ts: Code sessions' synced copies,
                       written in the desktop app by lib/agent/session-sync.ts, listed in a browser by components/code/synced-code.tsx;
                       docs/product/sync.md#code-sessions); staff roles in accounts/permissions.ts (checked by adminHandler)
     server/           server-only code: models.ts routes each model id to its servers with fallback (NEURALGTR_API_URLS);
@@ -356,9 +356,9 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       schedules/ (scheduled chats: store.ts encrypted schedules + runs and every limit, runner.ts the minute
                       ticker; api/schedules, api/schedules/tick for a cron; NEURALGTR_SCHEDULED_CHATS, docs/product/web.md#scheduled-chats);
                       relay.ts (the phone relay: rooms in memory, caps; docs/product/phone.md#the-relay);
-                      sync/ (account sync: chats, projects, memories, settings encrypted per user; NEURALGTR_SYNC_*; api/sync,
+                      sync/ (account sync: chats, projects, memories, settings encrypted per user; events.ts tells the account's other devices at once (api/sync/events); NEURALGTR_SYNC_*; api/sync,
                       hooks/use-account-sync.ts; docs/product/sync.md); providers/ (context.ts AsyncLocalStorage, store.ts encrypted
-                      account keys, openai.ts, anthropic.ts, endpoint.ts SSRF guard + NEURALGTR_LOCAL_PROVIDERS; api/providers,
+                      account keys, search-store.ts the account's search engine, openai.ts, anthropic.ts, endpoint.ts SSRF guard + NEURALGTR_LOCAL_PROVIDERS; api/providers,
                       components/chat/models-settings.tsx)
                       Shared UI worth knowing: components/chat/action-menu.tsx (the + and phone More menus),
                       components/ui/provider-logos.tsx (provider and app logos, MIT, LobeHub Icons; `BrandTile` draws them in their brand colours)

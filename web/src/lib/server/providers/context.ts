@@ -7,7 +7,10 @@ import { decodeDeviceConnections, PROVIDERS_HEADER, type ResolvedConnection } fr
 
 import type { UserRow } from "../accounts/store";
 import { withSearchBackend } from "../search-backends";
-import { relayConnections } from "./relay";
+import type { SearchBackend } from "@/lib/search/backends";
+
+import { relayAccount, relayConnections } from "./relay";
+import { accountSearchBackend } from "./search-store";
 import { accountConnections } from "./store";
 
 /**
@@ -43,10 +46,19 @@ async function safe(fn: () => Promise<ResolvedConnection[]>): Promise<ResolvedCo
   }
 }
 
-/** Runs a model route with the request's connections, and its search backend for the search layer (search-backends.ts). */
+/**
+ * Runs a model route with the request's connections, and its search engine for the search layer (search-backends.ts):
+ * this device's, else the account's.
+ */
 export async function withConnections<T>(request: Request, user: Pick<UserRow, "id"> | null, fn: () => T | Promise<T>): Promise<T> {
   const connections = await requestConnections(request, user);
-  return withSearchBackend(request, () => store.run(connections, fn));
+  return withSearchBackend(request, () => store.run(connections, fn), () => accountSearch(user));
+}
+
+/** The account's search engine for a request: read here when signed in, or through the service in NeuralGTR Desktop. */
+export async function accountSearch(user: Pick<UserRow, "id"> | null): Promise<SearchBackend | "relay" | null> {
+  if (user) return accountSearchBackend(user.id);
+  return (await relayAccount()).search ? "relay" : null;
 }
 
 /**

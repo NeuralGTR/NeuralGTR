@@ -54,14 +54,16 @@ describe("account sync store", () => {
     expect((await pull(ana.id, since.rev)).items).toEqual([]);
   });
 
-  it("pulls Code sessions only for clients that ask for them", async () => {
+  it("pulls Code sessions and preferences only for clients that ask for them", async () => {
     const session = { kind: "code-session" as const, id: "s1", stamp: 3, data: { id: "s1", title: "Fix the build" } };
-    await push(ana.id, [chat("c1", "a", 1), session]);
-    // An app from before Code sessions synced would read one as some other kind.
+    const prefs = { kind: "preferences" as const, id: "preferences", stamp: 4, data: { theme: "dark" } };
+    await push(ana.id, [chat("c1", "a", 1), session, prefs]);
+    // An app from before them would read one as some other kind (or delete it as one it doesn't know).
     expect((await pull(ana.id, 0)).items.map((i) => i.kind)).toEqual(["conversation"]);
-    expect((await pull(ana.id, 0, true)).items).toEqual([chat("c1", "a", 1), session]);
+    expect((await pull(ana.id, 0, ["code-session"])).items).toEqual([chat("c1", "a", 1), session]);
+    expect((await pull(ana.id, 0, ["code-session", "preferences"])).items).toEqual([chat("c1", "a", 1), session, prefs]);
     // Either way the revision moves past them, so nothing is asked for again.
-    expect((await pull(ana.id, 0)).rev).toBe((await pull(ana.id, 0, true)).rev);
+    expect((await pull(ana.id, 0)).rev).toBe((await pull(ana.id, 0, ["code-session", "preferences"])).rev);
   });
 
   it("keeps the newest edit and returns the server's version for an older one", async () => {

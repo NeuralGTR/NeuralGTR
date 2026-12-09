@@ -28,13 +28,16 @@ export type ComputerReach =
   | { status: "checking" }
   /** On and reachable: `pair` asks it (once) to let this browser in, then Code opens on it. */
   | { status: "on"; pair: string }
+  /** On, and this browser is already paired with it and connecting: no need to ask it again. */
+  | { status: "connecting" }
   | { status: "off"; since: number }
   /** It doesn't list itself in the account (Connect through your account is off on it). */
   | { status: "unlisted" }
   /** This site doesn't run the relay a browser would reach the computer through. */
   | { status: "unavailable" };
 
-export function computerReach(list: ComputerList, computerId: string, relayOffered: boolean): ComputerReach {
+/** `connecting`: the account id of the computer this browser is paired with and connecting to, if any. */
+export function computerReach(list: ComputerList, computerId: string, relayOffered: boolean, connecting: string | null = null): ComputerReach {
   if (!relayOffered) return { status: "unavailable" };
   if (list.status === "loading") return { status: "checking" };
   if (list.status === "failed") return { status: "unlisted" };
@@ -42,8 +45,16 @@ export function computerReach(list: ComputerList, computerId: string, relayOffer
   const c = list.computers.find((x) => x.id === computerId);
   if (!c) return { status: "unlisted" };
   if (!c.online) return { status: "off", since: c.updatedAt };
-  return { status: "on", pair: `/pair#${offerToFragment({ room: c.room, desktopKey: c.key })}&via=account` };
+  if (c.id === connecting) return { status: "connecting" };
+  return { status: "on", pair: pairLink(c) };
 }
+
+/**
+ * `/pair` with a listed computer's offer (docs/product/remote.md#pairing-through-your-account). The computer's id goes
+ * with it, so a browser already paired with that computer connects with its pairing instead of asking it again.
+ */
+export const pairLink = (c: Pick<ListedComputer, "id" | "room" | "key">) =>
+  `/pair#${offerToFragment({ room: c.room, desktopKey: c.key })}&via=account&computer=${encodeURIComponent(c.id)}`;
 
 // ---- the session to open once this browser is connected ----
 

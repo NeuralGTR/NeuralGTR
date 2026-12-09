@@ -4,12 +4,15 @@ import { body, json, rateLimit, userHandler } from "@/lib/server/accounts/http";
 import { claimMedia, generateImage, MediaError, pollVideo, returnMedia, startVideo } from "@/lib/server/media";
 import { providerChat, providerModels } from "@/lib/server/providers";
 import { EndpointError } from "@/lib/server/providers/endpoint";
+import { accountSearchBackend } from "@/lib/server/providers/search-store";
 import { accountConnections } from "@/lib/server/providers/store";
+import { backendSearch } from "@/lib/server/search-backends";
 import type { RelayRequest } from "@/lib/server/providers/relay";
 import type { ChatBody } from "@/lib/server/providers/shared";
 
 /**
  * One request to a provider connection kept in the account, made here with its key, for a signed-in NeuralGTR Desktop
+ * (or one web search with the account's search engine)
  * (docs/product/desktop.md#your-accounts-providers). The desktop app's own server has no account, so it can't read
  * the key; it sends the request it would have made, and the reply comes back as the provider gave it. The key never
  * leaves this server, and nothing asked or answered is stored. The web app never calls this: it has the keys here.
@@ -17,6 +20,17 @@ import type { ChatBody } from "@/lib/server/providers/shared";
 export const POST = userHandler(async ({ request, user }) => {
   rateLimit(`relay:${user.id}`, 240, 60_000);
   const b = await body<RelayRequest>(request);
+  if (b.op === "search") {
+    const backend = await accountSearchBackend(user.id);
+    if (!backend) throw new AccountError("Your account has no search engine any more.", 404);
+    const extra = b.extra && typeof b.extra === "object" ? Object.fromEntries(Object.entries(b.extra).filter(([, v]) => typeof v === "string")) : {};
+    try {
+      return json({ hits: await backendSearch(backend, typeof b.query === "string" ? b.query.slice(0, 500) : "", request.signal, extra) });
+    } catch (e) {
+      // The backend's own words (refused key, no credits), never the key.
+      throw new AccountError(e instanceof Error ? e.message : String(e), 502);
+    }
+  }
   const conn = typeof b.id === "string" ? (await accountConnections(user.id)).find((c) => c.id === b.id) : undefined;
   if (!conn) throw new AccountError("This provider isn't in your account any more.", 404);
   const signal = request.signal;

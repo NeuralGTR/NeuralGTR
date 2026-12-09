@@ -113,6 +113,8 @@ describe("requests sent to the service once signed in", () => {
     ["POST", "/api/auth/session", null],
     ["GET", "/api/sync", "sync"],
     ["POST", "/api/sync", "sync"],
+    ["GET", "/api/sync/events", "sync"],
+    ["POST", "/api/sync/events", null],
     ["GET", "/api/schedules", "schedules"],
     ["POST", "/api/schedules/abc/run", "schedules"],
     ["POST", "/api/schedules/tick", null],
@@ -124,6 +126,9 @@ describe("requests sent to the service once signed in", () => {
     ["GET", "/api/providers", "providers"],
     ["POST", "/api/providers", "providers"],
     ["DELETE", "/api/providers", "providers"],
+    ["GET", "/api/providers/search", "providers"],
+    ["PUT", "/api/providers/search", "providers"],
+    ["DELETE", "/api/providers/search", "providers"],
     // A key typed for this device is tested here, never sent to the service; the page never calls the relay itself.
     ["POST", "/api/providers/test", null],
     ["POST", "/api/providers/relay", null],

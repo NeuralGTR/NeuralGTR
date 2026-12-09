@@ -164,12 +164,16 @@ export const savedFeatures = (f: AccountFeatures) => ({ off: ACCOUNT_FEATURES.fi
 export function accountRoute(method: string, pathname: string): AccountFeature | "account" | null {
   if (pathname === "/api/auth/session") return method === "GET" ? "account" : null;
   if (pathname === "/api/sync") return method === "GET" || method === "POST" ? "sync" : null;
+  // The account's changes as they happen (another device synced, or saved a provider or the search engine).
+  if (pathname === "/api/sync/events") return method === "GET" ? "sync" : null;
   if (pathname === "/api/schedules" || pathname.startsWith("/api/schedules/")) return pathname !== "/api/schedules/tick" ? "schedules" : null;
   // Shared chats and reports about them live on the service: people on other devices read and write them there.
   if (pathname === "/api/shared" || pathname.startsWith("/api/shared/")) return "sharing";
   if (pathname === "/api/reports") return method === "POST" ? "sharing" : null;
   // Listing, saving and removing the account's provider keys (Settings → Models); using them goes through the relay.
   if (pathname === "/api/providers") return method === "GET" || method === "POST" || method === "DELETE" ? "providers" : null;
+  // The account's search engine (Settings → Tools → Search with); searching with it goes through the relay too.
+  if (pathname === "/api/providers/search") return method === "GET" || method === "PUT" || method === "DELETE" ? "providers" : null;
   // The account page, inside the app. Adding a passkey stays on the service's site: a passkey belongs to its address.
   if (pathname === "/api/account/passkeys") return method === "GET" ? "account" : null;
   if (pathname === "/api/account" || pathname.startsWith("/api/account/")) return "account";

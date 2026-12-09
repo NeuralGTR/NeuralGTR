@@ -63,7 +63,7 @@ export function RemoteCode({
   workspace: ReactNode;
   frame: (content: ReactNode) => ReactNode;
   page: (action: ReactNode) => ReactNode;
-  synced?: (pairByLink: () => void) => ReactNode;
+  synced?: (pairByLink: () => void, connecting: string | null) => ReactNode;
 }) {
   const t = useTranslations("code.remoteCode");
   const phone = usePhone();
@@ -82,8 +82,11 @@ export function RemoteCode({
   const detach = useRef<(() => void) | null>(null);
   const done = useRef(new Set<RemoteEffect>());
 
-  const live = phone.state.status === "live";
-  useEffect(() => dispatch({ type: live ? "live" : "lost" }), [live]);
+  // The connection's phases as the machine's events: a drop keeps the workspace, a lost pairing ends it.
+  const ps0 = phone.state;
+  const link = ps0.status === "live" ? ps0.attempt : null;
+  const phase = link !== null ? "live" : ps0.status === "waiting" || ps0.status === "joining" || ps0.status === "checking" ? "lost" : "gone";
+  useEffect(() => dispatch(link !== null ? { type: "live", link } : { type: phase === "lost" ? "lost" : "gone" }), [link, phase]);
 
   useEffect(() => {
     for (const e of m.effects) {
@@ -151,12 +154,23 @@ export function RemoteCode({
 
   const s = m.state;
   if (s.status === "ready") return <>{workspace}</>;
+  // The connection dropped: the workspace stays as it was (open session, drafts) while it comes back.
+  if (s.status === "reconnecting")
+    return (
+      <>
+        {workspace}
+        <p role="status" className="pointer-events-none absolute top-3 left-1/2 z-40 -translate-x-1/2 rounded-full border border-border bg-background px-3 py-1.5 text-xs text-muted shadow-pop">
+          {t("state.reconnecting")}
+        </p>
+      </>
+    );
   const ps = phone.state;
   if (synced) {
-    // Paired by link, or the paired computer is off: the sessions show, each computer saying whether it's on.
+    // Paired by link, or the paired computer is off: the sessions show, each computer saying whether it's on. The
+    // computer this browser is paired with says it's connecting instead of offering a pairing it would ask about again.
     const unpaired = ps.status === "insecure" || ps.status === "unpaired";
     if (unpaired && byLink) return <>{frame(<ConnectCard insecure={ps.status === "insecure"} onBack={() => setByLink(false)} />)}</>;
-    if (unpaired || s.status === "off" || s.status === "checking") return <>{synced(() => setByLink(true))}</>;
+    if (unpaired || s.status === "off" || s.status === "checking") return <>{synced(() => setByLink(true), unpaired ? null : phone.pairedComputer)}</>;
   }
   const remoteButton = (
     <button

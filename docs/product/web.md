@@ -689,7 +689,9 @@ Every reply records what it used (`stats` on the message, `lib/chat/chat-usage.t
 `chat-usage.test.ts`): the model that wrote it, the tokens it read (`input`, every request of a continued reply
 added up) and wrote, as the server reported them (`stream_options.include_usage`). The reply's footer shows the
 tokens it wrote, with what it read on hover. When the server reports no usage, the count is streamed chunks, shown
-as `~` and marked as an estimate.
+as `~` and marked as an estimate. A [background reply](#background-replies) a tab follows (opened in another tab,
+or after a reload or the desktop app's window was reopened) is counted and priced the same way when it ends, by the
+model that started it (`replyModel` on the message while it runs).
 
 - **Cost** is for the user's own keys only: the tokens at the provider's list price from the
   [model catalog](providers.md#model-catalog), worked out when the reply finishes and kept with it, so a later price

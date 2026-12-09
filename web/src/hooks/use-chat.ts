@@ -19,6 +19,9 @@ import {
 } from "@/lib/chat/api-client";
 import { useAccountSync } from "@/hooks/use-account-sync";
 import { setSyncedCodeSessions, useSyncedCodeSessions } from "@/lib/sync/code-sessions";
+import { writePreferences } from "@/lib/sync/preferences";
+import { usePreferences } from "@/hooks/use-preferences";
+import { notifyAccountSearch } from "@/lib/search/account-search";
 import { featureOff, useDesktopAccount } from "@/hooks/use-desktop-account";
 import { useSchedules } from "@/hooks/use-schedules";
 import { contextOverflow, documentBudget, estimateTokens, messageText, shrinkFor, withFullTexts, withVideos } from "@/lib/chat/attachments";
@@ -318,14 +321,22 @@ export function useChat(me: ChatIdentity | null = null) {
   // Code sessions from every computer in the account (lib/sync/code-sessions.ts; this computer's own are written in by
   // lib/agent/session-sync.ts in the desktop app).
   const codeSessions = useSyncedCodeSessions();
+  // The theme and Code's settings follow the account too (lib/sync/preferences.ts).
+  const preferences = usePreferences();
   const accountSync = useAccountSync({
     meId: featureOff(desktopAccount, "sync") ? null : (me?.id ?? null),
-    data: { conversations, projects, memories, settings, codeSessions },
+    data: { conversations, projects, memories, settings, codeSessions, preferences },
     setConversations,
     setProjects,
     setMemories,
     setSettings,
     setCodeSessions: setSyncedCodeSessions,
+    setPreferences: writePreferences,
+    // Providers or the search engine saved to the account on another device: read the models again here.
+    onProvidersChanged: () => {
+      void refreshModels();
+      notifyAccountSearch();
+    },
     resetLocal,
     replyingRef,
   });
@@ -390,13 +401,32 @@ export function useChat(me: ChatIdentity | null = null) {
       const controller = beginStream(c.id);
       // The server sends the reply from its first word: start the message over.
       patch((x) => ({ ...x, content: "", reasoning: undefined }));
+      // Counted and priced like a reply written here (lib/chat/chat-usage.ts), by the model that started it.
+      const model = m.replyModel ?? m.stats?.model;
+      const pricing = model ? models.find((x) => x.id === model)?.pricing : undefined;
+      let first = 0;
+      let chunks = 0;
+      const started = () => (first ||= performance.now());
       void followReply(
         replyId,
         {
-          onDelta: (d) => patch((x) => ({ ...x, content: x.content + d })),
-          onReasoning: (d) => patch((x) => ({ ...x, reasoning: (x.reasoning ?? "") + d })),
+          onDelta: (d) => {
+            started();
+            chunks += 1;
+            patch((x) => ({ ...x, content: x.content + d }));
+          },
+          onReasoning: (d) => {
+            started();
+            patch((x) => ({ ...x, reasoning: (x.reasoning ?? "") + d }));
+          },
           onSearch: (search) => patch((x) => ({ ...x, search })),
-          onFinish: (reason, _usage, calls) => patch((x) => ({ ...x, finish: reason, ...(calls.length ? { toolCalls: calls } : {}) })),
+          onFinish: (reason, usage, calls) =>
+            patch((x) => ({
+              ...x,
+              finish: reason,
+              ...(calls.length ? { toolCalls: calls } : {}),
+              stats: (model && addReplyStats(undefined, usage, { chunks, ms: first ? performance.now() - first : 0, model, pricing })) || x.stats,
+            })),
         },
         controller.signal,
       )
@@ -412,7 +442,7 @@ export function useChat(me: ChatIdentity | null = null) {
           if (!controller.signal.aborted) patch((x) => ({ ...x, content: x.content || `⚠️ ${e instanceof Error ? e.message : String(e)}` }));
         })
         .finally(() => {
-          patch((x) => ({ ...x, replyId: undefined }));
+          patch((x) => ({ ...x, replyId: undefined, replyModel: undefined }));
           endStream(c.id, controller);
         });
     }
@@ -771,7 +801,7 @@ export function useChat(me: ChatIdentity | null = null) {
           // follow it by this id until then (lib/server/replies.ts).
           const replyId = createId();
           followed.current.add(replyId);
-          patch((m) => ({ ...m, replyId }));
+          patch((m) => ({ ...m, replyId, replyModel: settings.model }));
           try {
             await streamChat(
               payload,
@@ -871,7 +901,7 @@ export function useChat(me: ChatIdentity | null = null) {
         }
       } finally {
         // Done here, so no other tab needs to follow it (an open one finishes on its own).
-        patch((m) => ({ ...m, replyId: undefined, retry: undefined }));
+        patch((m) => ({ ...m, replyId: undefined, replyModel: undefined, retry: undefined }));
         searching.current.delete(convId);
         endStream(convId, controller);
       }

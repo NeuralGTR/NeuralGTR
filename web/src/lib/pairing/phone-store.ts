@@ -8,6 +8,11 @@ export interface KeptPairing {
   room: string;
   key: CryptoKey;
   pairedAt: number;
+  /**
+   * The computer's id in the account, when it was paired through it (docs/product/remote.md#pairing-through-your-account):
+   * asking the same computer again uses this pairing instead of making a new one the computer would have to allow.
+   */
+  computer?: string;
 }
 
 const DB = "neuralgtr-phone";

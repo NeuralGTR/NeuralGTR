@@ -3,8 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
-import { offerToFragment } from "@/lib/pairing/channel";
-import type { ListedComputer as Listed } from "@/lib/pairing/computers";
+import { pairLink, type ListedComputer as Listed } from "@/lib/pairing/computers";
 
 
 type ListState =
@@ -95,7 +94,7 @@ export function YourComputers() {
             </p>
           </div>
           <a
-            href={`/pair#${offerToFragment({ room: c.room, desktopKey: c.key })}&via=account`}
+            href={pairLink(c)}
             aria-disabled={!s.relay}
             className={`inline-flex min-h-11 shrink-0 items-center rounded-full border border-border px-4 text-sm hover:bg-hover ${s.relay ? "" : "pointer-events-none opacity-50"}`}
           >

@@ -19,6 +19,13 @@ describe("continuing a synced Code session", () => {
     expect(computerReach(list, mac.id, relay).status).toBe(status);
   });
 
+  // Offering Continue while this browser's own pairing was still connecting made a new pairing the computer asked about again.
+  it("a computer this browser is paired with and connecting to isn't asked again", () => {
+    expect(computerReach(ready([mac]), mac.id, true, mac.id).status).toBe("connecting");
+    expect(computerReach(ready([mac]), mac.id, true, "another").status).toBe("on");
+    expect(computerReach(ready([{ ...mac, online: false }]), mac.id, true, mac.id).status).toBe("off");
+  });
+
   it("asks the computer through its offer, as Your computers does", () => {
     const r = computerReach(ready([mac]), mac.id, true);
     if (r.status !== "on") throw new Error("expected on");
@@ -26,5 +33,6 @@ describe("continuing a synced Code session", () => {
     expect(path).toBe("/pair");
     expect(offerFromFragment(hash)).toEqual({ room: mac.room, desktopKey: mac.key });
     expect(new URLSearchParams(hash).get("via")).toBe("account");
+    expect(new URLSearchParams(hash).get("computer")).toBe(mac.id);
   });
 });

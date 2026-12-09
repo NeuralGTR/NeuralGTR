@@ -218,6 +218,10 @@ function SettingsBody(props: SettingsPageProps) {
   const tr = useTranslations("settings.page");
   const desktop = useDesktopBridge();
   const desktopAccount = useDesktopAccount();
+  // Keys can be kept in the account: signed in (the desktop app whether or not sync is on), unless its own switch
+  // turns the account's providers off there. Settings → Models and Search with both follow it.
+  const providersSignedIn =
+    ((!!props.accountSync && props.accountSync.status !== "off") || desktopAccount.account?.status === "signed-in") && !featureOff(desktopAccount.account, "providers");
   const { onClose, settings, onChange } = props;
   const [section, setSection] = useState<SectionId>(props.section ?? "general");
   const [confirmClear, setConfirmClear] = useState(false);
@@ -417,10 +421,7 @@ function SettingsBody(props: SettingsPageProps) {
                 onChange={onChange}
                 models={props.models ?? []}
                 // The desktop app is signed in whether or not sync is on; its own switch decides the account's providers.
-                signedIn={
-                  ((!!props.accountSync && props.accountSync.status !== "off") || desktopAccount.account?.status === "signed-in") &&
-                  !featureOff(desktopAccount.account, "providers")
-                }
+                signedIn={providersSignedIn}
                 onModelsChanged={props.onRetryServer}
                 tab={props.modelsTab}
               />
@@ -487,7 +488,7 @@ function SettingsBody(props: SettingsPageProps) {
                   <Row title={tr("automaticWebSearch")} hint={tr("theModelSearchesThe")}>
                     <Switch checked={settings.autoSearch} onChange={(v) => set("autoSearch", v)} label={tr("letTheModelDecide")} />
                   </Row>
-                  <SearchBackendSettings />
+                  <SearchBackendSettings signedIn={providersSignedIn} />
                   <Row title={tr("readLinkedPages")} hint={tr("whenAMessageHas")}>
                     <Switch checked={settings.readLinks} onChange={(v) => set("readLinks", v)} label={tr("readLinkedPages")} />
                   </Row>

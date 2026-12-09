@@ -36,6 +36,9 @@ their open items are dropped. Model versions: [model-versions.md](../models/mode
 - [x] Several model servers in one picker; projects; message versions; live HTML/SVG/Mermaid preview
 - [x] Advanced memory: add / update / forget with guards, relevance-ranked recall, pinning, project scope, earlier-chat lookup (docs/product/memory.md)
 - [x] Account sync: chats, projects, memories and settings, encrypted per user ([sync.md](../product/sync.md))
+- [x] Sync at once (2026-12-09): other devices hear of a change through `/api/sync/events` and pull it straight away;
+      the theme and Code's settings sync too, and a search engine can be kept in the account for every device
+      ([sync.md](../product/sync.md#how-it-syncs), [search.md](../product/search.md#search-backends))
 - [x] Memory evals: the helpers suite scores the memory add / update / delete call, and the app-context suite
       checks that replies use stored memories (`neuralgtr/evals/skill_evals.py`)
 - [ ] ~~Memory-quality eval for recall: which memories are ranked in, and the add / update guards~~ dropped (GTR archived, 2026-11-30)

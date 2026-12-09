@@ -23,10 +23,13 @@ const POLL_MS = 60_000;
 export function SyncedCode({
   frame,
   relayOffered,
+  connecting = null,
   onPairByLink,
 }: {
   frame: (content: ReactNode) => ReactNode;
   relayOffered: boolean;
+  /** The account id of the computer this browser is paired with and connecting to: it isn't offered a new pairing. */
+  connecting?: string | null;
   /** Pair with a link or QR code instead (the computer isn't signed in to this account). */
   onPairByLink?: () => void;
 }) {
@@ -46,7 +49,7 @@ export function SyncedCode({
 
   // On a wide screen a session is always open (the latest, until one is picked); on a phone, the list until one is.
   const shown = sessions.find((s) => s.id === open) ?? groups[0][0];
-  const reach = (id: string) => computerReach(computers, id, relayOffered);
+  const reach = (id: string) => computerReach(computers, id, relayOffered, connecting);
 
   return frame(
     <div className="flex min-h-0 w-full flex-1">
@@ -122,6 +125,10 @@ function SendArea({ session, reach }: { session: SyncedCodeSession; reach: Compu
   const t = useTranslations("code.syncedCode");
   const format = useFormatter();
   const computer = session.computer.name;
+  // Connecting with this browser's pairing: the workspace opens on the session shown here once it's connected.
+  useEffect(() => {
+    if (reach.status === "connecting") openAfterConnect(session.id);
+  }, [reach.status, session.id]);
   let body: ReactNode;
   if (reach.status === "on")
     body = (
@@ -145,6 +152,8 @@ function SendArea({ session, reach }: { session: SyncedCodeSession; reach: Compu
             ? t.rich("send.unlisted", { computer, strong: (chunks) => <strong className="font-medium text-foreground">{chunks}</strong> })
             : reach.status === "unavailable"
               ? t("send.unavailable", { computer })
+              : reach.status === "connecting"
+                ? t("send.connecting", { computer })
               : t("send.checking", { computer })}
       </p>
     );
@@ -157,7 +166,7 @@ function SendArea({ session, reach }: { session: SyncedCodeSession; reach: Compu
 
 function StatusDot({ reach }: { reach: ComputerReach }) {
   const t = useTranslations("code.syncedCode");
-  const on = reach.status === "on";
+  const on = reach.status === "on" || reach.status === "connecting";
   return (
     <span
       role="img"

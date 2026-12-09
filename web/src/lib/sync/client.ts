@@ -13,6 +13,7 @@
  */
 
 import { CODE_SESSIONS_KEY, type SyncedCodeSession } from "@/lib/sync/code-sessions";
+import type { Preferences } from "@/lib/sync/preferences";
 import { ID_PATTERN, type SyncItem, type SyncKind } from "@/lib/sync/types";
 import type { ChatSettings, Conversation, Memory, Project } from "@/types/chat";
 
@@ -22,6 +23,8 @@ export interface LocalData {
   memories: Memory[];
   settings: ChatSettings;
   codeSessions: SyncedCodeSession[];
+  /** The theme and Code's settings (lib/sync/preferences.ts); absent where nothing reads them. */
+  preferences?: Preferences;
 }
 
 interface Entry {
@@ -84,6 +87,7 @@ export function localItems(data: LocalData): Map<string, { kind: SyncKind; id: s
   for (const m of data.memories) if (ID_PATTERN.test(m.id)) add("memory", m.id, m);
   add("settings", "settings", syncedSettings(data.settings));
   for (const c of data.codeSessions) if (ID_PATTERN.test(c.id)) add("code-session", c.id, c);
+  if (data.preferences) add("preferences", "preferences", data.preferences);
   return out;
 }
 
@@ -157,7 +161,7 @@ export function markPushed(state: SyncState, pushed: SyncItem[]): SyncState {
 export function mergeRemote(data: LocalData, state: SyncState, remote: SyncItem[]): { data: LocalData; state: SyncState; changed: boolean } {
   const items = { ...state.items };
   const pending = { ...state.pending };
-  let { conversations, projects, memories, settings, codeSessions } = data;
+  let { conversations, projects, memories, settings, codeSessions, preferences } = data;
   let changed = false;
   for (const r of remote) {
     const k = itemKey(r.kind, r.id);
@@ -175,7 +179,7 @@ export function mergeRemote(data: LocalData, state: SyncState, remote: SyncItem[
       return next;
     };
     const drop = <T extends { id: string }>(list: T[]) => (list.some((x) => x.id === r.id) ? list.filter((x) => x.id !== r.id) : list);
-    const before = { conversations, projects, memories, settings, codeSessions };
+    const before = { conversations, projects, memories, settings, codeSessions, preferences };
     if (r.kind === "conversation") conversations = r.deleted ? drop(conversations) : upsert(conversations, r.data as Conversation);
     else if (r.kind === "project") projects = r.deleted ? drop(projects) : upsert(projects, r.data as Project);
     else if (r.kind === "memory") memories = r.deleted ? drop(memories) : upsert(memories, r.data as Memory);
@@ -184,17 +188,18 @@ export function mergeRemote(data: LocalData, state: SyncState, remote: SyncItem[
       const { location: _ignored, ...remoteSettings } = r.data as Partial<ChatSettings>;
       void _ignored;
       settings = { ...settings, ...remoteSettings };
-    }
+    } else if (r.kind === "preferences" && !r.deleted && preferences && JSON.stringify(preferences) !== JSON.stringify(r.data)) preferences = r.data as Preferences;
     if (
       before.conversations !== conversations ||
       before.projects !== projects ||
       before.memories !== memories ||
       before.settings !== settings ||
-      before.codeSessions !== codeSessions
+      before.codeSessions !== codeSessions ||
+      before.preferences !== preferences
     )
       changed = true;
   }
-  return { data: { conversations, projects, memories, settings, codeSessions }, state: { ...state, items, pending }, changed };
+  return { data: { conversations, projects, memories, settings, codeSessions, ...(preferences ? { preferences } : {}) }, state: { ...state, items, pending }, changed };
 }
 
 // ---------------------------------------------------------------------------------------------

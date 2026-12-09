@@ -309,7 +309,7 @@
   },
   "searchBackend": {
     "searchWith": "Search with",
-    "neuralgtrSOwnSearch": "NeuralGTR's own search (SearXNG). Or use a search API with your own key; it's kept in this browser.",
+    "neuralgtrSOwnSearch": "NeuralGTR's own search (SearXNG). Or use a search API with your own key; signed in, it's kept in your account for every device.",
     "searchingWith": "Searching with",
     "onYourOwnKey": "on your own key (kept in this browser, sent with each search, never stored by NeuralGTR).",
     "charges": "charges {price}.",
@@ -329,7 +329,13 @@
     "searxngNoteDesktop": "An address on this computer or your network works (for example http://127.0.0.1:8888). Its settings.yml needs json in search.formats.",
     "searchingWithOwnSearxng": "Searching with your own SearXNG at {host} (kept in this browser, sent with each search).",
     "enterSearxngAddress": "Enter your SearXNG's address, for example https://searx.example.org.",
-    "pasteYourKey": "Paste your {label} API key."
+    "pasteYourKey": "Paste your {label} API key.",
+    "keepInMyAccount": "Keep in my account",
+    "keptInAccount": "Encrypted on the server and used on every device you sign in on. The key or address is never shown again.",
+    "keptOnThisDevice": "Only on this device, sent with each search, never stored on the server.",
+    "accountKey": "Searching with {label} from your account (key ending {hint}), on every device you sign in on. {label} charges {price}.",
+    "accountSearxng": "Searching with your own SearXNG at {host}, from your account, on every device you sign in on.",
+    "addressSavedTypeTo": "{host} saved · type the address to replace"
   },
   "page": {
     "pluginThemes": "Plugin themes",

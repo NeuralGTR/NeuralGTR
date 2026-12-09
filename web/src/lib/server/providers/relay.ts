@@ -18,7 +18,9 @@ export type RelayRequest =
   | { op: "models"; id: string; all?: boolean }
   | { op: "image"; id: string; prompt: string; aspect: Aspect }
   | { op: "video"; id: string; prompt: string; aspect: Aspect; seconds: number }
-  | { op: "poll"; id: string; job: string };
+  | { op: "poll"; id: string; job: string }
+  /** One web search with the account's search engine (docs/product/search.md#search-backends); answers `{ hits }`. */
+  | { op: "search"; query: string; extra: Record<string, string> };
 
 export const RELAY_HEADER = "x-neuralgtr-relay";
 
@@ -28,16 +30,21 @@ const relay = () => {
   return url && secret ? { url, secret } : null;
 };
 
-/** The account's connections, without keys (the main process keeps the list fresh). */
-export async function relayConnections(): Promise<ResolvedConnection[]> {
+/**
+ * The account's connections, without keys, and whether it keeps a search engine (the main process keeps the list
+ * fresh). Nothing when the relay is off or the service doesn't answer.
+ */
+export async function relayAccount(): Promise<{ connections: ResolvedConnection[]; search: boolean }> {
   const r = relay();
-  if (!r) return [];
+  const none = { connections: [], search: false };
+  if (!r) return none;
   try {
     const res = await fetch(`${r.url}/api/providers`, { headers: { [RELAY_HEADER]: r.secret }, signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { connections?: unknown };
-    if (!Array.isArray(data.connections)) return [];
-    return data.connections.flatMap((input) => {
+    if (!res.ok) return none;
+    const data = (await res.json()) as { connections?: unknown; search?: unknown };
+    const search = !!data.search && typeof data.search === "object";
+    if (!Array.isArray(data.connections)) return { connections: [], search };
+    const connections = data.connections.flatMap((input) => {
       try {
         const c = normalizeConnection(input, { requireKey: false });
         // A made-up id would name nothing on the service: leave the entry out.
@@ -48,11 +55,14 @@ export async function relayConnections(): Promise<ResolvedConnection[]> {
         throw e;
       }
     });
+    return { connections, search };
   } catch {
     // The app is quitting or the service is down: GTR, local models and this device's keys still work.
-    return [];
+    return none;
   }
 }
+
+export const relayConnections = async (): Promise<ResolvedConnection[]> => (await relayAccount()).connections;
 
 /** The provider's reply as the service passed it on (a stream, or a JSON error with its status). */
 export async function relayFetch(req: RelayRequest, signal: AbortSignal): Promise<Response> {

@@ -1,7 +1,7 @@
 /**
  * NeuralGTR Code's settings (Settings → Code, docs/product/desktop.md#settings): defaults for new sessions and
- * how the agent works. Kept in this app's storage on this device, like the turned-off skills
- * (lib/agent/skill-settings.ts). Read fresh when a session starts or a message is sent, so changes apply to the
+ * how the agent works. Kept in this app's storage, like the turned-off skills (lib/agent/skill-settings.ts), and
+ * synced with the account except what decides what runs without asking (lib/sync/preferences.ts). Read fresh when a session starts or a message is sent, so changes apply to the
  * next message. Nothing here can loosen the sandbox or the computer-access question: those stay in the desktop app.
  */
 

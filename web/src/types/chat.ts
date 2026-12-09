@@ -154,6 +154,8 @@ export interface ChatMessage {
    * so a tab opened meanwhile, or this one after a reload, follows it there instead of showing it cut off.
    */
   replyId?: string;
+  /** Assistant only, with `replyId`: the model writing the reply, so a tab that follows it can count and price it. */
+  replyModel?: string;
   /** Assistant only, while waiting to try again (a lost connection, a rate limit): what the reply shows instead of the dots' line. Never saved. */
   retry?: string;
   /** Assistant only: tools the model called in this turn. */

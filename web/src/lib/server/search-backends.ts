@@ -7,6 +7,7 @@ import { decodeSearchBackend, SEARCH_BACKENDS, SEARCH_HEADER, type SearchBackend
 import type { Hit } from "@/lib/search/hits";
 
 import { checkEndpoint, EndpointError } from "./providers/endpoint";
+import { relayJson } from "./providers/relay";
 
 /**
  * Paid search APIs with the user's own key, or the user's own SearXNG (docs/product/search.md#search-backends), in
@@ -15,14 +16,32 @@ import { checkEndpoint, EndpointError } from "./providers/endpoint";
  * only, never logged, and these calls aren't counted on the System page (it records only our own servers).
  */
 
-const store = new AsyncLocalStorage<SearchBackend | null>();
+/**
+ * The request's search engine: this device's (the header), else the account's (signed in here, or in NeuralGTR Desktop
+ * the service through the relay, which searches with the key there), else none (SearXNG).
+ */
+export type ActiveSearch = { backend: SearchBackend } | { relay: true } | null;
 
-/** Runs `fn` with the request's search backend (none: SearXNG). */
-export function withSearchBackend<T>(request: Request, fn: () => T): T {
-  return store.run(decodeSearchBackend(request.headers.get(SEARCH_HEADER)), fn);
+const store = new AsyncLocalStorage<ActiveSearch>();
+
+/**
+ * Runs `fn` with the request's search engine. `account` is asked only when the request names none: the account's
+ * engine (null for none), or "relay" when the account keeps one that the service must use.
+ */
+export async function withSearchBackend<T>(request: Request, fn: () => T | Promise<T>, account?: () => Promise<SearchBackend | "relay" | null>): Promise<T> {
+  const own = decodeSearchBackend(request.headers.get(SEARCH_HEADER));
+  const fallback = own ? null : ((await account?.().catch(() => null)) ?? null);
+  const active: ActiveSearch = own ? { backend: own } : fallback === "relay" ? { relay: true } : fallback ? { backend: fallback } : null;
+  return store.run(active, fn);
 }
 
-export const currentSearchBackend = (): SearchBackend | null => store.getStore() ?? null;
+export const currentSearchBackend = (): ActiveSearch => store.getStore() ?? null;
+
+/** One query through the request's engine (there is one: see currentSearchBackend). */
+export async function activeSearch(active: NonNullable<ActiveSearch>, query: string, signal: AbortSignal, extra: Record<string, string> = {}): Promise<Hit[]> {
+  if ("backend" in active) return backendSearch(active.backend, query, signal, extra);
+  return (await relayJson<{ hits: Hit[] }>({ op: "search", query, extra }, AbortSignal.any([signal, AbortSignal.timeout(20_000)]))).hits;
+}
 
 /**
  * At most this many searches a minute per key, in this server process: deep research makes a dozen at most, so this

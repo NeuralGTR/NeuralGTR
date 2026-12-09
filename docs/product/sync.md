@@ -28,8 +28,10 @@ Code: `web/src/lib/server/sync/store.ts` (encrypted store), `web/src/app/api/syn
 | Projects | yes | |
 | Memories | yes | [memory.md](memory.md) |
 | Settings | yes, except the location | the location stays per device (it is where that device is) |
+| Preferences | yes | the theme, NeuralGTR Code's settings and its turned-off skills (`web/src/lib/sync/preferences.ts`), except what decides what runs on a computer without asking: your own permission rules, computer access and the default permission mode stay on each computer |
 | Model options, helper model | yes (part of settings) | display names, per-model options and raw request fields |
 | Provider keys | no | device keys stay in that browser; account keys are kept apart, encrypted ([providers.md](providers.md)) |
+| Search engine | no | one kept on a device stays there; one kept in the account is stored apart, encrypted, and used on every device ([search.md](search.md#search-backends)) |
 | Private chats | never | they are never saved anywhere |
 | Shared and group chats | no | they are already on the server ([sharing.md](sharing.md)) |
 | Empty chats | no | a "New chat" with no messages |
@@ -97,8 +99,13 @@ Each cycle in the browser (`lib/sync/client.ts`):
    browser applies.
 
 Deletions are kept as tombstones so every device deletes the item. A cycle runs right after
-sign-in, 3 seconds after local changes stop (at most 20 seconds after the first), every
-minute while the tab is visible, and when the tab gets focus. **Sync now** in Settings runs one.
+sign-in, 1 second after local changes stop (at most 5 seconds after the first), every
+minute while the tab is visible, and when the tab gets focus. **Changes arrive at once:** each signed-in device keeps
+`GET /api/sync/events` open (server-sent events, `web/src/lib/server/sync/events.ts`), and every push sends the
+account's other devices the new revision, so they pull it straight away; saving or removing a provider or the account's
+search engine sends `providers`, and they read their models and search engine again. Only the kind of change and the
+revision go out, never the data. A stream that drops reconnects by itself and pulls what it missed; the minute's
+poll stays as the fallback. In the desktop app the stream goes through the account forwarding like `/api/sync`. **Sync now** in Settings runs one.
 The browser's record (`neuralgtr.sync.v1` in `localStorage`) holds the revision, the hash and
 stamp of each item, and the queued changes; no content.
 
@@ -130,12 +137,14 @@ quota refuses the push with a message to delete some chats or attachments.
 
 | Route | Method | Body / query | Answer |
 | --- | --- | --- | --- |
-| `/api/sync` | GET | `?since=REV&code=1` (`code`: include Code sessions) | `{rev, items, more, usage: {items, bytes}}` |
+| `/api/sync` | GET | `?since=REV&code=1&prefs=1` (`code`: include Code sessions; `prefs`: the preferences) | `{rev, items, more, usage: {items, bytes}}` |
 | `/api/sync` | POST | `{changes: SyncItem[]}` | `{rev, rejected}` |
+| `/api/sync/events` | GET | none | server-sent events: `{type: "sync", rev}` after a push, `{type: "providers"}` after a provider or the search engine changed |
 
-`SyncItem` is `{kind: "conversation"|"project"|"memory"|"settings"|"code-session", id, stamp, deleted?, data?}`;
-`GET` includes `code-session` items only with `&code=1`.
-Both routes need a signed-in session (`userHandler`, the same origin checks as every account
+`SyncItem` is `{kind: "conversation"|"project"|"memory"|"settings"|"code-session"|"preferences", id, stamp, deleted?, data?}`;
+`GET` includes `code-session` items only with `&code=1` and `preferences` only with `&prefs=1` (`OPT_IN` in
+`web/src/lib/sync/types.ts`), so an app from before them never reads one as another kind or deletes it as unknown.
+All three routes need a signed-in session (`userHandler`, the same origin checks as every account
 route) and answer 404 when accounts are off. The account export (`/api/account/export`) includes
 the synced data, decrypted, under `synced`.
 
@@ -143,6 +152,4 @@ the synced data, decrypted, under `synced`.
 
 - Merging edits to the same chat from two devices at once: the later save wins the whole chat.
   Messages are append-mostly, so per-message merging is the next step if this bites.
-- Pushing changes to other open devices right away (server-sent events, as shared chats do);
-  today they pick them up within a minute or on focus.
 - Sending only the changed messages of a long chat instead of the whole chat.

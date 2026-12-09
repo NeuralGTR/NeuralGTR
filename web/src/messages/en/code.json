@@ -373,7 +373,8 @@
       "waitingBody": "Open NeuralGTR Desktop on the computer you paired. If it''s asleep, wake it.",
       "limited": "This browser can only follow Code",
       "limitedBody": "Your computer paired it to watch or steer. To work in Code from here, choose Full control for it in NeuralGTR Desktop: Settings → Code → Phones and browsers.",
-      "failed": "Couldn''t open your computer''s Code"
+      "failed": "Couldn''t open your computer''s Code",
+      "reconnecting": "Reconnecting to your computer…"
     }
   },
   "rewindMenu": {
@@ -649,6 +650,7 @@
       "off": "{computer} is off (last seen {when}). Open NeuralGTR on it to send messages from here.",
       "unlisted": "To send messages from here, open NeuralGTR on {computer} and turn on <strong>Settings → Code → Phones and browsers → Connect through your account</strong>.",
       "unavailable": "Messages to {computer} can''t be sent from the browser on this site. Use NeuralGTR on {computer}.",
+      "connecting": "Connecting to {computer}… This browser is already allowed, so the session opens here as soon as it answers.",
       "checking": "Checking whether {computer} is on…"
     },
     "empty": {

@@ -243,11 +243,21 @@ exposing it anywhere.
 
 SearXNG is the default and costs nothing. Anyone can search through their own SearXNG or a paid search API with their
 own key instead: **Settings → Tools → Search with** picks **Your own SearXNG** (takes its address) or **Exa**, **Tavily**,
-**Firecrawl** or **Parallel** (takes the key). The key is
-kept on that device (`lib/search/device-search.ts`; in the desktop app, encrypted with the system keychain, as
-[device provider keys](providers.md#where-keys-are-kept) are) and goes with each request in the `X-NeuralGTR-Search` header, like
-a [device provider key](providers.md); the server uses it for that request only, never stores or logs it, and these
-calls aren't counted on the System page. Everything else stays the same: each backend's results become the same hits
+**Firecrawl** or **Parallel** (takes the key). Where it is kept:
+
+- **In your account** (signed in, **Keep in my account** on, the default then): the backend, key or address included, is
+  encrypted with your own key on the server like an [account provider key](providers.md) (`search_backends`,
+  `lib/server/providers/search-store.ts`) and never sent back; Settings shows its kind and the key's last four
+  characters (or the SearXNG host). Every device signed in to the account searches with it, and the others hear of a
+  change at once ([sync.md](sync.md#how-it-syncs)). Routes: `GET`/`PUT`/`DELETE /api/providers/search`. In the desktop
+  app, whose own server has no account, the search runs on the service through the account relay (`op: "search"`,
+  `lib/server/providers/relay.ts`), so the key stays there too; Settings → Your data's **providers** switch turns it off.
+- **On this device** (signed out, or **Keep in my account** off): kept in that browser (`lib/search/device-search.ts`;
+  in the desktop app, encrypted with the system keychain, as [device provider keys](providers.md#where-keys-are-kept)
+  are) and sent with each request in the `X-NeuralGTR-Search` header; the server uses it for that request only and
+  never stores it. One kept on a device wins over the account's there.
+
+Either way the key is never logged, and these calls aren't counted on the System page. Everything else stays the same: each backend's results become the same hits
 SearXNG gives (`lib/server/search-backends.ts`), so ranking, page reading, citations, deep research and the `web_search`
 tool work unchanged, with any model.
 
