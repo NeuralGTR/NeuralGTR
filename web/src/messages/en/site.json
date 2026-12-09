@@ -366,16 +366,17 @@
       },
       "cli": {
         "name": "ngtr for the terminal",
-        "line": "The agent as a command, for SSH and scripts",
-        "title": "Code in your terminal",
-        "lead": "ngtr is the same coding agent as a command: a full-screen interface in your terminal, or one-shot runs for scripts and CI. A VS Code extension opens it beside your editor with the file you're in.",
+        "line": "Chat and Code in a terminal, for SSH and scripts",
+        "title": "Chat and Code in your terminal",
+        "lead": "ngtr brings the desktop app's Code and chats to the terminal: the same coding agent in a full-screen interface or in one-shot runs for scripts and CI, and plain chats with ngtr chat. A VS Code extension opens it beside your editor with the file you're in.",
         "status": "With the desktop app, or from npm and Homebrew",
         "statusSoon": "Coming soon, with the desktop app",
         "points": {
           "theSameAgent": "The same agent, tools and permissions as Code in the desktop app",
           "worksOverSsh": "Works over SSH, in scripts and in CI",
           "aVsCode": "A VS Code extension opens it next to your editor",
-          "sessionsCheckpointsAnd": "Sessions, checkpoints and approvals kept on your computer"
+          "sessionsCheckpointsAnd": "Sessions, checkpoints and approvals kept on your computer",
+          "accountAndModels": "Plain chats with web search, your account with ngtr login, and your own models with ngtr models add"
         }
       },
       "extension": {

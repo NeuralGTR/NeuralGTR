@@ -108,6 +108,7 @@ export function siteContent(locale: Locale = DEFAULT_LOCALE) {
         t("content.products.cli.points.worksOverSsh"),
         t("content.products.cli.points.aVsCode"),
         t("content.products.cli.points.sessionsCheckpointsAnd"),
+        t("content.products.cli.points.accountAndModels"),
       ],
       available: !!DOWNLOAD_URL,
       status: DOWNLOAD_URL ? t("content.products.cli.status") : t("content.products.cli.statusSoon"),
