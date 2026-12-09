@@ -137,11 +137,13 @@ describe("accounts", () => {
     const first = await signIn("a@x.io", PW, client);
     expect(first.kind).toBe("mfa");
     await expect(completeMfa(first.token, "000000", client)).rejects.toThrow(AccountError);
-    const ok = await completeMfa(first.token, hotp(secret, stepAt(Date.now())), client);
+    // Kept, not recomputed: a 30-second step can end between the two sign-ins, and the next step's code is a new one.
+    const used = hotp(secret, stepAt(Date.now()));
+    const ok = await completeMfa(first.token, used, client);
     expect((await userForSession(ok.token))?.user.id).toBe(u.id);
     // The same code can't be replayed; a recovery code works once.
     const second = await signIn("a@x.io", PW, client);
-    await expect(completeMfa(second.token, hotp(secret, stepAt(Date.now())), client)).rejects.toThrow(/not right/);
+    await expect(completeMfa(second.token, used, client)).rejects.toThrow(/not right/);
     expect((await completeMfa(second.token, codes[0].toUpperCase(), client)).user.id).toBe(u.id);
     const third = await signIn("a@x.io", PW, client);
     await expect(completeMfa(third.token, codes[0], client)).rejects.toThrow(/not right/);
