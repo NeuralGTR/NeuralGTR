@@ -22,7 +22,7 @@ cpSync(standalone, out, { recursive: true, dereference: true });
 cpSync(path.join(web, ".next", "static"), path.join(out, ".next", "static"), { recursive: true });
 cpSync(path.join(web, "public"), path.join(out, "public"), { recursive: true });
 // sharp is native code for this machine's processor only, and unused with images unoptimized: without it the same
-// files serve the x64 and arm64 apps (and the universal Mac app can merge them).
+// files serve the x64 and arm64 apps.
 rmSync(path.join(out, "node_modules", "@img"), { recursive: true, force: true });
 rmSync(path.join(out, "node_modules", "sharp"), { recursive: true, force: true });
 // Never ship local development data that the tracer may have picked up.

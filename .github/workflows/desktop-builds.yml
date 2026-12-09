@@ -1,15 +1,19 @@
-# NeuralGTR Desktop's packages for every platform (docs/product/desktop.md#builds): a universal macOS app (Apple silicon +
-# Intel), Windows x64 and arm64 (Squirrel installer + zip, each with its command sandbox), Linux x64 and arm64 (.deb,
+# NeuralGTR Desktop's packages for every platform (docs/product/desktop.md#builds): macOS apps for Apple silicon and
+# Intel, Windows x64 and arm64 (Squirrel installer + zip, each with its command sandbox), Linux x64 and arm64 (.deb,
 # .rpm, AppImage, zip) plus the x64 Flatpak and Snap, and the AUR package built and installed on Arch from the Linux zip.
-# Each system builds its own; the files are kept as the run's artifacts. They are unsigned: signed builds come from a
-# machine with the signing keys (APPLE_* and WINDOWS_CERTIFICATE_*, forge.config.js).
+# Each system builds its own; the files are kept as the run's artifacts.
 #
 # Run by hand from the Actions tab, and on pull requests that change the packaging, so a broken package is seen
-# before it merges.
+# before it merges: those builds are unsigned. A version tag (vX.Y.Z, pushed with the `Release vX.Y.Z` commit) makes the
+# release: the Mac apps signed and notarized, the Windows ones signed, ngtr packed, the Linux repositories' metadata
+# signed, and every file gathered into a draft GitHub Release for the owner to read and publish
+# (docs/product/desktop.md#publishing-a-release). Publishing it starts release-channels.yml.
 name: Desktop builds
 
 on:
   workflow_dispatch:
+  push:
+    tags: ["v*.*.*"]
   pull_request:
     paths:
       - desktop/forge.config.js
@@ -46,7 +50,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS (universal), os: macos-latest, make: make:mac }
+          - { name: macOS (arm64, x64), os: macos-latest, make: make:mac }
           - { name: Windows (x64, arm64), os: windows-latest, make: make:win }
           - { name: Linux (x64, arm64), os: ubuntu-latest, make: make:linux }
     defaults:
@@ -82,8 +86,65 @@ jobs:
       - run: npm ci
         working-directory: web
       - run: npm ci
+      # Release builds only (a version tag). The Mac apps must be signed with the Developer ID every earlier version
+      # was signed with, or Squirrel.Mac refuses the update, so a tag without the signing secrets fails here.
+      - name: Mac signing and notarization
+        if: runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          for v in APPLE_CERTIFICATE_P12 APPLE_CERTIFICATE_PASSWORD APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER; do
+            [ -n "${!v}" ] || { echo "::error::The secret $v is missing: a release's Mac apps must be signed and notarized."; exit 1; }
+          done
+          kc="$RUNNER_TEMP/signing.keychain-db"; pw=$(openssl rand -hex 24)
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          echo "$APPLE_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$pw" "$kc" > /dev/null
+          # shellcheck disable=SC2046 # the existing keychains, one argument each
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          id=$(security find-identity -v -p codesigning "$kc" | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)
+          [ -n "$id" ] || { echo "::error::No Developer ID Application certificate in APPLE_CERTIFICATE_P12."; exit 1; }
+          echo "$APPLE_API_KEY_P8" | base64 --decode > "$RUNNER_TEMP/api-key.p8"
+          {
+            echo "APPLE_SIGN_IDENTITY=$id"
+            echo "APPLE_API_KEY=$RUNNER_TEMP/api-key.p8"
+            echo "APPLE_API_KEY_ID=$APPLE_API_KEY_ID"
+            echo "APPLE_API_ISSUER=$APPLE_API_ISSUER"
+          } >> "$GITHUB_ENV"
+      # Azure Artifact Signing (Microsoft's signing service, formerly Trusted Signing): Microsoft's signtool plugin from
+      # NuGet, a metadata file naming the account and profile, and the Windows SDK's signtool. Until the account is set up
+      # (the repository variables below), a release's Windows packages are unsigned and Windows warns about them.
+      - name: Windows signing
+        if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v') && vars.AZURE_ARTIFACT_SIGNING_ACCOUNT != ''
+        shell: pwsh
+        env:
+          ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
+          ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
+          PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
+        run: |
+          nuget install Microsoft.ArtifactSigning.Client -NonInteractive -OutputDirectory "$env:RUNNER_TEMP\signing"
+          $dlib = Get-ChildItem "$env:RUNNER_TEMP\signing" -Recurse -Filter Azure.CodeSigning.Dlib.dll | Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Where-Object { $_.FullName -match '\\x64\\' } | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $dlib -or -not $signtool) { throw "Microsoft's signtool plugin or the SDK's signtool wasn't found" }
+          @{ Endpoint = $env:ENDPOINT; CodeSigningAccountName = $env:ACCOUNT; CertificateProfileName = $env:PROFILE } | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\signing\metadata.json"
+          "AZURE_ARTIFACT_SIGNING_DLIB=$($dlib.FullName)" >> $env:GITHUB_ENV
+          "AZURE_ARTIFACT_SIGNING_METADATA=$env:RUNNER_TEMP\signing\metadata.json" >> $env:GITHUB_ENV
+          "WINDOWS_SIGNTOOL_PATH=$($signtool.FullName)" >> $env:GITHUB_ENV
       - name: Build the packages
         run: npm run ${{ matrix.make }}
+        env:
+          # Microsoft's signtool plugin signs in to Azure with these (a service principal with the signer role).
+          AZURE_CLIENT_ID: ${{ runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v') && secrets.AZURE_CLIENT_ID || '' }}
+          AZURE_CLIENT_SECRET: ${{ runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v') && secrets.AZURE_CLIENT_SECRET || '' }}
+          AZURE_TENANT_ID: ${{ runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v') && secrets.AZURE_TENANT_ID || '' }}
       - name: The Windows packages carry their sandbox, and it runs
         if: runner.os == 'Windows'
         shell: pwsh
@@ -103,6 +164,24 @@ jobs:
       - name: Flatpak (x64)
         if: runner.os == 'Linux'
         run: npm run make:flatpak
+      # The Linux repositories' metadata (scripts/linux-repo.mjs) from these packages, signed with a throwaway key, then
+      # checked the way apt and dnf check it, so the release job's step is tried on every build.
+      - name: Linux repository metadata (throwaway key)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y apt-utils createrepo-c rpm gnupg
+          gpg --batch --pinentry-mode loopback --passphrase '' --quick-gen-key "NeuralGTR CI test <ci@example.invalid>" ed25519 sign never
+          fpr=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }')
+          dir="$RUNNER_TEMP/repo-test"; mkdir -p "$dir"
+          cp out/make/deb/*/*.deb out/make/rpm/*/*.rpm "$dir/"
+          NEURALGTR_LINUX_REPO_KEY="$fpr" node scripts/linux-repo.mjs "$dir"
+          gpg --batch --verify "$dir/apt-InRelease"
+          gpg --batch --verify "$dir/apt-Release.gpg" "$dir/apt-Release"
+          gpg --batch --verify "$dir/rpm-repodata_repomd.xml.asc" "$dir/rpm-repodata_repomd.xml"
+          grep -q "main/binary-arm64/Packages.gz" "$dir/apt-Release"
+          gpg --armor --export "$fpr" > "$RUNNER_TEMP/repo-test.asc"
+          mkdir -p "$RUNNER_TEMP/rpmdb" && rpmkeys --dbpath "$RUNNER_TEMP/rpmdb" --import "$RUNNER_TEMP/repo-test.asc"
+          for f in "$dir"/*.rpm; do grep -q "signatures OK" <<< "$(rpmkeys --dbpath "$RUNNER_TEMP/rpmdb" -K "$f")"; done
       - uses: actions/upload-artifact@v7
         with:
           name: neuralgtr-${{ runner.os }}
@@ -172,3 +251,77 @@ jobs:
           test -u /opt/neuralgtr/chrome-sandbox
           test -f /usr/share/applications/neuralgtr.desktop
           test -f /usr/share/icons/hicolor/512x512/apps/neuralgtr.png
+
+  ngtr:
+    # ngtr's npm package, packed once here so the release carries the exact file npm gets when it is published.
+    name: ngtr package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+      - run: npm run cli:pack
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ngtr
+          path: desktop/build/neuralgtr-ngtr-*.tgz
+          if-no-files-found: error
+
+  release:
+    # Every file under the names the update feed, the download links and the Linux repositories read
+    # (scripts/release-assets.mjs), with SHA256SUMS.txt, as a draft release on the tag. Nothing reaches users until the
+    # owner publishes it.
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, snap, ngtr, aur]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: The tag is the app's version
+        run: |
+          v=$(node -p "require('./package.json').version")
+          [ "$GITHUB_REF_NAME" = "v$v" ] || { echo "::error::Tag $GITHUB_REF_NAME doesn't match desktop/package.json's version $v."; exit 1; }
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/artifacts
+      - name: Linux repository tools
+        run: sudo apt-get update && sudo apt-get install -y apt-utils createrepo-c rpm gnupg
+      # The Linux repositories' signing key (docs/product/desktop.md#linux-repositories). Without it the release has no
+      # repository metadata, and the .deb and .rpm update by the app's notice instead.
+      - name: Linux repository key
+        env:
+          LINUX_REPO_GPG_KEY: ${{ secrets.LINUX_REPO_GPG_KEY }}
+        run: |
+          if [ -z "$LINUX_REPO_GPG_KEY" ]; then echo "::warning::The secret LINUX_REPO_GPG_KEY is missing: no Linux repository metadata in this release."; exit 0; fi
+          echo "$LINUX_REPO_GPG_KEY" | gpg --batch --import
+          fpr=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }')
+          echo "NEURALGTR_LINUX_REPO_KEY=$fpr" >> "$GITHUB_ENV"
+      - run: node scripts/release-assets.mjs "$RUNNER_TEMP/artifacts"
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "NeuralGTR $v" --generate-notes out/release/"$v"/*

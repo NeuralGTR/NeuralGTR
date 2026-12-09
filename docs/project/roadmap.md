@@ -155,10 +155,17 @@ without an account, and the app is free.
 - [x] Publish the desktop builds as GitHub Releases and set `DOWNLOAD_URL` in `web/src/lib/site.ts` (the website and
       the Code page link to the latest release); 0.1.0 published 2026-12-07 with every package, `ngtr` on npm and the
       Homebrew tap ([#2](https://github.com/NeuralGTR/NeuralGTR/issues/2))
-- [ ] **Separate Mac downloads for Apple silicon and Intel** (2026-12-08): a disk image and an update zip for each
+- [x] **Separate Mac downloads for Apple silicon and Intel** (2026-12-09): a disk image and an update zip for each
       processor instead of one universal app, so every Mac download and update is about half the size; the download
       button picks the visitor's, and universal installs move to theirs at the next update
       ([desktop.md](../product/desktop.md#builds)) ([#72](https://github.com/NeuralGTR/NeuralGTR/issues/72))
+- [x] **Installs and updates the way large apps do them** (2026-12-09): a version tag builds, signs and drafts the
+      release in CI, and publishing it updates npm, the Homebrew tap and winget; Windows downloads only what changed;
+      the `.deb` and `.rpm` add a signed apt/dnf repository; the AppImage replaces itself; updates roll out over a week
+      ([desktop.md](../product/desktop.md#publishing-a-release)). Left for the owner:
+  - [ ] Make the Linux repositories' signing key and set the release secrets (desktop.md#publishing-a-release)
+  - [ ] Submit the first winget version by hand (desktop.md#winget)
+  - [ ] Sign the Windows packages with Azure Artifact Signing once it is affordable (desktop.md#signing-on-windows)
 - [ ] Publish the browser extension in the Chrome Web Store and set `EXTENSION_URL` in `web/src/lib/site.ts` (the
       model then gives its link when it recommends it) ([#4](https://github.com/NeuralGTR/NeuralGTR/issues/4))
 - [ ] Publish the Flatpak, Snap and AUR packages on Flathub, the Snap Store and the AUR (built and checked by
@@ -546,7 +553,7 @@ and privacy policy first.
       Windows (x64 and arm64), and Linux on every common distribution and package format
       (deb, rpm, AppImage, Flatpak, Snap, AUR; check the current list when this starts), each with a working command sandbox ([#5](https://github.com/NeuralGTR/NeuralGTR/issues/5))
   - [x] Zip packages for macOS, Windows and Linux (`maker-zip` in `desktop/forge.config.js`)
-  - [x] Intel and arm builds: a universal Mac app, Windows x64 and arm64, Linux x64 and arm64 (`npm run make:mac|win|linux`,
+  - [x] Intel and arm builds: Mac apps for Apple silicon and Intel, Windows x64 and arm64, Linux x64 and arm64 (`npm run make:mac|win|linux`,
         the **Desktop builds** workflow; [desktop.md](../product/desktop.md#builds))
   - [x] Installers and the main Linux formats: the Windows Squirrel installer, `.deb`, `.rpm` and AppImage
   - [x] The command sandbox on Linux: bubblewrap with the same policy as macOS ([desktop.md](../product/desktop.md#the-sandbox-on-linux))

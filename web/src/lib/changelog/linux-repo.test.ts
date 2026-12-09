@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+
+import RELEASES_REPLY from "@/test/fixtures/github/releases.json";
+
+import { parseReleases } from "./changelog";
+import { linuxRepoAnswer } from "./linux-repo";
+
+/**
+ * The Linux repositories (lib/changelog/linux-repo.ts): each repository path is a redirect to that file of the latest
+ * stable release (v0.2.0 in the fixture), and nothing else is ever handed out.
+ */
+const DL = "https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.2.0/";
+const NAMES = ["apt-InRelease", "apt-main_binary-amd64_Packages.gz", "neuralgtr_0.2.0_amd64.deb", "rpm-repodata_repomd.xml", "neuralgtr-0.2.0-1.x86_64.rpm"];
+const RELEASES = parseReleases(RELEASES_REPLY).map((r) => (r.tag === "v0.2.0" ? { ...r, assets: [...r.assets, ...NAMES.map((name) => ({ name, url: `${DL}${name}` }))] } : r));
+
+describe("linuxRepoAnswer", () => {
+  it.each([
+    ["apt", "dists/stable/InRelease", "apt-InRelease"],
+    ["apt", "dists/stable/main/binary-amd64/Packages.gz", "apt-main_binary-amd64_Packages.gz"],
+    ["apt", "pool/main/n/neuralgtr/neuralgtr_0.2.0_amd64.deb", "neuralgtr_0.2.0_amd64.deb"],
+    ["rpm", "repodata/repomd.xml", "rpm-repodata_repomd.xml"],
+    ["rpm", "neuralgtr-0.2.0-1.x86_64.rpm", "neuralgtr-0.2.0-1.x86_64.rpm"],
+  ])("%s %s", (repo, path, name) => expect(linuxRepoAnswer(RELEASES, repo, path.split("/"))).toEqual({ kind: "redirect", url: `${DL}${name}` }));
+
+  it.each([
+    // a release file that isn't part of the repository, or a path outside its layout
+    ["apt", "pool/main/n/neuralgtr/RELEASES-x64"],
+    ["apt", "dists/unstable/InRelease"],
+    ["rpm", "neuralgtr_0.2.0_amd64.deb"],
+    ["rpm", "repodata/../InRelease"],
+    ["apt", "dists/stable/main/binary-arm64/Packages.gz"],
+    ["yum", "repodata/repomd.xml"],
+  ])("%s %s is not found", (repo, path) => expect(linuxRepoAnswer(RELEASES, repo, path.split("/"))).toEqual({ kind: "not-found" }));
+
+  it("only the latest stable release", () => {
+    expect(linuxRepoAnswer(RELEASES.filter((r) => r.prerelease), "apt", ["dists", "stable", "InRelease"])).toEqual({ kind: "not-found" });
+  });
+});

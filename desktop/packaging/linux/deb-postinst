@@ -1,0 +1,22 @@
+#!/bin/sh
+# NeuralGTR's .deb, after install or upgrade: add its apt repository (docs/product/desktop.md#linux-repositories) so the
+# system's own updates keep the app current, as Chrome's and VS Code's packages do. The package carries the repository's
+# signing key and address (resources/linux-repo/, forge.config.js); a build without them adds nothing. An admin can keep
+# it out with add_repository=false in /etc/default/neuralgtr. An existing sources file is left as it is.
+set -e
+DIR=/usr/lib/neuralgtr/resources/linux-repo
+[ -f "$DIR/neuralgtr.asc" ] && [ -f "$DIR/origin" ] || exit 0
+if [ -f /etc/default/neuralgtr ] && grep -qx 'add_repository=false' /etc/default/neuralgtr; then exit 0; fi
+install -D -m 644 "$DIR/neuralgtr.asc" /usr/share/keyrings/neuralgtr.asc
+SOURCES=/etc/apt/sources.list.d/neuralgtr.sources
+if [ ! -e "$SOURCES" ]; then
+  cat > "$SOURCES" <<SOURCES
+Types: deb
+URIs: $(cat "$DIR/origin")/linux/apt
+Suites: stable
+Components: main
+Architectures: amd64 arm64
+Signed-By: /usr/share/keyrings/neuralgtr.asc
+SOURCES
+fi
+exit 0

@@ -773,7 +773,8 @@
     "title": "Download NeuralGTR",
     "lead": "The free desktop app for macOS, Windows and Linux. Run models on your own computer, use your own keys, and work on projects with Code, with no account.",
     "comingSoon": "The desktop app isn't out yet. Use NeuralGTR in your browser today; the downloads will be here with the first release.",
-    "forThisMac": "Download for Mac",
+    "forThisMac": "Download for Mac (Apple silicon)",
+    "forThisMacIntel": "Download for Mac (Intel)",
     "forThisWindows": "Download for Windows",
     "forThisWindowsArm": "Download for Windows on Arm",
     "forThisLinux": "Download for Linux",
@@ -784,7 +785,9 @@
     "deb": ".deb (Ubuntu, Debian)",
     "rpm": ".rpm (Fedora, openSUSE)",
     "appimage": "AppImage",
-    "macosSteps": "For Apple silicon and Intel, macOS 13 or later. Open the file and drag NeuralGTR into Applications.",
+    "appleSilicon": "Apple silicon",
+    "intel": "Intel",
+    "macosSteps": "macOS 13 or later. Not sure which? Apple menu → About This Mac: a Chip line means Apple silicon, a Processor line means Intel. Open the file and drag NeuralGTR into Applications.",
     "windowsSteps": "Open the installer and NeuralGTR starts when it's done. If Windows warns about a new app, choose More info, then Run anyway.",
     "linuxSteps": "Open the .deb or .rpm with your software center, or allow the AppImage to run as a program.",
     "armVersion": "Download for Arm",
@@ -887,7 +890,7 @@
       "intro": "This policy explains what data the NeuralGTR service handles, why, and the choices you have. NeuralGTR is run by Cemal Shabinas, who is responsible for your data here. For the short version, see our privacy promises.",
       "s1": {
         "title": "Without an account",
-        "body": "Guests' chats, memories and settings stay in their own browser. The desktop app keeps them on your computer. To keep itself up to date, it asks our website every few hours whether there's a new version, sending only its version and system; the update itself downloads from GitHub. Apart from the usage statistics below, which you can turn off, we don't create a profile of you."
+        "body": "Guests' chats, memories and settings stay in their own browser. The desktop app keeps them on your computer. To keep itself up to date, it asks our website every few hours whether there's a new version, sending only its version and system; the update itself downloads from GitHub. On Linux, the .deb and .rpm also add our package repository, so your system's software updates ask our website for new versions too, as they do for any repository. Apart from the usage statistics below, which you can turn off, we don't create a profile of you."
       },
       "s2": {
         "title": "Your messages",

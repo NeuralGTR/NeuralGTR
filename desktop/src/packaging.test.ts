@@ -1,6 +1,8 @@
 // The Linux packages made outside Forge (packaging/: Flatpak, Snap, AUR; docs/product/desktop.md#builds) describe the
 // same app: one version, one app id, and every file they install is in the repository.
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -73,6 +75,21 @@ describe("the Homebrew tap", () => {
   ])("%s is the app's version, with a SHA-256", (file, re) => {
     const text = read(file);
     expect(re.exec(text)?.[1], file).toBe(version);
-    expect(text, file).toMatch(/^\s*sha256 "[0-9a-f]{64}"$/m);
+    expect(text, file).toMatch(/^\s*sha256 (?:"[0-9a-f]{64}"$|arm: +"[0-9a-f]{64}",\n\s*intel: "[0-9a-f]{64}"$)/m);
+  });
+
+  it("scripts/homebrew.mjs writes a release's version and checksums, one zip per Mac processor", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "homebrew-"));
+    const [a, b, c] = ["a", "b", "c"].map((x) => x.repeat(64));
+    writeFileSync(path.join(dir, "SHA256SUMS.txt"), `${a}  NeuralGTR-darwin-arm64-${version}.zip\n${b}  NeuralGTR-darwin-x64-${version}.zip\n${c}  neuralgtr-ngtr-${version}.tgz\n`);
+    execFileSync(process.execPath, ["scripts/homebrew.mjs", dir, path.join(dir, "tap")]);
+    const cask = readFileSync(path.join(dir, "tap", "Casks", "neuralgtr.rb"), "utf8");
+    expect(cask).toMatch(/^\s*arch arm: "arm64", intel: "x64"$/m);
+    expect(cask).toContain(`sha256 arm:   "${a}",`);
+    expect(cask).toContain(`intel: "${b}"`);
+    expect(cask).toContain('url "https://github.com/NeuralGTR/NeuralGTR/releases/download/v#{version}/NeuralGTR-darwin-#{arch}-#{version}.zip",');
+    expect(cask).not.toContain("universal");
+    expect(readFileSync(path.join(dir, "tap", "Formula", "ngtr.rb"), "utf8")).toContain(`sha256 "${c}"`);
+    rmSync(dir, { recursive: true, force: true });
   });
 });

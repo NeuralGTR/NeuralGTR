@@ -16,7 +16,10 @@
     "availableDetail": "This copy of NeuralGTR (version {version}) can't install updates itself. Download the new version and install it over this one: your chats and settings stay.",
     "download": "Download",
     "serverAnswered": "The update server answered {status}.",
-    "badAnswer": "The update server's answer wasn't understood."
+    "badAnswer": "The update server's answer wasn't understood.",
+    "repositoryDetail": "Your system's software updates install it with your other apps (or run sudo apt upgrade, or sudo dnf upgrade).",
+    "storeDetail": "It installs with your other apps' updates from the store you got NeuralGTR from.",
+    "checksumMismatch": "The download didn't match the release's checksum, so it wasn't installed."
   },
   "localModels": {
     "gated": "This model asks you to accept its terms on Hugging Face first, which the app can't do for you. Pick another model.",

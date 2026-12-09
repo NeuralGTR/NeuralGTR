@@ -2984,3 +2984,38 @@ the CI runner (its native modules, `fs-xattr` and `macos-alias`, need Node heade
 brings packages with known vulnerabilities, the reason it was kept out before (2026-11-25). `hdiutil` ships with
 macOS, so the disk image needs no npm package at all. It has no custom background or icon layout; the Finder shows the
 two items side by side.
+
+## 2026-12-09: Separate Mac apps for Apple silicon and Intel
+
+- **Problem:** the Mac download was one universal app, so every download and every update carried both processors'
+  code (Electron, the bundled llama-server, the Rust helpers): about twice the size anyone needs.
+- **Decision:** `make:mac` builds an Apple silicon (arm64) and an Intel (x64) app, each with its own disk image and
+  update zip (`NeuralGTR-<version>-<arch>.dmg`, `NeuralGTR-darwin-<arch>-<version>.zip`). The download page offers both;
+  its main button picks Apple silicon unless the browser says the Mac is Intel (only Chromium's client hints tell;
+  Safari and Firefox don't), and the page says how to check in **About This Mac**. The update feed hands each processor
+  its own zip, so a universal install becomes its processor's app at the next update, and an Intel build running under
+  Rosetta on Apple silicon asks for the Apple silicon one.
+- **Kept for older releases:** the download links and the feed fall back to a release's universal files, so releases
+  made before this keep working. The Homebrew cask switches to `arch` and per-processor `sha256` with the first release
+  that has the separate zips.
+
+## 2026-12-09: Installs and updates the way large apps do them
+
+- **Problem:** releases were put together by hand on one computer, the `.deb` and `.rpm` never updated (the app only
+  opened the release page), the AppImage had no updater, Windows downloaded the whole app for every update, and every
+  copy got a new version on the same day.
+- **Decision:** follow what large desktop apps do, without new hosting.
+  - **Releases from CI:** a version tag builds, signs, notarizes and drafts the release (`desktop-builds.yml`); the
+    owner publishes it, which updates npm (with provenance), the Homebrew tap and winget (`release-channels.yml`).
+  - **Linux repositories** like Chrome's and VS Code's: the packages add a signed apt and dnf repository. Its metadata is
+    signed in CI and kept in the GitHub Release; the website redirects each repository path to the latest release's
+    file, so the key never leaves CI and there is no bucket to run. Packages are added with a way for admins to opt out
+    (`/etc/default/neuralgtr`).
+  - **AppImage** downloads its replacement and checks it against the release's checksums, as electron-updater does.
+  - **Windows delta packages** from Squirrel's own `remoteReleases`. Squirrel.Windows stays (Slack, Discord and GitHub
+    Desktop use it); moving to MSIX or Velopack can be decided later.
+  - **Staged rollout** decided on each computer from a random group it keeps (Sparkle's phased updates), so the update
+    check still sends nothing but the version and system. A bad release is stopped by marking it a pre-release.
+  - **Windows signing** with Azure Artifact Signing, the cheapest kind SmartScreen trusts; built in but off until the
+    owner can pay for it (about US$10 a month), so Windows users see SmartScreen's warning until then.
+

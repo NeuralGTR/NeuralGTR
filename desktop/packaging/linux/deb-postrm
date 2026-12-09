@@ -1,0 +1,7 @@
+#!/bin/sh
+# NeuralGTR's .deb, on purge: remove the apt repository and key its postinst added.
+set -e
+if [ "$1" = purge ]; then
+  rm -f /etc/apt/sources.list.d/neuralgtr.sources /usr/share/keyrings/neuralgtr.asc
+fi
+exit 0

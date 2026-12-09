@@ -35,6 +35,28 @@ describe("feedAnswer", () => {
     }
   });
 
+  it("macOS: each processor's own zip once the release has them", () => {
+    const own = RELEASES.map((r) =>
+      r.tag === "v0.2.0" ? { ...r, assets: [...r.assets, ...["arm64", "x64"].map((a) => ({ name: `NeuralGTR-darwin-${a}-0.2.0.zip`, url: `${DL}NeuralGTR-darwin-${a}-0.2.0.zip` }))] } : r,
+    );
+    for (const arch of ["arm64", "x64"]) {
+      expect(feedAnswer(own, `darwin-${arch}`, "RELEASES.json", "0.1.0")).toMatchObject({ body: { releases: [{ updateTo: { url: `${DL}NeuralGTR-darwin-${arch}-0.2.0.zip` } }] } });
+    }
+  });
+
+  it("Windows: the delta package too, when the release has one", () => {
+    const withDelta = RELEASES.map((r) => (r.tag === "v0.2.0" ? { ...r, assets: [...r.assets, { name: "NeuralGTR-0.2.0-x64-delta.nupkg", url: `${DL}NeuralGTR-0.2.0-x64-delta.nupkg` }] } : r));
+    expect(feedAnswer(withDelta, "win32-x64", "NeuralGTR-0.2.0-delta.nupkg")).toEqual({ kind: "redirect", url: `${DL}NeuralGTR-0.2.0-x64-delta.nupkg` });
+    expect(feedAnswer(withDelta, "win32-arm64", "NeuralGTR-0.2.0-delta.nupkg")).toEqual({ kind: "not-found" });
+  });
+
+  it("Linux: the AppImage and the checksums, once the release has both", () => {
+    const names = ["NeuralGTR-0.2.0-arm64.AppImage", "SHA256SUMS.txt"];
+    const full = RELEASES.map((r) => (r.tag === "v0.2.0" ? { ...r, assets: [...r.assets, ...names.map((name) => ({ name, url: `${DL}${name}` }))] } : r));
+    expect(feedAnswer(full, "linux-arm64", "latest.json")).toMatchObject({ body: { appimage: `${DL}NeuralGTR-0.2.0-arm64.AppImage`, sums: `${DL}SHA256SUMS.txt` } });
+    expect((feedAnswer(full, "linux-x64", "latest.json") as { body: object }).body).not.toHaveProperty("appimage");
+  });
+
   it("macOS without a zip in the release: names the running version so nothing installs", () => {
     const bare = RELEASES.map((r) => ({ ...r, assets: [] }));
     expect(feedAnswer(bare, "darwin-arm64", "RELEASES.json", "0.1.0")).toEqual({ kind: "json", body: { currentRelease: "0.1.0", releases: [] } });
@@ -49,8 +71,9 @@ describe("feedAnswer", () => {
     ["win32-arm64", "NeuralGTR-0.2.0-full.nupkg", { kind: "redirect", url: `${DL}NeuralGTR-0.2.0-arm64-full.nupkg` }],
     // an older or other version's package is never handed out
     ["win32-x64", "NeuralGTR-0.1.0-full.nupkg", { kind: "not-found" }],
-    // Linux: the version and the release's page
-    ["linux-x64", "latest.json", { kind: "json", body: { version: "0.2.0", name: "Local models", url: "https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.2.0" } }],
+    // the newest version, its page and day, for every system
+    ["linux-x64", "latest.json", { kind: "json", body: { version: "0.2.0", name: "Local models", url: "https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.2.0", date: "2026-02-01" } }],
+    ["win32-arm64", "latest.json", { kind: "json", body: { version: "0.2.0", name: "Local models", url: "https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.2.0", date: "2026-02-01" } }],
     // anything else
     ["win32-ia32", "RELEASES", { kind: "not-found" }],
     ["darwin-arm64", "RELEASES", { kind: "not-found" }],

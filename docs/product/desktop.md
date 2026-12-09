@@ -1,7 +1,7 @@
 # NeuralGTR Desktop
 
 Status (2026-11-26): **built and running from source on macOS**: the shell, the coding agent
-(NeuralGTR Code), local models, the update system, and builds for every platform: a universal Mac app,
+(NeuralGTR Code), local models, the update system, and builds for every platform: Mac apps for Apple silicon and Intel,
 Windows x64 and arm64 (installer and zip), Linux x64 and arm64 (`.deb`, `.rpm`, AppImage, zip), Flatpak, Snap and an AUR
 package, with a command sandbox on all three systems. **Not released yet:** a
 signed and notarized build, the update feed's storage, hosted sign-in and sync, and cloud coding
@@ -168,12 +168,13 @@ cd desktop && npm run package && open out/NeuralGTR-darwin-arm64/NeuralGTR.app  
 
 `npm run make` builds this computer's packages into `out/make/`; the per-platform scripts build every processor
 for one system. Each runs on that system (a Mac for the Mac app, Windows for the installer), so the
-**Desktop builds** workflow (`.github/workflows/desktop-builds.yml`, started by hand in GitHub's **Actions** tab)
-runs all three and keeps the files as the run's artifacts. Its builds are unsigned.
+**Desktop builds** workflow (`.github/workflows/desktop-builds.yml`) runs all three and keeps the files as the run's
+artifacts. Started by hand in GitHub's **Actions** tab or by a pull request, its builds are unsigned; started by a
+version tag, it signs them and drafts the release ([Publishing a release](#publishing-a-release)).
 
 | Command | Builds | Packages |
 | --- | --- | --- |
-| `npm run make:mac` | one universal app (Apple silicon and Intel) | DMG (`out/make/NeuralGTR.dmg`, the download) and zip (for updates) |
+| `npm run make:mac` | Apple silicon (arm64) and Intel (x64), one app each | DMG (`out/make/NeuralGTR-<arch>.dmg`, the download) and zip (for updates) per processor |
 | `npm run make:win` | x64 and arm64 | Squirrel installer (`Setup.exe`, per user, no admin prompt) and zip |
 | `npm run make:linux` | x64 and arm64 | `.deb` (Debian, Ubuntu), `.rpm` (Fedora, openSUSE), AppImage (any distribution) and zip |
 | `npm run make:flatpak` | this computer's processor, after `make:linux` | a Flatpak bundle (`out/make/flatpak/NeuralGTR.flatpak`, [Flatpak](#flatpak)) |
@@ -181,7 +182,9 @@ runs all three and keeps the files as the run's artifacts. Its builds are unsign
 | `packaging/aur/PKGBUILD` | x86_64 and aarch64, from a release's zip | the AUR package `neuralgtr-bin` ([AUR](#aur)) |
 
 `make:mac` builds the terminal service for both processors, so it needs both Rust targets
-(`rustup target add aarch64-apple-darwin x86_64-apple-darwin`). Without `APPLE_SIGN_IDENTITY` the app is signed ad
+(`rustup target add aarch64-apple-darwin x86_64-apple-darwin`). The Mac builds are separate rather than one universal
+app (2026-12-09) so each download and update carries one processor's code, about half the size; a universal app from
+before then moves to its processor's app at its next update ([Updates](#updates)). Without `APPLE_SIGN_IDENTITY` the app is signed ad
 hoc and without the hardened runtime: with it, macOS treats the app and its Electron Framework as different teams and
 the app crashes at launch ("Library not loaded … different Team IDs").
 
@@ -217,10 +220,25 @@ build scripts).
   (`resources/bin/ngtr-sandbox.exe`; `make:win` builds both with cargo, so it needs Rust with the
   `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc` targets; Forge's `packageAfterCopy` hook refuses a package
   without it). The installer makes the Start menu and desktop shortcuts (`squirrelEvent` in `desktop/src/policy.ts`
-  answers its install, update and uninstall runs). It is signed when `WINDOWS_CERTIFICATE_FILE` (a `.pfx`) and
-  `WINDOWS_CERTIFICATE_PASSWORD` are set; unsigned, Windows SmartScreen warns before it runs.
+  answers its install, update and uninstall runs). Signing: [Signing on Windows](#signing-on-windows).
 - **Flatpak, Snap and AUR** are made from `make:linux`'s packaged app by their own tools, from the files in
   `desktop/packaging/` (versions and names checked by `desktop/src/packaging.test.ts`):
+
+#### Signing on Windows
+
+The app's `.exe` files and the installer are signed with **Azure Artifact Signing** (Microsoft's signing service,
+formerly Trusted Signing), the inexpensive way to sign that Windows SmartScreen trusts: about US$10 a month for the
+Basic plan, set in the Azure portal. `forge.config.js` signs with it when three settings are there:
+`AZURE_ARTIFACT_SIGNING_DLIB` (Microsoft's signtool plugin, the NuGet package `Microsoft.ArtifactSigning.Client`),
+`AZURE_ARTIFACT_SIGNING_METADATA` (a JSON file with the account's `Endpoint`, `CodeSigningAccountName` and
+`CertificateProfileName`) and `WINDOWS_SIGNTOOL_PATH` (the Windows SDK's `signtool.exe`); the plugin signs in to Azure
+with `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` and `AZURE_TENANT_ID`. A certificate file still works instead
+(`WINDOWS_CERTIFICATE_FILE`, a `.pfx`, and `WINDOWS_CERTIFICATE_PASSWORD`). The release build sets all of this up from
+repository settings ([Publishing a release](#publishing-a-release)).
+
+**Status (2026-12-09): not set up yet**, so Windows packages are unsigned: SmartScreen warns before the installer runs
+(**More info → Run anyway**, as the download page says), and the release build goes on without signing until the
+`AZURE_ARTIFACT_SIGNING_ACCOUNT` variable exists. Updates work the same signed or not.
 
 #### Flatpak
 
@@ -262,18 +280,60 @@ brew install --cask neuralgtr/tap/neuralgtr  # the notarized Mac app, from the G
 ```
 
 Both files are kept here, in `desktop/packaging/homebrew/` (`Formula/ngtr.rb`, `Casks/neuralgtr.rb`), and copied to the
-tap at each release; `desktop/src/packaging.test.ts` checks they carry the app's version and a SHA-256. At a release:
-set the formula's `url` to npm's tarball for the new version and its `sha256` to that tarball's
-(`curl -sL <url> | shasum -a 256`), set the cask's `version` and `sha256` to the notarized universal zip's, check them in
-a local tap (`brew tap-new --no-git neuralgtr/localtest`, `brew trust`, then `brew style`, `brew audit --strict` and an
-install), and push both to the tap. A Homebrew install of `ngtr` knows it is one (`installKind` in
+tap at each release by the **Release channels** workflow ([Publishing a release](#publishing-a-release)), which writes
+them with `desktop/scripts/homebrew.mjs` from the release's `SHA256SUMS.txt`, runs `brew style` and `brew audit
+--strict`, pushes the tap and opens a pull request with the same files here; `desktop/src/packaging.test.ts` checks
+they carry the app's version and a SHA-256, and that the script writes them right. The formula points at npm's tarball
+(the release's own `.tgz`, published by the same workflow). The cask has one zip per Mac processor
+(`arch arm: "arm64", intel: "x64"`, `sha256 arm: ..., intel: ...`; 0.1.x's, written by hand, still names the universal
+zip) and says `auto_updates true`, as Homebrew asks of apps that update themselves: `brew upgrade` leaves the app to its
+own updater unless run with `--greedy`. A Homebrew install of `ngtr` knows it is one (`installKind` in
 `desktop/cli/upkeep.ts`): `ngtr upgrade` and `ngtr uninstall` say to use `brew upgrade ngtr` and `brew uninstall ngtr`
 instead of changing npm's copy behind Homebrew's back. Homebrew's own lists (homebrew-core, homebrew-cask) only take
 projects that are already widely used; the tap is how a newer one ships.
 
+#### winget
+
+Windows' package manager installs and updates NeuralGTR from the community repository `microsoft/winget-pkgs`, as the
+package `NeuralGTR.NeuralGTR` (`winget install NeuralGTR.NeuralGTR`). The first version is submitted by hand, once:
+`wingetcreate new https://github.com/NeuralGTR/NeuralGTR/releases/download/v<version>/NeuralGTR-<version>-x64-Setup.exe`
+(add the arm64 installer when it asks), which opens a pull request there. After that the **Release channels** workflow
+submits each release with `wingetcreate update` (secret `WINGET_TOKEN`). The installed app still updates itself; winget
+sees the new version too.
+
+#### Linux repositories
+
+The `.deb` and `.rpm` update with the system's own updates, as Chrome's, VS Code's and Slack's do: installing either
+adds NeuralGTR's package repository, and from then on **Software Updater**, `apt upgrade` or `dnf upgrade` installs
+new versions.
+
+| | Repository | Added by the package as |
+| --- | --- | --- |
+| apt (Debian, Ubuntu) | `https://<site>/linux/apt`, suite `stable`, component `main`, amd64 and arm64 | `/etc/apt/sources.list.d/neuralgtr.sources`, key in `/usr/share/keyrings/neuralgtr.asc` |
+| dnf/yum (Fedora, openSUSE's zypper reads it too) | `https://<site>/linux/rpm` | `/etc/yum.repos.d/neuralgtr.repo`, key in `/etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr` |
+
+- **Nothing is hosted besides the release.** The release job signs the repositories' metadata (`apt-ftparchive`:
+  `Packages`, `Release`, `InRelease`; `createrepo_c`: `repodata/`, with `repomd.xml.asc`) and the `.rpm` files
+  themselves (`rpmsign`), and puts the metadata in the GitHub Release as `apt-…` and `rpm-repodata_…` files
+  (`desktop/scripts/linux-repo.mjs`). The website answers every repository path with a redirect to that file of the
+  latest stable release (`web/src/app/linux/`, `web/src/lib/changelog/linux-repo.ts`, tested). apt and dnf follow the
+  redirects and check the signature and every checksum themselves, so the website never holds the key.
+- **The key:** an OpenPGP signing key without a passphrase, made once by the owner
+  (`gpg --quick-gen-key "NeuralGTR packages" ed25519 sign never`). Its public half is committed as
+  `desktop/packaging/linux/neuralgtr.asc`, so every package carries it; its secret half (`gpg --armor
+  --export-secret-keys`) is the GitHub Actions secret `LINUX_REPO_GPG_KEY`. Each **Desktop builds** run also signs the
+  metadata with a throwaway key and checks it, so the step is tried before a release needs it.
+- **The packages' scripts** (`desktop/packaging/linux/`): the `.deb`'s `postinst` and the `.rpm`'s `%post` write the
+  repository file and key when the package carries them (`resources/linux-repo/`: the key and the site from the build's
+  `NEURALGTR_UPDATE_FEED`), and leave an existing file alone. An admin can keep the repository out with
+  `add_repository=false` in `/etc/default/neuralgtr`, as Chrome's packages allow. Purging the `.deb` or removing the
+  `.rpm` removes both files.
+- **Until the key exists** (status 2026-12-09: not made yet), packages carry no repository and the app says when a new
+  version is out, as before.
+
 - **One web build for every processor:** the bundled web app is built with images unoptimized
   (`NEXT_IMAGES_UNOPTIMIZED=1` in `desktop/scripts/build-web.mjs`) and without `sharp`, the only native module it
-  had, so the same files serve the x64 and arm64 apps and the universal Mac app can merge them.
+  had, so the same files serve the x64 and arm64 apps.
 
 Model
 settings (`NEURALGTR_API_URLS`, `NEURALGTR_API_KEY`, ...) come from `<userData>/neuralgtr.env`, from
@@ -349,17 +409,34 @@ How it works (`desktop/src/updates.ts`):
 
   | System | The app asks for | The feed answers |
   | --- | --- | --- |
-  | macOS | `darwin-<arch>/RELEASES.json?v=<version>` | Squirrel.Mac's JSON, pointing at the release's universal zip |
-  | Windows | `win32-<arch>/RELEASES`, then the package it names | the release's `RELEASES-<arch>`, then a redirect to `NeuralGTR-<version>-<arch>-full.nupkg` |
-  | Linux | `linux-<arch>/latest.json` | the latest version, its name and its release page |
+  | every system | `<platform>-<arch>/latest.json` | the newest version, its name, its release page and the day it was published; on Linux also the AppImage and `SHA256SUMS.txt` |
+  | macOS | `darwin-<arch>/RELEASES.json?v=<version>` | Squirrel.Mac's JSON, pointing at the release's `NeuralGTR-darwin-<arch>-<version>.zip` (the universal zip for releases that only have one) |
+  | Windows | `win32-<arch>/RELEASES`, then the package it names | the release's `RELEASES-<arch>`, then a redirect to `NeuralGTR-<version>-<arch>-delta.nupkg` (only the changes) or `-full.nupkg` |
 
-  A pre-release is never offered. GitHub unreachable is a 503, so the app tries again at its next check.
+  A universal Mac app asks with the processor it runs on, so its next update replaces it with that processor's app; an
+  Intel build running under Rosetta on Apple silicon asks for `darwin-arm64` (`app.runningUnderARM64Translation`) and
+  becomes native the same way. A pre-release is never offered. GitHub unreachable is a 503, so the app tries again at its next check.
 - **macOS and Windows** update themselves through Electron's `autoUpdater` (Squirrel.Mac, which only accepts updates
   signed with the same Developer ID, and Squirrel.Windows, which the Windows installer already is). The download
   happens in the background, then a "Restart Now / Later" prompt, so a running task is never cut off without asking.
-- **Linux:** the deb, rpm and AppImage have no updater, so the app says once per version that a new one is out, with
-  **Download** opening its release page; the new package installs over the old one and keeps chats and settings. The
-  Snap and Flatpak update through their stores once they're published there.
+  On Windows Squirrel downloads only what changed: each release build makes a delta package against the release the
+  feed offers at the time (`remoteReleases` in `forge.config.js`), and a copy one version behind fetches that instead
+  of the whole app.
+- **Linux**, by how the copy was installed (`linuxInstall` in `desktop/src/update-machine.ts`):
+
+  | Copy | How it updates |
+  | --- | --- |
+  | AppImage | downloads the new AppImage beside itself, checks it against the release's `SHA256SUMS.txt`, swaps it in and offers **Restart Now**; when its folder can't be written to, it says a new version is out instead |
+  | `.deb`, `.rpm` with our repository | the system's own updates ([Linux repositories](#linux-repositories)); **Check for Updates…** says so |
+  | Snap, Flatpak | their stores, once they're published there |
+  | anything else (a zip, a package without the repository) | the app says once per version that a new one is out, with **Download** opening its release page |
+- **Staged rollout:** a new version reaches the copies over its first week, as Chrome's and Sparkle's phased updates
+  do. Each copy picks a random group from 0 to 6 once and keeps it in `update-group.json` in its data folder (never
+  sent); group N is offered a release from the Nth day after it was published (`heldByRollout`). **Check for Updates…**
+  skips the wait. **To stop a bad release**, mark it as a pre-release on GitHub: the feed then offers the release before
+  it again (copies that already installed it stay on it until the fix, the next PATCH).
+- **Lifecycle:** one state machine (`desktop/src/update-machine.ts`: off, idle, checking, downloading, ready, error;
+  tested), driven by `desktop/src/updates.ts`.
 - **When:** the first check 10 seconds after launch, then every 4 hours. **Check for Updates…** in the app menu (File
   menu on Windows and Linux) checks now and says when the app is up to date.
 - **Safety:** the feed is HTTPS only, and only ever hands out files of the repository's own release on github.com;
@@ -369,16 +446,39 @@ How it works (`desktop/src/updates.ts`):
 
 ### Publishing a release
 
+Releases are built, signed and gathered by CI, as large apps do; the owner writes the notes and presses **Publish**.
+
 1. Bump `version` in `desktop/package.json` and the packaging files in one `Release vX.Y.Z` commit (AGENTS.md, Versions
-   and releases), push it, and run the **Desktop builds** workflow on it (by hand) with `NEURALGTR_UPDATE_FEED` and
-   `NEURALGTR_ACCOUNT_SERVER` set as repository variables.
-2. Build, sign and notarize the Mac app on a Mac with the same two variables ([Builds](#builds)), and publish `ngtr`'s
-   new version on npm.
-3. `gh run download <run id>` into an empty folder, then `npm run release:assets -- <that folder>`: it puts every
-   package in `out/release/<version>/` under the names the feed reads, with `SHA256SUMS.txt`.
-4. `gh release create vX.Y.Z --target <the release commit> --title "NeuralGTR X.Y.Z" --notes-file <notes> out/release/<version>/*`.
-   From then on the feed offers it to every installed copy.
-5. Update the Homebrew tap ([Homebrew](#homebrew)).
+   and releases), push it with its tag: `git tag vX.Y.Z && git push origin main vX.Y.Z`.
+2. The tag starts **Desktop builds** (`.github/workflows/desktop-builds.yml`): every system's packages, the Mac apps
+   signed and notarized, the Windows ones signed once [signing on Windows](#signing-on-windows) is set up, ngtr packed,
+   the `.rpm` files and the [Linux repositories](#linux-repositories)' metadata signed, then `scripts/release-assets.mjs`
+   names every file the way the feed reads it, with `SHA256SUMS.txt`, and a **draft** release holds them all with
+   GitHub's generated notes. A tag that doesn't match `desktop/package.json`, or Mac signing secrets that are missing,
+   stop it before anything is published.
+3. Rewrite the draft's notes for users (they are the public changelog) and **Publish** it. From then on the feed offers
+   it, in stages over a week ([Updates](#updates)), and the download links and Linux repositories serve it.
+4. Publishing starts **Release channels** (`.github/workflows/release-channels.yml`): ngtr's `.tgz` from the release
+   goes to npm with provenance, the Homebrew tap gets the new formula and cask ([Homebrew](#homebrew)) with a pull
+   request of the same files here to merge, and winget gets a pull request ([winget](#winget)). Each runs only when its
+   secret exists; **Run workflow** with the tag runs them again.
+
+The repository settings these use (**Settings → Secrets and variables → Actions**):
+
+| Name | Kind | What |
+| --- | --- | --- |
+| `NEURALGTR_UPDATE_FEED`, `NEURALGTR_ACCOUNT_SERVER` | variables | fixed in every build ([Updates](#updates), [Signing in](#signing-in)) |
+| `APPLE_CERTIFICATE_P12`, `APPLE_CERTIFICATE_PASSWORD` | secrets | the Developer ID Application certificate with its private key, exported as `.p12` and base64-encoded, and its password |
+| `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | secrets | an App Store Connect API key for notarization (the `.p8` base64-encoded) |
+| `AZURE_ARTIFACT_SIGNING_ENDPOINT`, `AZURE_ARTIFACT_SIGNING_ACCOUNT`, `AZURE_ARTIFACT_SIGNING_PROFILE` | variables | the Artifact Signing account (optional until it exists) |
+| `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` | secrets | an Azure app registration with the **Artifact Signing Certificate Profile Signer** role |
+| `LINUX_REPO_GPG_KEY` | secret | the Linux repositories' signing key ([Linux repositories](#linux-repositories)) |
+| `NPM_TOKEN` | secret | an npm automation token that can publish `@neuralgtr/ngtr` |
+| `HOMEBREW_TAP_TOKEN` | secret | a token that can push to `NeuralGTR/homebrew-tap` and open pull requests here |
+| `WINGET_TOKEN` | secret | a classic GitHub token with `public_repo`, for winget's pull requests |
+
+A local build is still possible for testing ([Builds](#builds)); `npm run release:assets -- <artifacts folder>` gathers
+files the same way when a run's artifacts are downloaded by hand.
 
 ## Signing in
 
@@ -3031,15 +3131,14 @@ made.
 
 | System | Build | GPU |
 | --- | --- | --- |
-| macOS (universal) | `macos-arm64` and `macos-x64`, joined with `lipo` into one folder (`build/llama/universal`) | Metal on Apple silicon; CPU on Intel |
+| macOS arm64, x64 | `macos-arm64`, `macos-x64` | Metal on Apple silicon; CPU on Intel |
 | Windows x64, arm64 | `win-vulkan-x64`, `win-vulkan-arm64` | Vulkan (NVIDIA, AMD, Intel, Qualcomm drivers); CPU when there is none |
 | Linux x64, arm64 (every package) | `ubuntu-vulkan-x64`, `ubuntu-vulkan-arm64` | Vulkan; CPU when there is no Vulkan driver |
 
 Vulkan rather than CUDA or ROCm: one build reaches every vendor's GPU in about 40 MB, where CUDA's is about 400 MB and
 needs NVIDIA's runtime. The Vulkan and CPU code are separate libraries that llama.cpp loads only when the computer has
-them, so the same build runs without a GPU. On macOS the Intel half has no Metal library; the universal join keeps the
-Apple silicon one as it is (`osxUniversal.x64ArchFiles` in `forge.config.js`). Signing covers these files like the rest of
-the app ([Builds](#builds)).
+them, so the same build runs without a GPU. The Intel Mac build has no Metal library. Signing covers these files like
+the rest of the app ([Builds](#builds)).
 
 **Updates:** the version moves with the app. The weekly update check (AGENTS.md) bumps `llama-server.json` to the
 newest stable release (its build tag is the release's `nightly-tag.txt`) with the new archives' SHA-256, as GitHub
@@ -3079,7 +3178,7 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
 
 ## Distribution
 
-- Developer ID signing, hardened runtime, notarization, universal (arm64 + x64) builds ([Builds](#builds)). The
+- Developer ID signing, hardened runtime, notarization, Apple silicon and Intel builds ([Builds](#builds)). The
   owner has the Apple Developer Program.
 - Outside the Mac App Store: its sandbox doesn't fit an agent that runs shell commands, and the App
   Store Review Guidelines then don't apply. The Apple Developer Program License Agreement still

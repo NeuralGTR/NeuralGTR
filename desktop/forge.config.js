@@ -2,15 +2,19 @@
 // Signing runs only when APPLE_SIGN_IDENTITY is set ("Developer ID Application: ..."); notarization only when, as well,
 // APPLE_API_KEY (path to the .p8 key), APPLE_API_KEY_ID and APPLE_API_ISSUER are set (an App Store Connect API key), or
 // APPLE_KEYCHAIN_PROFILE names a login saved with `xcrun notarytool store-credentials` (an Apple ID with an
-// app-specific password, kept in the keychain). Without them the build is unsigned, for local testing only. On Windows the installer is signed only when WINDOWS_CERTIFICATE_FILE
-// (a .pfx) and WINDOWS_CERTIFICATE_PASSWORD are set.
+// app-specific password, kept in the keychain). Without them the build is unsigned, for local testing only. On Windows
+// the app and its installer are signed with Azure Artifact Signing when AZURE_ARTIFACT_SIGNING_DLIB (Microsoft's signtool
+// plugin), AZURE_ARTIFACT_SIGNING_METADATA (the account and profile, as JSON) and WINDOWS_SIGNTOOL_PATH (the Windows SDK's
+// signtool.exe) are set, the Azure sign-in coming from AZURE_CLIENT_ID, AZURE_CLIENT_SECRET and AZURE_TENANT_ID; or with
+// a certificate file when WINDOWS_CERTIFICATE_FILE (a .pfx) and WINDOWS_CERTIFICATE_PASSWORD are set
+// (docs/product/desktop.md#signing-on-windows).
 //
-// Builds per platform and processor (docs/product/desktop.md#builds): `npm run make:mac` (one universal app for Apple
-// silicon and Intel), `make:win` (x64 and arm64), `make:linux` (x64 and arm64). Each runs on its own system. The Flatpak,
+// Builds per platform and processor (docs/product/desktop.md#builds): `npm run make:mac` (Apple silicon and Intel, one
+// app each), `make:win` (x64 and arm64), `make:linux` (x64 and arm64). Each runs on its own system. The Flatpak,
 // Snap and AUR packages are made from `make:linux`'s packaged app by their own tools (packaging/, `make:flatpak`,
 // `make:snap`).
 import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -26,6 +30,21 @@ const notarize =
       : undefined;
 
 const winCert = process.env.WINDOWS_CERTIFICATE_FILE;
+// Signing options for @electron/windows-sign, used for the app's own .exe files and for the installer.
+const windowsSign =
+  process.env.AZURE_ARTIFACT_SIGNING_DLIB && process.env.AZURE_ARTIFACT_SIGNING_METADATA && process.env.WINDOWS_SIGNTOOL_PATH
+    ? {
+        signToolPath: process.env.WINDOWS_SIGNTOOL_PATH,
+        signWithParams: ["/dlib", process.env.AZURE_ARTIFACT_SIGNING_DLIB, "/dmdf", process.env.AZURE_ARTIFACT_SIGNING_METADATA],
+        timestampServer: "http://timestamp.acs.microsoft.com",
+        hashes: ["sha256"],
+      }
+    : winCert
+      ? { certificateFile: winCert, certificatePassword: process.env.WINDOWS_CERTIFICATE_PASSWORD }
+      : undefined;
+// Squirrel.Windows makes a delta package (only what changed) against the release the update feed offers now, which it
+// downloads from there; the installed app then fetches the delta instead of the whole app (docs/product/desktop.md#updates).
+const updateFeed = process.env.NEURALGTR_UPDATE_FEED?.replace(/\/+$/, "");
 
 // The Linux packages' desktop entry and metadata, shared by .deb, .rpm and AppImage.
 const linux = {
@@ -57,17 +76,13 @@ export default {
       NSMicrophoneUsageDescription: "NeuralGTR uses the microphone when you talk to it (voice input and voice mode).",
       NSLocationUsageDescription: "NeuralGTR uses your location only when you turn it on in Settings, for local answers.",
     },
-    // Without a Developer ID the app is signed ad hoc ("-"): Apple silicon runs only signed code, and the universal app
-    // has to be signed once, after its two halves are joined (signing each half, as the fuses would, breaks the join).
-    // Ad hoc goes without the hardened runtime (on by default in the signer): its library validation treats each ad hoc
+    // Without a Developer ID the app is signed ad hoc ("-"): Apple silicon runs only signed code. Ad hoc goes without the hardened runtime (on by default in the signer): its library validation treats each ad hoc
     // signature as a different team, so the app would refuse to load its own Electron Framework and crash at launch.
     osxSign: identity
       ? { identity, optionsForFile: () => ({ hardenedRuntime: true, entitlements: "entitlements.mac.plist" }) }
       : { identity: "-", identityValidation: false, optionsForFile: () => ({ hardenedRuntime: false }) },
     osxNotarize: notarize,
-    // The bundled llama-server is joined for both processors already (build/llama/universal, scripts/fetch-llama.mjs),
-    // so both halves carry the same files; the universal join keeps them as they are.
-    osxUniversal: { x64ArchFiles: "Contents/Resources/llama/**" },
+    ...(windowsSign ? { windowsSign } : {}),
   },
   makers: [
     { name: "@electron-forge/maker-zip", platforms: ["darwin", "win32", "linux"] },
@@ -75,18 +90,38 @@ export default {
       // Windows installer (Squirrel.Windows: installs per user, no admin prompt, the same updater format as Electron's).
       name: "@electron-forge/maker-squirrel",
       platforms: ["win32"],
-      config: {
+      config: (arch) => ({
         name: "NeuralGTR",
         setupIcon: "assets/icon.ico",
-        ...(winCert ? { certificateFile: winCert, certificatePassword: process.env.WINDOWS_CERTIFICATE_PASSWORD } : {}),
-      },
+        ...(windowsSign ? { windowsSign } : {}),
+        ...(updateFeed?.startsWith("https://") ? { remoteReleases: `${updateFeed}/win32-${arch}` } : {}),
+      }),
     },
     // bubblewrap is recommended, not required: it is the command sandbox (docs/product/desktop.md#the-sandbox-on-linux).
-    { name: "@electron-forge/maker-deb", platforms: ["linux"], config: { options: { ...linux, maintainer: "Cemal Shabinas", recommends: ["bubblewrap"] } } },
+    // Both add NeuralGTR's package repository when installed (packaging/linux/, docs/product/desktop.md#linux-repositories).
+    {
+      name: "@electron-forge/maker-deb",
+      platforms: ["linux"],
+      config: {
+        options: {
+          ...linux,
+          maintainer: "Cemal Shabinas",
+          recommends: ["bubblewrap"],
+          scripts: { postinst: "packaging/linux/deb-postinst", postrm: "packaging/linux/deb-postrm" },
+        },
+      },
+    },
     {
       name: "@electron-forge/maker-rpm",
       platforms: ["linux"],
-      config: { options: { ...linux, license: "AGPL-3.0-only", specTemplate: path.resolve("packaging", "rpm", "spec.ejs") } },
+      config: {
+        options: {
+          ...linux,
+          license: "AGPL-3.0-only",
+          specTemplate: path.resolve("packaging", "rpm", "spec.ejs"),
+          scripts: { post: "packaging/linux/rpm-post", postun: "packaging/linux/rpm-postun" },
+        },
+      },
     },
     { name: "@reforged/maker-appimage", platforms: ["linux"], config: { options: linux } },
   ],
@@ -95,10 +130,10 @@ export default {
     // docs/product/desktop.md#terminal) and screen control's input helper (scripts/build-input.mjs,
     // docs/product/desktop.md#screen-control), and each Windows package the command sandbox (scripts/build-sandbox.mjs,
     // docs/product/desktop.md#the-sandbox-on-windows), in resources/bin; and llama.cpp's llama-server for local models
-    // in resources/llama (scripts/fetch-llama.mjs, the universal folder on macOS; docs/product/desktop.md#the-bundled-llama-server).
+    // in resources/llama (scripts/fetch-llama.mjs, docs/product/desktop.md#the-bundled-llama-server).
     // A package without them is not made.
     packageAfterCopy: async (_config, buildPath, _electronVersion, platform, arch) => {
-      const llama = path.resolve("build", "llama", platform === "darwin" && existsSync(path.resolve("build", "llama", "universal")) ? "universal" : arch);
+      const llama = path.resolve("build", "llama", arch);
       if (!existsSync(llama)) throw new Error(`No llama-server for ${platform} ${arch}: run node scripts/fetch-llama.mjs ${arch} first.`);
       const llamaOut = path.join(buildPath, "..", "llama");
       rmSync(llamaOut, { recursive: true, force: true });
@@ -113,12 +148,24 @@ export default {
       const helper = path.resolve("build", "bin", arch, input);
       if (!existsSync(helper)) throw new Error(`No input helper for ${platform} ${arch}: run node scripts/build-input.mjs ${arch} first.`);
       copyFileSync(helper, path.join(bin, input));
+      // Linux: the package repository's public key and the site that serves it, for the .deb's and .rpm's install
+      // scripts (packaging/linux/). Only when the key is in the repository and the build has an update feed.
+      if (platform === "linux") {
+        const key = path.resolve("packaging", "linux", "neuralgtr.asc");
+        const repo = path.join(buildPath, "..", "linux-repo");
+        rmSync(repo, { recursive: true, force: true });
+        if (existsSync(key) && updateFeed?.startsWith("https://")) {
+          mkdirSync(repo, { recursive: true });
+          copyFileSync(key, path.join(repo, "neuralgtr.asc"));
+          writeFileSync(path.join(repo, "origin"), new URL(updateFeed).origin + "\n");
+        }
+      }
       if (platform !== "win32") return;
       const sandbox = path.resolve("build", "bin", arch, "ngtr-sandbox.exe");
       if (!existsSync(sandbox)) throw new Error(`No command sandbox for Windows ${arch}: run node scripts/build-sandbox.mjs ${arch} first.`);
       copyFileSync(sandbox, path.join(bin, "ngtr-sandbox.exe"));
     },
-    // The Mac download, out/make/NeuralGTR.dmg: the app beside an Applications folder to drag it to. The zip stays for
+    // The Mac downloads, out/make/NeuralGTR-<arch>.dmg (one per processor): the app beside an Applications folder to drag it to. The zip stays for
     // the update feed (Squirrel.Mac installs from a zip, docs/product/desktop.md#updates). Made with macOS's own hdiutil
     // rather than Forge's DMG maker, whose appdmg needs native modules that don't build on current Node. Signed,
     // notarized and stapled like the app when the settings above are there.
@@ -127,7 +174,7 @@ export default {
         if (r.platform !== "darwin") continue;
         const app = path.resolve("out", `NeuralGTR-darwin-${r.arch}`, "NeuralGTR.app");
         if (!existsSync(app)) throw new Error(`No packaged app at ${app} to put in the disk image.`);
-        const dmg = path.resolve("out", "make", "NeuralGTR.dmg");
+        const dmg = path.resolve("out", "make", `NeuralGTR-${r.arch}.dmg`);
         const stage = mkdtempSync(path.join(os.tmpdir(), "neuralgtr-dmg-"));
         try {
           execFileSync("ditto", [app, path.join(stage, "NeuralGTR.app")]);

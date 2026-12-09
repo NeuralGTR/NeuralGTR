@@ -3,11 +3,15 @@
  * answers `/updates/desktop/<platform>-<arch>/<file>` and the release's files are the packages. A build finds the feed
  * at the address fixed when it was made (`NEURALGTR_UPDATE_FEED`, `updateFeedUrl` in desktop/src/policy.ts):
  *
- * - macOS: `darwin-<arch>/RELEASES.json`, Squirrel.Mac's JSON format, pointing at the release's universal zip.
+ * - macOS: `darwin-<arch>/RELEASES.json`, Squirrel.Mac's JSON format, pointing at the release's zip for that processor
+ *   (`NeuralGTR-darwin-<arch>-<version>.zip`), else its universal zip (older releases). A universal app asks with
+ *   the processor it runs on, so its next update moves it to that processor's app.
  * - Windows: `win32-<arch>/RELEASES` (Squirrel.Windows' list, the release's `RELEASES-<arch>` file as is), then the
- *   package it names, `NeuralGTR-<version>-full.nupkg`, redirected to the release's `NeuralGTR-<version>-<arch>-full.nupkg`.
- * - Linux (deb, rpm, AppImage have no updater): `linux-<arch>/latest.json`, the version and the release's page, for the
- *   app to say a new version is out.
+ *   package it names, `NeuralGTR-<version>-full.nupkg` or `-delta.nupkg` (only the changes since the release before),
+ *   redirected to the release's `NeuralGTR-<version>-<arch>-full.nupkg` / `-delta.nupkg`.
+ * - Every system: `<platform>-<arch>/latest.json`, the newest version, its name, its release page and the day it was
+ *   published (for the staged rollout, desktop/src/update-rollout.ts); on Linux also the AppImage for that processor and
+ *   the release's SHA256SUMS.txt, which an AppImage downloads to replace itself (desktop/src/updates.ts).
  *
  * Only the latest stable release is ever offered. Every address handed out is a file of that release on github.com.
  */
@@ -49,13 +53,17 @@ export function feedAnswer(releases: Release[], target: string, file: string, cu
     const list = asset(`RELEASES-${arch}`);
     return list ? { kind: "file", url: list } : { kind: "not-found" };
   }
-  if (platform === "win32" && version && file === `NeuralGTR-${version}-full.nupkg`) {
-    const pkg = asset(`NeuralGTR-${version}-${arch}-full.nupkg`);
+  const kind = platform === "win32" && version ? (["full", "delta"] as const).find((k) => file === `NeuralGTR-${version}-${k}.nupkg`) : undefined;
+  if (kind) {
+    const pkg = asset(`NeuralGTR-${version}-${arch}-${kind}.nupkg`);
     return pkg ? { kind: "redirect", url: pkg } : { kind: "not-found" };
   }
 
-  if (platform === "linux" && file === "latest.json") {
-    return release && version ? { kind: "json", body: { version, name: release.title, url: release.url } } : { kind: "not-found" };
+  if (file === "latest.json") {
+    if (!release || !version) return { kind: "not-found" };
+    const appimage = platform === "linux" ? asset(`NeuralGTR-${version}-${arch}.AppImage`) : undefined;
+    const sums = asset("SHA256SUMS.txt");
+    return { kind: "json", body: { version, name: release.title, url: release.url, date: release.date, ...(appimage && sums ? { appimage, sums } : {}) } };
   }
   return { kind: "not-found" };
 }

@@ -8,7 +8,9 @@
 import { latestRelease, type Release } from "./changelog";
 
 export const DOWNLOAD_PACKAGES = [
+  // Apple silicon; `mac-intel` the Intel build. Older releases had one universal app, which both fall back to.
   "mac",
+  "mac-intel",
   "windows",
   "windows-arm",
   "linux-deb",
@@ -22,11 +24,16 @@ export type DownloadPackage = (typeof DOWNLOAD_PACKAGES)[number];
 
 export const isDownloadPackage = (v: string): v is DownloadPackage => (DOWNLOAD_PACKAGES as readonly string[]).includes(v);
 
+/** A Mac package's names in release `v`: the processor's disk image and zip, then the universal app's. */
+const macNames = (arch: "arm64" | "x64", v: string) => [`NeuralGTR-${v}-${arch}.dmg`, `NeuralGTR-darwin-${arch}-${v}.zip`, `NeuralGTR-${v}-universal.dmg`, `NeuralGTR-darwin-universal-${v}.zip`];
+
 /** The file names a package may have in release `v`, best first (the Mac's disk image before its zip). */
 function namesFor(p: DownloadPackage, v: string): string[] {
   switch (p) {
     case "mac":
-      return [`NeuralGTR-${v}-universal.dmg`, `NeuralGTR-darwin-universal-${v}.zip`];
+      return macNames("arm64", v);
+    case "mac-intel":
+      return macNames("x64", v);
     case "windows":
       return [`NeuralGTR-${v}-x64-Setup.exe`];
     case "windows-arm":

@@ -27,9 +27,18 @@ const fileHref = (pkg: string) => `/download/${pkg}`;
 export default function DownloadPage() {
   const t = useTranslations("site.download");
   const shell = useTranslations("site.shell");
-  // Each system: its name, what it needs and how to install it, and its files (x64 first, then the Arm build if any).
+  // Each system: its name, what it needs and how to install it, and its files (the Mac's one per processor; elsewhere
+  // x64 first, then the Arm build if any).
   const platforms: { id: string; name: string; steps: string; files: { pkg: string; label: string; arm?: string }[] }[] = [
-    { id: "macos", name: t("macos"), steps: t("macosSteps"), files: [{ pkg: "mac", label: t("download") }] },
+    {
+      id: "macos",
+      name: t("macos"),
+      steps: t("macosSteps"),
+      files: [
+        { pkg: "mac", label: t("appleSilicon") },
+        { pkg: "mac-intel", label: t("intel") },
+      ],
+    },
     { id: "windows", name: t("windows"), steps: t("windowsSteps"), files: [{ pkg: "windows", label: t("download"), arm: "windows-arm" }] },
     {
       id: "linux",
@@ -50,7 +59,7 @@ export default function DownloadPage() {
         <>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
             {/* The file for the visitor's own computer; phones and unknown systems see only the list below. */}
-            <DownloadForThisComputer labels={{ mac: t("forThisMac"), windows: t("forThisWindows"), windowsArm: t("forThisWindowsArm"), linux: t("forThisLinux") }} />
+            <DownloadForThisComputer labels={{ mac: t("forThisMac"), macIntel: t("forThisMacIntel"), windows: t("forThisWindows"), windowsArm: t("forThisWindowsArm"), linux: t("forThisLinux") }} />
             <Link href="/app" className={`text-[15px] text-[var(--site-muted)] ${link}`}>
               {shell("openInYourBrowser")}
             </Link>

@@ -1,7 +1,6 @@
 // Fetches the llama-server the app bundles (docs/product/desktop.md#the-bundled-llama-server): llama.cpp's own
 // release build for each processor given (default: this one), pinned with its SHA-256 in llama-server.json, into
-// build/llama/<arch>/. Only llama-server, the libraries it loads and the licenses are kept. On macOS, given both
-// processors, it also joins them into build/llama/universal (lipo), which the universal app carries.
+// build/llama/<arch>/. Only llama-server, the libraries it loads and the licenses are kept.
 // forge.config.js puts the matching folder in each package as resources/llama; `npm start` uses build/llama/<arch>.
 // `node scripts/fetch-llama.mjs x64 arm64`. Archives are kept in build/cache/ and checked again on every run.
 import { execFileSync } from "node:child_process";
@@ -81,22 +80,5 @@ async function fetchArch(arch) {
   }
 }
 
-/** macOS: one folder for the universal app, each file joined from both builds (the Intel build has no Metal library). */
-function universal() {
-  const [arm, intel] = ["arm64", "x64"].map((a) => path.join(root, "build", "llama", a));
-  const out = path.join(root, "build", "llama", "universal");
-  rmSync(out, { recursive: true, force: true });
-  mkdirSync(out, { recursive: true });
-  for (const n of new Set([...readdirSync(arm), ...readdirSync(intel)])) {
-    const both = [arm, intel].map((d) => path.join(d, n)).filter((p) => existsSync(p));
-    const macho = both.length === 2 && !/^LICENSE/.test(n);
-    if (macho) execFileSync("lipo", ["-create", ...both, "-output", path.join(out, n)]);
-    else copyFileSync(both[0], path.join(out, n));
-  }
-  execFileSync(path.join(out, exe), ["--version"], { stdio: "ignore", timeout: 30_000 });
-  console.log("llama-server (universal) -> build/llama/universal/");
-}
-
 const arches = process.argv.slice(2).length ? process.argv.slice(2) : [process.arch];
 for (const arch of arches) await fetchArch(arch);
-if (process.platform === "darwin" && arches.includes("arm64") && arches.includes("x64")) universal();
