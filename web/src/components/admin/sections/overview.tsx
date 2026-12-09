@@ -7,7 +7,7 @@ import { compact } from "@/lib/accounts/client";
 import type { AdminStats } from "@/lib/accounts/types";
 
 import { ConsoleLink, useConsole } from "../console-context";
-import { Loading, Table } from "../shared";
+import { Loading, Table, panel } from "../shared";
 
 /** Accounts, activity and usage at a glance. Usage is counts only: chats are never on the server. */
 export function Overview() {
@@ -17,7 +17,7 @@ export function Overview() {
   if (error) return <Notice>{error}</Notice>;
   if (!s) return <Loading />;
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={t("accounts")} value={compact(s.users.total)} hint={t("newThisWeek", { new7d: s.users.new7d })} />
         <Stat label={t("activeToday")} value={compact(s.active.day)} hint={t("thisWeekThisMonth", { week: s.active.week, month: s.active.month })} />
@@ -35,7 +35,7 @@ export function Overview() {
         />
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         {(
           [
             [t("charts.requests"), "requests"],
@@ -44,16 +44,16 @@ export function Overview() {
             [t("charts.signups"), "signups"],
           ] as const
         ).map(([title, key]) => (
-          <section key={key}>
-            <h3 className="mb-3 text-sm font-medium">{title}</h3>
+          <section key={key} className={panel}>
+            <h3 className="mb-4 text-sm font-semibold">{title}</h3>
             <Bars data={s.daily.map((d) => ({ day: d.day, value: d[key] }))} label={t("last30Days", { title })} />
           </section>
         ))}
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-2">
-        <section>
-          <h3 className="mb-2 text-sm font-medium">{t("models30Days")}</h3>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className={panel}>
+          <h3 className="mb-2 text-sm font-semibold">{t("models30Days")}</h3>
           {s.models.length === 0 ? (
             <p className="text-sm text-muted">{t("noRequestsYet")}</p>
           ) : (
@@ -68,8 +68,8 @@ export function Overview() {
             </Table>
           )}
         </section>
-        <section>
-          <h3 className="mb-2 text-sm font-medium">{t("mostActive7Days")}</h3>
+        <section className={panel}>
+          <h3 className="mb-2 text-sm font-semibold">{t("mostActive7Days")}</h3>
           {s.topUsers.length === 0 ? (
             <p className="text-sm text-muted">{t("noRequestsYet")}</p>
           ) : (

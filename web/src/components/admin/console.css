@@ -1,0 +1,138 @@
+/* The admin console's own look (docs/product/admin.md#look), apart from the product's plain black and white so
+   staff always know they are in the console: an ink-dark rail with the white lockup, an indigo accent, a cool grey
+   canvas with white panels, square-cornered controls and mono labels. Everything is scoped to `.console`: it
+   re-sets the shared tokens (globals.css), so the account pieces the sections reuse (Button, Badge, Stat, Bars,
+   inputs) take the console's colours without a second copy of them. */
+
+.console {
+  --backdrop: #eef1f6;
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --sidebar: #0b0f19;
+  --surface: #f5f7fb;
+  --hover: #eef1f8;
+  --border: #e2e7ef;
+  --muted: #5b6577;
+  --accent: #4f46e5;
+  --accent-foreground: #ffffff;
+  --accent-ink: #4338ca;
+  --accent-soft: #eef0ff;
+  --danger: #dc2626;
+  --good: #059669;
+  --good-ink: #047857;
+  --chart: #6366f1;
+  --chart-strong: #4338ca;
+  --shadow-soft: 0 1px 2px rgb(15 23 42 / 0.05), 0 1px 1px rgb(15 23 42 / 0.03);
+  /* The rail stays dark in both themes. */
+  --rail: #0b0f19;
+  --rail-fg: #e6e9f2;
+  --rail-muted: #8790a6;
+  --rail-hover: #161c2b;
+  --rail-border: #1c2333;
+  background: var(--backdrop);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .console {
+    --backdrop: #0a0d14;
+    --background: #121722;
+    --foreground: #e6e9f2;
+    --sidebar: #07090f;
+    --surface: #171d2a;
+    --hover: #1b2231;
+    --border: #232b3b;
+    --muted: #8f99ae;
+    --accent: #6366f1;
+    --accent-foreground: #ffffff;
+    --accent-ink: #a5b4fc;
+    --accent-soft: #1e2140;
+    --danger: #f87171;
+    --good: #34d399;
+    --good-ink: #6ee7b7;
+    --chart: #818cf8;
+    --chart-strong: #a5b4fc;
+    --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.4);
+    --rail: #07090f;
+    --rail-hover: #121826;
+    --rail-border: #161c2a;
+  }
+}
+
+:root[data-theme="dark"] .console {
+  --backdrop: #0a0d14;
+  --background: #121722;
+  --foreground: #e6e9f2;
+  --sidebar: #07090f;
+  --surface: #171d2a;
+  --hover: #1b2231;
+  --border: #232b3b;
+  --muted: #8f99ae;
+  --accent: #6366f1;
+  --accent-foreground: #ffffff;
+  --accent-ink: #a5b4fc;
+  --accent-soft: #1e2140;
+  --danger: #f87171;
+  --good: #34d399;
+  --good-ink: #6ee7b7;
+  --chart: #818cf8;
+  --chart-strong: #a5b4fc;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.4);
+  --rail: #07090f;
+  --rail-hover: #121826;
+  --rail-border: #161c2a;
+}
+
+/* Square-cornered controls: the product's buttons are pills; the console's are not. */
+.console :where(button, a, input, select, textarea).rounded-full {
+  border-radius: 0.5rem;
+}
+
+/* A white panel on the grey canvas: sections, cards, stats. */
+.console-panel {
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--background);
+  box-shadow: var(--shadow-soft);
+}
+
+/* The small mono label above titles and on table heads. */
+.console-eyebrow {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* The rail: navigation, always dark. */
+.console-rail {
+  background: var(--rail);
+  color: var(--rail-fg);
+  border-right: 1px solid var(--rail-border);
+}
+.console-rail-link {
+  position: relative;
+  color: var(--rail-muted);
+}
+.console-rail-link:hover {
+  background: var(--rail-hover);
+  color: var(--rail-fg);
+}
+.console-rail-link[aria-current="page"] {
+  background: var(--rail-hover);
+  color: #ffffff;
+}
+.console-rail-link[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: -0.75rem;
+  top: 0.4rem;
+  bottom: 0.4rem;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--chart);
+}
+.console-rail :focus-visible {
+  outline-color: #a5b4fc;
+}

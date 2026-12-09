@@ -9,17 +9,19 @@ import type { PublicUser } from "@/lib/accounts/types";
 
 /** Pieces several console sections share. */
 
-export const copyBtn = "rounded-full border border-border px-3 py-2 text-sm hover:bg-hover";
+export const copyBtn = "rounded-lg border border-border bg-background px-3 py-2 text-sm hover:bg-hover";
+/** A white panel on the console's grey canvas (console.css). */
+export const panel = "console-panel p-4 sm:p-5";
 export const selectClass = "rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-muted";
 
 export function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full table-fixed text-left text-sm">
-        <thead className="border-b border-border text-xs text-muted">
+        <thead className="console-eyebrow border-b border-border">
           <tr>
             {head.map((h, i) => (
-              <th key={h} className={`py-2 font-medium ${i === 0 ? "w-1/2 pr-3" : "pr-3"}`}>
+              <th key={h} className={`py-2.5 font-medium ${i === 0 ? "w-1/2 pr-3" : "pr-3"}`}>
                 {h}
               </th>
             ))}

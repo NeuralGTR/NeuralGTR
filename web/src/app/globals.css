@@ -29,6 +29,10 @@
   --overlay: rgb(0 0 0 / 0.35);
   --shadow: 0 2px 4px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.08);
   --shadow-soft: 0 1px 3px rgb(0 0 0 / 0.05);
+  /* Bar charts (components/account/ui.tsx Bars): the text colour here, the console's accent there (admin/console.css).
+     Declared once: var() resolves on :root, so it follows the dark tokens too. */
+  --chart: color-mix(in srgb, var(--foreground) 80%, transparent);
+  --chart-strong: var(--foreground);
 }
 
 /* Dark tokens: the same block twice (OS dark unless forced light; or forced dark). */

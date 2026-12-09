@@ -167,7 +167,7 @@ export function Bars({ data, label, height = 96 }: { data: { day: string; value:
         {data.map((d) => (
           <div key={d.day} className="group relative flex h-full flex-1 items-end" title={`${d.day}: ${format.number(d.value)}`}>
             <div
-              className="w-full rounded-t-[3px] bg-foreground/80 transition-colors group-hover:bg-foreground"
+              className="w-full rounded-t-[3px] bg-[var(--chart)] transition-colors group-hover:bg-[var(--chart-strong)]"
               style={{ height: `${Math.max(d.value ? 3 : 1, (d.value / max) * 100)}%`, opacity: d.value ? 1 : 0.15 }}
             />
           </div>
@@ -183,7 +183,7 @@ export function Bars({ data, label, height = 96 }: { data: { day: string; value:
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="rounded-xl border border-border px-4 py-3.5">
+    <div className="rounded-xl border border-border bg-background px-4 py-3.5">
       <p className="text-xs text-muted">{label}</p>
       <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
       {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}

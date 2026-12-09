@@ -10,7 +10,7 @@ import { STAFF_ROLES } from "@/lib/accounts/permissions";
 import type { StaffOverview } from "@/lib/accounts/types";
 
 import { ConsoleLink } from "../console-context";
-import { Loading, UserBadges, useStaffRoleInfo } from "../shared";
+import { Loading, UserBadges, panel, useStaffRoleInfo } from "../shared";
 
 /** Seen in the last 10 minutes: shown as on now (sessions update their time every 5 minutes). */
 const NOW_MS = 10 * 60_000;
@@ -29,9 +29,9 @@ export function Staff() {
   if (error) return <Notice>{error}</Notice>;
   if (!data) return <Loading />;
   return (
-    <div className="flex flex-col gap-8">
-      <section>
-        <h3 className="mb-1 text-sm font-medium">{t("signedInToThe")}</h3>
+    <div className="flex flex-col gap-4">
+      <section className={panel}>
+        <h3 className="mb-1 text-sm font-semibold">{t("signedInToThe")}</h3>
         <p className="mb-3 text-sm text-muted">
           {data.separateHost
             ? t("consoleSessionsEndAfter")
@@ -82,8 +82,8 @@ export function Staff() {
         )}
       </section>
 
-      <section>
-        <h3 className="mb-1 text-sm font-medium">{t("staff", { length: data.staff.length })}</h3>
+      <section className={panel}>
+        <h3 className="mb-1 text-sm font-semibold">{t("staff", { length: data.staff.length })}</h3>
         <p className="mb-3 text-sm text-muted">{t("changeSomeoneSRole")}</p>
         <ul className="divide-y divide-border">
           {data.staff.map((u) => (
@@ -104,11 +104,11 @@ export function Staff() {
         </ul>
       </section>
 
-      <section>
-        <h3 className="mb-3 text-sm font-medium">{t("whatEachRoleCan")}</h3>
+      <section className={panel}>
+        <h3 className="mb-3 text-sm font-semibold">{t("whatEachRoleCan")}</h3>
         <dl className="grid gap-3 sm:grid-cols-2">
           {STAFF_ROLES.map((r) => (
-            <div key={r} className="rounded-xl border border-border p-3">
+            <div key={r} className="rounded-lg bg-surface p-3">
               <dt className="text-sm font-medium">{roleInfo[r].label}</dt>
               <dd className="mt-1 text-sm leading-5 text-muted">{roleInfo[r].summary}</dd>
             </div>

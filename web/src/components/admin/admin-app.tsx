@@ -1,10 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { Avatar, PageHeader } from "@/components/account/ui";
-import { ChipIcon, FileIcon, FlagIcon, GlobeIcon, LogoMark, MonitorIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon, SidebarIcon, SignOutIcon, SparkleIcon, UserIcon, UsersIcon } from "@/components/ui/icons";
+import { Avatar } from "@/components/account/ui";
+import { ArrowUpRightIcon, ChipIcon, FileIcon, FlagIcon, GlobeIcon, LogoLockup, MonitorIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon, SidebarIcon, SignOutIcon, SparkleIcon, UserIcon, UsersIcon } from "@/components/ui/icons";
 import { api } from "@/lib/accounts/client";
 import type { PublicUser, SessionInfo } from "@/lib/accounts/types";
 import { SECTION_GROUPS, SECTION_PERMISSION, consolePath, routeOfPathname, type ConsoleRoute, type SectionId } from "@/lib/admin-routes";
@@ -23,6 +24,10 @@ import { System } from "./sections/system";
 import { UserPage } from "./sections/user-page";
 import { Users } from "./sections/users";
 import { useStaffRoleInfo } from "./shared";
+import "./console.css";
+
+/** Sections drawn as a dashboard of their own panels; the rest sit in one panel on the canvas. */
+const DASHBOARDS: ReadonlySet<SectionId> = new Set(["overview", "analytics", "system", "staff"]);
 
 const ICONS: Record<SectionId, ReactNode> = {
   overview: <SparkleIcon size={17} />,
@@ -97,14 +102,19 @@ export function AdminApp({ base, initial }: { base: string; initial: ConsoleRout
   const console = useMemo(() => (me ? makeConsole(me, base, productOrigin, go) : null), [me, base, productOrigin, go]);
   const productUrl = (path: string) => `${productOrigin || (typeof window === "undefined" ? "" : window.location.origin)}${path}`;
 
-  if (me === undefined) return <div className="h-dvh bg-background" />;
+  if (me === undefined) return <div className="console h-dvh" />;
   if (!me || !console || !me.staffRole) {
     return (
-      <div className="flex h-dvh flex-col bg-background text-foreground">
-        <PageHeader title={t("admin")} back={productUrl("/app")} />
-        <main className="mx-auto w-full max-w-lg px-5 py-12">
-          <h2 className="text-2xl font-semibold tracking-tight">{t("staffOnly")}</h2>
+      <div className="console flex h-dvh items-center justify-center px-5 text-foreground">
+        <main className="console-panel w-full max-w-md p-8">
+          <LogoLockup height={22} />
+          <p className="console-eyebrow mt-8">{t("console")}</p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight">{t("staffOnly")}</h2>
           <p className="mt-2 text-sm text-muted">{t("thisAccountCanT")}</p>
+          <a href={productUrl("/app")} className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-accent-ink hover:underline">
+            {t("openProduct")}
+            <ArrowUpRightIcon size={14} />
+          </a>
         </main>
       </div>
     );
@@ -112,6 +122,8 @@ export function AdminApp({ base, initial }: { base: string; initial: ConsoleRout
 
   const allowed = console.can(SECTION_PERMISSION[route.section]);
   const title = route.userId ? nav("account") : nav("section", { id: route.section });
+  const group = SECTION_GROUPS.find((g) => g.sections.includes(route.section))?.id ?? "insights";
+  const dashboard = DASHBOARDS.has(route.section) && !route.userId;
   const signOut = async () => {
     await api("/api/auth/logout", { method: "POST", body: {} }).catch(() => undefined);
     window.location.replace("/login");
@@ -136,17 +148,17 @@ export function AdminApp({ base, initial }: { base: string; initial: ConsoleRout
 
   return (
     <ConsoleProvider value={console}>
-      <div className="flex h-dvh bg-background text-foreground">
-        <aside className="flex w-64 shrink-0 flex-col border-r border-border bg-sidebar max-md:hidden">{sidebar}</aside>
-        {/* Phones: the same sidebar as a drawer, opened from the top bar. */}
+      <div className="console flex h-dvh text-foreground">
+        <aside className="console-rail flex w-64 shrink-0 flex-col max-md:hidden">{sidebar}</aside>
+        {/* Phones: the same rail as a drawer, opened from the top bar. */}
         {drawer && (
           <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label={t("adminSections")}>
-            <button type="button" aria-label={t("closeMenu")} className="absolute inset-0 bg-[var(--overlay)]" onClick={() => setDrawer(false)} />
-            <aside className="relative flex h-full w-[min(18rem,85vw)] flex-col bg-sidebar shadow-[var(--shadow)]">{sidebar}</aside>
+            <button type="button" aria-label={t("closeMenu")} className="absolute inset-0 bg-black/50" onClick={() => setDrawer(false)} />
+            <aside className="console-rail relative flex h-full w-[min(18rem,85vw)] flex-col shadow-2xl">{sidebar}</aside>
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-6">
+          <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-3 sm:px-6">
             <button
               type="button"
               onClick={() => setDrawer(true)}
@@ -155,9 +167,9 @@ export function AdminApp({ base, initial }: { base: string; initial: ConsoleRout
             >
               <SidebarIcon size={18} />
             </button>
-            <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center gap-2 text-sm">
-              <span className="text-muted max-sm:hidden">{t("admin")}</span>
-              <span className="text-muted max-sm:hidden" aria-hidden>
+            <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center gap-2 font-mono text-[13px]">
+              <span className="text-muted max-sm:hidden">{nav("group", { id: group })}</span>
+              <span className="text-muted/60 max-sm:hidden" aria-hidden>
                 /
               </span>
               {route.userId ? (
@@ -165,34 +177,43 @@ export function AdminApp({ base, initial }: { base: string; initial: ConsoleRout
                   <ConsoleLink to={{ section: "users" }} className="text-muted hover:text-foreground">
                     {nav("section", { id: "users" })}
                   </ConsoleLink>
-                  <span className="text-muted" aria-hidden>
+                  <span className="text-muted/60" aria-hidden>
                     /
                   </span>
                 </>
               ) : null}
-              <span className="truncate font-medium">{title}</span>
+              <span className="truncate text-foreground">{title}</span>
             </nav>
             <button
               type="button"
               onClick={() => setPalette(true)}
               aria-label={t("searchTheConsole")}
               aria-keyshortcuts="Meta+K Control+K"
-              className="ml-auto flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm text-muted hover:bg-hover hover:text-foreground max-sm:size-11 max-sm:justify-center max-sm:border-0 max-sm:px-0"
+              className="ml-auto flex h-9 w-72 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm text-muted hover:border-accent-ink/40 hover:text-foreground max-lg:w-auto max-sm:size-11 max-sm:justify-center max-sm:border-0 max-sm:bg-transparent max-sm:px-0"
             >
               <SearchIcon size={15} />
-              <span className="max-sm:hidden">{t("search")}</span>
-              <kbd className="rounded border border-border px-1 text-[11px] max-sm:hidden">{t("k")}</kbd>
+              <span className="max-sm:hidden">{t("searchTheConsole")}</span>
+              <kbd className="ml-auto rounded border border-border bg-background px-1.5 font-mono text-[11px] max-sm:hidden">{t("k")}</kbd>
             </button>
           </header>
           <main id="admin-main" className="min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto w-full max-w-7xl px-4 pt-6 pb-16 sm:px-8">
-              <h1 className="mb-6 text-2xl font-semibold tracking-tight">{title}</h1>
+            <div className="mx-auto w-full max-w-7xl px-4 pt-7 pb-16 sm:px-8">
+              <div className="mb-6">
+                <p className="console-eyebrow">{nav("group", { id: group })}</p>
+                <h1 className="mt-1 text-[28px] leading-tight font-semibold tracking-tight">{title}</h1>
+              </div>
               {!allowed ? (
-                <p className="text-sm text-muted">{t("roleCantOpen", { role: roleInfo[me.staffRole].label })}</p>
+                <div className="console-panel p-6 text-sm text-muted">{t("roleCantOpen", { role: roleInfo[me.staffRole].label })}</div>
               ) : route.userId ? (
-                <UserPage key={route.userId} id={route.userId} />
-              ) : (
+                <div className="console-panel p-4 sm:p-6">
+                  <UserPage key={route.userId} id={route.userId} />
+                </div>
+              ) : dashboard ? (
                 <Section id={route.section} docSlug={route.docSlug} />
+              ) : (
+                <div className="console-panel p-4 sm:p-6">
+                  <Section id={route.section} docSlug={route.docSlug} />
+                </div>
               )}
             </div>
           </main>
@@ -226,21 +247,20 @@ function ConsoleSidebar({
   const c = useConsole();
   return (
     <>
-      <div className="flex h-14 shrink-0 items-center gap-2.5 px-4">
-        <span className="flex size-8 items-center justify-center rounded-lg bg-foreground text-background">
-          <LogoMark size={16} />
-        </span>
-        <span className="text-sm leading-tight font-semibold">{t("console")}</span>
+      <div className="flex h-16 shrink-0 items-center gap-2.5 px-5">
+        {/* The rail is always dark, so it always shows the white lockup. */}
+        <Image src="/brand/lockup-dark-v4.png" alt={t("console")} width={119} height={24} priority />
+        <span className="rounded-md bg-[var(--accent)] px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-white uppercase">{t("admin")}</span>
       </div>
-      <div className="px-3 pb-2">
+      <div className="px-3 pb-3">
         <button
           type="button"
           onClick={onSearch}
-          className="flex h-9 w-full items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm text-muted hover:text-foreground"
+          className="flex h-9 w-full items-center gap-2 rounded-lg border border-[var(--rail-border)] bg-[var(--rail-hover)] px-3 text-sm text-[var(--rail-muted)] hover:text-[var(--rail-fg)]"
         >
           <SearchIcon size={15} />
           <span>{t("search")}</span>
-          <kbd className="ml-auto text-[11px]">{t("k")}</kbd>
+          <kbd className="ml-auto font-mono text-[11px]">{t("k")}</kbd>
         </button>
       </div>
       <nav aria-label={t("adminSections")} className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
@@ -249,7 +269,7 @@ function ConsoleSidebar({
           if (!sections.length) return null;
           return (
             <div key={g.id} className="mb-4">
-              <p className="px-3 pb-1 text-[11px] font-medium tracking-wide text-muted uppercase">{nav("group", { id: g.id })}</p>
+              <p className="px-3 pb-1.5 font-mono text-[10px] font-medium tracking-[0.12em] text-[var(--rail-muted)] uppercase opacity-80">{nav("group", { id: g.id })}</p>
               {sections.map((s) => (
                 <a
                   key={s}
@@ -260,9 +280,7 @@ function ConsoleSidebar({
                     onGo(s);
                   }}
                   aria-current={current === s ? "page" : undefined}
-                  className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors max-md:py-2.5 ${
-                    current === s ? "bg-hover font-medium text-foreground" : "text-foreground/75 hover:bg-hover hover:text-foreground"
-                  }`}
+                  className="console-rail-link flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors max-md:py-2.5"
                 >
                   {ICONS[s]}
                   {nav("section", { id: s })}
@@ -272,30 +290,31 @@ function ConsoleSidebar({
           );
         })}
       </nav>
-      <div className="border-t border-border p-3">
-        <div className="flex items-center gap-2.5 px-2 py-1.5">
-          <Avatar name={me.name} email={me.email} size={30} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm">{me.name || me.email}</p>
-            <p className="truncate text-xs text-muted">{roleLabel}</p>
-          </div>
-        </div>
-        <a href={productUrl("/app")} className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-foreground/75 hover:bg-hover hover:text-foreground">
-          <LogoMark size={15} />
+      <div className="border-t border-[var(--rail-border)] p-3">
+        <a href={productUrl("/app")} className="console-rail-link flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm max-md:py-2.5">
+          <ArrowUpRightIcon size={16} />
           {t("openProduct")}
         </a>
-        <a href={productUrl("/account")} className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-foreground/75 hover:bg-hover hover:text-foreground">
+        <a href={productUrl("/account")} className="console-rail-link flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm max-md:py-2.5">
           <UserIcon size={16} />
           {t("yourAccount")}
         </a>
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-foreground/75 hover:bg-hover hover:text-foreground"
-        >
-          <SignOutIcon size={16} />
-          {t("signOut")}
-        </button>
+        <div className="mt-2 flex items-center gap-2.5 rounded-lg bg-[var(--rail-hover)] py-2 pr-1 pl-2.5">
+          <Avatar name={me.name} email={me.email} size={30} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm text-[var(--rail-fg)]">{me.name || me.email}</p>
+            <p className="truncate font-mono text-[11px] text-[var(--rail-muted)]">{roleLabel}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onSignOut}
+            aria-label={t("signOut")}
+            title={t("signOut")}
+            className="console-rail-link flex size-9 shrink-0 items-center justify-center rounded-lg max-md:size-11"
+          >
+            <SignOutIcon size={16} />
+          </button>
+        </div>
       </div>
     </>
   );

@@ -6,7 +6,7 @@ import { useAdminData } from "@/hooks/use-admin-data";
 import { ago } from "@/lib/accounts/client";
 import { type HealthReport, type ServiceName, type ServiceHealth, type ServiceStatus } from "@/lib/health";
 
-import { Loading, bytes, duration, ms } from "../shared";
+import { Loading, bytes, duration, ms, panel } from "../shared";
 
 const TONE: Record<ServiceStatus, "plain" | "strong" | "danger"> = { ok: "strong", degraded: "danger", down: "danger", idle: "plain" };
 
@@ -49,7 +49,7 @@ export function System() {
       </div>
 
       <section>
-        <h3 className="mb-3 text-sm font-medium">{t("database")}</h3>
+        <h3 className="console-eyebrow mb-3">{t("database")}</h3>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label={t("size")} value={bytes(db.sizeBytes)} hint={db.kind === "pglite" ? t("builtInPglite") : t("postgres")} />
           <Stat
@@ -62,13 +62,13 @@ export function System() {
       </section>
 
       <section>
-        <h3 className="mb-3 text-sm font-medium">{t("webProcesses")}</h3>
+        <h3 className="console-eyebrow mb-3">{t("webProcesses")}</h3>
         {data.processes.length === 0 ? (
           <p className="text-sm text-muted">{t("noneReportedInThe")}</p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {data.processes.map((p) => (
-              <div key={p.id} className="rounded-2xl border border-border p-4">
+              <div key={p.id} className={panel}>
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                   {p.surface === "admin" ? t("adminConsole") : p.surface === "app" ? t("product") : t("productConsole")}
                   {p.current && <Badge>{t("thisOne")}</Badge>}
@@ -91,8 +91,8 @@ export function System() {
         )}
       </section>
 
-      <section>
-        <h3 className="mb-2 text-sm font-medium">{t("recentErrors")}</h3>
+      <section className={panel}>
+        <h3 className="mb-2 text-sm font-semibold">{t("recentErrors")}</h3>
         {data.errors.length === 0 ? (
           <p className="text-sm text-muted">{t("none")}</p>
         ) : (
@@ -124,7 +124,7 @@ function ServiceCard({ s }: { s: ServiceHealth }) {
   const labels = useLabels();
   const peak = Math.max(1, ...s.hourly.map((h) => h.calls));
   return (
-    <div className="rounded-2xl border border-border p-4">
+    <div className={panel}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-medium">{labels.service[s.service]}</h3>
         <Badge tone={TONE[s.status]}>{labels.status[s.status]}</Badge>

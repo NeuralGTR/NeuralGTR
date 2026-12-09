@@ -131,7 +131,7 @@ export function Analytics() {
       {r && (
         <>
           <Kpis totals={r.totals} previous={r.previous} />
-          <section className="rounded-xl border border-border p-4 sm:p-5">
+          <section className="console-panel p-4 sm:p-5">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <div role="tablist" aria-label={t("chartMetric")} className="flex gap-1">
                 {(["visitors", "pageviews"] as const).map((m) => (
@@ -230,7 +230,7 @@ function Kpis({ totals, previous }: { totals: Totals; previous: Totals }) {
         const change = before ? (now - before) / before : null;
         const better = change === null || change === 0 ? null : (change > 0) !== !!k.lowerIsBetter;
         return (
-          <div key={k.id} className="rounded-xl border border-border px-4 py-3.5">
+          <div key={k.id} className="console-panel px-4 py-3.5">
             <p className="text-xs text-muted">{t("kpi", { id: k.id })}</p>
             <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{k.value}</p>
             <p className="mt-0.5 text-xs text-muted">
@@ -305,7 +305,7 @@ function Breakdown({ title, tabs, onPick }: { title: string; tabs: Tab[]; onPick
   };
 
   return (
-    <section className="flex flex-col rounded-xl border border-border p-4 sm:p-5">
+    <section className="flex flex-col console-panel p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="text-sm font-semibold">{title}</h2>
         <div role="tablist" aria-label={title} className="ml-auto flex flex-wrap gap-0.5">
@@ -391,7 +391,7 @@ function Events({ events, visitors }: { events: AnalyticsReport["events"]; visit
   const t = useTranslations("admin.analytics");
   const format = useFormatter();
   return (
-    <section className="rounded-xl border border-border p-4 sm:p-5">
+    <section className="console-panel p-4 sm:p-5">
       <h2 className="mb-3 text-sm font-semibold">{t("cards", { id: "events" })}</h2>
       {events.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted">{t("nothingYet")}</p>
@@ -433,7 +433,7 @@ function Vitals({ report }: { report: AnalyticsReport }) {
     name === "CLS" ? format.number(v, { maximumFractionDigits: 2 }) : v < 1000 ? format.number(Math.round(v), { style: "unit", unit: "millisecond", unitDisplay: "narrow" }) : format.number(v / 1000, { style: "unit", unit: "second", unitDisplay: "narrow", maximumFractionDigits: 2 });
   const status = (name: Vital, v: number) => (v <= VITAL_THRESHOLDS[name].good ? "good" : v > VITAL_THRESHOLDS[name].poor ? "poor" : "improve");
   return (
-    <section className="rounded-xl border border-border p-4 sm:p-5">
+    <section className="console-panel p-4 sm:p-5">
       <h2 className="text-sm font-semibold">{t("cards", { id: "vitals" })}</h2>
       <p className="mb-3 text-xs text-muted">{t("vitalsHint")}</p>
       {report.vitals.length === 0 ? (

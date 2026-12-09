@@ -273,7 +273,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       NEURALGTR_ADMIN_URL, passed on in the x-neuralgtr-surface header that lib/server/request-surface.ts reads; docs/operations/services.md#one-process-several-hosts), redirects /account, /admin (and /app when accounts are required) to /login, and old /code to /app/code
   public/brand/       NeuralGTR lockups (light/dark); public/site/ screenshots on the website and the Code page
   src/components/     React components by feature (chat/, account/, admin/, share/, pairing/ the phone page), shared pieces in ui/;
-                      admin/ is the console (docs/product/admin.md): admin-app.tsx shell, sections/ one file per section (analytics.tsx + analytics-chart.tsx the Analytics section), command-palette.tsx (Cmd+K);
+                      admin/ is the console (docs/product/admin.md): admin-app.tsx shell, console.css its own look (docs/product/admin.md#look), sections/ one file per section (analytics.tsx + analytics-chart.tsx the Analytics section), command-palette.tsx (Cmd+K);
                       analytics/analytics-beacon.tsx counts pages, time, vitals and download clicks in the website, docs and app layouts; site/analytics-choice.tsx the footer's off switch
   src/hooks/          use-*.ts React hooks; use-chat.ts (conversations and replies) builds on use-memories.ts and use-models.ts; use-mode-text.ts the Code permission modes' words
   src/lib/            logic by feature; small shared helpers at the top (surface.ts host rules, site-pages.ts the website's paths (shared with the extension), site-url.ts the site's address (NEURALGTR_SITE_URL), secure-context.ts uuid() and

@@ -2,9 +2,9 @@
 
 The console is where staff look after NeuralGTR: accounts, usage, how the site is used
 ([analytics](analytics.md)), reports about shared chats, invites, the audit log, staff, system health and site
-settings. It is an app of its own, on its own host (`admin.<domain>`), with its own layout: a sidebar of grouped
-sections (Insights, People, Trust and safety, Platform), the signed-in staff member with links to the product,
-their account and signing out, and a breadcrumb header. Private chats are not there:
+settings. It is an app of its own, on its own host (`admin.<domain>`), with its own layout and [look](#look): a dark
+rail of grouped sections (Insights, People, Trust and safety, Platform), the signed-in staff member with links to the
+product, their account and signing out, and a breadcrumb header. Private chats are not there:
 they never reach the server ([direction.md](direction.md)).
 
 Where it runs, and how sign-in works there (strong sign-in, separate sessions, its own host), is
@@ -13,6 +13,7 @@ what is inside it.
 
 ## Contents
 
+- [Look](#look)
 - [Staff roles](#staff-roles)
 - [Sections and links](#sections-and-links)
 - [Search: Cmd+K](#search-cmdk)
@@ -22,6 +23,24 @@ what is inside it.
 - [System health](#system-health)
 - [API](#api)
 - [Code](#code)
+
+## Look
+
+The console looks unlike the product on purpose, so staff always know where they are and changes to it are never
+mistaken for the app. Its tokens live in `web/src/components/admin/console.css`, scoped to the `.console` class the
+shell puts around every console page; they re-set the shared ones from `globals.css`, so the account pieces the
+sections reuse (`Button`, `Badge`, `Stat`, `Bars`, inputs) take the console's colours without a copy of their own.
+
+| Part | The console | The product |
+| --- | --- | --- |
+| Navigation | an ink-dark rail in both themes, with the white NeuralGTR lockup (`public/brand/lockup-dark-v4.png`) and an **Admin** tag | a light grey sidebar (dark in dark mode) |
+| Colour | indigo accent: primary buttons, staff badges, charts, the current section's bar | black and white, no accent |
+| Page | a cool grey canvas; dashboards (Overview, Analytics, System, Staff) are made of white panels, every other section sits in one panel | one flat background, hairline borders |
+| Controls | square-cornered (8 px) | pill-shaped |
+| Type | mono labels above titles, on table heads and in the breadcrumb | sans only |
+
+New console UI uses `panel` from `components/admin/shared.tsx` for a panel and the `console-eyebrow` class for a small
+label, rather than its own borders and colours.
 
 ## Staff roles
 
