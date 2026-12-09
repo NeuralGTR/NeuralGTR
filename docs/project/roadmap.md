@@ -163,7 +163,8 @@ without an account, and the app is free.
       release in CI, and publishing it updates npm, the Homebrew tap and winget; Windows downloads only what changed;
       the `.deb` and `.rpm` add a signed apt/dnf repository; the AppImage replaces itself; updates roll out over a week
       ([desktop.md](../product/desktop.md#publishing-a-release)). Left for the owner:
-  - [ ] Make the Linux repositories' signing key and set the release secrets (desktop.md#publishing-a-release)
+  - [x] Make the Linux repositories' signing key, the Homebrew tap's deploy key and npm's trusted publishing (2026-12-09)
+  - [ ] Set the Mac signing secrets for CI (desktop.md#publishing-a-release)
   - [ ] Submit the first winget version by hand (desktop.md#winget)
   - [ ] Sign the Windows packages with Azure Artifact Signing once it is affordable (desktop.md#signing-on-windows)
 - [ ] Publish the browser extension in the Chrome Web Store and set `EXTENSION_URL` in `web/src/lib/site.ts` (the

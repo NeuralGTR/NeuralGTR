@@ -1,11 +1,12 @@
 # When the owner publishes a release (the draft desktop-builds.yml made from a version tag), every other way to install
 # NeuralGTR gets it too (docs/product/desktop.md#publishing-a-release; AGENTS.md, Versions and releases):
-# - npm: the release's own ngtr .tgz, published with provenance.
+# - npm: the release's own ngtr .tgz, published through npm's trusted publishing (this workflow, no token; provenance
+#   comes with it).
 # - Homebrew: the tap's formula and cask from the release's checksums (scripts/homebrew.mjs), checked with brew style and
-#   brew audit, pushed to NeuralGTR/homebrew-tap, and proposed back to this repository as a pull request.
+#   brew audit, pushed to NeuralGTR/homebrew-tap with that repository's deploy key.
 # - winget: a pull request to microsoft/winget-pkgs with the new Windows installers (wingetcreate).
 # The update feed, the download links and the Linux repositories need nothing: the website reads the latest release.
-# Each channel runs only when its secret is set; a pre-release goes nowhere.
+# Homebrew and winget run only when their secret is set; a pre-release goes nowhere.
 name: Release channels
 
 on:
@@ -36,21 +37,21 @@ jobs:
       contents: read
       id-token: write
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/setup-node@v7
-        if: env.NODE_AUTH_TOKEN != ''
         with:
           node-version: lts/*
           registry-url: https://registry.npmjs.org
       - name: Publish the release's .tgz (once)
-        if: env.NODE_AUTH_TOKEN != ''
         run: |
+          # Trusted publishing needs npm 11.5.1 or later; it signs in with this run's OIDC token, set up on npmjs.com for
+          # this repository and workflow (docs/product/desktop.md#publishing-a-release).
+          npm install -g npm@latest
           v="${TAG#v}"
           if npm view "@neuralgtr/ngtr@$v" version > /dev/null 2>&1; then echo "ngtr $v is on npm already."; exit 0; fi
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "neuralgtr-ngtr-$v.tgz"
-          npm publish --provenance --access public "./neuralgtr-ngtr-$v.tgz"
+          npm publish --access public "./neuralgtr-ngtr-$v.tgz"
 
   homebrew:
     name: Homebrew tap
@@ -59,21 +60,19 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     env:
-      # A token that can push to NeuralGTR/homebrew-tap and open pull requests in this repository (so CI runs on them).
-      TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      # The private half of NeuralGTR/homebrew-tap's deploy key (write access to that repository only).
+      TAP_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
     steps:
       - uses: actions/checkout@v7
-        if: env.TAP_TOKEN != ''
-        with:
-          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        if: env.TAP_KEY != ''
       - uses: actions/checkout@v7
-        if: env.TAP_TOKEN != ''
+        if: env.TAP_KEY != ''
         with:
           repository: NeuralGTR/homebrew-tap
-          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
           path: tap
       - name: Formula and cask for this release
-        if: env.TAP_TOKEN != ''
+        if: env.TAP_KEY != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -81,14 +80,14 @@ jobs:
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP/release"
           node desktop/scripts/homebrew.mjs "$RUNNER_TEMP/release" tap
       - name: brew style and audit
-        if: env.TAP_TOKEN != ''
+        if: env.TAP_KEY != ''
         run: |
           brew tap neuralgtr/tap "$GITHUB_WORKSPACE/tap"
           brew style neuralgtr/tap
           brew audit --strict --formula neuralgtr/tap/ngtr
           brew audit --strict --cask neuralgtr/tap/neuralgtr
       - name: Push the tap
-        if: env.TAP_TOKEN != ''
+        if: env.TAP_KEY != ''
         working-directory: tap
         run: |
           git config user.name "github-actions[bot]"
@@ -97,21 +96,6 @@ jobs:
           git diff --cached --quiet && { echo "The tap has $TAG already."; exit 0; }
           git commit -m "ngtr and neuralgtr ${TAG#v}"
           git push
-      - name: Propose the same files to this repository
-        if: env.TAP_TOKEN != ''
-        env:
-          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-        run: |
-          cp tap/Formula/ngtr.rb desktop/packaging/homebrew/Formula/ngtr.rb
-          cp tap/Casks/neuralgtr.rb desktop/packaging/homebrew/Casks/neuralgtr.rb
-          git diff --quiet && exit 0
-          branch="homebrew-${TAG#v}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$branch"
-          git commit -am "Homebrew: ${TAG#v}'s checksums"
-          git push --force origin "$branch"
-          gh pr create --base main --head "$branch" --title "Homebrew: ${TAG#v}'s checksums" --body "The formula and cask as pushed to NeuralGTR/homebrew-tap for $TAG (scripts/homebrew.mjs)." || true
 
   winget:
     name: winget

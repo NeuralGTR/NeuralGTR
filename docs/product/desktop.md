@@ -282,8 +282,9 @@ brew install --cask neuralgtr/tap/neuralgtr  # the notarized Mac app, from the G
 Both files are kept here, in `desktop/packaging/homebrew/` (`Formula/ngtr.rb`, `Casks/neuralgtr.rb`), and copied to the
 tap at each release by the **Release channels** workflow ([Publishing a release](#publishing-a-release)), which writes
 them with `desktop/scripts/homebrew.mjs` from the release's `SHA256SUMS.txt`, runs `brew style` and `brew audit
---strict`, pushes the tap and opens a pull request with the same files here; `desktop/src/packaging.test.ts` checks
-they carry the app's version and a SHA-256, and that the script writes them right. The formula points at npm's tarball
+--strict`, and pushes the tap with its deploy key. The copies here are the templates; the tap holds each release's
+checksums. `desktop/src/packaging.test.ts` checks they carry the app's version and a SHA-256, and that the script writes
+them right. The formula points at npm's tarball
 (the release's own `.tgz`, published by the same workflow). The cask has one zip per Mac processor
 (`arch arm: "arm64", intel: "x64"`, `sha256 arm: ..., intel: ...`; 0.1.x's, written by hand, still names the universal
 zip) and says `auto_updates true`, as Homebrew asks of apps that update themselves: `brew upgrade` leaves the app to its
@@ -328,8 +329,9 @@ new versions.
   `NEURALGTR_UPDATE_FEED`), and leave an existing file alone. An admin can keep the repository out with
   `add_repository=false` in `/etc/default/neuralgtr`, as Chrome's packages allow. Purging the `.deb` or removing the
   `.rpm` removes both files.
-- **Until the key exists** (status 2026-12-09: not made yet), packages carry no repository and the app says when a new
-  version is out, as before.
+- **Status:** the key was made on 2026-12-09 (fingerprint `3341 4800 0CF3 8845 8097  55A7 3D3E 806A 4975 3252`), so
+  packages from the next release on carry the repository. Packages built without the key (0.1.x, or a build without
+  `desktop/packaging/linux/neuralgtr.asc`) carry none, and the app says when a new version is out.
 
 - **One web build for every processor:** the bundled web app is built with images unoptimized
   (`NEXT_IMAGES_UNOPTIMIZED=1` in `desktop/scripts/build-web.mjs`) and without `sharp`, the only native module it
@@ -459,9 +461,12 @@ Releases are built, signed and gathered by CI, as large apps do; the owner write
 3. Rewrite the draft's notes for users (they are the public changelog) and **Publish** it. From then on the feed offers
    it, in stages over a week ([Updates](#updates)), and the download links and Linux repositories serve it.
 4. Publishing starts **Release channels** (`.github/workflows/release-channels.yml`): ngtr's `.tgz` from the release
-   goes to npm with provenance, the Homebrew tap gets the new formula and cask ([Homebrew](#homebrew)) with a pull
-   request of the same files here to merge, and winget gets a pull request ([winget](#winget)). Each runs only when its
+   goes to npm through trusted publishing (with provenance), the Homebrew tap gets the new formula and cask
+   ([Homebrew](#homebrew)), and winget gets a pull request ([winget](#winget)). Homebrew and winget run only when their
    secret exists; **Run workflow** with the tag runs them again.
+
+npm needs no secret: `@neuralgtr/ngtr`'s settings on npmjs.com name this repository and `release-channels.yml` as its
+**trusted publisher**, so the workflow signs in with its own short-lived OIDC token.
 
 The repository settings these use (**Settings → Secrets and variables → Actions**):
 
@@ -473,8 +478,7 @@ The repository settings these use (**Settings → Secrets and variables → Acti
 | `AZURE_ARTIFACT_SIGNING_ENDPOINT`, `AZURE_ARTIFACT_SIGNING_ACCOUNT`, `AZURE_ARTIFACT_SIGNING_PROFILE` | variables | the Artifact Signing account (optional until it exists) |
 | `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` | secrets | an Azure app registration with the **Artifact Signing Certificate Profile Signer** role |
 | `LINUX_REPO_GPG_KEY` | secret | the Linux repositories' signing key ([Linux repositories](#linux-repositories)) |
-| `NPM_TOKEN` | secret | an npm automation token that can publish `@neuralgtr/ngtr` |
-| `HOMEBREW_TAP_TOKEN` | secret | a token that can push to `NeuralGTR/homebrew-tap` and open pull requests here |
+| `HOMEBREW_TAP_DEPLOY_KEY` | secret | the private half of an SSH deploy key with write access, added to `NeuralGTR/homebrew-tap` |
 | `WINGET_TOKEN` | secret | a classic GitHub token with `public_repo`, for winget's pull requests |
 
 A local build is still possible for testing ([Builds](#builds)); `npm run release:assets -- <artifacts folder>` gathers
@@ -2070,8 +2074,8 @@ brew install neuralgtr/tap/ngtr
 
 To try a build before publishing it, install the file: `npm install -g ./build/neuralgtr-ngtr-<version>.tgz`.
 
-Publishing is the owner's step (`npm publish --access public ./build/neuralgtr-ngtr-<version>.tgz`, signed in to the
-`@neuralgtr` scope on npm). The package carries the app's licence (`AGPL-3.0-only`, [Licensing](../../AGENTS.md#licensing)).
+Publishing happens in CI when a release is published ([Publishing a release](#publishing-a-release)), through npm's
+trusted publishing. The package carries the app's licence (`AGPL-3.0-only`, [Licensing](../../AGENTS.md#licensing)).
 
 ### Settings
 
