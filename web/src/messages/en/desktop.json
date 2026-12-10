@@ -54,5 +54,14 @@
     "move": "Move to Applications",
     "notNow": "Not Now",
     "moveFailed": "Couldn't move NeuralGTR to Applications"
+  },
+  "anywhere": {
+    "ask": "Let “{name}” use this computer’s local models?",
+    "askDetail": "A browser signed in to your NeuralGTR account asked to chat with the models on this computer. Allow it only if you just asked from it, and check that it shows the code {code}.\n\nIt can use the local models and nothing else: no files, no Code sessions, no API keys. You can remove it in Settings → Models → On this computer.",
+    "deny": "Don’t allow",
+    "allow": "Allow",
+    "remember": "Don’t ask again for browsers signed in to my account",
+    "connected": "A browser connected to your local models",
+    "connectedDetail": "“{name}”, signed in to your account, was let in without asking. Change this in Settings → Models → On this computer."
   }
 }

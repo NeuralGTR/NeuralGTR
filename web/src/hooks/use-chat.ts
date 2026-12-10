@@ -103,6 +103,7 @@ import { pruneFullTexts, putFullText } from "@/lib/chat/file-store";
 import { generateMedia, madeNote } from "@/lib/media/client";
 import { isMediaTool, mediaKindOf, mediaKinds, type MediaKind } from "@/lib/media/media";
 import { isExternalModel, parseExternalId } from "@/lib/models/providers";
+import { isAnywhereModel } from "@/lib/models/anywhere";
 import { denseScores, fitDocumentsHybrid } from "@/lib/chat/retrieval";
 import { VISUALS_MIN_CONTEXT, VISUALS_PROMPT, visualHint, visualRequest, visualSkipsSearch } from "@/lib/visuals/visuals";
 import { markModelActive } from "@/lib/chat/wait-status";
@@ -237,7 +238,7 @@ export function useChat(me: ChatIdentity | null = null) {
   }, [queue]);
   // Searches and deep research running on the server that a queued message can still join (lib/chat/steer.ts):
   // per chat, the reply's id and how to show a joined message. `steerBusy`: chats with a join request in flight.
-  const searching = useRef(new Map<string, { replyId: string; join: (q: QueuedMessage) => void }>());
+  const searching = useRef(new Map<string, { replyId: string; model: string; join: (q: QueuedMessage) => void }>());
   const steerBusy = useRef(new Set<string>());
   /** Sends the chat's steerable queued messages, in order, into its running search; stops at the first refused. */
   const steerSearch = useCallback(async (convId: string) => {
@@ -249,7 +250,7 @@ export function useChat(me: ChatIdentity | null = null) {
         const q = run && steerable(queueRef.current, convId)[0];
         if (!run || !q) return;
         // Refused: the search moved on to writing (or the server lost it); the message waits for the turn as before.
-        if (!(await joinReply(run.replyId, q.text))) return;
+        if (!(await joinReply(run.replyId, run.model, q.text))) return;
         queueRef.current = queueRef.current.filter((x) => x.id !== q.id);
         setQueue((list) => list.filter((x) => x.id !== q.id));
         run.join(q);
@@ -421,6 +422,7 @@ export function useChat(me: ChatIdentity | null = null) {
       const started = () => (first ||= performance.now());
       void followReply(
         replyId,
+        model,
         {
           onDelta: (d) => {
             started();
@@ -613,8 +615,11 @@ export function useChat(me: ChatIdentity | null = null) {
       // The knowledge bases this chat and its project search (docs/product/web.md#knowledge-bases).
       const searched = basesFor(knowledge.bases, conv, project, activePreset(settings));
       const asked = knowledgeQuery(history.filter((m) => m.role === "user" && !m.codeRun).map((m) => m.content));
+      // A chat with a model on the user's own computer isn't sent to our embedding server either: its documents, memories
+      // and knowledge are found by their words alone (docs/product/local-anywhere.md#what-is-private).
+      const byMeaning = !isAnywhereModel({ id: settings.model });
       // Those not found by meaning yet get their vectors for the next message.
-      if (searched.length) void embedSources([...sourceIds(searched)], new AbortController().signal);
+      if (searched.length && byMeaning) void embedSources([...sourceIds(searched)], new AbortController().signal);
       let passages: KnowledgeResult = { found: [], missing: [] };
       // Everything sent, built for a share of the context for documents (`docScale`): built
       // again with less when the server says the request was too big (see the retry below).
@@ -624,8 +629,9 @@ export function useChat(me: ChatIdentity | null = null) {
           await withVideos(await withFullTexts([projectFiles, ...history])),
           question,
           documentBudget(context, settings.maxTokens, docScale),
+          byMeaning,
         );
-        if (searched.length) passages = await searchKnowledge(searched, asked, knowledgeBudget(context, docScale));
+        if (searched.length) passages = await searchKnowledge(searched, asked, knowledgeBudget(context, docScale), byMeaning);
         const shared = conv?.shared;
         // Memory (lib/chat/memory.ts): pinned and identity facts plus the ones that match the recent
         // turns, about 8% of the context; everything when it all fits. Private and shared chats
@@ -642,7 +648,7 @@ export function useChat(me: ChatIdentity | null = null) {
             const pool = memoriesFor(memories, conv?.projectId);
             const memBudget = Math.max(600, Math.min(3000, context * 4 * 0.08));
             const fits = pool.reduce((n, m) => n + m.text.length + 3, 0) <= memBudget;
-            const dense = fits ? null : await denseScores(pool.map((m) => m.text), question).catch(() => null);
+            const dense = fits || !byMeaning ? null : await denseScores(pool.map((m) => m.text), question).catch(() => null);
             const chosen = selectMemories(pool, `${question}\n${recentText}`, memBudget, dense);
             memoryText = memoryBlock(chosen);
             const ids = new Set(chosen.map((m) => m.id));
@@ -860,7 +866,7 @@ export function useChat(me: ChatIdentity | null = null) {
                       return i < 0 ? c : { ...c, messages: [...c.messages.slice(0, i), msg, ...c.messages.slice(i)] };
                     });
                   };
-                  searching.current.set(convId, { replyId, join });
+                  searching.current.set(convId, { replyId, model: settings.model, join });
                   void steerSearch(convId);
                 },
                 // A lost connection or a rate limit: the reply says so while it waits (lib/chat/api-client.ts).

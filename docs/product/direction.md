@@ -61,6 +61,7 @@ Privacy is the main promise, so every claim we make must be true today. Status a
 | Usage statistics are first-party, never include what people type or who they are, and turn off with one switch that deletes what was counted | true ([analytics.md](analytics.md)) |
 | Message text is not written to server logs | true (checked 2026-11-24: the web app logs no message text; llama-server must run without verbose logging) |
 | The phone relay can't read the Code sessions it passes between a paired phone or browser and the desktop app | true: end-to-end encrypted; it sees room ids, frame sizes and times, and IPs ([phone.md](phone.md#what-the-relay-sees)) |
+| Local Anywhere's messages between a phone or browser and the computer are end-to-end encrypted, and the relay can't read them | true: the same channel ([local-anywhere.md](local-anywhere.md#what-is-private)); a chat that is then synced is stored as any other |
 | "We can't read your chats" | **not true**: encryption is server-side, and the server sees each message when it forwards it to the model. Never claim this unless end-to-end encryption is built (owner's call; see [decisions.md](../project/decisions.md)) |
 
 Marketing copy may only use promises marked true.

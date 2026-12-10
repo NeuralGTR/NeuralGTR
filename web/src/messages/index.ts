@@ -8,6 +8,7 @@
 
 import account from "./en/account.json" with { type: "json" };
 import admin from "./en/admin.json" with { type: "json" };
+import anywhere from "./en/anywhere.json" with { type: "json" };
 import changelog from "./en/changelog.json" with { type: "json" };
 import chat from "./en/chat.json" with { type: "json" };
 import code from "./en/code.json" with { type: "json" };
@@ -28,7 +29,7 @@ import ui from "./en/ui.json" with { type: "json" };
 import updates from "./en/updates.json" with { type: "json" };
 
 /** Every namespace, keyed by its file name; a new file is added here. `desktop` is the desktop main process's (desktop/src/i18n.ts). */
-const en = { account, admin, changelog, chat, code, common, composer, desktop, docs, localModels, mail, pages, pairing, settings, share, shortcuts, sidebar, site, ui, updates };
+const en = { account, admin, anywhere, changelog, chat, code, common, composer, desktop, docs, localModels, mail, pages, pairing, settings, share, shortcuts, sidebar, site, ui, updates };
 
 export type Messages = typeof en;
 export type Namespace = keyof Messages;

@@ -69,7 +69,8 @@
       "code": "NeuralGTR Code",
       "screen": "Desktop control",
       "phone": "Code on your phone",
-      "features": "Every feature"
+      "features": "Every feature",
+      "anywhere": "Local Anywhere"
     },
     "metaDescription": "A free, open-source AI workspace for every model: run open models on your own computer, use your own API keys, or our hosted models. Private by default, no account needed.",
     "oneInterfaceForEvery": "One interface for every AI model.",
@@ -120,7 +121,10 @@
         "title": "Every model, one place",
         "body": "A model on your computer, any provider with your key, or our hosted ones. Switch for any chat."
       }
-    }
+    },
+    "yourModelsOnYourPhone": "Your computer's models, in your pocket.",
+    "localAnywhereChat": "Local Anywhere lets your phone, or any browser, chat with the models on your computer. The big model you run at home answers on the train.",
+    "localAnywhereEncrypted": "Messages between them are end-to-end encrypted, and a connected phone reaches your models and nothing else on the computer."
   },
   "privacy": {
     "yourChatsAreYours": "Your chats are yours. These are promises the app keeps today, and the one choice that matters most is yours: where the model that answers runs.",
@@ -295,7 +299,17 @@
     "screenFood": "Food",
     "screenTravel": "Travel",
     "screenBills": "Bills",
-    "phoneTime": "9:41"
+    "phoneTime": "9:41",
+    "anywhereTitle": "Local Anywhere",
+    "anywhereLabel": "A phone chats with a model on a computer at home: the question goes out encrypted, the computer writes the answer, and it appears on the phone.",
+    "anywhereComputer": "Your computer",
+    "anywhereModel": "Qwen3.5 9B",
+    "anywhereWriting": "Writing…",
+    "anywhereReady": "Ready",
+    "anywhereLink": "Encrypted",
+    "anywhereAsk": "Plan a 3 day trip to Porto in spring",
+    "anywhereAnswer": "Day 1: the old town and the river. Day 2: the coast by tram, then Foz at sunset. Day 3: the Douro valley by train.",
+    "anywhereOn": "on your computer"
   },
   "shell": {
     "openInYourBrowser": "Open in your browser",
@@ -419,6 +433,22 @@
           "accessPerDevice": "Choose what each phone may do: watch only, answer and steer, or full control",
           "endToEnd": "End-to-end encrypted: the relay passes messages along but can't read them",
           "noAppToInstall": "No app to install: scan a QR code from the desktop app"
+        }
+      },
+      "localAnywhere": {
+        "name": "Local Anywhere",
+        "line": "Your computer's models, on your phone",
+        "title": "Your own AI, wherever you are",
+        "lead": "Chat with the models on your computer from your phone or any browser. Your computer does the work, so the model can be as big as your computer runs, and what you write travels end-to-end encrypted between the two.",
+        "status": "In the desktop app and the browser app",
+        "statusSoon": "Coming with the next desktop release",
+        "points": {
+          "anyBrowser": "Works in any browser on any phone, tablet or laptop, with no app to install there",
+          "endToEnd": "End-to-end encrypted: our relay passes the messages along but can't read them",
+          "modelsOnly": "A connected browser gets your local models and nothing else: no files, no Code sessions, no API keys",
+          "keepsWriting": "Lock your phone in the middle of a reply: your computer finishes it, and you read on where you left off",
+          "twoWays": "Connect by scanning a code, or from a browser signed in to your account once you allow it on the computer",
+          "offUntil": "Off until you turn it on, and any device can be removed again in a click"
         }
       }
     },
@@ -570,7 +600,9 @@
       "runsModelsOn": {
         "feature": "Runs models on your own computer",
         "marks": {
-          "throughALocal": "Through a local server"
+          "throughALocal": "Through a local server",
+          "ollamaInCodex": "Through Ollama, in Codex only",
+          "ollamaOnMacos": "Through Ollama, on macOS"
         }
       },
       "modelsFromAny": {
@@ -645,6 +677,14 @@
       },
       "openSourceCode": {
         "feature": "Open-source code"
+      },
+      "localFromPhone": {
+        "feature": "Chat with your computer's models from your phone",
+        "marks": {
+          "nextRelease": "In the next release",
+          "codingSessions": "In coding sessions only",
+          "iphoneAndIpad": "iPhone and iPad"
+        }
       }
     },
     "switching": {
@@ -697,6 +737,10 @@
       "whatHappensWhen": {
         "q": "What happens when I use a cloud provider's model?",
         "a": "Your chat goes to the provider you chose, with your own key, under your agreement with them. The app always shows which provider a chat goes to, and we don't add anything to it."
+      },
+      "localOnMyPhone": {
+        "q": "Can I use my computer's models from my phone?",
+        "a": "Yes, with Local Anywhere. Turn it on in the desktop app (Settings → Models → On this computer), scan the code with your phone, and your computer's models are in the phone's model menu. The computer has to be awake with NeuralGTR open. Messages go through our relay end-to-end encrypted, so it can't read them."
       }
     },
     "pages": {
@@ -766,7 +810,10 @@
     "moreDesktop": "More about the desktop app",
     "moreHowItWorks": "How NeuralGTR works",
     "endTitle": "Try it in your browser while you wait.",
-    "endBody": "Our hosted open models answer with no account and no download. Local models come with the desktop app."
+    "endBody": "Our hosted open models answer with no account and no download. Local models come with the desktop app.",
+    "anywhereTitle": "Take them with you.",
+    "anywhereBody": "With Local Anywhere, your phone or any browser uses the models on this computer, end-to-end encrypted, with nothing to install on the other device.",
+    "moreAnywhere": "Local Anywhere"
   },
   "download": {
     "metaTitle": "Download for macOS, Windows and Linux",
@@ -895,7 +942,7 @@
       },
       "s2": {
         "title": "Your messages",
-        "body": "Each message goes to the model you pick, and the app always shows which. With a local model in the desktop app it never leaves your computer. With a model we host, our server passes it to a GPU we rent and returns the answer; we don't write message text to our logs. With a provider you added, it goes to that provider under its own privacy policy."
+        "body": "Each message goes to the model you pick, and the app always shows which. With a local model in the desktop app it never leaves your computer. If you use Local Anywhere to chat with your computer's models from another browser, messages between the two pass through our relay end-to-end encrypted: we can't read them, and see only the two internet addresses, when they're connected and how much is sent. With a model we host, our server passes it to a GPU we rent and returns the answer; we don't write message text to our logs. With a provider you added, it goes to that provider under its own privacy policy."
       },
       "s3": {
         "title": "With an account",
@@ -903,7 +950,7 @@
       },
       "s4": {
         "title": "Synced and shared data",
-        "body": "Chats, projects, memories and settings you sync (including your theme and NeuralGTR Code settings) are encrypted on our server with a key for your account. So is the short copy of your NeuralGTR Code sessions the desktop app syncs, so you can see them in a browser: what you asked, the replies and how many tools ran, never your files or command output. A session you keep to its computer is never synced. A computer you connect through your account is listed with its name and when it was last on. The encryption is on the server, so the server can read them when it serves them to you. Shared chats, scheduled chats and the provider and search keys you save are encrypted the same way; saved keys are never sent back to your browser. People you share a chat with can see it."
+        "body": "Chats, projects, memories and settings you sync (including your theme and NeuralGTR Code settings) are encrypted on our server with a key for your account. So is the short copy of your NeuralGTR Code sessions the desktop app syncs, so you can see them in a browser: what you asked, the replies and how many tools ran, never your files or command output. A session you keep to its computer is never synced. A computer you connect through your account is listed with its name, when it was last on and whether it shares its models with your browsers. The encryption is on the server, so the server can read them when it serves them to you. Shared chats, scheduled chats and the provider and search keys you save are encrypted the same way; saved keys are never sent back to your browser. People you share a chat with can see it."
       },
       "s5": {
         "title": "Web search",

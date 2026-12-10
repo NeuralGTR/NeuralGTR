@@ -55,3 +55,7 @@ Its models show up under **Already on this computer**. To chat through the runni
 ## Current limits
 
 - Downloads come only from Hugging Face, one at a time.
+
+## From your phone
+
+[Local Anywhere](/local-anywhere) lets your phone or any browser chat with the models on this computer.

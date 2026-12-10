@@ -15,6 +15,9 @@
 
 export type Role = "desktop" | "phone";
 
+/** What a pairing is for: Code on the computer (docs/product/phone.md), or its local models (docs/product/local-anywhere.md). */
+export type PairingUse = "code" | "models";
+
 /** What a pairing link carries, after the `#`. */
 export interface PairingOffer {
   room: string;
@@ -24,8 +27,11 @@ export interface PairingOffer {
 
 /** The largest frame the relay takes (app/api/relay); longer messages are sent in parts. */
 export const MAX_FRAME = 512 * 1024;
-/** Plaintext per part: leaves room for base64 and the envelope within MAX_FRAME. */
-const PART = 256 * 1024;
+/**
+ * Characters per part: up to 3 bytes each in UTF-8, escaped, then base64 and the envelope, still within MAX_FRAME for
+ * any text people write.
+ */
+const PART = 96 * 1024;
 /** The longest message a channel puts back together. */
 export const MAX_MESSAGE = 32 * 1024 * 1024;
 const ROOM = /^[A-Za-z0-9_-]{22}$/;
@@ -98,7 +104,8 @@ const proofAad = (room: string, phonePub: string) => `${room}|join|${phonePub}`;
 /** The computer's side of a new pairing: the offer goes in the link, `accept` takes the phone's `join`. */
 export async function startPairing(): Promise<{
   offer: PairingOffer;
-  accept: (frame: string) => Promise<{ key: CryptoKey; name: string; code: string } | null>;
+  /** `use`: what the device says it joins for, inside the sealed proof; a link's own purpose counts before it. */
+  accept: (frame: string) => Promise<{ key: CryptoKey; name: string; code: string; use: PairingUse } | null>;
 }> {
   const room = random(16);
   const { pair, pub } = await keyPair();
@@ -115,18 +122,19 @@ export async function startPairing(): Promise<{
       }
       const proof = await unseal(key, proofAad(room, j.pub), (j.proof ?? {}) as { iv?: unknown; c?: unknown });
       if (proof === null) return null;
-      const name = (parse(proof)?.name as string | undefined)?.toString().slice(0, 60) || "Phone";
-      return { key, name, code: await pairingCode(pub, j.pub) };
+      const said = parse(proof);
+      const name = (said?.name as string | undefined)?.toString().slice(0, 60) || "Phone";
+      return { key, name, code: await pairingCode(pub, j.pub), use: said?.use === "models" ? "models" : "code" };
     },
   };
 }
 
 /** The phone's side: the `join` frame to send, and the shared key (not extractable: it stays in the browser). */
-export async function joinPairing(offer: PairingOffer, name: string): Promise<{ frame: string; key: CryptoKey; code: string }> {
+export async function joinPairing(offer: PairingOffer, name: string, use: PairingUse = "code"): Promise<{ frame: string; key: CryptoKey; code: string }> {
   if (!isRoom(offer.room)) throw new Error("This pairing link isn't complete. Scan the code again.");
   const { pair, pub } = await keyPair();
   const key = await derive(pair.privateKey, offer.desktopKey, offer.room, offer.desktopKey, pub, false);
-  const proof = await seal(key, proofAad(offer.room, pub), JSON.stringify({ name: name.slice(0, 60) }));
+  const proof = await seal(key, proofAad(offer.room, pub), JSON.stringify({ name: name.slice(0, 60), ...(use === "models" ? { use } : {}) }));
   return { frame: JSON.stringify({ t: "join", pub, proof }), key, code: await pairingCode(offer.desktopKey, pub) };
 }
 

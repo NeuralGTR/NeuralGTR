@@ -89,7 +89,7 @@ loop, scaled by **config file only**) and as open-weight fine-tunes:
   then recommends, in one line, the product that would do the task for them (the extension for a website, the desktop
   app's computer access or screen control for the computer, Code for a project), and uses a product that is connected
   instead of recommending it. When a product gains, loses or changes something the list names, or one becomes
-  downloadable (`DOWNLOAD_URL`, `EXTENSION_URL` in `web/src/lib/site.ts`), update that list in the same change.
+  downloadable (`DOWNLOAD_URL`, `EXTENSION_URL`, `ANYWHERE_OUT` in `web/src/lib/site.ts`), update that list in the same change.
 - **External models follow their providers' rules.** The GTR principles below describe our
   archived models only. Don't add filters to external models, don't try to get around their providers'
   policies, and tell each model its own name, never another one.
@@ -335,7 +335,10 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       (the Code workspace over the relay; components/code/remote-code.tsx, api/remote);
                       pairing through the account: components/code/your-computers.tsx (Code → Your computers), api/account/computers +
                       lib/server/accounts/computers.ts (the listed offers), node/phones.ts `lobby` (the computer's standing offer);
-                      hooks/use-phone.ts, components/chat/phones-settings.tsx (Settings → Code → Phones and browsers)
+                      hooks/use-phone.ts, components/chat/phones-settings.tsx (Settings → Code → Phones and browsers), pair-dialog.tsx;
+                      Local Anywhere (the computer's local models from another browser, docs/product/local-anywhere.md): anywhere-protocol.ts (what may be asked, the computer's allowlist), anywhere-machine.ts +
+                      anywhere-link.ts (the browser's link), anywhere-client.ts, anywhere-store.ts, anywhere-join-machine.ts + join.ts; models/anywhere.ts (model ids), chat/model-fetch.ts (which way a model request goes), node/anywhere.ts (the computer's side),
+                      desktop/src/code/local-anywhere.ts (its settings, native question, staying awake); hooks/use-anywhere.ts, components/chat/anywhere-settings.tsx + anywhere-computers.tsx, pair/models
     schedules/        scheduled chats (docs/product/web.md#scheduled-chats): schedules.ts types + next run, client.ts, merge.ts
                       (runs into chats), schedules-machine.ts; hooks/use-schedules.ts, components/chat/schedules-dialog.tsx
     analytics/        first-party usage statistics (docs/product/analytics.md): events.ts the beacon format, closed event lists, path cleaning; client.ts sending + the off

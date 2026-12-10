@@ -27,9 +27,12 @@ vi.mock("electron", () => ({
   },
 }));
 
+import { localConnectionId } from "@/lib/models/local-label";
+import { decodeDeviceConnections, encodeDeviceConnections } from "@/lib/models/providers";
+
 import { ggufFile } from "./test/gguf-file";
 
-const { installLocalModels } = await import("./local-models");
+const { installLocalModels, withGateway } = await import("./local-models");
 const { APP_ORIGIN } = await import("./policy");
 
 type Reply = { ok: true; value: unknown } | { ok: false; error: string };
@@ -163,6 +166,16 @@ describe("local models over IPC", () => {
     // Asked for again: refused, nothing written twice.
     expect(await value(invoke("local-models:download", { repo: REPO, file: "Tiny-Q8_0.gguf" }))).toMatchObject({ id: null });
     expect((await value<Status>(invoke("local-models:status", {}))).download).toMatchObject({ status: "failed" });
+  });
+
+  it("points saved connections of this computer's models at this launch's gateway, and leaves the others", async () => {
+    const { id, status } = await value<{ id: string; status: Status & { gateway: { url: string; key: string } } }>(invoke("local-models:download", { repo: REPO }));
+    const local = { id: localConnectionId(id), kind: "custom" as const, label: "This Mac: Tiny", baseUrl: "http://127.0.0.1:1/v1", key: "last-launch", models: [id] };
+    const other = { id: "openai1", kind: "openai" as const, label: "OpenAI", baseUrl: "https://api.openai.com/v1", key: "sk-1", models: ["m"] };
+    // As the page saves them: the header's encoding (web/src/lib/desktop/device-keys.ts).
+    const now = decodeDeviceConnections(withGateway(encodeDeviceConnections([local, other])));
+    expect(now[0]).toMatchObject({ id: local.id, baseUrl: status.gateway.url, key: status.gateway.key });
+    expect(now[1]).toMatchObject(other);
   });
 
   it("downloads a size the user picked, but only one that is in the repository", async () => {

@@ -36,7 +36,7 @@ const req = (method: string, cookie: string, body?: unknown, query = "") =>
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 const list = async (cookie: string) =>
-  ((await (await GET(req("GET", cookie))).json()) as { computers: { id: string; name: string; room: string; key: string; online: boolean }[] }).computers;
+  ((await (await GET(req("GET", cookie))).json()) as { computers: { id: string; name: string; room: string; key: string; online: boolean; models: boolean }[] }).computers;
 
 describe("/api/account/computers", () => {
   it("lists a computer for the same account only, encrypted at rest", async () => {
@@ -56,6 +56,16 @@ describe("/api/account/computers", () => {
     expect((await list(app))[0].online).toBe(true);
     await run("UPDATE computers SET updated_at = ?", Date.now() - ONLINE_MS - 1);
     expect((await list(app))[0].online).toBe(false);
+  });
+
+  it.each([
+    [true, true],
+    [undefined, false],
+    ["yes", false],
+  ])("offers its local models only when it says so (%s)", async (models, want) => {
+    const app = await signedIn("a@example.com");
+    await PUT(req("PUT", app, computer({ models })));
+    expect((await list(app))[0].models).toBe(want);
   });
 
   it("goes when the app's session ends (signing the app out)", async () => {

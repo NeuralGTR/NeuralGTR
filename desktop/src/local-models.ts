@@ -24,6 +24,7 @@ import { pipeline } from "node:stream/promises";
 import { BrowserWindow, app, dialog, ipcMain, type IpcMainInvokeEvent } from "electron";
 
 import { localConnectionId } from "@/lib/models/local-label";
+import { decodeDeviceConnections, encodeDeviceConnections } from "@/lib/models/providers";
 
 import { systemLocale, translator } from "./i18n.js";
 import { isAppUrl } from "./policy.js";
@@ -226,14 +227,9 @@ const runner = new LocalRunner({
 export function withGateway(providers: string | null): string | null {
   const gateway = runner.gateway;
   if (!providers || !gateway) return providers;
-  try {
-    const list = JSON.parse(providers) as { id?: unknown; label?: unknown }[];
-    if (!Array.isArray(list)) return providers;
-    const ids = new Set(load().map((m) => localConnectionId(m.id)));
-    return JSON.stringify(list.map((c) => (typeof c?.id === "string" && ids.has(c.id) ? { ...c, baseUrl: gateway.url, key: gateway.key } : c)));
-  } catch {
-    return providers;
-  }
+  const list = decodeDeviceConnections(providers);
+  const ids = new Set(load().map((m) => localConnectionId(m.id)));
+  return list.some((c) => ids.has(c.id)) ? encodeDeviceConnections(list.map((c) => (ids.has(c.id) ? { ...c, baseUrl: gateway.url, key: gateway.key } : c))) : providers;
 }
 
 /** A program on PATH (as winget, Scoop or a package manager installs it). */

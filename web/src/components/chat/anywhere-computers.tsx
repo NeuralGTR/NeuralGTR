@@ -1,0 +1,115 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+import { MonitorIcon, TrashIcon } from "@/components/ui/icons";
+import { useAnywhereJoin, useComputers, useSharingComputers } from "@/hooks/use-anywhere";
+import type { AnywhereComputer } from "@/lib/models/anywhere";
+import { forgetComputer, refreshComputer } from "@/lib/pairing/anywhere-client";
+
+import { secondaryBtn } from "./settings-controls";
+
+const card = "flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border bg-background";
+const b = (chunks: ReactNode) => <b className="font-medium text-foreground">{chunks}</b>;
+
+/**
+ * Settings → Models → Your computers, in the browser (docs/product/local-anywhere.md#in-the-browser): the computers
+ * whose local models this browser uses, the account's others that offer theirs, and how to connect one.
+ */
+export function AnywhereComputers() {
+  const t = useTranslations("anywhere.computers");
+  const { computers, reach } = useComputers();
+  const { list, relay } = useSharingComputers();
+  const { state, join } = useAnywhereJoin();
+  const kept = new Set(computers.map((c) => (c as AnywhereComputer & { account?: string }).account).filter(Boolean));
+  const others = list.status === "ready" ? list.computers.filter((c) => c.online && !kept.has(c.id)) : [];
+
+  return (
+    <div className="flex flex-col gap-6">
+      <p className="text-sm leading-5 text-muted">{t("intro")}</p>
+      {!relay && <p className="rounded-2xl bg-surface px-4 py-3 text-sm leading-5 text-muted">{t("relayOff")}</p>}
+      {computers.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="px-1 text-sm font-semibold">{t("connected")}</h3>
+          <ul className={card}>
+            {computers.map((c) => {
+              const status = reach[c.id] ?? "idle";
+              return (
+                <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                  <MonitorIcon size={18} className="shrink-0 text-muted" />
+                  <div className="min-w-0 flex-1 basis-40">
+                    <p className="truncate text-sm font-medium">{c.name}</p>
+                    <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted" aria-live="polite">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className={`size-1.5 rounded-full ${status === "live" ? "bg-emerald-500" : status === "connecting" ? "animate-pulse bg-muted" : "bg-border"}`} aria-hidden />
+                        {t("reach", { status })}
+                      </span>
+                      <span title={c.models.map((m) => m.id).join("\n")}>{t("models", { count: c.models.length })}</span>
+                    </p>
+                  </div>
+                  <button type="button" disabled={status === "connecting"} aria-label={t("checkName", { name: c.name })} onClick={() => void refreshComputer(c.id).catch(() => undefined)} className={`${secondaryBtn} disabled:opacity-50`}>
+                    {t("check")}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={t("remove", { name: c.name })}
+                    title={t("remove", { name: c.name })}
+                    onClick={() => window.confirm(t("confirmRemove", { name: c.name })) && void forgetComputer(c.id)}
+                    className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-danger"
+                  >
+                    <TrashIcon size={15} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+      {others.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="px-1 text-sm font-semibold">{t("account")}</h3>
+          <ul className={card}>
+            {others.map((c) => {
+              const asking = state.status === "asking" && state.account === c.id;
+              return (
+                <li key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <MonitorIcon size={18} className="shrink-0 text-muted" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{c.name}</p>
+                    {asking && state.code && <p className="text-xs leading-5 text-muted">{t("allow", { code: state.code })}</p>}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={state.status === "asking" || !relay}
+                    onClick={() => join({ offer: { room: c.room, desktopKey: c.key }, account: c.id })}
+                    className={`${secondaryBtn} disabled:opacity-50`}
+                  >
+                    {asking ? t("asking") : t("ask")}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+      {state.status === "failed" && (
+        <p role="alert" className="text-sm leading-5 text-danger">
+          {state.error}
+        </p>
+      )}
+      <section className="flex flex-col gap-3 rounded-2xl bg-surface px-4 py-4">
+        <h3 className="text-sm font-semibold">{t("howTitle")}</h3>
+        <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm leading-5 text-muted">
+          <li>{t.rich("stepOpen", { b })}</li>
+          <li>{t.rich("stepOn", { b })}</li>
+          <li>{t.rich("stepScan", { b })}</li>
+        </ol>
+        <Link href="/download" className={`${secondaryBtn} self-start bg-background`}>
+          {t("download")}
+        </Link>
+      </section>
+    </div>
+  );
+}

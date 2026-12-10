@@ -48,7 +48,7 @@ The website is at `/` and the app is under `/app` (since 2026-11-29; [decisions.
 | `/` | the [website](#website): what NeuralGTR is, the download, the way into the app |
 | `/app` | the chat |
 | `/app/code` | Code ([Code page](#code-page)); the old `/code` redirects here (308) |
-| `/share/<token>`, `/login`, `/account`, `/link`, `/pair`, `/admin` | stay at the top: links people already hold, and addresses built into the desktop app, the extension and phone QR codes, point at them |
+| `/share/<token>`, `/login`, `/account`, `/link`, `/pair`, `/pair/models`, `/admin` | stay at the top: links people already hold, and addresses built into the desktop app, the extension and phone QR codes, point at them |
 
 The rules live in `web/src/lib/surface.ts` (`routeFor`) and run in `web/src/proxy.ts`. In NeuralGTR Desktop
 (`NEURALGTR_SURFACE=desktop`) there is no website: the window opens `/app`, and `/` redirects there. With
@@ -67,7 +67,7 @@ header and footer (`(site)/layout.tsx`, `components/site/shell.tsx`):
 | `/` | What it is (one interface for every model: a workspace, not one more chatbot), **Open in your browser** and the download, the app at work, a strip of what it works with, feature rows (local models, Code, screen control, remote coding from a phone or browser, your own keys), a grid of what a chat app won't do (start-up speed, the encrypted remote link, the sandbox, sessions that work together, automations), the products, the privacy promises, a comparison teaser, a closing call. It shows only what makes someone want to install and use the app; chat features (search, documents, voice) are on `/features` |
 | `/how-it-works` | The three routes (your computer, your own key, our hosted models) with where your messages go, the picker, local models, providers, ways in |
 | `/local-models` | Running open models on your own computer: three steps, what fits your machine, the local servers it connects to, why it is private |
-| `/products` and `/products/<id>` | Desktop, Code, `ngtr`, the Chrome extension, the browser app and Code on your phone: each with its own page, an animated scene, what it does and whether it is out yet |
+| `/products` and `/products/<id>` | Desktop, Code, `ngtr`, the Chrome extension, the browser app, Code on your phone and Local Anywhere: each with its own page, an animated scene, what it does and whether it is out yet |
 | `/features` | Search, documents, charts, voice, memory and Python, each with a scene, then the rest |
 | `/compare` | The comparison (below) and notes for people coming from other apps |
 | `/privacy`, `/teams`, `/faq` | The promises, self-hosting and team controls, questions and answers |
@@ -138,6 +138,9 @@ from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-ar
 - **Phones.** One column, every page in the menu, **Open the app** kept; scenes reflow (the extension's side panel
   goes under the page). Check every page at 375 px wide after changing it: nothing may scroll sideways.
 - **The desktop app has no website:** its `/` and the site's pages go to `/app` (`lib/surface.ts`).
+- **Local Anywhere** shows as coming with the next desktop release (the product page, the comparison, the FAQ and the
+  model's own product list) until `ANYWHERE_OUT` in `web/src/lib/site.ts` is true; set it once a release has it
+  ([local-anywhere.md](local-anywhere.md)).
 - **Download and source links** are in `web/src/lib/site.ts`. `DOWNLOAD_URL` is null until there is a release to
   download: then the browser chat is the main button and the download says **Coming soon**; once it is set the
   download leads, and the Code page's button uses it too. `SOURCE_URL` is the public repository; only while it is

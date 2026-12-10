@@ -3166,3 +3166,21 @@ goes through the service's SearXNG unless an engine was chosen or one runs on th
   visitors would have been wrong: one counts browsers, the other accounts, and the desktop app is only in the second.
   The account is never stored with a visit, so the promise that statistics aren't linked to accounts holds. The Privacy
   Policy and the Analytics choices dialog say it; visits from before are shown as not known rather than guessed.
+
+## 2026-12-10: Local Anywhere, the computer's models from a phone
+
+- **Why:** the owner wants people to use the models on their computer from their phone, through the website, under a name
+  to advertise. LM Studio offers it for iPhone and iPad through its own app; a web page covers every phone with nothing
+  to install.
+- **The phone relay, not an open port or a tunnel.** It already pairs devices end-to-end encrypted, works behind any
+  router, and leaves the computer with nothing listening for the internet.
+- **The app's own requests, forwarded to the app's own server.** Replies, tools, reasoning and resuming stay one
+  implementation; a second chat API for phones would have drifted from it.
+- **An allowlist on the computer, and pairings of their own.** A device paired for models can't see Code, hosted models or
+  keys, and the computer builds each forwarded request from known fields. A page that went wrong can use the models and
+  nothing else.
+- **Off until turned on**, and the computer sleeps as usual unless asked to stay awake.
+- **No search by meaning in documents for these chats:** the embedding server is ours, and the text would have left the two
+  devices for it.
+- **Cursor stays out of the comparison table.** It is a code editor: most rows wouldn't apply, and an eighth column
+  doesn't fit a phone. A comparison of coding agents would be the place.

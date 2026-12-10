@@ -13,7 +13,7 @@ const run = (mac: boolean, events: LifeEvent[]) => {
   return { s, effects };
 };
 
-const work = (running: number, automations = 0): LifeEvent => ({ type: "work", running, automations });
+const work = (running: number, automations = 0, sharing = false): LifeEvent => ({ type: "work", running, automations, sharing });
 const closed: LifeEvent = { type: "windows-closed" };
 
 describe("keeping the app running without a window", () => {
@@ -25,6 +25,8 @@ describe("keeping the app running without a window", () => {
     ["it quits when the last turn ends", false, [work(2), closed, work(1), work(0)], true, null],
     ["an automation that is on keeps it running", false, [work(0, 2), closed, work(0, 2)], false, "2 automations on"],
     ["turning the last automation off quits", false, [work(0, 1), closed, work(0, 0)], true, null],
+    ["Local Anywhere keeps it running", false, [work(0, 0, true), closed], false, "Local Anywhere is on"],
+    ["turning Local Anywhere off quits", false, [work(0, 0, true), closed, work(0)], true, null],
     ["reopening a window and closing it again keeps the turn", false, [work(1), closed, { type: "window-opened" }, closed], false, "1 Code turn running"],
     ["a turn ending with a window open doesn't quit", false, [work(1), work(0)], false, null],
     ["quitting from the tray stops everything", true, [work(3), closed, { type: "quit" }], true, null],

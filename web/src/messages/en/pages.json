@@ -16,6 +16,9 @@
   "login": {
     "metaTitle": "Sign in · NeuralGTR"
   },
+  "pairModels": {
+    "metaTitle": "Local Anywhere"
+  },
   "pair": {
     "metaTitle": "NeuralGTR on your phone"
   },

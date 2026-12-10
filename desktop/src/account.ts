@@ -121,6 +121,8 @@ export function watchAccount(fn: () => void): void {
 }
 
 /** The service the app is signed in to, or null. */
+/** The service this computer signs in to, signed in or not: where its relay most likely is. Empty when there is none. */
+export const accountService = (): string => state.server;
 export const signedInService = (): string | null => (state.status === "signed-in" ? state.server : null);
 
 /**

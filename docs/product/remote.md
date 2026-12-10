@@ -5,7 +5,8 @@ QR code or link. Experimental, like the [agent protocol](agent-host.md#the-wire)
 
 This page covers driving NeuralGTR Code on your computer from the web app in any browser: what each access level
 allows, how a browser gets the full Code workspace, and what the computer checks before it does anything a remote
-device asks. Pairing, the encrypted channel and the relay are the same as for phones ([phone.md](phone.md)).
+device asks. Pairing, the encrypted channel and the relay are the same as for phones ([phone.md](phone.md)). For chats with the
+computer's local models instead, see [Local Anywhere](local-anywhere.md).
 
 ## Contents
 

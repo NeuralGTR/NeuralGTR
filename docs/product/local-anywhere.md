@@ -1,0 +1,136 @@
+# Local Anywhere
+
+Status (2026-12-10): built, wherever the relay runs (`NEURALGTR_PHONE_RELAY=on`); needs the first desktop release after
+0.1.1. Until that release is out, `ANYWHERE_OUT` in `web/src/lib/site.ts` keeps the website, the comparison and the model
+saying so.
+
+Local Anywhere lets a phone, or any browser, chat with the local models on your own computer. The desktop app serves them;
+the browser app at neuralgtr.com (or your own server) shows them in its model picker. This page covers how it works, both
+sides of it, connecting through an account, what is private and what it doesn't do. Pairing, the encrypted channel and the
+relay are the ones [Code on your phone](phone.md) uses.
+
+## Contents
+
+- [Using it](#using-it)
+- [How it works](#how-it-works)
+- [On the computer](#on-the-computer)
+- [In the browser](#in-the-browser)
+- [Through your account](#through-your-account)
+- [What is private](#what-is-private)
+- [Limits](#limits)
+- [Code](#code)
+
+## Using it
+
+1. In NeuralGTR Desktop, get a model in **Settings → Models → On this computer** and turn on **Local Anywhere** there.
+2. Press **Connect a phone or browser** and scan the code, or open the link in another browser. It works once, for 10 minutes.
+3. The page that opens connects and offers **Start chatting**. The computer's models are in the model picker, under
+   **Local Anywhere**, with the computer's name.
+
+A browser signed in to the same account needs no code: the computer is listed in **Settings → Models → Your computers**
+([Through your account](#through-your-account)). The computer must be awake with NeuralGTR open; a window isn't needed.
+
+## How it works
+
+The browser sends the app's own model requests (`/api/chat`, its title, summary, memory and skill-draft helpers, and the
+[background replies](web.md#background-replies)) over the pairing's encrypted channel instead of to the website's server.
+The computer's agent host checks each one and passes it to the desktop app's own bundled server, which loads the model and
+answers, as if the chat were open on the computer. So streaming, thinking, pictures and tools work as they do there.
+
+- **A reply survives a dropped connection.** Lock the phone or change networks mid-reply: the computer writes it to the end,
+  and the page reads on from the last word it has, also after a reload.
+- **Pieces are numbered**, so one the relay lost is noticed and read again instead of leaving a hole in the text.
+- **The link closes itself** after a quiet spell and opens again with the next message.
+
+A model's id is `ext:anywhere<computer>:<model>`, the shape of a user's own connection, so the features that work with any
+model work with these ([providers.md](providers.md)).
+
+## On the computer
+
+**Settings → Models → On this computer → Local Anywhere** (`web/src/components/chat/anywhere-settings.tsx`):
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Local Anywhere | off | Whether connected browsers are answered at all. Turning it off disconnects them; their pairings stay |
+| Website or server | neuralgtr.com | Where the other device opens NeuralGTR; its relay is used |
+| Connected devices | none | Each with the day it connected and a remove button; 10 at most |
+| Browsers signed in to your account | Ask me | A native question on this computer, or **Let them in** with a notification |
+| Keep this computer awake | off | Stays awake while Local Anywhere is on and a device is connected. Off, it stays awake only while it answers |
+
+With it on, closing the last window keeps the app in the tray, which says **Local Anywhere is on**
+([desktop.md](desktop.md#running-without-a-window)).
+
+A pairing made here is for models only. It can't be turned into a Code pairing, and the computer refuses everything that
+isn't on the list in `web/src/lib/pairing/anywhere-protocol.ts`:
+
+- the model must be a local one that the computer offers, so hosted models and the computer's API keys are out of reach;
+- only known fields of a request are passed on, and pictures and videos only as data, never as an address to fetch;
+- a background reply can be read, steered or stopped only by the device that started it;
+- at most 8 requests at once per device.
+
+The settings live in the main process (`desktop/src/code/local-anywhere.ts`, `local-anywhere.json` in the app's data). The
+device keys are encrypted with the system keychain; without one, connecting a device says so and stops.
+
+## In the browser
+
+**Settings → Models → Your computers** lists connected computers with how many models each has and whether it can be reached,
+with **Check** and a remove button. The model picker shows their models under **Local Anywhere** and a **Your computer** button.
+The list is remembered, so the models stay in the picker while the computer is off; a message then says the computer
+couldn't be reached and what to check.
+
+The pairing's key is kept in this browser's IndexedDB as a key that page scripts can use but not read out. Removing a
+computer there deletes it.
+
+What a chat with one of these models does differently:
+
+- **Documents, knowledge bases and memories are searched by words only.** Search by meaning would send their text to the
+  embedding server.
+- **Web search** runs from the computer when the app searches before answering. When the model calls the search tool itself,
+  the search words go through the website, as in any chat. Never the chat itself.
+- **Scheduled chats** don't offer them: those run on the server, which can't reach the computer.
+
+## Through your account
+
+With both signed in to the same account and **Local Anywhere** on, the computer lists itself in the account with a one-time
+public key, as it does for Code ([remote.md](remote.md#pairing-through-your-account)), and says that it shares models. A browser
+shows it under **In your account** with **Connect**. The computer then asks in a native dialog, showing the browser's name and
+a six-digit code that the browser shows too. **Don't ask again** (or **Let them in** in the settings) lets later browsers of the
+account in without the question, with a notification each time. Doing so trusts the account, and the service that keeps
+the list, with the use of the computer's models.
+
+## What is private
+
+- Messages between the browser and the computer are end-to-end encrypted with a key only the two have. The relay can't
+  read or change them. It sees what it sees for Code: room ids, frame sizes and times, and IP addresses
+  ([phone.md](phone.md#what-the-relay-sees)).
+- The page itself comes from the website or server you open, like the rest of the browser app, so that server is trusted
+  to send honest code. Someone who doesn't want to trust ours can run their own.
+- Chats are saved as any chat of that browser is: in the browser for guests, or synced to the account, encrypted on the
+  server, when signed in ([sync.md](sync.md)). A **Private** chat isn't synced.
+
+So say "end-to-end encrypted between your phone and your computer". Don't say that a synced chat never reaches our servers.
+
+## Limits
+
+- The relay passes 256 MB a day and 600 messages a minute each way per device ([phone.md](phone.md#the-relay)); a very large
+  attachment is refused with a message.
+- The desktop app, the browser extension and `ngtr` can't use another computer's models yet; the browser app can, on any
+  system.
+- A model's provider options (Settings → Models, per model) are those set on the computer.
+- Closing a laptop's lid puts it to sleep whatever the setting.
+- The computer needs the desktop app running; a server without a screen can't share models yet
+  ([roadmap](../project/roadmap.md)).
+
+**Cost:** the relay runs in the web process that is already up, under the caps above, so there is nothing to pay per use.
+
+## Code
+
+| Part | Where |
+| --- | --- |
+| What may be asked, and the messages | `web/src/lib/pairing/anywhere-protocol.ts` |
+| The computer's side | `web/src/lib/agent/node/anywhere.ts`, started by `phones.ts` in the agent host |
+| Settings, awake, native question | `desktop/src/code/local-anywhere.ts`, `agent-host.ts` (`anywhere:*`, `phone:*` channels) |
+| The browser's link | `web/src/lib/pairing/anywhere-machine.ts` (states), `anywhere-link.ts` (driver), `anywhere-client.ts`, `anywhere-store.ts` |
+| Which way a model request goes | `web/src/lib/chat/model-fetch.ts` |
+| Model ids and list | `web/src/lib/models/anywhere.ts`, `web/src/hooks/use-anywhere.ts` |
+| Screens | `web/src/components/chat/anywhere-settings.tsx`, `anywhere-computers.tsx`, `web/src/components/pairing/anywhere-page.tsx` (`/pair/models`) |

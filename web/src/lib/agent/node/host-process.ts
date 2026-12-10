@@ -21,7 +21,7 @@ import { fetchModels, streamCompletion } from "@/lib/chat/api-client";
 import { describeAttachments } from "@/lib/chat/image-describe";
 import { PROVIDERS_HEADER } from "@/lib/models/providers";
 import { SEARCH_HEADER } from "@/lib/search/backends";
-import type { PairingOffer } from "@/lib/pairing/channel";
+import type { PairingOffer, PairingUse } from "@/lib/pairing/channel";
 import { ACCESS_LEVELS, type Access, type PhonePairing, type PushTarget } from "@/lib/pairing/pairing";
 import { DESKTOP_HEADER } from "@/lib/surface";
 import { runWebTool } from "@/lib/tools/web-tools";
@@ -35,6 +35,7 @@ import { LINK_PORTS } from "@/lib/browser/link";
 import { type BrowserLink, browserLink } from "./browser-link";
 import { diagnose, type Diagnose } from "./diagnostics";
 import { automationStore, fileStore } from "./file-store";
+import { localModelsIn } from "./anywhere";
 import { phoneLinks, type PhoneLinks } from "./phones";
 import type { PushMessage } from "./web-push";
 import { quickjs, runScriptInHost } from "./script-engine";
@@ -48,14 +49,14 @@ export interface HostConfig {
 
 /** Main process -> host. */
 export type ToHost =
-  | { t: "init"; origin: string; token: string; dir: string; providers: string | null; search?: string | null; phones: PhonePairing[]; sessionLog?: boolean }
+  | { t: "init"; origin: string; token: string; dir: string; providers: string | null; search?: string | null; phones: PhonePairing[]; sessionLog?: boolean; /** This computer, as a browser using its models sees it. */ computer?: { name: string; platform: string } }
   | { t: "command"; id: number; cmd: HostCommand }
   | { t: "snapshot"; id: number }
   | { t: "config"; config: HostConfig }
   /** `search`: the page's search backend header (lib/search/backends.ts), for the web tools. */
   | { t: "providers"; value: string | null; search?: string | null }
   | { t: "phones"; list: PhonePairing[] }
-  | { t: "pair"; id: number; relay: string; access: Access }
+  | { t: "pair"; id: number; relay: string; access: Access; use?: PairingUse }
   | { t: "pair-cancel" }
   /** Pairing through the account: the service to keep an offer open on while signed in, or null. */
   | { t: "lobby"; relay: string | null }
@@ -83,7 +84,9 @@ export type FromHost =
   /** The offer to list in the account (null: stop listing). */
   | { t: "lobby-offer"; offer: PairingOffer | null }
   /** A browser asked through the account: answered with `called`, the access the person chose or null. */
-  | { t: "lobby-ask"; id: number; name: string; code: string };
+  | { t: "lobby-ask"; id: number; name: string; code: string; use: PairingUse }
+  /** Requests other browsers have running on this computer's models (docs/product/local-anywhere.md): it stays awake for them. */
+  | { t: "anywhere"; working: number };
 
 /** Electron's `process.parentPort` in a utility process. */
 export interface Port {
@@ -104,6 +107,7 @@ export function startHostProcess(port: Port): void {
   let search: string | null = null;
   const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   let nextCall = 0;
+  let working = 0;
 
   const awaitAnswer = <T>(send: (id: number) => void) =>
     new Promise<T>((resolve, reject) => {
@@ -176,6 +180,11 @@ export function startHostProcess(port: Port): void {
         },
       },
       (id, push) => port.postMessage({ t: "phone-push", id, push }),
+      {
+        computer: m.computer ?? { name: "Computer", platform: process.platform },
+        models: () => localModelsIn(providers),
+        working: (change) => port.postMessage({ t: "anywhere", working: (working += change) }),
+      },
     );
     phones.set(m.phones);
   }
@@ -198,7 +207,7 @@ export function startHostProcess(port: Port): void {
       case "pair":
         return reply(m.id, async () => {
           if (!phones) throw new Error("The agent host isn't ready.");
-          return phones.pair(m.relay, ACCESS_LEVELS.includes(m.access) ? m.access : "watch");
+          return phones.pair(m.relay, ACCESS_LEVELS.includes(m.access) ? m.access : "watch", m.use === "models" ? "models" : "code");
         });
       case "pair-cancel":
         return phones?.cancel();

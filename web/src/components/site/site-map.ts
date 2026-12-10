@@ -28,7 +28,7 @@ export interface SitePage {
  * When the website's words last changed: the sitemap's `lastModified`. Bump it with any change to the site's copy
  * (messages/en/site.json) or its pages, so search engines come back for them.
  */
-export const SITE_UPDATED = "2026-12-06";
+export const SITE_UPDATED = "2026-12-10";
 
 /** The pages that should stand out as sitelinks under a search result rank above the rest. */
 const PRIORITY: Record<string, number> = {
@@ -38,6 +38,7 @@ const PRIORITY: Record<string, number> = {
   "/products": 0.9,
   "/products/desktop": 0.9,
   "/products/code": 0.9,
+  "/products/local-anywhere": 0.9,
   "/privacy": 0.8,
   "/how-it-works": 0.8,
 };

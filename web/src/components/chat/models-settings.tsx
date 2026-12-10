@@ -59,6 +59,7 @@ import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 import { providerRefusal } from "@/lib/managed-policy";
 import type { ChatSettings, KnowledgeBase, SpendLimits } from "@/types/chat";
 
+import { AnywhereComputers } from "./anywhere-computers";
 import { LocalModelsSettings } from "./local-models-settings";
 import { PresetsSettings } from "./presets-settings";
 import {
@@ -70,8 +71,8 @@ import {
   Tabs,
 } from "./settings-controls";
 
-/** Settings → Models' tabs: models on this computer (desktop app), the user's own providers, and how models are used. */
-export type ModelsTab = "local" | "providers" | "presets" | "preferences";
+/** Settings → Models' tabs: models on this computer (desktop app) or on the user's computers (a browser), the user's own providers, and how models are used. */
+export type ModelsTab = "local" | "computers" | "providers" | "presets" | "preferences";
 
 /**
  * Settings → Models (docs/product/providers.md), in tabs: On this computer (desktop app), the user's own providers (API keys for OpenAI, Anthropic,
@@ -135,7 +136,7 @@ export function ModelsSettings({
   const t = useTranslations("settings.models");
   const desktop = useDesktopBridge();
   const [tab, setTab] = useState<ModelsTab>(
-    firstTab && (firstTab !== "local" || desktop)
+    firstTab && (firstTab !== "local" || desktop) && (firstTab !== "computers" || !desktop)
       ? firstTab
       : desktop
         ? "local"
@@ -443,7 +444,13 @@ export function ModelsSettings({
                   icon: <MonitorIcon size={15} />,
                 },
               ]
-            : []),
+            : [
+                {
+                  id: "computers" as const,
+                  label: t("tabs.computers"),
+                  icon: <MonitorIcon size={15} />,
+                },
+              ]),
           {
             id: "providers" as const,
             label: t("tabs.providers"),
@@ -464,6 +471,7 @@ export function ModelsSettings({
       {tab === "local" && desktop && (
         <LocalModelsSettings onChanged={onLocalChanged} />
       )}
+      {tab === "computers" && !desktop && <AnywhereComputers />}
       {tab === "providers" && (
         <div className="flex flex-col gap-4">
           <p className="text-sm leading-5 text-muted">{t("useYourOwnApi")}</p>

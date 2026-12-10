@@ -6,6 +6,8 @@
 
 import type { HostCommand } from "@/lib/agent/protocol";
 
+import type { PairingUse } from "./channel";
+
 /**
  * What a paired device may do, chosen per device when it pairs and changeable later:
  * - `watch`: sees sessions and running turns, nothing else.
@@ -35,7 +37,14 @@ export interface PhonePairing {
   push?: PushTarget;
   /** Made through the account (docs/product/remote.md#pairing-through-your-account), not from a scanned link. */
   via?: "account";
+  /**
+   * What it is for; unset is Code. A `models` pairing reaches this computer's local models and nothing else
+   * (docs/product/local-anywhere.md): its `access` is never read.
+   */
+  use?: PairingUse;
 }
+
+export const pairingUse = (p: Pick<PhonePairing, "use">): PairingUse => (p.use === "models" ? "models" : "code");
 
 /** A pairing's VAPID key (RFC 8292): the public key as browsers take it (65 bytes) and the private scalar, base64url. */
 export interface VapidKeys {
@@ -123,7 +132,7 @@ export function remoteCallAllowed(channel: string, arg: unknown): boolean {
 
 /** A pairing link stays open this long for a device to scan it. */
 export const PAIRING_TTL_MS = 10 * 60_000;
-/** Devices one computer keeps paired. */
+/** Devices one computer keeps paired, for Code and for its local models each. */
 export const MAX_PHONES = 10;
 
 /**
@@ -146,9 +155,13 @@ export function lobbyDecision(trust: AccountTrust, list: readonly PhonePairing[]
   return trust === "ask" ? { kind: "ask" } : { kind: "allow", access: trust };
 }
 
-/** The list with `p` added; when full, the oldest pairing made through the account makes room, else the oldest one. */
+/** The list with `p` added; when its use is full, the oldest of that use made through the account makes room, else the oldest one. */
 export function addPairing(list: readonly PhonePairing[], p: PhonePairing): PhonePairing[] {
-  if (list.length < MAX_PHONES) return [...list, p];
-  const old = list.filter((x) => x.via === "account").sort((a, b) => a.createdAt - b.createdAt)[0];
-  return [...list.filter((x) => x !== (old ?? list[0])), p].slice(-MAX_PHONES);
+  const same = list.filter((x) => pairingUse(x) === pairingUse(p)).sort((a, b) => a.createdAt - b.createdAt);
+  if (same.length < MAX_PHONES) return [...list, p];
+  const old = same.find((x) => x.via === "account") ?? same[0];
+  return [...list.filter((x) => x !== old), p];
 }
+
+/** Whether a browser of the same account gets this computer's local models without asking (docs/product/local-anywhere.md#through-your-account). */
+export type ModelsTrust = "ask" | "allow";

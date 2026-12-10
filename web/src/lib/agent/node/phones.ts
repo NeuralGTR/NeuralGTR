@@ -9,13 +9,14 @@
 
 import { randomUUID } from "node:crypto";
 
-import { createChannel, exportKey, importKey, offerToFragment, startPairing, type PairingOffer } from "@/lib/pairing/channel";
-import { accessOf, commandsFor, PAIRING_TTL_MS, remoteCallAllowed, type Access, type PhonePairing, type PushReply, type PushRequest, type PushTarget, type VapidKeys } from "@/lib/pairing/pairing";
+import { createChannel, exportKey, importKey, offerToFragment, startPairing, type PairingOffer, type PairingUse } from "@/lib/pairing/channel";
+import { accessOf, commandsFor, PAIRING_TTL_MS, remoteCallAllowed, pairingUse, type Access, type PhonePairing, type PushReply, type PushRequest, type PushTarget, type VapidKeys } from "@/lib/pairing/pairing";
 import { guardCommand, keepLocal, RemoteSessions, type DesktopFacts } from "@/lib/pairing/remote-guard";
 import { connectRelay, relayOrigin, RelayPostError, type RelayLink, type RelayState } from "@/lib/pairing/relay-client";
 
 import type { AgentHost } from "../host";
 import type { HostEvent, HostView } from "../protocol";
+import { serveAnywhere, type AnywhereOptions } from "./anywhere";
 import { serveHost, type Connection, type ServeOptions } from "../wire";
 import { pushEndpointAllowed, pushSender, vapidKeys, type PushMessage } from "./web-push";
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
@@ -27,7 +28,7 @@ export interface PhoneLinks {
   /** The pairings as stored now: connects new ones, drops removed ones, reconnects changed ones. */
   set(list: PhonePairing[]): void;
   /** Opens a pairing link for a phone to scan; `onPaired` hears when one joins. One at a time. */
-  pair(relay: string, access: Access): Promise<{ link: string; expiresAt: number }>;
+  pair(relay: string, access: Access, use?: PairingUse): Promise<{ link: string; expiresAt: number }>;
   cancel(): void;
   /**
    * Pairing through the account (docs/product/remote.md#pairing-through-your-account): with a relay, keeps one standing
@@ -44,7 +45,7 @@ export interface Lobby {
   /** The offer to list in the account now, or null to stop listing it. */
   offer(o: PairingOffer | null): void;
   /** A browser proved it has the listed offer: the access the person gave it in the native dialog, or null. */
-  ask(j: { name: string; code: string }): Promise<Access | null>;
+  ask(j: { name: string; code: string; use: PairingUse }): Promise<Access | null>;
 }
 
 /** A push message from the phone, or null for agent-protocol traffic. */
@@ -71,6 +72,7 @@ export function phoneLinks(
   remote: RemoteCall,
   lobby: Lobby,
   onPush: (id: string, push: PushTarget | null) => void,
+  anywhere: Pick<AnywhereOptions, "computer" | "models" | "working">,
 ): PhoneLinks {
   // Sessions kept to this computer: followed before any connection hears an event, and left out of what devices see.
   const kept = new RemoteSessions((id) => host.snapshot().sessions[id]);
@@ -105,6 +107,8 @@ export function phoneLinks(
   // What decides whether a link must reconnect: a changed push subscription doesn't.
   const same = (p: PhonePairing) => JSON.stringify({ ...p, push: undefined });
   let pending: { close: () => void } | null = null;
+  /** Background replies each models pairing started, kept across its connections. */
+  const replies = new Map<string, Set<string>>();
 
   function connect(p: PhonePairing): () => void {
     let stopped = false;
@@ -123,7 +127,7 @@ export function phoneLinks(
         role: "desktop",
         post: (f) => relay!.post(f),
         onMessage: (text) => {
-          const req = pushRequest(text);
+          const req = pairingUse(p) === "code" ? pushRequest(text) : null;
           if (!req) return conn?.receive(text);
           const reply = (r: PushReply) => void channel.send(JSON.stringify(r)).catch(() => {});
           if (req.push === "key") {
@@ -143,15 +147,16 @@ export function phoneLinks(
         // The phone opened the page again: a fresh protocol connection, which it subscribes on.
         onPeer: () => {
           drop();
-          conn = serveHost(
-            host,
-            (m) =>
-              void channel.send(JSON.stringify(m)).catch((e: unknown) => {
-                // The phone left: stop sending until it opens again (it catches up from its last seq).
-                if (e instanceof RelayPostError && e.status === 409) drop();
-              }),
-            serving(p),
-          );
+          const send = (text: string) =>
+            channel.send(text).catch((e: unknown) => {
+              // The phone left: stop sending until it opens again (it catches up from its last seq).
+              if (e instanceof RelayPostError && e.status === 409) drop();
+              throw e;
+            });
+          if (pairingUse(p) === "models") {
+            if (!replies.has(p.id)) replies.set(p.id, new Set());
+            conn = serveAnywhere({ ...anywhere, replies: replies.get(p.id)!, send });
+          } else conn = serveHost(host, (m) => void send(JSON.stringify(m)).catch(() => {}), serving(p));
         },
       });
       relay = connectRelay({
@@ -206,11 +211,11 @@ export function phoneLinks(
           void offer.accept(frame).then(async (a) => {
             if (!a || deciding || stopped) return;
             deciding = true;
-            const access = await lobby.ask({ name: a.name, code: a.code }).catch(() => null);
+            const access = await lobby.ask({ name: a.name, code: a.code, use: a.use }).catch(() => null);
             if (stopped) return;
             rotate();
             if (access)
-              onPaired({ id: randomUUID(), name: a.name, relay: origin, room: offer.offer.room, key: await exportKey(a.key), createdAt: Date.now(), access, via: "account" });
+              onPaired({ id: randomUUID(), name: a.name, relay: origin, room: offer.offer.room, key: await exportKey(a.key), createdAt: Date.now(), access, via: "account", ...(a.use === "models" ? { use: a.use } : {}) });
           }),
       });
     });
@@ -234,6 +239,7 @@ export function phoneLinks(
         if (p && same(p) === l.same) continue;
         l.close();
         links.delete(id);
+        if (!p) replies.delete(id);
       }
       for (const p of list) if (!links.has(p.id)) links.set(p.id, { same: same(p), close: connect(p) });
     },
@@ -249,7 +255,7 @@ export function phoneLinks(
         });
       }
     },
-    async pair(raw, access) {
+    async pair(raw, access, use = "code") {
       cancel();
       const origin = relayOrigin(raw);
       if (!origin) throw new Error("Give the relay's address, starting with https://.");
@@ -278,6 +284,7 @@ export function phoneLinks(
               key: await exportKey(a.key),
               createdAt: Date.now(),
               access,
+              ...(use === "models" ? { use } : {}),
             });
           }),
       });
@@ -300,7 +307,7 @@ export function phoneLinks(
         );
       }
       return {
-        link: `${origin}/pair#${offerToFragment(offer.offer)}`,
+        link: `${origin}${use === "models" ? "/pair/models" : "/pair"}#${offerToFragment(offer.offer)}`,
         expiresAt,
       };
     },

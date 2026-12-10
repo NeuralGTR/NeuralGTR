@@ -953,6 +953,54 @@ export function PhoneScene() {
   );
 }
 
+/** Local Anywhere (docs/product/local-anywhere.md): a phone asks, the computer's model writes, the answer lands on the phone. */
+export function AnywhereScene() {
+  const tr = useTranslations("site.scenes");
+  return (
+    <Scene duration={12000} title={tr("anywhereTitle")} label={tr("anywhereLabel")}>
+      {(t) => {
+        const sent = t > 1600;
+        const writing = t > 3000 && t < 8600;
+        const answer = tr("anywhereAnswer");
+        const [a] = stream([answer], t, 3400, 26);
+        return (
+          <div className="flex min-h-[360px] flex-col items-center justify-center gap-4 bg-[var(--site-sunk)] px-5 py-6 sm:flex-row sm:gap-5">
+            <IPhone time={tr("phoneTime")}>
+              <p className="text-[12px] font-semibold">
+                {tr("anywhereModel")} <span className={`font-normal ${muted}`}>{tr("anywhereOn")}</span>
+              </p>
+              {sent && <p className="ml-auto max-w-[88%] rounded-xl bg-[var(--site-fill)] px-2.5 py-1.5 text-[12px]">{tr("anywhereAsk")}</p>}
+              {a && <p className="text-[12px] leading-5">{a}</p>}
+            </IPhone>
+            <div className="flex shrink-0 flex-row items-center gap-2 sm:flex-col">
+              <span className="relative block h-px w-16 bg-[var(--site-line)] sm:w-14">
+                {(sent && t < 3000) || writing ? (
+                  <span
+                    className="absolute -top-[3px] size-[7px] rounded-full bg-[var(--site-text)]"
+                    style={{ left: `${(writing ? 1 - ((t / 700) % 1) : prog(t, 1600, 3000)) * 100}%` }}
+                  />
+                ) : null}
+              </span>
+              <span className={`flex items-center gap-1 text-[11px] ${muted}`}>
+                <SiteIcon name="lock" size={1.25} /> {tr("anywhereLink")}
+              </span>
+            </div>
+            <div className="w-full max-w-44 rounded-lg border border-[var(--site-line)] bg-[var(--site-panel)] p-3">
+              <p className={`text-[11px] ${muted}`}>{tr("anywhereComputer")}</p>
+              <p className="mt-1 text-[13px] font-semibold">{tr("anywhereModel")}</p>
+              <div className="mt-2">
+                <Step icon={writing ? "computer" : "check"} live={writing} t={t}>
+                  {writing ? tr("anywhereWriting") : tr("anywhereReady")}
+                </Step>
+              </div>
+            </div>
+          </div>
+        );
+      }}
+    </Scene>
+  );
+}
+
 /**
  * Screen control in the desktop app (docs/product/desktop.md#screen-control): the model looks, clicks a cell and types,
  * while the screen's edges glow and the Pause / Stop bar sits at the top.

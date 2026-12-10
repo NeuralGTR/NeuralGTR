@@ -79,7 +79,7 @@ const nextConfig: NextConfig = {
         ["/brand/:path*", "/site/:path*", "/icons/:path*", "/opengraph-image.png", "/twitter-image.png", "/icon.png", "/apple-icon.png", "/favicon.ico", "/manifest.webmanifest"],
         file,
       ),
-      ...cached(["/app", "/app/:path*", "/account/:path*", "/admin/:path*", "/login", "/link", "/pair", "/share/:path*"], never),
+      ...cached(["/app", "/app/:path*", "/account/:path*", "/admin/:path*", "/login", "/link", "/pair", "/pair/models", "/share/:path*"], never),
       { source: "/share/:path*", headers: noindex },
       { source: "/api/share/:path*", headers: noindex },
     ];

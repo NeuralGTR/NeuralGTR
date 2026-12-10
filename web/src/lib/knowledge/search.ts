@@ -144,7 +144,7 @@ export interface KnowledgeResult {
 }
 
 /** The passages of `bases` that best answer `query`, at most `budget` characters, best document first. */
-export async function searchKnowledge(bases: KnowledgeBase[], query: string, budget: number, signal?: AbortSignal): Promise<KnowledgeResult> {
+export async function searchKnowledge(bases: KnowledgeBase[], query: string, budget: number, byMeaning = true): Promise<KnowledgeResult> {
   const missing: KnowledgeSource[] = [];
   const docs: { base: KnowledgeBase; source: KnowledgeSource; index: SourceIndex }[] = [];
   let paused = performance.now();
@@ -160,7 +160,6 @@ export async function searchKnowledge(bases: KnowledgeBase[], query: string, bud
       }
     }
   }
-  signal?.throwIfAborted();
 
   const N = docs.reduce((n, d) => n + d.index.passages.length, 0);
   const average = docs.reduce((n, d) => n + d.index.words, 0) / (N || 1) || 1;
@@ -177,7 +176,7 @@ export async function searchKnowledge(bases: KnowledgeBase[], query: string, bud
     });
   }
 
-  const dense = await denseBest(docs, query, signal);
+  const dense = byMeaning ? await denseBest(docs, query) : null;
   for (const [doc, found] of dense?.entries() ?? []) for (const p of found.top) if (!scores[doc].has(p)) scores[doc].set(p, 0);
 
   const passages: Passage[] = scores.flatMap((byPassage, doc) =>
@@ -198,14 +197,13 @@ export async function searchKnowledge(bases: KnowledgeBase[], query: string, bud
 }
 
 /** Per document, its passages nearest the query in meaning among the best overall; null without vectors or a server. */
-async function denseBest(docs: { source: KnowledgeSource; index: SourceIndex }[], query: string, signal?: AbortSignal) {
+async function denseBest(docs: { source: KnowledgeSource; index: SourceIndex }[], query: string) {
   const vecs = await Promise.all(docs.map((d) => vectorsOf(d.source.id, d.index.passages.length)));
   if (!vecs.some(Boolean)) return null;
   let q: Float32Array;
   try {
-    q = shorten((await embed([queryText(query)], signal))[0]);
-  } catch (e) {
-    if (signal?.aborted) throw e;
+    q = shorten((await embed([queryText(query)]))[0]);
+  } catch {
     return null;
   }
   const likeness = vecs.map((v) => {

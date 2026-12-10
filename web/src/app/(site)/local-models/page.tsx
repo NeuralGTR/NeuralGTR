@@ -4,7 +4,7 @@ import { getLocale } from "next-intl/server";
 
 import { siteContent } from "@/components/site/content";
 import { EngineMark, Heading, MoreLink, PageHero, SiteIcon, Section } from "@/components/site/parts";
-import { HeroScene, LocalModelScene } from "@/components/site/scenes";
+import { AnywhereScene, HeroScene, LocalModelScene } from "@/components/site/scenes";
 import { EndCta, Status } from "@/components/site/shell";
 import { sitePageMetadata } from "@/components/site/seo";
 import type { Locale } from "@/messages";
@@ -83,6 +83,19 @@ export default function LocalModelsPage() {
           </Section>
         </div>
       </section>
+
+      <Section className="pb-0 sm:pb-0">
+        <div className="grid items-center gap-12 lg:grid-cols-[1fr_1.2fr]">
+          <div>
+            <Heading title={t("anywhereTitle")}>{t("anywhereBody")}</Heading>
+            <Status product={product("local-anywhere")} className="mt-6" />
+            <div className="mt-6">
+              <MoreLink href="/products/local-anywhere">{t("moreAnywhere")}</MoreLink>
+            </div>
+          </div>
+          <AnywhereScene />
+        </div>
+      </Section>
 
       <Section>
         <div className="flex flex-col gap-6">

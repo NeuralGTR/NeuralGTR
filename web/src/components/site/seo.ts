@@ -149,6 +149,7 @@ const APP_FACTS: Record<ProductId, { name: string; type: "SoftwareApplication" |
   extension: { name: "NeuralGTR for Chrome", type: "SoftwareApplication", category: "BrowserApplication", os: "ChromeOS, macOS, Windows, Linux" },
   web: { name: "NeuralGTR", type: "WebApplication", category: "BusinessApplication", os: "Any" },
   phone: { name: "NeuralGTR on your phone", type: "WebApplication", category: "DeveloperApplication", os: "iOS, Android" },
+  "local-anywhere": { name: "NeuralGTR Local Anywhere", type: "WebApplication", category: "BusinessApplication", os: "Any" },
 };
 
 /** Organization and WebSite, on every website page (the site layout). */

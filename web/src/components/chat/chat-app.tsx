@@ -38,6 +38,7 @@ import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop/desktop-app";
 import { activePreset, pickModel, pickPreset } from "@/lib/models/presets";
 import { externalModelId } from "@/lib/models/providers";
 import { identityBlock } from "@/lib/models/identity";
+import { isAnywhereModel, waitLabel } from "@/lib/models/anywhere";
 import { modelTitle } from "@/lib/models/model-strengths";
 import { schedulesOffered } from "@/lib/schedules/schedules-machine";
 import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/chat/canvas";
@@ -606,7 +607,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
               ...usage,
               contextLength: chatWindow(currentModel),
               model: modelTitle(currentModel, chat.settings.modelOptions[currentModel.id]?.alias),
-              where: currentModel.provider ? `${currentModel.provider.label}, your key` : "NeuralGTR servers",
+              where: isAnywhereModel(currentModel) ? currentModel.provider!.label : currentModel.provider ? `${currentModel.provider.label}, your key` : "NeuralGTR servers",
               messages: messages.length,
               summarized: !!chat.active?.summary,
               lastReply: lastStats ? { tokens: lastStats.tokens, perSecond: lastStats.ms > 0 ? (lastStats.tokens / lastStats.ms) * 1000 : 0 } : undefined,
@@ -969,7 +970,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 onContinue={chat.continueReply}
                 onEdit={chat.editMessage}
                 onBranch={chat.switchBranch}
-                provider={chat.models.find((m) => m.id === chat.settings.model)?.provider?.label}
+                provider={waitLabel(chat.models.find((m) => m.id === chat.settings.model))}
                 citations={!!chat.settings.citations}
                 shared={
                   chat.active?.shared && me
@@ -1046,7 +1047,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
           error={voice.error}
           heard={voice.heard}
           since={voice.since}
-          provider={currentModel?.provider?.label}
+          provider={waitLabel(currentModel)}
           searching={streamingReply?.search?.status === "searching" || streamingReply?.search?.status === "reading"}
           answering={!!streamingReply?.content}
           naturalVoice={!realtimeOn && chat.settings.naturalVoice}

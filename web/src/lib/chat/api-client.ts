@@ -7,6 +7,7 @@ import { RUN_PYTHON_TOOL } from "@/lib/chat/code-tool";
 import { chatToolSet, chatToolSpecs } from "@/lib/tools/chat-tools";
 import { READ_OUTPUT_TOOL } from "@/lib/tools/tool-output";
 import type { MemoryOp } from "@/lib/chat/memory";
+import { modelFetch, modelPost } from "@/lib/chat/model-fetch";
 import { providerHeaders } from "@/lib/models/device-providers";
 import { requestFields } from "@/lib/models/model-options";
 import type { ProviderInfo } from "@/lib/models/providers";
@@ -68,11 +69,7 @@ export async function fetchModels(): Promise<ModelInfo[]> {
 /** Folds older turns into a long chat's running summary (lib/chat/context.ts); null when it failed. */
 export async function summarize(model: string, prompt: string): Promise<string | null> {
   try {
-    const res = await fetch("/api/summary", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...providerHeaders() },
-      body: JSON.stringify({ model, prompt }),
-    });
+    const res = await modelPost(model, "/api/summary", JSON.stringify({ model, prompt }));
     if (!res.ok) return null;
     return ((await res.json()) as { summary?: string | null }).summary ?? null;
   } catch {
@@ -83,11 +80,7 @@ export async function summarize(model: string, prompt: string): Promise<string |
 /** Asks GTR to name a chat from its first exchange; null keeps the current title. */
 export async function fetchTitle(model: string, user: string, reply: string): Promise<string | null> {
   try {
-    const res = await fetch("/api/title", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...providerHeaders() },
-      body: JSON.stringify({ model, user, reply }),
-    });
+    const res = await modelPost(model, "/api/title", JSON.stringify({ model, user, reply }));
     return ((await res.json()) as { title?: string | null }).title ?? null;
   } catch {
     return null;
@@ -101,11 +94,7 @@ export async function draftSkill(
   where: "chat" | "code",
   current?: { name: string; description: string; body: string },
 ): Promise<{ name: string; description: string; body: string }> {
-  const res = await fetch("/api/skill-draft", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...providerHeaders() },
-    body: JSON.stringify({ model, request, where, current }),
-  });
+  const res = await modelPost(model, "/api/skill-draft", JSON.stringify({ model, request, where, current }));
   const json = (await res.json().catch(() => ({}))) as { skill?: { name: string; description: string; body: string }; error?: string };
   if (!res.ok || !json.skill) throw new Error(json.error ?? "Couldn't write the skill.");
   return json.skill;
@@ -114,11 +103,7 @@ export async function draftSkill(
 /** Asks GTR what to change in its memory after a message (lib/chat/memory.ts). Empty on any error. */
 export async function fetchMemoryOps(model: string, message: string, known: string[], reply: string): Promise<MemoryOp[]> {
   try {
-    const res = await fetch("/api/memory", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...providerHeaders() },
-      body: JSON.stringify({ model, message, known, reply }),
-    });
+    const res = await modelPost(model, "/api/memory", JSON.stringify({ model, message, known, reply }));
     return ((await res.json()) as { ops?: MemoryOp[] }).ops ?? [];
   } catch {
     return [];
@@ -188,8 +173,8 @@ export async function streamChat(
   });
   // A background reply (reply_id) runs on without this tab; the stop button ends it on the server too.
   const replyId = typeof extra.reply_id === "string" ? extra.reply_id : undefined;
-  if (replyId) signal.addEventListener("abort", () => void stopReply(replyId), { once: true });
-  await postReply(payload, handlers, signal, replyId);
+  if (replyId) signal.addEventListener("abort", () => void stopReply(replyId, settings.model), { once: true });
+  await postReply(settings.model, payload, handlers, signal, replyId);
 }
 
 /**
@@ -198,7 +183,7 @@ export async function streamChat(
  */
 export async function streamCompletion(body: Record<string, unknown>, handlers: StreamHandlers, signal: AbortSignal): Promise<void> {
   const payload = JSON.stringify({ stream: true, stream_options: { include_usage: true }, read_links: false, web_search: false, ...body });
-  await postReply(payload, handlers, signal);
+  await postReply(typeof body.model === "string" ? body.model : undefined, payload, handlers, signal);
 }
 
 /**
@@ -299,7 +284,7 @@ const offline = () => typeof navigator !== "undefined" && navigator.onLine === f
  * nothing for `FIRST_BYTE_MS` before the reply starts, or for `IDLE_MS` once it has (a reply with an id runs on
  * the server, which has its own limits).
  */
-async function postReply(payload: string, handlers: StreamHandlers, signal: AbortSignal, replyId?: string): Promise<void> {
+async function postReply(model: string | undefined, payload: string, handlers: StreamHandlers, signal: AbortSignal, replyId?: string): Promise<void> {
   const t = translator("chat");
   let networkMs = 0;
   let stalls = 0;
@@ -339,17 +324,12 @@ async function postReply(payload: string, handlers: StreamHandlers, signal: Abor
     watch(FIRST_BYTE_MS);
     try {
       // The reply may be running on the server already (the request got there, the answer didn't come back).
-      const followed = attempt > 0 && replyId ? await followReply(replyId, reading, signal, progress) : false;
+      const followed = attempt > 0 && replyId ? await followReply(replyId, model, reading, signal, progress) : false;
       if (followed) return;
       startOver();
       let res: Response;
       try {
-        res = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...providerHeaders() },
-          signal: attemptStop.signal,
-          body: payload,
-        });
+        res = await modelPost(model, "/api/chat", payload, { signal: attemptStop.signal });
       } catch (e) {
         // A fetch that never got an answer rejects with a TypeError ("Failed to fetch", "Load failed").
         throw attemptStop.signal.aborted || !(e instanceof TypeError) ? e : new ConnectionLost(e.message);
@@ -409,17 +389,17 @@ function pause(ms: number, signal: AbortSignal): Promise<number> {
   });
 }
 
-/** Stops a background reply on the server (the stop button). */
-export const stopReply = (id: string) =>
-  fetch(`/api/chat/replies/${encodeURIComponent(id)}`, { method: "DELETE", keepalive: true }).catch(() => undefined);
+/** Stops a background reply where it runs (the stop button): our server, or the computer that has `model`. */
+export const stopReply = (id: string, model: string | undefined) =>
+  modelFetch(model, `/api/chat/replies/${encodeURIComponent(id)}`, { method: "DELETE", keepalive: true }).catch(() => undefined);
 
 /**
  * Puts a message into a background reply's running search or deep research (steering, lib/chat/steer.ts). False when
  * it can't join (the reply moved on to writing, the server lost it, a network error): the message then waits its turn.
  */
-export async function joinReply(id: string, text: string): Promise<boolean> {
+export async function joinReply(id: string, model: string | undefined, text: string): Promise<boolean> {
   try {
-    const res = await fetch(`/api/chat/replies/${encodeURIComponent(id)}`, {
+    const res = await modelFetch(model, `/api/chat/replies/${encodeURIComponent(id)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
@@ -431,14 +411,14 @@ export async function joinReply(id: string, text: string): Promise<boolean> {
 }
 
 /**
- * Follows a background reply from its start (another tab, or after a reload): the same events
+ * Follows a background reply from its start (another tab, or after a reload), where `model` runs: the same events
  * as `streamChat`. Returns false when the server no longer has it (it ended a while ago, or
  * the server restarted).
  */
-export async function followReply(id: string, handlers: StreamHandlers, signal: AbortSignal, progress?: ReplyProgress): Promise<boolean> {
+export async function followReply(id: string, model: string | undefined, handlers: StreamHandlers, signal: AbortSignal, progress?: ReplyProgress): Promise<boolean> {
   let res: Response;
   try {
-    res = await fetch(`/api/chat/replies/${encodeURIComponent(id)}${progress?.bytes ? `?from=${progress.bytes}` : ""}`, { signal });
+    res = await modelFetch(model, `/api/chat/replies/${encodeURIComponent(id)}${progress?.bytes ? `?from=${progress.bytes}` : ""}`, { signal });
   } catch (e) {
     throw signal.aborted || !(e instanceof TypeError) ? e : new ConnectionLost(e.message);
   }

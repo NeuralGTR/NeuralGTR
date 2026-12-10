@@ -1,0 +1,162 @@
+/**
+ * Pairing and Local Anywhere in agent-host.ts, through the raw messages the page and the agent host send
+ * (desktop/AGENTS.md#tests): what is kept, what the host is told to serve, and who is asked. Only Electron is stood in
+ * for: the host's process records what it gets, the keychain encrypts by reversing the bytes.
+ */
+
+import { EventEmitter } from "node:events";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const e = vi.hoisted(() => ({
+  handlers: new Map<string, (e: unknown, arg: unknown) => unknown>(),
+  userData: "",
+  host: null as null | { emit: (name: string, m: unknown) => void; got: Record<string, unknown>[] },
+  answer: { response: 0, checkboxChecked: false },
+  asked: [] as string[],
+  awake: 0,
+}));
+
+vi.mock("electron", () => {
+  const stub = new Proxy({}, { get: () => vi.fn() });
+  return {
+    ipcMain: { handle: (channel: string, fn: (e: unknown, arg: unknown) => unknown) => e.handlers.set(channel, fn), on: vi.fn() },
+    app: { getPath: () => e.userData, getVersion: () => "0.0.0", on: vi.fn(), isPackaged: true, getPreferredSystemLanguages: () => ["en-US"] },
+    dialog: { showMessageBox: async (o: { message: string; detail: string }) => (e.asked.push(`${o.message} ${o.detail}`), e.answer) },
+    powerSaveBlocker: { start: () => (e.awake++, 1), stop: () => void e.awake-- },
+    safeStorage: { isEncryptionAvailable: () => true, encryptString: (s: string) => Buffer.from(s).reverse(), decryptString: (b: Buffer) => Buffer.from(b).reverse().toString() },
+    BrowserWindow: { getAllWindows: () => [], getFocusedWindow: () => null, fromWebContents: () => null },
+    Notification: class {
+      static isSupported = () => false;
+    },
+    utilityProcess: {
+      fork: () => {
+        const p = new EventEmitter();
+        e.host = { emit: (n, m) => void p.emit(n, m), got: [] };
+        return Object.assign(p, { stdout: null, stderr: null, kill: () => true, postMessage: (m: Record<string, unknown>) => void e.host!.got.push(m) });
+      },
+    },
+    shell: stub,
+    session: stub,
+    net: { fetch: () => Promise.reject(new Error("offline")) },
+    WebContentsView: class {},
+    Menu: stub,
+    clipboard: stub,
+    desktopCapturer: stub,
+    screen: stub,
+    autoUpdater: stub,
+    nativeTheme: stub,
+  };
+});
+
+const resources = Object.getOwnPropertyDescriptor(process, "resourcesPath");
+let work: { sharing: boolean } | null = null;
+
+/** A launch of the app with what userData holds. */
+async function launch() {
+  e.handlers.clear();
+  vi.resetModules();
+  const { installAgentHost } = await import("./agent-host");
+  const { APP_ORIGIN } = await import("../policy");
+  installAgentHost({ origin: "http://127.0.0.1:9", token: "t" }, (w) => (work = w), () => undefined);
+  return async (channel: string, arg: unknown = {}, url = `${APP_ORIGIN}/app`) => (await e.handlers.get(channel)!({ senderFrame: { url }, sender: {} }, arg)) as { ok: boolean; value?: unknown; error?: string };
+}
+
+const pairing = (n: number, use?: "models") => ({ id: `p${n}`, name: `D${n}`, relay: "https://r.test", room: `room${n}`, key: `key${n}`, createdAt: n, access: "steer", ...(use ? { use } : {}) });
+const served = () => (e.host!.got.findLast((m) => m.t === "phones") as { list: { id: string }[] }).list.map((p) => p.id);
+/** The host's question for a browser of the account, and the main process's answer. */
+async function lobby(use?: string) {
+  e.host!.emit("message", { t: "lobby-ask", id: 7, name: "Safari on iOS", code: "123 456", use });
+  await vi.waitFor(() => expect(e.host!.got.some((m) => m.t === "called" && m.id === 7)).toBe(true));
+  const at = e.host!.got.findIndex((m) => m.t === "called" && m.id === 7);
+  return e.host!.got.splice(at, 1)[0].value;
+}
+
+beforeEach(() => {
+  e.userData = mkdtempSync(path.join(os.tmpdir(), "ngtr-host-"));
+  mkdirSync(path.join(e.userData, "agent-host"));
+  writeFileSync(path.join(e.userData, "agent-host", "host.cjs"), "");
+  Object.defineProperty(process, "resourcesPath", { value: e.userData, configurable: true });
+  e.answer = { response: 0, checkboxChecked: false };
+  e.asked = [];
+  e.awake = 0;
+  work = null;
+});
+afterEach(() => {
+  vi.useRealTimers();
+  if (resources) Object.defineProperty(process, "resourcesPath", resources);
+  rmSync(e.userData, { recursive: true, force: true });
+});
+
+describe("Local Anywhere in the main process", () => {
+  it.each([["anywhere:get"], ["anywhere:set"], ["phone:pair"], ["phone:list"], ["phone:remove"]])("refuses %s from another page", async (channel) => {
+    const call = await launch();
+    await expect(call(channel, { on: true }, "https://evil.example/")).rejects.toThrow("Not allowed.");
+    expect((await call("anywhere:get")).value).toEqual({ on: false, awake: false, trust: "ask" });
+  });
+
+  it("is off until turned on: no pairing, no joins, and a question is never shown", async () => {
+    const call = await launch();
+    expect(await call("phone:pair", { relay: "https://r.test", use: "models" })).toMatchObject({ ok: false });
+    expect(await lobby("models")).toBe(null);
+    expect(e.asked).toEqual([]);
+  });
+
+  it("serves the browsers' pairings only while it is on, keeps the app running for them, and remembers both", async () => {
+    let call = await launch();
+    await call("anywhere:set", { on: true });
+    e.host!.emit("message", { t: "paired", pairing: pairing(1) });
+    e.host!.emit("message", { t: "paired", pairing: pairing(2, "models") });
+    expect(served()).toEqual(["p1", "p2"]);
+    expect(work?.sharing).toBe(true);
+
+    call = await launch();
+    expect((e.host!.got.find((m) => m.t === "init") as { phones: object[] }).phones).toEqual([pairing(1), pairing(2, "models")]);
+    await call("anywhere:set", { on: false });
+    expect(served()).toEqual(["p1"]);
+    expect(work?.sharing).toBe(false);
+    const list = (await call("phone:list")).value as { phones: { id: string; use: string }[] };
+    expect(list.phones.map((p) => [p.id, p.use])).toEqual([["p1", "code"], ["p2", "models"]]);
+    expect(JSON.stringify(list)).not.toContain("key2");
+    expect(readFileSync(path.join(e.userData, "phone-pairings.bin"), "utf8")).not.toContain("key2");
+  });
+
+  it("asks about a browser of the account each time until told not to, with its own question and answer", async () => {
+    const call = await launch();
+    await call("anywhere:set", { on: true });
+    expect(await lobby("models")).toBe(null);
+    expect(e.asked[0]).toContain("123 456");
+    e.answer = { response: 1, checkboxChecked: true };
+    expect(await lobby("models")).toBe("watch");
+    expect(await lobby("models")).toBe("watch");
+    expect(e.asked).toHaveLength(2);
+    // Trusted with the models isn't trusted with Code.
+    e.answer = { response: 0, checkboxChecked: false };
+    expect(await lobby()).toBe(null);
+    expect(e.asked).toHaveLength(3);
+  });
+
+  it("keeps the computer awake while a model answers, or always when asked to", async () => {
+    const call = await launch();
+    await call("anywhere:set", { on: true });
+    e.host!.emit("message", { t: "paired", pairing: pairing(2, "models") });
+    expect(e.awake).toBe(0);
+    e.host!.emit("message", { t: "anywhere", working: 1 });
+    expect(e.awake).toBe(1);
+    e.host!.emit("message", { t: "anywhere", working: 0 });
+    expect(e.awake).toBe(0);
+    await call("anywhere:set", { awake: true });
+    expect(e.awake).toBe(1);
+    await call("phone:remove", { id: "p2" });
+    expect(e.awake).toBe(0);
+  });
+
+  it.each([[{ on: "yes" }], [{ trust: "full" }], [null], [{ awake: 1 }]])("takes only plain settings (%o)", async (bad) => {
+    const call = await launch();
+    await call("anywhere:set", bad);
+    expect((await call("anywhere:get")).value).toEqual({ on: false, awake: false, trust: "ask" });
+  });
+});

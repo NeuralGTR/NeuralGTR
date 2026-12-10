@@ -6,9 +6,10 @@ import { createClient, type AgentClient, type Transport } from "@/lib/agent/sdk"
 import { translator } from "@/lib/i18n/core";
 import { emptyView, type HostCommand, type HostView } from "@/lib/agent/protocol";
 import type { ServerMessage } from "@/lib/agent/wire";
-import { createChannel, joinPairing, offerFromFragment, type Channel, type PairingOffer } from "@/lib/pairing/channel";
+import { createChannel, offerFromFragment, type Channel, type PairingOffer } from "@/lib/pairing/channel";
 import { startPhone, transition, type PhoneEffect, type PhoneEvent, type PhoneState } from "@/lib/pairing/phone-machine";
-import { clearPairing, deviceName, loadPairing, savePairing } from "@/lib/pairing/phone-store";
+import { sendJoin } from "@/lib/pairing/join";
+import { clearPairing, loadPairing, savePairing } from "@/lib/pairing/phone-store";
 import type { PushReply, PushRequest } from "@/lib/pairing/pairing";
 import { connectRelay, RelayPostError, type RelayLink } from "@/lib/pairing/relay-client";
 
@@ -19,8 +20,6 @@ const HELLO_MS = 4_000;
  * while through the relay; asking again sooner only makes the computer start sending it over, behind the first copy.
  */
 const SUBSCRIBE_MS = 90_000;
-/** How long a scanned link's join keeps trying to reach the computer. */
-const JOIN_MS = 60_000;
 /** How long a notification request waits for the computer's answer. */
 const PUSH_MS = 20_000;
 
@@ -144,29 +143,7 @@ async function join(
     return undefined;
   }
   try {
-    const j = await joinPairing(offer, deviceName(navigator.userAgent));
-    const relay = connectRelay({
-      origin: location.origin,
-      room: offer.room,
-      as: "phone",
-      onFrame: () => {},
-      onOnline: () => {},
-    });
-    const until = Date.now() + JOIN_MS;
-    try {
-      // The computer listens while its code is showing; until then the relay says it isn't connected.
-      for (;;) {
-        try {
-          await relay.post(j.frame);
-          break;
-        } catch (e) {
-          if (!(e instanceof RelayPostError) || e.status !== 409 || Date.now() > until) throw e;
-          await new Promise((r) => setTimeout(r, 2_000));
-        }
-      }
-    } finally {
-      relay.close();
-    }
+    const j = await sendJoin(offer, "code");
     const computer = account?.computer ?? null;
     await savePairing({ room: offer.room, key: j.key, pairedAt: Date.now(), ...(computer ? { computer } : {}) });
     dispatch({ type: "joined", attempt, code: account ? j.code : null });

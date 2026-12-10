@@ -83,6 +83,7 @@ export const PRODUCT_LOOK: Record<ProductId, { tint: Tint; person: PersonName }>
   extension: { tint: "sage", person: "point" },
   web: { tint: "peach", person: "wave" },
   phone: { tint: "sky", person: "walk" },
+  "local-anywhere": { tint: "sage", person: "sit" },
 };
 
 /** A section heading: display title, optional lead. */

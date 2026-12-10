@@ -1,4 +1,4 @@
-import { DOWNLOAD_URL, SOURCE_URL } from "@/lib/site";
+import { ANYWHERE_OUT, DOWNLOAD_URL, SOURCE_URL } from "@/lib/site";
 import { translator } from "@/lib/i18n/core";
 import { DEFAULT_LOCALE, type Locale } from "@/messages";
 
@@ -11,7 +11,7 @@ import type { SiteIconName } from "./parts";
  * says "Coming soon" instead of linking nowhere.
  */
 
-export type ProductId = "desktop" | "code" | "cli" | "extension" | "web" | "phone";
+export type ProductId = "desktop" | "code" | "cli" | "extension" | "web" | "phone" | "local-anywhere";
 
 export interface Product {
   id: ProductId;
@@ -164,6 +164,24 @@ export function siteContent(locale: Locale = DEFAULT_LOCALE) {
       available: !!DOWNLOAD_URL,
       status: DOWNLOAD_URL ? t("content.products.phone.status") : t("content.products.phone.statusSoon"),
     },
+    {
+      id: "local-anywhere",
+      name: t("content.products.localAnywhere.name"),
+      line: t("content.products.localAnywhere.line"),
+      icon: "globe",
+      title: t("content.products.localAnywhere.title"),
+      lead: t("content.products.localAnywhere.lead"),
+      points: [
+        t("content.products.localAnywhere.points.anyBrowser"),
+        t("content.products.localAnywhere.points.endToEnd"),
+        t("content.products.localAnywhere.points.modelsOnly"),
+        t("content.products.localAnywhere.points.keepsWriting"),
+        t("content.products.localAnywhere.points.twoWays"),
+        t("content.products.localAnywhere.points.offUntil"),
+      ],
+      available: ANYWHERE_OUT,
+      status: ANYWHERE_OUT ? t("content.products.localAnywhere.status") : t("content.products.localAnywhere.statusSoon"),
+    },
   ];
 
   const product = (id: ProductId): Product => PRODUCTS.find((p) => p.id === id)!;
@@ -246,8 +264,25 @@ export function siteContent(locale: Locale = DEFAULT_LOCALE) {
   /** Columns: NeuralGTR, then RIVALS in order. */
   type Marks = [Mark, Mark, Mark, Mark, Mark, Mark, Mark];
   const COMPARE: { feature: string; marks: Marks }[] = [
-    // opencode and Open Interpreter reach local models through Ollama or LM Studio.
-    { feature: t("content.compare.runsModelsOn.feature"), marks: [true, false, false, t("content.compare.runsModelsOn.marks.throughALocal"), true, true, t("content.compare.runsModelsOn.marks.throughALocal")] },
+    // opencode and Open Interpreter reach local models through Ollama or LM Studio. Ollama connects its models to ChatGPT's
+    // desktop app (Codex mode only) and to Claude's (macOS only), from Ollama's own settings.
+    { feature: t("content.compare.runsModelsOn.feature"), marks: [true, t("content.compare.runsModelsOn.marks.ollamaInCodex"), t("content.compare.runsModelsOn.marks.ollamaOnMacos"), t("content.compare.runsModelsOn.marks.throughALocal"), true, true, t("content.compare.runsModelsOn.marks.throughALocal")] },
+    // This computer's models used from a phone (2026-12-10). Ours: any browser (docs/product/local-anywhere.md). LM Studio:
+    // "Use your LM Studio models on your iPhone and iPad with Locally" over LM Link, end-to-end encrypted. opencode's phone
+    // apps steer coding sessions that may use a local model. Ollama documents only opening its port to a network; ChatGPT,
+    // Claude and Open Interpreter describe nothing like it.
+    {
+      feature: t("content.compare.localFromPhone.feature"),
+      marks: [
+        ANYWHERE_OUT || t("content.compare.localFromPhone.marks.nextRelease"),
+        false,
+        false,
+        t("content.compare.localFromPhone.marks.codingSessions"),
+        t("content.compare.localFromPhone.marks.iphoneAndIpad"),
+        false,
+        false,
+      ],
+    },
     // Ollama's OpenAI and Anthropic APIs point those SDKs at Ollama, not the other way round.
     { feature: t("content.compare.modelsFromAny.feature"), marks: [true, false, false, true, false, false, true] },
     { feature: t("content.compare.useItWithout.feature"), marks: [true, t("content.compare.useItWithout.marks.limited"), false, true, true, true, true] },
@@ -301,6 +336,11 @@ export function siteContent(locale: Locale = DEFAULT_LOCALE) {
       id: "doesAnythingLeave",
       q: t("content.faq.doesAnythingLeave.q"),
       a: t("content.faq.doesAnythingLeave.a"),
+    },
+    {
+      id: "localOnMyPhone",
+      q: t("content.faq.localOnMyPhone.q"),
+      a: ANYWHERE_OUT ? t("content.faq.localOnMyPhone.a") : `${t("content.faq.localOnMyPhone.a")} ${t("content.products.localAnywhere.statusSoon")}.`,
     },
     {
       id: "doINeed",

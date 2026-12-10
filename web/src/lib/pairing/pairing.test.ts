@@ -44,3 +44,12 @@ describe("addPairing", () => {
     expect(next.at(-1)?.id).toBe("p99");
   });
 });
+
+// docs/product/local-anywhere.md: browsers using the local models never push a Code device off the list, or the other way round.
+it("each use has its own full list", () => {
+  const list = addPairing(full(() => undefined), { ...pairing(99), use: "models" });
+  expect(list).toHaveLength(MAX_PHONES + 1);
+  const next = addPairing(list, pairing(100));
+  expect(next.some((p) => p.id === "p0")).toBe(false);
+  expect(next.some((p) => p.id === "p99")).toBe(true);
+});

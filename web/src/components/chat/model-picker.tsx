@@ -9,6 +9,7 @@ import { priceLabel, shortTokens } from "@/lib/models/catalog";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { takeStartedModel } from "@/lib/models/local-models";
 import { isLocalModel } from "@/lib/models/model-choice";
+import { isAnywhereModel } from "@/lib/models/anywhere";
 import { customModelId, type ModelOptions } from "@/lib/models/model-options";
 import type { ModelPreset } from "@/lib/models/presets";
 import { bestFor, isFast, modelCard, modelTitle, rankedFor, rankedStrengths, type Strength } from "@/lib/models/model-strengths";
@@ -25,8 +26,8 @@ interface ModelPickerProps {
   options?: Record<string, ModelOptions>;
   /** A model id typed by hand for one of the user's providers (one it doesn't list). */
   onCustom?: (id: string) => void;
-  /** Opens Settings → Models: on this computer's models ("local", desktop app) or the user's own providers. */
-  onConnect?: (where?: "local" | "providers") => void;
+  /** Opens Settings → Models: this computer's models ("local", desktop app), the user's computers ("computers", a browser) or their own providers. */
+  onConnect?: (where?: "local" | "computers" | "providers") => void;
   /** "up" in the composer toolbar; "down" as the phone header's title (docs/product/web.md#phones). */
   placement?: "up" | "down";
   /** In a chat: show the chat window of our hosted models (NEURALGTR_CHAT_CONTEXT); Code shows the whole one. */
@@ -50,7 +51,7 @@ const best = "inline-flex items-center rounded-full bg-foreground px-2 py-px tex
 
 /**
  * The model menu in the composer toolbar, opening upward, in sections, local first (docs/product/web.md#model-picker):
- * On this computer (models running in NeuralGTR Desktop), Your own models (the user's providers, and a button that
+ * On this computer (models running in NeuralGTR Desktop), Local Anywhere (a browser: the models on the user's own computers), Your own models (the user's providers, and a button that
  * opens Settings → Models, where the warning about third-party providers sits), Hosted open models (made by others,
  * run on NeuralGTR's servers), and GTR Family (GTR FT and GTR models, research ones last). A row shows the model's name and maker, one line on
  * what it is good at, "Best for chat / coding / vision" on the model on offer that ranks highest, and a quiet line of
@@ -123,13 +124,15 @@ export function ModelPicker({
   const served = own.filter((m) => modelFamily(m) !== "gtr");
   // Models on this computer (NeuralGTR Desktop) come first: local first, nothing leaves the computer.
   const local = shown.filter(isLocalModel);
+  // Models on the user's other computers (Local Anywhere, docs/product/local-anywhere.md).
+  const away = shown.filter(isAnywhereModel);
   // The user's own providers, one group each, in the order they were added.
-  const groups = [...new Map(shown.filter((m) => m.provider && !isLocalModel(m)).map((m) => [m.provider!.id, m.provider!])).values()].map((p) => ({
+  const groups = [...new Map(shown.filter((m) => m.provider && !isLocalModel(m) && !isAnywhereModel(m)).map((m) => [m.provider!.id, m.provider!])).values()].map((p) => ({
     provider: p,
     models: shown.filter((m) => m.provider?.id === p.id),
   }));
   // Every provider the list shows, for "use the typed id with …" (filtering doesn't hide them).
-  const providers = [...new Map(models.filter((m) => m.provider).map((m) => [m.provider!.id, m.provider!])).values()];
+  const providers = [...new Map(models.filter((m) => m.provider && !isAnywhereModel(m)).map((m) => [m.provider!.id, m.provider!])).values()];
   const typed = filter.trim();
   const custom = onCustom && typed ? providers.map((p) => ({ provider: p, id: customModelId(p.id, typed) })).filter((c) => c.id && !models.some((m) => m.id === c.id)) : [];
   const current = models.find((m) => m.id === value);
@@ -265,7 +268,7 @@ export function ModelPicker({
         {current && (
           <span
             className={`label max-w-28 shrink-0 truncate rounded-full border border-border px-1.5 text-[11px] ${placement === "down" ? "font-normal text-muted" : ""}`}
-            title={current.provider && !isLocalModel(current) ? tr("sentWithYourKey", { label: current.provider.label }) : undefined}
+            title={isAnywhereModel(current) ? tr("anywhereTitle") : current.provider && !isLocalModel(current) ? tr("sentWithYourKey", { label: current.provider.label }) : undefined}
           >
             {isLocalModel(current) ? tr("onThisComputer") : current.provider ? current.provider.label : tr("hosted")}
           </span>
@@ -383,6 +386,18 @@ export function ModelPicker({
                 {inDesktop && <LocalOffer query={filter} />}
               </section>
             )}
+            {!focus &&
+              [...new Map(away.map((m) => [m.provider!.id, m.provider!])).values()].map((c) => (
+                <section key={c.id}>
+                  <h3 className={heading} title={tr("anywhereTitle")}>
+                    <span className={headingText}>{tr("anywhere")}</span>
+                    <span className="min-w-0 truncate text-[11px] text-muted/70">{tr("anywhereHint", { name: c.label })}</span>
+                  </h3>
+                  <ul role="listbox" aria-label={tr("models", { label: c.label })}>
+                    {away.filter((m) => m.provider!.id === c.id).map(row)}
+                  </ul>
+                </section>
+              ))}
             {!focus && groups.length > 0 && (
               <section>
                 <h3 className={heading}>
@@ -425,6 +440,11 @@ export function ModelPicker({
               {inDesktop && (
                 <button type="button" onClick={() => (setOpen(false), onConnect("local"))} className={footerBtn} title={tr("addLocalHint")}>
                   <MonitorIcon size={15} /> <span className="truncate">{tr("addLocal")}</span>
+                </button>
+              )}
+              {!inDesktop && forChat && (
+                <button type="button" onClick={() => (setOpen(false), onConnect("computers"))} className={footerBtn} title={tr("yourComputerHint")}>
+                  <MonitorIcon size={15} /> <span className="truncate">{tr("yourComputer")}</span>
                 </button>
               )}
               <button type="button" onClick={() => (setOpen(false), onConnect("providers"))} className={footerBtn} title={tr("openaiAnthropicDeepseekGemini")}>

@@ -46,6 +46,12 @@ export class RelayPostError extends Error {
   }
 }
 
+/**
+ * The relay pings every 25 seconds, so a stream with nothing for this long is dead even when nobody said so: a phone
+ * that was locked, a computer that slept, a network that changed. It is opened again.
+ */
+const QUIET_MS = 60_000;
+
 export function connectRelay(o: RelayOptions): RelayLink {
   const url = `${o.origin}/api/relay/${o.room}?as=${o.as}`;
   let stopped = false;
@@ -63,10 +69,17 @@ export function connectRelay(o: RelayOptions): RelayLink {
   async function listen() {
     if (stopped) return;
     o.onState?.("connecting");
-    abort = new AbortController();
+    const mine = new AbortController();
+    abort = mine;
+    let quiet: ReturnType<typeof setTimeout> | undefined;
+    const heard = () => {
+      clearTimeout(quiet);
+      quiet = setTimeout(() => mine.abort(), QUIET_MS);
+    };
+    heard();
     try {
       const res = await fetch(url, {
-        signal: abort.signal,
+        signal: mine.signal,
         headers: { Accept: "text/event-stream" },
         cache: "no-store",
       });
@@ -79,6 +92,7 @@ export function connectRelay(o: RelayOptions): RelayLink {
       }
       if (!res.ok || !res.body) return again();
       wait = 1_000;
+      heard();
       o.onState?.("online");
       o.onOnline();
       const reader = res.body.getReader();
@@ -87,6 +101,7 @@ export function connectRelay(o: RelayOptions): RelayLink {
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
+        heard();
         buf += dec.decode(value, { stream: true });
         let i: number;
         while ((i = buf.indexOf("\n\n")) >= 0) {
@@ -98,6 +113,8 @@ export function connectRelay(o: RelayOptions): RelayLink {
       }
     } catch {
       // dropped or stopped
+    } finally {
+      clearTimeout(quiet);
     }
     again();
   }

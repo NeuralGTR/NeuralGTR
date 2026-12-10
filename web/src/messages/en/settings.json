@@ -247,6 +247,7 @@
     "tabs": {
       "label": "Kinds of models",
       "local": "On this computer",
+      "computers": "Your computers",
       "providers": "API keys",
       "preferences": "Preferences",
       "presets": "Presets"

@@ -7,7 +7,7 @@ reviewed: 2026-11-30
 sources: docs/product/phone.md, docs/product/remote.md
 ---
 
-You can follow a NeuralGTR Code session from your phone, or drive Code on your computer from a browser elsewhere. The connection goes through a relay, end-to-end encrypted: the relay passes messages along but can't read them.
+You can follow a NeuralGTR Code session from your phone, or drive Code on your computer from a browser elsewhere. The connection goes through a relay, end-to-end encrypted: the relay passes messages along but can't read them. To chat with your computer's local models from your phone, see [Local Anywhere](/local-anywhere).
 
 ## Access levels
 

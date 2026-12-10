@@ -43,11 +43,3 @@ async function tx<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBR
 export const loadPairing = () => tx<KeptPairing | undefined>("readonly", (s) => s.get("current")).catch(() => undefined);
 export const savePairing = (p: KeptPairing) => tx("readwrite", (s) => s.put(p, "current"));
 export const clearPairing = () => tx("readwrite", (s) => s.delete("current")).catch(() => {});
-
-/** What the phone calls itself when it joins (the computer shows it in its list; it can rename it there). */
-export function deviceName(ua: string): string {
-  if (/iPhone/.test(ua)) return "iPhone";
-  if (/iPad/.test(ua)) return "iPad";
-  if (/Android/.test(ua)) return "Android phone";
-  return "Phone";
-}

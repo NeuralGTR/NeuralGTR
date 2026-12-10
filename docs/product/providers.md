@@ -183,6 +183,9 @@ For a self-hosted or desktop install, `NEURALGTR_LOCAL_PROVIDERS=1` allows local
 addresses, so `http://localhost:11434/v1` (Ollama) or `http://localhost:1234/v1` (LM Studio) work.
 Never set it on a server other people use.
 
+A local model on your own computer can also be used from a browser elsewhere, without opening a port:
+[Local Anywhere](local-anywhere.md).
+
 ## Code
 
 | Where | What |

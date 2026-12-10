@@ -6,7 +6,9 @@ Status (2026-11-26): built, off on a server until `NEURALGTR_PHONE_RELAY=on`. Ex
 This page covers following a NeuralGTR Code session from a phone: pairing it with the desktop app, the
 encrypted channel between the two, the relay that passes it along, what a phone may do, and what the relay
 sees. The phone gets a page, not an app: it opens a link from the desktop app and talks to the computer's
-[agent host](agent-host.md) through a relay on a NeuralGTR server.
+[agent host](agent-host.md) through a relay on a NeuralGTR server. Chatting with the computer's local models from a phone
+uses the same pairing, channel and relay, with its own page and its own, separate pairings
+([Local Anywhere](local-anywhere.md)).
 
 ## Contents
 

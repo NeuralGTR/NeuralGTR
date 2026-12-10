@@ -27,9 +27,10 @@ import {
   type AccountTrust,
   type PhonePairing as Pairing,
   type PushTarget,
+  pairingUse,
 } from "@/lib/pairing/pairing";
 
-import { accountRequest, browserLinkKey, signedInService, watchAccount } from "../account.js";
+import { accountRequest, accountService, browserLinkKey, signedInService, watchAccount } from "../account.js";
 import { appendLog } from "../log-file.js";
 import { withGateway } from "../local-models.js";
 import { networkChildEnv } from "../network-electron.js";
@@ -37,6 +38,7 @@ import { isAppUrl } from "../policy.js";
 import { deviceKeysFrom, parseDeviceKeys, serializeDeviceKeys, type DeviceKeys } from "./device-keys.js";
 import { mainLogFile, useDiagnostics } from "../troubleshooting.js";
 import { computerId, computerName } from "./this-computer.js";
+import { anywhereFrom, approveModels, awakeKeeper, connectedNotice, loadAnywhere, saveAnywhere } from "./local-anywhere.js";
 import { callFromHost, callFromRemote, fromApp } from "./host.js";
 
 type Result = { ok: true; value: unknown } | { ok: false; error: string };
@@ -48,7 +50,8 @@ type FromHost =
   | { t: "paired"; pairing: Pairing }
   | { t: "phone-push"; id: string; push: unknown }
   | { t: "lobby-offer"; offer: { room: string; desktopKey: string } | null }
-  | { t: "lobby-ask"; id: number; name: string; code: string }
+  | { t: "lobby-ask"; id: number; name: string; code: string; use?: unknown }
+  | { t: "anywhere"; working: number }
   | { t: "remote-call"; id: number; channel: string; arg: unknown };
 
 
@@ -103,6 +106,7 @@ function asPairing(p: unknown): Pairing | null {
     access,
     ...(push ? { push } : {}),
     ...(x.via === "account" ? { via: "account" as const } : {}),
+    ...(x.use === "models" ? { use: "models" as const } : {}),
   };
 }
 
@@ -173,7 +177,7 @@ function loadPhones(): Pairing[] {
   try {
     if (!safeStorage.isEncryptionAvailable()) return [];
     const list = JSON.parse(safeStorage.decryptString(readFileSync(phonesFile()))) as unknown;
-    return Array.isArray(list) ? list.map(asPairing).filter((p): p is Pairing => p !== null).slice(0, MAX_PHONES) : [];
+    return Array.isArray(list) ? list.map(asPairing).filter((p): p is Pairing => p !== null).slice(0, 2 * MAX_PHONES) : [];
   } catch {
     return [];
   }
@@ -187,7 +191,7 @@ function savePhones(list: Pairing[]): void {
 }
 
 /** What the window sees of a pairing: everything but the key. */
-const shown = (p: Pairing) => ({ id: p.id, name: p.name, relay: p.relay, createdAt: p.createdAt, access: p.access, notifications: !!p.push });
+const shown = (p: Pairing) => ({ id: p.id, name: p.name, relay: p.relay, createdAt: p.createdAt, access: p.access, notifications: !!p.push, use: pairingUse(p) });
 
 /** The parts of the host's events the main process reads (web/src/lib/agent/protocol.ts HostEvent). */
 type Seen =
@@ -202,6 +206,8 @@ type Seen =
 export interface Work {
   running: number;
   automations: number;
+  /** Local Anywhere is on and a browser is paired for it. */
+  sharing: boolean;
 }
 
 const broadcast = (channel: string, data: unknown) => {
@@ -217,7 +223,16 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
   const running = new Set<string>();
   const titles = new Map<string, string>();
   let automationsOn = 0;
-  const report = () => onWork({ running: running.size, automations: automationsOn });
+  // Local Anywhere (docs/product/local-anywhere.md): off, its browsers aren't even connected.
+  let anywhere = loadAnywhere();
+  let anywhereWorking = 0;
+  const keepAwake = awakeKeeper();
+  const sharing = () => anywhere.on && phones.some((p) => pairingUse(p) === "models");
+  const served = () => (anywhere.on ? phones : phones.filter((p) => pairingUse(p) === "code"));
+  const report = () => {
+    onWork({ running: running.size, automations: automationsOn, sharing: sharing() });
+    keepAwake(anywhereWorking > 0 || (anywhere.awake && sharing()));
+  };
 
   // Attention (docs/product/desktop.md#attention): a session that needs an answer or finished, while no window of the
   // app is in front, gets a system notification and a sound, each as Settings → Code says (sent with the page's config;
@@ -280,7 +295,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
   const publish = () => {
     const id = computerId();
     if (!offer || !lobbyRelay()) return void accountRequest("DELETE", `/api/account/computers?id=${id}`);
-    void accountRequest("PUT", "/api/account/computers", { id, name: computerName(), platform: process.platform, room: offer.room, key: offer.desktopKey });
+    void accountRequest("PUT", "/api/account/computers", { id, name: computerName(), platform: process.platform, room: offer.room, key: offer.desktopKey, models: anywhere.on });
   };
   const syncLobby = () => {
     child?.postMessage({ t: "lobby", relay: lobbyRelay() });
@@ -307,9 +322,29 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
   const setPhones = (list: Pairing[]) => {
     savePhones(list);
     phones = list;
-    child?.postMessage({ t: "phones", list });
+    child?.postMessage({ t: "phones", list: served() });
+    report();
     broadcast("phone:changed", list.map(shown));
   };
+
+  /** A browser of the same account asked for the local models: let in only while Local Anywhere is on. */
+  async function letModelsIn(name: string, code: string): Promise<boolean> {
+    if (!anywhere.on) return false;
+    const paired = phones.filter((p) => pairingUse(p) === "models");
+    if (paired.length >= MAX_PHONES && !paired.some((p) => p.via === "account")) return false;
+    if (anywhere.trust === "allow") {
+      if (Notification.isSupported()) new Notification(connectedNotice(name)).show();
+      return true;
+    }
+    const r = await approveModels(name, code);
+    // Turned off while the question was open: off wins.
+    if (!r.allow || !anywhere.on) return false;
+    if (r.remember) {
+      anywhere = { ...anywhere, trust: "allow" };
+      saveAnywhere(anywhere);
+    }
+    return true;
+  }
 
   function start(): UtilityProcess {
     if (child) return child;
@@ -368,7 +403,11 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
           // Asked, let in as Settings says (with a notification, so nothing connects unseen), or turned down when the
           // list is full of pairings made from links. The host asks again only for a new offer.
           const name = m.name.slice(0, 60);
-          const decision = lobbyDecision(trust, phones);
+          if (m.use === "models") {
+            void letModelsIn(name, m.code.slice(0, 7)).then((ok) => proc.postMessage({ t: "called", id: m.id, ok: true, value: ok ? "watch" : null }));
+            return;
+          }
+          const decision = lobbyDecision(trust, phones.filter((p) => pairingUse(p) === "code"));
           const answer: Promise<Access | null> =
             decision.kind === "refuse"
               ? Promise.resolve(null)
@@ -388,6 +427,9 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
           });
           return;
         }
+        case "anywhere":
+          anywhereWorking = m.working;
+          return report();
         case "call":
           void callFromHost(m.channel, m.arg).then((r) => proc.postMessage({ t: "called", id: m.id, ...r }));
           return;
@@ -399,6 +441,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     proc.on("exit", () => {
       child = null;
       running.clear();
+      anywhereWorking = 0;
       watch = attentionWatcher();
       report();
       for (const done of waiting.values()) done({ ok: false, error: "The agent host stopped. Send the message again." });
@@ -410,14 +453,14 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
       }
     });
     // Session logs (docs/product/agent-host.md#session-logs) stay behind NEURALGTR_SESSION_LOG until they are the default.
-    proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers: withGateway(keys.providers), search: keys.search, phones, sessionLog: process.env.NEURALGTR_SESSION_LOG === "1" });
+    proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers: withGateway(keys.providers), search: keys.search, phones: served(), computer: { name: computerName(), platform: process.platform }, sessionLog: process.env.NEURALGTR_SESSION_LOG === "1" });
     proc.postMessage({ t: "lobby", relay: lobbyRelay() });
     proc.postMessage({ t: "browser-account", key: browserKey });
     child = proc;
     return proc;
   }
 
-  const ask = (msg: { t: "command"; cmd: unknown } | { t: "snapshot" } | { t: "pair"; relay: string; access: Access } | { t: "diagnose"; ask: unknown }) =>
+  const ask = (msg: { t: "command"; cmd: unknown } | { t: "snapshot" } | { t: "pair"; relay: string; access: Access; use: "code" | "models" } | { t: "diagnose"; ask: unknown }) =>
     new Promise<Result>((resolve) => {
       const id = ++nextId;
       waiting.set(id, resolve);
@@ -459,17 +502,19 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     try {
       relay = readFileSync(relayFile(), "utf8").trim().slice(0, 300);
     } catch {
-      // never paired: the field starts empty
+      // never paired: the service this app signs in to
     }
     const keychain = safeStorage.isEncryptionAvailable();
-    return { ok: true, value: { phones: phones.map(shown), relay, keychain, listed, trust, account: signedInService() } };
+    return { ok: true, value: { phones: phones.map(shown), relay: relay || accountService(), keychain, listed, trust, account: signedInService() } };
   });
   handle("phone:pair", async (a) => {
     if (typeof a.relay !== "string" || a.relay.length > 300) return { ok: false, error: "Give the relay's address." };
     if (!safeStorage.isEncryptionAvailable()) return { ok: false, error: "Pairing a phone needs the system keychain, which isn't available." };
-    if (phones.length >= MAX_PHONES) return { ok: false, error: `You can pair up to ${MAX_PHONES} phones. Remove one first.` };
+    const use = a.use === "models" ? "models" : "code";
+    if (use === "models" && !anywhere.on) return { ok: false, error: "Turn on Local Anywhere first." };
+    if (phones.filter((p) => pairingUse(p) === use).length >= MAX_PHONES) return { ok: false, error: `You can pair up to ${MAX_PHONES} devices. Remove one first.` };
     const access = ACCESS.find((x) => x === a.access) ?? "watch";
-    const r = await ask({ t: "pair", relay: a.relay, access });
+    const r = await ask({ t: "pair", relay: a.relay, access, use });
     if (r.ok) writeFileSync(relayFile(), a.relay.trim());
     return r;
   });
@@ -486,6 +531,21 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     if (!next) return { ok: false, error: "Not a choice." };
     setTrust(next);
     return { ok: true, value: true };
+  });
+  // Settings → Models → On this computer → Local Anywhere.
+  handle("anywhere:get", async () => ({ ok: true, value: anywhere }));
+  handle("anywhere:set", async (a) => {
+    const next = anywhereFrom(a, anywhere);
+    saveAnywhere(next);
+    const toggled = next.on !== anywhere.on;
+    anywhere = next;
+    if (toggled) {
+      // Off drops the connected browsers at once; their pairings stay for when it is turned on again.
+      child?.postMessage({ t: "phones", list: served() });
+      publish();
+    }
+    report();
+    return { ok: true, value: anywhere };
   });
   handle("phone:cancel", async () => {
     child?.postMessage({ t: "pair-cancel" });
@@ -504,6 +564,8 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     return { ok: true, value: true };
   });
 
+  // Local Anywhere keeps the app going from launch, before anything runs.
+  report();
   // Started now, so saved automations run from launch.
   void ask({ t: "snapshot" });
 

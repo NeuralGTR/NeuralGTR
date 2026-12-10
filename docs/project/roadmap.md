@@ -211,9 +211,12 @@ without an account, and the app is free.
       with a key the app shows, so editors and other coding tools can use them; a model loads when a request names it.
       With it, one step that points another coding tool or editor at a local model. Security review first (loopback
       only, the key, which origins may call it) ([#12](https://github.com/NeuralGTR/NeuralGTR/issues/12))
-- [ ] **Local models from your other devices** (2026-12-06): a computer without a window (the agent host's background
-      service, or a server) runs local models that the user's own paired devices use, encrypted end to end like the phone
-      relay ([phone.md](../product/phone.md#the-relay)); off by default ([#13](https://github.com/NeuralGTR/NeuralGTR/issues/13))
+- [x] **Local models from your other devices: Local Anywhere** (2026-12-10): a phone or any browser uses the models on the
+      user's computer, encrypted end to end over the phone relay; off by default
+      ([local-anywhere.md](../product/local-anywhere.md)) ([#13](https://github.com/NeuralGTR/NeuralGTR/issues/13))
+  - [ ] After the next desktop release: set `ANYWHERE_OUT` (`web/src/lib/site.ts`) so the website says it's out ([#73](https://github.com/NeuralGTR/NeuralGTR/issues/73))
+  - [ ] From a computer without a window (a server), and from the desktop app, the extension and `ngtr` as the other
+        device ([limits](../product/local-anywhere.md#limits)) ([#74](https://github.com/NeuralGTR/NeuralGTR/issues/74))
 - [ ] **Speed check for local models** (2026-12-06): how fast a model reads the prompt and writes on this computer
       (tokens per second), from **Your models**, to compare sizes and settings ([#14](https://github.com/NeuralGTR/NeuralGTR/issues/14))
 - [x] Scan the whole git history for secrets and personal details, and move the repository to its own organization,

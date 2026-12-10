@@ -34,6 +34,7 @@ Everything a person using NeuralGTR sees: the chat, search, memory, accounts and
 | [Admin console](product/admin.md) | Staff roles, sections, Cmd+K search, CSV exports, audit log, system health |
 | [Usage statistics](product/analytics.md) | First-party analytics: what is counted and stored, the off switch, the console's Analytics section |
 | [Agent host](product/agent-host.md) | Design: NeuralGTR Code's loop in a background process, and the protocol every client drives it with |
+| [Local Anywhere](product/local-anywhere.md) | The computer's local models from a phone or any browser: connecting, what a device may ask, what is private, limits |
 | [Code on your phone](product/phone.md) | Pairing a phone with the desktop app, the encrypted channel, the relay and what it sees |
 | [Remote control of Code](product/remote.md) | The full Code workspace in any browser: access levels, how it connects, what the computer checks |
 | [Browser extension](product/browser-extension.md) | NeuralGTR for Chrome: chats, Code and `ngtr` use your own browser, with your OK per site |

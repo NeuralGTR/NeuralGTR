@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { KEYS, RIVALS, siteContent } from "@/components/site/content";
 import { EngineMark, Heading, MoreLink, PRODUCT_LOOK, SiteIcon, Section, Tick, wrap } from "@/components/site/parts";
 import { Person } from "@/components/site/people";
-import { CodeScene, HeroScene, LocalModelScene, PhoneScene, RoutesScene, ScreenScene } from "@/components/site/scenes";
+import { AnywhereScene, CodeScene, HeroScene, LocalModelScene, PhoneScene, RoutesScene, ScreenScene } from "@/components/site/scenes";
 import { Actions, EndCta, Status } from "@/components/site/shell";
 import { RivalMark } from "@/components/site/rival-mark";
 import { ProviderLogo } from "@/components/ui/provider-logos";
@@ -138,7 +138,12 @@ export default function HomePage() {
           <p>{t("pairYourPhoneOr")}</p>
           <p>{t("noAppToInstall")}</p>
         </Row>
+        <Row title={t("yourModelsOnYourPhone")} more={["/products/local-anywhere", t("more.anywhere")]} scene={<AnywhereScene />}>
+          <p>{t("localAnywhereChat")}</p>
+          <p>{t("localAnywhereEncrypted")}</p>
+        </Row>
         <Row
+          flip
           title={t("anyProviderWithYour")}
           more={["/how-it-works", t("more.howItWorks")]}
           scene={<RoutesScene />}

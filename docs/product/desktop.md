@@ -1707,10 +1707,10 @@ agent's page only; summaries in `desktop/src/code/browser-devtools.ts`):
 Code's turns run in the app's background process, the [agent host](agent-host.md), not in the window. Closing the
 last window doesn't stop them:
 - The app stays in the **tray** (the menu bar on macOS, where its icon is a template image that the bar tints like other
-  apps', `assets/trayTemplate.png` from `scripts/make_icon.py`) while turns run or automations are on, with a count, and the
+  apps', `assets/trayTemplate.png` from `scripts/make_icon.py`) while turns run, automations are on (both with a count) or [Local Anywhere](local-anywhere.md) is on, and the
   Dock icon shows the number of running turns. **Open NeuralGTR** brings the window back, where the sessions are as
   they are now; **Quit and stop running turns** ends them.
-- On Windows and Linux the app quits by itself when the last turn ends and no automation is on. On macOS it stays
+- On Windows and Linux the app quits by itself when the last turn ends, no automation is on and Local Anywhere is off. On macOS it stays
   open, as apps do there.
 - A turn that needs your answer or finishes while you're not looking shows a system notification
   ([Attention](#attention)). Clicking it opens the window.
@@ -3212,6 +3212,9 @@ and a model the user picked still wins. The picker also offers models that aren'
 **Running models in the header:** while a local model runs or downloads, the chat header shows **N models running**
 (`web/src/components/chat/running-models.tsx`). Its menu lists them with **Stop** and **Stop all**, the download's
 progress, and **Manage local models**, which opens this tab. Models stop when the app quits.
+
+**From your phone or another browser:** [Local Anywhere](local-anywhere.md), off by default, lets browsers you connect use
+these models. The desktop app shares its own models but can't use another computer's yet; the browser app can.
 
 ### Faster replies
 

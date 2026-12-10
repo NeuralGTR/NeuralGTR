@@ -13,6 +13,8 @@ export interface ListedComputer {
   platform: string;
   room: string;
   key: string;
+  /** Local Anywhere is on there: this browser may ask for its local models. */
+  models?: boolean;
   updatedAt: number;
   /** The app is open on it (it said so in the last few minutes). */
   online: boolean;

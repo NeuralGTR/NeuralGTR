@@ -1,19 +1,17 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useReducer, useState } from "react";
-import { encode } from "uqr";
+import { useEffect, useState } from "react";
 
-import { CopyButton } from "@/components/ui/copy-button";
-import { Modal } from "@/components/ui/modal";
 import { desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
-import { dialogOpen, idle, transition, type PairEffect, type PairEvent, type PairState } from "@/lib/pairing/pair-machine";
+import type { PairingUse } from "@/lib/pairing/channel";
 import { ACCESS_LEVELS, ACCOUNT_TRUSTS, type Access, type AccountTrust } from "@/lib/pairing/pairing";
 
+import { usePairDialog } from "./pair-dialog";
 import { Row, Switch, input, secondaryBtn } from "./settings-controls";
 
 /** A pairing as the main process shows it (no key). */
-interface ShownPhone {
+export interface ShownPhone {
   id: string;
   name: string;
   relay: string;
@@ -21,6 +19,8 @@ interface ShownPhone {
   access: Access;
   /** The phone turned notifications on (docs/product/phone.md#notifications). */
   notifications?: boolean;
+  /** For Code (this section), or for the local models (anywhere-settings.tsx). */
+  use?: PairingUse;
 }
 
 function useAccessText() {
@@ -43,12 +43,6 @@ function AccessPicker({ value, onChange, label }: { value: Access; onChange: (a:
   );
 }
 
-type Machine = { state: PairState; effects: PairEffect[] };
-const reduce = (m: Machine, ev: PairEvent): Machine => {
-  const r = transition(m.state, ev);
-  return r.state === m.state ? m : r;
-};
-
 /**
  * Settings → Code → Phones (docs/product/phone.md): pair a phone through a relay to follow Code from it, and the
  * phones paired now. The keys stay in the desktop app (encrypted with the system keychain); this page sees names only.
@@ -66,7 +60,7 @@ export function PhonesSettings() {
   /** What a browser signed in to the account gets without asking (docs/product/remote.md#asking-once). */
   const [trust, setTrust] = useState<AccountTrust>("ask");
   const [error, setError] = useState<string | null>(null);
-  const [m, dispatch] = useReducer(reduce, { state: idle, effects: [] });
+  const pair = usePairDialog({ relay, access }, { title: tr("pairADevice"), scan: tr("scanThisWithYour"), paired: (name) => tr("pairedWithItShows", { name }) });
 
   useEffect(() => {
     void desktopCall<{ phones: ShownPhone[]; relay: string; keychain: boolean; listed: boolean; trust?: AccountTrust; account: string | null }>("phone:list").then(
@@ -81,35 +75,8 @@ export function PhonesSettings() {
       (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
     );
     const offChanged = onDesktopEvent("phone:changed", (list) => Array.isArray(list) && setPhones(list as ShownPhone[]));
-    const offPaired = onDesktopEvent("phone:paired", (p) => {
-      const x = p as { name?: string; error?: string };
-      dispatch(x.error ? { type: "paired-failed", error: x.error } : { type: "paired", name: x.name ?? "Phone" });
-    });
-    return () => {
-      offChanged();
-      offPaired();
-    };
+    return offChanged;
   }, []);
-
-  useEffect(() => {
-    for (const e of m.effects) {
-      if (e.type === "cancel") void desktopCall("phone:cancel").catch(() => {});
-      if (e.type === "ask")
-        void desktopCall<{ link: string; expiresAt: number }>("phone:pair", { relay, access }).then(
-          (v) => dispatch({ type: "link", attempt: e.attempt, link: v.link, expiresAt: v.expiresAt }),
-          (err: unknown) => dispatch({ type: "failed", attempt: e.attempt, error: err instanceof Error ? err.message : String(err) }),
-        );
-    }
-    // Only new effects: `relay` and `access` are read as they were when the user pressed Pair.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [m.effects]);
-
-  const s = m.state;
-  useEffect(() => {
-    if (s.status !== "showing") return;
-    const t = setTimeout(() => dispatch({ type: "expired", attempt: s.attempt }), Math.max(0, s.expiresAt - Date.now()));
-    return () => clearTimeout(t);
-  }, [s]);
 
   const change = (id: string, set: { access?: Access; name?: string }) =>
     void desktopCall("phone:set", { id, ...set }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
@@ -156,7 +123,7 @@ export function PhonesSettings() {
         <button
           type="button"
           disabled={!relay.trim() || !keychain}
-          onClick={() => dispatch({ type: "start" })}
+          onClick={pair.start}
           className={`${secondaryBtn} self-start disabled:opacity-50`}
         >
           {tr("pairADevice")}
@@ -189,7 +156,7 @@ export function PhonesSettings() {
           </select>
         </Row>
       )}
-      {phones.map((p) => (
+      {phones.filter((p) => p.use !== "models").map((p) => (
         <Row key={p.id} title={p.name} hint={tr("throughPaired", { hostOf: hostOf(p.relay), when: new Date(p.createdAt), notifications: p.notifications ? "on" : "off" })}>
           <div className="flex flex-wrap items-center gap-3">
             <AccessPicker value={p.access} onChange={(a) => change(p.id, { access: a })} label={tr("whatMayDo", { name: p.name })} />
@@ -199,18 +166,7 @@ export function PhonesSettings() {
           </div>
         </Row>
       ))}
-      <Modal open={dialogOpen(s)} onClose={() => dispatch({ type: "close" })} title={tr("pairADevice")} className="w-[min(26rem,calc(100vw-2rem))]">
-        {s.status === "starting" && <p className="text-sm text-muted">{tr("connectingToTheRelay")}</p>}
-        {s.status === "showing" && (
-          <div className="flex flex-col items-center gap-4">
-            <p className="text-sm leading-6 text-muted">{tr("scanThisWithYour")}</p>
-            <QrCode text={s.link} />
-            <CopyButton text={s.link} label={tr("copyLink")} showText />
-          </div>
-        )}
-        {s.status === "paired" && <p className="text-sm leading-6">{tr("pairedWithItShows", { name: s.name })}</p>}
-        {s.status === "failed" && <p className="text-sm leading-6 text-red-600 dark:text-red-400">{s.error}</p>}
-      </Modal>
+      {pair.dialog}
     </>
   );
 }
@@ -222,17 +178,3 @@ const hostOf = (url: string) => {
     return url;
   }
 };
-
-/** The link as a QR code, drawn black on white whatever the theme, so phone cameras read it. */
-function QrCode({ text }: { text: string }) {
-  const t = useTranslations("settings.phones");
-  const { data, size } = encode(text, { ecc: "M", border: 2 });
-  let d = "";
-  data.forEach((row, y) => row.forEach((on, x) => on && (d += `M${x},${y}h1v1h-1z`)));
-  return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="h-56 w-56 rounded-lg" role="img" aria-label={t("pairingCode")} shapeRendering="crispEdges">
-      <rect width={size} height={size} fill="#fff" />
-      <path d={d} fill="#000" />
-    </svg>
-  );
-}

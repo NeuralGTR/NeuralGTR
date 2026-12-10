@@ -16,6 +16,7 @@ It depends on the model you pick, and the model button always shows which:
 | Model | Where a chat goes |
 | --- | --- |
 | **On this computer** (desktop app) | Nowhere. It never leaves your computer. If it searches the web, the search words go to the search engine ([Web search](/web-search#in-the-desktop-app)). |
+| **Your computer, from your phone** ([Local Anywhere](/local-anywhere)) | To your computer, end-to-end encrypted. Our relay passes it along and can't read it. |
 | **Your own provider** | Straight to that company with your key. Its own data policy applies. |
 | **Hosted open models** | Our servers, where the model answers it. They run on servers we control, not through another company's AI service. |
 

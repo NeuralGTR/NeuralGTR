@@ -10,6 +10,8 @@ import { desktopBridge, desktopCall } from "@/lib/desktop/desktop-bridge";
 import { downloadBusy, downloadShare, getAndStart, startLocalModel, addFoundModel as addFound, type DownloadState, type Engine, type Fit, type Hardware, type LocalModel, type LocalStatus, type Suggestion } from "@/lib/models/local-models";
 import { makerFromName } from "@/lib/models/model-strengths";
 
+import { AnywhereSettings } from "./anywhere-settings";
+
 /** File sizes as Hugging Face shows them (GB of 10^9 bytes), one decimal under 10. */
 export const gbOf = (n: number) => (n >= 1e10 ? Math.round(n / 1e9) : Math.round(n / 1e8) / 10);
 /** Memory as computers are sold (16 GB of 2^30 bytes). */
@@ -344,6 +346,8 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
           </label>
         )}
       </section>
+
+      {status && <AnywhereSettings hasModels={status.models.some((m) => m.offered)} />}
 
       {!!status?.found.length && (
         <section className="flex flex-col gap-2">

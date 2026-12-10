@@ -140,7 +140,7 @@ export interface CodeShell {
   modEnter?: boolean;
   /** The model picker's extras, shared with chats: connect a provider (Settings → Models), any model id typed into
    * the picker, and per-model options (Settings → Models). */
-  onConnect?: (where?: "local" | "providers") => void;
+  onConnect?: (where?: "local" | "computers" | "providers") => void;
   customModels?: string[];
   onCustomModel?: (id: string) => void;
   modelOptions?: Record<string, ModelOptions>;
@@ -1001,7 +1001,7 @@ function SessionView(props: {
   models: ModelInfo[];
   model: string;
   onModel: (id: string) => void;
-  onConnect?: (where?: "local" | "providers") => void;
+  onConnect?: (where?: "local" | "computers" | "providers") => void;
   onCustomModel?: (id: string) => void;
   modelOptions?: Record<string, ModelOptions>;
   modelError: string | null;

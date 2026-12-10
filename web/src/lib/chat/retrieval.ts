@@ -82,7 +82,8 @@ export async function fitDocumentsHybrid(
   history: ChatMessage[],
   question: string,
   budget: number,
-  signal?: AbortSignal,
+  /** False keeps the text off the embedding server: keywords only. */
+  byMeaning = true,
 ): Promise<ChatMessage[]> {
   const docs = documentsOf(history);
   if (docs.reduce((n, a) => n + a.text.length, 0) <= budget) return history;
@@ -93,7 +94,7 @@ export async function fitDocumentsHybrid(
   // A huge file (a 6 MB chat export is ~12K passages) is embedded only where the keywords point:
   // the best BM25 matches, then the rest by order, up to MAX_DENSE passages.
   const pool = passages.length > MAX_DENSE ? densePool(passages) : passages;
-  const dense = pool.length ? await denseScores(pool.map((p) => p.text), question, signal) : null;
+  const dense = pool.length && byMeaning ? await denseScores(pool.map((p) => p.text), question) : null;
   if (!dense) return fitDocuments(history, question, budget);
   return withExcerpts(history, pickExcerpts(docs.length, focusPassages(pool, dense, fuseRanks(pool, dense)), excerptBudget(budget)));
 }

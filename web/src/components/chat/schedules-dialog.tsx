@@ -9,6 +9,7 @@ import { useDesktopAccount } from "@/hooks/use-desktop-account";
 import type { Schedules } from "@/hooks/use-schedules";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { createId } from "@/lib/chat/conversation-store";
+import { isAnywhereModel } from "@/lib/models/anywhere";
 import { deviceConnections } from "@/lib/models/device-providers";
 import type { ModelOptions } from "@/lib/models/model-options";
 import { modelTitle } from "@/lib/models/model-strengths";
@@ -248,10 +249,11 @@ function ScheduleForm(props: {
   onSave: (input: Parameters<typeof createSchedule>[0]) => void;
 }) {
   const t = useTranslations("chat.schedulesDialog");
-  // Keys kept only in this browser never reach the server outside a request, so their models can't run on a schedule.
+  // Keys kept only in this browser never reach the server outside a request, and the user's computer is reached only from
+  // this browser (Local Anywhere), so neither's models can run on a schedule.
   const [models] = useState(() => {
     const device = new Set(deviceConnections().map((c) => c.id));
-    return props.models.filter((m) => !m.research && !(m.provider && device.has(m.provider.id)));
+    return props.models.filter((m) => !m.research && !isAnywhereModel(m) && !(m.provider && device.has(m.provider.id)));
   });
   const [prompt, setPrompt] = useState("");
   const [title, setTitle] = useState("");

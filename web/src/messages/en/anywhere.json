@@ -1,0 +1,59 @@
+{
+  "errors": {
+    "away": "Couldn’t reach {computer}. Check that it’s awake, that NeuralGTR is open on it, and that Local Anywhere is on (Settings → Models → On this computer), then send your message again.",
+    "forgotten": "This browser isn’t connected to that computer any more. Connect it again in Settings → Models → Your computers, or pick another model.",
+    "tooBig": "This chat is too big to send to {computer}. Remove a large file or picture, or start a new chat.",
+    "unreadable": "Your computer answered with something this page can’t read. Update NeuralGTR on it and try again.",
+    "noAnswer": "Your computer didn’t let this browser in. Make sure NeuralGTR is open on it, then try again and allow it there.",
+    "linkGone": "This code isn’t valid any more. Make a new one on your computer and scan it.",
+    "insecure": "Connecting a computer needs a secure page. Open this address with https://."
+  },
+  "share": {
+    "title": "Local Anywhere",
+    "hint": "Chat with this computer’s models from your phone or any browser, on neuralgtr.com or your own server. The computer does the work; messages between them are end-to-end encrypted.",
+    "awake": "Keep this computer awake",
+    "awakeHint": "So its models can be reached any time. Closing a laptop’s lid still puts it to sleep. Off, it stays awake only while it answers.",
+    "trust": "Browsers signed in to your account",
+    "trustHint": "{account, select, none {Sign in to your account in the app, and browsers signed in to it can connect without a code.} other {They can connect without a code. “Ask me” shows a question on this computer first.}}",
+    "trustAsk": "Ask me",
+    "trustAllow": "Let them in",
+    "relay": "Website or server",
+    "relayHint": "Where you’ll open NeuralGTR on the other device.",
+    "connect": "Connect a phone or browser",
+    "scan": "Scan this with your phone’s camera, or open the link in another browser. It works once, for 10 minutes.",
+    "paired": "Connected. “{name}” can now chat with this computer’s models.",
+    "noModels": "Get a model below first: there is nothing to share yet.",
+    "devices": "Connected devices",
+    "since": "Since {when, date, medium}",
+    "remove": "Remove {name}",
+    "keychain": "Connecting a device needs the system keychain, which isn’t available."
+  },
+  "computers": {
+    "intro": "Use the models on your own computer from this browser. Your computer does the work, and what you and the model write travels end-to-end encrypted between them.",
+    "connected": "Connected",
+    "models": "{count, plural, =0 {No models} one {# model} other {# models}}",
+    "reach": "{status, select, live {On now} connecting {Connecting…} away {Not reachable now} other {Ready}}",
+    "check": "Check",
+    "checkName": "Check whether {name} can be reached",
+    "remove": "Remove {name}",
+    "confirmRemove": "Remove {name} from this browser? To connect it again you need a new code or to ask it again.",
+    "account": "In your account",
+    "ask": "Connect",
+    "asking": "Asking…",
+    "allow": "Allow it on your computer. It shows the code {code}.",
+    "howTitle": "Connect a computer",
+    "stepOpen": "Open the NeuralGTR app on your computer and get a model in <b>Settings → Models → On this computer</b>.",
+    "stepOn": "Turn on <b>Local Anywhere</b> there. Not there? Update the app.",
+    "stepScan": "Click <b>Connect a phone or browser</b> and scan the code with this device. Signed in to the same account on both? Your computer shows up here instead.",
+    "download": "Get the desktop app",
+    "relayOff": "This server doesn’t pass messages to computers yet. Its owner turns that on with NEURALGTR_PHONE_RELAY=on."
+  },
+  "page": {
+    "connecting": "Connecting to your computer…",
+    "connected": "Connected to {name}",
+    "ready": "{count, plural, =0 {It has no models yet. Get one in NeuralGTR on your computer, and it shows up here.} one {Its model is in your model menu.} other {Its # models are in your model menu.}} It answers whenever it’s awake with NeuralGTR open.",
+    "start": "Start chatting",
+    "noLink": "Open this page by scanning the code your computer shows.",
+    "failed": "Couldn’t connect"
+  }
+}

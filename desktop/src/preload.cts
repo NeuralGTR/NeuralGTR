@@ -108,6 +108,8 @@ const CALLS = new Set([
   "phone:remove",
   "phone:set-listed",
   "phone:set-trust",
+  "anywhere:get",
+  "anywhere:set",
   "local-models:status",
   "local-models:add-file",
   "local-models:download",

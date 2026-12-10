@@ -29,6 +29,8 @@ export interface Computer {
   platform: string;
   room: string;
   key: string;
+  /** Local Anywhere is on there (docs/product/local-anywhere.md): a browser may ask for its local models. */
+  models: boolean;
   updatedAt: number;
   /** Heard from within ONLINE_MS: the app is open on it (or was, moments ago). */
   online: boolean;
@@ -44,7 +46,7 @@ export function cleanComputer(raw: unknown): Listed {
   if (typeof r.platform !== "string" || !PLATFORMS.has(r.platform)) throw bad();
   if (!isRoom(r.room) || typeof r.key !== "string" || !PUBLIC_KEY.test(r.key)) throw bad();
   const name = typeof r.name === "string" ? r.name.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 60) : "";
-  return { id: r.id, name: name || "Computer", platform: r.platform, room: r.room, key: r.key };
+  return { id: r.id, name: name || "Computer", platform: r.platform, room: r.room, key: r.key, models: r.models === true };
 }
 
 const context = (userId: string, id: string) => `computer:${userId}:${id}`;
@@ -58,7 +60,9 @@ export async function listComputers(userId: string): Promise<Computer[]> {
   const key = await userKey(userId);
   const now = Date.now();
   return rows.map((r) => ({
-    ...(JSON.parse(decryptWith(key, r.data, context(userId, r.id))) as Listed),
+    // Listed by an app from before Local Anywhere: it has none.
+    models: false,
+    ...(JSON.parse(decryptWith(key, r.data, context(userId, r.id))) as Omit<Listed, "models">),
     id: r.id,
     updatedAt: Number(r.updated_at),
     online: now - Number(r.updated_at) < ONLINE_MS,

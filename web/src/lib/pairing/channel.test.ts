@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createChannel, joinPairing, offerFromFragment, offerToFragment, startPairing, type Channel, type Role } from "./channel";
+import { createChannel, joinPairing, MAX_FRAME, offerFromFragment, offerToFragment, startPairing, type Channel, type Role } from "./channel";
 
 /** An in-memory relay: what one side posts reaches the other, and every frame is kept so a test can replay or change it. */
 function relay() {
@@ -40,6 +40,23 @@ async function paired() {
 }
 
 describe("pairing", () => {
+  it("says what the device joins for, inside the sealed proof; Code unless it says models", async () => {
+    const p = await startPairing();
+    expect((await p.accept((await joinPairing(p.offer, "a")).frame))?.use).toBe("code");
+    expect((await p.accept((await joinPairing(p.offer, "a", "models")).frame))?.use).toBe("models");
+  });
+
+  it("splits long text of any script into frames the relay takes", async () => {
+    const { desktop, phone, got, r } = await paired();
+    await desktop.open();
+    await phone.open();
+    for (const text of ["你好".repeat(200_000), '"\\\n'.repeat(120_000), "a".repeat(400_000)]) {
+      await phone.send(text);
+      await vi.waitFor(() => expect(got.desktop.at(-1)).toBe(text));
+    }
+    expect(Math.max(...r.log.map((f) => f.frame.length))).toBeLessThan(MAX_FRAME);
+  });
+
   it("joins with the link's key and names the phone; the link round-trips through the fragment", async () => {
     const p = await startPairing();
     expect(offerFromFragment(`#${offerToFragment(p.offer)}`)).toEqual(p.offer);

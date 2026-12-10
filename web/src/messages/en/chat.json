@@ -220,6 +220,11 @@
     "scrollToLatestMessage": "Scroll to latest message"
   },
   "modelPicker": {
+    "anywhere": "Local Anywhere",
+    "anywhereHint": "On {name}, encrypted",
+    "anywhereTitle": "Runs on your own computer. Messages go to it end-to-end encrypted.",
+    "yourComputer": "Your computer",
+    "yourComputerHint": "Use the local models on your own computer from here",
     "research": "Research",
     "bestFor": "Best for {join}",
     "ranksHighestOfThe": "Ranks highest of the models on offer, from its maker's published benchmarks",
