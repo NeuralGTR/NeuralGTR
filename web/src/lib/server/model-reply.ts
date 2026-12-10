@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ANSWER_MS, keepAlive, within } from "./keep-alive";
+import { ANSWER_MS, keepAlive, PING, within } from "./keep-alive";
 
 export type ModelReply =
   | { ok: true; body: ReadableStream<Uint8Array>; type: string }
@@ -9,7 +9,8 @@ export type ModelReply =
 /**
  * A model server's reply, passed on behind a proxy with an idle limit (lib/server/keep-alive.ts). `pending` is the
  * model call (null: the server couldn't be reached). A streamed reply that hasn't started by ANSWER_MS (a GPU waking
- * up) is answered now and kept open with pings until the model answers; its errors then come as an error event.
+ * up) is answered now, with a ping at once (a proxy that has seen no byte by 30 s ends the request), and kept open
+ * with pings until the model answers; its errors then come as an error event.
  * `meter` wraps the model's stream (usage, loop guard); `release` runs when a reply that never streamed ends.
  * Used by the chat route and the hosted-models endpoint (app/api/hosted).
  */
@@ -36,6 +37,7 @@ export async function modelReply(
   const encoder = new TextEncoder();
   const late = new ReadableStream<Uint8Array>({
     async start(controller) {
+      controller.enqueue(PING);
       const upstream = await pending;
       try {
         if (!upstream || !upstream.ok || !upstream.body) {

@@ -95,7 +95,10 @@ describe("chat replies behind a proxy with an idle limit (Heroku: no byte in 30 
     model.answer(sse("Hello", " there"));
     const { text, raw } = await readAll(res);
     expect(text).toBe("Hello there");
-    expect(raw.startsWith(": waiting\n\n: waiting\n\ndata:")).toBe(true);
+    // A ping the moment the route answers, then one per 15 s of quiet. Heroku's router ends a request that has sent no
+    // byte by 30 s, headers or not, and the first quiet ping would only come at 35 s: a desktop chat on a waking GPU got
+    // Heroku's error page as its reply.
+    expect(raw.startsWith(": waiting\n\n: waiting\n\n: waiting\n\ndata:")).toBe(true);
   });
 
   it("sends a model error that comes after the answer started as an error event", async () => {

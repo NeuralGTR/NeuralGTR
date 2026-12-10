@@ -8,10 +8,14 @@ import "server-only";
  */
 export const PING_MS = 15_000;
 
-/** How long a reply may wait for the model before the route answers anyway and keeps the line open (under 30 s). */
+/**
+ * How long a reply may wait for the model before the route answers anyway and keeps the line open (under 30 s). A
+ * route that answers then sends a ping at once (PING): a response with no byte yet doesn't count for Heroku's router.
+ */
 export const ANSWER_MS = 20_000;
 
-const PING = new TextEncoder().encode(": waiting\n\n");
+/** An SSE comment: keeps the line open, and readers skip it. */
+export const PING = new TextEncoder().encode(": waiting\n\n");
 const NL = 10;
 
 /** `pending`'s value if it settles within `ms`, or null when it is still on its way. */

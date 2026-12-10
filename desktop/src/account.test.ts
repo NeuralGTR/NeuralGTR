@@ -198,6 +198,15 @@ describe("the relay to the service's hosted models (docs/product/desktop.md#host
     expect(got).toEqual([]);
   });
 
+  it("turns a proxy's error page into plain words, never passing the page on as the reply", async () => {
+    const { url, secret } = await relay({ packaged: true, signedIn: true });
+    electron.fetch = async () =>
+      new Response("<!DOCTYPE html><html><head><title>Application Error</title></head></html>", { status: 503, headers: { "content-type": "text/html" } });
+    const res = await fetch(`${url}/hosted/v1/chat/completions`, { method: "POST", headers: { authorization: `Bearer ${secret}` }, body: "{}" });
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "neuralgtr.example didn't answer (HTTP 503). Try again in a minute." });
+  });
+
   it("says which service didn't answer", async () => {
     const { url, secret } = await relay({ packaged: true, signedIn: true });
     electron.fetch = () => Promise.reject(new Error("offline"));

@@ -441,7 +441,14 @@ async function relayHosted(req: IncomingMessage, res: ServerResponse, pathname: 
   } catch {
     return abort.signal.aborted ? undefined : fail(502, unreachable(server));
   }
-  const headers: Record<string, string> = { "content-type": up.headers.get("content-type") ?? "application/json", "cache-control": "no-store" };
+  const type = up.headers.get("content-type") ?? "";
+  // A proxy's own error page in front of the service (Heroku's router after 30 s with no byte, a gateway error) says
+  // nothing a person can use, and would be shown as the reply: say what happened instead.
+  if (!up.ok && !/json|event-stream/i.test(type)) {
+    await up.body?.cancel().catch(() => undefined);
+    return fail(502, `${new URL(server).host} didn't answer (HTTP ${up.status}). Try again in a minute.`);
+  }
+  const headers: Record<string, string> = { "content-type": type || "application/json", "cache-control": "no-store" };
   // The service's limits, so a wait it asks for is kept (lib/chat/api-client.ts retryWait).
   for (const h of ["retry-after", "ratelimit", "ratelimit-policy"]) {
     const v = up.headers.get(h);
