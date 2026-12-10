@@ -1,11 +1,10 @@
 # NeuralGTR Desktop
 
-Status (2026-11-26): **built and running from source on macOS**: the shell, the coding agent
+Status (2026-12-10): **released** ([download](https://neuralgtr.com/download)): the shell, the coding agent
 (NeuralGTR Code), local models, the update system, and builds for every platform: Mac apps for Apple silicon and Intel,
 Windows x64 and arm64 (installer and zip), Linux x64 and arm64 (`.deb`, `.rpm`, AppImage, zip), Flatpak, Snap and an AUR
-package, with a command sandbox on all three systems. **Not released yet:** a
-signed and notarized build, the update feed's storage, hosted sign-in and sync, and cloud coding
-need the owner first ([What is left](#what-is-left)). In a browser, the Code page explains the app
+package, with a command sandbox on all three systems. Cloud coding, a signed Windows installer and the Linux
+stores are still to come ([What is left](#what-is-left)). In a browser, the Code page explains the app
 ([web.md](web.md#code-page)); inside the app it is the coding agent. Items marked *verify* must be
 checked against current sources before they are built.
 
@@ -3355,8 +3354,6 @@ Needs the owner (accounts, money or keys):
 | Item | What is needed |
 | --- | --- |
 | Signed, notarized macOS build | `APPLE_SIGN_IDENTITY` and notarization keys on the build machine |
-| Sign-in and sync | `NEURALGTR_ACCOUNT_SERVER` at build time (the service's address); built ([Signing in](#signing-in)) |
-| Hosted models in the app | a way for the app to reach the hosted models with the account's session (the GPU key can't ship in the app), for computers too small for a local model; local models are the default (docs/product/direction.md) |
 | Signed Windows installer | a Windows code signing certificate (so SmartScreen stops warning; updates work without it) (`WINDOWS_CERTIFICATE_FILE`, `WINDOWS_CERTIFICATE_PASSWORD`); the installer itself is built ([Builds](#builds)) |
 | Cloud coding | a hosted sandbox provider and a GitHub App |
 | Flatpak, Snap and AUR published | the owner's Flathub (a submission the owner writes and sends: Flathub accepts none made with AI tools), Snap Store (classic review) and AUR accounts, and a public download of the release zips for the AUR package ([Builds](#builds)) |

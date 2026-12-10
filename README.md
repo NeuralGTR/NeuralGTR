@@ -1,7 +1,8 @@
 <h1 align="center">NeuralGTR</h1>
 
 <p align="center">
-  <b>A free, open-source AI workspace for every model.</b> Run one on your own computer, or bring any model.
+  <b>An open-source AI app that chats, codes, searches the web and uses your computer for you.</b><br>
+  Start a coding task at your desk, then follow and approve it from your phone.
 </p>
 
 <p align="center">
@@ -10,6 +11,7 @@
 </p>
 
 <p align="center">
+  <a href="https://neuralgtr.com/download">Download</a> ·
   <a href="#features">Features</a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="docs/README.md">Documentation</a> ·
@@ -20,9 +22,8 @@
   <img alt="A lease attached to a NeuralGTR chat, asked whether it can be ended early, and the answer citing its clauses" src="docs/images/demo.gif" width="100%">
 </p>
 
-**NeuralGTR** is an AI workspace (chat, files, search, memory and a coding agent) that works with any model:
-one running on your own computer, your own key for a provider or any OpenAI-compatible server, or a hosted
-model. It's free, private by default and needs no account.
+**NeuralGTR** works with any model: one running on your own computer, your own key for a provider or any
+OpenAI-compatible server, or a hosted model. It's free, private by default and needs no account.
 → [Product direction](docs/product/direction.md)
 
 ## Features
@@ -32,14 +33,17 @@ model. It's free, private by default and needs no account.
 | **Any model** | Local models with llama.cpp, and MLX on Macs (any GGUF from Hugging Face, sized to fit your computer, or the ones Ollama and LM Studio already have; loaded when you use them), your own keys (OpenAI, Anthropic, Gemini, OpenRouter and more) or any OpenAI-compatible server. → [Providers](docs/product/providers.md) |
 | **Chat** | Web search with citations, attached files and folders, knowledge bases of your own documents, memory across chats, charts and tables in replies, voice mode, skills. → [Web app](docs/product/web.md) · [Search](docs/product/search.md) · [Memory](docs/product/memory.md) |
 | **NeuralGTR Code** | A coding agent in a folder on your computer: a map of the project from the start, sandboxed commands, diffs and git, plan mode, subagents, MCP, a real terminal, `@` mentions of files; also `ngtr` in a terminal. → [Desktop](docs/product/desktop.md) |
-| **Desktop app** | macOS, Windows and Linux, with local models, computer access and screen control (one app in the background, or the whole screen). Not released yet; runs from source. → [Desktop](docs/product/desktop.md) |
+| **Desktop app** | macOS, Windows and Linux, with local models, computer access and screen control (one app in the background, or the whole screen). → [Download](https://neuralgtr.com/download) · [Desktop](docs/product/desktop.md) |
 | **Everywhere else** | Installable web app, a Chrome extension, VS Code, and your phone paired to the desktop. → [Extension](docs/product/browser-extension.md) · [VS Code](docs/product/vscode.md) · [Phone](docs/product/phone.md) |
 | **Accounts (optional)** | Passkeys, Google sign-in, encrypted sync across devices, shared chats, scheduled chats, password reset and security alerts by email. → [Accounts](docs/product/accounts.md) · [Sync](docs/product/sync.md) · [Email](docs/product/mail.md) |
 | **Hosting** | The whole stack on Modal, with a GPU that scales to zero; an admin console on its own host with first-party usage statistics. → [Hosting](docs/operations/hosting.md) · [Admin](docs/product/admin.md) · [Usage statistics](docs/product/analytics.md) |
 
 ## Quickstart
 
-You need Node.js. Then add a model in **Settings → Models**: your own API key, or a local server such as Ollama or
+**[Download the desktop app](https://neuralgtr.com/download)** for macOS, Windows or Linux, or use NeuralGTR in the browser at
+[neuralgtr.com/app](https://neuralgtr.com/app).
+
+To run it from source you need Node.js. Then add a model in **Settings → Models**: your own API key, or a local server such as Ollama or
 LM Studio ([Bring your own model](docs/product/providers.md)). The desktop app runs local models and searches the web with no setup.
 
 ```bash
