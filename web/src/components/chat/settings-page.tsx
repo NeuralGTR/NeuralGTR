@@ -431,6 +431,7 @@ function SettingsBody(props: SettingsPageProps) {
                 signedIn={providersSignedIn}
                 onModelsChanged={props.onRetryServer}
                 tab={props.modelsTab}
+                bases={props.knowledge.bases}
               />
             )}
 

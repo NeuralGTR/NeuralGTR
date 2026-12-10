@@ -11,6 +11,7 @@ import {
 
 import {
   AlertIcon,
+  BookIcon,
   ChevronDownIcon,
   EditIcon,
   KeyIcon,
@@ -56,9 +57,10 @@ import { exportConfig, parseConfig } from "@/lib/models/workspace-config";
 import { parseLimit } from "@/lib/chat/chat-usage";
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 import { providerRefusal } from "@/lib/managed-policy";
-import type { ChatSettings, SpendLimits } from "@/types/chat";
+import type { ChatSettings, KnowledgeBase, SpendLimits } from "@/types/chat";
 
 import { LocalModelsSettings } from "./local-models-settings";
+import { PresetsSettings } from "./presets-settings";
 import {
   Group,
   input,
@@ -69,7 +71,7 @@ import {
 } from "./settings-controls";
 
 /** Settings → Models' tabs: models on this computer (desktop app), the user's own providers, and how models are used. */
-export type ModelsTab = "local" | "providers" | "preferences";
+export type ModelsTab = "local" | "providers" | "presets" | "preferences";
 
 /**
  * Settings → Models (docs/product/providers.md), in tabs: On this computer (desktop app), the user's own providers (API keys for OpenAI, Anthropic,
@@ -87,6 +89,8 @@ interface ModelsSettingsProps {
   onModelsChanged: () => void;
   /** The tab to open on (default: On this computer in the desktop app, Providers elsewhere). */
   tab?: ModelsTab;
+  /** Knowledge bases a preset can search. */
+  bases?: KnowledgeBase[];
 }
 
 interface Draft {
@@ -126,6 +130,7 @@ export function ModelsSettings({
   signedIn,
   onModelsChanged,
   tab: firstTab,
+  bases = [],
 }: ModelsSettingsProps) {
   const t = useTranslations("settings.models");
   const desktop = useDesktopBridge();
@@ -445,6 +450,11 @@ export function ModelsSettings({
             icon: <KeyIcon size={15} />,
           },
           {
+            id: "presets" as const,
+            label: t("tabs.presets"),
+            icon: <BookIcon size={15} />,
+          },
+          {
             id: "preferences" as const,
             label: t("tabs.preferences"),
             icon: <SlidersIcon size={15} />,
@@ -682,6 +692,9 @@ export function ModelsSettings({
         </div>
       )}
 
+      {tab === "presets" && (
+        <PresetsSettings settings={settings} onChange={onChange} models={models} bases={bases} />
+      )}
       {tab === "preferences" && (
         <>
           <Group title={t("groups.helper")}>

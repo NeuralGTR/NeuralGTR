@@ -7,7 +7,7 @@ OpenAI-compatible APIs.
 ## Contents
 
 - **Basics:** [Run it](#run-it) · [Addresses](#addresses) · [Website](#website) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
-- **Models:** [Model picker](#model-picker) · [Model identity](#model-identity) · [NeuralGTR products](#neuralgtr-products) · [Continue in Code](#continue-in-code) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost) · [Spending limits](#spending-limits)
+- **Models:** [Model picker](#model-picker) · [Model presets](#model-presets) · [Model identity](#model-identity) · [NeuralGTR products](#neuralgtr-products) · [Continue in Code](#continue-in-code) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost) · [Spending limits](#spending-limits)
 - **Replies:** [Visual answers](#visual-answers) · [Thinking in the reply](#thinking-in-the-reply) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode) · [Realtime voice](#realtime-voice)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Installing the web app](#installing-the-web-app) · [Updates](#updates) · [Loading speed](#loading-speed)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
@@ -553,11 +553,36 @@ where it also searches Hugging Face. At the bottom, **Add a local model** (deskt
 Settings → Models on the matching tab. While an external model is picked, a line above the
 chat says where it goes and that the provider's data policy applies.
 
-Settings → **Models** has three tabs:
+Settings → **Models** has four tabs (on phones they show their names without icons, so all of them fit):
 - **On this computer** (desktop app, [Local models](desktop.md#local-models));
 - **API keys**, which adds and tests providers on this device or in the account, each with its logo;
+- **Presets**, the user's [model presets](#model-presets);
 - **Preferences**, which picks the helper model for titles, memory and summaries and sets spending limits, sets
   per-model options, and imports or exports the model setup file.
+
+## Model presets
+A **preset** is a model saved under a name of its own, with its own instructions, options and knowledge bases: a
+"Writing coach" on a local model, a "Contract reader" on a provider's model with the firm's templates as knowledge.
+They're made in Settings → **Models** → **Presets** and listed first in the chat's model picker, under **Your presets**,
+each with the model it answers with (a preset whose model isn't listed now is left out of the picker and marked in
+Settings). Picking one shows its name on the model button; picking a plain model leaves it.
+
+| Field | What it does |
+| --- | --- |
+| **Name** | What the picker and the model button show (up to 40 characters) |
+| **Model** | The model it answers with; the picker's badge still says where the chat goes |
+| **Instructions** | Added to the system prompt after the model's own instructions (Settings → Models → Preferences) |
+| **Temperature**, **Max reply tokens**, **Reasoning effort** | Override the model's own options while the preset is picked; empty keeps them |
+| **Think**, **Web search** | Turn the composer's switches on or off when the preset is picked; **Leave as it is** doesn't touch them |
+| **Knowledge bases** | Searched in every chat while the preset is picked, on top of the chat's and its project's ([Knowledge bases](#knowledge-bases)) |
+
+Presets are part of the chat settings (`presets`, and the picked one's id in `preset`; `lib/models/presets.ts`), so
+they're kept in this browser and, signed in, sync encrypted with the rest of the settings ([sync.md](sync.md)). A
+preset applies while the chat's model is still its model: if that model goes away and another is picked
+automatically, the preset stops applying. While it does, `withPreset` folds it into that model's options for the
+chat's replies, so the request, the system prompt and the reply length follow it with no second path; side
+questions, voice mode and scheduled chats use the model's own options. Up to 50 presets; sharing them with a team
+waits for teams ([#41](https://github.com/NeuralGTR/NeuralGTR/issues/41)).
 
 ## Model identity
 

@@ -51,9 +51,10 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
           role="tab"
           aria-selected={value === tab.id}
           onClick={() => onChange(tab.id)}
-          className="flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-full px-4 text-sm whitespace-nowrap text-muted transition-colors hover:text-foreground aria-selected:bg-background aria-selected:font-medium aria-selected:text-foreground aria-selected:shadow-sm"
+          className="flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-sm whitespace-nowrap text-muted sm:px-4 transition-colors hover:text-foreground aria-selected:bg-background aria-selected:font-medium aria-selected:text-foreground aria-selected:shadow-sm"
         >
-          {tab.icon}
+          {/* Phones show the labels alone, so every tab fits without scrolling. */}
+          {tab.icon && <span className="hidden sm:contents">{tab.icon}</span>}
           {tab.label}
         </button>
       ))}

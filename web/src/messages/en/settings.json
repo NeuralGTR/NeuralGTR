@@ -248,14 +248,46 @@
       "label": "Kinds of models",
       "local": "On this computer",
       "providers": "API keys",
-      "preferences": "Preferences"
+      "preferences": "Preferences",
+      "presets": "Presets"
     },
     "groups": {
       "helper": "Background work and spending",
       "perModel": "One model at a time",
       "file": "Back up your setup"
     },
-    "providerBlurb": "{kind, select, openai {GPT models} anthropic {Claude models} deepseek {Chat and reasoning models} gemini {Gemini models} xai {Grok models} mistral {Mistral and Codestral models} groq {Open models, very fast} cerebras {Open models, very fast} together {Open models in the cloud} fireworks {Open models in the cloud} openrouter {Hundreds of models, one key} ollama {Run models locally} lmstudio {Run local models on your machine} custom {vLLM, a gateway} other {}}"
+    "providerBlurb": "{kind, select, openai {GPT models} anthropic {Claude models} deepseek {Chat and reasoning models} gemini {Gemini models} xai {Grok models} mistral {Mistral and Codestral models} groq {Open models, very fast} cerebras {Open models, very fast} together {Open models in the cloud} fireworks {Open models in the cloud} openrouter {Hundreds of models, one key} ollama {Run models locally} lmstudio {Run local models on your machine} custom {vLLM, a gateway} other {}}",
+    "presets": {
+      "intro": "A preset is a model saved with a name, its own instructions, options and knowledge. Pick it in the model picker like a model.",
+      "none": "No presets yet.",
+      "new": "New preset",
+      "newTitle": "New preset",
+      "editTitle": "Edit preset",
+      "edit": "Edit {name}",
+      "delete": "Delete {name}",
+      "name": "Name",
+      "namePlaceholder": "Writing coach",
+      "model": "Model",
+      "chooseModel": "Choose a model",
+      "modelVia": "{model} ({provider})",
+      "modelGone": "{model} (not available now)",
+      "instructions": "Instructions",
+      "instructionsPlaceholder": "How this preset should answer, added after the model's own instructions.",
+      "temperature": "Temperature",
+      "maxTokens": "Max reply tokens",
+      "effort": "Reasoning effort",
+      "asTheModel": "As the model is set",
+      "think": "Think",
+      "search": "Web search",
+      "leaveAsIs": "Leave as it is",
+      "on": "On",
+      "off": "Off",
+      "searchOn": "Always search",
+      "searchOff": "Don't always search",
+      "knowledge": "Knowledge bases it searches",
+      "cancel": "Cancel",
+      "save": "Save"
+    }
   },
   "phones": {
     "phonesAndBrowsers": "Phones and browsers",

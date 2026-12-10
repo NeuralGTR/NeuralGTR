@@ -2,6 +2,7 @@ import type { McpToolInfo } from "@/lib/agent/tools";
 import type { ManagedPolicy } from "@/lib/managed-policy";
 import type { MediaKind } from "@/lib/media/media";
 import type { ModelOptions } from "@/lib/models/model-options";
+import type { ModelPreset } from "@/lib/models/presets";
 
 export type Role = "system" | "user" | "assistant";
 
@@ -363,6 +364,10 @@ export interface ChatSettings {
   helperModel: string;
   /** Per-model options by model id (lib/models/model-options.ts). */
   modelOptions: Record<string, ModelOptions>;
+  /** Saved models with their own name, instructions, options and knowledge (lib/models/presets.ts). */
+  presets?: ModelPreset[];
+  /** The picked preset's id; it applies while `model` is still its model. */
+  preset?: string;
   /** External model ids typed by hand in the picker (`ext:<connection>:<model>`), for models a provider doesn't list. */
   customModels: string[];
   /**

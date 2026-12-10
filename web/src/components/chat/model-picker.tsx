@@ -10,6 +10,7 @@ import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { takeStartedModel } from "@/lib/models/local-models";
 import { isLocalModel } from "@/lib/models/model-choice";
 import { customModelId, type ModelOptions } from "@/lib/models/model-options";
+import type { ModelPreset } from "@/lib/models/presets";
 import { bestFor, isFast, modelCard, modelTitle, rankedFor, rankedStrengths, type Strength } from "@/lib/models/model-strengths";
 import { isGtrFineTune, modelFamily, modelTags } from "@/lib/models/model-tags";
 
@@ -30,6 +31,10 @@ interface ModelPickerProps {
   placement?: "up" | "down";
   /** In a chat: show the chat window of our hosted models (NEURALGTR_CHAT_CONTEXT); Code shows the whole one. */
   forChat?: boolean;
+  /** Chats: the user's model presets (lib/models/presets.ts), listed first, and the picked one's id. */
+  presets?: ModelPreset[];
+  preset?: string;
+  onPreset?: (id: string) => void;
 }
 
 /** Above this many models a filter box appears (providers like OpenRouter list hundreds). */
@@ -52,7 +57,20 @@ const best = "inline-flex items-center rounded-full bg-foreground px-2 py-px tex
  * facts: its tags (lib/models/model-tags.ts), images, fast, context (lib/models/model-strengths.ts). The Chat / Coding /
  * Vision chips rank the models for one use instead. Picking a research model asks first, so nobody ends up on one by accident.
  */
-export function ModelPicker({ models, value, online, onChange, options = {}, onCustom, onConnect, placement = "up", forChat = false }: ModelPickerProps) {
+export function ModelPicker({
+  models,
+  value,
+  online,
+  onChange,
+  options = {},
+  onCustom,
+  onConnect,
+  placement = "up",
+  forChat = false,
+  presets = [],
+  preset,
+  onPreset,
+}: ModelPickerProps) {
   const tr = useTranslations("chat.modelPicker");
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
@@ -95,6 +113,9 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
   const nameOf = (id: string) => modelTitle({ id }, options[id]?.alias);
   const q = filter.trim().toLowerCase();
   const shown = q ? models.filter((m) => `${m.id} ${nameOf(m.id)} ${m.provider?.label ?? ""}`.toLowerCase().includes(q)) : models;
+  // Presets whose model is listed, matched by their name or their model's.
+  const shownPresets = presets.filter((p) => models.some((m) => m.id === p.model) && (!q || `${p.name} ${nameOf(p.model)}`.toLowerCase().includes(q)));
+  const picked = presets.find((p) => p.id === preset);
   const own = shown.filter((m) => !m.provider);
   const gtr = own.filter((m) => modelFamily(m) === "gtr");
   // GTR FT models first (the everyday ones), then GTR from scratch, research models last.
@@ -117,7 +138,7 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
   const ranked = focus ? rankedFor(shown, focus) : [];
   // Online with no list yet: the first model list is still on its way.
   const loading = online && models.length === 0;
-  const label = loading ? "Loading models" : online || current?.provider ? (value ? nameOf(value) : "Pick a model") : "Offline";
+  const label = loading ? "Loading models" : online || current?.provider ? (picked ? picked.name : value ? nameOf(value) : "Pick a model") : "Offline";
   const pick = (id: string) => {
     onChange(id);
     setOpen(false);
@@ -142,7 +163,7 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
         <button
           type="button"
           role="option"
-          aria-selected={m.id === value}
+          aria-selected={m.id === value && !picked}
           onClick={() => (m.research && m.id !== value ? setConfirm(m.id) : pick(m.id))}
           className="flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-hover aria-selected:bg-hover"
         >
@@ -190,7 +211,7 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
               )}
             </span>
           </span>
-          <span className="flex w-4 shrink-0 justify-center self-center">{m.id === value && <CheckIcon size={16} />}</span>
+          <span className="flex w-4 shrink-0 justify-center self-center">{m.id === value && !picked && <CheckIcon size={16} />}</span>
         </button>
         {confirm === m.id && (
           <div className="animate-fade-up mx-1 mb-1 rounded-xl bg-surface p-3 text-xs leading-5">
@@ -320,6 +341,36 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
                 <span className="text-xs text-muted">{tr("with")} {c.provider.label}{tr("evenIfItIsn")}</span>
               </button>
             ))}
+            {!focus && onPreset && shownPresets.length > 0 && (
+              <section>
+                <h3 className={heading}>
+                  <span className={headingText}>{tr("presets")}</span>
+                  <span className="text-[11px] text-muted/70">{tr("presetsHint")}</span>
+                </h3>
+                <ul role="listbox" aria-label={tr("presets")}>
+                  {shownPresets.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={p.id === preset}
+                        onClick={() => {
+                          onPreset(p.id);
+                          setOpen(false);
+                        }}
+                        className="flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-hover aria-selected:bg-hover"
+                      >
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="truncate text-sm font-medium">{p.name}</span>
+                          <span className="truncate text-xs text-muted">{tr("presetModel", { model: nameOf(p.model) })}</span>
+                        </span>
+                        <span className="flex w-4 shrink-0 justify-center self-center">{p.id === preset && <CheckIcon size={16} />}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {!focus && (local.length > 0 || inDesktop) && (
               <section>
                 <h3 className={heading} title={tr("runningInNeuralgtrDesktop")}>

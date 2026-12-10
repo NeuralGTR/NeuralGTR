@@ -270,7 +270,10 @@
     "addLocal": "Add a local model",
     "addLocalHint": "Download a model from Hugging Face to run on this computer",
     "addApiKey": "Add an API key",
-    "remembersAbout": "Remembers about {tokens, number} tokens of {where, select, chat {a chat} other {a session}}"
+    "remembersAbout": "Remembers about {tokens, number} tokens of {where, select, chat {a chat} other {a session}}",
+    "presets": "Your presets",
+    "presetsHint": "Saved setups",
+    "presetModel": "Answers with {model}"
   },
   "previewPanel": {
     "preview": "Preview",

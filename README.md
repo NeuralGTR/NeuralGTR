@@ -31,7 +31,7 @@ OpenAI-compatible server, or a hosted model. It's free, private by default and n
 | | |
 | --- | --- |
 | **Any model** | Local models with llama.cpp, and MLX on Macs (any GGUF from Hugging Face, sized to fit your computer, or the ones Ollama and LM Studio already have; loaded when you use them), your own keys (OpenAI, Anthropic, Gemini, OpenRouter and more) or any OpenAI-compatible server. → [Providers](docs/product/providers.md) |
-| **Chat** | Web search with citations, attached files and folders, knowledge bases of your own documents, memory across chats, charts and tables in replies, voice mode, skills. → [Web app](docs/product/web.md) · [Search](docs/product/search.md) · [Memory](docs/product/memory.md) |
+| **Chat** | Web search with citations, attached files and folders, knowledge bases of your own documents, model presets, memory across chats, charts and tables in replies, voice mode, skills. → [Web app](docs/product/web.md) · [Search](docs/product/search.md) · [Memory](docs/product/memory.md) |
 | **NeuralGTR Code** | A coding agent in a folder on your computer: a map of the project from the start, sandboxed commands, diffs and git, plan mode, subagents, MCP, a real terminal, `@` mentions of files; also `ngtr` in a terminal. → [Desktop](docs/product/desktop.md) |
 | **Desktop app** | macOS, Windows and Linux, with local models, computer access and screen control (one app in the background, or the whole screen). → [Download](https://neuralgtr.com/download) · [Desktop](docs/product/desktop.md) |
 | **Everywhere else** | Installable web app, a Chrome extension, VS Code, and your phone paired to the desktop. → [Extension](docs/product/browser-extension.md) · [VS Code](docs/product/vscode.md) · [Phone](docs/product/phone.md) |

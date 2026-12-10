@@ -41,9 +41,14 @@ export function saveKnowledge(bases: KnowledgeBase[]): void {
 export const baseChars = (b: KnowledgeBase) => b.sources.reduce((n, s) => n + s.chars, 0);
 export const sourceIds = (bases: KnowledgeBase[]) => new Set(bases.flatMap((b) => b.sources.map((s) => s.id)));
 
-/** The bases a chat searches: its project's, then its own. Ids of bases that are gone are skipped. */
-export function basesFor(bases: KnowledgeBase[], chat?: Pick<Conversation, "knowledge">, project?: Pick<Project, "knowledge">): KnowledgeBase[] {
-  const ids = new Set([...(project?.knowledge ?? []), ...(chat?.knowledge ?? [])]);
+/** The bases a chat searches: its project's, its own, then the picked model preset's. Ids of bases that are gone are skipped. */
+export function basesFor(
+  bases: KnowledgeBase[],
+  chat?: Pick<Conversation, "knowledge">,
+  project?: Pick<Project, "knowledge">,
+  preset?: { knowledge?: string[] },
+): KnowledgeBase[] {
+  const ids = new Set([...(project?.knowledge ?? []), ...(chat?.knowledge ?? []), ...(preset?.knowledge ?? [])]);
   return bases.filter((b) => ids.has(b.id) && b.sources.length);
 }
 

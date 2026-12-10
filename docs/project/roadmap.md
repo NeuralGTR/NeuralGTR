@@ -494,7 +494,7 @@ and privacy policy first.
       hybrid search as attachments ([web.md](../product/web.md#knowledge-bases)) ([#34](https://github.com/NeuralGTR/NeuralGTR/issues/34))
   - [x] Attached to a project or a chat; kept on the device, or synced encrypted with an account; given to someone else as
         a file (2026-12-10)
-  - [ ] Attached to a model preset, once there are presets
+  - [x] Attached to a model preset (2026-12-10)
   - [ ] Shared with a team, once there are teams
 - [ ] **Text from scans:** OCR for scanned PDFs and photos of pages in attachments and knowledge bases, with a
       local model where one can do it; transcripts of video links where the site offers them ([#35](https://github.com/NeuralGTR/NeuralGTR/issues/35))
@@ -503,6 +503,10 @@ and privacy policy first.
   - [ ] OCR for knowledge bases, projects and models that can't see
 - [ ] **Model presets:** a saved model with its own name, system prompt, options, knowledge and tools, picked like a
       model; shareable with a team. Extends Code's [model variants](#agents-ngtr-and-remote-machines-2026-11-27) to chats ([#36](https://github.com/NeuralGTR/NeuralGTR/issues/36))
+  - [x] Made in Settings → Models → Presets and picked first in the chat's model picker: name, model, instructions,
+        temperature, reply length, reasoning effort, Think and Search, knowledge bases; synced with the settings
+        (2026-12-10, [web.md](../product/web.md#model-presets))
+  - [ ] Shared with a team, once there are teams
 - [ ] **Prompt library:** saved prompts with variables (typed fields, the clipboard, the date) used with `/` in the
       composer; your own, or shared with a team ([#37](https://github.com/NeuralGTR/NeuralGTR/issues/37))
 - [ ] **Compare models:** one message answered by two or more models side by side, the user keeping the reply they

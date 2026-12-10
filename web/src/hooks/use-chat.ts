@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   chatTools,
@@ -67,6 +67,7 @@ import {
 } from "@/lib/chat/memory";
 import { identityBlock } from "@/lib/models/identity";
 import { isLocalModel } from "@/lib/models/model-choice";
+import { activePreset, withPreset } from "@/lib/models/presets";
 import { productsBlock } from "@/lib/models/products";
 import { handoffResult, isHandoffTool, requestHandoff } from "@/lib/agent/handoff";
 import { describeAttachments, describeImage, describerName, imageDescriber, screenModel } from "@/lib/chat/image-describe";
@@ -192,6 +193,8 @@ export function useChat(me: ChatIdentity | null = null) {
   const [conversations, setConversations] = useState<Conversation[]>(start.list);
   const [activeId, setActiveId] = useState<string | null>(start.openId);
   const [settings, setSettings] = useState<ChatSettings>(loadSettings);
+  // What replies are sent with: the picked model preset's options act as its model's (lib/models/presets.ts).
+  const replySettings = useMemo(() => withPreset(settings), [settings]);
   // Screen control from a text-only model: the model that sees to switch to, then the reply to ask again (respond).
   // `turn`: the switch came before the reply (the message asked for the screen), so that turn runs as it was.
   type ScreenRedo = { convId: string; model: string; turn?: { history: ChatMessage[]; opts: { title?: string; resume?: boolean; branches?: Branches } } };
@@ -556,6 +559,7 @@ export function useChat(me: ChatIdentity | null = null) {
       history: ChatMessage[],
       opts: { title?: string; resume?: boolean; noSearch?: boolean; noTools?: boolean; branches?: Branches } = {},
     ): Promise<{ reply: string; history: ChatMessage[]; aborted: boolean; toolCalls: ToolCall[] }> => {
+      const settings = replySettings;
       const prev = opts.resume ? history[history.length - 1] : null;
       const target: ChatMessage = prev ?? {
         id: createId(),
@@ -607,7 +611,7 @@ export function useChat(me: ChatIdentity | null = null) {
       mcpToolsRef.current = mcpTools;
       if (mcp.errors.length) setServerError(mcp.errors.join("\n"));
       // The knowledge bases this chat and its project search (docs/product/web.md#knowledge-bases).
-      const searched = basesFor(knowledge.bases, conv, project);
+      const searched = basesFor(knowledge.bases, conv, project, activePreset(settings));
       const asked = knowledgeQuery(history.filter((m) => m.role === "user" && !m.codeRun).map((m) => m.content));
       // Those not found by meaning yet get their vectors for the next message.
       if (searched.length) void embedSources([...sourceIds(searched)], new AbortController().signal);
@@ -927,7 +931,7 @@ export function useChat(me: ChatIdentity | null = null) {
       const final: ChatMessage = { ...target, content: reply, ...(toolCalls.length ? { toolCalls } : {}) };
       return { reply, history: [...base, ...joined, final], aborted: controller.signal.aborted, toolCalls };
     },
-    [settings, memories, setMemories, models, setServerError, projects, knowledge.bases, conversations, updateConversation, refreshModels, meName, helper, beginStream, endStream, steerSearch],
+    [replySettings, memories, setMemories, models, setServerError, projects, knowledge.bases, conversations, updateConversation, refreshModels, meName, helper, beginStream, endStream, steerSearch],
   );
 
   /**

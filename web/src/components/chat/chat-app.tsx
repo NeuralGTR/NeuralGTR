@@ -35,6 +35,7 @@ import { chatUsage, spendState } from "@/lib/chat/chat-usage";
 import { useLocalModels } from "@/hooks/use-local-models";
 import { chooseModel } from "@/lib/models/model-choice";
 import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop/desktop-app";
+import { activePreset, pickModel, pickPreset } from "@/lib/models/presets";
 import { externalModelId } from "@/lib/models/providers";
 import { identityBlock } from "@/lib/models/identity";
 import { modelTitle } from "@/lib/models/model-strengths";
@@ -578,15 +579,23 @@ function ChatView({ initialView }: { initialView: AppView }) {
         value={chat.settings.model}
         forChat
         online={online}
-        onChange={(model) => chat.setSettings((s) => ({ ...s, model }))}
+        onChange={(model) => chat.setSettings((s) => pickModel(s, model))}
         options={chat.settings.modelOptions}
+        presets={chat.settings.presets}
+        preset={activePreset(chat.settings)?.id}
+        onPreset={(id) =>
+          chat.setSettings((s) => {
+            const p = s.presets?.find((x) => x.id === id);
+            return p ? pickPreset(s, p) : s;
+          })
+        }
         onConnect={(where) => openSettings("models", where)}
-        onCustom={(model) => chat.setSettings((s) => ({ ...s, model, customModels: [...s.customModels.filter((id) => id !== model), model].slice(-50) }))}
+        onCustom={(model) => chat.setSettings((s) => ({ ...pickModel(s, model), customModels: [...s.customModels.filter((id) => id !== model), model].slice(-50) }))}
       />
     </span>
   );
   const chatSlash = useChatSkills(chat.settings.skills);
-  const chatBases = basesFor(chat.knowledge.bases, chat.active ?? undefined, activeProject);
+  const chatBases = basesFor(chat.knowledge.bases, chat.active ?? undefined, activeProject, activePreset(chat.settings));
   const composer = (
     <Composer
       slashCommands={chatSlash}

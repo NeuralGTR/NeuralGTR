@@ -1,6 +1,7 @@
 import { normalizeMemories } from "@/lib/chat/memory";
 import { formatter, translator } from "@/lib/i18n/core";
 import { cleanOptions, cleanCustomModels } from "@/lib/models/model-options";
+import { cleanPresets } from "@/lib/models/presets";
 import type { ChatSettings, Conversation, Memory, Project, SpendLimits } from "@/types/chat";
 import { uuid } from "@/lib/secure-context";
 
@@ -91,7 +92,7 @@ export const loadSettings = (): ChatSettings => {
   const saved = read<Partial<ChatSettings>>(SETTINGS_KEY, {});
   // 256 was the default until 2026-11-25 and every save stored it, so it moves to the new default.
   if (saved.maxTokens === 256) delete saved.maxTokens;
-  return { ...DEFAULT_SETTINGS, ...saved, modelOptions: cleanOptions(saved.modelOptions), helperModel: typeof saved.helperModel === "string" ? saved.helperModel : "", customModels: cleanCustomModels(saved.customModels), spendLimits: cleanLimits(saved.spendLimits) };
+  return { ...DEFAULT_SETTINGS, ...saved, modelOptions: cleanOptions(saved.modelOptions), helperModel: typeof saved.helperModel === "string" ? saved.helperModel : "", customModels: cleanCustomModels(saved.customModels), presets: cleanPresets(saved.presets), spendLimits: cleanLimits(saved.spendLimits) };
 };
 
 /** Saved (or imported) spending limits: positive dollar amounts only, anything else is no limit. */
