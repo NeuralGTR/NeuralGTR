@@ -295,9 +295,10 @@ projects that are already widely used; the tap is how a newer one ships.
 #### winget
 
 Windows' package manager installs and updates NeuralGTR from the community repository `microsoft/winget-pkgs`, as the
-package `NeuralGTR.NeuralGTR` (`winget install NeuralGTR.NeuralGTR`). The first version is submitted by hand, once:
-`wingetcreate new https://github.com/NeuralGTR/NeuralGTR/releases/download/v<version>/NeuralGTR-<version>-x64-Setup.exe`
-(add the arm64 installer when it asks), which opens a pull request there. After that the **Release channels** workflow
+package `NeuralGTR.NeuralGTR` (`winget install NeuralGTR.NeuralGTR`). The first version was submitted by hand, once
+(0.1.1, 2026-12-10, waiting for winget's review): the x64 and arm64 `Setup.exe` as a per-user `exe` installer with
+`--silent`, product code `NeuralGTR`, written with `wingetcreate new` on Windows or [Komac](https://github.com/russellbanks/Komac)
+anywhere, which open a pull request there. After that the **Release channels** workflow
 submits each release with `wingetcreate update` (secret `WINGET_TOKEN`). The installed app still updates itself; winget
 sees the new version too.
 
@@ -3298,7 +3299,8 @@ calls the GPUs itself and holds no key for them, so its model list is always the
 When the service can't be reached the picker shows only the models on this computer and your own keys, and a chat
 with a hosted model says **NeuralGTR's hosted models can't be reached**. A packaged build that has no service set
 answers that it needs one to sign in to. Over the allowance, the service's own message comes through, with its
-`Retry-After`.
+`Retry-After`. An error page from a proxy in front of the service becomes **{host} didn't answer (HTTP {status})**,
+never the page itself.
 
 `NEURALGTR_API_URLS` (in `<userData>/neuralgtr.env`, `~/Library/Application Support/NeuralGTR/neuralgtr.env` on
 macOS, or the environment the app was started with; the shell wins) still points the app at model servers of your own
