@@ -23,7 +23,7 @@ export function PreviewPanel({ dark }: { dark: boolean }) {
   return (
     <aside
       aria-label={t("preview")}
-      className="fixed inset-0 z-40 flex flex-col bg-background md:static md:z-auto md:w-[46%] md:min-w-[360px] md:overflow-hidden md:border-l md:border-border"
+      className="fixed inset-0 z-40 flex flex-col bg-background max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)] md:static md:z-auto md:w-[46%] md:min-w-[360px] md:overflow-hidden md:border-l md:border-border"
     >
       <div className="flex h-16 shrink-0 items-center gap-1 border-b border-border px-4">
         <span className="min-w-0 truncate text-sm font-medium">{preview.title || t("preview")}</span>

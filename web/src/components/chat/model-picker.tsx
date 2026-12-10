@@ -231,7 +231,7 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
         title={current?.research ? tr("researchModel", { label }) : current?.provider ? tr("modelVia", { label, label2: current.provider.label }) : tr("model", { label })}
         className={
           placement === "down"
-            ? "mx-auto flex h-10 max-w-full min-w-0 items-center gap-1.5 rounded-full px-3 text-[15px] font-medium transition-colors hover:bg-hover"
+            ? "mx-auto flex h-10 max-w-full min-w-0 items-center gap-1 rounded-full px-2 text-[15px] font-medium transition-colors hover:bg-hover"
             : "flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
         }
       >

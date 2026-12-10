@@ -57,7 +57,7 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
   return (
     <aside
       aria-label={t("canvas")}
-      className="fixed inset-0 z-40 flex flex-col bg-background md:static md:z-auto md:w-[50%] md:min-w-[380px] md:overflow-hidden md:border-l md:border-border"
+      className="fixed inset-0 z-40 flex flex-col bg-background max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)] md:static md:z-auto md:w-[50%] md:min-w-[380px] md:overflow-hidden md:border-l md:border-border"
     >
       <div className="flex h-16 shrink-0 items-center gap-1 border-b border-border px-4">
         <input

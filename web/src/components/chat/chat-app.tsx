@@ -644,10 +644,10 @@ function ChatView({ initialView }: { initialView: AppView }) {
   return (
     // `relative` makes this box clip absolutely placed pieces too (screen-reader text, popovers): without it they
     // escape `overflow-hidden`, sit where a long transcript would put them and make the whole window scroll.
-    <div className="relative flex h-dvh overflow-hidden bg-background text-foreground">
+    <div className="relative flex h-dvh overflow-hidden bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] text-foreground">
       {/* Sidebar: a light grey column with a hairline edge; the chat fills the rest. */}
       <div
-        className={`fixed inset-y-0 left-0 z-40 w-[280px] transition-transform duration-200 md:static md:z-auto md:transition-[margin] ${
+        className={`fixed inset-y-0 left-0 z-40 w-[calc(280px+env(safe-area-inset-left))] bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] transition-transform max-md:max-w-[85vw] md:w-[280px] md:bg-transparent md:p-0 duration-200 md:static md:z-auto md:transition-[margin] ${
           mobileOpen ? "translate-x-0 shadow-pop" : "-translate-x-full"
         } md:translate-x-0 md:shadow-none ${desktopOpen ? "md:ml-0" : "md:-ml-[280px]"}`}
         inert={!sidebarVisible}
@@ -782,7 +782,9 @@ function ChatView({ initialView }: { initialView: AppView }) {
               <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("openSidebar")} className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}>
                 <SidebarIcon />
               </button>
-              {isPhone && <div className="flex min-w-0 flex-1 justify-center">{picker("down")}</div>}
+              {/* Balances More + New chat on the right, so the model name sits mid-screen; on narrow phones it gives way first. */}
+              {isPhone && <span aria-hidden className="w-10 min-w-0" />}
+              {isPhone && <div className="flex min-w-0 flex-auto shrink-[0.01] justify-center">{picker("down")}</div>}
               {!desktopOpen && (
                 <>
                   <button
@@ -972,7 +974,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 }
               />
             )}
-            <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4 max-sm:order-2 max-sm:px-3 max-sm:pb-3 sm:px-6">
+            <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:order-2 max-sm:px-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
               {awaitingPlace && (
                 <LocationPrompt
                   message={awaitingPlace[0]}

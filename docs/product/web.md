@@ -1468,6 +1468,11 @@ squeezed desktop one, with 40px or larger touch targets:
   something to send.
 - **Start screen:** the greeting sits mid-screen, the message box at the bottom in thumb reach, and
   the suggestions are one sideways-scrolling row above it.
+- **Edges and keyboard:** `/app` uses the whole screen (`viewport-fit=cover`) and pads itself with the
+  safe-area insets, so the header clears the notch and status bar (also when added to the Home Screen)
+  and the message box clears the home indicator; Settings, Canvas and Preview do the same full-screen.
+  On Android the keyboard shrinks the page (`interactive-widget=resizes-content`), keeping the header
+  and message box in view while typing. The model name is centred between the header's icons.
 
 Check every UI change at 375px wide (no overflow, no clipped menus, nothing hidden that the user
 needs).

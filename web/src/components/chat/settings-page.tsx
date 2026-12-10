@@ -211,7 +211,7 @@ export function SettingsPage(props: SettingsPageProps) {
         if (pressedBackdrop.current && e.target === ref.current) props.onClose();
         pressedBackdrop.current = false;
       }}
-      className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-background p-0 text-foreground backdrop:bg-black/40 backdrop:backdrop-blur-[3px] md:m-auto md:h-[min(46rem,calc(100dvh-4rem))] md:w-[min(64rem,calc(100vw-4rem))] md:rounded-2xl md:border md:border-border md:shadow-pop"
+      className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-background p-0 text-foreground max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)] backdrop:bg-black/40 backdrop:backdrop-blur-[3px] md:m-auto md:h-[min(46rem,calc(100dvh-4rem))] md:w-[min(64rem,calc(100vw-4rem))] md:rounded-2xl md:border md:border-border md:shadow-pop"
     >
       {/* Mounted only while open, so its local state (section, confirmations, drafts) resets on close. */}
       {open && <SettingsBody {...props} />}
