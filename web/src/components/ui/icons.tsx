@@ -354,6 +354,12 @@ export const SignOutIcon = (p: IconProps) => (
     <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10" />
   </Icon>
 );
+/** Bars, for usage. */
+export const ChartIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M5 20v-7M12 20V4M19 20V9" />
+  </Icon>
+);
 export const ShieldIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6Z" />

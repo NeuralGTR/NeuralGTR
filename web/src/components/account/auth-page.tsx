@@ -200,7 +200,7 @@ export function AuthPage() {
         <div className="mt-7 flex flex-col gap-4">
           <Notice>{error}</Notice>
           {(confirmedEmail || error) && (
-            <Link href={confirmedEmail ? next : "/account"} className="self-start text-sm text-foreground underline underline-offset-4">
+            <Link href={confirmedEmail ? next : "/app?settings=profile"} className="self-start text-sm text-foreground underline underline-offset-4">
               {confirmedEmail ? t("continue") : t("openAccount")}
             </Link>
           )}

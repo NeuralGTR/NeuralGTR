@@ -1,95 +1,75 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 
+import { Group, Row, secondaryBtn } from "@/components/chat/settings-controls";
 import { CopyButton } from "@/components/ui/copy-button";
-import { DownloadIcon, MonitorIcon, SettingsIcon, SparkleIcon } from "@/components/ui/icons";
 import { useDesktopAccount } from "@/hooks/use-desktop-account";
 import { ago, api, compact, deviceName } from "@/lib/accounts/client";
 import { addPasskey, passkeyError, passkeysSupported } from "@/lib/accounts/passkeys";
+import type { AccountSection, GoogleResult } from "@/lib/accounts/settings-link";
 import { clearSyncedLocalData } from "@/lib/sync/client";
 import type { AccountDetails, PasskeyInfo, PublicUser, SecurityEvent } from "@/lib/accounts/types";
 import { PASSWORD_MIN } from "@/lib/accounts/validate";
 
 import { AllowanceMeters } from "./allowance-meters";
-import { Avatar, Badge, Bars, Button, Field, GoogleGlyph, KeyGlyph, Notice, PageHeader, Row, SectionNav, Stat } from "./ui";
+import { Avatar, Badge, Bars, Button, Field, GoogleGlyph, KeyGlyph, Notice, Stat } from "./ui";
 
-type SectionId = "profile" | "security" | "devices" | "usage" | "data";
-
-const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
-  { id: "profile", icon: <SettingsIcon size={17} /> },
-  { id: "security", icon: <LockGlyph /> },
-  { id: "devices", icon: <MonitorIcon size={17} /> },
-  { id: "usage", icon: <SparkleIcon size={17} /> },
-  { id: "data", icon: <DownloadIcon size={17} /> },
-];
-
-/** Where a Google round trip comes back to, so the person lands on the row they were using. */
+/** Where a Google round trip comes back to (lib/accounts/settings-link.ts), so the person lands on the row they were using. */
 const SECTION_PATHS = {
   profile: "/account?section=profile",
   security: "/account?section=security",
   data: "/account?section=data",
 } as const;
 
-function LockGlyph() {
-  return (
-    <svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
-      <rect x="4.5" y="10.5" width="15" height="10" rx="2" />
-      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
-    </svg>
-  );
-}
-
-/** /account: the signed-in person's profile, security, devices, usage and data. */
-export function AccountPage({ section: initialSection, google: googleResult }: { section?: string; google?: string }) {
-  const t = useTranslations("account.accountPage");
+/** The signed-in account for Settings' account sections: loaded when one of them first shows, and again after a change. */
+export function useAccountDetails(wanted: boolean, onChanged?: () => void) {
   const [data, setData] = useState<AccountDetails | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [section, setSection] = useState<SectionId>(() =>
-    initialSection && SECTIONS.some((x) => x.id === initialSection) ? (initialSection as SectionId) : "profile",
-  );
-  const sectionLabels: Record<SectionId, string> = { profile: t("sections.profile"), security: t("sections.security"), devices: t("sections.devices"), usage: t("sections.usage"), data: t("sections.data") };
-  const sections = SECTIONS.map((s) => ({ ...s, label: sectionLabels[s.id] }));
-
+  const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
     try {
       setData(await api<AccountDetails>("/api/account"));
+      setError(null);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      if (/Sign in/.test(msg)) window.location.replace("/login?next=/account");
-      else setLoadError(msg);
+      setError(e instanceof Error ? e.message : String(e));
     }
   }, []);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (wanted) void load();
+  }, [wanted, load]);
+  // A new name also shows in the sidebar, which has its own copy.
+  const changed = useCallback(() => {
     void load();
-  }, [load]);
+    onChanged?.();
+  }, [load, onChanged]);
+  return { data, error, changed };
+}
+export type AccountDetailsState = ReturnType<typeof useAccountDetails>;
 
+/** Settings' sections about the signed-in account: Profile, Security, Devices and Usage. */
+export function AccountSettings({ section, details, google }: { section: AccountSection; details: AccountDetailsState; google: GoogleResult | null }) {
+  const t = useTranslations("account.accountPage");
+  const { data, error, changed } = details;
   return (
-    <div className="flex h-dvh flex-col bg-background text-foreground">
-      {/* Admin panel and Sign out are in the sidebar's account menu, not repeated here. */}
-      <PageHeader title={t("account")} />
-      <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col md:flex-row">
-        <SectionNav sections={sections} value={section} onChange={setSection} label={t("accountSections")} />
-        <main className="min-h-0 flex-1 overflow-y-auto px-5 pb-10 sm:px-8 md:pt-6">
-          <h2 className="mt-6 mb-1 text-2xl font-semibold tracking-tight md:mt-1">{sectionLabels[section]}</h2>
-          {googleResult && (
-            <Notice kind="ok">
-              {googleResult === "linked" ? t("googleLinked") : googleResult === "unlinked" ? t("googleUnlinked") : t("googleConfirmed")}
-            </Notice>
-          )}
-          {loadError && <Notice>{loadError}</Notice>}
-          {!data && !loadError && <p className="py-6 text-sm text-muted">{t("loading")}</p>}
-          {data && section === "profile" && <Profile user={data.user} mail={data.mail} onChange={load} />}
-          {data && section === "security" && <Security data={data} onChange={load} />}
-          {data && section === "devices" && <Devices data={data} onChange={load} />}
-          {data && section === "usage" && <Usage data={data} />}
-          {data && section === "data" && <DataSection user={data.user} />}
-        </main>
-      </div>
-    </div>
+    <>
+      <GoogleNotice result={google} />
+      {error && <Notice>{error}</Notice>}
+      {!data && !error && <p className="text-sm text-muted">{t("loading")}</p>}
+      {data && section === "profile" && <Profile user={data.user} mail={data.mail} onChange={changed} />}
+      {data && section === "security" && <Security data={data} onChange={changed} />}
+      {data && section === "devices" && <Devices data={data} onChange={changed} />}
+      {data && section === "usage" && <Usage data={data} />}
+    </>
   );
+}
+
+/** What a Google round trip did, said once on the section it came back to. */
+export function GoogleNotice({ result }: { result: GoogleResult | null }) {
+  const t = useTranslations("account.accountPage");
+  if (!result) return null;
+  return <Notice kind="ok">{result === "linked" ? t("googleLinked") : result === "unlinked" ? t("googleUnlinked") : t("googleConfirmed")}</Notice>;
 }
 
 function useAction() {
@@ -154,7 +134,7 @@ function ConfirmGoogle({ next }: { next: string }) {
   );
 }
 
-/** The Google row in Account → Security: connect it, or disconnect it. */
+/** The Google row in Settings → Security: connect it, or disconnect it. */
 function Google({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
   const t = useTranslations("account.accountPage");
   const a = useAction();
@@ -263,7 +243,7 @@ function Profile({ user, mail, onChange }: { user: PublicUser; mail: boolean; on
   const emailAction = useAction();
   const confirmAction = useAction();
   return (
-    <>
+    <Group>
       <Row title={t("you")} hint={t("memberSince", { value: format.dateTime(new Date(user.createdAt), "short") })}>
         <div className="flex items-center gap-3">
           <Avatar id={user.id} size={40} />
@@ -343,7 +323,7 @@ function Profile({ user, mail, onChange }: { user: PublicUser; mail: boolean; on
           </Button>
         </form>
       </Row>
-    </>
+    </Group>
   );
 }
 
@@ -362,8 +342,12 @@ function Security({ data, onChange }: { data: AccountDetails; onChange: () => vo
     });
   };
   return (
-    <>
-      {!data.user.hasPassword && <ConfirmGoogle next={SECTION_PATHS.security} />}
+    <Group>
+      {!data.user.hasPassword && (
+        <div className="border-b border-border py-4">
+          <ConfirmGoogle next={SECTION_PATHS.security} />
+        </div>
+      )}
       <Google data={data} onChange={onChange} />
       <Passkeys data={data} onChange={onChange} />
       <Row
@@ -391,7 +375,7 @@ function Security({ data, onChange }: { data: AccountDetails; onChange: () => vo
         </form>
       </Row>
       <TwoFactor data={data} onChange={onChange} />
-    </>
+    </Group>
   );
 }
 
@@ -672,70 +656,72 @@ function Devices({ data, onChange }: { data: AccountDetails; onChange: () => voi
   const others = data.sessions.filter((s) => !s.current).length;
   return (
     <>
-      <Row
-        title={t("signedInDevices")}
-        hint={t("aSessionEndsAfter")}
-        stack
-      >
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="danger"
-            busy={a.busy}
-            disabled={!others}
-            onClick={() =>
-              void a.run(async () => {
-                const r = await api<{ count: number }>("/api/account/sessions", { method: "DELETE" });
-                onChange();
-                return t("signedOutDevices", { count: r.count });
-              })
-            }
-          >
-            {t("signOutAllOthers")}
-          </Button>
-          <Button
-            busy={a.busy}
-            onClick={() =>
-              void a.run(async () => {
-                if (!window.confirm(t("confirmSignOutEverywhere"))) return;
-                await api("/api/account/sessions?everywhere=1", { method: "DELETE" });
-                clearSyncedLocalData();
-                window.location.replace("/login");
-              })
-            }
-          >
-            {t("signOutEverywhere")}
-          </Button>
-        </div>
-      </Row>
-      {a.notice}
-      <ul className="divide-y divide-border">
-        {data.sessions.map((s) => (
-          <li key={s.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <p className="flex items-center gap-2 text-[15px] font-medium">
-                {deviceName(s.userAgent)} {s.admin && <Badge>{t("adminConsole")}</Badge>} {s.current && <Badge tone="strong">{t("thisDevice")}</Badge>}
-              </p>
-              <p className="mt-0.5 text-sm text-muted">
-                {s.ip || t("unknownIp")} {t("activeSignedIn", { ago: ago(s.lastSeenAt), value: format.dateTime(new Date(s.createdAt), "short") })}
-                {s.method && t("with", { value: methodLabels[s.method] ?? s.method })}
-              </p>
-            </div>
-            {!s.current && (
-              <Button
-                className="self-start"
-                onClick={() =>
-                  void a.run(async () => {
-                    await api(`/api/account/sessions/${encodeURIComponent(s.id)}`, { method: "DELETE" });
-                    onChange();
-                  })
-                }
-              >
-                {t("signOut")}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
+      <Group>
+        <Row
+          title={t("signedInDevices")}
+          hint={t("aSessionEndsAfter")}
+          stack
+        >
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="danger"
+              busy={a.busy}
+              disabled={!others}
+              onClick={() =>
+                void a.run(async () => {
+                  const r = await api<{ count: number }>("/api/account/sessions", { method: "DELETE" });
+                  onChange();
+                  return t("signedOutDevices", { count: r.count });
+                })
+              }
+            >
+              {t("signOutAllOthers")}
+            </Button>
+            <Button
+              busy={a.busy}
+              onClick={() =>
+                void a.run(async () => {
+                  if (!window.confirm(t("confirmSignOutEverywhere"))) return;
+                  await api("/api/account/sessions?everywhere=1", { method: "DELETE" });
+                  clearSyncedLocalData();
+                  window.location.replace("/login");
+                })
+              }
+            >
+              {t("signOutEverywhere")}
+            </Button>
+          </div>
+        </Row>
+        {a.notice && <div className="pt-4">{a.notice}</div>}
+        <ul className="divide-y divide-border">
+          {data.sessions.map((s) => (
+            <li key={s.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="flex items-center gap-2 text-[15px] font-medium">
+                  {deviceName(s.userAgent)} {s.admin && <Badge>{t("adminConsole")}</Badge>} {s.current && <Badge tone="strong">{t("thisDevice")}</Badge>}
+                </p>
+                <p className="mt-0.5 text-sm text-muted">
+                  {s.ip || t("unknownIp")} {t("activeSignedIn", { ago: ago(s.lastSeenAt), value: format.dateTime(new Date(s.createdAt), "short") })}
+                  {s.method && t("with", { value: methodLabels[s.method] ?? s.method })}
+                </p>
+              </div>
+              {!s.current && (
+                <Button
+                  className="self-start"
+                  onClick={() =>
+                    void a.run(async () => {
+                      await api(`/api/account/sessions/${encodeURIComponent(s.id)}`, { method: "DELETE" });
+                      onChange();
+                    })
+                  }
+                >
+                  {t("signOut")}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Group>
       <Activity />
     </>
   );
@@ -779,13 +765,12 @@ function Activity() {
       .catch((e: Error) => setError(e.message));
   }, []);
   return (
-    <>
-      <Row
-        title={t("recentActivity")}
-        hint={t("signInsFailedAttempts")}
-        stack
-      />
-      {error && <Notice>{error}</Notice>}
+    <Group title={t("recentActivity")} hint={t("signInsFailedAttempts")}>
+      {error && (
+        <div className="py-4">
+          <Notice>{error}</Notice>
+        </div>
+      )}
       {!events && !error && <p className="py-4 text-sm text-muted">{t("loading")}</p>}
       {events?.length === 0 && <p className="py-4 text-sm text-muted">{t("nothingYet")}</p>}
       <ul className="divide-y divide-border">
@@ -807,7 +792,7 @@ function Activity() {
           </li>
         ))}
       </ul>
-    </>
+    </Group>
   );
 }
 
@@ -815,7 +800,7 @@ function Usage({ data }: { data: AccountDetails }) {
   const t = useTranslations("account.accountPage");
   const u = data.usage;
   return (
-    <>
+    <div>
       <p className="mb-5 text-sm leading-5 text-muted">
         {t("countsOnlyHowMany")}
       </p>
@@ -844,45 +829,51 @@ function Usage({ data }: { data: AccountDetails }) {
       )}
       <h3 className="mt-8 mb-3 text-sm font-medium">{t("requestsPerDay")}</h3>
       <Bars data={u.days.map((d) => ({ day: d.day, value: d.requests }))} label={t("requestsPerDayLast")} />
-    </>
+    </div>
   );
 }
 
-function DataSection({ user }: { user: PublicUser }) {
+/** Settings → Your data: the account's own export, beside the chats'. */
+export function ExportAccountRow() {
+  const t = useTranslations("account.accountPage");
+  return (
+    <Row title={t("exportAccountData")} hint={t("yourProfileDevicesUsage")}>
+      <a href="/api/account/export" className={secondaryBtn}>
+        {t("download")}
+      </a>
+    </Row>
+  );
+}
+
+/** Settings → Your data: deleting the account, with the password (or a fresh Google sign-in) and its email typed out. */
+export function DeleteAccountRow({ user }: { user: PublicUser }) {
   const t = useTranslations("account.accountPage");
   const a = useAction();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const passwordless = !user.hasPassword;
   return (
-    <>
-      <Row title={t("exportAccountData")} hint={t("yourProfileDevicesUsage")}>
-        <a href="/api/account/export" className="rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
-          {t("download")}
-        </a>
-      </Row>
-      <Row title={t("deleteAccount")} hint={t("deletesTheAccountIts")} stack>
-        <form
-          className="flex flex-col gap-3 sm:max-w-md"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void a.run(async () => {
-              await api("/api/account", { method: "DELETE", body: { password } });
-              window.location.replace("/app");
-            });
-          }}
-        >
-          {!passwordless && (
-            <Field label={t("password")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          )}
-          {passwordless && <ConfirmGoogle next={SECTION_PATHS.data} />}
-          <Field label={t("typeToConfirm", { email: user.email })} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
-          {a.notice}
-          <Button type="submit" variant="danger" busy={a.busy} disabled={(!passwordless && !password) || confirm.trim().toLowerCase() !== user.email} className="self-start">
-            {t("deleteMyAccount")}
-          </Button>
-        </form>
-      </Row>
-    </>
+    <Row title={t("deleteAccount")} hint={t("deletesTheAccountIts")} stack>
+      <form
+        className="flex flex-col gap-3 sm:max-w-md"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void a.run(async () => {
+            await api("/api/account", { method: "DELETE", body: { password } });
+            window.location.replace("/app");
+          });
+        }}
+      >
+        {!passwordless && (
+          <Field label={t("password")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        )}
+        {passwordless && <ConfirmGoogle next={SECTION_PATHS.data} />}
+        <Field label={t("typeToConfirm", { email: user.email })} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
+        {a.notice}
+        <Button type="submit" variant="danger" busy={a.busy} disabled={(!passwordless && !password) || confirm.trim().toLowerCase() !== user.email} className="self-start">
+          {t("deleteMyAccount")}
+        </Button>
+      </form>
+    </Row>
   );
 }

@@ -18,7 +18,7 @@ redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, 
 - [Settings (environment)](#settings-environment)
 - [Database](#database)
 - [Guests and the sign-up prompt](#guests-and-the-sign-up-prompt)
-- [For each person (`/account`)](#for-each-person-account)
+- [In Settings](#in-settings)
 - [Profile pictures](#profile-pictures)
 - [Passkeys](#passkeys)
 - [Google sign-in](#google-sign-in)
@@ -109,7 +109,17 @@ says). The account keeps the version agreed to
 entry names it. Accounts staff add, and accounts made before 2026-12-01, have none recorded
 ([web.md](web.md#terms-and-privacy-policy)).
 
-## For each person (`/account`)
+## In Settings
+
+The account is part of the app's **Settings**: signed in, its menu has **Profile**, **Security**, **Devices** and
+**Usage** under an **Account** heading, and **Your data** has the account's export and deletion beside the chats' own.
+Guests don't see them. The menu on the account's card in the sidebar has only
+**Sign out**, and **Admin panel** for staff. The code is
+`components/account/account-settings.tsx`, shown by `components/chat/settings-page.tsx`.
+
+`/account` opens Settings there (`/account?section=security` on that section), so links in emails already sent, installed
+desktop apps and the way back from Google keep working (`lib/accounts/settings-link.ts`). Signed out, it asks to sign in
+first.
 
 - **Profile:** name and email. Changing the email needs the current password (or a fresh Google sign-in for an
   account with none), and signs out every other device. The picture beside them is the account's own
@@ -139,7 +149,7 @@ entry names it. Accounts staff add, and accounts made before 2026-12-01, have no
   gets an email ([mail.md](mail.md#what-it-sends)).
 - **Usage:** requests and tokens per day for the last 30 days, by model, plus today's count
   against the daily limit.
-- **Data and deletion:**
+- **Your data:**
   - **Export** downloads a JSON file with the profile, sessions, usage, audit entries and the
     synced chats, projects, memories and settings (decrypted).
   - **Delete account** needs the password and the email typed out. The last admin can't
@@ -162,7 +172,7 @@ public key, and each sign-in is a signature over a fresh challenge. So a passkey
 (the browser only offers it on the right site), guessed, reused from another site's leak, or stolen
 from our database.
 
-- **Adding:** Account → Security → Passkeys → **Add a passkey**, confirm with the password, then
+- **Adding:** Settings → Security → Passkeys → **Add a passkey**, confirm with the password, then
   follow the browser's prompt. It is named after the device ("Chrome on macOS"). An account can
   have up to 20; the same passkey can't be added twice.
 - **Signing in:** **Sign in with a passkey** on `/login`. No email is typed: the browser offers the
@@ -188,7 +198,7 @@ from our database.
 ## Google sign-in
 
 A person can create an account or sign in with a Google account, and connect Google to an existing account
-later (Account → Security → Google). It is OpenID Connect's server flow (authorization code) written by hand in
+later (Settings → Security → Google). It is OpenID Connect's server flow (authorization code) written by hand in
 `web/src/lib/server/accounts/google.ts`, with no SDK.
 
 - **Settings:** `NEURALGTR_GOOGLE_CLIENT_ID` and `NEURALGTR_GOOGLE_CLIENT_SECRET` from a Web OAuth client in
@@ -210,7 +220,7 @@ later (Account → Security → Google). It is OpenID Connect's server flow (aut
   console still needs a passkey or the two-step code, and the Google routes don't exist on the admin host.
 - **No linking by email:** an unknown `sub` whose verified email belongs to an existing account is **not** linked:
   that would let a Google account with someone's address take over their account. They are sent back to `/login` to
-  sign in, then connect Google in Account → Security.
+  sign in, then connect Google in Settings → Security.
 - **Signing up:** an unknown `sub` with no account creates one only from the sign-up step, with the 18+ and Terms box ticked
   (`termsVersion: LEGAL_VERSION`); sign-up being closed, or invite mode without a code, is refused. A sign-in click
   that would create an account opens the sign-up step with the Terms box instead of creating it silently.
@@ -223,7 +233,7 @@ later (Account → Security → Google). It is OpenID Connect's server flow (aut
   later). Both sign out the other devices and rotate this session. Recent activity shows **Google connected** and
   **Google disconnected**.
 - **The desktop app and the extension** sign in through the browser, so Google works there with no app change; the
-  account page inside the desktop app opens the service's site to connect Google, like adding a passkey.
+  account's Settings in the desktop app open the service's site to connect Google, like adding a passkey.
 
 ## Bot check
 
@@ -265,9 +275,9 @@ stack does this), or in its own container with `NEURALGTR_SURFACE=admin`. The pr
 On the console's own host:
 
 - `/` is the console. Only `/login`, sign-in (`/api/auth/session|login|login/verify|passkey|logout`) and
-  `/api/admin/*` exist besides it; sign-up, password reset, chat and account pages are 404.
+  `/api/admin/*` exist besides it; sign-up, password reset, chat and `/account` are 404.
 - **Only staff** ([staff roles](#staff-roles)) can sign in, and only with a **strong sign-in**: a passkey, or the password plus
-  the two-step code (add either at `/account` on the product first). Each session records how it
+  the two-step code (add either in the product's Settings → Security first). Each session records how it
   signed in, and admin calls refuse a session that used a password alone.
   `NEURALGTR_ADMIN_MFA=optional` lifts that; don't on a public server.
 - **Separate sessions:** a console sign-in is its own session, tagged `admin` in the database.
@@ -409,7 +419,7 @@ one of the GPU's reply slots, reading the prompt and writing the reply (`modelMs
   `/api/hosted/v1/chat/completions`, which can't tell a helper from any other request that isn't streamed, so
   those are charged their model time (not counted as messages; [desktop.md](desktop.md#hosted-models)). Scheduled runs of our models are charged like chat messages and
   skipped when the allowance is used up.
-- **Shown to people.** `/account` → Usage shows both meters with the reset time, and Admin → a user's page
+- **Shown to people.** Settings → Usage shows both meters with the reset time, and Admin → a user's page
   shows theirs. Every metered `/api/chat` and `/api/hosted` reply carries the IETF `RateLimit-Policy` and `RateLimit` headers
   (quota and remaining in seconds of model time), so `ngtr` and other clients can show it too.
 - **One web process.** The allowance lives in the database, so it holds across restarts; the per-minute and

@@ -35,9 +35,9 @@ Only emails about the account itself, never ads or newsletters
 
 | Email | When | To |
 | --- | --- | --- |
-| **Confirm your email address** | sign-up with a password, an email change, or **Send a new link** on the Account page ([below](#confirming-the-address)) | the address to confirm |
+| **Confirm your email address** | sign-up with a password, an email change, or **Send a new link** in Settings → Profile ([below](#confirming-the-address)) | the address to confirm |
 | **Set a new password** | someone asks on `/login` → **Forgot your password?** | the account's address |
-| **New sign-in** | a sign-in from a device kind the account hasn't used in 180 days (the same check that marks it in **Recent activity**, [accounts.md](accounts.md#for-each-person-account)) | the account's address |
+| **New sign-in** | a sign-in from a device kind the account hasn't used in 180 days (the same check that marks it in **Recent activity**, [accounts.md](accounts.md#in-settings)) | the account's address |
 | **Password changed** | a password change, or a set-password link used | the account's address |
 | **Email changed** | the sign-in email changes | the **old** address, so its owner hears of it |
 | **Two-step sign-in turned off** | two-step sign-in turned off | the account's address |
@@ -58,7 +58,7 @@ accounts from before confirmation existed count as confirmed.
   only says it's done.
 - It confirms the address it was sent to and nothing else: after an email change, a link to the old address does
   nothing.
-- The Account page shows an unconfirmed address with **Send a new link** (`POST /api/account/email/confirm`): at most
+- Settings → Profile shows an unconfirmed address with **Send a new link** (`POST /api/account/email/confirm`): at most
   one link per address every 10 minutes, and 5 requests per account an hour.
 - Until the address is confirmed, the account gets no security alerts, and can't share chats
   ([sharing.md](sharing.md)), since anyone with a share's link can open it. Everything else works as usual.

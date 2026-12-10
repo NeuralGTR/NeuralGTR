@@ -532,10 +532,10 @@ tools stay on the bundled server; its calls to the hosted models go to the servi
 since schedules run on the account's server. Signing out in the page revokes the session on the
 service and forgets the token, and the chats, projects, memories and settings that came from the account are removed
 from the app ([sync.md](sync.md#signing-out)); a session the service ended (401) signs the app out the same way.
-**Account** opens the account page inside the app: profile, password, two-step, sessions, export and deletion all work
-there. Adding a passkey and connecting Google open the browser, since both belong to the service's site. An account
+The account's sections are in **Settings**: profile, password, two-step, devices, usage, export and deletion
+all work there. Adding a passkey and connecting Google open the browser, since both belong to the service's site. An account
 made with Google has no password, so the changes that need a fresh Google sign-in (email, two-step, passkeys, deleting
-it, disconnecting Google) are made on the service's site too; the page links there.
+it, disconnecting Google) are made on the service's site too; Settings links there.
 
 Code sessions and automations don't sync: they belong to the computer they run on ([sync.md](sync.md#what-syncs)).
 To use them from elsewhere, see [remote control](remote.md).

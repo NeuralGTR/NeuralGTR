@@ -489,7 +489,11 @@
       "memory": "Memory",
       "voice": "Voice",
       "data": "Your data",
-      "knowledge": "Knowledge"
+      "knowledge": "Knowledge",
+      "profile": "Profile",
+      "security": "Security",
+      "devices": "Devices",
+      "usage": "Usage"
     },
     "themes": {
       "system": "System",
@@ -527,8 +531,12 @@
       "code": "How NeuralGTR Code works in your projects: permissions, limits and tools.",
       "memory": "What the model remembers about you between chats. You can see and change all of it.",
       "voice": "How voice mode listens and speaks.",
-      "data": "Your account, backups of your chats, and deleting them.",
-      "knowledge": "Collections of your own documents that chats and projects can search. Attach one to a chat from the + menu."
+      "data": "What is kept in your account, backups, privacy, and deleting your chats or your account.",
+      "knowledge": "Collections of your own documents that chats and projects can search. Attach one to a chat from the + menu.",
+      "profile": "Your name, email and picture.",
+      "security": "How you sign in: your password, passkeys, Google and two-step verification.",
+      "devices": "Where you are signed in, and what happened on your account.",
+      "usage": "How much you have used the models we host."
     },
     "groups": {
       "look": "Look and feel",

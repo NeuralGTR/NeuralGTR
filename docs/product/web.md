@@ -334,7 +334,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   thumbnails. Models that watch videos take short clips too ([Video](#video)).
 - **Think:** the **Think** (bulb) button asks the model to reason before
   answering (`chat_template_kwargs.enable_thinking`, with 4096 extra reply
-  tokens). The reasoning streams into a collapsible "Thinking…" box above the reply.
+  tokens). The reasoning streams into a "Thinking…" pill above the reply, folded until the person clicks it.
   The switch is sent with every chat request, so it works whatever the server's default is
   (`scripts/serve/gguf.sh` starts llama-server with thinking off). Helper calls (titles,
   memory, search plans, summaries; `askModel`) always send `enable_thinking: false`, so a
@@ -1477,8 +1477,8 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
 - **Settings:** a large panel over the dimmed chat (Settings in the sidebar; the ✕, Esc or a click outside it returns
   to the chat). On phones it fills the screen, with a back arrow.
   - **Layout:** the section menu down the panel's left side, under the title, as one list, the most used first:
-    General, Models, Responses, Tools, Memory, Voice, Skills, Code (desktop only) and Your data. On phones the menu is
-    a scrolling row of tabs.
+    General, Models, Responses, Tools, Memory, Voice, Skills and Code (desktop only), then Profile, Security, Devices and Usage under **Account** when signed
+    in, and Your data. On phones the menu is a scrolling row of tabs.
   - **Sections:** each starts with its name and a one-line intro. Its options sit in titled cards, the ones people change most at
     the top, and risky actions (reset, delete) in a red card last (`Group` in `components/chat/settings-controls.tsx`).
   - **General:** a team's managed policy first (desktop), then **Look and feel** (theme: system / light / dark, each drawn as a small preview of the app, plus
@@ -1495,8 +1495,10 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   - **Voice:** natural voice, realtime voice, speech language.
   - **Skills:** skills in chats, your skills, the built-ins ([Skills](#skills)).
   - **Code** (desktop only): Code's defaults ([Settings](desktop.md#settings)).
+  - **Profile**, **Security**, **Devices**, **Usage** (signed in): the account ([accounts.md](accounts.md#in-settings)).
   - **Your data:** **Account** (what goes through it, sync), **Backups** (**export all chats** to a JSON backup;
-    **import** a backup, adding only chats not already present), and delete all chats.
+    **import** a backup, adding only chats not already present; the account's own export), and delete all chats or the
+    account.
   - **Controls:** on/off settings are switches; rows put the label on the left and the control on the right.
 - **Shortcuts** (⌘/ lists them; Ctrl on Windows/Linux): ⌘O new chat (⇧⌘O also works; browsers keep ⌘N for a new window), ⇧⌘P private chat on or off, ⌘K search,
   ⌘B toggle sidebar, ⌘/ shortcuts, Enter to send, Shift+Enter for a new line,

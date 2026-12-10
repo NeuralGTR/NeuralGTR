@@ -28,6 +28,7 @@ import { ReportDialog } from "@/components/share/report-dialog";
 import { ShareDialog } from "@/components/share/share-dialog";
 import { AccountMenu, SignupNudge } from "@/components/account/account-menu";
 import { NUDGE_KEY, nudgeAfterSend } from "@/lib/accounts/client";
+import { settingsLink, withoutSettingsLink, type GoogleResult } from "@/lib/accounts/settings-link";
 import { analyticsBlocked, setAnalyticsChoice } from "@/lib/analytics/client";
 import { estimateTokens } from "@/lib/chat/attachments";
 import { contextUsage } from "@/lib/chat/context-usage";
@@ -231,6 +232,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const desktopAccount = useDesktopAccount().account;
   const sharingOn = !!account.info && account.info.mode !== "off" && !featureOff(desktopAccount, "sharing");
   const user = account.info?.user ?? null;
+  const { refresh: refreshAccount } = account;
   const me = useMemo(() => (user ? { id: user.id, name: user.name || user.email.split("@")[0] } : null), [user]);
   const chat = useChat(me);
   // Analytics turned off on another device (the synced setting) turns them off in this browser too, never on.
@@ -322,11 +324,27 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
   const [modelsTab, setModelsTab] = useState<ModelsTab | undefined>(undefined);
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
+  const [googleResult, setGoogleResult] = useState<GoogleResult | null>(null);
   const openSettings = useCallback((section: SettingsSection = "general", tab?: ModelsTab) => {
     setSettingsSection(section);
     setModelsTab(tab);
     setSettingsOpen(true);
   }, []);
+  // An address that asks for one of the account's sections (`/account` in an email, the way back from Google): opened
+  // once it is known who is signed in, then taken out of the address.
+  const session = account.info;
+  useEffect(() => {
+    const link = session && settingsLink(window.location.search);
+    if (!link) return;
+    if (!session.user && session.mode !== "off" && !desktopBridge()) {
+      window.location.replace(`/login?next=${encodeURIComponent(`/account?section=${link.section}`)}`);
+      return;
+    }
+    window.history.replaceState(window.history.state, "", withoutSettingsLink(window.location.href));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setGoogleResult(link.google);
+    openSettings(link.section);
+  }, [session, openSettings]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [schedulesOpen, setSchedulesOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -1127,7 +1145,13 @@ function ChatView({ initialView }: { initialView: AppView }) {
         open={settingsOpen}
         section={settingsSection}
         modelsTab={modelsTab}
-        onClose={() => setSettingsOpen(false)}
+        onClose={() => {
+          setSettingsOpen(false);
+          setGoogleResult(null);
+        }}
+        signedIn={!!user}
+        onAccountChanged={refreshAccount}
+        googleResult={googleResult}
         settings={chat.settings}
         onChange={chat.setSettings}
         theme={theme}

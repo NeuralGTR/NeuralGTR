@@ -8,7 +8,7 @@ import { renderMail, type MailMessage } from "./templates";
 /**
  * Account email, shared by everything that sends one (docs/product/mail.md): one place that knows the provider, the
  * daily cap and the rules. Off unless configured. Sending never throws: an email is a courtesy on top of what the app
- * already did (the reset link exists, the Account page shows the sign-in), so a failure is logged and the caller goes on.
+ * already did (the reset link exists, Settings → Devices shows the sign-in), so a failure is logged and the caller goes on.
  *
  * - `NEURALGTR_RESEND_API_KEY` + `NEURALGTR_MAIL_FROM` ("NeuralGTR <noreply@example.com>", a domain verified in
  *   Resend): sends through Resend's HTTP API.

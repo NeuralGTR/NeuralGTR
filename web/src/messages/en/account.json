@@ -3,7 +3,6 @@
     "signIn": "Sign in",
     "signUp": "Sign up",
     "admin": "Admin",
-    "account": "Account",
     "adminPanel": "Admin panel",
     "signOut": "Sign out",
     "enjoyingNeuralgtr": "Enjoying NeuralGTR?",
@@ -14,8 +13,6 @@
     "tryAgain": "Try again"
   },
   "accountPage": {
-    "account": "Account",
-    "accountSections": "Account sections",
     "loading": "Loading…",
     "you": "You",
     "memberSince": "Member since {value}.",
@@ -119,19 +116,12 @@
     "requestsPerDay": "Requests per day",
     "requestsPerDayLast": "Requests per day, last 30 days",
     "exportAccountData": "Export account data",
-    "yourProfileDevicesUsage": "Your profile, devices, usage and account activity as JSON. Chats are exported from Settings -> Your data.",
+    "yourProfileDevicesUsage": "Your profile, devices, usage and account activity as JSON. Your chats have their own export above.",
     "download": "Download",
     "deleteAccount": "Delete account",
     "deletesTheAccountIts": "Deletes the account, its devices, usage and synced chats, projects and memories for good.",
     "typeToConfirm": "Type {email} to confirm",
     "deleteMyAccount": "Delete my account",
-    "sections": {
-      "profile": "Profile",
-      "security": "Security",
-      "devices": "Devices",
-      "usage": "Usage",
-      "data": "Data & deletion"
-    },
     "events": {
       "authLogin": "Signed in",
       "authLoginFailed": "Wrong password entered",
@@ -240,14 +230,14 @@
     "mustAgree": "Confirm you're 18 or older and agree to the Terms of Service and Privacy Policy to create an account.",
     "botCheckNeeded": "Wait for the check that you're not a bot to finish, then try again.",
     "continue": "Continue",
-    "openAccount": "Go to your Account page",
+    "openAccount": "Open your account",
     "continueWithGoogle": "Continue with Google",
     "googleCreate": "No NeuralGTR account uses that Google account yet. Check the box below and create one.",
     "googleErrors": {
       "terms": "Confirm you're 18 or older and agree to the Terms of Service and Privacy Policy to create an account.",
       "denied": "Google sign-in was cancelled.",
       "expired": "That Google sign-in expired. Try again.",
-      "emailExists": "An account with this email exists. Sign in with your password, then connect Google in Account → Security.",
+      "emailExists": "An account with this email exists. Sign in with your password, then connect Google in Settings → Security.",
       "blocked": "This account can't sign in right now.",
       "unverified": "Google says that email address isn't verified.",
       "closed": "Sign-up is closed on this server. Ask an admin for an account.",
@@ -306,8 +296,7 @@
     "chooseSignInIn2": "Choose Sign in in the app again."
   },
   "ui": {
-    "working": "Working…",
-    "backToChat": "Back to chat"
+    "working": "Working…"
   },
   "password": {
     "tooShort": "Use at least {min, number} characters.",

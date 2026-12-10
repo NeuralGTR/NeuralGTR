@@ -1,10 +1,8 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import Link from "next/link";
 import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 
-import { ArrowLeftIcon } from "@/components/ui/icons";
 import { avatarBackground } from "@/lib/accounts/avatar";
 
 /** Form pieces shared by the sign-in, account and admin pages (same look as Settings). */
@@ -76,60 +74,6 @@ export function Row({ title, hint, children, stack }: { title: string; hint?: Re
       </div>
       {children && <div className={stack ? "flex flex-col gap-3" : "flex shrink-0 flex-wrap gap-2 sm:justify-end"}>{children}</div>}
     </div>
-  );
-}
-
-/** A full page with a back arrow and a title, like Settings. */
-export function PageHeader({ title, back = "/app", right }: { title: string; back?: string; right?: ReactNode }) {
-  const t = useTranslations("account.ui");
-  return (
-    <header data-titlebar="page" className="flex h-16 shrink-0 items-center gap-3 border-b border-border px-3 sm:px-5">
-      <Link
-        href={back}
-        aria-label={t("backToChat")}
-        title={t("backToChat")}
-        className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground"
-      >
-        <ArrowLeftIcon size={19} />
-      </Link>
-      <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
-      <div className="ml-auto flex items-center gap-2">{right}</div>
-    </header>
-  );
-}
-
-/** Side menu on desktop, a scrolling row of tabs on phones. */
-export function SectionNav<T extends string>({
-  sections,
-  value,
-  onChange,
-  label,
-}: {
-  sections: { id: T; label: string; icon?: ReactNode }[];
-  value: T;
-  onChange: (id: T) => void;
-  label: string;
-}) {
-  return (
-    <nav
-      aria-label={label}
-      className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3 py-2 md:w-56 md:flex-col md:overflow-visible md:border-b-0 md:px-4 md:py-6"
-    >
-      {sections.map((s) => (
-        <button
-          key={s.id}
-          type="button"
-          onClick={() => onChange(s.id)}
-          aria-current={value === s.id ? "page" : undefined}
-          className={`flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm whitespace-nowrap transition-colors ${
-            value === s.id ? "bg-hover font-medium text-foreground" : "text-foreground/80 hover:bg-hover hover:text-foreground"
-          }`}
-        >
-          {s.icon && <span className="max-md:hidden">{s.icon}</span>}
-          {s.label}
-        </button>
-      ))}
-    </nav>
   );
 }
 

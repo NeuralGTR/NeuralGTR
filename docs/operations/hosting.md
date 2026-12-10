@@ -97,7 +97,7 @@ The console lives on `admin.neuralgtr.com`, answered by the same dyno, which pic
    `*.neuralgtr.com` ([DNS and the certificate](#dns-and-the-certificate)).
 3. `heroku config:set -a neuralgtr NEURALGTR_SURFACE=app NEURALGTR_ADMIN_URL=https://admin.neuralgtr.com NEURALGTR_APP_URL=https://neuralgtr.com NEURALGTR_PASSKEY_RP_ID=neuralgtr.com`.
 
-The console takes only a strong sign-in, so turn on two-step sign-in or add a passkey at `neuralgtr.com/account` before
+The console takes only a strong sign-in, so turn on two-step sign-in or add a passkey in Settings → Security before
 switching, or nobody can get in. Console sessions are their own (an hour idle, 12 hours at most), so signing in on the
 product doesn't sign you in there.
 
@@ -244,7 +244,7 @@ uvx modal setup
    ```
 
    The site is at `https://<workspace>--neuralgtr.modal.run`. Sign up with the admin email
-   right away, then turn on two-step sign-in in Account → Security before opening `/admin`.
+   right away, then turn on two-step sign-in in Settings → Security before opening `/admin`.
 
 After pulling or committing new code, run step 3 again. To change a setting in the secret, run
 `uvx modal secret create neuralgtr-web ... --force` with all values, then deploy again.

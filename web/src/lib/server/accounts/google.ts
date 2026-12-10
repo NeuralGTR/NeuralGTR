@@ -10,7 +10,7 @@ import "server-only";
  *
  * The link is keyed on Google's stable `sub`, never on the email. An unknown `sub` whose verified email belongs to an
  * existing account is **not** linked on its own: that would let a Google account with someone's address take over
- * their NeuralGTR account. They sign in normally and connect Google in Account → Security.
+ * their NeuralGTR account. They sign in normally and connect Google in Settings → Security.
  */
 
 import { LEGAL_VERSION } from "@/lib/legal";
@@ -269,11 +269,11 @@ export async function completeGoogle(
     return { kind: "session", token: await startSession(user, client, GOOGLE_METHOD), user, next };
   }
 
-  // Never link by email on its own (account takeover): the owner signs in, then connects Google in Account → Security.
+  // Never link by email on its own (account takeover): the owner signs in, then connects Google in Settings → Security.
   if (await getUserByEmail(claims.email)) {
     throw new GoogleError(
       "email_exists",
-      "An account with this email exists. Sign in with your password, then connect Google in Account → Security.",
+      "An account with this email exists. Sign in with your password, then connect Google in Settings → Security.",
       409,
     );
   }
@@ -316,7 +316,7 @@ async function insertIdentity(claims: GoogleClaims, userId: string): Promise<voi
   }
 }
 
-/** Connects a Google account to a signed-in one (the account page checked the password or a fresh sign-in first). */
+/** Connects a Google account to a signed-in one (Settings → Security checked the password or a fresh sign-in first). */
 export async function linkGoogle(claims: GoogleClaims, userId: string, client: Client): Promise<void> {
   const linked = await get<{ user_id: string }>(
     "SELECT user_id FROM user_identities WHERE provider = 'google' AND subject = ?",
@@ -334,7 +334,7 @@ export async function linkGoogle(claims: GoogleClaims, userId: string, client: C
   await audit("account.google_link", { actor: userId, target: userId, ip: client.ip, detail: { email: claims.email } });
 }
 
-/** The linked Google account, for the account page (never Google's `sub` in the browser). */
+/** The linked Google account, for Settings → Security (never Google's `sub` in the browser). */
 export async function googleLinkFor(
   userId: string,
 ): Promise<{ email: string; linkedAt: number; lastUsedAt: number | null } | null> {

@@ -233,7 +233,7 @@ export async function createShared(user: UserRow, input: { title?: unknown; mess
   // A share can be opened by anyone with its link, so it waits for a confirmed address where the server can confirm one
   // (docs/product/mail.md#confirming-the-address): a throwaway account can't publish pages under someone else's email.
   if (mailEnabled() && user.email_verified_at === null) {
-    throw new AccountError("Confirm your email address before sharing a chat. Open the link we emailed you, or send a new one from your Account page.", 403);
+    throw new AccountError("Confirm your email address before sharing a chat. Open the link we emailed you, or send a new one from Settings → Profile.", 403);
   }
   const raw = Array.isArray(input.messages) ? input.messages : [];
   if (raw.length > SHARE_LIMITS.messagesPerChat) throw new AccountError("That chat is too long to share.", 413);

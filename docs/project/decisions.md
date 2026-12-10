@@ -3200,3 +3200,17 @@ goes through the service's SearXNG unless an engine was chosen or one runs on th
   devices for it.
 - **Cursor stays out of the comparison table.** It is a code editor: most rows wouldn't apply, and an eighth column
   doesn't fit a phone. A comparison of coding agents would be the place.
+
+## 2026-12-10: The account is part of Settings
+
+- **Why (owner):** the account had a page of its own beside Settings, with its own menu and its own "data" section, so
+  people had to know which of the two held what they wanted.
+- **In Settings, not the other way round.** Settings opens over the chat for everyone, guests and the desktop app included;
+  the account adds sections to it when someone is signed in. Export and deletion sit in **Your data**, next to the chats'.
+- **`/account` stays as an address** that opens Settings on the right section: emails already sent, installed desktop apps
+  and Google's way back use it.
+
+## 2026-12-10: Thinking stays folded until it is clicked
+
+- **Why (owner):** the box opened itself while a model was thinking, filled the screen with text most people don't read, then
+  folded when the answer began. The pill still says **Thinking…** while it works, and a click shows all of it, then or later.

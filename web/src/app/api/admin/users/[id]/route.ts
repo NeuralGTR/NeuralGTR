@@ -31,7 +31,7 @@ export const PATCH = adminRoute<P>("users.view", async ({ request, user, client,
 });
 
 export const DELETE = adminRoute<P>("users.delete", async ({ user, client, target }, { id }) => {
-  if (id === user.id) throw new AccountError("Delete your own account from the Account page.", 409);
+  if (id === user.id) throw new AccountError("Delete your own account in Settings → Your data.", 409);
   await target(id, "users.delete");
   await adminDeleteUser(id, user.id, client);
   return json({ ok: true });

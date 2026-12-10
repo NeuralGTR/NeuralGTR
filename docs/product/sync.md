@@ -135,7 +135,7 @@ without signing out), it is cleared first and this account's data is pulled.
 Signing out syncs once more, then removes the browser's local copies of chats, projects,
 memories and settings (they are in the account), so the next person on the computer doesn't see
 them. The same happens when a page loads and finds no session, however it ended: the session
-expired, was signed out on another device or from **Account → Sessions**, or NeuralGTR Desktop was
+expired, was signed out on another device or from **Settings → Devices**, or NeuralGTR Desktop was
 signed out. Data that never synced (a guest who never signed in) is left alone.
 
 ## Limits

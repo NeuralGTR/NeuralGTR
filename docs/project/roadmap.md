@@ -212,6 +212,8 @@ without an account, and the app is free.
       with a key the app shows, so editors and other coding tools can use them; a model loads when a request names it.
       With it, one step that points another coding tool or editor at a local model. Security review first (loopback
       only, the key, which origins may call it) ([#12](https://github.com/NeuralGTR/NeuralGTR/issues/12))
+- [x] **The account is part of Settings** (2026-12-10): one place instead of a page of its own; `/account` opens it there
+      ([accounts.md](../product/accounts.md#in-settings))
 - [x] **Local models from your other devices: Local Anywhere** (2026-12-10): a phone or any browser uses the models on the
       user's computer, encrypted end to end over the phone relay; off by default
       ([local-anywhere.md](../product/local-anywhere.md)) ([#13](https://github.com/NeuralGTR/NeuralGTR/issues/13))
@@ -320,7 +322,7 @@ build it once in `web/src/lib/` and use it in both.
 - [x] **Longest context that fits** on every hosted model: Qwen3.8 and Gemma 131K, Mistral 64K per chat (2026-11-26,
       [hosting.md](../operations/hosting.md#context-sizes))
 - [x] **Usage allowance in model time** on our hosted models: 5-hour and weekly windows per account, a guest
-      allowance per network, a site cap per month, meters on `/account`, RateLimit headers (2026-11-26,
+      allowance per network, a site cap per month, meters in Settings → Usage, RateLimit headers (2026-11-26,
       [accounts.md](../product/accounts.md#usage-allowance))
 - [x] **Real client addresses** for every per-IP limit (the proxy's X-Forwarded-For entry, IPv6 by /64) and a
       minimum version for the desktop app and `ngtr` (2026-11-26, [security.md](../operations/security.md#client-addresses))
@@ -340,7 +342,7 @@ build it once in `web/src/lib/` and use it in both.
 - [x] **Sign in and sign up with Google** (owner, 2026-12-01; done: `web/src/lib/server/accounts/google.ts`,
       [accounts.md](../product/accounts.md#google-sign-in)). A NeuralGTR account
       can be made or opened with Google, and Google can be connected to or disconnected from an existing account in
-      **Account → Security**. Sign-in and account linking are sensitive code (AGENTS.md, Security): reviewed as such
+      **Settings → Security**. Sign-in and account linking are sensitive code (AGENTS.md, Security): reviewed as such
       ([security.md](../operations/security.md#checks-done-2026-11-24)).
   - **Protocol:** OpenID Connect server flow (authorization code), straight HTTP with no SDK: Google's discovery document
     `https://accounts.google.com/.well-known/openid-configuration` (`authorization_endpoint`
@@ -391,7 +393,7 @@ build it once in `web/src/lib/` and use it in both.
       `lib/surface.ts` stays without the Google routes (no Google sign-in on the admin host).
     - An unknown `sub` whose verified email matches an existing account: **don't** link it on its own (account
       takeover risk: an attacker's Google account with someone's address, or a pre-made account). Send them to `/login`
-      with "An account with this email exists. Sign in, then connect Google in Account → Security."
+      with "An account with this email exists. Sign in, then connect Google in Settings → Security."
     - An unknown `sub` with no account: sign-up, only if sign-up is open (`createUser` checks `getSettings().signup`;
       invite mode needs the invite code carried through the state). The Terms must be agreed: the `/login` sign-up step
       keeps the existing checkbox and sends `acceptTerms` into the state, and `termsVersion: LEGAL_VERSION` is saved as
@@ -405,13 +407,13 @@ build it once in `web/src/lib/` and use it in both.
     let those accept a fresh Google re-auth instead (a link-style round trip with `prompt=login` that sets a short
     "recently re-authenticated" mark on the session, e.g. 5 minutes), or offer **Set a password** first. Without this
     those users can't delete their account, which the Privacy Policy promises.
-  - **Connect / disconnect (Account → Security, `components/account/account-page.tsx`):** a **Google** row next to
+  - **Connect / disconnect (Settings → Security, `components/account/account-settings.tsx`):** a **Google** row next to
     Passkeys and Password: "Not connected" + **Connect Google** (password first, like adding a passkey, so a borrowed
     session can't add its own way in), or the linked Google email + **Disconnect**. Disconnect needs the password, so
     an account made with Google sets one first (a passkey alone can't confirm a sensitive change later). Both call
     `secureSessions` (other devices signed out, this one rotated), as a passkey change does. Audit `account.google_link` /
     `account.google_unlink`; add them and `methods.google` to the labels in Activity and Devices
-    (`account-page.tsx`, the `account.accountPage` catalog), and to `securityActivity` (it already shows every
+    (`account-settings.tsx`, the `account.accountPage` catalog), and to `securityActivity` (it already shows every
     `account.%`). `toPublic`/`PublicUser` gets `google: boolean` (or the linked email in `AccountDetails`), and
     `exportAccount` (`admin.ts`) lists the identity (provider, email, dates, not the `sub`, or the `sub` too: it is
     the user's own data).

@@ -284,14 +284,15 @@ function BranchSwitch({ message, busy, onBranch }: Pick<MessageBubbleProps, "mes
   );
 }
 
-/** The model's reasoning (Think mode): open while it streams, folded once the answer starts. */
+/** The model's reasoning (Think mode): folded, also while it streams, until the person opens it. */
 function Reasoning({ text, active }: { text: string; active: boolean }) {
   const t = useTranslations("chat.messageBubble");
   return (
-    <details className="group/think mb-1" open={active}>
+    <details className="group/think mb-1">
       <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-sm text-muted select-none hover:text-foreground">
         <BulbIcon size={15} />
         <span className={active ? "animate-pulse" : ""}>{active ? t("thinking") : t("thoughtItThrough")}</span>
+        <ChevronDownIcon size={14} className="transition-transform group-open/think:rotate-180" />
       </summary>
       <div className="mt-2 rounded-2xl bg-surface px-4 py-3 text-sm leading-6 whitespace-pre-wrap text-muted">{text.trim()}</div>
     </details>

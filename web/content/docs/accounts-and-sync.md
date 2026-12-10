@@ -38,4 +38,4 @@ New passwords are checked against known data breaches.
 
 ## Your data
 
-**Account → Export** downloads everything: your profile, devices, usage and your synced chats, projects, memories and settings. **Delete account** deletes it all, including its encryption key.
+Both are in **Settings → Your data**. **Export account data** downloads everything: your profile, devices, usage and your synced chats, projects, memories and settings. **Delete account** deletes it all, including its encryption key.

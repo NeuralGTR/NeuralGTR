@@ -2,8 +2,9 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import { REALTIME_VOICES } from "@/lib/voice/realtime-request";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { AccountSettings, DeleteAccountRow, ExportAccountRow, GoogleNotice, useAccountDetails } from "@/components/account/account-settings";
 import {
   ArrowLeftIcon,
   BookIcon,
@@ -11,15 +12,18 @@ import {
   CloseIcon,
   CanvasIcon,
   CodeIcon,
+  ChartIcon,
   DownloadIcon,
   FileIcon,
   MonitorIcon,
   MoonIcon,
   SettingsIcon,
+  ShieldIcon,
   SparkleIcon,
   SpeakerIcon,
   SunIcon,
   TerminalIcon,
+  UserIcon,
 } from "@/components/ui/icons";
 import { useAnalyticsChoice } from "@/hooks/use-analytics-choice";
 import type { AccountSync } from "@/hooks/use-account-sync";
@@ -27,6 +31,7 @@ import type { Knowledge } from "@/hooks/use-knowledge";
 import { ACCOUNT_FEATURES, featureOff, useDesktopAccount } from "@/hooks/use-desktop-account";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { ago } from "@/lib/accounts/client";
+import { isAccountSection, type AccountSection, type GoogleResult } from "@/lib/accounts/settings-link";
 import { backupJson, downloadFile, parseBackup } from "@/lib/chat/chat-export";
 import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { detectLocation } from "@/lib/chat/location";
@@ -87,6 +92,12 @@ interface SettingsPageProps {
   onDeleteMemory: (id: string) => void;
   onClearMemories: () => void;
   knowledge: Knowledge;
+  /** Someone is signed in: their account's sections show (docs/product/accounts.md#in-settings). */
+  signedIn: boolean;
+  /** Their name or email changed. */
+  onAccountChanged: () => void;
+  /** What the Google round trip that opened Settings did. */
+  googleResult?: GoogleResult | null;
   /** Account sync (docs/product/sync.md); "off" when nobody is signed in. */
   accountSync?: AccountSync;
   /** Every model listed, the user's own providers' included (Settings → Models). */
@@ -94,7 +105,7 @@ interface SettingsPageProps {
 }
 
 export type SettingsSection = SectionId;
-type SectionId = "general" | "models" | "responses" | "tools" | "skills" | "code" | "memory" | "knowledge" | "voice" | "data";
+type SectionId = "general" | "models" | "responses" | "tools" | "skills" | "code" | "memory" | "knowledge" | "voice" | AccountSection | "data";
 
 const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
   { id: "general", icon: <SettingsIcon size={17} /> },
@@ -106,9 +117,12 @@ const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
   { id: "voice", icon: <SpeakerIcon size={17} /> },
   { id: "skills", icon: <FileIcon size={17} /> },
   { id: "code", icon: <CodeIcon size={17} /> },
+  { id: "profile", icon: <UserIcon size={17} /> },
+  { id: "security", icon: <ShieldIcon size={17} /> },
+  { id: "devices", icon: <MonitorIcon size={17} /> },
+  { id: "usage", icon: <ChartIcon size={17} /> },
   { id: "data", icon: <DownloadIcon size={17} /> },
 ];
-
 
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
@@ -229,7 +243,17 @@ function SettingsBody(props: SettingsPageProps) {
   const providersSignedIn =
     ((!!props.accountSync && props.accountSync.status !== "off") || desktopAccount.account?.status === "signed-in") && !featureOff(desktopAccount.account, "providers");
   const { onClose, settings, onChange } = props;
-  const [section, setSection] = useState<SectionId>(props.section ?? "general");
+  const [asked, setSection] = useState<SectionId>(props.section ?? "general");
+  // Signed out meanwhile, or never in: the account's sections aren't there.
+  const section = isAccountSection(asked) && !props.signedIn ? "general" : asked;
+  const details = useAccountDetails(props.signedIn && (isAccountSection(section) || section === "data"), props.onAccountChanged);
+  // Phones show the sections as a scrolling row: the one that is open is always in view. A frame later, because the
+  // dialog around this opens after it has mounted, and a closed one can't scroll.
+  const currentTab = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => currentTab.current?.scrollIntoView({ block: "nearest", inline: "center" }));
+    return () => cancelAnimationFrame(id);
+  }, [section]);
   const [confirmClear, setConfirmClear] = useState(false);
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -257,6 +281,10 @@ function SettingsBody(props: SettingsPageProps) {
     memory: tr("intros.memory"),
     knowledge: tr("intros.knowledge"),
     voice: tr("intros.voice"),
+    profile: tr("intros.profile"),
+    security: tr("intros.security"),
+    devices: tr("intros.devices"),
+    usage: tr("intros.usage"),
     data: tr("intros.data"),
   };
   const sectionLabels: Record<SectionId, string> = {
@@ -269,6 +297,10 @@ function SettingsBody(props: SettingsPageProps) {
     memory: tr("sections.memory"),
     knowledge: tr("sections.knowledge"),
     voice: tr("sections.voice"),
+    profile: tr("sections.profile"),
+    security: tr("sections.security"),
+    devices: tr("sections.devices"),
+    usage: tr("sections.usage"),
     data: tr("sections.data"),
   };
 
@@ -309,20 +341,23 @@ function SettingsBody(props: SettingsPageProps) {
           {tr("settings")}
         </p>
         <nav aria-label={tr("settingsSections")} className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-1 md:flex-col md:gap-0.5 md:overflow-y-auto md:pb-4">
-          {/* One list, the settings people change most first (SECTIONS' order). */}
-          {SECTIONS.filter((s) => desktop || s.id !== "code").map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setSection(s.id)}
-              aria-current={section === s.id ? "page" : undefined}
-              className={`flex min-h-9 shrink-0 items-center gap-3 rounded-full px-3.5 py-2 text-sm whitespace-nowrap transition-colors md:rounded-lg md:px-3 ${
-                section === s.id ? "bg-hover font-medium text-foreground" : "text-foreground/80 hover:bg-hover hover:text-foreground"
-              }`}
-            >
-              <span className={`max-md:hidden ${section === s.id ? "" : "text-muted"}`}>{s.icon}</span>
-              {sectionLabels[s.id]}
-            </button>
+          {/* One list, the settings people change most first (SECTIONS' order), then the signed-in account's. */}
+          {SECTIONS.filter((s) => (s.id === "code" ? desktop : !isAccountSection(s.id) || props.signedIn)).map((s) => (
+            <Fragment key={s.id}>
+              {s.id === "profile" && <p className="px-3 pt-4 pb-1 text-xs text-muted max-md:hidden">{tr("groups.account")}</p>}
+              <button
+                ref={section === s.id ? currentTab : undefined}
+                type="button"
+                onClick={() => setSection(s.id)}
+                aria-current={section === s.id ? "page" : undefined}
+                className={`flex min-h-9 shrink-0 items-center gap-3 rounded-full px-3.5 py-2 text-sm whitespace-nowrap transition-colors md:rounded-lg md:px-3 ${
+                  section === s.id ? "bg-hover font-medium text-foreground" : "text-foreground/80 hover:bg-hover hover:text-foreground"
+                }`}
+              >
+                <span className={`max-md:hidden ${section === s.id ? "" : "text-muted"}`}>{s.icon}</span>
+                {sectionLabels[s.id]}
+              </button>
+            </Fragment>
           ))}
         </nav>
       </aside>
@@ -614,8 +649,11 @@ function SettingsBody(props: SettingsPageProps) {
               </Group>
             )}
 
+            {isAccountSection(section) && <AccountSettings section={section} details={details} google={props.googleResult ?? null} />}
+
             {section === "data" && (
               <>
+                <GoogleNotice result={props.googleResult ?? null} />
                 {(desktopAccount.account?.status === "signed-in" || (props.accountSync && props.accountSync.status !== "off")) && (
                   <Group title={tr("groups.account")}>
                     {desktopAccount.account?.status === "signed-in" && <AccountFeaturesRow desktop={desktopAccount} />}
@@ -655,6 +693,7 @@ function SettingsBody(props: SettingsPageProps) {
                       </p>
                     )}
                   </Row>
+                  {props.signedIn && <ExportAccountRow />}
                 </Group>
                 <Group title={tr("groups.danger")} tone="danger">
                   <Row
@@ -683,6 +722,7 @@ function SettingsBody(props: SettingsPageProps) {
                       </button>
                     )}
                   </Row>
+                  {details.data && <DeleteAccountRow user={details.data.user} />}
                 </Group>
               </>
             )}

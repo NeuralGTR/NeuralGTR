@@ -174,7 +174,7 @@ export function accountRoute(method: string, pathname: string): AccountFeature |
   if (pathname === "/api/providers") return method === "GET" || method === "POST" || method === "DELETE" ? "providers" : null;
   // The account's search engine (Settings → Tools → Search with); searching with it goes through the relay too.
   if (pathname === "/api/providers/search") return method === "GET" || method === "PUT" || method === "DELETE" ? "providers" : null;
-  // The account page, inside the app. Adding a passkey stays on the service's site: a passkey belongs to its address.
+  // The account's sections in Settings. Adding a passkey stays on the service's site: a passkey belongs to its address.
   if (pathname === "/api/account/passkeys") return method === "GET" ? "account" : null;
   if (pathname === "/api/account" || pathname.startsWith("/api/account/")) return "account";
   return null;

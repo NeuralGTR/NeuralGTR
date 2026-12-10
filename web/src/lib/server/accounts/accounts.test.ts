@@ -440,7 +440,7 @@ describe("usage and limits", () => {
     expect(Number(full.headers.get("Retry-After"))).toBeGreaterThan(4 * 3600);
     expect(full.headers.get("RateLimit")).toMatch(/"5h";r=0;/);
 
-    // A model on the user's own key isn't metered, and the account page shows the meters.
+    // A model on the user's own key isn't metered, and Settings → Usage shows the meters.
     expect(await gate(req(), { count: true, hosted: false })).toMatchObject({ user: { id: u.id } });
     expect((await usageSummary(u)).allowance).toMatchObject({ window: { usedMs: 120_000 }, week: { usedMs: 120_000, limitMs: 180_000 } });
 

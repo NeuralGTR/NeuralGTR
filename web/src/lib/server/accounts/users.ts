@@ -323,7 +323,7 @@ export async function sendEmailConfirmation(user: UserRow): Promise<"sent" | "of
  * (a second tab, a page that loaded twice) only answers that it's done; the link is swept when it expires.
  */
 export async function confirmEmail(token: unknown, client: Client): Promise<UserRow> {
-  const gone = new AccountError("This link has expired or was already used. Send a new one from your Account page.", 410);
+  const gone = new AccountError("This link has expired or was already used. Send a new one from Settings → Profile.", 410);
   if (typeof token !== "string" || !token) throw gone;
   const row = await get<{ user_id: string; email: string; expires_at: number }>("SELECT user_id, email, expires_at FROM email_verifications WHERE id = ?", sha256(token));
   if (!row || row.expires_at < Date.now()) throw gone;

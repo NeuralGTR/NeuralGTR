@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import { ShieldIcon, SignOutIcon, UserIcon } from "@/components/ui/icons";
+import { ShieldIcon, SignOutIcon } from "@/components/ui/icons";
 import { useDesktopAccount } from "@/hooks/use-desktop-account";
 import type { SessionInfo } from "@/lib/accounts/types";
 
@@ -16,8 +16,8 @@ const rowBtn = "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm tran
 /**
  * The sidebar's account row: "Sign in" / "Sign up" for guests, or the signed-in person with a
  * menu (Account, Admin panel, Sign out). Nothing when accounts are off. In NeuralGTR Desktop the app signs in to a
- * NeuralGTR service instead (docs/product/desktop.md#signing-in): "Sign in" opens its dialog, and Account opens the
- * service's account page in the browser.
+ * NeuralGTR service instead (docs/product/desktop.md#signing-in): "Sign in" opens its dialog. The account itself
+ * is in Settings (docs/product/accounts.md#in-settings).
  */
 export function AccountMenu({
   info,
@@ -112,7 +112,7 @@ export function AccountMenu({
       </button>
       {open && (
         // A compact account menu, kept distinct from the message box's + menu (one-line items, plain icons).
-        // Any item click closes it (the Account link navigates in place, so nothing else would).
+        // Any item click closes it.
         <div
           role="menu"
           onClick={(e) => {
@@ -120,11 +120,6 @@ export function AccountMenu({
           }}
           className="animate-fade-up absolute right-0 bottom-full left-0 z-50 mb-1.5 rounded-xl border border-border bg-background py-1 shadow-pop">
           <p className="truncate px-3 pt-1.5 pb-2 text-xs text-muted">{u.email}</p>
-          {/* In NeuralGTR Desktop too: the main process sends the page's account requests to the service. */}
-          <Link role="menuitem" href="/account" className={menuItem}>
-            <UserIcon size={16} />
-            {t("account")}
-          </Link>
           {u.role === "admin" && info.adminUrl && (
             // In NeuralGTR Desktop the console lives on the service (the app's own server has no /admin), so it
             // opens there, in the browser.
