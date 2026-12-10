@@ -90,7 +90,7 @@ export function ExportLink({ href, children }: { href: string; children: ReactNo
 }
 
 export function bytes(n: number | null | undefined): string {
-  if (n === null || n === undefined) return "—";
+  if (n === null || n === undefined) return "-";
   const units = ["B", "KB", "MB", "GB", "TB"];
   let i = 0;
   let v = n;
@@ -111,4 +111,4 @@ export function duration(ms: number): string {
   return `${Math.floor(h / 24)}d ${h % 24}h`;
 }
 
-export const ms = (v: number | null | undefined) => (v === null || v === undefined ? "—" : v < 1000 ? `${Math.round(v)} ms` : `${(v / 1000).toFixed(1)} s`);
+export const ms = (v: number | null | undefined) => (v === null || v === undefined ? "-" : v < 1000 ? `${Math.round(v)} ms` : `${(v / 1000).toFixed(1)} s`);

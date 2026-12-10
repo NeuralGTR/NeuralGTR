@@ -48,7 +48,7 @@ export async function describeImage(dataUrl: string, describer: ModelInfo, signa
         temperature: 0.2,
         chat_template_kwargs: { enable_thinking: false },
       },
-      { onDelta: (d) => (text += d), onFinish: () => {} },
+      { onDelta: (d) => (text += d), onFinish: () => {}, verbatim: true },
       signal,
     );
   } catch (e) {

@@ -75,21 +75,21 @@ host runs in the desktop app's utility process, in `ngtr`, and in tests.
 
 | Command | Fields | Answer |
 | --- | --- | --- |
-| `session.create` | the new session (id, project id, mode, computer access) | — |
-| `session.delete` | session id | — |
-| `session.set` | session id, any of title, model, model variant, [agent](desktop.md#custom-agents) (`""` for the default), mode, computer access | — |
+| `session.create` | the new session (id, project id, mode, computer access) | none |
+| `session.delete` | session id | none |
+| `session.set` | session id, any of title, model, model variant, [agent](desktop.md#custom-agents) (`""` for the default), mode, computer access | none |
 | `session.send` | session id, text, run context (project, model, window size, sandbox), attachments, command; the model may name a [variant](desktop.md#model-variants) (`id#deep`) for this turn; `run` (a [custom command](desktop.md#custom-commands)'s `agent`, `model`, `subagent`) | when the turn ends |
 | `session.steer` | session id, text (added before the next step, as today) | false when nothing is running |
-| `session.stop` | session id | — |
-| `session.answer` | session id, decision (allow once, always, deny) | — |
+| `session.stop` | session id | none |
+| `session.answer` | session id, decision (allow once, always, deny) | none |
 | `session.approve-plan` | session id, run context | when the turn ends |
 | `session.rewind` | session id, checkpoint item id, project | the rewound message's text |
 | `sessions.import` | sessions saved elsewhere (the page's IndexedDB) | how many were added |
 | `automation.save` | an automation (name, prompt, run context, mode, schedule, on or off; id to change one) | the saved automation |
-| `automation.delete` | automation id | — |
+| `automation.delete` | automation id | none |
 | `automation.run` | automation id: run it now | the run's session id, or null when it couldn't start |
-| `browser.status` | — | the [browser extension](browser-extension.md#connecting-the-desktop-app-and-ngtr)'s link: port, pairing code if one is open, browsers connected and paired, and `account` when the app is signed in (an extension on the same account pairs by itself) |
-| `browser.pair` / `browser.pair-cancel` | — | starts a pairing (the status, with its code) / ends it |
+| `browser.status` | none | the [browser extension](browser-extension.md#connecting-the-desktop-app-and-ngtr)'s link: port, pairing code if one is open, browsers connected and paired, and `account` when the app is signed in (an extension on the same account pairs by itself) |
+| `browser.pair` / `browser.pair-cancel` | none | starts a pairing (the status, with its code) / ends it |
 | `browser.call` | a `user_browser_*` tool and its arguments, run as **NeuralGTR chat** (the desktop app's chats) | `{ ok, output, image? }`; any other tool is refused |
 
 **Host → client (events),** each with a `seq` that grows by one:

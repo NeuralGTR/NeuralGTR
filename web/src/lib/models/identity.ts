@@ -30,6 +30,8 @@ export function identityBlock(model: ModelInfo | string, where: "chat" | "code",
     // With thinking off, models of every family planned out loud in the reply ("The user wants Snake. Let me…",
     // 2026-12-07); lib/chat/thinking.ts folds what still slips through.
     "Your reply is what the user reads, so write it to them: don't think or plan out loud in it (no \"The user wants…\", no weighing options or \"Actually…\"). Before a tool call, one short sentence on what you're doing is enough.",
+    // Dashes in every other sentence read as machine-written (owner, 2026-12-10); lib/chat/dashes.ts rewrites what slips.
+    "Don't use em dashes, in replies or in text you write for the user (documents, messages, commit messages, comments): use a comma, a colon, parentheses or a new sentence. Keep the ones in text you quote or edit, and write them when the user asks for them.",
     // What this model's family needs on top of the shared prompt (lib/models/family-prompts.ts).
     familyNotes(m, where),
   ]

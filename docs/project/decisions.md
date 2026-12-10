@@ -3146,3 +3146,11 @@ goes through the service's SearXNG unless an engine was chosen or one runs on th
   the keys tick as it was that time) or that exact file, so a prompt injection can't ride on an approval with a
   changed argument; any other command or file asks. Prefixes and patterns were left out for that reason. The rule in
   AGENTS.md that forbade any "always allow" here now says this instead.
+
+## 2026-12-10: No em dashes in replies or in the app
+
+- **Why:** the owner finds that they make replies and the app read as machine-written.
+- **Rewritten as the reply streams, not only asked for.** Models of every family slip on a style instruction, so the
+  shared reply reader swaps a dash between words for plain punctuation. A comma is sometimes less elegant than the
+  sentence the model would have written without the dash; that is the price of a rule that holds for every model.
+- **Never in code or in text that has to stay exact** (docs/product/web.md#no-em-dashes).

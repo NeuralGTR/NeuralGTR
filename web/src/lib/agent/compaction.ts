@@ -157,7 +157,7 @@ export function startCompaction(
       const prompt = checkpointPrompt(previous, sessionTranscript(covered, budget - previous.length), "code");
       await o.complete(
         { model: o.model, messages: [{ role: "user", content: prompt }], temperature: 0.2, max_tokens: 2500, ...o.extra },
-        { onDelta: (t) => void (reply += t), onFinish: () => undefined },
+        { onDelta: (t) => void (reply += t), onFinish: () => undefined, verbatim: true },
         o.signal,
       );
     } catch (e) {

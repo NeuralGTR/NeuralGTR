@@ -5,6 +5,7 @@
  */
 
 import { errorText } from "@/lib/chat/api-errors";
+import { type DashState, newDashes, pushDashes } from "@/lib/chat/dashes";
 import { endText, newSplit, pushText, type SplitState } from "@/lib/chat/thinking";
 import type { FinishReason, SearchInfo, ToolCall } from "@/types/chat";
 
@@ -38,6 +39,8 @@ export interface StreamHandlers {
    * A reply followed by id goes on where it broke off either way.
    */
   keepPartial?: boolean;
+  /** The reply is data, not something to read (a canvas edit, a summary, text read off a picture): its dashes stay. */
+  verbatim?: boolean;
 }
 
 /**
@@ -53,9 +56,11 @@ export interface ReplyProgress {
   calls: ToolCall[];
   /** Thinking written into the text, moved to the reasoning (lib/chat/thinking.ts). */
   split: SplitState;
+  /** Em dashes rewritten in the text (lib/chat/dashes.ts). */
+  dashes: DashState;
 }
 
-export const newProgress = (): ReplyProgress => ({ bytes: 0, finish: null, usage: null, calls: [], split: newSplit() });
+export const newProgress = (): ReplyProgress => ({ bytes: 0, finish: null, usage: null, calls: [], split: newSplit(), dashes: newDashes() });
 
 /** The connection broke while a reply was being read (not a stop, not an error the server sent). */
 export class ConnectionLost extends Error {}
@@ -151,7 +156,7 @@ async function readEvents(
         const r = pushText(progress.split, choice.delta.content);
         progress.split = r.state;
         if (r.reasoning) handlers.onReasoning?.(r.reasoning);
-        if (r.text) handlers.onDelta(r.text);
+        if (r.text) showText(r.text, progress, handlers);
       }
       for (const t of choice?.delta.tool_calls ?? []) {
         const c = (calls[t.index ?? 0] ??= { id: "", name: "", arguments: "" });
@@ -168,10 +173,22 @@ async function readEvents(
   handlers.onFinish(progress.finish, progress.usage, toolCalls);
 }
 
-/** Hands on the text held back by the thinking split (lib/chat/thinking.ts) and starts it afresh. */
+/** Hands on reply text with its em dashes rewritten (lib/chat/dashes.ts), unless the caller wants it verbatim. */
+function showText(text: string, progress: ReplyProgress, handlers: StreamHandlers) {
+  if (handlers.verbatim) return handlers.onDelta(text);
+  const r = pushDashes(progress.dashes, text);
+  progress.dashes = r.state;
+  if (r.text) handlers.onDelta(r.text);
+}
+
+/** Hands on the text held back by the thinking split (lib/chat/thinking.ts) and the dashes, and starts the split afresh. */
 function flushHeld(progress: ReplyProgress, handlers: StreamHandlers, toolCalls: boolean) {
   const held = endText(progress.split, toolCalls);
   progress.split = newSplit();
   if (held.reasoning) handlers.onReasoning?.(held.reasoning);
-  if (held.text) handlers.onDelta(held.text);
+  if (held.text) showText(held.text, progress, handlers);
+  const { dashes } = progress;
+  if (!dashes.held) return;
+  progress.dashes = { ...dashes, line: dashes.line + dashes.held, held: "" };
+  handlers.onDelta(dashes.held);
 }

@@ -65,7 +65,7 @@ async function render() {
 
   list(
     $("callers"),
-    s.callers.map((c) => row(`${c.client} — ${c.from.startsWith("http") ? host(c.from) : c.from}`, { dot: true, on: true })),
+    s.callers.map((c) => row(`${c.client} · ${c.from.startsWith("http") ? host(c.from) : c.from}`, { dot: true, on: true })),
     "Nothing is using it right now.",
   );
   $("tabs").textContent = s.tabs.length ? `${s.tabs.length} tab${s.tabs.length === 1 ? "" : "s"} in the NeuralGTR group${s.running ? ` · working…` : ""}` : "NeuralGTR only uses tabs in its own tab group.";

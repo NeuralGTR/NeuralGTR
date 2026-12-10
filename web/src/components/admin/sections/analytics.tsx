@@ -361,7 +361,7 @@ function Breakdown({ title, tabs, onPick }: { title: string; tabs: Tab[]; onPick
                   <td className="text-right tabular-nums">{format.number(row.visitors, { notation: "compact" })}</td>
                   <td className="text-right text-muted tabular-nums max-sm:hidden">{format.number(row.views, { notation: "compact" })}</td>
                   {tab.time && (
-                    <td className="text-right text-muted tabular-nums max-sm:hidden">{row.timeOnPage == null ? "—" : spell(row.timeOnPage, format.number)}</td>
+                    <td className="text-right text-muted tabular-nums max-sm:hidden">{row.timeOnPage == null ? "-" : spell(row.timeOnPage, format.number)}</td>
                   )}
                 </tr>
               );

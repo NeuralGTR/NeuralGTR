@@ -23,7 +23,7 @@ describe("formatTree", () => {
   it("shows the page as lines with refs on controls only", () => {
     expect(formatTree(PAGE, new Refs(), page)).toBe(
       [
-        "Page: Shop — https://shop.test/",
+        "Page: Shop · https://shop.test/",
         '- heading "Welcome" level=1',
         "text: Find what you need.",
         '- searchbox "Search" value="shoes" focused [e1]',
@@ -37,7 +37,7 @@ describe("formatTree", () => {
     const refs = new Refs();
     formatTree(PAGE, refs, page);
     const again = formatTree(PAGE, refs, page, { interactive: true });
-    expect(again).toBe(['Page: Shop — https://shop.test/', '- searchbox "Search" value="shoes" focused [e1]', '- button "Go" [e2]', '- link "Cart" [e3]'].join("\n"));
+    expect(again).toBe(['Page: Shop · https://shop.test/', '- searchbox "Search" value="shoes" focused [e1]', '- button "Go" [e2]', '- link "Cart" [e3]'].join("\n"));
     expect(refs.node("e2")).toBe(60);
     expect(refs.node("[e3]")).toBe(70);
     expect(refs.node("e9")).toBeUndefined();

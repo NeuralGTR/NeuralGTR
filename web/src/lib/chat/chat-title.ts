@@ -1,3 +1,5 @@
+import { plainDashes } from "@/lib/chat/dashes";
+
 /** Chat naming: GTR writes a short title for a chat from its first exchange. */
 
 const CLIP = 1200;
@@ -30,7 +32,7 @@ export function cleanTitle(output: string, reply = ""): string | null {
     .map((l) => l.trim())
     .find(Boolean);
   if (!line || output.includes("```")) return null;
-  const t = line
+  const t = plainDashes(line)
     .replace(/^(title|chat title|label)\s*:\s*/i, "")
     .replace(/[*_#`]/g, "")
     .replace(/^["'“‘«]+|["'”’»]+$/g, "")

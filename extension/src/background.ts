@@ -581,7 +581,7 @@ async function waitLoad(tabId: number, signal: AbortSignal, ms = 15_000) {
 
 async function where(tabId: number) {
   const t = await chrome.tabs.get(tabId);
-  return `Tab ${tabId}: ${t.title || "(no title)"} — ${t.url}`;
+  return `Tab ${tabId}: ${t.title || "(no title)"} · ${t.url}`;
 }
 
 /** The element a ref names, as a remote object id (a stale ref says how to get a fresh one). */
@@ -664,7 +664,7 @@ async function tool(name: BrowserToolName, a: Record<string, any>, c: Caller, si
     if (action === "list") {
       const tabs = await ourTabs();
       if (!tabs.length) return ok("You have no tabs yet. Open one with user_browser_tabs (action open, with a url). The user can also put a tab of theirs in the NeuralGTR group (the side panel's chat shares the tab it is beside).");
-      return ok(tabs.map((t) => `- tab ${t.id}${t.active ? " (showing)" : ""}: ${t.title || "(no title)"} — ${t.url}`).join("\n"));
+      return ok(tabs.map((t) => `- tab ${t.id}${t.active ? " (showing)" : ""}: ${t.title || "(no title)"} · ${t.url}`).join("\n"));
     }
     const t = await tabFor(a.tab);
     if (action === "focus") {

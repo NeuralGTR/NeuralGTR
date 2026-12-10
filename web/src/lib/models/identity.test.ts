@@ -23,6 +23,14 @@ describe("identityBlock", () => {
     for (const where of ["chat", "code"] as const) expect(identityBlock("mistral-small-3.2-24b", where)).toContain("don't think or plan out loud in it");
   });
 
+  it("asks every model not to write em dashes, and has none itself", () => {
+    for (const where of ["chat", "code"] as const) {
+      const text = identityBlock("gemma-4-26b-a4b", where);
+      expect(text).toContain("Don't use em dashes");
+      expect(text).not.toContain("—");
+    }
+  });
+
   it("calls GTR NeuralGTR's own model, and says Code runs in the desktop app", () => {
     const text = identityBlock("gtr-1-9b-ft-chat", "code");
     expect(text).toContain("GTR-1 9B (model id gtr-1-9b-ft-chat), NeuralGTR's own model");

@@ -145,4 +145,9 @@ describe("message catalogs", () => {
       for (const [key, message] of catalog) expect(args(message, locale), `${locale} ${key}`).toEqual(args(english.get(key)!, DEFAULT_LOCALE));
     }
   });
+
+  it("has no em dash in the app's words (docs/product/web.md#no-em-dashes)", () => {
+    const found = NAMESPACES.flatMap((ns) => [...leaves(messagesFor(DEFAULT_LOCALE)[ns] as Tree, ns)]).filter(([, text]) => text.includes("—"));
+    expect(found).toEqual([]);
+  });
 });

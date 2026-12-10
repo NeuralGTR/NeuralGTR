@@ -8,7 +8,7 @@ OpenAI-compatible APIs.
 
 - **Basics:** [Run it](#run-it) · [Addresses](#addresses) · [Website](#website) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
 - **Models:** [Model picker](#model-picker) · [Model presets](#model-presets) · [Model identity](#model-identity) · [NeuralGTR products](#neuralgtr-products) · [Continue in Code](#continue-in-code) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost) · [Spending limits](#spending-limits)
-- **Replies:** [Visual answers](#visual-answers) · [Thinking in the reply](#thinking-in-the-reply) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode) · [Realtime voice](#realtime-voice)
+- **Replies:** [Visual answers](#visual-answers) · [Thinking in the reply](#thinking-in-the-reply) · [No em dashes](#no-em-dashes) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode) · [Realtime voice](#realtime-voice)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Installing the web app](#installing-the-web-app) · [Updates](#updates) · [Loading speed](#loading-speed)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
 
@@ -863,6 +863,25 @@ me build… I should… Actually, I can just…"). Two layers keep it out, for a
 
 Checked on 2026-12-07 with the hosted models told to plan out loud: Mistral Small's and Qwen4's planning (before a
 file write) moved into the pill, gpt-oss's came as reasoning anyway, and answers written to the user were untouched.
+
+## No em dashes
+
+Models scatter em dashes through their prose, which makes it read as machine-written, so replies don't have them
+(owner, 2026-12-10). As with thinking, there are two layers:
+
+- **The prompt:** the identity block (`lib/models/identity.ts`) asks every model, in chats and Code, to use a comma, a
+  colon, parentheses or a new sentence, also in documents, commit messages and comments it writes for the user.
+- **The fallback** (`lib/chat/dashes.ts`, run by the shared reply reader, so chats, the extension's panel, Code and
+  `ngtr` all get it, and by scheduled chats and chat titles): an em dash that joins two pieces of text becomes ":" after
+  a list item's, heading's or bold label, "-" in a range of numbers, and "," elsewhere.
+
+What keeps its dashes: code, a dash that stands alone or opens a line, languages where it is ordinary grammar (Russian),
+the folded thinking, and text that isn't a reply (canvas edits, files a model writes, summaries the app keeps:
+`verbatim` in `StreamHandlers`). A reply can't tell a dash the user asked for from one that slipped, so one between two
+words is rewritten even then, unless it is in a code block.
+
+The app's own words follow the same rule: no em dash in UI text, and "-" for an empty table cell
+(`lib/i18n/catalog.test.ts` checks the catalogs).
 
 ## Images for text-only models
 

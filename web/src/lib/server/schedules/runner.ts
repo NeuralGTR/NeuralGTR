@@ -1,5 +1,6 @@
 import "server-only";
 
+import { plainDashes } from "@/lib/chat/dashes";
 import { applyPolicy, policyFor } from "@/lib/content-policy";
 import { identityBlock } from "@/lib/models/identity";
 import { isExternalModel, parseExternalId } from "@/lib/models/providers";
@@ -119,7 +120,7 @@ async function reply(s: DueSchedule, user: UserRow, signal: AbortSignal): Promis
       await recordSpend(user.role === "admin" ? null : accountSubject(user.id), ms).catch(() => {});
     }
   }
-  const out = json.choices?.[0]?.message?.content?.trim() ?? "";
+  const out = plainDashes(json.choices?.[0]?.message?.content?.trim() ?? "");
   if (!out) throw new Error("The model sent an empty reply.");
   return { reply: out, search };
 }

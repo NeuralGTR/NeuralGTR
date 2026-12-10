@@ -278,8 +278,8 @@ async function shareCurrentTab(): Promise<{ note: string; tab: SharedTab } | nul
   const title = current.title || host(current.url!);
   const url = current.url!;
   const r = tabRefused ? { error: tabRefused } : await ask<{ ok?: boolean; error?: string }>({ type: "share-tab", tabId: current.id });
-  if (r?.error) return { note: `\n\n(I'm looking at “${title}” — ${url}, but you can't use that tab: ${r.error})`, tab: { title, url, refused: r.error } };
-  return { note: `\n\n(I'm looking at tab ${current.id}: “${title}” — ${url})`, tab: { title, url } };
+  if (r?.error) return { note: `\n\n(I'm looking at “${title}”, ${url}, but you can't use that tab: ${r.error})`, tab: { title, url, refused: r.error } };
+  return { note: `\n\n(I'm looking at tab ${current.id}: “${title}”, ${url})`, tab: { title, url } };
 }
 
 // ---------- images attached to the next message ----------

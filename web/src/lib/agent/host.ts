@@ -939,7 +939,7 @@ export function createHost(env: HostEnv): AgentHost {
               max_tokens: 400,
               ...ctx.extra,
             },
-            { onDelta: (t) => void (reply += t), onFinish: () => undefined },
+            { onDelta: (t) => void (reply += t), onFinish: () => undefined, verbatim: true },
             abort.signal,
           );
           const verdict = parseVerdict(reply);

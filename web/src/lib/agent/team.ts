@@ -115,7 +115,7 @@ export function boardReport(entries: readonly BoardEntry[], self: string): strin
     const role = s.lead ? `helper of “${byId.get(s.lead)?.title ?? s.lead}”` : entries.some((e) => e.session.lead === s.id) ? "lead" : null;
     const where = s.branch ? `own worktree on ${s.branch}` : "the project's folder";
     const parts = [
-      `- “${s.title}” (id ${s.id})${s.id === self ? " — you" : ""}`,
+      `- “${s.title}” (id ${s.id})${s.id === self ? ", you" : ""}`,
       `  ${state === "working" ? "working" : state === "waiting" ? "waiting for the user's answer" : "idle"}${role ? `, ${role}` : ""}, in ${where}`,
       ...(doing(s.todos) ? [`  doing: ${doing(s.todos)}`] : []),
       ...(held.length ? [`  editing: ${held.slice(0, 20).join(", ")}${held.length > 20 ? ` and ${held.length - 20} more` : ""}`] : []),

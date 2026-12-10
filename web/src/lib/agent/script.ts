@@ -179,7 +179,7 @@ export async function runScript(
       const text = found
         ? found.doc
         : own.length && !tool
-        ? own.map((t) => t.doc.split("\n").slice(0, 2).join(" — ")).join("\n")
+        ? own.map((t) => t.doc.split("\n").slice(0, 2).join(": ")).join("\n")
         : `No MCP tool "${what}". Servers: ${[...new Set(mcp.map((t) => t.server))].join(", ") || "none"}.`;
       return vm.newString(text);
     });

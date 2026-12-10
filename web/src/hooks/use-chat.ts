@@ -1430,6 +1430,8 @@ export function useChat(me: ChatIdentity | null = null) {
               if (!range) setContent(extractEdit(out));
             },
             onFinish: () => {},
+            // The edit is the user's own text and code, not a reply.
+            verbatim: true,
           },
           controller.signal,
           // An edit copies most of the text unchanged: no DRY repeat penalty (llama.cpp), low temperature.

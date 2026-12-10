@@ -578,7 +578,7 @@ consistent:
   with readable link text. In code comments and AGENTS.md, refer to docs from the repo root
   (`docs/product/web.md#voice-mode`). Anchors follow GitHub's heading slugs: when you rename a
   heading, update every link to it (`git grep "file.md#old-anchor"`). No broken links or anchors.
-- **Style:** plain, short sentences; **bold** for UI names and key terms, `code` for paths,
+- **Style:** plain, short sentences; no em dashes, here or in UI text, prompts and website copy (docs/product/web.md#no-em-dashes); **bold** for UI names and key terms, `code` for paths,
   commands, env vars and ids; `→` for UI paths and "becomes" in prose (`->` only inside code);
   tables for options, commands and comparisons; fenced code blocks tagged with their language.
   Write dates as YYYY-MM-DD.

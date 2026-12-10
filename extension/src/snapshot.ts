@@ -80,7 +80,7 @@ export function formatTree(nodes: readonly AXNode[], refs: Refs, page: { title: 
   const max = o.maxChars ?? 24_000;
   const byId = new Map(nodes.map((n) => [n.nodeId, n]));
   const root = nodes.find((n) => !n.parentId || !byId.has(n.parentId)) ?? nodes[0];
-  const lines: string[] = [`Page: ${cut(page.title || "(no title)", 200)} — ${page.url}`];
+  const lines: string[] = [`Page: ${cut(page.title || "(no title)", 200)} · ${page.url}`];
   let size = lines[0].length;
   let dropped = 0;
 
