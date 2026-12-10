@@ -33,6 +33,8 @@ export interface PhonePairing {
   canAct?: boolean;
   /** Notifications the phone turned on (docs/product/phone.md#notifications): its push subscription. */
   push?: PushTarget;
+  /** Made through the account (docs/product/remote.md#pairing-through-your-account), not from a scanned link. */
+  via?: "account";
 }
 
 /** A pairing's VAPID key (RFC 8292): the public key as browsers take it (65 bytes) and the private scalar, base64url. */
@@ -123,3 +125,30 @@ export function remoteCallAllowed(channel: string, arg: unknown): boolean {
 export const PAIRING_TTL_MS = 10 * 60_000;
 /** Devices one computer keeps paired. */
 export const MAX_PHONES = 10;
+
+/**
+ * What a browser signed in to the same account gets when it asks through the account
+ * (docs/product/remote.md#asking-once): `ask` shows the computer's native question; an access level lets it in with
+ * that access without asking (the computer then shows a notification). Changed in Settings → Code → Phones and
+ * browsers, or by ticking "Don't ask again" in the question.
+ */
+export type AccountTrust = "ask" | Access;
+export const ACCOUNT_TRUSTS: readonly AccountTrust[] = ["ask", ...ACCESS_LEVELS];
+
+/**
+ * What the computer does with a browser that proved it has the account's offer: let it in with `access`, ask the
+ * person, or turn it down because the list is full of pairings it can't replace. A browser that lost its pairing
+ * (cleared site data, another profile) joins anew, so with the list full the oldest pairing made through the account
+ * is replaced (`dropFor`), never one made from a scanned link.
+ */
+export function lobbyDecision(trust: AccountTrust, list: readonly PhonePairing[]): { kind: "allow"; access: Access } | { kind: "ask" } | { kind: "refuse" } {
+  if (list.length >= MAX_PHONES && !list.some((p) => p.via === "account")) return { kind: "refuse" };
+  return trust === "ask" ? { kind: "ask" } : { kind: "allow", access: trust };
+}
+
+/** The list with `p` added; when full, the oldest pairing made through the account makes room, else the oldest one. */
+export function addPairing(list: readonly PhonePairing[], p: PhonePairing): PhonePairing[] {
+  if (list.length < MAX_PHONES) return [...list, p];
+  const old = list.filter((x) => x.via === "account").sort((a, b) => a.createdAt - b.createdAt)[0];
+  return [...list.filter((x) => x !== (old ?? list[0])), p].slice(-MAX_PHONES);
+}

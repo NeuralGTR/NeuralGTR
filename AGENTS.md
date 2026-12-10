@@ -875,8 +875,11 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   docs/product/desktop.md#turning-the-sandbox-on-or-off); turning it off again is confirmed in a native dialog and nothing
   else may do it. Without it the permission mode decides what is asked, and automations never run commands.
 - Computer access (terminal and files outside the project, docs/product/desktop.md#computer-access) is asked about in
-  the main process's native dialog for every call (`computer:tool`); never move that question into the page, add an
-  "always allow" for commands or writes, or let it reach `PRIVATE_HOME_PATHS` without the per-command credentials tick.
+  the main process's native dialog for every call (`computer:tool`); never move that question into the page, or let it
+  reach `PRIVATE_HOME_PATHS` without the per-command credentials tick. Its **Always** answers (owner, 2026-12-10;
+  docs/product/desktop.md#remembered-approvals) cover only that exact command in that folder or that exact file, kept
+  in the app's own data and removable in Settings; never widen one to a prefix, a pattern, a folder of writes or a
+  permission rule, and never let the page, the agent host or a paired device add one.
 - Screen control (docs/product/desktop.md#screen-control) is on by default and decided in the main process (owner, 2026-11-30):
   the first use ever asks once in a native dialog and keeps the answer in `screen-control.json` (a no turns the tools off until
   Settings turns them on; a model's question in the chat never counts as the yes), then the user's request is the go-ahead

@@ -11,8 +11,9 @@ device asks. Pairing, the encrypted channel and the relay are the same as for ph
 
 - [Using it](#using-it)
 - [From your synced sessions](#from-your-synced-sessions)
-- [Pairing through your account](#pairing-through-your-account)
 - [Access levels](#access-levels)
+- [Pairing through your account](#pairing-through-your-account)
+- [Asking once](#asking-once)
 - [How the workspace connects](#how-the-workspace-connects)
 - [What the computer checks](#what-the-computer-checks)
 - [What stays on the computer](#what-stays-on-the-computer)
@@ -96,7 +97,8 @@ The account only carries the pairing offer a QR code would show; the pairing its
 - **The approval.** A join that proves it holds the offer's key opens a native dialog on the computer
   (`approveBrowser` in `desktop/src/code/agent-host.ts`); the page can't answer it. Until the person chooses, the
   browser gets nothing. Allowed or not, the offer is used up and a new one is listed, so a copied offer is worthless.
-  One question at a time; with 10 devices paired, joins are turned down without asking.
+  One question at a time. With 10 devices paired, a new browser replaces the oldest pairing made through the account;
+  when all 10 came from scanned links, joins are turned down without asking ([Asking once](#asking-once)).
 - **Signing out** the app ends the session the row belongs to, which removes it; turning the setting off removes it
   too.
 - **What you trust:** a QR code hands the computer's key straight to the browser. Through the account the key comes
@@ -105,6 +107,30 @@ The account only carries the pairing offer a QR code would show; the pairing its
   to you ([decisions.md](../project/decisions.md)).
 - **Cost:** the open offer keeps one relay stream on the service while the app runs, like a paired phone
   ([phone.md](phone.md#running-a-relay)).
+
+## Asking once
+
+The computer's question is meant to come once per browser, and the setting below can make it never come:
+
+- **The browser keeps its pairing** (above), so continuing a session again connects without a question. A browser
+  that lost it (its site data cleared, another browser profile, a private window) joins anew, which is a new browser
+  to the computer.
+- **Don't ask again.** The question has a **Don't ask again for browsers signed in to my account** box. Ticked, the
+  access chosen becomes the answer for every later browser of the account, without the dialog.
+- **The setting.** **Settings → Code → Phones and browsers → Browsers signed in to your account** (shown while
+  **Connect through your account** is on): **Ask me first** (the default), or **Full control**, **Answer and steer**
+  or **Watch only, without asking** (`AccountTrust` in `web/src/lib/pairing/pairing.ts`, kept in
+  `account-browsers.txt` in the app's data and decided in the main process, `lobbyDecision`). A browser let in
+  without asking shows a system notification on the computer, and it appears in the list like any other, where it can
+  be removed or its access changed.
+- **What letting browsers in without asking trusts:** whoever can fetch the account's listed offer, which is a
+  browser signed in to your account, or the service itself ([Pairing through your account](#pairing-through-your-account)).
+  Leave it on **Ask me first** if that matters to you. Pairing with a QR code is never affected.
+- **Old pairings don't pile up.** Pairings made through the account are marked (`via: "account"`); with the list
+  full, the oldest of them makes room for the new one (`addPairing`), never a device paired from a scanned link.
+
+Whatever the setting: computer access, turning the sandbox off, and approving a project's hooks or MCP files keep
+asking in the desktop's native dialog.
 
 ## How the workspace connects
 

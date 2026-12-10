@@ -8,7 +8,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Modal } from "@/components/ui/modal";
 import { desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
 import { dialogOpen, idle, transition, type PairEffect, type PairEvent, type PairState } from "@/lib/pairing/pair-machine";
-import { ACCESS_LEVELS, type Access } from "@/lib/pairing/pairing";
+import { ACCESS_LEVELS, ACCOUNT_TRUSTS, type Access, type AccountTrust } from "@/lib/pairing/pairing";
 
 import { Row, Switch, input, secondaryBtn } from "./settings-controls";
 
@@ -63,16 +63,19 @@ export function PhonesSettings() {
   /** Listed in the account the app is signed in to (`account`, null when signed out): Code -> Your computers. */
   const [listed, setListed] = useState(false);
   const [account, setAccount] = useState<string | null>(null);
+  /** What a browser signed in to the account gets without asking (docs/product/remote.md#asking-once). */
+  const [trust, setTrust] = useState<AccountTrust>("ask");
   const [error, setError] = useState<string | null>(null);
   const [m, dispatch] = useReducer(reduce, { state: idle, effects: [] });
 
   useEffect(() => {
-    void desktopCall<{ phones: ShownPhone[]; relay: string; keychain: boolean; listed: boolean; account: string | null }>("phone:list").then(
+    void desktopCall<{ phones: ShownPhone[]; relay: string; keychain: boolean; listed: boolean; trust?: AccountTrust; account: string | null }>("phone:list").then(
       (v) => {
         setPhones(v.phones);
         setRelay((r) => r || v.relay);
         setKeychain(v.keychain);
         setListed(v.listed);
+        setTrust(v.trust ?? "ask");
         setAccount(v.account);
       },
       (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
@@ -114,6 +117,11 @@ export function PhonesSettings() {
     setListed(on);
     void desktopCall("phone:set-listed", { on }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   };
+  const changeTrust = (next: AccountTrust) => {
+    setTrust(next);
+    void desktopCall("phone:set-trust", { trust: next }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  };
+  const trustLabels: Record<AccountTrust, string> = { ask: tr("trust.ask"), full: tr("trust.full"), steer: tr("trust.steer"), watch: tr("trust.watch") };
   const remove = (id: string) => void desktopCall("phone:remove", { id }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
 
   return (
@@ -165,6 +173,22 @@ export function PhonesSettings() {
       >
         <Switch checked={listed && !!account} onChange={list} label={tr("connectThroughYourAccount")} />
       </Row>
+      {listed && !!account && (
+        <Row title={tr("browsersInYourAccount")} hint={tr("browsersInYourAccountHint")}>
+          <select
+            value={trust}
+            onChange={(e) => changeTrust(e.target.value as AccountTrust)}
+            aria-label={tr("browsersInYourAccount")}
+            className={`${input} w-auto max-md:min-h-11`}
+          >
+            {ACCOUNT_TRUSTS.map((x) => (
+              <option key={x} value={x}>
+                {trustLabels[x]}
+              </option>
+            ))}
+          </select>
+        </Row>
+      )}
       {phones.map((p) => (
         <Row key={p.id} title={p.name} hint={tr("throughPaired", { hostOf: hostOf(p.relay), when: new Date(p.createdAt), notifications: p.notifications ? "on" : "off" })}>
           <div className="flex flex-wrap items-center gap-3">

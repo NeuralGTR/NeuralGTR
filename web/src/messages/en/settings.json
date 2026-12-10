@@ -298,7 +298,15 @@
     "whatTheNewDevice": "What the new device may do",
     "pairADevice": "Pair a device",
     "connectThroughYourAccount": "Connect through your account",
-    "listThisComputerUnder": "List this computer under Code → Your computers on {hostOf}, for your browsers signed in to the same account. Each new browser is asked about here first, in a dialog where you choose what it may do.",
+    "listThisComputerUnder": "List this computer under Code → Your computers on {hostOf}, for your browsers signed in to the same account. Each new browser is asked about here first, unless you change that below.",
+    "browsersInYourAccount": "Browsers signed in to your account",
+    "browsersInYourAccountHint": "What a new browser signed in to your account gets when it connects from Code → Your computers. Ask me first shows a dialog here each time a browser connects anew; the other choices let it in with that access and show a notification instead. Computer access, the sandbox and project hooks always ask here.",
+    "trust": {
+      "ask": "Ask me first",
+      "full": "Full control, without asking",
+      "steer": "Answer and steer, without asking",
+      "watch": "Watch only, without asking"
+    },
     "signInToYour": "Sign in to your NeuralGTR account to list this computer under Code → Your computers, so your browsers can connect without a code.",
     "throughPaired": "Through {hostOf} · paired {when, date, short}{notifications, select, on { · notifications on} other {}}",
     "whatMayDo": "What {name} may do",
@@ -316,6 +324,17 @@
       "steerHint": "Also answers the agent''s questions, steers and stops turns started here.",
       "fullHint": "Works in Code from the browser as if at this computer: starts sessions in projects added here, with their own permission settings. It can''t add projects, use the terminal or turn on computer access."
     }
+  },
+  "remembered": {
+    "title": "Allowed without asking",
+    "hint": "What you ticked “Don''t ask again” for: folders computer access may read, exact commands it may run and files it may write, opening links, the clipboard, screenshots and MCP tools in chats. Remove one to be asked again. Any other command or file still asks.",
+    "none": "Nothing yet. Tick “Don''t ask again” in a question to add it here.",
+    "folder": "Read files in {folder}",
+    "command": "Run {command} in {folder}{keys, select, yes { (with your keys)} other {}}",
+    "file": "Write {file}",
+    "tool": "{tool, select, open_url {Open links in your browser} read_clipboard {Read the clipboard} write_clipboard {Copy to the clipboard} take_screenshot {Take screenshots} other {{tool}}}",
+    "mcpTool": "{tool} on {server}",
+    "remove": "Remove"
   },
   "plugins": {
     "plugins": "Plugins",
@@ -422,7 +441,7 @@
     "theModelWritesPython": "The model writes Python and runs it in this browser (Pyodide, sandboxed) for exact math and data work, then answers with the result.",
     "letTheModelRun": "Let the model run Python",
     "computerAccess": "Computer access",
-    "theModelCanRun": "The model can run commands in the terminal and read, list and write files on this computer when you ask. The app asks you before every one; keys and credentials (~/.ssh, ~/.aws, ...) stay blocked. Not in shared chats.",
+    "theModelCanRun": "The model can run commands in the terminal and read, list and write files on this computer when you ask. The app asks you before every one (a folder to read, an exact command or file can be allowed without asking, below); keys and credentials (~/.ssh, ~/.aws, ...) stay blocked. Not in shared chats.",
     "mcpServersInChats": "MCP servers in chats",
     "offerTheToolsOf": "Offer the tools of your MCP servers (Settings → Code) in chats, to any model. The app asks you before every call that may change something. Not in shared chats.",
     "naturalVoice": "Natural voice",

@@ -17,7 +17,17 @@ import { BrowserWindow, Notification, app, dialog, ipcMain, safeStorage, shell, 
 
 import { attentionWatcher } from "@/lib/agent/attention";
 import type { RunView } from "@/lib/agent/protocol";
-import { MAX_PHONES } from "@/lib/pairing/pairing";
+import {
+  ACCESS_LEVELS as ACCESS,
+  ACCOUNT_TRUSTS,
+  MAX_PHONES,
+  addPairing,
+  lobbyDecision,
+  type Access,
+  type AccountTrust,
+  type PhonePairing as Pairing,
+  type PushTarget,
+} from "@/lib/pairing/pairing";
 
 import { accountRequest, browserLinkKey, signedInService, watchAccount } from "../account.js";
 import { appendLog } from "../log-file.js";
@@ -41,27 +51,6 @@ type FromHost =
   | { t: "lobby-ask"; id: number; name: string; code: string }
   | { t: "remote-call"; id: number; channel: string; arg: unknown };
 
-/** web/src/lib/pairing/pairing.ts Access. */
-type Access = "watch" | "steer" | "full";
-const ACCESS: readonly Access[] = ["watch", "steer", "full"];
-/** A paired device (web/src/lib/pairing/pairing.ts PhonePairing). `key` never goes to the window. */
-interface Pairing {
-  id: string;
-  name: string;
-  relay: string;
-  room: string;
-  key: string;
-  createdAt: number;
-  access: Access;
-  /** web/src/lib/pairing/pairing.ts PushTarget: the phone's push subscription and the pairing's VAPID key. */
-  push?: PushTarget;
-}
-interface PushTarget {
-  endpoint: string;
-  p256dh: string;
-  auth: string;
-  vapid: { publicKey: string; privateKey: string };
-}
 
 // The main process is one bundle, dist/main.js (scripts/build-main.mjs), so this is dist/.
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -104,7 +93,17 @@ function asPairing(p: unknown): Pairing | null {
   if (!x || typeof x.id !== "string" || typeof x.name !== "string" || typeof x.relay !== "string" || typeof x.room !== "string" || typeof x.key !== "string") return null;
   const access: Access = x.access && ACCESS.includes(x.access) ? x.access : x.canAct === true ? "steer" : "watch";
   const push = asPushTarget(x.push);
-  return { id: x.id, name: x.name, relay: x.relay, room: x.room, key: x.key, createdAt: typeof x.createdAt === "number" ? x.createdAt : 0, access, ...(push ? { push } : {}) };
+  return {
+    id: x.id,
+    name: x.name,
+    relay: x.relay,
+    room: x.room,
+    key: x.key,
+    createdAt: typeof x.createdAt === "number" ? x.createdAt : 0,
+    access,
+    ...(push ? { push } : {}),
+    ...(x.via === "account" ? { via: "account" as const } : {}),
+  };
 }
 
 function asPushTarget(v: unknown): PushTarget | null {
@@ -128,6 +127,20 @@ function loadListed(): boolean {
   }
 }
 
+const trustFile = () => path.join(app.getPath("userData"), "account-browsers.txt");
+/**
+ * What a browser signed in to the same account gets without asking (docs/product/remote.md#asking-once): `ask` until
+ * the person ticks "Don't ask again" in the question or picks a level in Settings -> Code -> Phones and browsers.
+ */
+function loadTrust(): AccountTrust {
+  try {
+    const v = readFileSync(trustFile(), "utf8").trim();
+    return ACCOUNT_TRUSTS.find((x) => x === v) ?? "ask";
+  } catch {
+    return "ask";
+  }
+}
+
 /** How often a listed computer says it's still on: the web app shows a computer not heard from in 5 minutes as off. */
 const LISTED_BEAT_MS = 2 * 60_000;
 
@@ -135,22 +148,25 @@ const LISTED_BEAT_MS = 2 * 60_000;
  * The native question for a browser that asked through the account (docs/product/remote.md#pairing-through-your-account):
  * the access the person gives it, or null. The page can't answer it: it's this process's own dialog.
  */
-async function approveBrowser(name: string, code: string): Promise<Access | null> {
+async function approveBrowser(name: string, code: string): Promise<{ access: Access; remember: boolean } | null> {
   const buttons = ["Don't allow", "Full control", "Answer and steer", "Watch only"];
   const answers: (Access | null)[] = [null, "full", "steer", "watch"];
-  const { response } = await dialog.showMessageBox({
+  const { response, checkboxChecked } = await dialog.showMessageBox({
     type: "question",
     message: `Let “${name}” use NeuralGTR Code on this computer?`,
     detail:
       `A browser signed in to your NeuralGTR account asked to connect. Allow it only if you just asked from it, and check that it shows the code ${code}.\n\n` +
       "Full control starts sessions and turns in your projects. Answer and steer only answers and steers turns started here. " +
-      "Computer access, the sandbox and project hooks always ask here. You can remove it in Settings → Code → Phones and browsers.",
+      "Computer access, the sandbox and project hooks always ask here. You can remove it, and change whether this is asked, in Settings → Code → Phones and browsers.",
     buttons,
     defaultId: 0,
     cancelId: 0,
     noLink: true,
+    checkboxLabel: "Don't ask again for browsers signed in to my account",
+    checkboxChecked: false,
   });
-  return answers[response] ?? null;
+  const access = answers[response] ?? null;
+  return access ? { access, remember: checkboxChecked } : null;
 }
 
 function loadPhones(): Pairing[] {
@@ -254,6 +270,11 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
   // Pairing through the account: the host keeps an offer open on the signed-in service; it is listed there under this
   // computer's id, again after a rotated session (the old row went with the old session) and gone when signed out.
   let listed = loadListed();
+  let trust = loadTrust();
+  const setTrust = (next: AccountTrust) => {
+    trust = next;
+    writeFileSync(trustFile(), next);
+  };
   let offer: { room: string; desktopKey: string } | null = null;
   const lobbyRelay = () => (listed && safeStorage.isEncryptionAvailable() ? signedInService() : null);
   const publish = () => {
@@ -318,7 +339,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
           const pairing = asPairing(m.pairing);
           if (!pairing) return;
           try {
-            setPhones([...phones, pairing].slice(-MAX_PHONES));
+            setPhones(addPairing(phones, pairing));
             broadcast("phone:paired", shown(pairing));
           } catch (e) {
             broadcast("phone:paired", { error: e instanceof Error ? e.message : String(e) });
@@ -344,9 +365,27 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
           offer = m.offer;
           return publish();
         case "lobby-ask": {
-          // A full list answers no without asking; the host asks again only for a new offer.
-          const answer = phones.length >= MAX_PHONES ? Promise.resolve(null) : approveBrowser(m.name.slice(0, 60), m.code.slice(0, 7));
-          void answer.then((value) => proc.postMessage({ t: "called", id: m.id, ok: true, value }));
+          // Asked, let in as Settings says (with a notification, so nothing connects unseen), or turned down when the
+          // list is full of pairings made from links. The host asks again only for a new offer.
+          const name = m.name.slice(0, 60);
+          const decision = lobbyDecision(trust, phones);
+          const answer: Promise<Access | null> =
+            decision.kind === "refuse"
+              ? Promise.resolve(null)
+              : decision.kind === "allow"
+                ? Promise.resolve(decision.access)
+                : approveBrowser(name, m.code.slice(0, 7)).then((r) => {
+                    if (r?.remember) setTrust(r.access);
+                    return r?.access ?? null;
+                  });
+          void answer.then((value) => {
+            if (value && decision.kind === "allow" && Notification.isSupported())
+              new Notification({
+                title: "A browser connected to NeuralGTR Code",
+                body: `“${name}”, signed in to your account, was let in without asking. Change this in Settings → Code → Phones and browsers.`,
+              }).show();
+            proc.postMessage({ t: "called", id: m.id, ok: true, value });
+          });
           return;
         }
         case "call":
@@ -423,7 +462,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
       // never paired: the field starts empty
     }
     const keychain = safeStorage.isEncryptionAvailable();
-    return { ok: true, value: { phones: phones.map(shown), relay, keychain, listed, account: signedInService() } };
+    return { ok: true, value: { phones: phones.map(shown), relay, keychain, listed, trust, account: signedInService() } };
   });
   handle("phone:pair", async (a) => {
     if (typeof a.relay !== "string" || a.relay.length > 300) return { ok: false, error: "Give the relay's address." };
@@ -439,6 +478,13 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     listed = a.on === true;
     writeFileSync(listedFile(), listed ? "on" : "off");
     syncLobby();
+    return { ok: true, value: true };
+  });
+  // What a browser signed in to the account gets without asking (docs/product/remote.md#asking-once).
+  handle("phone:set-trust", async (a) => {
+    const next = ACCOUNT_TRUSTS.find((x) => x === a.trust);
+    if (!next) return { ok: false, error: "Not a choice." };
+    setTrust(next);
     return { ok: true, value: true };
   });
   handle("phone:cancel", async () => {

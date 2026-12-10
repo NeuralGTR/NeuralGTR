@@ -210,7 +210,7 @@ export function phoneLinks(
             if (stopped) return;
             rotate();
             if (access)
-              onPaired({ id: randomUUID(), name: a.name, relay: origin, room: offer.offer.room, key: await exportKey(a.key), createdAt: Date.now(), access });
+              onPaired({ id: randomUUID(), name: a.name, relay: origin, room: offer.offer.room, key: await exportKey(a.key), createdAt: Date.now(), access, via: "account" });
           }),
       });
     });

@@ -305,7 +305,7 @@ export interface ChatSettings {
   /**
    * NeuralGTR Desktop only: offer the tools of your MCP servers (Settings → Code) in chats
    * (docs/product/desktop.md#mcp-servers-in-chats). Off by default; a tool that may change something is asked about
-   * on every call. Never in shared chats.
+   * on every call unless the user ticked "Don't ask again" for it. Never in shared chats.
    */
   mcpInChats: boolean;
   /** Per request, set by use-chat (never saved): the MCP tools to offer (lib/tools/mcp-tools.ts). */

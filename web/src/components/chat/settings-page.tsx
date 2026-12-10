@@ -39,6 +39,7 @@ import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from
 
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 
+import { RememberedSettings } from "./remembered-settings";
 import { ScreenControlSettings } from "./screen-control-settings";
 import { CodeSettingsSection } from "./code-settings";
 import { KnowledgeSettings } from "./knowledge-settings";
@@ -532,6 +533,7 @@ function SettingsBody(props: SettingsPageProps) {
                       </Row>
                     )}
                     {desktop && settings.computerAccess && <ScreenControlSettings />}
+                    {desktop && <RememberedSettings />}
                     {desktop && (
                       <Row title={tr("mcpServersInChats")} hint={tr("offerTheToolsOf")}>
                         <Switch checked={settings.mcpInChats} onChange={(v) => set("mcpInChats", v)} label={tr("mcpServersInChats")} />

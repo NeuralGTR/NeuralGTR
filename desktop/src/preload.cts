@@ -10,6 +10,8 @@ const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 const CALLS = new Set([
   "code:info",
+  "approvals:list",
+  "approvals:forget",
   "code:managed-policy",
   "code:plugins",
   "code:plugin-forget",
@@ -105,6 +107,7 @@ const CALLS = new Set([
   "phone:set",
   "phone:remove",
   "phone:set-listed",
+  "phone:set-trust",
   "local-models:status",
   "local-models:add-file",
   "local-models:download",

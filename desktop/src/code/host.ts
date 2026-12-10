@@ -54,6 +54,7 @@ import { chatCallQuestion, checkFormAnswer, type FormAnswer, type FormRequest } 
 import { isTool, runHooks, runTool, turnEndHooks } from "./run-tool.js";
 import { stopLanguageServers } from "./lsp.js";
 import { loadPlugins, pluginSummary, type Plugin } from "./plugins.js";
+import { loadRemembered, REMEMBERABLE_EXTRAS, rememberedCommand, saveRemembered, type Remembered } from "./remembered.js";
 import { Snapshots } from "./snapshots.js";
 import { computerId, computerName } from "./this-computer.js";
 import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalKeys, terminalResize, terminalState, type TerminalState } from "./terminal.js";
@@ -105,8 +106,18 @@ function project(id: unknown): StoredProject {
 
 type Args = Record<string, unknown>;
 
-/** Folders the user let computer access read without asking again, until the app quits. */
-const readAllowed = new Set<string>();
+/** What the user asked not to be asked about again (docs/product/desktop.md#remembered-approvals), read on first use. */
+let rememberedList: Remembered | null = null;
+const remembered = () => (rememberedList ??= loadRemembered());
+const setRemembered = (r: Remembered) => {
+  rememberedList = r;
+  saveRemembered(r);
+  return r;
+};
+const remember = (kind: "folders" | "tools" | "files", value: string) => {
+  const r = remembered();
+  if (!r[kind].includes(value)) setRemembered({ ...r, [kind]: [...r[kind], value] });
+};
 
 /** Running tool calls, so the page's stop button can end a long command. */
 const running = new Map<string, AbortController>();
@@ -825,12 +836,23 @@ export function installCodeHost(): void {
     const name = String(a.name);
     const args = (a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {}) as Args;
     checkPolicy(name, args);
-    if (!chatToolReadOnly(name)) {
+    if (!chatToolReadOnly(name) && !remembered().tools.includes(`mcp:${name}`)) {
       const { message, detail } = chatCallQuestion(name, args);
       const win = windowOf(e);
-      const opts = { type: "warning" as const, message, detail, buttons: ["Allow", "Don't allow"], defaultId: 1, cancelId: 1, noLink: true };
+      const opts = {
+        type: "warning" as const,
+        message,
+        detail,
+        buttons: ["Allow", "Don't allow"],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+        checkboxLabel: "Don't ask again for this tool",
+        checkboxChecked: false,
+      };
       const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
       if (r.response !== 0) throw new ToolError("The user didn't allow this. Ask them what to do instead.");
+      if (r.checkboxChecked) remember("tools", `mcp:${name}`);
     }
     const callId = typeof a.callId === "string" ? a.callId : randomUUID();
     const ctl = new AbortController();
@@ -925,9 +947,25 @@ export function installCodeHost(): void {
     return true;
   });
 
+  // Settings -> Chat -> Allowed without asking (docs/product/desktop.md#remembered-approvals): the list, and removing one
+  // so it is asked again.
+  handle("approvals:list", async () => remembered());
+  handle("approvals:forget", async (_e, a) => {
+    const r = remembered();
+    if (a.kind === "commands") {
+      const v = (a.value ?? {}) as { command?: unknown; cwd?: unknown };
+      if (typeof v.command !== "string" || typeof v.cwd !== "string") throw new ToolError("Not a remembered approval.");
+      return setRemembered({ ...r, commands: r.commands.filter((c) => !(c.command === v.command && c.cwd === v.cwd)) });
+    }
+    const kind = a.kind === "folders" || a.kind === "tools" || a.kind === "files" ? a.kind : null;
+    if (!kind || typeof a.value !== "string") throw new ToolError("Not a remembered approval.");
+    return setRemembered({ ...r, [kind]: r[kind].filter((x) => x !== a.value) });
+  });
+
   // Computer access (docs/product/desktop.md#computer-access): the user answers a native dialog for every call,
   // here in the main process, so nothing in the page (a prompt injection, a bad reply) can skip the question.
-  // Reading may be allowed for a folder until the app quits; commands and writes are asked every time.
+  // Reading a folder, the extras, an exact command in a folder and an exact file to write may be remembered
+  // (Settings -> Chat -> Allowed without asking); anything else is asked every time.
   handle("computer:tool", async (e, a) => {
     const name = String(a.name);
     const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
@@ -941,12 +979,22 @@ export function installCodeHost(): void {
     checkPolicy(name, args);
     // The desktop extras act on no path; all but notify are asked about too.
     if (EXTRA_TOOLS.has(name)) {
-      if (name !== "notify") {
+      if (name !== "notify" && !remembered().tools.includes(`extra:${name}`)) {
         const { message, detail } = approvalText(name, args, "");
         const win = windowOf(e);
-        const opts = { type: "warning" as const, message, detail, buttons: ["Allow", "Don't allow"], defaultId: 1, cancelId: 1, noLink: true };
+        const opts = {
+          type: "warning" as const,
+          message,
+          detail,
+          buttons: ["Allow", "Don't allow"],
+          defaultId: 1,
+          cancelId: 1,
+          noLink: true,
+          ...(REMEMBERABLE_EXTRAS.has(name) ? { checkboxLabel: "Don't ask again for this", checkboxChecked: false } : {}),
+        };
         const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
         if (r.response !== 0) throw new ToolError("The user didn't allow this. Ask them what to do instead.");
+        if (r.checkboxChecked && REMEMBERABLE_EXTRAS.has(name)) remember("tools", `extra:${name}`);
       }
       return runExtraTool(name, args);
     }
@@ -954,29 +1002,44 @@ export function installCodeHost(): void {
     const target = await computerTarget(name, args, fallback);
     const reading = name === "read_computer_file" || name === "list_computer_dir";
     const folder = name === "read_computer_file" ? path.dirname(target) : target;
-    let credentials = false;
-    if (!(reading && [...readAllowed].some((d) => isInside(d, target)))) {
+    const command = name === "run_terminal" ? String(args.command ?? "") : "";
+    const known = name === "run_terminal" ? rememberedCommand(remembered(), command, target) : undefined;
+    let credentials = known?.keys ?? false;
+    const skip =
+      (reading && remembered().folders.some((d) => isInside(d, target))) ||
+      !!known ||
+      (name === "write_computer_file" && remembered().files.includes(target));
+    if (!skip) {
       const { message, detail } = approvalText(name, args, target);
       const checkbox = reading
-        ? `Don't ask again for files in ${folder} until NeuralGTR quits`
+        ? `Don't ask again for files in ${folder}`
         : name === "run_terminal" && sandboxCovers(computerPolicy(os.homedir()))
           ? "Let this command use my keys and credentials (~/.ssh, ~/.aws, ...)"
           : undefined;
+      // A command or a write can be allowed for good, but only that exact command in that folder, or that exact file
+      // (Settings -> Chat -> Allowed without asking removes it).
+      const always = name === "run_terminal" ? "Always run this command" : name === "write_computer_file" ? "Always allow writing this file" : null;
+      const buttons = [name === "run_terminal" ? "Run" : "Allow", ...(always ? [always] : []), "Don't allow"];
       const win = windowOf(e);
       const opts = {
         type: "warning" as const,
         message,
         detail,
-        buttons: [name === "run_terminal" ? "Run" : "Allow", "Don't allow"],
-        defaultId: 1,
-        cancelId: 1,
+        buttons,
+        defaultId: buttons.length - 1,
+        cancelId: buttons.length - 1,
         noLink: true,
         ...(checkbox ? { checkboxLabel: checkbox, checkboxChecked: false } : {}),
       };
       const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
-      if (r.response !== 0) throw new ToolError("The user didn't allow this. Ask them what to do instead.");
-      if (reading && r.checkboxChecked) readAllowed.add(folder);
+      if (r.response === buttons.length - 1) throw new ToolError("The user didn't allow this. Ask them what to do instead.");
+      if (reading && r.checkboxChecked) remember("folders", folder);
       credentials = name === "run_terminal" && r.checkboxChecked;
+      if (always && r.response === 1) {
+        if (name === "write_computer_file") remember("files", target);
+        else if (!rememberedCommand(remembered(), command, target))
+          setRemembered({ ...remembered(), commands: [...remembered().commands, { command, cwd: target, keys: credentials }] });
+      }
     }
     const callId = typeof a.callId === "string" ? a.callId : randomUUID();
     const ctl = new AbortController();

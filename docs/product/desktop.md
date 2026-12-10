@@ -1583,8 +1583,9 @@ any model, the same `mcp__<server>__<tool>` tools (`web/src/lib/tools/mcp-tools.
   from an empty folder of their own (`mcp-chat` in the app's data folder), which is where they may write, with
   temp folders and package caches. No hooks run around chat calls.
 - **Asked in the main process.** A tool the server marks as only reading runs without asking; any other is asked
-  about in a native dialog on every call, showing the server, the tool and the arguments the model wrote. The main
-  process decides from the tool list it got from the server, never from the page.
+  about in a native dialog on every call, showing the server, the tool and the arguments the model wrote, unless you
+  ticked **Don't ask again for this tool** ([Remembered approvals](#remembered-approvals)). The main process decides
+  from the tool list it got from the server, never from the page.
 - **Not in shared chats,** and a chat shared later keeps only each call's one-line summary, not its output
   (`shareableField`).
 - A message waits up to 8 seconds for the servers to start; past that it goes without them, and they're offered from
@@ -2665,7 +2666,8 @@ One list of **allow** and **deny** rules decides what the agent may do without a
 With no matching rule, the [permission mode](#permissions) decides.
 
 - **Allow** skips the question in any mode. Commits, merges of helper sessions, subagents that edit,
-  [computer access](#computer-access) and the user's own browser are still asked every time.
+  [computer access](#computer-access) and the user's own browser are still asked (a rule never covers them; computer
+  access's own dialog can remember an exact command, [Remembered approvals](#remembered-approvals)).
 - **Deny** refuses the call in every mode, full auto included, and the agent is told which rule refused it and whose
   it is. A deny on a tool's name also keeps the tool away from the model, unless a later rule could still allow some calls.
 
@@ -2824,9 +2826,11 @@ asked in the same dialog; a notification isn't. Plan mode gets only the ones tha
 **Every call asks you first, in a native dialog from the app** (`computer:tool` in
 `desktop/src/code/host.ts`), showing the exact command and folder or the file. The dialog belongs to the
 main process, not the page, so nothing in the page (a prompt injection in a repo file or a web page, a bad
-reply) can skip it, and no mode or "allow always" rule covers these calls. **Don't allow** is the default
-button. For reading, you can tick **Don't ask again for files in this folder until NeuralGTR quits**;
-commands and writes are asked every time.
+reply) can skip it, and no mode or permission rule covers these calls. **Don't allow** is the default
+button. For reading, you can tick **Don't ask again for files in this folder**; for opening a link, the clipboard
+and a screenshot **Don't ask again for this**; and a command or a write has **Always run this command** and **Always
+allow writing this file**, which cover only that exact command in that folder, or that exact file. All are kept until
+you remove them ([Remembered approvals](#remembered-approvals)); any other command or file is asked.
 
 Because these calls are always asked, the agent is told (in its prompt and in `run_terminal`'s description) to
 use them only for what the project tools can't do: commands inside the project go through `run_command`
@@ -2852,6 +2856,28 @@ What stays blocked:
 In the transcript a call shows as a card ("Ran in Terminal: brew install jq", "Read ~/notes.txt") that
 opens to its output, with **Asking you in a dialog…** while the dialog is open. A chat runs up to 12
 rounds of calls per message.
+
+### Remembered approvals
+
+Questions that come back for the same thing offer a **Don't ask again** box, and what you tick is kept in the app's own
+data (`remembered-approvals.json`, `desktop/src/code/remembered.ts`), never in a project's `.neuralgtr/` folder, so a
+repository can't grant itself anything. **Settings → Chat → Allowed without asking** lists them, each with **Remove**,
+after which it is asked again.
+
+| Question | What ticking the box remembers |
+| --- | --- |
+| Computer access reads a file or lists a folder | that folder and its subfolders, for `read_computer_file` and `list_computer_dir` |
+| `run_terminal` (**Always run this command**) | that exact command text in that exact folder, with your keys only if you ticked them that time; `echo hi` doesn't cover `echo hi there` or the same command elsewhere |
+| `write_computer_file` (**Always allow writing this file**) | that exact file |
+| Open a link, read or write the clipboard, take a screenshot | that one action |
+| An MCP tool in a chat that may change something ([MCP servers in chats](#mcp-servers-in-chats)) | that one tool |
+
+Never offered: prefixes, patterns or whole folders of commands and writes (owner, 2026-12-10: per command only),
+turning the sandbox off, a project's hooks and MCP files, and the folders and keys that stay blocked anyway. A
+remembered command still runs under the same sandbox profile and environment as an asked one. Code's own tools follow its
+[permission modes](#permissions) and [rules](#permission-rules), and screen control its own setting
+([Screen control](#screen-control)). The list is decided in the main process (`approvals:list`, `approvals:forget`,
+the window only: the agent host and paired devices can't read or change it).
 
 ### Screen control
 

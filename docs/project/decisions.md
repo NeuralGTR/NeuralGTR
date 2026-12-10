@@ -130,8 +130,8 @@ Running outside the sandbox is allowed only after the user agrees, per call, as 
 requires. The question is a native dialog shown by the main process (`computer:tool` in
 `desktop/src/code/host.ts`), not a card in the page, because the page is where prompt injection lands: a
 repo file, a web page or a reply could otherwise get an approval clicked or skipped. So no mode, rule or
-"always" covers these calls; reading alone can be allowed per folder until the app quits, to keep long
-reads bearable. Keys and credentials (`PRIVATE_HOME_PATHS`) stay blocked for the file tools always, and
+"always" covers these calls; reading alone can be allowed per folder, to keep long reads bearable (kept until removed in
+Settings since 2026-12-10, docs/product/desktop.md#remembered-approvals). Keys and credentials (`PRIVATE_HOME_PATHS`) stay blocked for the file tools always, and
 for commands by a macOS sandbox profile (`computerProfile`: writes and network allowed, secrets denied)
 unless the user ticks "use my credentials" for that one command, since `git push` over SSH and `docker`
 need them. Shared chats never get the tools, and shares never carry their output.
@@ -3127,3 +3127,22 @@ goes through the service's SearXNG unless an engine was chosen or one runs on th
 - **Synced only when asked.** A base can be large and is often the most private thing someone adds, so **Keep in my
   account** is off until it's turned on.
 - **Texts travel as items of their own**, so adding one file to a base of hundreds doesn't send them all again.
+
+## 2026-12-10: Fewer repeated questions
+
+- **Why:** the owner found the same questions coming back: the computer asked again to let a browser of the account
+  into Code (each time adding another pairing on the computer, until it turned joins down), and computer access forgot
+  folders it was allowed to read at every quit.
+- **Browsers of the account:** the question gets a **Don't ask again** box, and Settings → Code → Phones and browsers
+  a choice of what a browser signed in to the account gets without asking (default: ask). Letting browsers in without
+  asking trusts the account and the service with the computer's Code, so it stays a choice the person makes, with a
+  notification each time a browser gets in that way (docs/product/remote.md#asking-once). Pairings made through the
+  account replace each other when the list is full, so it never fills with ones the browsers lost.
+- **Remembered approvals:** reading a folder, opening a link, the clipboard, a screenshot and an MCP tool in a chat can
+  be allowed without asking, kept until removed in Settings → Chat → Allowed without asking
+  (docs/product/desktop.md#remembered-approvals).
+- **Commands and writes, per command** (owner's choice, same day): computer access's question gets **Always run this
+  command** and **Always allow writing this file**. They cover only that exact command text in that exact folder (with
+  the keys tick as it was that time) or that exact file, so a prompt injection can't ride on an approval with a
+  changed argument; any other command or file asks. Prefixes and patterns were left out for that reason. The rule in
+  AGENTS.md that forbade any "always allow" here now says this instead.

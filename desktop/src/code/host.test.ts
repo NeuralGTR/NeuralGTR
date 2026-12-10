@@ -18,7 +18,9 @@ const ipc = vi.hoisted(() => ({
   pick: "" as string | string[],
   /** The button the next approval dialog's user presses (0 allows, 1 is "Don't run"). */
   answer: 1,
-  asked: [] as { message: string; detail: string }[],
+  /** Whether the next approval dialog's "Don't ask again" box is ticked. */
+  checkbox: false,
+  asked: [] as { message: string; detail: string; checkboxLabel?: string }[],
 }));
 
 vi.mock("electron", () => {
@@ -29,9 +31,9 @@ vi.mock("electron", () => {
     app: { getPath: () => ipc.userData, getVersion: () => "0.0.0", on: vi.fn(), isPackaged: false },
     dialog: {
       showOpenDialog: async () => ({ canceled: false, filePaths: typeof ipc.pick === "string" ? [ipc.pick] : ipc.pick }),
-      showMessageBox: async (opts: { message: string; detail: string }) => {
-        ipc.asked.push({ message: opts.message, detail: opts.detail });
-        return { response: ipc.answer };
+      showMessageBox: async (opts: { message: string; detail: string; checkboxLabel?: string }) => {
+        ipc.asked.push({ message: opts.message, detail: opts.detail, checkboxLabel: opts.checkboxLabel });
+        return { response: ipc.answer, checkboxChecked: !!opts.checkboxLabel && ipc.checkbox };
       },
     },
     BrowserWindow: { fromWebContents: none, getFocusedWindow: none, getAllWindows: () => [] },
@@ -103,6 +105,7 @@ beforeEach(() => {
   vi.stubEnv("USERPROFILE", path.join(base, "home"));
   mkdirSync(path.join(base, "home"));
   ipc.answer = 1;
+  ipc.checkbox = false;
   ipc.asked = [];
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -239,6 +242,62 @@ describe("opening in your editor (code:editors, code:open-editor)", () => {
     expect(await invoke("code:open-editor", { project: p.id, editor: "no-such-editor" })).toEqual({ ok: false, error: "That editor isn't installed on this computer." });
     expect(await invoke("code:open-editor", { project: p.id, editor: "vscode", path: "../../etc/hosts" })).toEqual({ ok: false, error: expect.stringMatching(/outside the project|doesn't exist/) });
     expect(await callFromHost("code:open-editor", { project: p.id, editor: "vscode" })).toEqual({ ok: false, error: "Not allowed." });
+  });
+});
+
+describe("remembered approvals (approvals:list, approvals:forget; docs/product/desktop.md#remembered-approvals)", () => {
+  it("reads a folder without asking once ticked, asks again after it is removed, and never remembers a write", async () => {
+    const folder = path.join(base, "notes");
+    mkdirSync(folder);
+    writeFileSync(path.join(folder, "a.md"), "hello\n");
+    const read = () => invoke("computer:tool", { name: "read_computer_file", args: { path: path.join(folder, "a.md") } });
+    ipc.answer = 0;
+    ipc.checkbox = true;
+    expect(await read()).toMatchObject({ ok: true });
+    expect(await read()).toMatchObject({ ok: true });
+    expect(ipc.asked).toHaveLength(1);
+    expect(await value(invoke("approvals:list", {}))).toMatchObject({ folders: [folder] });
+    // Kept on disk for the next launch, in the app's own data.
+    expect(JSON.parse(readFileSync(path.join(ipc.userData, "remembered-approvals.json"), "utf8")).folders).toEqual([folder]);
+
+    await value(invoke("approvals:forget", { kind: "folders", value: folder }));
+    expect(await read()).toMatchObject({ ok: true });
+    expect(ipc.asked).toHaveLength(2);
+    await value(invoke("approvals:forget", { kind: "folders", value: folder }));
+
+  });
+
+  it("runs an exact command in its folder and writes an exact file without asking once always allowed; anything else asks", async () => {
+    const folder = path.join(base, "work");
+    mkdirSync(folder);
+    const run = (command: string, cwd = folder) => invoke("computer:tool", { name: "run_terminal", args: { command, cwd } });
+    const write = (file: string) => invoke("computer:tool", { name: "write_computer_file", args: { path: path.join(folder, file), content: "x" } });
+    ipc.answer = 1; // Always run this command / Always allow writing this file
+    expect(await run("echo hi")).toMatchObject({ ok: true });
+    expect(await write("b.md")).toMatchObject({ ok: true });
+    expect(ipc.asked).toHaveLength(2);
+    expect(await run("echo hi")).toMatchObject({ ok: true });
+    expect(await write("b.md")).toMatchObject({ ok: true });
+    expect(ipc.asked).toHaveLength(2);
+
+    ipc.answer = 2; // Don't allow
+    expect(await run("echo hi ")).toMatchObject({ ok: false });
+    expect(await run("echo hi", base)).toMatchObject({ ok: false });
+    expect(await write("c.md")).toMatchObject({ ok: false });
+    expect(ipc.asked).toHaveLength(5);
+
+    expect(await value(invoke("approvals:list", {}))).toMatchObject({ commands: [{ command: "echo hi", cwd: folder, keys: false }], files: [path.join(folder, "b.md")] });
+    await value(invoke("approvals:forget", { kind: "commands", value: { command: "echo hi", cwd: folder } }));
+    await value(invoke("approvals:forget", { kind: "files", value: path.join(folder, "b.md") }));
+    expect(await run("echo hi")).toMatchObject({ ok: false });
+    expect(await write("b.md")).toMatchObject({ ok: false });
+    expect(ipc.asked).toHaveLength(7);
+  });
+
+  it("is the window's only: the agent host and a paired device can't list or change it", async () => {
+    expect(await callFromHost("approvals:forget", { kind: "folders", value: "/" })).toEqual({ ok: false, error: "Not allowed." });
+    expect(await callFromRemote("approvals:list", {})).toMatchObject({ ok: false });
+    expect(await invoke("approvals:forget", { kind: "everything", value: "/" })).toEqual({ ok: false, error: "Not a remembered approval." });
   });
 });
 
