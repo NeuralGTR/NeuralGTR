@@ -2,7 +2,7 @@
 # (docs/product/desktop.md#homebrew). scripts/homebrew.mjs sets version and sha256 at each release: the SHA-256 of
 # each processor's notarized zip (`arch`, `sha256 arm:, intel:`).
 cask "neuralgtr" do
-  version "0.1.1"
+  version "0.2.0"
   sha256 "2c75c73335a35435ed699349f3dc421521cbc045a2378b8a407d0f489bb9fe36"
 
   url "https://github.com/NeuralGTR/NeuralGTR/releases/download/v#{version}/NeuralGTR-darwin-universal-#{version}.zip",

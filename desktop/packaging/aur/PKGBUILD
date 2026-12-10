@@ -3,7 +3,7 @@
 # neuralgtr.desktop and the repository's LICENSE to ssh://aur@aur.archlinux.org/neuralgtr-bin.git, with the owner's AUR
 # account. At each release: set pkgver, then `updpkgsums` fills in the checksums of the release's zips.
 pkgname=neuralgtr-bin
-pkgver=0.1.1
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="A free AI workspace for local models: chats, documents and a coding agent, or bring any model"
 arch=('x86_64' 'aarch64')
