@@ -717,6 +717,10 @@ the cost. Each item works with any model, not only GTR.
     answer instead of asking again every 4 seconds (2026-12-07)
 - [ ] **Cloud coding:** the same Code workspace with a host in a hosted sandbox instead of your computer, joining
       the relay as one more computer (needs a sandbox provider and a GitHub App; cost note and cap per AGENTS.md) ([#51](https://github.com/NeuralGTR/NeuralGTR/issues/51))
+  - [ ] The provider interface and a fake provider for tests ([#68](https://github.com/NeuralGTR/NeuralGTR/issues/68))
+  - [ ] A tools-only worker in the sandbox, joined over the relay; the model calls stay on your side ([#69](https://github.com/NeuralGTR/NeuralGTR/issues/69))
+  - [ ] A broker that starts, stops and deletes sandboxes, with caps ([#70](https://github.com/NeuralGTR/NeuralGTR/issues/70))
+  - [ ] An opt-in **New cloud computer** screen in Code, behind a flag ([#71](https://github.com/NeuralGTR/NeuralGTR/issues/71))
 - [x] **Installable web app** (PWA) for the chats and Code (3aaaa9e, 2026-11-27)
 - [x] **Plugins:** typed hook points in the loop (system prompt, before and after a tool, turn end) run in QuickJS,
       and UI plugins with themes and slots, approval-gated like hooks and MCP files are today
