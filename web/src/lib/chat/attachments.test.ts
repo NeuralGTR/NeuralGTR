@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from "fflate";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
   MAX_FOLDER_FILES,
@@ -121,6 +121,52 @@ describe("pastedFiles", () => {
     expect(pastedFiles({ files: [], items } as unknown as DataTransfer)).toEqual([file]);
     expect(pastedFiles({ files: [], items: [{ kind: "string", getAsFile: () => null }] } as unknown as DataTransfer)).toEqual([]);
     expect(pastedFiles(null)).toEqual([]);
+  });
+});
+
+// Node has no module workers: the legacy build, with its worker loaded in this thread (a global pdf.js looks for).
+vi.mock("pdfjs-dist", () => import("pdfjs-dist/legacy/build/pdf.mjs"));
+
+/** A one-page PDF; without text it is what a scanner makes as far as the text layer goes. */
+function pdf(text: string): File {
+  const stream = text ? `BT /F1 12 Tf 10 50 Td (${text}) Tj ET` : "";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let out = "%PDF-1.4\n";
+  const offsets = objects.map((o, i) => {
+    const at = out.length;
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    return at;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return new File([out], "doc.pdf", { type: "application/pdf" });
+}
+
+describe("PDFs", () => {
+  beforeAll(async () => {
+    const worker = "pdfjs-dist/legacy/build/pdf.worker.mjs"; // untyped module, loaded by name
+    vi.stubGlobal("pdfjsWorker", await import(/* @vite-ignore */ worker));
+  });
+
+  it("reads a PDF's text", async () => {
+    const read: Attachment[] = [];
+    expect(await readAttachments([pdf("Total due 42")], { onRead: (a) => read.push(a) })).toEqual([]);
+    expect(read.map((a) => [a.kind, a.text])).toEqual([["pdf", "Total due 42"]]);
+  });
+
+  it("sends a scanned PDF to a model that sees when the chosen one can't", async () => {
+    const read: Attachment[] = [];
+    expect(await readAttachments([pdf("")], { images: false, onRead: (a) => read.push(a) })).toEqual([
+      "doc.pdf is a scanned PDF with no text. Pick a model marked Images to read its pages.",
+    ]);
+    expect(read).toEqual([]);
   });
 });
 

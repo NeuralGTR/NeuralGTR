@@ -498,6 +498,9 @@ and privacy policy first.
   - [ ] Shared with a team, once there are teams
 - [ ] **Text from scans:** OCR for scanned PDFs and photos of pages in attachments and knowledge bases, with a
       local model where one can do it; transcripts of video links where the site offers them ([#35](https://github.com/NeuralGTR/NeuralGTR/issues/35))
+  - [x] A scanned PDF attached in a chat or Code goes to a model that sees as one picture per page, the first 20
+        (2026-12-10, [web.md](../product/web.md#how-it-works))
+  - [ ] OCR for knowledge bases, projects and models that can't see
 - [ ] **Model presets:** a saved model with its own name, system prompt, options, knowledge and tools, picked like a
       model; shareable with a team. Extends Code's [model variants](#agents-ngtr-and-remote-machines-2026-11-27) to chats ([#36](https://github.com/NeuralGTR/NeuralGTR/issues/36))
 - [ ] **Prompt library:** saved prompts with variables (typed fields, the clipboard, the date) used with `/` in the

@@ -41,21 +41,48 @@ async function officeFileText(file: File): Promise<string> {
   }
 }
 
-async function pdfText(file: File): Promise<string> {
+/**
+ * Scanned PDFs (no text layer) go to a model that can see as one image per page, like photos
+ * (docs/product/web.md#how-it-works). Pages are drawn larger than photos so small print stays readable,
+ * and only the first ones are sent: each page costs about as many tokens as a photo.
+ */
+export const MAX_SCANNED_PAGES = 20;
+export const SCANNED_PAGE_SIDE = 1600;
+
+/** A PDF's text, or, when it has none and `images` is on, its first pages drawn as JPEGs. */
+async function readPdf(file: File, images: boolean): Promise<{ text: string; pages: string[]; numPages: number }> {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
-  const doc = await task.promise;
-  const pages: string[] = [];
-  let chars = 0;
-  for (let i = 1; i <= doc.numPages && chars < MAX_FULL_CHARS; i++) {
-    const content = await (await doc.getPage(i)).getTextContent();
-    const text = content.items.map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "")).join("");
-    pages.push(text.replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").trim());
-    chars += text.length;
+  try {
+    const doc = await task.promise;
+    const texts: string[] = [];
+    let chars = 0;
+    for (let i = 1; i <= doc.numPages && chars < MAX_FULL_CHARS; i++) {
+      const content = await (await doc.getPage(i)).getTextContent();
+      const text = content.items.map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "")).join("");
+      texts.push(text.replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").trim());
+      chars += text.length;
+    }
+    const text = texts.join("\n\n");
+    const pages: string[] = [];
+    if (!text.trim() && images) {
+      for (let i = 1; i <= Math.min(doc.numPages, MAX_SCANNED_PAGES); i++) {
+        const page = await doc.getPage(i);
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: SCANNED_PAGE_SIDE / Math.max(base.width, base.height) });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(viewport.width);
+        canvas.height = Math.round(viewport.height);
+        await page.render({ canvas, viewport, background: "#fff" }).promise;
+        pages.push(canvas.toDataURL("image/jpeg", 0.85));
+        page.cleanup();
+      }
+    }
+    return { text, pages, numPages: doc.numPages };
+  } finally {
+    await task.destroy();
   }
-  await task.destroy();
-  return pages.join("\n\n");
 }
 
 /** Longest side of an image sent to the model; larger photos are scaled down (smaller requests and storage). */
@@ -171,7 +198,7 @@ const READ_CONCURRENCY = 4;
 /**
  * Reads many files (zip archives are opened and their files read) into attachments, a few at a time.
  * Each attachment is handed to `onRead` as soon as it is ready; the problems come back as one
- * user-facing message per file (unsupported type, too big, unreadable).
+ * user-facing message per file (unsupported type, too big, unreadable, a scanned PDF cut short).
  */
 export async function readAttachments(
   files: Iterable<File>,
@@ -199,7 +226,9 @@ export async function readAttachments(
     while (next < queue.length) {
       const file = queue[next++];
       try {
-        opts.onRead(await readAttachment(file, opts));
+        const { attachments, notice } = await readFile(file, opts);
+        for (const a of attachments) opts.onRead(a);
+        if (notice) errors.push(notice);
       } catch (e) {
         errors.push(e instanceof Error ? e.message : String(e));
       } finally {
@@ -253,39 +282,72 @@ export function folderFiles(files: File[], max = MAX_FOLDER_FILES): File[] {
 }
 
 /**
- * Reads a dropped/picked file into an attachment. Throws a user-facing Error for
- * unsupported files. Images need a model that can see (`images: true`), videos one that watches them
- * (`video: true`; `video` left out where videos aren't taken at all, such as Code).
+ * Reads a dropped/picked file into attachments: one, or a scanned PDF's pages as images. Throws a
+ * user-facing Error for unsupported files; `notice` says what was left out of a file that was read.
+ * Images need a model that can see (`images: true`), videos one that watches them (`video: true`;
+ * `video` left out where videos aren't taken at all, such as Code).
  */
-export async function readAttachment(file: File, opts: { images?: boolean; video?: boolean } = {}): Promise<Attachment> {
-  if (file.type.startsWith("video/")) return readVideo(file, opts.video);
+async function readFile(
+  file: File,
+  opts: { images?: boolean; video?: boolean } = {},
+): Promise<{ attachments: Attachment[]; notice?: string }> {
+  if (file.type.startsWith("video/")) return { attachments: [await readVideo(file, opts.video)] };
   if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} is larger than ${MAX_FILE_BYTES / 1024 / 1024} MB.`);
   const isPdf = file.type === "application/pdf" || extension(file.name) === "pdf";
   const path = file.webkitRelativePath || undefined;
   if (file.type.startsWith("image/")) {
     if (!opts.images)
       throw new Error(`${file.name}: this model can't read images. Pick a model marked Images in the model picker.`);
-    return { id: createId(), name: file.name, size: file.size, kind: "image", text: "", truncated: false, dataUrl: await imageDataUrl(file) };
+    return { attachments: [{ id: createId(), name: file.name, size: file.size, kind: "image", text: "", truncated: false, dataUrl: await imageDataUrl(file) }] };
   }
   const office = isOffice(file.name);
   if (!isPdf && !office && !isText(file))
     throw new Error(`${file.name}: unsupported file type. Attach images, text, code, PDF, Word, Excel or zip files.`);
 
-  const raw = (isPdf ? await pdfText(file) : office ? await officeFileText(file) : await file.text()).slice(0, MAX_FULL_CHARS);
-  if (!raw.trim()) throw new Error(`${file.name} has no readable text${isPdf ? " (scanned PDFs are not supported yet)" : ""}.`);
+  let raw: string;
+  if (isPdf) {
+    const pdf = await readPdf(file, !!opts.images);
+    if (pdf.pages.length) {
+      const attachments: Attachment[] = pdf.pages.map((dataUrl, i) => ({
+        id: createId(),
+        name: pdf.numPages > 1 ? `${file.name} (page ${i + 1})` : file.name,
+        size: Math.round((dataUrl.length * 3) / 4),
+        kind: "image",
+        text: "",
+        truncated: false,
+        dataUrl,
+        ...(path ? { path } : {}),
+      }));
+      const notice =
+        pdf.numPages > pdf.pages.length
+          ? `${file.name} is a scanned PDF: its first ${pdf.pages.length} of ${pdf.numPages} pages were attached as pictures.`
+          : undefined;
+      return { attachments, notice };
+    }
+    raw = pdf.text.slice(0, MAX_FULL_CHARS);
+    if (!raw.trim())
+      throw new Error(`${file.name} is a scanned PDF with no text. Pick a model marked Images to read its pages.`);
+  } else {
+    raw = (office ? await officeFileText(file) : await file.text()).slice(0, MAX_FULL_CHARS);
+    if (!raw.trim()) throw new Error(`${file.name} has no readable text.`);
+  }
   const truncated = raw.length > MAX_CHARS_PER_FILE;
   const id = createId();
   // The message keeps the opening; the whole text stays in this browser for document search.
   if (truncated) await putFullText(id, raw);
   return {
-    id,
-    name: file.name,
-    size: file.size,
-    kind: isPdf ? "pdf" : "text",
-    text: truncated ? raw.slice(0, MAX_CHARS_PER_FILE) : raw,
-    truncated,
-    ...(truncated ? { full: true } : {}),
-    ...(path ? { path } : {}),
+    attachments: [
+      {
+        id,
+        name: file.name,
+        size: file.size,
+        kind: isPdf ? "pdf" : "text",
+        text: truncated ? raw.slice(0, MAX_CHARS_PER_FILE) : raw,
+        truncated,
+        ...(truncated ? { full: true } : {}),
+        ...(path ? { path } : {}),
+      },
+    ],
   };
 }
 

@@ -285,7 +285,9 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   `.git`, build output, dotfiles and `__MACOSX`; each is named `archive.zip/path`
   (`zipFiles` and `readAttachments` in `lib/chat/attachments.ts`). Projects take zips the
   same way. Files are converted to
-  text in the browser (PDFs with `pdfjs-dist`; scanned PDFs have no text; Word and Excel files by
+  text in the browser (PDFs with `pdfjs-dist`; a **scanned PDF**, one with no text layer, goes to a model that sees
+  as pictures instead, one per page drawn at 1,600 px on the longest side, the first 20 pages (`MAX_SCANNED_PAGES`),
+  named `file.pdf (page N)`, with a note when pages were left out; a model that can't see is sent to the picker; Word and Excel files by
   `lib/chat/office-text.ts`, which reads their XML: a document's paragraphs, headings and list items, its
   tables as Markdown tables; a workbook's sheets each as a Markdown table under its name, with the cached
   values of formulas, up to 5,000 rows and 100 columns a sheet; older `.doc` and `.xls` files aren't read) and sent
@@ -976,7 +978,7 @@ No tool call is needed, so it works with every model, local ones included.
 local model they stay on the computer. They aren't part of a shared chat.
 
 **Limits:** 50 bases, 1,000 documents and 12 million characters in each, 4 million in one document. Scanned PDFs have no
-text to read. A link is read once; **Read the page again** refreshes it.
+text to read (in a chat, a model that sees reads their pages as pictures). A link is read once; **Read the page again** refreshes it.
 
 **Giving one to someone else:** **Export** saves the base with its text as one file and **Add from a file** reads it.
 There are no teams in the app yet, so there is no base several accounts edit, and no model presets to attach one to.

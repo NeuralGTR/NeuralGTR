@@ -17,7 +17,7 @@ Open **Settings → Knowledge**, name a new collection and add to it:
 - **A folder**: everything in it that can be read.
 - **A link**: the page as it is now. Use the refresh button to read it again later.
 
-Scanned PDFs have no text to read, so they can't be searched yet.
+Scanned PDFs have no text to read, so they can't be searched yet. In a chat, attach one to a model marked **Images** and it reads the pages.
 
 ## Use it
 
