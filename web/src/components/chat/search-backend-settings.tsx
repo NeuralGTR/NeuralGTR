@@ -20,8 +20,8 @@ type Saving = { status: "idle" } | { status: "saving" } | { status: "failed"; er
  * Settings → Tools → **Search with** (docs/product/search.md#search-backends): our SearXNG, your own SearXNG, or a
  * search API with your own key. Signed in, it is kept in the account (encrypted on the server, never shown again) and
  * every device signed in to it searches with it; otherwise, or with **Keep in my account** off, it is kept on this
- * device and sent with each request. One kept on this device wins here. The desktop app has no SearXNG of its own, so
- * there the default is one on this computer's port 8888.
+ * device and sent with each request. One kept on this device wins here. The desktop app's default is the same search,
+ * through the service, and its hint says what goes there.
  */
 export function SearchBackendSettings({ signedIn = false }: { signedIn?: boolean }) {
   const t = useTranslations("settings.searchBackend");
@@ -142,7 +142,7 @@ export function SearchBackendSettings({ signedIn = false }: { signedIn?: boolean
           aria-label={t("searchBackend")}
           className={`${input} sm:w-48`}
         >
-          <option value="default">{desktop ? t("searxngOnThisComputer") : t("neuralgtrSearch")}</option>
+          <option value="default">{t("neuralgtrSearch")}</option>
           <option value="searxng">{t("yourOwnSearxng")}</option>
           {SEARCH_BACKEND_KINDS.map((k) => (
             <option key={k} value={k}>

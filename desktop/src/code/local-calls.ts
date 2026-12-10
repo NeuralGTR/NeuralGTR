@@ -19,6 +19,7 @@ import { ToolError, projectFolderAllowed } from "./rules.js";
 import { referencesForPrompt } from "./references.js";
 import { isTool, runTool, turnEndHooks } from "./run-tool.js";
 import { HOOK_POINTS, loadPlugins, pluginSummary, type Plugin } from "./plugins.js";
+import { projectMap } from "./project-map.js";
 import { commandBlock, commandText, listAgents, listCustom, nestedInstructions, runCommandFile } from "./skills.js";
 import { Snapshots } from "./snapshots.js";
 import { backgroundEnded, projectInstructions, type Project } from "./tools.js";
@@ -172,6 +173,7 @@ export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: (
     "code:custom": async () => listCustom(p),
     "code:agents": async () => listAgents(p, o.home),
     "code:instructions": async () => projectInstructions(p),
+    "code:project-map": async () => projectMap(p.root),
     // Yours only: a project's references.json needs the app's approval dialog (docs/product/desktop.md#references).
     "code:references": async () => referencesForPrompt({ root: p.root }),
     "code:nested-instructions": async (a) => nestedInstructions(p, String(a.path ?? "")),

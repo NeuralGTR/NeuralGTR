@@ -18,7 +18,7 @@ import {
 import type { SyncedCodeSession } from "@/lib/sync/code-sessions";
 import type { Preferences } from "@/lib/sync/preferences";
 import type { PullResponse, PushResponse, SyncItem } from "@/lib/sync/types";
-import type { ChatSettings, Conversation, Memory, Project } from "@/types/chat";
+import type { ChatSettings, Conversation, KnowledgeBase, Memory, Project } from "@/types/chat";
 
 /** Wait this long after the last local change before syncing (ms), but no longer than MAX_WAIT. */
 const DEBOUNCE = 1_000;
@@ -52,6 +52,7 @@ interface Options {
   setSettings: Dispatch<SetStateAction<ChatSettings>>;
   setCodeSessions: Dispatch<SetStateAction<SyncedCodeSession[]>>;
   setPreferences: (p: Preferences) => void;
+  setKnowledge: Dispatch<SetStateAction<KnowledgeBase[]>>;
   /** Called when the account's providers or search engine changed on another device (read them again). */
   onProvidersChanged?: () => void;
   /** Another account signed in on this browser: start from empty local data. */
@@ -73,6 +74,7 @@ export function useAccountSync({
   setSettings,
   setCodeSessions,
   setPreferences,
+  setKnowledge,
   onProvidersChanged,
   resetLocal,
   replyingRef,
@@ -108,9 +110,10 @@ export function useAccountSync({
       setMemories(withList("memories"));
       setSettings(withList("settings"));
       setCodeSessions(withList("codeSessions"));
+      setKnowledge((prev) => withList("knowledge")(prev) ?? prev);
       if (merged.data.preferences && merged.data.preferences !== dataRef.current.preferences) setPreferences(merged.data.preferences);
     },
-    [setConversations, setProjects, setMemories, setSettings, setCodeSessions, setPreferences, replyingRef],
+    [setConversations, setProjects, setMemories, setSettings, setCodeSessions, setPreferences, setKnowledge, replyingRef],
   );
 
   // A change made while a cycle ran gets another cycle right after (through a ref: no self-reference).
@@ -140,7 +143,7 @@ export function useAccountSync({
 
       // Pull what other devices changed.
       for (let page = 0; page < 50; page++) {
-        const res: PullResponse & { usage: AccountSync["usage"] } = await api(`/api/sync?since=${stateRef.current.rev}&code=1&prefs=1`);
+        const res: PullResponse & { usage: AccountSync["usage"] } = await api(`/api/sync?since=${stateRef.current.rev}&code=1&prefs=1&kb=1`);
         apply(res.items);
         stateRef.current = { ...stateRef.current, rev: res.rev };
         setUsage(res.usage);
@@ -218,7 +221,7 @@ export function useAccountSync({
       void cycle();
     }, wait);
     return () => clearTimeout(id);
-  }, [meId, data.conversations, data.projects, data.memories, data.settings, data.codeSessions, data.preferences, cycle]);
+  }, [meId, data.conversations, data.projects, data.memories, data.settings, data.codeSessions, data.preferences, data.knowledge, cycle]);
 
   // Other devices' changes: poll while visible, and on coming back to the tab.
   useEffect(() => {

@@ -5,7 +5,7 @@ import { resetRateLimitsForTests } from "../accounts/http";
 import { AccountError, createUser, type UserRow } from "../accounts/store";
 import { resetKeyForTests } from "../sharing/crypto";
 
-import { exportSync, pull, push, resetSyncKeysForTests, syncUsage } from "./store";
+import { exportSync, pull, pullTexts, push, resetSyncKeysForTests, syncUsage } from "./store";
 
 const client = { ip: "127.0.0.1", userAgent: "vitest" };
 const PW = "correct horse battery";
@@ -64,6 +64,29 @@ describe("account sync store", () => {
     expect((await pull(ana.id, 0, ["code-session", "preferences"])).items).toEqual([chat("c1", "a", 1), session, prefs]);
     // Either way the revision moves past them, so nothing is asked for again.
     expect((await pull(ana.id, 0)).rev).toBe((await pull(ana.id, 0, ["code-session", "preferences"])).rev);
+  });
+
+  it("pulls knowledge bases when asked, their texts only by id and only the owner's", async () => {
+    const list = { kind: "knowledge" as const, id: "k1", stamp: 1, data: { id: "k1", name: "Contracts", sources: [] } };
+    const text = (id: string, t: string) => ({ kind: "knowledge-text" as const, id, stamp: 1, data: { text: t } });
+    await push(ana.id, [list, text("t1", "the lease"), text("t2", "the deed")]);
+    expect((await pull(ana.id, 0)).items).toEqual([]);
+    expect((await pull(ana.id, 0, ["knowledge"])).items).toEqual([list]);
+    expect(await pullTexts(ana.id, ["t2", "t1", "gone"])).toEqual({ texts: [{ id: "t2", text: "the deed" }, { id: "t1", text: "the lease" }], left: [] });
+    expect((await pullTexts(bo.id, ["t1"])).texts).toEqual([]);
+    await push(ana.id, [{ kind: "knowledge-text", id: "t1", stamp: 2, deleted: true }]);
+    expect((await pullTexts(ana.id, ["t1"])).texts).toEqual([]);
+    expect((await exportSync(ana.id))["knowledge-text"]).toEqual([{ id: "t2", text: "the deed" }]);
+  });
+
+  it("sends big texts over several answers, always at least one, and refuses a bad list", async () => {
+    const big = "x".repeat(5 * 1024 * 1024);
+    for (const id of ["a", "b", "c"]) await push(ana.id, [{ kind: "knowledge-text", id, stamp: 1, data: { text: big } }]);
+    const first = await pullTexts(ana.id, ["a", "b", "c"]);
+    expect([first.texts.length, first.left.length].reduce((x, y) => x + y)).toBe(3);
+    expect(first.left.length).toBeGreaterThan(0);
+    expect((await pullTexts(ana.id, first.left)).texts.map((t) => t.id)).toEqual(first.left);
+    for (const ids of [[], ["../x"], Array.from({ length: 51 }, (_, i) => `t${i}`)]) expect(await statusOf(() => pullTexts(ana.id, ids))).toBe(400);
   });
 
   it("keeps the newest edit and returns the server's version for an older one", async () => {

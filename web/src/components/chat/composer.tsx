@@ -6,6 +6,7 @@ import { useFormatter, useTranslations } from "next-intl";
 
 import {
   ArrowUpIcon,
+  BookIcon,
   BulbIcon,
   CanvasIcon,
   ClockIcon,
@@ -72,6 +73,8 @@ interface ComposerProps {
   think?: { on: boolean; toggle: () => void };
   /** The canvas beside the chat (docs/product/web.md, Canvas): open state, the current canvas's title if any; omitted hides it. */
   canvas?: { on: boolean; title?: string; toggle: () => void };
+  /** The knowledge bases this chat searches (docs/product/web.md#knowledge-bases), by name; omitted hides it. */
+  knowledge?: { names: string[]; open: () => void };
   /** The model can read images. */
   vision?: boolean;
   /** The model can watch videos (docs/product/web.md#video). */
@@ -116,6 +119,7 @@ export function Composer({
   research,
   think,
   canvas,
+  knowledge,
   vision = false,
   video = false,
   busy = isStreaming,
@@ -191,6 +195,7 @@ export function Composer({
     ...(canvas
       ? [{ label: t("tools.canvas"), hint: canvas.title ?? t("tools.canvasHint"), icon: CanvasIcon, onSelect: canvas.toggle, on: canvas.on }]
       : []),
+    ...(knowledge ? [{ label: t("tools.knowledge"), hint: knowledge.names.length ? format.list(knowledge.names, "unit") : t("tools.knowledgeHint"), icon: BookIcon, onSelect: knowledge.open }] : []),
   ];
   const attachFiles = {
     label: t("attach.label"),
@@ -498,6 +503,12 @@ export function Composer({
             >
               <BulbIcon size={17} />
               <span className="@max-md:hidden">{t("chips.think")}</span>
+            </button>
+          )}
+          {!!knowledge?.names.length && (
+            <button type="button" onClick={knowledge.open} aria-label={t("chips.knowledgeLabel", { names: format.list(knowledge.names, "unit") })} title={format.list(knowledge.names, "unit")} className={`${toolBtn} min-w-0`}>
+              <BookIcon size={17} className="shrink-0" />
+              <span className="max-w-40 truncate @max-md:hidden">{knowledge.names.length === 1 ? knowledge.names[0] : t("chips.knowledge", { count: knowledge.names.length })}</span>
             </button>
           )}
           </div>

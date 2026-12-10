@@ -15,6 +15,8 @@ interface UpstreamModel {
   context_length?: number;
   meta?: { n_ctx?: number; n_ctx_train?: number };
   architecture?: { input_modalities?: string[] };
+  /** Another NeuralGTR service's content setting applies to its chats (app/api/hosted/v1/models). */
+  filtered?: boolean;
 }
 
 export interface ServedModel {
@@ -25,6 +27,8 @@ export interface ServedModel {
   video: boolean;
   /** A research model (tiny, for experiments): the picker keeps it apart and never chooses it. */
   research: boolean;
+  /** The server that hosts it applies a content setting to its chats (a NeuralGTR service, app/api/hosted). */
+  filtered?: boolean;
   /** Set on the user's own external models (docs/product/providers.md). */
   provider?: ProviderInfo;
 }
@@ -96,6 +100,7 @@ async function ownModels(): Promise<{ models: ServedModel[]; down: string[] }> {
       seen.vision ||= m.architecture?.input_modalities?.includes("image") ?? false;
       seen.video ||= m.architecture?.input_modalities?.includes("video") ?? false;
       if (seen.video) videoModels.add(m.id);
+      if (m.filtered === true) seen.filtered = true;
       byId.set(m.id, seen);
     }
   }

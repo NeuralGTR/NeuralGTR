@@ -303,6 +303,20 @@ describe("code:files (the composer's @ menu)", () => {
   });
 });
 
+describe("code:project-map (the project map in Code's prompt)", () => {
+  it("answers the agent host with the project's declarations, and refuses another site, a paired device and an unknown project", async () => {
+    const p = await addProject("map");
+    writeFileSync(path.join(p.root, "store.ts"), "export function loadSessionStore() {}\n");
+    writeFileSync(path.join(p.root, "app.ts"), "import { loadSessionStore } from './store';\nexport function startApp() { loadSessionStore(); }\n");
+    const r = await callFromHost("code:project-map", { project: p.id });
+    expect(r).toMatchObject({ ok: true });
+    expect((r as { value: string }).value).toContain("store.ts:\n  1: export function loadSessionStore() {}");
+    expect(await callFromHost("code:project-map", { project: "nope" })).toMatchObject({ ok: false });
+    await expect(invoke("code:project-map", { project: p.id }, "https://evil.example/")).rejects.toThrow("Not allowed.");
+    expect(await callFromRemote("code:project-map", { project: p.id })).toMatchObject({ ok: false });
+  });
+});
+
 describe("code:task-worktree (an editing subagent's worktree)", () => {
   it.each(["main", "ngtr/session-abc", "ngtr/task-../../x", "ngtr/task-ABC", "feature/ngtr/task-1"])("refuses to continue the branch %s, from the window and the agent host", async (branch) => {
     const p = await addProject("repo");

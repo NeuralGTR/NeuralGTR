@@ -25,6 +25,18 @@ export const RESEARCH_MODELS = (process.env.NEURALGTR_RESEARCH_MODELS ?? "")
 /** Server URLs (without declared models), for messages. */
 export const MODEL_API_URLS = MODEL_SERVERS.map((s) => s.url);
 
+/**
+ * `NEURALGTR_HOSTED_SERVICE=1`: the model server is a NeuralGTR service's hosted models, reached through NeuralGTR
+ * Desktop's main process (set by the app, docs/product/desktop.md#hosted-models). Messages then name the hosted models,
+ * not a loopback address.
+ */
+export const HOSTED_SERVICE = process.env.NEURALGTR_HOSTED_SERVICE === "1";
+
+/** Why no model answered, in words for the user. */
+export const UNREACHABLE_TEXT = HOSTED_SERVICE
+  ? "NeuralGTR's hosted models can't be reached. Check your internet connection; models on this computer and your own keys still work."
+  : `Model server unreachable at ${MODEL_API_URLS.join(", ")}. Start it with \`uv run neuralgtr serve\` or \`scripts/serve/gguf.sh\`.`;
+
 /** The first model server (used when a model id is unknown). */
 export const MODEL_API_URL = MODEL_API_URLS[0];
 

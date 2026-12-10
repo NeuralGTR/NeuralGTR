@@ -27,6 +27,7 @@
     "make:snap": "cd packaging/snap && snapcraft pack --destructive-mode && mkdir -p ../../out/make/snap && mv *.snap ../../out/make/snap/",
     "release:assets": "node scripts/release-assets.mjs",
     "cli": "node scripts/build-cli.mjs",
+    "scoreboard": "node scoreboard/run.ts",
     "cli:pack": "node scripts/pack-cli.mjs",
     "sandbox": "node scripts/build-sandbox.mjs",
     "terminal": "node scripts/build-terminal.mjs",

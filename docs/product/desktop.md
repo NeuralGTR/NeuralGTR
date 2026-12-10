@@ -22,7 +22,7 @@ checked against current sources before they are built.
 - [The coding agent](#the-coding-agent)
 - [First run](#first-run)
 - [Local models](#local-models)
-- [Models](#models)
+- [Hosted models](#hosted-models)
 - [Privacy](#privacy)
 - [Distribution](#distribution)
 - [Phases](#phases)
@@ -62,10 +62,10 @@ or security-boundary work, and only once profiling or a missing OS feature shows
 | Repo search | ripgrep | **as built:** the user's `rg` when installed (respects `.gitignore`), else a slower walk in TypeScript; a Rust module only if profiling asks for it |
 | File watching | **Rust**, `notify` crate | not needed yet: the agent re-reads files it touches |
 | Command sandbox | macOS Seatbelt, Linux bubblewrap, Windows restricted token (Rust helper) | **as built:** one policy per project (`projectPolicy` in `desktop/src/code/rules.ts`) run by `/usr/bin/sandbox-exec` on macOS, bubblewrap (`bwrap`) on Linux ([The sandbox on Linux](#the-sandbox-on-linux)) or `ngtr-sandbox.exe` on Windows ([The sandbox on Windows](#the-sandbox-on-windows)) |
-| Code structure (repo map) | tree-sitter (existing Node bindings) | not built yet |
+| Code structure (project map) | TypeScript | **as built:** `outline`'s declaration patterns and a ranked graph of which files use which (`desktop/src/code/project-map.ts`, [Project map](#project-map)); tree-sitter only if line patterns prove too rough |
 | Terminal | a Rust terminal service | **as built:** one sandboxed shell per project in `ngtr-terminal` (`desktop/native/terminal`: portable-pty, vt100), a pseudo-terminal (ConPTY on Windows) that outlives the app, so no native Node module; bash over FIFOs when the service is missing ([Terminal](#terminal)) |
 | Secrets | Electron `safeStorage` (Keychain on macOS) | This-device provider and search keys encrypted with it, never in the window's Local Storage ([providers.md](providers.md#where-keys-are-kept)); never in the agent's commands |
-| Local models | llama-server (C++), as `scripts/serve/gguf.sh` runs it | **as built:** llama.cpp's own release build, bundled in `resources/llama` ([The bundled llama-server](#the-bundled-llama-server)); the user's own `llama-server` when a build from source has none |
+| Local models | llama-server (C++), as `scripts/serve/gguf.sh` runs it | **as built:** MLX's server as well on Apple silicon, when asked for ([The MLX engine](#the-mlx-engine)); llama.cpp's own release build, bundled in `resources/llama` ([The bundled llama-server](#the-bundled-llama-server)); the user's own `llama-server` when a build from source has none |
 
 Why Electron, not Tauri or fully native: the app, its server logic and the agent are TypeScript on
 Node. Tauri would mean the system browser engine (Safari's on macOS: voice, OPFS, the Python runner
@@ -337,10 +337,10 @@ new versions.
   (`NEXT_IMAGES_UNOPTIMIZED=1` in `desktop/scripts/build-web.mjs`) and without `sharp`, the only native module it
   had, so the same files serve the x64 and arm64 apps.
 
-Model
-settings (`NEURALGTR_API_URLS`, `NEURALGTR_API_KEY`, ...) come from `<userData>/neuralgtr.env`, from
-`web/.env.local` while developing, or from the environment the app was launched with; only
-`NEURALGTR_*` keys are read. Signed builds:
+The bundled
+server's other settings come from `<userData>/neuralgtr.env`, from `web/.env.local` while developing, or from the
+environment the app was launched with; only `NEURALGTR_*` keys are read. Hosted models need none of them: they come
+from the service ([Hosted models](#hosted-models)). Signed builds:
 `APPLE_SIGN_IDENTITY="Developer ID Application: ..." APPLE_API_KEY=... APPLE_API_KEY_ID=...
 APPLE_API_ISSUER=... npm run make` (an App Store Connect API key), or instead of the three `APPLE_API_*`,
 `APPLE_KEYCHAIN_PROFILE=<name>` for a login saved once with
@@ -524,8 +524,9 @@ Once signed in, the main process forwards only the account requests (`accountRou
 who is signed in, the account's provider list `/api/providers`, `/api/sync`, `/api/schedules*`, shared chats
 `/api/shared*`, reports and the account page's `/api/account*`) to the service with the token as its cookie,
 and strips any `set-cookie` from replies; when a password or two-step change rotates the session, it keeps the new
-token from that reply so the app stays signed in. Share links point at the service, where other people open them. Models,
-tools and chats stay on the bundled server. Signed out, **Scheduled** still shows in the sidebar and offers to sign in,
+token from that reply so the app stays signed in. Share links point at the service, where other people open them. Chats and
+tools stay on the bundled server; its calls to the hosted models go to the service through the relay, with the session
+([Hosted models](#hosted-models)). Signed out, **Scheduled** still shows in the sidebar and offers to sign in,
 since schedules run on the account's server. Signing out in the page revokes the session on the
 service and forgets the token, and the chats, projects, memories and settings that came from the account are removed
 from the app ([sync.md](sync.md#signing-out)); a session the service ended (401) signs the app out the same way.
@@ -1105,6 +1106,31 @@ To keep your own files out of a shared repo, add this to the project's `.gitigno
 ```gitignore
 .neuralgtr/*.local.*
 ```
+
+### Project map
+
+When a session starts, the agent gets a short **map of the project** in its system prompt: the files the rest of the
+code uses most, each with its main functions, classes and types as `line: text`. It knows where things live before it
+searches, so it reads the right file sooner and makes fewer wrong guesses in a large repository, which helps small and
+local models most. Subagents get the same map.
+
+How it is made (`desktop/src/code/project-map.ts`, on your computer, in the app's main process or in `ngtr`):
+
+- **Files:** the project's files as git sees them (ignored ones left out), in the languages `outline` reads (TypeScript
+  and JavaScript, Python, Go, Rust, Java, Kotlin, C#, Swift, Ruby, C and C++, PHP, shell, SQL), up to 5,000 files of at
+  most 256 KB. Vendored, built and generated files, fixtures, links and anything whose folder leads out of the project
+  are skipped. Test files count as users of the code but aren't listed.
+- **Declarations:** `outline`'s line patterns per language; a `const` inside a function is a local helper and left out.
+- **Ranking:** a file that names a declaration of another file links to it, weighted by how telling the name is (a
+  compound name like `loadSessionStore` counts far more than a plain word like `title`, and a name most files use
+  counts less). A PageRank over those links, tilted toward the files with uncommitted changes (what you're working
+  on), ranks the files and then each declaration by the rank its users pass it.
+- **Size:** the best declarations that fit in about 6,000 characters (about 1,500 tokens), grouped by file.
+
+The map is made at the session's first message and kept until a [compaction](#compaction), so the system prompt stays
+the same between messages and the provider's prompt cache keeps matching; a later message doesn't see files added since
+in the map (the agent's search tools do). Each file's declarations are kept in memory while its size and time are
+unchanged, so a second session on the same project starts faster. Turn it off in **Settings → Code → Project map**.
 
 ### Mentions
 
@@ -2098,6 +2124,7 @@ which stay on each computer:
 | Web search in Code | On | `web_search` and `fetch_url`. |
 | Checkpoints | On | A checkpoint before each message, for rewind. |
 | Subfolder instructions | On | A subfolder's `AGENTS.md` added to tool results. The root `AGENTS.md` is always read first. |
+| Project map | On | A short map of the project's main files and declarations in the prompt when a session starts ([Project map](#project-map)). |
 | Format after edits | On | Run the project's own [formatter](#formatters) on files the agent writes. |
 | Check after edits | On | Add the project's [language server](#diagnostics-after-edits) errors and warnings to the result. |
 | Hooks / your hooks | On / none | Run [hooks](#hooks); yours are edited here and saved to `~/.neuralgtr/hooks.json`. |
@@ -3042,7 +3069,7 @@ restore to any snapshot, and commits only when the user asks or in full-auto mod
 
 ### Context
 
-A repo map from tree-sitter, project instruction files (`AGENTS.md` if present), the existing
+The [project map](#project-map), project instruction files (`AGENTS.md` if present), the existing
 history fitting, the chat summary ([web.md](web.md#context)) and [compaction](#compaction) for long tasks, and prompt caching where
 the provider supports it.
 
@@ -3064,8 +3091,8 @@ message box names where each chat goes ([Model picker](web.md#model-picker)).
 dialog's lifecycle in `web/src/lib/models/first-run-machine.ts`): the card names what it will do, read from the
 computer's memory and GPU ([Local models](#local-models)):
 
-- a model already here that fits: **Starts** it;
-- else the largest recommended model that fits (`top` in `suggestions`), at the size picked for this computer:
+- a model already here that fits, or one Ollama or LM Studio has: **Starts** it;
+- else the best recommended model that fits (`top` in `suggestions`), at the size picked for this computer:
   **Gets** it (its size in GB on the card), then starts it.
 
 The dialog stays open with the download's progress, then **Starting…**, and closes into the chat with the model picked
@@ -3083,20 +3110,21 @@ From top to bottom:
 
 - **This computer:** its memory, GPU (Apple silicon's shared memory, or an NVIDIA GPU from `nvidia-smi`) and free disk
   space, read in the main process (`local-models:status`). Every size on the page is judged against it.
-- **Your models:** downloaded and added models, each with the maker's logo, its size and quantization, whether it is
-  running, and **Start**, **Stop** and remove.
-- **Recommended for this Mac / computer:** Qwen3 1.7B, 4B Instruct, 8B, 14B and 30B A3B Instruct (Apache-2.0, `CURATED`),
-  each shown at the size this computer would get. Ones that fit are marked **Recommended**. **Get** downloads it and
-  starts it.
-- **Find a model:** a Hugging Face search for GGUF chat models, most downloaded first (`local-models:search`). Any GGUF
-  model can be found and run, community fine-tunes included. NeuralGTR doesn't host or change them, and the page says
-  to check each model's license. **Get** picks the size, and **Sizes** lists every quantization
-  (`local-models:files`). Gated models say they need their terms accepted on Hugging Face.
+- **Your models:** downloaded and added models, each with the maker's logo, its size, quantization and context, whether
+  it is running, **Start** and **Stop**, **Faster replies** ([Faster replies](#faster-replies)) and remove.
+- **Unload unused models:** after 5, 15, 30 (the default) or 60 minutes, or never.
+- **Already on this computer:** models Ollama or LM Studio have here, with **Use**
+  ([Models you already have](#models-you-already-have)).
+- **Recommended for this Mac / computer:** Qwen3.5 2B, 4B and 9B, Gemma 4 12B, gpt-oss 20B, Qwen3.8 27B, Qwen3.6 35B A3B
+  and Qwen4 35B A3B (Apache-2.0, `CURATED`), each shown at the size this computer would get, with the memory it needs
+  and, where we have run it, its result on our scoreboard ([scoreboard.md](scoreboard.md#local-models)). Ones that fit
+  are marked **Recommended**. **Get** downloads it and starts it.
+- **Find a model:** a Hugging Face search for GGUF chat models, most downloaded first (`local-models:search`), and on
+  Apple silicon for MLX ones ([The MLX engine](#the-mlx-engine)). Any model in these formats can be found and run,
+  community fine-tunes included. NeuralGTR doesn't host or change them, and the page says to check each model's license.
+  **Get** picks the size, and **Sizes** lists every quantization (`local-models:files`). Gated models say they need
+  their terms accepted on Hugging Face.
 - **Add from a file or a link:** pick a `.gguf` on disk (it stays where it is), or paste a Hugging Face link to one.
-
-A model you start (**Start** here or in the model picker, or **Get**, which downloads and then starts) becomes the
-model in use as soon as it's running: the model picker on screen switches to it (`startLocalModel` and
-`takeStartedModel` in `web/src/lib/models/local-models.ts`), so there's no second click to pick it.
 
 Choosing the size (`pickQuant`): Q4_K_M, or Q5_K_M / Q6_K / Q8_0 when that needs at most half the room that fits.
 Otherwise the best quantization that fits, otherwise the smallest. Full-precision files are used only when there is
@@ -3104,23 +3132,120 @@ nothing else. Split files download as one model. A repository's image add-on and
 `imatrix` anywhere in the name, `notAModel`) are never offered as a size, and a file or link to one is refused: llama-server
 can't run them on their own.
 
-Whether it fits (`fitOf`): a model needs about its size × 1.1 + 1.5 GB.
-- On Apple silicon it fits within 60% of memory (70% above 36 GB), and is **tight** up to 85%.
-- On a separate GPU it fits within 90% of the GPU's memory.
-- On CPU only it fits within 60% of memory.
-- Too little disk space is called out too.
-
-A model that won't fit is never blocked: it shows **May be slow** or **May not fit**, with a line saying how much it
-needs.
-
 Downloads run in the main process (`desktop/src/local-download-machine.ts`), one at a time, only from
-`https://huggingface.co` / `hf.co` and only `.gguf` files. The page names a repository and a file, never a path. A
-download is saved in `<userData>/models` and shows its progress, with **Cancel**. When a download fails, the reason is
-said in plain words (gated, not found, rate limited, disk full).
+`https://huggingface.co` / `hf.co`. The page names a repository and a file, never a path. A download is saved in
+`<userData>/models` and shows its progress, with **Cancel**. When a download fails, the reason is said in plain words
+(gated, not found, rate limited, disk full).
 
-**Start** runs llama-server on 127.0.0.1 on a free port (`-ngl 99`, flash attention, the model's chat template,
-reasoning split out), and waits until it answers `/health`. The app brings its own llama-server on every system
-([The bundled llama-server](#the-bundled-llama-server)), so nothing needs installing.
+### Context and memory
+
+The app reads a GGUF file's header (`desktop/src/gguf.ts`; an MLX model's `config.json`) for the context the model was
+trained for and what each token of context costs in memory, layer by layer, so sliding-window and hybrid models aren't
+counted as if every layer kept everything. With that (`needFor` in `desktop/src/local-rules.ts`):
+
+- **What a model needs** is its weights, its context cache and 0.8 GB of working buffers. Before a download, when there
+  is no header to read, it is the file's size × 1.1 + 1.5 GB.
+- **What it may take** (`memoryBudget`) is 60% of memory on Apple silicon (70% above 36 GB), 90% of a separate GPU's
+  memory, or 60% of memory on the CPU.
+- **Whether it fits** (`fitOf`) is judged with 16K of context. Past the budget it is **tight** while it still runs (85%
+  of memory on Apple silicon, spilling from a GPU into memory, 80% on the CPU). Too little disk space is called out too.
+  A model that won't fit is never blocked: it shows **May be slow** or **May not fit**, with how much it needs.
+- **The context it runs with** (`contextFor`) is the largest that fits the budget, up to 64K (128K with more than 24 GB to
+  spend) and never more than the model was trained for; 8K at the least. When the header can't be read it is 32K.
+- **The GPU** gets as many layers as its free memory holds and the rest run on the CPU, decided by llama.cpp at each
+  start (its `--fit`, on by default). A model larger than the GPU is slower instead of failing.
+- The context cache is kept at `q8_0`, about half the memory of the default with no measurable loss.
+
+### Loading and unloading
+
+Picking a local model is all it takes. Every downloaded model that should run here is in the picker as one of this
+device's connections, **This Mac: name**, whether or not it is loaded, and a message to it loads it first (the chat says
+so while it waits). Chats, Code, automations and a paired phone all work the same way, because the loading happens below
+them, in one loopback address for every local model: the gateway (`desktop/src/local-runner.ts`, its lifecycle the pure
+machine in `local-run-machine.ts`).
+
+- **The chat's model loads when the window opens**, if it is a local one and nothing else is loaded, so the first message
+  doesn't wait for it.
+- **Several at once.** Models stay loaded side by side while they fit the memory budget together. When one more doesn't,
+  those not answering are unloaded, the longest unused first, and only as many as it takes. If everything in the way is
+  answering, the request says so instead of cutting a reply off.
+- **Idle models are unloaded** after the time set in Settings (`<userData>/local-settings.json`); the next message loads
+  them again.
+- **Start** and **Stop** do it by hand. A model that may not fit is only loaded that way, and joins the picker then.
+  A model you start or **Get** becomes the picked one once it runs (`startLocalModel`, `takeStartedModel` in
+  `web/src/lib/models/local-models.ts`).
+- **Who may use the gateway.** It listens on 127.0.0.1 and answers only with a secret made at each launch, which goes to
+  the app's own window as the connection's key. A web page or another program on the computer can't load a model through
+  it or read its answers. llama-server gets the same secret. A request body is capped, and the model's name in a
+  request is looked up in the app's list, never used as a path.
+
+Local models come first in the picker and the first of them is the default for new chats; Code keeps its own default,
+and a model the user picked still wins. The picker also offers models that aren't set up yet
+([Model picker](web.md#model-picker)).
+
+**Running models in the header:** while a local model runs or downloads, the chat header shows **N models running**
+(`web/src/components/chat/running-models.tsx`). Its menu lists them with **Stop** and **Stop all**, the download's
+progress, and **Manage local models**, which opens this tab. Models stop when the app quits.
+
+### Faster replies
+
+**Speculative decoding** guesses several tokens at a time and lets the model check them in one step: the answers are the
+same, the wait is shorter where guesses are right. It is on for every GGUF model and has a switch per model, **Faster
+replies** (`llamaArgs`):
+
+- **Text that repeats** what is already in the chat is guessed from it (`ngram-mod`). It needs no extra model and costs
+  almost nothing when there is nothing to repeat; edits and code gain most.
+- **The model's own prediction layers (MTP)**, when it has them in its file or as a file beside it in the repository
+  (downloaded with the model). Used only with a GPU and where they fit the memory beside the model; without either, only
+  the first kind runs.
+
+Measured on a Mac with an M4 and 16 GB, Qwen3.5 4B at 4 bits, tokens per second (2026-12-10, one run each, so a
+difference of a token or two means nothing):
+
+| | Prose | Editing a text it was given | After a long prompt |
+| --- | --- | --- | --- |
+| llama.cpp, off | 25.5 | 25.2 | 25.1 |
+| Repeats only | 26.1 | 50.9 | 24.9 |
+| MTP only | 30.2 | 45.9 | 24.2 |
+| **Both (what the app uses)** | **31.4** | **72.8** | 21.8 |
+| MLX | 30.4 | 27.6 | 26.6 |
+
+Editing is almost three times as fast; prose gains about a fifth; right after a long prompt the guesses cost a little
+more than they save.
+
+### Models you already have
+
+**Already on this computer** lists what Ollama and LM Studio have downloaded (`desktop/src/local-found.ts`), and **Use**
+adds one to your models. The file is used where it is: nothing is copied, changed or deleted, and removing the model here
+only takes it off the list.
+
+- **Ollama:** `OLLAMA_MODELS` when set, `~/.ollama/models`, and the Linux service's `/usr/share/ollama/.ollama/models` when
+  it is readable. Models whose weights aren't one GGUF file are left out. Some are packed for Ollama's own engine and
+  llama.cpp can't read them; starting one says so.
+- **LM Studio:** the folder set in its settings, `~/.lmstudio/models` and `~/.cache/lm-studio/models`, GGUF and MLX.
+- The page gets an id for each, never its path.
+- The first run and the picker offer them before a download.
+
+### The MLX engine
+
+On Apple silicon with macOS 14 or newer, models in MLX's format run too, on MLX's own server (`mlx_lm.server`;
+`desktop/src/local-mlx.ts`, rules in `local-mlx-rules.ts`). **Find a model** has a switch between GGUF and MLX, and an MLX
+model loads, unloads and answers like any other.
+
+- **Installed on request, about 450 MB.** The first MLX model you get installs it, into `<userData>/mlx`: a Python of its
+  own and the packages pinned in `desktop/mlx-engine.json`, each checked against its SHA-256, none built from source.
+  **Remove** takes it away again and leaves the models.
+- **Updated with the app.** A new app version can pin a newer engine; the page then offers the update.
+  `desktop/scripts/pin-mlx.mjs` writes the pins, in the weekly update check (AGENTS.md).
+- **What it may do.** The server runs offline (it can't look a model up on the network), on loopback behind the gateway.
+  It has no key of its own, unlike llama-server, so another program on the computer that finds its port could use it; web
+  pages can't read its answers (`--allowed-origins`).
+  Python files in a model's repository are never downloaded, and the server is never told to trust one.
+- **Which to pick.** GGUF stays the recommendation: with **Faster replies** it is as fast at prose and much faster at
+  edits (table above), and the same on every system. MLX is there for models that come only in its format, and for
+  anyone who finds theirs faster with it. It has no speculative decoding here.
+- **Only on Macs.** MLX is Apple's framework for its own chips; there is no such engine for Windows or Linux to offer, so
+  this is the one part of local models that differs by system.
 
 ### The bundled llama-server
 
@@ -3149,24 +3274,38 @@ newest stable release (its build tag is the release's `nightly-tag.txt`) with th
 lists them. A build from source without `npm run llama` falls back to the user's own llama-server (Homebrew's, or one in
 `/usr/local/bin`, `/usr/bin` or on `PATH`), and the page says how to get one when there is none.
 
-A running model joins the model picker as one of this device's connections, **This Mac: name**
-(`web/src/lib/models/local-models.ts`), so chats and Code use it like any other provider. It comes first in the
-picker and is the default for new chats; Code keeps its own default, and a model the user picked still wins. The
-picker also offers downloaded models (**Start**), recommended ones and Hugging Face results for what's typed in its
-search box ([Model picker](web.md#model-picker)).
+## Hosted models
 
-**Running models in the header:** while a local model runs or downloads, the chat header shows **N models running**
-(`web/src/components/chat/running-models.tsx`). Its menu lists them with **Stop** and **Stop all**, the download's
-progress, and **Manage local models**, which opens this tab. Models stop when the app quits.
+Status (2026-12-09): built. The app gets NeuralGTR's hosted models from the service it uses (the one it was built
+with, `NEURALGTR_ACCOUNT_SERVER`, or the one you signed in to), the way `ngtr` and the browser extension do. It never
+calls the GPUs itself and holds no key for them, so its model list is always the web's, and the same limits apply.
 
-## Models
+1. The bundled server's one model server is the main process's loopback relay, `<relay>/hosted` (`serverEnv` in
+   `desktop/src/policy.ts`), with the relay's per-launch secret as its API key. Its model list, routing and chats work
+   as with any model server (`web/src/lib/server/models.ts`); chats, prompts, search and tools still run in the app.
+2. The relay (`relayHosted` in `desktop/src/account.ts`) sends the model list and chat completions on to the service's
+   `GET /api/hosted/v1/models` and `POST /api/hosted/v1/chat/completions`, with your session when you're signed in
+   and without one when you're not, and streams the reply back. A model server's wake call (`/hosted/health`) is
+   answered by the relay: the service wakes its GPUs when a chat comes.
+3. **Web search** goes the same way (`POST /api/hosted/v1/search`) when no engine is chosen
+   ([search.md](search.md#in-the-desktop-app)).
+4. The service (`web/src/app/api/hosted/`) answers only for its own models (an `ext:` id is refused) and holds them
+   to the same limits as the web app's chats (`gate`, [accounts.md](accounts.md#usage-allowance)): signed in, your
+   account's allowance; signed out, the guest allowance of your address. A streamed request is a message (a step after
+   a tool result); one that isn't streamed (a title, a memory update, a search plan) is held to the allowance and
+   charged its model time, but isn't counted as a message. The service's content setting applies, and the picker
+   tags those models as it does on the web.
 
-The local server reads model servers and other `NEURALGTR_*` settings from
-`<userData>/neuralgtr.env` (`~/Library/Application Support/NeuralGTR/neuralgtr.env` on macOS),
-and while developing also from `web/.env.local`, so it reaches the same servers as the web app.
-Values from the shell win. For releases, hosted models must go through our hosted service, not
-straight to the GPU: the GPU's API key can't ship inside a downloadable app (planned with sign-in
-and sync). Your own provider keys and local models work without this.
+When the service can't be reached the picker shows only the models on this computer and your own keys, and a chat
+with a hosted model says **NeuralGTR's hosted models can't be reached**. A packaged build that has no service set
+answers that it needs one to sign in to. Over the allowance, the service's own message comes through, with its
+`Retry-After`.
+
+`NEURALGTR_API_URLS` (in `<userData>/neuralgtr.env`, `~/Library/Application Support/NeuralGTR/neuralgtr.env` on
+macOS, or the environment the app was started with; the shell wins) still points the app at model servers of your own
+instead, with `NEURALGTR_API_KEY` for them. A run from source doesn't take these two from `web/.env.local`
+(`WEB_ENV_SKIPPED`): it reaches the hosted models through the local dev server, as a release does through the
+service.
 
 Same picker and rules as the web app: the app always shows which provider a task goes to, and
 external models follow their providers' rules.
@@ -3195,8 +3334,8 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
 ## Phases
 
 1. **Shell:** done: the shell, the surface, the icon, packaging, native feel, the update system.
-   Left (owner): a signed and notarized build, the feed's storage, sign-in and sync with the
-   hosted service, hosted models in the app for computers too small for a local model.
+   Left (owner): a signed and notarized build, the feed's storage. Sign-in and sync with the hosted service, and
+   [hosted models](#hosted-models) from it, are done.
 2. **Coding agent:** done: the Code workspace, tools, macOS sandbox, checkpoints, plan mode,
    permissions, review and commit, skills (built in, made, imported and exported in the app),
    Code in the chat shell, Settings → Code, [hooks](#hooks), [MCP servers](#mcp-servers), the [terminal](#terminal). Left: the rest of the

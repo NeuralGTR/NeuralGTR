@@ -64,6 +64,27 @@ describe("server environment", () => {
     expect(env.PORT).toBe("51234");
     expect(env.NEURALGTR_DB).toBe("/data/pglite");
   });
+
+  // The hosted models come from the service through the relay (docs/product/desktop.md#hosted-models): a copy of
+  // the GPUs' addresses in an env file went stale (old model names) while the web showed the new ones.
+  const relay = { url: "http://127.0.0.1:40000", secret: "r".repeat(43) };
+  it.each([
+    ["no model servers: the hosted models through the relay", {}, { NEURALGTR_API_URLS: "http://127.0.0.1:40000/hosted", NEURALGTR_API_KEY: "r".repeat(43), NEURALGTR_HOSTED_SERVICE: "1" }],
+    [
+      "a GPU key alone doesn't reach the relay",
+      { NEURALGTR_API_KEY: "gpu-key", NEURALGTR_HOSTED_SERVICE: "0" },
+      { NEURALGTR_API_URLS: "http://127.0.0.1:40000/hosted", NEURALGTR_API_KEY: "r".repeat(43), NEURALGTR_HOSTED_SERVICE: "1" },
+    ],
+    [
+      "the user's own model servers win",
+      { NEURALGTR_API_URLS: "http://10.0.0.5:8090", NEURALGTR_API_KEY: "own", NEURALGTR_HOSTED_SERVICE: "1" },
+      { NEURALGTR_API_URLS: "http://10.0.0.5:8090", NEURALGTR_API_KEY: "own", NEURALGTR_HOSTED_SERVICE: "" },
+    ],
+    ["one server, the old way", { NEURALGTR_API_URL: "http://10.0.0.5:8000" }, { NEURALGTR_API_URLS: undefined, NEURALGTR_API_KEY: undefined, NEURALGTR_HOSTED_SERVICE: "" }],
+  ])("model servers: %s", (_name, inherited, want) => {
+    const env = serverEnv({ port: 1, token: "t", dataDir: "/d", inherited, managedPolicy: "", relay });
+    expect({ NEURALGTR_API_URLS: env.NEURALGTR_API_URLS, NEURALGTR_API_KEY: env.NEURALGTR_API_KEY, NEURALGTR_HOSTED_SERVICE: env.NEURALGTR_HOSTED_SERVICE }).toEqual(want);
+  });
 });
 
 describe("env files", () => {

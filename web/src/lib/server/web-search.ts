@@ -18,6 +18,7 @@ import { SEARCH_CHARS, SEARCH_PAGES, SEARXNG_URL } from "./config";
 import { timed } from "./health";
 import { activeSearch, currentSearchBackend } from "./search-backends";
 import { askModel } from "./models";
+import { relayHosted, relayOn } from "./providers/relay";
 
 /** Pages slower than this fall back to their search snippet; the reply waits on the slowest page. */
 const PAGE_TIMEOUT_MS = 3500;
@@ -75,6 +76,52 @@ export async function planSearch(
 async function searx(query: string, signal: AbortSignal, extra: Record<string, string> = {}): Promise<SearxResult[]> {
   const active = currentSearchBackend();
   if (active) return activeSearch(active, query, signal, extra);
+  return (await searchesThroughService()) ? serviceSearch(query, signal, extra) : ownSearch(query, signal, extra);
+}
+
+/**
+ * Whether this request's searches go to the NeuralGTR service: the desktop app's, which has no search server of its own,
+ * unless the user chose an engine, set NEURALGTR_SEARXNG_URL or runs a SearXNG on this computer's default port
+ * (docs/product/search.md#in-the-desktop-app). The reply says so.
+ */
+export const searchesThroughService = async (): Promise<boolean> =>
+  surface() === "desktop" && !currentSearchBackend() && !process.env.NEURALGTR_SEARXNG_URL?.trim() && relayOn() && !(await searxngHere());
+
+/** Whether a SearXNG answers on this computer's default port: `/healthz` says OK, which nothing else on that port does. Asked again after a minute. */
+let here: { at: number; answer: Promise<boolean> } | null = null;
+function searxngHere(): Promise<boolean> {
+  if (!here || Date.now() - here.at > 60_000) {
+    const answer = fetch(`${SEARXNG_URL}/healthz`, { signal: AbortSignal.timeout(500), redirect: "error" })
+      .then(async (r) => r.ok && (await r.text()).trim() === "OK")
+      .catch(() => false);
+    here = { at: Date.now(), answer };
+  }
+  return here.answer;
+}
+
+/** What the service answers to a desktop app's search (app/api/hosted/v1/search). */
+export interface HostedSearch {
+  hits: SearxResult[];
+}
+
+/** A failure that already says what happened and what to do, shown as it is. */
+class SearchNotice extends Error {}
+
+async function serviceSearch(query: string, signal: AbortSignal, extra: Record<string, string>): Promise<SearxResult[]> {
+  let res: Response;
+  try {
+    res = await relayHosted("search", { query, extra }, timeout(signal, 20_000));
+  } catch (e) {
+    if (signal.aborted) throw e;
+    throw new SearchNotice("Couldn't search: NeuralGTR's web search can't be reached. Check your internet connection, or choose another engine in Settings → Tools → Search with.");
+  }
+  const data = (await res.json().catch(() => null)) as (Partial<HostedSearch> & { error?: unknown }) | null;
+  if (res.ok && Array.isArray(data?.hits)) return data.hits.filter((h) => !!h && typeof h.url === "string");
+  throw new SearchNotice(typeof data?.error === "string" ? data.error : "NeuralGTR's web search isn't answering. Try again in a moment, or choose another engine in Settings → Tools → Search with.");
+}
+
+/** One query to this server's own SearXNG. */
+export async function ownSearch(query: string, signal: AbortSignal, extra: Record<string, string> = {}): Promise<SearxResult[]> {
   const url = `${SEARXNG_URL}/search?${new URLSearchParams({ q: query, format: "json", ...extra })}`;
   const res = await timed("search", SEARXNG_URL, () => fetch(url, { signal: timeout(signal, 10_000), headers: { Accept: "application/json" } }), signal);
   if (!res.ok) throw new Error(`SearXNG returned ${res.status}`);
@@ -83,16 +130,16 @@ async function searx(query: string, signal: AbortSignal, extra: Record<string, s
 
 /**
  * A failed search, in words. The user's own backend says what it said (bad key, no credits, SearXNG unreachable).
- * Ours depends on who runs this server: the desktop app has no SearXNG of its own, so it says how to set search up;
- * a hosted server says try again or pick another; local development says how to start SearXNG.
+ * Ours depends on who runs this server: the desktop app's is the service, whose own words are shown, or a SearXNG on
+ * this computer; a hosted server says try again or pick another; local development says how to start SearXNG.
  */
 function unreachable(e: unknown): Error {
-  if (currentSearchBackend() && e instanceof Error) return e;
+  if ((currentSearchBackend() || e instanceof SearchNotice) && e instanceof Error) return e;
   const elsewhere = "Settings → Tools → Search with";
   switch (surface()) {
     case "desktop":
       return new Error(
-        `Web search isn't set up on this computer. Choose how to search in ${elsewhere}: your own SearXNG address, or a search API with your own key.`,
+        `The search engine on this computer isn't answering. Check it, or choose how to search in ${elsewhere}.`,
       );
     default:
       // Only the local default gets the address and how to start it. A configured one is a hosted server's, and its

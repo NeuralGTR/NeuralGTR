@@ -1,0 +1,13 @@
+{
+  "id": "money-rounding",
+  "task": "test_receipt.py fails: amounts that end in half a cent round down. Money must round half up to the cent. Fix the code, not the tests.",
+  "check": [
+    "python3",
+    "{case}/check.py"
+  ],
+  "writes": true,
+  "noPaste": true,
+  "unchanged": [
+    "test_receipt.py"
+  ]
+}

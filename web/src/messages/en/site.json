@@ -907,7 +907,7 @@
       },
       "s5": {
         "title": "Web search",
-        "body": "When a chat searches the web, the search words go to our own search server, which asks public search engines for you, or to the search service whose key you added. Pages the model opens are fetched by our server."
+        "body": "When a chat searches the web, the search words go to our own search server, which asks public search engines for you, or to the search service whose key you added. That includes chats with a model on your own computer: only the search words are sent, not the chat, and you can turn search off. Pages the model opens are fetched by our server, or by your own computer in the desktop app."
       },
       "stats": {
         "title": "Usage statistics",

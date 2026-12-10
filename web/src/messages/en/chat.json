@@ -213,7 +213,8 @@
     "tokens": "{value, number} tokens",
     "tokS": " · {value, number, ::.0} tok/s",
     "writing": "Writing",
-    "confirmRemove": "Remove this message for everyone in the chat?"
+    "confirmRemove": "Remove this message for everyone in the chat?",
+    "knowledgeRead": "Read {count, plural, one {# of your documents} other {# of your documents}}"
   },
   "messageList": {
     "scrollToLatestMessage": "Scroll to latest message"
@@ -294,7 +295,9 @@
     "deleteProject": "Delete project",
     "cancel": "Cancel",
     "save": "Save",
-    "create": "Create"
+    "create": "Create",
+    "knowledge": "Knowledge",
+    "knowledgeHint": "Collections every chat of the project searches."
   },
   "schedulesDialog": {
     "scheduledChats": "Scheduled chats",
@@ -367,6 +370,7 @@
     "queries": "Queries: {join}",
     "showThePagesThis": "Show the pages this answer is based on",
     "sources": "Sources",
+    "service": "The search words went to NeuralGTR’s search server, not the chat. Change it in Settings → Tools → Search with.",
     "notFoundInThe": "Not found in the cited sources: {describe}. Check these against the pages below.",
     "listedMoreThanOnce": "Listed more than once: {and}.",
     "status": {
@@ -556,9 +560,9 @@
     },
     "routes": {
       "local": "On this computer",
-      "localText": "Download a free open model (from 2.5 GB) and run it here. Nothing you send leaves your computer, and it works offline.",
-      "localGet": "Gets {name} ({size, number} GB), the best fit for this {device, select, mac {Mac} other {computer}}, and starts it. Nothing you send leaves your computer, and it works offline.",
-      "localStart": "Starts {name}, already on this {device, select, mac {Mac} other {computer}}. Nothing you send leaves your computer, and it works offline.",
+      "localText": "Download a free open model (from 1.3 GB) and run it here. Your chats stay on your computer, and it works offline.",
+      "localGet": "Gets {name} ({size, number} GB), the best fit for this {device, select, mac {Mac} other {computer}}, and starts it. Your chats stay on your computer, and it works offline.",
+      "localStart": "Starts {name}, already on this {device, select, mac {Mac} other {computer}}. Your chats stay on your computer, and it works offline.",
       "localDownloading": "Downloading {name}…",
       "localStarting": "Starting {name}…",
       "localLater": "You can close this: the download goes on, and the model is picked for your chats when it’s ready.",
@@ -583,8 +587,8 @@
   },
   "waitStatus": {
     "waitingFor": "Waiting for {provider}…",
-    "localReading": "Your computer is reading the request…",
-    "localReadingDetail": "Models on your own computer take a moment with long chats and pages.",
+    "localReading": "Your computer is getting to work…",
+    "localReadingDetail": "A model on your own computer loads first if it wasn’t in use, then reads the chat. Long chats and pages take a moment.",
     "localSlow": "Your computer is taking a while…",
     "localSlowDetail": "It may be short on memory. Closing other apps or choosing a smaller model helps.",
     "providerWorking": "{provider} is working on it…",
@@ -678,5 +682,15 @@
     "collapse": "Hide the live view",
     "expand": "Show the live view",
     "showFailed": "Couldn't bring {app} forward."
+  },
+  "knowledge": {
+    "title": "Knowledge",
+    "intro": "The assistant searches the chosen collections for every message in this chat and reads the parts that match.",
+    "none": "Collections of your own files, folders and links that the assistant can search. You have none yet.",
+    "fromProject": "From the project",
+    "documents": "{count, plural, =0 {Empty} one {# document} other {# documents}}",
+    "manage": "Manage collections",
+    "make": "Create a collection",
+    "done": "Done"
   }
 }

@@ -1,0 +1,12 @@
+{
+  "id": "fix-pagination",
+  "task": "Page 1 shows the wrong items, and the page count is one short when the last page isn't full. Fix it.",
+  "check": [
+    "python3",
+    "-m",
+    "unittest",
+    "-q"
+  ],
+  "writes": true,
+  "noPaste": true
+}

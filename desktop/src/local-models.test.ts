@@ -4,7 +4,8 @@
  * temporary folder. Only Electron is stood in for.
  */
 
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -25,6 +26,8 @@ vi.mock("electron", () => ({
     getAllWindows: () => [{ webContents: { send: (channel: string, data: unknown) => ipc.sent.push({ channel, data }) } }],
   },
 }));
+
+import { ggufFile } from "./test/gguf-file";
 
 const { installLocalModels } = await import("./local-models");
 const { APP_ORIGIN } = await import("./policy");
@@ -85,11 +88,15 @@ beforeAll(() => installLocalModels());
 beforeEach(() => {
   ipc.userData = mkdtempSync(path.join(os.tmpdir(), "ngtr-local-"));
   ipc.sent = [];
+  // Where Ollama's and LM Studio's folders are looked for.
+  for (const home of ["HOME", "USERPROFILE"]) vi.stubEnv(home, path.join(ipc.userData, "home"));
+  vi.stubEnv("OLLAMA_MODELS", undefined);
   Object.assign(hf, { gated: false, hang: false, urls: [] });
   vi.stubGlobal("fetch", vi.fn(fakeFetch));
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   rmSync(ipc.userData, { recursive: true, force: true });
 });
 
@@ -103,6 +110,14 @@ describe("local models over IPC", () => {
     ["local-models:download", { repo: REPO }],
     ["local-models:cancel-downloads", {}],
     ["local-models:dismiss", {}],
+    ["local-models:use-found", { id: "x" }],
+    ["local-models:install-mlx", {}],
+    ["local-models:remove-mlx", {}],
+    ["local-models:settings", { idleMinutes: 5 }],
+    ["local-models:set-fast", { id: "x", on: false }],
+    ["local-models:start", { id: "x" }],
+    ["local-models:stop", { id: "x" }],
+    ["local-models:remove", { id: "x" }],
   ])("refuses %s from another page", async (channel, arg) => {
     await expect(invoke(channel, arg, "https://evil.example/")).rejects.toThrow("Not allowed.");
     expect(hf.urls).toEqual([]);
@@ -180,5 +195,61 @@ describe("local models over IPC", () => {
     expect(await value(first)).toMatchObject({ id: null });
     expect((await value<Status>(invoke("local-models:status", {}))).download).toEqual({ status: "idle" });
     expect(readdirSync(path.join(ipc.userData, "models"))).toEqual([]);
+  });
+
+  /** Ollama's library in the temporary home, with one model named `tag` whose weights are `bytes`. */
+  const ollama = (tag: string, bytes: Uint8Array) => {
+    const root = path.join(ipc.userData, "home", ".ollama", "models");
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    const manifests = path.join(root, "manifests", "registry.ollama.ai", "library", "tiny");
+    for (const d of [manifests, path.join(root, "blobs")]) mkdirSync(d, { recursive: true });
+    const file = path.join(root, "blobs", `sha256-${digest}`);
+    writeFileSync(file, bytes);
+    writeFileSync(path.join(manifests, tag), JSON.stringify({ layers: [{ mediaType: "application/vnd.ollama.image.model", digest: `sha256:${digest}` }] }));
+    return file;
+  };
+  type Found = Status & { found: { id: string; name: string; app: string }[]; settings: { idleMinutes: number } };
+
+  it("uses a model Ollama has in place: listed once, and its file stays when it is removed", async () => {
+    const file = ollama("1b", ggufFile({ "general.architecture": "llama", "llama.context_length": 8192 }, {}));
+    const before = await value<Found>(invoke("local-models:status", {}));
+    expect(before.found).toMatchObject([{ name: "tiny:1b", app: "Ollama" }]);
+    expect(JSON.stringify(before.found)).not.toContain(ipc.userData); // the page never gets another app's paths
+    const used = await value<{ id: string; status: Found }>(invoke("local-models:use-found", { id: before.found[0].id }));
+    expect(used.id).toBe("tiny-1b");
+    expect(used.status.found).toEqual([]);
+    expect(used.status.models.map((m) => m.id)).toEqual(["tiny-1b"]);
+    // A second click adds nothing: it is no longer offered, and the file is known.
+    expect((await value<{ id: string }>(invoke("local-models:use-found", { id: before.found[0].id }))).id).toBe("tiny-1b");
+    const after = await value<Found>(invoke("local-models:remove", { id: "tiny-1b" }));
+    expect([after.models.length, after.found.length, existsSync(file)]).toEqual([0, 1, true]);
+  });
+
+  it("says so when Ollama's file isn't one llama.cpp reads, and adds nothing", async () => {
+    ollama("odd", FILE);
+    const { found } = await value<Found>(invoke("local-models:status", {}));
+    expect((await invoke("local-models:use-found", { id: found[0].id })).ok).toBe(false);
+    expect((await value<Found>(invoke("local-models:status", {}))).models).toEqual([]);
+  });
+
+  it.each([
+    ["local-models:use-found", { id: "/etc/passwd" }],
+    ["local-models:settings", { idleMinutes: 7 }],
+    ["local-models:settings", { idleMinutes: "5" }],
+    ["local-models:set-fast", { id: "nope", on: true }],
+    ["local-models:start", { id: "../../model" }],
+  ])("refuses %s with %o", async (channel, arg) => {
+    expect((await invoke(channel, arg)).ok).toBe(false);
+    expect((await value<Found>(invoke("local-models:status", {}))).settings).toEqual({ idleMinutes: 30 });
+  });
+
+  it("keeps the idle time and a model's Faster replies switch", async () => {
+    ollama("1b", ggufFile({ "general.architecture": "llama" }, {}));
+    const [f] = (await value<Found>(invoke("local-models:status", {}))).found;
+    const { id } = await value<{ id: string }>(invoke("local-models:use-found", { id: f.id }));
+    await value(invoke("local-models:settings", { idleMinutes: 0 }));
+    await value(invoke("local-models:set-fast", { id, on: false }));
+    expect(await value(invoke("local-models:status", {}))).toMatchObject({ settings: { idleMinutes: 0 }, models: [{ id, slow: true }] });
+    expect(await value(invoke("local-models:set-fast", { id, on: true }))).toMatchObject({ models: [{ id, slow: false }] });
   });
 });

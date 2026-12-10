@@ -5,6 +5,7 @@ import { useEffect, useState, type KeyboardEvent } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
 import {
+  BookIcon,
   BulbIcon,
   CanvasIcon,
   ChevronDownIcon,
@@ -407,6 +408,26 @@ function UserText({ text, title }: { text: string; title?: string }) {
   );
 }
 
+/** The documents of your knowledge bases a reply was given passages from. */
+function KnowledgeNote({ documents }: { documents: string[] }) {
+  const t = useTranslations("chat.messageBubble");
+  return (
+    <details className="group/kb mb-1 text-sm text-muted">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 select-none hover:text-foreground">
+        <BookIcon size={15} /> {t("knowledgeRead", { count: documents.length })}
+        <ChevronDownIcon size={14} className="transition-transform group-open/kb:rotate-180" />
+      </summary>
+      <ul className="mt-1.5 flex flex-col gap-1 border-l border-border pl-3 text-xs">
+        {documents.map((d, i) => (
+          <li key={i} className="truncate">
+            {d}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 /** "Memory updated" under a reply: what GTR saved, changed or forgot (Settings -> Memory to manage). */
 function MemoryNote({ changes }: { changes: MemoryChange[] }) {
   const t = useTranslations("chat.messageBubble");
@@ -446,6 +467,7 @@ function AssistantMessage({ message, isStreaming, isLast, step, turn, busy, onRe
     <div className="group flex flex-col gap-1">
       {shared && !shared.mine && <AuthorLabel shared={{ ...shared, author: shared.author && `Answering ${shared.author}` }} align="start" />}
       {message.search && <SearchSources search={message.search} />}
+      {!!message.knowledge?.length && <KnowledgeNote documents={message.knowledge} />}
       {message.reasoning && <Reasoning text={message.reasoning} active={isStreaming && !message.content} />}
       {waiting ? (
         // Three soft dots stand in for the reply until its first words arrive; a slow start says why.

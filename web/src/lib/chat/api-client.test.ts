@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FIRST_BYTE_MS, MAX_RETRY_AFTER_MS, NETWORK_BUDGET_MS, retryWait, StreamCut, streamChat, streamCompletion, type Failure, type StreamHandlers } from "./api-client";
+import { FIRST_BYTE_MS, LimitReached, MAX_RETRY_AFTER_MS, NETWORK_BUDGET_MS, retryWait, StreamCut, streamChat, streamCompletion, type Failure, type StreamHandlers } from "./api-client";
 import { DEFAULT_SETTINGS } from "./conversation-store";
 
 const status = (s: number, retryAfter: number | null = null, rateLimit = false): Failure => ({ kind: "status", status: s, retryAfter, rateLimit });
@@ -167,6 +167,20 @@ describe("sending a reply again", () => {
   it("shows a request error at once", async () => {
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ error: "bad request" }), { status: 400 }));
     await expect(streamCompletion({}, { onDelta: () => undefined, onFinish: () => undefined }, new AbortController().signal)).rejects.toThrow("bad request");
+  });
+
+  // A used-up allowance names a wait far past what the app waits for: scripts are told it was a limit (ngtr's
+  // `limited`), not a failure, while any other error stays a plain one.
+  it("reports a limit it won't wait for as LimitReached, and other errors as plain errors", async () => {
+    const allowance = "You've used the guest allowance of model time on NeuralGTR's hosted models.";
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ error: allowance, rateLimit: true }), { status: 429, headers: { "Retry-After": String(5 * 3600) } }));
+    const e = await streamCompletion({}, { onDelta: () => undefined, onFinish: () => undefined }, new AbortController().signal).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(LimitReached);
+    expect((e as LimitReached).message).toBe(allowance);
+    expect((e as LimitReached).retryAfter).toBe(5 * 3600 * 1000);
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ error: "bad request" }), { status: 400 }));
+    const plain = await streamCompletion({}, { onDelta: () => undefined, onFinish: () => undefined }, new AbortController().signal).catch((x: unknown) => x);
+    expect(plain).not.toBeInstanceOf(LimitReached);
   });
 });
 

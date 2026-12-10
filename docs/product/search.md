@@ -273,15 +273,15 @@ tool work unchanged, with any model.
 - **Failures say what happened:** a refused key, no credits (402/429) or another error comes back as a plain message
   naming the backend, never the key.
 - **Desktop app:** chats send the header from the page; Code's agent host gets it from the page when it opens and keeps
-  it in memory only, so an automation that runs before the app's window has opened since a restart searches with
-  SearXNG.
-- `ngtr` and scheduled chats (no browser behind them) use SearXNG; `ngtr` takes a backend from the environment
+  it in memory only, so an automation that runs before the app's window has opened since a restart searches as the app
+  does with none chosen ([In the desktop app](#in-the-desktop-app)).
+- `ngtr` and scheduled chats (no browser behind them) use their server's SearXNG; `ngtr` takes a backend from the environment
   (`NGTR_SEARCH`, [desktop.md](desktop.md#ngtr)).
 
 ### Your own SearXNG
 
-For people whose search should go nowhere they didn't choose, and for the desktop app, which has no SearXNG of its
-own (it uses one on `127.0.0.1:8888` when that is running). **Your own SearXNG** takes an address
+For people whose search should go nowhere they didn't choose (the desktop app uses one on `127.0.0.1:8888` by itself when
+that is running). **Your own SearXNG** takes an address
 (`searx.example.org`, `http://127.0.0.1:8888`; a trailing `/search` is dropped), kept in that browser and sent in the same
 header as a key (`{ kind: "searxng", url }`, `lib/search/backends.ts`). The server queries `<address>/search?format=json`
 like ours.
@@ -296,10 +296,35 @@ like ours.
 - **No cap and no System page entry:** nothing is billed, the routes' own limits apply, and the System page records
   only our servers.
 
+### In the desktop app
+
+The desktop app has no search server of its own, and searches anyway, with no setup (`searchesThroughService` in
+`lib/server/web-search.ts`). In this order:
+
+1. the engine you chose under **Search with**;
+2. a SearXNG at `NEURALGTR_SEARXNG_URL`, or one running on this computer at `127.0.0.1:8888`;
+3. NeuralGTR's own search server, through the service the app uses (`POST /api/hosted/v1/search`), the way it gets the
+   hosted models ([desktop.md](desktop.md#hosted-models)). No account is needed.
+
+- **What is sent:** the search words, and whether recent news is wanted. Never the chat, the model's name or anything
+  about you. The pages found are opened and read by the app itself, so their sites see your computer, as with a browser.
+  The service passes the words to its SearXNG and the web app
+  writes none of them to its logs.
+- **You are told.** The sources under a reply name NeuralGTR's search server when it was used, **Search with** says what
+  goes there, and the privacy policy covers it. Turning off **Automatic web search** (and leaving the globe off) means
+  nothing is searched; choosing your own engine means nothing is sent to us.
+- **Limits:** 40 searches a minute and 400 a day, per account or, signed out, per address (`SEARCHES_PER_MINUTE`,
+  `SEARCHES_PER_DAY` in `lib/server/accounts/http.ts`). Query and answer sizes are capped, and only the two SearXNG
+  settings the app uses are accepted.
+- **Cost:** nothing per search: SearXNG runs on a free-tier machine of its own
+  ([hosting.md](../operations/hosting.md#the-searxng-vm)). The limits protect that machine and its standing with the
+  engines it asks.
+- **When the service can't be reached** the reply goes on without the web and says so.
+
 ### When search isn't set up
 
 A failed search with our SearXNG says what to do where the server runs (`unreachable` in
-`lib/server/web-search.ts`): the desktop app says web search isn't set up on this computer and points to **Search
+`lib/server/web-search.ts`): the desktop app says the search engine on this computer isn't answering and points to **Search
 with**; a hosted server (`NEURALGTR_SURFACE=app`) says try again or choose another engine; local development says how
 to start SearXNG with Docker.
 

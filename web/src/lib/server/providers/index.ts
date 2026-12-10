@@ -76,7 +76,7 @@ export async function providerModels(conn: ResolvedConnection, signal: AbortSign
   // The service lists them with its catalog; an empty `models` (Test connection) asks for the provider's own list.
   if (conn.where === "relay") return (await relayJson<{ models: ListedModel[] }>({ op: "models", id: conn.id, all: !conn.models.length }, signal)).models;
   // Models the user listed for the connection win: some endpoints have no /models, or too many.
-  if (conn.models.length) return withCatalog(conn, conn.models.map((id) => ({ id, vision: conn.kind === "anthropic" })));
+  if (conn.models.length) return withCatalog(conn, conn.models.map((id) => ({ id, vision: conn.kind === "anthropic", ...(conn.context ? { context_length: conn.context } : {}) })));
   const key = cacheKey(conn);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.models;

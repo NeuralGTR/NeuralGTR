@@ -3019,6 +3019,7 @@ two items side by side.
   - **Windows signing** with Azure Artifact Signing, the cheapest kind SmartScreen trusts; built in but off until the
     owner can pay for it (about US$10 a month), so Windows users see SmartScreen's warning until then.
 
+
 ## 2026-12-09: Confirmed email addresses and a bot check on sign-up
 
 - **Problem:** anyone could make accounts with a script (5 per address an hour) under any email address, including
@@ -3038,3 +3039,91 @@ two items side by side.
   - **Not done:** blocking disposable email domains. Its lists also catch the relay addresses privacy-minded people
     use, and confirmation plus the bot check already cover the abuse.
 - **Privacy Policy:** says when the address is confirmed and the Turnstile check under Cloudflare.
+
+## 2026-12-09: The project map from outline patterns
+
+NeuralGTR Code's system prompt now carries a **project map** (docs/product/desktop.md#project-map): the project's
+most-used files and their main declarations, ranked the way leading coding agents rank a repo map (a PageRank over
+"this file uses a name that file declares").
+
+- **Line patterns, not tree-sitter, for now.** The declarations come from `outline`'s existing patterns per language
+  and the uses from matching names as words. Tree-sitter would need a grammar per language bundled into the desktop
+  app, the agent host and `ngtr` (native modules or WebAssembly), and the map only needs to point at the right files and
+  lines. On this repository it takes about 0.3 s once per session. If the map proves too rough (a language whose
+  declarations the patterns miss, many false uses), tree-sitter is the next step.
+- **Fixed per session.** The map is made at the first message and kept until a compaction, like the instructions, so
+  the provider's prompt cache keeps matching between messages.
+- **Reads only the project.** Files as git lists them (ignored ones never), no links, nothing whose folder resolves
+  outside the project.
+- **On by default**, with **Settings → Code → Project map** to turn it off.
+
+## 2026-12-09: The desktop app gets hosted models from the service
+
+The desktop app's bundled server called the hosted GPUs itself, from a copy of their addresses and key in
+`neuralgtr.env`. That copy went stale (it still named models that had been replaced, so the app showed old models
+while the web showed the new ones), the key could never ship in a downloadable app, and the calls skipped the usage
+allowance and the guest limits. Clients of a hosted service ask the service, the way `ngtr` and the browser extension
+already did.
+
+Now the bundled server's model server is the main process's relay, which sends the model list and chat completions to
+the service's `/api/hosted/v1`, with the session when signed in (the account's allowance) and as a guest otherwise
+(the guest allowance of the computer's address). The service holds the GPUs' key and applies its limits and content
+setting. The app keeps doing a chat's own work (prompts, search, tools), so only model calls go to the service, and
+nothing about a chat is stored there, as on the web. A request that isn't streamed (the desktop app's helper calls)
+is charged its model time but not counted as a message: the endpoint can't tell a helper from any other request, and
+leaving them free would let anyone get model time without a limit (owner, 2026-12-09). The web app's own helper
+routes stay uncharged.
+
+`NEURALGTR_API_URLS` still points the app at model servers of its user's own. A run from source no longer takes the
+GPUs' addresses from `web/.env.local`: it goes through the local dev server, the path a release takes.
+([desktop.md](../product/desktop.md#hosted-models))
+
+
+## 2026-12-10: Local models load by themselves, behind one gateway
+
+- **One loopback gateway for every local model**, instead of a port per running llama-server. Chats, Code, automations
+  and the phone already speak to an OpenAI-compatible address, so loading inside that address means none of them has to
+  know about it. llama-server's own router mode does something similar but runs only llama.cpp, can't weigh models
+  against this computer's memory the way we do, and would leave MLX out.
+- **A secret made at each launch.** One address that starts programs is worth more to another page or program on the
+  computer than a single model was, so the gateway refuses anything without it.
+- **Room is made from idle models only.** Cutting off a reply to load another model is never right; the second request
+  is told what is in the way.
+- **The context follows memory.** A fixed 32K was too much for small computers (swapping) and too little for large ones.
+  The cost per token comes from the model's own header; a guess from the file size stays for files we can't read.
+- **llama.cpp decides the GPU layers** (its `--fit`), rather than all of them always: a model slightly too large for a
+  graphics card now runs slower instead of failing.
+
+## 2026-12-10: Speculative decoding by default, MLX by choice
+
+Measured on an M4 with 16 GB (docs/product/desktop.md#faster-replies), llama.cpp with both kinds of speculative decoding
+was as fast as MLX at prose and 2.6 times as fast at edits.
+
+- So **GGUF stays the recommendation on Macs** and MLX isn't picked automatically anywhere. The plan was to choose it
+  per model where it is faster; with one model measured there is no such case to act on.
+- **MLX is installed on request**, not packaged: about 450 MB for something most people won't use. Its Python comes from
+  uv, and every package is pinned with its SHA-256 (`desktop/mlx-engine.json`), wheels only, so installing runs no code
+  from a package. `mlx-lm` (MIT), MLX (MIT), uv (MIT or Apache-2.0) and Python (PSF) are AGPL-compatible.
+- **A model repository's Python files are never downloaded** and `trust_remote_code` stays off: a model is data.
+
+## 2026-12-10: The desktop app searches the web through the service
+
+Web search in the desktop app needed a SearXNG of the user's own or a paid key, so for most people it didn't work. It now
+goes through the service's SearXNG unless an engine was chosen or one runs on the computer.
+
+- **What it costs in privacy:** our server sees the search words, and with a local model nothing else. The app says so at
+  the sources and in Settings, the privacy policy covers it, and "chats never leave the computer" stays true because only
+  the search words go. Bundling SearXNG instead would add a Python service to every package, and its searches would come
+  from the user's address, which the engines block quickly.
+- **What it costs in money:** nothing per search; limits per account or address keep one person from using up the
+  server's standing with the engines it asks.
+
+## 2026-12-10: Knowledge bases without a tool call
+
+- **Passages go into the prompt before the reply**, rather than through a search tool the model has to call: small local
+  models often don't call one, and every feature has to work with any model.
+- **Indexed on the device**, with the search attachments already use. A server index would mean a second, readable copy
+  of people's documents for the hosted app to guard.
+- **Synced only when asked.** A base can be large and is often the most private thing someone adds, so **Keep in my
+  account** is off until it's turned on.
+- **Texts travel as items of their own**, so adding one file to a base of hundreds doesn't send them all again.

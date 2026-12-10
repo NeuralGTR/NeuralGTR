@@ -71,6 +71,11 @@ export interface CodeSession {
   /** The instructions its system prompt is built from and what the model was told since (lib/agent/instruction-updates.ts). */
   instructionBaseline?: InstructionBaseline;
   /**
+   * The project map in its system prompt (docs/product/desktop.md#project-map), made at its first turn and again after
+   * a compaction (`compaction` is the latest one then), so the prompt stays the same between and the cache keeps matching.
+   */
+  projectMap?: { text: string | null; compaction: string | null };
+  /**
    * A turn is running (docs/product/desktop.md#after-a-crash): written to disk as soon as it starts and cleared when it
    * ends, so one found on load means the app stopped mid-turn. `attempts` counts turns already started to recover it.
    */

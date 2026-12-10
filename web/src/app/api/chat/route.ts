@@ -6,7 +6,7 @@ import { localityFacts } from "@/lib/chat/context";
 import { contentText as textOf, withText, type Content } from "@/lib/chat/message-content";
 import { gate, type Gate } from "@/lib/server/accounts/http";
 import { recordRequest, recordTokens } from "@/lib/server/accounts/store";
-import { CONTENT_POLICY, MODEL_API_URLS } from "@/lib/server/config";
+import { CONTENT_POLICY, UNREACHABLE_TEXT } from "@/lib/server/config";
 import { chatCompletions, modelContext } from "@/lib/server/models";
 import { withConnections } from "@/lib/server/providers/context";
 import { isExternalModel } from "@/lib/models/providers";
@@ -16,11 +16,13 @@ import { extractLinks } from "@/lib/search/links";
 import { answersChoices } from "@/lib/visuals/choices";
 import { leaveToModel, skipForChat } from "@/lib/search/decide";
 import { groundedSampling } from "@/lib/search/prompt";
-import { deepResearch, planSearch, readLinks, webSearch, type SearchMode } from "@/lib/server/web-search";
-import { ANSWER_MS, keepAlive, within } from "@/lib/server/keep-alive";
+import { deepResearch, planSearch, readLinks, searchesThroughService, webSearch, type SearchMode } from "@/lib/server/web-search";
+import { keepAlive } from "@/lib/server/keep-alive";
+import { modelReply } from "@/lib/server/model-reply";
 import { meterStream } from "@/lib/usage-meter";
 import { modelMs } from "@/lib/accounts/allowance";
 import { stripHint } from "@/lib/visuals/visuals";
+import type { SearchInfo } from "@/types/chat";
 
 
 interface ChatBody {
@@ -46,9 +48,6 @@ interface ChatBody {
  * asks the user something puts its question, so a short answer to it reads as one.
  */
 const clip = (t: string) => (t.length <= 400 ? t : `${t.slice(0, 120)} … ${t.slice(-280)}`);
-
-const unreachable = () =>
-  `Model server unreachable at ${MODEL_API_URLS.join(", ")}. Start it with \`uv run neuralgtr serve\` or \`scripts/serve/gguf.sh\`.`;
 
 const callModel = (body: Omit<ChatBody, "web_search">, signal: AbortSignal) => chatCompletions(body, signal);
 
@@ -146,49 +145,16 @@ async function reply(request: Request, parsed: ChatBody, { user, release, charge
   // searches. Links inside attached files are content, never fetched.
   const links = last?.role === "user" && read_links !== false && mode !== "research" ? extractLinks(own) : [];
 
-  const encoder = new TextEncoder();
   if ((!mode && !links.length) || last?.role !== "user") {
     // null: the model server couldn't be reached.
-    const pending = callModel(body, signal).catch(() => null);
-    // A streamed reply that hasn't started by ANSWER_MS (a GPU waking up) is answered now and kept open with pings
-    // until the model answers (lib/server/keep-alive.ts); its errors then come as an event, like the search path's.
-    const first = body.stream === true ? await within(pending, ANSWER_MS) : { value: await pending };
-    if (first) {
-      const upstream = first.value;
-      if (!upstream) return fail(unreachable(), 502);
-      if (!upstream.ok || !upstream.body) {
-        return fail(await upstream.text(), upstream.status || 502, upstream.headers.get("Retry-After"));
-      }
-      return respond(keepAlive(meter(upstream.body)), upstream.headers.get("Content-Type") ?? "text/event-stream");
-    }
-    const late = new ReadableStream<Uint8Array>({
-      async start(controller) {
-        const upstream = await pending;
-        try {
-          if (!upstream || !upstream.ok || !upstream.body) {
-            release();
-            const error = !upstream ? unreachable() : (await upstream.text()) || `Model server returned ${upstream.status}`;
-            if (!signal.aborted) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error })}\n\n`));
-            return controller.close();
-          }
-          const reader = meter(upstream.body).getReader();
-          for (;;) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            controller.enqueue(value);
-          }
-          controller.close();
-        } catch {
-          // Client went away mid-stream.
-          try {
-            controller.close();
-          } catch {}
-        }
-      },
-      cancel: release,
-    });
-    return respond(keepAlive(late));
+    const answer = await modelReply(
+      callModel(body, signal).catch(() => null),
+      { streamed: body.stream === true, signal, meter, release, unreachable: UNREACHABLE_TEXT },
+    );
+    return answer.ok ? respond(answer.body, answer.type) : fail(answer.error, answer.status, answer.retryAfter);
   }
+
+  const encoder = new TextEncoder();
 
   // Messages the user sends while it searches join this reply (POST /api/chat/replies/[id], lib/server/replies.ts):
   // the search takes them between steps, and they are added after the grounded message for the model to answer.
@@ -214,7 +180,9 @@ async function reply(request: Request, parsed: ChatBody, { user, release, charge
           .join("\n");
         const context = [facts, turns].filter(Boolean).join("\n");
         try {
-          const progress = (info: unknown) => send({ neuralgtr: { search: info } });
+          // The desktop app says when the search words go to the service (docs/product/search.md#in-the-desktop-app).
+          const service = !links.length && mode && (await searchesThroughService()) ? { service: true } : {};
+          const progress = (info: SearchInfo) => send({ neuralgtr: { search: { ...info, ...service } } });
           // Format hints (lib/visuals/visuals.ts) are for the model, not the search query writer.
           const question = stripHint(typed);
           if (mode !== "auto" && !links.length) progress({ status: "searching", research: mode === "research" });
@@ -249,7 +217,7 @@ async function reply(request: Request, parsed: ChatBody, { user, release, charge
         try {
           upstream = await callModel(body, signal);
         } catch {
-          if (!signal.aborted) send({ error: unreachable() });
+          if (!signal.aborted) send({ error: UNREACHABLE_TEXT });
           return controller.close();
         }
         if (!upstream.ok || !upstream.body) {

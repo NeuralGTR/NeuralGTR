@@ -263,6 +263,19 @@ export function resetRateLimitsForTests() {
 /** Requests a minute per account or guest IP on the helper model routes (titles, memory, embeddings, models). */
 export const MODEL_ROUTE_PER_MINUTE = 300;
 
+/** Desktop web searches through our search server, per account or guest network: deep research makes a dozen at most. */
+export const SEARCHES_PER_MINUTE = 40;
+export const SEARCHES_PER_DAY = 400;
+
+/** The reply for a desktop app past its searches (app/api/hosted/v1/search), or null; counts this one. Admins too: it keeps our search server from being blocked. */
+export function searchLimit(request: Request, user: Pick<UserRow, "id"> | null): Response | null {
+  const key = user ? `u:${user.id}` : `ip:${networkOf(clientOf(request).ip)}`;
+  const minute = hit(`search:${key}`, SEARCHES_PER_MINUTE, 60_000);
+  if (minute) return tooMany("Too many web searches in a minute. Wait a moment.", minute);
+  const day = hit(`searches:${key}`, SEARCHES_PER_DAY, 86_400_000);
+  return day ? tooMany("You've used today's web searches through NeuralGTR. Choose another search engine in Settings → Tools → Search with, or try again tomorrow.", day) : null;
+}
+
 /**
  * Requests a minute per account or guest IP for tool steps: a chat request whose last message is a tool result,
  * i.e. the model going on with a reply it started (a Code turn makes one per tool call). They don't count as
@@ -431,11 +444,17 @@ const chargeTo = (subject: string | null) => (ms: number) => {
  *   the daily limit and the allowance: their key pays.
  * - With `step` (the request goes on after a tool result), the per-minute limit is STEP_PER_MINUTE on its own
  *   window instead of the message limit; the allowance, daily and concurrent limits are unchanged.
+ * - With `meter` (a helper call on our models that isn't a message: NeuralGTR Desktop's titles, memory and search
+ *   plans through app/api/hosted), the usage allowance applies and the model time is charged, under the looser
+ *   per-minute limit of the other model routes; no daily, message or concurrent-reply limit.
  * - Other model routes get a looser per-minute limit (MODEL_ROUTE_PER_MINUTE).
  * Admins are never limited (their model time still counts toward the site's month). With accounts off there is no
  * database: the default rate limits still apply by IP, and nothing is metered.
  */
-export async function gate(request: Request, opts: { count?: boolean; hosted?: boolean; step?: boolean } = {}): Promise<Gate | Response> {
+export async function gate(
+  request: Request,
+  opts: { count?: boolean; meter?: boolean; hosted?: boolean; step?: boolean } = {},
+): Promise<Gate | Response> {
   const mode = accountsMode();
   const old = clientTooOld(request.headers.get("user-agent"), MIN_CLIENTS);
   if (old) return json({ error: old, upgrade: true }, { status: 426 });
@@ -455,9 +474,9 @@ export async function gate(request: Request, opts: { count?: boolean; hosted?: b
     if (!s && mode === "required") return json({ error: "Sign in to use NeuralGTR.", signIn: true }, { status: 401 });
     user = s?.user ?? null;
   }
-  const metered = !!opts.count && opts.hosted !== false && mode !== "off";
+  const metered = (!!opts.count || !!opts.meter) && opts.hosted !== false && mode !== "off";
   if (user?.role === "admin") return { user, release: noop, charge: metered ? chargeTo(null) : noop, headers: {} };
-  if (user && metered) {
+  if (user && metered && opts.count) {
     const limit = await limitFor(user);
     if (limit !== null && (await requestsToday(user.id)) >= limit) {
       return json(
@@ -470,7 +489,7 @@ export async function gate(request: Request, opts: { count?: boolean; hosted?: b
   const settings = mode === "off" ? DEFAULT_SETTINGS : await getSettings();
   const network = networkOf(clientOf(request).ip);
   const key = user ? `u:${user.id}` : `ip:${network}`;
-  if (!opts.count) {
+  if (!opts.count && !metered) {
     const wait = hit(`model:${key}`, MODEL_ROUTE_PER_MINUTE, 60_000);
     return wait ? tooMany("Too many requests. Please slow down.", wait) : { user, release: noop, charge: noop, headers: {} };
   }
@@ -514,6 +533,10 @@ export async function gate(request: Request, opts: { count?: boolean; hosted?: b
       );
     }
     charge = chargeTo(subject);
+  }
+  if (!opts.count) {
+    const wait = hit(`model:${key}`, MODEL_ROUTE_PER_MINUTE, 60_000);
+    return wait ? tooMany("Too many requests. Please slow down.", wait) : { user, release: noop, charge, headers };
   }
   let release = noop;
   if (settings.concurrent > 0) {

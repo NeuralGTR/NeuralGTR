@@ -12,7 +12,7 @@ export const GTR_HIDDEN = true;
 export const offeredModels = (list: ModelInfo[]): ModelInfo[] => (GTR_HIDDEN ? list.filter((m) => m.provider || !/^gtr-/.test(m.id)) : list);
 
 /**
- * A model running on this computer in NeuralGTR Desktop (lib/models/local-models.ts): one of this device's own
+ * A model that runs on this computer in NeuralGTR Desktop (lib/models/local-models.ts): one of this device's own
  * connections, `local…` with a "This Mac: …" label. Nothing sent to it leaves the computer.
  */
 export const isLocalModel = (m: Pick<ModelInfo, "provider">): boolean =>
@@ -28,16 +28,15 @@ const DEFAULTS: Record<"chat" | "code", RegExp[]> = { chat: [/^qwen4-35b/, /^qwe
  * Which model a chat (or Code) uses after the model list loads (docs/product/web.md#research-models).
  * The saved choice stays if the server still has it, except that a research model is not
  * carried over from an earlier visit (`firstLoad`): someone has to pick it again, knowingly.
- * Otherwise, for chats, a model running on this computer comes first (local first, docs/product/direction.md):
+ * Otherwise, for chats, a model on this computer comes first (local first, docs/product/direction.md):
  * nothing leaves the computer, so it is safe to pick unasked. Code keeps its default, which is known to work the
  * agent's tools. Then the place's default (`DEFAULTS`), then a GTR model, then the first other model we serve
  * (docs/product/web.md#hosted-open-models), and a research model only when nothing else is served.
  * The user's own external models (docs/product/providers.md) are never picked for them: a chat goes to
  * another company only when someone chose that model, so with only those listed the choice is left
  * to the user ("").
- * `keep` holds on to a saved choice that isn't listed right now: in the desktop app a local model that stopped (the
- * app restarted, say) stays the choice and is started again (lib/models/local-models.ts `chosenLocal`), instead of
- * the chat quietly moving to another model.
+ * `keep` holds on to a saved choice that isn't listed right now: in the desktop app a local model stays the choice
+ * before the local models have been read (the app just opened), instead of the chat quietly moving to another model.
  */
 export function chooseModel(list: ModelInfo[], current: string, firstLoad: boolean, place: "chat" | "code" = "chat", keep?: (id: string) => boolean): string {
   const saved = list.find((m) => m.id === current);

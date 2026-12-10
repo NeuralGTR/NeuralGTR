@@ -52,6 +52,8 @@ export interface ProviderConnection {
   baseUrl: string;
   /** Model ids to show; empty shows every chat model the provider lists. */
   models: string[];
+  /** The context window of a model this computer runs (lib/models/local-models.ts); other connections leave it out. */
+  context?: number;
 }
 
 /** Extra HTTP headers sent with every request to the provider (a gateway's own key, an org id). */
@@ -91,6 +93,9 @@ export interface ProviderInfo {
 
 export const PROVIDERS_HEADER = "x-neuralgtr-providers";
 export const MAX_CONNECTIONS = 10;
+/** Models on this computer, each a connection of its own, on top of those the user added. */
+export const MAX_LOCAL_CONNECTIONS = 20;
+const MAX_LISTED = MAX_CONNECTIONS + MAX_LOCAL_CONNECTIONS;
 const MAX_MODELS = 50;
 const ID = /^[a-z0-9]{6,20}$/;
 
@@ -188,12 +193,13 @@ export function normalizeConnection(
     .filter((m) => m && m.length <= 200)
     .slice(0, MAX_MODELS);
   const headers = normalizeHeaders(o.headers);
-  return { id, kind, label, baseUrl, models: [...new Set(models)], key, headers };
+  const context = typeof o.context === "number" && Number.isInteger(o.context) && o.context > 0 && o.context <= 10_000_000 ? o.context : undefined;
+  return { id, kind, label, baseUrl, models: [...new Set(models)], ...(context ? { context } : {}), key, headers };
 }
 
 /** Device connections as the request header (base64url JSON; keys included). */
 export function encodeDeviceConnections(list: DeviceConnection[]): string {
-  const json = JSON.stringify(list.slice(0, MAX_CONNECTIONS));
+  const json = JSON.stringify(list.slice(0, MAX_LISTED));
   const bytes = new TextEncoder().encode(json);
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
@@ -209,7 +215,7 @@ export function decodeDeviceConnections(header: string | null): DeviceConnection
     const list = JSON.parse(json) as unknown;
     if (!Array.isArray(list)) return [];
     const out: DeviceConnection[] = [];
-    for (const item of list.slice(0, MAX_CONNECTIONS)) {
+    for (const item of list.slice(0, MAX_LISTED)) {
       try {
         out.push(normalizeConnection(item, { requireKey: false }));
       } catch {

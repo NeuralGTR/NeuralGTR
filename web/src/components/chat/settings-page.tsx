@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import {
   ArrowLeftIcon,
+  BookIcon,
   BulbIcon,
   CloseIcon,
   CanvasIcon,
@@ -22,6 +23,7 @@ import {
 } from "@/components/ui/icons";
 import { useAnalyticsChoice } from "@/hooks/use-analytics-choice";
 import type { AccountSync } from "@/hooks/use-account-sync";
+import type { Knowledge } from "@/hooks/use-knowledge";
 import { ACCOUNT_FEATURES, featureOff, useDesktopAccount } from "@/hooks/use-desktop-account";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { ago } from "@/lib/accounts/client";
@@ -39,6 +41,7 @@ import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 
 import { ScreenControlSettings } from "./screen-control-settings";
 import { CodeSettingsSection } from "./code-settings";
+import { KnowledgeSettings } from "./knowledge-settings";
 import { MemorySettings, type MemoryPatch } from "./memory-settings";
 import { SkillsSettings } from "./skills-settings";
 import { ModelsSettings, type ModelsTab } from "./models-settings";
@@ -82,6 +85,7 @@ interface SettingsPageProps {
   onUpdateMemory: (id: string, patch: MemoryPatch) => void;
   onDeleteMemory: (id: string) => void;
   onClearMemories: () => void;
+  knowledge: Knowledge;
   /** Account sync (docs/product/sync.md); "off" when nobody is signed in. */
   accountSync?: AccountSync;
   /** Every model listed, the user's own providers' included (Settings → Models). */
@@ -89,7 +93,7 @@ interface SettingsPageProps {
 }
 
 export type SettingsSection = SectionId;
-type SectionId = "general" | "models" | "responses" | "tools" | "skills" | "code" | "memory" | "voice" | "data";
+type SectionId = "general" | "models" | "responses" | "tools" | "skills" | "code" | "memory" | "knowledge" | "voice" | "data";
 
 const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
   { id: "general", icon: <SettingsIcon size={17} /> },
@@ -97,6 +101,7 @@ const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
   { id: "responses", icon: <SparkleIcon size={17} /> },
   { id: "tools", icon: <TerminalIcon size={17} /> },
   { id: "memory", icon: <BulbIcon size={17} /> },
+  { id: "knowledge", icon: <BookIcon size={17} /> },
   { id: "voice", icon: <SpeakerIcon size={17} /> },
   { id: "skills", icon: <FileIcon size={17} /> },
   { id: "code", icon: <CodeIcon size={17} /> },
@@ -249,6 +254,7 @@ function SettingsBody(props: SettingsPageProps) {
     skills: tr("intros.skills"),
     code: tr("intros.code"),
     memory: tr("intros.memory"),
+    knowledge: tr("intros.knowledge"),
     voice: tr("intros.voice"),
     data: tr("intros.data"),
   };
@@ -260,6 +266,7 @@ function SettingsBody(props: SettingsPageProps) {
     skills: tr("sections.skills"),
     code: tr("sections.code"),
     memory: tr("sections.memory"),
+    knowledge: tr("sections.knowledge"),
     voice: tr("sections.voice"),
     data: tr("sections.data"),
   };
@@ -560,6 +567,8 @@ function SettingsBody(props: SettingsPageProps) {
                 />
               </Group>
             )}
+
+            {section === "knowledge" && <KnowledgeSettings knowledge={props.knowledge} signedIn={!!props.accountSync && props.accountSync.status !== "off"} />}
 
             {section === "voice" && (
               <Group>

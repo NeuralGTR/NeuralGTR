@@ -154,6 +154,9 @@ export function CodeSettingsSection() {
       <Row title={t("subfolderInstructions")} hint={t("whenTheAgentWorks")}>
         <Switch checked={s.nestedInstructions} onChange={(v) => set({ nestedInstructions: v })} label={t("subfolderInstructions")} />
       </Row>
+      <Row title={t("projectMap")} hint={t("projectMapHint")}>
+        <Switch checked={s.projectMap} onChange={(v) => set({ projectMap: v })} label={t("projectMap")} />
+      </Row>
       <Row
         title={t("formatAfterEdits")}
         hint={t("runTheProjectS")}

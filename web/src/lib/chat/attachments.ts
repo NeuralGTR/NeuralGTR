@@ -245,11 +245,11 @@ export async function droppedFiles(entries: FileSystemEntry[]): Promise<File[]> 
 }
 
 /** The files of a picked folder worth reading: text, code, PDFs, Word, Excel and zip archives outside dependency folders. */
-export function folderFiles(files: File[]): File[] {
+export function folderFiles(files: File[], max = MAX_FOLDER_FILES): File[] {
   return files
     .filter((f) => !SKIP_DIRS.test(f.webkitRelativePath) && !f.name.startsWith("."))
     .filter((f) => f.type === "application/pdf" || extension(f.name) === "pdf" || isOffice(f.name) || isText(f) || isZip(f))
-    .slice(0, MAX_FOLDER_FILES);
+    .slice(0, max);
 }
 
 /**

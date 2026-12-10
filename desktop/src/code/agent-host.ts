@@ -21,6 +21,7 @@ import { MAX_PHONES } from "@/lib/pairing/pairing";
 
 import { accountRequest, browserLinkKey, signedInService, watchAccount } from "../account.js";
 import { appendLog } from "../log-file.js";
+import { withGateway } from "../local-models.js";
 import { networkChildEnv } from "../network-electron.js";
 import { isAppUrl } from "../policy.js";
 import { deviceKeysFrom, parseDeviceKeys, serializeDeviceKeys, type DeviceKeys } from "./device-keys.js";
@@ -370,7 +371,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
       }
     });
     // Session logs (docs/product/agent-host.md#session-logs) stay behind NEURALGTR_SESSION_LOG until they are the default.
-    proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers: keys.providers, search: keys.search, phones, sessionLog: process.env.NEURALGTR_SESSION_LOG === "1" });
+    proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers: withGateway(keys.providers), search: keys.search, phones, sessionLog: process.env.NEURALGTR_SESSION_LOG === "1" });
     proc.postMessage({ t: "lobby", relay: lobbyRelay() });
     proc.postMessage({ t: "browser-account", key: browserKey });
     child = proc;
@@ -410,7 +411,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     if (next.providers === keys.providers && next.search === keys.search) return { ok: true, value: true };
     saveDeviceKeys(next);
     keys = next;
-    child?.postMessage({ t: "providers", value: keys.providers, search: keys.search });
+    child?.postMessage({ t: "providers", value: withGateway(keys.providers), search: keys.search });
     return { ok: true, value: true };
   });
 

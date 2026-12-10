@@ -13,6 +13,7 @@ Code: `web/src/lib/server/sync/store.ts` (encrypted store), `web/src/app/api/syn
 
 - [What syncs](#what-syncs)
 - [Code sessions](#code-sessions)
+- [Knowledge bases](#knowledge-bases)
 - [Encryption at rest](#encryption-at-rest)
 - [How it syncs](#how-it-syncs)
 - [Signing out](#signing-out)
@@ -37,6 +38,7 @@ Code: `web/src/lib/server/sync/store.ts` (encrypted store), `web/src/app/api/syn
 | Empty chats | no | a "New chat" with no messages |
 | Code sessions | a short copy, from the desktop app | what was asked, the replies and a count of tool calls, to see them in a browser ([Code sessions](#code-sessions)); they still run on their computer |
 | Code sessions kept to their computer | never | [desktop.md](desktop.md#sessions-kept-to-this-computer) |
+| Knowledge bases | those with **Keep in my account** on | [Knowledge bases](#knowledge-bases) |
 | Automations | no | they run on the computer they belong to |
 
 ## Code sessions
@@ -59,6 +61,21 @@ lists every session from every computer and shows what happened in each, even wh
 - **Sending a message** goes to the computer, not through sync: with that computer on and listed in the account, the
   session's **Continue on …** pairs the browser with it, after one approval on the computer
   ([remote.md](remote.md#from-your-synced-sessions)).
+
+## Knowledge bases
+
+A knowledge base ([web.md](web.md#knowledge-bases)) syncs only with **Keep in my account** on, which is off for a new one.
+
+- **Two kinds of item.** `knowledge` is the base: its name and the list of its documents. `knowledge-text` is one
+  document's text, under its own id, so adding a file doesn't send the others again. A document's text never changes: a
+  link read again is a new document.
+- **Texts are fetched by id.** A pull never includes them; a device asks for the ones it lacks
+  (`GET /api/sync?texts=ID,ID`, `web/src/lib/knowledge/sync.ts`) and is told which are left when they don't fit one answer.
+- **The index isn't synced.** Each device makes its own from the text.
+- **Turning it off**, removing a document or deleting the base deletes the account's copy; the device you did it on keeps
+  its own unless you deleted it there.
+- **Signing out** removes the bases kept in the account from the browser, like chats, and leaves the ones kept only on
+  this device.
 
 ## Encryption at rest
 
@@ -137,13 +154,14 @@ quota refuses the push with a message to delete some chats or attachments.
 
 | Route | Method | Body / query | Answer |
 | --- | --- | --- | --- |
-| `/api/sync` | GET | `?since=REV&code=1&prefs=1` (`code`: include Code sessions; `prefs`: the preferences) | `{rev, items, more, usage: {items, bytes}}` |
+| `/api/sync` | GET | `?since=REV&code=1&prefs=1&kb=1` (`code`: include Code sessions; `prefs`: the preferences; `kb`: knowledge bases) | `{rev, items, more, usage: {items, bytes}}` |
+| `/api/sync` | GET | `?texts=ID,ID` (up to 50) | `{texts: [{id, text}], left: [ID]}`: the account's own documents, as many as fit one answer |
 | `/api/sync` | POST | `{changes: SyncItem[]}` | `{rev, rejected}` |
 | `/api/sync/events` | GET | none | server-sent events: `{type: "sync", rev}` after a push, `{type: "providers"}` after a provider or the search engine changed |
 
-`SyncItem` is `{kind: "conversation"|"project"|"memory"|"settings"|"code-session"|"preferences", id, stamp, deleted?, data?}`;
-`GET` includes `code-session` items only with `&code=1` and `preferences` only with `&prefs=1` (`OPT_IN` in
-`web/src/lib/sync/types.ts`), so an app from before them never reads one as another kind or deletes it as unknown.
+`SyncItem` is `{kind: "conversation"|"project"|"memory"|"settings"|"code-session"|"preferences"|"knowledge"|"knowledge-text", id, stamp, deleted?, data?}`;
+`GET` includes `code-session` items only with `&code=1`, `preferences` only with `&prefs=1` and `knowledge` only with `&kb=1` (`OPT_IN` in
+`web/src/lib/sync/types.ts`), and never `knowledge-text`, so an app from before them never reads one as another kind or deletes it as unknown.
 All three routes need a signed-in session (`userHandler`, the same origin checks as every account
 route) and answer 404 when accounts are off. The account export (`/api/account/export`) includes
 the synced data, decrypted, under `synced`.

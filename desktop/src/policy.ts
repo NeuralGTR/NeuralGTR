@@ -61,7 +61,11 @@ export function permissionAllowed(
 /**
  * The environment of the bundled web server. It starts from nothing (not the app's own environment,
  * which may hold unrelated secrets), then adds the desktop settings and any `NEURALGTR_*` values the
- * user launched the app with (for example `NEURALGTR_API_URLS` for their own GTR server).
+ * user launched the app with (for example `NEURALGTR_API_URLS` for their own model server).
+ *
+ * Without model servers of its own, the bundled server's one model server is the service's hosted models, reached
+ * through the main process's relay (`/hosted`, docs/product/desktop.md#hosted-models): the relay's secret is its
+ * API key, and `NEURALGTR_HOSTED_SERVICE` tells it so, for its messages.
  */
 export function serverEnv(opts: {
   port: number;
@@ -81,8 +85,10 @@ export function serverEnv(opts: {
     const v = opts.inherited[k];
     if (v !== undefined) env[k] = v;
   }
+  const ownServers = !!(env.NEURALGTR_API_URLS?.trim() || env.NEURALGTR_API_URL?.trim());
   return {
     ...env,
+    ...(ownServers ? {} : { NEURALGTR_API_URLS: `${opts.relay.url}/hosted`, NEURALGTR_API_KEY: opts.relay.secret }),
     NODE_ENV: "production",
     HOSTNAME: "127.0.0.1",
     PORT: String(opts.port),
@@ -101,14 +107,19 @@ export function serverEnv(opts: {
     // (docs/product/desktop.md#your-accounts-providers). Set last: an env file can't point it elsewhere.
     NEURALGTR_ACCOUNT_RELAY: opts.relay.url,
     NEURALGTR_ACCOUNT_RELAY_SECRET: opts.relay.secret,
+    NEURALGTR_HOSTED_SERVICE: ownServers ? "" : "1",
   };
 }
 
 /**
  * `NEURALGTR_*` settings from an env file (KEY=value lines, # comments, optional quotes). The desktop
- * app reads `<userData>/neuralgtr.env`, and while developing also web/.env.local, so it reaches the same
- * model servers as the web app (docs/product/desktop.md#models). Other keys are ignored.
+ * app reads `<userData>/neuralgtr.env`, and while developing also web/.env.local (without its model servers: a run
+ * from source reaches the hosted models through the local dev server, as a release does through the service;
+ * `WEB_ENV_SKIPPED`, docs/product/desktop.md#hosted-models). Other keys are ignored.
  */
+/** Keys of web/.env.local a run from source leaves out: the GPUs' addresses and key belong to the web server. */
+export const WEB_ENV_SKIPPED = ["NEURALGTR_API_URLS", "NEURALGTR_API_URL", "NEURALGTR_API_KEY"];
+
 export function parseEnvFile(text: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const raw of text.split(/\r?\n/)) {

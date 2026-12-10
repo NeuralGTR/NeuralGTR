@@ -128,6 +128,8 @@ export interface SearchInfo {
   round?: number;
   /** The pages the user linked in the message were read (no search). */
   links?: boolean;
+  /** The search words went to the NeuralGTR service: the desktop app's search, unless the user chose another engine. */
+  service?: boolean;
   queries?: string[];
   sources?: SearchSource[];
   error?: string;
@@ -143,6 +145,8 @@ export interface ChatMessage {
   stats?: ReplyStats;
   /** Assistant only: the web search behind this reply, if search was on. */
   search?: SearchInfo;
+  /** Assistant only: the documents of your knowledge bases it was given passages from. */
+  knowledge?: string[];
   /** Assistant only: the model's reasoning when Think was on. */
   reasoning?: string;
   /** Assistant only: what GTR saved, updated or forgot after this reply ("Memory updated"). */
@@ -205,6 +209,8 @@ export interface Conversation {
   named?: boolean;
   /** The project this chat belongs to (its instructions and files apply). */
   projectId?: string;
+  /** Knowledge bases this chat searches, by id, on top of its project's. */
+  knowledge?: string[];
   /**
    * Private (incognito) chat: never saved, not in the history, doesn't use or add to
    * memory, and gone once you leave it.
@@ -232,6 +238,32 @@ export interface SharedInfo {
   linkOn: boolean;
 }
 
+/** One document of a knowledge base. Its text never changes under its id: reading a link again makes a new one. */
+export interface KnowledgeSource {
+  id: string;
+  name: string;
+  kind: "file" | "link";
+  /** Folder uploads: the path inside the folder. */
+  path?: string;
+  /** Links: the page's address. */
+  url?: string;
+  /** Characters of text kept. */
+  chars: number;
+  /** The document was longer than one source holds (lib/knowledge/knowledge.ts), so its end is missing. */
+  cut?: boolean;
+  addedAt: number;
+}
+
+/** A named collection of documents that chats and projects search (docs/product/web.md#knowledge-bases). The texts are in lib/knowledge/store.ts. */
+export interface KnowledgeBase {
+  id: string;
+  name: string;
+  sources: KnowledgeSource[];
+  createdAt: number;
+  /** Kept in the account too, encrypted (docs/product/sync.md#knowledge-bases). Off: only on this device. */
+  sync?: boolean;
+}
+
 /** A workspace: instructions and files every chat in it starts with. */
 export interface Project {
   id: string;
@@ -240,6 +272,8 @@ export interface Project {
   instructions: string;
   /** Documents GTR reads in every chat of the project (long ones by matching excerpts). */
   files: Attachment[];
+  /** Knowledge bases every chat of the project searches, by id. */
+  knowledge?: string[];
   createdAt: number;
 }
 

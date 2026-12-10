@@ -44,7 +44,12 @@ export interface Passage {
   score: number;
 }
 
-/** Scores every passage of every document against the query (Okapi BM25, k1=1.5, b=0.75). */
+/** One query word's part of a passage's Okapi BM25 score (k1=1.5, b=0.75): it is in the passage `f` times and in `n` of `N` passages. */
+export function bm25Term(f: number, n: number, N: number, length: number, average: number): number {
+  return (Math.log(1 + (N - n + 0.5) / (n + 0.5)) * f * 2.5) / (f + 1.5 * (1 - 0.75 + (0.75 * length) / average));
+}
+
+/** Scores every passage of every document against the query (Okapi BM25). */
 export function rankPassages(docs: string[], query: string, size = 500): Passage[] {
   const q = [...new Set(tokenize(query))];
   const passages = docs.flatMap((d, doc) => splitPassages(d, size).map((text, index) => ({ doc, index, text })));
@@ -60,10 +65,7 @@ export function rankPassages(docs: string[], query: string, size = 500): Passage
     let score = 0;
     for (const term of q) {
       const f = tf.get(term) ?? 0;
-      if (!f) continue;
-      const n = df.get(term) ?? 0;
-      const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
-      score += (idf * f * 2.5) / (f + 1.5 * (1 - 0.75 + (0.75 * toks[i].length) / avg));
+      if (f) score += bm25Term(f, df.get(term) ?? 0, N, toks[i].length, avg);
     }
     return { ...p, score: looksLikeReferences(p.text) ? score * 0.1 : score };
   });

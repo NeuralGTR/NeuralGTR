@@ -485,11 +485,12 @@ order, each a short label:
   `lib/models/model-choice.ts`, the `local…` connections labelled "This Mac: …" or "This computer: …",
   [desktop.md](desktop.md#local-models)). Below them, in the desktop app (`components/chat/local-model-offer.tsx`):
   - a download in progress;
-  - downloaded models that aren't running, with **Start**;
-  - with nothing downloaded, two models recommended for this computer, with **Get** (download and start);
+  - downloaded models that may not fit here, with **Start** (the others are in the list itself and load when used);
+  - with none downloaded, models Ollama or LM Studio already have here, with **Use**, or else two recommended for this
+    computer, with the memory each needs, its score where we measured one, and **Get** (download and start);
   - **On Hugging Face** results for what's typed in the filter box, each with its size and whether it fits.
 
-  A running local model is also the default for a new chat (never for Code, whose agent needs a model that handles
+  The first local model is also the default for a new chat (never for Code, whose agent needs a model that handles
   its tools well), since a chat with it never leaves the computer; a model the user picked still wins.
 - **Your own models**: the user's own providers ([providers.md](providers.md)), one group per
   connection, shown when there is one. Settings → Models carries the warning that chats with these go straight to that
@@ -949,6 +950,37 @@ result saying it wasn't run, and the message is sent once more with no tools off
 answers from what it already has and says what it couldn't check (`TOOL_LIMIT_NOTE` in
 `lib/tools/chat-tools.ts`, `hooks/use-chat.ts`).
 
+## Knowledge bases
+
+A knowledge base is a named collection of your own documents (files, whole folders, zip files and links) that chats can
+search. It is made once in **Settings → Knowledge** and attached wherever it's wanted:
+
+- **to a chat**, from the message box's **+** menu → **Knowledge** (`components/chat/knowledge-picker.tsx`); a chip in
+  the message box shows what the chat searches;
+- **to a project**, in the project's dialog; every chat in it then searches it.
+
+How a message uses them (`web/src/lib/knowledge/`):
+
+1. Before the reply, the message (with the one before it when it is a short follow-up) is searched in the attached bases:
+   BM25 over passages, joined with embeddings when an embedding model runs (`NEURALGTR_EMBED_URL`), the same two as for
+   [attachments](#context). Vectors are made once per document, in the background, and kept.
+2. The best passages, from twelve documents at most and within a fifth of the model's context, go into the system prompt,
+   each with its document's name. Nothing matching, the model is told so and that it shouldn't invent it.
+3. The reply says **Read N of your documents**, which opens to their names.
+
+No tool call is needed, so it works with every model, local ones included.
+
+**Where it's kept.** Texts and index live in the browser (IndexedDB, `store.ts`), or in the desktop app's window. With
+**Keep in my account** on, the texts are also stored encrypted in the account and reach your other devices
+([sync.md](sync.md#knowledge-bases)). As with attachments, the passages found go to whichever model answers; with a
+local model they stay on the computer. They aren't part of a shared chat.
+
+**Limits:** 50 bases, 1,000 documents and 12 million characters in each, 4 million in one document. Scanned PDFs have no
+text to read. A link is read once; **Read the page again** refreshes it.
+
+**Giving one to someone else:** **Export** saves the base with its text as one file and **Add from a file** reads it.
+There are no teams in the app yet, so there is no base several accounts edit, and no model presets to attach one to.
+
 ## Image and video generation
 
 When one of your providers ([Bring your own model](providers.md)) has an image or video API, chats and
@@ -1134,7 +1166,7 @@ slow app (`lib/chat/wait-status.ts`, `WaitLine` in `message-bubble.tsx`):
 
 | After | Our servers, GPU may be off | Our servers, answered < 100 s ago | An external provider | A model on your computer |
 | --- | --- | --- | --- | --- |
-| 2.5 s | Connecting to the model… (Reading your files… with attachments) | Working on it… (Reading your files… with attachments) | Waiting for *provider*… | Your computer is reading the request… (it is already running, so never "Waiting for" it) |
+| 2.5 s | Connecting to the model… (Reading your files… with attachments) | Working on it… (Reading your files… with attachments) | Waiting for *provider*… | Your computer is getting to work… (it loads the model first when it wasn't in use) |
 | 7 s | Starting the GPU… (up to a minute after a quiet spell) | | | |
 | 20 s | | | *provider* is working on it… (long chats, pictures and tool steps take longer) | |
 | 30 s | Loading the model… | | | |

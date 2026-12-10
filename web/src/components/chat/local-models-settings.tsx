@@ -7,7 +7,7 @@ import { CheckIcon, ChevronDownIcon, ChipIcon, DownloadIcon, FolderIcon, LinkIco
 import { BrandTile } from "@/components/ui/provider-logos";
 import { useLocalStatus, useModelSearch } from "@/hooks/use-local-models";
 import { desktopBridge, desktopCall } from "@/lib/desktop/desktop-bridge";
-import { downloadBusy, downloadShare, getAndStart, startLocalModel, type DownloadState, type Fit, type Hardware, type LocalModel, type LocalStatus } from "@/lib/models/local-models";
+import { downloadBusy, downloadShare, getAndStart, startLocalModel, addFoundModel as addFound, type DownloadState, type Engine, type Fit, type Hardware, type LocalModel, type LocalStatus, type Suggestion } from "@/lib/models/local-models";
 import { makerFromName } from "@/lib/models/model-strengths";
 
 /** File sizes as Hugging Face shows them (GB of 10^9 bytes), one decimal under 10. */
@@ -44,6 +44,21 @@ export function FitNote({ fit, platform, compact = false }: { fit: Fit; platform
         <span className={`text-xs leading-4 ${fit.level === "too-big" ? "text-danger" : "text-muted"}`}>{warning}</span>
       )}
       {fit.diskShort && <span className="text-xs text-danger">{t("disk")}</span>}
+    </>
+  );
+}
+
+/** What a recommended model takes and what it got on our scoreboard, where we ran it. */
+export function ModelFacts({ suggestion: s }: { suggestion: Pick<Suggestion, "fit" | "score"> }) {
+  const t = useTranslations("localModels.suggested");
+  return (
+    <>
+      <span title={t("memoryTip")}>{t("memory", { need: Math.max(1, Math.round(s.fit.need / 1e9)) })}</span>
+      {s.score && (
+        <span title={t("scoreTip", { date: s.score.date })}>
+          {t("score", { code: s.score.code.passed, codeOf: s.score.code.of, chat: s.score.chat.passed, chatOf: s.score.chat.of })}
+        </span>
+      )}
     </>
   );
 }
@@ -126,13 +141,13 @@ function HardwareCard({ hw }: { hw: Hardware }) {
  * Hugging Face results for `query`, each with Get (the size that suits this computer, then started). Settings shows
  * every size behind Sizes; the model picker (`compact`) shows the first few, one line each.
  */
-export function ModelSearchResults({ query, compact = false, onError }: { query: string; compact?: boolean; onError: (error: string) => void }) {
+export function ModelSearchResults({ query, engine = "llama", compact = false, onError }: { query: string; engine?: Engine; compact?: boolean; onError: (error: string) => void }) {
   const t = useTranslations("localModels");
-  const { search, toggleSizes } = useModelSearch(query);
+  const { search, toggleSizes } = useModelSearch(query, engine);
   const status = useLocalStatus();
   const platform = desktopBridge()?.platform;
   const downloading = !!status && downloadBusy(status.download);
-  const get = (repo: string, file?: string) => void getAndStart(repo, file).then((r) => r && onError(r.started ? t("download.startFailed", { error: r.error }) : r.error));
+  const get = (repo: string, file?: string) => void getAndStart(repo, file, engine).then((r) => r && onError(r.started ? t("download.startFailed", { error: r.error }) : r.error));
 
   if (search.status === "idle") return null;
   if (search.status === "searching") return <p className="shimmer-text px-1.5 py-2 text-xs text-muted">{t("search.searching")}</p>;
@@ -209,9 +224,9 @@ export function ModelSearchResults({ query, compact = false, onError }: { query:
 
 /**
  * Settings → Models → On this computer, in NeuralGTR Desktop only (docs/product/desktop.md#local-models): what this
- * computer has, your downloaded models (start, stop, remove), models recommended for it, a Hugging Face search that
- * downloads the right size in one click (any model, with a warning when it may not fit), a GGUF file or a link.
- * A running model joins the model picker.
+ * computer has, your models (start, stop, faster replies, remove) and when an unused one is unloaded, models Ollama or
+ * LM Studio already have here, models recommended for it, a Hugging Face search that downloads the right size in one
+ * click (any model, with a warning when it may not fit), a GGUF file or a link.
  */
 export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
   const t = useTranslations("localModels");
@@ -220,6 +235,7 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [url, setUrl] = useState("");
   const [query, setQuery] = useState("");
+  const [engine, setEngine] = useState<Engine>("llama");
   const platform = desktopBridge()?.platform;
   const device = deviceOf(platform);
 
@@ -269,12 +285,20 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
                   </p>
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
                     <span>{m.quant ? t("sizeQuant", { quant: m.quant, size: gbOf(m.size) }) : t("size", { size: gbOf(m.size) })}</span>
+                    <span title={t("installed.contextTip")}>{t("installed.context", { tokens: Math.round(m.context / 1024) })}</span>
+                    {m.app && <span>{t("installed.from", { app: m.app })}</span>}
                     {m.running ? <RunState model={m} /> : m.fit.level !== "fits" && <FitNote fit={m.fit} platform={platform} compact />}
                   </p>
+                  {m.drafts && (
+                    <label title={m.drafts === "predicts" ? t("installed.fastPredicts") : t("installed.fastRepeats")} className="mt-1 inline-flex min-h-7 cursor-pointer items-center gap-2 text-xs text-muted">
+                      <input type="checkbox" checked={!m.slow} disabled={!!busy} onChange={(e) => void act(m.id, "local-models:set-fast", { id: m.id, on: e.target.checked })} className="size-3.5 accent-current" />
+                      {t("installed.fast")}
+                    </label>
+                  )}
                 </div>
                 <button
                   type="button"
-                  disabled={!!busy || !status.server}
+                  disabled={!!busy || (m.engine === "mlx" ? !status.mlx.installed : !status.server)}
                   onClick={() => void (m.running ? act(m.id, "local-models:stop", { id: m.id }) : run(m.id, () => startLocalModel(m.id)))}
                   className={m.running ? quietBtn : getBtn}
                 >
@@ -299,7 +323,54 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
         ) : (
           status && <p className="rounded-2xl border border-dashed border-border px-4 py-4 text-sm text-muted">{t("installed.empty")}</p>
         )}
+        {!!status?.models.length && (
+          <label className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm">
+            <span className="flex min-w-0 flex-col">
+              {t("installed.idle")}
+              <span className="text-xs leading-4 text-muted">{t("installed.idleHint")}</span>
+            </span>
+            <select
+              value={status.settings.idleMinutes}
+              disabled={!!busy}
+              onChange={(e) => void act("settings", "local-models:settings", { idleMinutes: Number(e.target.value) })}
+              className="min-h-9 rounded-full border border-border bg-background px-3 text-sm"
+            >
+              {[5, 15, 30, 60, 0].map((n) => (
+                <option key={n} value={n}>
+                  {t("installed.idleAfter", { minutes: n })}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </section>
+
+      {!!status?.found.length && (
+        <section className="flex flex-col gap-2">
+          <h3 className={sectionTitle}>{t("found.title")}</h3>
+          <p className="text-xs leading-4 text-muted">{t("found.hint")}</p>
+          <ul className={`${card} flex max-h-80 flex-col divide-y divide-border overflow-y-auto`}>
+            {status.found.map((f) => (
+              <li key={f.id} className="flex items-center gap-3 px-4 py-3">
+                <BrandTile maker={makerFromName(f.name)} name={f.name} size={36} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium" title={f.name}>
+                    {f.name}
+                  </p>
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                    <span>{t("size", { size: gbOf(f.size) })}</span>
+                    <span>{f.engine === "mlx" ? t("found.mlx", { app: f.app }) : t("installed.from", { app: f.app })}</span>
+                    {f.fit.level !== "fits" && <FitNote fit={f.fit} platform={platform} compact />}
+                  </p>
+                </div>
+                <button type="button" disabled={!!busy || (f.engine === "mlx" && !status.mlx.installed)} onClick={() => void run(f.id, () => addFound(f.id))} aria-label={t("found.useName", { name: f.name })} className={getBtn}>
+                  {busy === f.id ? "…" : t("found.use")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {!!status?.suggestions.length && (
         <section className="flex flex-col gap-2">
@@ -312,7 +383,8 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p className="truncate text-sm font-medium">{s.name}</p>
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                    <span>{t("sizeAbout", { size: gbOf(s.size) })}</span>
+                    <span>{t("suggested.download", { size: gbOf(s.size) })}</span>
+                    <ModelFacts suggestion={s} />
                     <FitNote fit={s.fit} platform={platform} compact />
                   </p>
                 </div>
@@ -327,6 +399,30 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
 
       <section className="flex flex-col gap-2">
         <h3 className={sectionTitle}>{t("search.title")}</h3>
+        {status?.mlx.available && (
+          <div role="group" aria-label={t("mlx.format")} className="flex gap-1 self-start rounded-full bg-surface p-1">
+            {(["llama", "mlx"] as const).map((e) => (
+              <button key={e} type="button" aria-pressed={engine === e} onClick={() => setEngine(e)} className={`min-h-8 rounded-full px-3.5 text-xs font-medium ${engine === e ? "bg-background shadow-soft" : "text-muted"}`}>
+                {e === "mlx" ? t("mlx.mlx") : t("mlx.gguf")}
+              </button>
+            ))}
+          </div>
+        )}
+        {engine === "mlx" && status && (
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface px-4 py-3">
+            <p className="min-w-0 flex-1 basis-56 text-xs leading-4 text-muted">
+              {t("mlx.about")} {status.mlx.installed ? t("mlx.installed") : status.mlx.outdated ? t("mlx.outdated") : t("mlx.missing")}
+            </p>
+            <button
+              type="button"
+              disabled={!!busy || downloading}
+              onClick={() => (status.mlx.installed ? window.confirm(t("mlx.confirmRemove")) && void act("mlx", "local-models:remove-mlx") : void act("mlx", "local-models:install-mlx"))}
+              className={quietBtn}
+            >
+              {status.mlx.installed ? t("mlx.remove") : status.mlx.outdated ? t("mlx.update") : t("mlx.install")}
+            </button>
+          </div>
+        )}
         <label className="flex min-h-11 items-center gap-2 rounded-full border border-border px-4 focus-within:border-foreground/40">
           <SearchIcon size={15} className="shrink-0 text-muted" />
           <input
@@ -340,7 +436,8 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
           />
         </label>
         <p className="px-1 text-xs leading-4 text-muted">{t("search.hint")}</p>
-        <ModelSearchResults query={query} onError={setError} />
+        {/* A search of its own per format, so results of the other one never show under it. */}
+        <ModelSearchResults key={engine} engine={engine} query={query} onError={setError} />
       </section>
 
       <details className={`${card} group px-4 py-3`}>

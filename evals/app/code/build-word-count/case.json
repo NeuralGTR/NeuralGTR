@@ -1,0 +1,10 @@
+{
+  "id": "build-word-count",
+  "task": "Write word_count.py: given a file path, it prints the file's line, word and character counts as three numbers separated by spaces, like wc with no options.",
+  "check": [
+    "python3",
+    "{case}/check.py"
+  ],
+  "writes": true,
+  "noPaste": true
+}

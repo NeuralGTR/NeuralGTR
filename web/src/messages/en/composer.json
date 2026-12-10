@@ -15,7 +15,9 @@
     "think": "Think",
     "thinkHint": "Slower, for hard questions",
     "canvas": "Canvas",
-    "canvasHint": "A document to edit together"
+    "canvasHint": "A document to edit together",
+    "knowledge": "Knowledge",
+    "knowledgeHint": "Search your own documents"
   },
   "attach": {
     "label": "Attach files",
@@ -47,7 +49,9 @@
     "researchTitle": "{on, select, true {Deep research is on (several searches, a long cited report)} other {Deep research: several searches and a long, cited report}}",
     "think": "Think",
     "thinkLabel": "Think before answering",
-    "thinkTitle": "{on, select, true {Thinking before answering (slower, better for hard questions)} other {Think before answering}}"
+    "thinkTitle": "{on, select, true {Thinking before answering (slower, better for hard questions)} other {Think before answering}}",
+    "knowledge": "{count, plural, other {# collections}}",
+    "knowledgeLabel": "Knowledge: {names}"
   },
   "voice": {
     "input": "Voice input",

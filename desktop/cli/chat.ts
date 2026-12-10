@@ -10,7 +10,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import readline from "node:readline/promises";
 
-import { streamCompletion, type ModelInfo } from "@/lib/chat/api-client";
+import { LimitReached, streamCompletion, type ModelInfo } from "@/lib/chat/api-client";
 import { messageContent } from "@/lib/chat/attachment-content";
 import { localityBlock } from "@/lib/chat/context";
 import { identityBlock } from "@/lib/models/identity";
@@ -101,6 +101,12 @@ export interface ChatOptions {
   err: NodeJS.WriteStream;
 }
 
+/**
+ * The exit code of `ngtr -p` and `ngtr chat -p` when a usage limit stopped them (sysexits' EX_TEMPFAIL: try again
+ * later), so a script tells it apart from a failure (docs/product/desktop.md#ngtr-for-scripts).
+ */
+export const EXIT_LIMITED = 75;
+
 const HELP = "/new starts over · /model <id> switches model · /search auto|on|off · /exit (or Ctrl+D) ends · Ctrl+C stops a reply";
 
 /** Runs the chat; resolves to the exit code. */
@@ -110,6 +116,7 @@ export async function runChat(o: ChatOptions): Promise<number> {
   const fresh = (): SavedChat => ({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, title: "", model, createdAt: Date.now(), updatedAt: Date.now(), turns: [] });
   let chat = o.resume ?? fresh();
   const dim = (t: string) => (o.err.isTTY ? `\x1b[2m${t}\x1b[0m` : t);
+  let limited = false;
 
   const send = async (text: string, signal: AbortSignal): Promise<boolean> => {
     const { attachments, errors } = await mentionAttachments(text, o.root);
@@ -151,6 +158,7 @@ export async function runChat(o: ChatOptions): Promise<number> {
         o.err.write(`\n${dim("Stopped.")}\n`);
       } else {
         chat.turns.pop();
+        limited = e instanceof LimitReached;
         o.err.write(`\nngtr: ${e instanceof Error ? e.message : String(e)}\n`);
         return false;
       }
@@ -168,7 +176,7 @@ export async function runChat(o: ChatOptions): Promise<number> {
   if (o.once) {
     const stop = new AbortController();
     process.once("SIGINT", () => stop.abort());
-    return (await send(o.first, stop.signal)) ? 0 : 1;
+    return (await send(o.first, stop.signal)) ? 0 : limited ? EXIT_LIMITED : 1;
   }
 
   o.err.write(`${dim(`ngtr chat · ${model}${o.resume ? ` · going on with "${chat.title}"` : ""} · ${HELP}`)}\n`);

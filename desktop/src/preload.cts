@@ -115,6 +115,11 @@ const CALLS = new Set([
   "local-models:start",
   "local-models:stop",
   "local-models:remove",
+  "local-models:use-found",
+  "local-models:install-mlx",
+  "local-models:remove-mlx",
+  "local-models:settings",
+  "local-models:set-fast",
 ]);
 const EVENTS = new Set(["local-models:changed", "local-models:progress", "code:terminal", "code:browser-state", "agent:event", "agent:rules", "agent:reset", "phone:changed", "phone:paired", "account:changed", "mcp:form", "screen:setup", "screen:live"]);
 

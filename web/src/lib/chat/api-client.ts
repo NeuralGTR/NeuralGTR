@@ -201,6 +201,21 @@ export async function streamCompletion(body: Record<string, unknown>, handlers: 
   await postReply(payload, handlers, signal);
 }
 
+/**
+ * A request turned away by a usage limit (429: our allowance or limiter, or a provider's quota) for longer than the app
+ * waits, or after it has tried enough times. Scripts tell it apart from a failure: `ngtr` reports it as `limited`
+ * (docs/product/desktop.md#ngtr-for-scripts).
+ */
+export class LimitReached extends Error {
+  /** When the limit said to come back, in ms; null when it didn't say. */
+  retryAfter: number | null;
+  constructor(message: string, retryAfter: number | null) {
+    super(message);
+    this.name = "LimitReached";
+    this.retryAfter = retryAfter;
+  }
+}
+
 /** A request that didn't get a reply: the HTTP status the server answered with, or no answer at all. */
 export type Failure =
   | { kind: "status"; status: number; /** Retry-After, in ms. */ retryAfter: number | null; /** Our limiter, or a provider's limit that said when to come back. */ rateLimit: boolean }
@@ -358,7 +373,7 @@ async function postReply(payload: string, handlers: StreamHandlers, signal: Abor
       signal.removeEventListener("abort", stop);
     }
     const wait = retryWait(failure, attempt, networkMs);
-    if (wait === null) throw new Error(lastError);
+    if (wait === null) throw failure.kind === "status" && failure.status === 429 ? new LimitReached(lastError, failure.retryAfter) : new Error(lastError);
     // Cut off after it started, for a caller that continues it from what came (the agent loop): its next request
     // goes through these same waits.
     if (got && !replyId && handlers.keepPartial) throw new StreamCut(lastError, failure.kind === "stalled" ? t("errors.stalledMidReply") : t("errors.droppedMidReply"));

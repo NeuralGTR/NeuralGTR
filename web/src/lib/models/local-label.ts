@@ -7,3 +7,12 @@
 export const localLabel = (platform: string, name: string) => `${platform === "darwin" ? "This Mac" : "This computer"}: ${name}`.slice(0, 40);
 
 export const isLocalLabel = (label: string) => /^This (Mac|computer): /.test(label);
+
+export const LOCAL_PREFIX = "local";
+
+/** A stable connection id for a local model (providers.ts wants 6-20 lowercase letters and digits). */
+export function localConnectionId(modelId: string): string {
+  let h = 2166136261;
+  for (const ch of modelId) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return `${LOCAL_PREFIX}${h.toString(36)}`;
+}

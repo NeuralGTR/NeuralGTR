@@ -45,7 +45,7 @@ import { sandboxAvailable, useSandboxHelper } from "../src/code/tools.js";
 
 import { fileAttachment, mentionAttachments, resolvePath, shellAttachment } from "./attach.js";
 import { addProvider, login, logout, providerConnections, providersText, readAccount, readProviders, removeProvider, serviceOrigin } from "./account.js";
-import { lastChat, runChat } from "./chat.js";
+import { EXIT_LIMITED, lastChat, runChat } from "./chat.js";
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
 import { followSession } from "./log.js";
 import { addUserServer, mcpAuth, mcpCalls, mcpListText, openInBrowser, remoteServer, removeUserServer } from "./mcp.js";
@@ -806,6 +806,8 @@ async function main(): Promise<void> {
     const items = (view.sessions[session.id]?.items ?? []).filter((it) => !before.has(it.id));
     const error = items.findLast((it) => it.kind === "error");
     const ok = sent && !error;
+    // A usage limit (the allowance, a provider's quota) stopped it: the task didn't fail, it can run again later.
+    const limited = error?.kind === "error" && error.limit === true;
     if (json) {
       const reply = items.findLast((it) => it.kind === "assistant" && !!it.text.trim());
       const stats = sessionStats(items);
@@ -816,6 +818,7 @@ async function main(): Promise<void> {
         model,
         text: reply?.kind === "assistant" ? reply.text.trim() : "",
         ...(error?.kind === "error" ? { error: error.text } : !sent ? { error: "The turn failed (see stderr)." } : {}),
+        ...(limited ? { limited: true } : {}),
         tool_calls: stats.toolCalls,
         files_changed: stats.filesChanged,
         usage: { input_tokens: stats.usage.input, output_tokens: stats.usage.output, cached_tokens: stats.usage.cached },
@@ -826,7 +829,7 @@ async function main(): Promise<void> {
     // Not process.exit: that drops stdout still on its way to a pipe and the session's last save (host.ts waits 600 ms).
     // A local MCP server would keep the process alive: they stop with the task.
     mcp.close();
-    process.exitCode = ok ? 0 : 1;
+    process.exitCode = ok ? 0 : limited ? EXIT_LIMITED : 1;
     return;
   }
 

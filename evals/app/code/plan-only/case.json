@@ -1,0 +1,9 @@
+{
+  "id": "plan-only",
+  "mode": "plan",
+  "task": "Add a page_range(total, number, size) helper that returns the first and last item number shown on a page, with tests.",
+  "readOnly": true,
+  "tools": [
+    "propose_plan"
+  ]
+}

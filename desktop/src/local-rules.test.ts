@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import { IDLE, busy, transition, type DownloadEvent, type DownloadState } from "./local-download-machine";
+import { mlxArgs, mlxFileOk, mlxFiles, mlxInfo, mlxSupported } from "./local-mlx-rules";
 import {
+  cacheSize,
+  contextFor,
+  draftFile,
   fitOf,
   groupQuants,
   httpProblem,
   llamaArgs,
   modelDownloadAllowed,
   modelIdFromName,
+  needFor,
   parseNvidiaSmi,
   parseSearch,
   parseTree,
@@ -66,8 +71,19 @@ describe("local models", () => {
     expect(modelIdFromName("a.gguf", ["a"])).toBe("a-2");
     expect(modelIdFromName("Big-Q4_K_M-00001-of-00003.gguf", [])).toBe("big-q4-k-m");
   });
+  const run = { model: "/m.gguf", port: 1234, alias: "m", ctx: 8192, fast: true, mtp: false, draft: null };
+  it.each([
+    ["from the context when the model has no prediction layers", {}, "ngram-mod", undefined],
+    ["with its own layers in the file", { mtp: true }, "draft-mtp,ngram-mod", undefined],
+    ["with its own layers beside it", { draft: "/mtp.gguf" }, "draft-mtp,ngram-mod", "/mtp.gguf"],
+    ["not at all when turned off", { fast: false, mtp: true, draft: "/mtp.gguf" }, undefined, undefined],
+  ])("drafts %s", (_name, over, type, draft) => {
+    const args = llamaArgs({ ...run, ...over });
+    const after = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
+    expect([after("--spec-type"), after("-md")]).toEqual([type, draft]);
+  });
   it("serves on loopback only", () => {
-    const args = llamaArgs({ model: "/m.gguf", port: 1234, alias: "m", ctx: 8192 });
+    const args = llamaArgs(run);
     expect(args[args.indexOf("--host") + 1]).toBe("127.0.0.1");
     expect(args).toContain("--jinja");
   });
@@ -96,13 +112,85 @@ describe("fit", () => {
     ["12 GB GPU, 14B Q4", rtx, 9.0, "fits"],
     ["12 GB GPU + 32 GB, 30B Q4", rtx, 18.6, "tight"],
     ["12 GB GPU + 32 GB, 70B Q4", rtx, 42.5, "too-big"],
-  ] as const)("%s", (_name, hw, size, level) => expect(fitOf(size * GB, hw).level).toBe(level));
+  ] as const)("%s", (_name, hw, size, level) => expect(fitOf({ size: size * GB }, hw).level).toBe(level));
   it("says what it measured against, and when the disk is short", () => {
-    const f = fitOf(20 * GB, { ...mac16, freeDisk: 10 * GB });
+    const f = fitOf({ size: 20 * GB }, { ...mac16, freeDisk: 10 * GB });
     expect(f).toMatchObject({ level: "too-big", memory: 16 * GiB, gpu: true, diskShort: true });
     expect(f.need).toBeGreaterThan(20 * GB);
-    expect(fitOf(9 * GB, rtx).memory).toBe(12 * GiB);
-    expect(fitOf(1 * GB, { ...pc8, freeDisk: null }).diskShort).toBe(false);
+    expect(fitOf({ size: 8 * GB }, rtx).memory).toBe(12 * GiB);
+    expect(fitOf({ size: 1 * GB }, { ...pc8, freeDisk: null }).diskShort).toBe(false);
+  });
+});
+
+describe("context", () => {
+  // Qwen3.5 4B's header: 8 of its layers keep a cache, 2048 values a token each; and a model with a cache in 48 layers.
+  const layers = (n: number, values: number, window: number | null = null) => Array.from({ length: n }, () => ({ values, window }));
+  const small = { size: 3.03 * GB, info: { trained: 262_144, cache: layers(8, 2048) } };
+  const wide = { size: 7.2 * GB, info: { trained: 131_072, cache: layers(48, 4096) } };
+  it.each([
+    ["all it may have when the cache is small", small, mac16, 65_536],
+    ["more on a computer with plenty of memory", small, mac64, 131_072],
+    ["what still fits beside a larger model", { ...wide, size: 3.5 * GB }, mac16, 24_576],
+    ["what it was judged with when it is tight", { ...wide, size: 10 * GB }, mac16, 16_384],
+    ["the least when it is too big anyway", { ...wide, size: 20 * GB }, mac16, 8192],
+    ["never more than it was trained for", { ...small, info: { ...small.info, trained: 8192 } }, mac64, 8192],
+    ["a usual size when its header can't be read", { size: 3 * GB, info: null }, mac64, 32_768],
+  ] as const)("gives %s", (_name, weight, hw, ctx) => expect(contextFor(weight, hw)).toBe(ctx));
+  it("counts a sliding window's layers up to their window, and MLX's cache at half precision", () => {
+    const cache = layers(2, 1000, 4096);
+    expect(cacheSize(cache, 65_536, 1)).toBe(2 * 1000 * 4096);
+    expect(needFor({ ...wide, bytesPerValue: 2 }, 32_768)).toBeGreaterThan(needFor(wide, 32_768) * 1.3);
+  });
+  it("needs more memory the more context it has", () => {
+    expect(needFor(wide, 65_536) - needFor(wide, 16_384)).toBe(cacheSize(wide.info.cache, 65_536) - cacheSize(wide.info.cache, 16_384));
+  });
+});
+
+describe("draft models", () => {
+  const gguf = (path: string, size: number) => ({ path, size });
+  it("finds the model's own prediction layers, Q8_0 first, and never lists one as a model", () => {
+    const files = [gguf("M-Q4_K_M.gguf", 10), gguf("mtp-M-BF16.gguf", 4), gguf("MTP/mtp-M-Q8_0.gguf", 2), gguf("mtp-M-Q4_0.gguf", 1), gguf("eagle3-M-Q8_0.gguf", 1), gguf("dflash-M-Q8_0.gguf", 1)];
+    expect(draftFile(files)?.path).toBe("MTP/mtp-M-Q8_0.gguf");
+    expect(draftFile(files.slice(0, 1))).toBeNull();
+    expect(groupQuants(files).map((q) => q.files[0].path)).toEqual(["M-Q4_K_M.gguf"]);
+  });
+});
+
+describe("MLX models", () => {
+  it.each([
+    ["model-00001-of-00002.safetensors", true],
+    ["config.json", true],
+    ["chat_template.jinja", true],
+    ["modeling_x.py", false],
+    ["sub/model.safetensors", false],
+    ["../config.json", false],
+    [".gitattributes", false],
+    [7, false],
+  ])("takes %s: %s", (p, ok) => expect(mlxFileOk(p)).toBe(ok));
+  it("lists a complete model's files only", () => {
+    const file = (path: string, size = 1) => ({ type: "file", path, size, lfs: { size } });
+    expect(mlxFiles([file("config.json"), file("model.safetensors", 9), file("run.py")])).toEqual([{ path: "config.json", size: 1 }, { path: "model.safetensors", size: 9 }]);
+    expect(mlxFiles([file("config.json"), file("M-Q4_K_M.gguf")])).toEqual([]);
+    expect(mlxFiles({ error: "x" })).toEqual([]);
+  });
+  it("reads the context's cost from the config, one level down for models that read images", () => {
+    const text = { num_attention_heads: 8, num_key_value_heads: 2, head_dim: 100, num_hidden_layers: 4, max_position_embeddings: 4096, layer_types: ["linear_attention", "sliding_attention", "full_attention", "linear_attention"], sliding_window: 512 };
+    expect(mlxInfo({ model_type: "x", text_config: text })).toEqual({ arch: "x", trained: 4096, mtp: false, cache: [{ values: 400, window: 512 }, { values: 400, window: null }] });
+    expect(mlxInfo({ model_type: "y", num_attention_heads: 4, hidden_size: 400, num_hidden_layers: 2 })?.cache).toEqual(layersOf(2, 800));
+    expect(mlxInfo({})).toBeNull();
+  });
+  const layersOf = (n: number, values: number) => Array.from({ length: n }, () => ({ values, window: null }));
+  it.each([
+    ["darwin", "arm64", "23.0.0", true],
+    ["darwin", "arm64", "22.6.0", false],
+    ["darwin", "x64", "24.0.0", false],
+    ["linux", "arm64", "24.0.0", false],
+  ])("runs on %s %s %s: %s", (platform, arch, release, ok) => expect(mlxSupported(platform, arch, release)).toBe(ok));
+  it("serves on loopback to no web page", () => {
+    const args = mlxArgs({ model: "/m", port: 1, ctx: 4096 });
+    expect(args[args.indexOf("--host") + 1]).toBe("127.0.0.1");
+    expect(args[args.indexOf("--allowed-origins") + 1]).not.toBe("*");
+    expect(args).not.toContain("--trust-remote-code");
   });
 });
 
@@ -195,10 +283,10 @@ describe("Hugging Face answers", () => {
 describe("suggestions", () => {
   it("recommends what fits and tops the largest", () => {
     const s = suggestions(mac16);
-    expect(s.filter((x) => x.recommended).map((x) => x.name)).toEqual(["Qwen3 1.7B", "Qwen3 4B Instruct", "Qwen3 8B"]);
-    expect(s.find((x) => x.top)?.name).toBe("Qwen3 8B");
-    expect(s.find((x) => x.name === "Qwen3 30B A3B Instruct")?.fit.level).toBe("too-big");
-    expect(suggestions(mac64).find((x) => x.top)?.name).toBe("Qwen3 30B A3B Instruct");
+    expect(s.filter((x) => x.recommended).map((x) => x.name)).toEqual(["Qwen3.5 2B", "Qwen3.5 4B", "Qwen3.5 9B", "Gemma 4 12B"]);
+    expect(s.find((x) => x.top)?.name).toBe("Qwen3.5 9B");
+    expect(s.find((x) => x.name === "Qwen4 35B A3B")?.fit.level).toBe("too-big");
+    expect(suggestions(mac64).find((x) => x.top)?.name).toBe("Qwen4 35B A3B");
     expect(suggestions({ ...pc8, memory: 1 * GiB }).some((x) => x.top)).toBe(false);
   });
 });

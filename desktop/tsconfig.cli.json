@@ -9,8 +9,9 @@
     "skipLibCheck": true,
     "jsx": "react-jsx",
     "allowArbitraryExtensions": true,
+    "allowImportingTsExtensions": true,
     "types": ["node"],
     "paths": { "@/*": ["../web/src/*"] }
   },
-  "include": ["cli"]
+  "include": ["cli", "scoreboard"]
 }

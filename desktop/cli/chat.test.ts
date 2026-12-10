@@ -2,9 +2,11 @@ import { mkdtempSync, readFileSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { chatBody, chatSystem, lastChat, saveChat, type SavedChat } from "./chat";
+import type { ModelInfo } from "@/lib/chat/api-client";
+
+import { chatBody, chatSystem, EXIT_LIMITED, lastChat, runChat, saveChat, type SavedChat } from "./chat";
 
 describe("ngtr chat", () => {
   it("asks with the app's chat prompt for a terminal, and searches on the server as the setting says", () => {
@@ -46,5 +48,34 @@ describe("ngtr chat", () => {
     expect(readFileSync(file, "utf8")).not.toContain("secret\"");
     expect(lastChat(dir)?.turns[0].attachments?.[0].name).toBe("secret.txt");
     if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
+  });
+});
+
+describe("ngtr chat -p's exit code", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const run = async (res: () => Response) => {
+    vi.stubGlobal("fetch", async () => res());
+    let err = "";
+    const sink = (write: (t: string) => void) => ({ isTTY: false, write: (t: string) => (write(t), true) }) as unknown as NodeJS.WriteStream;
+    const code = await runChat({
+      dir: mkdtempSync(path.join(os.tmpdir(), "ngtr-chat-")),
+      root: os.tmpdir(),
+      models: [{ id: "m" } as ModelInfo],
+      model: "m",
+      search: "off",
+      first: "hi",
+      once: true,
+      resume: null,
+      out: sink(() => undefined),
+      err: sink((t) => (err += t)),
+    });
+    return { code, err };
+  };
+
+  // Scripts (the app scoreboard among them) tell "try again later" apart from a failure.
+  it("is EXIT_LIMITED when a usage limit turns it away, and 1 for any other failure", async () => {
+    const limited = await run(() => new Response(JSON.stringify({ error: "You've used the guest allowance.", rateLimit: true }), { status: 429, headers: { "Retry-After": "18000" } }));
+    expect(limited).toEqual({ code: EXIT_LIMITED, err: expect.stringContaining("You've used the guest allowance.") });
+    expect((await run(() => new Response(JSON.stringify({ error: "bad request" }), { status: 400 }))).code).toBe(1);
   });
 });

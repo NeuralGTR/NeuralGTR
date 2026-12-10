@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { RepoFiles, SearchResult } from "./local-models";
 import { IDLE, openRepo, resultsOf, searchedQuery, searching, transition, type SearchEvent, type SearchState } from "./local-search-machine";
 
-const result = (repo: string): SearchResult => ({ repo, downloads: 1, likes: 0, gated: false, params: 6e8, updated: null, size: 4e8, fit: null });
-const files = (repo: string): RepoFiles => ({ repo, gated: false, pick: "m-Q8_0.gguf", quants: [] });
+const result = (repo: string): SearchResult => ({ repo, engine: "llama", downloads: 1, likes: 0, gated: false, params: 6e8, updated: null, size: 4e8, fit: null });
+const files = (repo: string): RepoFiles => ({ repo, engine: "llama", gated: false, pick: "m-Q8_0.gguf", quants: [] });
 const run = (events: SearchEvent[], from: SearchState = IDLE) => events.reduce(transition, from);
 
 describe("local model search", () => {

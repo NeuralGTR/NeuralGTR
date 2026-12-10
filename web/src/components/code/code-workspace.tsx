@@ -172,7 +172,7 @@ export function CodeWorkspace({ shell, handoff, onHandoffTaken }: { shell: CodeS
   const [listed, setModels] = useState<ModelInfo[]>([]);
   const [lastModel, setModelState] = useState("");
   const [modelError, setModelError] = useState<string | null>(null);
-  // The chosen local model is started again when it isn't running; deleted, Code picks its default
+  // The chosen local model is loaded when the window opens; deleted, Code picks its default
   // (docs/product/desktop.md#local-models).
   useLocalModels(lastModel, () => setModelState(chooseModel(listed, "", false, "code")));
   const sidebar = shell.sidebarOpen;
@@ -968,7 +968,7 @@ function Empty({
           {t("openAFolderYou")}
         </p>
         <div className="flex gap-2 max-sm:w-full max-sm:flex-col">
-          <button type="button" onClick={onScratch} className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground">
+          <button type="button" onClick={onScratch} title={t("startWithoutAFolderHint")} className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground">
             {t("startWithoutAFolder")}
           </button>
           <button type="button" onClick={onOpen} title={t("openFoldersHint")} className="min-h-11 rounded-full border border-border px-5 text-sm font-medium hover:bg-hover">

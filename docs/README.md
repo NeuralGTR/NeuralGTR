@@ -39,6 +39,7 @@ Everything a person using NeuralGTR sees: the chat, search, memory, accounts and
 | [Browser extension](product/browser-extension.md) | NeuralGTR for Chrome: chats, Code and `ngtr` use your own browser, with your OK per site |
 | [NeuralGTR Desktop](product/desktop.md) | The desktop app: Electron shell, NeuralGTR Code (the coding agent), local models, updates, what is left |
 | [VS Code extension](product/vscode.md) | Opens `ngtr` beside your editor with the open file or selection |
+| [App scoreboard](product/scoreboard.md) | Fixed coding and chat tasks run through the real app on each model, pass rates and regressions |
 | [Internationalization](product/i18n.md) | UI strings in message catalogs: keys, ICU plurals, `Intl` formatting, locales, checks, adding a language |
 
 ## Operations

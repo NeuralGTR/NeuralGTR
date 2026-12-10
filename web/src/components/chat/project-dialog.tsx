@@ -6,13 +6,16 @@ import { useRef, useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import { errorSummary, estimateTokens, readAttachments } from "@/lib/chat/attachments";
 import { createId } from "@/lib/chat/conversation-store";
-import type { Attachment, Project } from "@/types/chat";
+import type { Attachment, KnowledgeBase, Project } from "@/types/chat";
 
 import { AttachmentChip } from "./attachment-chip";
+import { KnowledgeChoices } from "./knowledge-picker";
 
 interface ProjectDialogProps {
   /** The project to edit, `"new"` to create one, null when closed. */
   project: Project | "new" | null;
+  /** The user's knowledge bases, to choose the ones the project's chats search. */
+  bases: KnowledgeBase[];
   onSave: (project: Project) => void;
   onDelete: (id: string) => void;
   onClose: () => void;
@@ -31,12 +34,13 @@ export function ProjectDialog(props: ProjectDialogProps) {
   );
 }
 
-function ProjectForm({ project, onSave, onDelete, onClose }: ProjectDialogProps & { project: Project | "new" }) {
+function ProjectForm({ project, bases, onSave, onDelete, onClose }: ProjectDialogProps & { project: Project | "new" }) {
   const t = useTranslations("chat.projectDialog");
   const existing = project === "new" ? null : project;
   const [name, setName] = useState(existing?.name ?? "");
   const [instructions, setInstructions] = useState(existing?.instructions ?? "");
   const [files, setFiles] = useState<Attachment[]>(existing?.files ?? []);
+  const [knowledge, setKnowledge] = useState<string[]>(existing?.knowledge ?? []);
   const [reading, setReading] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -60,6 +64,7 @@ function ProjectForm({ project, onSave, onDelete, onClose }: ProjectDialogProps 
       name: name.trim().slice(0, 80),
       instructions,
       files,
+      ...(knowledge.length ? { knowledge } : {}),
       createdAt: existing?.createdAt ?? Date.now(),
     });
     onClose();
@@ -116,6 +121,13 @@ function ProjectForm({ project, onSave, onDelete, onClose }: ProjectDialogProps 
         />
         {error && <p className="text-xs text-danger">{error}</p>}
       </div>
+      {bases.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm font-medium">{t("knowledge")}</p>
+          <p className="text-xs text-muted">{t("knowledgeHint")}</p>
+          <KnowledgeChoices bases={bases} chosen={knowledge} onChange={setKnowledge} />
+        </div>
+      )}
       <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
         {existing ? (
           <button

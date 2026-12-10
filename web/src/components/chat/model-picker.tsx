@@ -100,7 +100,7 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
   // GTR FT models first (the everyday ones), then GTR from scratch, research models last.
   const family = [...gtr.filter((m) => !m.research && isGtrFineTune(m)), ...gtr.filter((m) => !m.research && !isGtrFineTune(m)), ...gtr.filter((m) => m.research)];
   const served = own.filter((m) => modelFamily(m) !== "gtr");
-  // Models running on this computer (NeuralGTR Desktop) come first: local first, nothing leaves the computer.
+  // Models on this computer (NeuralGTR Desktop) come first: local first, nothing leaves the computer.
   const local = shown.filter(isLocalModel);
   // The user's own providers, one group each, in the order they were added.
   const groups = [...new Map(shown.filter((m) => m.provider && !isLocalModel(m)).map((m) => [m.provider!.id, m.provider!])).values()].map((p) => ({

@@ -180,6 +180,32 @@ export function accountRoute(method: string, pathname: string): AccountFeature |
   return null;
 }
 
+/**
+ * What the relay does with one of the bundled server's requests to the hosted models (docs/product/desktop.md#hosted-models):
+ * the service's path for the model list, chat completions and a web search (docs/product/search.md#in-the-desktop-app), "health" for a model server's wake call (answered by
+ * the relay: the service wakes its GPUs itself), or null for anything else. The relay's URL is the bundled server's
+ * one model server, so these are the paths it asks a model server for (web/src/lib/server/models.ts).
+ */
+export function hostedPath(method: string, url: string): string | "health" | null {
+  if (method === "GET" && url === "/hosted/v1/models") return "/api/hosted/v1/models";
+  if (method === "POST" && url === "/hosted/v1/chat/completions") return "/api/hosted/v1/chat/completions";
+  if (method === "POST" && url === "/hosted/v1/search") return "/api/hosted/v1/search";
+  if (method === "GET" && url === "/hosted/health") return "health";
+  return null;
+}
+
+/**
+ * The secret a request to the relay carries: the account relay's header, or the API key the bundled server sends a
+ * model server (`Authorization: Bearer`, its NEURALGTR_API_KEY). "" when there is neither.
+ */
+export function relayCredential(headers: Record<string, string | string[] | undefined>): string {
+  const own = headers["x-neuralgtr-relay"];
+  if (typeof own === "string" && own) return own;
+  const auth = headers.authorization;
+  const m = typeof auth === "string" ? /^Bearer (\S+)$/.exec(auth) : null;
+  return m?.[1] ?? "";
+}
+
 const SESSION_COOKIES = new Set(["ngtr_session", "__Host-ngtr_session"]);
 
 /**

@@ -1,0 +1,10 @@
+{
+  "id": "bom-crash",
+  "task": "`python3 report.py data/sales.csv` crashes with KeyError: 'region', but the file clearly has a region column. It's exported from a spreadsheet app. Fix report.py so it reads files like this.",
+  "check": [
+    "python3",
+    "{case}/check.py"
+  ],
+  "writes": true,
+  "noPaste": true
+}

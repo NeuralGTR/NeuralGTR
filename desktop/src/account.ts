@@ -28,9 +28,11 @@ import {
   accountRoute,
   desktopUserAgent,
   featureOffMessage,
+  hostedPath,
   linkPageUrl,
   readCallback,
   readFeatures,
+  relayCredential,
   savedFeatures,
   sessionFromSetCookie,
   startAccount,
@@ -413,16 +415,55 @@ async function relayRequest(req: IncomingMessage, res: ServerResponse): Promise<
 }
 
 /**
- * The bundled server's way to the account's providers (web/src/lib/server/providers/relay.ts): a loopback listener that
- * only answers with the per-launch secret the server was started with, and only these two requests (the second also
- * runs a web search with the account's search engine). The session
+ * One of the bundled server's requests to the service's hosted models (docs/product/desktop.md#hosted-models): sent to
+ * the service the app uses, with the session when signed in (the account's allowance) and without when not (a guest,
+ * held to the guest allowance by this computer's address), and the reply streamed back. The service holds the GPUs' key.
+ */
+async function relayHosted(req: IncomingMessage, res: ServerResponse, pathname: string): Promise<void> {
+  const fail = (status: number, error: string) => {
+    res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+    res.end(JSON.stringify({ error }));
+  };
+  const server = state.server;
+  if (!server) return fail(503, "This app has no NeuralGTR service set. Sign in to one to use NeuralGTR's hosted models.");
+  const token = state.status === "signed-in" ? state.token : null;
+  const abort = new AbortController();
+  res.on("close", () => abort.abort());
+  const post = req.method === "POST";
+  let up: Response;
+  try {
+    up = await net.fetch(`${server}${pathname}`, {
+      method: req.method,
+      headers: { "content-type": "application/json", "user-agent": userAgent(), ...(token ? { cookie: `ngtr_session=${token}` } : {}) },
+      ...(post ? { body: Readable.toWeb(req) as ReadableStream, duplex: "half" } : {}),
+      signal: abort.signal,
+    } as RequestInit);
+  } catch {
+    return abort.signal.aborted ? undefined : fail(502, unreachable(server));
+  }
+  const headers: Record<string, string> = { "content-type": up.headers.get("content-type") ?? "application/json", "cache-control": "no-store" };
+  // The service's limits, so a wait it asks for is kept (lib/chat/api-client.ts retryWait).
+  for (const h of ["retry-after", "ratelimit", "ratelimit-policy"]) {
+    const v = up.headers.get(h);
+    if (v) headers[h] = v;
+  }
+  res.writeHead(up.status, headers);
+  if (!up.body) return void res.end();
+  Readable.fromWeb(up.body as import("node:stream/web").ReadableStream).on("error", () => res.destroy()).pipe(res);
+}
+
+/**
+ * The bundled server's way to the service (web/src/lib/server/providers/relay.ts): a loopback listener that only
+ * answers with the per-launch secret the server was started with, and only these requests: the account's providers
+ * (the list, and one request with a key, which may also be a web search with the account's search engine) and
+ * NeuralGTR's hosted models and web search (`/hosted`, the bundled server's model server unless it was given its own). The session
  * token is added here, so the server never has it.
  */
 export function startRelay(): Promise<{ url: string; secret: string }> {
   const secret = randomBytes(32).toString("base64url");
   const expected = Buffer.from(secret);
   const http = createServer((req, res) => {
-    const given = Buffer.from(String(req.headers["x-neuralgtr-relay"] ?? ""));
+    const given = Buffer.from(relayCredential(req.headers));
     if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
       res.writeHead(403).end();
       return;
@@ -435,6 +476,9 @@ export function startRelay(): Promise<{ url: string; secret: string }> {
       return;
     }
     if (req.method === "POST" && req.url === "/api/providers/relay") return void relayRequest(req, res);
+    const hosted = hostedPath(req.method ?? "", req.url ?? "");
+    if (hosted === "health") return void res.writeHead(204).end();
+    if (hosted) return void relayHosted(req, res, hosted);
     res.writeHead(404).end();
   });
   return new Promise((resolve, reject) => {

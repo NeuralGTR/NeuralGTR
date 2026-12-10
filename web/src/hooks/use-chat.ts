@@ -23,7 +23,10 @@ import { writePreferences } from "@/lib/sync/preferences";
 import { usePreferences } from "@/hooks/use-preferences";
 import { notifyAccountSearch } from "@/lib/search/account-search";
 import { featureOff, useDesktopAccount } from "@/hooks/use-desktop-account";
+import { useKnowledge } from "@/hooks/use-knowledge";
 import { useSchedules } from "@/hooks/use-schedules";
+import { basesFor, knowledgeBlock, knowledgeBudget, knowledgeQuery, sourceIds } from "@/lib/knowledge/knowledge";
+import { embedSources, searchKnowledge, type KnowledgeResult } from "@/lib/knowledge/search";
 import { contextOverflow, documentBudget, estimateTokens, messageText, shrinkFor, withFullTexts, withVideos } from "@/lib/chat/attachments";
 import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/chat/branches";
 import { steerable } from "@/lib/chat/steer";
@@ -196,6 +199,11 @@ export function useChat(me: ChatIdentity | null = null) {
   const [screenRedo, setScreenRedo] = useState<ScreenRedo | null>(null);
   const { memories, setMemories, memoriesRef, addMemory, updateMemory, deleteMemory, clearMemories } = useMemories();
   const [projects, setProjects] = useState<Project[]>(loadProjects);
+  // The desktop app can turn sync and scheduled chats off (Settings → Your data): then they run as if signed out.
+  const desktopAccount = useDesktopAccount().account;
+  const syncId = featureOff(desktopAccount, "sync") ? null : (me?.id ?? null);
+  const knowledge = useKnowledge(syncId);
+  const setKnowledge = knowledge.setBases;
   // Once per load: drop the kept full texts of files, and pictures or videos made, that no saved chat or project has (lib/chat/file-store.ts).
   const pruned = useRef(false);
   useEffect(() => {
@@ -315,23 +323,24 @@ export function useChat(me: ChatIdentity | null = null) {
     setMemories([]);
     setSettings(DEFAULT_SETTINGS);
     setSyncedCodeSessions([]);
-  }, [abortAll, setMemories]);
-  // The desktop app can turn sync and scheduled chats off (Settings → Your data): then they run as if signed out.
-  const desktopAccount = useDesktopAccount().account;
+    // Knowledge bases of the last account; one kept only on this device is nowhere else, so it stays.
+    setKnowledge((list) => list.filter((b) => !b.sync));
+  }, [abortAll, setMemories, setKnowledge]);
   // Code sessions from every computer in the account (lib/sync/code-sessions.ts; this computer's own are written in by
   // lib/agent/session-sync.ts in the desktop app).
   const codeSessions = useSyncedCodeSessions();
   // The theme and Code's settings follow the account too (lib/sync/preferences.ts).
   const preferences = usePreferences();
   const accountSync = useAccountSync({
-    meId: featureOff(desktopAccount, "sync") ? null : (me?.id ?? null),
-    data: { conversations, projects, memories, settings, codeSessions, preferences },
+    meId: syncId,
+    data: { conversations, projects, memories, settings, codeSessions, preferences, knowledge: knowledge.bases },
     setConversations,
     setProjects,
     setMemories,
     setSettings,
     setCodeSessions: setSyncedCodeSessions,
     setPreferences: writePreferences,
+    setKnowledge,
     // Providers or the search engine saved to the account on another device: read the models again here.
     onProvidersChanged: () => {
       void refreshModels();
@@ -457,7 +466,7 @@ export function useChat(me: ChatIdentity | null = null) {
       // Reuse an existing empty chat instead of piling up blank ones.
       const empty = conversations.find((c) => c.messages.length === 0 && !c.private);
       if (empty) {
-        if (empty.projectId !== projectId) updateConversation(empty.id, (c) => ({ ...c, projectId }));
+        if (empty.projectId !== projectId || empty.knowledge) updateConversation(empty.id, (c) => ({ ...c, projectId, knowledge: undefined }));
         setActiveId(empty.id);
         return;
       }
@@ -597,6 +606,12 @@ export function useChat(me: ChatIdentity | null = null) {
       const mcpTools = mcp.tools;
       mcpToolsRef.current = mcpTools;
       if (mcp.errors.length) setServerError(mcp.errors.join("\n"));
+      // The knowledge bases this chat and its project search (docs/product/web.md#knowledge-bases).
+      const searched = basesFor(knowledge.bases, conv, project);
+      const asked = knowledgeQuery(history.filter((m) => m.role === "user" && !m.codeRun).map((m) => m.content));
+      // Those not found by meaning yet get their vectors for the next message.
+      if (searched.length) void embedSources([...sourceIds(searched)], new AbortController().signal);
+      let passages: KnowledgeResult = { found: [], missing: [] };
       // Everything sent, built for a share of the context for documents (`docScale`): built
       // again with less when the server says the request was too big (see the retry below).
       const prepare = async (docScale: number) => {
@@ -606,6 +621,7 @@ export function useChat(me: ChatIdentity | null = null) {
           question,
           documentBudget(context, settings.maxTokens, docScale),
         );
+        if (searched.length) passages = await searchKnowledge(searched, asked, knowledgeBudget(context, docScale));
         const shared = conv?.shared;
         // Memory (lib/chat/memory.ts): pinned and identity facts plus the ones that match the recent
         // turns, about 8% of the context; everything when it all fits. Private and shared chats
@@ -658,6 +674,7 @@ export function useChat(me: ChatIdentity | null = null) {
             : "",
           project?.instructions.trim() ? `Project "${project.name}" instructions:\n${project.instructions.trim()}` : "",
           files.attachments?.length ? `Project files:\n\n${messageText(files)}` : "",
+          knowledgeBlock(searched, passages),
           conv?.canvas?.open ? canvasContext(conv.canvas) : "",
           // Private and shared chats neither use nor add to memory (it is one person's, and others would see it).
           recalled,
@@ -774,7 +791,8 @@ export function useChat(me: ChatIdentity | null = null) {
           ...c,
           messages: c.messages.map((m) => (m.id === target.id ? fn(m) : m)),
         }));
-      patch((m) => ({ ...m, finish: null, ...(prev ? {} : { search: undefined, reasoning: undefined }) }));
+      const given = passages.found.map((f) => f.source.path ?? f.source.name);
+      patch((m) => ({ ...m, finish: null, ...(prev ? {} : { search: undefined, reasoning: undefined, knowledge: given.length ? given : undefined }) }));
 
       let first = 0;
       let chunks = 0;
@@ -909,7 +927,7 @@ export function useChat(me: ChatIdentity | null = null) {
       const final: ChatMessage = { ...target, content: reply, ...(toolCalls.length ? { toolCalls } : {}) };
       return { reply, history: [...base, ...joined, final], aborted: controller.signal.aborted, toolCalls };
     },
-    [settings, memories, setMemories, models, setServerError, projects, conversations, updateConversation, refreshModels, meName, helper, beginStream, endStream, steerSearch],
+    [settings, memories, setMemories, models, setServerError, projects, knowledge.bases, conversations, updateConversation, refreshModels, meName, helper, beginStream, endStream, steerSearch],
   );
 
   /**
@@ -1325,6 +1343,9 @@ export function useChat(me: ChatIdentity | null = null) {
     [updateConversation],
   );
 
+  /** The knowledge bases a chat searches (docs/product/web.md#knowledge-bases). */
+  const setChatKnowledge = useCallback((id: string, ids: string[]) => updateConversation(id, (c) => ({ ...c, knowledge: ids.length ? ids : undefined })), [updateConversation]);
+
   const togglePin = useCallback(
     (id: string) => updateConversation(id, (c) => ({ ...c, pinned: !c.pinned })),
     [updateConversation],
@@ -1457,6 +1478,8 @@ export function useChat(me: ChatIdentity | null = null) {
     addMemory,
     updateMemory,
     projects,
+    knowledge,
+    setChatKnowledge,
     saveProject,
     deleteProject,
     clearMemories,

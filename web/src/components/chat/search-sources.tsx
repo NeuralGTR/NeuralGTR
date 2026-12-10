@@ -68,6 +68,7 @@ export function SearchSources({ search }: { search: SearchInfo }) {
           {search.queries && search.queries.length > 0 && (
             <li className="text-xs text-muted">{t("queries", { join: search.queries.join(" · ") })}</li>
           )}
+          {search.service && <li className="text-xs text-muted">{t("service")}</li>}
           {sources.map((s) => (
             <li key={s.n} className="min-w-0">
               <a href={s.url} target="_blank" rel="noreferrer noopener" className="group flex min-w-0 items-baseline gap-2">

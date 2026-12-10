@@ -2,7 +2,7 @@
   "automationsDialog": {
     "automationsIn": "Automations in {name}",
     "automations": "Automations",
-    "theAgentRunsThese": "The agent runs these prompts in this project on a schedule, on this computer, while NeuralGTR is open (with no window, it stays in the menu bar or tray). No one is there to answer, so calls that would ask you are refused, and computer access is off. Each run uses your model's tokens; one automation runs at most {maxRunsPerDay, plural, one {once} other {# times}} a day.",
+    "theAgentRunsThese": "The agent runs these on a schedule while NeuralGTR is open, also without a window. Anything that would need your OK is refused. One automation runs at most {maxRunsPerDay, plural, one {once} other {# times}} a day.",
     "pickAModelFirst": "Pick a model first: an automation runs with the model picked when you make it.",
     "name": "Name",
     "nightlyTests": "Nightly tests",
@@ -16,7 +16,7 @@
     "days": "Days",
     "mode": "Mode",
     "inItsOwnWorktree": "In its own worktree",
-    "eachRunWorksIn": "Each run works in a fresh git checkout, so the project folder isn't touched. Its changes are committed on a new branch for you to review and merge, and the run is archived. Needs a git repository.",
+    "eachRunWorksIn": "Each run works on a copy and leaves its changes on a new branch for you to review. Needs a git repository.",
     "runsWith": "Runs with {model}",
     "theModelPickedNow": ", the model picked now.",
     "cancel": "Cancel",
@@ -47,7 +47,7 @@
     "address": "Address",
     "closePage": "Close page",
     "noPageOpen": "No page open",
-    "theAgentOpensYour": "The agent opens your dev server or a page in the project here to check its work. You can open one too: type an address above, like <code>localhost:3000</code>. Only this computer's servers and the project's files."
+    "theAgentOpensYour": "The agent checks its work here. You can open a page too, like <code>localhost:3000</code>. Only this computer's servers and the project's files."
   },
   "changesView": {
     "everyFileChangedIn": "Every file changed in this session",
@@ -90,6 +90,7 @@
     "openFolder": "Open folders…",
     "openFoldersHint": "Open a project with one folder or several. Add more later from the project's menu.",
     "startWithoutAFolder": "Start without a folder",
+    "startWithoutAFolderHint": "Makes a new folder in NeuralGTR Code, in your home folder",
     "searchSessions": "Search sessions",
     "projects": "Projects",
     "noSessionsMatch": "No sessions match.",
@@ -120,7 +121,7 @@
     "openSidebar": "Open sidebar",
     "pickAProject": "Pick a project",
     "whatDoYouWant": "What do you want to build?",
-    "openAFolderYou": "Open a folder you already have (or several at once, with ⌘ or Ctrl), or start without one: NeuralGTR makes a new folder for it in NeuralGTR Code in your home folder. The agent reads and edits files only inside the project, and asks before commands unless you pick another mode (turn on the sandbox for a project in its menu).",
+    "openAFolderYou": "Open a folder, or start with a new one. The agent works only inside it.",
     "helperOf": "Helper of {title}",
     "aHelperSessionIts": "A helper session: its lead gave it one part of a task and merges its branch",
     "lead": "Lead · {helpers, plural, one {# helper} other {# helpers}}",

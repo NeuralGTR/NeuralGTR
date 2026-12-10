@@ -6,18 +6,18 @@ import { useState } from "react";
 import { DownloadIcon } from "@/components/ui/icons";
 import { BrandTile } from "@/components/ui/provider-logos";
 import { useLocalStatus } from "@/hooks/use-local-models";
-import { downloadBusy, downloadShare, getAndStart, startLocalModel } from "@/lib/models/local-models";
+import { downloadBusy, downloadShare, getAndStart, startLocalModel, addFoundModel as addFound } from "@/lib/models/local-models";
 import { makerFromName } from "@/lib/models/model-strengths";
 
-import { FitNote, gbOf, getBtn, ModelSearchResults } from "./local-models-settings";
+import { FitNote, gbOf, getBtn, ModelFacts, ModelSearchResults } from "./local-models-settings";
 
 const smallBtn = `${getBtn} min-h-8 px-3 text-xs`;
 
 /**
  * The model picker's "On this computer" extras, desktop only (docs/product/web.md#model-picker): the download in
- * progress, downloaded models that aren't running (Start), the models recommended for this computer while none is
+ * progress, models here that may not fit (Start, which adds them to the picker), one Ollama or LM Studio has, the models recommended for this computer while none is
  * downloaded (Get: download, then start), and Hugging Face results for what's typed in the picker's search box.
- * Running models are the picker's own rows; everything else is in Settings → Models → On this computer.
+ * Models that should run here are the picker's own rows, loaded when a message needs them; everything else is in Settings → Models → On this computer.
  */
 export function LocalOffer({ query }: { query: string }) {
   const t = useTranslations("localModels.picker");
@@ -28,12 +28,13 @@ export function LocalOffer({ query }: { query: string }) {
   if (!status) return null;
   const d = status.download;
   const q = query.trim().toLowerCase();
-  const stopped = status.server ? status.models.filter((m) => !m.running && (!q || m.name.toLowerCase().includes(q))) : [];
-  const offers = !q && status.server && !status.models.length && !downloadBusy(d) ? status.suggestions.filter((s) => s.recommended).slice(0, 2) : [];
-  const start = (id: string) => {
+  const stopped = status.server ? status.models.filter((m) => !m.offered && (!q || m.name.toLowerCase().includes(q))) : [];
+  const found = !q && status.server && !status.models.length ? status.found.filter((f) => f.engine === "llama" && f.fit.level !== "too-big").slice(0, 2) : [];
+  const offers = !found.length && !q && status.server && !status.models.length && !downloadBusy(d) ? status.suggestions.filter((s) => s.recommended).slice(0, 2) : [];
+  const start = (id: string, work: () => Promise<void> = () => startLocalModel(id)) => {
     setError(null);
     setStarting(id);
-    startLocalModel(id).then(
+    work().then(
       () => setStarting(null),
       (e: unknown) => (setStarting(null), setError(e instanceof Error ? e.message : String(e))),
     );
@@ -67,13 +68,25 @@ export function LocalOffer({ query }: { query: string }) {
           </button>
         </div>
       ))}
+      {found.map((f) => (
+        <div key={f.id} className="flex items-center gap-3 rounded-xl px-1.5 py-2">
+          <BrandTile maker={makerFromName(f.name)} name={f.name} size={32} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-medium">{f.name}</span>
+            <span className="truncate text-xs text-muted">{t("foundIn", { app: f.app, size: gbOf(f.size) })}</span>
+          </span>
+          <button type="button" disabled={!!starting} onClick={() => start(f.id, () => addFound(f.id))} aria-label={tf("found.useName", { name: f.name })} className={smallBtn}>
+            {starting === f.id ? t("starting") : tf("found.use")}
+          </button>
+        </div>
+      ))}
       {offers.map((s) => (
         <div key={s.repo} className="flex items-center gap-3 rounded-xl px-1.5 py-2">
           <BrandTile maker={makerFromName(s.repo)} name={s.name} size={32} />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="truncate text-sm font-medium">{s.name}</span>
             <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
-              {tf("sizeAbout", { size: gbOf(s.size) })} <FitNote fit={s.fit} compact />
+              {tf("suggested.download", { size: gbOf(s.size) })} <ModelFacts suggestion={s} /> <FitNote fit={s.fit} compact />
             </span>
           </span>
           <button

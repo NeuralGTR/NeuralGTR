@@ -632,6 +632,14 @@ export function createHost(env: HostEnv): AgentHost {
         items.splice(at < 0 ? items.length : at, 0, { kind: "user", id: newId(), text: settled.note, at: Date.now(), auto: "instructions" });
       }
       patch(id, { items, instructionBaseline: settled.baseline });
+      // The project map (docs/product/desktop.md#project-map): made once and kept until a compaction rewrites the
+      // history anyway, like the instructions, so the system prompt doesn't change under the provider's cache.
+      const lastCompaction = items.findLast((it) => it.kind === "compaction" && it.status === "done")?.id ?? null;
+      let projectMap = prefs.projectMap ? sessions.get(id)?.projectMap : undefined;
+      if (prefs.projectMap && (!projectMap || projectMap.compaction !== lastCompaction)) {
+        projectMap = { text: await env.call<string | null>("code:project-map", { project: ctx.project.id }).catch(() => null), compaction: lastCompaction };
+        patch(id, { projectMap });
+      }
       // Screen control is for a model that sees the screenshots (docs/product/desktop.md#screen-control).
       const seesScreen = screenOn && sameModel && ctx.modelInfo?.vision === true;
       const options: RunOptions = {
@@ -647,6 +655,7 @@ export function createHost(env: HostEnv): AgentHost {
           network: ctx.project.network,
           mode: mode(),
           instructions: settled.prompt.agents,
+          projectMap: projectMap?.text,
           computer: sessions.get(id)?.computer !== false,
           screen: seesScreen && sessions.get(id)?.computer !== false,
           userBrowser: userBrowserPaired(),
@@ -662,8 +671,8 @@ export function createHost(env: HostEnv): AgentHost {
         }) + (settled.prompt.plugins ? `\n\n# Plugins\n\n${settled.prompt.plugins}` : ""),
         subagent: prefs.subagents
           ? {
-              system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, folders: ctx.project.folders, platform: ctx.platform, instructions, references: refs.references }),
-              editSystem: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions, references: refs.references, edit: true }),
+              system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, folders: ctx.project.folders, platform: ctx.platform, instructions, projectMap: projectMap?.text, references: refs.references }),
+              editSystem: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions, projectMap: projectMap?.text, references: refs.references, edit: true }),
               maxSteps: prefs.subagentSteps,
               agents,
               // A command's helper runs on the command's model, if it names one.

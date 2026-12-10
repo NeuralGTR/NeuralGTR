@@ -53,7 +53,7 @@ import { networkChildEnv, useNetwork } from "./network-electron.js";
 import { offerMoveToApplications } from "./install-place.js";
 import { installUpdates } from "./updates.js";
 
-import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv, squirrelEvent } from "./policy.js";
+import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv, squirrelEvent, WEB_ENV_SKIPPED } from "./policy.js";
 
 /** The managed policy for the bundled server (docs/product/desktop.md#managed-policy): read at its start. */
 const currentPolicyJson = () => {
@@ -152,21 +152,20 @@ async function waitForServer(origin: string, token: string, timeoutMs = 30_000):
 }
 
 /**
- * Model servers and other settings for the local server: `<userData>/neuralgtr.env`, and while
- * developing web/.env.local too (the same servers as the web app). Values from the shell win.
+ * Settings for the local server: `<userData>/neuralgtr.env`, and while developing web/.env.local too, without its
+ * model servers (WEB_ENV_SKIPPED: hosted models come through the dev server). Values from the shell win.
  */
 function envFileSettings(): Record<string, string> {
-  const files = [path.join(app.getPath("userData"), "neuralgtr.env")];
-  if (!app.isPackaged) files.unshift(path.join(here, "..", "..", "web", ".env.local"));
-  let out: Record<string, string> = {};
-  for (const f of files) {
+  const read = (f: string): Record<string, string> => {
     try {
-      out = { ...out, ...parseEnvFile(readFileSync(f, "utf8")) };
+      return parseEnvFile(readFileSync(f, "utf8"));
     } catch {
-      // no such file
+      return {}; // no such file
     }
-  }
-  return out;
+  };
+  const web = app.isPackaged ? {} : read(path.join(here, "..", "..", "web", ".env.local"));
+  for (const k of WEB_ENV_SKIPPED) delete web[k];
+  return { ...web, ...read(path.join(app.getPath("userData"), "neuralgtr.env")) };
 }
 
 function startServer(port: number, token: string, relay: { url: string; secret: string }): UtilityProcess {
@@ -368,8 +367,9 @@ async function start(): Promise<void> {
     win.show();
     win.focus();
   };
+  // Before the agent host, which gets the local models' address with its first message.
+  await installLocalModels();
   agentHost = installAgentHost({ origin: serverOrigin, token }, (w) => lifeEvent({ type: "work", ...w }), () => showWindow());
-  installLocalModels();
   installUpdates();
   markReady();
   await firstWindow;

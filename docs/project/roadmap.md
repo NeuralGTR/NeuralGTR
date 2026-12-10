@@ -188,14 +188,23 @@ without an account, and the app is free.
 - [x] **First run sets up a local model** (2026-12-07): **On this computer** in the first-run question gets the best
       model that fits this computer and starts it in one click, with its progress, then opens the chat with it; no account,
       no settings ([desktop.md](../product/desktop.md#first-run)) ([#8](https://github.com/NeuralGTR/NeuralGTR/issues/8))
-- [ ] **Local models load when asked for and unload when idle** (2026-12-06): a chat or Code session that picks a
+- [x] **Local models load when asked for and unload when idle** (2026-12-10): a chat or Code session that picks a
       downloaded model starts it, an idle model stops after a time the user sets, and several can run at once, an older
       one stopping when memory runs short; **Start** and **Stop** stay for doing it by hand
-      ([desktop.md](../product/desktop.md#local-models)) ([#9](https://github.com/NeuralGTR/NeuralGTR/issues/9))
-- [ ] **MLX on Apple silicon** (2026-12-06): a second engine for local models on Macs, chosen per model where it is
-      faster than llama.cpp, with MLX models in the Hugging Face search; the engine is updated with the app ([#10](https://github.com/NeuralGTR/NeuralGTR/issues/10))
-- [ ] **Speculative decoding for local models** (2026-12-06): a small draft model, or the model's own MTP layers
-      (as `scripts/serve/gguf.sh` already does), picked automatically where it helps and switchable per model ([#11](https://github.com/NeuralGTR/NeuralGTR/issues/11))
+      ([desktop.md](../product/desktop.md#loading-and-unloading)) ([#9](https://github.com/NeuralGTR/NeuralGTR/issues/9))
+- [x] **MLX on Apple silicon** (2026-12-10): a second engine for local models on Macs, with MLX models in the Hugging
+      Face search; installed when the first one is downloaded and updated with the app. The user picks it: measured, GGUF
+      with speculative decoding is as fast or faster ([desktop.md](../product/desktop.md#the-mlx-engine)) ([#10](https://github.com/NeuralGTR/NeuralGTR/issues/10))
+- [x] **Speculative decoding for local models** (2026-12-10): a small draft model, or the model's own MTP layers
+      (as `scripts/serve/gguf.sh` already does), picked automatically where it helps and switchable per model
+      ([desktop.md](../product/desktop.md#faster-replies)) ([#11](https://github.com/NeuralGTR/NeuralGTR/issues/11))
+- [x] **Newer recommended models, sized right** (2026-12-10): Qwen3.5 to Qwen4, Gemma 4 and gpt-oss, each with the memory
+      it needs; the context and GPU layers follow the computer's memory instead of one fixed size
+      ([desktop.md](../product/desktop.md#context-and-memory))
+  - [ ] Score the recommended models larger than 4B on the app scoreboard, on computers that can run them
+        ([scoreboard.md](../product/scoreboard.md#local-models))
+- [x] **Models Ollama and LM Studio already have** (2026-12-10), used in place with no second download
+      ([desktop.md](../product/desktop.md#models-you-already-have))
 - [ ] **A local API for other apps** (2026-12-06): off by default; when turned on, the running local models answer
       OpenAI-compatible (`/v1/chat/completions`, `/v1/embeddings`, speech) and Anthropic-style requests on 127.0.0.1
       with a key the app shows, so editors and other coding tools can use them; a model loads when a request names it.
@@ -237,6 +246,9 @@ without an account, and the app is free.
       chat models only in the list, catalog prices ([providers.md](../product/providers.md#providers), 2026-11-26)
 - [x] Presets for local hosts: Ollama and LM Studio, with their default local address (editable) and no key needed
       ([providers.md](../product/providers.md#providers), 2026-12-07; [#20](https://github.com/NeuralGTR/NeuralGTR/issues/20), [#21](https://github.com/NeuralGTR/NeuralGTR/issues/21))
+- [x] **App scoreboard** (2026-12-09): fixed Code and chat tasks run through the real app (`ngtr`) on each model, each
+      checked by a test or a rule, with pass rates, 95% intervals and a regression check against an earlier report
+      ([scoreboard.md](../product/scoreboard.md))
 - [ ] More provider adapters (Bedrock, Vertex, Azure); sign-ins with a provider subscription only where that
       provider's terms allow it. Prompt caching is under [Durable agent core](#durable-agent-core-and-editor-clients-2026-11-26) ([#17](https://github.com/NeuralGTR/NeuralGTR/issues/17), [#18](https://github.com/NeuralGTR/NeuralGTR/issues/18), [#19](https://github.com/NeuralGTR/NeuralGTR/issues/19))
 - [ ] **OpenAI Responses API** next to `/chat/completions` for OpenAI models: reasoning carried between turns,
@@ -477,9 +489,12 @@ Gaps found when comparing NeuralGTR with other open-source AI workspaces and loc
 privacy promises in [direction.md](../product/direction.md); one that would change what is collected updates the terms
 and privacy policy first.
 
-- [ ] **Knowledge bases:** named collections of documents (files, folders, links) indexed once and attached to a
-      project, a chat or a model preset, searched with the same hybrid search as attachments
-      ([web.md](../product/web.md)); kept on the device, or synced encrypted with an account, and shared with a team ([#34](https://github.com/NeuralGTR/NeuralGTR/issues/34))
+- [ ] **Knowledge bases:** named collections of documents (files, folders, links) indexed once and searched with the same
+      hybrid search as attachments ([web.md](../product/web.md#knowledge-bases)) ([#34](https://github.com/NeuralGTR/NeuralGTR/issues/34))
+  - [x] Attached to a project or a chat; kept on the device, or synced encrypted with an account; given to someone else as
+        a file (2026-12-10)
+  - [ ] Attached to a model preset, once there are presets
+  - [ ] Shared with a team, once there are teams
 - [ ] **Text from scans:** OCR for scanned PDFs and photos of pages in attachments and knowledge bases, with a
       local model where one can do it; transcripts of video links where the site offers them ([#35](https://github.com/NeuralGTR/NeuralGTR/issues/35))
 - [ ] **Model presets:** a saved model with its own name, system prompt, options, knowledge and tools, picked like a
@@ -510,6 +525,7 @@ and privacy policy first.
 ## Next: NeuralGTR Code (see desktop.md)
 - [x] Desktop parity (owner, 2026-11-26): Scheduled and sharing in the desktop app, the account page inside the app (password, two-step, sessions, export, deletion; session rotation kept), synced data cleared on every sign-out ([desktop.md](../product/desktop.md#signing-in), [sync.md](../product/sync.md#signing-out))
 - [x] The account's model providers in the desktop app, through the account service (keys stay there), with a switch per account feature in Settings → Your data ([desktop.md](../product/desktop.md#your-accounts-providers))
+- [x] Hosted models in the desktop app from the service, as `ngtr` and the extension get them: the web's model list, the account or guest allowance, no GPU key in the app (2026-12-09, [desktop.md](../product/desktop.md#hosted-models), [decisions](decisions.md#2026-12-09-the-desktop-app-gets-hosted-models-from-the-service))
 - [x] Check the parity work live in a desktop build: synced chats gone after sign-out, Account opens in the app, share links use the service address (checked live 2026-11-26)
 - [x] Redesign the web Code page (`web/src/components/code/code-page.tsx`, owner, 2026-11-26): clear hero, short feature rows, real screenshots of NeuralGTR Code in light and dark (`web/public/site/changes-*`, 1600px; originals in `docs/images/code-shots/`), checked at 375px
 - [x] Owner's decision: let tool-capable models decide when to search (the `web_search` tool, as other assistants do) instead of searching before every reply in auto mode; keep pre-search for **Always** and models without tools (2026-11-26, [search.md](../product/search.md#when-the-search-runs-before-the-reply)). GTR v8 grounded rows use the pre-search format
@@ -518,6 +534,9 @@ and privacy policy first.
       as you type, attached when sent, with `ngtr`'s syntax ([desktop.md](../product/desktop.md#mentions))
 - [x] **Faster tool use** (owner, 2026-12-06): a reply's reads run at the same time, and `read_files`, `outline` and
       `list_dir` with `depth` cut the steps a task takes ([desktop.md](../product/desktop.md#tools))
+- [x] **Project map** (2026-12-09): the project's most-used files and their main declarations in Code's prompt, ranked
+      by which files use which and tilted toward uncommitted changes, made once per session
+      ([desktop.md](../product/desktop.md#project-map))
 - [x] **Projects with several folders** (owner, 2026-12-01): pick several folders at once or add them later; kept with the project for every later session, with checkpoints, instructions and the sandbox covering them all ([desktop.md](../product/desktop.md#projects-with-several-folders)); `ngtr` extra folders still open
 - [x] Computer access: terminal and files outside the project, asked in a native dialog every time ([desktop.md](../product/desktop.md#computer-access))
 - [x] Computer access on by default in the desktop app (owner, 2026-11-25): no button to click first, the native dialog is the ask; Settings and Inspector switches turn it off
@@ -854,8 +873,8 @@ client attaches to, and reach into editors. In rough order; each works with any 
   - [x] **Your own SearXNG** as a backend (an address instead of a key; one on this computer works in the desktop app
         and `ngtr`), and a failed search that says how to set search up where the server runs (2026-11-30,
         [search.md](../product/search.md#your-own-searxng))
-  - [ ] Web search that works in the desktop app with no setup (for example through the hosted SearXNG, with a notice
-        of where queries go): the owner's decision, privacy and cost first ([#56](https://github.com/NeuralGTR/NeuralGTR/issues/56))
+  - [x] Web search that works in the desktop app with no setup, through the service's SearXNG, with a notice of where the
+        search words go (2026-12-10, [search.md](../product/search.md#in-the-desktop-app)) ([#56](https://github.com/NeuralGTR/NeuralGTR/issues/56))
 - [x] **An artifact tool** in Code: the agent publishes a file or page the user can open from the session
       (`show_artifact`, 2026-11-27, [desktop.md](../product/desktop.md#artifacts))
 - [x] **A persistent terminal service:** terminals owned by a small native service that keeps real terminal state

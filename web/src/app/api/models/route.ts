@@ -1,4 +1,4 @@
-import { CHAT_CONTEXT, CONTENT_POLICY, MODEL_API_URLS } from "@/lib/server/config";
+import { CHAT_CONTEXT, CONTENT_POLICY, UNREACHABLE_TEXT } from "@/lib/server/config";
 import { listModels } from "@/lib/server/models";
 import { gate } from "@/lib/server/accounts/http";
 import { withConnections } from "@/lib/server/providers/context";
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   const { models, down } = await withConnections(request, who.user, listModels);
   if (!models.length) {
     return Response.json(
-      { object: "list", data: [], error: `Model server unreachable at ${MODEL_API_URLS.join(", ")}`, ...(down.length ? { down } : {}) },
+      { object: "list", data: [], error: UNREACHABLE_TEXT, ...(down.length ? { down } : {}) },
       { status: 502 },
     );
   }
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   // Our own models get the window chats use (NEURALGTR_CHAT_CONTEXT); Code uses the whole `context_length`.
   const data = models.map((m) => ({
     ...m,
-    ...(CONTENT_POLICY === "none" ? {} : { filtered: true }),
+    ...(CONTENT_POLICY === "none" && !m.filtered ? {} : { filtered: true }),
     ...(!m.provider && CHAT_CONTEXT && m.context_length && m.context_length > CHAT_CONTEXT ? { chat_context: CHAT_CONTEXT } : {}),
   }));
   return Response.json({ object: "list", data, ...(down.length ? { down } : {}) });

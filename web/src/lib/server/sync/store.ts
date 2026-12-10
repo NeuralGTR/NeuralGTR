@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 
-import { ID_PATTERN, OPT_IN, SYNC_KINDS, type PullResponse, type PushResponse, type SyncItem, type SyncKind } from "@/lib/sync/types";
+import { ID_PATTERN, MAX_TEXT_IDS, OPT_IN, SYNC_KINDS, type PullResponse, type PushResponse, type SyncItem, type SyncKind, type TextsResponse } from "@/lib/sync/types";
 
 import { all, count, get, run, transaction } from "../accounts/db";
 import { AccountError } from "../accounts/store";
@@ -71,11 +71,11 @@ const PULL_BATCH = 100;
 
 /**
  * Everything written after revision `since`, oldest first, up to about 8 MB. The `OPT_IN` kinds only when in `extra`:
- * clients from before them would read one as some other kind.
+ * clients from before them would read one as some other kind. Knowledge texts never (`pullTexts`).
  */
 export async function pull(userId: string, since: number, extra: readonly SyncKind[] = []): Promise<PullResponse> {
-  const left = (Object.keys(OPT_IN) as SyncKind[]).filter((k) => !extra.includes(k));
-  const skip = left.length ? ` AND kind NOT IN (${left.map(() => "?").join(", ")})` : "";
+  const left: SyncKind[] = ["knowledge-text", ...(Object.keys(OPT_IN) as SyncKind[]).filter((k) => !extra.includes(k))];
+  const skip = ` AND kind NOT IN (${left.map(() => "?").join(", ")})`;
   const key = await userKey(userId);
   const items: SyncItem[] = [];
   let size = 0;
@@ -102,6 +102,27 @@ export async function pull(userId: string, since: number, extra: readonly SyncKi
     if (rows.length < PULL_BATCH) break;
   }
   return { rev: more ? last : Math.max(last, await currentRev(userId)), items, more };
+}
+
+/** The texts of knowledge base documents by id, up to about 8 MB (at least one); the rest are named in `left`. */
+export async function pullTexts(userId: string, ids: string[]): Promise<TextsResponse> {
+  if (!ids.length || ids.length > MAX_TEXT_IDS || !ids.every((id) => ID_PATTERN.test(id))) throw new AccountError(`Ask for 1-${MAX_TEXT_IDS} texts.`, 400);
+  const key = await userKey(userId);
+  const texts: TextsResponse["texts"] = [];
+  const left: string[] = [];
+  let size = 0;
+  for (const id of new Set(ids)) {
+    if (size > PULL_MAX) {
+      left.push(id);
+      continue;
+    }
+    const row = await get<Row>("SELECT kind, id, rev, stamp, deleted, data FROM sync_items WHERE user_id = ? AND kind = 'knowledge-text' AND id = ? AND deleted = 0", userId, id);
+    if (!row) continue;
+    size += row.data.length;
+    const { text } = toItem(key, userId, row).data as { text?: unknown };
+    if (typeof text === "string") texts.push({ id, text });
+  }
+  return { texts, left };
 }
 
 function validate(raw: unknown): SyncItem & { json: string } {
@@ -140,7 +161,7 @@ export async function push(userId: string, changes: unknown): Promise<PushRespon
       }
       const data = c.deleted ? "" : encryptWith(key, c.json, context(userId, c.kind, c.id));
       used += data.length - (old?.data.length ?? 0);
-      if (used > QUOTA) throw new AccountError(`Your synced data would pass ${QUOTA / MB} MB. Delete some chats or attachments.`, 413);
+      if (used > QUOTA) throw new AccountError(`Your synced data would pass ${QUOTA / MB} MB. Delete some chats, attachments or knowledge.`, 413);
       await run(
         `INSERT INTO sync_items (user_id, kind, id, rev, stamp, deleted, data) VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (user_id, kind, id) DO UPDATE SET rev = excluded.rev, stamp = excluded.stamp, deleted = excluded.deleted, data = excluded.data`,
@@ -168,11 +189,12 @@ export async function syncUsage(userId: string): Promise<{ items: number; bytes:
 
 /** All of the user's synced data, decrypted (the account export). */
 export async function exportSync(userId: string): Promise<Record<SyncKind, unknown[]>> {
-  const out: Record<SyncKind, unknown[]> = { conversation: [], project: [], memory: [], settings: [], "code-session": [], preferences: [] };
+  const out: Record<SyncKind, unknown[]> = { conversation: [], project: [], memory: [], settings: [], "code-session": [], preferences: [], knowledge: [], "knowledge-text": [] };
   const rows = await all<Row>("SELECT kind, id, rev, stamp, deleted, data FROM sync_items WHERE user_id = ? AND deleted = 0 ORDER BY kind, id", userId);
   if (!rows.length) return out;
   const key = await userKey(userId);
-  for (const r of rows) out[r.kind].push(toItem(key, userId, r).data);
+  // A text names its document, so the export's reader can match it to its base's list.
+  for (const r of rows) out[r.kind].push(r.kind === "knowledge-text" ? { id: r.id, ...(toItem(key, userId, r).data as object) } : toItem(key, userId, r).data);
   return out;
 }
 

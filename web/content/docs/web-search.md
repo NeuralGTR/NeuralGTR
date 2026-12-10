@@ -3,7 +3,7 @@ title: Web search
 description: How NeuralGTR searches the web for answers, cites its sources, reads links you paste, and how to use your own search service.
 section: features
 order: 0
-reviewed: 2026-11-30
+reviewed: 2026-12-10
 sources: docs/product/search.md
 ---
 
@@ -23,6 +23,10 @@ Answers that use the web cite their sources with numbers, like [1]. Each number 
 ## Links you paste
 
 Paste a link into your message and NeuralGTR reads that page before it answers, so you can ask about an article, a document or a product page.
+
+## In the desktop app
+
+Web search works without setting anything up. The search words go to NeuralGTR's search server, never the rest of the chat, also when a local model answers; the app opens the pages it finds itself. The sources under an answer say when our server was used. To send nothing to us, choose your own search engine below, or turn **Automatic web search** off.
 
 ## Your own search service
 

@@ -15,7 +15,8 @@
 import { CODE_SESSIONS_KEY, type SyncedCodeSession } from "@/lib/sync/code-sessions";
 import type { Preferences } from "@/lib/sync/preferences";
 import { ID_PATTERN, type SyncItem, type SyncKind } from "@/lib/sync/types";
-import type { ChatSettings, Conversation, Memory, Project } from "@/types/chat";
+import { loadKnowledge, saveKnowledge } from "@/lib/knowledge/knowledge";
+import type { ChatSettings, Conversation, KnowledgeBase, Memory, Project } from "@/types/chat";
 
 export interface LocalData {
   conversations: Conversation[];
@@ -25,6 +26,8 @@ export interface LocalData {
   codeSessions: SyncedCodeSession[];
   /** The theme and Code's settings (lib/sync/preferences.ts); absent where nothing reads them. */
   preferences?: Preferences;
+  /** Every knowledge base; only those with `sync` on are synced. */
+  knowledge?: KnowledgeBase[];
 }
 
 interface Entry {
@@ -44,9 +47,17 @@ export interface SyncState {
   /** Items too big to sync (skipped until they change). */
   tooBig: Record<string, string>;
   lastSyncedAt: number | null;
+  /** Which kinds this browser had learned to ask for when it last pulled (`ASKS`). */
+  asks?: number;
 }
 
-export const emptyState = (userId: string | null = null): SyncState => ({ userId, rev: 0, items: {}, pending: {}, tooBig: {}, lastSyncedAt: null });
+/**
+ * Goes up with each new kind in `OPT_IN`: a browser that last synced before it has moved past such items without seeing
+ * them, so it reads everything again once.
+ */
+const ASKS = 1;
+
+export const emptyState = (userId: string | null = null): SyncState => ({ userId, rev: 0, items: {}, pending: {}, tooBig: {}, lastSyncedAt: null, asks: ASKS });
 
 export const itemKey = (kind: SyncKind, id: string) => `${kind}:${id}`;
 const splitKey = (k: string) => {
@@ -88,6 +99,7 @@ export function localItems(data: LocalData): Map<string, { kind: SyncKind; id: s
   add("settings", "settings", syncedSettings(data.settings));
   for (const c of data.codeSessions) if (ID_PATTERN.test(c.id)) add("code-session", c.id, c);
   if (data.preferences) add("preferences", "preferences", data.preferences);
+  for (const b of data.knowledge ?? []) if (b.sync && ID_PATTERN.test(b.id)) add("knowledge", b.id, b);
   return out;
 }
 
@@ -161,7 +173,7 @@ export function markPushed(state: SyncState, pushed: SyncItem[]): SyncState {
 export function mergeRemote(data: LocalData, state: SyncState, remote: SyncItem[]): { data: LocalData; state: SyncState; changed: boolean } {
   const items = { ...state.items };
   const pending = { ...state.pending };
-  let { conversations, projects, memories, settings, codeSessions, preferences } = data;
+  let { conversations, projects, memories, settings, codeSessions, preferences, knowledge } = data;
   let changed = false;
   for (const r of remote) {
     const k = itemKey(r.kind, r.id);
@@ -179,12 +191,16 @@ export function mergeRemote(data: LocalData, state: SyncState, remote: SyncItem[
       return next;
     };
     const drop = <T extends { id: string }>(list: T[]) => (list.some((x) => x.id === r.id) ? list.filter((x) => x.id !== r.id) : list);
-    const before = { conversations, projects, memories, settings, codeSessions, preferences };
+    const before = { conversations, projects, memories, settings, codeSessions, preferences, knowledge };
     if (r.kind === "conversation") conversations = r.deleted ? drop(conversations) : upsert(conversations, r.data as Conversation);
     else if (r.kind === "project") projects = r.deleted ? drop(projects) : upsert(projects, r.data as Project);
     else if (r.kind === "memory") memories = r.deleted ? drop(memories) : upsert(memories, r.data as Memory);
     else if (r.kind === "code-session") codeSessions = r.deleted ? drop(codeSessions) : upsert(codeSessions, r.data as SyncedCodeSession);
-    else if (r.kind === "settings" && !r.deleted && JSON.stringify(syncedSettings(settings)) !== JSON.stringify(r.data)) {
+    else if (r.kind === "knowledge") {
+      // Turning a base's sync off deletes the account's copy, not the one kept on this device.
+      if (knowledge && r.deleted) knowledge = knowledge.some((b) => b.id === r.id && b.sync) ? knowledge.filter((b) => b.id !== r.id) : knowledge;
+      else if (knowledge) knowledge = upsert(knowledge, r.data as KnowledgeBase);
+    } else if (r.kind === "settings" && !r.deleted && JSON.stringify(syncedSettings(settings)) !== JSON.stringify(r.data)) {
       const { location: _ignored, ...remoteSettings } = r.data as Partial<ChatSettings>;
       void _ignored;
       settings = { ...settings, ...remoteSettings };
@@ -195,24 +211,29 @@ export function mergeRemote(data: LocalData, state: SyncState, remote: SyncItem[
       before.memories !== memories ||
       before.settings !== settings ||
       before.codeSessions !== codeSessions ||
-      before.preferences !== preferences
+      before.preferences !== preferences ||
+      before.knowledge !== knowledge
     )
       changed = true;
   }
-  return { data: { conversations, projects, memories, settings, codeSessions, ...(preferences ? { preferences } : {}) }, state: { ...state, items, pending }, changed };
+  return { data: { conversations, projects, memories, settings, codeSessions, ...(preferences ? { preferences } : {}), ...(knowledge ? { knowledge } : {}) }, state: { ...state, items, pending }, changed };
 }
 
 // ---------------------------------------------------------------------------------------------
 // Persistence and sign-out
 
 const STATE_KEY = "neuralgtr.sync.v1";
+/** Which knowledge texts are in the account (lib/knowledge/sync.ts). */
+export const TEXTS_KEY = "neuralgtr.knowledge-sync.v1";
 /** The local copies of account data: cleared on sign-out so the next person here doesn't see them. */
 const LOCAL_DATA_KEYS = ["neuralgtr.conversations.v1", "neuralgtr.memory.v1", "neuralgtr.projects.v1", "neuralgtr.settings.v1", CODE_SESSIONS_KEY];
 
 export function loadSyncState(): SyncState {
   try {
     const raw = window.localStorage.getItem(STATE_KEY);
-    return raw ? { ...emptyState(), ...(JSON.parse(raw) as Partial<SyncState>) } : emptyState();
+    if (!raw) return emptyState();
+    const saved = JSON.parse(raw) as Partial<SyncState>;
+    return { ...emptyState(), ...saved, ...(saved.asks === ASKS ? {} : { rev: 0, asks: ASKS }) };
   } catch {
     return emptyState();
   }
@@ -235,7 +256,9 @@ export function saveSyncState(state: SyncState): void {
 export function clearSyncedLocalData(): boolean {
   try {
     if (!loadSyncState().userId) return false;
-    for (const k of [...LOCAL_DATA_KEYS, STATE_KEY]) window.localStorage.removeItem(k);
+    for (const k of [...LOCAL_DATA_KEYS, STATE_KEY, TEXTS_KEY]) window.localStorage.removeItem(k);
+    // Knowledge bases kept only on this device are nowhere else: they stay, and Settings says so.
+    saveKnowledge(loadKnowledge().filter((b) => !b.sync));
     return true;
   } catch {
     // Nothing stored or storage blocked.

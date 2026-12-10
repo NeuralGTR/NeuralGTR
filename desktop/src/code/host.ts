@@ -43,6 +43,7 @@ import {
 import { addCatalog, readCatalogs, refreshCatalog, refreshDue, removeCatalog } from "./skill-catalogs.js";
 import { readZip } from "./zip.js";
 import { projectFiles } from "./project-files.js";
+import { projectMap } from "./project-map.js";
 import { approvalDetail, referencesForPrompt, setReferenceApproval } from "./references.js";
 import { approveFile, forget, isTrusted } from "./trust.js";
 import { blocks, hookNote, hooksHash, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
@@ -154,6 +155,8 @@ const HOST_CHANNELS = new Set([
   "code:agents",
   "code:command-run",
   "code:instructions",
+  // The project map in the prompt (docs/product/desktop.md#project-map): declaration lines of the project's own files.
+  "code:project-map",
   // The references the prompt lists (docs/product/desktop.md#references); a project's file is asked about first.
   "code:references",
   "code:nested-instructions",
@@ -645,6 +648,7 @@ export function installCodeHost(): void {
   });
 
   handle("code:instructions", async (_e, a) => projectInstructions(project(a.project)));
+  handle("code:project-map", async (_e, a) => projectMap(project(a.project).root));
   // A project's .neuralgtr/references.json is approved like its hooks (a worktree shares the approval); yours isn't asked.
   setReferenceApproval(async (id, hash, _text, refs) => {
     const p = project(id);

@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
-import { chosenLocal, startLocalModel, watchLocalModels, type DownloadState, type LocalStatus, type RepoFiles, type SearchResult } from "@/lib/models/local-models";
+import { localGone, localToLoad, watchLocalModels, type DownloadState, type Engine, type LocalStatus, type RepoFiles, type SearchResult } from "@/lib/models/local-models";
 import { IDLE, openRepo, transition, type SearchState } from "@/lib/models/local-search-machine";
 
 /** Hugging Face can be slow; past this a search or a file list ends as failed instead of loading forever. */
@@ -12,25 +12,24 @@ const TIMEOUT = 25_000;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
- * In NeuralGTR Desktop: running local models appear in the model picker (lib/models/local-models.ts), and the chat's
- * chosen local model is started again when it isn't running (once per model per window, so a model that fails to
- * start isn't retried in a loop). `onGone` runs when the chosen one was deleted, for the chat to pick another.
+ * In NeuralGTR Desktop: local models appear in the model picker (lib/models/local-models.ts). The chat's chosen one is
+ * loaded once when the window opens, so the first message doesn't wait for it; after that a message loads it.
+ * `onGone` runs when the chosen one was deleted, for the chat to pick another.
  */
 export function useLocalModels(model: string, onGone: () => void): void {
   const latest = useRef({ model, onGone });
   useEffect(() => {
     latest.current = { model, onGone };
   }, [model, onGone]);
-  const tried = useRef(new Set<string>());
+  const ahead = useRef(false);
   useEffect(
     () =>
       watchLocalModels((s) => {
-        const need = chosenLocal(s, latest.current.model);
-        if (need?.action === "gone") latest.current.onGone();
-        if (need?.action === "start" && !tried.current.has(need.id) && !s.models.some((m) => m.running && !m.running.ready)) {
-          tried.current.add(need.id);
-          startLocalModel(need.id).catch(() => undefined);
-        }
+        if (localGone(s, latest.current.model)) return latest.current.onGone();
+        const id = ahead.current ? null : localToLoad(s, latest.current.model);
+        ahead.current = true;
+        // A model that can't load says so when the message asks for it.
+        if (id && !s.models.some((m) => m.running)) desktopCall("local-models:start", { id }).catch(() => undefined);
       }),
     [],
   );
@@ -60,11 +59,11 @@ export function useLocalStatus(onChanged?: () => void): LocalStatus | null {
 }
 
 /**
- * A Hugging Face search for GGUF models as the user types (Settings → Models and the model picker): searched once typing
+ * A Hugging Face search for an engine's models as the user types (Settings → Models and the model picker): searched once typing
  * pauses, every request ending in a state (found, failed or timed out, lib/models/local-search-machine.ts), and a
  * result's sizes opened and closed with `toggleSizes`. An empty query is idle.
  */
-export function useModelSearch(query: string): { search: SearchState; toggleSizes: (repo: string) => void } {
+export function useModelSearch(query: string, engine: Engine = "llama"): { search: SearchState; toggleSizes: (repo: string) => void } {
   const t = useTranslations("localModels.search");
   const [search, dispatch] = useReducer(transition, IDLE);
   const attempt = useRef(0);
@@ -77,7 +76,7 @@ export function useModelSearch(query: string): { search: SearchState; toggleSize
       dispatch({ type: "search", query: q, attempt: id });
       if (!q) return;
       const late = setTimeout(() => dispatch({ type: "searchFailed", attempt: id, error: timeout }), TIMEOUT);
-      desktopCall<SearchResult[]>("local-models:search", { query: q })
+      desktopCall<SearchResult[]>("local-models:search", { query: q, engine })
         .then(
           (results) => dispatch({ type: "found", attempt: id, results }),
           (e) => dispatch({ type: "searchFailed", attempt: id, error: message(e) }),
@@ -85,7 +84,7 @@ export function useModelSearch(query: string): { search: SearchState; toggleSize
         .finally(() => clearTimeout(late));
     }, 350);
     return () => clearTimeout(timer);
-  }, [query, timeout]);
+  }, [query, engine, timeout]);
 
   const toggleSizes = useCallback(
     (repo: string) => {
@@ -93,14 +92,14 @@ export function useModelSearch(query: string): { search: SearchState; toggleSize
       const id = ++attempt.current;
       dispatch({ type: "open", repo, attempt: id });
       const late = setTimeout(() => dispatch({ type: "filesFailed", attempt: id, error: timeout }), TIMEOUT);
-      desktopCall<RepoFiles>("local-models:files", { repo })
+      desktopCall<RepoFiles>("local-models:files", { repo, engine })
         .then(
           (files) => dispatch({ type: "files", attempt: id, files }),
           (e) => dispatch({ type: "filesFailed", attempt: id, error: message(e) }),
         )
         .finally(() => clearTimeout(late));
     },
-    [search, timeout],
+    [search, engine, timeout],
   );
 
   return { search, toggleSizes };

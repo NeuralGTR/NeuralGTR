@@ -186,9 +186,9 @@ const Cite = ({ children }: { children: ReactNode }) => <span className="ml-1 ro
 
 /** The desktop app's recommended local models as the scene shows them (Settings → Models, desktop/src/local-rules.ts CURATED). */
 const DEMO_MODELS = [
-  { name: "Qwen3 4B Instruct", size: 2_497_281_120 },
-  { name: "Qwen3 8B", size: 5_027_784_224 },
-  { name: "Qwen3 14B", size: 9_001_753_984 },
+  { name: "Qwen3.5 4B", size: 3_030_000_000 },
+  { name: "Qwen3.5 9B", size: 5_680_000_000 },
+  { name: "Gemma 4 12B", size: 7_220_000_000 },
 ];
 const LOCAL = DEMO_MODELS[1];
 const HERO_Q = "Which clauses limit our liability, and what are the caps?";

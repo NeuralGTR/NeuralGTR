@@ -1,20 +1,20 @@
 /**
- * Local models (docs/product/desktop.md#local-models): GGUF files on this computer, served by llama-server on a
- * loopback port the way scripts/serve/gguf.sh serves them. The page adds a running model to the picker
- * as a local provider connection; nothing leaves the machine.
+ * Local models (docs/product/desktop.md#local-models): GGUF files run by llama-server and, on Apple silicon, MLX models
+ * run by MLX's server. The page offers each one in the picker as a local provider connection to the app's own gateway
+ * (local-runner.ts), which loads a model when a request names it; nothing leaves the machine.
  *
- * Files come from the user's own disk (picked in the native dialog, used in place) or are downloaded from
- * Hugging Face into `<userData>/models` on the user's request. Weights are never bundled with the app.
+ * Models come from the user's own disk (picked in the native dialog, or found in Ollama's and LM Studio's folders; used in
+ * place) or are downloaded from Hugging Face into `<userData>/models` on the user's request. Weights are never bundled
+ * with the app.
  *
  * Everything that touches the system or the network is here, in the main process: what this computer has
- * (memory, GPU, free disk), Hugging Face's search and file lists, and downloads. The page sends repository ids and
- * quantization names, never paths or file addresses it made up; the rules are in local-rules.ts.
+ * (memory, GPU, free disk), Hugging Face's search and file lists, and downloads. The page sends repository ids,
+ * quantization names and model ids, never paths or file addresses it made up; the rules are in local-rules.ts.
  */
 
-import { execFile, spawn, type ChildProcess } from "node:child_process";
+import { execFile } from "node:child_process";
 import { createWriteStream, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { mkdir, rename, rm, statfs } from "node:fs/promises";
-import { createServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -23,18 +23,29 @@ import { pipeline } from "node:stream/promises";
 
 import { BrowserWindow, app, dialog, ipcMain, type IpcMainInvokeEvent } from "electron";
 
+import { localConnectionId } from "@/lib/models/local-label";
+
 import { systemLocale, translator } from "./i18n.js";
 import { isAppUrl } from "./policy.js";
 import { commandEnv } from "./code/rules.js";
+import { readGguf, type GgufInfo } from "./gguf.js";
 import { IDLE, busy, transition, type DownloadEvent, type DownloadState } from "./local-download-machine.js";
+import { findModels, type FoundModel } from "./local-found.js";
+import { MLX_BYTES, MLX_ENV, mlxArgs, mlxFiles, mlxFolder, mlxFolderName } from "./local-mlx-rules.js";
+import { installMlx, mlxAvailable, mlxOutdated, mlxPython, removeMlx } from "./local-mlx.js";
+import { LocalRunner, type Launch } from "./local-runner.js";
 import {
+  contextFor,
   defaultGpu,
+  draftFile,
   httpProblem,
   fitOf,
   groupQuants,
   llamaArgs,
+  memoryBudget,
   modelDownloadAllowed,
   modelIdFromName,
+  needFor,
   parseNvidiaSmi,
   parseSearch,
   parseTree,
@@ -45,28 +56,41 @@ import {
   searchUrl,
   suggestions,
   estimateSize,
+  type Engine,
   type Hardware,
   type Quant,
+  type Weight,
 } from "./local-rules.js";
 
 export interface LocalModel {
   id: string;
   name: string;
+  /** A GGUF file, or an MLX model's folder. */
   path: string;
   size: number;
   /** Downloaded into the app's folder (removing it deletes the file); else the user's own file. */
   managed: boolean;
+  /** Missing: llama. */
+  engine?: Engine;
   /** Where it came from, for downloads: the repository and quantization. */
   repo?: string;
   quant?: string;
+  /** Its own prediction layers as a file beside it, to draft with (local-rules.ts `llamaArgs`). */
+  draft?: { path: string; size: number };
+  /** Speculative decoding turned off by the user. */
+  slow?: boolean;
+  /** Another app's file, used in place. */
+  app?: FoundModel["app"];
+  /** Started by hand though it looked too big here, so it is offered like the others from then on. */
+  tried?: boolean;
 }
 
-interface Running {
-  child: ChildProcess;
-  port: number;
-  ready: boolean;
-  log: string;
+/** Settings for every local model, in `<userData>/local-settings.json`. */
+interface LocalSettings {
+  /** Unload a model nobody asked for this many minutes; 0 keeps it loaded. */
+  idleMinutes: number;
 }
+const IDLE_MINUTES = [5, 15, 30, 60, 0];
 
 const t = translator("desktop.localModels", () => systemLocale(app.getPreferredSystemLanguages()));
 
@@ -88,7 +112,7 @@ const stalled = () => new Error(t("stalled"));
 
 const dir = () => path.join(app.getPath("userData"), "models");
 const listFile = () => path.join(app.getPath("userData"), "local-models.json");
-const running = new Map<string, Running>();
+const settingsFile = () => path.join(app.getPath("userData"), "local-settings.json");
 
 let download: DownloadState = IDLE;
 let downloadAbort: AbortController | null = null;
@@ -118,6 +142,99 @@ function load(): LocalModel[] {
   }
 }
 const save = (list: LocalModel[]) => writeFileSync(listFile(), JSON.stringify(list, null, 2));
+const find = (id: unknown): LocalModel => {
+  const m = load().find((x) => x.id === id);
+  if (!m) throw new Error(t("unknown"));
+  return m;
+};
+
+function settings(): LocalSettings {
+  try {
+    const s = JSON.parse(readFileSync(settingsFile(), "utf8")) as Partial<LocalSettings>;
+    if (IDLE_MINUTES.includes(s.idleMinutes!)) return { idleMinutes: s.idleMinutes! };
+  } catch {
+    // not set yet
+  }
+  return { idleMinutes: 30 };
+}
+
+/** Headers already read, by path and size: the list is read on every change, a header only once. */
+const headers = new Map<string, GgufInfo | null>();
+function infoOf(m: Pick<LocalModel, "path" | "size" | "engine">): GgufInfo | null {
+  const key = `${m.path}:${m.size}`;
+  if (!headers.has(key)) headers.set(key, m.engine === "mlx" ? (mlxFolder(m.path)?.info ?? null) : readGguf(m.path));
+  return headers.get(key)!;
+}
+
+/**
+ * What a model weighs here, the context it gets and whether it drafts. Its own prediction layers need a GPU to be worth
+ * running and room beside the model; without either it still drafts from what is already in the context.
+ */
+function plan(m: LocalModel, hw: Hardware): { weight: Weight; ctx: number; fast: boolean; draft: string | null; mtp: boolean } {
+  const info = infoOf(m);
+  if (m.engine === "mlx") {
+    const weight = { size: m.size, info, bytesPerValue: MLX_BYTES };
+    return { weight, ctx: contextFor(weight, hw), fast: false, draft: null, mtp: false };
+  }
+  const alone: Weight = { size: m.size, info };
+  const fast = !m.slow;
+  if (fast && hw.gpu && m.draft && existsSync(m.draft.path)) {
+    const weight = { size: m.size + m.draft.size, info };
+    if (fitOf(weight, hw).level === "fits") return { weight, ctx: contextFor(weight, hw), fast, draft: m.draft.path, mtp: false };
+  }
+  return { weight: alone, ctx: contextFor(alone, hw), fast, draft: null, mtp: !!info?.mtp && !!hw.gpu };
+}
+
+async function launch(id: string): Promise<Launch> {
+  const m = find(id);
+  const hw = await hardware();
+  const p = plan(m, hw);
+  const common = { need: needFor(p.weight, p.ctx), budget: memoryBudget(hw) };
+  const env = commandEnv(process.env, path.dirname(m.path));
+  if (m.engine === "mlx") {
+    const python = mlxPython();
+    if (!python) throw new Error(t("noMlx"));
+    return { ...common, file: python, args: (port) => mlxArgs({ model: m.path, port, ctx: p.ctx }), env: { ...env, ...MLX_ENV }, alias: "default_model" };
+  }
+  const bin = llamaServer();
+  if (!bin) throw new Error(t("noServer"));
+  return { ...common, file: bin, args: (port) => llamaArgs({ model: m.path, port, alias: m.id, ctx: p.ctx, fast: p.fast, mtp: p.mtp, draft: p.draft }), env };
+}
+
+/** A model the app offers without being asked: one that should run here, or that the user started by hand. */
+const offered = (m: LocalModel, hw: Hardware) => m.tried === true || fitOf(plan(m, hw).weight, { ...hw, freeDisk: null }).level !== "too-big";
+
+/** The last answer of `hardware()`, for the gateway's list of models, which doesn't wait for it. */
+let known: Hardware | null = null;
+const runner = new LocalRunner({
+  launch,
+  models: () => load().map((m) => ({ id: m.id, context: known ? plan(m, known).ctx : undefined })),
+  idleMs: () => settings().idleMinutes * 60_000,
+  changed: () => broadcast(),
+  words: {
+    busy: (ids) => t("memoryBusy", { names: load().filter((m) => ids.includes(m.id)).map((m) => m.name).join(", ") }),
+    stopped: (log) => t("stopped", { log }),
+    slow: () => t("slow"),
+    unknown: () => t("unknown"),
+  },
+});
+
+/**
+ * This device's saved connections with the local models' pointed at this launch's gateway, whose address and key are
+ * new each time: an automation can then use a local model before the window has opened.
+ */
+export function withGateway(providers: string | null): string | null {
+  const gateway = runner.gateway;
+  if (!providers || !gateway) return providers;
+  try {
+    const list = JSON.parse(providers) as { id?: unknown; label?: unknown }[];
+    if (!Array.isArray(list)) return providers;
+    const ids = new Set(load().map((m) => localConnectionId(m.id)));
+    return JSON.stringify(list.map((c) => (typeof c?.id === "string" && ids.has(c.id) ? { ...c, baseUrl: gateway.url, key: gateway.key } : c)));
+  } catch {
+    return providers;
+  }
+}
 
 /** A program on PATH (as winget, Scoop or a package manager installs it). */
 function onPath(name: string): string | null {
@@ -180,18 +297,8 @@ async function hardware(): Promise<Hardware> {
   } catch {
     // unknown
   }
-  return { platform: process.platform, arch: process.arch, memory: os.totalmem(), cpus: os.cpus().length, gpu: await probeGpu(), freeDisk };
-}
-
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const s = createServer();
-    s.once("error", reject);
-    s.listen(0, "127.0.0.1", () => {
-      const a = s.address();
-      s.close(() => (a && typeof a === "object" ? resolve(a.port) : reject(new Error("no port"))));
-    });
-  });
+  known = { platform: process.platform, arch: process.arch, memory: os.totalmem(), cpus: os.cpus().length, gpu: await probeGpu(), freeDisk };
+  return known;
 }
 
 async function status() {
@@ -200,10 +307,27 @@ async function status() {
   return {
     server: llamaServer(),
     hardware: hw,
+    gateway: runner.gateway,
     models: list.map((m) => {
-      const r = running.get(m.id);
-      return { ...m, fit: fitOf(m.size, { ...hw, freeDisk: null }), running: r ? { port: r.port, ready: r.ready, url: `http://127.0.0.1:${r.port}/v1` } : null };
+      const p = plan(m, hw);
+      const state = runner.state(m.id);
+      return {
+        ...m,
+        engine: m.engine ?? "llama",
+        fit: fitOf(p.weight, { ...hw, freeDisk: null }),
+        context: p.ctx,
+        offered: offered(m, hw),
+        // How it drafts: with its own prediction layers, from the context only, or not at all (MLX).
+        drafts: m.engine === "mlx" ? null : p.draft || p.mtp ? "predicts" : "repeats",
+        running: state && { ready: state === "ready" },
+      };
     }),
+    // Ollama's and LM Studio's, minus the ones already added.
+    found: findModels({ home: os.homedir(), platform: process.platform, env: process.env })
+      .filter((f) => !list.some((m) => m.path === f.path) && (f.engine !== "mlx" || mlxAvailable()))
+      .map((f) => ({ id: f.id, name: f.name, size: f.size, app: f.app, engine: f.engine, fit: fitOf({ size: f.size }, { ...hw, freeDisk: null }) })),
+    mlx: { available: mlxAvailable(), installed: !!mlxPython(), outdated: mlxAvailable() && mlxOutdated() },
+    settings: settings(),
     // Curated models, minus the ones already downloaded.
     suggestions: suggestions(hw).filter((s) => !list.some((m) => m.repo === s.repo)),
     download,
@@ -223,43 +347,51 @@ async function hfJson(url: string): Promise<unknown> {
   return res.json();
 }
 
-async function search(query: string) {
+async function search(query: string, engine: Engine) {
   const hw = await hardware();
-  const results = parseSearch(await hfJson(searchUrl(query)));
+  const results = parseSearch(await hfJson(searchUrl(query, engine)));
   return results.map((r) => {
     const size = r.params ? estimateSize(r.params) : null;
-    return { ...r, size, fit: size ? fitOf(size, hw) : null };
+    return { ...r, engine, size, fit: size ? fitOf({ size }, hw) : null };
   });
 }
 
-async function quantsOf(repo: string): Promise<{ quants: Quant[]; gated: boolean }> {
+/** A repository's files for an engine: GGUF quantizations with the draft model beside them, or an MLX model as a whole. */
+async function quantsOf(repo: string, engine: Engine): Promise<{ quants: Quant[]; draft: { path: string; size: number } | null; gated: boolean }> {
   const [tree, info] = await Promise.all([
     hfJson(`https://huggingface.co/api/models/${repo}/tree/main?recursive=true`),
     hfJson(`https://huggingface.co/api/models/${repo}?expand[]=gated`).catch(() => null),
   ]);
   const gated = !!info && typeof info === "object" && [true, "auto", "manual"].includes((info as { gated?: unknown }).gated as never);
-  return { quants: groupQuants(parseTree(tree)), gated };
+  if (engine === "mlx") {
+    const files = mlxFiles(tree);
+    const quant = /(\d+(?:\.\d+)?-?bit|bf16|fp16|MXFP4[\w-]*)/i.exec(repo.split("/")[1])?.[1] ?? "MLX";
+    return { quants: files.length ? [{ quant, files, size: files.reduce((n, f) => n + f.size, 0) }] : [], draft: null, gated };
+  }
+  const files = parseTree(tree);
+  return { quants: groupQuants(files), draft: draftFile(files), gated };
 }
 
-async function files(repo: string) {
+async function files(repo: string, engine: Engine) {
   const hw = await hardware();
-  const { quants, gated } = await quantsOf(repo);
+  const { quants, gated } = await quantsOf(repo, engine);
   const pick = pickQuant(quants, hw);
   return {
     repo,
+    engine,
     gated,
     pick: pick ? pick.files[0].path : null,
-    quants: quants.map((q) => ({ quant: q.quant, file: q.files[0].path, parts: q.files.length, size: q.size, fit: fitOf(q.size, hw) })),
+    quants: quants.map((q) => ({ quant: q.quant, file: q.files[0].path, parts: engine === "mlx" ? 1 : q.files.length, size: q.size, fit: fitOf(q, hw) })),
   };
 }
 
-/** Downloads the files of one quantization into the models folder, part after part; returns the first part's path. */
-async function fetchFiles(id: number, parts: { url: string; name: string; size: number }[], signal: AbortSignal): Promise<string> {
-  await mkdir(dir(), { recursive: true });
+/** Downloads files into the models folder (an MLX model's into a folder of its own there), one after another. */
+async function fetchFiles(id: number, parts: { url: string; name: string; size: number }[], signal: AbortSignal): Promise<void> {
   let done = 0;
   for (const p of parts) {
     const dest = path.join(dir(), p.name);
-    if (path.dirname(dest) !== dir()) throw new Error(t("badLink"));
+    if (!dest.startsWith(dir() + path.sep)) throw new Error(t("badLink"));
+    await mkdir(path.dirname(dest), { recursive: true });
     if (existsSync(dest)) {
       done += statSync(dest).size;
       continue;
@@ -295,7 +427,6 @@ async function fetchFiles(id: number, parts: { url: string; name: string; size: 
       throw err instanceof TypeError ? offline() : err;
     }
   }
-  return path.join(dir(), parts[0].name);
 }
 
 /**
@@ -306,8 +437,10 @@ async function fetchFiles(id: number, parts: { url: string; name: string; size: 
 async function startDownload(a: Record<string, unknown>): Promise<string | null> {
   const id = nextDownload++;
   const repo = a.repo;
+  const engine: Engine = a.engine === "mlx" ? "mlx" : "llama";
   const url = typeof a.url === "string" ? a.url.trim() : "";
   if (!repoIdOk(repo) && !modelDownloadAllowed(url)) throw new Error(t("badLink"));
+  if (engine === "mlx" && (!repoIdOk(repo) || !mlxAvailable())) throw new Error(t("noMlx"));
   if (!repoIdOk(repo) && notAModel(new URL(url).pathname)) throw new Error(t("notAModel"));
   const label = repoIdOk(repo) ? repo.split("/")[1].replace(/-GGUF$/i, "") : decodeURIComponent(new URL(url).pathname.split("/").pop() ?? "model.gguf");
   // Claim the one download slot before the first await.
@@ -318,33 +451,46 @@ async function startDownload(a: Record<string, unknown>): Promise<string | null>
   try {
     let parts: { url: string; name: string; size: number }[];
     let quant: string | null = null;
+    let draft: LocalModel["draft"];
+    // The first MLX model brings the engine; the page said so before the click.
+    if (engine === "mlx" && !mlxPython()) await installMlx(ctl.signal).catch((e) => Promise.reject(ctl.signal.aborted ? e : new Error(t("mlxFailed", { error: e instanceof Error ? e.message : String(e) }))));
     if (repoIdOk(repo)) {
-      const { quants } = await quantsOf(repo);
+      const { quants, draft: predictor } = await quantsOf(repo, engine);
       const hw = await hardware();
       const q = typeof a.file === "string" ? quants.find((x) => x.files[0].path === a.file) : pickQuant(quants, hw);
       if (!q) throw new Error(quants.length ? t("fileGone") : t("noFiles"));
       quant = q.quant;
-      parts = q.files.map((f) => ({ url: resolveUrl(repo, f.path), name: path.basename(f.path), size: f.size }));
-      if (hw.freeDisk !== null && hw.freeDisk < q.size + 1e9) throw new Error(t("noDisk", { need: Math.ceil(q.size / 1e9), free: Math.floor(hw.freeDisk / 1e9) }));
+      const into = engine === "mlx" ? `${mlxFolderName(repo)}${path.sep}` : "";
+      parts = q.files.map((f) => ({ url: resolveUrl(repo, f.path), name: into + path.basename(f.path), size: f.size }));
+      // Its prediction layers come along when there is a GPU to run them on and room for them.
+      if (predictor && hw.gpu && fitOf({ size: q.size + predictor.size }, hw).level === "fits") {
+        parts.push({ url: resolveUrl(repo, predictor.path), name: path.basename(predictor.path), size: predictor.size });
+        draft = { path: path.join(dir(), path.basename(predictor.path)), size: predictor.size };
+      }
+      const bytes = parts.reduce((n, p) => n + p.size, 0);
+      if (hw.freeDisk !== null && hw.freeDisk < bytes + 1e9) throw new Error(t("noDisk", { need: Math.ceil(bytes / 1e9), free: Math.floor(hw.freeDisk / 1e9) }));
     } else {
       const head = await fetch(url, { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(15_000) }).catch(() => null);
       if (head && !head.ok) throw httpError(head.status);
       parts = [{ url, name: label, size: Number(head?.headers.get("content-length") ?? 0) }];
     }
     const first = path.join(dir(), parts[0].name);
-    if (load().some((m) => m.path === first)) throw new Error(t("exists", { name: parts[0].name }));
+    const file = engine === "mlx" ? path.dirname(first) : first;
+    if (load().some((m) => m.path === file)) throw new Error(t("exists", { name: label }));
     const total = parts.reduce((n, p) => n + p.size, 0);
     dispatch({ type: "resolved", id, label, quant, total });
-    const file = await fetchFiles(id, parts, ctl.signal);
+    await fetchFiles(id, parts, ctl.signal);
     const list = load();
-    const modelId = modelIdFromName(path.basename(file), list.map((m) => m.id));
+    const modelId = modelIdFromName(path.basename(file).replace(/\.mlx$/, "").replace(/^.*?--/, ""), list.map((m) => m.id));
     list.push({
       id: modelId,
-      name: path.basename(file, ".gguf").replace(/-0*1-of-\d+$/i, ""),
+      name: engine === "mlx" ? `${label} (MLX)` : path.basename(file, ".gguf").replace(/-0*1-of-\d+$/i, ""),
       path: file,
-      size: total || statSync(file).size,
+      size: total ? total - (draft?.size ?? 0) : statSync(file).size,
       managed: true,
+      ...(engine === "mlx" ? { engine } : {}),
       ...(repoIdOk(repo) ? { repo, quant: quant ?? undefined } : {}),
+      ...(draft ? { draft } : {}),
     });
     save(list);
     dispatch({ type: "finished", id });
@@ -361,49 +507,13 @@ async function startDownload(a: Record<string, unknown>): Promise<string | null>
   }
 }
 
-async function start(m: LocalModel, ctx: number): Promise<void> {
-  if (running.has(m.id)) return;
-  const bin = llamaServer();
-  if (!bin) throw new Error(t("noServer"));
-  const port = await freePort();
-  const child = spawn(bin, llamaArgs({ model: m.path, port, alias: m.id, ctx }), { env: commandEnv(process.env, path.dirname(m.path)), stdio: ["ignore", "pipe", "pipe"] });
-  const r: Running = { child, port, ready: false, log: "" };
-  running.set(m.id, r);
-  const onLog = (d: Buffer) => {
-    r.log = (r.log + d.toString()).slice(-8000);
-  };
-  child.stdout?.on("data", onLog);
-  child.stderr?.on("data", onLog);
-  child.on("exit", () => {
-    running.delete(m.id);
-    broadcast();
-  });
-  // Ready when /health answers 200 (the model is loaded).
-  const until = Date.now() + 180_000;
-  while (Date.now() < until && running.get(m.id) === r) {
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/health`);
-      if (res.ok) {
-        r.ready = true;
-        broadcast();
-        return;
-      }
-    } catch {
-      // still loading
-    }
-    await new Promise((res) => setTimeout(res, 500));
-  }
-  if (running.get(m.id) !== r) throw new Error(t("stopped", { log: r.log.trim().split("\n").slice(-3).join(" ") }));
-  child.kill();
-  throw new Error(t("slow"));
-}
-
 export function stopLocalModels(): void {
-  for (const r of running.values()) r.child.kill();
+  runner.close();
   downloadAbort?.abort();
 }
 
-export function installLocalModels(): void {
+/** Answers the page's calls, and opens the gateway the local models' connections point at. */
+export async function installLocalModels(): Promise<void> {
   const handle = (channel: string, fn: (e: IpcMainInvokeEvent, a: Record<string, unknown>) => Promise<unknown>) =>
     ipcMain.handle(channel, async (e, arg: unknown) => {
       if (!isAppUrl(e.senderFrame?.url ?? "")) throw new Error("Not allowed.");
@@ -419,12 +529,12 @@ export function installLocalModels(): void {
   handle("local-models:search", async (_e, a) => {
     const q = typeof a.query === "string" ? a.query.trim() : "";
     if (!q || q.length > 100) throw new Error(t("emptySearch"));
-    return search(q);
+    return search(q, a.engine === "mlx" && mlxAvailable() ? "mlx" : "llama");
   });
 
   handle("local-models:files", async (_e, a) => {
     if (!repoIdOk(a.repo)) throw new Error(t("unknown"));
-    return files(a.repo);
+    return files(a.repo, a.engine === "mlx" ? "mlx" : "llama");
   });
 
   handle("local-models:add-file", async (e) => {
@@ -460,18 +570,73 @@ export function installLocalModels(): void {
     return true;
   });
 
-  handle("local-models:start", async (_e, a) => {
-    const m = load().find((x) => x.id === a.id);
-    if (!m) throw new Error(t("unknown"));
-    const ctx = Math.min(Math.max(Number(a.ctx) || 32_768, 2048), 131_072);
+  handle("local-models:use-found", async (_e, a) => {
+    const f = findModels({ home: os.homedir(), platform: process.platform, env: process.env }).find((x) => x.id === a.id);
+    if (!f) throw new Error(t("unknown"));
+    const list = load();
+    const had = list.find((m) => m.path === f.path);
+    if (had) return { id: had.id, status: await status() };
+    if (f.engine === "llama" && !readGguf(f.path)) throw new Error(t("unreadable", { name: f.name }));
+    const id = modelIdFromName(f.name.replaceAll(/[:/]/g, "-"), list.map((m) => m.id));
+    save([...list, { id, name: f.name, path: f.path, size: f.size, managed: false, app: f.app, ...(f.engine === "mlx" ? { engine: f.engine } : {}) }]);
     broadcast();
-    await start(m, ctx);
+    return { id, status: await status() };
+  });
+
+  // The download slot is also the engine's, so an install shows, cancels and fails like a model's download.
+  handle("local-models:install-mlx", async () => {
+    if (!mlxAvailable()) throw new Error(t("noMlx"));
+    const id = nextDownload++;
+    dispatch({ type: "start", id, label: "MLX" });
+    if (download.status !== "preparing" || download.id !== id) throw new Error(t("busy"));
+    const ctl = new AbortController();
+    downloadAbort = ctl;
+    try {
+      await installMlx(ctl.signal);
+      dispatch({ type: "finished", id });
+    } catch (e) {
+      if (!ctl.signal.aborted) dispatch({ type: "failed", id, error: t("mlxFailed", { error: e instanceof Error ? e.message : String(e) }) });
+    } finally {
+      if (downloadAbort === ctl) downloadAbort = null;
+      broadcast();
+    }
+    return status();
+  });
+
+  handle("local-models:remove-mlx", async () => {
+    if (busy(download)) throw new Error(t("busy"));
+    await Promise.all(load().filter((m) => m.engine === "mlx").map((m) => runner.stop(m.id)));
+    await removeMlx();
+    broadcast();
+    return status();
+  });
+
+  handle("local-models:settings", async (_e, a) => {
+    if (!IDLE_MINUTES.includes(a.idleMinutes as number)) throw new Error("Invalid setting.");
+    writeFileSync(settingsFile(), JSON.stringify({ idleMinutes: a.idleMinutes }));
+    broadcast();
+    return status();
+  });
+
+  handle("local-models:set-fast", async (_e, a) => {
+    const m = find(a.id);
+    save(load().map((x) => (x.id === m.id ? { ...x, slow: a.on === false } : x)));
+    // It applies the next time the model loads: at once when it isn't answering anything.
+    await runner.stopIfQuiet(m.id);
+    broadcast();
+    return status();
+  });
+
+  handle("local-models:start", async (_e, a) => {
+    const m = find(a.id);
+    await runner.load(m.id);
+    if (!m.tried) save(load().map((x) => (x.id === m.id ? { ...x, tried: true } : x)));
+    broadcast();
     return status();
   });
 
   handle("local-models:stop", async (_e, a) => {
-    running.get(String(a.id))?.child.kill();
-    running.delete(String(a.id));
+    await runner.stop(String(a.id));
     return status();
   });
 
@@ -479,14 +644,20 @@ export function installLocalModels(): void {
     const list = load();
     const m = list.find((x) => x.id === a.id);
     if (!m) return status();
-    running.get(m.id)?.child.kill();
+    await runner.stop(m.id);
     if (m.managed && m.path.startsWith(dir() + path.sep)) {
       // A split model's other parts sit beside the first one.
       const split = /^(.*)-0*1-of-(\d+)\.gguf$/i.exec(path.basename(m.path));
       const parts = split ? Array.from({ length: Number(split[2]) }, (_, i) => path.join(dir(), `${split[1]}-${String(i + 1).padStart(5, "0")}-of-${split[2]}.gguf`)) : [m.path];
-      for (const p of parts) await rm(p, { force: true });
+      for (const p of m.engine === "mlx" ? [m.path] : parts) await rm(p, { recursive: m.engine === "mlx", force: true });
+      // The draft model goes too, unless another size of the same model uses it.
+      if (m.draft?.path.startsWith(dir() + path.sep) && !list.some((x) => x.id !== m.id && x.draft?.path === m.draft!.path)) await rm(m.draft.path, { force: true });
     }
     save(list.filter((x) => x.id !== m.id));
+    broadcast();
     return status();
   });
+
+  void hardware();
+  await runner.listen();
 }

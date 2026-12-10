@@ -3,14 +3,14 @@
 import { desktopBridge, desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
 import { deviceKeysReady } from "@/lib/desktop/device-keys";
 import { deviceConnections, setDeviceConnections } from "@/lib/models/device-providers";
-import { isLocalLabel, localLabel } from "@/lib/models/local-label";
-import { parseExternalId, type DeviceConnection } from "@/lib/models/providers";
+import { isLocalLabel, LOCAL_PREFIX, localConnectionId, localLabel } from "@/lib/models/local-label";
+import { MAX_LOCAL_CONNECTIONS, normalizeConnection, parseExternalId, type DeviceConnection } from "@/lib/models/providers";
 
 /**
- * Local models in NeuralGTR Desktop (docs/product/desktop.md#local-models): GGUF files that llama-server runs
- * on this computer, on loopback. A running model shows up in the picker as one of this device's own
- * connections ("This Mac: name"), so chats and Code use it like any other provider and nothing leaves
- * the computer. The connection is added when the model starts and removed when it stops.
+ * Local models in NeuralGTR Desktop (docs/product/desktop.md#local-models): models that run on this computer behind the
+ * app's own gateway on loopback. Each one is one of this device's own connections ("This Mac: name"), so chats and Code
+ * use it like any other provider and nothing leaves the computer; asking it something loads it
+ * (docs/product/desktop.md#loading-and-unloading).
  */
 
 /** Whether a model fits this computer (desktop/src/local-rules.ts `fitOf`). Too big is a warning; any model may be downloaded. */
@@ -41,8 +41,38 @@ export interface LocalModel {
   managed: boolean;
   repo?: string;
   quant?: string;
+  /** Another app's file, used where it is. */
+  app?: "Ollama" | "LM Studio";
+  engine: Engine;
   fit: Fit;
-  running: { port: number; ready: boolean; url: string } | null;
+  /** The context it runs with here, tokens. */
+  context: number;
+  /** In the picker: it should run here, or the user started it by hand once. */
+  offered: boolean;
+  /** How it writes ahead (docs/product/desktop.md#faster-replies); null when its engine can't. */
+  drafts: "predicts" | "repeats" | null;
+  /** The user turned that off. */
+  slow?: boolean;
+  running: { ready: boolean } | null;
+}
+
+export type Engine = "llama" | "mlx";
+
+/** A model another app downloaded, not added yet. */
+export interface FoundModel {
+  id: string;
+  name: string;
+  size: number;
+  app: "Ollama" | "LM Studio";
+  engine: Engine;
+  fit: Fit;
+}
+
+/** Tasks a model passed on NeuralGTR's own scoreboard (docs/product/scoreboard.md#local-models). */
+export interface Score {
+  date: string;
+  code: { passed: number; of: number };
+  chat: { passed: number; of: number };
 }
 
 /** A curated model for this computer, with the size `pickQuant` chose (desktop/src/local-rules.ts `suggestions`). */
@@ -53,6 +83,7 @@ export interface Suggestion {
   size: number;
   fit: Fit;
   recommended: boolean;
+  score: Score | null;
   top: boolean;
 }
 
@@ -71,7 +102,13 @@ export interface LocalStatus {
   /** llama-server's path, or null when it isn't installed. */
   server: string | null;
   hardware: Hardware;
+  /** The address and key every local model is reached at. */
+  gateway: { url: string; key: string } | null;
   models: LocalModel[];
+  found: FoundModel[];
+  /** Apple's engine: whether it can run here, is installed, or needs the app's newer version. */
+  mlx: { available: boolean; installed: boolean; outdated: boolean };
+  settings: { idleMinutes: number };
   suggestions: Suggestion[];
   download: DownloadState;
 }
@@ -79,6 +116,7 @@ export interface LocalStatus {
 /** One Hugging Face search result, with a size estimate at Q4_K_M from its parameters (null when unknown). */
 export interface SearchResult {
   repo: string;
+  engine: Engine;
   downloads: number;
   likes: number;
   gated: boolean;
@@ -91,6 +129,7 @@ export interface SearchResult {
 /** A repository's quantizations, and the one the app would download here (`pick`, its first file). */
 export interface RepoFiles {
   repo: string;
+  engine: Engine;
   gated: boolean;
   pick: string | null;
   quants: { quant: string; file: string; parts: number; size: number; fit: Fit }[];
@@ -101,11 +140,11 @@ export interface RepoFiles {
  * A problem during the download shows through the download state; this returns one that came before it (another
  * download is running) or the start's, or null when all went well or the download was cancelled.
  */
-export async function getAndStart(repo: string, file?: string): Promise<{ started: boolean; error: string } | null> {
+export async function getAndStart(repo: string, file?: string, engine: Engine = "llama"): Promise<{ started: boolean; error: string } | null> {
   const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
   let got: { id: string | null };
   try {
-    got = await desktopCall<{ id: string | null }>("local-models:download", file ? { repo, file } : { repo });
+    got = await desktopCall<{ id: string | null }>("local-models:download", { repo, engine, ...(file ? { file } : {}) });
   } catch (e) {
     return { started: false, error: message(e) };
   }
@@ -124,13 +163,16 @@ export async function getAndStart(repo: string, file?: string): Promise<{ starte
  * click. Null when that can't happen here (no llama-server, a download running, or nothing that fits): the choice then
  * opens Settings → Models instead.
  */
-export type FirstRun = { kind: "start"; id: string; name: string } | { kind: "get"; repo: string; name: string; size: number };
+export type FirstRun = { kind: "start"; id: string; name: string } | { kind: "use"; found: string; name: string } | { kind: "get"; repo: string; name: string; size: number };
 
 export function firstRunPick(status: LocalStatus | null): FirstRun | null {
   if (!status?.server || downloadBusy(status.download)) return null;
   // A model here that may not fit isn't started on its own: on a computer short of memory that can stall everything.
   const here = status.models.find((m) => m.fit.level !== "too-big");
   if (here) return { kind: "start", id: here.id, name: here.name };
+  // One another app downloaded: the largest that fits comfortably, with nothing to download.
+  const found = status.found.filter((f) => f.fit.level === "fits" && (f.engine === "llama" || status.mlx.installed)).sort((a, b) => b.size - a.size)[0];
+  if (found) return { kind: "use", found: found.id, name: found.name };
   const top = status.suggestions.find((s) => s.top);
   return top ? { kind: "get", repo: top.repo, name: top.name, size: top.size } : null;
 }
@@ -141,9 +183,9 @@ export function firstRunPick(status: LocalStatus | null): FirstRun | null {
  */
 export async function runFirstRun(pick: FirstRun): Promise<"started" | "cancelled" | { error: string }> {
   const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-  if (pick.kind === "start") {
+  if (pick.kind !== "get") {
     try {
-      await startLocalModel(pick.id);
+      await (pick.kind === "use" ? addFoundModel(pick.found) : startLocalModel(pick.id));
       return "started";
     } catch (e) {
       return { error: message(e) };
@@ -158,6 +200,12 @@ export async function runFirstRun(pick: FirstRun): Promise<"started" | "cancelle
   } catch (e) {
     return { error: message(e) };
   }
+}
+
+/** Adds a model another app downloaded, where it is, and starts it. */
+export async function addFoundModel(found: string): Promise<void> {
+  const { id } = await desktopCall<{ id: string }>("local-models:use-found", { id: found });
+  await startLocalModel(id);
 }
 
 /**
@@ -187,8 +235,6 @@ export function takeStartedModel(models: readonly { id: string; provider?: { id:
   return m.id;
 }
 
-export const LOCAL_PREFIX = "local";
-
 /** The local model a chat's model id names (`ext:<its connection>:<model id>`), or null for any other model. */
 export function localModelOf(chatModelId: string): string | null {
   const p = parseExternalId(chatModelId);
@@ -196,46 +242,43 @@ export function localModelOf(chatModelId: string): string | null {
 }
 
 /**
- * What the chat's chosen model needs in the desktop app (docs/product/desktop.md#local-models): a local model that is
- * downloaded but not running is started again (`start`), since the chat would otherwise go to another model, perhaps
- * one with other rules, without the user knowing. One that was deleted is `gone`, and the chat picks another.
+ * Whether the chat's chosen model is a local one that was deleted, so the chat picks another. One that is here but not
+ * loaded stays chosen: the next message loads it.
  */
-export function chosenLocal(status: LocalStatus, chatModelId: string): { action: "start"; id: string } | { action: "gone" } | null {
+export function localGone(status: LocalStatus, chatModelId: string): boolean {
   const id = localModelOf(chatModelId);
-  if (!id) return null;
-  const m = status.models.find((x) => x.id === id);
-  if (!m) return { action: "gone" };
-  return m.running ? null : { action: "start", id };
+  return !!id && !status.models.some((m) => m.id === id);
 }
 
-/** A stable connection id for a local model (providers.ts wants 6-20 lowercase letters and digits). */
-export function localConnectionId(modelId: string): string {
-  let h = 2166136261;
-  for (const ch of modelId) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
-  return `${LOCAL_PREFIX}${h.toString(36)}`;
+/** The local model to load ahead of the first message: the chosen one, when it is here, offered and not loaded. */
+export function localToLoad(status: LocalStatus, chatModelId: string): string | null {
+  const m = status.models.find((x) => x.id === localModelOf(chatModelId));
+  return m?.offered && !m.running ? m.id : null;
 }
 
-
-/** This device's connections with the local ones matching what is running now. */
-export function withLocalConnections(list: DeviceConnection[], models: LocalModel[], platform: string): DeviceConnection[] {
+/** This device's connections with the local ones matching the models that are here, loaded or not. */
+export function withLocalConnections(list: DeviceConnection[], status: Pick<LocalStatus, "models" | "gateway">, platform: string): DeviceConnection[] {
+  const { models, gateway } = status;
   const own = new Set(models.map((m) => localConnectionId(m.id)));
   const others = list.filter((c) => !(c.id.startsWith(LOCAL_PREFIX) && c.kind === "custom" && (own.has(c.id) || isLocalLabel(c.label))));
-  const local: DeviceConnection[] = models
-    .filter((m) => m.running?.ready)
-    .map((m) => ({
-      id: localConnectionId(m.id),
-      kind: "custom",
-      label: localLabel(platform, m.name),
-      baseUrl: m.running!.url,
-      models: [m.id],
-      key: "",
-    }));
+  if (!gateway) return others;
+  const local = models
+    .filter((m) => m.offered)
+    .slice(0, MAX_LOCAL_CONNECTIONS)
+    .map(
+      (m): DeviceConnection =>
+        // As it reads back once saved, so `syncLocalModels` sees a change only when there is one.
+        normalizeConnection(
+          { id: localConnectionId(m.id), kind: "custom", label: localLabel(platform, m.name), baseUrl: gateway.url, models: [m.id], context: m.context, key: gateway.key },
+          { requireKey: false },
+        ),
+    );
   return [...others, ...local];
 }
 
 const same = (a: DeviceConnection[], b: DeviceConnection[]) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Brings this device's connections in line with the running local models. */
+/** Brings this device's connections in line with the local models. */
 export async function syncLocalModels(): Promise<LocalStatus | null> {
   const b = desktopBridge();
   if (!b) return null;
@@ -243,7 +286,7 @@ export async function syncLocalModels(): Promise<LocalStatus | null> {
   // Read once the keychain's list is in, so the write below can't replace it with one made from nothing.
   await deviceKeysReady();
   const cur = deviceConnections();
-  const next = withLocalConnections(cur, status.models, b.platform);
+  const next = withLocalConnections(cur, status, b.platform);
   if (!same(cur, next)) setDeviceConnections(next);
   return status;
 }

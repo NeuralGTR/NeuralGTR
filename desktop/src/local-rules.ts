@@ -2,11 +2,15 @@
  * Pure rules for local models (local-models.ts), unit tested in local-rules.test.ts. docs/product/desktop.md#local-models
  *
  * - which Hugging Face addresses, repositories and files the app downloads;
- * - how much memory a GGUF needs and whether this computer has it (`fitOf`): recommended, tight or too big. Too big is a
- *   warning, never a block: the user may download any model;
+ * - how much memory a model needs with its context, and whether this computer has it (`fitOf`): recommended, tight or too
+ *   big. Too big is a warning, never a block: the user may download any model;
+ * - the context a model runs with here (`contextFor`) and llama-server's arguments (`llamaArgs`);
  * - which quantization to download for this computer (`pickQuant`);
  * - Hugging Face's search and file-list answers, checked where they enter.
  */
+
+import scores from "../local-scores.json";
+import type { CacheLayer, GgufInfo } from "./gguf.js";
 
 const GB = 1e9;
 
@@ -48,9 +52,24 @@ export function modelIdFromName(file: string, taken: string[]): string {
   return id;
 }
 
-/** llama-server's arguments, as scripts/serve/gguf.sh runs it: loopback only, all layers on the GPU, the model's own chat template. */
-export function llamaArgs(o: { model: string; port: number; alias: string; ctx: number }): string[] {
-  return ["-m", o.model, "--host", "127.0.0.1", "--port", String(o.port), "--alias", o.alias, "-c", String(o.ctx), "-ngl", "99", "--jinja", "-fa", "on", "--reasoning-format", "deepseek"];
+/**
+ * llama-server's arguments: loopback only, the model's own chat template, the context cache at q8_0 (half the memory of
+ * f16 at no measurable cost). How many layers go on the GPU is left to llama.cpp (`--fit`, on by default), which fills
+ * the GPU's free memory and keeps the rest, a mixture of experts' experts first, on the CPU.
+ *
+ * `fast` turns on speculative decoding (docs/product/desktop.md#faster-replies): text that repeats what is in the
+ * context is drafted from it (`ngram-mod`, which costs nothing when there is no match), and a model with its own
+ * prediction layers, in the file (`mtp`) or beside it (`draft`), drafts the rest.
+ */
+export function llamaArgs(o: { model: string; port: number; alias: string; ctx: number; fast: boolean; mtp: boolean; draft: string | null }): string[] {
+  const predicts = o.mtp || !!o.draft;
+  return [
+    ...["-m", o.model, "--host", "127.0.0.1", "--port", String(o.port), "--alias", o.alias, "-c", String(o.ctx)],
+    ...["--jinja", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0", "--reasoning-format", "deepseek"],
+    ...(o.fast ? ["--spec-type", predicts ? "draft-mtp,ngram-mod" : "ngram-mod"] : []),
+    ...(o.fast && predicts ? ["--spec-draft-n-max", "3"] : []),
+    ...(o.fast && o.draft ? ["-md", o.draft] : []),
+  ];
 }
 
 // ---- This computer ----
@@ -98,29 +117,82 @@ export interface Fit {
   diskShort: boolean;
 }
 
-/** About what llama-server needs on top of the file: the context's KV cache and working buffers at a few thousand tokens and more. */
-export const needFor = (size: number) => Math.round(size * 1.1 + 1.5 * GB);
+/** Working buffers on top of the weights and the context cache (measured 0.8 GB with Qwen3.5 4B at 32K). */
+const BUFFERS = 0.8 * GB;
+/** The context a model is judged with: enough for a chat with sources, or a small Code task. */
+const JUDGED_CONTEXT = 16_384;
+/** Bytes one value of the context cache takes at q8_0 (`llamaArgs`). */
+const Q8_BYTES = 34 / 32;
+
+/** The context cache's size at `ctx` tokens, bytes. */
+export function cacheSize(layers: CacheLayer[], ctx: number, bytesPerValue = Q8_BYTES): number {
+  return Math.round(layers.reduce((n, l) => n + l.values * Math.min(ctx, l.window ?? ctx), 0) * bytesPerValue);
+}
+
+/** What a model is known to need: its weights, and its context cache when its header could be read. */
+export interface Weight {
+  /** The weights' size on disk, a draft model's included, bytes. */
+  size: number;
+  /** The layers with a context cache and the context the model was trained for; null before it's downloaded. */
+  info?: Pick<GgufInfo, "cache" | "trained"> | null;
+  /** Bytes a cached value takes: q8_0 unless the engine keeps it whole (MLX). */
+  bytesPerValue?: number;
+}
+
+/** Memory to run a model with `ctx` tokens of context, bytes. Without its header, about what a usual model's cache adds. */
+export function needFor(w: Weight, ctx = JUDGED_CONTEXT): number {
+  if (!w.info?.cache.length) return Math.round(w.size * 1.1 + 1.5 * GB);
+  return Math.round(w.size + BUFFERS + cacheSize(w.info.cache, Math.min(ctx, w.info.trained ?? ctx), w.bytesPerValue));
+}
 
 /**
- * Whether a model of `size` bytes fits this computer.
- * - Apple silicon: macOS lets the GPU use about two thirds of memory; with room left for the system and other apps, 60% (70% above 36 GB). Within that it fits;
- *   up to 85% of memory it still runs but crowds other apps (tight); above that it is too big.
- * - A separate GPU: within 90% of its memory it fits (all layers there); with the rest spilling into memory it is tight.
- * - CPU only: within 60% of memory it fits; up to 80% is tight.
+ * The memory a model may take and still leave the computer usable:
+ * - Apple silicon: macOS lets the GPU use about two thirds of memory; 60% of it (70% above 36 GB) leaves room for the
+ *   system and other apps;
+ * - a separate GPU: 90% of its memory;
+ * - CPU only: 60% of memory.
  */
-export function fitOf(size: number, hw: Hardware): Fit {
-  const need = needFor(size);
-  const diskShort = hw.freeDisk !== null && hw.freeDisk < size + GB;
+export function memoryBudget(hw: Hardware): number {
+  if (hw.gpu?.unified) return hw.memory * (hw.memory > 36 * GB ? 0.7 : 0.6);
+  return hw.gpu ? hw.gpu.vram * 0.9 : hw.memory * 0.6;
+}
+
+/**
+ * Whether a model fits this computer. Within the budget it fits. Past it, it is tight while it still runs: up to 85% of
+ * memory on Apple silicon, spilling from a separate GPU into memory, up to 80% of memory on the CPU. Above that it is too big.
+ */
+export function fitOf(w: Weight, hw: Hardware): Fit {
+  const need = needFor(w);
+  const diskShort = hw.freeDisk !== null && hw.freeDisk < w.size + GB;
   const fit = (level: FitLevel, memory: number, gpu: boolean): Fit => ({ level, need, memory, gpu, diskShort });
-  if (hw.gpu?.unified) {
-    const budget = hw.memory * (hw.memory > 36 * GB ? 0.7 : 0.6);
-    return fit(need <= budget ? "fits" : need <= hw.memory * 0.85 ? "tight" : "too-big", hw.memory, true);
-  }
+  const budget = memoryBudget(hw);
+  if (hw.gpu?.unified) return fit(need <= budget ? "fits" : need <= hw.memory * 0.85 ? "tight" : "too-big", hw.memory, true);
   if (hw.gpu) {
-    if (need <= hw.gpu.vram * 0.9) return fit("fits", hw.gpu.vram, true);
-    return fit(need <= hw.gpu.vram * 0.9 + hw.memory * 0.6 ? "tight" : "too-big", hw.memory, false);
+    if (need <= budget) return fit("fits", hw.gpu.vram, true);
+    return fit(need <= budget + hw.memory * 0.6 ? "tight" : "too-big", hw.memory, false);
   }
-  return fit(need <= hw.memory * 0.6 ? "fits" : need <= hw.memory * 0.8 ? "tight" : "too-big", hw.memory, false);
+  return fit(need <= budget ? "fits" : need <= hw.memory * 0.8 ? "tight" : "too-big", hw.memory, false);
+}
+
+/** The context sizes a model is started with, largest first. 128K only on a computer with plenty of memory. */
+const CONTEXTS = [131_072, 98_304, 65_536, 49_152, 32_768, 24_576, 16_384, 12_288];
+/** The smallest: below it a chat with tools hardly fits. */
+const MIN_CONTEXT = 8192;
+/** What a model gets when its header couldn't be read. */
+const DEFAULT_CONTEXT = 32_768;
+
+/**
+ * The context a model runs with on this computer, tokens: the largest size whose cache still fits the memory budget, up
+ * to what the model was trained for and 64K (128K when there is plenty of memory). One past the budget gets the size it
+ * was judged with while it still runs, and the smallest when it is too big anyway, so the context doesn't make it worse.
+ */
+export function contextFor(w: Weight, hw: Hardware): number {
+  const trained = w.info?.trained ?? DEFAULT_CONTEXT;
+  if (!w.info?.cache.length) return Math.min(trained, DEFAULT_CONTEXT);
+  const budget = memoryBudget(hw);
+  const most = budget > 24 * GB ? 131_072 : 65_536;
+  const size = CONTEXTS.find((c) => c <= most && c <= trained && needFor(w, c) <= budget);
+  return size ?? Math.min(trained, fitOf(w, hw).level === "too-big" ? MIN_CONTEXT : JUDGED_CONTEXT);
 }
 
 // ---- Quantizations ----
@@ -192,12 +264,19 @@ export interface Quant {
 const SPLIT = /-(\d{5})-of-(\d{5})\.gguf$/i;
 
 /**
- * A vision projector or importance-matrix file, not a model llama-server can run on its own. Repositories name them
- * `mmproj-M-F16.gguf` or `M.mmproj-Q8_0.gguf`, so the word can be anywhere in the file's name.
+ * A vision projector, an importance matrix or a draft model, not a model llama-server can run on its own. Repositories
+ * name the first two `mmproj-M-F16.gguf` or `M.mmproj-Q8_0.gguf`, so the word can be anywhere in the file's name; a
+ * draft model's name starts with its kind (`mtp-M-Q8_0.gguf`, `eagle3-…`, `dflash-…`, `dspark-…`).
  */
-export const notAModel = (file: string) => /mmproj|imatrix/i.test(file.split("/").pop() ?? file);
+export const notAModel = (file: string) => /mmproj|imatrix|^(?:mtp|eagle3|dflash|dspark)-/i.test(file.split("/").pop() ?? file);
 
-/** A repository's .gguf files as quantizations (split files joined, the vision projector and imatrix files left out), smallest first. */
+/** The model's own prediction layers as a separate file, to draft with (`llamaArgs`): Q8_0, else the smallest; null when the repository has none. */
+export function draftFile(files: { path: string; size: number }[]): { path: string; size: number } | null {
+  const drafts = files.filter((f) => repoPathOk(f.path) && /^mtp-/i.test(f.path.split("/").pop()!)).sort((a, b) => a.size - b.size);
+  return drafts.find((f) => quantOf(f.path) === "Q8_0") ?? drafts[0] ?? null;
+}
+
+/** A repository's .gguf files as quantizations (split files joined, the files that aren't models left out), smallest first. */
 export function groupQuants(files: { path: string; size: number }[]): Quant[] {
   const groups = new Map<string, Quant>();
   for (const f of files) {
@@ -235,10 +314,10 @@ export function pickQuant(quants: Quant[], hw: Hardware): Quant | null {
   if (!quants.length) return null;
   const quantized = quants.filter((q) => !/^B?F\d/.test(q.quant));
   const pool = quantized.length ? quantized : quants;
-  const fits = pool.filter((q) => fitOf(q.size, hw).level === "fits");
+  const fits = pool.filter((q) => fitOf(q, hw).level === "fits");
   const base = fits.find((q) => q.quant === "Q4_K_M");
   if (base) {
-    const roomy = (q: Quant) => fitOf(q.size * 2, hw).level === "fits";
+    const roomy = (q: Quant) => fitOf({ size: q.size * 2 }, hw).level === "fits";
     for (const name of PREFERRED) {
       const q = fits.find((x) => x.quant === name && (name === "Q4_K_M" || roomy(x)));
       if (q) return q;
@@ -269,7 +348,7 @@ const CHAT_TAGS = new Set(["text-generation", "image-text-to-text", "text2text-g
 /** Tasks that mark a repository as something else when it has no pipeline tag (many GGUF repositories only carry it in `tags`). */
 const OTHER_TASKS = new Set(["feature-extraction", "sentence-similarity", "text-ranking", "text-classification", "automatic-speech-recognition", "text-to-speech", "text-to-audio", "text-to-image"]);
 
-/** `/api/models?filter=gguf&expand[]=gguf…`, checked: models with a valid id that a chat can use. */
+/** `/api/models?filter=…&expand[]=gguf…`, checked: models with a valid id that a chat can use. */
 export function parseSearch(json: unknown): SearchResult[] {
   if (!Array.isArray(json)) return [];
   const out: SearchResult[] = [];
@@ -308,11 +387,14 @@ export function parseTree(json: unknown): { path: string; size: number }[] {
   return out;
 }
 
-/** Hugging Face's search address for a query: GGUF models, most downloaded first. */
-export function searchUrl(query: string): string {
+/** The engine a model runs on: llama-server (GGUF) or MLX's server. */
+export type Engine = "llama" | "mlx";
+
+/** Hugging Face's search address for a query: models in an engine's format, most downloaded first. */
+export function searchUrl(query: string, engine: Engine = "llama"): string {
   const u = new URL("https://huggingface.co/api/models");
   u.searchParams.set("search", query.trim().slice(0, 100));
-  u.searchParams.set("filter", "gguf");
+  u.searchParams.set("filter", engine === "mlx" ? "mlx" : "gguf");
   u.searchParams.set("sort", "downloads");
   u.searchParams.set("direction", "-1");
   u.searchParams.set("limit", "30");
@@ -331,39 +413,54 @@ export function httpProblem(status: number): "gated" | "missing" | "limited" | "
 // ---- Recommended models ----
 
 /**
- * Open models to recommend, small to large (Apache-2.0 Qwen models; links checked 2026-11-30). Each shows with the
- * quantization `pickQuant` would choose here and is marked recommended when it fits; the largest one that fits is the
- * top pick (the picker offers it in one click).
+ * Open models to recommend, small to large (all Apache-2.0; repositories and sizes checked 2026-12-10). `sizes` are the
+ * files the repository has, in GB. Each shows with the quantization `pickQuant` would choose here and is marked
+ * recommended when it fits; the fitting one with the highest `rank` is the top pick (the picker offers it in one click).
  */
-export const CURATED = [
-  { repo: "unsloth/Qwen3-1.7B-GGUF", name: "Qwen3 1.7B", params: 2.03e9 },
-  { repo: "unsloth/Qwen3-4B-Instruct-2507-GGUF", name: "Qwen3 4B Instruct", params: 4.02e9 },
-  { repo: "unsloth/Qwen3-8B-GGUF", name: "Qwen3 8B", params: 8.19e9 },
-  { repo: "unsloth/Qwen3-14B-GGUF", name: "Qwen3 14B", params: 14.77e9 },
-  { repo: "unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF", name: "Qwen3 30B A3B Instruct", params: 30.53e9 },
-] as const;
+export const CURATED: { repo: string; name: string; rank: number; sizes: Record<string, number> }[] = [
+  { repo: "unsloth/Qwen3.5-2B-GGUF", name: "Qwen3.5 2B", rank: 1, sizes: { Q4_K_M: 1.28, Q8_0: 2.01 } },
+  { repo: "ggml-org/Qwen3.5-4B-GGUF", name: "Qwen3.5 4B", rank: 2, sizes: { Q4_K_M: 3.03, Q8_0: 4.48 } },
+  { repo: "unsloth/Qwen3.5-9B-GGUF", name: "Qwen3.5 9B", rank: 4, sizes: { Q4_K_M: 5.68, Q8_0: 9.53 } },
+  { repo: "ggml-org/gemma-4-12B-it-GGUF", name: "Gemma 4 12B", rank: 3, sizes: { Q4_0: 7.22, Q8_0: 12.67 } },
+  { repo: "ggml-org/gpt-oss-20b-GGUF", name: "gpt-oss 20B", rank: 5, sizes: { MXFP4: 12.11 } },
+  { repo: "unsloth/Qwen3.8-27B-GGUF", name: "Qwen3.8 27B", rank: 6, sizes: { Q4_K_M: 16.56, Q8_0: 29.05 } },
+  { repo: "ggml-org/Qwen3.6-35B-A3B-GGUF", name: "Qwen3.6 35B A3B", rank: 7, sizes: { Q4_K_M: 20.54, Q8_0: 36.9 } },
+  { repo: "ggml-org/Qwen4-35B-A3B-GGUF", name: "Qwen4 35B A3B", rank: 8, sizes: { Q4_K_M: 32.9, Q8_0: 49 } },
+];
+
+/**
+ * What a model got on the app scoreboard (docs/product/scoreboard.md#local-models), run on a computer with the size this
+ * list gives it. Only measured ones are in local-scores.json; the others show no score.
+ */
+export interface Score {
+  date: string;
+  code: { passed: number; of: number };
+  chat: { passed: number; of: number };
+}
+const SCORES: Record<string, Score | undefined> = scores;
+export const scoreOf = (repo: string | null | undefined): Score | null => (repo && SCORES[repo]) || null;
 
 export interface Suggestion {
   repo: string;
   name: string;
   quant: string;
-  /** Estimated download size of `quant`, bytes. */
+  /** Download size of `quant`, bytes. */
   size: number;
   fit: Fit;
   recommended: boolean;
-  /** The best model for this computer: the largest that fits. */
+  score: Score | null;
+  /** The best model for this computer: the highest ranked that fits. */
   top: boolean;
 }
 
-/** The curated models for this computer, from their parameter counts (no network needed). */
+/** The curated models for this computer (no network needed). */
 export function suggestions(hw: Hardware): Suggestion[] {
   const list = CURATED.map((c) => {
-    const est = PREFERRED.map((quant) => ({ quant, files: [], size: estimateSize(c.params, quant) }));
-    const q = pickQuant(est, hw) ?? est[est.length - 1];
-    const fit = fitOf(q.size, hw);
-    return { repo: c.repo, name: c.name, quant: q.quant, size: q.size, fit, recommended: fit.level === "fits", top: false };
+    const sizes = Object.entries(c.sizes).map(([quant, gb]) => ({ quant, files: [], size: gb * GB }));
+    const q = pickQuant(sizes, hw)!;
+    const fit = fitOf(q, hw);
+    return { repo: c.repo, name: c.name, quant: q.quant, size: q.size, fit, recommended: fit.level === "fits", score: scoreOf(c.repo), top: false, rank: c.rank };
   });
-  const top = list.filter((s) => s.recommended).pop();
-  if (top) top.top = true;
-  return list;
+  const best = Math.max(...list.filter((s) => s.recommended).map((s) => s.rank));
+  return list.map(({ rank, ...s }) => ({ ...s, top: rank === best }));
 }

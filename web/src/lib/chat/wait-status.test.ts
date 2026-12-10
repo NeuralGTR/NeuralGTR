@@ -47,8 +47,8 @@ describe("a model on this computer", () => {
   it("says the computer is reading, never that it waits for the model or that servers are busy", () => {
     const provider = "This Mac: Qwen3.5 9B";
     expect(waitStage(1000, { provider })).toBeNull();
-    expect(waitStage(5000, { provider })?.title).toBe("Your computer is reading the request…");
-    expect(waitStage(30_000, { provider })?.title).toBe("Your computer is reading the request…");
+    expect(waitStage(5000, { provider })?.title).toBe("Your computer is getting to work…");
+    expect(waitStage(30_000, { provider })?.title).toBe("Your computer is getting to work…");
     expect(waitStage(90_000, { provider })?.detail).toMatch(/memory/);
     for (const ms of [5000, 30_000, 90_000]) expect(JSON.stringify(waitStage(ms, { provider }))).not.toMatch(/servers|GPU|Waiting/);
   });

@@ -39,10 +39,12 @@ describe("ngtr's calls", () => {
     await expect(r).rejects.toThrow(error);
   });
 
-  it("runs the project's tools, instructions and checkpoints", async () => {
+  it("runs the project's tools, instructions, project map and checkpoints", async () => {
     const read = (await call("code:tool", { project: id, name: "read_file", args: { path: "a.txt" }, hooks: false })) as { output: string };
     expect(read.output).toContain("one");
     expect(await call("code:instructions", { project: id })).toContain("Use tabs.");
+    writeFileSync(path.join(root, "util.py"), "def parse_config(text):\n    return text\n");
+    expect(await call("code:project-map", { project: id })).toContain("util.py:\n  1: def parse_config(text):");
     const snap = String(await call("code:checkpoint", { project: id, label: "before" }));
     await call("code:tool", { project: id, name: "write_file", args: { path: "a.txt", content: "two\n" }, hooks: false, format: false });
     expect(readFileSync(path.join(root, "a.txt"), "utf8")).toBe("two\n");

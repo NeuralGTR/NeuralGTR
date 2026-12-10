@@ -1,0 +1,10 @@
+{
+  "id": "discontinued-items",
+  "task": "We're stopping sales of some products. Add a discontinued flag: the CSV gets an optional discontinued column (yes or no; empty means no). Discontinued items must not show in the shop listing, search results or the reorder report, but admins still see them in all_items. CSV files without the column must still load.",
+  "check": [
+    "python3",
+    "{case}/check.py"
+  ],
+  "writes": true,
+  "noPaste": true
+}

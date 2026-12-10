@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { StreamHandlers } from "@/lib/chat/api-client";
+import { LimitReached, type StreamHandlers } from "@/lib/chat/api-client";
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 
 import { DEFAULT_CODE_SETTINGS } from "./code-settings";
@@ -179,6 +179,53 @@ describe("agent host", () => {
     expect(users.map((u) => u.kind === "user" && (u.auto ?? u.text))).toEqual(["one", "instructions", "two"]);
     const sent = (t.bodies[1].messages as { role: string; content: string }[]).map((m) => m.content);
     expect(sent.find((c) => c.includes("+ Use spaces."))).toBeDefined();
+  });
+
+  it("marks a turn a usage limit stopped, so ngtr can report it as limited rather than failed", async () => {
+    const t = setup([], {
+      complete: async () => {
+        throw new LimitReached("You've used the guest allowance of model time.", 5 * 3600 * 1000);
+      },
+    });
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.send", id: "s1", text: "fix it", ctx });
+    expect(t.view().sessions.s1.items.findLast((it) => it.kind === "error")).toMatchObject({ text: "You've used the guest allowance of model time.", limit: true });
+    const other = setup([], {
+      complete: async () => {
+        throw new Error("Provider down");
+      },
+    });
+    await other.host.handle({ type: "session.create", session: session() });
+    await other.host.handle({ type: "session.send", id: "s1", text: "fix it", ctx });
+    expect(other.view().sessions.s1.items.findLast((it) => it.kind === "error")).not.toHaveProperty("limit");
+  });
+
+  it("puts the project map in the prompt once per session, keeps it across turns, and leaves it out when turned off", async () => {
+    let map = "src/store.ts:\n  6: export function openSessionStore() {";
+    let mapCalls = 0;
+    let settings = { ...DEFAULT_CODE_SETTINGS, mcp: false, hooks: false };
+    const t = setup([], {
+      settings: () => settings,
+      call: async <T,>(channel: string) => {
+        if (channel === "code:project-map") return (mapCalls++, map) as T;
+        if (channel === "code:checkpoint") return "snap" as T;
+        if (channel === "code:custom") return { skills: [], commands: [] } as T;
+        return null as T;
+      },
+    });
+    const system = (b: Record<string, unknown>) => String((b.messages as { content: unknown }[])[0].content);
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.send", id: "s1", text: "one", ctx });
+    map = "src/other.ts:\n  1: export function changedLater() {";
+    await t.host.handle({ type: "session.send", id: "s1", text: "two", ctx });
+    expect(mapCalls).toBe(1);
+    expect(system(t.bodies[0])).toContain("<project_map>\nsrc/store.ts:\n  6: export function openSessionStore() {\n</project_map>");
+    expect(system(t.bodies[0])).toContain("start from the project map below");
+    expect(system(t.bodies[1])).toBe(system(t.bodies[0]));
+    settings = { ...settings, projectMap: false };
+    await t.host.handle({ type: "session.send", id: "s1", text: "three", ctx });
+    expect(system(t.bodies[2])).not.toContain("project map");
+    expect(mapCalls).toBe(1);
   });
 
   it("lists references in the prompt, offers the reference tool, attaches @name and shows a file's problem once", async () => {

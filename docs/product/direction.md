@@ -55,7 +55,7 @@ Privacy is the main promise, so every claim we make must be true today. Status a
 | No ads, no selling data | policy, written into the privacy policy (`/privacy-policy`, 2026-12-01) |
 | The models we host run on servers we control, not a third-party AI API | true for the hosted open models ([hosting.md](../operations/hosting.md)) |
 | The whole app can be self-hosted, including the model | true ([hosting.md](../operations/hosting.md)) |
-| With a local model in the desktop app, chats never leave the computer | true ([desktop.md](desktop.md#local-models)) |
+| With a local model in the desktop app, chats never leave the computer | true ([desktop.md](desktop.md#local-models)); a web search sends its search words, not the chat, to the search engine, which is ours unless the user chose one, and the app says so ([search.md](search.md#in-the-desktop-app)) |
 | The app works without an account | true: the desktop app runs with accounts off, and the web app lets guests chat |
 | The code is open source | licensed AGPL-3.0 and the repository is public (`SOURCE_URL` in `web/src/lib/site.ts`, set 2026-11-29), so the website says it and links to the code |
 | Usage statistics are first-party, never include what people type or who they are, and turn off with one switch that deletes what was counted | true ([analytics.md](analytics.md)) |

@@ -142,7 +142,7 @@ describe("search backends", () => {
   });
 
   it.each([
-    ["desktop", "isn't set up on this computer"],
+    ["desktop", "on this computer isn't answering"],
     ["app", "isn't answering. Try again"],
     ["all", "docker compose"],
   ])("with our SearXNG down, the %s server says %j and where to choose another", async (where, says) => {

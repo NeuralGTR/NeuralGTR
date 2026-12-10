@@ -30,6 +30,16 @@ const relay = () => {
   return url && secret ? { url, secret } : null;
 };
 
+/** NeuralGTR Desktop's way to the service is there (its main process listens). */
+export const relayOn = () => relay() !== null;
+
+/** One of the service's hosted endpoints (`/api/hosted/v1/<path>`), signed in or not; the main process sends it (desktop/src/account.ts). */
+export function relayHosted(path: "search", body: unknown, signal: AbortSignal): Promise<Response> {
+  const r = relay();
+  if (!r) return Promise.reject(new Error("The service can't be reached from here."));
+  return fetch(`${r.url}/hosted/v1/${path}`, { method: "POST", headers: { [RELAY_HEADER]: r.secret, "content-type": "application/json" }, body: JSON.stringify(body), signal });
+}
+
 /**
  * The account's connections, without keys, and whether it keeps a search engine (the main process keeps the list
  * fresh). Nothing when the relay is off or the service doesn't answer.

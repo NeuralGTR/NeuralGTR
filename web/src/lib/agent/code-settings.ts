@@ -33,6 +33,8 @@ export interface CodeSettings {
   checkpoints: boolean;
   /** Add a subfolder's AGENTS.md to tool results the first time the agent works below it. */
   nestedInstructions: boolean;
+  /** The project map in the prompt (docs/product/desktop.md#project-map): the main files and their declarations. */
+  projectMap: boolean;
   /** Run hooks (docs/product/desktop.md#hooks): yours, and a project's once you approved them. */
   hooks: boolean;
   /** Run the project's formatter (Prettier, Ruff, gofmt, rustfmt) on files the agent writes, where the project uses one. */
@@ -71,6 +73,7 @@ export const DEFAULT_CODE_SETTINGS: CodeSettings = {
   browser: true,
   checkpoints: true,
   nestedInstructions: true,
+  projectMap: true,
   hooks: true,
   format: true,
   diagnostics: true,
@@ -125,6 +128,7 @@ export function parseCodeSettings(raw: string | null): CodeSettings {
     browser: bool("browser"),
     checkpoints: bool("checkpoints"),
     nestedInstructions: bool("nestedInstructions"),
+    projectMap: bool("projectMap"),
     hooks: bool("hooks"),
     format: bool("format"),
     diagnostics: bool("diagnostics"),

@@ -3,7 +3,7 @@ title: Run AI models on your own computer
 description: Download an open model and run it locally in the NeuralGTR desktop app, so your chats never leave your computer. Which size fits, and how to start one.
 section: models
 order: 0
-reviewed: 2026-11-30
+reviewed: 2026-12-10
 sources: docs/product/desktop.md#local-models, docs/product/providers.md
 ---
 
@@ -15,7 +15,8 @@ Open **Settings → Models → On this computer**. From top to bottom:
 
 - **This computer**: its memory, graphics and free disk space. Every size on the page is judged against them.
 - **Your models**: models you downloaded or added, with **Start**, **Stop** and remove.
-- **Recommended for this computer**: a few good open models, each shown at the size your computer would get. Ones that fit are marked **Recommended**. **Get** downloads it and starts it.
+- **Already on this computer**: models Ollama or LM Studio downloaded. **Use** adds one without a second copy.
+- **Recommended for this computer**: a few good open models, each shown at the size your computer would get, with the memory it needs. Ones that fit are marked **Recommended**. **Get** downloads it and starts it.
 - **Find a model**: search Hugging Face for any chat model in GGUF format, community fine-tunes included. **Sizes** lists every version of a model.
 - **Add from a file or a link**: pick a `.gguf` file on disk, or paste a Hugging Face link to one.
 
@@ -23,7 +24,7 @@ NeuralGTR doesn't host or change these models. Check each model's license on its
 
 ## Will it fit?
 
-A model needs about its file size plus 10%, and another 1.5 GB to run. As a rule of thumb:
+A model needs memory for its file and for the chat it reads. As a rule of thumb:
 
 | Computer | A model fits in about |
 | --- | --- |
@@ -31,15 +32,25 @@ A model needs about its file size plus 10%, and another 1.5 GB to run. As a rule
 | PC with a graphics card | 90% of the card's memory |
 | No graphics card | 60% of memory |
 
-A model that's too big is never blocked: it's marked **May be slow** or **May not fit**, with how much it needs. When you pick a model, NeuralGTR chooses the best version (quantization) that fits.
+A model that's too big is never blocked: it's marked **May be slow** or **May not fit**, with how much it needs. NeuralGTR chooses the best version (quantization) that fits, and gives it the longest chat your memory allows.
 
 ## Use it
 
-A running model appears first in the model picker as **This Mac: name** (or **This computer: name**) and is the default for new chats. While a model runs, the chat header shows **1 model running**, with **Stop** and **Stop all**. Models stop when you quit the app.
+Your models appear first in the model picker as **This Mac: name** (or **This computer: name**). Pick one and send a message: it loads by itself, and unloads after 30 minutes without use. **Unload unused models** changes the time. Several can be loaded at once while memory lasts. While a model runs, the chat header shows **1 model running**, with **Stop** and **Stop all**. Models stop when you quit the app.
+
+**Faster replies** is on for each model: it writes several words at a time where it can, with the same answers. Edits to a text gain most.
+
+## MLX on a Mac
+
+On a Mac with Apple silicon you can also get models in MLX's format: switch **Find a model** to **MLX**. The first one installs the MLX engine, about 450 MB. The normal format (GGUF) is as fast or faster for most uses.
+
+## Web search with a local model
+
+The model and your chat stay on your computer. If it searches the web, the search words go to NeuralGTR's search server, or to the search engine you choose ([Web search](/web-search#in-the-desktop-app)).
 
 ## Already use Ollama or LM Studio?
 
-Connect it as a custom provider: see [Bring your own provider](/providers#local-servers).
+Its models show up under **Already on this computer**. To chat through the running app instead, connect it as a custom provider: see [Bring your own provider](/providers#local-servers).
 
 ## Current limits
 

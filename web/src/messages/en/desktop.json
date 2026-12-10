@@ -31,7 +31,7 @@
     "badLink": "Paste a Hugging Face link to a .gguf file (https://huggingface.co/…/resolve/main/….gguf).",
     "busy": "Another model is downloading. Wait for it or cancel it first.",
     "fileGone": "That file isn't in this model any more.",
-    "noFiles": "This model has no GGUF files the app can run.",
+    "noFiles": "This model has no files the app can run.",
     "noDisk": "There isn't enough free disk space: it needs about {need} GB and {free} GB is free.",
     "exists": "{name} is already downloaded.",
     "noServer": "This copy of NeuralGTR has no llama-server. Reinstall the app, or install llama.cpp, then try again.",
@@ -39,10 +39,14 @@
     "slow": "The model took too long to load.",
     "emptySearch": "Type what to search for.",
     "unknown": "Unknown model.",
-    "notAModel": "That file is a model's image add-on (mmproj) or imatrix file, not a model. Pick the model's own .gguf file.",
+    "notAModel": "That file is an add-on to a model (images, imatrix or a draft model), not a model. Pick the model's own .gguf file.",
     "addTitle": "Add a GGUF model",
     "addButton": "Add",
-    "addFilter": "GGUF models"
+    "addFilter": "GGUF models",
+    "noMlx": "The MLX engine isn't installed. Install it in Settings → Models, on a Mac with Apple silicon and macOS 14 or newer.",
+    "mlxFailed": "Couldn't install the MLX engine: {error}",
+    "memoryBusy": "There isn't enough memory for this model while {names} is answering. Try again when it's done, or stop it in Settings → Models.",
+    "unreadable": "{name} isn't a file the app can run."
   },
   "install": {
     "moveTitle": "Move NeuralGTR to your Applications folder?",

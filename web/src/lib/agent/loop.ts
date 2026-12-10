@@ -6,7 +6,7 @@
  * desktop app's main process. Kept free of React so it can be tested with a fake model.
  */
 
-import { StreamCut, type StreamHandlers } from "@/lib/chat/api-client";
+import { LimitReached, StreamCut, type StreamHandlers } from "@/lib/chat/api-client";
 import { messageContent, type ContentPart } from "@/lib/chat/attachment-content";
 import type { Attachment } from "@/types/chat";
 import type { ToolRunResult } from "@/lib/desktop/desktop-bridge";
@@ -115,7 +115,8 @@ export type AgentItem =
    * (lib/agent/compaction.ts): sent in place of everything before it. `steps`: how many items it covers.
    */
   | { kind: "compaction"; id: string; at: number; status: "running" | "done" | "failed"; text: string; steps: number; error?: string }
-  | { kind: "error"; id: string; text: string };
+  /** `limit`: a usage limit stopped the turn (LimitReached), not the model or a tool. */
+  | { kind: "error"; id: string; text: string; limit?: true };
 
 export interface Todo {
   content: string;
@@ -622,6 +623,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           kind: "error",
           id: newId(),
           text: e instanceof Error ? e.message : String(e),
+          ...(e instanceof LimitReached ? { limit: true as const } : {}),
         },
       ]);
       return { end: "error" };

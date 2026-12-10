@@ -145,7 +145,7 @@ pages, desktop apps and `ngtr`.
   also sees the screenshots it takes (`user_browser_screenshot`), sent after the round's tool results as in web chats.
 - **Says what it's waiting for.** Before a reply starts, the working line says what the main app says
   (`web/src/lib/chat/wait-status.ts`): **Connecting to the model…**, then **Starting the GPU…** and **Loading the
-  model…** when our GPU is waking from a quiet spell, or **Waiting for <provider>…** for your own provider's model, or **Your computer is reading the request…** for a model
+  model…** when our GPU is waking from a quiet spell, or **Waiting for <provider>…** for your own provider's model, or **Your computer is getting to work…** for a model
   running on your computer. Its system prompt carries the date but not the time, so a local model's prompt cache
   stays warm between messages.
 - **Each step is shown** as it runs (open, read, click, type), with a screenshot's thumbnail when a step took one, and

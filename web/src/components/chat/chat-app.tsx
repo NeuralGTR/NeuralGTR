@@ -64,6 +64,7 @@ import { RunningModels } from "./running-models";
 import { McpFormDialog } from "./mcp-form-dialog";
 import { useCodeHandoff, type HandoffStart } from "@/hooks/use-code-handoff";
 import { requestHandoff } from "@/lib/agent/handoff";
+import { basesFor } from "@/lib/knowledge/knowledge";
 import { uuid } from "@/lib/secure-context";
 import { ScreenSetupDialog } from "./screen-setup-dialog";
 import { Composer } from "./composer";
@@ -72,6 +73,7 @@ import { LocationPrompt } from "./location-prompt";
 import { MessageList } from "./message-list";
 import { ModelPicker } from "./model-picker";
 import { PreviewPanel } from "./preview-panel";
+import { KnowledgePicker } from "./knowledge-picker";
 import { ProjectDialog } from "./project-dialog";
 import { SearchDialog } from "./search-dialog";
 import { SelectionToolbar } from "./selection-toolbar";
@@ -317,6 +319,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   // The section Settings opens on (the model menu's Add buttons open Models, on its local or providers tab).
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
   const [modelsTab, setModelsTab] = useState<ModelsTab | undefined>(undefined);
+  const [knowledgeOpen, setKnowledgeOpen] = useState(false);
   const openSettings = useCallback((section: SettingsSection = "general", tab?: ModelsTab) => {
     setSettingsSection(section);
     setModelsTab(tab);
@@ -583,6 +586,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
     </span>
   );
   const chatSlash = useChatSkills(chat.settings.skills);
+  const chatBases = basesFor(chat.knowledge.bases, chat.active ?? undefined, activeProject);
   const composer = (
     <Composer
       slashCommands={chatSlash}
@@ -627,6 +631,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
         title: chat.canvas?.content.trim() ? chat.canvas.title || canvasTitle(chat.canvas.content, chat.canvas.language) : undefined,
         toggle: toggleCanvas,
       }}
+      knowledge={{ names: chatBases.map((b) => b.name), open: () => setKnowledgeOpen(true) }}
       busy={chat.busy}
       queue={chat.queue}
       onSendNow={chat.sendNow}
@@ -1089,6 +1094,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
       />
       <ProjectDialog
         project={projectOpen}
+        bases={chat.knowledge.bases}
         onSave={(p) => {
           chat.saveProject(p);
           if (projectOpen !== "new") return;
@@ -1127,12 +1133,25 @@ function ChatView({ initialView }: { initialView: AppView }) {
         onUpdateMemory={chat.updateMemory}
         onDeleteMemory={chat.deleteMemory}
         onClearMemories={chat.clearMemories}
+        knowledge={chat.knowledge}
         accountSync={chat.accountSync}
         models={chat.models}
         onShowShortcuts={() => {
           setSettingsOpen(false);
           setShortcutsOpen(true);
         }}
+      />
+      <KnowledgePicker
+        open={knowledgeOpen}
+        bases={chat.knowledge.bases}
+        chosen={chat.active?.knowledge ?? []}
+        fromProject={activeProject?.knowledge ?? []}
+        onChange={(ids) => chat.activeId && chat.setChatKnowledge(chat.activeId, ids)}
+        onManage={() => {
+          setKnowledgeOpen(false);
+          openSettings("knowledge");
+        }}
+        onClose={() => setKnowledgeOpen(false)}
       />
       <SchedulesDialog
         open={schedulesOpen}

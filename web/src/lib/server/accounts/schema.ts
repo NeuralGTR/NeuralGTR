@@ -475,6 +475,11 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX email_verifications_user ON email_verifications(user_id);
   `,
+  // Knowledge bases in account sync (docs/product/sync.md#knowledge-bases): a base's list, and each document's text.
+  `
+  ALTER TABLE sync_items DROP CONSTRAINT sync_items_kind_check;
+  ALTER TABLE sync_items ADD CONSTRAINT sync_items_kind_check CHECK (kind IN ('conversation', 'project', 'memory', 'settings', 'code-session', 'preferences', 'knowledge', 'knowledge-text'));
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */

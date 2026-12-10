@@ -1,5 +1,5 @@
 {
-  "intro": "Run an open model (a GGUF file) with llama.cpp on this computer. Chats with it don't leave your machine.",
+  "intro": "Run open models on this computer. Chats with them don't leave your machine. Pick one in any chat: it loads when you send a message and unloads when you stop using it.",
   "hardware": {
     "summary": "{device, select, mac {This Mac} other {This computer}}: {memory, number} GB of memory{gpu, select, none {, no GPU llama.cpp can use} unified {, shared with its GPU} other {, {gpuName} with {vram, number} GB}}",
     "disk": "{free, number} GB free for models"
@@ -30,7 +30,16 @@
     "stop": "Stop",
     "remove": "Remove {name}",
     "confirmDelete": "Delete {name}? The downloaded file is removed.",
-    "confirmForget": "Remove {name} from the list? The file stays where it is."
+    "confirmForget": "Remove {name} from the list? The file stays where it is.",
+    "context": "{tokens, number}K context",
+    "contextTip": "How much of a chat it can read at once: the most that fits this computer's memory.",
+    "from": "From {app}",
+    "fast": "Faster replies",
+    "fastPredicts": "The model predicts several words at a time and keeps the right ones. The answers are the same.",
+    "fastRepeats": "Text that repeats what is already in the chat is written several words at a time. The answers are the same.",
+    "idle": "Unload unused models",
+    "idleHint": "Frees their memory. The next message loads the model again.",
+    "idleAfter": "{minutes, plural, =0 {Never} one {After # minute} other {After # minutes}}"
   },
   "download": {
     "preparing": "Getting {name} ready…",
@@ -46,14 +55,19 @@
     "title": "Recommended for {device, select, mac {this Mac} other {this computer}}",
     "none": "None of these fit this computer's memory well, but you can still download any of them.",
     "get": "Get",
-    "getName": "Download and start {name}"
+    "getName": "Download and start {name}",
+    "download": "{size, number} GB download",
+    "memory": "needs {need, number} GB of memory",
+    "memoryTip": "With room for a long chat (16,000 tokens). A smaller computer gets a shorter one.",
+    "score": "coding {code, number}/{codeOf, number}, chat {chat, number}/{chatOf, number}",
+    "scoreTip": "Tasks it finished on our own scoreboard, run through this app on a computer ({date}). One run each, so a difference of one or two means little."
   },
   "search": {
     "title": "Find a model",
     "placeholder": "Search Hugging Face, e.g. qwen, gemma, llama",
-    "label": "Search Hugging Face for GGUF models",
+    "label": "Search Hugging Face for models",
     "searching": "Searching…",
-    "empty": "No GGUF chat models found for “{query}”.",
+    "empty": "No chat models found for “{query}”.",
     "failed": "Couldn't search: {error}",
     "timeout": "Hugging Face didn't answer in time.",
     "downloads": "{count, number, compact} downloads",
@@ -64,10 +78,10 @@
     "sizes": "Sizes",
     "hideSizes": "Hide sizes",
     "loadingSizes": "Reading its files…",
-    "noSizes": "This model has no GGUF files the app can run.",
+    "noSizes": "This model has no files the app can run.",
     "pick": "Best here",
     "parts": "{count, plural, one {# file} other {# files}}",
-    "hint": "Any GGUF model on Hugging Face, community fine-tunes included. They run on this computer; NeuralGTR doesn't host or change them. Check each model's license."
+    "hint": "Any GGUF or, on Apple silicon, MLX model on Hugging Face, community fine-tunes included. They run on this computer; NeuralGTR doesn't host or change them. Check each model's license."
   },
   "more": {
     "title": "Add from a file or a link",
@@ -82,19 +96,40 @@
     "downloading": "Downloading {name}",
     "start": "Start",
     "starting": "Starting…",
-    "notRunning": "Downloaded · {size, number} GB",
-    "fromHub": "On Hugging Face"
+    "notRunning": "May not fit · {size, number} GB",
+    "fromHub": "On Hugging Face",
+    "foundIn": "From {app} · {size, number} GB"
   },
   "sizeQuant": "{quant} · {size, number} GB",
   "running": {
     "button": "{count, plural, one {# model running} other {# models running}}",
     "title": "Running on this computer",
-    "hint": "Each running model uses memory until you stop it.",
+    "hint": "Each one uses memory until you stop it or it goes unused.",
     "stop": "Stop",
     "stopName": "Stop {name}",
     "stopAll": "Stop all",
     "manage": "Manage local models",
     "downloading": "Downloading {name}",
     "downloadingShort": "Downloading…"
+  },
+  "found": {
+    "title": "Already on this computer",
+    "hint": "Models that Ollama or LM Studio downloaded. NeuralGTR uses the same files, so nothing is downloaded or copied again.",
+    "use": "Use",
+    "useName": "Use {name}",
+    "mlx": "From {app}, MLX"
+  },
+  "mlx": {
+    "format": "Model format",
+    "gguf": "GGUF (any computer)",
+    "mlx": "MLX (Apple silicon)",
+    "about": "MLX is Apple's engine for models made for its chips. Speed depends on the model: try both formats if you want the fastest.",
+    "installed": "It's installed.",
+    "missing": "The first MLX model you get also installs the engine, about 400 MB.",
+    "outdated": "This version of NeuralGTR comes with a newer engine: update it to keep using MLX models.",
+    "install": "Install",
+    "update": "Update",
+    "remove": "Remove engine",
+    "confirmRemove": "Remove the MLX engine? Your MLX models stay here, but can't run until you install it again."
   }
 }

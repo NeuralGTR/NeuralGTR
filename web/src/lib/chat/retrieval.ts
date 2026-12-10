@@ -33,7 +33,8 @@ export function cosine(a: Float32Array, b: Float32Array): number {
   return s;
 }
 
-async function embed(texts: string[], signal?: AbortSignal): Promise<Float32Array[]> {
+/** Each text as a unit vector. Throws when no embedding server is reachable. */
+export async function embed(texts: string[], signal?: AbortSignal): Promise<Float32Array[]> {
   const res = await fetch("/api/embed", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

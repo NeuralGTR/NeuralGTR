@@ -1,0 +1,13 @@
+{
+  "ggml-org/Qwen3.5-4B-GGUF": {
+    "date": "2026-12-10",
+    "code": {
+      "passed": 8,
+      "of": 12
+    },
+    "chat": {
+      "passed": 12,
+      "of": 14
+    }
+  }
+}

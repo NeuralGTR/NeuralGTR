@@ -27,7 +27,7 @@ export function useModels(customModels: ChatSettings["customModels"], setSetting
     const firstLoad = !modelsLoaded.current && list.length > 0;
     if (list.length) modelsLoaded.current = true;
     setSettings((s) => {
-      // In the desktop app a chosen local model that isn't running stays chosen; useLocalModels starts it again.
+      // In the desktop app a chosen local model stays chosen until the list of local models is in.
       const keep = desktopBridge() ? (id: string) => localModelOf(id) !== null : undefined;
       const model = chooseModel(withCustomModels(list, s.customModels), s.model, firstLoad, "chat", keep);
       return model === s.model ? s : { ...s, model };

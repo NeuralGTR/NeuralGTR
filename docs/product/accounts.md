@@ -394,11 +394,13 @@ one of the GPU's reply slots, reading the prompt and writing the reply (`modelMs
   replies together, per UTC month. It keeps the hosting inside its budget ([hosting.md](../operations/hosting.md#usage-allowance-and-the-budget)).
   Guests stop at 80% of it, so accounts keep the last fifth; accounts stop at 100%. The provider's own budget
   (Modal's workspace budget) stays the hard stop; this one is what makes the app say so in plain words first.
-- **What isn't charged:** the helper calls (titles, memory, summaries, search plans; small and capped per
-  minute), and models on the user's own keys. Scheduled runs of our models are charged like chat messages and
+- **What isn't charged:** the web app's helper calls (titles, memory, summaries, search plans; small and capped per
+  minute), and models on the user's own keys. NeuralGTR Desktop's helper calls reach the hosted models through
+  `/api/hosted/v1/chat/completions`, which can't tell a helper from any other request that isn't streamed, so
+  those are charged their model time (not counted as messages; [desktop.md](desktop.md#hosted-models)). Scheduled runs of our models are charged like chat messages and
   skipped when the allowance is used up.
 - **Shown to people.** `/account` → Usage shows both meters with the reset time, and Admin → a user's page
-  shows theirs. Every metered `/api/chat` reply carries the IETF `RateLimit-Policy` and `RateLimit` headers
+  shows theirs. Every metered `/api/chat` and `/api/hosted` reply carries the IETF `RateLimit-Policy` and `RateLimit` headers
   (quota and remaining in seconds of model time), so `ngtr` and other clients can show it too.
 - **One web process.** The allowance lives in the database, so it holds across restarts; the per-minute and
   replies-at-once limits are in memory, which is right while the web app runs as one container
@@ -466,6 +468,7 @@ one of the GPU's reply slots, reading the prompt and writing the reply (`modelMs
   | Reset links | 30 per IP every 15 minutes; **Forgot your password?** 5 per IP every 15 minutes and one email per account every 10 minutes |
   | Email confirmation | 30 links opened per IP every 15 minutes; one new link per address every 10 minutes |
   | Password checks on account changes | 10 to 20 per user every 15 minutes |
+  | Web searches from the desktop app | 40 a minute and 400 a day per account, or per IP signed out ([search.md](search.md#in-the-desktop-app)) |
   | Admin calls | 600 a minute |
 
 - **Admin console:** its own host, admin-only strong sign-in (passkey or two-step), separate short sessions
