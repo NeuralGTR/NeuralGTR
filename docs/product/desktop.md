@@ -1819,10 +1819,13 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 
 - **Output for scripts:** with `--output-format json`, stdout is one JSON object when the task ends:
   `{"type": "result", "ok", "session", "model", "text", "error"?, "tool_calls", "files_changed", "usage":
-  {"input_tokens", "output_tokens", "cached_tokens"}, "duration_ms"}`. With `stream-json` it is one object per line as
+  {"input_tokens", "output_tokens", "cached_tokens"}, "duration_ms", "limited"?}`. `limited: true` means a usage limit
+  stopped the task (the [allowance](accounts.md#usage-allowance) or a provider's quota, a wait longer than `ngtr` waits
+  out), not the model or a tool. With `stream-json` it is one object per line as
   the task goes: `start` (session, model, project, mode, sandbox), `text` (the reply as it streams: `id`, `delta`),
   `tool` (each call when it ends: `name`, `args`, `status`, `output`, `exit_code`), `error`, then the same `result`.
-  What people read (approvals, notes) goes to stderr. The exit code is 1 when `ok` is false, in every format.
+  What people read (approvals, notes) goes to stderr. The exit code is 1 when `ok` is false, in every format, and 75
+  (`EX_TEMPFAIL`, try again later) when a usage limit stopped it; `ngtr chat -p` exits the same way.
 - **`ngtr stats`** adds up `ngtr`'s saved sessions by model: sessions, messages, tool calls, files saved, tokens in
   and out, the share read from the cache and the cost (`desktop/cli/stats.ts`). Tokens are the providers' own counts,
   kept on each reply (`usage` in `lib/agent/loop.ts`); a server that sends none counts 0. Cost uses the list prices the
@@ -1920,7 +1923,7 @@ sources the reply cites are listed under it. Links in a message are read; `@path
 ```bash
 ngtr chat                                  # a chat; /new, /model <id>, /search auto|on|off, /exit inside
 ngtr chat -c                               # go on with the last chat
-ngtr chat -p "what's new in Node 24?"      # one question: the reply on stdout, exit 1 if it failed
+ngtr chat -p "what's new in Node 24?"      # one question: the reply on stdout, exit 1 if it failed (75 at a usage limit)
 git diff | ngtr chat "review this"         # piped input goes after the message, as one question
 ```
 

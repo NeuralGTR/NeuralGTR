@@ -24,7 +24,7 @@ npm run scoreboard -- --models qwen4-35b-a3b --baseline ../reports/scoreboard/<e
 | `--suite <s>` | `all` | `code`, `chat` or `all`. |
 | `--case <ids>` | every case | Only these cases, by id. |
 | `--samples <n>` | `1` | Runs of each case per model. Models vary from run to run: use 3 or more before trusting a difference. |
-| `--concurrency <n>` | `2` | Cases at once. |
+| `--concurrency <n>` | `1` | Cases at once. A guest may have only two replies running at a time; more than one case at once needs a signed-in `ngtr` (`ngtr login`) or your own models. |
 | `--timeout <minutes>` | `10` | Per Code case; a case past it fails as timed out. |
 | `--out <file>` | `reports/scoreboard/<time>.json` | The report: every outcome and the summary rows, with a Markdown table beside it (`.md`). `reports/` isn't committed. |
 | `--baseline <file>` | none | An earlier report: the run exits 1 when a model's pass rate in a suite fell significantly. |
@@ -34,6 +34,11 @@ Code cases run in full auto in a fresh temporary copy of the case's project, wit
 agent's commands), and the copy is deleted afterwards. Each case's check then runs the code the model wrote, outside
 the sandbox, so run the scoreboard on a machine where that's fine. Every run costs what the models cost: hosted models
 use GPU time or the account's [usage allowance](accounts.md#usage-allowance), and your own providers bill you.
+
+When a usage limit stops a run (`ngtr` reports `limited`, or exits 75), that run says nothing about the model: it is
+**not scored**, left out of the rates and listed apart, and the scoreboard starts no more cases, since they would hit
+the same limit. The report records where it stopped (`stoppedBy`, `planned`) and the run exits 1: it is incomplete,
+not a result to compare.
 
 ## What it checks
 
@@ -78,7 +83,8 @@ document that doesn't exist.
 
 The table has one row per model and suite: passed of total, the rate with its 95% Wilson interval, and for Code the
 mean tokens and seconds per task. Failures are listed under it with their reasons ("check failed: …", "changed no
-files", "pasted code in the reply"). With few cases the intervals are wide: a 5 of 6 and a 6 of 6 aren't a real
+files", "pasted code in the reply"), and runs a limit stopped under **Not scored**. Each outcome in the JSON keeps the
+final reply or answer (`answer`, its first 2,000 characters) to see why a case failed. With few cases the intervals are wide: a 5 of 6 and a 6 of 6 aren't a real
 difference. `--baseline` therefore flags only a significant drop (a one-sided two-proportion z-test, p < 0.05), the same
 idea as the archived models' release gate ([evals.md](../models/evals.md)).
 
@@ -99,6 +105,8 @@ idea as the archived models' release gate ([evals.md](../models/evals.md)).
 | --- | --- | --- | --- | --- |
 | 2026-12-09 | `qwen4-35b-a3b` | 6/6 (61%–100%), 32K tokens and 22 s per task | 7/7 (65%–100%) | First run, one sample, project map on. Every case passed: the set needs harder cases (larger projects, several files to change, longer tasks) to tell strong models apart. |
 | 2026-12-10 | Qwen3.5 4B Q4_K_M, on a Mac with an M4 and 16 GB | 8/12 (39%–86%), 45K tokens and 56 s per task | 12/14 (60%–96%) | One sample, run by the desktop app with its own settings for that computer. Failed `cache-key-bug`, `money-rounding`, `plan-only` (it answered instead of proposing a plan) and `rename-across`; in chat `which-app`, and `three-bullets` by the 5-minute limit while other work was loading the computer (it passed in 26 s when run again alone; the first result is the one counted). |
+| 2026-12-10 | `qwen4-35b-a3b` | 11/12 (65%–99%), 76K tokens and 19 s per task | 11/14 (52%–92%) | The harder set, one sample. Failed `rename-across` (it renamed `getUserByIds` too); in chat `compound-interest` (2812.10), `marbles` (27) and `twelve-words` (13 words). The harder cases now separate models; more samples are needed before small differences mean anything. |
+| 2026-12-10 | `gpt-oss-20b` | 2/3 so far | not run | Stopped by the guest allowance after three Code cases (the rest unscored). Failed `bom-crash`: it lower-cased the header names but left the byte order mark, so the export printed nothing. |
 
 ### Local models
 

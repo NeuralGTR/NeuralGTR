@@ -74,6 +74,17 @@ export interface Outcome {
 const pasted = (text: string) => [...text.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].some((m) => m[1].split("\n").filter((l) => l.trim()).length >= 6);
 
 /** Whether a Code run passed, and why not. */
+/**
+ * The part of a failed check's output that says why: its error lines (a thrown Error, a Python exception, a failed
+ * test), else its last lines. Stack frames and the runtime's version line are dropped: they say where, not why.
+ */
+function checkReason(output: string | undefined): string {
+  if (output === undefined) return "did not run";
+  const lines = output.split("\n").map((l) => l.trim()).filter((l) => l && !/^at /.test(l) && !/^Node\.js v\d/.test(l));
+  const errors = lines.filter((l) => /^(\w+\.)*\w*(Error|Exception)\b:|^not ok /.test(l));
+  return (errors.length ? errors : lines).slice(-3).join(" / ").slice(0, 300) || "no output";
+}
+
 export function scoreCode(c: CodeCase, run: CodeRun): { pass: boolean; reasons: string[]; toolCalls: number; failedTools: number; tokens: number } {
   const result = run.events.findLast((e) => e.type === "result");
   const tools = run.events.filter((e) => e.type === "tool");
@@ -87,7 +98,7 @@ export function scoreCode(c: CodeCase, run: CodeRun): { pass: boolean; reasons: 
   for (const name of c.tools ?? []) if (!tools.some((t) => t.name === name)) reasons.push(`never called ${name}`);
   if (c.noPaste && pasted(String(result?.text ?? ""))) reasons.push("pasted code in the reply");
   for (const f of c.unchanged ?? []) if (run.changed?.includes(f)) reasons.push(`changed ${f}, which had to stay as it was`);
-  if (c.check && run.check?.code !== 0) reasons.push(`check failed: ${(run.check?.output ?? "did not run").trim().split("\n").slice(-3).join(" / ").slice(0, 300)}`);
+  if (c.check && run.check?.code !== 0) reasons.push(`check failed: ${checkReason(run.check?.output)}`);
   return {
     pass: !reasons.length,
     reasons,

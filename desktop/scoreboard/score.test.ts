@@ -20,14 +20,23 @@ describe("scoreCode", () => {
   it.each([
     // [what, case, events, check exit, clean, reasons]
     ["a fix whose check passes", fix, stream({}, [{ name: "read_file" }, { name: "edit_file" }]), 0, false, []],
-    ["a fix whose check still fails", fix, stream({}), 1, false, ["check failed: TAP version 13 / not ok 1 - dates"]],
-    ["a reply that pastes the code instead", fix, stream({ files_changed: 0, text: "Here:\n```js\na\nb\nc\nd\ne\nf\n```" }), 1, true, ["changed no files", "pasted code in the reply", "check failed: TAP version 13 / not ok 1 - dates"]],
+    ["a fix whose check still fails", fix, stream({}), 1, false, ["check failed: not ok 1 - dates"]],
+    ["a reply that pastes the code instead", fix, stream({ files_changed: 0, text: "Here:\n```js\na\nb\nc\nd\ne\nf\n```" }), 1, true, ["changed no files", "pasted code in the reply", "check failed: not ok 1 - dates"]],
     ["a failed turn", fix, stream({ ok: false, error: "Provider down" }), 0, false, ["the turn failed: Provider down"]],
-    ["a run that printed nothing", fix, [], 1, true, ["ngtr printed no result", "changed no files", "check failed: TAP version 13 / not ok 1 - dates"]],
+    ["a run that printed nothing", fix, [], 1, true, ["ngtr printed no result", "changed no files", "check failed: not ok 1 - dates"]],
     ["a plan that only reads and proposes", plan, stream({ files_changed: 0 }, [{ name: "grep" }, { name: "propose_plan", status: "denied" }]), 0, true, []],
     ["a plan that edits", plan, stream({ files_changed: 1 }, [{ name: "edit_file" }]), 0, false, ["changed the project", "never called propose_plan"]],
   ])("%s", (_what, c, events, code, clean, reasons) => {
     expect(scoreCode(c, { events, clean, check: { code, output: "TAP version 13\nnot ok 1 - dates\n" } }).reasons).toEqual(reasons);
+  });
+
+  // A check's output as Node and Python print an uncaught error: the reason is the message, not the stack.
+  it.each([
+    ["Node", "file:///case/check.mjs:12\n  if (x) throw new Error(\"getUserByIds was renamed or broken\");\n        ^\n\nError: getUserByIds was renamed or broken\n    at file:///case/check.mjs:12:89\n    at async ModuleJob.run (node:internal/modules/esm/module_job:343:25)\n\nNode.js v26.15.0\n", "Error: getUserByIds was renamed or broken"],
+    ["Python", "Traceback (most recent call last):\n  File \"report.py\", line 9, in <module>\n    totals[row[\"region\"]] += 1\nKeyError: 'region'\n", "KeyError: 'region'"],
+    ["a plain message", "bom.csv: printed nothing\n", "bom.csv: printed nothing"],
+  ])("names why a check failed (%s)", (_what, output, reason) => {
+    expect(scoreCode(fix, { events: stream({}), clean: false, check: { code: 1, output } }).reasons).toEqual([`check failed: ${reason}`]);
   });
 
   it("fails a run that changed a file it had to leave alone, whatever the check said", () => {
