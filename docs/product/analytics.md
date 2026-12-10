@@ -14,6 +14,7 @@ to run it.
 - [What is stored](#what-is-stored)
 - [Turning it off](#turning-it-off)
 - [Countries](#countries)
+- [People](#people)
 - [App events](#app-events)
 - [The console](#the-console)
 - [Running it](#running-it)
@@ -69,6 +70,7 @@ One table, `analytics_events` (migration in `web/src/lib/server/accounts/schema.
 | `kind`, `area`, `path`, `name`, `value`, `props` | what happened, where, and its number (ms, a vital) |
 | `referrer_host`, `referrer`, `utm_*` | where the visit came from, on its first row only |
 | `country`, `region`, `city` | from Cloudflare ([Countries](#countries)) |
+| `signed_in` | on the app's pageviews, whether the person was signed in: 1 or 0, never which account. Empty everywhere else, and on rows from before this was counted |
 | `device`, `browser`, `os`, `language`, `screen` | from the user agent, `Accept-Language` and the screen width, as coarse names (`desktop`, `Firefox`, `macOS`, `en`, `1280`) |
 
 No IP address, user agent string, account id or session cookie is stored. Rows older than **13 months** are deleted
@@ -102,6 +104,18 @@ on requests from Cloudflare's own addresses while `NEURALGTR_BEHIND_CLOUDFLARE` 
 Cities and regions need Cloudflare's **Add visitor location headers** transform ([hosting.md](../operations/hosting.md#analytics)).
 Without Cloudflare, or locally, location is **Unknown**. The server never looks an address up itself.
 
+## People
+
+The console's [Overview](admin.md#overview) counts **people using the app**: visitors with at least one pageview in the
+app (`/app`) in the range, whether or not they have an account.
+
+- Someone signed in at any point in the range counts as signed in, so a guest who signs in is one person, not two.
+- Visits from before `signed_in` was stored count as people, marked **from before this was counted**.
+- **Right now** means a page opened in the app in the last 5 minutes.
+- **Today** is compared with yesterday up to the same time; longer ranges with the range just before.
+- A person is a browser: someone on a phone and a laptop counts twice. People who turned counting off, and the desktop
+  app, aren't counted. Accounts active in the desktop app do show under **Accounts**, which counts accounts, not visits.
+
 ## App events
 
 Events are a closed list (`APP_EVENTS` in `web/src/lib/analytics/events.ts`); each property's value must be one of its
@@ -122,21 +136,22 @@ typed or chose by name.
 
 ## The console
 
-**Analytics** (`/analytics` on the console's host, permission `analytics.view`) shows:
+How many people use the app is on the [Overview](admin.md#overview) ([People](#people)). **Analytics** (`/analytics` on
+the console's host, permission `analytics.view`) has the details, with a **range** (today, 24 hours, 7, 30 or 90 days, 12
+months; in the browser's time zone) and an **area** (all, website, docs, app), in three views:
 
-- a **range** (today, 24 hours, 7, 30 or 90 days, 12 months; in the browser's time zone) and an **area** (all, website,
-  docs, app);
-- the number of people on the site **now** (the last 5 minutes), refreshed every 30 seconds;
-- **totals** with the change from the period before: visitors, visits, pageviews, views per visit, bounce rate (visits
-  of one page; lower is better) and visit length;
-- a **chart** of visitors or pageviews over the range, by hour, day, week or month, with a table view;
-- **breakdowns**: pages (top, entry, exit; views, visitors, time on page), sources (referrers, campaign sources,
-  mediums, campaigns), locations (countries, regions, cities), devices (types, browsers, systems, screens, languages);
-- **app events** with their properties;
-- **web vitals** at the 75th percentile, rated good, needs work or poor by web.dev's thresholds, and the slowest pages.
+- **Visitors:** totals with the change from the period before (visitors, visits, pageviews, views per visit, bounce
+  rate (visits of one page) and visit length), a **chart** of visitors or pageviews by hour, day, week or month with a
+  table view, and **breakdowns**: pages (top, entry, exit; views, visitors, time on page), sources (referrers, campaign
+  sources, mediums, campaigns), locations (countries, regions, cities), devices (types, browsers, systems, screens,
+  languages);
+- **App use:** [app events](#app-events) with their properties, and what signed-in accounts ask of the models
+  (requests, tokens, models, the most active accounts);
+- **Speed:** web vitals at the 75th percentile, rated good, needs work or poor by web.dev's thresholds, and the slowest
+  pages.
 
 Clicking a row filters the whole page by it (a page, a source, a country, ...); filters show as chips. The data comes
-from `GET /api/admin/analytics` and `/api/admin/analytics/live` (`web/src/lib/server/analytics/store.ts` builds every
+from `GET /api/admin/analytics` and `/api/admin/people` (`web/src/lib/server/analytics/store.ts` builds every
 number in SQL).
 
 ## Running it
@@ -159,4 +174,4 @@ million rows, well within a small Postgres plan. The hourly prune keeps it there
 | Collect and choice routes | `web/src/app/api/analytics/route.ts`, `web/src/app/api/analytics/choice/route.ts` |
 | Storing, visits, reports | `web/src/lib/server/analytics/store.ts` |
 | Report queries | `web/src/lib/analytics/report.ts` |
-| The console section | `web/src/components/admin/sections/analytics.tsx`, `analytics-chart.tsx` |
+| The console | `web/src/components/admin/sections/overview.tsx` (people), `analytics.tsx`, `column-chart.tsx` |

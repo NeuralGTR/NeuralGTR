@@ -1,12 +1,12 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { Badge, Button, Notice, Stat } from "@/components/account/ui";
+import { Badge, Button, Notice } from "@/components/account/ui";
 import { useAdminData } from "@/hooks/use-admin-data";
 import { ago } from "@/lib/accounts/client";
 import { type HealthReport, type ServiceName, type ServiceHealth, type ServiceStatus } from "@/lib/health";
 
-import { Loading, bytes, duration, ms, panel } from "../shared";
+import { Block, Figures, Loading, bytes, duration, ms } from "../shared";
 
 const TONE: Record<ServiceStatus, "plain" | "strong" | "danger"> = { ok: "strong", degraded: "danger", down: "danger", idle: "plain" };
 
@@ -32,43 +32,40 @@ export function System() {
   if (!data) return <Loading />;
   const db = data.database;
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex items-center gap-3">
-        <p className="flex-1 text-sm leading-6 text-muted">
-          {t("callsTheWebApp")}
-        </p>
-        <Button variant="ghost" onClick={() => void reload()}>
-          {t("refresh")}
-        </Button>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        {data.services.map((s) => (
-          <ServiceCard key={s.service} s={s} />
-        ))}
-      </div>
-
-      <section>
-        <h3 className="console-eyebrow mb-3">{t("database")}</h3>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat label={t("size")} value={bytes(db.sizeBytes)} hint={db.kind === "pglite" ? t("builtInPglite") : t("postgres")} />
-          <Stat
-            label={t("schemaVersion")}
-            value={db.schemaVersion}
-            hint={db.schemaVersion === db.latestVersion ? t("upToDate") : t("thisCodeExpects", { latestVersion: db.latestVersion })}
-          />
-          <Stat label={t("queryTime")} value={ms(db.pingMs)} hint={t("oneSmallQuery")} />
+    <>
+      <Block
+        title={t("ourServers")}
+        hint={t("callsTheWebApp")}
+        action={
+          <Button variant="ghost" onClick={() => void reload()}>
+            {t("refresh")}
+          </Button>
+        }
+      >
+        <div className="grid gap-x-12 gap-y-10 lg:grid-cols-3">
+          {data.services.map((s) => (
+            <Service key={s.service} s={s} />
+          ))}
         </div>
-      </section>
+      </Block>
 
-      <section>
-        <h3 className="console-eyebrow mb-3">{t("webProcesses")}</h3>
+      <Block title={t("database")}>
+        <Figures
+          items={[
+            { label: t("size"), value: bytes(db.sizeBytes), hint: db.kind === "pglite" ? t("builtInPglite") : t("postgres") },
+            { label: t("schemaVersion"), value: db.schemaVersion, hint: db.schemaVersion === db.latestVersion ? t("upToDate") : t("thisCodeExpects", { latestVersion: db.latestVersion }) },
+            { label: t("queryTime"), value: ms(db.pingMs), hint: t("oneSmallQuery") },
+          ]}
+        />
+      </Block>
+
+      <Block title={t("webProcesses")}>
         {data.processes.length === 0 ? (
           <p className="text-sm text-muted">{t("noneReportedInThe")}</p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-x-12 gap-y-8 sm:grid-cols-2">
             {data.processes.map((p) => (
-              <div key={p.id} className={panel}>
+              <div key={p.id}>
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                   {p.surface === "admin" ? t("adminConsole") : p.surface === "app" ? t("product") : t("productConsole")}
                   {p.current && <Badge>{t("thisOne")}</Badge>}
@@ -83,16 +80,15 @@ export function System() {
                   <dt className="text-muted">{t("reported")}</dt>
                   <dd>{ago(p.seenAt, data.now)}</dd>
                   <dt className="text-muted">{t("node")}</dt>
-                  <dd className="font-mono text-xs leading-5">{p.node}</dd>
+                  <dd>{p.node}</dd>
                 </dl>
               </div>
             ))}
           </div>
         )}
-      </section>
+      </Block>
 
-      <section className={panel}>
-        <h3 className="mb-2 text-sm font-semibold">{t("recentErrors")}</h3>
+      <Block title={t("recentErrors")}>
         {data.errors.length === 0 ? (
           <p className="text-sm text-muted">{t("none")}</p>
         ) : (
@@ -114,19 +110,19 @@ export function System() {
             ))}
           </ul>
         )}
-      </section>
-    </div>
+      </Block>
+    </>
   );
 }
 
-function ServiceCard({ s }: { s: ServiceHealth }) {
+function Service({ s }: { s: ServiceHealth }) {
   const t = useTranslations("admin.system");
   const labels = useLabels();
   const peak = Math.max(1, ...s.hourly.map((h) => h.calls));
   return (
-    <div className={panel}>
+    <div>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">{labels.service[s.service]}</h3>
+        <h3 className="font-medium">{labels.service[s.service]}</h3>
         <Badge tone={TONE[s.status]}>{labels.status[s.status]}</Badge>
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -153,7 +149,7 @@ function ServiceCard({ s }: { s: ServiceHealth }) {
           <div
             key={h.hour}
             title={t("callsErrors", { hour: new Date(h.hour), calls: h.calls, errors: h.errors })}
-            className={`flex-1 rounded-sm ${h.errors ? "bg-[var(--danger)]" : "bg-foreground/60"}`}
+            className={`flex-1 rounded-sm ${h.errors ? "bg-[var(--danger)]" : "bg-[var(--chart)]"}`}
             style={{ height: `${h.calls ? Math.max(8, (h.calls / peak) * 100) : 4}%`, opacity: h.calls ? 1 : 0.25 }}
           />
         ))}

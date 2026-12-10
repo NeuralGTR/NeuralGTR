@@ -4,7 +4,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { AllowanceMeters } from "@/components/account/allowance-meters";
-import { Avatar, Bars, Button, Notice, Row, Stat, inputClass } from "@/components/account/ui";
+import { Avatar, Bars, Button, Notice, Row, inputClass } from "@/components/account/ui";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ArrowLeftIcon } from "@/components/ui/icons";
 import { useAdminAction, useAdminData } from "@/hooks/use-admin-data";
@@ -14,7 +14,7 @@ import type { AdminUserDetail } from "@/lib/accounts/types";
 
 import { ConsoleLink, useConsole } from "../console-context";
 import { AuditList } from "./audit";
-import { Loading, UserBadges, copyBtn, selectClass, useStaffRoleInfo } from "../shared";
+import { Figures, Loading, UserBadges, copyBtn, selectClass, useStaffRoleInfo } from "../shared";
 
 /**
  * One account's page (`/users/<id>`, bookmarkable): usage, staff role, limits, sign-in help,
@@ -56,21 +56,25 @@ export function UserPage({ id }: { id: string }) {
           <div className="flex flex-wrap items-center gap-3 pb-2">
             <Avatar name={u.name} email={u.email} size={44} />
             <div className="min-w-0 flex-1">
-              <h3 className="truncate text-lg font-semibold">{u.name || u.email}</h3>
+              <h1 className="truncate text-2xl font-semibold tracking-tight">{u.name || u.email}</h1>
               <p className="truncate text-sm text-muted">
                 {u.name && `${u.email} · `}
-                <span className="font-mono text-xs">{u.id}</span>
+                {u.id}
               </p>
             </div>
             <UserBadges u={u} />
           </div>
           {a.notice}
 
-          <div className="grid grid-cols-2 gap-3 py-3 sm:grid-cols-4">
-            <Stat label={t("today")} value={data.usage.today} hint={data.usage.limit === null ? t("noLimit") : t("of", { limit: data.usage.limit })} />
-            <Stat label={t("allRequests")} value={compact(data.usage.totals.requests)} />
-            <Stat label={t("tokens")} value={compact(u.tokensTotal)} />
-            <Stat label={t("lastActive")} value={<span className="text-base">{ago(u.lastSeenAt)}</span>} hint={t("joined", { value: format.dateTime(new Date(u.createdAt), "short") })} />
+          <div className="py-6">
+            <Figures
+              items={[
+                { label: t("today"), value: data.usage.today, hint: data.usage.limit === null ? t("noLimit") : t("of", { limit: data.usage.limit }) },
+                { label: t("allRequests"), value: compact(data.usage.totals.requests) },
+                { label: t("tokens"), value: compact(u.tokensTotal) },
+                { label: t("lastActive"), value: ago(u.lastSeenAt), hint: t("joined", { value: format.dateTime(new Date(u.createdAt), "short") }) },
+              ]}
+            />
           </div>
           {data.usage.allowance && (
             <div className="py-3">
@@ -226,7 +230,7 @@ export function UserPage({ id }: { id: string }) {
 
           {c.can("audit.view") && (
             <>
-              <h3 className="mt-4 mb-1 text-sm font-medium">{t("recentActivity")}</h3>
+              <h2 className="mt-8 mb-2 text-lg font-semibold">{t("recentActivity")}</h2>
               <AuditList items={data.audit} />
             </>
           )}

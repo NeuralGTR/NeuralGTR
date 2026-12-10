@@ -37,7 +37,7 @@ export function Reports() {
       </div>
       {error && <Notice>{error}</Notice>}
       {data && !data.items.length && <p className="py-3 text-sm text-muted">{t("no")} {status === "all" ? "" : status} {t("reports")}</p>}
-      <ul className="flex flex-col gap-4">
+      <ul className="divide-y divide-border">
         {data?.items.map((r) => <ReportCard key={r.id} report={r} onDone={() => void reload()} />)}
       </ul>
     </>
@@ -57,7 +57,7 @@ function ReportCard({ report: r, onDone }: { report: Report; onDone: () => void 
       onDone();
     });
   return (
-    <li className="rounded-2xl border border-border p-4">
+    <li className="py-6">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-medium">{reportReasonLabel(r.reason)}</span>
         <Badge tone={r.status === "open" ? "danger" : "plain"}>{r.status}</Badge>

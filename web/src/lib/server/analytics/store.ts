@@ -3,7 +3,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 
 import { VITALS, VITAL_THRESHOLDS, type Area, type Beacon, type Vital } from "@/lib/analytics/events";
-import type { AnalyticsReport, Dimension, EventRow, LiveReport, PageRow, ReportQuery, Row, Totals, VitalRow } from "@/lib/analytics/report";
+import type { AnalyticsReport, Dimension, EventRow, PageRow, PeopleCount, PeopleReport, ReportQuery, Row, Totals, VitalRow } from "@/lib/analytics/report";
 import { all, get, run } from "@/lib/server/accounts/db";
 import { keyedHash } from "@/lib/server/sharing/crypto";
 
@@ -17,6 +17,7 @@ import { keyedHash } from "@/lib/server/sharing/crypto";
 export const SESSION_GAP_MS = 30 * 60_000;
 /** How long rows are kept: 13 months, the longest an audience-measurement cookie may last (CNIL). */
 export const KEEP_MS = 395 * 86_400_000;
+/** Someone with a page in the app within this long counts as there now. */
 const LIVE_MS = 5 * 60_000;
 
 /** The stored form of a visitor's cookie id: keyed, so the table alone can't be matched to a browser. */
@@ -35,6 +36,8 @@ export interface Context {
   device: string;
   browser: string;
   os: string;
+  /** On the app's pageviews, whether the person was signed in (never who); null where that isn't asked. */
+  signedIn: boolean | null;
 }
 
 let prunedAt = 0;
@@ -61,8 +64,8 @@ export async function record(b: Beacon, c: Context): Promise<void> {
   const firstPage = entry === 1;
   await run(
     `INSERT INTO analytics_events (ts, kind, area, path, name, value, props, visitor, session, entry, referrer_host, referrer,
-       utm_source, utm_medium, utm_campaign, country, region, city, device, browser, os, language, screen)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       utm_source, utm_medium, utm_campaign, country, region, city, device, browser, os, language, screen, signed_in)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     c.now,
     b.kind,
     c.area,
@@ -86,6 +89,7 @@ export async function record(b: Beacon, c: Context): Promise<void> {
     c.os,
     b.language,
     b.width,
+    c.signedIn === null ? null : c.signedIn ? 1 : 0,
   );
   if (c.now - prunedAt > 60 * 60_000) {
     prunedAt = c.now;
@@ -349,22 +353,73 @@ export async function report(q: ReportQuery): Promise<AnalyticsReport> {
   };
 }
 
-/** Who is on the site now: visitors with a pageview in the last 5 minutes, and where. */
-export async function live(now = Date.now()): Promise<LiveReport> {
-  const since = now - LIVE_MS;
-  const [count, pagesNow, countriesNow] = await Promise.all([
-    get<{ n: unknown }>("SELECT COUNT(DISTINCT visitor) AS n FROM analytics_events WHERE ts >= ?", since),
-    all<{ key: string; visitors: unknown; views: unknown }>(
-      `SELECT path AS key, COUNT(DISTINCT visitor) AS visitors, COUNT(*) AS views FROM analytics_events
-       WHERE kind = 'pageview' AND ts >= ? GROUP BY 1 ORDER BY visitors DESC LIMIT 10`,
-      since,
+/** One person once, signed in if they were at any point in the range (so a guest who signs in isn't counted twice). */
+const SPLIT = `COUNT(*) AS total, COUNT(*) FILTER (WHERE s = 1) AS signed_in, COUNT(*) FILTER (WHERE s = 0) AS guests`;
+const peopleCount = (r: Record<string, unknown> | undefined): PeopleCount => {
+  const total = n(r?.total);
+  const signedIn = n(r?.signed_in);
+  const guests = n(r?.guests);
+  return { total, signedIn, guests, unknown: total - signedIn - guests };
+};
+
+async function appPeople(from: number, to: number): Promise<PeopleCount> {
+  return peopleCount(
+    await get<Record<string, unknown>>(
+      `WITH p AS (SELECT visitor, MAX(signed_in) AS s FROM analytics_events
+                  WHERE kind = 'pageview' AND area = 'app' AND ts >= ? AND ts < ? GROUP BY visitor)
+       SELECT ${SPLIT} FROM p`,
+      from,
+      to,
     ),
-    all<{ key: string; visitors: unknown; views: unknown }>(
-      `SELECT country AS key, COUNT(DISTINCT visitor) AS visitors, COUNT(*) AS views FROM analytics_events
-       WHERE ts >= ? GROUP BY 1 ORDER BY visitors DESC LIMIT 10`,
-      since,
+  );
+}
+
+/**
+ * The console's first question, how many people use the app (docs/product/analytics.md#people): everyone who opened it
+ * in the range, guests and signed-in, the same over time, what they did and where they came from. A person here is a
+ * browser, as everywhere in analytics.
+ */
+export async function people(q: ReportQuery): Promise<PeopleReport> {
+  // Today is compared with the same hours yesterday; a longer range with the one just before it.
+  const back = q.range === "today" ? 86_400_000 : q.to - q.from;
+  const local = (ms: string) => `date_trunc('${q.bucket}', to_timestamp(${ms} / 1000.0) AT TIME ZONE ?)`;
+  const [now, before, rows, did, sources, countries, live] = await Promise.all([
+    appPeople(q.from, q.to),
+    appPeople(q.from - back, q.to - back),
+    all<Record<string, unknown> & { at: string }>(
+      `WITH buckets AS (SELECT generate_series(${local("?::bigint")}, ${local("?::bigint")}, interval '${INTERVAL[q.bucket]}') AS at),
+            p AS (
+              SELECT ${local("ts")} AS at, visitor, MAX(signed_in) AS s FROM analytics_events
+              WHERE kind = 'pageview' AND area = 'app' AND ts >= ? AND ts < ? GROUP BY 1, 2),
+            counts AS (SELECT at, ${SPLIT} FROM p GROUP BY at)
+       SELECT to_char(buckets.at, 'YYYY-MM-DD"T"HH24:MI:SS') AS at, counts.total, counts.signed_in, counts.guests
+       FROM buckets LEFT JOIN counts ON counts.at = buckets.at ORDER BY buckets.at`,
+      q.from,
+      q.tz,
+      q.to - 1,
+      q.tz,
+      q.tz,
+      q.from,
+      q.to,
     ),
+    all<{ id: string; people: unknown }>(
+      `SELECT CASE WHEN kind = 'pageview' THEN area ELSE name END AS id, COUNT(DISTINCT visitor) AS people
+       FROM analytics_events WHERE kind IN ('pageview', 'event') AND ts >= ? AND ts < ? GROUP BY 1 ORDER BY people DESC`,
+      q.from,
+      q.to,
+    ),
+    top(q, "referrer_host", "AND entry = 1", 6),
+    top(q, "country", "", 6),
+    appPeople(Date.now() - LIVE_MS, Date.now() + 1),
   ]);
-  const rows = (r: { key: string; visitors: unknown; views: unknown }[]) => r.map((x) => ({ key: x.key, visitors: n(x.visitors), views: n(x.views) }));
-  return { visitors: n(count?.n), pages: rows(pagesNow), countries: rows(countriesNow) };
+  return {
+    query: { range: q.range, bucket: q.bucket },
+    live: live.total,
+    now,
+    before: before.total,
+    series: rows.map((r) => ({ at: r.at, ...peopleCount(r) })),
+    did: did.map((d) => ({ id: d.id, people: n(d.people) })),
+    sources,
+    countries,
+  };
 }

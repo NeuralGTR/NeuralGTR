@@ -1,94 +1,191 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import { Bars, Notice, Stat } from "@/components/account/ui";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+
+import { Notice } from "@/components/account/ui";
 import { useAdminData } from "@/hooks/use-admin-data";
-import { compact } from "@/lib/accounts/client";
 import type { AdminStats } from "@/lib/accounts/types";
+import type { PeopleReport, RangeId } from "@/lib/analytics/report";
 
 import { ConsoleLink, useConsole } from "../console-context";
-import { Loading, Table, panel } from "../shared";
+import { Block, Choice, Figures, Loading, countryName } from "../shared";
+import { ColumnChart, Dot } from "./column-chart";
+import { ModelUse } from "./model-use";
 
-/** Accounts, activity and usage at a glance. Usage is counts only: chats are never on the server. */
+const RANGES = ["today", "7d", "30d", "12m"] as const satisfies readonly RangeId[];
+const REFRESH_MS = 30_000;
+
+/**
+ * The console's first page (docs/product/admin.md#overview): how many people use the app, guests included, then what
+ * they did and where they came from, then accounts. Roles without analytics see accounts and their model use.
+ */
 export function Overview() {
   const t = useTranslations("admin.overview");
+  const format = useFormatter();
   const { can } = useConsole();
   const { data: s, error } = useAdminData<AdminStats>("/api/admin/stats");
-  if (error) return <Notice>{error}</Notice>;
-  if (!s) return <Loading />;
+  const analytics = can("analytics.view");
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={t("accounts")} value={compact(s.users.total)} hint={t("newThisWeek", { new7d: s.users.new7d })} />
-        <Stat label={t("activeToday")} value={compact(s.active.day)} hint={t("thisWeekThisMonth", { week: s.active.week, month: s.active.month })} />
-        <Stat label={t("requestsToday")} value={compact(s.requests.today)} hint={t("in7Days", { compact: compact(s.requests.week) })} />
-        <Stat label={t("tokens30Days")} value={compact(s.tokens.month)} hint={t("requests", { compact: compact(s.requests.month) })} />
-        <Stat label={t("signedInDevices")} value={compact(s.sessions)} />
-        <Stat label={t("staff")} value={s.users.admins} />
-        <Stat label={t("twoStepOn")} value={s.users.twoFactor} hint={s.users.total ? t("ofAccounts", { round: Math.round((s.users.twoFactor / s.users.total) * 100) }) : undefined} />
-        <Stat label={t("suspended")} value={s.users.suspended} />
-        <Stat label={t("sharedChats")} value={compact(s.shared.chats)} />
-        <Stat
-          label={t("openReports")}
-          value={s.shared.openReports}
-          hint={s.shared.openReports && can("reports.view") ? <ConsoleLink to={{ section: "reports" }} className="underline-offset-4 hover:underline">{t("seeReports")}</ConsoleLink> : undefined}
-        />
-      </div>
+    <>
+      {s && s.shared.openReports > 0 && can("reports.view") && (
+        <p className="mb-8 text-[15px]">
+          {t("openReports", { count: s.shared.openReports })}{" "}
+          <ConsoleLink to={{ section: "reports" }} className="font-medium underline underline-offset-4">
+            {t("review")}
+          </ConsoleLink>
+        </p>
+      )}
+      {analytics && <People />}
+      {error && <Notice>{error}</Notice>}
+      {!s && !error && !analytics && <Loading />}
+      {s && (
+        <Block
+          title={t("accounts")}
+          hint={t("accountsHint")}
+          action={
+            can("users.view") && (
+              <ConsoleLink to={{ section: "users" }} className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline">
+                {t("seeAccounts")}
+              </ConsoleLink>
+            )
+          }
+        >
+          <Figures
+            items={[
+              { label: t("accountsTotal"), value: format.number(s.users.total) },
+              { label: t("accountsNew"), value: format.number(s.users.new7d) },
+              { label: t("activeDay"), value: format.number(s.active.day) },
+              { label: t("activeWeek"), value: format.number(s.active.week) },
+              { label: t("activeMonth"), value: format.number(s.active.month) },
+            ]}
+          />
+        </Block>
+      )}
+      {s && !analytics && <ModelUse stats={s} />}
+    </>
+  );
+}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {(
-          [
-            [t("charts.requests"), "requests"],
-            [t("charts.activeUsers"), "activeUsers"],
-            [t("charts.tokens"), "tokens"],
-            [t("charts.signups"), "signups"],
-          ] as const
-        ).map(([title, key]) => (
-          <section key={key} className={panel}>
-            <h3 className="mb-4 text-sm font-semibold">{title}</h3>
-            <Bars data={s.daily.map((d) => ({ day: d.day, value: d[key] }))} label={t("last30Days", { title })} />
+function People() {
+  const t = useTranslations("admin.overview");
+  const format = useFormatter();
+  const locale = useLocale();
+  const { can } = useConsole();
+  const [range, setRange] = useState<(typeof RANGES)[number]>("7d");
+  const tz = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", []);
+  const { data, error, reload } = useAdminData<{ enabled: boolean; report: PeopleReport }>(`/api/admin/people?${new URLSearchParams({ range, tz })}`);
+  // The page stays current while it's open.
+  useEffect(() => {
+    const id = setInterval(() => void reload(), REFRESH_MS);
+    return () => clearInterval(id);
+  }, [reload]);
+
+  const r = data?.report;
+  // The words follow the numbers on screen, not the range just clicked whose numbers are still on their way.
+  const shown = r?.query.range ?? range;
+  const change = r && r.before ? (r.now.total - r.before) / r.before : null;
+  const guests = { label: t("guests"), color: "var(--people-guest)" };
+  const members = { label: t("signedIn"), color: "var(--people-member)" };
+  const unknown = { label: t("notKnown"), color: "var(--people-unknown)" };
+  const series = r && r.now.unknown > 0 ? [guests, members, unknown] : [guests, members];
+  const did = new Map(r?.did.map((d) => [d.id, d.people]));
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <Choice label={t("range")} value={range} onChange={setRange} options={RANGES.map((id) => ({ id, label: t("ranges", { id }) }))} />
+        {r && (
+          <p className="flex items-center gap-2 text-sm sm:ml-auto" role="status">
+            <Dot color={r.live ? "var(--good)" : "var(--border)"} />
+            {t("live", { count: r.live })}
+          </p>
+        )}
+      </div>
+      {data && !data.enabled && (
+        <div className="mt-6">
+          <Notice kind="info">{t("off")}</Notice>
+        </div>
+      )}
+      {error && (
+        <div className="mt-6">
+          <Notice>{error}</Notice>
+        </div>
+      )}
+      {!r && !error && (
+        <div className="mt-8">
+          <Loading />
+        </div>
+      )}
+      {r && (
+        <>
+          <section className="pt-8 pb-10">
+            <p className="text-6xl font-semibold tracking-tight">{format.number(r.now.total)}</p>
+            <h2 className="mt-2 text-lg">{t("peopleUsed", { count: r.now.total, range: shown })}</h2>
+            {change !== null && (
+              <p className="mt-1 text-sm text-muted">
+                {t("change", { direction: change > 0 ? "more" : change < 0 ? "fewer" : "same", value: format.number(Math.abs(change), { style: "percent", maximumFractionDigits: 0 }), range: shown })}
+              </p>
+            )}
+            <ul className="mt-6 mb-5 flex flex-wrap gap-x-8 gap-y-2 text-[15px]">
+              {(["guests", "signedIn", "unknown"] as const).slice(0, series.length).map((id, i) => (
+                <li key={id} className="flex items-center gap-2">
+                  <Dot color={series[i].color} />
+                  <span className="font-semibold tabular-nums">{format.number(r.now[id])}</span>
+                  <span className="text-muted">{t("split", { id })}</span>
+                </li>
+              ))}
+            </ul>
+            <ColumnChart bucket={r.query.bucket} label={t("chart")} series={series} points={r.series.map((p) => ({ at: p.at, values: [p.guests, p.signedIn, p.unknown].slice(0, series.length) }))} />
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">{t("howCounted")}</p>
           </section>
-        ))}
-      </div>
+          <div className="grid gap-x-12 md:grid-cols-3">
+            <Top
+              title={t("whatTheyDid")}
+              rows={[
+                // The path everyone can take is always shown; the rest once someone has.
+                ...(["site", "app", "chat_started"] as const).map((id) => ({ key: id, label: t("did", { id }), value: did.get(id) ?? 0 })),
+                ...(["web_search", "code_session_started", "voice_started", "download", "signup"] as const)
+                  .filter((id) => did.get(id))
+                  .map((id) => ({ key: id, label: t("did", { id }), value: did.get(id)! })),
+              ]}
+            />
+            <Top title={t("cameFrom")} rows={r.sources.map((x) => ({ key: x.key, label: x.key || t("direct"), value: x.visitors }))} />
+            <Top title={t("countries")} rows={r.countries.map((x) => ({ key: x.key, label: x.key ? countryName(x.key, locale) : t("unknownCountry"), value: x.visitors }))} />
+          </div>
+          {can("analytics.view") && (
+            <p className="pb-10 text-sm text-muted">
+              {t("placesNote")}{" "}
+              <ConsoleLink to={{ section: "analytics" }} className="text-foreground underline underline-offset-4">
+                {t("moreInAnalytics")}
+              </ConsoleLink>
+            </p>
+          )}
+        </>
+      )}
+    </>
+  );
+}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className={panel}>
-          <h3 className="mb-2 text-sm font-semibold">{t("models30Days")}</h3>
-          {s.models.length === 0 ? (
-            <p className="text-sm text-muted">{t("noRequestsYet")}</p>
-          ) : (
-            <Table head={["Model", "Requests", "Tokens"]}>
-              {s.models.map((m) => (
-                <tr key={m.model}>
-                  <td className="truncate py-2 pr-3 font-mono text-[13px]">{m.model || t("none")}</td>
-                  <td className="py-2 pr-3 tabular-nums">{compact(m.requests)}</td>
-                  <td className="py-2 tabular-nums">{compact(m.tokens)}</td>
-                </tr>
-              ))}
-            </Table>
-          )}
-        </section>
-        <section className={panel}>
-          <h3 className="mb-2 text-sm font-semibold">{t("mostActive7Days")}</h3>
-          {s.topUsers.length === 0 ? (
-            <p className="text-sm text-muted">{t("noRequestsYet")}</p>
-          ) : (
-            <Table head={["Account", "Requests", "Tokens"]}>
-              {s.topUsers.map((u) => (
-                <tr key={u.id} className="hover:bg-hover">
-                  <td className="max-w-0 truncate py-2 pr-3">
-                    <ConsoleLink to={{ section: "users", userId: u.id }} className="block truncate">
-                      {u.email}
-                    </ConsoleLink>
-                  </td>
-                  <td className="py-2 pr-3 tabular-nums">{compact(u.requests)}</td>
-                  <td className="py-2 tabular-nums">{compact(u.tokens)}</td>
-                </tr>
-              ))}
-            </Table>
-          )}
-        </section>
-      </div>
-    </div>
+/** A short list of counts of people, each with a thin bar for its share of the largest. */
+function Top({ title, rows }: { title: string; rows: { key: string; label: ReactNode; value: number }[] }) {
+  const t = useTranslations("admin.overview");
+  const format = useFormatter();
+  const most = Math.max(1, ...rows.map((r) => r.value));
+  return (
+    <Block title={title}>
+      {rows.length === 0 && <p className="text-sm text-muted">{t("nothingYet")}</p>}
+      <ul className="flex flex-col gap-3 text-[15px]">
+        {rows.map((r) => (
+          <li key={r.key}>
+            <div className="flex items-baseline gap-3">
+              <span className="min-w-0 flex-1 truncate">{r.label}</span>
+              <span className="tabular-nums">{format.number(r.value)}</span>
+            </div>
+            <div aria-hidden className="mt-1.5 h-[3px] rounded-full bg-foreground/60" style={{ width: r.value ? `max(3px, ${(r.value / most) * 100}%)` : 0 }} />
+          </li>
+        ))}
+      </ul>
+    </Block>
   );
 }

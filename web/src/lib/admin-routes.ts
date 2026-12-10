@@ -23,12 +23,10 @@ export const SECTION_PERMISSION: Record<SectionId, Permission> = {
   docs: "docs.view",
 };
 
-/** The console's sidebar: sections in groups, in order. Names come from the `admin.nav` messages. */
-export const SECTION_GROUPS: readonly { id: "insights" | "people" | "trust" | "platform"; sections: readonly SectionId[] }[] = [
-  { id: "insights", sections: ["overview", "analytics"] },
-  { id: "people", sections: ["users", "staff", "invites"] },
-  { id: "trust", sections: ["reports", "audit"] },
-  { id: "platform", sections: ["system", "docs", "settings"] },
+/** The console's menu: what staff look at every day, then what runs the service. Names come from `admin.nav`. */
+export const SECTION_GROUPS: readonly { id: "main" | "manage"; sections: readonly SectionId[] }[] = [
+  { id: "main", sections: ["overview", "analytics", "users", "reports"] },
+  { id: "manage", sections: ["invites", "staff", "audit", "system", "docs", "settings"] },
 ];
 
 export interface ConsoleRoute {

@@ -1,10 +1,8 @@
 # Admin console
 
-The console is where staff look after NeuralGTR: accounts, usage, how the site is used
+The console is where staff look after NeuralGTR: how many people use it, accounts, how the site is used
 ([analytics](analytics.md)), reports about shared chats, invites, the audit log, staff, system health and site
-settings. It is an app of its own, on its own host (`admin.<domain>`), with its own layout and [look](#look): a dark
-rail of grouped sections (Insights, People, Trust and safety, Platform), the signed-in staff member with links to the
-product, their account and signing out, and a breadcrumb header. Private chats are not there:
+settings. It is an app of its own, on its own host (`admin.<domain>`). Private chats are not there:
 they never reach the server ([direction.md](direction.md)).
 
 Where it runs, and how sign-in works there (strong sign-in, separate sessions, its own host), is
@@ -14,6 +12,7 @@ what is inside it.
 ## Contents
 
 - [Look](#look)
+- [Overview](#overview)
 - [Staff roles](#staff-roles)
 - [Sections and links](#sections-and-links)
 - [Search: Cmd+K](#search-cmdk)
@@ -26,21 +25,35 @@ what is inside it.
 
 ## Look
 
-The console looks unlike the product on purpose, so staff always know where they are and changes to it are never
-mistaken for the app. Its tokens live in `web/src/components/admin/console.css`, scoped to the `.console` class the
-shell puts around every console page; they re-set the shared ones from `globals.css`, so the account pieces the
-sections reuse (`Button`, `Badge`, `Stat`, `Bars`, inputs) take the console's colours without a copy of their own.
+The console is one flat page, as plain as the product: no cards, panels or coloured frames. Each page is a title and a
+few **blocks** set apart by space and a hairline, in one typeface and ordinary sentence case. It is told apart from the
+product by the **Admin** tag beside the logo and by its menu.
 
-| Part | The console | The product |
-| --- | --- | --- |
-| Navigation | an ink-dark rail in both themes, with the white NeuralGTR lockup (`public/brand/lockup-dark-v4.png`) and an **Admin** tag | a light grey sidebar (dark in dark mode) |
-| Colour | indigo accent: primary buttons, staff badges, charts, the current section's bar | black and white, no accent |
-| Page | a cool grey canvas; dashboards (Overview, Analytics, System, Staff) are made of white panels, every other section sits in one panel | one flat background, hairline borders |
-| Controls | square-cornered (8 px) | pill-shaped |
-| Type | mono labels above titles, on table heads and in the breadcrumb | sans only |
+- **Menu:** words without icons. First what staff look at every day (**Overview**, **Analytics**, **Accounts**,
+  **Reports**), then **Manage** (**Invites**, **Staff**, **Audit log**, **System**, **Docs pages**, **Settings**),
+  search, a link to the product, and who is signed in.
+- **Colour** is for charts only and always means the same: blue is people without an account (and any chart with one
+  series), orange is people signed in, grey is not known. The tokens are in `web/src/components/admin/console.css`; everything else
+  uses the product's own tokens.
+- **Numbers** have their name in words beside or under them. A page leads with the one number that answers its question.
 
-New console UI uses `panel` from `components/admin/shared.tsx` for a panel and the `console-eyebrow` class for a small
-label, rather than its own borders and colours.
+New console UI is built from `Block`, `Figures`, `Choice` and `Table` in `components/admin/shared.tsx` and
+`ColumnChart` in `components/admin/sections/column-chart.tsx`, rather than its own borders and colours.
+
+## Overview
+
+The first page answers **how many people use the app**, with or without an account:
+
+- a range (**Today**, **7 days**, **30 days**, **12 months**), and how many people are in the app right now (refreshed
+  every 30 seconds while the page is open);
+- the number of people who opened the app in that range, the change from the range before, and how many of them were
+  **without an account** and **signed in**, also as a chart over time ([how people are counted](analytics.md#people));
+- **What people did** (visited the website, opened the app, started a chat, ...), **Where they came from** and
+  **Countries**;
+- **Accounts:** how many there are, how many are new, and how many were active;
+- a line at the top when reports are waiting for a decision.
+
+A role without `analytics.view` (Moderator, Support) sees the accounts and what accounts ask of the models instead.
 
 ## Staff roles
 
@@ -77,7 +90,7 @@ staff member (`web/src/lib/admin-routes.ts`):
 
 | On one host | On the console's own host | What |
 | --- | --- | --- |
-| `/admin` | `admin.<domain>/` | Overview |
+| `/admin` | `admin.<domain>/` | [Overview](#overview): how many people use the app |
 | `/admin/analytics` | `/analytics` | how the website, docs and app are used ([analytics.md](analytics.md#the-console)) |
 | `/admin/users` | `/users` | accounts: search, filters (staff roles too), sort |
 | `/admin/users/<id>` | `/users/<id>` | one account: usage, devices, actions, recent activity |
@@ -95,7 +108,7 @@ On the console's own host the proxy rewrites `/users/<id>` to the same page
 reloading; back and forward work. A section the role can't open isn't in the menu, and opening its
 address says so.
 
-On phones the sidebar becomes a drawer opened from the top bar, the search button shrinks to an icon, and
+On phones the menu becomes a drawer opened from the top bar, which also has the search button, and
 the account list shows fewer columns.
 
 ## Search: Cmd+K
@@ -163,7 +176,9 @@ database, and nothing is kept.
 
 | Route | Methods | Needs | What |
 | --- | --- | --- | --- |
-| `/api/admin/stats` | GET | overview.view | overview numbers and series |
+| `/api/admin/stats` | GET | overview.view | accounts, and their requests to the models |
+| `/api/admin/people` | GET | analytics.view | how many people use the app, guests and signed in (`range, tz`) |
+| `/api/admin/analytics` | GET | analytics.view | the [analytics](analytics.md#the-console) report (`range, tz, f.<dimension>`) |
 | `/api/admin/users` | GET, POST | users.view; POST users.manage (+ staff.manage with `staffRole`) | list (`q, role, status, sort, page`; `role` takes `admin` for all staff or a staff role); create |
 | `/api/admin/users/[id]` | GET, PATCH, DELETE | users.view; PATCH by field; DELETE users.delete | detail; `role, staffRole, status, name, email, dailyLimit, disable2fa` |
 | `/api/admin/users/[id]/sessions` | DELETE | users.manage | sign the user out everywhere |

@@ -5,8 +5,9 @@ import { POST as collect } from "@/app/api/analytics/route";
 import { parseReportQuery } from "@/lib/analytics/report";
 import { all, resetDatabaseForTests } from "@/lib/server/accounts/db";
 import { resetRateLimitsForTests } from "@/lib/server/accounts/http";
+import { createUser, startSession } from "@/lib/server/accounts/store";
 
-import { SESSION_GAP_MS, report } from "./store";
+import { SESSION_GAP_MS, people, report } from "./store";
 
 const SAFARI = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 
@@ -138,5 +139,49 @@ describe("the report", () => {
     expect(de.totals.visitors).toBe(0);
     const none = await report(parseReportQuery(new URLSearchParams("range=24h&f.country=")));
     expect(none.totals.visitors).toBe(2);
+  });
+});
+
+describe("people using the app", () => {
+  const ask = (range = "7d") => people(parseReportQuery(new URLSearchParams(`range=${range}&tz=UTC`)));
+
+  it("counts guests and signed-in people once each, and never which account", async () => {
+    const client = { ip: "203.0.113.7", userAgent: SAFARI };
+    const user = await createUser({ email: "ada@example.com", name: "Ada", password: "a long enough passphrase 42" }, client);
+    const session = `ngtr_session=${await startSession(user, client, "password")}`;
+
+    const guest = visitorCookie(await send({ k: "pageview", p: "/app" }));
+    await send({ k: "pageview", p: "/app/code" }, { cookie: guest });
+    await send({ k: "event", p: "/app", n: "chat_started", o: { provider: "hosted" } }, { cookie: guest });
+    // Someone who starts as a guest and then signs in is one signed-in person.
+    const joined = visitorCookie(await send({ k: "pageview", p: "/app" }));
+    await send({ k: "pageview", p: "/app" }, { cookie: `${joined}; ${session}` });
+    // A session that isn't one is a guest, and a website visit isn't a use of the app.
+    await send({ k: "pageview", p: "/app" }, { cookie: "ngtr_session=made-up-token-made-up-token" });
+    await send({ k: "pageview", p: "/" }, { cookie: session });
+
+    const r = await ask();
+    expect(r.now).toEqual({ total: 3, signedIn: 1, guests: 2, unknown: 0 });
+    expect(r.live).toBe(3);
+    expect(r.series.reduce((n, b) => n + b.total, 0)).toBe(3);
+    expect(Object.fromEntries(r.did.map((d) => [d.id, d.people]))).toEqual({ app: 3, site: 1, chat_started: 1 });
+    // Asked only when the app is opened, and the account is nowhere in the table.
+    const stored = await all<{ kind: string; area: string; signed_in: number | null }>("SELECT * FROM analytics_events");
+    expect(stored.filter((x) => x.kind !== "pageview" || x.area !== "app").every((x) => x.signed_in === null)).toBe(true);
+    expect(JSON.stringify(stored)).not.toContain(user.id);
+  });
+
+  it("keeps rows from before the split as not known, and compares today with the same hours yesterday", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T20:00:00Z"));
+    await send({ k: "pageview", p: "/app" }); // yesterday, later than now: not in the comparison
+    vi.setSystemTime(new Date("2026-12-09T09:00:00Z"));
+    await send({ k: "pageview", p: "/app" });
+    await all("UPDATE analytics_events SET signed_in = NULL");
+    vi.setSystemTime(new Date("2026-12-10T12:00:00Z"));
+    await send({ k: "pageview", p: "/app" });
+    const today = await ask("today");
+    expect([today.now.total, today.before]).toEqual([1, 1]);
+    expect((await ask()).now).toEqual({ total: 3, signedIn: 0, guests: 1, unknown: 2 });
   });
 });

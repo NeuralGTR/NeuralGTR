@@ -10,18 +10,78 @@ import type { PublicUser } from "@/lib/accounts/types";
 /** Pieces several console sections share. */
 
 export const copyBtn = "rounded-lg border border-border bg-background px-3 py-2 text-sm hover:bg-hover";
-/** A white panel on the console's grey canvas (console.css). */
-export const panel = "console-panel p-4 sm:p-5";
 export const selectClass = "rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-muted";
+
+/** One part of a console page: a title, then its content, set off by a hairline and space rather than a box. */
+export function Block({ title, hint, action, children }: { title: string; hint?: ReactNode; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="border-t border-border py-8">
+      <div className="mb-5">
+        <div className="flex items-baseline gap-4">
+          <h2 className="flex-1 text-lg font-semibold">{title}</h2>
+          {action}
+        </div>
+        {hint && <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">{hint}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Numbers side by side, each over its name. */
+export function Figures({ items }: { items: { label: string; value: ReactNode; hint?: ReactNode }[] }) {
+  return (
+    <dl className="flex flex-wrap gap-x-12 gap-y-6 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-6">
+      {items.map((f) => (
+        <div key={f.label} className="flex flex-col-reverse justify-end">
+          <dt className="mt-0.5 text-sm text-muted">
+            {f.label}
+            {f.hint && <span className="block">{f.hint}</span>}
+          </dt>
+          <dd className="text-2xl font-semibold tracking-tight">{f.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** One of a few, as words in a row: the chosen one is underlined. */
+export function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: string }[]; onChange: (id: T) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-x-5">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          aria-checked={value === o.id}
+          onClick={() => onChange(o.id)}
+          className={`min-h-9 border-b-2 text-[15px] transition-colors max-sm:min-h-11 ${value === o.id ? "border-foreground font-medium" : "border-transparent text-muted hover:text-foreground"}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A country's name from its two-letter code; the code itself when it isn't one the browser knows. */
+export function countryName(code: string, locale: string): string {
+  try {
+    return new Intl.DisplayNames([locale], { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
 
 export function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full table-fixed text-left text-sm">
-        <thead className="console-eyebrow border-b border-border">
+        <thead className="border-b border-border text-muted">
           <tr>
             {head.map((h, i) => (
-              <th key={h} className={`py-2.5 font-medium ${i === 0 ? "w-1/2 pr-3" : "pr-3"}`}>
+              <th key={h} className={`py-2 font-normal ${i === 0 ? "w-1/2 pr-3" : "pr-3"}`}>
                 {h}
               </th>
             ))}

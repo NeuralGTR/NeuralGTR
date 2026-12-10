@@ -911,7 +911,7 @@
       },
       "stats": {
         "title": "Usage statistics",
-        "body": "To see how NeuralGTR is used and where it is slow, we count visits to the website, the docs and the web app: the pages you open (with ids in links hidden), the site you came from and any campaign tag in the link, your country, region and city as our network provider Cloudflare reports them from your IP address, your device type, browser, system, language and screen size, how fast pages load, and which features you start, such as a new chat, voice mode or a web search, with the provider type but never the model or what you typed. To tell visits apart we set a cookie with a random id, which we store only as a keyed hash; we don't store your IP address with these counts, and they are never linked to your account, your chats or your name. They stay on our own servers, no analytics company receives them, and only our staff see them, as totals. We don't count visits from the desktop app, and we stop counting when your browser sends a Global Privacy Control signal. You can turn this off at any time with Analytics choices at the bottom of every page or in Settings → Your data; turning it off deletes what was counted for that browser."
+        "body": "To see how NeuralGTR is used and where it is slow, we count visits to the website, the docs and the web app: the pages you open (with ids in links hidden), the site you came from and any campaign tag in the link, your country, region and city as our network provider Cloudflare reports them from your IP address, your device type, browser, system, language and screen size, how fast pages load, and which features you start, such as a new chat, voice mode or a web search, with the provider type but never the model or what you typed. When you open the app we also note whether you are signed in: a yes or no, never which account. To tell visits apart we set a cookie with a random id, which we store only as a keyed hash; we don't store your IP address with these counts, and they are never linked to your account, your chats or your name. They stay on our own servers, no analytics company receives them, and only our staff see them, as totals. We don't count visits from the desktop app, and we stop counting when your browser sends a Global Privacy Control signal. You can turn this off at any time with Analytics choices at the bottom of every page or in Settings → Your data; turning it off deletes what was counted for that browser."
       },
       "s6": {
         "title": "What we don't do",
@@ -946,7 +946,7 @@
   "analyticsChoice": {
     "link": "Analytics choices",
     "title": "Analytics",
-    "what": "We count visits to improve NeuralGTR: the pages you open, where you came from, your country, device and browser, how fast pages load, and which app features get used. We never record what you type or which account you use, and we don't share it with anyone.",
+    "what": "We count visits to improve NeuralGTR: the pages you open, where you came from, your country, device and browser, how fast pages load, which app features get used, and whether you're signed in. We never record what you type or which account you use, and we don't share it with anyone.",
     "count": "Count my visits",
     "offNote": "Off for this browser. What was counted for it has been deleted.",
     "gpc": "Your browser sends Global Privacy Control, so this browser is never counted.",

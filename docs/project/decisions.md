@@ -3154,3 +3154,15 @@ goes through the service's SearXNG unless an engine was chosen or one runs on th
   shared reply reader swaps a dash between words for plain punctuation. A comma is sometimes less elegant than the
   sentence the model would have written without the dash; that is the price of a rule that holds for every model.
 - **Never in code or in text that has to stay exact** (docs/product/web.md#no-em-dashes).
+
+## 2026-12-10: The admin console opens on how many people use the app
+
+- **Problem (owner):** the console was hard to read, with a dark rail, boxes inside boxes and ten sections in four
+  groups, and no page said how many people use the app with guests included.
+- **Plain instead of a look of its own.** One flat page, no panels, one typeface, a menu of words; colour only in charts,
+  where it means guests or signed in. The **Admin** tag and the menu tell it apart from the product
+  (docs/product/admin.md#look).
+- **Guests and signed-in people are told apart by a yes or no on the app's pageviews.** Taking accounts away from
+  visitors would have been wrong: one counts browsers, the other accounts, and the desktop app is only in the second.
+  The account is never stored with a visit, so the promise that statistics aren't linked to accounts holds. The Privacy
+  Policy and the Analytics choices dialog say it; visits from before are shown as not known rather than guessed.

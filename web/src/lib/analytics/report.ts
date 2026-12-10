@@ -130,9 +130,26 @@ export interface AnalyticsReport {
   slowPages: { path: string; name: Vital; p75: number; samples: number }[];
 }
 
-export interface LiveReport {
-  visitors: number;
-  pages: Row[];
+/** People by whether they were signed in; `unknown` opened the app before that was counted. */
+export interface PeopleCount {
+  total: number;
+  signedIn: number;
+  guests: number;
+  unknown: number;
+}
+
+/** How many people use the app (docs/product/analytics.md#people), for the console's Overview. */
+export interface PeopleReport {
+  query: { range: RangeId; bucket: Bucket };
+  /** In the app in the last 5 minutes. */
+  live: number;
+  now: PeopleCount;
+  /** People in the range before (for today: yesterday up to this time). */
+  before: number;
+  series: ({ at: string } & PeopleCount)[];
+  /** People per area opened (`site`, `docs`, `app`) and per app event. */
+  did: { id: string; people: number }[];
+  sources: Row[];
   countries: Row[];
 }
 

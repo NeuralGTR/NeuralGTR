@@ -49,9 +49,6 @@ export async function adminStats(): Promise<AdminStats> {
   return {
     users: {
       total: await count("SELECT COUNT(*) AS n FROM users"),
-      admins: await count("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'"),
-      suspended: await count("SELECT COUNT(*) AS n FROM users WHERE status = 'suspended'"),
-      twoFactor: await count("SELECT COUNT(*) AS n FROM users WHERE totp_secret IS NOT NULL"),
       new7d: await count("SELECT COUNT(*) AS n FROM users WHERE created_at >= ?", now - 7 * DAY_MS),
     },
     // Active = signed in and seen (any page or request), not only chatting.
@@ -60,7 +57,6 @@ export async function adminStats(): Promise<AdminStats> {
       week: await count("SELECT COUNT(*) AS n FROM users WHERE last_seen_at >= ?", now - 7 * DAY_MS),
       month: await count("SELECT COUNT(*) AS n FROM users WHERE last_seen_at >= ?", now - 30 * DAY_MS),
     },
-    sessions: await count("SELECT COUNT(*) AS n FROM sessions WHERE kind = 'session' AND expires_at > ?", now),
     shared: {
       chats: await count("SELECT COUNT(*) AS n FROM shared_chats WHERE status = 'active'"),
       openReports: await count("SELECT COUNT(*) AS n FROM reports WHERE status = 'open'"),

@@ -480,6 +480,11 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE sync_items DROP CONSTRAINT sync_items_kind_check;
   ALTER TABLE sync_items ADD CONSTRAINT sync_items_kind_check CHECK (kind IN ('conversation', 'project', 'memory', 'settings', 'code-session', 'preferences', 'knowledge', 'knowledge-text'));
   `,
+  // Whether the person was signed in when they opened the app (docs/product/analytics.md#what-is-stored): 1 or 0 on the
+  // app's pageviews, never which account. NULL is "not known": every other row, and rows from before this was counted.
+  `
+  ALTER TABLE analytics_events ADD COLUMN signed_in INTEGER;
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */

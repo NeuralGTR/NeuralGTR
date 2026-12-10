@@ -5,7 +5,7 @@ import { COOKIE_MAX_AGE_S, VISITOR_COOKIE, choiceOff } from "@/lib/analytics/con
 import { areaOf, cleanReferrer, deviceOf, isBot, parseBeacon, parseUserAgent } from "@/lib/analytics/events";
 import { analyticsEnabled } from "@/lib/server/analytics/settings";
 import { record } from "@/lib/server/analytics/store";
-import { checkOrigin, clearCookies, clientOf, cookie, errorResponse, locationOf, networkOf, rateLimit, readCookie } from "@/lib/server/accounts/http";
+import { checkOrigin, clearCookies, clientOf, cookie, currentUser, errorResponse, locationOf, networkOf, rateLimit, readCookie } from "@/lib/server/accounts/http";
 import { requestSurface } from "@/lib/server/request-surface";
 
 /** The largest beacon taken: a pageview is a few hundred bytes. */
@@ -58,10 +58,13 @@ export async function POST(request: Request) {
     const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "";
     const ref = beacon.kind === "pageview" ? cleanReferrer(beacon.referrer, host) : { host: "", url: "" };
     const { browser, os } = parseUserAgent(ua);
+    const area = areaOf(beacon.path, surface === "docs");
     await record(beacon, {
       visitor,
       now: Date.now(),
-      area: areaOf(beacon.path, surface === "docs"),
+      area,
+      // Guests and signed-in people are told apart when they open the app: a yes or no, never the account.
+      signedIn: beacon.kind === "pageview" && area === "app" ? (await currentUser(request)) !== null : null,
       referrerHost: ref.host,
       referrer: ref.url,
       ...locationOf(request),

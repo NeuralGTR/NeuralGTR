@@ -1,16 +1,18 @@
 "use client";
 
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { Notice } from "@/components/account/ui";
 import { CloseIcon } from "@/components/ui/icons";
 import { useAdminData } from "@/hooks/use-admin-data";
+import type { AdminStats } from "@/lib/accounts/types";
 import { VITAL_THRESHOLDS, type Vital } from "@/lib/analytics/events";
-import { RANGES, type AnalyticsReport, type Dimension, type LiveReport, type RangeId, type Row, type Totals } from "@/lib/analytics/report";
+import { RANGES, type AnalyticsReport, type Dimension, type RangeId, type Row, type Totals } from "@/lib/analytics/report";
 
-import { Loading, selectClass } from "../shared";
-import { TimeChart } from "./analytics-chart";
+import { Block, Choice, Figures, Loading, countryName, selectClass } from "../shared";
+import { ColumnChart } from "./column-chart";
+import { ModelUse } from "./model-use";
 
 type Filters = Partial<Record<Dimension, string>>;
 
@@ -23,20 +25,21 @@ interface Tab {
   time?: boolean;
 }
 
-const LIVE_EVERY_MS = 30_000;
 const SHOWN = 10;
 
+type View = "visitors" | "app" | "speed";
+
 /**
- * Site and app analytics (docs/product/analytics.md#the-console): visitors, visits and pages over a range, where they
- * came from, where they are, what they use, app events and web vitals. Every number is a count; a row is never one
- * person. Clicking a row filters the whole report by it.
+ * Site and app analytics (docs/product/analytics.md#the-console) in three views: **Visitors** (how many, which pages,
+ * where from, on what), **App** (features used, and what accounts ask of the models) and **Speed** (web vitals). Every
+ * number is a count; a row is never one person. Clicking a row filters every view by it.
  */
 export function Analytics() {
   const t = useTranslations("admin.analytics");
+  const [view, setView] = useState<View>("visitors");
   const [range, setRange] = useState<RangeId>("7d");
   const [filters, setFilters] = useState<Filters>({});
   const [metric, setMetric] = useState<"visitors" | "pageviews">("visitors");
-  const [asTable, setAsTable] = useState(false);
   const tz = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", []);
 
   const path = useMemo(() => {
@@ -45,12 +48,7 @@ export function Analytics() {
     return `/api/admin/analytics?${q}`;
   }, [range, tz, filters]);
   const { data, error } = useAdminData<{ enabled: boolean; report: AnalyticsReport }>(path);
-  const live = useAdminData<LiveReport>("/api/admin/analytics/live");
-  const reloadLive = live.reload;
-  useEffect(() => {
-    const id = setInterval(() => void reloadLive(), LIVE_EVERY_MS);
-    return () => clearInterval(id);
-  }, [reloadLive]);
+  const stats = useAdminData<AdminStats>(view === "app" ? "/api/admin/stats" : null);
 
   const addFilter = (dim: Dimension, value: string) => setFilters((f) => ({ ...f, [dim]: value }));
   const removeFilter = (dim: Dimension) =>
@@ -59,106 +57,78 @@ export function Analytics() {
       delete next[dim];
       return next;
     });
+  const chips = (Object.entries(filters) as [Dimension, string][]).filter(([d]) => d !== "area");
 
   const r = data?.report;
   return (
-    <div className="flex flex-col gap-6">
-      {/* Filters in one row above everything they change. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div role="radiogroup" aria-label={t("range")} className="flex rounded-lg border border-border p-0.5">
-          {RANGES.map((id) => (
+    <>
+      <div className="mb-8 flex flex-col gap-4">
+        <Choice label={t("view")} value={view} onChange={setView} options={(["visitors", "app", "speed"] as const).map((id) => ({ id, label: t("viewNames", { id }) }))} />
+        {/* Filters in one row above everything they change. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label={t("range")} value={range} onChange={(e) => setRange(e.target.value as RangeId)} className={`${selectClass} max-sm:h-11`}>
+            {RANGES.map((id) => (
+              <option key={id} value={id}>
+                {t("ranges", { id })}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label={t("area")}
+            value={filters.area ?? ""}
+            onChange={(e) => (e.target.value ? addFilter("area", e.target.value) : removeFilter("area"))}
+            className={`${selectClass} max-sm:h-11`}
+          >
+            <option value="">{t("allAreas")}</option>
+            {(["site", "docs", "app"] as const).map((a) => (
+              <option key={a} value={a}>
+                {t("areas", { id: a })}
+              </option>
+            ))}
+          </select>
+          {chips.map(([d, v]) => (
             <button
-              key={id}
+              key={d}
               type="button"
-              role="radio"
-              aria-checked={range === id}
-              onClick={() => setRange(id)}
-              className={`min-h-9 shrink-0 whitespace-nowrap rounded-md px-2.5 text-sm transition-colors max-sm:min-h-11 max-sm:px-2 ${range === id ? "bg-hover font-medium" : "text-muted hover:text-foreground"}`}
+              onClick={() => removeFilter(d)}
+              className="flex min-h-9 items-center gap-1.5 rounded-lg bg-surface px-3 text-sm hover:bg-hover max-sm:min-h-11"
+              aria-label={t("removeFilter", { dimension: t("dimensions", { id: d }), value: v || t("none") })}
             >
-              <span className="max-sm:hidden">{t("ranges", { id })}</span>
-              <span className="sm:hidden">{t("rangesShort", { id })}</span>
+              <span className="text-muted">{t("dimensions", { id: d })}</span>
+              <span className="max-w-48 truncate">{v || t("none")}</span>
+              <CloseIcon size={13} />
             </button>
           ))}
+          {chips.length > 0 && (
+            <button type="button" onClick={() => setFilters(filters.area ? { area: filters.area } : {})} className="min-h-9 px-2 text-sm text-muted hover:text-foreground">
+              {t("clearFilters")}
+            </button>
+          )}
         </div>
-        <select
-          aria-label={t("area")}
-          value={filters.area ?? ""}
-          onChange={(e) => (e.target.value ? addFilter("area", e.target.value) : removeFilter("area"))}
-          className={`${selectClass} max-sm:h-11`}
-        >
-          <option value="">{t("allAreas")}</option>
-          {(["site", "docs", "app"] as const).map((a) => (
-            <option key={a} value={a}>
-              {t("areas", { id: a })}
-            </option>
-          ))}
-        </select>
-        <p className="ml-auto flex items-center gap-2 text-sm" role="status">
-          <span className="relative flex size-2.5" aria-hidden>
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--good)] opacity-60" />
-            <span className="relative inline-flex size-2.5 rounded-full bg-[var(--good)]" />
-          </span>
-          {live.data ? t("liveNow", { count: live.data.visitors }) : t("liveLoading")}
-        </p>
+        {data && !data.enabled && <Notice kind="info">{t("off")}</Notice>}
+        {error && <Notice>{error}</Notice>}
+        {!r && !error && <Loading />}
       </div>
 
-      {Object.keys(filters).some((k) => k !== "area") && (
-        <div className="flex flex-wrap gap-2">
-          {(Object.entries(filters) as [Dimension, string][])
-            .filter(([d]) => d !== "area")
-            .map(([d, v]) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => removeFilter(d)}
-                className="flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 text-sm hover:bg-hover"
-                aria-label={t("removeFilter", { dimension: t("dimensions", { id: d }), value: v || t("none") })}
-              >
-                <span className="text-muted">{t("dimensions", { id: d })}</span>
-                <span className="max-w-48 truncate">{v || t("none")}</span>
-                <CloseIcon size={13} />
-              </button>
-            ))}
-          <button type="button" onClick={() => setFilters(filters.area ? { area: filters.area } : {})} className="min-h-9 px-2 text-sm text-muted hover:text-foreground">
-            {t("clearFilters")}
-          </button>
-        </div>
-      )}
-
-      {data && !data.enabled && <Notice kind="info">{t("off")}</Notice>}
-      {error && <Notice>{error}</Notice>}
-      {!r && !error && <Loading />}
-      {r && (
+      {r && view === "visitors" && (
         <>
           <Kpis totals={r.totals} previous={r.previous} />
-          <section className="console-panel p-4 sm:p-5">
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <div role="tablist" aria-label={t("chartMetric")} className="flex gap-1">
-                {(["visitors", "pageviews"] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    role="tab"
-                    aria-selected={metric === m}
-                    onClick={() => setMetric(m)}
-                    className={`min-h-9 rounded-md px-3 text-sm ${metric === m ? "bg-hover font-medium" : "text-muted hover:text-foreground"}`}
-                  >
-                    {t("kpi", { id: m })}
-                  </button>
-                ))}
-              </div>
-              <button type="button" onClick={() => setAsTable((v) => !v)} className="ml-auto min-h-9 px-2 text-sm text-muted hover:text-foreground">
-                {asTable ? t("showChart") : t("showTable")}
-              </button>
+          <div className="pt-10 pb-8">
+            <div className="mb-5">
+              <Choice label={t("chartMetric")} value={metric} onChange={setMetric} options={(["visitors", "pageviews"] as const).map((id) => ({ id, label: t("kpi", { id }) }))} />
             </div>
             {r.totals.pageviews === 0 && r.previous.pageviews === 0 ? (
               <p className="py-16 text-center text-sm text-muted">{t("empty")}</p>
             ) : (
-              <TimeChart points={r.series.map((p) => ({ at: p.at, value: p[metric] }))} bucket={r.query.bucket} label={t("kpi", { id: metric })} table={asTable} />
+              <ColumnChart
+                bucket={r.query.bucket}
+                label={t("kpi", { id: metric })}
+                series={[{ label: t("kpi", { id: metric }), color: "var(--chart)" }]}
+                points={r.series.map((p) => ({ at: p.at, values: [p[metric]] }))}
+              />
             )}
-          </section>
-
-          <div className="grid gap-4 lg:grid-cols-2">
+          </div>
+          <div className="grid gap-x-12 lg:grid-cols-2">
             <Breakdown
               title={t("cards", { id: "pages" })}
               onPick={addFilter}
@@ -199,14 +169,17 @@ export function Analytics() {
               ]}
             />
           </div>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Events events={r.events} visitors={r.totals.visitors} />
-            <Vitals report={r} />
-          </div>
         </>
       )}
-    </div>
+      {view === "app" && (
+        <>
+          {r && <Events events={r.events} visitors={r.totals.visitors} />}
+          {stats.error && <Notice>{stats.error}</Notice>}
+          {stats.data && <ModelUse stats={stats.data} />}
+        </>
+      )}
+      {r && view === "speed" && <Vitals report={r} />}
+    </>
   );
 }
 
@@ -214,38 +187,29 @@ export function Analytics() {
 function Kpis({ totals, previous }: { totals: Totals; previous: Totals }) {
   const t = useTranslations("admin.analytics");
   const format = useFormatter();
-  const items: { id: keyof Totals; value: string; lowerIsBetter?: boolean }[] = [
+  const items: { id: keyof Totals; value: string }[] = [
     { id: "visitors", value: format.number(totals.visitors, { notation: "compact" }) },
     { id: "visits", value: format.number(totals.visits, { notation: "compact" }) },
     { id: "pageviews", value: format.number(totals.pageviews, { notation: "compact" }) },
     { id: "viewsPerVisit", value: format.number(totals.viewsPerVisit, { maximumFractionDigits: 1 }) },
-    { id: "bounceRate", value: format.number(totals.bounceRate, { style: "percent" }), lowerIsBetter: true },
+    { id: "bounceRate", value: format.number(totals.bounceRate, { style: "percent" }) },
     { id: "visitDuration", value: spell(totals.visitDuration, format.number) },
   ];
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-      {items.map((k) => {
+    <Figures
+      items={items.map((k) => {
         const before = previous[k.id];
-        const now = totals[k.id];
-        const change = before ? (now - before) / before : null;
-        const better = change === null || change === 0 ? null : (change > 0) !== !!k.lowerIsBetter;
-        return (
-          <div key={k.id} className="console-panel px-4 py-3.5">
-            <p className="text-xs text-muted">{t("kpi", { id: k.id })}</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{k.value}</p>
-            <p className="mt-0.5 text-xs text-muted">
-              {change === null ? (
-                t("noEarlier")
-              ) : (
-                <span className={better === null ? "" : better ? "text-[var(--good-ink)]" : "text-[var(--danger)]"}>
-                  {t("change", { direction: change > 0 ? "up" : change < 0 ? "down" : "flat", value: format.number(Math.abs(change), { style: "percent", maximumFractionDigits: 0 }) })}
-                </span>
-              )}
-            </p>
-          </div>
-        );
+        const change = before ? (totals[k.id] - before) / before : null;
+        return {
+          label: t("kpi", { id: k.id }),
+          value: k.value,
+          hint:
+            change === null
+              ? undefined
+              : t("change", { direction: change > 0 ? "up" : change < 0 ? "down" : "flat", value: format.number(Math.abs(change), { style: "percent", maximumFractionDigits: 0 }) }),
+        };
       })}
-    </div>
+    />
   );
 }
 
@@ -257,8 +221,6 @@ function spell(ms: number, number: ReturnType<typeof useFormatter>["number"]): s
   return number(s / 3600, { style: "unit", unit: "hour", unitDisplay: "narrow", maximumFractionDigits: 1 });
 }
 
-const flag = (code: string) => (/^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0))) : "");
-
 /** A card of top values with tabs (Pages: top, entry, exit; …). A row's bar is its share of the top row's visitors. */
 function Breakdown({ title, tabs, onPick }: { title: string; tabs: Tab[]; onPick: (d: Dimension, v: string) => void }) {
   const t = useTranslations("admin.analytics");
@@ -267,7 +229,6 @@ function Breakdown({ title, tabs, onPick }: { title: string; tabs: Tab[]; onPick
   const [tabId, setTabId] = useState(tabs[0].id);
   const [all, setAll] = useState(false);
   const tab = tabs.find((x) => x.id === tabId) ?? tabs[0];
-  const regions = useMemo(() => new Intl.DisplayNames([locale], { type: "region" }), [locale]);
   const languages = useMemo(() => new Intl.DisplayNames([locale], { type: "language" }), [locale]);
   const top = Math.max(1, ...tab.rows.map((r) => r.visitors));
   const rows = all ? tab.rows : tab.rows.slice(0, SHOWN);
@@ -276,20 +237,10 @@ function Breakdown({ title, tabs, onPick }: { title: string; tabs: Tab[]; onPick
     if (!key) return <span className="text-muted">{tab.kind === "source" ? t("direct") : t("unknown")}</span>;
     switch (tab.kind) {
       case "country":
-        return (
-          <>
-            <span aria-hidden>{flag(key)} </span>
-            {safe(() => regions.of(key)) ?? key}
-          </>
-        );
+        return countryName(key, locale);
       case "place": {
         const [code, place] = key.split(" · ");
-        return (
-          <>
-            <span aria-hidden>{flag(code)} </span>
-            {place}
-          </>
-        );
+        return t("place", { place, country: countryName(code, locale) });
       }
       case "device":
         return t("devices", { id: key });
@@ -297,18 +248,15 @@ function Breakdown({ title, tabs, onPick }: { title: string; tabs: Tab[]; onPick
         return t("screens", { id: key });
       case "language":
         return safe(() => languages.of(key)) ?? key;
-      case "path":
-        return <span className="font-mono text-[13px]">{key}</span>;
       default:
         return key;
     }
   };
 
   return (
-    <section className="flex flex-col console-panel p-4 sm:p-5">
-      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        <div role="tablist" aria-label={title} className="ml-auto flex flex-wrap gap-0.5">
+    <Block title={title}>
+      <div className="mb-3">
+        <div role="tablist" aria-label={title} className="flex flex-wrap gap-x-4">
           {tabs.map((x) => (
             <button
               key={x.id}
@@ -319,7 +267,7 @@ function Breakdown({ title, tabs, onPick }: { title: string; tabs: Tab[]; onPick
                 setTabId(x.id);
                 setAll(false);
               }}
-              className={`min-h-8 rounded-md px-2 text-xs max-sm:min-h-11 ${x.id === tab.id ? "bg-hover font-medium" : "text-muted hover:text-foreground"}`}
+              className={`min-h-8 text-sm max-sm:min-h-11 ${x.id === tab.id ? "font-medium" : "text-muted hover:text-foreground"}`}
             >
               {t("tabs", { id: x.id })}
             </button>
@@ -330,7 +278,7 @@ function Breakdown({ title, tabs, onPick }: { title: string; tabs: Tab[]; onPick
         <p className="py-8 text-center text-sm text-muted">{t("nothingYet")}</p>
       ) : (
         <table className="w-full table-fixed text-sm">
-          <thead className="text-xs text-muted">
+          <thead className="text-muted">
             <tr>
               <th className="pb-2 text-left font-normal">{t("tabs", { id: tab.id })}</th>
               <th className="w-20 pb-2 text-right font-normal">{t("kpi", { id: "visitors" })}</th>
@@ -344,7 +292,7 @@ function Breakdown({ title, tabs, onPick }: { title: string; tabs: Tab[]; onPick
               return (
                 <tr key={row.key} className="group">
                   <td className="relative py-0.5 pr-2">
-                    <span aria-hidden className="absolute inset-y-0.5 left-0 rounded-[4px] bg-[var(--accent-soft)]" style={{ width: `${(row.visitors / top) * 100}%` }} />
+                    <span aria-hidden className="absolute inset-y-0.5 left-0 rounded-[4px] bg-surface" style={{ width: `${(row.visitors / top) * 100}%` }} />
                     {tab.dim ? (
                       <button
                         type="button"
@@ -374,7 +322,7 @@ function Breakdown({ title, tabs, onPick }: { title: string; tabs: Tab[]; onPick
           {all ? t("showFewer") : t("showAll", { count: tab.rows.length })}
         </button>
       )}
-    </section>
+    </Block>
   );
 }
 
@@ -391,8 +339,7 @@ function Events({ events, visitors }: { events: AnalyticsReport["events"]; visit
   const t = useTranslations("admin.analytics");
   const format = useFormatter();
   return (
-    <section className="console-panel p-4 sm:p-5">
-      <h2 className="mb-3 text-sm font-semibold">{t("cards", { id: "events" })}</h2>
+    <Block title={t("cards", { id: "events" })}>
       {events.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted">{t("nothingYet")}</p>
       ) : (
@@ -419,7 +366,7 @@ function Events({ events, visitors }: { events: AnalyticsReport["events"]; visit
           ))}
         </ul>
       )}
-    </section>
+    </Block>
   );
 }
 
@@ -433,26 +380,22 @@ function Vitals({ report }: { report: AnalyticsReport }) {
     name === "CLS" ? format.number(v, { maximumFractionDigits: 2 }) : v < 1000 ? format.number(Math.round(v), { style: "unit", unit: "millisecond", unitDisplay: "narrow" }) : format.number(v / 1000, { style: "unit", unit: "second", unitDisplay: "narrow", maximumFractionDigits: 2 });
   const status = (name: Vital, v: number) => (v <= VITAL_THRESHOLDS[name].good ? "good" : v > VITAL_THRESHOLDS[name].poor ? "poor" : "improve");
   return (
-    <section className="console-panel p-4 sm:p-5">
-      <h2 className="text-sm font-semibold">{t("cards", { id: "vitals" })}</h2>
-      <p className="mb-3 text-xs text-muted">{t("vitalsHint")}</p>
+    <Block title={t("cards", { id: "vitals" })} hint={t("vitalsHint")}>
       {report.vitals.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted">{t("nothingYet")}</p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-12 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
             {report.vitals.map((v) => {
               const s = status(v.name, v.p75);
               return (
-                <div key={v.name} className="rounded-lg border border-border px-3 py-2.5">
-                  <p className="text-xs text-muted" title={t("vitalNames", { id: v.name })}>
-                    {v.name}
-                  </p>
-                  <p className="text-lg font-semibold tabular-nums">{value(v.name, v.p75)}</p>
-                  <p className="flex items-center gap-1.5 text-xs">
+                <div key={v.name}>
+                  <p className="text-2xl font-semibold tracking-tight">{value(v.name, v.p75)}</p>
+                  <p className="text-sm text-muted">{t("vitalNames", { id: v.name })}</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-sm">
                     <span aria-hidden className="size-2 rounded-full" style={{ background: STATUS[s] }} />
                     {t("status", { id: s })}
-                    <span className="ml-auto text-muted tabular-nums">{format.number(v.samples ? v.good / v.samples : 0, { style: "percent" })}</span>
+                    <span className="text-muted tabular-nums">{format.number(v.samples ? v.good / v.samples : 0, { style: "percent" })}</span>
                   </p>
                 </div>
               );
@@ -460,12 +403,12 @@ function Vitals({ report }: { report: AnalyticsReport }) {
           </div>
           {report.slowPages.length > 0 && (
             <>
-              <h3 className="mt-4 mb-1 text-xs font-medium text-muted">{t("slowPages")}</h3>
+              <h3 className="mt-8 mb-2 font-medium">{t("slowPages")}</h3>
               <ul className="text-sm">
                 {report.slowPages.slice(0, 6).map((p) => (
                   <li key={`${p.path}:${p.name}`} className="flex items-center gap-2 py-1">
-                    <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{p.path}</span>
-                    <span className="text-xs text-muted">{p.name}</span>
+                    <span className="min-w-0 flex-1 truncate">{p.path}</span>
+                    <span className="text-muted">{t("vitalNames", { id: p.name })}</span>
                     <span className="flex w-24 items-center justify-end gap-1.5 tabular-nums">
                       <span aria-hidden className="size-2 rounded-full" style={{ background: STATUS[status(p.name, p.p75)] }} />
                       <span className="sr-only">{t("status", { id: status(p.name, p.p75) })}</span>
@@ -478,6 +421,6 @@ function Vitals({ report }: { report: AnalyticsReport }) {
           )}
         </>
       )}
-    </section>
+    </Block>
   );
 }
