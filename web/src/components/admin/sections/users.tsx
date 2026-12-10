@@ -101,7 +101,7 @@ export function Users() {
                   <tr key={u.id} className="hover:bg-hover">
                     <td className="py-2.5 pr-3 max-sm:w-1/2 max-sm:max-w-0">
                       <ConsoleLink to={{ section: "users", userId: u.id }} className="flex items-center gap-2.5">
-                        <Avatar name={u.name} email={u.email} size={28} />
+                        <Avatar id={u.id} size={28} />
                         <span className="min-w-0">
                           <span className="block truncate font-medium">{u.name || u.email}</span>
                           {u.name && <span className="block truncate text-xs text-muted">{u.email}</span>}

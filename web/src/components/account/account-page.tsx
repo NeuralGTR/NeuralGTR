@@ -266,7 +266,7 @@ function Profile({ user, mail, onChange }: { user: PublicUser; mail: boolean; on
     <>
       <Row title={t("you")} hint={t("memberSince", { value: format.dateTime(new Date(user.createdAt), "short") })}>
         <div className="flex items-center gap-3">
-          <Avatar name={user.name} email={user.email} size={40} />
+          <Avatar id={user.id} size={40} />
           <div className="flex flex-wrap gap-1.5">
             {user.role === "admin" && <Badge tone="strong">{t("admin")}</Badge>}
             {user.twoFactor && <Badge>{t("n2faOn")}</Badge>}

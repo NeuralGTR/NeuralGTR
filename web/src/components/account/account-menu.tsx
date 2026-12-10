@@ -106,7 +106,7 @@ export function AccountMenu({
   return (
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" className={rowBtn}>
-        <Avatar name={u.name} email={u.email} size={24} />
+        <Avatar id={u.id} size={24} />
         <span className="min-w-0 flex-1 truncate text-left">{u.name || u.email}</span>
         {u.role === "admin" && <span className="text-[11px] text-muted">{t("admin")}</span>}
       </button>

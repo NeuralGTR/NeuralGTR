@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 
 import { ArrowLeftIcon } from "@/components/ui/icons";
+import { avatarBackground } from "@/lib/accounts/avatar";
 
 /** Form pieces shared by the sign-in, account and admin pages (same look as Settings). */
 
@@ -132,18 +133,9 @@ export function SectionNav<T extends string>({
   );
 }
 
-/** A round initial for an account. */
-export function Avatar({ name, email, size = 28 }: { name: string; email: string; size?: number }) {
-  const letter = (name || email).trim().charAt(0).toUpperCase() || "?";
-  return (
-    <span
-      aria-hidden
-      style={{ width: size, height: size, fontSize: size * 0.45 }}
-      className="flex shrink-0 items-center justify-center rounded-full bg-accent font-semibold text-accent-foreground"
-    >
-      {letter}
-    </span>
-  );
+/** An account's round picture (lib/accounts/avatar.ts). Decorative: the name or email is always beside it. */
+export function Avatar({ id, size = 28 }: { id: string; size?: number }) {
+  return <span aria-hidden style={{ width: size, height: size, background: avatarBackground(id, size) }} className="block shrink-0 rounded-full" />;
 }
 
 /** A small bordered label: "Admin", "Suspended", "2FA". */

@@ -19,6 +19,7 @@ redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, 
 - [Database](#database)
 - [Guests and the sign-up prompt](#guests-and-the-sign-up-prompt)
 - [For each person (`/account`)](#for-each-person-account)
+- [Profile pictures](#profile-pictures)
 - [Passkeys](#passkeys)
 - [Google sign-in](#google-sign-in)
 - [Bot check](#bot-check)
@@ -111,7 +112,8 @@ entry names it. Accounts staff add, and accounts made before 2026-12-01, have no
 ## For each person (`/account`)
 
 - **Profile:** name and email. Changing the email needs the current password (or a fresh Google sign-in for an
-  account with none), and signs out every other device.
+  account with none), and signs out every other device. The picture beside them is the account's own
+  ([below](#profile-pictures)).
 - **Security:**
   - Changing the password needs the current one, and signs out every other device.
   - New passwords are checked against known data breaches ([Security design](#security-design)).
@@ -142,6 +144,14 @@ entry names it. Accounts staff add, and accounts made before 2026-12-01, have no
     synced chats, projects, memories and settings (decrypted).
   - **Delete account** needs the password and the email typed out. The last admin can't
     delete their own account.
+
+## Profile pictures
+
+Every account has a picture from the start: a soft blend of three colours, shown in the account menu, on the account
+page and in the admin console. It is worked out from the account's id each time it's drawn
+(`web/src/lib/accounts/avatar.ts`), so accounts made before pictures existed have one too, it is the same on every
+device, a new name or email doesn't change it, and nothing is stored. There are eight blends, each turned its own way, so
+two accounts can look alike: the name or email always stands beside the picture. Uploading your own isn't offered.
 
 ## Passkeys
 

@@ -80,7 +80,7 @@ export function Staff() {
         <ul className="divide-y divide-border">
           {data.staff.map((u) => (
             <li key={u.id} className="flex items-center gap-3 py-3">
-              <Avatar name={u.name} email={u.email} size={30} />
+              <Avatar id={u.id} size={30} />
               <div className="min-w-0 flex-1">
                 <ConsoleLink to={{ section: "users", userId: u.id }} className="block truncate text-sm font-medium underline-offset-4 hover:underline">
                   {u.name || u.email}

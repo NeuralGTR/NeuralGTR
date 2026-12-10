@@ -54,7 +54,7 @@ export function UserPage({ id }: { id: string }) {
       {u && data && (
         <>
           <div className="flex flex-wrap items-center gap-3 pb-2">
-            <Avatar name={u.name} email={u.email} size={44} />
+            <Avatar id={u.id} size={44} />
             <div className="min-w-0 flex-1">
               <h1 className="truncate text-2xl font-semibold tracking-tight">{u.name || u.email}</h1>
               <p className="truncate text-sm text-muted">

@@ -239,7 +239,7 @@ function ConsoleSidebar({
         </a>
         <div className="mt-2 flex items-center gap-2.5 pl-3">
           <a href={productUrl("/account")} title={t("yourAccount")} className="flex min-w-0 flex-1 items-center gap-2.5 max-md:min-h-11">
-            <Avatar name={me.name} email={me.email} size={28} />
+            <Avatar id={me.id} size={28} />
             <span className="min-w-0">
               <span className="block truncate text-sm">{me.name || me.email}</span>
               <span className="block truncate text-xs text-muted">{roleLabel}</span>

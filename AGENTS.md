@@ -343,7 +343,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       reports, retention; settings.ts NEURALGTR_ANALYTICS), routes api/analytics (+ /choice) and api/admin/analytics
     accounts/, sharing/, sync/   shared types and browser clients (sync/preferences.ts: the theme and Code's settings as one synced item; sync/code-sessions.ts: Code sessions' synced copies,
                       written in the desktop app by lib/agent/session-sync.ts, listed in a browser by components/code/synced-code.tsx;
-                      docs/product/sync.md#code-sessions); staff roles in accounts/permissions.ts (checked by adminHandler)
+                      docs/product/sync.md#code-sessions); staff roles in accounts/permissions.ts (checked by adminHandler); accounts/avatar.ts every account's picture, worked out from its id (docs/product/accounts.md#profile-pictures)
     server/           server-only code: models.ts routes each model id to its servers with fallback (NEURALGTR_API_URLS);
                       mail/ account email through Resend (mail.ts `sendMail`, the daily cap and `mailEnabled`; templates.ts every email; docs/product/mail.md);
                       media.ts image and video generation on the user's provider (api/media, caps; types and tools in lib/media/, docs/product/web.md#image-and-video-generation); replies.ts background replies (run on without the browser, followable by id; api/chat/replies/[id],

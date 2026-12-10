@@ -16,7 +16,7 @@ interface Item {
   label: string;
   hint?: string;
   route: ConsoleRoute;
-  user?: { name: string; email: string };
+  user?: { id: string };
 }
 
 /** Whether a section matches what was typed (its name, or words like "health" for System). */
@@ -144,7 +144,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               onClick={() => pick(it)}
               className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${i === current ? "bg-hover" : ""}`}
             >
-              {it.user ? <Avatar name={it.user.name} email={it.user.email} size={24} /> : <span className="w-6 text-center text-muted">→</span>}
+              {it.user ? <Avatar id={it.user.id} size={24} /> : <span className="w-6 text-center text-muted">→</span>}
               <span className="min-w-0 flex-1 truncate">{it.label}</span>
               {it.hint && <span className="max-w-[45%] shrink-0 truncate text-xs text-muted">{it.hint}</span>}
             </li>
