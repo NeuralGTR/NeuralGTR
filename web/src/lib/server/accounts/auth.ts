@@ -202,6 +202,15 @@ async function createSession(userId: string, client: Client, kind: "session" | "
 }
 
 /**
+ * What a session is called after a visit: the app it was made in, at the version it is on now, once that app updates.
+ * Any other change keeps the name from sign-in, so a session used somewhere else still shows where it came from.
+ */
+function updatedAgent(stored: string, now = ""): string {
+  const app = /^NeuralGTR-(?:Desktop|ngtr)\//.exec(stored)?.[0];
+  return app && now.startsWith(app) ? now.slice(0, 300) : stored;
+}
+
+/**
  * The signed-in user for a session cookie, or null. Only sessions of this process's surface
  * count: a product session is not an admin console session, and the other way round. Sessions
  * slide: each visit (at most every 5 minutes) pushes the idle expiry out, 30 days for the product
@@ -215,7 +224,7 @@ export async function userForSession(
   if (!token) return null;
   const id = sha256(token);
   const where = await sessionSurface();
-  const row = await get<{ user_id: string; created_at: number; expires_at: number; last_seen_at: number; method: string }>(
+  const row = await get<{ user_id: string; created_at: number; expires_at: number; last_seen_at: number; method: string; user_agent: string }>(
     "SELECT * FROM sessions WHERE id = ? AND kind = 'session' AND surface = ?",
     id,
     where,
@@ -232,7 +241,7 @@ export async function userForSession(
   if (where === "admin" && user.role !== "admin") return null;
   if (now - row.last_seen_at > 5 * 60_000) {
     const expires = Math.min(cap, now + (where === "admin" ? ADMIN_IDLE_MS : SESSION_DAYS * DAY_MS));
-    await run("UPDATE sessions SET last_seen_at = ?, expires_at = ?, ip = COALESCE(NULLIF(?, ''), ip) WHERE id = ?", now, expires, client?.ip ?? "", id);
+    await run("UPDATE sessions SET last_seen_at = ?, expires_at = ?, ip = COALESCE(NULLIF(?, ''), ip), user_agent = ? WHERE id = ?", now, expires, client?.ip ?? "", updatedAgent(row.user_agent, client?.userAgent), id);
     await run("UPDATE users SET last_seen_at = ? WHERE id = ?", now, user.id);
   }
   return { user, sessionId: id, method: row.method };

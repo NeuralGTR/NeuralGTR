@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import RELEASES_REPLY from "@/test/fixtures/github/releases.json";
 
 import { parseReleases } from "./changelog";
-import { DOWNLOAD_PACKAGES, downloadTarget, isDownloadPackage } from "./downloads";
+import { DOWNLOAD_PACKAGES, downloadTarget, installerDownloads, isDownloadPackage } from "./downloads";
 
 /**
  * The website's one-click downloads (lib/changelog/downloads.ts): each package goes to its file of the latest stable
@@ -44,5 +44,13 @@ describe("downloadTarget", () => {
     expect(downloadTarget(RELEASES.filter((r) => r.prerelease), "mac")).toBeNull();
     expect(DOWNLOAD_PACKAGES.every(isDownloadPackage)).toBe(true);
     expect(isDownloadPackage("../etc")).toBe(false);
+  });
+});
+
+describe("installerDownloads", () => {
+  it("adds up each release's installers by system, without the files updates and checks fetch", () => {
+    const files = { "NeuralGTR-0.2.0-arm64.dmg": 7, "NeuralGTR-0.2.0-x64.dmg": 2, "NeuralGTR-darwin-arm64-0.2.0.zip": 90, "NeuralGTR-0.2.0-x64-Setup.exe": 12, "NeuralGTR-0.2.0-x64-full.nupkg": 90, "neuralgtr_0.2.0_amd64.deb": 3, "NeuralGTR-0.2.0-x64.AppImage": 4, "neuralgtr-ngtr-0.2.0.tgz": 90, "SHA256SUMS.txt": 90 };
+    const reply = [{ ...RELEASES_REPLY.find((r) => r.tag_name === "v0.2.0")!, assets: Object.entries(files).map(([name, download_count]) => ({ name, download_count, state: "uploaded", browser_download_url: `${DL}${name}` })) }];
+    expect(installerDownloads(parseReleases(reply))).toEqual([{ version: "0.2.0", date: "2026-02-01", mac: 9, windows: 12, linux: 7 }]);
   });
 });

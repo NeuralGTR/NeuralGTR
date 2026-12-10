@@ -15,6 +15,7 @@ to run it.
 - [Turning it off](#turning-it-off)
 - [Countries](#countries)
 - [People](#people)
+- [App installs](#app-installs)
 - [App events](#app-events)
 - [The console](#the-console)
 - [Running it](#running-it)
@@ -27,7 +28,8 @@ to run it.
 | Website (`/`, `/features`, `/download`, ...) | pageviews, time on page, where the visit came from, web vitals, download clicks |
 | Docs (`docs.<domain>`) | the same |
 | Web app (`/app`, `/app/code`) | the same, plus the [app events](#app-events) |
-| Desktop app, admin console | nothing |
+| Desktop app | no visits; once a day, that a copy was used ([App installs](#app-installs)) |
+| Admin console | nothing |
 
 Never counted: message text, prompts, file names, model names, search words, query strings (except `utm_*` campaign
 tags), account ids or emails.
@@ -83,7 +85,9 @@ in step.
 Counting is on by default. Any visitor can turn it off, and it stays off for that browser:
 
 - **Analytics choices** at the bottom of every website and docs page, a small dialog with one switch;
-- **Settings → Your data → Share usage statistics** in the app.
+- **Settings → Your data → Share usage statistics** in the app. In the desktop app it stops the daily
+  [count](#app-installs) instead; its main process keeps the choice (`install-count.json` in the app's data folder).
+  Totals already added can't be taken back, since nothing links them to the copy.
 
 Turning it off sets `ngtr_analytics=off` (readable by the page, for the whole domain, 13 months), deletes the visitor
 cookie, and **deletes every row counted for that visitor** (`forgetVisitor`). The page stops sending beacons and the
@@ -115,6 +119,28 @@ app (`/app`) in the range, whether or not they have an account.
 - **Today** is compared with yesterday up to the same time; longer ranges with the range just before.
 - A person is a browser: someone on a phone and a laptop counts twice. People who turned counting off, and the desktop
   app, aren't counted. Accounts active in the desktop app do show under **Accounts**, which counts accounts, not visits.
+
+## App installs
+
+How many copies of the desktop app are in use, and on which version, without telling one copy from another. At most once
+a day (UTC) a packaged app posts to `/updates/desktop/<platform>-<arch>/count` (`desktop/src/install-count.ts`):
+
+| Field | Says |
+| --- | --- |
+| `version` | the version it is |
+| `gap` | days since it last reported: 1 to 30 (30 is "30 or more"), -1 for a new install, 0 only when it updated that same day |
+| `from` | the version it was on at its last report, when that was another one |
+
+The server adds one to that day's total for those words in `install_counts`. No id, address or user agent is stored,
+and there is no row per copy. The totals are still exact: in any range up to 30 days, a copy's **first** report is the
+one whose `gap` reaches back before the range, so it is counted once; a later report with `from` moves it from the old
+version to the new (`activeCopies` in `web/src/lib/analytics/installs.ts`). Totals go after 13 months.
+
+- Only released versions count, at most 60 reports an hour from one network, JSON only. A refused or failed report is
+  tried again at the app's next check, four hours later.
+- **Not counted:** builds without an update feed, versions up to 0.1.1, copies that stay offline, `ngtr` on its own, and
+  copies where it is turned off.
+- An app that was installed before it could count comes in as "30 or more", not as a new install.
 
 ## App events
 
@@ -174,4 +200,5 @@ million rows, well within a small Postgres plan. The hourly prune keeps it there
 | Collect and choice routes | `web/src/app/api/analytics/route.ts`, `web/src/app/api/analytics/choice/route.ts` |
 | Storing, visits, reports | `web/src/lib/server/analytics/store.ts` |
 | Report queries | `web/src/lib/analytics/report.ts` |
-| The console | `web/src/components/admin/sections/overview.tsx` (people), `analytics.tsx`, `column-chart.tsx` |
+| Counting installed copies | `web/src/lib/analytics/installs.ts` (what is sent, the arithmetic), `desktop/src/install-count.ts`, `web/src/app/updates/desktop/[target]/count/route.ts`, `web/src/lib/server/analytics/installs.ts` |
+| The console | `web/src/components/admin/sections/overview.tsx` (people), `installs.tsx`, `analytics.tsx`, `column-chart.tsx` |

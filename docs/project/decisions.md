@@ -3155,6 +3155,22 @@ goes through the service's SearXNG unless an engine was chosen or one runs on th
   sentence the model would have written without the dash; that is the price of a rule that holds for every model.
 - **Never in code or in text that has to stay exact** (docs/product/web.md#no-em-dashes).
 
+## 2026-12-10: Counting installed copies without an id
+
+- **Why:** the owner wanted the console to show how many copies of the desktop app are installed, guests included, and
+  the version each is on, the way large apps do. Downloads don't answer it: they count bots and repeats, and say nothing
+  about what people still use.
+- **Days since the last report, not an id.** Chrome's updater counts this way. A copy says at most once a day how many
+  days ago it last did, so the server can count it once in any range up to 30 days, and the version it came from, so the
+  count moves with updates. Only daily totals are stored. A random id per install, which many apps use, would have given
+  the same numbers and a record of each person's copy.
+- **A request of its own, not part of the update check.** The check still sends only version and system, and turning
+  the count off can't cost anyone their updates.
+- **On by default with the existing switch,** which did nothing in the desktop app before. The Privacy Policy says what is
+  sent and that totals can't be taken back, since nothing links them to a copy.
+- **Not counted:** versions up to 0.1.1, and `ngtr` installed alone, which never calls us unless someone signs in. The
+  console shows signed-in devices by version and the downloads from GitHub and npm beside the count.
+
 ## 2026-12-10: The admin console opens on how many people use the app
 
 - **Problem (owner):** the console was hard to read, with a dark rail, boxes inside boxes and ten sections in four

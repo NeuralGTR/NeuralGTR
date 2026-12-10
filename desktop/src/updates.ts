@@ -13,7 +13,8 @@
  *
  * The feed's address is fixed at build time (`NEURALGTR_UPDATE_FEED` when running `npm run make`, written
  * to dist/build-info.json by scripts/build-info.mjs). Without one (local builds), updates are off. The
- * check sends only the app version and platform in the URL, nothing that identifies the user.
+ * check sends only the app version and platform in the URL, nothing that identifies the user. Counting copies is a
+ * request of its own with its own switch (install-count.ts).
  */
 
 import { createHash } from "node:crypto";
@@ -29,6 +30,7 @@ import { app, autoUpdater, dialog, net, shell } from "electron";
 import { newer } from "@/lib/semver";
 
 import { systemLocale, translator } from "./i18n.js";
+import { installCounting } from "./install-count.js";
 import { updateFeedUrl } from "./policy.js";
 import {
   canCheck,
@@ -107,6 +109,8 @@ function start(manual: boolean): void {
 }
 
 export function installUpdates(): void {
+  // Counted as the system this build is for; the switch in Settings works in every build.
+  installCounting(app.isPackaged ? (updateFeedUrl(buildFeed(), process.platform, process.arch, app.getVersion())?.count ?? null) : null);
   // An Intel Mac build running under Rosetta on Apple silicon asks for the Apple silicon app, so its next update makes
   // it native. Only on macOS: Squirrel.Windows can't swap an x64 install for an arm64 one.
   const arch = process.platform === "darwin" && app.runningUnderARM64Translation ? "arm64" : process.arch;

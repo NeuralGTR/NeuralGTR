@@ -5,6 +5,8 @@
  * release's page.
  */
 
+import type { ReleaseDownloads } from "@/lib/analytics/installs";
+
 import { latestRelease, type Release } from "./changelog";
 
 export const DOWNLOAD_PACKAGES = [
@@ -63,4 +65,27 @@ export function downloadTarget(releases: Release[], p: DownloadPackage): string 
     if (hit) return hit.url;
   }
   return release.url;
+}
+
+/**
+ * Which system a release file installs the app on, or null for the files that aren't an install: the update feed's
+ * packages and lists, checksums, `ngtr`, and the Mac zip that updates download.
+ */
+export function installerSystem(name: string): "mac" | "windows" | "linux" | null {
+  if (/\.dmg$/.test(name)) return "mac";
+  if (/-Setup\.exe$/.test(name) || /^NeuralGTR-win32-.*\.zip$/.test(name)) return "windows";
+  if (/\.(?:deb|rpm|AppImage|flatpak|snap)$/.test(name) || /^NeuralGTR-linux-.*\.zip$/.test(name)) return "linux";
+  return null;
+}
+
+/** How often each release's installers were downloaded from GitHub, by system, newest release first. */
+export function installerDownloads(releases: Release[]): ReleaseDownloads[] {
+  return releases.map((r) => {
+    const n = { mac: 0, windows: 0, linux: 0 };
+    for (const a of r.assets) {
+      const system = installerSystem(a.name);
+      if (system) n[system] += a.downloads ?? 0;
+    }
+    return { version: r.tag.replace(/^v/, ""), date: r.date, ...n };
+  });
 }

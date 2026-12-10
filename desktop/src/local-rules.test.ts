@@ -330,9 +330,10 @@ describe("updates", () => {
     expect(updateFeedUrl("https://u.example.com/desktop/", "darwin", "arm64", "0.2.0")).toEqual({
       latest: "https://u.example.com/desktop/darwin-arm64/latest.json",
       squirrel: "https://u.example.com/desktop/darwin-arm64/RELEASES.json?v=0.2.0",
+      count: "https://u.example.com/desktop/darwin-arm64/count",
     });
-    expect(updateFeedUrl("https://u.example.com/d", "win32", "x64", "1")).toEqual({ latest: "https://u.example.com/d/win32-x64/latest.json", squirrel: "https://u.example.com/d/win32-x64" });
-    expect(updateFeedUrl("https://u.example.com/d", "linux", "arm64", "1")).toEqual({ latest: "https://u.example.com/d/linux-arm64/latest.json", squirrel: null });
+    expect(updateFeedUrl("https://u.example.com/d", "win32", "x64", "1")).toEqual({ latest: "https://u.example.com/d/win32-x64/latest.json", squirrel: "https://u.example.com/d/win32-x64", count: "https://u.example.com/d/win32-x64/count" });
+    expect(updateFeedUrl("https://u.example.com/d", "linux", "arm64", "1")).toEqual({ latest: "https://u.example.com/d/linux-arm64/latest.json", squirrel: null, count: "https://u.example.com/d/linux-arm64/count" });
     expect(updateFeedUrl("http://u.example.com/d", "darwin", "arm64", "1")).toBeNull();
     expect(updateFeedUrl(null, "darwin", "arm64", "1")).toBeNull();
     expect(updateFeedUrl("not a url", "darwin", "arm64", "1")).toBeNull();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { Badge, Button } from "@/components/account/ui";
@@ -42,6 +42,29 @@ export function Figures({ items }: { items: { label: string; value: ReactNode; h
         </div>
       ))}
     </dl>
+  );
+}
+
+/** A short list of counts, each with a thin bar for its share of the largest. */
+export function Top({ title, hint, rows }: { title: string; hint?: ReactNode; rows: { key: string; label: ReactNode; value: number }[] }) {
+  const t = useTranslations("admin.shared");
+  const format = useFormatter();
+  const most = Math.max(1, ...rows.map((r) => r.value));
+  return (
+    <Block title={title} hint={hint}>
+      {rows.length === 0 && <p className="text-sm text-muted">{t("nothingYet")}</p>}
+      <ul className="flex flex-col gap-3 text-[15px]">
+        {rows.map((r) => (
+          <li key={r.key}>
+            <div className="flex items-baseline gap-3">
+              <span className="min-w-0 flex-1 truncate">{r.label}</span>
+              <span className="tabular-nums">{format.number(r.value)}</span>
+            </div>
+            <div aria-hidden className="mt-1.5 h-[3px] rounded-full bg-foreground/60" style={{ width: r.value ? `max(3px, ${(r.value / most) * 100}%)` : 0 }} />
+          </li>
+        ))}
+      </ul>
+    </Block>
   );
 }
 

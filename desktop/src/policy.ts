@@ -7,6 +7,8 @@
 
 import path from "node:path";
 
+import { INSTALL_TARGET } from "@/lib/analytics/installs";
+
 /** The address the window loads the app from: a fixed origin, so its storage survives restarts (src/main.ts). */
 export const APP_SCHEME = "neuralgtr";
 export const APP_ORIGIN = `${APP_SCHEME}://app`;
@@ -139,9 +141,10 @@ export function parseEnvFile(text: string): Record<string, string> {
  * (the newest version and its day, on every system), and `squirrel` the address Electron's updater reads:
  * `<feed>/<platform>-<arch>/RELEASES.json` on macOS (Squirrel.Mac's JSON format), `<feed>/<platform>-<arch>` on
  * Windows (Squirrel.Windows adds `/RELEASES`), none on Linux. HTTPS only; null when the build has no feed. The URLs
- * carry only the platform and the version, nothing about the user.
+ * carry only the platform and the version, nothing about the user. `count` is where a copy says once a day that it was
+ * used (install-count.ts); null for a system the server doesn't know.
  */
-export function updateFeedUrl(feed: string | null | undefined, platform: string, arch: string, version: string): { latest: string; squirrel: string | null } | null {
+export function updateFeedUrl(feed: string | null | undefined, platform: string, arch: string, version: string): { latest: string; squirrel: string | null; count: string | null } | null {
   if (!feed) return null;
   let base: URL;
   try {
@@ -153,7 +156,7 @@ export function updateFeedUrl(feed: string | null | undefined, platform: string,
   const root = base.toString().replace(/\/+$/, "");
   const dir = `${root}/${encodeURIComponent(platform)}-${encodeURIComponent(arch)}`;
   const squirrel = platform === "darwin" ? `${dir}/RELEASES.json?v=${encodeURIComponent(version)}` : platform === "win32" ? dir : null;
-  return { latest: `${dir}/latest.json`, squirrel };
+  return { latest: `${dir}/latest.json`, squirrel, count: INSTALL_TARGET.test(`${platform}-${arch}`) ? `${dir}/count` : null };
 }
 
 /**

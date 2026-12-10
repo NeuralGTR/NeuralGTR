@@ -31,6 +31,8 @@ export interface ReleaseAsset {
   name: string;
   /** `https://github.com/<owner>/<repo>/releases/download/...`, the only kind kept. */
   url: string;
+  /** How often GitHub has served it, where GitHub says. */
+  downloads?: number;
 }
 
 /** Tags that are safe as one path segment. Releases with any other tag are left out. */
@@ -58,7 +60,7 @@ export function parseReleases(json: unknown): Release[] {
     for (const a of Array.isArray(r.assets) ? (r.assets as Record<string, unknown>[]) : []) {
       const name = str(a?.name);
       const href = str(a?.browser_download_url);
-      if (name && href?.startsWith("https://github.com/") && a.state === "uploaded") assets.push({ name, url: href });
+      if (name && href?.startsWith("https://github.com/") && a.state === "uploaded") assets.push({ name, url: href, ...(Number.isInteger(a.download_count) ? { downloads: a.download_count as number } : {}) });
     }
     out.push({ tag, title: str(r.name)?.trim() || tag, date, notes: str(r.body)?.trim() ?? "", url, prerelease: r.prerelease === true, assets });
   }

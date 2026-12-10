@@ -13,6 +13,7 @@ what is inside it.
 
 - [Look](#look)
 - [Overview](#overview)
+- [App installs](#app-installs)
 - [Staff roles](#staff-roles)
 - [Sections and links](#sections-and-links)
 - [Search: Cmd+K](#search-cmdk)
@@ -54,6 +55,19 @@ The first page answers **how many people use the app**, with or without an accou
 - a line at the top when reports are waiting for a decision.
 
 A role without `analytics.view` (Moderator, Support) sees the accounts and what accounts ask of the models instead.
+
+## App installs
+
+**App installs** (`/installs`, permission `analytics.view`) answers how many copies of the desktop app are in use and
+which version each is on:
+
+- **Copies in use** today, or in the last 7 or 30 days, with the change from the range before, new installs, updates
+  installed, the version each copy is on now (the newest release marked) and its system, and a chart of copies used each
+  day. Copies are counted [without an id](analytics.md#app-installs), from the first release after 0.1.1;
+- **Signed-in devices** used in the last 30 days, by app and version, from their sessions (a device's session follows
+  the version its app updates to). This covers every version, and `ngtr`;
+- **Downloads** of each release's installers from GitHub, and of `ngtr` from npm in the last 7 days. These count
+  automated downloads too. Both are public numbers, fetched at most once an hour, free of charge.
 
 ## Staff roles
 
@@ -178,6 +192,7 @@ database, and nothing is kept.
 | --- | --- | --- | --- |
 | `/api/admin/stats` | GET | overview.view | accounts, and their requests to the models |
 | `/api/admin/people` | GET | analytics.view | how many people use the app, guests and signed in (`range, tz`) |
+| `/api/admin/installs` | GET | analytics.view | copies of the desktop app in use and their versions, signed-in devices, downloads (`range`: `today`, `7d`, `30d`) |
 | `/api/admin/analytics` | GET | analytics.view | the [analytics](analytics.md#the-console) report (`range, tz, f.<dimension>`) |
 | `/api/admin/users` | GET, POST | users.view; POST users.manage (+ staff.manage with `staffRole`) | list (`q, role, status, sort, page`; `role` takes `admin` for all staff or a staff role); create |
 | `/api/admin/users/[id]` | GET, PATCH, DELETE | users.view; PATCH by field; DELETE users.delete | detail; `role, staffRole, status, name, email, dailyLimit, disable2fa` |

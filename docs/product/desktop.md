@@ -443,8 +443,10 @@ How it works (`desktop/src/updates.ts`):
   menu on Windows and Linux) checks now and says when the app is up to date.
 - **Safety:** the feed is HTTPS only, and only ever hands out files of the repository's own release on github.com;
   Squirrel.Mac checks the code signature before installing, so a tampered zip is refused.
-- **Privacy:** the check sends only the app version and system in the URL, no identifiers, and nothing is stored
-  (the privacy policy says so). The download itself comes from GitHub.
+- **Privacy:** the check sends only the app version and system in the URL, no identifiers, and nothing of it is stored.
+  The download itself comes from GitHub. Apart from it, once a day the app sends an anonymous count that it was used
+  (`desktop/src/install-count.ts`, [App installs](analytics.md#app-installs)), which **Settings → Your data → Share usage
+  statistics** turns off; the main process keeps that choice. The privacy policy describes both.
 
 ### Publishing a release
 

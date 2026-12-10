@@ -775,19 +775,19 @@ function PrivacyGroup({ desktop, onChange }: { desktop: boolean; onChange: (on: 
         title={tr("analytics")}
         hint={
           <>
-            {tr("analyticsHint")}
-            {(desktop || choice.gpc || choice.failed) && (
+            {desktop ? tr("analyticsDesktop") : tr("analyticsHint")}
+            {(choice.gpc || choice.failed) && (
               <span role="status" className={`mt-1 block ${choice.failed ? "text-danger" : ""}`}>
-                {desktop ? tr("analyticsDesktop") : choice.gpc ? tr("analyticsGpc") : tr("analyticsFailed")}
+                {choice.gpc ? tr("analyticsGpc") : tr("analyticsFailed")}
               </span>
             )}
           </>
         }
       >
         <Switch
-          checked={!desktop && choice.on && !choice.gpc}
+          checked={choice.on && !choice.gpc}
           onChange={(v) => {
-            if (!desktop && !choice.gpc && !choice.busy) choice.set(v);
+            if (!choice.gpc && !choice.busy) choice.set(v);
           }}
           label={tr("analytics")}
         />

@@ -27,6 +27,7 @@ const KEYWORDS: Partial<Record<string, string>> = {
   users: "accounts people",
   reports: "moderation flagged",
   docs: "documentation pages help articles publish",
+  installs: "desktop downloads versions updates copies ngtr",
   analytics: "traffic visitors views countries referrers events vitals",
 };
 

@@ -101,6 +101,8 @@ const CALLS = new Set([
   "account:cancel",
   "account:sign-out",
   "account:set-feature",
+  "counting:get",
+  "counting:set",
   "phone:list",
   "phone:pair",
   "phone:cancel",

@@ -342,7 +342,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
     schedules/        scheduled chats (docs/product/web.md#scheduled-chats): schedules.ts types + next run, client.ts, merge.ts
                       (runs into chats), schedules-machine.ts; hooks/use-schedules.ts, components/chat/schedules-dialog.tsx
     analytics/        first-party usage statistics (docs/product/analytics.md): events.ts the beacon format, closed event lists, path cleaning; client.ts sending + the off
-                      switch; consent.ts cookies; choice-machine.ts; report.ts the console's query and report types; server side in lib/server/analytics/ (store.ts visits,
+                      switch; consent.ts cookies; choice-machine.ts; report.ts the console's query and report types; installs.ts counting installed desktop copies without ids (shared with desktop/src/install-count.ts,
+                      received by app/updates/desktop/[target]/count/, docs/product/analytics.md#app-installs); server side in lib/server/analytics/ (installs.ts, store.ts visits,
                       reports, retention; settings.ts NEURALGTR_ANALYTICS), routes api/analytics (+ /choice) and api/admin/analytics
     accounts/, sharing/, sync/   shared types and browser clients (sync/preferences.ts: the theme and Code's settings as one synced item; sync/code-sessions.ts: Code sessions' synced copies,
                       written in the desktop app by lib/agent/session-sync.ts, listed in a browser by components/code/synced-code.tsx;

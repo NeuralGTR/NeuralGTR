@@ -14,6 +14,7 @@ import { ConsoleProvider, makeConsole, useConsole } from "./console-context";
 import { Analytics } from "./sections/analytics";
 import { Audit } from "./sections/audit";
 import { DocsSection } from "./sections/docs";
+import { Installs } from "./sections/installs";
 import { Invites } from "./sections/invites";
 import { Overview } from "./sections/overview";
 import { Reports } from "./sections/reports";
@@ -258,6 +259,8 @@ function Section({ id, docSlug }: { id: SectionId; docSlug?: string }) {
   switch (id) {
     case "overview":
       return <Overview />;
+    case "installs":
+      return <Installs />;
     case "analytics":
       return <Analytics />;
     case "users":

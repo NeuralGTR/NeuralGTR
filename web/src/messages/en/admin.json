@@ -128,7 +128,7 @@
     "notKnown": "Not known",
     "split": "{id, select, guests {without an account} signedIn {signed in} other {from before this was counted}}",
     "chart": "People who used the app, guests and signed in",
-    "howCounted": "A person is one browser, so someone on a phone and a laptop counts twice. People in the desktop app, and anyone who turned usage statistics off, aren't in these numbers.",
+    "howCounted": "A person is one browser, so someone on a phone and a laptop counts twice. Anyone who turned usage statistics off isn't in these numbers, and the desktop app is counted on its own.",
     "whatTheyDid": "What people did",
     "did": "{id, select, site {Visited the website} app {Opened the app} chat_started {Started a chat} web_search {Searched the web} code_session_started {Started a Code session} voice_started {Used voice mode} download {Downloaded the desktop app} signup {Created an account} other {{id}}}",
     "cameFrom": "Where they came from",
@@ -137,7 +137,6 @@
     "unknownCountry": "Unknown",
     "placesNote": "These three lists count everyone, on the website and docs too.",
     "moreInAnalytics": "More in Analytics",
-    "nothingYet": "Nothing yet.",
     "accounts": "Accounts",
     "accountsHint": "Everyone who signed up. Active means signed in and seen in the browser, the desktop app or anywhere else.",
     "seeAccounts": "See all accounts",
@@ -145,7 +144,8 @@
     "accountsNew": "new in 7 days",
     "activeDay": "active in 24 hours",
     "activeWeek": "active in 7 days",
-    "activeMonth": "active in 30 days"
+    "activeMonth": "active in 30 days",
+    "seeInstalls": "See App installs"
   },
   "reports": {
     "peopleReportSharedChats": "People report shared chats and messages here. You see only what was reported (with a little of the chat before it), not the rest of the chat. There are no automatic filters: every decision is yours.",
@@ -377,7 +377,8 @@
       "supportSummary": "Helping people: account details, set-password links, signing out, invites, the audit log, viewing the docs pages.",
       "viewer": "Viewer",
       "viewerSummary": "Read-only: the overview, accounts, reports, invites, system health and the docs pages."
-    }
+    },
+    "nothingYet": "Nothing yet."
   },
   "docs": {
     "intro": "The pages of the public docs site. Pages from the repository can be edited here; an edit replaces the repository's text until it's discarded. Nothing changes on the site until you publish.",
@@ -433,7 +434,7 @@
     "confirmDiscard": "Discard the console's changes to “{title}” and go back to the repository's text?"
   },
   "nav": {
-    "section": "{id, select, overview {Overview} analytics {Analytics} users {Accounts} staff {Staff} invites {Invites} reports {Reports} audit {Audit log} system {System} docs {Docs pages} settings {Settings} other {}}",
+    "section": "{id, select, overview {Overview} installs {App installs} analytics {Analytics} users {Accounts} staff {Staff} invites {Invites} reports {Reports} audit {Audit log} system {System} docs {Docs pages} settings {Settings} other {}}",
     "account": "Account",
     "manage": "Manage"
   },
@@ -500,5 +501,39 @@
     "when": "When",
     "showTable": "Show as table",
     "showChart": "Show as chart"
+  },
+  "installs": {
+    "range": "Time range",
+    "ranges": "{id, select, today {Today} 7d {7 days} other {30 days}}",
+    "off": "Counting is turned off on this server (NEURALGTR_ANALYTICS=off), so these numbers don't change.",
+    "inUse": "{count, plural, one {copy} other {copies}} of the desktop app used {range, select, today {today} 7d {in the last 7 days} other {in the last 30 days}}",
+    "change": "{direction, select, more {{value} more} fewer {{value} fewer} other {The same}} {direction, select, same {as} other {than}} {range, select, today {yesterday} 7d {the 7 days before} other {the 30 days before}}",
+    "waiting": "No copy has reported yet",
+    "waitingHint": "Versions up to 0.1.1 can't say they are in use. Counting starts when people install or update to the next release. Until then, the devices and downloads below show what is out there.",
+    "chart": "Copies used each day",
+    "copies": "Copies used",
+    "chartTitle": "Each day, last 30 days",
+    "howCounted": "Once a day a copy says it was used and which version it is, with no id. Copies that are offline, older than this counting, or have usage statistics turned off aren't here. Days are in UTC.",
+    "versions": "Version they're on",
+    "newest": "newest",
+    "systems": "System",
+    "system": "{platform, select, darwin {{arch, select, arm64 {Mac, Apple silicon} other {Mac, Intel}}} win32 {{arch, select, arm64 {Windows, ARM} other {Windows}}} other {{arch, select, arm64 {Linux, ARM} other {Linux}}}}",
+    "installed": "New installs",
+    "updated": "Updates installed",
+    "installedEver": "Installed since {date}",
+    "devices": "Signed-in devices",
+    "devicesHint": "Devices signed in to an account and used in the last 30 days, with the version each is on. This covers every version, so older copies show here too.",
+    "device": "{app, select, ngtr {ngtr} other {Desktop app}} {version}",
+    "downloads": "Downloads",
+    "downloadsHint": "How often each release's installers were downloaded from GitHub, in total. A download isn't always an install: GitHub also counts bots, mirrors and the same person downloading twice.",
+    "downloadsFailed": "GitHub couldn't be reached. Try again in a few minutes.",
+    "release": "Version",
+    "mac": "Mac",
+    "windows": "Windows",
+    "linux": "Linux",
+    "total": "Total",
+    "ngtr": "ngtr from npm, last 7 days",
+    "ngtrHint": "npm counts every download, so automated ones are in here.",
+    "ngtrFailed": "npm couldn't be reached. Try again in a few minutes."
   }
 }

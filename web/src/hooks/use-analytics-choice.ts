@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useReducer } from "react";
 
-import { analyticsBlocked, privacyControlOn, setAnalyticsChoice } from "@/lib/analytics/client";
+import { analyticsOn, privacyControlOn, setAnalyticsChoice } from "@/lib/analytics/client";
 import { choiceView, initialChoice, transition } from "@/lib/analytics/choice-machine";
 
 /**
@@ -14,9 +14,13 @@ export function useAnalyticsChoice(onChange?: (on: boolean) => void) {
   const [state, dispatch] = useReducer(transition, true, (on) => initialChoice(on));
   const gpc = privacyControlOn();
 
-  // The cookie is only readable in the browser: read it after mounting.
+  // The choice is only known in the browser (a cookie) or the desktop app's main process: read it after mounting.
   useEffect(() => {
-    dispatch({ type: "external", on: !analyticsBlocked() });
+    let live = true;
+    void analyticsOn().then((on) => live && dispatch({ type: "external", on }));
+    return () => {
+      live = false;
+    };
   }, []);
 
   const set = useCallback(

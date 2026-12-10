@@ -551,7 +551,7 @@
     "analyticsHint": "Counts which pages you open, where you came from, your country, device and browser, how fast pages load and which features you use. Never what you type or which account you are. Turning it off deletes what was counted for this browser.",
     "analyticsGpc": "Your browser sends Global Privacy Control, so it is never counted.",
     "analyticsFailed": "That didn't save. Check your connection and try again.",
-    "analyticsDesktop": "The desktop app sends no usage statistics."
+    "analyticsDesktop": "Once a day, this app tells us it was used: its version and the one before an update, your system and the days since the last time, so we know how many copies are in use. No id, and nothing about you or your chats."
   },
   "skillCatalogs": {
     "skillCatalogs": "Skill catalogs",

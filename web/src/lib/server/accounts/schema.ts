@@ -485,6 +485,20 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE analytics_events ADD COLUMN signed_in INTEGER;
   `,
+  // Installed copies of the desktop app (docs/product/analytics.md#app-installs): daily totals of copies that said the
+  // same thing, never one row per copy. `gap` is the days since each last reported, -1 for a new install.
+  `
+  CREATE TABLE install_counts (
+    day INTEGER NOT NULL,               -- days since 1970-01-01, UTC
+    platform TEXT NOT NULL,
+    arch TEXT NOT NULL,
+    version TEXT NOT NULL,
+    from_version TEXT NOT NULL DEFAULT '',
+    gap INTEGER NOT NULL,
+    copies INTEGER NOT NULL,
+    PRIMARY KEY (day, platform, arch, version, from_version, gap)
+  );
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */
@@ -519,6 +533,7 @@ export const TABLES = [
   "oauth_states",
   "mail_days",
   "analytics_events",
+  "install_counts",
 ] as const;
 
 /** What `migrate` needs from a connection: parameterized queries and multi-statement scripts. */

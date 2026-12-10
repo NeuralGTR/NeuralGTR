@@ -11,9 +11,10 @@ import path from "node:path";
 import v8 from "node:v8";
 
 import { cpuProfile } from "@/lib/agent/node/diagnostics";
+import { NGTR_PACKAGE } from "@/lib/ngtr-package";
 import { newer } from "@/lib/semver";
 
-export const PACKAGE = "@neuralgtr/ngtr";
+export const PACKAGE = NGTR_PACKAGE;
 
 /**
  * How this `ngtr` came to be: Homebrew's formula (the npm package inside `Cellar/ngtr`, docs/product/desktop.md#homebrew),

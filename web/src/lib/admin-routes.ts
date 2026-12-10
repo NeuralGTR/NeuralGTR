@@ -6,12 +6,13 @@ import type { Permission } from "@/lib/accounts/permissions";
  * `admin.<domain>/users/<id>` on the console's own host, where the proxy rewrites it to the same page.
  */
 
-export const SECTION_IDS = ["overview", "analytics", "users", "staff", "invites", "reports", "audit", "system", "docs", "settings"] as const;
+export const SECTION_IDS = ["overview", "installs", "analytics", "users", "staff", "invites", "reports", "audit", "system", "docs", "settings"] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
 /** What a staff member needs to open each section (the API checks it again for every call). */
 export const SECTION_PERMISSION: Record<SectionId, Permission> = {
   overview: "overview.view",
+  installs: "analytics.view",
   analytics: "analytics.view",
   users: "users.view",
   reports: "reports.view",
@@ -25,7 +26,7 @@ export const SECTION_PERMISSION: Record<SectionId, Permission> = {
 
 /** The console's menu: what staff look at every day, then what runs the service. Names come from `admin.nav`. */
 export const SECTION_GROUPS: readonly { id: "main" | "manage"; sections: readonly SectionId[] }[] = [
-  { id: "main", sections: ["overview", "analytics", "users", "reports"] },
+  { id: "main", sections: ["overview", "installs", "analytics", "users", "reports"] },
   { id: "manage", sections: ["invites", "staff", "audit", "system", "docs", "settings"] },
 ];
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Notice } from "@/components/account/ui";
 import { useAdminData } from "@/hooks/use-admin-data";
@@ -9,7 +9,7 @@ import type { AdminStats } from "@/lib/accounts/types";
 import type { PeopleReport, RangeId } from "@/lib/analytics/report";
 
 import { ConsoleLink, useConsole } from "../console-context";
-import { Block, Choice, Figures, Loading, countryName } from "../shared";
+import { Block, Choice, Figures, Loading, Top, countryName } from "../shared";
 import { ColumnChart, Dot } from "./column-chart";
 import { ModelUse } from "./model-use";
 
@@ -137,7 +137,12 @@ function People() {
               ))}
             </ul>
             <ColumnChart bucket={r.query.bucket} label={t("chart")} series={series} points={r.series.map((p) => ({ at: p.at, values: [p.guests, p.signedIn, p.unknown].slice(0, series.length) }))} />
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">{t("howCounted")}</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
+              {t("howCounted")}{" "}
+              <ConsoleLink to={{ section: "installs" }} className="text-foreground underline underline-offset-4">
+                {t("seeInstalls")}
+              </ConsoleLink>
+            </p>
           </section>
           <div className="grid gap-x-12 md:grid-cols-3">
             <Top
@@ -164,28 +169,5 @@ function People() {
         </>
       )}
     </>
-  );
-}
-
-/** A short list of counts of people, each with a thin bar for its share of the largest. */
-function Top({ title, rows }: { title: string; rows: { key: string; label: ReactNode; value: number }[] }) {
-  const t = useTranslations("admin.overview");
-  const format = useFormatter();
-  const most = Math.max(1, ...rows.map((r) => r.value));
-  return (
-    <Block title={title}>
-      {rows.length === 0 && <p className="text-sm text-muted">{t("nothingYet")}</p>}
-      <ul className="flex flex-col gap-3 text-[15px]">
-        {rows.map((r) => (
-          <li key={r.key}>
-            <div className="flex items-baseline gap-3">
-              <span className="min-w-0 flex-1 truncate">{r.label}</span>
-              <span className="tabular-nums">{format.number(r.value)}</span>
-            </div>
-            <div aria-hidden className="mt-1.5 h-[3px] rounded-full bg-foreground/60" style={{ width: r.value ? `max(3px, ${(r.value / most) * 100}%)` : 0 }} />
-          </li>
-        ))}
-      </ul>
-    </Block>
   );
 }

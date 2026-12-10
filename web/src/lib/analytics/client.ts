@@ -2,10 +2,10 @@
  * The page's side of analytics (docs/product/analytics.md#how-it-counts): sends pageviews, page leaves, app events and
  * web vitals to `/api/analytics`, and turns counting on or off for this browser. It sends nothing at all when the
  * person turned analytics off, the browser sends Global Privacy Control, or this is the desktop app (whose server is
- * the person's own computer).
+ * the person's own computer; its main process counts the copy instead, docs/product/analytics.md#app-installs).
  */
 
-import { desktopBridge } from "@/lib/desktop/desktop-bridge";
+import { desktopBridge, desktopCall } from "@/lib/desktop/desktop-bridge";
 
 import { CHOICE_COOKIE } from "./consent";
 import { UTM_KEYS, type AppEvent, type EventProps, type Vital } from "./events";
@@ -64,13 +64,20 @@ export function track<E extends AppEvent>(name: E, props: EventProps<E> = {} as 
 
 /**
  * Turns counting on or off for this browser (and, through the cookie's domain, the website, app and docs). Off also
- * deletes what was stored for it. Resolves to whether it worked.
+ * deletes what was stored for it. In the desktop app it is the main process's switch for counting this copy
+ * (desktop/src/install-count.ts). Resolves to whether it worked.
  */
 export async function setAnalyticsChoice(on: boolean): Promise<boolean> {
   try {
+    if (desktopBridge()) return (await desktopCall<boolean>("counting:set", { on })) === on;
     const res = await fetch(`${ENDPOINT}/choice`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
     return res.ok;
   } catch {
     return false;
   }
+}
+
+/** Whether counting is on here; asks the main process in the desktop app. */
+export async function analyticsOn(): Promise<boolean> {
+  return desktopBridge() ? desktopCall<boolean>("counting:get").catch(() => true) : !analyticsBlocked();
 }
