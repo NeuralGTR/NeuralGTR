@@ -285,9 +285,8 @@ them with `desktop/scripts/homebrew.mjs` from the release's `SHA256SUMS.txt`, ru
 checksums. `desktop/src/packaging.test.ts` checks they carry the app's version and a SHA-256, and that the script writes
 them right. The formula points at npm's tarball
 (the release's own `.tgz`, published by the same workflow). The cask has one zip per Mac processor
-(`arch arm: "arm64", intel: "x64"`, `sha256 arm: ..., intel: ...`; 0.1.x's, written by hand, still names the universal
-zip) and says `auto_updates true`, as Homebrew asks of apps that update themselves: `brew upgrade` leaves the app to its
-own updater unless run with `--greedy`. A Homebrew install of `ngtr` knows it is one (`installKind` in
+(`arch arm: "arm64", intel: "x64"`, `sha256 arm: ..., intel: ...`) and says `auto_updates true`, as Homebrew asks of
+apps that update themselves: `brew upgrade` leaves the app to its own updater unless run with `--greedy`. A Homebrew install of `ngtr` knows it is one (`installKind` in
 `desktop/cli/upkeep.ts`): `ngtr upgrade` and `ngtr uninstall` say to use `brew upgrade ngtr` and `brew uninstall ngtr`
 instead of changing npm's copy behind Homebrew's back. Homebrew's own lists (homebrew-core, homebrew-cask) only take
 projects that are already widely used; the tap is how a newer one ships.
@@ -296,7 +295,8 @@ projects that are already widely used; the tap is how a newer one ships.
 
 Windows' package manager installs and updates NeuralGTR from the community repository `microsoft/winget-pkgs`, as the
 package `NeuralGTR.NeuralGTR` (`winget install NeuralGTR.NeuralGTR`). The first version was submitted by hand, once
-(0.1.1, 2026-12-10, waiting for winget's review): the x64 and arm64 `Setup.exe` as a per-user `exe` installer with
+(0.1.1, 2026-12-10; not accepted yet: winget's Microsoft Defender scan stopped the unsigned installer, and until
+a first version is in, the workflow's winget job fails): the x64 and arm64 `Setup.exe` as a per-user `exe` installer with
 `--silent`, product code `NeuralGTR`, written with `wingetcreate new` on Windows or [Komac](https://github.com/russellbanks/Komac)
 anywhere, which open a pull request there. After that the **Release channels** workflow
 submits each release with `wingetcreate update` (secret `WINGET_TOKEN`). The installed app still updates itself; winget
@@ -330,7 +330,7 @@ new versions.
   `add_repository=false` in `/etc/default/neuralgtr`, as Chrome's packages allow. Purging the `.deb` or removing the
   `.rpm` removes both files.
 - **Status:** the key was made on 2026-12-09 (fingerprint `3341 4800 0CF3 8845 8097  55A7 3D3E 806A 4975 3252`), so
-  packages from the next release on carry the repository. Packages built without the key (0.1.x, or a build without
+  packages from 0.2.0 on carry the repository. Packages built without the key (0.1.x, or a build without
   `desktop/packaging/linux/neuralgtr.asc`) carry none, and the app says when a new version is out.
 
 - **One web build for every processor:** the bundled web app is built with images unoptimized
@@ -396,8 +396,8 @@ app stays on Electron (docs/project/decisions.md, 2026-12-06).
 
 ## Updates
 
-Status (2026-12-07): built for every system; live from 0.1.1. Version 0.1.0 was built without a feed and doesn't update
-itself: its users download a newer version once, by hand.
+Status (2026-12-10): built for every system; live from 0.1.1, with the rollout over a week from 0.2.0. Version 0.1.0
+was built without a feed and doesn't update itself: its users download a newer version once, by hand.
 
 How it works (`desktop/src/updates.ts`):
 

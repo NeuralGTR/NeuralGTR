@@ -7,7 +7,7 @@ reviewed: 2026-12-10
 sources: docs/product/local-anywhere.md
 ---
 
-With **Local Anywhere**, your computer runs the model and you chat from your phone, a tablet or another computer's browser. It needs a version of the [desktop app](/desktop-app) newer than 0.1.1. If you don't see the setting, update the app.
+With **Local Anywhere**, your computer runs the model and you chat from your phone, a tablet or another computer's browser. It needs version 0.2.0 or newer of the [desktop app](/desktop-app). If you don't see the setting, update the app.
 
 ## Connect a phone
 

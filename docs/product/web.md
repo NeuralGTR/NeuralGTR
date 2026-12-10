@@ -138,9 +138,8 @@ from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-ar
 - **Phones.** One column, every page in the menu, **Open the app** kept; scenes reflow (the extension's side panel
   goes under the page). Check every page at 375 px wide after changing it: nothing may scroll sideways.
 - **The desktop app has no website:** its `/` and the site's pages go to `/app` (`lib/surface.ts`).
-- **Local Anywhere** shows as coming with the next desktop release (the product page, the comparison, the FAQ and the
-  model's own product list) until `ANYWHERE_OUT` in `web/src/lib/site.ts` is true; set it once a release has it
-  ([local-anywhere.md](local-anywhere.md)).
+- **Local Anywhere** shows as released (the product page, the comparison, the FAQ and the model's own product list)
+  because `ANYWHERE_OUT` in `web/src/lib/site.ts` is true, since desktop 0.2.0 ([local-anywhere.md](local-anywhere.md)).
 - **Download and source links** are in `web/src/lib/site.ts`. `DOWNLOAD_URL` is null until there is a release to
   download: then the browser chat is the main button and the download says **Coming soon**; once it is set the
   download leads, and the Code page's button uses it too. `SOURCE_URL` is the public repository; only while it is

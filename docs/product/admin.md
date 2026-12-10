@@ -63,7 +63,7 @@ which version each is on:
 
 - **Copies in use** today, or in the last 7 or 30 days, with the change from the range before, new installs, updates
   installed, the version each copy is on now (the newest release marked) and its system, and a chart of copies used each
-  day. Copies are counted [without an id](analytics.md#app-installs), from the first release after 0.1.1;
+  day. Copies are counted [without an id](analytics.md#app-installs), from 0.2.0;
 - **Signed-in devices** used in the last 30 days, by app and version, from their sessions (a device's session follows
   the version its app updates to). This covers every version, and `ngtr`;
 - **Downloads** of each release's installers from GitHub, and of `ngtr` from npm in the last 7 days. These count

@@ -1,8 +1,7 @@
 # Local Anywhere
 
-Status (2026-12-10): built, wherever the relay runs (`NEURALGTR_PHONE_RELAY=on`); needs the first desktop release after
-0.1.1. Until that release is out, `ANYWHERE_OUT` in `web/src/lib/site.ts` keeps the website, the comparison and the model
-saying so.
+Status (2026-12-10): built, wherever the relay runs (`NEURALGTR_PHONE_RELAY=on`); in the desktop app since
+0.2.0 (`ANYWHERE_OUT` in `web/src/lib/site.ts`, which the website, the comparison and the model read).
 
 Local Anywhere lets a phone, or any browser, chat with the local models on your own computer. The desktop app serves them;
 the browser app at neuralgtr.com (or your own server) shows them in its model picker. This page covers how it works, both

@@ -217,7 +217,7 @@ without an account, and the app is free.
 - [x] **Local models from your other devices: Local Anywhere** (2026-12-10): a phone or any browser uses the models on the
       user's computer, encrypted end to end over the phone relay; off by default
       ([local-anywhere.md](../product/local-anywhere.md)) ([#13](https://github.com/NeuralGTR/NeuralGTR/issues/13))
-  - [ ] After the next desktop release: set `ANYWHERE_OUT` (`web/src/lib/site.ts`) so the website says it's out ([#73](https://github.com/NeuralGTR/NeuralGTR/issues/73))
+  - [x] Released in desktop 0.2.0 (2026-12-10), and the website says so ([#73](https://github.com/NeuralGTR/NeuralGTR/issues/73))
   - [ ] From a computer without a window (a server), and from the desktop app, the extension and `ngtr` as the other
         device ([limits](../product/local-anywhere.md#limits)) ([#74](https://github.com/NeuralGTR/NeuralGTR/issues/74))
 - [ ] **Speed check for local models** (2026-12-06): how fast a model reads the prompt and writes on this computer
