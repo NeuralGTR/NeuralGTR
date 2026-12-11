@@ -303,9 +303,6 @@
     "project": "Project settings",
     "name": "Name",
     "eGThesis": "e.g. Thesis",
-    "instructionsHowTheAssistant": "Instructions<span>How the assistant should work in this project's chats.</span>",
-    "none": "None",
-    "clickAgainToDelete": "Click again to delete (chats are kept)",
     "deleteProject": "Delete project",
     "cancel": "Cancel",
     "save": "Save",
@@ -313,7 +310,25 @@
     "description": "Description",
     "descriptionPlaceholder": "What this project is about (optional)",
     "moreOnThePage": "Add files, memory and a Code folder on the project's page.",
-    "clickAgainShared": "Click again to delete it for everyone in it"
+    "untitled": "Untitled",
+    "icon": "Icon",
+    "colour": "Colour",
+    "iconName": "{id, select, folder {Folder} book {Book} code {Code} bulb {Idea} chat {Chat} chart {Chart} canvas {Canvas} globe {Globe} image {Image} terminal {Terminal} sparkle {Sparkle} heart {Heart} flag {Flag} shield {Shield} scale {Scale} bolt {Bolt} other {Icon}}",
+    "colourName": "{id, select, none {No colour} gray {Grey} red {Red} orange {Orange} amber {Amber} green {Green} teal {Teal} blue {Blue} violet {Violet} pink {Pink} other {Colour}}",
+    "instructions": "Instructions",
+    "instructionsHint": "Every chat and linked Code session follows them",
+    "instructionsPlaceholder": "e.g. I'm writing a thesis on urban heat islands. Keep answers short and cite sources.",
+    "people": "People",
+    "onlyYou": "Only you",
+    "sharedWith": "{others, plural, =0 {Shared, no one else yet} one {Shared with # person} other {Shared with # people}}",
+    "sharedBy": "Shared with you by {name}",
+    "managePeople": "Manage",
+    "leaveOrView": "View",
+    "invite": "Invite",
+    "delete": "Delete",
+    "confirmDelete": "Delete project",
+    "deleteHint": "Its chats are kept and go back to your history. Its files, instructions and memories are deleted.",
+    "deleteSharedHint": "It stops being shared and is deleted for everyone in it. Chats are kept by whoever has them."
   },
   "schedulesDialog": {
     "scheduledChats": "Scheduled chats",
@@ -712,7 +727,7 @@
   "projectHome": {
     "addDescription": "Add a description",
     "share": "Share",
-    "sharedWith": "{members, plural, one {Shared with # person} other {Shared with # people}}",
+    "sharedWith": "{others, plural, =0 {Shared, no one else yet} one {Shared with # person} other {Shared with # people}}",
     "sharedBy": "Shared with you by {name}",
     "sections": "Project sections",
     "tabs": {
@@ -764,19 +779,41 @@
       "sessions": "Code sessions",
       "sessionMeta": "{where} · {when}",
       "emptyTitle": "No Code sessions in this folder yet",
-      "desktopOnly": "Link a folder from the NeuralGTR desktop app."
+      "desktopOnly": "Link a folder from the NeuralGTR desktop app.",
+      "folderOn": "{folder} on {computer}"
     },
     "rename": "Rename the project",
     "editDescription": "Edit the description",
     "people": "People",
-    "settings": "Settings",
     "projectSettings": "Project settings",
     "cards": {
-      "noInstructions": "No instructions yet. Tell the assistant how to work here.",
-      "noFiles": "No files yet. Add documents every chat can read.",
+      "noInstructions": "Not set. Tell the assistant how to work here.",
+      "noFiles": "None yet. Documents every chat can read.",
       "noMemory": "Nothing remembered yet.",
-      "files": "{count, plural, one {# file} other {# files}}: {names}",
-      "memory": "{count, plural, one {# memory} other {# memories}}. {first}"
+      "noCode": "Not linked to a Code folder.",
+      "filesAndKnowledge": "{files, plural, one {# file} other {# files}}{bases, plural, =0 {} one {, # knowledge base} other {, # knowledge bases}}"
+    },
+    "changeLook": "Change the icon and colour",
+    "onlyYou": "Only you",
+    "chatCount": "{count, plural, =0 {No chats} one {# chat} other {# chats}}",
+    "updated": "Updated {when}",
+    "context": {
+      "title": "In every chat here",
+      "set": "Set"
+    },
+    "peopleCard": {
+      "title": "People",
+      "manage": "Manage",
+      "invite": "Invite",
+      "you": "{name} (you)",
+      "owner": "Owner",
+      "member": "Can edit",
+      "more": "{count, plural, one {and # more} other {and # more}}",
+      "justYou": "Only you so far. People you invite can read and edit the project's instructions and files, and see chats you share with it.",
+      "invitePeople": "Invite people",
+      "signIn": "Sign in to invite people. Projects are shared between NeuralGTR accounts.",
+      "signInButton": "Sign in to share",
+      "unavailable": "Sharing projects isn't turned on on this server, so only you can see this project."
     }
   }
 }

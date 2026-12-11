@@ -67,6 +67,13 @@ describe("what a project shares", () => {
     expect(d.files).toEqual([{ id: "f", name: "a.txt", size: 1, kind: "text", text: "x", truncated: true }]);
   });
 
+  it("keeps a tile's icon and colour only when they are ones the app has", () => {
+    expect(cleanProjectData({ ...project, icon: "book", color: "teal" })).toMatchObject({ icon: "book", color: "teal" });
+    const odd = cleanProjectData({ ...project, icon: "<svg>", color: "url(x)" });
+    expect(odd).not.toHaveProperty("icon");
+    expect(odd).not.toHaveProperty("color");
+  });
+
   it("refuses a project too large to store", async () => {
     const big = { ...project, files: [{ id: "f", name: "big", size: 1, kind: "text", text: "x".repeat(9 * 1024 * 1024), truncated: false }] };
     expect(await statusOf(() => createSharedProject(owner, big, client))).toBe(413);

@@ -29,6 +29,8 @@ import {
 } from "@/components/ui/icons";
 import type { Conversation, Project } from "@/types/chat";
 
+import { ProjectGlyph } from "./project-tile";
+
 interface SidebarProps {
   conversations: Conversation[];
   projects: Project[];
@@ -368,7 +370,7 @@ export function Sidebar(props: SidebarProps) {
                       aria-label={t("projects.toggle", { project: p.name })}
                       className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:text-foreground"
                     >
-                      <FolderIcon size={16} className="transition-opacity group-hover:opacity-0" />
+                      <ProjectGlyph project={p} className="transition-opacity group-hover:opacity-0" />
                       <ChevronDownIcon size={14} className={`absolute opacity-0 transition group-hover:opacity-100 ${open ? "" : "-rotate-90"}`} />
                     </button>
                     <button

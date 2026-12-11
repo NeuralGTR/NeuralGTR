@@ -47,6 +47,14 @@ describe("merging the server's shared projects", () => {
     expect(p.shared?.dirty).toBe(true);
   });
 
+  it("shares a project's tile: a new icon is sent, and one from the server shows here", () => {
+    expect(markChanged(mine, { ...mine, icon: "book" }).shared?.dirty).toBe(true);
+    const [p] = mergeSharedProjects([mine], [remote({ updatedAt: 200, data: { ...remote().data, icon: "code", color: "blue" } })]);
+    expect(p).toMatchObject({ icon: "code", color: "blue" });
+    const [q] = mergeSharedProjects([{ ...mine, icon: "code" }], [remote({ updatedAt: 300 })]);
+    expect(q).not.toHaveProperty("icon");
+  });
+
   it("marks only changes to what members share", () => {
     expect(markChanged(mine, { ...mine, knowledge: [] }).shared?.dirty).toBeUndefined();
     const plain = { ...mine, shared: undefined };

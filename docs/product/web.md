@@ -427,12 +427,18 @@ prompt of every chat in it; large files are cut to the excerpts that best match 
 Projects live in `localStorage` and sync with an account ([sync.md](sync.md)).
 
 - **The project's page:** clicking a project's name opens it: a blank chat in the project, under a header with
-  its tile, name and description (click either to edit them in place) and **Share** (where projects can be shared)
-  and **Settings** (name, description, delete). Under the message box, three cards show what every chat here starts
-  with (instructions, files, memory) and open their tab: **Chats** (searchable), **Files** (drop files, pick
-  knowledge bases), **Instructions**, **Memory** (memories kept for this project only: its chats and linked Code
-  sessions use them, other chats never do; the assistant also saves here when you talk about the project) and, in
-  the desktop app or once a folder is linked, **Code** (`components/chat/project-home.tsx`).
+  its tile, name and description (click either to edit them in place), who can see it, how many chats it has, when it
+  last changed, **Share** (or **People** once shared) and the settings button. Under the message box are tabs:
+  **Chats** (searchable), **Instructions**, **Files** (drop files, pick knowledge bases), **Memory** (memories kept
+  for this project only: its chats and linked Code sessions use them, other chats never do; the assistant also saves
+  here when you talk about the project) and, in the desktop app or once a folder is linked, **Code**. Beside them on a
+  wide screen, **People** shows who is in the project and how to invite someone (or, where that can't happen, why:
+  signed out, or a server that doesn't share projects), and **In every chat here** sums up what each chat starts with
+  and opens its tab; on a phone **People** sits above the tabs (`components/chat/project-home.tsx`).
+- **Project settings** (the settings button, the tile, or the project's `...` in the sidebar): an icon and a colour
+  for its tile (16 icons, 8 colours on a faint tint, or the plain grey folder; `lib/chat/project-look.ts`, shown in
+  the sidebar too), name, description, instructions, who it's shared with, and **Delete project**, confirmed in place.
+  Deleting keeps its chats (they go back to the history) and deletes its project memories.
 - **Linked to Code:** in the desktop app the **Code** tab links the project to one Code project (a folder) on each
   computer. Turns of Code sessions in that folder get the project's instructions and memories after your own
   instructions (`RunContext.workspace`; a change reaches a running session as a dated note,

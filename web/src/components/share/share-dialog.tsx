@@ -19,6 +19,8 @@ interface ShareDialogProps {
   conversation: Conversation | null;
   /** The signed-in account (null for guests: sharing needs an account). */
   meId: string | null;
+  /** Your name, for your row before the server lists the people. */
+  meName: string;
   /** Accounts are turned on for this server. */
   accountsOn: boolean;
   /** Shares the chat (or returns its id if it already is). */
@@ -100,7 +102,7 @@ export function ShareDialog(props: ShareDialogProps) {
       </Blocked>
     );
   else {
-    const members = detail?.members ?? [{ id: meId, name: t("you"), email: "", role: "owner" as const }];
+    const members = detail?.members ?? [{ id: meId, name: props.meName, email: "", role: "owner" as const }];
     body = (
       <>
         {owner && (

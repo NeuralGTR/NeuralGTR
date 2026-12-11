@@ -1,4 +1,5 @@
 import type { McpToolInfo } from "@/lib/agent/tools";
+import type { ProjectColorId, ProjectIconId } from "@/lib/chat/project-look";
 import type { ManagedPolicy } from "@/lib/managed-policy";
 import type { MediaKind } from "@/lib/media/media";
 import type { ModelOptions } from "@/lib/models/model-options";
@@ -283,6 +284,7 @@ export interface ProjectShare {
   id: string;
   role: "owner" | "member";
   ownerName: string;
+  /** Everyone in it, the owner included. */
   members: number;
   /** The server's stamp of the copy this browser last took or sent. */
   syncedAt?: number;
@@ -296,6 +298,9 @@ export interface Project {
   name: string;
   /** One line under the name on the project's page. */
   description?: string;
+  /** Its tile: an icon id and a colour id from lib/chat/project-look.ts; a grey folder when unset. */
+  icon?: ProjectIconId;
+  color?: ProjectColorId;
   /** Added to the system prompt of the project's chats. */
   instructions: string;
   /** Documents GTR reads in every chat of the project (long ones by matching excerpts). */

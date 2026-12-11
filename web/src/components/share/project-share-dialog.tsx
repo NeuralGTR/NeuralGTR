@@ -22,15 +22,21 @@ const errorOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function ProjectShareDialog({
   project,
   meId,
+  meName,
+  onChanged,
   onClose,
   onShare,
   onUnshare,
 }: {
   project: Project | null;
   meId: string | null;
+  /** Your name, for your row before the server lists the people. */
+  meName: string;
   onClose: () => void;
   onShare: (projectId: string) => Promise<string | null>;
   onUnshare: (projectId: string) => Promise<void>;
+  /** After someone is added or removed, so the project's page shows the new people. */
+  onChanged: () => void;
 }) {
   const t = useTranslations("share.projectShare");
   const sharedId = project?.shared?.id;
@@ -61,6 +67,7 @@ export function ProjectShareDialog({
     setError(null);
     try {
       await fn();
+      onChanged();
       return true;
     } catch (e) {
       setError(errorOf(e));
@@ -85,7 +92,7 @@ export function ProjectShareDialog({
       </Blocked>
     );
   else if (project && meId) {
-    const members = detail?.members ?? [{ id: meId, name: t("you"), email: "", role: "owner" as const }];
+    const members = detail?.members ?? [{ id: meId, name: meName, email: "", role: "owner" as const }];
     body = (
       <>
         {owner && (

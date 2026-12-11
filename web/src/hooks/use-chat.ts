@@ -534,10 +534,15 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
   }, []);
 
   /** Deletes a project; its chats stay, outside any project. */
-  const deleteProject = useCallback((id: string) => {
-    setProjects((list) => list.filter((p) => p.id !== id));
-    setConversations((list) => list.map((c) => (c.projectId === id ? { ...c, projectId: undefined } : c)));
-  }, []);
+  // Its chats go back to the history; its memories go with it (nothing else would ever show or use them).
+  const deleteProject = useCallback(
+    (id: string) => {
+      setProjects((list) => list.filter((p) => p.id !== id));
+      setConversations((list) => list.map((c) => (c.projectId === id ? { ...c, projectId: undefined } : c)));
+      setMemories((list) => list.filter((m) => m.projectId !== id));
+    },
+    [setMemories],
+  );
 
   const deleteChat = useCallback(
     (id: string) => {

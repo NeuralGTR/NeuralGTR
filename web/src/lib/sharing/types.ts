@@ -1,4 +1,5 @@
 import type { Attachment, ChatMessage } from "@/types/chat";
+import type { ProjectColorId, ProjectIconId } from "@/lib/chat/project-look";
 import { translator } from "@/lib/i18n/core";
 
 /** Shared and group chats (docs/product/sharing.md): the shapes the routes send and the browser reads. */
@@ -41,6 +42,8 @@ export interface SharedChatSummary {
 export interface SharedProjectData {
   name: string;
   description: string;
+  icon?: ProjectIconId;
+  color?: ProjectColorId;
   instructions: string;
   files: Attachment[];
 }

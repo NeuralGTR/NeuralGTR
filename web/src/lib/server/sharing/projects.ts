@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isProjectColor, isProjectIcon } from "@/lib/chat/project-look";
 import { normalizeEmail } from "@/lib/accounts/validate";
 import { translator } from "@/lib/i18n/core";
 import { SHARED_PROJECT_LIMITS, type SharedMember, type SharedProjectData, type SharedProjectDetail, type SharedProjectSummary, type SharedRole } from "@/lib/sharing/types";
@@ -84,6 +85,8 @@ export function cleanProjectData(raw: unknown): SharedProjectData {
   const data: SharedProjectData = {
     name: str(d.name, 80).trim() || "Shared project",
     description: str(d.description, 200).trim(),
+    ...(isProjectIcon(d.icon) ? { icon: d.icon } : {}),
+    ...(isProjectColor(d.color) ? { color: d.color } : {}),
     instructions: str(d.instructions, 50_000),
     files: (Array.isArray(d.files) ? d.files : []).map(cleanFile).filter((f): f is Attachment => !!f).slice(0, 200),
   };

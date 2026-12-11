@@ -24,7 +24,6 @@
     "theChatIsStored": "The chat is stored on this server, encrypted.",
     "memoryIsNotUsed": "Memory is not used in shared chats, and messages can't be edited or regenerated there.",
     "peopleCanReportThe": "People can report the chat to this server's admins, who can remove it.",
-    "you": "You",
     "emailOfThePerson": "Email of the person to add",
     "anyoneWithThisLink": "Anyone with the link can read it, not write. Search engines are asked not to list it.",
     "deleteItForEveryone": "Delete it for everyone",
@@ -80,7 +79,6 @@
     "titleSharedBy": "Shared by {name}",
     "signIn": "Sign in to share projects and work on them with other people.",
     "signInButton": "Sign in",
-    "you": "You",
     "email": "Email of the person to invite",
     "people": "People in this project",
     "notes": {

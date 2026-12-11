@@ -13,6 +13,8 @@ import type { SharedProjectData, SharedProjectDetail, SharedProjectSummary } fro
 export const projectData = (p: Project): SharedProjectData => ({
   name: p.name,
   description: p.description ?? "",
+  ...(p.icon ? { icon: p.icon } : {}),
+  ...(p.color ? { color: p.color } : {}),
   instructions: p.instructions,
   files: p.files,
 });
@@ -41,9 +43,20 @@ export function applyRemote(local: Project, r: SharedProjectSummary | SharedProj
   const share = shareOf(r);
   if (local.shared?.dirty) return { ...local, shared: { ...share, syncedAt: local.shared.syncedAt, dirty: true } };
   if (local.shared && (local.shared.syncedAt ?? 0) >= r.updatedAt) return { ...local, shared: { ...local.shared, ...share } };
-  const { description: _old, ...rest } = local;
-  void _old;
-  return { ...rest, name: r.data.name, instructions: r.data.instructions, files: r.data.files, ...(r.data.description ? { description: r.data.description } : {}), updatedAt: r.updatedAt, shared: share };
+  const { description: _d, icon: _i, color: _c, ...rest } = local;
+  void [_d, _i, _c];
+  const d = r.data;
+  return {
+    ...rest,
+    name: d.name,
+    instructions: d.instructions,
+    files: d.files,
+    ...(d.description ? { description: d.description } : {}),
+    ...(d.icon ? { icon: d.icon } : {}),
+    ...(d.color ? { color: d.color } : {}),
+    updatedAt: r.updatedAt,
+    shared: share,
+  };
 }
 
 /**

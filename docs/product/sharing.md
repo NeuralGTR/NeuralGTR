@@ -55,9 +55,10 @@ Sharing needs accounts ([accounts.md](accounts.md)); private chats can't be shar
 ## Shared projects
 
 Off unless the server sets `NEURALGTR_SHARED_PROJECTS=1` (it lands over several changes; the session info's
-`sharedProjects` tells the app). A project's **Share** button opens the same dialog as a chat's.
+`sharedProjects` tells the app). A project's **Share** button, or **Invite people** in the **People** panel on its
+page, opens the same kind of dialog as a chat's. Where sharing can't happen, the panel says why instead of hiding.
 
-- **What is shared:** the project's name, description, instructions and files. Everyone in it reads and edits them;
+- **What is shared:** the project's name, description, tile (icon and colour), instructions and files. Everyone in it reads and edits them;
   the last change wins (each browser sends its changes about a second after they're made and reads the list when the
   page opens, when the window gets focus and every minute: `hooks/use-shared-projects.ts`). Memories, knowledge
   bases, linked Code folders and chats stay each person's. Files go with the text they carry: the whole text of a big

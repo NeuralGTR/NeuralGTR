@@ -24,57 +24,68 @@ import { useCodeState } from "@/lib/agent/sessions";
 import { errorSummary, estimateTokens, formatBytes, readAttachments } from "@/lib/chat/attachments";
 import { linkCode, projectChats, projectCodeSessions, projectMemories, unlinkCode } from "@/lib/chat/projects";
 import { codeCall, useDesktopBridge, type CodeProject } from "@/lib/desktop/desktop-bridge";
+import { projectShareApi } from "@/lib/sharing/projects";
+import type { SharedMember } from "@/lib/sharing/types";
 import type { SessionComputer, SyncedCodeSession } from "@/lib/sync/code-sessions";
 import type { Conversation, KnowledgeBase, Memory, Project } from "@/types/chat";
 
 import { KnowledgeChoices } from "./knowledge-picker";
+import { ProjectTile } from "./project-tile";
 
-/** The tabs of a project's page; People only while the project is shared or can be. */
-type Tab = "chats" | "files" | "instructions" | "memory" | "code";
+/** The tabs of a project's page. */
+type Tab = "chats" | "instructions" | "files" | "memory" | "code";
 
 const FILE_ACCEPT =
   ".zip,application/zip,.pdf,.docx,.xlsx,.txt,.md,.csv,.json,.jsonl,.yaml,.yml,.xml,.html,.py,.js,.ts,.tsx,.jsx,.java,.go,.rs,.c,.cpp,.h,.cs,.rb,.php,.sh,.sql,.swift,.kt,text/*,application/pdf,application/json";
 
+/**
+ * How this page can add people to the project: `on` opens the share dialog; `signin` needs an account first (a link
+ * to sign in); `unavailable` where this server has no accounts or doesn't share projects, said plainly.
+ */
+export type PeopleAccess = { kind: "on"; meId: string; onManage: () => void } | { kind: "signin"; href: string } | { kind: "unavailable" };
+
 /** The top of a project's page, above the message box: its tile, name and description (edited in place), and its actions. */
 export function ProjectHeader({
   project,
+  chats,
+  people,
   onUpdate,
   onEdit,
-  onShare,
 }: {
   project: Project;
+  chats: number;
+  people: PeopleAccess;
   onUpdate: (fn: (p: Project) => Project) => void;
-  /** The project's settings (name, description, delete). */
+  /** The project's settings (look, name, description, instructions, delete). */
   onEdit: () => void;
-  /** Opens sharing; undefined where sharing projects isn't offered. */
-  onShare?: () => void;
 }) {
   const t = useTranslations("chat.projectHome");
+  const format = useFormatter();
+  const now = useNow({ updateInterval: 60_000 });
   const shared = project.shared;
-  // A member can't rename a project; everyone in it edits its instructions and files.
-  const canRename = shared?.role !== "member";
+  const shareLabel = shared ? t("people") : t("share");
+  const shareClass =
+    "flex h-9 items-center gap-1.5 rounded-full bg-accent px-3.5 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90 max-sm:w-9 max-sm:justify-center max-sm:px-0";
   return (
-    <div className="mx-auto w-full max-w-3xl animate-fade-up px-4 pt-8 pb-6 max-sm:pt-4 sm:px-6 sm:pt-16">
+    <div className="mx-auto w-full max-w-5xl animate-fade-up px-4 pt-8 pb-5 max-sm:pt-3 max-sm:pb-3 sm:px-6 sm:pt-12">
       <div className="flex items-start gap-4 max-sm:gap-3">
-        <span aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-muted max-sm:size-12">
-          <FolderIcon size={24} />
-        </span>
-        <div className="min-w-0 flex-1 pt-0.5">
+        <button type="button" onClick={onEdit} title={t("changeLook")} className="rounded-2xl transition-transform hover:scale-[1.03]">
+          <ProjectTile icon={project.icon} color={project.color} size={60} className="max-sm:!size-12" />
+        </button>
+        <div className="min-w-0 flex-1">
           <InlineText
             value={project.name}
-            disabled={!canRename}
             max={80}
             label={t("rename")}
-            className="text-[28px] leading-tight font-semibold tracking-[-0.02em] max-sm:text-[24px]"
+            className="text-[28px] leading-tight font-semibold tracking-[-0.02em] max-sm:text-[22px]"
             onSave={(name) => name && onUpdate((p) => ({ ...p, name }))}
           />
           <InlineText
             value={project.description ?? ""}
-            disabled={!canRename}
             max={200}
             label={t("editDescription")}
             placeholder={t("addDescription")}
-            className="mt-0.5 text-[15px] text-muted"
+            className="text-[15px] text-muted max-sm:text-sm"
             onSave={(description) =>
               onUpdate((p) => {
                 const { description: _old, ...rest } = p;
@@ -83,40 +94,55 @@ export function ProjectHeader({
               })
             }
           />
-          {shared && (
-            <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
-              <UsersIcon size={13} />
-              {shared.role === "member" ? t("sharedBy", { name: shared.ownerName }) : t("sharedWith", { members: shared.members })}
-            </p>
-          )}
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+            <span className="flex items-center gap-1">
+              {shared ? <UsersIcon size={13} /> : <LockIcon />}
+              {shared ? (shared.role === "member" ? t("sharedBy", { name: shared.ownerName }) : t("sharedWith", { others: Math.max(0, shared.members - 1) })) : t("onlyYou")}
+            </span>
+            <span aria-hidden>·</span>
+            <span>{t("chatCount", { count: chats })}</span>
+            {project.updatedAt && (
+              <>
+                <span aria-hidden>·</span>
+                <span>{t("updated", { when: format.relativeTime(project.updatedAt, now) })}</span>
+              </>
+            )}
+          </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5 pt-1">
-          {onShare && (
-            <button
-              type="button"
-              onClick={onShare}
-              className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors ${
-                shared ? "bg-accent-soft text-accent-ink" : "bg-accent text-accent-foreground hover:opacity-90"
-              }`}
-            >
+        <div className="flex shrink-0 items-center gap-2 pt-1">
+          {people.kind === "on" && (
+            <button type="button" onClick={people.onManage} className={shareClass} title={shareLabel}>
               {shared ? <UsersIcon size={15} /> : <ShareIcon size={15} />}
-              <span className="max-sm:hidden">{shared ? t("people") : t("share")}</span>
+              <span className="max-sm:hidden">{shareLabel}</span>
             </button>
+          )}
+          {people.kind === "signin" && (
+            <a href={people.href} className={shareClass} title={shareLabel}>
+              <ShareIcon size={15} />
+              <span className="max-sm:hidden">{shareLabel}</span>
+            </a>
           )}
           <button
             type="button"
             onClick={onEdit}
             title={t("projectSettings")}
-            className="flex h-9 items-center gap-1.5 rounded-full border border-border px-3.5 text-sm font-medium text-muted transition-colors hover:bg-hover hover:text-foreground max-sm:w-9 max-sm:justify-center max-sm:px-0"
+            aria-label={t("projectSettings")}
+            className="flex size-9 items-center justify-center rounded-full border border-border text-muted transition-colors hover:bg-hover hover:text-foreground"
           >
-            <SettingsIcon size={15} />
-            <span className="max-sm:hidden">{t("settings")}</span>
+            <SettingsIcon size={16} />
           </button>
         </div>
       </div>
     </div>
   );
 }
+
+const LockIcon = () => (
+  <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <rect x="5" y="11" width="14" height="9" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </svg>
+);
 
 /**
  * Text that turns into a field when clicked: Enter or leaving it saves, Escape puts it back. A pencil shows on hover
@@ -128,7 +154,6 @@ function InlineText({
   label,
   placeholder,
   max,
-  disabled,
   className,
 }: {
   value: string;
@@ -136,11 +161,9 @@ function InlineText({
   label: string;
   placeholder?: string;
   max: number;
-  disabled?: boolean;
   className: string;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  if (disabled) return value ? <p className={`truncate ${className}`}>{value}</p> : null;
   if (draft !== null) {
     const done = (save: boolean) => {
       if (save && draft.trim() !== value) onSave(draft.trim().slice(0, max));
@@ -160,7 +183,7 @@ function InlineText({
           if (e.key === "Enter") done(true);
           if (e.key === "Escape") done(false);
         }}
-        className={`-mx-2 w-[calc(100%+1rem)] rounded-lg bg-surface px-2 outline-none ring-1 ring-border focus:ring-muted ${className}`}
+        className={`-mx-2 block w-[calc(100%+1rem)] rounded-lg bg-surface px-2 outline-none ring-1 ring-border focus:ring-muted ${className}`}
       />
     );
   }
@@ -180,6 +203,7 @@ interface ProjectPanelsProps {
   memoryOn: boolean;
   bases: KnowledgeBase[];
   codeSessions: SyncedCodeSession[];
+  people: PeopleAccess;
   onUpdate: (fn: (p: Project) => Project) => void;
   onOpenChat: (id: string) => void;
   onAddMemory: (text: string) => void;
@@ -189,8 +213,8 @@ interface ProjectPanelsProps {
 }
 
 /**
- * Under the message box on a project's page (docs/product/web.md#projects): its chats, files and knowledge,
- * instructions, memory and Code, one tab at a time so a phone shows one list.
+ * Under the message box on a project's page (docs/product/web.md#projects): its chats, instructions, files, memory
+ * and Code in tabs, and beside them (wide screens) who is in the project and what every chat here starts with.
  */
 export function ProjectPanels(props: ProjectPanelsProps) {
   const t = useTranslations("chat.projectHome");
@@ -200,74 +224,172 @@ export function ProjectPanels(props: ProjectPanelsProps) {
   const memories = useMemo(() => projectMemories(props.memories, project.id), [props.memories, project.id]);
   const desktop = useDesktopBridge();
   const codeCount = projectCodeSessions(project, props.codeSessions).length;
+  const showCode = desktop || !!project.code?.length;
 
-  const tabs: { id: Tab; label: string; count?: number; icon: (p: { size?: number }) => ReactNode }[] = [
-    { id: "chats", label: t("tabs.chats"), count: chats.length, icon: ChatBubbleIcon },
-    { id: "files", label: t("tabs.files"), count: project.files.length + (project.knowledge?.length ?? 0), icon: FileIcon },
-    { id: "instructions", label: t("tabs.instructions"), icon: EditIcon },
-    { id: "memory", label: t("tabs.memory"), count: memories.length, icon: BulbIcon },
-    ...(desktop || project.code?.length ? [{ id: "code" as const, label: t("tabs.code"), count: codeCount, icon: CodeIcon }] : []),
+  const tabs: { id: Tab; label: string; count?: number }[] = [
+    { id: "chats", label: t("tabs.chats"), count: chats.length },
+    { id: "instructions", label: t("tabs.instructions") },
+    { id: "files", label: t("tabs.files"), count: project.files.length + (project.knowledge?.length ?? 0) },
+    { id: "memory", label: t("tabs.memory"), count: memories.length },
+    ...(showCode ? [{ id: "code" as const, label: t("tabs.code"), count: codeCount }] : []),
   ];
 
   const instructions = project.instructions.trim().replace(/\s+/g, " ");
-  const cards: { tab: Tab; icon: (p: { size?: number }) => ReactNode; title: string; body: string; empty: boolean }[] = [
-    { tab: "instructions", icon: EditIcon, title: t("tabs.instructions"), body: instructions || t("cards.noInstructions"), empty: !instructions },
+  const context: { tab: Tab; icon: ReactNode; title: string; body: string; set: boolean }[] = [
+    { tab: "instructions", icon: <EditIcon size={15} />, title: t("tabs.instructions"), body: instructions || t("cards.noInstructions"), set: !!instructions },
     {
       tab: "files",
-      icon: FileIcon,
+      icon: <FileIcon size={15} />,
       title: t("tabs.files"),
-      body: project.files.length ? t("cards.files", { count: project.files.length, names: project.files.slice(0, 3).map((f) => f.name).join(", ") }) : t("cards.noFiles"),
-      empty: !project.files.length,
+      body:
+        project.files.length || project.knowledge?.length
+          ? t("cards.filesAndKnowledge", { files: project.files.length, bases: project.knowledge?.length ?? 0 })
+          : t("cards.noFiles"),
+      set: !!(project.files.length || project.knowledge?.length),
     },
-    { tab: "memory", icon: BulbIcon, title: t("tabs.memory"), body: memories.length ? t("cards.memory", { count: memories.length, first: memories[0].text }) : t("cards.noMemory"), empty: !memories.length },
+    { tab: "memory", icon: <BulbIcon size={15} />, title: t("tabs.memory"), body: memories.length ? memories[0].text : t("cards.noMemory"), set: !!memories.length },
+    ...(showCode
+      ? [
+          {
+            tab: "code" as const,
+            icon: <CodeIcon size={15} />,
+            title: t("tabs.code"),
+            body: project.code?.length ? project.code.map((l) => t("code.folderOn", { folder: l.name, computer: l.computerName })).join("\n") : t("cards.noCode"),
+            set: !!project.code?.length,
+          },
+        ]
+      : []),
   ];
 
   return (
-    <div className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto px-4 pb-10 max-sm:order-1 max-sm:px-3 sm:px-6">
-      {/* What every chat here starts with, at a glance; each card opens its tab. */}
-      <div className="mt-5 grid grid-cols-3 gap-2.5 max-sm:mt-2 max-sm:flex max-sm:snap-x max-sm:overflow-x-auto max-sm:[scrollbar-width:none]">
-        {cards.map((c) => (
-          <button
-            key={c.tab}
-            type="button"
-            onClick={() => setTab(c.tab)}
-            className={`flex min-h-[92px] flex-col gap-1.5 rounded-2xl border p-3.5 text-left transition-colors max-sm:w-[70%] max-sm:shrink-0 max-sm:snap-start ${
-              tab === c.tab ? "border-muted/60 bg-surface" : "border-border hover:bg-surface"
-            }`}
-          >
-            <span className="flex items-center gap-1.5 text-xs font-medium text-muted">
-              <c.icon size={14} />
-              {c.title}
-            </span>
-            <span className={`line-clamp-2 text-[13px] leading-5 ${c.empty ? "text-muted/70" : ""}`}>{c.body}</span>
-          </button>
-        ))}
-      </div>
-      <div role="tablist" aria-label={t("sections")} className="sticky top-0 z-10 mt-6 mb-4 flex gap-5 overflow-x-auto border-b border-border bg-background [scrollbar-width:none]">
-        {tabs.map((x) => (
-          <button
-            key={x.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === x.id}
-            onClick={() => setTab(x.id)}
-            className={`-mb-px flex h-10 shrink-0 items-center gap-1.5 border-b-2 text-sm transition-colors ${
-              tab === x.id ? "border-foreground font-medium text-foreground" : "border-transparent text-muted hover:text-foreground"
-            }`}
-          >
-            {x.label}
-            {!!x.count && <span className="rounded-full bg-surface px-1.5 text-[11px] leading-4 text-muted">{x.count}</span>}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel">
-        {tab === "chats" && <ChatsTab chats={chats} onOpen={props.onOpenChat} />}
-        {tab === "files" && <FilesTab project={project} bases={props.bases} onUpdate={props.onUpdate} />}
-        {tab === "instructions" && <InstructionsTab key={project.id} project={project} onUpdate={props.onUpdate} />}
-        {tab === "memory" && <MemoryTab memories={memories} memoryOn={props.memoryOn} onAdd={props.onAddMemory} onForget={props.onForgetMemory} />}
-        {tab === "code" && <CodeTab project={project} sessions={props.codeSessions} onUpdate={props.onUpdate} onOpen={props.onOpenCode} />}
+    <div className="min-h-0 w-full flex-1 overflow-y-auto max-sm:order-1">
+      <div className="mx-auto grid w-full max-w-5xl gap-8 px-4 pt-6 pb-12 max-sm:px-3 max-sm:pt-3 sm:px-6 lg:grid-cols-[minmax(0,1fr)_288px]">
+        <div className="min-w-0">
+          <div role="tablist" aria-label={t("sections")} className="sticky top-0 z-10 mb-4 flex gap-1 overflow-x-auto border-b border-border bg-background [scrollbar-width:none]">
+            {tabs.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === x.id}
+                onClick={() => setTab(x.id)}
+                className={`-mb-px flex h-10 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-sm transition-colors ${
+                  tab === x.id ? "border-foreground font-medium text-foreground" : "border-transparent text-muted hover:text-foreground"
+                }`}
+              >
+                {x.label}
+                {!!x.count && <span className="rounded-full bg-surface px-1.5 text-[11px] leading-4 text-muted tabular-nums">{x.count}</span>}
+              </button>
+            ))}
+          </div>
+          <div role="tabpanel">
+            {tab === "chats" && <ChatsTab chats={chats} onOpen={props.onOpenChat} />}
+            {tab === "files" && <FilesTab project={project} bases={props.bases} onUpdate={props.onUpdate} />}
+            {tab === "instructions" && <InstructionsTab key={project.id} project={project} onUpdate={props.onUpdate} />}
+            {tab === "memory" && <MemoryTab memories={memories} memoryOn={props.memoryOn} onAdd={props.onAddMemory} onForget={props.onForgetMemory} />}
+            {tab === "code" && <CodeTab project={project} sessions={props.codeSessions} onUpdate={props.onUpdate} onOpen={props.onOpenCode} />}
+          </div>
+        </div>
+
+        <aside className="flex flex-col gap-4 max-lg:order-first lg:pt-1">
+          <PeopleCard project={project} people={props.people} />
+          <section className="rounded-2xl border border-border max-lg:hidden">
+            <h2 className="px-4 pt-3.5 pb-1 text-xs font-medium tracking-wide text-muted uppercase">{t("context.title")}</h2>
+            <ul className="pb-1.5">
+              {context.map((c) => (
+                <li key={c.tab}>
+                  <button type="button" onClick={() => setTab(c.tab)} className="flex w-full gap-3 px-4 py-2.5 text-left transition-colors hover:bg-hover">
+                    <span className={`mt-0.5 shrink-0 ${c.set ? "text-foreground" : "text-muted"}`}>{c.icon}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2 text-sm font-medium">
+                        {c.title}
+                        {c.set && <span className="size-1.5 rounded-full bg-[#30a46c]" aria-label={t("context.set")} />}
+                      </span>
+                      <span className={`line-clamp-2 text-xs leading-5 whitespace-pre-line ${c.set ? "text-muted" : "text-muted/70"}`}>{c.body}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </aside>
       </div>
     </div>
+  );
+}
+
+/** Who is in the project, and the way to add people: always shown, so it's clear how sharing works here. */
+function PeopleCard({ project, people }: { project: Project; people: PeopleAccess }) {
+  const t = useTranslations("chat.projectHome");
+  const shared = project.shared;
+  const [members, setMembers] = useState<SharedMember[] | null>(null);
+  const sharedId = people.kind === "on" ? shared?.id : undefined;
+  const memberCount = shared?.members;
+  useEffect(() => {
+    if (!sharedId) return;
+    let live = true;
+    projectShareApi.get(sharedId).then(
+      (d) => live && setMembers(d.members),
+      () => live && setMembers(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [sharedId, memberCount]);
+
+  const list = sharedId ? members : null;
+  const shown = list?.slice(0, 5) ?? [];
+  return (
+    <section className={`rounded-2xl border border-border p-4 max-lg:p-3.5 ${people.kind === "unavailable" ? "max-lg:hidden" : ""}`}>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-xs font-medium tracking-wide text-muted uppercase">{t("peopleCard.title")}</h2>
+        {people.kind === "on" && (
+          <button type="button" onClick={people.onManage} className="text-xs font-medium text-muted hover:text-foreground">
+            {shared ? t("peopleCard.manage") : t("peopleCard.invite")}
+          </button>
+        )}
+      </div>
+      {shown.length > 0 ? (
+        <ul className="mt-3 flex flex-col gap-2.5">
+          {shown.map((m) => (
+            <li key={m.id} className="flex items-center gap-2.5">
+              <Avatar id={m.id} size={28} />
+              <span className="min-w-0 flex-1 truncate text-sm">{people.kind === "on" && m.id === people.meId ? t("peopleCard.you", { name: m.name }) : m.name}</span>
+              <span className="shrink-0 text-xs text-muted">{m.role === "owner" ? t("peopleCard.owner") : t("peopleCard.member")}</span>
+            </li>
+          ))}
+          {list && list.length > shown.length && <li className="text-xs text-muted">{t("peopleCard.more", { count: list.length - shown.length })}</li>}
+        </ul>
+      ) : (
+        <div className="mt-3 flex items-start gap-3">
+          {people.kind === "on" ? (
+            <Avatar id={people.meId} size={28} />
+          ) : (
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface text-muted">
+              <UsersIcon size={14} />
+            </span>
+          )}
+          <p className="min-w-0 flex-1 text-sm leading-5 text-muted">
+            {people.kind === "on" ? t("peopleCard.justYou") : people.kind === "signin" ? t("peopleCard.signIn") : t("peopleCard.unavailable")}
+          </p>
+        </div>
+      )}
+      {people.kind === "on" && !shared && (
+        <button
+          type="button"
+          onClick={people.onManage}
+          className="mt-3.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-full border border-border text-sm font-medium transition-colors hover:bg-hover"
+        >
+          <PlusIcon size={15} />
+          {t("peopleCard.invitePeople")}
+        </button>
+      )}
+      {people.kind === "signin" && (
+        <a href={people.href} className="mt-3.5 flex h-9 w-full items-center justify-center rounded-full bg-accent text-sm font-medium text-accent-foreground">
+          {t("peopleCard.signInButton")}
+        </a>
+      )}
+    </section>
   );
 }
 
@@ -628,18 +750,5 @@ function CodeTab({
       )}
       {!desktop && !project.code?.length && <Empty icon={<CodeIcon size={18} />} title={t("code.desktopOnly")} />}
     </div>
-  );
-}
-
-/** A row of member avatars, for a shared project's header and the share dialog. */
-export function AvatarStack({ ids, max = 4 }: { ids: string[]; max?: number }) {
-  return (
-    <span className="flex -space-x-2">
-      {ids.slice(0, max).map((id) => (
-        <span key={id} className="rounded-full ring-2 ring-background">
-          <Avatar id={id} size={24} />
-        </span>
-      ))}
-    </span>
   );
 }
