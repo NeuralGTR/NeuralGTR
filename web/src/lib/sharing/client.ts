@@ -63,7 +63,8 @@ export const stubConversation = (s: SharedChatSummary): Conversation => ({
 export const shareApi = {
   list: () => api<{ items: SharedChatSummary[] }>("/api/shared").then((r) => r.items),
   get: (id: string) => api<SharedChatDetail>(`/api/shared/${id}`),
-  create: (title: string, messages: ChatMessage[]) => api<SharedChatDetail>("/api/shared", { body: { title, messages: messages.map(pushable) } }),
+  create: (title: string, messages: ChatMessage[], project?: string) =>
+    api<SharedChatDetail>("/api/shared", { body: { title, messages: messages.map(pushable), ...(project ? { project } : {}) } }),
   put: (id: string, messages: ChatMessage[]) =>
     api<{ messages: SharedMessage[] }>(`/api/shared/${id}/messages`, { method: "PUT", body: { messages: messages.map(pushable) } }).then((r) => r.messages),
   removeMessage: (id: string, messageId: string) => api(`/api/shared/${id}/messages/${encodeURIComponent(messageId)}`, { method: "DELETE" }),

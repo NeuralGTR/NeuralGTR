@@ -6,7 +6,7 @@ OpenAI-compatible APIs.
 
 ## Contents
 
-- **Basics:** [Run it](#run-it) · [Addresses](#addresses) · [Website](#website) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
+- **Basics:** [Run it](#run-it) · [Addresses](#addresses) · [Website](#website) · [Stack](#stack) · [How it works](#how-it-works) · [Projects](#projects) · [Context](#context)
 - **Models:** [Model picker](#model-picker) · [Model presets](#model-presets) · [Model identity](#model-identity) · [NeuralGTR products](#neuralgtr-products) · [Continue in Code](#continue-in-code) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost) · [Spending limits](#spending-limits)
 - **Replies:** [Visual answers](#visual-answers) · [Thinking in the reply](#thinking-in-the-reply) · [No em dashes](#no-em-dashes) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode) · [Realtime voice](#realtime-voice)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Installing the web app](#installing-the-web-app) · [Updates](#updates) · [Loading speed](#loading-speed)
@@ -374,14 +374,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   long report (summary, sections, where sources disagree) with `[n]` citations;
   excerpts get up to half the model's context (16K characters at most), and the
   reply at least 3072 tokens. Progress shows as "Researching (round n)".
-- **Projects:** a project groups chats with shared instructions and files
-  (sidebar → Projects → New, which then opens a new chat in it). Its instructions and files go into the system
-  prompt of every chat in it; large files are cut to the excerpts that best match
-  the question, like attachments. Projects live in `localStorage`. Clicking a project opens or closes the list of
-  its chats under it (the project of the open chat opens by itself); its **+** starts a new chat in it. To move an
-  existing chat, drag it onto a project (on a computer), or open its `...` menu (in the history or inside a project)
-  → **Move to project**, pick a project or **New project...** (the chat goes into the project once it's made), or
-  **Remove from project** to put it back in the history (`moveToProject` in `lib/chat/conversation-store.ts`).
+- **Projects:** workspaces of chats, files, instructions and memory, linked to Code ([Projects](#projects)).
 - **Versions (branching):** editing a message or regenerating a reply keeps the
   old version: ‹ 1/2 › arrows on the message switch between versions, each with
   its own following messages (`lib/chat/branches.ts`).
@@ -425,6 +418,34 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   It works with every model and server, so our servers run without a DRY repeat penalty (it bent text the model copies).
 - No restrictive system prompt is added (see AGENTS.md); every chat's prompt starts with the model's identity
   ([Model identity](#model-identity)), then the user's own instructions.
+
+## Projects
+
+A project is a workspace: instructions, files, knowledge bases, memories and chats that belong
+together, in chats and in NeuralGTR Code (sidebar → Projects → New). Its instructions and files go into the system
+prompt of every chat in it; large files are cut to the excerpts that best match the question, like attachments.
+Projects live in `localStorage` and sync with an account ([sync.md](sync.md)).
+
+- **The project's page:** clicking a project's name opens it: a blank chat in the project, under a header with
+  its tile, name and description (click either to edit them in place) and **Share** (where projects can be shared)
+  and **Settings** (name, description, delete). Under the message box, three cards show what every chat here starts
+  with (instructions, files, memory) and open their tab: **Chats** (searchable), **Files** (drop files, pick
+  knowledge bases), **Instructions**, **Memory** (memories kept for this project only: its chats and linked Code
+  sessions use them, other chats never do; the assistant also saves here when you talk about the project) and, in
+  the desktop app or once a folder is linked, **Code** (`components/chat/project-home.tsx`).
+- **Linked to Code:** in the desktop app the **Code** tab links the project to one Code project (a folder) on each
+  computer. Turns of Code sessions in that folder get the project's instructions and memories after your own
+  instructions (`RunContext.workspace`; a change reaches a running session as a dated note,
+  [desktop.md](desktop.md#instruction-updates)); the project's chats get the titles and last replies of the five
+  latest synced Code sessions there ([sync.md](sync.md#code-sessions)); the tab lists those sessions and opens or
+  starts one (`lib/chat/projects.ts`). `ngtr` and automations don't get the project's context yet.
+- **Shared projects:** shared with other accounts, everyone in it edits its name, description, instructions and
+  files, and chats can be shared with the whole project ([sharing.md](sharing.md#shared-projects)).
+- **In the sidebar:** the arrow beside a project's name opens or closes the list of its chats under it (the project
+  of the open chat opens by itself). To move an existing chat, drag it onto a project (on a computer), or open its
+  `...` menu (in the history or inside a project) → **Move to project**, pick a project or **New project...** (the chat
+  goes into the project once it's made), or **Remove from project** to put it back in the history (`moveToProject` in
+  `lib/chat/conversation-store.ts`).
 
 ## Context
 

@@ -35,6 +35,8 @@ interface SidebarProps {
   activeId: string | null;
   /** New chat inside a project. */
   onNewInProject: (projectId: string) => void;
+  /** The project's page (a blank chat in it, docs/product/web.md#projects). */
+  onOpenProject: (projectId: string) => void;
   /** Opens the project dialog (`"new"` creates one; `withChat` is a chat moved into the new project once it's saved). */
   onEditProject: (project: Project | "new", withChat?: string) => void;
   onSelect: (id: string) => void;
@@ -180,7 +182,10 @@ export function Sidebar(props: SidebarProps) {
   const projectIds = new Set(props.projects.map((p) => p.id));
   const started = props.conversations.filter((c) => c.messages.length > 0);
   const groups = groupChats(started.filter((c) => !c.projectId || !projectIds.has(c.projectId)));
-  const activeProject = props.conversations.find((c) => c.id === props.activeId)?.projectId;
+  const activeConv = props.conversations.find((c) => c.id === props.activeId);
+  const activeProject = activeConv?.projectId;
+  // The project whose page is open: a blank chat in it.
+  const homeProject = activeConv && activeConv.messages.length === 0 ? activeConv.projectId : undefined;
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   // Projects whose chats are listed under them. Opening a chat in a project opens that project (set while rendering
@@ -354,28 +359,29 @@ export function Sidebar(props: SidebarProps) {
               const open = expanded.has(p.id);
               return (
                 <DropTarget as="li" key={p.id} onDrop={dropInProject(p.id)} overClass={dropLit}>
-                  <div className="group flex items-center">
+                  <div className={`group flex items-center rounded-lg hover:bg-hover ${homeProject === p.id ? "bg-hover" : ""}`}>
+                    {/* The folder turns into the arrow that shows or hides the project's chats; the name opens its page. */}
                     <button
                       type="button"
                       onClick={() => expand(p.id, !open)}
                       aria-expanded={open}
-                      className={`flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-hover ${activeProject === p.id ? "font-medium" : ""}`}
+                      aria-label={t("projects.toggle", { project: p.name })}
+                      className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:text-foreground"
                     >
-                      <span className="relative flex size-4 shrink-0 items-center justify-center">
-                        <FolderIcon size={16} className="transition-opacity group-hover:opacity-0" />
-                        <ChevronDownIcon size={14} className={`absolute text-muted opacity-0 transition group-hover:opacity-100 ${open ? "" : "-rotate-90"}`} />
-                      </span>
-                      <span className="truncate">{p.name}</span>
-                      {chats.length > 0 && <span className="ml-auto text-xs text-muted group-hover:hidden max-md:hidden">{chats.length}</span>}
+                      <FolderIcon size={16} className="transition-opacity group-hover:opacity-0" />
+                      <ChevronDownIcon size={14} className={`absolute opacity-0 transition group-hover:opacity-100 ${open ? "" : "-rotate-90"}`} />
                     </button>
                     <button
                       type="button"
-                      onClick={() => props.onNewInProject(p.id)}
-                      aria-label={t("projects.newChatIn", { project: p.name })}
-                      title={t("projects.newChatIn", { project: p.name })}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted opacity-0 group-hover:opacity-100 hover:bg-hover hover:text-foreground focus:opacity-100 max-md:opacity-100"
+                      onClick={() => {
+                        props.onOpenProject(p.id);
+                        expand(p.id);
+                      }}
+                      className={`flex min-w-0 flex-1 items-center gap-2 py-2 pr-1 text-left text-sm ${activeProject === p.id ? "font-medium" : ""}`}
                     >
-                      <PlusIcon size={15} />
+                      <span className="truncate">{p.name}</span>
+                      {p.shared && <UsersIcon size={13} className="shrink-0 text-muted" />}
+                      {chats.length > 0 && <span className="ml-auto text-xs text-muted group-hover:hidden max-md:hidden">{chats.length}</span>}
                     </button>
                     <button
                       type="button"

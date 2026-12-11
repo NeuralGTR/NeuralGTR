@@ -1,4 +1,4 @@
-import type { ChatMessage } from "@/types/chat";
+import type { Attachment, ChatMessage } from "@/types/chat";
 import { translator } from "@/lib/i18n/core";
 
 /** Shared and group chats (docs/product/sharing.md): the shapes the routes send and the browser reads. */
@@ -33,7 +33,38 @@ export interface SharedChatSummary {
   members: number;
   link: boolean;
   updatedAt: number;
+  /** The shared project it is shared with (its members are the project's), if any. */
+  project?: string | null;
 }
+
+/** What members of a shared project share (docs/product/sharing.md#shared-projects); memories, knowledge and Code links stay each person's. */
+export interface SharedProjectData {
+  name: string;
+  description: string;
+  instructions: string;
+  files: Attachment[];
+}
+
+export interface SharedProjectSummary {
+  id: string;
+  role: SharedRole;
+  owner: { id: string; name: string };
+  members: number;
+  data: SharedProjectData;
+  updatedAt: number;
+}
+
+export interface SharedProjectDetail extends Omit<SharedProjectSummary, "members"> {
+  members: SharedMember[];
+}
+
+/** Limits on shared projects (docs/product/sharing.md#limits). */
+export const SHARED_PROJECT_LIMITS = {
+  members: 20,
+  projectsPerOwner: 50,
+  /** The project's data as JSON, files included. */
+  bytes: 8 * 1024 * 1024,
+};
 
 export interface SharedChatDetail extends Omit<SharedChatSummary, "members" | "link"> {
   members: SharedMember[];

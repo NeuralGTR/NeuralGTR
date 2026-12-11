@@ -5,6 +5,7 @@
  * folding events into it with `applyEvent`; it never changes sessions itself. Pure, so it is tested.
  */
 
+import type { WorkspaceContext } from "@/lib/chat/projects";
 import type { MediaKind } from "@/lib/media/media";
 import type { BrowserCallResult, BrowserLinkStatus } from "@/lib/browser/link";
 import type { ModelInfo } from "@/lib/chat/api-client";
@@ -104,6 +105,8 @@ export interface RunContext {
   extra?: Record<string, unknown>;
   /** What the user's providers can make (lib/media/media.ts `mediaKinds`): offers generate_image / generate_video. */
   media?: MediaKind[];
+  /** The NeuralGTR project this folder is linked to: its instructions and memories (lib/chat/projects.ts, docs/product/web.md#projects). */
+  workspace?: WorkspaceContext;
 }
 
 /** A running turn, as clients see it. */

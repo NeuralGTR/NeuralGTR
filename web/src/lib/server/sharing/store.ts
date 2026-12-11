@@ -27,6 +27,7 @@ import { mailEnabled } from "../mail/mail";
 
 import { decrypt, encrypt } from "./crypto";
 import { publish } from "./events";
+import { projectPeople } from "./projects";
 import { translator } from "@/lib/i18n/core";
 
 const errorText = translator("errors");
@@ -49,6 +50,7 @@ interface ChatRow {
   status: "active" | "removed";
   removed_reason: string;
   next_seq: number;
+  project_id?: string | null;
   created_at: number;
   updated_at: number;
 }
@@ -232,7 +234,7 @@ async function detail(chat: ChatRow, user: UserRow, role: SharedRole): Promise<S
 }
 
 /** Shares a chat: copies its title and messages to the server, with you as its owner. */
-export async function createShared(user: UserRow, input: { title?: unknown; messages?: unknown }, client: Client): Promise<SharedChatDetail> {
+export async function createShared(user: UserRow, input: { title?: unknown; messages?: unknown; project?: unknown }, client: Client): Promise<SharedChatDetail> {
   // A share can be opened by anyone with its link, so it waits for a confirmed address where the server can confirm one
   // (docs/product/mail.md#confirming-the-address): a throwaway account can't publish pages under someone else's email.
   if (mailEnabled() && user.email_verified_at === null) {
@@ -242,6 +244,8 @@ export async function createShared(user: UserRow, input: { title?: unknown; mess
   if (raw.length > SHARE_LIMITS.messagesPerChat) throw new AccountError(errorText("sharing.chatTooLong"), 413);
   const messages = raw.map(cleanMessage);
   const id = newId("shc");
+  // Shared with a project (docs/product/sharing.md#shared-projects): its people are the chat's members.
+  const project = typeof input.project === "string" && input.project ? input.project : null;
   return transaction(async () => {
     // The owner's row is locked so two shares at once can't both pass the limit.
     await run("SELECT id FROM users WHERE id = ? FOR UPDATE", user.id);
@@ -257,6 +261,11 @@ export async function createShared(user: UserRow, input: { title?: unknown; mess
       now,
     );
     await run("INSERT INTO shared_members (chat_id, user_id, role, added_by, added_at) VALUES (?, ?, 'owner', ?, ?)", id, user.id, user.id, now);
+    if (project) {
+      const people = await projectPeople(project, user);
+      await run("UPDATE shared_chats SET project_id = ? WHERE id = ?", project, id);
+      for (const p of people) await run("INSERT INTO shared_members (chat_id, user_id, role, added_by, added_at) VALUES (?, ?, 'member', ?, ?)", id, p, user.id, now);
+    }
     await upsert((await chatRow(id))!, user, messages);
     await audit("share.create", { actor: user.id, target: id, ip: client.ip });
     return detail((await chatRow(id))!, user, "owner");
@@ -286,6 +295,7 @@ export async function listShared(user: UserRow): Promise<SharedChatSummary[]> {
     members: r.members,
     link: !!r.link_hash,
     updatedAt: r.updated_at,
+    project: r.project_id ?? null,
   }));
 }
 

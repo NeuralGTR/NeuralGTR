@@ -71,6 +71,8 @@ export interface SessionInfo {
   extension?: boolean;
   /** This server sends account email (docs/product/mail.md), so the sign-in page offers "Forgot password?". */
   mail?: boolean;
+  /** Projects can be shared with other accounts here (docs/product/sharing.md#shared-projects; NEURALGTR_SHARED_PROJECTS=1). */
+  sharedProjects?: boolean;
   /**
    * The Turnstile site key when sign-up and "Forgot password?" ask for the bot check (docs/product/accounts.md#bot-check),
    * or null when it is off.

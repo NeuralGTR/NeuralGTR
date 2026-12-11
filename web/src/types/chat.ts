@@ -265,17 +265,50 @@ export interface KnowledgeBase {
   sync?: boolean;
 }
 
-/** A workspace: instructions and files every chat in it starts with. */
+/**
+ * A Code project (a folder on one computer) a project is linked to (docs/product/web.md#projects): its sessions are
+ * listed on the project's page, and their turns get the project's instructions and memories.
+ */
+export interface ProjectCodeLink {
+  /** The computer's id in the account (desktop `code:info`), and its name when linked. */
+  computer: string;
+  computerName: string;
+  /** The Code project's id on that computer, and its name (never its path). */
+  project: string;
+  name: string;
+}
+
+/** A project shared with other accounts (docs/product/sharing.md#shared-projects), as this browser knows it. */
+export interface ProjectShare {
+  id: string;
+  role: "owner" | "member";
+  ownerName: string;
+  members: number;
+  /** The server's stamp of the copy this browser last took or sent. */
+  syncedAt?: number;
+  /** Changed here and not sent yet (lib/sharing/projects.ts `markChanged`). */
+  dirty?: boolean;
+}
+
+/** A workspace: instructions, files, memories and chats that belong together, in chats and in Code. */
 export interface Project {
   id: string;
   name: string;
+  /** One line under the name on the project's page. */
+  description?: string;
   /** Added to the system prompt of the project's chats. */
   instructions: string;
   /** Documents GTR reads in every chat of the project (long ones by matching excerpts). */
   files: Attachment[];
   /** Knowledge bases every chat of the project searches, by id. */
   knowledge?: string[];
+  /** Code projects linked to it, one per computer at most. */
+  code?: ProjectCodeLink[];
+  /** Set while it is shared with other accounts; its name, description, instructions and files then live on the server. */
+  shared?: ProjectShare;
   createdAt: number;
+  /** Last change to what members share (name, description, instructions, files). */
+  updatedAt?: number;
 }
 
 /** Dollar limits on what the user's own keys spend; unset or 0 is no limit. */

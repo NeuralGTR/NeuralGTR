@@ -5,6 +5,7 @@
  * model, settings, rules, storage) comes in through `HostEnv`; nothing here touches the window, React or storage.
  */
 
+import { workspaceInstructions } from "@/lib/chat/projects";
 import { generateMedia, madeNote } from "@/lib/media/client";
 import { isMediaTool, mediaPath } from "@/lib/media/media";
 import type { CodeProject, ToolRunResult } from "@/lib/desktop/desktop-bridge";
@@ -623,7 +624,7 @@ export function createHost(env: HostEnv): AgentHost {
       // before this message (lib/agent/instruction-updates.ts, docs/product/desktop.md#instruction-updates).
       const settled = settleInstructions(
         sessions.get(id)?.instructionBaseline,
-        { agents: instructions ?? "", user: prefs.instructions, skills: skills.map((k) => ({ name: k.name, description: k.description })), mcp: mcp.servers, plugins: pluginInstructions.join("\n\n") },
+        { agents: instructions ?? "", user: [prefs.instructions, workspaceInstructions(ctx.workspace)].filter((x) => x.trim()).join("\n\n"), skills: skills.map((k) => ({ name: k.name, description: k.description })), mcp: mcp.servers, plugins: pluginInstructions.join("\n\n") },
         items.findLast((it) => it.kind === "compaction" && it.status === "done")?.id ?? null,
         new Date(),
       );

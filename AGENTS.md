@@ -273,7 +273,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
   src/proxy.ts        keeps each host to its routes (NEURALGTR_SURFACE: product vs admin console vs docs, lib/surface.ts; the docs and admin hosts by name, NEURALGTR_DOCS_URL,
                       NEURALGTR_ADMIN_URL, passed on in the x-neuralgtr-surface header that lib/server/request-surface.ts reads; docs/operations/services.md#one-process-several-hosts), redirects /account, /admin (and /app when accounts are required) to /login, and old /code to /app/code
   public/brand/       NeuralGTR lockups (light/dark); public/site/ screenshots on the website and the Code page
-  src/components/     React components by feature (chat/, account/ (sign-in, and account-settings.tsx the account's sections of Settings), admin/, share/, pairing/ the phone page), shared pieces in ui/;
+  src/components/     React components by feature (chat/ (project-home.tsx a project's page), share/ (share-panel.tsx the pieces every share dialog is built from), account/ (sign-in, and account-settings.tsx the account's sections of Settings), admin/, share/, pairing/ the phone page), shared pieces in ui/;
                       admin/ is the console (docs/product/admin.md): admin-app.tsx shell, console.css its chart colours (docs/product/admin.md#look), shared.tsx the pieces every section is built from, sections/ one file per section (overview.tsx how many people use the app, column-chart.tsx the one chart), command-palette.tsx (Cmd+K);
                       analytics/analytics-beacon.tsx counts pages, time, vitals and download clicks in the website, docs and app layouts; site/analytics-choice.tsx the footer's off switch
   src/hooks/          use-*.ts React hooks; use-chat.ts (conversations and replies) builds on use-memories.ts and use-models.ts; use-mode-text.ts the Code permission modes' words
@@ -282,7 +282,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       setting, theme.ts, csv.ts exports, admin-routes.ts console addresses, health.ts, usage-meter.ts, donate.ts Donate
                       dialog addresses, app-version.ts build id + update card (api/version, docs/product/web.md#updates),
                       feature-tips.ts first-run tips (docs/product/web.md#tips))
-    chat/             conversation-store.ts, branches.ts (message versions), chat-title.ts, chat-export.ts, api-client.ts, sse.ts (the reply stream reader, shared with the extension), thinking.ts (thinking a model wrote into its reply moved to the reasoning, run by sse.ts; docs/product/web.md#thinking-in-the-reply), api-errors.ts;
+    chat/             conversation-store.ts, projects.ts (what belongs to a project, its context for Code and chats; docs/product/web.md#projects), branches.ts (message versions), chat-title.ts, chat-export.ts, api-client.ts, sse.ts (the reply stream reader, shared with the extension), thinking.ts (thinking a model wrote into its reply moved to the reasoning, run by sse.ts; docs/product/web.md#thinking-in-the-reply), api-errors.ts;
                       context.ts (date/time/location block, history fitting, summaries written ahead; docs/product/web.md#context),
                       steer.ts (queued messages that join a running reply between tool rounds),
                       side-question.ts + side-question-machine.ts (quotes from a reply, side questions, the long-message fold; also in Code, components/chat/long-text.tsx),
@@ -345,7 +345,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       switch; consent.ts cookies; choice-machine.ts; report.ts the console's query and report types; installs.ts counting installed desktop copies without ids (shared with desktop/src/install-count.ts,
                       received by app/updates/desktop/[target]/count/, docs/product/analytics.md#app-installs); server side in lib/server/analytics/ (installs.ts, store.ts visits,
                       reports, retention; settings.ts NEURALGTR_ANALYTICS), routes api/analytics (+ /choice) and api/admin/analytics
-    accounts/, sharing/, sync/   shared types and browser clients (accounts/settings-link.ts: addresses that open Settings on an account section; sync/preferences.ts: the theme and Code's settings as one synced item; sync/code-sessions.ts: Code sessions' synced copies,
+    accounts/, sharing/, sync/   shared types and browser clients (accounts/settings-link.ts: addresses that open Settings on an account section; sharing/projects.ts: shared projects' client and merge (hooks/use-shared-projects.ts); sync/preferences.ts: the theme and Code's settings as one synced item; sync/code-sessions.ts: Code sessions' synced copies,
                       written in the desktop app by lib/agent/session-sync.ts, listed in a browser by components/code/synced-code.tsx;
                       docs/product/sync.md#code-sessions); staff roles in accounts/permissions.ts (checked by adminHandler); accounts/avatar.ts every account's picture, worked out from its id (docs/product/accounts.md#profile-pictures)
     server/           server-only code: models.ts routes each model id to its servers with fallback (NEURALGTR_API_URLS);
@@ -359,7 +359,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       allowance.ts the usage allowance in model time (spend table; the arithmetic in lib/accounts/allowance.ts, docs/product/accounts.md#usage-allowance),
                       address.ts visitor address from the proxy's X-Forwarded-For entry + IPv6 /64 (NEURALGTR_PROXY_HOPS),
                       client-version.ts 426 for too-old desktop/ngtr (NEURALGTR_MIN_CLIENT), admin; NEURALGTR_ACCOUNTS, NEURALGTR_ADMIN_EMAILS, NEURALGTR_DATABASE_URL, NEURALGTR_DB);
-                      sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY; docs/product/sharing.md);
+                      sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY; projects.ts shared projects, NEURALGTR_SHARED_PROJECTS; docs/product/sharing.md);
                       schedules/ (scheduled chats: store.ts encrypted schedules + runs and every limit, runner.ts the minute
                       ticker; api/schedules, api/schedules/tick for a cron; NEURALGTR_SCHEDULED_CHATS, docs/product/web.md#scheduled-chats);
                       relay.ts (the phone relay: rooms in memory, caps; docs/product/phone.md#the-relay);

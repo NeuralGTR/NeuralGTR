@@ -25,6 +25,7 @@ import {
   UsersIcon,
 } from "@/components/ui/icons";
 import { ReportDialog } from "@/components/share/report-dialog";
+import { ProjectShareDialog } from "@/components/share/project-share-dialog";
 import { ShareDialog } from "@/components/share/share-dialog";
 import { AccountMenu, SignupNudge } from "@/components/account/account-menu";
 import { NUDGE_KEY, nudgeAfterSend } from "@/lib/accounts/client";
@@ -65,6 +66,7 @@ import { ActionMenu } from "./action-menu";
 import { DonateDialog } from "./donate-dialog";
 import { RunningModels } from "./running-models";
 import { McpFormDialog } from "./mcp-form-dialog";
+import type { CodeOpen } from "@/components/code/code-workspace";
 import { useCodeHandoff, type HandoffStart } from "@/hooks/use-code-handoff";
 import { useTerminalHandoff } from "@/hooks/use-terminal-handoff";
 import { requestHandoff } from "@/lib/agent/handoff";
@@ -79,6 +81,8 @@ import { ModelPicker } from "./model-picker";
 import { PreviewPanel } from "./preview-panel";
 import { KnowledgePicker } from "./knowledge-picker";
 import { ProjectDialog } from "./project-dialog";
+import { projectForCode, workspaceContext } from "@/lib/chat/projects";
+import { ProjectHeader, ProjectPanels } from "./project-home";
 import { SearchDialog } from "./search-dialog";
 import { SelectionToolbar } from "./selection-toolbar";
 import { SideQuestionPanel } from "./side-question-panel";
@@ -236,7 +240,9 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const user = account.info?.user ?? null;
   const { refresh: refreshAccount } = account;
   const me = useMemo(() => (user ? { id: user.id, name: user.name || user.email.split("@")[0] } : null), [user]);
-  const chat = useChat(me);
+  // Projects shared with other accounts (docs/product/sharing.md#shared-projects; NEURALGTR_SHARED_PROJECTS).
+  const sharedProjectsOn = !!account.info && account.info.mode !== "off" && !featureOff(desktopAccount, "sharing") && account.info.sharedProjects === true;
+  const chat = useChat(me, { sharedProjects: sharedProjectsOn });
   // Analytics turned off on another device (the synced setting) turns them off in this browser too, never on.
   useEffect(() => {
     if (chat.settings.analytics === false && !analyticsBlocked()) void setAnalyticsChoice(false);
@@ -257,6 +263,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   }, [syncCode]);
   // Sharing (docs/product/sharing.md): which chat the share dialog is for, and what is being reported.
   const [shareFor, setShareFor] = useState<string | null>(null);
+  const [shareProject, setShareProject] = useState<string | null>(null);
   const [reportFor, setReportFor] = useState<{ chatId?: string; messageId?: string } | null>(null);
   // Guests are offered (never required) an account every few messages (docs/product/accounts.md#guests-and-the-sign-up-prompt).
   const [nudge, setNudge] = useState(false);
@@ -380,6 +387,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
   // A chat's task moved into a new Code session (docs/product/web.md#continue-in-code): the dialog's driver, and the
   // session the Code workspace starts once it opens.
   const [handoffStart, setHandoffStart] = useState<HandoffStart | null>(null);
+  // A Code session a project's page opened, or a new one in its linked folder (docs/product/web.md#projects).
+  const [codeOpen, setCodeOpen] = useState<CodeOpen | null>(null);
   const onHandoffStart = useCallback(
     (s: HandoffStart) => {
       setHandoffStart(s);
@@ -394,6 +403,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
     <CodeWorkspace
       handoff={handoffStart}
       onHandoffTaken={(key) => setHandoffStart((h) => (h?.key === key ? null : h))}
+      open={codeOpen}
       shell={{
         navSlot: codeSlot,
         sidebarOpen: sidebarVisible,
@@ -404,6 +414,10 @@ function ChatView({ initialView }: { initialView: AppView }) {
         customModels: chat.settings.customModels,
         onCustomModel: (model) => chat.setSettings((s) => ({ ...s, customModels: [...s.customModels.filter((id) => id !== model), model].slice(-50) })),
         modelOptions: chat.settings.modelOptions,
+        workspace: (computer, codeProject) => {
+          const p = projectForCode(chat.projects, computer, codeProject);
+          return p ? workspaceContext(p, chat.memories) : undefined;
+        },
       }}
     />
   );
@@ -431,6 +445,12 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const { newChat } = chat;
   // Code in this shell (desktop app): ⌘O / ⌘K and the File menu's New and Search go to Code's sessions.
   const inCode = view === "code" && codeHere;
+  /** A project's page: a blank chat in it (docs/product/web.md#projects). */
+  const openProject = (id: string) => {
+    goView("chat");
+    chat.newChat(id);
+    setMobileOpen(false);
+  };
   const startNew = useCallback(() => {
     goView("chat");
     newChat();
@@ -585,6 +605,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const savedChats = chat.conversations.filter((c) => c.messages.length > 0).length;
   const online = !chat.serverError;
   const activeProject = chat.projects.find((p) => p.id === chat.active?.projectId);
+  // A blank chat in a project shows the project's page; a private chat never does (nothing of it is kept).
+  const projectHome = activeProject && !isPrivate ? activeProject : undefined;
   const messages = chat.active?.messages ?? [];
   const isEmpty = messages.length === 0;
   const currentModel = chat.models.find((m) => m.id === chat.settings.model);
@@ -692,6 +714,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
             chat.newChat(id);
             setMobileOpen(false);
           }}
+          onOpenProject={openProject}
           onEditProject={(p, withChat) => {
             setMobileOpen(false);
             setProjectChat(withChat ?? null);
@@ -836,11 +859,11 @@ function ChatView({ initialView }: { initialView: AppView }) {
                   )}
                 </>
               )}
-              {activeProject && (
+              {activeProject && !(isEmpty && projectHome) && (
                 <button
                   type="button"
-                  onClick={() => setProjectOpen(activeProject)}
-                  title={t("projectSettings")}
+                  onClick={() => openProject(activeProject.id)}
+                  title={t("openProject")}
                   className="flex min-w-0 items-center max-sm:hidden gap-1.5 rounded-full px-3 py-1.5 text-sm text-muted hover:bg-hover hover:text-foreground"
                 >
                   <FolderIcon size={15} />
@@ -915,7 +938,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
                         ]
                       : []),
                     ...(activeProject
-                      ? [{ label: activeProject.name, hint: t("projectSettings"), icon: FolderIcon, onSelect: () => setProjectOpen(activeProject) }]
+                      ? [{ label: activeProject.name, hint: t("openProject"), icon: FolderIcon, onSelect: () => openProject(activeProject.id) }]
                       : []),
                     ...(isPrivate && chat.active?.messages.length
                       ? [{ label: t("saveChat"), hint: t("keepItInYour"), icon: SaveIcon, onSelect: chat.saveChat }]
@@ -964,7 +987,15 @@ function ChatView({ initialView }: { initialView: AppView }) {
 
             {/* One Composer at a fixed tree position, so a draft survives switching between the
                 start screen and a chat. The flexible blocks around it center it when empty. */}
-            {isEmpty ? (
+            {isEmpty && projectHome ? (
+              // A new chat in a project is the project's page (docs/product/web.md#projects).
+              <ProjectHeader
+                project={projectHome}
+                onUpdate={(fn) => chat.updateProject(projectHome.id, fn)}
+                onEdit={() => setProjectOpen(projectHome)}
+                onShare={sharedProjectsOn ? () => setShareProject(projectHome.id) : undefined}
+              />
+            ) : isEmpty ? (
               // On phones the greeting sits mid-screen and the message box at the bottom, in thumb reach.
               <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-end px-4 pb-7 max-sm:justify-center max-sm:pb-4 sm:px-6">
                 <div className="animate-fade-up px-1">
@@ -1030,7 +1061,25 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 </p>
               )}
             </div>
-            {isEmpty && (
+            {isEmpty && projectHome && (
+              <ProjectPanels
+                project={projectHome}
+                conversations={chat.conversations}
+                memories={chat.memories}
+                memoryOn={chat.settings.memory}
+                bases={chat.knowledge.bases}
+                codeSessions={chat.codeSessions}
+                onUpdate={(fn) => chat.updateProject(projectHome.id, fn)}
+                onOpenChat={(id) => chat.setActiveId(id)}
+                onAddMemory={(text) => chat.addMemory(text, "project", projectHome.id)}
+                onForgetMemory={chat.deleteMemory}
+                onOpenCode={bridge ? (projectId, sessionId) => {
+                  setCodeOpen({ key: uuid(), projectId, sessionId });
+                  goView("code");
+                } : undefined}
+              />
+            )}
+            {isEmpty && !projectHome && (
               // Phones: one row of suggestions above the message box, swiped sideways.
               <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-6 max-sm:order-1 max-sm:flex-none max-sm:px-0 max-sm:pb-2 sm:px-6">
                 <div className="grid grid-cols-1 gap-3 max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-3 max-sm:overflow-x-auto max-sm:px-3 max-sm:[scrollbar-width:none] sm:grid-cols-2">
@@ -1129,7 +1178,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
       />
       <ProjectDialog
         project={projectOpen}
-        bases={chat.knowledge.bases}
         onSave={(p) => {
           chat.saveProject(p);
           if (projectOpen !== "new") return;
@@ -1140,7 +1188,12 @@ function ChatView({ initialView }: { initialView: AppView }) {
             chat.newChat(p.id);
           }
         }}
-        onDelete={chat.deleteProject}
+        onDelete={(id) => {
+          // A shared project stops being shared for everyone first; if that fails it stays, and shared.
+          const p = chat.projects.find((x) => x.id === id);
+          if (p?.shared?.role === "owner" && me) void chat.projectShares.unshare(id, me.id).then(() => chat.deleteProject(id), (e: Error) => window.alert(e.message));
+          else chat.deleteProject(id);
+        }}
         onClose={() => {
           setProjectOpen(null);
           setProjectChat(null);
@@ -1228,12 +1281,28 @@ function ChatView({ initialView }: { initialView: AppView }) {
         onStop={chat.sync.stopSharing}
         onLeave={chat.sync.leave}
         onSetLink={chat.sync.setLink}
+        project={(() => {
+          const c = chat.conversations.find((x) => x.id === shareFor);
+          const p = c && chat.projects.find((x) => x.id === c.projectId);
+          return p?.shared && c
+            ? { name: p.name, members: p.shared.members, onShare: async () => void (await chat.sync.share(c.id, p.shared!.id)) }
+            : undefined;
+        })()}
         onReport={() => {
           const c = chat.conversations.find((x) => x.id === shareFor);
           setShareFor(null);
           if (c?.shared) setReportFor({ chatId: c.shared.id });
         }}
       />
+      {sharedProjectsOn && (
+        <ProjectShareDialog
+          project={chat.projects.find((p) => p.id === shareProject) ?? null}
+          meId={me?.id ?? null}
+          onClose={() => setShareProject(null)}
+          onShare={chat.projectShares.share}
+          onUnshare={(id) => chat.projectShares.unshare(id, me?.id ?? "")}
+        />
+      )}
       <ReportDialog open={reportFor !== null} onClose={() => setReportFor(null)} target={reportFor ?? {}} />
     </div>
   );

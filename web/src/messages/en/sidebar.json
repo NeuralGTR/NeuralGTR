@@ -12,9 +12,9 @@
     "new": "+ New",
     "newTitle": "New project",
     "empty": "A folder of chats that share instructions and files.",
-    "newChatIn": "New chat in {project}",
     "edit": "Edit project {project}",
-    "dropNew": "Drop here for a new project"
+    "dropNew": "Drop here for a new project",
+    "toggle": "Show or hide the chats in {project}"
   },
   "empty": "Your chats will show up here.",
   "groups": {

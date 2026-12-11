@@ -120,6 +120,9 @@ import type {
 } from "@/types/chat";
 
 import { useMemories } from "./use-memories";
+import { useSharedProjects } from "./use-shared-projects";
+import { codeWorkBlock } from "@/lib/chat/projects";
+import { markChanged } from "@/lib/sharing/projects";
 import { useModels } from "./use-models";
 import { useSharedSync } from "./use-shared-sync";
 
@@ -184,7 +187,8 @@ export interface ChatIdentity {
   name: string;
 }
 
-export function useChat(me: ChatIdentity | null = null) {
+/** `sharedProjects`: signed in where projects can be shared (docs/product/sharing.md#shared-projects). */
+export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?: boolean } = {}) {
   const tc = useTranslations("chat.canvasPanel");
   // Persisted state is read from localStorage in lazy initializers. ChatApp only
   // mounts this hook on the client (see use-is-client.ts), so there is no
@@ -293,7 +297,8 @@ export function useChat(me: ChatIdentity | null = null) {
     setActiveId((cur) => (cur === convId ? fresh.id : cur));
     setQueue((q) => q.filter((x) => x.convId !== convId));
   }, []);
-  const sync = useSharedSync({ conversations, setConversations, activeId, onGone, meId: me?.id ?? null });
+  const projectShares = useSharedProjects({ on: !!me && !!opts.sharedProjects, projects, setProjects });
+  const sync = useSharedSync({ conversations, setConversations, activeId, onGone, meId: me?.id ?? null, projects });
 
   useEffect(() => {
     if (conversations.length) saveConversations(conversations);
@@ -518,7 +523,14 @@ export function useChat(me: ChatIdentity | null = null) {
 
   /** Creates or updates a project. */
   const saveProject = useCallback((project: Project) => {
-    setProjects((list) => (list.some((p) => p.id === project.id) ? list.map((p) => (p.id === project.id ? project : p)) : [...list, project]));
+    setProjects((list) =>
+      list.some((p) => p.id === project.id) ? list.map((p) => (p.id === project.id ? markChanged(p, project) : p)) : [...list, project],
+    );
+  }, []);
+
+  /** Changes a project from its latest state (several files read at once each add to the list). */
+  const updateProject = useCallback((id: string, fn: (p: Project) => Project) => {
+    setProjects((list) => list.map((p) => (p.id === id ? markChanged(p, { ...fn(p), updatedAt: Date.now() }) : p)));
   }, []);
 
   /** Deletes a project; its chats stay, outside any project. */
@@ -684,6 +696,8 @@ export function useChat(me: ChatIdentity | null = null) {
             : "",
           project?.instructions.trim() ? `Project "${project.name}" instructions:\n${project.instructions.trim()}` : "",
           files.attachments?.length ? `Project files:\n\n${messageText(files)}` : "",
+          // What Code did in the project's linked folders (lib/chat/projects.ts); one person's work, so not in shared chats.
+          project && !shared && !conv?.private ? codeWorkBlock(project, codeSessions) : "",
           knowledgeBlock(searched, passages),
           conv?.canvas?.open ? canvasContext(conv.canvas) : "",
           // Private and shared chats neither use nor add to memory (it is one person's, and others would see it).
@@ -937,7 +951,7 @@ export function useChat(me: ChatIdentity | null = null) {
       const final: ChatMessage = { ...target, content: reply, ...(toolCalls.length ? { toolCalls } : {}) };
       return { reply, history: [...base, ...joined, final], aborted: controller.signal.aborted, toolCalls };
     },
-    [replySettings, memories, setMemories, models, setServerError, projects, knowledge.bases, conversations, updateConversation, refreshModels, meName, helper, beginStream, endStream, steerSearch],
+    [replySettings, memories, setMemories, models, setServerError, projects, codeSessions, knowledge.bases, conversations, updateConversation, refreshModels, meName, helper, beginStream, endStream, steerSearch],
   );
 
   /**
@@ -1490,9 +1504,14 @@ export function useChat(me: ChatIdentity | null = null) {
     addMemory,
     updateMemory,
     projects,
+    /** Code sessions synced to the account (docs/product/sync.md#code-sessions), for projects' linked folders. */
+    codeSessions,
+    /** Sharing projects with other accounts: share, stop sharing or leave. */
+    projectShares,
     knowledge,
     setChatKnowledge,
     saveProject,
+    updateProject,
     deleteProject,
     clearMemories,
     models,

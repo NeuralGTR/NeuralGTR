@@ -3257,3 +3257,19 @@ goes through the service's SearXNG unless an engine was chosen or one runs on th
   account, or the service, into the server's models without anyone at the server.
 - **Not built yet:** it waits on `ngtr serve`. Until then a server can't share models
   ([local-anywhere.md](../product/local-anywhere.md#limits)).
+
+## 2026-12-11: Projects reach Code, and can be shared
+
+- **What:** a project has its own page (chats, files, instructions, project memory) and can be linked to a Code folder
+  on each computer: Code turns there get the project's instructions and memories, and the project's chats get a short
+  summary of recent Code sessions. A project can be shared with other accounts (behind `NEURALGTR_SHARED_PROJECTS`).
+- **Why link by computer and Code project id:** a Code project is a folder on one computer, and paths never leave it
+  ([sync.md](../product/sync.md#code-sessions)); the account knows each computer's id, so a synced project can name a
+  folder per computer without a path. Synced Code sessions carry only their project's name, so the page matches them by
+  computer and name.
+- **Why the project's context goes with your own instructions in Code:** that text already reaches a running session as a
+  dated note when it changes (instruction updates), so an edit on the project's page needs no new mechanism.
+- **Why chats in a shared project stay private until shared:** joining someone's project shouldn't expose chats people
+  had there before, or their memories. Sharing a chat with the project reuses shared chats, with the project's people as
+  its members, so moderation, reports, limits and encryption are the same.
+- **Why the last change wins:** projects change rarely and by few people; merging text is more than this needs now.

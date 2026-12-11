@@ -90,7 +90,12 @@
       "adminSharedChatRemove": "Admin removed a chat",
       "adminReportResolve": "Admin closed a report",
       "adminExport": "Exported data (CSV)",
-      "adminStaffSessionRevoke": "Ended a console session"
+      "adminStaffSessionRevoke": "Ended a console session",
+      "projectCreate": "Shared a project",
+      "projectDelete": "Deleted a shared project",
+      "projectMemberAdd": "Added someone to a project",
+      "projectMemberRemove": "Removed someone from a project",
+      "projectLeave": "Left a shared project"
     }
   },
   "invites": {

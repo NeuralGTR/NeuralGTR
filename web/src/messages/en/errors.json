@@ -189,5 +189,15 @@
   "voice": {
     "realtimeNeedsOpenai": "Realtime voice works with an OpenAI connection. Pick one of its models, or turn Realtime voice off in Settings → Voice.",
     "recordingTooLong": "Recording is too long."
+  },
+  "sharedProjects": {
+    "notFound": "This shared project doesn't exist, or you are no longer in it.",
+    "tooLarge": "This project is too large to share. Remove some files first.",
+    "tooMany": "You can share up to {max, number} projects. Stop sharing some first.",
+    "ownerOnly": "Only the person who shared this project can do that.",
+    "alreadyMember": "They are already in this project.",
+    "tooManyMembers": "A shared project can have up to {max, number} people.",
+    "ownerCantLeave": "The owner can't leave. Delete the project for everyone instead.",
+    "notMember": "They are not in this project."
   }
 }

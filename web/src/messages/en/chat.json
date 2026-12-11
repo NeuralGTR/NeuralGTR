@@ -38,7 +38,6 @@
     "closeSidebar": "Close sidebar",
     "newChat": "New chat",
     "newChatO": "New chat (⌘O)",
-    "projectSettings": "Project settings",
     "peopleInThisChat": "People in this chat, link, leave",
     "shareThisChatOr": "Share this chat or chat together with others",
     "shared": "Shared · {members, number}",
@@ -73,7 +72,8 @@
       "label": "{id, select, explain {Explain} code {Code} ideas {Ideas} other {Surprise me}}",
       "prompt": "{id, select, explain {Explain how a transformer language model works} code {Write a Python function that parses a CSV file} ideas {Give me three ideas for a weekend project} other {Tell me something most people get wrong}}"
     },
-    "interrupted": "⚠️ This reply was interrupted before it finished. Regenerate it to try again."
+    "interrupted": "⚠️ This reply was interrupted before it finished. Regenerate it to try again.",
+    "openProject": "Open the project's page"
   },
   "contextMeter": {
     "contextAndModelDetails": "Context and model details",
@@ -300,23 +300,20 @@
   },
   "projectDialog": {
     "newProject": "New project",
-    "project": "Project",
+    "project": "Project settings",
     "name": "Name",
     "eGThesis": "e.g. Thesis",
     "instructionsHowTheAssistant": "Instructions<span>How the assistant should work in this project's chats.</span>",
     "none": "None",
-    "files": "Files",
-    "theAssistantReadsThese": "The assistant reads these in every chat of the project; long ones by the parts that match each question.",
-    "aboutTokens": " About {value, number} tokens.",
-    "reading": "Reading…",
-    "addFiles": "Add files",
     "clickAgainToDelete": "Click again to delete (chats are kept)",
     "deleteProject": "Delete project",
     "cancel": "Cancel",
     "save": "Save",
     "create": "Create",
-    "knowledge": "Knowledge",
-    "knowledgeHint": "Collections every chat of the project searches."
+    "description": "Description",
+    "descriptionPlaceholder": "What this project is about (optional)",
+    "moreOnThePage": "Add files, memory and a Code folder on the project's page.",
+    "clickAgainShared": "Click again to delete it for everyone in it"
   },
   "schedulesDialog": {
     "scheduledChats": "Scheduled chats",
@@ -711,5 +708,75 @@
     "manage": "Manage collections",
     "make": "Create a collection",
     "done": "Done"
+  },
+  "projectHome": {
+    "addDescription": "Add a description",
+    "share": "Share",
+    "sharedWith": "{members, plural, one {Shared with # person} other {Shared with # people}}",
+    "sharedBy": "Shared with you by {name}",
+    "sections": "Project sections",
+    "tabs": {
+      "chats": "Chats",
+      "files": "Files",
+      "instructions": "Instructions",
+      "memory": "Memory",
+      "code": "Code"
+    },
+    "chats": {
+      "emptyTitle": "No chats yet",
+      "emptyBody": "Ask something to start one. Every chat here starts with the project's instructions, files and memory.",
+      "search": "Search this project's chats",
+      "noMatch": "No chats match."
+    },
+    "files": {
+      "title": "Files",
+      "hint": "Drop files here or add them. Every chat in the project reads them; long ones by the parts that match each question.",
+      "summary": "{count, plural, one {# file} other {# files}}, about {tokens, number} tokens. Drop more here.",
+      "add": "Add files",
+      "remove": "Remove {name}",
+      "reading": "Reading…",
+      "knowledge": "Knowledge bases",
+      "knowledgeHint": "Collections every chat in the project searches, on top of its files."
+    },
+    "instructions": {
+      "hint": "How the assistant should work in this project: the goal, the tone, what to keep in mind. Chats and linked Code sessions both follow them.",
+      "placeholder": "e.g. I'm writing a thesis on urban heat islands. Keep answers short and cite sources.",
+      "discard": "Discard",
+      "save": "Save",
+      "saved": "Saved"
+    },
+    "memory": {
+      "hint": "Facts kept for this project only: its chats and linked Code sessions use them, other chats never see them. The assistant also saves here when you talk about the project.",
+      "off": "Memory is off in Settings, so these are kept but not used.",
+      "placeholder": "Something to remember for this project",
+      "add": "Add",
+      "forget": "Forget",
+      "emptyTitle": "Nothing remembered for this project yet"
+    },
+    "code": {
+      "hint": "Link the project to a folder in NeuralGTR Code. Its sessions then follow the project's instructions and memory, and the project's chats know what Code did there.",
+      "on": "On {computer}",
+      "newSession": "New session",
+      "unlink": "Unlink",
+      "linkHere": "Link a Code folder on {computer}",
+      "pick": "Choose a Code project",
+      "noProjects": "Open a folder in Code first",
+      "sessions": "Code sessions",
+      "sessionMeta": "{where} · {when}",
+      "emptyTitle": "No Code sessions in this folder yet",
+      "desktopOnly": "Link a folder from the NeuralGTR desktop app."
+    },
+    "rename": "Rename the project",
+    "editDescription": "Edit the description",
+    "people": "People",
+    "settings": "Settings",
+    "projectSettings": "Project settings",
+    "cards": {
+      "noInstructions": "No instructions yet. Tell the assistant how to work here.",
+      "noFiles": "No files yet. Add documents every chat can read.",
+      "noMemory": "Nothing remembered yet.",
+      "files": "{count, plural, one {# file} other {# files}}: {names}",
+      "memory": "{count, plural, one {# memory} other {# memories}}. {first}"
+    }
   }
 }

@@ -499,6 +499,31 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (day, platform, arch, version, from_version, gap)
   );
   `,
+  // Shared projects (docs/product/sharing.md#shared-projects): a project's name, description, instructions and files,
+  // encrypted, and who is in it. A chat shared with the project names it, and its members are the project's.
+  `
+  CREATE TABLE shared_projects (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    data TEXT NOT NULL,                 -- encrypted JSON: name, description, instructions, files
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL
+  );
+  CREATE INDEX shared_projects_owner ON shared_projects(owner_id);
+
+  CREATE TABLE shared_project_members (
+    project_id TEXT NOT NULL REFERENCES shared_projects(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('owner', 'member')),
+    added_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    added_at BIGINT NOT NULL,
+    PRIMARY KEY (project_id, user_id)
+  );
+  CREATE INDEX shared_project_members_user ON shared_project_members(user_id);
+
+  ALTER TABLE shared_chats ADD COLUMN project_id TEXT REFERENCES shared_projects(id) ON DELETE SET NULL;
+  CREATE INDEX shared_chats_project ON shared_chats(project_id);
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */
@@ -511,6 +536,8 @@ export const TABLES = [
   "usage",
   "settings",
   "audit",
+  "shared_projects",
+  "shared_project_members",
   "shared_chats",
   "shared_members",
   "shared_messages",

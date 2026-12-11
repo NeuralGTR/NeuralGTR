@@ -36,6 +36,12 @@ their open items are dropped. Model versions: [model-versions.md](../models/mode
 - [x] Several model servers in one picker; projects; message versions; live HTML/SVG/Mermaid preview
 - [x] Advanced memory: add / update / forget with guards, relevance-ranked recall, pinning, project scope, earlier-chat lookup (docs/product/memory.md)
 - [x] Account sync: chats, projects, memories and settings, encrypted per user ([sync.md](../product/sync.md))
+- [x] Projects as workspaces (2026-12-11): a page per project (chats, files, instructions, project memory), linked to a
+      Code folder on each computer so Code turns get the project's instructions and memories and its chats see recent
+      Code work; a redesigned share dialog ([web.md](../product/web.md#projects))
+  - [x] Shared projects with other accounts, behind `NEURALGTR_SHARED_PROJECTS` ([sharing.md](../product/sharing.md#shared-projects))
+  - [ ] Try shared projects with real accounts, then remove the flag
+  - [ ] The project's context in `ngtr` and automations (they don't come from the window that knows the projects)
 - [x] Sync at once (2026-12-09): other devices hear of a change through `/api/sync/events` and pull it straight away;
       the theme and Code's settings sync too, and a search engine can be kept in the account for every device
       ([sync.md](../product/sync.md#how-it-syncs), [search.md](../product/search.md#search-backends))

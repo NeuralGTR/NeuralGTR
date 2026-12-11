@@ -2,6 +2,7 @@ import type { SessionInfo } from "@/lib/accounts/types";
 import { accountsMode, currentUser, json } from "@/lib/server/accounts/http";
 import { botCheckSiteKey, getSettings, googleEnabled, hasExtensionSession, toPublic } from "@/lib/server/accounts/store";
 import { mailEnabled } from "@/lib/server/mail/mail";
+import { sharedProjectsOn } from "@/lib/server/sharing/projects";
 import { requestSurface } from "@/lib/server/request-surface";
 import { adminLink, appLink } from "@/lib/surface";
 
@@ -26,6 +27,7 @@ export async function GET(request: Request) {
     google: !console && googleEnabled(),
     extension: s ? await hasExtensionSession(s.user.id) : false,
     mail: mailEnabled(),
+    sharedProjects: !console && sharedProjectsOn(),
     botCheck: console ? null : botCheckSiteKey(),
   } satisfies SessionInfo);
 }

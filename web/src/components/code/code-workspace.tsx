@@ -58,6 +58,8 @@ import { importSession, SessionFileError } from "@/lib/agent/session-export";
 import { errorSummary, readAttachments } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
 import type { HandoffStart } from "@/hooks/use-code-handoff";
+import type { WorkspaceContext } from "@/lib/chat/projects";
+import type { SessionComputer } from "@/lib/sync/code-sessions";
 import { AppLiveView } from "@/components/chat/app-live-view";
 import { AttachmentChip } from "@/components/chat/attachment-chip";
 import { ContextMeter, type ContextInfo } from "@/components/chat/context-meter";
@@ -129,6 +131,13 @@ function readModel(): string {
 
 
 /** Where the workspace sits in the app's shell (components/chat/chat-app.tsx): the shared sidebar and its state. */
+/** A Code session to show (`sessionId`), or a new session in `projectId`; `key` makes each ask count once. */
+export interface CodeOpen {
+  key: string;
+  projectId: string;
+  sessionId?: string;
+}
+
 export interface CodeShell {
   /** The sidebar's middle part, where the projects list is rendered (a portal). */
   navSlot: HTMLElement | null;
@@ -144,6 +153,8 @@ export interface CodeShell {
   customModels?: string[];
   onCustomModel?: (id: string) => void;
   modelOptions?: Record<string, ModelOptions>;
+  /** The NeuralGTR project a Code project on this computer is linked to, as context for its turns (docs/product/web.md#projects). */
+  workspace?: (computer: string | undefined, codeProject: string) => WorkspaceContext | undefined;
 }
 
 /**
@@ -152,10 +163,21 @@ export interface CodeShell {
  * sessions in the sidebar, the session in the main column. Sessions keep running in the background while
  * another one is open, and while chats are open.
  */
-export function CodeWorkspace({ shell, handoff, onHandoffTaken }: { shell: CodeShell; handoff?: HandoffStart | null; onHandoffTaken?: (key: string) => void }) {
+export function CodeWorkspace({
+  shell,
+  handoff,
+  onHandoffTaken,
+  open,
+}: {
+  shell: CodeShell;
+  handoff?: HandoffStart | null;
+  onHandoffTaken?: (key: string) => void;
+  /** A session to show, or a new one to start in a project, asked for outside Code (a project's page). */
+  open?: CodeOpen | null;
+}) {
   const t = useTranslations("code.codeWorkspace");
   const code = useCodeState();
-  const [info, setInfo] = useState<{ sandbox: boolean; platform: string }>({
+  const [info, setInfo] = useState<{ sandbox: boolean; platform: string; computer?: SessionComputer }>({
     sandbox: false,
     platform: "darwin",
   });
@@ -186,7 +208,7 @@ export function CodeWorkspace({ shell, handoff, onHandoffTaken }: { shell: CodeS
 
   useEffect(() => {
     void loadSessions();
-    codeCall<{ sandbox: boolean; platform: string }>("code:info").then(setInfo, () => undefined);
+    codeCall<{ sandbox: boolean; platform: string; computer?: SessionComputer }>("code:info").then(setInfo, () => undefined);
     codeCall<CodeProject[]>("code:projects").then(
       (list) => {
         setProjects(list);
@@ -392,6 +414,15 @@ export function CodeWorkspace({ shell, handoff, onHandoffTaken }: { shell: CodeS
   }, [handoff, onHandoffTaken, t]);
 
 
+  // A project's page opens one of its Code sessions, or starts one in its linked folder (docs/product/web.md#projects).
+  const takenOpen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open || takenOpen.current === open.key) return;
+    takenOpen.current = open.key;
+    setProjectId(open.projectId);
+    setSessionId(open.sessionId ?? createSession(open.projectId).id);
+  }, [open]);
+
   // ⌘O: a new session in the open project (or a new folderless one); ⌘K: find a session by name.
   const newRef = useRef<() => void>(() => undefined);
   useEffect(() => {
@@ -441,6 +472,7 @@ export function CodeWorkspace({ shell, handoff, onHandoffTaken }: { shell: CodeS
           sandbox: sandboxOn(workProject),
           platform: info.platform,
           media: mediaKinds(models),
+          workspace: shell.workspace?.(info.computer?.id, workProject.worktreeOf ?? workProject.id),
         }
       : null;
 

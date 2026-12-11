@@ -5,8 +5,9 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateA
 
 import { ApiError } from "@/lib/accounts/client";
 import { isMine, mergeMessages, pushable, shareApi, sharedInfo, stubConversation } from "@/lib/sharing/client";
+import { localProjectOf } from "@/lib/sharing/projects";
 import type { SharedEvent, SharedMessage } from "@/lib/sharing/types";
-import type { ChatMessage, Conversation } from "@/types/chat";
+import type { ChatMessage, Conversation, Project } from "@/types/chat";
 
 /** How often a reply being written is sent to the others (ms). */
 const PUSH_EVERY = 400;
@@ -21,6 +22,8 @@ interface Options {
   onGone: (convId: string) => void;
   /** The signed-in account; sharing is off without one. */
   meId: string | null;
+  /** This browser's projects: a chat shared with a shared project goes into the local copy of it. */
+  projects?: Project[];
 }
 
 /**
@@ -29,7 +32,19 @@ interface Options {
  * - sends your new and changed messages (a reply while it streams, a few times a second);
  * - follows the open shared chat live (server-sent events) and merges everyone else's messages.
  */
-export function useSharedSync({ conversations, setConversations, activeId, onGone, meId }: Options) {
+export function useSharedSync({ conversations, setConversations, activeId, onGone, meId, projects = [] }: Options) {
+  const projectsRef = useRef(projects);
+  useEffect(() => {
+    projectsRef.current = projects;
+  }, [projects]);
+  // Read again when the window gets focus, so chats someone shared with a project you're in show up.
+  const [listed, setListed] = useState(0);
+  useEffect(() => {
+    if (!meId) return;
+    const onFocus = () => setListed((n) => n + 1);
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [meId]);
   const t = useTranslations("chat.sync");
   // What the server has of each of your messages (as sent), so only changes are sent again.
   const sent = useRef(new Map<string, string>());
@@ -93,7 +108,11 @@ export function useSharedSync({ conversations, setConversations, activeId, onGon
             if (s) return [{ ...c, title: s.title, shared: sharedInfo(s), updatedAt: Math.max(c.updatedAt, s.updatedAt) }];
             return c.shared.role === "owner" ? [{ ...c, shared: undefined }] : [];
           });
-          for (const s of items) if (!known.has(s.id)) next.push(stubConversation(s));
+          for (const s of items) {
+            if (known.has(s.id)) continue;
+            const projectId = localProjectOf(projectsRef.current, s.project);
+            next.push({ ...stubConversation(s), ...(projectId ? { projectId } : {}) });
+          }
           return next.length ? next : list;
         });
       },
@@ -102,7 +121,7 @@ export function useSharedSync({ conversations, setConversations, activeId, onGon
     return () => {
       cancelled = true;
     };
-  }, [meId, setConversations]);
+  }, [meId, setConversations, listed]);
 
   // 2. Send your new and changed messages.
   const flush = useCallback(async () => {
@@ -210,14 +229,19 @@ export function useSharedSync({ conversations, setConversations, activeId, onGon
 
   // ---------------------------------------------------------------- actions
 
-  /** Shares a chat: copies it to the server with you as its owner. */
+  /**
+   * Shares a chat: copies it to the server with you as its owner. Returns its shared id (null when it can't be shared).
+   * `project`: a shared project's id; the chat's people are then the project's (docs/product/sharing.md#shared-projects).
+   */
   const share = useCallback(
-    async (convId: string) => {
+    async (convId: string, project?: string): Promise<string | null> => {
       const c = latest.current.find((x) => x.id === convId);
-      if (!c || !meId || c.private) return;
-      const d = await shareApi.create(c.title, c.messages);
+      if (!c || !meId || c.private) return null;
+      if (c.shared) return c.shared.id;
+      const d = await shareApi.create(c.title, c.messages, project);
       remember(d.messages);
       patch(convId, (x) => ({ ...x, shared: sharedInfo(d), messages: mergeMessages(x.messages, d.messages, meId) }));
+      return d.id;
     },
     [meId, patch, remember],
   );
@@ -263,12 +287,13 @@ export function useSharedSync({ conversations, setConversations, activeId, onGon
     if (c?.shared?.role === "owner") await shareApi.update(c.shared.id, { title });
   }, []);
 
-  /** Owner: turns the read-only link on (a new one) or off. Returns the link token. */
+  /** Owner: turns the read-only link on (a new one) or off. Returns the link token. `sharedId`: a chat shared just now. */
   const setLink = useCallback(
-    async (convId: string, on: boolean) => {
+    async (convId: string, on: boolean, sharedId?: string) => {
       const c = latest.current.find((x) => x.id === convId);
-      if (!c?.shared) return null;
-      const d = await shareApi.update(c.shared.id, { link: on });
+      const id = sharedId ?? c?.shared?.id;
+      if (!id) return null;
+      const d = await shareApi.update(id, { link: on });
       patch(convId, (x) => ({ ...x, shared: sharedInfo(d) }));
       return d.link;
     },
