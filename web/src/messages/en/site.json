@@ -938,7 +938,7 @@
       "intro": "This policy explains what data the NeuralGTR service handles, why, and the choices you have. NeuralGTR is run by Cemal Shabinas, who is responsible for your data here. For the short version, see our privacy promises.",
       "s1": {
         "title": "Without an account",
-        "body": "Guests' chats, memories and settings stay in their own browser. The desktop app keeps them on your computer. To keep itself up to date, it asks our website every few hours whether there's a new version, sending only its version and system; the update itself downloads from GitHub. On Linux, the .deb and .rpm also add our package repository, so your system's software updates ask our website for new versions too, as they do for any repository. Apart from the usage statistics below, which you can turn off, we don't create a profile of you."
+        "body": "Guests' chats, memories and settings stay in their own browser. The desktop app keeps them on your computer. To keep itself up to date, it asks our website every few hours whether there's a new version, sending only its version and system; the update itself downloads from GitHub. On Linux, the .deb and .rpm also add our package repository, so your system's software updates ask our website for new versions too, as they do for any repository. Some features download what they need the first time you use them, from where it's published: Python, diagrams and voice in the browser load their code from jsDelivr and their voice models from Hugging Face, and the desktop app downloads the local models you pick from Hugging Face. Those sites see your internet address, as with any download, but nothing from your chats. Apart from the usage statistics below, which you can turn off, we don't create a profile of you."
       },
       "s2": {
         "title": "Your messages",
@@ -966,7 +966,7 @@
       },
       "s7": {
         "title": "Who processes data for us",
-        "body": "We use these providers to run the service: Heroku for the web app and its database, Cloudflare for the network in front of it (it also tells us the country and city of a visit for the usage statistics, and, when you create an account or ask for a link to set a new password, its Turnstile check uses your IP address and browser details to tell people from bots), Google Cloud for the search server and, when you choose to sign in with Google, Google for that sign-in, Modal for the GPUs that run the hosted models, and Resend to deliver account emails (your address and the email itself). They process data only to provide their service to us."
+        "body": "We use these providers to run the service: Heroku for the web app and its database, Cloudflare for the network in front of it (it also tells us the country and city of a visit for the usage statistics, and, when you create an account or ask for a link to set a new password, its Turnstile check uses your IP address and browser details to tell people from bots), Google Cloud for the search server and, when you choose to sign in with Google, Google for that sign-in, Modal for the GPUs that run the hosted models, Resend to deliver account emails (your address and the email itself), and OpenStreetMap's Nominatim to turn your location into a town or city name when you let a chat use it (our server sends the position rounded to about a kilometre and your browser's language, never your chats). They process data only to provide their service to us."
       },
       "s8": {
         "title": "Cookies and browser storage",
