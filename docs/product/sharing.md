@@ -79,7 +79,7 @@ page, opens the same kind of dialog as a chat's. Where sharing can't happen, the
 
 A Code session can be shared as a read-only link (`/share/<token>`, the same page and the same kind of token as a
 chat's link): **Share link…** in the Code Inspector's **Overview** ([desktop.md](desktop.md#exporting-and-importing-a-session)),
-or `ngtr session share <id>` after `ngtr login`. In the desktop app it goes to the account's service, so the link points
+or `ngtr session share <id>` (`/share` inside a run) after `ngtr login`. In the desktop app it goes to the account's service, so the link points
 there, not at the app; signed out, the dialog offers to sign in.
 
 - **What the link shows:** your messages, the model's replies (and its thinking, folded), its plans, and every step it

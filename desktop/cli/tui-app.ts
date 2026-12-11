@@ -63,6 +63,7 @@ const TUI_COMMANDS: SlashCommand[] = [
   { name: "plugins", description: say("thePluginsAndTheirHooks"), kind: "app" },
   { name: "browser", description: say("connectYourOwnBrowserThe"), kind: "app" },
   { name: "phone", description: say("pairAPhoneOrBrowser"), kind: "app" },
+  { name: "share", description: say("shareThisSessionAs"), kind: "app" },
   { name: "clear", description: say("startANewSessionSame"), kind: "app" },
   { name: "exit", description: say("quitTheSessionIsKept"), kind: "app" },
 ];
@@ -94,6 +95,8 @@ export interface TuiOptions {
   attention: AttentionSettings;
   /** `/phone` (cli/phones.ts): what to show for its arguments. */
   phone: (args: string) => Promise<Line[]>;
+  /** `/share` (cli/share.ts): the session's link, or what went wrong. */
+  share: (sessionId: string, args: string) => Promise<Line[]>;
   /** Hears when a phone or browser pairs, while the interface runs. */
   onPhonePaired: (f: (name: string) => void) => void;
 }
@@ -840,6 +843,9 @@ export function runTui(o: TuiOptions): Promise<void> {
         }
         case "phone":
           panel = { title: say("labelPhones"), lines: await o.phone(args) };
+          return;
+        case "share":
+          panel = { title: say("labelShare"), lines: await o.share(sessionId, args) };
           return;
         case "clear":
           return newSession();

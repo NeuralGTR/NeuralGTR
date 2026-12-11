@@ -54,7 +54,8 @@ import { keepComputersIn } from "./computers.js";
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
 import { followSession } from "./log.js";
 import { addUserServer, mcpAuth, mcpCalls, mcpListText, openInBrowser, remoteServer, removeUserServer } from "./mcp.js";
-import { exportText, findSession, modelsText, pickModel, readSessionFile, sessionsText, shareBody } from "./sessions.js";
+import { exportText, findSession, modelsText, pickModel, readSessionFile, sessionsText } from "./sessions.js";
+import { shareCommand, shareSession, unshareSession, type AccountService } from "./share.js";
 import { standalone } from "./standalone.js";
 import { awaitAnswer, installKind, paths, registerRunning, runningList, sendControl, uninstall, upgrade, type Paths } from "./upkeep.js";
 import { statsText } from "./stats.js";
@@ -546,6 +547,8 @@ async function main(): Promise<void> {
     userBrowser: browserLink({ dir, ports: LINK_PORTS.slice(1), name: "ngtr", client: "ngtr" }),
   });
 
+  /** The account's service, when signed in to the one ngtr uses: sharing goes there. */
+  const service: AccountService | null = bearer ? { origin, call: toServer } : null;
   // Signed in to the account, the sessions show in its browsers and on the phone (docs/product/sync.md#code-sessions).
   const synced =
     bearer && !local && (o.command === "chat" || o.command === "print") && loadPrefs().syncSessions
@@ -599,7 +602,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (o.command === "session") return sessionCommand(o, host, project, bearer ? { origin, call: toServer } : null);
+  if (o.command === "session") return sessionCommand(o, host, project, service);
 
   if (o.command === "models") {
     const list = await fetchModels().catch((e: unknown) => fail(say("couldnTListModelsFrom", { serverName, value: e instanceof Error ? e.message : String(e) })));
@@ -718,6 +721,7 @@ async function main(): Promise<void> {
       onReload: (f) => reloaders.add(f),
       attention: o.attention,
       phone: (args) => phoneCommand(phones, args),
+      share: (id, args) => shareCommand(service, host.snapshot().sessions[id], args),
       onPhonePaired: (f) => (onPhonePaired = f),
     });
     // The last save is 600 ms behind (host.ts); then nothing keeps the process alive.
@@ -853,6 +857,11 @@ async function main(): Promise<void> {
       process.stderr.write(s.error ? `${s.error}\n` : say("enterThisCodeInThe", { code: s.pairing?.code ?? "" }));
       continue;
     }
+    if (/^\/share(\s|$)/.test(text.trim())) {
+      const lines = await shareCommand(service, host.snapshot().sessions[session.id], text.trim().slice(6));
+      process.stderr.write(`${lines.map((l) => l.map((seg) => seg.text).join("")).join("\n")}\n`);
+      continue;
+    }
     if (/^\/phone(\s|$)/.test(text.trim())) {
       const lines = await phoneCommand(phones, text.trim().slice(6));
       process.stderr.write(`${lines.map((l) => l.map((seg) => seg.text).join("")).join("\n")}\n`);
@@ -919,20 +928,7 @@ async function confirmLine(question: string): Promise<boolean> {
   return a === "y" || a === "yes";
 }
 
-/** `ngtr session list|delete|export|import`. */
-/** The account's service, when ngtr is signed in to the one it uses (`ngtr login`): sharing goes there. */
-type AccountService = { origin: string; call: (path: string, init?: RequestInit) => Promise<Response> };
-
-/** A call to the account's service: its JSON, or the service's own error in plain words. */
-async function serviceJson<T>(service: AccountService, path: string, init?: RequestInit): Promise<T> {
-  const res = await service.call(path, { ...init, headers: { "content-type": "application/json", ...init?.headers }, signal: AbortSignal.timeout(30_000) }).catch((e: unknown) =>
-    fail(say("couldnTReachTheAccount", { origin: service.origin, value: e instanceof Error ? e.message : String(e) })),
-  );
-  const data = (await res.json().catch(() => ({}))) as T & { error?: unknown };
-  if (!res.ok) fail(typeof data.error === "string" ? data.error : say("theServiceAnswered", { status: res.status }));
-  return data;
-}
-
+/** `ngtr session list|delete|export|import|share|unshare`. */
 async function sessionCommand(o: Options, host: ReturnType<typeof createHost>, project: { id: string; name: string }, service: AccountService | null): Promise<void> {
   const [sub, ...args] = o.args;
   await host.load();
@@ -978,19 +974,16 @@ async function sessionCommand(o: Options, host: ReturnType<typeof createHost>, p
     case "share": {
       const s = pick(args[0]);
       if (!service) fail(say("sharingNeedsNgtrLogin"));
-      const body = shareBody(s, { root: s.projectId.replace(/^local:/, ""), diffs: o.diffs });
-      const shared = await serviceJson<{ link: string | null }>(service, "/api/shared-sessions", { method: "POST", body: JSON.stringify(body) });
-      if (!shared.link) fail(say("noLinkCameBack"));
-      process.stdout.write(`${service.origin}/share/${shared.link}\n`);
+      const link = await shareSession(service, s, o.diffs).catch((e: Error) => fail(e.message));
+      process.stdout.write(`${link}\n`);
       process.stderr.write(o.diffs ? say("sharedWithDiffs", { title: s.title }) : say("shared", { title: s.title }));
       return;
     }
     case "unshare": {
       const s = pick(args[0]);
       if (!service) fail(say("sharingNeedsNgtrLogin"));
-      const { items } = await serviceJson<{ items: { id: string }[] }>(service, `/api/shared-sessions?source=${encodeURIComponent(s.id)}`);
-      if (!items.length) fail(say("notShared", { title: s.title }));
-      await serviceJson(service, `/api/shared-sessions/${encodeURIComponent(items[0].id)}`, { method: "DELETE" });
+      const ended = await unshareSession(service, s).catch((e: Error) => fail(e.message));
+      if (!ended) fail(say("notShared", { title: s.title }));
       process.stdout.write(say("unshared", { title: s.title }));
       return;
     }

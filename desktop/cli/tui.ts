@@ -737,6 +737,7 @@ const TOOL_VERB: Record<string, string> = {
   git_status: say("gitStatus"),
   git_diff: say("gitDiff"),
   git_log: say("gitLog"),
+  git_blame: say("gitBlame"),
   git_commit: say("labelCommit"),
   git_branch: say("labelBranch"),
   update_todos: say("labelTodos2"),
@@ -1160,6 +1161,7 @@ export const HELP_LINES: Line[] = [
       ["/plugins", say("thePluginsAndTheirHooks")],
       ["/browser", say("connectYourOwnBrowserBrowser")],
       ["/phone", say("pairAPhoneOrBrowser")],
+      ["/share", say("shareThisSessionAs")],
       ["/review, /test …", say("skillsTheBuiltInsAnd")],
       ["/exit", say("labelQuit")],
     ] as const

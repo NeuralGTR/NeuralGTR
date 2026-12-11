@@ -195,7 +195,8 @@ without an account, and the app is free.
   - [x] `ngtr`'s sessions followed, answered and continued from a phone or browser paired with `/phone`, over the
         relay (2026-12-11, [remote.md](../product/remote.md#from-ngtr))
   - [ ] Pairing with `ngtr` through the account: **Continue on …** from its synced sessions
-  - [ ] `/share` in `ngtr`: waits on Code session share links ([#63](https://github.com/NeuralGTR/NeuralGTR/issues/63))
+  - [x] `/share` in `ngtr`: the session it is working in as a read-only link, `/share off` ends it (2026-12-12,
+        [desktop.md](../product/desktop.md#ngtr))
 - [x] Owner: a signed and notarized macOS build (2026-12-07): Developer ID signing, notarized with `APPLE_KEYCHAIN_PROFILE`
       (or an App Store Connect API key), so the download opens without warnings ([desktop.md](../product/desktop.md#builds)) ([#3](https://github.com/NeuralGTR/NeuralGTR/issues/3))
 - [ ] ~~Owner: GitHub Sponsors once the repository is public; then add `.github/FUNDING.yml` so the repo shows **Sponsor**~~ dropped (2026-12-11): payouts need a Stripe account, which needs a registered business; the Donate dialog stays the way to give ([decisions.md](decisions.md#2026-12-11-no-github-sponsors)) ([#6](https://github.com/NeuralGTR/NeuralGTR/issues/6))

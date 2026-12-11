@@ -130,10 +130,7 @@
     "fromChatNotAChat": "The server's answer wasn't a chat to continue. Make a new code with Continue in Code.",
     "fromChatContinuing": "Continuing the chat “{title}” here.\n",
     "diffsGoesWithNgtrSessionShare": "--diffs goes with ngtr session share.",
-    "couldnTReachTheAccount": "Couldn't reach {origin}: {value}",
-    "theServiceAnswered": "The service answered {status}.",
     "sharingNeedsNgtrLogin": "Sharing a session needs your account: run ngtr login first (and use the service it signed in to).",
-    "noLinkCameBack": "The service didn't send a link back. Try again.",
     "shared": "Shared {title}: anyone with the link above can read it. Command output, file contents and your computer's folders are left out; edits show which files changed. ngtr session share again updates it; ngtr session unshare ends it.\n",
     "sharedWithDiffs": "Shared {title}: anyone with the link above can read it. Command output, file contents and your computer's folders are left out; edits show the lines they changed. ngtr session share again updates it; ngtr session unshare ends it.\n",
     "notShared": "{title} has no link.",
@@ -210,6 +207,7 @@
     "readOutput": "Read output",
     "searchSessions": "Search sessions",
     "gitLog": "Git log",
+    "gitBlame": "Git blame",
     "gitDiff": "Git diff",
     "gitStatus": "Git status",
     "webSearch": "Web search",
@@ -274,7 +272,8 @@
     "labelYes": "Yes",
     "labelNo": "No",
     "labelTurnOn": "Turn on",
-    "pairAPhoneOrBrowser": "Pair a phone or browser to follow and answer sessions"
+    "pairAPhoneOrBrowser": "Pair a phone or browser to follow and answer sessions",
+    "shareThisSessionAs": "A read-only link to this session (--diffs, off)"
   },
   "app": {
     "whatSNewInNgtr": "What's new in ngtr {version}",
@@ -369,7 +368,9 @@
     "labelHelp": "Help",
     "labelFiles": "Files",
     "labelPhones": "Phones and browsers",
-    "pairAPhoneOrBrowser": "Pair a phone or browser to follow and answer sessions here"
+    "pairAPhoneOrBrowser": "Pair a phone or browser to follow and answer sessions here",
+    "shareThisSessionAs": "Share this session as a read-only link (/share off ends it)",
+    "labelShare": "Share link"
   },
   "prefs": {
     "notValidJsonSoIt": "{f}: not valid JSON, so it was left out.",
@@ -497,5 +498,18 @@
     "notFound": "No paired device is called “{name}”. /phone list shows them.",
     "noRelay": "Pairing needs a NeuralGTR server to relay through; with --standalone there's none.",
     "usage": "/phone [watch|steer|full], /phone list, /phone remove '<name>'"
+  },
+  "share": {
+    "unreachable": "Couldn't reach {origin}: {value}",
+    "answered": "The service answered {status}.",
+    "noLink": "The service didn't send a link back. Try again.",
+    "needsLogin": "Sharing a session needs your account: run ngtr login first (and use the service it signed in to).",
+    "empty": "Nothing to share yet: send a message first.",
+    "usage": "/share shares this session as a read-only link, /share --diffs with the changed lines, /share off ends the link.",
+    "shared": "Shared {title}: anyone with the link above can read it. Command output, file contents and your computer's folders are left out; edits show which files changed.",
+    "sharedWithDiffs": "Shared {title}: anyone with the link above can read it. Command output, file contents and your computer's folders are left out; edits show the lines they changed.",
+    "hint": "/share again updates what the link shows; /share off ends it.",
+    "unshared": "The link to {title} no longer works; the shared copy is deleted from the service.",
+    "notShared": "{title} has no link."
   }
 }

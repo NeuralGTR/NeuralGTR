@@ -894,7 +894,7 @@ service instead of a file, with which project files each edit changed (and, if y
 those lines). Signed out, it offers to sign in; with **Shared chats** off in Settings → Your data it says so. Sharing
 the session again updates what the link shows; **New link** and **Delete link** replace or end it. What a link holds
 and leaves out is in [Code session links](sharing.md#code-session-links); `ngtr session share` does the same from a
-terminal.
+terminal, and `/share` inside an `ngtr` run shares the session it is working in.
 
 **Import a session…** in a project's **⋯** menu reads such a file into a new session of that project, with a new id;
 steps that were running when it was exported show as stopped. A file that isn't a session, or whose steps don't have
@@ -2091,6 +2091,7 @@ holds only the shell from before `ngtr` started. To select text with the mouse w
 | `/btw <question>` | A [side question](#side-questions-in-code) about the session, also while it works, answered by its model in a panel; not added to the session. Esc closes it. |
 | `/plugins` | The [plugins](#plugins) found for this folder, whether each is on, and their hooks. |
 | `/phone` | Pair a phone or browser to follow and answer this run's sessions: a QR code and link (`/phone watch`, `/phone full` for that access), `/phone list`, `/phone remove <name>` ([remote.md](remote.md#from-ngtr)). |
+| `/share` | A read-only link to this session on the account's service ([Code session links](sharing.md#code-session-links)); needs `ngtr login`. `/share --diffs` includes the changed lines, `/share` again updates the link, `/share off` ends it. |
 | `/browser` | Connect your own browser ([browser-extension.md](browser-extension.md#connecting-the-desktop-app-and-ngtr)): shows a pairing code, or the connected browser. `/browser pair` pairs another one; `/browser <task>` does a task in it. |
 | `/review`, `/test`, … | Skills: the built-ins and the project's. |
 
