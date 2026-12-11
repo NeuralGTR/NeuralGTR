@@ -95,13 +95,20 @@ export function LocalApiSettings() {
 
   return (
     <section className="rounded-2xl border border-border bg-background px-4 sm:px-5">
-      <Row title={t("title")} hint={t("hint")}>
+      <Row
+        title={t("title")}
+        hint={
+          <>
+            {t("hint")}
+            {api.on && <span className={`mt-1 block ${s.status === "failed" ? "text-danger" : ""}`}>{note}</span>}
+          </>
+        }
+      >
         <Switch checked={api.on} onChange={(on) => call("local-api:set", { on })} label={t("title")} />
       </Row>
       {!api.keychain && <p className="pb-3 text-xs text-muted">{t("keychain")}</p>}
       {api.on && (
         <>
-          <p className={`-mt-2 pb-3 text-xs ${s.status === "failed" ? "text-danger" : "text-muted"}`}>{note}</p>
           <Row title={t("address")} hint={t("addressHint")} stack>
             <Copyable value={api.url} label={t("address")} />
           </Row>
