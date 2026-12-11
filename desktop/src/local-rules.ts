@@ -40,8 +40,8 @@ export function hfOrigin(raw: unknown): string | null {
   if (!u.hostname) return null;
   if (u.username || u.password) return null;
   if (u.search || u.hash) return null;
-  if (u.pathname !== "" && u.pathname !== "/") return null;
-  return u.origin.endsWith("/") ? u.origin.slice(0, -1) : u.origin;
+  if (u.pathname !== "/") return null;
+  return u.origin;
 }
 
 /** A Hugging Face repository id, `owner/name`. */

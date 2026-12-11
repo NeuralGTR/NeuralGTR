@@ -3152,9 +3152,6 @@ From top to bottom:
   ([A local API for other apps](#a-local-api-for-other-apps)), both off until turned on.
 - **Already on this computer:** models Ollama or LM Studio have here, with **Use**
   ([Models you already have](#models-you-already-have)).
-- **HF_ENDPOINT:** when the `HF_ENDPOINT` environment variable holds an `https://` origin (for example a Hugging Face
-  mirror behind a firewall), every Hugging Face model search, file list and download URL uses it instead of
-  `https://huggingface.co`. Values with a path, query, fragment or credentials are ignored.
 - **Recommended for this Mac / computer:** Qwen3.5 2B, 4B and 9B, Gemma 4 12B, gpt-oss 20B, Qwen3.8 27B, Qwen3.6 35B A3B
   and Qwen4 35B A3B (Apache-2.0, `CURATED`), each shown at the size this computer would get, with the memory it needs
   and, where we have run it, its result on our scoreboard ([scoreboard.md](scoreboard.md#local-models)). Ones that fit
@@ -3165,6 +3162,11 @@ From top to bottom:
   **Get** picks the size, and **Sizes** lists every quantization (`local-models:files`). Gated models say they need
   their terms accepted on Hugging Face.
 - **Add from a file or a link:** pick a `.gguf` on disk (it stays where it is), or paste a Hugging Face link to one.
+
+**Hugging Face mirrors:** when the app is started with `HF_ENDPOINT` set to an `https://` origin (for example a Hugging
+Face mirror behind a firewall), the search, the file lists and the downloads use it instead of `https://huggingface.co`,
+and pasted links on the mirror are accepted too (`hfOrigin`). A value with a path, query, fragment or credentials is
+ignored.
 
 Choosing the size (`pickQuant`): Q4_K_M, or Q5_K_M / Q6_K / Q8_0 when that needs at most half the room that fits.
 Otherwise the best quantization that fits, otherwise the smallest. Full-precision files are used only when there is
