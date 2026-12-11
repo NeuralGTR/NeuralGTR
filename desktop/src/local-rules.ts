@@ -14,14 +14,34 @@ import type { CacheLayer, GgufInfo } from "./gguf.js";
 
 const GB = 1e9;
 
-/** Downloads come only from Hugging Face over HTTPS, and only .gguf files. */
-export function modelDownloadAllowed(url: string): boolean {
+/** Downloads come only from Hugging Face over HTTPS, and only .gguf files. With `origin` set
+ * (a validated HF_ENDPOINT mirror), that mirror's host is also accepted. */
+export function modelDownloadAllowed(url: string, origin?: string): boolean {
   try {
     const u = new URL(url);
-    return u.protocol === "https:" && ["huggingface.co", "hf.co"].includes(u.hostname) && /\.gguf$/i.test(u.pathname) && !u.username && !u.password;
+    const hosts = ["huggingface.co", "hf.co"];
+    if (origin) {
+      try { hosts.push(new URL(origin).hostname); } catch { /* ignore a bad origin */ }
+    }
+    return u.protocol === "https:" && hosts.includes(u.hostname) && /\.gguf$/i.test(u.pathname) && !u.username && !u.password;
   } catch {
     return false;
   }
+}
+
+/** A valid HF_ENDPOINT value: an https origin with nothing after it, or null when unset or invalid. */
+export function hfOrigin(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  if (!s) return null;
+  let u: URL;
+  try { u = new URL(s); } catch { return null; }
+  if (u.protocol !== "https:") return null;
+  if (!u.hostname) return null;
+  if (u.username || u.password) return null;
+  if (u.search || u.hash) return null;
+  if (u.pathname !== "" && u.pathname !== "/") return null;
+  return u.origin.endsWith("/") ? u.origin.slice(0, -1) : u.origin;
 }
 
 /** A Hugging Face repository id, `owner/name`. */
@@ -35,7 +55,7 @@ export function repoPathOk(p: unknown): p is string {
 }
 
 /** Where a repository's file downloads from (Hugging Face redirects it to its file store). */
-export const resolveUrl = (repo: string, file: string) => `https://huggingface.co/${repo}/resolve/main/${file.split("/").map(encodeURIComponent).join("/")}`;
+export const resolveUrl = (repo: string, file: string, origin = "https://huggingface.co") => `${origin}/${repo}/resolve/main/${file.split("/").map(encodeURIComponent).join("/")}`;
 
 /** A short id for the picker, from the file name, unique among `taken`. */
 export function modelIdFromName(file: string, taken: string[]): string {
@@ -391,8 +411,8 @@ export function parseTree(json: unknown): { path: string; size: number }[] {
 export type Engine = "llama" | "mlx";
 
 /** Hugging Face's search address for a query: models in an engine's format, most downloaded first. */
-export function searchUrl(query: string, engine: Engine = "llama"): string {
-  const u = new URL("https://huggingface.co/api/models");
+export function searchUrl(query: string, engine: Engine = "llama", origin = "https://huggingface.co"): string {
+  const u = new URL(`${origin}/api/models`);
   u.searchParams.set("search", query.trim().slice(0, 100));
   u.searchParams.set("filter", engine === "mlx" ? "mlx" : "gguf");
   u.searchParams.set("sort", "downloads");

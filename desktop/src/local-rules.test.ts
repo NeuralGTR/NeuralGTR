@@ -8,6 +8,7 @@ import {
   draftFile,
   fitOf,
   groupQuants,
+  hfOrigin,
   httpProblem,
   llamaArgs,
   modelDownloadAllowed,
@@ -21,6 +22,7 @@ import {
   repoIdOk,
   repoPathOk,
   resolveUrl,
+  searchUrl,
   suggestions,
   type Hardware,
 } from "./local-rules";
@@ -41,6 +43,32 @@ describe("local models", () => {
     expect(modelDownloadAllowed("https://huggingface.co.evil.com/m.gguf")).toBe(false);
     expect(modelDownloadAllowed("https://huggingface.co/org/repo/resolve/main/run.sh")).toBe(false);
     expect(modelDownloadAllowed("https://u:p@huggingface.co/a.gguf")).toBe(false);
+  });
+
+  it("HF_ENDPOINT is only accepted as a bare https origin", () => {
+    expect(hfOrigin("https://hf-mirror.com")).toBe("https://hf-mirror.com");
+    expect(hfOrigin(" https://hf-mirror.com/ ")).toBe("https://hf-mirror.com");
+    expect(hfOrigin("https://hf-mirror.com:8443")).toBe("https://hf-mirror.com:8443");
+    expect(hfOrigin("http://hf-mirror.com")).toBe(null);
+    expect(hfOrigin("https://hf-mirror.com/path")).toBe(null);
+    expect(hfOrigin("https://hf-mirror.com?q=1")).toBe(null);
+    expect(hfOrigin("https://hf-mirror.com#x")).toBe(null);
+    expect(hfOrigin("https://u:p@hf-mirror.com")).toBe(null);
+    expect(hfOrigin("not a url")).toBe(null);
+    expect(hfOrigin("")).toBe(null);
+    expect(hfOrigin(undefined)).toBe(null);
+    expect(hfOrigin(42)).toBe(null);
+  });
+
+  it("URLs are built on the HF_ENDPOINT origin when one is set", () => {
+    expect(resolveUrl("org/repo", "Q4_K_M/m 1.gguf", "https://hf-mirror.com")).toBe("https://hf-mirror.com/org/repo/resolve/main/Q4_K_M/m%201.gguf");
+    expect(resolveUrl("org/repo", "m.gguf")).toBe("https://huggingface.co/org/repo/resolve/main/m.gguf");
+    expect(searchUrl("qwen", "llama", "https://hf-mirror.com")).toContain("https://hf-mirror.com/api/models");
+    expect(searchUrl("qwen")).toContain("https://huggingface.co/api/models");
+    expect(modelDownloadAllowed("https://hf-mirror.com/org/repo/resolve/main/m.gguf", "https://hf-mirror.com")).toBe(true);
+    expect(modelDownloadAllowed("https://hf-mirror.com/org/repo/resolve/main/m.gguf")).toBe(false);
+    expect(modelDownloadAllowed("https://huggingface.co/org/repo/resolve/main/m.gguf", "https://hf-mirror.com")).toBe(true);
+    expect(modelDownloadAllowed("https://hf-mirror.com.evil.com/m.gguf", "https://hf-mirror.com")).toBe(false);
   });
   it.each([
     ["unsloth/Qwen3-0.6B-GGUF", true],
