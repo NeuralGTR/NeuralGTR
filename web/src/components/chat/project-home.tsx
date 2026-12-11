@@ -20,7 +20,6 @@ import {
   UploadIcon,
   UsersIcon,
 } from "@/components/ui/icons";
-import { avatarBackground } from "@/lib/accounts/avatar";
 import { useCodeState } from "@/lib/agent/sessions";
 import { errorSummary, estimateTokens, formatBytes, readAttachments } from "@/lib/chat/attachments";
 import { linkCode, projectChats, projectCodeSessions, projectMemories, unlinkCode } from "@/lib/chat/projects";
@@ -57,12 +56,8 @@ export function ProjectHeader({
   return (
     <div className="mx-auto w-full max-w-3xl animate-fade-up px-4 pt-8 pb-6 max-sm:pt-4 sm:px-6 sm:pt-16">
       <div className="flex items-start gap-4 max-sm:gap-3">
-        <span
-          aria-hidden
-          className="flex size-14 shrink-0 items-center justify-center rounded-[18px] text-2xl font-semibold text-white shadow-sm max-sm:size-12 max-sm:text-xl"
-          style={{ background: avatarBackground(project.id, 56) }}
-        >
-          {project.name.trim().charAt(0).toUpperCase() || "·"}
+        <span aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-muted max-sm:size-12">
+          <FolderIcon size={24} />
         </span>
         <div className="min-w-0 flex-1 pt-0.5">
           <InlineText
