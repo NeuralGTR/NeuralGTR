@@ -1415,8 +1415,10 @@ With any other model, or with the setting off, voice mode works as above.
   the session settings (`openaiRealtimeCall` in `lib/server/providers/openai.ts`). Only the call's audio then goes
   between the browser and OpenAI. The per-minute and concurrent request limits apply; the usage allowance doesn't
   (the user's key pays).
-- **The session:** the voice from **Realtime voice's voice** (Marin by default), the user's speech transcribed in the
-  **Speech language**, semantic turn detection (it waits while a sentence sounds unfinished), and instructions made of
+- **The session:** the voice from **Realtime voice's voice** (Marin by default), the model from **Realtime model**
+  (`gpt-realtime` when empty), the user's speech transcribed by **Transcription model** (`gpt-4o-mini-transcribe` when
+  empty) in the **Speech language**, so a renamed or newer OpenAI model can be used without an update (the server takes
+  only a plain model id, `readRealtimeRequest`), semantic turn detection (it waits while a sentence sounds unfinished), and instructions made of
   the [model identity](#model-identity) (it says it is OpenAI's realtime model, in NeuralGTR, on the user's
   connection), a line to answer the way one talks, the user's own instructions and the last 20 messages of the chat.
 - **Kept in the chat:** each finished turn's transcript is added to the chat as text (`addSpoken` in

@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { REALTIME_VOICES } from "@/lib/voice/realtime-request";
+import { REALTIME_MODEL, REALTIME_VOICES, TRANSCRIBE_MODEL } from "@/lib/voice/realtime-request";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { AccountSettings, DeleteAccountRow, ExportAccountRow, GoogleNotice, useAccountDetails } from "@/components/account/account-settings";
@@ -617,20 +617,44 @@ function SettingsBody(props: SettingsPageProps) {
                   <Switch checked={!!settings.realtimeVoice} onChange={(v) => set("realtimeVoice", v)} label={tr("realtimeVoice")} />
                 </Row>
                 {settings.realtimeVoice && (
-                  <Row title={tr("realtimeVoiceSVoice")} hint={tr("theVoiceOpenaiS")}>
-                    <select
-                      value={settings.realtimeVoiceName || "marin"}
-                      onChange={(e) => set("realtimeVoiceName", e.target.value)}
-                      aria-label={tr("realtimeVoiceSVoice")}
-                      className="max-w-44 rounded-lg border border-border bg-background px-2.5 py-2 text-sm capitalize outline-none focus:border-muted"
-                    >
-                      {REALTIME_VOICES.map((v) => (
-                        <option key={v} value={v}>
-                          {v}
-                        </option>
-                      ))}
-                    </select>
-                  </Row>
+                  <>
+                    <Row title={tr("realtimeVoiceSVoice")} hint={tr("theVoiceOpenaiS")}>
+                      <select
+                        value={settings.realtimeVoiceName || "marin"}
+                        onChange={(e) => set("realtimeVoiceName", e.target.value)}
+                        aria-label={tr("realtimeVoiceSVoice")}
+                        className="max-w-44 rounded-lg border border-border bg-background px-2.5 py-2 text-sm capitalize outline-none focus:border-muted"
+                      >
+                        {REALTIME_VOICES.map((v) => (
+                          <option key={v} value={v}>
+                            {v}
+                          </option>
+                        ))}
+                      </select>
+                    </Row>
+                    <Row title={tr("realtimeModel")} hint={tr("realtimeModelHint", { model: REALTIME_MODEL })}>
+                      <input
+                        type="text"
+                        value={settings.realtimeModel ?? ""}
+                        placeholder={REALTIME_MODEL}
+                        onChange={(e) => set("realtimeModel", e.target.value.replace(/[^A-Za-z0-9._:-]/g, "").slice(0, 100))}
+                        aria-label={tr("realtimeModel")}
+                        spellCheck={false}
+                        className={`${input} sm:w-56`}
+                      />
+                    </Row>
+                    <Row title={tr("realtimeTranscribeModel")} hint={tr("realtimeTranscribeModelHint", { model: TRANSCRIBE_MODEL })}>
+                      <input
+                        type="text"
+                        value={settings.realtimeTranscribeModel ?? ""}
+                        placeholder={TRANSCRIBE_MODEL}
+                        onChange={(e) => set("realtimeTranscribeModel", e.target.value.replace(/[^A-Za-z0-9._:-]/g, "").slice(0, 100))}
+                        aria-label={tr("realtimeTranscribeModel")}
+                        spellCheck={false}
+                        className={`${input} sm:w-56`}
+                      />
+                    </Row>
+                  </>
                 )}
                 <Row title={tr("speechLanguage")} hint={tr("whatYouSpeakIn")}>
                   <select

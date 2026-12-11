@@ -10,6 +10,9 @@ export interface RealtimeVoiceOptions {
   /** The chat's `ext:` model id on an OpenAI connection: its key starts the call. */
   model: string;
   voice: RealtimeVoice;
+  /** The realtime model and the transcription model ("" for the defaults the server uses). */
+  realtimeModel: string;
+  transcribeModel: string;
   /** "auto" or a language code (Settings → Voice → Speech language). */
   language: string;
   /** The call's instructions: who the model is and the chat so far. */
@@ -147,7 +150,7 @@ export function useRealtimeVoice(options: RealtimeVoiceOptions) {
       const res = await fetch("/api/voice/realtime", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: o.model, sdp: offer.sdp, voice: o.voice, language: o.language, instructions: o.instructions() }),
+        body: JSON.stringify({ model: o.model, sdp: offer.sdp, voice: o.voice, realtimeModel: o.realtimeModel, transcribeModel: o.transcribeModel, language: o.language, instructions: o.instructions() }),
       });
       if (!res.ok) return fail(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? tr("failedStatus", { status: String(res.status) }));
       const answer = await res.text();

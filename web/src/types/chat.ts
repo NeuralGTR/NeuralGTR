@@ -394,6 +394,9 @@ export interface ChatSettings {
   realtimeVoice: boolean;
   /** The realtime model's voice. */
   realtimeVoiceName: string;
+  /** The realtime model and the transcription model on the OpenAI connection ("" = today's defaults, lib/voice/realtime-request.ts). */
+  realtimeModel: string;
+  realtimeTranscribeModel: string;
   /** Where the user is, as they typed it or Detect found it ("" = unset; GTR then goes by the time zone). */
   location: string;
   /** First-run feature tips next to their controls (docs/product/web.md#tips; Settings -> General -> Show tips). */

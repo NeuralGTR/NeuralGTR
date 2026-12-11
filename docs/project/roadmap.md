@@ -1084,4 +1084,4 @@ listed above are left out). Roughly in order of value for the effort.
   - [ ] Thinking written into the reply detected in other languages ([#79](https://github.com/NeuralGTR/NeuralGTR/issues/79))
   - [ ] The cited-answer name check's words and ordinals for other languages ([#80](https://github.com/NeuralGTR/NeuralGTR/issues/80))
   - [x] Numbers and dates on screen through the app's formatter ([#81](https://github.com/NeuralGTR/NeuralGTR/issues/81))
-  - [ ] Realtime voice's model and transcription model as options ([#82](https://github.com/NeuralGTR/NeuralGTR/issues/82))
+  - [x] Realtime voice's model and transcription model as options ([#82](https://github.com/NeuralGTR/NeuralGTR/issues/82))

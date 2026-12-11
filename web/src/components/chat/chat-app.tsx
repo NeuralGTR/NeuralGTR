@@ -568,10 +568,12 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const realtime = useRealtimeVoice({
     model: chat.settings.model,
     voice: (REALTIME_VOICES as readonly string[]).includes(chat.settings.realtimeVoiceName) ? (chat.settings.realtimeVoiceName as RealtimeVoice) : "marin",
+    realtimeModel: chat.settings.realtimeModel ?? "",
+    transcribeModel: chat.settings.realtimeTranscribeModel ?? "",
     language: chat.settings.voiceLanguage || "auto",
     instructions: () =>
       [
-        voiceModel?.provider ? identityBlock({ id: externalModelId(voiceModel.provider.id, REALTIME_MODEL), provider: voiceModel.provider }, "chat") : "",
+        voiceModel?.provider ? identityBlock({ id: externalModelId(voiceModel.provider.id, chat.settings.realtimeModel || REALTIME_MODEL), provider: voiceModel.provider }, "chat") : "",
         "The user is talking to you by voice and hears your replies spoken: answer the way you'd talk, briefly, with no Markdown, lists or links read out.",
         chat.settings.systemPrompt.trim() ? `The user's own instructions:\n${chat.settings.systemPrompt.trim()}` : "",
         activeMessages?.length

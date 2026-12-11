@@ -32,6 +32,8 @@ export const DEFAULT_SETTINGS: ChatSettings = {
   voiceLanguage: "auto",
   realtimeVoice: false,
   realtimeVoiceName: "marin",
+  realtimeModel: "",
+  realtimeTranscribeModel: "",
   location: "",
   tips: true,
   tipsSeen: [],
