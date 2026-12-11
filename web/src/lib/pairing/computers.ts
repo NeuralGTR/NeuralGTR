@@ -6,6 +6,12 @@
 
 import { offerToFragment } from "@/lib/pairing/channel";
 
+/**
+ * A listed computer says it's still on this often (the desktop's agent-host.ts, ngtr's cli/phones.ts); the service
+ * counts it on for ONLINE_MS after (lib/server/accounts/computers.ts).
+ */
+export const LISTED_BEAT_MS = 2 * 60_000;
+
 /** A computer as app/api/account/computers lists it. */
 export interface ListedComputer {
   id: string;

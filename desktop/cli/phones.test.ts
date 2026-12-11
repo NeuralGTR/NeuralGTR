@@ -14,7 +14,8 @@ import { createChannel, joinPairing, offerFromFragment } from "@/lib/pairing/cha
 import { connectRelay } from "@/lib/pairing/relay-client";
 import { resetRateLimitsForTests } from "@/lib/server/accounts/http";
 
-import { findPhone, ngtrPhones, phoneCommand, readPhones } from "./phones";
+import { accountJoin, findPhone, ngtrPhones, phoneCommand, readPhones } from "./phones";
+import type { Access, PhonePairing } from "@/lib/pairing/pairing";
 
 const RELAY = "https://relay.test";
 const project = { id: "local:/work/site", name: "site", root: "/work/site", network: true, addedAt: 0 };
@@ -37,7 +38,7 @@ afterEach(() => {
 });
 
 /** ngtr's host and phones, as ngtr.ts starts them, with a model that just answers. */
-function start(dir = mkdtempSync(path.join(os.tmpdir(), "ngtr-phones-"))) {
+function start(dir = mkdtempSync(path.join(os.tmpdir(), "ngtr-phones-")), account?: Parameters<typeof ngtrPhones>[0]["account"]) {
   const calls: string[] = [];
   const host = createHost({
     app: "ngtr",
@@ -54,7 +55,7 @@ function start(dir = mkdtempSync(path.join(os.tmpdir(), "ngtr-phones-"))) {
     store: { loadAll: async () => [], put: async () => {}, delete: async () => {} },
   });
   const paired: string[] = [];
-  const phones = ngtrPhones({ dir, host, relay: RELAY, project, sandbox: false, call: async (c) => (calls.push(c), null), models: async () => [], onPaired: (p) => paired.push(p.name) });
+  const phones = ngtrPhones({ dir, host, relay: RELAY, project, sandbox: false, call: async (c) => (calls.push(c), null), models: async () => [], onPaired: (p) => paired.push(p.name), account });
   return { dir, host, phones, paired, calls };
 }
 
@@ -145,5 +146,69 @@ describe("phones paired with ngtr", () => {
     writeFileSync(path.join(n.dir, "phones.json"), JSON.stringify([{ id: "a", name: "x", relay: RELAY, room: "r", key: "k", use: "models" }, { id: "b" }]));
     expect(readPhones(n.dir)).toEqual([]);
     n.phones.stop();
+  });
+
+  describe("through the account", () => {
+    /** The account's service as ngtr calls it: the computers it lists, each request kept. */
+    function service() {
+      const requests: { method: string; path: string; body: Record<string, string> | null }[] = [];
+      const call = async (p: string, init?: RequestInit) => {
+        requests.push({ method: init?.method ?? "GET", path: p, body: typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, string>) : null });
+        return new Response("{}", { status: 200 });
+      };
+      const listed = () => requests.filter((r) => r.method === "PUT").map((r) => r.body!);
+      return { requests, call, listed };
+    }
+    const computer = { id: "ngtr-computer-1", name: "studio", platform: "darwin" };
+
+    /** A browser signed in to the account: joins with the offer it read from the list, as /pair does. */
+    async function browserJoins(offer: Record<string, string>, name = "Firefox on laptop") {
+      const joined = await joinPairing({ room: offer.room, desktopKey: offer.key }, name);
+      const r = connectRelay({ origin: RELAY, room: offer.room, as: "phone", onFrame: () => {}, onOnline: () => {} });
+      await vi.waitFor(() => r.post(joined.frame));
+      r.close();
+      return joined;
+    }
+
+    it("lists ngtr with an offer; a browser that joins gets in only with the terminal's answer, and the offer is used up", async () => {
+      const svc = service();
+      const asked: { name: string; code: string }[] = [];
+      let answer: Access | null = null;
+      const n = start(undefined, { computer, call: svc.call, ask: async (name, code) => (asked.push({ name, code }), answer) });
+      await vi.waitFor(() => expect(svc.listed()).toHaveLength(1), { timeout: 3000 });
+      const first = svc.listed()[0];
+      expect(first).toMatchObject({ id: computer.id, name: "studio", platform: "darwin", models: false });
+
+      // Turned down: nothing is paired, and a fresh offer replaces the one the browser had.
+      const denied = await browserJoins(first);
+      await vi.waitFor(() => expect(asked).toHaveLength(1), { timeout: 3000 });
+      expect(asked[0]).toEqual({ name: "Firefox on laptop", code: denied.code });
+      await vi.waitFor(() => expect(svc.listed().length).toBeGreaterThan(1), { timeout: 3000 });
+      expect(n.paired).toEqual([]);
+      const second = svc.listed().at(-1)!;
+      expect(second.room).not.toBe(first.room);
+
+      // Allowed: paired with the access chosen, marked as made through the account.
+      answer = "full";
+      await browserJoins(second, "Chrome on desk");
+      await vi.waitFor(() => expect(n.paired).toEqual(["Chrome on desk"]), { timeout: 3000 });
+      expect(readPhones(n.dir)).toMatchObject([{ name: "Chrome on desk", access: "full", via: "account" }]);
+
+      // Ending takes ngtr off the list.
+      await n.phones.unlist();
+      expect(svc.requests.at(-1)).toMatchObject({ method: "DELETE", path: `/api/account/computers?id=${computer.id}` });
+      n.phones.stop();
+    });
+
+    const pairing = (i: number, via?: "account"): PhonePairing => ({ id: `p${i}`, name: `d${i}`, relay: RELAY, room: "r".repeat(22), key: "k", createdAt: i, access: "steer", ...(via ? { via } : {}) });
+    it.each([
+      ["a browser asking for local models", [], { name: "x", code: "123 456", use: "models" }, null],
+      ["a full list of scanned pairings", Array.from({ length: 10 }, (_, i) => pairing(i)), { name: "x", code: "123 456", use: "code" }, null],
+      ["a full list with one made through the account", [...Array.from({ length: 9 }, (_, i) => pairing(i)), pairing(9, "account")], { name: "x", code: "123 456", use: "code" }, { name: "x", code: "123 456" }],
+      ["escape sequences and bidi overrides in the name", [], { name: "\u001b[2J\u202eevil\u0007", code: "123 456", use: "code" }, { name: "[2Jevil", code: "123 456" }],
+      ["a name that is only control characters", [], { name: "\u001b\u0000", code: "123 456", use: "code" }, { name: "Browser", code: "123 456" }],
+    ])("asks or turns down: %s", (_, list, j, expected) => {
+      expect(accountJoin(list, j)).toEqual(expected);
+    });
   });
 });

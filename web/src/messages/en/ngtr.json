@@ -134,7 +134,13 @@
     "shared": "Shared {title}: anyone with the link above can read it. Command output, file contents and your computer's folders are left out; edits show which files changed. ngtr session share again updates it; ngtr session unshare ends it.\n",
     "sharedWithDiffs": "Shared {title}: anyone with the link above can read it. Command output, file contents and your computer's folders are left out; edits show the lines they changed. ngtr session share again updates it; ngtr session unshare ends it.\n",
     "notShared": "{title} has no link.",
-    "unshared": "The link to {title} no longer works; the shared copy is deleted from the service.\n"
+    "unshared": "The link to {title} no longer works; the shared copy is deleted from the service.\n",
+    "browserAsksTitle": "A browser wants to connect",
+    "browserAsks": "{name} asks to connect to ngtr through your account.\nIts page shows the code {code}; let it in only if this is the same code and the browser is yours. It reaches this folder's sessions while ngtr runs.",
+    "browserFull": "Full control",
+    "browserSteer": "Answer and steer",
+    "browserWatch": "Watch only",
+    "browserDeny": "Don't allow"
   },
   "tui": {
     "belowPgdn": "  ↓ {count, plural, one {# more line} other {# more lines}} below · PgDn",

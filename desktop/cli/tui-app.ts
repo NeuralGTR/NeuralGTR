@@ -89,6 +89,8 @@ export interface TuiOptions {
   setPluginAsker: (ask: AskPlugin | null) => void;
   /** Other yes/no questions (a project's MCP servers) are asked through this while the interface runs. */
   setConfirmAsker: (ask: ((title: string, text: string) => Promise<boolean>) | null) => void;
+  /** One of several answers (a browser asking through the account): the index picked, or null for none. */
+  setPickAsker: (ask: ((title: string, text: string, choices: string[]) => Promise<number | null>) | null) => void;
   /** Called on `ngtr reload` from another terminal. */
   onReload: (f: () => void) => void;
   /** The bell and the terminal's notification when a session needs you or finishes (docs/product/desktop.md#attention). */
@@ -284,6 +286,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       if (browserWatch) clearInterval(browserWatch);
       o.setPluginAsker(null);
       o.setConfirmAsker(null);
+      o.setPickAsker(null);
       while (queue.length) settle("cancel");
       unsubscribe();
       input.off("keypress", onKey);
@@ -1001,7 +1004,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       }
       const a = asking();
       if (a) {
-        const n = a.q.kind === "tool" ? a.q.choices.length : 2;
+        const n = a.q.kind === "tool" || a.q.kind === "pick" ? a.q.choices.length : 2;
         const c = (typed ?? "").toLowerCase();
         if (k.name === "left" || k.name === "up" || (k.name === "tab" && k.shift)) a.q.selected = (a.q.selected + n - 1) % n;
         else if (k.name === "right" || k.name === "down" || k.name === "tab") a.q.selected = (a.q.selected + 1) % n;
@@ -1010,7 +1013,7 @@ export function runTui(o: TuiOptions): Promise<void> {
         else if (a.q.kind === "tool" && c === "y") settle(0);
         else if (a.q.kind === "tool" && c === "a" && n === 3) settle(1);
         else if (c === "n") settle(n - 1);
-        else if (a.q.kind !== "tool" && c === "y") settle(0);
+        else if ((a.q.kind === "confirm" || a.q.kind === "plugin") && c === "y") settle(0);
         else if (/^[1-9]$/.test(c) && Number(c) <= n) settle(Number(c) - 1);
         redraw();
         return;
@@ -1178,6 +1181,8 @@ export function runTui(o: TuiOptions): Promise<void> {
       void projectFiles(ctx.project.root).then((f) => (files = f));
       o.setPluginAsker(askPlugin);
       o.setConfirmAsker((title, text) => new Promise<boolean>((resolve) => ask({ kind: "confirm", title, text, selected: 0 }, (c) => resolve(c === 0))));
+      // Starts on the last answer (the "no"), so a stray Enter lets nothing in.
+      o.setPickAsker((title, text, choices) => new Promise<number | null>((resolve) => ask({ kind: "pick", title, text, choices, selected: choices.length - 1 }, (c) => resolve(c === "cancel" || c === choices.length - 1 ? null : c))));
       o.onPhonePaired((name) => {
         panel = { title: say("labelPhones"), lines: [[{ text: "● ", style: "ok" }, { text: pairedText(name) }]] };
         redraw();

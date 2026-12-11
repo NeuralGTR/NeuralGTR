@@ -13,8 +13,11 @@ import { attentionWatcher, worthAnnouncing } from "@/lib/agent/attention";
 import type { AgentHost } from "@/lib/agent/host";
 import { phoneLinks, type PhoneLinks } from "@/lib/agent/node/phones";
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
-import { ACCESS_LEVELS, addPairing, cleanPairing, MAX_PHONES, type Access, type PhonePairing } from "@/lib/pairing/pairing";
+import type { PairingOffer } from "@/lib/pairing/channel";
+import { LISTED_BEAT_MS } from "@/lib/pairing/computers";
+import { ACCESS_LEVELS, addPairing, cleanPairing, lobbyDecision, MAX_PHONES, type Access, type PhonePairing } from "@/lib/pairing/pairing";
 import { qrText } from "@/lib/pairing/qr-text";
+import type { SessionComputer } from "@/lib/sync/code-session-copy";
 
 import { envLocale, translator } from "../src/i18n.js";
 import type { Line } from "./tui.js";
@@ -45,12 +48,28 @@ export function findPhone(list: readonly PhonePairing[], what: string): PhonePai
   return list.find((p) => p.name.toLowerCase() === w) ?? list.find((p) => p.id.startsWith(w)) ?? null;
 }
 
+/**
+ * A browser of the account that proved it holds ngtr's listed offer (docs/product/remote.md#from-ngtr): what to ask the
+ * person about, or null to turn it down unasked. ngtr doesn't share local models (that's the desktop app's Local
+ * Anywhere), and turns joins down when every pairing came from a scanned link and the list is full (lobbyDecision).
+ */
+export function accountJoin(list: readonly PhonePairing[], j: { name: string; code: string; use: string }): { name: string; code: string } | null {
+  if (j.use !== "code" || lobbyDecision("ask", list).kind === "refuse") return null;
+  // The name is the browser's own words, shown in the terminal: no control characters (escape sequences) and no
+  // invisible format characters (bidi overrides that could make it read as something else).
+  const name = j.name.replace(/[\p{Cc}\p{Cf}]/gu, "").trim().slice(0, 60) || "Browser";
+  // The code is worked out here from both keys (pairingCode): "123 456".
+  return { name, code: j.code.slice(0, 7) };
+}
+
 export interface NgtrPhones {
   list(): PhonePairing[];
   /** A link for a phone to scan, for `access`; `onPaired` hears when one joins. */
   pair(access: Access): Promise<{ link: string; expiresAt: number }>;
   cancel(): void;
   remove(id: string): void;
+  /** Takes ngtr off the account's list (as it ends); resolves once the service answered or gave up. */
+  unlist(): Promise<void>;
   stop(): void;
 }
 
@@ -67,6 +86,16 @@ export function ngtrPhones(o: {
   call: (channel: string, arg?: unknown) => Promise<unknown>;
   models: () => Promise<unknown>;
   onPaired: (p: PhonePairing) => void;
+  /**
+   * Pairing through the account (docs/product/remote.md#from-ngtr): signed in, ngtr lists itself as `computer` with a
+   * standing offer, so a browser of the same account can **Continue on …** one of its synced sessions. `call` goes to
+   * the account's service; `ask` asks the person in the terminal and is the only way a browser gets in.
+   */
+  account?: {
+    computer: SessionComputer;
+    call: (path: string, init?: RequestInit) => Promise<Response>;
+    ask: (name: string, code: string) => Promise<Access | null>;
+  };
 }): NgtrPhones {
   let list = readPhones(o.dir);
   let links: PhoneLinks | null = null;
@@ -88,12 +117,48 @@ export function ngtrPhones(o: {
         if (channel === "code:models") return o.models();
         return o.call(channel, arg);
       },
-      // No standing offer through the account: a pairing starts from a link shown in the terminal.
-      { offer: () => {}, ask: async () => null },
+      { offer: (next) => void setOffer(next), ask: (j) => askBrowser(j) },
       (id, push) => save(list.map((p) => (p.id !== id ? p : push ? { ...p, push } : { ...p, push: undefined }))),
       { computer: { name: "ngtr", platform: process.platform }, models: () => new Map(), working: () => {} },
     ));
-  if (list.length) start().set(list);
+  // The standing offer, listed in the account while it is open on the relay and said again every LISTED_BEAT_MS.
+  const account = o.account;
+  let offer: PairingOffer | null = null;
+  /** ngtr is ending: nothing is listed again. */
+  let ending = false;
+  const publish = (): Promise<void> => {
+    if (!account) return Promise.resolve();
+    const c = account.computer;
+    const req = offer
+      ? account.call("/api/account/computers", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: c.id, name: c.name, platform: c.platform, room: offer.room, key: offer.desktopKey, models: false }), signal: AbortSignal.timeout(15_000) })
+      : account.call(`/api/account/computers?id=${encodeURIComponent(c.id)}`, { method: "DELETE", signal: AbortSignal.timeout(15_000) });
+    // Not listed this time (offline, signed out elsewhere): the next beat tries again, and a browser sees it as off.
+    return req.then(
+      () => {},
+      () => {},
+    );
+  };
+  const setOffer = (next: PairingOffer | null) => {
+    if (ending && next) return Promise.resolve();
+    offer = next;
+    return publish();
+  };
+  const beat = account ? setInterval(() => offer && void publish(), LISTED_BEAT_MS) : null;
+  beat?.unref();
+  /** A browser proved it holds the listed offer: only the person at the terminal lets it in. */
+  let deciding = false;
+  const askBrowser = async (j: { name: string; code: string; use: string }): Promise<Access | null> => {
+    const q = account && !deciding ? accountJoin(list, j) : null;
+    if (!account || !q) return null;
+    deciding = true;
+    try {
+      return await account.ask(q.name, q.code);
+    } finally {
+      deciding = false;
+    }
+  };
+  if (list.length || account) start().set(list);
+  if (account) start().lobby(o.relay);
   // Phones that turned notifications on hear when a session needs an answer, or finished a turn that took a while
   // (docs/product/phone.md#notifications); ngtr can't tell whether you're looking at the terminal.
   const watch = attentionWatcher();
@@ -107,8 +172,15 @@ export function ngtrPhones(o: {
     pair: (access) => start().pair(o.relay, access, "code"),
     cancel: () => links?.cancel(),
     remove: (id) => save(list.filter((p) => p.id !== id)),
+    unlist: () => {
+      ending = true;
+      if (beat) clearInterval(beat);
+      // Off the account's list as ngtr ends, so a browser doesn't offer to continue on it.
+      return account ? setOffer(null) : Promise.resolve();
+    },
     stop: () => {
       off();
+      if (beat) clearInterval(beat);
       links?.stop();
     },
   };

@@ -226,6 +226,8 @@ export interface Prefs {
   seenVersion: string | null;
   /** Copy ngtr's sessions to the account while signed in (cli/session-sync.ts); on unless set to false. */
   syncSessions: boolean;
+  /** Signed in, list ngtr in the account so a browser can continue its sessions (cli/phones.ts); on unless false. */
+  connectThroughAccount: boolean;
   errors: string[];
 }
 
@@ -248,6 +250,7 @@ export function loadPrefs(): Prefs {
     keymap,
     seenVersion: typeof data.seenVersion === "string" ? data.seenVersion : null,
     syncSessions: data.syncSessions !== false,
+    connectThroughAccount: data.connectThroughAccount !== false,
     errors: [...(error ? [error] : []), ...errors],
   };
 }

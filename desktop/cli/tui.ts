@@ -917,7 +917,9 @@ export type Question =
   /** Turning a plugin on (docs/product/desktop.md#plugins). */
   | { kind: "plugin"; name: string; scope: "user" | "project"; summary: string; dir: string; selected: number }
   /** A yes or no about something else ngtr would start: a project's MCP servers. */
-  | { kind: "confirm"; title: string; text: string; selected: number };
+  | { kind: "confirm"; title: string; text: string; selected: number }
+  /** One of several answers (a browser asking to pair through the account); the last is the "no". */
+  | { kind: "pick"; title: string; text: string; choices: string[]; selected: number };
 
 /** A list over the input box: the / menu, or a pick (a model). */
 export interface Menu {
@@ -1203,9 +1205,10 @@ function questionBox(q: Question, width: number): Line[] {
   const choices = (labels: string[], selected: number): Line =>
     labels.flatMap((l, k): Seg[] => [k === selected ? { text: ` ❯ ${l} `, style: "choice" } : { text: `   ${l} `, style: "muted" }, { text: "  " }]);
   const title = (t: string): Line => [{ text: "△ ", style: "warn" }, { text: t, style: "warn" }];
-  if (q.kind === "confirm") {
+  if (q.kind === "confirm" || q.kind === "pick") {
     const [first, ...rest] = q.text.split("\n");
-    const body = [[], title(q.title), ...wrapSegs([{ text: first, style: "bold" }], inner), ...rest.flatMap((l) => wrapSegs([{ text: l, style: "muted" }], inner)), [], choices([say("labelYes"), say("labelNo")], q.selected), []];
+    const labels = q.kind === "pick" ? q.choices : [say("labelYes"), say("labelNo")];
+    const body = [[], title(q.title), ...wrapSegs([{ text: first, style: "bold" }], inner), ...rest.flatMap((l) => wrapSegs([{ text: l, style: "muted" }], inner)), [], choices(labels, q.selected), []];
     return panel(body, width, { bar: "warn" });
   }
   if (q.kind === "plugin") {

@@ -17,6 +17,7 @@ import { BrowserWindow, Notification, app, dialog, ipcMain, safeStorage, shell, 
 
 import { attentionWatcher } from "@/lib/agent/attention";
 import type { RunView } from "@/lib/agent/protocol";
+import { LISTED_BEAT_MS } from "@/lib/pairing/computers";
 import {
   ACCESS_LEVELS as ACCESS,
   ACCOUNT_TRUSTS,
@@ -121,9 +122,6 @@ function loadTrust(): AccountTrust {
     return "ask";
   }
 }
-
-/** How often a listed computer says it's still on: the web app shows a computer not heard from in 5 minutes as off. */
-const LISTED_BEAT_MS = 2 * 60_000;
 
 /**
  * The native question for a browser that asked through the account (docs/product/remote.md#pairing-through-your-account):

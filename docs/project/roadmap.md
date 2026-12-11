@@ -185,7 +185,7 @@ without an account, and the app is free.
       (2026-12-07, [web.md](../product/web.md#neuralgtr-products))
 - [x] A desktop chat's task continues in a new Code session with its context: the chat's menu or the model's
       `continue_in_code` (2026-12-07, [web.md](../product/web.md#continue-in-code))
-- [ ] Hand a task between `ngtr` and the other products with its context (owner, 2026-12-11: `ngtr` and the browser
+- [x] Hand a task between `ngtr` and the other products with its context (owner, 2026-12-11: `ngtr` and the browser
       app, the extension and the phone, not the desktop app) ([#15](https://github.com/NeuralGTR/NeuralGTR/issues/15))
   - [x] A browser chat or the extension's side-panel chat continued in `ngtr`: **Continue in Code** gives
         `ngtr --from-chat <code>`, a hand-off kept in the account for 10 minutes and taken once (2026-12-11,
@@ -194,7 +194,8 @@ without an account, and the app is free.
         [sync.md](../product/sync.md#code-sessions))
   - [x] `ngtr`'s sessions followed, answered and continued from a phone or browser paired with `/phone`, over the
         relay (2026-12-11, [remote.md](../product/remote.md#from-ngtr))
-  - [ ] Pairing with `ngtr` through the account: **Continue on …** from its synced sessions
+  - [x] Pairing with `ngtr` through the account: **Continue on …** from its synced sessions, asked about in the terminal
+        (2026-12-12, [remote.md](../product/remote.md#from-ngtr))
   - [x] `/share` in `ngtr`: the session it is working in as a read-only link, `/share off` ends it (2026-12-12,
         [desktop.md](../product/desktop.md#ngtr))
 - [x] Owner: a signed and notarized macOS build (2026-12-07): Developer ID signing, notarized with `APPLE_KEYCHAIN_PROFILE`

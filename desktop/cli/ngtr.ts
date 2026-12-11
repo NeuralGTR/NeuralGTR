@@ -506,6 +506,8 @@ async function main(): Promise<void> {
   // Who is asked about a plugin that isn't on yet: the full-screen interface's card, a line on stderr in the plain
   // one, nobody with -p, --no-input or host (only plugins turned on before run there).
   let askPlugin: AskPlugin | null = null;
+  /** A question with several answers, while the full-screen interface runs (a browser asking through the account). */
+  let askPick: ((title: string, text: string, choices: string[]) => Promise<number | null>) | null = null;
   // Other yes/no questions (a project's MCP servers): the interface's card, a line on stderr, or nobody.
   let askConfirm: ((title: string, text: string) => Promise<boolean>) | null = null;
   const localCall = localCalls(project, dir, { askPlugin: () => askPlugin, plugins: o.plugins }) as <T>(channel: string, arg?: unknown) => Promise<T>;
@@ -560,7 +562,10 @@ async function main(): Promise<void> {
         })
       : null;
   // Phones and browsers paired with ngtr follow and answer its sessions while it runs (docs/product/remote.md#from-ngtr),
-  // through the relay on its server.
+  // through the relay on its server. With its sessions in the account and the full-screen interface to ask in, it is
+  // also listed there, so a browser of the account can Continue on … one of them.
+  const fullScreen = o.command === "chat" && !o.plain && o.input && process.stdout.isTTY && process.env.TERM !== "dumb";
+  const viaAccount = synced && fullScreen && loadPrefs().connectThroughAccount;
   let onPhonePaired: (name: string) => void = (name) => void process.stderr.write(`\n${pairedText(name)}\n`);
   const phones =
     o.command === "chat" && !local
@@ -573,11 +578,24 @@ async function main(): Promise<void> {
           call: localCall,
           models: () => fetchModels(),
           onPaired: (p) => onPhonePaired(p.name),
+          ...(viaAccount
+            ? {
+                account: {
+                  computer: ngtrComputer(dir),
+                  call: toServer,
+                  ask: async (name: string, code: string) => {
+                    if (!askPick) return null;
+                    const i = await askPick(say("browserAsksTitle"), say("browserAsks", { name, code }), [say("browserFull"), say("browserSteer"), say("browserWatch"), say("browserDeny")]);
+                    return i === null ? null : (["full", "steer", "watch"] as const)[i] ?? null;
+                  },
+                },
+              }
+            : {}),
         })
       : null;
   process.once("exit", () => phones?.stop());
   /** The last copy before ngtr exits, waited for at most 3 seconds. */
-  const lastCopy = () => (synced ? Promise.race([synced.flush(), new Promise<void>((r) => setTimeout(r, 3000).unref())]) : Promise.resolve());
+  const lastCopy = () => Promise.race([Promise.all([synced?.flush(), phones?.unlist()]), new Promise<void>((r) => setTimeout(r, 3000).unref())]);
 
   if (o.command === "log") {
     await host.load();
@@ -701,7 +719,7 @@ async function main(): Promise<void> {
   }
 
   // The full-screen interface, in a terminal that can show it (a pipe or a dumb terminal gets the plain one).
-  if (o.command === "chat" && !o.plain && o.input && process.stdout.isTTY && process.env.TERM !== "dumb") {
+  if (fullScreen) {
     if (!last) await host.handle({ type: "session.create", session });
     else if (last.mode !== o.mode) await host.handle({ type: "session.set", id: last.id, set: { mode: o.mode } });
     await runTui({
@@ -718,6 +736,7 @@ async function main(): Promise<void> {
       call,
       setPluginAsker: (a) => (askPlugin = a),
       setConfirmAsker: (a) => (askConfirm = a),
+      setPickAsker: (a) => (askPick = a),
       onReload: (f) => reloaders.add(f),
       attention: o.attention,
       phone: (args) => phoneCommand(phones, args),

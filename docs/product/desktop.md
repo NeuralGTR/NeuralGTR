@@ -2105,7 +2105,8 @@ and `ngtr` keeps fields it doesn't know when it saves:
   "theme": "light-contrast",
   "leader": "ctrl+x",
   "keys": { "leader g": "/goal", "f5": "/diff", "alt+n": "tab-new", "leader d": null },
-  "syncSessions": true
+  "syncSessions": true,
+  "connectThroughAccount": true
 }
 ```
 
@@ -2118,6 +2119,9 @@ and `ngtr` keeps fields it doesn't know when it saves:
   theme with your name replaces a built-in one.
 - **`syncSessions`:** signed in, copy `ngtr`'s sessions to your account ([sync.md](sync.md#code-sessions)). On unless
   set to `false`.
+- **`connectThroughAccount`:** with `syncSessions`, list `ngtr` in your account while the full-screen interface runs,
+  so a browser of the account can **Continue on …** its sessions; each browser is asked about in the terminal
+  ([remote.md](remote.md#from-ngtr)). On unless set to `false`.
 - **`leader`:** the leader key, Ctrl+X by default. Ctrl+C, Enter and Esc can't be the leader.
 - **`keys`:** a key, or `leader <key>` for a key pressed after the leader, mapped to a line run as if you typed it
   (`/undo`, `/plan write tests`, `!npm test`) or to an action: `palette`, `editor`, `paste-image`, `next-mode`,

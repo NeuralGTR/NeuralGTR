@@ -62,7 +62,7 @@ sending from here needs (`computerReach` in `web/src/lib/pairing/computers.ts`):
 | Not listed | to turn on **Connect through your account** on it |
 | This site runs no relay | that messages can't be sent from the browser here |
 
-A listed computer says it's still on every 2 minutes (`LISTED_BEAT_MS` in `desktop/src/code/agent-host.ts`), and the
+A listed computer says it's still on every 2 minutes (`LISTED_BEAT_MS` in `web/src/lib/pairing/computers.ts`), and the
 list reports `online` for one heard from in the last 5 minutes (`ONLINE_MS` in `web/src/lib/server/accounts/computers.ts`).
 The session to open is kept in session storage (`neuralgtr.code.open`) across the trip to `/pair`. A browser pairs with
 one computer at a time: continuing a session on another computer pairs with that one instead.
@@ -83,8 +83,18 @@ uses (`desktop/cli/phones.ts`, the same links as the desktop app: `web/src/lib/a
   remote calls and checks as with the desktop app ([What the computer checks](#what-the-computer-checks)).
 - **Kept in `phones.json`** in `ngtr`'s folder, readable only by you (`ngtr` has no keychain; its account session is
   kept the same way). Phones that turned notifications on hear when a session needs an answer or a long turn ends.
-- **Not here yet:** pairing through the account (**Continue on …** from a synced session) and `--standalone` (there is
-  no server to relay through).
+- **Through the account.** Signed in (`ngtr login`), with its sessions copied to the account and the full-screen
+  interface running, `ngtr` lists itself in the account like the desktop app ([Pairing through your
+  account](#pairing-through-your-account)): its computer id (`computer-id.txt` in its folder, the same one its synced
+  sessions carry), the computer's name and an offer on the server's relay. A browser of the account then shows
+  **Continue on …** on its synced sessions. A browser that joins is asked about in the terminal, with its name and the
+  six-digit code its page shows: **Full control**, **Answer and steer**, **Watch only** or **Don't allow** (the
+  selection starts on **Don't allow**; Esc is a no). There is no "don't ask again": every new browser is asked. The
+  browser's name is shown without control or invisible formatting characters. `ngtr` asks for no local models, and
+  takes itself off the list as it ends; `"connectThroughAccount": false` in `ngtr.json` keeps it off
+  ([Themes and keybinds](desktop.md#themes-and-keybinds)). The plain interface (`--plain`, a pipe) isn't listed: there is no question box
+  to ask in.
+- **Not here yet:** `--standalone` (there is no server to relay through).
 
 ## Access levels
 
