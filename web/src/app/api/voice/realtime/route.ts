@@ -3,6 +3,9 @@ import { notConnected, resolveExternal } from "@/lib/server/providers";
 import { withConnections } from "@/lib/server/providers/context";
 import { openaiRealtimeCall } from "@/lib/server/providers/openai";
 import { realtimeSession, readRealtimeRequest } from "@/lib/voice/realtime-request";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * POST /api/voice/realtime: starts a realtime voice call on the chat's OpenAI connection (docs/product/web.md#realtime-voice).
@@ -20,7 +23,7 @@ export async function POST(request: Request) {
       const ext = resolveExternal(parsed.model);
       if (!ext) return notConnected();
       if (ext.conn.kind !== "openai")
-        return Response.json({ error: "Realtime voice works with an OpenAI connection. Pick one of its models, or turn Realtime voice off in Settings → Voice." }, { status: 400 });
+        return Response.json({ error: errorText("voice.realtimeNeedsOpenai") }, { status: 400 });
       return await openaiRealtimeCall(ext.conn, parsed.sdp, realtimeSession(parsed), request.signal);
     });
   } finally {

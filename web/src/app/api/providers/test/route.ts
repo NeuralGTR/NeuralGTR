@@ -2,6 +2,9 @@ import { ConnectionError, normalizeConnection, type ResolvedConnection } from "@
 import { body, gate } from "@/lib/server/accounts/http";
 import { withConnections, currentConnections } from "@/lib/server/providers/context";
 import { providerModels } from "@/lib/server/providers";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * Checks a connection before (or after) it is saved by listing its models: `{connection}` with
@@ -27,7 +30,7 @@ export async function POST(request: Request) {
       if (e instanceof ConnectionError) return Response.json({ ok: false, error: e.message }, { status: 400 });
       throw e;
     }
-    if (!conn) return Response.json({ ok: false, error: "No such provider." }, { status: 404 });
+    if (!conn) return Response.json({ ok: false, error: errorText("providers.noSuch") }, { status: 404 });
     try {
       // The models the connection lists itself, not the ones typed in: the point is to reach it.
       const models = await providerModels({ ...conn, models: [] }, AbortSignal.timeout(10_000));

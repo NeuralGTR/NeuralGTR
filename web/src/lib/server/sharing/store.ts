@@ -27,6 +27,9 @@ import { mailEnabled } from "../mail/mail";
 
 import { decrypt, encrypt } from "./crypto";
 import { publish } from "./events";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * Shared and group chats (docs/product/sharing.md). A chat someone shares is copied to the server, where
@@ -80,14 +83,14 @@ const roleOf = async (chatId: string, userId: string) =>
 async function access(chatId: string, user: UserRow, lock = false): Promise<{ chat: ChatRow; role: SharedRole }> {
   const chat = typeof chatId === "string" ? await chatRow(chatId, lock) : undefined;
   const role = chat && (await roleOf(chat.id, user.id));
-  if (!chat || !role) throw new AccountError("This shared chat doesn't exist, or you are no longer in it.", 404);
-  if (chat.status === "removed") throw new AccountError(`An admin removed this chat${chat.removed_reason ? `: ${chat.removed_reason}` : "."}`, 410);
+  if (!chat || !role) throw new AccountError(errorText("sharing.notFound"), 404);
+  if (chat.status === "removed") throw new AccountError(errorText("sharing.removed", { reason: chat.removed_reason || "none" }), 410);
   return { chat, role };
 }
 
 async function ownerOnly(chatId: string, user: UserRow, lock = false): Promise<ChatRow> {
   const { chat, role } = await access(chatId, user, lock);
-  if (role !== "owner") throw new AccountError("Only the person who shared this chat can do that.", 403);
+  if (role !== "owner") throw new AccountError(errorText("sharing.ownerOnly"), 403);
   return chat;
 }
 
@@ -105,7 +108,7 @@ export function cleanMessage(raw: unknown): ChatMessage {
   if (typeof m.content !== "string") throw new AccountError("A message needs text content.");
   const out: Record<string, unknown> = {};
   for (const k of SHARED_MESSAGE_FIELDS) if (m[k] !== undefined) out[k] = shareableField(k, m[k]);
-  if (JSON.stringify(out).length > SHARE_LIMITS.messageBytes) throw new AccountError("That message is too large to share (attachments included).", 413);
+  if (JSON.stringify(out).length > SHARE_LIMITS.messageBytes) throw new AccountError(errorText("sharing.messageTooLarge"), 413);
   return out as unknown as ChatMessage;
 }
 
@@ -147,10 +150,10 @@ async function upsert(chat: ChatRow, user: UserRow, messages: ChatMessage[]): Pr
     const existing = await get<{ author_id: string | null }>("SELECT author_id FROM shared_messages WHERE chat_id = ? AND id = ?", chat.id, m.id);
     const data = encrypt(JSON.stringify(m), messageContext(chat.id, m.id));
     if (existing) {
-      if (existing.author_id !== user.id) throw new AccountError("You can only change your own messages.", 403);
+      if (existing.author_id !== user.id) throw new AccountError(errorText("sharing.ownMessagesOnly"), 403);
       await run("UPDATE shared_messages SET data = ?, updated_at = ? WHERE chat_id = ? AND id = ?", data, now, chat.id, m.id);
     } else {
-      if (total + added >= SHARE_LIMITS.messagesPerChat) throw new AccountError("This shared chat is full. Start a new one.", 409);
+      if (total + added >= SHARE_LIMITS.messagesPerChat) throw new AccountError(errorText("sharing.full"), 409);
       await run(
         "INSERT INTO shared_messages (chat_id, id, seq, author_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
         chat.id,
@@ -190,12 +193,12 @@ export async function deleteMessage(chatId: string, user: UserRow, messageId: st
   await transaction(async () => {
     const row = await get<{ author_id: string | null }>("SELECT author_id FROM shared_messages WHERE chat_id = ? AND id = ?", chatId, messageId);
     if (opts.admin) {
-      if (!(await chatRow(chatId))) throw new AccountError("No such chat.", 404);
+      if (!(await chatRow(chatId))) throw new AccountError(errorText("sharing.noSuchChat"), 404);
     } else {
       const { role } = await access(chatId, user);
-      if (row && row.author_id !== user.id && role !== "owner") throw new AccountError("Only the author or the chat's owner can remove a message.", 403);
+      if (row && row.author_id !== user.id && role !== "owner") throw new AccountError(errorText("sharing.removeMessageDenied"), 403);
     }
-    if (!row) throw new AccountError("No such message.", 404);
+    if (!row) throw new AccountError(errorText("sharing.noSuchMessage"), 404);
     await run("DELETE FROM shared_messages WHERE chat_id = ? AND id = ?", chatId, messageId);
     if (opts.admin) await audit("admin.shared_message_remove", { actor: user.id, target: chatId, ip: opts.client?.ip, detail: { message: messageId } });
   });
@@ -233,17 +236,17 @@ export async function createShared(user: UserRow, input: { title?: unknown; mess
   // A share can be opened by anyone with its link, so it waits for a confirmed address where the server can confirm one
   // (docs/product/mail.md#confirming-the-address): a throwaway account can't publish pages under someone else's email.
   if (mailEnabled() && user.email_verified_at === null) {
-    throw new AccountError("Confirm your email address before sharing a chat. Open the link we emailed you, or send a new one from Settings → Profile.", 403);
+    throw new AccountError(errorText("sharing.confirmEmail"), 403);
   }
   const raw = Array.isArray(input.messages) ? input.messages : [];
-  if (raw.length > SHARE_LIMITS.messagesPerChat) throw new AccountError("That chat is too long to share.", 413);
+  if (raw.length > SHARE_LIMITS.messagesPerChat) throw new AccountError(errorText("sharing.chatTooLong"), 413);
   const messages = raw.map(cleanMessage);
   const id = newId("shc");
   return transaction(async () => {
     // The owner's row is locked so two shares at once can't both pass the limit.
     await run("SELECT id FROM users WHERE id = ? FOR UPDATE", user.id);
     const owned = await count("SELECT COUNT(*) AS n FROM shared_chats WHERE owner_id = ?", user.id);
-    if (owned >= SHARE_LIMITS.chatsPerOwner) throw new AccountError(`You can share up to ${SHARE_LIMITS.chatsPerOwner} chats. Stop sharing some first.`, 409);
+    if (owned >= SHARE_LIMITS.chatsPerOwner) throw new AccountError(errorText("sharing.tooManyChats", { max: SHARE_LIMITS.chatsPerOwner }), 409);
     const now = Date.now();
     await run(
       "INSERT INTO shared_chats (id, owner_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
@@ -309,13 +312,13 @@ export async function addMember(chatId: string, user: UserRow, email: unknown, c
   const members = await transaction(async () => {
     const chat = await ownerOnly(chatId, user, true);
     const address = normalizeEmail(email);
-    if (!address) throw new AccountError("Enter the email of their NeuralGTR account.");
+    if (!address) throw new AccountError(errorText("sharing.enterEmail"));
     const target = await getUserByEmail(address);
     // The same answer for "no account" and "suspended": this must not tell who has an account.
-    if (!target || target.status !== "active") throw new AccountError("No active account uses that email. They need to sign up first.", 404);
-    if (await roleOf(chat.id, target.id)) throw new AccountError("They are already in this chat.", 409);
+    if (!target || target.status !== "active") throw new AccountError(errorText("sharing.noAccount"), 404);
+    if (await roleOf(chat.id, target.id)) throw new AccountError(errorText("sharing.alreadyMember"), 409);
     const n = await count("SELECT COUNT(*) AS n FROM shared_members WHERE chat_id = ?", chat.id);
-    if (n >= SHARE_LIMITS.members) throw new AccountError(`A shared chat can have up to ${SHARE_LIMITS.members} people.`, 409);
+    if (n >= SHARE_LIMITS.members) throw new AccountError(errorText("sharing.tooManyMembers", { max: SHARE_LIMITS.members }), 409);
     await run("INSERT INTO shared_members (chat_id, user_id, role, added_by, added_at) VALUES (?, ?, 'member', ?, ?)", chat.id, target.id, user.id, Date.now());
     await audit("share.member_add", { actor: user.id, target: chat.id, ip: client.ip, detail: { member: target.id } });
     return membersOf(chat.id, true);
@@ -328,9 +331,9 @@ export async function addMember(chatId: string, user: UserRow, email: unknown, c
 export async function removeMember(chatId: string, user: UserRow, memberId: string, client: Client) {
   const left = await transaction(async () => {
     const { chat, role } = await access(chatId, user, true);
-    if (memberId !== user.id && role !== "owner") throw new AccountError("Only the person who shared this chat can remove people.", 403);
-    if (memberId === chat.owner_id) throw new AccountError("The owner can't leave. Stop sharing the chat instead.", 409);
-    if (!(await roleOf(chat.id, memberId))) throw new AccountError("They are not in this chat.", 404);
+    if (memberId !== user.id && role !== "owner") throw new AccountError(errorText("sharing.removePeopleDenied"), 403);
+    if (memberId === chat.owner_id) throw new AccountError(errorText("sharing.ownerCantLeave"), 409);
+    if (!(await roleOf(chat.id, memberId))) throw new AccountError(errorText("sharing.notMember"), 404);
     await run("DELETE FROM shared_members WHERE chat_id = ? AND user_id = ?", chat.id, memberId);
     await audit(memberId === user.id ? "share.leave" : "share.member_remove", { actor: user.id, target: chat.id, ip: client.ip, detail: { member: memberId } });
     return count("SELECT COUNT(*) AS n FROM shared_members WHERE chat_id = ?", chat.id);
@@ -364,7 +367,7 @@ async function chatByToken(token: unknown): Promise<ChatRow | null> {
 /** What a read-only link shows: the title and messages with first names only (no emails, no ids). */
 export async function linkView(token: unknown): Promise<SharedLinkView> {
   const chat = await chatByToken(token);
-  if (!chat) throw new AccountError("This link doesn't work any more. Ask whoever shared it for a new one.", 404);
+  if (!chat) throw new AccountError(errorText("sharing.linkGone"), 404);
   return {
     title: decrypt(chat.title, titleContext(chat.id)),
     messages: (await messagesOf(chat.id)).map((m) => ({
@@ -407,17 +410,17 @@ export async function createReport(
   client: Client,
 ): Promise<string> {
   const reason = isReportReason(input.reason) ? input.reason : null;
-  if (!reason) throw new AccountError("Pick a reason.");
+  if (!reason) throw new AccountError(errorText("sharing.pickReason"));
   const details = typeof input.details === "string" ? input.details.trim().slice(0, 2000) : "";
   let chat: ChatRow | null = null;
   if (input.token !== undefined) chat = await chatByToken(input.token);
   else if (reporter && typeof input.chatId === "string") chat = (await access(input.chatId, reporter)).chat;
-  if (!chat) throw new AccountError("That chat can't be reported from here.", 404);
+  if (!chat) throw new AccountError(errorText("sharing.cantReport"), 404);
   const messageId = typeof input.messageId === "string" ? input.messageId : null;
   // A copy of what was reported, so the report still makes sense after the chat changes or goes.
   const list = await messagesOf(chat.id);
   const at = messageId ? list.findIndex((m) => m.id === messageId) : -1;
-  if (messageId && at < 0) throw new AccountError("No such message.", 404);
+  if (messageId && at < 0) throw new AccountError(errorText("sharing.noSuchMessage"), 404);
   const picked = at >= 0 ? list.slice(Math.max(0, at - 2), at + 1) : list.slice(-6);
   const snapshot = picked.map((m) => ({ author: m.role === "user" ? m.author.name : "Assistant", role: m.role, content: m.content.slice(0, 4000) }));
   const id = newId("rep");
@@ -472,7 +475,7 @@ export async function listReports(status: unknown = "open"): Promise<Report[]> {
 /** Removes a chat for everyone (an admin takedown): its messages and members go; a stub keeps the reason. */
 export async function adminRemoveChat(chatId: string, admin: UserRow, reason: string, client: Client) {
   await transaction(async () => {
-    if (!(await chatRow(chatId, true))) throw new AccountError("No such chat.", 404);
+    if (!(await chatRow(chatId, true))) throw new AccountError(errorText("sharing.noSuchChat"), 404);
     await run("DELETE FROM shared_messages WHERE chat_id = ?", chatId);
     await run("DELETE FROM shared_members WHERE chat_id = ? AND role = 'member'", chatId);
     await run(
@@ -489,16 +492,16 @@ export async function adminRemoveChat(chatId: string, admin: UserRow, reason: st
 /** Closes a report: dismiss it, or act on it (remove the message, or the whole chat). */
 export async function resolveReport(id: string, admin: UserRow, action: unknown, note: unknown, client: Client) {
   const r = await get<ReportRow>("SELECT * FROM reports WHERE id = ?", id);
-  if (!r) throw new AccountError("No such report.", 404);
-  if (r.status !== "open") throw new AccountError("That report is already closed.", 409);
+  if (!r) throw new AccountError(errorText("sharing.noSuchReport"), 404);
+  if (r.status !== "open") throw new AccountError(errorText("sharing.reportClosed"), 409);
   const a = action as ReportAction;
   if (a !== "dismiss" && a !== "remove_message" && a !== "remove_chat") throw new AccountError("Unknown action.");
   const text = typeof note === "string" ? note.trim().slice(0, 300) : "";
   if (a === "remove_message") {
-    if (!r.chat_id || !r.message_id) throw new AccountError("This report is about a whole chat, not one message.");
+    if (!r.chat_id || !r.message_id) throw new AccountError(errorText("sharing.reportWholeChat"));
     await deleteMessage(r.chat_id, admin, r.message_id, { admin: true, client });
   } else if (a === "remove_chat") {
-    if (!r.chat_id) throw new AccountError("That chat is already gone.", 409);
+    if (!r.chat_id) throw new AccountError(errorText("sharing.chatGone"), 409);
     await adminRemoveChat(r.chat_id, admin, text || reportReasonLabel(r.reason), client);
   }
   const status: ReportStatus = a === "dismiss" ? "dismissed" : "resolved";

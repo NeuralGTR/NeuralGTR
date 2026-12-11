@@ -1,6 +1,9 @@
 import { placeName, roundCoords } from "@/lib/chat/geo";
 import { gate } from "@/lib/server/accounts/http";
 import { GEOCODER_URL } from "@/lib/server/config";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * GET /api/geo?lat=&lon=: the city, region and country at a position, for Settings ->
@@ -14,7 +17,7 @@ let nextSlot = 0;
 export async function GET(request: Request) {
   const who = await gate(request);
   if (who instanceof Response) return who;
-  if (GEOCODER_URL === "off") return Response.json({ error: "Location detection is turned off on this server." }, { status: 404 });
+  if (GEOCODER_URL === "off") return Response.json({ error: errorText("geo.off") }, { status: 404 });
   const url = new URL(request.url);
   const at = roundCoords(url.searchParams.get("lat"), url.searchParams.get("lon"));
   if (!at) return Response.json({ error: "lat and lon are required" }, { status: 400 });
@@ -26,7 +29,7 @@ export async function GET(request: Request) {
   const now = Date.now();
   const wait = Math.max(0, nextSlot - now);
   nextSlot = Math.max(now, nextSlot) + 1000;
-  if (wait > 5000) return Response.json({ error: "Busy, try again in a few seconds." }, { status: 429 });
+  if (wait > 5000) return Response.json({ error: errorText("geo.busy") }, { status: 429 });
   if (wait) await new Promise((r) => setTimeout(r, wait));
 
   try {
@@ -40,11 +43,11 @@ export async function GET(request: Request) {
     });
     if (!res.ok) throw new Error(String(res.status));
     const name = placeName(((await res.json()) as { address?: Parameters<typeof placeName>[0] }).address);
-    if (!name) return Response.json({ error: "Couldn't name that place." }, { status: 404 });
+    if (!name) return Response.json({ error: errorText("geo.noName") }, { status: 404 });
     if (cache.size > 5000) cache.clear();
     cache.set(key, name);
     return Response.json({ location: name });
   } catch {
-    return Response.json({ error: "Couldn't reach the location service." }, { status: 502 });
+    return Response.json({ error: errorText("geo.unreachable") }, { status: 502 });
   }
 }

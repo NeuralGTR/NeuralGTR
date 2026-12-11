@@ -29,6 +29,9 @@ import {
   type Client,
   type UserRow,
 } from "./store";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * Request-level pieces shared by the account, admin and model routes: the accounts mode,
@@ -229,7 +232,7 @@ export function rateLimit(key: string, max: number, windowMs: number) {
   const waitMs = hit(key, max, windowMs);
   if (waitMs) {
     const wait = Math.ceil(waitMs / 60_000);
-    throw new AccountError(`Too many attempts. Try again in ${wait} minute${wait === 1 ? "" : "s"}.`, 429, waitMs);
+    throw new AccountError(errorText("accounts.tooManyAttempts", { minutes: wait }), 429, waitMs);
   }
 }
 
@@ -271,9 +274,9 @@ export const SEARCHES_PER_DAY = 400;
 export function searchLimit(request: Request, user: Pick<UserRow, "id"> | null): Response | null {
   const key = user ? `u:${user.id}` : `ip:${networkOf(clientOf(request).ip)}`;
   const minute = hit(`search:${key}`, SEARCHES_PER_MINUTE, 60_000);
-  if (minute) return tooMany("Too many web searches in a minute. Wait a moment.", minute);
+  if (minute) return tooMany(errorText("limits.searchMinute"), minute);
   const day = hit(`searches:${key}`, SEARCHES_PER_DAY, 86_400_000);
-  return day ? tooMany("You've used today's web searches through NeuralGTR. Choose another search engine in Settings → Tools → Search with, or try again tomorrow.", day) : null;
+  return day ? tooMany(errorText("limits.searchDay"), day) : null;
 }
 
 /**
@@ -306,7 +309,7 @@ export const errorResponse = (e: unknown) => {
     return json({ error: e.message }, { status: e.status, headers });
   }
   console.error(e);
-  return json({ error: "Something went wrong on the server." }, { status: 500 });
+  return json({ error: errorText("server.unexpected") }, { status: 500 });
 };
 
 export async function body<T = Record<string, unknown>>(request: Request): Promise<T> {
@@ -329,7 +332,7 @@ type Authed = Ctx & { user: UserRow; sessionId: string; method: string };
 export function handler(fn: (ctx: Ctx) => Promise<Response> | Response, opts: { anyOrigin?: boolean } = {}) {
   return async (request: Request) => {
     try {
-      if (accountsMode() === "off") return json({ error: "Accounts are turned off on this server." }, { status: 404 });
+      if (accountsMode() === "off") return json({ error: errorText("accounts.off") }, { status: 404 });
       const old = clientTooOld(request.headers.get("user-agent"), MIN_CLIENTS);
       if (old) return json({ error: old, upgrade: true }, { status: 426 });
       if (!opts.anyOrigin) checkOrigin(request);
@@ -344,7 +347,7 @@ export function handler(fn: (ctx: Ctx) => Promise<Response> | Response, opts: { 
 export function userHandler(fn: (ctx: Authed) => Promise<Response> | Response) {
   return handler(async (ctx) => {
     const s = await currentUser(ctx.request);
-    if (!s) throw new AccountError("Sign in first.", 401);
+    if (!s) throw new AccountError(errorText("accounts.signInFirst"), 401);
     return fn({ ...ctx, ...s });
   });
 }
@@ -391,7 +394,7 @@ export function adminHandler(perms: Permission | Permission[], fn: (ctx: Staff) 
     const s = await requestSurface();
     if (productOnly(s)) throw new AccountError("Not found.", 404);
     const staffRole = staffRoleOf(ctx.user);
-    if (!staffRole) throw new AccountError("Staff only.", 403);
+    if (!staffRole) throw new AccountError(errorText("admin.staffOnly"), 403);
     if (adminNeedsMfa(s) && !strongSession(ctx)) throw new AccountError(MFA_FIRST, 403);
     rateLimit(`admin:${ctx.user.id}`, 600, 60_000);
     const require = (...p: Permission[]) => {
@@ -400,7 +403,7 @@ export function adminHandler(perms: Permission | Permission[], fn: (ctx: Staff) 
     require(...needed);
     const target = async (id: string, ...p: Permission[]) => {
       const user = await getUser(id);
-      if (!user) throw new AccountError("No such account.", 404);
+      if (!user) throw new AccountError(errorText("accounts.noSuchAccount"), 404);
       require(...p.flatMap((x) => permissionsFor(x, staffRoleOf(user) !== null)));
       return user;
     };
@@ -470,8 +473,8 @@ export async function gate(
     }
     const s = await currentUser(request, { bearer: true });
     // An extension whose session ended signs in again rather than chatting on as a guest.
-    if (!s && bearerToken(request)) return json({ error: "Your sign-in has ended. Sign in again from the extension.", signIn: true }, { status: 401 });
-    if (!s && mode === "required") return json({ error: "Sign in to use NeuralGTR.", signIn: true }, { status: 401 });
+    if (!s && bearerToken(request)) return json({ error: errorText("accounts.extensionSignInEnded"), signIn: true }, { status: 401 });
+    if (!s && mode === "required") return json({ error: errorText("accounts.signInRequired"), signIn: true }, { status: 401 });
     user = s?.user ?? null;
   }
   const metered = (!!opts.count || !!opts.meter) && opts.hosted !== false && mode !== "off";
@@ -480,7 +483,7 @@ export async function gate(
     const limit = await limitFor(user);
     if (limit !== null && (await requestsToday(user.id)) >= limit) {
       return json(
-        { error: `You have used today's ${limit} requests. The limit resets at midnight UTC.`, limit: true },
+        { error: errorText("limits.dailyRequests", { limit }), limit: true },
         { status: 429 },
       );
     }
@@ -491,7 +494,7 @@ export async function gate(
   const key = user ? `u:${user.id}` : `ip:${network}`;
   if (!opts.count && !metered) {
     const wait = hit(`model:${key}`, MODEL_ROUTE_PER_MINUTE, 60_000);
-    return wait ? tooMany("Too many requests. Please slow down.", wait) : { user, release: noop, charge: noop, headers: {} };
+    return wait ? tooMany(errorText("limits.slowDown"), wait) : { user, release: noop, charge: noop, headers: {} };
   }
   let charge: (ms: number) => void = noop;
   let headers: Record<string, string> = {};
@@ -503,8 +506,8 @@ export async function gate(
       return json(
         {
           error: user
-            ? `NeuralGTR's hosted models have used this month's capacity. They come back ${untilText(monthEnd(now), now)} (the 1st, UTC); models on your own provider keys still work.`
-            : "Guest chats on NeuralGTR's hosted models are paused for the rest of the month. Sign in to keep chatting.",
+            ? errorText("limits.siteCapacity", { until: untilText(monthEnd(now), now) })
+            : errorText("limits.siteCapacityGuest"),
           limit: true,
           allowance: "site",
           resetsAt: monthEnd(now),
@@ -518,12 +521,13 @@ export async function gate(
     const full = blockingMeter(status);
     if (full) {
       const at = full.meter.resetsAt ?? now;
-      const what = full.which === "week" ? "this week's" : user ? "this 5-hour" : "the guest";
       return json(
         {
-          error: `You've used ${what} allowance of model time on NeuralGTR's hosted models. It frees up again ${untilText(at, now)}.${
-            user ? " Models on your own provider keys still work." : " Signing in gives you a bigger allowance."
-          }`,
+          error: errorText("limits.allowance", {
+            which: full.which === "week" ? "week" : user ? "session" : "guest",
+            until: untilText(at, now),
+            who: user ? "account" : "guest",
+          }),
           limit: true,
           allowance: full.which,
           resetsAt: at,
@@ -536,7 +540,7 @@ export async function gate(
   }
   if (!opts.count) {
     const wait = hit(`model:${key}`, MODEL_ROUTE_PER_MINUTE, 60_000);
-    return wait ? tooMany("Too many requests. Please slow down.", wait) : { user, release: noop, charge, headers };
+    return wait ? tooMany(errorText("limits.slowDown"), wait) : { user, release: noop, charge, headers };
   }
   let release = noop;
   if (settings.concurrent > 0) {
@@ -551,7 +555,7 @@ export async function gate(
     const wait = hit(`step:${key}`, STEP_PER_MINUTE, 60_000);
     if (wait) {
       release();
-      return tooMany("Too many tool steps. Please slow down.", wait);
+      return tooMany(errorText("limits.toolSteps"), wait);
     }
   } else if (settings.perMinute > 0) {
     const wait = hit(`chat:${key}`, settings.perMinute, 60_000);

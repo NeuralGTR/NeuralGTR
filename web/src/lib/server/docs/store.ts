@@ -6,6 +6,9 @@ import path from "node:path";
 import { checkSlug, parseDoc, sortPages, staleReasons, textHash, type DocPage, type DocSection, type StaleReason } from "@/lib/docs/pages";
 import { AccountError, audit, type Client } from "@/lib/server/accounts/core";
 import { all, get, run } from "@/lib/server/accounts/db";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * The docs site's pages (docs/product/docs-site.md#content): Markdown files in the repository (web/content/docs/), and
@@ -182,7 +185,7 @@ export async function adminDocs(): Promise<AdminDocItem[]> {
 export async function adminDoc(slug: string): Promise<AdminDoc> {
   const repo = repoPages().get(slug);
   const row = await get<DocRow & { editor: string | null }>(`${ROW_SELECT} WHERE d.slug = ?`, slug);
-  if (!repo && !row) throw new AccountError("No such page.", 404);
+  if (!repo && !row) throw new AccountError(errorText("docs.noSuchPage"), 404);
   return describe(slug, repo, row, today(), sourceDates());
 }
 
@@ -199,7 +202,7 @@ export async function createDoc(slug: unknown, text: unknown, actor: string, cli
   if (bad) throw new AccountError(bad);
   const s = slug as string;
   const body = valid(text);
-  if (repoPages().has(s) || (await get("SELECT slug FROM docs_pages WHERE slug = ?", s))) throw new AccountError("A page already has that address.", 409);
+  if (repoPages().has(s) || (await get("SELECT slug FROM docs_pages WHERE slug = ?", s))) throw new AccountError(errorText("docs.slugTaken"), 409);
   const now = Date.now();
   await run("INSERT INTO docs_pages (slug, draft, created_at, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)", s, body, now, now, actor);
   await audit("admin.docs_create", { actor, ip: client.ip, detail: { slug: s } });
@@ -213,7 +216,7 @@ export async function saveDraft(slug: string, text: unknown, actor: string, clie
   const now = Date.now();
   const changed = await run("UPDATE docs_pages SET draft = ?, updated_at = ?, updated_by = ? WHERE slug = ?", body, now, actor, slug);
   if (!changed) {
-    if (!repo) throw new AccountError("No such page.", 404);
+    if (!repo) throw new AccountError(errorText("docs.noSuchPage"), 404);
     await run(
       "INSERT INTO docs_pages (slug, draft, base_hash, created_at, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)",
       slug,
@@ -241,7 +244,7 @@ export async function docAction(slug: string, action: unknown, actor: string, cl
   if (!(DOC_ACTIONS as readonly unknown[]).includes(action)) throw new AccountError("Unknown action.");
   const repo = repoPages().get(slug);
   const row = await get<DocRow>("SELECT * FROM docs_pages WHERE slug = ?", slug);
-  if (!repo && !row) throw new AccountError("No such page.", 404);
+  if (!repo && !row) throw new AccountError(errorText("docs.noSuchPage"), 404);
   const now = Date.now();
   switch (action as DocAction) {
     case "publish": {
@@ -264,11 +267,11 @@ export async function docAction(slug: string, action: unknown, actor: string, cl
         );
       break;
     case "discard":
-      if (!row) throw new AccountError("There is nothing to discard: this is the repository's page.", 409);
+      if (!row) throw new AccountError(errorText("docs.nothingToDiscard"), 409);
       await run("DELETE FROM docs_pages WHERE slug = ?", slug);
       break;
     case "rebase":
-      if (!repo || !row) throw new AccountError("Only an edit of a repository page can be marked as checked against it.", 409);
+      if (!repo || !row) throw new AccountError(errorText("docs.onlyEdits"), 409);
       await run("UPDATE docs_pages SET base_hash = ?, updated_at = ?, updated_by = ? WHERE slug = ?", repo.hash, now, actor, slug);
       break;
   }

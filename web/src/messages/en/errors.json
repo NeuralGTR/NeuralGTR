@@ -1,0 +1,182 @@
+{
+  "accounts": {
+    "acceptTerms": "Confirm you're 18 or older and agree to the Terms of Service and Privacy Policy to create an account.",
+    "adminLinkUsed": "This link has expired or was already used. Ask an admin for a new one.",
+    "botCheckDown": "The check that you're not a bot isn't working right now. Try again in a minute.",
+    "botCheckFailed": "The check that you're not a bot didn't pass. Try it again.",
+    "botCheckMissing": "Complete the check that you're not a bot, then try again.",
+    "codesLockedOut": "Too many wrong codes for this account. Try again in 15 minutes.",
+    "confirmLinkUsed": "This link has expired or was already used. Send a new one from Settings → Profile.",
+    "deviceLinkEnded": "This sign-in has ended. Sign in again from the app.",
+    "deviceLinkForeign": "This sign-in link isn't from a NeuralGTR app.",
+    "deviceSignedOut": "That device is already signed out.",
+    "emailTaken": "An account with that email already exists.",
+    "enterName": "Enter your name.",
+    "extensionSignInEnded": "Your sign-in has ended. Sign in again from the extension.",
+    "googleReauth": "Confirm it's you with Google first, then try again.",
+    "inviteNeeded": "Sign-up needs a valid invite code.",
+    "linkRecent": "A link was sent less than 10 minutes ago. Check your inbox and spam folder, or try again later.",
+    "lockedOut": "Too many attempts. Try again in 15 minutes.",
+    "noMail": "This server doesn't send email.",
+    "noMailReset": "This server doesn't send email. Ask an admin for a set-password link.",
+    "noSuchAccount": "No such account.",
+    "off": "Accounts are turned off on this server.",
+    "resetLinkUsed": "This link has expired or was already used. Ask for a new one.",
+    "signInExpired": "That sign-in expired. Start again.",
+    "signInFirst": "Sign in first.",
+    "signInRequired": "Sign in to use NeuralGTR.",
+    "signupClosed": "Sign-up is closed. Ask an admin for an account.",
+    "tooManyAttempts": "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
+    "tooManyCodes": "Too many wrong codes. Start again.",
+    "tooManyComputers": "An account lists up to {max} computers. Sign one out first.",
+    "totpOff": "Turn on two-step verification first.",
+    "totpOn": "Two-step verification is already on.",
+    "totpRestart": "Start the setup again.",
+    "totpWrongCode": "That code is not right. Check the time on your phone and try again.",
+    "validEmail": "Enter a valid email address.",
+    "wrongCode": "That code is not right.",
+    "wrongLogin": "Wrong email or password.",
+    "wrongPassword": "That password is not right."
+  },
+  "admin": {
+    "adminSignInOnly": "This sign-in is for admins only.",
+    "allowances": "Allowances are 0-100000 minutes of model time (0 = off).",
+    "dailyLimit": "A daily limit is a whole number of requests, or empty for no limit.",
+    "deleteOwn": "Delete your own account in Settings → Your data.",
+    "inviteExpiry": "Expiry must be 1-3650 days, or empty.",
+    "inviteUses": "Uses must be 1-10000.",
+    "noSuchInvite": "No such invite.",
+    "noSuchSession": "No such session.",
+    "nothingToChange": "Nothing to change.",
+    "onlyAdmin": "That is the only active admin.",
+    "onlyAdminDemote": "That is the only active admin. Make someone else an admin first.",
+    "ownRole": "Ask another admin to change your own role or status.",
+    "promptInterval": "The sign-up prompt interval must be 0-1000 messages.",
+    "rateLimits": "Rate limits must be 0-10000 (0 = no limit).",
+    "siteCap": "The site's monthly cap is a number of hours above 0, or empty for none.",
+    "staffOnly": "Staff only.",
+    "thisSession": "That is this session. Use Sign out instead.",
+    "youAreOnlyAdmin": "You are the only admin. Make someone else an admin first."
+  },
+  "docs": {
+    "noSuchPage": "No such page.",
+    "nothingToDiscard": "There is nothing to discard: this is the repository's page.",
+    "onlyEdits": "Only an edit of a repository page can be marked as checked against it.",
+    "slugTaken": "A page already has that address."
+  },
+  "geo": {
+    "busy": "Busy, try again in a few seconds.",
+    "noName": "Couldn't name that place.",
+    "off": "Location detection is turned off on this server.",
+    "unreachable": "Couldn't reach the location service."
+  },
+  "limits": {
+    "allowance": "You've used {which, select, week {this week's} session {this 5-hour} other {the guest}} allowance of model time on NeuralGTR's hosted models. It frees up again {until}. {who, select, account {Models on your own provider keys still work.} other {Signing in gives you a bigger allowance.}}",
+    "dailyRequests": "You have used today's {limit} requests. The limit resets at midnight UTC.",
+    "searchDay": "You've used today's web searches through NeuralGTR. Choose another search engine in Settings → Tools → Search with, or try again tomorrow.",
+    "searchMinute": "Too many web searches in a minute. Wait a moment.",
+    "siteCapacity": "NeuralGTR's hosted models have used this month's capacity. They come back {until} (the 1st, UTC); models on your own provider keys still work.",
+    "siteCapacityGuest": "Guest chats on NeuralGTR's hosted models are paused for the rest of the month. Sign in to keep chatting.",
+    "slowDown": "Too many requests. Please slow down.",
+    "toolSteps": "Too many tool steps. Please slow down."
+  },
+  "media": {
+    "describe": "Describe what to make.",
+    "promptLength": "The description is empty or longer than {max} characters.",
+    "stopped": "Stopped.",
+    "videoTooLarge": "The video is larger than the server passes on."
+  },
+  "models": {
+    "noVideo": "This model can't watch videos. Pick a model marked Video in the model picker.",
+    "unreachable": "Couldn't reach the model. Try again in a moment."
+  },
+  "passkeys": {
+    "exists": "That passkey is already added.",
+    "expired": "That passkey request expired. Try again.",
+    "lockedOut": "Too many failed passkey sign-ins for this account. Try again in 15 minutes.",
+    "name": "Give the passkey a name.",
+    "noSuch": "No such passkey.",
+    "removed": "That passkey is already removed.",
+    "tooMany": "You can keep up to {max} passkeys. Remove one first.",
+    "unverified": "That passkey couldn't be checked. Try again."
+  },
+  "providers": {
+    "accountUnavailable": "Your account's providers aren't available here.",
+    "chooseSearch": "Choose a search engine and give its key, or your SearXNG's address.",
+    "hostNotFound": "Couldn't find {host}.",
+    "modelGone": "This model's provider isn't connected any more. Pick another model or add it again in Settings → Models.",
+    "noSearchEngine": "Your account has no search engine any more.",
+    "noSuch": "No such provider.",
+    "notConnected": "That provider isn't connected any more.",
+    "notInAccount": "This provider isn't in your account any more.",
+    "pasteKey": "Paste your {provider} API key.",
+    "redirect": "The provider answered with a redirect, which isn't followed. Check its address.",
+    "serviceUnreachable": "The service can't be reached from here.",
+    "tooMany": "You can connect up to {max} providers."
+  },
+  "relay": {
+    "dailyLimit": "This pairing passed its limit for today. It works again tomorrow.",
+    "full": "The relay is full right now. Try again in a few minutes.",
+    "tooMany": "Too many messages. Wait a minute."
+  },
+  "replies": {
+    "gone": "This reply is no longer available.",
+    "tooLong": "This reply is too long to follow."
+  },
+  "schedules": {
+    "deviceKey": "This model's key is kept in this browser only. Save the connection to your account to schedule it.",
+    "emptyReply": "The model sent an empty reply.",
+    "modelNotServed": "That model isn't served here.",
+    "noAnswer": "{detail, select, none {The model didn't answer ({status}).} other {The model didn't answer ({status}: {detail}).}}",
+    "noSuch": "No such schedule.",
+    "off": "Scheduled chats aren't available on this server.",
+    "resumeFirst": "Resume the schedule first.",
+    "tooMany": "You can have up to {max} scheduled chats."
+  },
+  "search": {
+    "hostedDown": "NeuralGTR's web search isn't answering. Try again in a moment."
+  },
+  "server": {
+    "unexpected": "Something went wrong on the server."
+  },
+  "sharing": {
+    "alreadyMember": "They are already in this chat.",
+    "cantReport": "That chat can't be reported from here.",
+    "chatGone": "That chat is already gone.",
+    "chatTooLong": "That chat is too long to share.",
+    "confirmEmail": "Confirm your email address before sharing a chat. Open the link we emailed you, or send a new one from Settings → Profile.",
+    "enterEmail": "Enter the email of their NeuralGTR account.",
+    "full": "This shared chat is full. Start a new one.",
+    "linkGone": "This link doesn't work any more. Ask whoever shared it for a new one.",
+    "messageTooLarge": "That message is too large to share (attachments included).",
+    "noAccount": "No active account uses that email. They need to sign up first.",
+    "noSuchChat": "No such chat.",
+    "noSuchMessage": "No such message.",
+    "noSuchReport": "No such report.",
+    "notFound": "This shared chat doesn't exist, or you are no longer in it.",
+    "notMember": "They are not in this chat.",
+    "ownMessagesOnly": "You can only change your own messages.",
+    "ownerCantLeave": "The owner can't leave. Stop sharing the chat instead.",
+    "ownerOnly": "Only the person who shared this chat can do that.",
+    "pickReason": "Pick a reason.",
+    "removeMessageDenied": "Only the author or the chat's owner can remove a message.",
+    "removePeopleDenied": "Only the person who shared this chat can remove people.",
+    "removed": "{reason, select, none {An admin removed this chat.} other {An admin removed this chat: {reason}}}",
+    "reportClosed": "That report is already closed.",
+    "reportWholeChat": "This report is about a whole chat, not one message.",
+    "tooManyChats": "You can share up to {max} chats. Stop sharing some first.",
+    "tooManyMembers": "A shared chat can have up to {max} people."
+  },
+  "skills": {
+    "describe": "Say what the skill should do.",
+    "unusable": "The model didn't write a usable skill. Try again or describe it differently."
+  },
+  "sync": {
+    "itemTooLarge": "An item is larger than {mb} MB.",
+    "quota": "Your synced data would pass {mb} MB. Delete some chats, attachments or knowledge."
+  },
+  "voice": {
+    "realtimeNeedsOpenai": "Realtime voice works with an OpenAI connection. Pick one of its models, or turn Realtime voice off in Settings → Voice.",
+    "recordingTooLong": "Recording is too long."
+  }
+}

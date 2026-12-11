@@ -12,6 +12,9 @@ import { newTotpSecret, openTotpSecret, otpauthUri, sealTotpSecret, verifyTotp }
 import { AccountError, ADMIN_IDLE_MS, ADMIN_MAX_MS, audit, type Client, DAY_MS, MFA_FIRST, MFA_MINUTES, passkeyCount, SESSION_DAYS, SESSION_MAX_DAYS, sessionSurface, type UserRow } from "./core";
 import { accountAlert, getUser, getUserByEmail, requireReauth } from "./users";
 import { mailLink } from "@/lib/server/mail/mail";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 export type SignInResult = { kind: "session"; token: string; user: UserRow } | { kind: "mfa"; token: string };
 
@@ -28,11 +31,11 @@ export async function signIn(emailInput: unknown, password: unknown, client: Cli
   // Per account, across IPs and restarts (the in-memory limits in the route reset with the process):
   // 20 wrong passwords in 15 minutes pause password sign-in for that account. A passkey still works.
   if (user && (await recentFailures(user.id, "auth.login_failed", 15 * 60_000)) >= LOGIN_FAILS_MAX) {
-    throw new AccountError("Too many attempts. Try again in 15 minutes.", 429, 15 * 60_000);
+    throw new AccountError(errorText("accounts.lockedOut"), 429, 15 * 60_000);
   }
   if (!user || !ok) {
     await audit("auth.login_failed", { target: user?.id, ip: client.ip, detail: { email: email ?? String(emailInput).slice(0, 80) } });
-    throw new AccountError("Wrong email or password.", 401);
+    throw new AccountError(errorText("accounts.wrongLogin"), 401);
   }
   await assertCanSignIn(user, client, "password");
   if (needsRehash(user.password_hash)) {
@@ -58,7 +61,7 @@ export async function assertCanSignIn(user: UserRow, client: Client, via: "passw
   const where = await sessionSurface();
   if (where === "admin" && user.role !== "admin") {
     await audit("auth.login_blocked", { target: user.id, ip: client.ip, detail: { surface: "admin" } });
-    throw new AccountError("This sign-in is for admins only.", 403);
+    throw new AccountError(errorText("admin.adminSignInOnly"), 403);
   }
   if (via === "password" && where === "admin" && adminNeedsMfa("admin") && !user.totp_secret) {
     await audit("auth.login_blocked", { target: user.id, ip: client.ip, detail: { surface: "admin", reason: "no two-step sign-in" } });
@@ -130,27 +133,27 @@ export async function completeMfa(challenge: string, code: unknown, client: Clie
     "SELECT * FROM sessions WHERE id = ? AND kind = 'mfa'",
     sha256(challenge),
   );
-  if (!row || row.expires_at < Date.now()) throw new AccountError("That sign-in expired. Start again.", 401);
+  if (!row || row.expires_at < Date.now()) throw new AccountError(errorText("accounts.signInExpired"), 401);
   if (row.attempts >= 5) {
     await run("DELETE FROM sessions WHERE id = ?", row.id);
-    throw new AccountError("Too many wrong codes. Start again.", 429);
+    throw new AccountError(errorText("accounts.tooManyCodes"), 429);
   }
   const user = await getUser(row.user_id);
-  if (!user || user.status !== "active" || !user.totp_secret) throw new AccountError("That sign-in expired. Start again.", 401);
+  if (!user || user.status !== "active" || !user.totp_secret) throw new AccountError(errorText("accounts.signInExpired"), 401);
   // Per account, across challenges and IPs: someone who has the password can't keep restarting
   // sign-in to guess codes (10 wrong codes in 15 minutes locks the second step for a while).
   if ((await recentFailures(user.id, "auth.mfa_failed", 15 * 60_000)) >= MFA_FAILS_MAX) {
     await run("DELETE FROM sessions WHERE id = ?", row.id);
-    throw new AccountError("Too many wrong codes for this account. Try again in 15 minutes.", 429, 15 * 60_000);
+    throw new AccountError(errorText("accounts.codesLockedOut"), 429, 15 * 60_000);
   }
   const method = await checkSecondFactor(user, code);
   if (!method) {
     await run("UPDATE sessions SET attempts = attempts + 1 WHERE id = ?", row.id);
     await audit("auth.mfa_failed", { target: user.id, ip: client.ip });
-    throw new AccountError("That code is not right.", 401);
+    throw new AccountError(errorText("accounts.wrongCode"), 401);
   }
   // Deleting the challenge is what claims it: of two requests with the same good code, one gets the session.
-  if (!(await run("DELETE FROM sessions WHERE id = ?", row.id))) throw new AccountError("That sign-in expired. Start again.", 401);
+  if (!(await run("DELETE FROM sessions WHERE id = ?", row.id))) throw new AccountError(errorText("accounts.signInExpired"), 401);
   return { token: await startSession(user, client, method), user };
 }
 
@@ -332,7 +335,7 @@ export async function revokeSession(userId: string, sessionId: string): Promise<
 /** Starts authenticator setup. Needs the password, so a borrowed session can't lock the owner out with its own app. */
 export async function beginTotpSetup(userId: string, password: unknown, sessionId?: string): Promise<{ secret: string; uri: string }> {
   const user = (await getUser(userId))!;
-  if (user.totp_secret) throw new AccountError("Two-step verification is already on.", 409);
+  if (user.totp_secret) throw new AccountError(errorText("accounts.totpOn"), 409);
   await requireReauth(user, password, sessionId);
   const secret = newTotpSecret();
   await run("UPDATE users SET totp_pending = ? WHERE id = ?", sealTotpSecret(userId, secret), userId);
@@ -351,9 +354,9 @@ export async function enableTotp(
   keepSession?: string,
 ): Promise<{ codes: string[]; token?: string }> {
   const user = (await getUser(userId))!;
-  if (!user.totp_pending) throw new AccountError("Start the setup again.", 409);
+  if (!user.totp_pending) throw new AccountError(errorText("accounts.totpRestart"), 409);
   const step = typeof code === "string" ? verifyTotp(openTotpSecret(userId, user.totp_pending), code) : null;
-  if (step === null) throw new AccountError("That code is not right. Check the time on your phone and try again.");
+  if (step === null) throw new AccountError(errorText("accounts.totpWrongCode"));
   const codes = newRecoveryCodes();
   await run(
     "UPDATE users SET totp_secret = totp_pending, totp_pending = NULL, totp_last_step = ?, recovery_codes = ?, updated_at = ? WHERE id = ?",
@@ -382,7 +385,7 @@ export const clearTotp = (userId: string) =>
 export async function regenerateRecoveryCodes(userId: string, password: unknown, client: Client, sessionId?: string): Promise<string[]> {
   const user = (await getUser(userId))!;
   await requireReauth(user, password, sessionId);
-  if (!user.totp_secret) throw new AccountError("Turn on two-step verification first.", 409);
+  if (!user.totp_secret) throw new AccountError(errorText("accounts.totpOff"), 409);
   const codes = newRecoveryCodes();
   await run("UPDATE users SET recovery_codes = ? WHERE id = ?", JSON.stringify(codes.map((c) => sha256(normalizeRecoveryCode(c)))), userId);
   await audit("account.recovery_codes", { actor: userId, target: userId, ip: client.ip });

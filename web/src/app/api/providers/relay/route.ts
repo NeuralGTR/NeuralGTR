@@ -9,6 +9,9 @@ import { accountConnections } from "@/lib/server/providers/store";
 import { backendSearch } from "@/lib/server/search-backends";
 import type { RelayRequest } from "@/lib/server/providers/relay";
 import type { ChatBody } from "@/lib/server/providers/shared";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * One request to a provider connection kept in the account, made here with its key, for a signed-in NeuralGTR Desktop
@@ -22,7 +25,7 @@ export const POST = userHandler(async ({ request, user }) => {
   const b = await body<RelayRequest>(request);
   if (b.op === "search") {
     const backend = await accountSearchBackend(user.id);
-    if (!backend) throw new AccountError("Your account has no search engine any more.", 404);
+    if (!backend) throw new AccountError(errorText("providers.noSearchEngine"), 404);
     const extra = b.extra && typeof b.extra === "object" ? Object.fromEntries(Object.entries(b.extra).filter(([, v]) => typeof v === "string")) : {};
     try {
       return json({ hits: await backendSearch(backend, typeof b.query === "string" ? b.query.slice(0, 500) : "", request.signal, extra) });
@@ -32,7 +35,7 @@ export const POST = userHandler(async ({ request, user }) => {
     }
   }
   const conn = typeof b.id === "string" ? (await accountConnections(user.id)).find((c) => c.id === b.id) : undefined;
-  if (!conn) throw new AccountError("This provider isn't in your account any more.", 404);
+  if (!conn) throw new AccountError(errorText("providers.notInAccount"), 404);
   const signal = request.signal;
   try {
     switch (b.op) {
@@ -47,7 +50,7 @@ export const POST = userHandler(async ({ request, user }) => {
       case "image":
       case "video": {
         const prompt = typeof b.prompt === "string" ? b.prompt.trim() : "";
-        if (!prompt || prompt.length > MEDIA_LIMITS.prompt) throw new AccountError(`The description is empty or longer than ${MEDIA_LIMITS.prompt} characters.`);
+        if (!prompt || prompt.length > MEDIA_LIMITS.prompt) throw new AccountError(errorText("media.promptLength", { max: MEDIA_LIMITS.prompt }));
         const offer = offerFor(conn.kind, b.op);
         if (!offer) throw new AccountError(`${conn.label} doesn't make ${b.op === "image" ? "pictures" : "videos"}.`);
         // The same daily cap as the media route, for this account (the desktop app's server caps its own calls too).

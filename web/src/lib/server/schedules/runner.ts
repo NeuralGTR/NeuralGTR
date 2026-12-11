@@ -18,6 +18,9 @@ import { currentConnections, withAccountConnections } from "../providers/context
 import { planSearch, webSearch } from "../web-search";
 
 import { claimDue, finishRun, RUNS_PER_DAY, runsToday, scheduledChatsEnabled, type DueSchedule } from "./store";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * Runs scheduled chats (docs/product/web.md#scheduled-chats) on this server: `runDue` takes the schedules that are
@@ -100,7 +103,7 @@ async function reply(s: DueSchedule, user: UserRow, signal: AbortSignal): Promis
   );
   if (!res.ok) {
     const text = (await res.text().catch(() => "")).slice(0, 200);
-    throw new Error(`The model didn't answer (${res.status}${text ? `: ${text}` : ""}).`);
+    throw new Error(errorText("schedules.noAnswer", { status: res.status, detail: text || "none" }));
   }
   const json = (await res.json()) as {
     choices?: { message?: { content?: string } }[];
@@ -121,7 +124,7 @@ async function reply(s: DueSchedule, user: UserRow, signal: AbortSignal): Promis
     }
   }
   const out = plainDashes(json.choices?.[0]?.message?.content?.trim() ?? "");
-  if (!out) throw new Error("The model sent an empty reply.");
+  if (!out) throw new Error(errorText("schedules.emptyReply"));
   return { reply: out, search };
 }
 

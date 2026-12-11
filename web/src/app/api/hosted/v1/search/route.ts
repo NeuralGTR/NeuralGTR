@@ -1,5 +1,8 @@
 import { gate, searchLimit } from "@/lib/server/accounts/http";
 import { ownSearch, type HostedSearch } from "@/lib/server/web-search";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /** SearXNG's parameters the search layer uses (lib/search/hits.ts `freshParams`); anything else a caller sends is dropped. */
 const ALLOWED: Record<string, RegExp> = { categories: /^news$/, time_range: /^(?:day|week|month|year)$/ };
@@ -28,7 +31,7 @@ export async function POST(request: Request) {
       return Response.json({ hits } satisfies HostedSearch, { headers: { "Cache-Control": "no-store" } });
     } catch {
       // Never the search server's own words: its address has a secret path (docs/operations/hosting.md#the-searxng-vm).
-      return Response.json({ error: "NeuralGTR's web search isn't answering. Try again in a moment." }, { status: 502 });
+      return Response.json({ error: errorText("search.hostedDown") }, { status: 502 });
     }
   } finally {
     who.release();

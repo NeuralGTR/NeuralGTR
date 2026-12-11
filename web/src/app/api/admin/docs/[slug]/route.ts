@@ -5,11 +5,14 @@ import { AccountError } from "@/lib/server/accounts/core";
 import { adminRoute, body, json } from "@/lib/server/accounts/http";
 import { DOCS_TAG } from "@/lib/server/docs/live";
 import { adminDoc, docAction, saveDraft } from "@/lib/server/docs/store";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /** One docs page in the console (docs/product/docs-site.md#the-admin-console). */
 
 const slugOf = (slug: string) => {
-  if (!isSlug(slug)) throw new AccountError("No such page.", 404);
+  if (!isSlug(slug)) throw new AccountError(errorText("docs.noSuchPage"), 404);
   return slug;
 };
 

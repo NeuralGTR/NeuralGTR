@@ -1,4 +1,7 @@
 import "server-only";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * Replies that keep going without the browser (docs/product/web.md#background-replies). A reply's stream
@@ -102,7 +105,7 @@ export function follow(id: string, owner: string | null, from = 0): ReadableStre
       for (;;) {
         if (run.overflow) {
           leave();
-          return controller.error(new Error("This reply is too long to follow."));
+          return controller.error(new Error(errorText("replies.tooLong")));
         }
         if (sent < run.chunks.length) {
           const chunk = run.chunks[sent++];

@@ -4,6 +4,9 @@ import { clientOf, gate, networkOf } from "@/lib/server/accounts/http";
 import { claimMedia, generateImage, MediaError, pollVideo, returnMedia, startVideo } from "@/lib/server/media";
 import { EndpointError } from "@/lib/server/providers/endpoint";
 import { currentConnections, withConnections } from "@/lib/server/providers/context";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * Image and video generation with the user's own provider (docs/product/web.md#image-and-video-generation), for the
@@ -22,7 +25,7 @@ const fail = (error: string, status = 400) => reply({ status: "error", error }, 
 
 function failure(e: unknown, signal: AbortSignal) {
   if (e instanceof MediaError || e instanceof EndpointError) return fail(e.message, 502);
-  if (signal.aborted) return fail("Stopped.", 499);
+  if (signal.aborted) return fail(errorText("media.stopped"), 499);
   return fail(`The provider is unreachable: ${e instanceof Error ? e.message : String(e)}`, 502);
 }
 
@@ -34,7 +37,7 @@ export async function POST(request: Request) {
     const kind: MediaKind | null = body?.kind === "image" || body?.kind === "video" ? body.kind : null;
     const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
     if (!kind) return fail("kind is image or video.");
-    if (!prompt) return fail("Describe what to make.");
+    if (!prompt) return fail(errorText("media.describe"));
     if (prompt.length > MEDIA_LIMITS.prompt) return fail(`The description can be at most ${MEDIA_LIMITS.prompt} characters.`);
     const tool = kind === "image" ? "generate_image" : "generate_video";
     if (toolOff(readPolicy(process.env.NEURALGTR_MANAGED_POLICY), tool)) return fail(`Not run: your organization's policy turns off ${tool}.`, 403);
@@ -77,7 +80,7 @@ export async function GET(request: Request) {
     return await withConnections(request, who.user, async () => {
       const conn = currentConnections().find((c) => c.id === id);
       const offer = conn && offerFor(conn.kind, "video");
-      if (!conn || !offer) return fail("That provider isn't connected any more.", 404);
+      if (!conn || !offer) return fail(errorText("providers.notConnected"), 404);
       try {
         const file = await pollVideo(conn, job, request.signal);
         return file

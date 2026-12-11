@@ -7,6 +7,9 @@ import { ID_PATTERN, MAX_TEXT_IDS, OPT_IN, SYNC_KINDS, type PullResponse, type P
 import { all, count, get, run, transaction } from "../accounts/db";
 import { AccountError } from "../accounts/store";
 import { decrypt, decryptWith, encrypt, encryptWith } from "../sharing/crypto";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * Account sync storage (docs/product/sync.md): a signed-in user's chats, projects, memories and settings,
@@ -32,7 +35,7 @@ export async function userKey(userId: string): Promise<Buffer> {
   if (hit) return hit;
   const ctx = `user-key:${userId}`;
   let row = await get<{ data_key: string | null }>("SELECT data_key FROM users WHERE id = ?", userId);
-  if (!row) throw new AccountError("No such account.", 404);
+  if (!row) throw new AccountError(errorText("accounts.noSuchAccount"), 404);
   if (!row.data_key) {
     // Only the first writer's key sticks (`data_key IS NULL`); everyone then reads that one.
     await run("UPDATE users SET data_key = ? WHERE id = ? AND data_key IS NULL", encrypt(randomBytes(32).toString("base64"), ctx), userId);
@@ -134,7 +137,7 @@ function validate(raw: unknown): SyncItem & { json: string } {
   const deleted = c.deleted === true;
   const json = deleted ? "" : JSON.stringify(c.data ?? null);
   if (!deleted && (c.data === null || typeof c.data !== "object")) throw new AccountError("Item data must be an object.", 400);
-  if (json.length > ITEM_MAX) throw new AccountError(`An item is larger than ${ITEM_MAX / MB} MB.`, 413);
+  if (json.length > ITEM_MAX) throw new AccountError(errorText("sync.itemTooLarge", { mb: ITEM_MAX / MB }), 413);
   return { kind: c.kind as SyncKind, id: c.id, stamp: Math.floor(stamp), deleted, json };
 }
 
@@ -161,7 +164,7 @@ export async function push(userId: string, changes: unknown): Promise<PushRespon
       }
       const data = c.deleted ? "" : encryptWith(key, c.json, context(userId, c.kind, c.id));
       used += data.length - (old?.data.length ?? 0);
-      if (used > QUOTA) throw new AccountError(`Your synced data would pass ${QUOTA / MB} MB. Delete some chats, attachments or knowledge.`, 413);
+      if (used > QUOTA) throw new AccountError(errorText("sync.quota", { mb: QUOTA / MB }), 413);
       await run(
         `INSERT INTO sync_items (user_id, kind, id, rev, stamp, deleted, data) VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (user_id, kind, id) DO UPDATE SET rev = excluded.rev, stamp = excluded.stamp, deleted = excluded.deleted, data = excluded.data`,

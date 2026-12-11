@@ -27,6 +27,9 @@ import { newToken, sha256 } from "./crypto";
 import { get, run } from "./db";
 import { CLI_METHOD, DESKTOP_METHOD, EXTENSION_METHOD, assertCanSignIn, startSession } from "./auth";
 import { getUser } from "./users";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 export const CODE_MINUTES = 2;
 
@@ -47,7 +50,7 @@ export interface LinkRequest {
 
 /** The app's request as /link received it, checked, or a 400. */
 export function cleanLinkRequest(raw: { port?: unknown; client?: unknown; extension?: unknown; state?: unknown; challenge?: unknown; name?: unknown }): LinkRequest {
-  const bad = () => new AccountError("This sign-in link isn't from a NeuralGTR app.", 400);
+  const bad = () => new AccountError(errorText("accounts.deviceLinkForeign"), 400);
   let to: LinkRequest["to"];
   if (raw.extension !== undefined) {
     if (raw.port !== undefined || raw.client !== undefined || typeof raw.extension !== "string" || !EXTENSION_ID.test(raw.extension)) throw bad();
@@ -105,7 +108,7 @@ interface LinkRow {
   expires_at: number;
 }
 
-const ended = () => new AccountError("This sign-in has ended. Sign in again from the app.", 410);
+const ended = () => new AccountError(errorText("accounts.deviceLinkEnded"), 410);
 
 /**
  * The app trades the code and its verifier for a product session (30 days idle, 90 at most), listed under the account's

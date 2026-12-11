@@ -1,6 +1,9 @@
 import { body, json, rateLimit, rotatedHeaders, userRoute } from "@/lib/server/accounts/http";
 import { deletePasskey, renamePasskey } from "@/lib/server/accounts/passkeys";
 import { AccountError, requireReauth } from "@/lib/server/accounts/store";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /** Renames a passkey (`{name}`). */
 export const PATCH = userRoute<{ id: string }>(async ({ request, user }, { id }) => {
@@ -17,6 +20,6 @@ export const DELETE = userRoute<{ id: string }>(async ({ request, user, sessionI
   const { password } = await body<{ password?: unknown }>(request);
   await requireReauth(user, password, sessionId);
   const { removed, token } = await deletePasskey(user.id, id, client, sessionId);
-  if (!removed) throw new AccountError("That passkey is already removed.", 404);
+  if (!removed) throw new AccountError(errorText("passkeys.removed"), 404);
   return json({ ok: true }, { headers: rotatedHeaders(request, token) });
 });

@@ -13,6 +13,9 @@ import { recentlyReauthenticated, revokeSessions, secureSessions } from "./auth"
 import { type InviteRow } from "./invites";
 import { mailEnabled, mailLink, sendMail } from "@/lib/server/mail/mail";
 import type { MailMessage } from "@/lib/server/mail/templates";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 export const getUser = (id: string) => get<UserRow>(`${USER_SELECT} WHERE u.id = ?`, id);
 export const getUserByEmail = (email: string) => get<UserRow>(`${USER_SELECT} WHERE u.email = ?`, email);
@@ -55,7 +58,7 @@ export interface CreateUserInput {
  */
 export async function createUser(input: CreateUserInput, client: Client, actor?: string): Promise<UserRow> {
   const email = normalizeEmail(input.email);
-  if (!email) throw new AccountError("Enter a valid email address.");
+  if (!email) throw new AccountError(errorText("accounts.validEmail"));
   const name = cleanName(input.name);
   let passwordHash = `!unset$${newToken()}`;
   if (input.password !== undefined) {
@@ -67,11 +70,11 @@ export async function createUser(input: CreateUserInput, client: Client, actor?:
     return await transaction(async () => {
       // One sign-up at a time: the first-account-is-admin rule and invite counts read, then write.
       await run("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE");
-      if (await getUserByEmail(email)) throw new AccountError("An account with that email already exists.", 409);
+      if (await getUserByEmail(email)) throw new AccountError(errorText("accounts.emailTaken"), 409);
       let invite: string | null = null;
       if (!actor) {
         const mode = (await getSettings()).signup;
-        if (mode === "closed") throw new AccountError("Sign-up is closed. Ask an admin for an account.", 403);
+        if (mode === "closed") throw new AccountError(errorText("accounts.signupClosed"), 403);
         if (mode === "invite") invite = await claimInvite(input.invite);
       }
       const admins = adminEmails();
@@ -111,14 +114,14 @@ export async function createUser(input: CreateUserInput, client: Client, actor?:
 
 /** Postgres' unique-violation (two requests for the same email at once) as the usual 409. */
 export function uniqueEmail(e: unknown): unknown {
-  return (e as { code?: string })?.code === "23505" ? new AccountError("An account with that email already exists.", 409) : e;
+  return (e as { code?: string })?.code === "23505" ? new AccountError(errorText("accounts.emailTaken"), 409) : e;
 }
 
 async function claimInvite(code: unknown): Promise<string> {
   const c = typeof code === "string" ? code.trim().toUpperCase() : "";
   const row = c ? await get<InviteRow>("SELECT * FROM invites WHERE code = ? FOR UPDATE", c) : undefined;
   if (!row || row.revoked || (row.expires_at && row.expires_at < Date.now()) || row.uses >= row.max_uses) {
-    throw new AccountError("Sign-up needs a valid invite code.", 403);
+    throw new AccountError(errorText("accounts.inviteNeeded"), 403);
   }
   await run("UPDATE invites SET uses = uses + 1 WHERE code = ?", c);
   return c;
@@ -145,9 +148,9 @@ export async function changeEmail(
   const user = (await getUser(userId))!;
   await requireReauth(user, password, keepSession);
   const next = normalizeEmail(email);
-  if (!next) throw new AccountError("Enter a valid email address.");
+  if (!next) throw new AccountError(errorText("accounts.validEmail"));
   if (next === user.email) return { user };
-  if (await getUserByEmail(next)) throw new AccountError("An account with that email already exists.", 409);
+  if (await getUserByEmail(next)) throw new AccountError(errorText("accounts.emailTaken"), 409);
   // The new address isn't proven yet: it gets a confirmation link (pending links named the old one and stop working).
   await run("UPDATE users SET email = ?, email_verified_at = NULL, updated_at = ? WHERE id = ?", next, Date.now(), userId).catch((e) => {
     throw uniqueEmail(e);
@@ -164,7 +167,7 @@ export async function changeEmail(
 /** Re-authentication for sensitive changes: throws 403 unless `password` is the account's password. */
 export async function requirePassword(user: UserRow, password: unknown) {
   if (typeof password !== "string" || !(await verifyPassword(password, user.password_hash))) {
-    throw new AccountError("That password is not right.", 403);
+    throw new AccountError(errorText("accounts.wrongPassword"), 403);
   }
 }
 
@@ -175,7 +178,7 @@ export async function requirePassword(user: UserRow, password: unknown) {
 export async function requireReauth(user: UserRow, password: unknown, sessionId?: string) {
   if (hasPassword(user)) return requirePassword(user, password);
   if (!(await recentlyReauthenticated(sessionId))) {
-    throw new AccountError("Confirm it's you with Google first, then try again.", 403);
+    throw new AccountError(errorText("accounts.googleReauth"), 403);
   }
 }
 
@@ -221,7 +224,7 @@ export async function deleteOwnAccount(userId: string, password: unknown, client
   const user = (await getUser(userId))!;
   await requireReauth(user, password, sessionId);
   if (isActiveFullAdmin(user) && (await activeAdmins()) <= 1) {
-    throw new AccountError("You are the only admin. Make someone else an admin first.", 409);
+    throw new AccountError(errorText("admin.youAreOnlyAdmin"), 409);
   }
   await run("DELETE FROM users WHERE id = ?", userId);
   await audit("account.delete", { actor: userId, target: userId, ip: client.ip, detail: { email: user.email } });
@@ -263,9 +266,9 @@ const SELF_RESET_EVERY_MS = 10 * 60_000;
  * every 10 minutes; the route limits requests per network too.
  */
 export async function requestPasswordReset(emailInput: unknown, client: Client): Promise<void> {
-  if (!mailEnabled()) throw new AccountError("This server doesn't send email. Ask an admin for a set-password link.", 404);
+  if (!mailEnabled()) throw new AccountError(errorText("accounts.noMailReset"), 404);
   const email = normalizeEmail(emailInput);
-  if (!email) throw new AccountError("Enter a valid email address.");
+  if (!email) throw new AccountError(errorText("accounts.validEmail"));
   const user = await getUserByEmail(email);
   if (!user || user.status !== "active") return;
   const recent = await count("SELECT COUNT(*) AS n FROM password_resets WHERE user_id = ? AND created_by = ? AND created_at > ?", user.id, user.id, Date.now() - SELF_RESET_EVERY_MS);
@@ -323,7 +326,7 @@ export async function sendEmailConfirmation(user: UserRow): Promise<"sent" | "of
  * (a second tab, a page that loaded twice) only answers that it's done; the link is swept when it expires.
  */
 export async function confirmEmail(token: unknown, client: Client): Promise<UserRow> {
-  const gone = new AccountError("This link has expired or was already used. Send a new one from Settings → Profile.", 410);
+  const gone = new AccountError(errorText("accounts.confirmLinkUsed"), 410);
   if (typeof token !== "string" || !token) throw gone;
   const row = await get<{ user_id: string; email: string; expires_at: number }>("SELECT user_id, email, expires_at FROM email_verifications WHERE id = ?", sha256(token));
   if (!row || row.expires_at < Date.now()) throw gone;
@@ -347,11 +350,11 @@ export async function resetTokenUser(token: unknown): Promise<UserRow | null> {
 /** Uses a reset link: new password, every device signed out. The user then signs in normally. */
 export async function resetPassword(token: unknown, password: unknown, client: Client) {
   const user = await resetTokenUser(token);
-  if (!user) throw new AccountError("This link has expired or was already used. Ask for a new one.", 410);
+  if (!user) throw new AccountError(errorText("accounts.resetLinkUsed"), 410);
   await checkNewPassword(password, user.email);
   // Marking the link used is what claims it, so it works once even if sent twice at the same moment.
   if (!(await run("UPDATE password_resets SET used_at = ? WHERE id = ? AND used_at IS NULL", Date.now(), sha256(token as string)))) {
-    throw new AccountError("This link has expired or was already used. Ask for a new one.", 410);
+    throw new AccountError(errorText("accounts.resetLinkUsed"), 410);
   }
   await setPassword(user, password);
   await revokeSessions(user.id);

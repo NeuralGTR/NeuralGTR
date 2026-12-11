@@ -7,6 +7,9 @@ import { get, run } from "../accounts/db";
 import { AccountError, audit } from "../accounts/store";
 import { decryptWith, encryptWith } from "../sharing/crypto";
 import { userKey } from "../sync/store";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * The search engine kept in an account (docs/product/search.md#search-backends), so every device signed in to it
@@ -38,7 +41,7 @@ export async function getAccountSearch(userId: string): Promise<AccountSearch | 
 
 export async function saveAccountSearch(userId: string, input: unknown, ip = ""): Promise<AccountSearch> {
   const b = normalizeSearchBackend(input);
-  if (!b) throw new AccountError("Choose a search engine and give its key, or your SearXNG's address.");
+  if (!b) throw new AccountError(errorText("providers.chooseSearch"));
   const hint = b.kind === "searxng" ? new URL(b.url).host : keyHint(b.key);
   const now = Date.now();
   await run(

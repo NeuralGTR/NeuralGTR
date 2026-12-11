@@ -9,6 +9,9 @@ import { run, transaction } from "./db";
 import { AccountError, audit, cleanLimit, type Client, DAY_MS, staffRoleOf, type UserRow } from "./core";
 import { activeAdmins, getUser, getUserByEmail, isActiveFullAdmin, uniqueEmail } from "./users";
 import { clearTotp, revokeSessions } from "./auth";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 export interface AdminPatch {
   role?: unknown;
@@ -27,7 +30,7 @@ export async function adminUpdateUser(targetId: string, patch: AdminPatch, actor
     // The admin rows are locked first, so two admins demoting each other can't leave none.
     await run("SELECT id FROM users WHERE role = 'admin' FOR UPDATE");
     const user = await getUser(targetId);
-    if (!user) throw new AccountError("No such account.", 404);
+    if (!user) throw new AccountError(errorText("accounts.noSuchAccount"), 404);
     const changes: Record<string, unknown> = {};
     const role = patch.role ?? user.role;
     if (role !== "user" && role !== "admin") throw new AccountError("Unknown role.");
@@ -38,7 +41,7 @@ export async function adminUpdateUser(targetId: string, patch: AdminPatch, actor
     }
     const after: UserRow = { ...user, role: role as Role, staff_role: staffRole, status: (patch.status ?? user.status) as UserStatus };
     if (isActiveFullAdmin(user) && !isActiveFullAdmin(after) && (await activeAdmins()) <= 1) {
-      throw new AccountError("That is the only active admin. Make someone else an admin first.", 409);
+      throw new AccountError(errorText("admin.onlyAdminDemote"), 409);
     }
 
     if (role !== user.role || staffRole !== staffRoleOf(user)) {
@@ -62,9 +65,9 @@ export async function adminUpdateUser(targetId: string, patch: AdminPatch, actor
     }
     if (patch.email !== undefined) {
       const email = normalizeEmail(patch.email);
-      if (!email) throw new AccountError("Enter a valid email address.");
+      if (!email) throw new AccountError(errorText("accounts.validEmail"));
       if (email !== user.email) {
-        if (await getUserByEmail(email)) throw new AccountError("An account with that email already exists.", 409);
+        if (await getUserByEmail(email)) throw new AccountError(errorText("accounts.emailTaken"), 409);
         await run("UPDATE users SET email = ? WHERE id = ?", email, targetId);
         changes.email = email;
       }
@@ -92,9 +95,9 @@ export async function adminDeleteUser(targetId: string, actor: string, client: C
   await transaction(async () => {
     await run("SELECT id FROM users WHERE role = 'admin' FOR UPDATE");
     const user = await getUser(targetId);
-    if (!user) throw new AccountError("No such account.", 404);
+    if (!user) throw new AccountError(errorText("accounts.noSuchAccount"), 404);
     if (isActiveFullAdmin(user) && (await activeAdmins()) <= 1) {
-      throw new AccountError("That is the only active admin.", 409);
+      throw new AccountError(errorText("admin.onlyAdmin"), 409);
     }
     await run("DELETE FROM users WHERE id = ?", targetId);
     await audit("admin.user_delete", { actor, target: targetId, ip: client.ip, detail: { email: user.email } });

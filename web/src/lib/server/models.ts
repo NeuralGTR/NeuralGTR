@@ -9,6 +9,9 @@ import { MODEL_API_KEY, MODEL_API_URL, MODEL_SERVERS, RESEARCH_MODELS } from "./
 import { externalContext, externalModels, notConnected, providerChat, resolveExternal } from "./providers";
 import { recordCall, timed } from "./health";
 import { takesVideo, type ChatBody } from "./providers/shared";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 interface UpstreamModel {
   id: string;
@@ -195,7 +198,7 @@ function hasVideo(messages: unknown): boolean {
   );
 }
 
-const noVideo = () => Response.json({ error: "This model can't watch videos. Pick a model marked Video in the model picker." }, { status: 400 });
+const noVideo = () => Response.json({ error: errorText("models.noVideo") }, { status: 400 });
 
 /** One short, non-streamed model call; returns the reply text ("" on an empty reply). */
 export async function askModel(

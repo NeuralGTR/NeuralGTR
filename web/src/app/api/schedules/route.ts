@@ -10,6 +10,9 @@ import {
   scheduledChatsEnabled,
 } from "@/lib/server/schedules/store";
 import { parseScheduleInput } from "@/lib/schedules/schedules";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * Scheduled chats (docs/product/web.md#scheduled-chats), signed-in users only. GET ?since=MS: the schedules, the runs
@@ -33,7 +36,7 @@ export const GET = userHandler(async ({ request, user }) => {
 });
 
 export const POST = userHandler(async ({ request, user }) => {
-  if (!scheduledChatsEnabled()) throw new AccountError("Scheduled chats aren't available on this server.", 404);
+  if (!scheduledChatsEnabled()) throw new AccountError(errorText("schedules.off"), 404);
   rateLimit(`schedules-write:${user.id}`, 30, 60_000);
   const input = parseScheduleInput(await body(request));
   if (typeof input === "string") throw new AccountError(input, 400);

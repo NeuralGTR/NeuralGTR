@@ -10,6 +10,9 @@ import { EndpointError } from "./endpoint";
 import { openaiChat, openaiModels } from "./openai";
 import { relayFetch, relayJson } from "./relay";
 import { takesVideo, type ChatBody, type ListedModel } from "./shared";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * External models (docs/product/providers.md): ids `ext:<connection>:<model>` are routed to the user's own
@@ -29,7 +32,7 @@ export function resolveExternal(model: string | undefined): { conn: ResolvedConn
 }
 
 export const notConnected = () =>
-  Response.json({ error: "This model's provider isn't connected any more. Pick another model or add it again in Settings → Models." }, { status: 404 });
+  Response.json({ error: errorText("providers.modelGone") }, { status: 404 });
 
 export async function providerChat(conn: ResolvedConnection, model: string, body: ChatBody, signal: AbortSignal): Promise<Response> {
   try {

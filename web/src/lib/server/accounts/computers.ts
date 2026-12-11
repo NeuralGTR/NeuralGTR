@@ -6,6 +6,9 @@ import { decryptWith, encryptWith } from "../sharing/crypto";
 import { userKey } from "../sync/store";
 import { AccountError } from "./core";
 import { all, count, run } from "./db";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * Computers listed in an account for remote control (docs/product/remote.md#pairing-through-your-account). A signed-in
@@ -73,7 +76,7 @@ export async function listComputers(userId: string): Promise<Computer[]> {
 export async function putComputer(userId: string, sessionId: string, raw: unknown): Promise<void> {
   const c = cleanComputer(raw);
   const others = await count("SELECT COUNT(*) AS n FROM computers WHERE user_id = ? AND id <> ?", userId, c.id);
-  if (others >= MAX_COMPUTERS) throw new AccountError(`An account lists up to ${MAX_COMPUTERS} computers. Sign one out first.`, 409);
+  if (others >= MAX_COMPUTERS) throw new AccountError(errorText("accounts.tooManyComputers", { max: MAX_COMPUTERS }), 409);
   const data = encryptWith(await userKey(userId), JSON.stringify(c), context(userId, c.id));
   await run(
     `INSERT INTO computers (id, user_id, session_id, data, updated_at) VALUES (?, ?, ?, ?, ?)

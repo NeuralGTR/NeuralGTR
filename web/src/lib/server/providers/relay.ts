@@ -4,6 +4,9 @@ import type { Aspect } from "@/lib/media/media";
 import { ConnectionError, normalizeConnection, type ResolvedConnection } from "@/lib/models/providers";
 
 import type { ChatBody } from "./shared";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * Your account's providers in NeuralGTR Desktop (docs/product/desktop.md#your-accounts-providers). The app's bundled
@@ -36,7 +39,7 @@ export const relayOn = () => relay() !== null;
 /** One of the service's hosted endpoints (`/api/hosted/v1/<path>`), signed in or not; the main process sends it (desktop/src/account.ts). */
 export function relayHosted(path: "search", body: unknown, signal: AbortSignal): Promise<Response> {
   const r = relay();
-  if (!r) return Promise.reject(new Error("The service can't be reached from here."));
+  if (!r) return Promise.reject(new Error(errorText("providers.serviceUnreachable")));
   return fetch(`${r.url}/hosted/v1/${path}`, { method: "POST", headers: { [RELAY_HEADER]: r.secret, "content-type": "application/json" }, body: JSON.stringify(body), signal });
 }
 
@@ -77,7 +80,7 @@ export const relayConnections = async (): Promise<ResolvedConnection[]> => (awai
 /** The provider's reply as the service passed it on (a stream, or a JSON error with its status). */
 export async function relayFetch(req: RelayRequest, signal: AbortSignal): Promise<Response> {
   const r = relay();
-  if (!r) return Response.json({ error: "Your account's providers aren't available here." }, { status: 404 });
+  if (!r) return Response.json({ error: errorText("providers.accountUnavailable") }, { status: 404 });
   const res = await fetch(`${r.url}/api/providers/relay`, {
     method: "POST",
     headers: { [RELAY_HEADER]: r.secret, "content-type": "application/json" },

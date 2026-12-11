@@ -13,6 +13,9 @@ import { listModels } from "../models";
 import { accountConnections } from "../providers/store";
 import { decryptWith, encryptWith } from "../sharing/crypto";
 import { userKey } from "../sync/store";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * Scheduled chats' storage (docs/product/web.md#scheduled-chats): one row per schedule and one per run, in the
@@ -100,12 +103,12 @@ async function checkModel(userId: string, model: string) {
   if (isExternalModel(model)) {
     const conn = parseExternalId(model)?.connectionId;
     if (!(await accountConnections(userId)).some((c) => c.id === conn)) {
-      throw new AccountError("This model's key is kept in this browser only. Save the connection to your account to schedule it.", 400);
+      throw new AccountError(errorText("schedules.deviceKey"), 400);
     }
     return;
   }
   const { models } = await listModels();
-  if (!models.some((m) => m.id === model)) throw new AccountError("That model isn't served here.", 400);
+  if (!models.some((m) => m.id === model)) throw new AccountError(errorText("schedules.modelNotServed"), 400);
 }
 
 export async function listSchedules(userId: string): Promise<Schedule[]> {
@@ -115,13 +118,13 @@ export async function listSchedules(userId: string): Promise<Schedule[]> {
 
 async function owned(userId: string, id: string): Promise<Row> {
   const row = await get<Row>("SELECT * FROM schedules WHERE id = ? AND user_id = ?", id, userId);
-  if (!row) throw new AccountError("No such schedule.", 404);
+  if (!row) throw new AccountError(errorText("schedules.noSuch"), 404);
   return row;
 }
 
 export async function createSchedule(userId: string, input: ScheduleInput, now = Date.now()): Promise<Schedule> {
   if ((await count("SELECT COUNT(*) AS n FROM schedules WHERE user_id = ?", userId)) >= MAX_SCHEDULES) {
-    throw new AccountError(`You can have up to ${MAX_SCHEDULES} scheduled chats.`, 400);
+    throw new AccountError(errorText("schedules.tooMany", { max: MAX_SCHEDULES }), 400);
   }
   await checkModel(userId, input.model);
   const id = randomUUID();
@@ -161,7 +164,7 @@ export async function deleteSchedule(userId: string, id: string): Promise<void> 
 /** "Run now": due at once (the runner picks it up), still under the daily cap. */
 export async function runSoon(userId: string, id: string, now = Date.now()): Promise<void> {
   const row = await owned(userId, id);
-  if (row.paused) throw new AccountError("Resume the schedule first.", 400);
+  if (row.paused) throw new AccountError(errorText("schedules.resumeFirst"), 400);
   await run("UPDATE schedules SET next_run_at = ? WHERE id = ?", now, id);
 }
 

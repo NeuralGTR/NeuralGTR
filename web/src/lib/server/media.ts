@@ -5,6 +5,9 @@ import type { ResolvedConnection } from "@/lib/models/providers";
 
 import { checkEndpoint, guardedFetch } from "./providers/endpoint";
 import { relayJson } from "./providers/relay";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * Image and video generation against the user's own provider (lib/media/media.ts,
@@ -151,9 +154,9 @@ async function download(c: ResolvedConnection, first: string, auth: Record<strin
       continue;
     }
     if (!res.ok) throw await failure(res, c.label);
-    if (Number(res.headers.get("content-length") ?? 0) > MAX_VIDEO_BYTES) throw new MediaError("The video is larger than the server passes on.");
+    if (Number(res.headers.get("content-length") ?? 0) > MAX_VIDEO_BYTES) throw new MediaError(errorText("media.videoTooLarge"));
     const bytes = Buffer.from(await res.arrayBuffer());
-    if (bytes.length > MAX_VIDEO_BYTES) throw new MediaError("The video is larger than the server passes on.");
+    if (bytes.length > MAX_VIDEO_BYTES) throw new MediaError(errorText("media.videoTooLarge"));
     return { mime: "video/mp4", data: bytes.toString("base64") };
   }
   throw new MediaError(`${c.label}'s video link redirected too many times.`);

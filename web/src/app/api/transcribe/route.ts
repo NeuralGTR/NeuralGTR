@@ -1,6 +1,9 @@
 import { WHISPER_URL } from "@/lib/server/config";
 import { gate } from "@/lib/server/accounts/http";
 import { languageCode, speechText, type WhisperSegment } from "@/lib/voice/voice";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /** Whether the local Whisper server is running (the composer then records audio instead of using the browser's recognizer). */
 export async function GET(request: Request) {
@@ -42,7 +45,7 @@ export async function POST(request: Request) {
     audio = await request.blob();
   }
   if (!audio.size) return Response.json({ error: "No audio." }, { status: 400 });
-  if (audio.size > MAX_AUDIO) return Response.json({ error: "Recording is too long." }, { status: 413 });
+  if (audio.size > MAX_AUDIO) return Response.json({ error: errorText("voice.recordingTooLong") }, { status: 413 });
   const form = new FormData();
   form.append("file", new File([audio], "speech.wav", { type: "audio/wav" }));
   // verbose_json: the detected language and each segment's no-speech probability. The server is

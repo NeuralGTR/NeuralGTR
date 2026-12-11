@@ -1,6 +1,9 @@
 import "server-only";
 
 import { MAX_FRAME, type Role } from "@/lib/pairing/channel";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * The relay between NeuralGTR Desktop and a paired phone (docs/product/phone.md#the-relay). It passes frames from
@@ -47,7 +50,7 @@ export class RelayError extends Error {
 export function listen(room: string, as: Role, l: Listener): () => void {
   let r = rooms().get(room);
   if (!r) {
-    if (rooms().size >= MAX_ROOMS) throw new RelayError("The relay is full right now. Try again in a few minutes.", 503);
+    if (rooms().size >= MAX_ROOMS) throw new RelayError(errorText("relay.full"), 503);
     r = { listeners: {}, day: today(), bytes: 0, frames: {} };
     rooms().set(room, r);
   }
@@ -70,14 +73,14 @@ export function deliver(room: string, from: Role, frame: string) {
   if (!r || !to) throw new RelayError(from === "phone" ? "Your computer isn't connected. Open NeuralGTR on it." : "The phone isn't connected.", 409);
   const now = Date.now();
   const recent = (r.frames[from] ?? []).filter((t) => t > now - 60_000);
-  if (recent.length >= FRAMES_PER_MINUTE) throw new RelayError("Too many messages. Wait a minute.", 429);
+  if (recent.length >= FRAMES_PER_MINUTE) throw new RelayError(errorText("relay.tooMany"), 429);
   recent.push(now);
   r.frames[from] = recent;
   if (r.day !== today()) {
     r.day = today();
     r.bytes = 0;
   }
-  if (r.bytes + frame.length > BYTES_PER_DAY) throw new RelayError("This pairing passed its limit for today. It works again tomorrow.", 429);
+  if (r.bytes + frame.length > BYTES_PER_DAY) throw new RelayError(errorText("relay.dailyLimit"), 429);
   r.bytes += frame.length;
   to.send(frame);
 }

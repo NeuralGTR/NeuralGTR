@@ -7,6 +7,9 @@ import type { StaffRole } from "@/lib/accounts/permissions";
 import { normalizeEmail } from "@/lib/accounts/validate";
 import { requestSurface } from "@/lib/server/request-surface";
 import { all, count, run, transaction } from "./db";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /** A failure the user should see, with its HTTP status. */
 export class AccountError extends Error {
@@ -131,25 +134,25 @@ export async function updateSettings(patch: Partial<AdminSettings>): Promise<Adm
   if (patch.announcement !== undefined) next.announcement = String(patch.announcement).trim().slice(0, 500);
   if (patch.signupPromptEvery !== undefined) {
     const n = Math.round(Number(patch.signupPromptEvery));
-    if (!Number.isFinite(n) || n < 0 || n > 1000) throw new AccountError("The sign-up prompt interval must be 0-1000 messages.");
+    if (!Number.isFinite(n) || n < 0 || n > 1000) throw new AccountError(errorText("admin.promptInterval"));
     next.signupPromptEvery = n;
   }
   for (const key of ["perMinute", "concurrent"] as const) {
     if (patch[key] === undefined) continue;
     const n = Math.round(Number(patch[key]));
-    if (!Number.isFinite(n) || n < 0 || n > 10_000) throw new AccountError("Rate limits must be 0-10000 (0 = no limit).");
+    if (!Number.isFinite(n) || n < 0 || n > 10_000) throw new AccountError(errorText("admin.rateLimits"));
     next[key] = n;
   }
   for (const key of ["allowanceWindow", "allowanceWeek", "guestWindow"] as const) {
     if (patch[key] === undefined) continue;
     const n = Math.round(Number(patch[key]));
-    if (!Number.isFinite(n) || n < 0 || n > 100_000) throw new AccountError("Allowances are 0-100000 minutes of model time (0 = off).");
+    if (!Number.isFinite(n) || n < 0 || n > 100_000) throw new AccountError(errorText("admin.allowances"));
     next[key] = n;
   }
   if (patch.siteMonthHours !== undefined) {
     const v = patch.siteMonthHours as unknown;
     const n = v === null || v === "" ? null : Number(v);
-    if (n !== null && (!Number.isFinite(n) || n <= 0 || n > 1_000_000)) throw new AccountError("The site's monthly cap is a number of hours above 0, or empty for none.");
+    if (n !== null && (!Number.isFinite(n) || n <= 0 || n > 1_000_000)) throw new AccountError(errorText("admin.siteCap"));
     next.siteMonthHours = n;
   }
   await transaction(async () => {
@@ -164,7 +167,7 @@ export async function updateSettings(patch: Partial<AdminSettings>): Promise<Adm
 export function cleanLimit(value: unknown): number | null {
   if (value === null || value === "" || value === undefined) return null;
   const n = Math.round(Number(value));
-  if (!Number.isFinite(n) || n < 0) throw new AccountError("A daily limit is a whole number of requests, or empty for no limit.");
+  if (!Number.isFinite(n) || n < 0) throw new AccountError(errorText("admin.dailyLimit"));
   return n;
 }
 

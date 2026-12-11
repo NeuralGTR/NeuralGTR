@@ -3,6 +3,9 @@ import "server-only";
 import { lookup } from "node:dns/promises";
 
 import { checkUrl, isPublicIp } from "@/lib/search/url-guard";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * The SSRF guard for provider endpoints and the user's own SearXNG (docs/operations/security.md): a base URL is
@@ -50,7 +53,7 @@ export async function checkEndpoint(raw: string, purpose: keyof typeof WORDS = "
   if (allowLocal()) return url;
   if (!checkUrl(url.toString())) throw new EndpointError(words.local);
   const addrs = await lookup(url.hostname, { all: true }).catch(() => []);
-  if (!addrs.length) throw new EndpointError(`Couldn't find ${url.hostname}.`);
+  if (!addrs.length) throw new EndpointError(errorText("providers.hostNotFound", { host: url.hostname }));
   if (!addrs.every((a) => isPublicIp(a.address))) throw new EndpointError(words.local);
   return url;
 }
@@ -62,7 +65,7 @@ export const guardedFetch: typeof fetch = async (input, init) => {
   const res = await fetch(input, { ...init, redirect: "manual" });
   if (res.status >= 300 && res.status < 400) {
     await res.body?.cancel();
-    throw new EndpointError("The provider answered with a redirect, which isn't followed. Check its address.");
+    throw new EndpointError(errorText("providers.redirect"));
   }
   return res;
 };

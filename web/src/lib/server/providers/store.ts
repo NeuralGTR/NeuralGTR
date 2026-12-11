@@ -6,6 +6,9 @@ import { all, get, run } from "../accounts/db";
 import { AccountError, audit } from "../accounts/store";
 import { decryptWith, encryptWith } from "../sharing/crypto";
 import { userKey } from "../sync/store";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * Provider connections kept in an account (docs/product/providers.md). The API key is encrypted
@@ -60,8 +63,8 @@ export async function saveConnection(userId: string, input: unknown, ip = ""): P
     userId,
     c.id,
   );
-  if (!existing && (await rows(userId)).length >= MAX_CONNECTIONS) throw new AccountError(`You can connect up to ${MAX_CONNECTIONS} providers.`);
-  if (!c.key && !existing && !PROVIDERS[c.kind].keyOptional) throw new AccountError(`Paste your ${PROVIDERS[c.kind].label} API key.`);
+  if (!existing && (await rows(userId)).length >= MAX_CONNECTIONS) throw new AccountError(errorText("providers.tooMany", { max: MAX_CONNECTIONS }));
+  if (!c.key && !existing && !PROVIDERS[c.kind].keyOptional) throw new AccountError(errorText("providers.pasteKey", { provider: PROVIDERS[c.kind].label }));
   const userSecret = await userKey(userId);
   // Editing a connection without retyping the key keeps the saved one.
   const key = c.key || !existing ? encryptWith(userSecret, c.key, context(userId, c.id)) : existing.key;
@@ -94,7 +97,7 @@ export async function saveConnection(userId: string, input: unknown, ip = ""): P
 }
 
 export async function deleteConnection(userId: string, id: string, ip = ""): Promise<void> {
-  if (!(await run("DELETE FROM provider_keys WHERE user_id = ? AND id = ?", userId, id))) throw new AccountError("No such provider.", 404);
+  if (!(await run("DELETE FROM provider_keys WHERE user_id = ? AND id = ?", userId, id))) throw new AccountError(errorText("providers.noSuch"), 404);
   await audit("provider.remove", { actor: userId, target: userId, ip });
 }
 

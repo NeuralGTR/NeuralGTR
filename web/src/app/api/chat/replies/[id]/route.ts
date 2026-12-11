@@ -1,5 +1,8 @@
 import { gate } from "@/lib/server/accounts/http";
 import { follow, steerReply, stopReply, validReplyId } from "@/lib/server/replies";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -15,7 +18,7 @@ export async function GET(request: Request, { params }: Params) {
   if (who instanceof Response) return who;
   const from = Number(new URL(request.url).searchParams.get("from") ?? 0);
   const stream = validReplyId(id) && Number.isSafeInteger(from) && from >= 0 ? follow(id, who.user?.id ?? null, from) : null;
-  if (!stream) return Response.json({ error: "This reply is no longer available." }, { status: 404 });
+  if (!stream) return Response.json({ error: errorText("replies.gone") }, { status: 404 });
   return new Response(stream, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform" } });
 }
 

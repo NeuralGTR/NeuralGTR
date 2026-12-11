@@ -6,6 +6,9 @@ import type { Invite } from "@/lib/accounts/types";
 import { newInviteCode } from "./crypto";
 import { all, run } from "./db";
 import { AccountError, audit, type Client, DAY_MS } from "./core";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 export interface InviteRow {
   code: string;
@@ -20,9 +23,9 @@ export interface InviteRow {
 
 export async function createInvite(actor: string, opts: { note?: unknown; maxUses?: unknown; days?: unknown }, client: Client): Promise<Invite> {
   const maxUses = Math.round(Number(opts.maxUses ?? 1));
-  if (!Number.isFinite(maxUses) || maxUses < 1 || maxUses > 10_000) throw new AccountError("Uses must be 1-10000.");
+  if (!Number.isFinite(maxUses) || maxUses < 1 || maxUses > 10_000) throw new AccountError(errorText("admin.inviteUses"));
   const days = opts.days === null || opts.days === undefined || opts.days === "" ? null : Number(opts.days);
-  if (days !== null && (!Number.isFinite(days) || days <= 0 || days > 3650)) throw new AccountError("Expiry must be 1-3650 days, or empty.");
+  if (days !== null && (!Number.isFinite(days) || days <= 0 || days > 3650)) throw new AccountError(errorText("admin.inviteExpiry"));
   const code = newInviteCode();
   await run(
     "INSERT INTO invites (code, note, created_by, created_at, expires_at, max_uses) VALUES (?, ?, ?, ?, ?, ?)",

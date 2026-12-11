@@ -2,11 +2,14 @@ import { body, json, rateLimit, userRoute } from "@/lib/server/accounts/http";
 import { AccountError } from "@/lib/server/accounts/store";
 import { runDue } from "@/lib/server/schedules/runner";
 import { deleteSchedule, runSoon, scheduledChatsEnabled, setPaused } from "@/lib/server/schedules/store";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 type P = { id: string };
 
 const enabled = () => {
-  if (!scheduledChatsEnabled()) throw new AccountError("Scheduled chats aren't available on this server.", 404);
+  if (!scheduledChatsEnabled()) throw new AccountError(errorText("schedules.off"), 404);
 };
 
 /** PATCH {paused}: pauses or resumes one of your schedules. */

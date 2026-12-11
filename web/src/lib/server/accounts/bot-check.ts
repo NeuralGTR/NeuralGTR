@@ -1,6 +1,9 @@
 import "server-only";
 
 import { AccountError, type Client } from "./core";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * The bot check on sign-up and "Forgot password?" (docs/product/accounts.md#bot-check): Cloudflare Turnstile, on when
@@ -31,7 +34,7 @@ export async function requireHuman(token: unknown, client: Client): Promise<void
   if (!k) return;
   // Turnstile's tokens are at most 2048 characters.
   if (typeof token !== "string" || !token || token.length > 2048) {
-    throw new AccountError("Complete the check that you're not a bot, then try again.");
+    throw new AccountError(errorText("accounts.botCheckMissing"));
   }
   let success: unknown;
   try {
@@ -43,7 +46,7 @@ export async function requireHuman(token: unknown, client: Client): Promise<void
     success = res.ok ? ((await res.json()) as { success?: unknown }).success : false;
   } catch (e) {
     console.error(`[bot-check] Turnstile unreachable: ${e instanceof Error ? e.message : String(e)}`);
-    throw new AccountError("The check that you're not a bot isn't working right now. Try again in a minute.", 503);
+    throw new AccountError(errorText("accounts.botCheckDown"), 503);
   }
-  if (success !== true) throw new AccountError("The check that you're not a bot didn't pass. Try it again.", 403);
+  if (success !== true) throw new AccountError(errorText("accounts.botCheckFailed"), 403);
 }

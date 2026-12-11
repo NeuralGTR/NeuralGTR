@@ -17,6 +17,9 @@ import { cleanName } from "@/lib/accounts/validate";
 import { newToken, sha256 } from "./crypto";
 import { all, count, get, run } from "./db";
 import { AccountError, assertCanSignIn, audit, getUser, recentFailures, secureSessions, startSession, type Client, type UserRow } from "./store";
+import { translator } from "@/lib/i18n/core";
+
+const errorText = translator("errors");
 
 /**
  * Passkeys (WebAuthn, docs/product/accounts.md#passkeys): sign in with the device's fingerprint, face or PIN,
@@ -76,14 +79,14 @@ async function saveChallenge(purpose: "register" | "login", challenge: string, u
 
 /** Takes (and deletes, so it works once) the challenge a cookie names. */
 async function takeChallenge(token: unknown, purpose: "register" | "login", userId: string | null): Promise<string> {
-  if (typeof token !== "string" || !token) throw new AccountError("That passkey request expired. Try again.", 401);
+  if (typeof token !== "string" || !token) throw new AccountError(errorText("passkeys.expired"), 401);
   // DELETE ... RETURNING reads and removes it in one step, so it can be taken only once.
   const row = await get<{ user_id: string | null; purpose: string; challenge: string; expires_at: number }>(
     "DELETE FROM auth_challenges WHERE id = ? RETURNING user_id, purpose, challenge, expires_at",
     sha256(token),
   );
   if (!row || row.purpose !== purpose || row.user_id !== userId || row.expires_at < Date.now()) {
-    throw new AccountError("That passkey request expired. Try again.", 401);
+    throw new AccountError(errorText("passkeys.expired"), 401);
   }
   return row.challenge;
 }
@@ -136,9 +139,9 @@ export async function deletePasskey(
 
 export async function renamePasskey(userId: string, id: string, name: unknown): Promise<PasskeyInfo> {
   const clean = cleanName(name).slice(0, 60);
-  if (!clean) throw new AccountError("Give the passkey a name.");
+  if (!clean) throw new AccountError(errorText("passkeys.name"));
   const changed = await run("UPDATE passkeys SET name = ? WHERE user_id = ? AND id = ?", clean, userId, id);
-  if (!changed) throw new AccountError("No such passkey.", 404);
+  if (!changed) throw new AccountError(errorText("passkeys.noSuch"), 404);
   return (await listPasskeys(userId)).find((p) => p.id === id)!;
 }
 
@@ -153,7 +156,7 @@ export async function registrationOptions(
   rp: RelyingParty,
 ): Promise<{ options: PublicKeyCredentialCreationOptionsJSON; token: string }> {
   const existing = await all<{ id: string; transports: string }>("SELECT id, transports FROM passkeys WHERE user_id = ?", user.id);
-  if (existing.length >= MAX_PASSKEYS) throw new AccountError(`You can keep up to ${MAX_PASSKEYS} passkeys. Remove one first.`, 409);
+  if (existing.length >= MAX_PASSKEYS) throw new AccountError(errorText("passkeys.tooMany", { max: MAX_PASSKEYS }), 409);
   const options = await generateRegistrationOptions({
     rpName: RP_NAME,
     rpID: rp.rpID,
@@ -188,13 +191,13 @@ export async function finishRegistration(
       requireUserVerification: true,
     });
   } catch {
-    throw new AccountError("That passkey couldn't be checked. Try again.");
+    throw new AccountError(errorText("passkeys.unverified"));
   }
-  if (!verified.verified) throw new AccountError("That passkey couldn't be checked. Try again.");
+  if (!verified.verified) throw new AccountError(errorText("passkeys.unverified"));
   const { credential, credentialDeviceType, credentialBackedUp } = verified.registrationInfo;
-  if (await get("SELECT 1 FROM passkeys WHERE id = ?", credential.id)) throw new AccountError("That passkey is already added.", 409);
+  if (await get("SELECT 1 FROM passkeys WHERE id = ?", credential.id)) throw new AccountError(errorText("passkeys.exists"), 409);
   if ((await count("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?", user.id)) >= MAX_PASSKEYS) {
-    throw new AccountError(`You can keep up to ${MAX_PASSKEYS} passkeys. Remove one first.`, 409);
+    throw new AccountError(errorText("passkeys.tooMany", { max: MAX_PASSKEYS }), 409);
   }
   await run(
       `INSERT INTO passkeys (id, user_id, public_key, counter, transports, name, device_type, backed_up, rp_id, created_at)
@@ -210,7 +213,7 @@ export async function finishRegistration(
       rp.rpID,
       Date.now(),
     ).catch((e: { code?: string }) => {
-      throw e?.code === "23505" ? new AccountError("That passkey is already added.", 409) : e;
+      throw e?.code === "23505" ? new AccountError(errorText("passkeys.exists"), 409) : e;
     });
   await audit("account.passkey_add", { actor: user.id, target: user.id, ip: client.ip, detail: { synced: credentialDeviceType === "multiDevice" } });
   return (await listPasskeys(user.id)).find((p) => p.id === credential.id)!;
@@ -248,7 +251,7 @@ export async function finishAuthentication(
   const user = await getUser(row.user_id);
   if (!user) throw new AccountError(FAILED, 401);
   if ((await recentFailures(user.id, "auth.passkey_failed", 15 * 60_000)) >= 20) {
-    throw new AccountError("Too many failed passkey sign-ins for this account. Try again in 15 minutes.", 429, 15 * 60_000);
+    throw new AccountError(errorText("passkeys.lockedOut"), 429, 15 * 60_000);
   }
   // A discoverable passkey says whose it is; it must be this account's.
   const handle = r?.response?.userHandle;
