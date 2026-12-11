@@ -2,7 +2,7 @@ import { body, currentUser, handler, json, rateLimit } from "@/lib/server/accoun
 import { AccountError, CLI_METHOD } from "@/lib/server/accounts/store";
 import { publishSync } from "@/lib/server/sync/events";
 import { codeSessionOwners, push } from "@/lib/server/sync/store";
-import { cleanComputer, cleanSyncedSession, MAX_SESSIONS } from "@/lib/sync/code-sessions";
+import { cleanComputer, cleanSyncedSession, MAX_SESSIONS } from "@/lib/sync/code-session-copy";
 import { ID_PATTERN } from "@/lib/sync/types";
 import { translator } from "@/lib/i18n/core";
 

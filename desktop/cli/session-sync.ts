@@ -12,7 +12,7 @@ import path from "node:path";
 
 import type { AgentHost } from "@/lib/agent/host";
 import type { CodeSession } from "@/lib/agent/protocol";
-import { MAX_SESSIONS, snapshotSession, type SessionComputer, type SyncedCodeSession } from "@/lib/sync/code-sessions";
+import { MAX_SESSIONS, snapshotSession, type SessionComputer, type SyncedCodeSession } from "@/lib/sync/code-session-copy";
 
 /** A running turn changes its session many times a second: copy at most this often, as the desktop app does. */
 const EVERY_MS = 5_000;

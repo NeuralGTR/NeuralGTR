@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { PUT } from "@/app/api/code-sessions/route";
 import { GET as syncGet, POST as syncPost } from "@/app/api/sync/route";
-import type { SyncedCodeSession } from "@/lib/sync/code-sessions";
+import type { SyncedCodeSession } from "@/lib/sync/code-session-copy";
 
 import { resetDatabaseForTests } from "./accounts/db";
 import { resetRateLimitsForTests } from "./accounts/http";
