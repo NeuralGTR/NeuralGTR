@@ -295,9 +295,9 @@ projects that are already widely used; the tap is how a newer one ships.
 
 Windows' package manager installs and updates NeuralGTR from the community repository `microsoft/winget-pkgs`, as the
 package `NeuralGTR.NeuralGTR` (`winget install NeuralGTR.NeuralGTR`). The first version was submitted by hand, once
-(0.1.1 on 2026-12-10, moved to 0.2.0 the same day; not accepted yet: winget's scan of the installers passed, but
-Microsoft Defender flagged 0.1.1 once installed, label `Validation-Defender-Error`, which our own Defender scan of the
-installed app could not reproduce; until a first version is in, the workflow's winget job fails):
+(0.1.1 on 2026-12-10, moved to 0.2.0 the same day; validation passed on 2026-12-11 and it waits for a moderator.
+The earlier `Validation-Defender-Error` was winget's own Defender scan colliding with another scan, not a detection;
+until a first version is in, the workflow's winget job fails):
 the x64 and arm64 `Setup.exe` as a per-user `exe` installer with `--silent`, product code `NeuralGTR`, written with
 `wingetcreate new` on Windows or [Komac](https://github.com/russellbanks/Komac) anywhere, which open a pull request
 there. After that the **Release channels** workflow
