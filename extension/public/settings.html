@@ -48,6 +48,17 @@
       <p id="pair-msg" class="small"></p>
     </details>
 
+    <details class="card fold" id="computers-fold" open>
+      <summary><h2 data-i18n="settings.computers"></h2><span data-icon="chevron" class="chev"></span></summary>
+      <p class="muted small" data-i18n="settings.computersHint"></p>
+      <ul id="computers" class="list"></ul>
+      <form id="computer-link" class="row">
+        <input id="computer-url" type="url" data-i18n-placeholder="settings.computerLinkPlaceholder" autocomplete="off" spellcheck="false" />
+        <button class="primary" type="submit" data-i18n="settings.connect"></button>
+      </form>
+      <p id="computer-msg" class="small" role="status"></p>
+    </details>
+
     <footer class="foot muted small"><span id="version"></span></footer>
     <script type="module" src="settings.js"></script>
   </body>

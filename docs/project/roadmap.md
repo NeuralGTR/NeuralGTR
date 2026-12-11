@@ -232,7 +232,9 @@ without an account, and the app is free.
   - [x] Released in desktop 0.2.0 (2026-12-10), and the website says so ([#73](https://github.com/NeuralGTR/NeuralGTR/issues/73))
   - [x] The desktop app and `ngtr` as the other device, and joining any device by pasting the computer's link (2026-12-11,
         [local-anywhere.md](../product/local-anywhere.md#on-the-other-device))
-  - [ ] The browser extension as the other device, and a server without a window as the computer (waits on `ngtr serve`,
+  - [x] The browser extension's side panel as the other device (2026-12-11,
+        [browser-extension.md](../product/browser-extension.md#the-side-panel-chat))
+  - [ ] A server without a window as the computer (waits on `ngtr serve`,
         [#62](https://github.com/NeuralGTR/NeuralGTR/issues/62); it approves a device with a code in its terminal)
         ([limits](../product/local-anywhere.md#limits)) ([#74](https://github.com/NeuralGTR/NeuralGTR/issues/74))
 - [x] **Speed check for local models** (2026-12-11): how fast a model reads the prompt and writes on this computer

@@ -183,6 +183,12 @@
     "connected": "Connected: NeuralGTR pages, the desktop app and ngtr",
     "codePlaceholder": "Code, e.g. ABCD-EF23",
     "connect": "Connect",
+    "computers": "Your computers",
+    "computersHint": "Chat in the side panel with the models on your own computer: it does the work, and what you and the model write travels end-to-end encrypted. In the NeuralGTR app there, turn on Local Anywhere (Settings → Models → On this computer), click Connect a phone or browser, and paste the link under the code here.",
+    "computerLinkPlaceholder": "Link from your computer",
+    "noComputers": "None yet.",
+    "computerModels": "{name} · {count, plural, =0 {no models} one {# model} other {# models}}",
+    "computerRemove": "Remove",
     "pairHint": "Chats on the NeuralGTR you signed in to can use this browser by themselves. Get a code in the desktop app (Settings → Code → Browser extension) or in ngtr (/browser)."
   },
   "approve": {

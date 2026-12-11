@@ -23,7 +23,12 @@ import { contextMessages } from "@/lib/agent/handoff";
 import { canMake, payloadOf, transition as handoffTransition, type TerminalHandoffEvent, type TerminalHandoffState } from "@/lib/agent/terminal-handoff-machine";
 import type { ChatMessage } from "@/types/chat";
 
+import { anywhereModel, anywhereModels } from "@/lib/models/anywhere";
+import { anywhereRequest } from "@/lib/pairing/anywhere-client";
+import { keptComputers } from "@/lib/pairing/anywhere-store";
+
 import { askServerAccess, authHeaders, cleanServer, hasServerAccess, loadAccount, serverSession, setServer, signIn, signOut } from "../account";
+import { COMPUTERS_CHANGED, useComputersHere } from "../computers";
 import { type CheckAction, connectionChecks, foundServers, isSessionReply, overall } from "../connection";
 import { type Block, type Inline, parse } from "../markdown";
 import {
@@ -57,6 +62,8 @@ import { translator } from "@/lib/i18n/core";
 import { browserLocale } from "@/lib/i18n/locale";
 
 const say = translator("extension", browserLocale());
+
+useComputersHere();
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const ask = <T>(m: PageRequest) => chrome.runtime.sendMessage(m) as Promise<T>;
@@ -157,12 +164,7 @@ async function request(at: number) {
   const ac = new AbortController();
   replyAbort = ac;
   try {
-    const res = await fetch(`${a.server}/api/chat`, {
-      method: "POST",
-      credentials: "omit",
-      headers: { "Content-Type": "application/json", ...authHeaders(a) },
-      signal: ac.signal,
-      body: JSON.stringify({
+    const body = JSON.stringify({
         model,
         messages: [{ role: "system", content: systemPrompt(info ?? model) }, ...chat.chat.messages],
         stream: true,
@@ -171,8 +173,11 @@ async function request(at: number) {
         web_search: false,
         read_links: false,
         ...(tools.length ? { tools } : {}),
-      }),
     });
+    // A model on one of your computers answers there, end-to-end encrypted (Local Anywhere); the rest on the server.
+    const res = anywhereModel(model)
+      ? await anywhereRequest(model, "/api/chat", { method: "POST", body, signal: ac.signal })
+      : await fetch(`${a.server}/api/chat`, { method: "POST", credentials: "omit", headers: { "Content-Type": "application/json", ...authHeaders(a) }, signal: ac.signal, body });
     if (!res.ok || !res.body) {
       const err = (await res.json().catch(() => ({}))) as { error?: unknown; signIn?: boolean };
       if (res.status === 401 && err.signIn) {
@@ -474,10 +479,18 @@ async function loadModels() {
   render();
   const a = await loadAccount();
   try {
-    const res = await fetch(`${a.server}/api/models`, { headers: authHeaders(a), credentials: "omit", signal: AbortSignal.timeout(20_000) });
-    const body = (await res.json().catch(() => ({}))) as { data?: ModelInfo[]; error?: unknown };
-    const list = offeredModels(body.data ?? []);
-    if (!list.length) throw new Error(errorText(body.error, say("panel.theServerHasNoModels")));
+    // Your computers' models (Local Anywhere) are listed even when the server's don't load.
+    const [body, computers] = await Promise.all([
+      fetch(`${a.server}/api/models`, { headers: authHeaders(a), credentials: "omit", signal: AbortSignal.timeout(20_000) })
+        .then((res) => res.json())
+        .catch((e: unknown) => ({ failed: e })) as Promise<{ data?: ModelInfo[]; error?: unknown; failed?: unknown }>,
+      keptComputers().catch(() => []),
+    ]);
+    const list = [...offeredModels(body.data ?? []), ...anywhereModels(computers)];
+    if (!list.length) {
+      if (body.failed) throw body.failed;
+      throw new Error(errorText(body.error, say("panel.theServerHasNoModels")));
+    }
     models = { status: "ready", list };
     const saved = ((await chrome.storage.local.get("model")).model as string) ?? "";
     const pick = chooseModel(list, chat.chat.model || saved, !chat.chat.model);
@@ -1180,6 +1193,7 @@ $("history-btn").addEventListener("click", () => {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.server || changes.token) void loadAccountState();
+  else if (changes[COMPUTERS_CHANGED] && models.status !== "loading") void loadModels();
   if (changes.paused) {
     paused = !!changes.paused.newValue;
     renderStatus();

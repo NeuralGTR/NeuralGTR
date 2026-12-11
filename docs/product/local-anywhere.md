@@ -1,10 +1,10 @@
 # Local Anywhere
 
 Status (2026-12-11): built, wherever the relay runs (`NEURALGTR_PHONE_RELAY=on`); in the desktop app since
-0.2.0 (`ANYWHERE_OUT` in `web/src/lib/site.ts`, which the website, the comparison and the model read). The desktop app and
-`ngtr` can use another computer's models too (2026-12-11).
+0.2.0 (`ANYWHERE_OUT` in `web/src/lib/site.ts`, which the website, the comparison and the model read). The desktop app,
+`ngtr` and the browser extension's side panel can use another computer's models too (2026-12-11).
 
-Local Anywhere lets a phone, any browser, another computer's desktop app or `ngtr` chat with the local models on your own
+Local Anywhere lets a phone, any browser, another computer's desktop app, `ngtr` or the browser extension chat with the local models on your own
 computer. The desktop app serves them; the other device shows them in its model picker or `ngtr models`. This page covers how it works, both
 sides of it, connecting through an account, what is private and what it doesn't do. Pairing, the encrypted channel and the
 relay are the ones [Code on your phone](phone.md) uses.
@@ -74,7 +74,7 @@ device keys are encrypted with the system keychain; without one, connecting a de
 
 ## On the other device
 
-The browser app, the desktop app's window and `ngtr` use one client (`web/src/lib/pairing/anywhere-client.ts`). They
+The browser app, the desktop app's window, `ngtr` and the browser extension use one client (`web/src/lib/pairing/anywhere-client.ts`). They
 differ only in where they keep the pairing and which relay they can reach:
 
 | Device | How it connects | Where the pairing is kept | Relay |
@@ -82,6 +82,7 @@ differ only in where they keep the pairing and which relay they can reach:
 | Browser app | Scan the code, paste its link, or **Connect** a computer in the account | IndexedDB, key not extractable | The site's own (a link must be for that site) |
 | Desktop app | Paste the link, or **Connect** a computer in the account | IndexedDB, key not extractable | The account service's, forwarded by the main process (below) |
 | `ngtr` | `ngtr models connect '<link>'` ([desktop.md](desktop.md#ngtr-and-your-account)) | `computers.json` in `ngtr`'s folder (0600) | The link's own site, reached directly |
+| Browser extension | Paste the link in its **Settings → Your computers** ([browser-extension.md](browser-extension.md#the-side-panel-chat)) | The extension's IndexedDB, key not extractable | The server it's set to, or the link's own site once Chrome lets the extension reach it (asked when you paste) |
 
 In the desktop app the window may only call its own address, so the main process forwards its relay requests to the
 account service's relay (`relayForward` in `desktop/src/account.ts`), signed in or not, without the session: only a room's
@@ -130,8 +131,7 @@ So say "end-to-end encrypted between your phone and your computer". Don't say th
 
 - The relay passes 256 MB a day and 600 messages a minute each way per device ([phone.md](phone.md#the-relay)); a very large
   attachment is refused with a message.
-- The browser extension can't use another computer's models yet; the browser app, the desktop app and `ngtr` can
-  ([roadmap](../project/roadmap.md)). `ngtr` connects by link only, not through the account.
+- `ngtr` and the browser extension connect by link only, not through the account.
 - A Code session uses the models of the computer it runs on, not another computer's.
 - A model's provider options (Settings → Models, per model) are those set on the computer.
 - Closing a laptop's lid puts it to sleep whatever the setting.
@@ -152,6 +152,7 @@ So say "end-to-end encrypted between your phone and your computer". Don't say th
 | The other device's link | `web/src/lib/pairing/anywhere-machine.ts` (states), `anywhere-link.ts` (driver), `anywhere-client.ts` (`AnywhereReach`, `readLink`), `anywhere-store.ts` (`ComputerStore`) |
 | The desktop window's relay | `desktop/src/account.ts` (`relayForward`), `account-rules.ts` (`relayPath`) |
 | `ngtr`'s pairings | `desktop/cli/computers.ts` |
+| The extension's relay and its **Your computers** section | `extension/src/computers.ts`, `extension/src/pages/settings.ts` |
 | Which way a model request goes | `web/src/lib/chat/model-fetch.ts` |
 | Model ids and list | `web/src/lib/models/anywhere.ts`, `web/src/hooks/use-anywhere.ts` |
 | Screens | `web/src/components/chat/anywhere-settings.tsx`, `anywhere-computers.tsx`, `web/src/components/pairing/anywhere-page.tsx` (`/pair/models`) |

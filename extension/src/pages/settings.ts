@@ -1,16 +1,22 @@
 /**
  * The extension's settings, opened in a tab from the side panel's menu (More → Settings): on or paused, who is
- * using the browser, sites, and the desktop app and ngtr. The toolbar button itself opens the side panel.
+ * using the browser, sites, your computers (Local Anywhere), and the desktop app and ngtr. The toolbar button itself opens the side panel.
  */
 
-import { loadAccount } from "../account";
+import { askServerAccess, loadAccount } from "../account";
 import type { PageRequest } from "../background";
+import { COMPUTERS_CHANGED, useComputersHere } from "../computers";
+import { forgetComputer, joinComputer, readLink } from "@/lib/pairing/anywhere-client";
+import { keptComputers } from "@/lib/pairing/anywhere-store";
 import { fillText } from "./text";
 import { fillIcons, setIcon } from "./icons";
 import { translator } from "@/lib/i18n/core";
 import { browserLocale } from "@/lib/i18n/locale";
 
 const say = translator("extension", browserLocale());
+const sayAnywhere = translator("anywhere", browserLocale());
+
+useComputersHere();
 
 interface Status {
   version: string;
@@ -93,12 +99,33 @@ async function render() {
     s.allowed.map((site) => row(host(site), { action: ["Remove", () => void ask({ type: "forget-site", site }).then(render)] })),
     say("settings.noneSitesYouAllowWhen"),
   );
+  await renderComputers();
   ($("ask-every") as HTMLInputElement).checked = s.askEvery;
   ($("ask-new-sites") as HTMLInputElement).checked = s.askNewSites;
   list(
     $("blocked"),
     s.blocked.map((b) => row(b, { action: ["Remove", () => void ask({ type: "block", entry: b, on: false }).then(render)] })),
     "None.",
+  );
+}
+
+/** The computers whose models the side panel can use (Local Anywhere). */
+async function renderComputers() {
+  const kept = await keptComputers().catch(() => []);
+  list(
+    $("computers"),
+    kept.map((c) =>
+      row(say("settings.computerModels", { name: c.name, count: c.models.length }), {
+        action: [
+          say("settings.computerRemove"),
+          () =>
+            void forgetComputer(c.id)
+              .then(() => chrome.storage.local.set({ [COMPUTERS_CHANGED]: Date.now() }))
+              .then(render),
+        ],
+      }),
+    ),
+    say("settings.noComputers"),
   );
 }
 
@@ -123,6 +150,29 @@ $("pair").addEventListener("submit", async (e) => {
   msg.className = r.error ? "error" : "note";
   msg.textContent = r.error ?? "Connected.";
   if (!r.error) input.value = "";
+  await render();
+});
+
+$("computer-link").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = $<HTMLInputElement>("computer-url");
+  const msg = $("computer-msg");
+  if (!input.value.trim()) return;
+  try {
+    const { offer, site } = readLink(input.value);
+    // Chrome asks only in answer to the click, so before any other await. Already allowed: no question.
+    await askServerAccess(site);
+    msg.className = "muted";
+    msg.textContent = say("settings.connecting");
+    const c = await joinComputer(offer, null, () => undefined, site);
+    await chrome.storage.local.set({ [COMPUTERS_CHANGED]: Date.now() });
+    msg.className = "note";
+    msg.textContent = sayAnywhere("computers.joined", { name: c.name, count: c.models.length });
+    input.value = "";
+  } catch (err) {
+    msg.className = "error";
+    msg.textContent = err instanceof Error ? err.message : String(err);
+  }
   await render();
 });
 

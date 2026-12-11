@@ -129,8 +129,8 @@ so the narrow panel is left to the chat; its text is set larger than the rest of
 The **More** menu has your account (**Sign in** for a guest), **Continue in Code** (signed in, once the chat has a
 message; [below](#continue-in-code)), **Check connection**, **Ask before every action**,
 **Pause NeuralGTR**, **Settings**, **Change server…** and **Sign out**. **Settings** opens the extension's settings page in a tab
-(`extension/public/settings.html`): who is using the browser now, sites allowed and blocked, and connected NeuralGTR
-pages, desktop apps and `ngtr`.
+(`extension/public/settings.html`): who is using the browser now, sites allowed and blocked, your computers
+([Local Anywhere](local-anywhere.md)), and connected NeuralGTR pages, desktop apps and `ngtr`.
 
 - **Ask about this page or act on it.** The tab you're on is shown as a chip under the text box; with it on, your
   message says which tab you're looking at, and the model can read it or work in it with the same `user_browser_*`
@@ -140,6 +140,11 @@ pages, desktop apps and `ngtr`.
   text box before you send, and the model is told the reason too, so it explains instead of saying it has no tab.
 - **Any of your models.** The model menu lists the models your account offers (`/api/models`), with the same choice of
   default as the web app. A model that can't call tools still chats, without the browser tools.
+- **Your own computer's models.** With [Local Anywhere](local-anywhere.md) on in the desktop app on your computer, paste
+  the link under its code in the extension's **Settings → Your computers**: that computer's models join the model menu,
+  and their chats go to it end-to-end encrypted over the relay, with the browser tools. The relay is the server the
+  extension is set to, or the link's own site, which Chrome asks you to let the extension reach when you paste it.
+  The computers are listed there with a **Remove** button (`extension/src/computers.ts`).
 - **Images.** Attach up to 4 images to a message with the image button, by pasting or by dropping them on the text
   box; they're scaled to 1024 px on the longest side, as in the web app. While a chat has images the model menu lists
   only models that read images (and switches to one), and says so if none of yours do. A model that reads images
