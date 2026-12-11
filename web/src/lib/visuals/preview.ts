@@ -3,6 +3,7 @@
  * docs/product/desktop.md#artifacts): a tiny store the code blocks and artifact cards write to and the preview panel
  * reads, plus the sandboxed document the panel renders.
  */
+import { cdnUrl } from "@/lib/cdn";
 import { useSyncExternalStore } from "react";
 
 export type PreviewLang = "html" | "svg" | "mermaid" | "markdown" | "image";
@@ -15,8 +16,8 @@ export interface Preview {
   title?: string;
 }
 
-/** Mermaid loaded inside the preview frame (sandboxed, from the jsDelivr CDN). */
-export const MERMAID_URL = "https://cdn.jsdelivr.net/npm/mermaid@12.2.0/dist/mermaid.esm.min.mjs";
+/** Mermaid loaded inside the preview frame (sandboxed, from the library mirror: lib/cdn.ts). */
+export const MERMAID_URL = cdnUrl("npm/mermaid@12.2.0/dist/mermaid.esm.min.mjs");
 
 /** The previewable kind of a fenced block, if any. */
 export function previewLang(lang: string | undefined, code: string): PreviewLang | null {

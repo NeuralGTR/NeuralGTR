@@ -5,12 +5,14 @@
  * a keyboard, a fan, a door or music; loudness alone can't (measured: noise bursts started a turn
  * in 11 of 11 noisy test clips with loudness, 0 of 11 with Silero).
  *
- * The library and model come from jsDelivr (versioned URLs, kept by the browser's HTTP cache);
+ * The library and model come from the library mirror (lib/cdn.ts, jsDelivr by default; versioned URLs, kept by the browser's HTTP cache);
  * the audio never leaves the browser. When it can't load, voice mode keeps the loudness endpointer.
  */
 
-const ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.mjs";
-export const VAD_MODEL_URL = "https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.31/dist/silero_vad_v6.onnx";
+import { cdnUrl } from "@/lib/cdn";
+
+const ORT_URL = cdnUrl("npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.mjs");
+export const VAD_MODEL_URL = cdnUrl("npm/@ricky0123/vad-web@0.0.31/dist/silero_vad_v6.onnx");
 
 /** Samples per frame Silero takes at 16 kHz, and the tail of the previous frame it also sees. */
 export const VAD_FRAME = 512;

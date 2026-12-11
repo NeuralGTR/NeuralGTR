@@ -2,12 +2,14 @@
  * Speech to text in this browser (docs/product/web.md#voice-input): Whisper (base, multilingual, MIT) run with
  * Transformers.js inside a Web Worker, for when the local Whisper server isn't running and the browser's own
  * recognizer can't be used. That is always the case in NeuralGTR Desktop: Electron has no access to the speech
- * service Chrome's recognizer sends audio to, so it fails with "network". The library comes from the jsDelivr CDN
+ * service Chrome's recognizer sends audio to, so it fails with "network". The library comes from the library mirror (lib/cdn.ts)
  * and the model (about 80 MB on WebAssembly, the first time only) from Hugging Face, kept in the origin's private
  * file system like Kokoro's (lib/voice/tts.ts); the audio itself never leaves the device.
  */
 
-export const TRANSFORMERS_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1/dist/transformers.min.js";
+import { cdnUrl } from "@/lib/cdn";
+
+export const TRANSFORMERS_URL = cdnUrl("npm/@huggingface/transformers@3.7.1/dist/transformers.min.js");
 export const WHISPER_MODEL = "onnx-community/whisper-base";
 
 const WORKER = `

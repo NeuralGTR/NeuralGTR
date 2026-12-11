@@ -1075,7 +1075,9 @@ listed above are left out). Roughly in order of value for the effort.
 - [x] **Hardcoded English and other hardcoding** (owner, 2026-11-24): audited 2026-12-11, the list is in
       [#64](https://github.com/NeuralGTR/NeuralGTR/issues/64). UI text and a second language were already tracked
       (#29 to #33); the archived GTR code's English lists stay as they are. What's left, by priority:
-  - [ ] Load Pyodide, Mermaid and the voice models from a configurable address, not only jsDelivr ([#75](https://github.com/NeuralGTR/NeuralGTR/issues/75))
+  - [ ] Load Pyodide, Mermaid and the voice models from a configurable address, not only jsDelivr: the libraries and
+        Silero's model follow `NEURALGTR_CDN_URL` (2026-12-12, [hosting.md](../operations/hosting.md#web-app-settings-for-hosting));
+        Kokoro's and Whisper's model files still come from Hugging Face ([#75](https://github.com/NeuralGTR/NeuralGTR/issues/75))
   - [x] Honour `HF_ENDPOINT` for local-model downloads and search ([#76](https://github.com/NeuralGTR/NeuralGTR/issues/76))
   - [ ] Auto search, location and visual-answer rules for languages other than English ([#77](https://github.com/NeuralGTR/NeuralGTR/issues/77))
   - [ ] Memory hints for languages other than English ([#78](https://github.com/NeuralGTR/NeuralGTR/issues/78))

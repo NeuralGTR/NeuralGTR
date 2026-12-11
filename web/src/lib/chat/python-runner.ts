@@ -1,11 +1,13 @@
 /**
  * Runs Python in a Web Worker with Pyodide (CPython compiled to WebAssembly), loaded
- * from the jsDelivr CDN. The code is sandboxed by the browser: no access to the page,
+ * from the library mirror (lib/cdn.ts, jsDelivr by default). The code is sandboxed by the browser: no access to the page,
  * the user's files or our servers. Each run gets a time limit; a stuck run kills the
  * worker, and the next run starts a fresh one.
  */
 
-export const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/";
+import { cdnUrl } from "@/lib/cdn";
+
+export const PYODIDE_URL = cdnUrl("pyodide/v314.0.7/full/");
 const TIMEOUT_MS = 60_000;
 /** A runaway print loop stops here; the chat cuts what the model reads (PYTHON_OUTPUT_CHARS) and keeps the rest (read_output). */
 const MAX_OUTPUT = 2_000_000;

@@ -6,6 +6,7 @@ import { I18nProvider } from "@/components/i18n/i18n-provider";
 import { SHARE_IMAGES } from "@/components/site/seo";
 
 import { pickMessages, WEBSITE_CLIENT_MESSAGES } from "@/lib/i18n/website-messages";
+import { CDN_META, cdnBase } from "@/lib/cdn";
 import { DESKTOP_SCRIPT } from "@/lib/desktop/desktop-app";
 import { SITE_URL } from "@/lib/site-url";
 import { THEME_COLORS, THEME_SCRIPT } from "@/lib/theme";
@@ -88,6 +89,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* Marks <html data-desktop> inside NeuralGTR Desktop, before first paint (lib/desktop/desktop-app.ts). */}
         <script dangerouslySetInnerHTML={{ __html: DESKTOP_SCRIPT }} />
+        {/* Where the page loads Pyodide, Mermaid and the voice libraries from (lib/cdn.ts, NEURALGTR_CDN_URL). */}
+        <meta name={CDN_META} content={cdnBase(process.env.NEURALGTR_CDN_URL)} />
       </head>
       <body className="flex min-h-full flex-col">
         {/* Only what the website's client parts read; the app's pages add the rest (components/i18n/app-i18n-provider.tsx). */}
