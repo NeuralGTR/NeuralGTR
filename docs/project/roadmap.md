@@ -916,7 +916,8 @@ client attaches to, and reach into editors. In rough order; each works with any 
 - [x] **More web search backends** with the user's own key (Exa, Tavily, Firecrawl, Parallel) next to SearXNG, in
       Settings → Tools → **Search with**, key kept in the browser (2026-11-27,
       [search.md](../product/search.md#search-backends))
-  - [ ] For `ngtr` and scheduled chats (no browser behind them): a key from the environment or the account ([#55](https://github.com/NeuralGTR/NeuralGTR/issues/55))
+  - [x] For `ngtr` and scheduled chats (no browser behind them): a key from the environment or the account (2026-12-12,
+        [search.md](../product/search.md#search-backends))
   - [x] **Your own SearXNG** as a backend (an address instead of a key; one on this computer works in the desktop app
         and `ngtr`), and a failed search that says how to set search up where the server runs (2026-11-30,
         [search.md](../product/search.md#your-own-searxng))

@@ -275,8 +275,11 @@ tool work unchanged, with any model.
 - **Desktop app:** chats send the header from the page; Code's agent host gets it from the page when it opens and keeps
   it in memory only, so an automation that runs before the app's window has opened since a restart searches as the app
   does with none chosen ([In the desktop app](#in-the-desktop-app)).
-- `ngtr` and scheduled chats (no browser behind them) use their server's SearXNG; `ngtr` takes a backend from the environment
-  (`NGTR_SEARCH`, [desktop.md](desktop.md#ngtr)).
+- **No browser behind them:** a scheduled chat searches with the account's backend when the account keeps one
+  (`withAccountConnections` in `lib/server/providers/context.ts`), else with the server's SearXNG. `ngtr` signed in to
+  the account searches with the account's backend through its server; `ngtr --standalone` or `--env-keys` takes one from
+  the environment instead (`NGTR_SEARCH`, or a backend's own key variable; [desktop.md](desktop.md#ngtr)), which wins
+  over the account's as a device's does.
 
 ### Your own SearXNG
 

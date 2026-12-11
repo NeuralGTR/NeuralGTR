@@ -35,6 +35,9 @@ export async function withSearchBackend<T>(request: Request, fn: () => T | Promi
   return store.run(active, fn);
 }
 
+/** Runs `fn` with `backend` as the search engine, for work with no request behind it (a scheduled chat). */
+export const withSearchEngine = <T>(backend: SearchBackend | null, fn: () => T | Promise<T>): Promise<T> => Promise.resolve(store.run(backend ? { backend } : null, fn));
+
 export const currentSearchBackend = (): ActiveSearch => store.getStore() ?? null;
 
 /** One query through the request's engine (there is one: see currentSearchBackend). */

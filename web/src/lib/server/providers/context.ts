@@ -6,7 +6,7 @@ import { providerRefusal, readPolicy } from "@/lib/managed-policy";
 import { decodeDeviceConnections, PROVIDERS_HEADER, type ResolvedConnection } from "@/lib/models/providers";
 
 import type { UserRow } from "../accounts/store";
-import { withSearchBackend } from "../search-backends";
+import { withSearchBackend, withSearchEngine } from "../search-backends";
 import type { SearchBackend } from "@/lib/search/backends";
 
 import { relayAccount, relayConnections } from "./relay";
@@ -62,11 +62,14 @@ export async function accountSearch(user: Pick<UserRow, "id"> | null): Promise<S
 }
 
 /**
- * For work with no request behind it (a scheduled chat, lib/server/schedules/): only the account's connections, since
- * keys kept in a browser never reach the server outside a request.
+ * For work with no request behind it (a scheduled chat, lib/server/schedules/): only the account's connections and
+ * search engine, since keys kept in a browser never reach the server outside a request.
  */
 export async function withAccountConnections<T>(userId: string, fn: () => T | Promise<T>): Promise<T> {
-  return store.run(await safe(() => accountConnections(userId)), fn);
+  const connections = await safe(() => accountConnections(userId));
+  // A key that can't be decrypted is no engine: the search goes to ours, as for a guest.
+  const search = await accountSearchBackend(userId).catch(() => null);
+  return withSearchEngine(search, () => store.run(connections, fn));
 }
 
 export const currentConnections = (): ResolvedConnection[] => store.getStore() ?? [];

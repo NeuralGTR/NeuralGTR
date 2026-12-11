@@ -1230,7 +1230,8 @@ NeuralGTR's servers, so it runs while your devices are off (the design is in
 - **Where:** **Scheduled** in the sidebar, shown only to a signed-in account on a server that runs them. Each
   schedule has a prompt, an optional name, when it runs (every day, weekdays, one day a week at a whole hour, or
   every 1, 2, 3, 4, 6, 8, 12 or 24 hours, in your time zone), a model and **Search the web before each reply**
-  (on by default, what news needs). A schedule can be run now, paused, resumed or deleted; its last error shows on it.
+  (on by default, what news needs), with the search engine kept in your account if there is one
+  ([search.md](search.md#search-backends)). A schedule can be run now, paused, resumed or deleted; its last error shows on it.
 - **The model:** one of our models, or a model on a connection saved to your account. A key kept only in this
   browser never reaches the server outside a request, so its models aren't offered (and the server refuses them).
 - **The reply:** each run is one reply, written without tools, with today's date in your time zone and, when it

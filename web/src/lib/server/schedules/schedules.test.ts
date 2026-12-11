@@ -5,6 +5,7 @@ import { describeCadence, nextRun, parseScheduleInput, type ScheduleInput } from
 import { all, resetDatabaseForTests } from "../accounts/db";
 import { resetRateLimitsForTests } from "../accounts/http";
 import { AccountError, createUser, type UserRow } from "../accounts/store";
+import { saveAccountSearch } from "../providers/search-store";
 import { resetKeyForTests } from "../sharing/crypto";
 import { resetSyncKeysForTests } from "../sync/store";
 
@@ -172,6 +173,23 @@ describe("scheduled chats runner", () => {
     expect(after.nextRunAt).toBeGreaterThan(now);
     // Not due any more.
     expect(await runDue()).toBe(0);
+  });
+
+  it("searches with the account's search engine, the key kept in the account", async () => {
+    await saveAccountSearch(ana.id, { kind: "exa", key: "exa-account-key-0123456789" });
+    const searched: { url: string; key: string | null }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith("/v1/models")) return Response.json({ data: [{ id: "gtr-test" }] });
+      if (String(url).startsWith("https://api.exa.ai/")) {
+        searched.push({ url: String(url), key: new Headers(init?.headers).get("x-api-key") });
+        return Response.json({ results: [] });
+      }
+      return Response.json({ choices: [{ message: { content: "solar stocks today" } }], usage: { prompt_tokens: 1, completion_tokens: 1 } });
+    });
+    await createSchedule(ana.id, input({ search: true, cadence: { kind: "hours", every: 1 } }), Date.now() - 2 * HOUR);
+    expect(await runDue()).toBe(1);
+    expect(searched.length).toBeGreaterThan(0);
+    expect(searched.every((r) => r.key === "exa-account-key-0123456789")).toBe(true);
   });
 
   it("stops at the daily cap of runs, leaving nothing in the chat", async () => {
