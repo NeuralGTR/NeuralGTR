@@ -98,7 +98,20 @@
     "cancel": "Cancel",
     "save": "Save",
     "connection": "Connection",
-    "close": "Close"
+    "close": "Close",
+    "continueInCode": "Continue in Code",
+    "handoffIntro": "Continue this chat's task in NeuralGTR Code in your terminal: you get a command to run in your project's folder, and ngtr starts a session there with the task.",
+    "handoffGoal": "What should Code do?",
+    "handoffInclude": "{count, plural, =0 {Include the chat's messages (there are none yet)} one {Include the chat's latest message} other {Include the chat's # latest messages}}",
+    "handoffRun": "Run this in your project's folder. ngtr needs to be signed in to the same account (ngtr login).",
+    "handoffCopy": "Copy the command",
+    "handoffOnce": "It works once, until {time}. Until then the task and the chat's messages wait on your NeuralGTR server, in memory only.",
+    "handoffInstall": "Don't have ngtr yet? Install it with npm install -g @neuralgtr/ngtr, or use the one that comes with the desktop app.",
+    "handoffMake": "Get the command",
+    "handoffMaking": "Getting the command…",
+    "handoffDone": "Done",
+    "handoffFailed": "Couldn't get the command: {error}",
+    "handoffTimeout": "The command didn't arrive. Check your connection and try again."
   },
   "connection": {
     "signInToBothWith": "Sign in to both with the same account, or pair them with a code.",

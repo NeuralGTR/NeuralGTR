@@ -70,6 +70,13 @@
     "off": "Location detection is turned off on this server.",
     "unreachable": "Couldn't reach the location service."
   },
+  "handoff": {
+    "invalid": "That isn't a chat that can be continued in Code.",
+    "tooBig": "This chat's messages and files are too big to send to ngtr. Leave out the chat's messages, or attach fewer files.",
+    "busy": "Too many chats are waiting to be continued right now. Try again in a few minutes.",
+    "notFound": "That code isn't valid any more: it was already used, it expired (codes last 10 minutes), or it's from another account. Make a new one with Continue in Code.",
+    "notThisClient": "This app can't do that."
+  },
   "limits": {
     "allowance": "You've used {which, select, week {this week's} session {this 5-hour} other {the guest}} allowance of model time on NeuralGTR's hosted models. It frees up again {until}. {who, select, account {Models on your own provider keys still work.} other {Signing in gives you a bigger allowance.}}",
     "dailyRequests": "You have used today's {limit, number} requests. The limit resets at midnight UTC.",

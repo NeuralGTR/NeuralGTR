@@ -162,7 +162,18 @@
     "timeout": "Your projects didn't load. Close this and try again.",
     "failed": "Couldn't read your projects: {error}",
     "cancel": "Cancel",
-    "start": "Start in Code"
+    "start": "Start in Code",
+    "terminalIntro": "{via, select, tool {The model suggests moving this task to NeuralGTR Code. Check the task, then run the command you get in your project's folder; nothing starts until you do.} other {Continue this chat's task in NeuralGTR Code in your terminal. You get a command to run in your project's folder: ngtr starts a session there with the task, reads and edits the files and runs commands, asking as you set it to.}}",
+    "terminalMake": "Get the command",
+    "terminalMaking": "Getting the command…",
+    "terminalRun": "Run this in your project's folder. ngtr needs to be signed in to this account (ngtr login).",
+    "terminalOnce": "It works once, until {time}. Until then the task and the chat's messages wait on NeuralGTR's server, in memory only, for your ngtr to take them.",
+    "terminalInstall": "Don't have ngtr yet? Install it with npm install -g @neuralgtr/ngtr, or use the one that comes with the desktop app.",
+    "terminalTimeout": "The command didn't arrive. Check your connection and try again.",
+    "terminalFailed": "Couldn't get the command: {error}",
+    "copy": "Copy the command",
+    "copied": "Copied",
+    "done": "Done"
   },
   "mcpFormDialog": {
     "asks": "{server} asks",

@@ -616,7 +616,8 @@ picked as they fade (a view transition, about a quarter of a second, scoped in
 
 A chat's task can move into a new session here with the chat's context: **Continue in Code** in a chat's **⋯** menu, or
 the model's `continue_in_code` tool, opens a dialog to pick the project and check the goal, then starts the session with
-the goal and the chat's latest messages as its first message ([Continue in Code](web.md#continue-in-code)).
+the goal and the chat's latest messages as its first message ([Continue in Code](web.md#continue-in-code)). In a browser
+the same item gives an `ngtr --from-chat` command instead.
 
 Every tool step of a turn is one request to `/api/chat`. Steps have their own per-minute limit (120, apart
 from the messages-per-minute setting) and share the replies-at-once and daily limits with chats
@@ -1814,6 +1815,7 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | `--env-keys` | `NGTR_ENV_KEYS`, off | Send the provider and search keys in the environment to `--server` with each request, as the web app sends keys kept on **This device**. |
 | `--file <path>` | none | Attach a file to the first message (repeat for more): text, or an image for a model that sees. Images are scaled like the app's: at most 1,024 px on the longest side, a JPEG on white (`MAX_IMAGE_SIDE`; WebP goes as it is). |
 | `--session <id>` | a new session | Go on with that session (an id or its start; `ngtr session list` shows them). |
+| `--from-chat <code>` | none | Start a new session with a chat continued from a browser or the extension: **Continue in Code** there gives the code ([web.md](web.md#continue-in-code)). Needs `ngtr login` to the same account; the code works once, for 10 minutes. With `-p`, the task after `-p` goes after the chat's. |
 | `--archived` | off | With `-p`: keep the session out of lists once the task ends (`ngtr session list --archived` shows it). |
 | `--agent <name>` | none | Run as one of the project's custom agents. Not in `ngtr` yet: it waits for custom agents in the agent host, and says so. |
 | `--from <n>` | `0` | With `log`: start at message `n` (`-3`: the third from the end). |

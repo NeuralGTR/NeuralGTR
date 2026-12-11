@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Attachment, ChatMessage } from "@/types/chat";
 
-import { CONTEXT_BUDGET, MAX_FILES, MESSAGE_CHARS, contextMessages, defaultGoal, handoffMessage, handoffResult, matchProject, onHandoffRequest, requestHandoff, type HandoffRequest } from "./handoff";
+import { CONTEXT_BUDGET, MAX_FILES, MESSAGE_CHARS, contextMessages, defaultGoal, handoffMessage, handoffResult, matchProject, normalizeHandoffCode, onHandoffRequest, requestHandoff, type HandoffRequest } from "./handoff";
 
 let n = 0;
 const msg = (role: ChatMessage["role"], content: string, extra: Partial<ChatMessage> = {}): ChatMessage => ({ id: `m${++n}`, role, content, ...extra });
@@ -103,4 +103,16 @@ describe("the request channel", () => {
     off();
     expect(handoffResult({ status: "started", project: "site" }).output).toContain('in the project "site"');
   });
+});
+
+describe("hand-off codes as typed", () => {
+  it.each([
+    ["abcde-fghjk", "ABCDE-FGHJK"],
+    ["ABCDEFGHJK", "ABCDE-FGHJK"],
+    [" abcde fghjk ", "ABCDE-FGHJK"],
+    ["0O1IL-23456", "00111-23456"],
+    ["ABCDE-FGHJ", null],
+    ["ABCDE-FGHJU", null],
+    ["../../x", null],
+  ])("%s → %s", (raw, code) => expect(normalizeHandoffCode(raw)).toBe(code));
 });

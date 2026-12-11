@@ -126,7 +126,8 @@ side panel (`extension/public/panel.html`); the button has no menu of its own. I
 tabs. The panel has no title of its own (Chrome already shows the extension's name above it) and no suggested prompts,
 so the narrow panel is left to the chat; its text is set larger than the rest of the extension's pages for reading.
 
-The **More** menu has your account (**Sign in** for a guest), **Check connection**, **Ask before every action**,
+The **More** menu has your account (**Sign in** for a guest), **Continue in Code** (signed in, once the chat has a
+message; [below](#continue-in-code)), **Check connection**, **Ask before every action**,
 **Pause NeuralGTR**, **Settings**, **Change server…** and **Sign out**. **Settings** opens the extension's settings page in a tab
 (`extension/public/settings.html`): who is using the browser now, sites allowed and blocked, and connected NeuralGTR
 pages, desktop apps and `ngtr`.
@@ -152,6 +153,15 @@ pages, desktop apps and `ngtr`.
   **Stop** ends the reply and any running step. **Ask before every action** in the menu asks before each one.
 - **Chats stay in the extension.** The last 30 are kept in the extension's local storage (without images or
   screenshots: the model is told an image was there) under **History**; they never go to your account's chat history.
+
+### Continue in Code
+
+Signed in, **More → Continue in Code** moves the chat's task into [NeuralGTR Code](desktop.md#ngtr) in your terminal, as
+in a browser chat ([web.md](web.md#continue-in-code)): check the goal and whether the chat's latest messages (and
+their images) go along, then **Get the command** gives `ngtr --from-chat <code>` to run in your project's folder, with
+`ngtr` signed in to the same account. The code works once, for 10 minutes. The dialog is driven by the web app's own
+machine (`web/src/lib/agent/terminal-handoff-machine.ts`); the hand-off goes to `POST /api/handoffs` with the
+extension's bearer session.
 
 The side panel's logic is a state machine (`extension/src/panel-machine.ts`, tested without a browser); the page
 (`extension/src/pages/panel.ts`) only runs its effects: the reply stream (`POST /api/chat`, the web app's own reader),

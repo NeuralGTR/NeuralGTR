@@ -639,18 +639,21 @@ How to connect the extension stays in one place (`BROWSER_CONNECT_HOW`, `lib/bro
 
 ## Continue in Code
 
-In the desktop app a chat's task can move into a new [NeuralGTR Code](desktop.md#the-coding-agent) session with its
-context, so work that started as a question ("how would I add dark mode to my site?") carries on where the files are.
+A chat's task can move into a new [NeuralGTR Code](desktop.md#the-coding-agent) session with its context, so work
+that started as a question ("how would I add dark mode to my site?") carries on where the files are. In the desktop app
+the session starts in the app; in a browser signed in to the account, and in the [extension's side
+panel](browser-extension.md#continue-in-code), it starts in [`ngtr`](desktop.md#ngtr) in your terminal.
 
 - **From the chat's menu:** **Continue in Code** in a chat's **⋯** menu in the sidebar (not in shared chats).
-- **From the model:** the `continue_in_code` tool, offered in desktop chats that aren't private or shared (a private
-  chat isn't kept, and the session would keep its words). The model calls it when the user asks to do the task in Code
-  or says yes after it offers; its `task` is written for an agent that hasn't seen the chat, and `project` names a
-  folder when the user named one.
+- **From the model:** the `continue_in_code` tool, offered in chats that aren't private or shared (a private chat isn't
+  kept, and the session would keep its words) wherever one of the two dialogs can answer it (`handoffAvailable` in
+  `lib/agent/handoff.ts`): the desktop app, or a browser signed in to the account. The model calls it when the user asks
+  to do the task in Code or says yes after it offers; its `task` is written for an agent that hasn't seen the chat, and
+  `project` names a folder when the user named one.
 
-Either way the app opens the **Continue in Code** dialog (`components/chat/handoff-dialog.tsx`): the goal (the model's
-`task`, or from the menu the user's latest message), a tick for **Include the chat's latest messages**, and the
-project, picked from Code's projects (the one the model named, or the only one there is) or with **Open a folder…**.
+**In the desktop app** either way opens the **Continue in Code** dialog (`components/chat/handoff-dialog.tsx`): the goal
+(the model's `task`, or from the menu the user's latest message), a tick for **Include the chat's latest messages**, and
+the project, picked from Code's projects (the one the model named, or the only one there is) or with **Open a folder…**.
 Nothing starts until the user presses **Start in Code**; closing it, or stopping the reply that asked, tells the model
 it was cancelled. On start the app switches to Code, makes a session in that project and sends its first message as
 soon as the session has a model: the goal, then `Context from the chat "<title>":` and the chat's latest messages
@@ -658,9 +661,28 @@ soon as the session has a model: the goal, then `Context from the chat "<title>"
 many earlier ones were left out), with the files attached to them (at most 10, the newest) as the message's files.
 The chat stays as it was; the model's reply ends with a line saying the work goes on in Code.
 
-The message and the tool are in `lib/agent/handoff.ts`, the dialog's lifecycle in `lib/agent/handoff-machine.ts`
-(driven by `hooks/use-code-handoff.ts`), and the Code side in `components/code/code-workspace.tsx` (`handoff`,
-SessionView `start`).
+**In a browser** (signed in; `components/chat/terminal-handoff-dialog.tsx`) the dialog has the same goal and tick, and
+**Get the command** instead of a project: the same first message and files are left in the account under a code, and
+the dialog shows `ngtr --from-chat ABCDE-FGHJK` with a copy button, to run in the project's folder with `ngtr` signed
+in to the same account (`ngtr login`). The folder you run it in is the project. `ngtr` takes the hand-off, starts a new
+session with it as the first message (a task typed after `-p` goes after it) and, in the full-screen interface, says
+which chat it continues. Videos stay behind; they never leave the browser they were added in.
+
+- **The code** (`POST /api/handoffs`, `lib/server/handoffs.ts`): two groups of five characters without look-alikes,
+  about 50 bits, kept in the web process's memory only, never in the database or a log. It works **once**, for **10
+  minutes**, and only for the same account: a code from another account answers exactly like an unknown one. An account
+  has at most 5 waiting (a sixth drops the oldest), the server 200 in all, a hand-off is at most 8 MB, and each account
+  may make 20 and take 20 a minute.
+- **Who may leave and take one.** A browser (its cookie, with the usual origin check) or the extension (its bearer
+  session) leaves one; only `ngtr`'s own session (`GET /api/handoffs?code=`, bearer) takes one. `ngtr`'s token still
+  reads nothing else in the account: it gets only what it is handed with a code.
+- **Typing it.** Lower case, spaces and a missing dash are fine, and O, I and L read as 0, 1 and 1
+  (`normalizeHandoffCode`). A used, expired or mistyped code says so in plain words.
+
+The message and the tool are in `lib/agent/handoff.ts`, the dialogs' lifecycles in `lib/agent/handoff-machine.ts`
+(driven by `hooks/use-code-handoff.ts`) and `lib/agent/terminal-handoff-machine.ts` (`hooks/use-terminal-handoff.ts`,
+and the extension's side panel), the Code side in `components/code/code-workspace.tsx` (`handoff`, SessionView
+`start`), and `ngtr`'s in `desktop/cli/ngtr.ts` (`--from-chat`).
 
 ## Open models
 

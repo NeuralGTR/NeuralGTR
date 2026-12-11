@@ -28,6 +28,7 @@ import { mediaKinds } from "@/lib/media/media";
 import type { UsageLimits } from "@/lib/agent/limits";
 import { cleanTarget } from "@/lib/agent/policy";
 import { createHost } from "@/lib/agent/host";
+import { cleanHandoff, normalizeHandoffCode } from "@/lib/agent/handoff";
 import { browserLink } from "@/lib/agent/node/browser-link";
 import { LINK_PORTS } from "@/lib/browser/link";
 import { newId, type AgentItem } from "@/lib/agent/loop";
@@ -103,6 +104,8 @@ interface Options {
   files: string[];
   /** --session: go on with this one. */
   session: string | null;
+  /** --from-chat: start with a chat handed over from a browser or the extension (docs/product/web.md#continue-in-code). */
+  fromChat: string | null;
   archived: boolean;
   input: boolean;
   sandbox: boolean;
@@ -164,6 +167,7 @@ function parseArgs(argv: string[]): Options {
     agent: null,
     files: [],
     session: null,
+    fromChat: null,
     archived: false,
     input: true,
     sandbox: false,
@@ -224,6 +228,7 @@ function parseArgs(argv: string[]): Options {
     else if (a === "--agent") o.agent = value(i++, a);
     else if (a === "--file") o.files.push(value(i++, a));
     else if (a === "--session") o.session = value(i++, a);
+    else if (a === "--from-chat") o.fromChat = value(i++, a);
     else if (a === "--archived") o.archived = true;
     else if (a === "--mode") {
       const m = value(i++, a) as Mode;
@@ -311,6 +316,8 @@ function parseArgs(argv: string[]): Options {
   if ((o.files.length || (o.archived && o.command !== "session") || o.session || o.agent) && o.command !== "print" && o.command !== "chat") fail(say("fileSessionArchivedAndAgent"));
   if (o.strip && !(o.command === "session" && o.args[0] === "export")) fail(say("stripGoesWithNgtrSession"));
   if (o.session && o.resume) fail(say("sessionAndContinueBothPick"));
+  if (o.fromChat && o.command !== "print" && o.command !== "chat") fail(say("fromChatGoesWith"));
+  if (o.fromChat && (o.session || o.resume)) fail(say("fromChatStartsANew"));
   if (o.standalone && o.envKeys) fail(say("envKeysGoesWithA"));
   // Without a terminal on stdin there is no one to ask.
   if (o.command !== "chat" || !process.stdin.isTTY) o.input = o.input && o.command === "chat" && !!process.stdin.isTTY;
@@ -617,6 +624,19 @@ async function main(): Promise<void> {
   if (last && variant && last.variant !== variant) await host.handle({ type: "session.set", id: last.id, set: { variant } });
   // --file: attached to the first message, as `@path` mentions are to each one.
   const files = await Promise.all(o.files.map((f) => fileAttachment(resolvePath(process.cwd(), f), path.basename(f)))).catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)));
+  // --from-chat: the chat a browser or the extension handed over (POST /api/handoffs), taken once with this account's
+  // session; its text is the first message (before a task typed on the command line) and its files go with it.
+  if (o.fromChat) {
+    const code = normalizeHandoffCode(o.fromChat) ?? fail(say("fromChatCodeLooksLike"));
+    if (!bearer) fail(say("fromChatNeedsLogin"));
+    const res = await toServer(`/api/handoffs?code=${code}`).catch((e: unknown) => fail(say("couldnTReach", { origin }) + ` (${e instanceof Error ? e.message : String(e)})`));
+    const data = (await res.json().catch(() => null)) as { error?: string } | null;
+    if (!res.ok) fail(data?.error || `HTTP ${res.status}`);
+    const handed = cleanHandoff(data) ?? fail(say("fromChatNotAChat"));
+    o.task = [handed.text, o.task].filter(Boolean).join("\n\n");
+    files.push(...handed.attachments);
+    if (o.command === "chat") process.stderr.write(say("fromChatContinuing", { title: handed.title || say("newSession") }));
+  }
 
   // `ngtr reload` from another terminal: the models list again, and (full-screen) the skills, commands and plugins.
   const reloaders = new Set<() => void>([

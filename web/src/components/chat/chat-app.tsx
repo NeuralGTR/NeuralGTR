@@ -66,6 +66,7 @@ import { DonateDialog } from "./donate-dialog";
 import { RunningModels } from "./running-models";
 import { McpFormDialog } from "./mcp-form-dialog";
 import { useCodeHandoff, type HandoffStart } from "@/hooks/use-code-handoff";
+import { useTerminalHandoff } from "@/hooks/use-terminal-handoff";
 import { requestHandoff } from "@/lib/agent/handoff";
 import { basesFor } from "@/lib/knowledge/knowledge";
 import { uuid } from "@/lib/secure-context";
@@ -100,6 +101,7 @@ const SettingsPage = dynamic(() => import("./settings-page").then((m) => m.Setti
 const SchedulesDialog = dynamic(() => import("./schedules-dialog").then((m) => m.SchedulesDialog), { ssr: false });
 const VoiceMode = dynamic(() => import("./voice-mode").then((m) => m.VoiceMode), { ssr: false });
 const HandoffDialog = dynamic(() => import("./handoff-dialog").then((m) => m.HandoffDialog), { ssr: false });
+const TerminalHandoffDialog = dynamic(() => import("./terminal-handoff-dialog").then((m) => m.TerminalHandoffDialog), { ssr: false });
 const CanvasPanel = dynamic(() => import("./canvas-panel").then((m) => m.CanvasPanel), { ssr: false });
 const codeLoading = () => <div className="flex-1 bg-background" />;
 const CodePage = dynamic(() => import("@/components/code/code-page").then((m) => m.CodePage), { ssr: false, loading: codeLoading });
@@ -386,6 +388,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
     [goView],
   );
   const handoff = useCodeHandoff(!!bridge, onHandoffStart);
+  // Outside the desktop app, a chat signed in to the account continues in ngtr (docs/product/web.md#continue-in-code).
+  const terminalHandoff = useTerminalHandoff(!bridge && !!user && account.info?.mode !== "off");
   const codeWorkspace = (
     <CodeWorkspace
       handoff={handoffStart}
@@ -734,7 +738,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
             setShareFor(id);
           }}
           onContinueInCode={
-            bridge
+            bridge || (user && account.info?.mode !== "off")
               ? (id) => {
                   const c = chat.conversations.find((x) => x.id === id);
                   setMobileOpen(false);
@@ -1106,6 +1110,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
       <DonateDialog open={donateOpen} onClose={() => setDonateOpen(false)} />
       {isDesktopApp && <McpFormDialog />}
       {handoff.state.status !== "idle" && <HandoffDialog state={handoff.state} dispatch={handoff.dispatch} onStart={handoff.start} onCancel={handoff.cancel} />}
+      {terminalHandoff.state.status !== "idle" && <TerminalHandoffDialog state={terminalHandoff.state} dispatch={terminalHandoff.dispatch} onMake={terminalHandoff.make} onClose={terminalHandoff.close} />}
       {isDesktopApp && <ScreenSetupDialog />}
       {/* Code has its own, which also comments on selected code (components/code/code-workspace.tsx). */}
       {view !== "code" && <SelectionToolbar onQuote={(text) => toComposer(quoteBlock(text))} onSide={side.open} />}

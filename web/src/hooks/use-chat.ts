@@ -69,7 +69,7 @@ import { identityBlock } from "@/lib/models/identity";
 import { isLocalModel } from "@/lib/models/model-choice";
 import { activePreset, withPreset } from "@/lib/models/presets";
 import { productsBlock } from "@/lib/models/products";
-import { handoffResult, isHandoffTool, requestHandoff } from "@/lib/agent/handoff";
+import { handoffAvailable, handoffResult, isHandoffTool, requestHandoff } from "@/lib/agent/handoff";
 import { describeAttachments, describeImage, describerName, imageDescriber, screenModel } from "@/lib/chat/image-describe";
 import { helperModel } from "@/lib/models/model-options";
 import { track } from "@/lib/analytics/client";
@@ -174,7 +174,7 @@ function toolsOf(settings: ChatSettings, conv: Conversation | undefined, models:
     skills: settings.skills,
     media,
     privateOrShared: !!conv?.private || !!conv?.shared,
-    code: !!desktopBridge(),
+    code: handoffAvailable(),
   });
 }
 

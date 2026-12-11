@@ -179,8 +179,13 @@ without an account, and the app is free.
       (2026-12-07, [web.md](../product/web.md#neuralgtr-products))
 - [x] A desktop chat's task continues in a new Code session with its context: the chat's menu or the model's
       `continue_in_code` (2026-12-07, [web.md](../product/web.md#continue-in-code))
-- [ ] Hand a task from one product to another with its context, the rest: the extension's side-panel chat into the
-      desktop app or the account, a Code session continued in `ngtr` and back ([#15](https://github.com/NeuralGTR/NeuralGTR/issues/15))
+- [ ] Hand a task between `ngtr` and the other products with its context (owner, 2026-12-11: `ngtr` and the browser
+      app, the extension and the phone, not the desktop app) ([#15](https://github.com/NeuralGTR/NeuralGTR/issues/15))
+  - [x] A browser chat or the extension's side-panel chat continued in `ngtr`: **Continue in Code** gives
+        `ngtr --from-chat <code>`, a hand-off kept in the account for 10 minutes and taken once (2026-12-11,
+        [web.md](../product/web.md#continue-in-code))
+  - [ ] `ngtr`'s sessions in the account, followed, answered and continued from a browser or the phone
+  - [ ] `/share` in `ngtr`: waits on Code session share links ([#63](https://github.com/NeuralGTR/NeuralGTR/issues/63))
 - [x] Owner: a signed and notarized macOS build (2026-12-07): Developer ID signing, notarized with `APPLE_KEYCHAIN_PROFILE`
       (or an App Store Connect API key), so the download opens without warnings ([desktop.md](../product/desktop.md#builds)) ([#3](https://github.com/NeuralGTR/NeuralGTR/issues/3))
 - [ ] ~~Owner: GitHub Sponsors once the repository is public; then add `.github/FUNDING.yml` so the repo shows **Sponsor**~~ dropped (2026-12-11): payouts need a Stripe account, which needs a registered business; the Donate dialog stays the way to give ([decisions.md](decisions.md#2026-12-11-no-github-sponsors)) ([#6](https://github.com/NeuralGTR/NeuralGTR/issues/6))

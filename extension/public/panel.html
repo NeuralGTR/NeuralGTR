@@ -19,6 +19,7 @@
     <div class="menu" id="menu" role="menu" hidden>
       <div class="menu-head" id="menu-account"></div>
       <button class="menu-item" id="signin-btn" type="button" role="menuitem" hidden data-i18n="panel.signIn"></button>
+      <button class="menu-item" id="handoff-btn" type="button" role="menuitem" hidden data-i18n="panel.continueInCode"></button>
       <button class="menu-item" id="check-btn" type="button" role="menuitem" data-i18n="panel.checkConnection"></button>
       <label class="menu-item check"><input id="ask-every" type="checkbox" /> <span data-i18n="panel.askBeforeEveryAction"></span></label>
       <button class="menu-item" id="pause-btn" type="button" role="menuitem"></button>
@@ -69,6 +70,27 @@
         <div class="row end">
           <button type="button" id="server-cancel" data-i18n="panel.cancel"></button>
           <button class="primary" type="submit" data-i18n="panel.save"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="handoff-dialog" aria-labelledby="handoff-title">
+      <form method="dialog" id="handoff-form">
+        <h2 id="handoff-title" data-i18n="panel.continueInCode"></h2>
+        <div id="handoff-edit">
+          <p class="muted" data-i18n="panel.handoffIntro"></p>
+          <label class="field"><span data-i18n="panel.handoffGoal"></span><textarea id="handoff-goal" rows="4"></textarea></label>
+          <label class="check"><input id="handoff-include" type="checkbox" checked /> <span id="handoff-include-text"></span></label>
+        </div>
+        <div id="handoff-ready" hidden>
+          <p class="muted" data-i18n="panel.handoffRun"></p>
+          <div class="handoff-command"><code id="handoff-command"></code><button class="icon small" id="handoff-copy" type="button" data-i18n-title="panel.handoffCopy" data-i18n-aria-label="panel.handoffCopy" data-icon="copy"></button></div>
+          <p class="muted small" id="handoff-once"></p>
+          <p class="muted small" data-i18n="panel.handoffInstall"></p>
+        </div>
+        <p class="error" id="handoff-error" hidden></p>
+        <div class="row end">
+          <button type="button" id="handoff-cancel"></button>
+          <button class="primary" type="submit" id="handoff-make"></button>
         </div>
       </form>
     </dialog>

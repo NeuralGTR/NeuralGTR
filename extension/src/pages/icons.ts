@@ -13,6 +13,7 @@ export const ICONS: Record<string, string> = {
   stop: '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>',
   tab: stroke('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>', 14),
   check: stroke('<path d="m5 12 4 4 10-10"/>', 14),
+  copy: stroke('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>', 14),
   cross: stroke('<path d="M6 6l12 12M18 6 6 18"/>', 14),
   globe: stroke('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>', 14),
   chevron: stroke('<path d="m9 6 6 6-6 6"/>', 14),

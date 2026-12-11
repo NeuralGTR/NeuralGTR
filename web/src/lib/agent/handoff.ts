@@ -1,7 +1,8 @@
 /**
  * Handing a chat's task to NeuralGTR Code (docs/product/web.md#continue-in-code): in the desktop app a chat can move its
  * task into a new Code session in a project the user picks, from the chat's menu or when the model calls
- * `continue_in_code`. The session's first message is the goal followed by the chat's latest messages, and the files
+ * `continue_in_code`; in a browser signed in to the account the same request gives an `ngtr --from-chat` command
+ * (lib/agent/terminal-handoff-machine.ts). The session's first message is the goal followed by the chat's latest messages, and the files
  * attached to them go along. The user always picks the project and confirms in the app's dialog
  * (components/chat/handoff-dialog.tsx, lib/agent/handoff-machine.ts); the model's call only opens it.
  */
@@ -15,7 +16,7 @@ export const HANDOFF_TOOL = {
   function: {
     name: HANDOFF_TOOL_NAME,
     description:
-      "Move this chat's task into a new NeuralGTR Code session, the coding agent that works in a project folder on this computer (reads and edits files, runs commands and tests). Call it when the user asks to continue or do the task in Code, or says yes after you suggest it; never on your own for a task that fits here. The app shows the user a dialog to pick the project folder and confirm; the session then starts with `task`, followed by this chat's latest messages and their attached files.",
+      "Move this chat's task into a new NeuralGTR Code session, the coding agent that works in a project folder on the user's computer (reads and edits files, runs commands and tests). Call it when the user asks to continue or do the task in Code, or says yes after you suggest it; never on your own for a task that fits here. The app shows the user a dialog to confirm: in the desktop app they pick the project folder, in a browser they get a command that starts ngtr (Code in the terminal) in their folder. The session then starts with `task`, followed by this chat's latest messages and their attached files.",
     parameters: {
       type: "object",
       properties: {
@@ -26,7 +27,7 @@ export const HANDOFF_TOOL = {
         },
         project: {
           type: "string",
-          description: "The project folder's name, when the user named one. Leave it out otherwise; the user picks it.",
+          description: "The project folder's name, when the user named one. Leave it out otherwise; the user picks it (in a browser, the folder they run the command in).",
         },
       },
       required: ["task"],
@@ -118,14 +119,16 @@ export function matchProject<P extends { id: string; name: string }>(projects: r
   return near.length === 1 ? near[0] : null;
 }
 
-/** How a hand-off ended, for the model that asked for it. */
-export type HandoffOutcome = { status: "started"; project: string } | { status: "cancelled" } | { status: "unavailable" };
+/** How a hand-off ended, for the model that asked for it. `command`: outside the desktop app, the user got an ngtr command to run. */
+export type HandoffOutcome = { status: "started"; project: string } | { status: "command" } | { status: "cancelled" } | { status: "unavailable" };
 
 export function handoffResult(o: HandoffOutcome): { output: string; ok: boolean } {
   if (o.status === "started")
     return { output: `Started a Code session in the project "${o.project}" with the task and this chat's context. The user is in Code now and follows it there; say so in one line and don't carry on with the task here.`, ok: true };
+  if (o.status === "command")
+    return { output: "The user got a command to run in their project's folder: ngtr, NeuralGTR Code in the terminal, starts a session there with the task and this chat's context. Say in one line that the work continues there, and don't carry on with the task here.", ok: true };
   if (o.status === "cancelled") return { output: "The user closed the dialog without starting a Code session. Carry on here, or ask what they'd like.", ok: true };
-  return { output: "Code isn't available here: it runs in the NeuralGTR desktop app.", ok: false };
+  return { output: "Code isn't available here: it runs in the NeuralGTR desktop app, or in a terminal with ngtr once the user is signed in to their NeuralGTR account.", ok: false };
 }
 
 // ---- the request channel: use-chat asks, the app's dialog (hooks/use-code-handoff.ts) answers ----
@@ -149,6 +152,12 @@ export function onHandoffRequest(fn: Handler): () => void {
   };
 }
 
+/**
+ * Whether a dialog can answer a hand-off here: the desktop app's (a Code session) or, in a browser signed in to the
+ * account, the one that gives an ngtr command. The menu item and the continue_in_code tool are offered only then.
+ */
+export const handoffAvailable = () => handler !== null;
+
 /** Opens the dialog and resolves when the user starts or closes it; `signal` (a stopped reply) closes it. */
 export function requestHandoff(req: HandoffRequest, signal?: AbortSignal): Promise<HandoffOutcome> {
   const h = handler;
@@ -169,3 +178,59 @@ export function requestHandoff(req: HandoffRequest, signal?: AbortSignal): Promi
     signal?.addEventListener("abort", onAbort, { once: true });
   });
 }
+
+// ---- a hand-off to ngtr through the account (docs/product/web.md#continue-in-code) ----
+
+/**
+ * Outside the desktop app the session starts in ngtr: the browser (or the extension) leaves the first message in the
+ * account under a short code, and `ngtr --from-chat <code>`, signed in to the same account, takes it once.
+ */
+export interface HandoffPayload {
+  title: string;
+  text: string;
+  attachments: Attachment[];
+}
+
+export const HANDOFF_TTL_MS = 10 * 60_000;
+export const HANDOFF_TEXT_MAX = 40_000;
+/** The whole hand-off as JSON: files are text, or images already scaled to 1024 px. */
+export const HANDOFF_BYTES_MAX = 8 * 1024 * 1024;
+/** Two groups of five from an alphabet without look-alikes (no 0/O, 1/I/L, U). */
+export const HANDOFF_CODE = /^[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}$/;
+
+/** A code as typed: upper case, the dash where it belongs, look-alikes read as the digits they stand for. */
+export function normalizeHandoffCode(raw: string): string | null {
+  const c = raw.toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+  const code = c.length === 10 ? `${c.slice(0, 5)}-${c.slice(5)}` : c;
+  return HANDOFF_CODE.test(code) ? code : null;
+}
+
+const KINDS = new Set(["text", "pdf", "image"]);
+
+/** A hand-off from outside (a request body, the server's answer), checked; null when it isn't one. */
+export function cleanHandoff(raw: unknown): HandoffPayload | null {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  if (typeof r.text !== "string" || !r.text.trim() || r.text.length > HANDOFF_TEXT_MAX) return null;
+  if (!Array.isArray(r.attachments) || r.attachments.length > MAX_FILES) return null;
+  const attachments: Attachment[] = [];
+  for (const a of r.attachments as Record<string, unknown>[]) {
+    if (!a || typeof a.id !== "string" || typeof a.name !== "string" || typeof a.kind !== "string" || !KINDS.has(a.kind) || typeof a.text !== "string") return null;
+    if (a.dataUrl !== undefined && (typeof a.dataUrl !== "string" || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.dataUrl))) return null;
+    attachments.push({
+      id: a.id.slice(0, 100),
+      name: a.name.replace(/[\u0000-\u001f]/g, "").slice(0, 200),
+      size: typeof a.size === "number" && a.size >= 0 ? a.size : a.text.length,
+      kind: a.kind as Attachment["kind"],
+      text: a.text,
+      truncated: a.truncated === true,
+      ...(typeof a.dataUrl === "string" ? { dataUrl: a.dataUrl } : {}),
+      ...(typeof a.description === "string" ? { description: a.description.slice(0, 4000) } : {}),
+    });
+  }
+  const title = typeof r.title === "string" ? r.title.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 200) : "";
+  const out = { title, text: r.text, attachments };
+  return JSON.stringify(out).length <= HANDOFF_BYTES_MAX ? out : null;
+}
+
+/** The command the user runs in their project's folder. */
+export const handoffCommand = (code: string) => `ngtr --from-chat ${code}`;

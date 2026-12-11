@@ -19,6 +19,9 @@ import { productsBlock } from "@/lib/models/products";
 import { chooseModel, offeredModels } from "@/lib/models/model-choice";
 import { modelTitle } from "@/lib/models/model-strengths";
 import { repairToolCall } from "@/lib/tools/repair";
+import { contextMessages } from "@/lib/agent/handoff";
+import { canMake, payloadOf, transition as handoffTransition, type TerminalHandoffEvent, type TerminalHandoffState } from "@/lib/agent/terminal-handoff-machine";
+import type { ChatMessage } from "@/types/chat";
 
 import { askServerAccess, authHeaders, cleanServer, hasServerAccess, loadAccount, serverSession, setServer, signIn, signOut } from "../account";
 import { type CheckAction, connectionChecks, foundServers, isSessionReply, overall } from "../connection";
@@ -846,6 +849,7 @@ function renderAccountMenu() {
   else head.append(el("span", "muted", say("panel.notConnected")));
   $("signout-btn").hidden = !(account.status === "ready" && account.user);
   $("signin-btn").hidden = !(account.status === "ready" && !account.user && account.mode === "optional");
+  $("handoff-btn").hidden = !canHandoff();
 }
 
 /** The header's pill: the server and one dot, green when NeuralGTR can work, amber when something needs you. */
@@ -1003,6 +1007,103 @@ async function checkAction(id: CheckAction) {
   }
   await openCheck();
 }
+
+// ---------- Continue in Code (docs/product/browser-extension.md#continue-in-code) ----------
+// The web app's hand-off (lib/agent/terminal-handoff-machine.ts): the chat goes to the account under a short code and
+// the person runs `ngtr --from-chat <code>` in their project's folder. Signed in only: the code is the account's.
+
+let handoff: TerminalHandoffState = { status: "idle" };
+let handoffAttempt = 0;
+const HANDOFF_TIMEOUT_MS = 30_000;
+
+/** The panel's chat as the app's messages: what was asked (with its pictures) and the replies, no tool steps. */
+function chatMessages(c: Chat): ChatMessage[] {
+  return c.items.flatMap((it, i): ChatMessage[] => {
+    if (it.kind === "user")
+      return [{ id: `${c.id}-${i}`, role: "user", content: it.text, attachments: (it.images ?? []).map((dataUrl, j) => ({ id: `${c.id}-${i}-${j}`, name: `image-${j + 1}`, size: dataUrl.length, kind: "image" as const, text: "", truncated: false, dataUrl })) }];
+    return it.kind === "reply" && it.text.trim() ? [{ id: `${c.id}-${i}`, role: "assistant", content: it.text }] : [];
+  });
+}
+
+const canHandoff = () => account.status === "ready" && !!account.user && !busy(chat) && chat.chat.items.some((it) => it.kind === "user");
+
+function dispatchHandoff(ev: TerminalHandoffEvent) {
+  const before = handoff;
+  handoff = handoffTransition(handoff, ev);
+  if (handoff === before) return;
+  if (handoff.status === "making" && before.status !== "making") void makeHandoff(handoff);
+  renderHandoff();
+}
+
+async function makeHandoff(s: Extract<TerminalHandoffState, { status: "making" }>) {
+  const a = await loadAccount();
+  const ctl = AbortSignal.timeout(HANDOFF_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${a.server}/api/handoffs`, { method: "POST", headers: { "Content-Type": "application/json", ...authHeaders(a) }, credentials: "omit", body: JSON.stringify(payloadOf(s)), signal: ctl });
+    const data = (await res.json().catch(() => ({}))) as { code?: string; expiresAt?: number; error?: string };
+    if (!res.ok || !data.code || !data.expiresAt) throw new Error(data.error || say("account.theServerAnswered", { status: res.status }));
+    dispatchHandoff({ type: "made", attempt: s.attempt, code: data.code, expiresAt: data.expiresAt });
+  } catch (e) {
+    dispatchHandoff({ type: "failed", attempt: s.attempt, error: ctl.aborted ? "timeout" : e instanceof Error ? e.message : String(e) });
+  }
+}
+
+function renderHandoff() {
+  const d = $<HTMLDialogElement>("handoff-dialog");
+  if (handoff.status === "idle") {
+    if (d.open) d.close();
+    return;
+  }
+  const ready = handoff.status === "ready";
+  $("handoff-edit").hidden = ready;
+  $("handoff-ready").hidden = !ready;
+  const cancel = $<HTMLButtonElement>("handoff-cancel");
+  const make = $<HTMLButtonElement>("handoff-make");
+  cancel.hidden = ready;
+  cancel.textContent = say("panel.cancel");
+  if (handoff.status === "ready") {
+    $("handoff-command").textContent = handoff.command;
+    $("handoff-once").textContent = say("panel.handoffOnce", { time: new Date(handoff.expiresAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) });
+    make.textContent = say("panel.handoffDone");
+    make.disabled = false;
+    $("handoff-error").hidden = true;
+    return;
+  }
+  const goal = $<HTMLTextAreaElement>("handoff-goal");
+  if (goal.value !== handoff.goal) goal.value = handoff.goal;
+  goal.disabled = handoff.status === "making";
+  const include = $<HTMLInputElement>("handoff-include");
+  include.checked = handoff.include;
+  include.disabled = handoff.status === "making";
+  $("handoff-include-text").textContent = say("panel.handoffInclude", { count: contextMessages(handoff.req.chat).kept.length });
+  make.textContent = handoff.status === "making" ? say("panel.handoffMaking") : say("panel.handoffMake");
+  make.disabled = !canMake(handoff);
+  const error = handoff.status === "open" ? handoff.error : null;
+  $("handoff-error").hidden = !error;
+  $("handoff-error").textContent = error === "timeout" ? say("panel.handoffTimeout") : error ? say("panel.handoffFailed", { error }) : "";
+}
+
+$("handoff-btn").addEventListener("click", () => {
+  closeMenu();
+  if (!canHandoff()) return;
+  setIcon($("handoff-copy"), "copy");
+  dispatchHandoff({ type: "open", req: { id: uid(), goal: "", via: "menu", chat: { title: chat.chat.title, messages: chatMessages(chat.chat) } } });
+  $<HTMLDialogElement>("handoff-dialog").showModal();
+});
+$("handoff-goal").addEventListener("input", (e) => dispatchHandoff({ type: "edit", goal: (e.target as HTMLTextAreaElement).value }));
+$("handoff-include").addEventListener("change", (e) => dispatchHandoff({ type: "include", on: (e.target as HTMLInputElement).checked }));
+$("handoff-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (handoff.status === "ready") dispatchHandoff({ type: "close" });
+  else dispatchHandoff({ type: "make", attempt: ++handoffAttempt });
+});
+$("handoff-cancel").addEventListener("click", () => dispatchHandoff({ type: "close" }));
+// Esc closes the dialog: the hand-off ends with it (one already left in the account just expires).
+$("handoff-dialog").addEventListener("close", () => dispatchHandoff({ type: "close" }));
+$("handoff-copy").addEventListener("click", () => {
+  if (handoff.status !== "ready") return;
+  void navigator.clipboard.writeText(handoff.command).then(() => setIcon($("handoff-copy"), "check"));
+});
 
 $("status-btn").addEventListener("click", () => void openCheck());
 $("check-btn").addEventListener("click", () => void openCheck());
