@@ -58,6 +58,10 @@
     "thisSession": "That is this session. Use Sign out instead.",
     "youAreOnlyAdmin": "You are the only admin. Make someone else an admin first."
   },
+  "codeSessions": {
+    "invalid": "Those aren't Code sessions this app can keep in the account.",
+    "notThisClient": "This app can't do that."
+  },
   "docs": {
     "noSuchPage": "No such page.",
     "nothingToDiscard": "There is nothing to discard: this is the repository's page.",

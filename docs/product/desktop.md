@@ -1941,7 +1941,10 @@ Chats are kept in `ngtr`'s folder (`chats/`, private to you), each as its messag
 `client=cli` and a PKCE challenge, and trades the code for a session once you approve. The session is **ngtr's only**:
 a bearer token the service accepts on the chat and model routes, never as a cookie, so it can't change your account
 (`CLI_METHOD` in `web/src/lib/server/accounts/auth.ts`). It is listed with your account's other sessions and ends with
-`ngtr logout`. Signed in, `ngtr` uses your account's providers, usage allowance and models. `ngtr account` says which
+`ngtr logout`. Signed in, `ngtr` uses your account's providers, usage allowance and models, and copies its sessions
+into the account, so the web app's Code page and your phone list them ([sync.md](sync.md#code-sessions);
+`"syncSessions": false` in `ngtr.json` turns that off). It also takes chats continued from a browser or the extension
+(`--from-chat`, [web.md](web.md#continue-in-code)), and reads nothing else in the account. `ngtr account` says which
 account and service it uses; `--server` or `NGTR_SERVER` to another address sends no session there.
 
 `ngtr models add` adds models of your own, kept in `ngtr`'s folder (`providers.json`, private to you):
@@ -2088,7 +2091,8 @@ and `ngtr` keeps fields it doesn't know when it saves:
 {
   "theme": "light-contrast",
   "leader": "ctrl+x",
-  "keys": { "leader g": "/goal", "f5": "/diff", "alt+n": "tab-new", "leader d": null }
+  "keys": { "leader g": "/goal", "f5": "/diff", "alt+n": "tab-new", "leader d": null },
+  "syncSessions": true
 }
 ```
 
@@ -2099,6 +2103,8 @@ and `ngtr` keeps fields it doesn't know when it saves:
   are `muted`, `faint`, `accent`, `ok`, `error`, `warn`, `code`, `onColor`, the mode colours `ask`, `auto-edit`,
   `full-auto` and `plan`, and the backgrounds `panel`, `panel2`, `add`, `del` and `sel`. Values are `#rrggbb`. A
   theme with your name replaces a built-in one.
+- **`syncSessions`:** signed in, copy `ngtr`'s sessions to your account ([sync.md](sync.md#code-sessions)). On unless
+  set to `false`.
 - **`leader`:** the leader key, Ctrl+X by default. Ctrl+C, Enter and Esc can't be the leader.
 - **`keys`:** a key, or `leader <key>` for a key pressed after the leader, mapped to a line run as if you typed it
   (`/undo`, `/plan write tests`, `!npm test`) or to an action: `palette`, `editor`, `paste-image`, `next-mode`,

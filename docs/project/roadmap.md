@@ -184,7 +184,9 @@ without an account, and the app is free.
   - [x] A browser chat or the extension's side-panel chat continued in `ngtr`: **Continue in Code** gives
         `ngtr --from-chat <code>`, a hand-off kept in the account for 10 minutes and taken once (2026-12-11,
         [web.md](../product/web.md#continue-in-code))
-  - [ ] `ngtr`'s sessions in the account, followed, answered and continued from a browser or the phone
+  - [x] `ngtr`'s sessions in the account, listed in a browser's Code page and on the phone (2026-12-11,
+        [sync.md](../product/sync.md#code-sessions))
+  - [ ] `ngtr`'s sessions answered and continued from a browser or the phone, over the relay
   - [ ] `/share` in `ngtr`: waits on Code session share links ([#63](https://github.com/NeuralGTR/NeuralGTR/issues/63))
 - [x] Owner: a signed and notarized macOS build (2026-12-07): Developer ID signing, notarized with `APPLE_KEYCHAIN_PROFILE`
       (or an App Store Connect API key), so the download opens without warnings ([desktop.md](../product/desktop.md#builds)) ([#3](https://github.com/NeuralGTR/NeuralGTR/issues/3))

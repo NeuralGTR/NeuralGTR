@@ -182,6 +182,19 @@ export async function push(userId: string, changes: unknown): Promise<PushRespon
   });
 }
 
+/** The account's Code session copies (`code-session`, not deleted): each id with the computer that wrote it and when it last changed. */
+export async function codeSessionOwners(userId: string): Promise<Map<string, { computer: string; updatedAt: number }>> {
+  const rows = await all<Row>("SELECT kind, id, rev, stamp, deleted, data FROM sync_items WHERE user_id = ? AND kind = 'code-session' AND deleted = 0", userId);
+  if (!rows.length) return new Map();
+  const key = await userKey(userId);
+  return new Map(
+    rows.map((r) => {
+      const d = (toItem(key, userId, r).data ?? {}) as { computer?: { id?: unknown }; updatedAt?: unknown };
+      return [r.id, { computer: String(d.computer?.id ?? ""), updatedAt: Number(d.updatedAt) || 0 }];
+    }),
+  );
+}
+
 /** How much the user has synced (bytes as stored). */
 export async function syncUsage(userId: string): Promise<{ items: number; bytes: number }> {
   return (await get<{ items: number; bytes: number }>(

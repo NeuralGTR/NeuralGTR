@@ -224,6 +224,8 @@ export interface Prefs {
   keymap: Keymap;
   /** The version whose What's new was last shown. */
   seenVersion: string | null;
+  /** Copy ngtr's sessions to the account while signed in (cli/session-sync.ts); on unless set to false. */
+  syncSessions: boolean;
   errors: string[];
 }
 
@@ -245,6 +247,7 @@ export function loadPrefs(): Prefs {
     theme: typeof data.theme === "string" && /^[\w-]{1,40}$/.test(data.theme) ? data.theme : "auto",
     keymap,
     seenVersion: typeof data.seenVersion === "string" ? data.seenVersion : null,
+    syncSessions: data.syncSessions !== false,
     errors: [...(error ? [error] : []), ...errors],
   };
 }

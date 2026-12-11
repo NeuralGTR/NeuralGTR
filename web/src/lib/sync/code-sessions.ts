@@ -10,6 +10,7 @@
 import { useSyncExternalStore, type SetStateAction } from "react";
 
 import type { CodeSession } from "@/lib/agent/protocol";
+import { ID_PATTERN } from "@/lib/sync/types";
 
 /** The computer a session runs on, as its app reports itself (code:info) and lists itself in the account. */
 export interface SessionComputer {
@@ -142,4 +143,44 @@ export function useSyncedCodeSessions(): SyncedCodeSession[] {
     syncedCodeSessions,
     () => EMPTY,
   );
+}
+
+// ---- copies written through `PUT /api/code-sessions` (ngtr) ----
+
+const COMPUTER_ID = /^[A-Za-z0-9_-]{8,64}$/;
+const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+const time = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+
+/** A computer as a client names itself, or null. */
+export function cleanComputer(raw: unknown): SessionComputer | null {
+  const c = (raw ?? {}) as Record<string, unknown>;
+  if (typeof c.id !== "string" || !COMPUTER_ID.test(c.id)) return null;
+  const name = str(c.name, 60).trim();
+  return name ? { id: c.id, name, platform: str(c.platform, 20) } : null;
+}
+
+/**
+ * A synced copy as a client sent it, held to the same limits as `snapshotSession` makes, and always under `computer`
+ * (the one the request is from); null when it isn't one.
+ */
+export function cleanSyncedSession(raw: unknown, computer: SessionComputer): SyncedCodeSession | null {
+  const s = (raw ?? {}) as Record<string, unknown>;
+  if (typeof s.id !== "string" || !ID_PATTERN.test(s.id) || !Array.isArray(s.entries)) return null;
+  const entries = s.entries.slice(-MAX_ENTRIES).flatMap((e): SyncedEntry[] => {
+    const x = (e ?? {}) as Record<string, unknown>;
+    if ((x.kind === "user" || x.kind === "assistant") && typeof x.text === "string") return [{ kind: x.kind, text: cut(x.text), at: time(x.at) }];
+    if (x.kind === "tools") return [{ kind: "tools", count: Math.max(1, Math.min(time(x.count), 100_000)), failed: Math.min(time(x.failed), 100_000), at: time(x.at) }];
+    return [];
+  });
+  if (!entries.some((e) => e.kind === "user")) return null;
+  return {
+    id: s.id,
+    computer,
+    project: str(s.project, 200),
+    title: str(s.title, 200),
+    createdAt: time(s.createdAt),
+    updatedAt: time(s.updatedAt),
+    entries,
+    earlier: Math.min(time(s.earlier), 1_000_000),
+  };
 }

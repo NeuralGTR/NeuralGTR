@@ -59,6 +59,8 @@ import { standalone } from "./standalone.js";
 import { awaitAnswer, installKind, paths, registerRunning, runningList, sendControl, uninstall, upgrade, type Paths } from "./upkeep.js";
 import { statsText } from "./stats.js";
 import { runTui } from "./tui-app.js";
+import { loadPrefs } from "./prefs.js";
+import { ngtrComputer, syncSessions } from "./session-sync.js";
 import { envLocale, translator } from "../src/i18n.js";
 
 const say = translator("ngtr.cli", envLocale);
@@ -538,6 +540,19 @@ async function main(): Promise<void> {
     userBrowser: browserLink({ dir, ports: LINK_PORTS.slice(1), name: "ngtr", client: "ngtr" }),
   });
 
+  // Signed in to the account, the sessions show in its browsers and on the phone (docs/product/sync.md#code-sessions).
+  const synced =
+    bearer && !local && (o.command === "chat" || o.command === "print") && loadPrefs().syncSessions
+      ? syncSessions({
+          host,
+          computer: ngtrComputer(dir),
+          projectName: (id) => (id === project.id ? project.name : path.basename(id.replace(/^local:/, ""))),
+          put: (body) => toServer("/api/code-sessions", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) }),
+        })
+      : null;
+  /** The last copy before ngtr exits, waited for at most 3 seconds. */
+  const lastCopy = () => (synced ? Promise.race([synced.flush(), new Promise<void>((r) => setTimeout(r, 3000).unref())]) : Promise.resolve());
+
   if (o.command === "log") {
     await host.load();
     const mine = Object.values(host.snapshot().sessions);
@@ -681,6 +696,7 @@ async function main(): Promise<void> {
       attention: o.attention,
     });
     // The last save is 600 ms behind (host.ts); then nothing keeps the process alive.
+    await lastCopy();
     setTimeout(() => process.exit(0), 800);
     return;
   }
@@ -795,6 +811,8 @@ async function main(): Promise<void> {
     // A local MCP server would keep the process alive: they stop with the task.
     mcp.close();
     process.exitCode = ok ? 0 : limited ? EXIT_LIMITED : 1;
+    await lastCopy();
+    synced?.stop();
     return;
   }
 
@@ -826,6 +844,8 @@ async function main(): Promise<void> {
   }
   prompt.close();
   mcp.close();
+  await lastCopy();
+  synced?.stop();
 }
 
 declare const __NGTR_VERSION__: string | undefined;

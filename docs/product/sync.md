@@ -43,8 +43,9 @@ Code: `web/src/lib/server/sync/store.ts` (encrypted store), `web/src/app/api/syn
 
 ## Code sessions
 
-NeuralGTR Desktop, signed in with sync on, copies its Code sessions into the account so `/app/code` in a browser
-lists every session from every computer and shows what happened in each, even while that computer is off.
+NeuralGTR Desktop, signed in with sync on, and [`ngtr`](desktop.md#ngtr-and-your-account), signed in, copy their Code
+sessions into the account so `/app/code` in a browser lists every session from every computer and shows what happened
+in each, even while that computer is off.
 
 - **What a copy holds** (`web/src/lib/sync/code-sessions.ts`): the session's title, its project's name (never its
   path), the computer's id and name, and the last 40 entries of the transcript: the user's messages, the agent's
@@ -54,6 +55,12 @@ lists every session from every computer and shows what happened in each, even wh
 - **Who writes it.** Only the computer that runs a session (`web/src/lib/agent/session-sync.ts`, at most every 5
   seconds, after the agent host's sessions have loaded); every other device keeps what it pulls. Deleting a session on
   the computer deletes its copy everywhere.
+- **From `ngtr`** (`desktop/cli/session-sync.ts`): signed in, it sends its sessions to `PUT /api/code-sessions`
+  under its own computer id (`computer-id.txt` in its folder) at most every 5 seconds and once more before it exits.
+  Each run sends only what changed in it, and the sessions it deleted, so several runs on one computer never delete each
+  other's; the server keeps each computer's 30 newest. The route takes only `ngtr`'s own session, writes only
+  `code-session` items, never one another computer wrote, and reads nothing back, so `ngtr`'s token still can't read
+  your chats. `"syncSessions": false` in `~/.neuralgtr/ngtr.json` turns it off; `--standalone` never sends.
 - **Kept to the computer.** A session with **Other devices** off in its Inspector isn't synced; turning it off removes
   the copy ([desktop.md](desktop.md#sessions-kept-to-this-computer)).
 - **Only for clients that ask.** `GET /api/sync` leaves `code-session` items out unless the request has `code=1`, so
