@@ -20,10 +20,11 @@ async function start(over: Partial<Record<string, Partial<Launch> & { crash?: bo
       const { crash, ...rest } = over[id] ?? {};
       return { file: process.execPath, args: (port) => [ENGINE, String(port), ...(crash ? ["crash"] : [])], env: {}, need: 6, budget: 10, ...rest };
     },
-    models: () => ["a", "b", "broken"].map((id) => ({ id, context: 4096 })),
+    models: () => ["a", "b", "broken", "mlx"].map((id) => ({ id, context: 4096 })),
+    engine: (id) => (id === "mlx" ? "mlx" : "llama"),
     idleMs: () => idleMs,
     changed: () => undefined,
-    words: { busy: (ids) => `busy: ${ids}`, stopped: (log) => `stopped: ${log}`, slow: () => "slow", unknown: () => "unknown" },
+    words: { busy: (ids) => `busy: ${ids}`, stopped: (log) => `stopped: ${log}`, slow: () => "slow", unknown: () => "unknown", openaiOnly: () => "openai only" },
   });
   await runner.listen();
 }
@@ -36,7 +37,7 @@ const ask = (body: object | string, o: { key?: string; path?: string; signal?: A
     body: typeof body === "string" ? body : JSON.stringify(body),
     signal: o.signal,
   });
-const first = async (r: Response) => JSON.parse((await r.text()).split("\n")[0].slice(6)) as { model: string; pid: number; auth: boolean };
+const first = async (r: Response) => JSON.parse((await r.text()).split("\n")[0].slice(6)) as { model: string; path: string; pid: number; auth: boolean };
 
 describe("the gateway", () => {
   it.each([
@@ -44,7 +45,8 @@ describe("the gateway", () => {
     ["for a model that isn't here", { model: "/etc/passwd" }, {}, 404],
     ["with no model", {}, {}, 404],
     ["that isn't JSON", "{", {}, 400],
-    ["for anything but chats", { model: "a" }, { path: "/completions" }, 404],
+    ["for a path it doesn't pass on", { model: "a" }, { path: "/embeddings" }, 404],
+    ["for an Anthropic-style message to an MLX model", { model: "mlx" }, { path: "/messages" }, 400],
   ])("refuses a request %s, and loads nothing", async (_name, body, o, status) => {
     await start();
     expect((await ask(body, o)).status).toBe(status);
@@ -58,6 +60,11 @@ describe("the gateway", () => {
     expect(got[1].pid).toBe(got[0].pid);
     expect(launched).toEqual(["a"]);
     expect(runner.state("a")).toBe("ready");
+  });
+
+  it.each(["/completions", "/messages", "/messages/count_tokens", "/responses"])("passes %s on to the engine", async (p) => {
+    await start();
+    expect(await ask({ model: "a" }, { path: `${p}?beta=true` }).then(first)).toMatchObject({ model: "a", path: `/v1${p}`, auth: true });
   });
 
   it("calls an engine's model by the name it knows", async () => {

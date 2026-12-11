@@ -3,8 +3,8 @@ title: Run AI models on your own computer
 description: Download an open model and run it locally in the NeuralGTR desktop app, so your chats never leave your computer. Which size fits, and how to start one.
 section: models
 order: 0
-reviewed: 2026-12-10
-sources: docs/product/desktop.md#local-models, docs/product/providers.md
+reviewed: 2026-12-11
+sources: docs/product/desktop.md#local-models, docs/product/desktop.md#a-local-api-for-other-apps, docs/product/providers.md
 ---
 
 With a local model, NeuralGTR answers on your own computer: your chats never leave it, and it works offline. The [desktop app](/desktop-app) downloads and runs models for you with llama.cpp.
@@ -40,6 +40,8 @@ Your models appear first in the model picker as **This Mac: name** (or **This co
 
 **Faster replies** is on for each model: it writes several words at a time where it can, with the same answers. Edits to a text gain most.
 
+**Check speed** under a model measures how fast it reads a prompt and writes an answer on this computer, in tokens a second, so you can compare sizes and settings.
+
 ## MLX on a Mac
 
 On a Mac with Apple silicon you can also get models in MLX's format: switch **Find a model** to **MLX**. The first one installs the MLX engine, about 450 MB. The normal format (GGUF) is as fast or faster for most uses.
@@ -52,9 +54,16 @@ The model and your chat stay on your computer. If it searches the web, the searc
 
 Its models show up under **Already on this computer**. To chat through the running app instead, connect it as a custom provider: see [Bring your own provider](/providers#local-servers).
 
+## Use them in your editor or other tools
+
+Turn on **Local API for other apps** in **Settings → Models → On this computer**. Your local models then answer other programs on this computer at `http://127.0.0.1:11800/v1`, in the OpenAI or Anthropic format, with a key the app shows. Copy the block for your tool (`OPENAI_BASE_URL` and `OPENAI_API_KEY`, or `ANTHROPIC_BASE_URL` and `ANTHROPIC_API_KEY`) and use a model's id from **Your models** as the model name. A request loads the model it names.
+
+It is off until you turn it on, listens only on this computer, and refuses web pages unless you list them. Anyone with the key can use your models from this computer; **New key** replaces it.
+
 ## Current limits
 
 - Downloads come only from Hugging Face, one at a time.
+- The local API has no embeddings or speech yet, and models on the MLX engine answer only OpenAI-style requests there.
 
 ## From your phone
 

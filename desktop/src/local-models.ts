@@ -13,6 +13,7 @@
  */
 
 import { execFile } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
 import { createWriteStream, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { mkdir, rename, rm, statfs } from "node:fs/promises";
 import os from "node:os";
@@ -21,7 +22,7 @@ import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { pipeline } from "node:stream/promises";
 
-import { BrowserWindow, app, dialog, ipcMain, type IpcMainInvokeEvent } from "electron";
+import { BrowserWindow, app, dialog, ipcMain, safeStorage, type IpcMainInvokeEvent } from "electron";
 
 import { localConnectionId } from "@/lib/models/local-label";
 import { decodeDeviceConnections, encodeDeviceConnections } from "@/lib/models/providers";
@@ -34,7 +35,10 @@ import { IDLE, busy, transition, type DownloadEvent, type DownloadState } from "
 import { findModels, type FoundModel } from "./local-found.js";
 import { MLX_BYTES, MLX_ENV, mlxArgs, mlxFiles, mlxFolder, mlxFolderName } from "./local-mlx-rules.js";
 import { installMlx, mlxAvailable, mlxOutdated, mlxPython, removeMlx } from "./local-mlx.js";
+import { LocalApi } from "./local-api.js";
+import { changeFrom, settingsFrom, type ApiSettings } from "./local-api-rules.js";
 import { LocalRunner, type Launch } from "./local-runner.js";
+import { readChunk, speedOf, speedRequest, type Measured, type Speed } from "./local-speed.js";
 import {
   contextFor,
   defaultGpu,
@@ -84,6 +88,8 @@ export interface LocalModel {
   app?: FoundModel["app"];
   /** Started by hand though it looked too big here, so it is offered like the others from then on. */
   tried?: boolean;
+  /** The last speed check here (local-speed.ts), with when it ran; dropped when a setting that changes it does. */
+  speed?: Speed & { at: string };
 }
 
 /** Settings for every local model, in `<userData>/local-settings.json`. */
@@ -202,6 +208,36 @@ async function launch(id: string): Promise<Launch> {
   return { ...common, file: bin, args: (port) => llamaArgs({ model: m.path, port, alias: m.id, ctx: p.ctx, fast: p.fast, mtp: p.mtp, draft: p.draft }), env };
 }
 
+/** A check that hasn't finished in this long ends as failed: 850 tokens read and 128 written, on a slow computer. */
+const SPEED_TIMEOUT = 180_000;
+
+/** Runs the speed check on a loaded model through the gateway, the way a chat's request goes. */
+async function measureSpeed(id: string): Promise<Speed> {
+  const gateway = runner.gateway;
+  if (!gateway) throw new Error(t("speedFailed", { error: "no gateway" }));
+  let m: Measured = { sentAt: Date.now(), firstAt: null, endAt: 0, usage: null, timings: null };
+  const res = await fetch(`${gateway.url}/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${gateway.key}` },
+    body: JSON.stringify(speedRequest(id, randomUUID())),
+    signal: AbortSignal.timeout(SPEED_TIMEOUT),
+  }).catch((e: unknown) => {
+    throw new Error(t("speedFailed", { error: e instanceof Error ? e.message : String(e) }));
+  });
+  if (!res.ok || !res.body) throw new Error(t("speedFailed", { error: `HTTP ${res.status}` }));
+  const decoder = new TextDecoder();
+  let rest = "";
+  for await (const part of res.body as unknown as AsyncIterable<Uint8Array>) {
+    const lines = (rest + decoder.decode(part, { stream: true })).split("\n");
+    rest = lines.pop() ?? "";
+    for (const line of lines) if (line.startsWith("data:")) m = readChunk(m, line.slice(5).trim(), Date.now());
+  }
+  if (rest.startsWith("data:")) m = readChunk(m, rest.slice(5).trim(), Date.now());
+  const speed = speedOf({ ...m, endAt: Date.now() });
+  if (!speed) throw new Error(t("speedNothing"));
+  return speed;
+}
+
 /** A model the app offers without being asked: one that should run here, or that the user started by hand. */
 const offered = (m: LocalModel, hw: Hardware) => m.tried === true || fitOf(plan(m, hw).weight, { ...hw, freeDisk: null }).level !== "too-big";
 
@@ -210,6 +246,7 @@ let known: Hardware | null = null;
 const runner = new LocalRunner({
   launch,
   models: () => load().map((m) => ({ id: m.id, context: known ? plan(m, known).ctx : undefined })),
+  engine: (id) => load().find((m) => m.id === id)?.engine ?? "llama",
   idleMs: () => settings().idleMinutes * 60_000,
   changed: () => broadcast(),
   words: {
@@ -217,8 +254,46 @@ const runner = new LocalRunner({
     stopped: (log) => t("stopped", { log }),
     slow: () => t("slow"),
     unknown: () => t("unknown"),
+    openaiOnly: () => t("openaiOnly"),
   },
 });
+
+// ---- The local API for other apps (local-api.ts) ----
+
+const ta = translator("desktop.localApi", () => systemLocale(app.getPreferredSystemLanguages()));
+const apiFile = () => path.join(app.getPath("userData"), "local-api.json");
+
+/** Its settings, the key among them, encrypted with the system keychain; off when there is none to read them with. */
+function apiSettings(): ApiSettings {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return settingsFrom(null);
+    return settingsFrom(JSON.parse(safeStorage.decryptString(readFileSync(apiFile()))));
+  } catch {
+    return settingsFrom(null);
+  }
+}
+function saveApiSettings(s: ApiSettings): void {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error(ta("noKeychain"));
+  writeFileSync(apiFile(), safeStorage.encryptString(JSON.stringify(s)), { mode: 0o600 });
+}
+const newApiKey = () => `ngtr-local-${randomBytes(32).toString("base64url")}`;
+
+const api = new LocalApi({
+  gateway: () => runner.gateway,
+  models: () => load().map((m) => ({ id: m.id, name: m.name, context: known ? plan(m, known).ctx : undefined })),
+  changed: () => send("local-api:changed"),
+  words: {
+    notAllowed: (reason) =>
+      ({ host: ta("refused.host"), origin: ta("refused.origin"), key: ta("refused.key"), path: ta("refused.path"), method: ta("refused.method") })[reason] ?? ta("refused.key"),
+    down: () => ta("down"),
+  },
+});
+
+/** What Settings shows: the state, the address, the key (the page is the app's own window), the allowed pages. */
+function apiStatus() {
+  const s = apiSettings();
+  return { state: api.status, on: s.on, port: s.port, key: s.key, origins: s.origins, url: `http://127.0.0.1:${s.port}/v1`, keychain: safeStorage.isEncryptionAvailable() };
+}
 
 /**
  * This device's saved connections with the local models' pointed at this launch's gateway, whose address and key are
@@ -504,6 +579,7 @@ async function startDownload(a: Record<string, unknown>): Promise<string | null>
 }
 
 export function stopLocalModels(): void {
+  void api.close();
   runner.close();
   downloadAbort?.abort();
 }
@@ -616,7 +692,8 @@ export async function installLocalModels(): Promise<void> {
 
   handle("local-models:set-fast", async (_e, a) => {
     const m = find(a.id);
-    save(load().map((x) => (x.id === m.id ? { ...x, slow: a.on === false } : x)));
+    // The last speed check measured the other way of writing.
+    save(load().map((x) => (x.id === m.id ? { ...x, slow: a.on === false, speed: undefined } : x)));
     // It applies the next time the model loads: at once when it isn't answering anything.
     await runner.stopIfQuiet(m.id);
     broadcast();
@@ -627,6 +704,16 @@ export async function installLocalModels(): Promise<void> {
     const m = find(a.id);
     await runner.load(m.id);
     if (!m.tried) save(load().map((x) => (x.id === m.id ? { ...x, tried: true } : x)));
+    broadcast();
+    return status();
+  });
+
+  handle("local-models:speed", async (_e, a) => {
+    const m = find(a.id);
+    // Loading first, so the time it takes to read the weights isn't counted as reading the prompt.
+    await runner.load(m.id);
+    const speed = await measureSpeed(m.id);
+    save(load().map((x) => (x.id === m.id ? { ...x, tried: true, speed: { ...speed, at: new Date().toISOString() } } : x)));
     broadcast();
     return status();
   });
@@ -654,6 +741,27 @@ export async function installLocalModels(): Promise<void> {
     return status();
   });
 
+  handle("local-api:status", async () => apiStatus());
+
+  handle("local-api:set", async (_e, a) => {
+    const current = apiSettings();
+    const next = changeFrom(a, current);
+    if ("error" in next) throw new Error(next.error === "port" ? ta("badPort") : ta("badOrigin", { value: next.value ?? "" }));
+    // The key is made the first time it is turned on, and kept after.
+    const s = next.on && !next.key ? { ...next, key: newApiKey() } : next;
+    saveApiSettings(s);
+    await api.apply(s);
+    return apiStatus();
+  });
+
+  handle("local-api:new-key", async () => {
+    const s = { ...apiSettings(), key: newApiKey() };
+    saveApiSettings(s);
+    await api.apply(s);
+    return apiStatus();
+  });
+
   void hardware();
   await runner.listen();
+  await api.apply(apiSettings());
 }

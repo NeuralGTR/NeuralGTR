@@ -2,10 +2,10 @@ import { createId } from "@/lib/chat/conversation-store";
 import { getFullText, putFullText } from "@/lib/chat/file-store";
 import { focusPassages, pickExcerpts, rankPassages } from "@/lib/search/rank";
 import type { Attachment, ChatMessage } from "@/types/chat";
-import { isDocument } from "@/lib/chat/attachment-content";
+import { MAX_IMAGE_SIDE, isDocument } from "@/lib/chat/attachment-content";
 import { translator } from "@/lib/i18n/core";
 
-export { codeRunText, estimateTokens, messageContent, messageText, type ContentPart } from "@/lib/chat/attachment-content";
+export { MAX_IMAGE_SIDE, codeRunText, estimateTokens, messageContent, messageText, type ContentPart } from "@/lib/chat/attachment-content";
 
 /**
  * Largest file we read; the most characters a message keeps of one file (saved chats live in
@@ -84,9 +84,6 @@ async function readPdf(file: File, images: boolean): Promise<{ text: string; pag
     await task.destroy();
   }
 }
-
-/** Longest side of an image sent to the model; larger photos are scaled down (smaller requests and storage). */
-export const MAX_IMAGE_SIDE = 1024;
 
 async function imageDataUrl(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file);

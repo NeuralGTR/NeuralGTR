@@ -11,6 +11,7 @@ import { downloadBusy, downloadShare, getAndStart, startLocalModel, addFoundMode
 import { makerFromName } from "@/lib/models/model-strengths";
 
 import { AnywhereSettings } from "./anywhere-settings";
+import { LocalApiSettings } from "./local-api-settings";
 
 /** File sizes as Hugging Face shows them (GB of 10^9 bytes), one decimal under 10. */
 export const gbOf = (n: number) => (n >= 1e10 ? Math.round(n / 1e9) : Math.round(n / 1e8) / 10);
@@ -291,12 +292,27 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
                     {m.app && <span>{t("installed.from", { app: m.app })}</span>}
                     {m.running ? <RunState model={m} /> : m.fit.level !== "fits" && <FitNote fit={m.fit} platform={platform} compact />}
                   </p>
-                  {m.drafts && (
-                    <label title={m.drafts === "predicts" ? t("installed.fastPredicts") : t("installed.fastRepeats")} className="mt-1 inline-flex min-h-7 cursor-pointer items-center gap-2 text-xs text-muted">
-                      <input type="checkbox" checked={!m.slow} disabled={!!busy} onChange={(e) => void act(m.id, "local-models:set-fast", { id: m.id, on: e.target.checked })} className="size-3.5 accent-current" />
-                      {t("installed.fast")}
-                    </label>
-                  )}
+                  <div className="mt-1 flex flex-wrap items-center gap-x-4 text-xs text-muted">
+                    {m.drafts && (
+                      <label title={m.drafts === "predicts" ? t("installed.fastPredicts") : t("installed.fastRepeats")} className="inline-flex min-h-7 cursor-pointer items-center gap-2">
+                        <input type="checkbox" checked={!m.slow} disabled={!!busy} onChange={(e) => void act(m.id, "local-models:set-fast", { id: m.id, on: e.target.checked })} className="size-3.5 accent-current" />
+                        {t("installed.fast")}
+                      </label>
+                    )}
+                    {m.speed && (
+                      <span title={t("installed.speedTip", { at: new Date(m.speed.at) })} className="tabular-nums">
+                        {t("installed.speed", { read: m.speed.read, write: m.speed.write })}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={!!busy || (m.engine === "mlx" ? !status.mlx.installed : !status.server)}
+                      onClick={() => void act(`${m.id}:speed`, "local-models:speed", { id: m.id })}
+                      className="min-h-7 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-40"
+                    >
+                      {busy === `${m.id}:speed` ? t("installed.checking") : m.speed ? t("installed.checkAgain") : t("installed.checkSpeed")}
+                    </button>
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -348,6 +364,7 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
       </section>
 
       {status && <AnywhereSettings hasModels={status.models.some((m) => m.offered)} />}
+      {status && <LocalApiSettings />}
 
       {!!status?.found.length && (
         <section className="flex flex-col gap-2">

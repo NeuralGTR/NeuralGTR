@@ -1812,7 +1812,7 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | `--output-format <f>` | `text` | With `-p`: `text` (the reply), `json` or `stream-json`; see below. With `log`: `text` or `stream-json`. |
 | `--standalone` | `NGTR_STANDALONE`, off | No NeuralGTR server: models from the provider keys in the environment ([below](#without-a-neuralgtr-server)). |
 | `--env-keys` | `NGTR_ENV_KEYS`, off | Send the provider and search keys in the environment to `--server` with each request, as the web app sends keys kept on **This device**. |
-| `--file <path>` | none | Attach a file to the first message (repeat for more): text, or an image for a model that sees. |
+| `--file <path>` | none | Attach a file to the first message (repeat for more): text, or an image for a model that sees. Images are scaled like the app's: at most 1,024 px on the longest side, a JPEG on white (`MAX_IMAGE_SIDE`; WebP goes as it is). |
 | `--session <id>` | a new session | Go on with that session (an id or its start; `ngtr session list` shows them). |
 | `--archived` | off | With `-p`: keep the session out of lists once the task ends (`ngtr session list --archived` shows it). |
 | `--agent <name>` | none | Run as one of the project's custom agents. Not in `ngtr` yet: it waits for custom agents in the agent host, and says so. |
@@ -3144,8 +3144,12 @@ From top to bottom:
 - **This computer:** its memory, GPU (Apple silicon's shared memory, or an NVIDIA GPU from `nvidia-smi`) and free disk
   space, read in the main process (`local-models:status`). Every size on the page is judged against it.
 - **Your models:** downloaded and added models, each with the maker's logo, its size, quantization and context, whether
-  it is running, **Start** and **Stop**, **Faster replies** ([Faster replies](#faster-replies)) and remove.
+  it is running, **Start** and **Stop**, **Faster replies** ([Faster replies](#faster-replies)), **Check speed**
+  ([Speed check](#speed-check)) and remove.
 - **Unload unused models:** after 5, 15, 30 (the default) or 60 minutes, or never.
+- **Local Anywhere** and **Local API for other apps:** these models from your other devices
+  ([Local Anywhere](local-anywhere.md)) and from other programs on this computer
+  ([A local API for other apps](#a-local-api-for-other-apps)), both off until turned on.
 - **Already on this computer:** models Ollama or LM Studio have here, with **Use**
   ([Models you already have](#models-you-already-have)).
 - **Recommended for this Mac / computer:** Qwen3.5 2B, 4B and 9B, Gemma 4 12B, gpt-oss 20B, Qwen3.8 27B, Qwen3.6 35B A3B
@@ -3249,6 +3253,22 @@ difference of a token or two means nothing):
 Editing is almost three times as fast; prose gains about a fifth; right after a long prompt the guesses cost a little
 more than they save.
 
+### Speed check
+
+**Check speed** under a model in **Your models** measures it on this computer, in tokens a second
+(`local-models:speed`; `desktop/src/local-speed.ts`): **Reads** for the prompt and **writes** for the answer, shown under
+the model with the day it ran. Use it to compare sizes, engines or **Faster replies** on and off.
+
+- The model is loaded first, so loading time isn't counted. Then a request goes through the gateway like a chat's: a
+  prompt of about 850 tokens that starts with something new each time (no prompt cache answers it; `cache_prompt: false`
+  for llama-server too), then 128 tokens written.
+- llama-server's own timings are used when it sends them; otherwise (MLX) reading is the time to the first token and
+  writing the time after it, from the token counts at the end of the stream. On llama-server the two agree within 1%.
+- The result is kept with the model (`speed` in `<userData>/local-models.json`) and dropped when **Faster replies** is
+  switched, since it measured the other way of writing. A check that hasn't finished after 3 minutes ends with a message.
+- Measured on a Mac with an M4 and 16 GB, Qwen3.5 2B at 8 bits (2026-12-11): about 1,000 tokens a second reading, 50 to
+  80 writing.
+
 ### Models you already have
 
 **Already on this computer** lists what Ollama and LM Studio have downloaded (`desktop/src/local-found.ts`), and **Use**
@@ -3261,6 +3281,45 @@ only takes it off the list.
 - **LM Studio:** the folder set in its settings, `~/.lmstudio/models` and `~/.cache/lm-studio/models`, GGUF and MLX.
 - The page gets an id for each, never its path.
 - The first run and the picker offer them before a download.
+
+### A local API for other apps
+
+**Settings → Models → On this computer → Local API for other apps** (`desktop/src/local-api.ts`, rules in
+`local-api-rules.ts`, `web/src/components/chat/local-api-settings.tsx`) lets editors and coding tools on this computer use
+your local models. It is off until turned on. Then it answers at `http://127.0.0.1:11800/v1` (the port can be changed) in
+two formats, and a request that names a model loads it, as a chat's does
+([Loading and unloading](#loading-and-unloading)):
+
+| Path | Format |
+| --- | --- |
+| `GET /v1/models` | OpenAI's list, or Anthropic's when the request has `anthropic-version` |
+| `POST /v1/chat/completions`, `/v1/completions`, `/v1/responses` | OpenAI-compatible |
+| `POST /v1/messages`, `/v1/messages/count_tokens` | Anthropic-style |
+
+The model name is a model's id from **Your models**. Every path goes to the model's engine through the gateway:
+llama-server answers them all; MLX's server only `/v1/chat/completions` and `/v1/completions`, and the others say so.
+Embeddings and speech aren't offered yet (llama-server serves embeddings only when started for them).
+
+**Pointing a tool at it** is one copy: the section shows the address and the key, and two blocks to paste,
+`OPENAI_BASE_URL` / `OPENAI_API_KEY` for OpenAI-compatible tools and `ANTHROPIC_BASE_URL` / `ANTHROPIC_API_KEY` for
+Anthropic-style ones.
+
+**Who may call it** (checked on every request, in this order, `check` in `local-api-rules.ts`; everything else is refused):
+
+- **This computer only.** It listens on 127.0.0.1, never on the network.
+- **No web page, unless you list it.** A request whose `Host` isn't `127.0.0.1`, `localhost` or `[::1]` with the port is
+  refused, so a page can't reach it through DNS rebinding. A request a browser sends from a page carries an `Origin`; only
+  pages listed under **Web pages that may call it** (exact origins, no wildcards, none by default) are answered and told
+  they may read the answer (CORS). Programs send no `Origin`.
+- **Only with the key.** `Authorization: Bearer <key>` or `x-api-key: <key>`, compared in constant time. The key
+  (`ngtr-local-` and 32 random bytes) is made the first time the API is turned on and kept, with the other settings, in
+  `<userData>/local-api.json` encrypted with the system keychain; without a keychain it can't be turned on. **New key**
+  makes another, and the old one stops working at once. Anyone with the key can use your local models from this
+  computer, as the section says.
+- **The caller's key never reaches the engine.** The API passes the body to the gateway with the gateway's own secret
+  ([Loading and unloading](#loading-and-unloading)); headers other than the content type stay behind. Bodies are capped
+  as the gateway's are.
+- A port already in use says so in the section and nothing listens elsewhere; changing the port moves it.
 
 ### The MLX engine
 

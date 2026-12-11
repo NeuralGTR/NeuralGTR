@@ -46,7 +46,10 @@
     "noMlx": "The MLX engine isn't installed. Install it in Settings → Models, on a Mac with Apple silicon and macOS 14 or newer.",
     "mlxFailed": "Couldn't install the MLX engine: {error}",
     "memoryBusy": "There isn't enough memory for this model while {names} is answering. Try again when it's done, or stop it in Settings → Models.",
-    "unreadable": "{name} isn't a file the app can run."
+    "unreadable": "{name} isn't a file the app can run.",
+    "speedFailed": "The speed check didn't finish: {error}",
+    "speedNothing": "The model wrote nothing to measure. Try the check again.",
+    "openaiOnly": "This model runs on the MLX engine, which answers OpenAI-style requests only (/v1/chat/completions and /v1/completions). Use one of those, or a GGUF version of the model."
   },
   "install": {
     "moveTitle": "Move NeuralGTR to your Applications folder?",
@@ -206,5 +209,18 @@
     "themes": "• Themes: {names}",
     "composerButton": "Composer button \"{label}\"",
     "inspectorPanel": "Inspector panel \"{title}\""
+  },
+  "localApi": {
+    "down": "The local API is turned off. Turn it on in NeuralGTR: Settings → Models → On this computer → Local API for other apps.",
+    "refused": {
+      "host": "Only requests to 127.0.0.1, localhost or [::1] are answered.",
+      "origin": "Web pages can call the local API only when they are listed in NeuralGTR: Settings → Models → On this computer → Local API for other apps.",
+      "key": "Send the key NeuralGTR shows in Settings → Models → On this computer → Local API for other apps, in an \"Authorization: Bearer\" header or an \"x-api-key\" header.",
+      "path": "The local API answers /v1/models, /v1/chat/completions, /v1/completions, /v1/responses, /v1/messages and /v1/messages/count_tokens.",
+      "method": "That method isn't answered here: /v1/models takes GET, the others POST."
+    },
+    "noKeychain": "The local API keeps its key in the system keychain, which isn't available here.",
+    "badPort": "Pick a port from 1024 to 65535.",
+    "badOrigin": "\"{value}\" isn't a web address like https://example.com (no path, no wildcard)."
   }
 }

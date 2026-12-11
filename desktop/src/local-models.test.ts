@@ -6,6 +6,7 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
 
@@ -21,6 +22,12 @@ vi.mock("electron", () => ({
   ipcMain: { handle: (channel: string, fn: (e: unknown, arg: unknown) => unknown) => ipc.handlers.set(channel, fn) },
   app: { getPath: () => ipc.userData, getPreferredSystemLanguages: () => ["en-US"] },
   dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: [] }) },
+  // The keychain, as a reversible stand-in: what is written is never the plain settings.
+  safeStorage: {
+    isEncryptionAvailable: () => true,
+    encryptString: (v: string) => Buffer.from(v).reverse(),
+    decryptString: (b: Buffer) => Buffer.from(b).reverse().toString(),
+  },
   BrowserWindow: {
     fromWebContents: () => null,
     getAllWindows: () => [{ webContents: { send: (channel: string, data: unknown) => ipc.sent.push({ channel, data }) } }],
@@ -118,9 +125,13 @@ describe("local models over IPC", () => {
     ["local-models:remove-mlx", {}],
     ["local-models:settings", { idleMinutes: 5 }],
     ["local-models:set-fast", { id: "x", on: false }],
+    ["local-models:speed", { id: "x" }],
     ["local-models:start", { id: "x" }],
     ["local-models:stop", { id: "x" }],
     ["local-models:remove", { id: "x" }],
+    ["local-api:status", {}],
+    ["local-api:set", { on: true }],
+    ["local-api:new-key", {}],
   ])("refuses %s from another page", async (channel, arg) => {
     await expect(invoke(channel, arg, "https://evil.example/")).rejects.toThrow("Not allowed.");
     expect(hf.urls).toEqual([]);
@@ -251,6 +262,7 @@ describe("local models over IPC", () => {
     ["local-models:settings", { idleMinutes: "5" }],
     ["local-models:set-fast", { id: "nope", on: true }],
     ["local-models:start", { id: "../../model" }],
+    ["local-models:speed", { id: "nope" }],
   ])("refuses %s with %o", async (channel, arg) => {
     expect((await invoke(channel, arg)).ok).toBe(false);
     expect((await value<Found>(invoke("local-models:status", {}))).settings).toEqual({ idleMinutes: 30 });
@@ -264,5 +276,43 @@ describe("local models over IPC", () => {
     await value(invoke("local-models:set-fast", { id, on: false }));
     expect(await value(invoke("local-models:status", {}))).toMatchObject({ settings: { idleMinutes: 0 }, models: [{ id, slow: true }] });
     expect(await value(invoke("local-models:set-fast", { id, on: true }))).toMatchObject({ models: [{ id, slow: false }] });
+  });
+});
+
+describe("the local API over IPC", () => {
+  const freePort = () =>
+    new Promise<number>((resolve) => {
+      const srv = createServer().listen(0, "127.0.0.1", () => {
+        const p = (srv.address() as { port: number }).port;
+        srv.close(() => resolve(p));
+      });
+    });
+  type Api = { state: { status: string }; on: boolean; port: number; key: string; origins: string[]; url: string };
+
+  it("is off until turned on; then makes a key, keeps it encrypted, and answers on the port", async () => {
+    expect(await value(invoke("local-api:status", {}))).toMatchObject({ state: { status: "off" }, on: false, key: "" });
+    const port = await freePort();
+    const on = await value<Api>(invoke("local-api:set", { on: true, port, origins: ["https://app.example/"] }));
+    expect(on).toMatchObject({ state: { status: "on" }, on: true, port, origins: ["https://app.example"], url: `http://127.0.0.1:${port}/v1` });
+    expect(on.key).toMatch(/^ngtr-local-[\w-]{43}$/);
+    expect(readFileSync(path.join(ipc.userData, "local-api.json"), "utf8")).not.toContain(on.key);
+    vi.unstubAllGlobals(); // the real fetch, for the real server
+    const list = await fetch(`${on.url}/models`, { headers: { authorization: `Bearer ${on.key}` } });
+    expect(list.status).toBe(200);
+    // A new key: the old one stops working at once.
+    const renewed = await value<Api>(invoke("local-api:new-key", {}));
+    expect(renewed.key).not.toBe(on.key);
+    expect((await fetch(`${on.url}/models`, { headers: { authorization: `Bearer ${on.key}` } })).status).toBe(401);
+    expect(await value(invoke("local-api:set", { on: false }))).toMatchObject({ state: { status: "off" }, key: renewed.key });
+    await expect(fetch(`${on.url}/models`)).rejects.toThrow();
+  });
+
+  it.each([
+    [{ on: true, port: 80 }, /port from 1024/],
+    [{ on: true, origins: ["https://*.example"] }, /isn't a web address/],
+  ])("refuses %o and stays off", async (arg, error) => {
+    const r = await invoke("local-api:set", arg);
+    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(error) });
+    expect(await value(invoke("local-api:status", {}))).toMatchObject({ state: { status: "off" }, on: false });
   });
 });

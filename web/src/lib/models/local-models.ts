@@ -54,6 +54,8 @@ export interface LocalModel {
   /** The user turned that off. */
   slow?: boolean;
   running: { ready: boolean } | null;
+  /** The last speed check here, tokens a second (docs/product/desktop.md#speed-check), and when it ran. */
+  speed?: { read: number; write: number; at: string };
 }
 
 export type Engine = "llama" | "mlx";

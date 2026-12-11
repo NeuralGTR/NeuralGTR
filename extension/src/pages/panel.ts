@@ -11,6 +11,7 @@
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { readReply } from "@/lib/chat/sse";
 import { errorText } from "@/lib/chat/api-errors";
+import { MAX_IMAGE_SIDE } from "@/lib/chat/attachment-content";
 import { markModelActive, modelWarm } from "@/lib/chat/wait-status";
 import { BROWSER_PROTOCOL, BROWSER_PROMPT, describeBrowserCall, type FromExtension, type ToExtension, USER_BROWSER_TOOLS } from "@/lib/browser/tools";
 import { identityBlock } from "@/lib/models/identity";
@@ -284,8 +285,6 @@ async function shareCurrentTab(): Promise<{ note: string; tab: SharedTab } | nul
 
 // ---------- images attached to the next message ----------
 
-/** Longest side of an image sent to the model, as in the main app (MAX_IMAGE_SIDE in lib/chat/attachments.ts). */
-const MAX_IMAGE_SIDE = 1024;
 
 async function imageDataUrl(file: Blob): Promise<string> {
   const bitmap = await createImageBitmap(file);

@@ -183,7 +183,7 @@ without an account, and the app is free.
       desktop app or the account, a Code session continued in `ngtr` and back ([#15](https://github.com/NeuralGTR/NeuralGTR/issues/15))
 - [x] Owner: a signed and notarized macOS build (2026-12-07): Developer ID signing, notarized with `APPLE_KEYCHAIN_PROFILE`
       (or an App Store Connect API key), so the download opens without warnings ([desktop.md](../product/desktop.md#builds)) ([#3](https://github.com/NeuralGTR/NeuralGTR/issues/3))
-- [ ] Owner: GitHub Sponsors once the repository is public; then add `.github/FUNDING.yml` so the repo shows **Sponsor** ([#6](https://github.com/NeuralGTR/NeuralGTR/issues/6))
+- [ ] ~~Owner: GitHub Sponsors once the repository is public; then add `.github/FUNDING.yml` so the repo shows **Sponsor**~~ dropped (2026-12-11): payouts need a Stripe account, which needs a registered business; the Donate dialog stays the way to give ([decisions.md](decisions.md#2026-12-11-no-github-sponsors)) ([#6](https://github.com/NeuralGTR/NeuralGTR/issues/6))
 - [x] **Bundle llama-server** in the desktop app on every platform (2026-12-07): llama.cpp's own release build (Metal on
       macOS, Vulkan with a CPU fallback on Windows and Linux), pinned by SHA-256, so local models need nothing installed
       ([desktop.md](../product/desktop.md#the-bundled-llama-server)) ([#7](https://github.com/NeuralGTR/NeuralGTR/issues/7))
@@ -207,11 +207,12 @@ without an account, and the app is free.
         ([scoreboard.md](../product/scoreboard.md#local-models))
 - [x] **Models Ollama and LM Studio already have** (2026-12-10), used in place with no second download
       ([desktop.md](../product/desktop.md#models-you-already-have))
-- [ ] **A local API for other apps** (2026-12-06): off by default; when turned on, the running local models answer
-      OpenAI-compatible (`/v1/chat/completions`, `/v1/embeddings`, speech) and Anthropic-style requests on 127.0.0.1
-      with a key the app shows, so editors and other coding tools can use them; a model loads when a request names it.
-      With it, one step that points another coding tool or editor at a local model. Security review first (loopback
-      only, the key, which origins may call it) ([#12](https://github.com/NeuralGTR/NeuralGTR/issues/12))
+- [x] **A local API for other apps** (2026-12-11): off by default; turned on, the local models answer OpenAI-compatible
+      (`/v1/chat/completions`, `/v1/completions`, `/v1/responses`) and Anthropic-style (`/v1/messages`) requests on
+      127.0.0.1 with a key the app shows, kept in the keychain; a model loads when a request names it, and the section
+      gives the two blocks to paste into a tool. Loopback host only, web pages only when listed
+      ([desktop.md](../product/desktop.md#a-local-api-for-other-apps)) ([#12](https://github.com/NeuralGTR/NeuralGTR/issues/12))
+  - [ ] Embeddings, speech, and Anthropic-style requests for MLX models ([#83](https://github.com/NeuralGTR/NeuralGTR/issues/83))
 - [x] **The account is part of Settings** (2026-12-10): one place instead of a page of its own; `/account` opens it there
       ([accounts.md](../product/accounts.md#in-settings))
 - [x] **Local models from your other devices: Local Anywhere** (2026-12-10): a phone or any browser uses the models on the
@@ -220,8 +221,9 @@ without an account, and the app is free.
   - [x] Released in desktop 0.2.0 (2026-12-10), and the website says so ([#73](https://github.com/NeuralGTR/NeuralGTR/issues/73))
   - [ ] From a computer without a window (a server), and from the desktop app, the extension and `ngtr` as the other
         device ([limits](../product/local-anywhere.md#limits)) ([#74](https://github.com/NeuralGTR/NeuralGTR/issues/74))
-- [ ] **Speed check for local models** (2026-12-06): how fast a model reads the prompt and writes on this computer
-      (tokens per second), from **Your models**, to compare sizes and settings ([#14](https://github.com/NeuralGTR/NeuralGTR/issues/14))
+- [x] **Speed check for local models** (2026-12-11): how fast a model reads the prompt and writes on this computer
+      (tokens per second), from **Your models**, to compare sizes and settings
+      ([desktop.md](../product/desktop.md#speed-check)) ([#14](https://github.com/NeuralGTR/NeuralGTR/issues/14))
 - [x] Scan the whole git history for secrets and personal details, and move the repository to its own organization,
       `github.com/NeuralGTR/NeuralGTR` (2026-12-06, [decisions.md](decisions.md#2026-12-06-the-repository-moves-to-the-neuralgtr-organization))
 - [x] Owner: make the repository public (2026-12-07), then in the same sitting:
@@ -463,10 +465,10 @@ build it once in `web/src/lib/` and use it in both.
       ([hosting.md](../operations/hosting.md#scheduled-chats))
 - [x] **Word and Excel attachments:** read the text of `.docx` and `.xlsx` files (sheets as tables) like PDFs,
       in the browser, in chats and Code (580c118, 2026-11-27)
-- [ ] **Smaller images before sending:** scale an attached image or screenshot down to a maximum size and byte
-      count the model takes, instead of sending it as it is (screenshots done in 1922d65, 2026-11-27; the web app
-      and desktop Code already scale attached images to 1,024 px JPEG, `MAX_IMAGE_SIDE` in `lib/chat/attachments.ts`;
-      `ngtr`'s attached and pasted images, `desktop/cli/attach.ts`, still go as they are) ([#27](https://github.com/NeuralGTR/NeuralGTR/issues/27))
+- [x] **Smaller images before sending:** an attached image or screenshot is scaled to at most 1,024 px on its longest
+      side as a JPEG (`MAX_IMAGE_SIDE` in `lib/chat/attachment-content.ts`) in the web app, desktop Code, the extension's
+      side panel and, since 2026-12-11, `ngtr`'s attached and pasted images (`desktop/cli/attach.ts`, pure JavaScript so
+      the npm package stays one file; WebP goes as it is) ([#27](https://github.com/NeuralGTR/NeuralGTR/issues/27))
 - [x] **Realtime voice:** speech-to-speech with a provider's realtime model where the user has one, next to
       today's speech-to-text → model → text-to-speech voice mode (bd6ae78, 2026-11-27)
 - [x] **Translation layer:** message catalogs in ICU MessageFormat for the web app, the desktop main process and
@@ -1044,5 +1046,5 @@ listed above are left out). Roughly in order of value for the effort.
   - [ ] Memory hints for languages other than English ([#78](https://github.com/NeuralGTR/NeuralGTR/issues/78))
   - [ ] Thinking written into the reply detected in other languages ([#79](https://github.com/NeuralGTR/NeuralGTR/issues/79))
   - [ ] The cited-answer name check's words and ordinals for other languages ([#80](https://github.com/NeuralGTR/NeuralGTR/issues/80))
-  - [ ] Numbers and dates on screen through the app's formatter ([#81](https://github.com/NeuralGTR/NeuralGTR/issues/81))
+  - [x] Numbers and dates on screen through the app's formatter ([#81](https://github.com/NeuralGTR/NeuralGTR/issues/81))
   - [ ] Realtime voice's model and transcription model as options ([#82](https://github.com/NeuralGTR/NeuralGTR/issues/82))

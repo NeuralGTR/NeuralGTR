@@ -33,10 +33,12 @@ export interface RunnerOptions {
   launch: (id: string) => Promise<Launch>;
   /** The models the gateway lists, with the context each runs with. */
   models: () => { id: string; context: number | undefined }[];
+  /** Which engine runs a model: MLX's server answers fewer of the paths. */
+  engine: (id: string) => "llama" | "mlx";
   /** Unload a model after this long without a request, ms; 0 keeps it. */
   idleMs: () => number;
   changed: () => void;
-  words: { busy: (ids: string[]) => string; stopped: (log: string) => string; slow: () => string; unknown: () => string };
+  words: { busy: (ids: string[]) => string; stopped: (log: string) => string; slow: () => string; unknown: () => string; openaiOnly: () => string };
 }
 
 interface Proc {
@@ -48,6 +50,13 @@ interface Proc {
   ready: Promise<void>;
   exited: Promise<void>;
 }
+
+/**
+ * What the gateway passes to a model's engine: llama-server answers all of them; MLX's server only the OpenAI-style
+ * completions. The local API for other apps forwards the same list (local-api-rules.ts).
+ */
+export const GATEWAY_PATHS = ["/v1/chat/completions", "/v1/completions", "/v1/responses", "/v1/messages", "/v1/messages/count_tokens"];
+const MLX_PATHS = new Set(["/v1/chat/completions", "/v1/completions"]);
 
 /** A large model on a slow disk takes minutes to read. */
 const LOAD_TIMEOUT = 300_000;
@@ -236,7 +245,8 @@ export class LocalRunner {
     if (req.method === "GET" && req.url === "/v1/models") {
       return json(200, { object: "list", data: this.o.models().map((m) => ({ id: m.id, object: "model", owned_by: "local", context_length: m.context })) });
     }
-    if (req.method !== "POST" || req.url !== "/v1/chat/completions") return fail(404, "Not found.");
+    const path = (req.url ?? "").split("?")[0];
+    if (req.method !== "POST" || !GATEWAY_PATHS.includes(path)) return fail(404, "Not found.");
     let body: Buffer;
     let asked: { model?: unknown };
     try {
@@ -247,6 +257,7 @@ export class LocalRunner {
     }
     const id = typeof asked?.model === "string" ? asked.model : "";
     if (!this.o.models().some((m) => m.id === id)) return fail(404, this.o.words.unknown());
+    if (this.o.engine(id) === "mlx" && !MLX_PATHS.has(path)) return fail(400, this.o.words.openaiOnly());
     let proc: Proc;
     try {
       proc = await this.claim(id, true);
@@ -264,7 +275,7 @@ export class LocalRunner {
     // MLX's server treats any other name as a model to fetch.
     const sent = proc.alias ? Buffer.from(JSON.stringify({ ...asked, model: proc.alias })) : body;
     const up = request(
-      { host: "127.0.0.1", port: proc.port, path: req.url, method: "POST", headers: { "content-type": "application/json", "content-length": sent.length, authorization: `Bearer ${this.secret}` } },
+      { host: "127.0.0.1", port: proc.port, path, method: "POST", headers: { "content-type": "application/json", "content-length": sent.length, authorization: `Bearer ${this.secret}` } },
       (r) => {
         res.writeHead(r.statusCode ?? 502, { "content-type": r.headers["content-type"] ?? "application/json", "cache-control": "no-store" });
         r.on("error", () => res.destroy());

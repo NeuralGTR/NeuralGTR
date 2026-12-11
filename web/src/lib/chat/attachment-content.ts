@@ -30,6 +30,10 @@ export function messageText(m: Pick<ChatMessage, "content" | "attachments" | "co
 /** Rough token estimate (~4 characters per token for English text). */
 export const estimateTokens = (text: string) => Math.ceil(text.length / 4);
 
+/** Longest side of an image sent to the model; larger ones are scaled down (smaller requests and storage). The web app,
+ * the extension's side panel and `ngtr` all scale to it. */
+export const MAX_IMAGE_SIDE = 1024;
+
 export const isDocument = (a: Attachment) => a.kind !== "image" && a.kind !== "video";
 
 export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } } | { type: "video_url"; video_url: { url: string } };

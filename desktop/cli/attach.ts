@@ -1,7 +1,8 @@
 /**
  * Files in a message (docs/product/desktop.md#ngtr): `--file <path>`, `@path` mentions (parsed by lib/agent/mentions.ts,
  * shared with the desktop app's composer), and pasted images. Each becomes an attachment the agent
- * loop sends with the message (lib/chat/attachment-content.ts): text for files, a data URL for images.
+ * loop sends with the message (lib/chat/attachment-content.ts): text for files, a data URL for images, scaled down
+ * like the app's.
  */
 
 import { execFile } from "node:child_process";
@@ -9,13 +10,44 @@ import { readFile, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import { createJimp } from "@jimp/core";
+import gif from "@jimp/js-gif";
+import jpeg from "@jimp/js-jpeg";
+import png from "@jimp/js-png";
+import { methods as resize } from "@jimp/plugin-resize";
+
 import { findMentions, mentionName } from "@/lib/agent/mentions";
+import { MAX_IMAGE_SIDE } from "@/lib/chat/attachment-content";
 import type { Attachment } from "@/types/chat";
 
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_CHARS = 100_000;
 const IMAGE_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+
+/** Pure JavaScript, so the one-file bundle and its npm package keep no native parts. WebP has no decoder here. */
+const Jimp = createJimp({ formats: [png, jpeg, gif], plugins: [resize] });
+
+/**
+ * An image as it goes to the model, the same as in the app (lib/chat/attachments.ts): at most MAX_IMAGE_SIDE on its
+ * longest side, a JPEG at quality 85 on white. A WebP, which can't be decoded here, goes as it is.
+ */
+export async function imageDataUrl(data: Buffer, mime: string, name: string): Promise<string> {
+  if (mime === "image/webp") return `data:${mime};base64,${data.toString("base64")}`;
+  const img = await Jimp.fromBuffer(data).catch(() => {
+    throw new Error(`${name} isn't an image that can be read.`);
+  });
+  const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(img.width, img.height));
+  if (scale < 1) img.resize({ w: Math.max(1, Math.round(img.width * scale)), h: Math.max(1, Math.round(img.height * scale)) });
+  // JPEG has no transparency: blend every pixel onto white, as the app's canvas does.
+  const px = img.bitmap.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const a = px[i + 3] / 255;
+    for (let c = 0; c < 3; c++) px[i + c] = Math.round(px[i + c] * a + 255 * (1 - a));
+    px[i + 3] = 255;
+  }
+  return `data:image/jpeg;base64,${(await img.getBuffer("image/jpeg", { quality: 85 })).toString("base64")}`;
+}
 
 export const isImagePath = (p: string) => Object.hasOwn(IMAGE_TYPES, path.extname(p).slice(1).toLowerCase());
 
@@ -32,8 +64,8 @@ export async function fileAttachment(file: string, name: string, lines?: { from:
   const ext = path.extname(file).slice(1).toLowerCase();
   if (isImagePath(file)) {
     if (info.size > MAX_IMAGE_BYTES) throw new Error(`${name} is over ${MAX_IMAGE_BYTES / 1024 / 1024} MB.`);
-    const data = await readFile(file);
-    return { id: id(), name, size: info.size, kind: "image", text: "", truncated: false, dataUrl: `data:${IMAGE_TYPES[ext]};base64,${data.toString("base64")}` };
+    const dataUrl = await imageDataUrl(await readFile(file), IMAGE_TYPES[ext], name);
+    return { id: id(), name, size: info.size, kind: "image", text: "", truncated: false, dataUrl };
   }
   if (ext === "pdf") throw new Error(`${name}: ngtr doesn't read PDFs; attach it in the app, or convert it to text.`);
   if (info.size > MAX_TEXT_BYTES && !lines) throw new Error(`${name} is over 2 MB; mention the lines you need (@${name}#1-200).`);

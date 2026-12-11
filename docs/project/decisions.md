@@ -3214,3 +3214,34 @@ goes through the service's SearXNG unless an engine was chosen or one runs on th
 
 - **Why (owner):** the box opened itself while a model was thinking, filled the screen with text most people don't read, then
   folded when the answer began. The pill still says **Thinking…** while it works, and a click shows all of it, then or later.
+
+## 2026-12-11: No GitHub Sponsors
+
+- **Why (owner):** GitHub Sponsors pays out through Stripe, and Stripe needs a registered business or a sole-trader
+  registration the project doesn't have. The roadmap item is dropped and its issue closed.
+- **The Donate dialog stays** the one way to give (docs/product/web.md#donate); no `.github/FUNDING.yml` is added.
+
+## 2026-12-11: A local API for other apps
+
+- **Why:** the desktop app is the main product and local models are the default; editors and coding tools on the same
+  computer should be able to use those models without a second model server (docs/product/desktop.md#a-local-api-for-other-apps).
+- **A second listener in front of the gateway, not the gateway itself.** The gateway's secret changes each launch and
+  belongs to the app's window; the API has its own key, made once, kept in the keychain and replaceable, and passes
+  requests on with the gateway's secret. Turning the API off closes its socket; the app's own models never depend on it.
+- **Security review (2026-12-11):** loopback only; the `Host` must be a loopback name with the port (DNS rebinding);
+  requests with an `Origin` are refused unless the page is listed exactly (no wildcards, none by default), and only a
+  listed page gets CORS headers; the key is compared in constant time; the caller's headers never reach the engine;
+  without a keychain it can't be turned on. Tested as a table of refusals (`local-api-rules.test.ts`) and end to end
+  (`local-api.test.ts`).
+- **Engines decide the formats.** llama-server answers OpenAI-style and Anthropic-style requests itself, so the gateway
+  passes those paths on instead of translating; MLX's server answers OpenAI-style only and the gateway says so.
+  Embeddings and speech wait for an engine process started for them (#83).
+- **Port 11800 by default,** away from the ports other local servers use (Ollama 11434, LM Studio 1234, llama.cpp 8080).
+
+## 2026-12-11: ngtr scales images with pure JavaScript
+
+- **Why:** the web app, desktop Code and the extension scale attached images to `MAX_IMAGE_SIDE` with a canvas; `ngtr`
+  runs in plain Node and sent them at full size.
+- **Jimp's PNG, JPEG and GIF codecs and its resize** are bundled into `ngtr`'s one file (about 1.4 MB more), so the npm
+  package keeps no native parts and works the same on every system. The system's own tools (`sips`, PowerShell) would
+  differ by system and Linux has none for certain. WebP has no pure-JavaScript decoder and goes as it is.

@@ -39,7 +39,12 @@
     "fastRepeats": "Text that repeats what is already in the chat is written several words at a time. The answers are the same.",
     "idle": "Unload unused models",
     "idleHint": "Frees their memory. The next message loads the model again.",
-    "idleAfter": "{minutes, plural, =0 {Never} one {After # minute} other {After # minutes}}"
+    "idleAfter": "{minutes, plural, =0 {Never} one {After # minute} other {After # minutes}}",
+    "speed": "Reads {read, number} tokens/s · writes {write, number} tokens/s",
+    "speedTip": "Measured on this computer {at, date, short}: reading a prompt of about 850 tokens, then writing 128. Faster reading means long chats and files start sooner; faster writing means replies come quicker.",
+    "checkSpeed": "Check speed",
+    "checkAgain": "Check again",
+    "checking": "Checking…"
   },
   "download": {
     "preparing": "Getting {name} ready…",
@@ -131,5 +136,37 @@
     "update": "Update",
     "remove": "Remove engine",
     "confirmRemove": "Remove the MLX engine? Your MLX models stay here, but can't run until you install it again."
+  },
+  "api": {
+    "title": "Local API for other apps",
+    "hint": "Lets editors and coding tools on this computer use your local models, in the OpenAI or Anthropic format. Only programs that send the key are answered, and nothing leaves this computer.",
+    "keychain": "Turning it on needs the system keychain, which keeps the key. It isn't available here.",
+    "state": {
+      "on": "Answering at {url}. A request that names a model loads it.",
+      "starting": "Starting…",
+      "inUse": "Port {port} is in use by another program. Pick another port below.",
+      "failed": "It couldn't start: {error}",
+      "off": "Off."
+    },
+    "address": "Address",
+    "addressHint": "The base URL other tools ask for.",
+    "key": "Key",
+    "keyHint": "Paste it where a tool asks for an API key. Anyone with it can use your local models from this computer.",
+    "showKey": "Show",
+    "hideKey": "Hide",
+    "newKey": "New key",
+    "newKeyConfirm": "Make a new key? Tools using the old one stop working until you give them the new one.",
+    "copy": "Copy {what}",
+    "setup": "Point a tool at it",
+    "setupHint": "Most tools read these settings from the environment or their own settings page.",
+    "openai": "OpenAI-compatible tools",
+    "anthropic": "Anthropic-style tools",
+    "setupModels": "Use a model's id from Your models as the model name. Models on the MLX engine answer OpenAI-style requests only.",
+    "port": "Port",
+    "portHint": "On 127.0.0.1 only, never on your network.",
+    "pages": "Web pages that may call it",
+    "pagesHint": "One address per line, like https://example.com. Leave it empty unless a web app you use needs it: other pages are always refused.",
+    "save": "Save",
+    "pagesPlaceholder": "https://example.com"
   }
 }

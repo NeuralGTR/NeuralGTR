@@ -1,0 +1,170 @@
+/**
+ * The local API's rules (docs/product/desktop.md#a-local-api-for-other-apps), pure so they can be tested as tables:
+ * its settings as read from disk or sent by the page, which requests it answers, and its lifecycle as a state machine
+ * (web/AGENTS.md#lifecycles-are-state-machines). local-api.ts is the driver.
+ *
+ * Who may call it: programs on this computer that send the key. The server listens on 127.0.0.1 only; a request whose
+ * Host isn't a loopback name is refused (a web page can't reach it through DNS rebinding), and a request a browser
+ * sends from a page carries an Origin, which must be one the user listed. Everything fails closed.
+ */
+
+import { timingSafeEqual } from "node:crypto";
+
+import { GATEWAY_PATHS } from "./local-runner.js";
+
+export interface ApiSettings {
+  on: boolean;
+  port: number;
+  /** `ngtr-local-` and 43 base64url characters; empty until the API is first turned on. */
+  key: string;
+  /** Web pages allowed to call it (exact origins, `https://example.com`); none by default. */
+  origins: string[];
+}
+
+/** Away from the ports other local model servers use by default (Ollama 11434, LM Studio 1234, llama.cpp 8080). */
+export const DEFAULT_PORT = 11800;
+export const DEFAULT_SETTINGS: ApiSettings = { on: false, port: DEFAULT_PORT, key: "", origins: [] };
+const MAX_ORIGINS = 20;
+const KEY = /^ngtr-local-[A-Za-z0-9_-]{43}$/;
+
+export const keyOk = (k: unknown): k is string => typeof k === "string" && KEY.test(k);
+export const portOk = (p: unknown): p is number => typeof p === "number" && Number.isInteger(p) && p >= 1024 && p <= 65535;
+
+/** A web origin as browsers send it: scheme, host and port only, no path, no wildcard. Null for anything else. */
+export function originOf(text: unknown): string | null {
+  if (typeof text !== "string" || text.length > 200 || text.includes("*")) return null;
+  try {
+    const u = new URL(text.trim());
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    if (u.username || u.password || (u.pathname !== "/" && u.pathname !== "") || u.search || u.hash) return null;
+    return u.origin;
+  } catch {
+    return null;
+  }
+}
+
+/** Settings from the decrypted file; anything unreadable becomes the default (off). */
+export function settingsFrom(input: unknown): ApiSettings {
+  const o = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const key = keyOk(o.key) ? o.key : "";
+  const origins = Array.isArray(o.origins) ? o.origins.map(originOf).filter((x): x is string => !!x) : [];
+  return { on: o.on === true && !!key, port: portOk(o.port) ? o.port : DEFAULT_PORT, key, origins: [...new Set(origins)].slice(0, MAX_ORIGINS) };
+}
+
+/**
+ * The page's change to the settings, checked whole: a port in range, origins that are origins (one bad line refuses the
+ * change, so nothing is dropped without the user seeing it). The key never comes from the page.
+ */
+export function changeFrom(input: unknown, current: ApiSettings): ApiSettings | { error: "port" | "origin"; value?: string } {
+  const o = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const port = o.port === undefined ? current.port : o.port;
+  if (!portOk(port)) return { error: "port" };
+  let origins = current.origins;
+  if (o.origins !== undefined) {
+    if (!Array.isArray(o.origins) || o.origins.length > MAX_ORIGINS) return { error: "origin" };
+    const lines = o.origins.map((x) => (typeof x === "string" ? x.trim() : "")).filter(Boolean);
+    const bad = lines.find((x) => !originOf(x));
+    if (bad !== undefined) return { error: "origin", value: bad };
+    origins = [...new Set(lines.map((x) => originOf(x)!))];
+  }
+  return { ...current, on: typeof o.on === "boolean" ? o.on : current.on, port, origins };
+}
+
+// ---- Requests ----
+
+export interface Asked {
+  method: string;
+  /** The path and query as sent. */
+  url: string;
+  host?: string;
+  origin?: string;
+  authorization?: string;
+  /** Anthropic-style clients send the key here. */
+  apiKey?: string;
+}
+
+export type Verdict =
+  /** Answered by the API itself: the list of models. */
+  | { ok: true; route: "models"; cors: string | null }
+  /** Passed to the gateway at this path, which loads the model the request names. */
+  | { ok: true; route: "forward"; path: string; cors: string | null }
+  /** A browser's preflight from an allowed page. */
+  | { ok: true; route: "preflight"; cors: string }
+  | { ok: false; status: 400 | 401 | 403 | 404 | 405; reason: "host" | "origin" | "key" | "path" | "method"; cors: string | null };
+
+function sameKey(given: string, key: string): boolean {
+  const a = Buffer.from(given);
+  const b = Buffer.from(key);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Which requests the API answers, in the order it checks: host, origin, path, key. */
+export function check(r: Asked, s: ApiSettings): Verdict {
+  const host = (r.host ?? "").toLowerCase();
+  if (host !== `127.0.0.1:${s.port}` && host !== `localhost:${s.port}` && host !== `[::1]:${s.port}`) return { ok: false, status: 403, reason: "host", cors: null };
+  // No Origin: a program, not a page. With one, only a page the user listed, and only that page is told it may read.
+  const cors = r.origin === undefined ? null : s.origins.includes(r.origin) ? r.origin : undefined;
+  if (cors === undefined) return { ok: false, status: 403, reason: "origin", cors: null };
+  const path = r.url.split("?")[0];
+  if (r.method === "OPTIONS") return cors ? { ok: true, route: "preflight", cors } : { ok: false, status: 405, reason: "method", cors };
+  const forward = GATEWAY_PATHS.includes(path);
+  if (path !== "/v1/models" && !forward) return { ok: false, status: 404, reason: "path", cors };
+  if ((path === "/v1/models" && r.method !== "GET") || (forward && r.method !== "POST")) return { ok: false, status: 405, reason: "method", cors };
+  const bearer = /^Bearer (\S+)$/.exec(r.authorization ?? "")?.[1];
+  const given = bearer ?? r.apiKey ?? "";
+  if (!s.key || !given || !sameKey(given, s.key)) return { ok: false, status: 401, reason: "key", cors };
+  return path === "/v1/models" ? { ok: true, route: "models", cors } : { ok: true, route: "forward", path, cors };
+}
+
+/** The headers that let an allowed page read the answer. */
+export function corsHeaders(origin: string | null): Record<string, string> {
+  if (!origin) return {};
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "authorization, content-type, x-api-key, anthropic-version, anthropic-beta",
+    "access-control-max-age": "600",
+    vary: "Origin",
+  };
+}
+
+/** The models in the format the client speaks: Anthropic's when it sends `anthropic-version`, else OpenAI's. */
+export function modelList(models: { id: string; name: string; context: number | undefined }[], anthropic: boolean): unknown {
+  if (anthropic) {
+    const data = models.map((m) => ({ type: "model", id: m.id, display_name: m.name, created_at: "1970-01-01T00:00:00Z" }));
+    return { data, has_more: false, first_id: data[0]?.id ?? null, last_id: data.at(-1)?.id ?? null };
+  }
+  return { object: "list", data: models.map((m) => ({ id: m.id, object: "model", owned_by: "local", context_length: m.context })) };
+}
+
+// ---- The lifecycle ----
+
+export type ApiState =
+  | { status: "off" }
+  | { status: "starting"; attempt: number; port: number }
+  | { status: "on"; attempt: number; port: number }
+  /** It couldn't listen (the port is taken); stays until the settings change. */
+  | { status: "failed"; attempt: number; port: number; error: "in-use" | "other"; detail: string };
+
+export type ApiEvent =
+  | { type: "start"; attempt: number; port: number }
+  | { type: "listening"; attempt: number }
+  | { type: "failed"; attempt: number; code: string | undefined; detail: string }
+  | { type: "stop" };
+
+export const OFF: ApiState = { status: "off" };
+
+export function transition(s: ApiState, e: ApiEvent): ApiState {
+  switch (e.type) {
+    case "start":
+      return { status: "starting", attempt: e.attempt, port: e.port };
+    case "listening":
+      return s.status === "starting" && s.attempt === e.attempt ? { status: "on", attempt: s.attempt, port: s.port } : s;
+    case "failed":
+      return (s.status === "starting" || s.status === "on") && s.attempt === e.attempt
+        ? { status: "failed", attempt: s.attempt, port: s.port, error: e.code === "EADDRINUSE" ? "in-use" : "other", detail: e.detail }
+        : s;
+    case "stop":
+      return s.status === "off" ? s : OFF;
+  }
+}
