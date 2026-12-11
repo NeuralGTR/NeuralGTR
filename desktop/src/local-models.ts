@@ -43,6 +43,7 @@ import {
   contextFor,
   defaultGpu,
   draftFile,
+  hfOrigin,
   httpProblem,
   fitOf,
   groupQuants,
@@ -98,6 +99,9 @@ interface LocalSettings {
   idleMinutes: number;
 }
 const IDLE_MINUTES = [5, 15, 30, 60, 0];
+
+/** Where every Hugging Face URL points: the validated HF_ENDPOINT mirror when set, otherwise huggingface.co. Read once. */
+const HF_ORIGIN = hfOrigin(process.env.HF_ENDPOINT) ?? "https://huggingface.co";
 
 const t = translator("desktop.localModels", () => systemLocale(app.getPreferredSystemLanguages()));
 
@@ -420,7 +424,7 @@ async function hfJson(url: string): Promise<unknown> {
 
 async function search(query: string, engine: Engine) {
   const hw = await hardware();
-  const results = parseSearch(await hfJson(searchUrl(query, engine)));
+  const results = parseSearch(await hfJson(searchUrl(query, engine, HF_ORIGIN)));
   return results.map((r) => {
     const size = r.params ? estimateSize(r.params) : null;
     return { ...r, engine, size, fit: size ? fitOf({ size }, hw) : null };
@@ -430,8 +434,8 @@ async function search(query: string, engine: Engine) {
 /** A repository's files for an engine: GGUF quantizations with the draft model beside them, or an MLX model as a whole. */
 async function quantsOf(repo: string, engine: Engine): Promise<{ quants: Quant[]; draft: { path: string; size: number } | null; gated: boolean }> {
   const [tree, info] = await Promise.all([
-    hfJson(`https://huggingface.co/api/models/${repo}/tree/main?recursive=true`),
-    hfJson(`https://huggingface.co/api/models/${repo}?expand[]=gated`).catch(() => null),
+    hfJson(`${HF_ORIGIN}/api/models/${repo}/tree/main?recursive=true`),
+    hfJson(`${HF_ORIGIN}/api/models/${repo}?expand[]=gated`).catch(() => null),
   ]);
   const gated = !!info && typeof info === "object" && [true, "auto", "manual"].includes((info as { gated?: unknown }).gated as never);
   if (engine === "mlx") {
@@ -510,7 +514,7 @@ async function startDownload(a: Record<string, unknown>): Promise<string | null>
   const repo = a.repo;
   const engine: Engine = a.engine === "mlx" ? "mlx" : "llama";
   const url = typeof a.url === "string" ? a.url.trim() : "";
-  if (!repoIdOk(repo) && !modelDownloadAllowed(url)) throw new Error(t("badLink"));
+  if (!repoIdOk(repo) && !modelDownloadAllowed(url, HF_ORIGIN)) throw new Error(t("badLink"));
   if (engine === "mlx" && (!repoIdOk(repo) || !mlxAvailable())) throw new Error(t("noMlx"));
   if (!repoIdOk(repo) && notAModel(new URL(url).pathname)) throw new Error(t("notAModel"));
   const label = repoIdOk(repo) ? repo.split("/")[1].replace(/-GGUF$/i, "") : decodeURIComponent(new URL(url).pathname.split("/").pop() ?? "model.gguf");
@@ -532,10 +536,10 @@ async function startDownload(a: Record<string, unknown>): Promise<string | null>
       if (!q) throw new Error(quants.length ? t("fileGone") : t("noFiles"));
       quant = q.quant;
       const into = engine === "mlx" ? `${mlxFolderName(repo)}${path.sep}` : "";
-      parts = q.files.map((f) => ({ url: resolveUrl(repo, f.path), name: into + path.basename(f.path), size: f.size }));
+      parts = q.files.map((f) => ({ url: resolveUrl(repo, f.path, HF_ORIGIN), name: into + path.basename(f.path), size: f.size }));
       // Its prediction layers come along when there is a GPU to run them on and room for them.
       if (predictor && hw.gpu && fitOf({ size: q.size + predictor.size }, hw).level === "fits") {
-        parts.push({ url: resolveUrl(repo, predictor.path), name: path.basename(predictor.path), size: predictor.size });
+        parts.push({ url: resolveUrl(repo, predictor.path, HF_ORIGIN), name: path.basename(predictor.path), size: predictor.size });
         draft = { path: path.join(dir(), path.basename(predictor.path)), size: predictor.size };
       }
       const bytes = parts.reduce((n, p) => n + p.size, 0);
