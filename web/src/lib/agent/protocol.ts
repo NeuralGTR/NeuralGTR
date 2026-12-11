@@ -76,6 +76,8 @@ export interface CodeSession {
    * a compaction (`compaction` is the latest one then), so the prompt stays the same between and the cache keeps matching.
    */
   projectMap?: { text: string | null; compaction: string | null };
+  /** The project's own checks in its system prompt (docs/product/desktop.md#project-checks), kept the same way as the map. */
+  projectChecks?: { text: string | null; compaction: string | null };
   /**
    * A turn is running (docs/product/desktop.md#after-a-crash): written to disk as soon as it starts and cleared when it
    * ends, so one found on load means the app stopped mid-turn. `attempts` counts turns already started to recover it.

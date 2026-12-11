@@ -13,6 +13,8 @@ import { glob, lstat, mkdir, readFile, readdir, realpath, rename, rmdir, stat, u
 import os from "node:os";
 import path from "node:path";
 
+import { CHECK_FILES, projectChecks as checksFrom } from "@/lib/agent/project-checks";
+
 import { managedPolicy } from "../managed-policy.js";
 import { hostPath, onHost } from "./host-command.js";
 import { outlineOf } from "./outline.js";
@@ -240,18 +242,42 @@ export async function listDir(p: Project, a: { path?: string; depth?: number }):
   return { output: clip((lines.join("\n") || "(empty folder)") + more, 20_000) };
 }
 
+/**
+ * What git ignores in the project's main folder (`.gitignore`, `.git/info/exclude`, the global excludes file), as a
+ * test of a full path; nothing is ignored outside a repository or in the project's other folders. One git call:
+ * ignored folders are listed once, not file by file.
+ */
+async function gitIgnored(p: Project): Promise<(abs: string) => boolean> {
+  const r = await git(p, ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"], 15_000).catch(() => null);
+  if (!r || r.code !== 0) return () => false;
+  const files = new Set<string>();
+  const dirs: string[] = [];
+  for (const e of r.stdout.split("\0").filter(Boolean)) {
+    if (e.endsWith("/")) dirs.push(e);
+    else files.add(e);
+  }
+  return (abs) => {
+    if (!isInside(p.root, abs)) return false;
+    const r = path.relative(p.root, abs).split(path.sep).join("/");
+    return files.has(r) || dirs.some((d) => `${r}/`.startsWith(d));
+  };
+}
+
+/** Files and folders by pattern; what git ignores is left out (gitIgnored). */
 export async function globTool(p: Project, a: { pattern: string; path?: string }): Promise<ToolResult> {
   const base = await safePath(p, a.path ?? ".");
   if (path.isAbsolute(a.pattern) || a.pattern.split(/[\\/]/).includes("..")) throw new ToolError("Use a pattern relative to the project, without ..");
+  const ignored = await gitIgnored(p);
   const out: string[] = [];
-  for await (const f of glob(a.pattern, { cwd: base, exclude: (name: string) => SKIP_DIRS.has(path.basename(name)) })) {
+  for await (const f of glob(a.pattern, { cwd: base, exclude: (name: string) => SKIP_DIRS.has(path.basename(name)) || ignored(path.resolve(base, name)) })) {
+    if (ignored(path.join(base, f))) continue;
     out.push(rel(p, path.join(base, f)));
     if (out.length >= 500) break;
   }
   return { output: out.length ? out.sort().join("\n") + (out.length >= 500 ? "\n[first 500 matches]" : "") : "No files matched." };
 }
 
-/** ripgrep when it is installed (fast, respects .gitignore), else a plain walk of the project. */
+/** ripgrep when it is installed (fast, respects .gitignore), else a plain walk of the project that leaves out what git ignores. */
 export async function grepTool(p: Project, a: { pattern: string; path?: string; glob?: string; ignore_case?: boolean }): Promise<ToolResult> {
   const base = await safePath(p, a.path ?? ".");
   let re: RegExp;
@@ -268,10 +294,12 @@ export async function grepTool(p: Project, a: { pattern: string; path?: string; 
     return { output: text ? clip(text, 20_000) : "No matches." };
   }
   const hits: string[] = [];
+  const ignored = await gitIgnored(p);
   const walk = async (dir: string): Promise<void> => {
     for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
       if (hits.length >= 300) return;
       const abs = path.join(dir, e.name);
+      if (ignored(abs)) continue;
       if (e.isDirectory()) {
         if (!SKIP_DIRS.has(e.name) && !e.name.startsWith(".")) await walk(abs);
       } else if (e.isFile() && (!a.glob || path.matchesGlob(e.name, a.glob))) {
@@ -574,10 +602,50 @@ export async function git(p: Project, args: string[], timeoutMs = 60_000, write:
   return run(cmd, sargs, { cwd: realRoot, env, timeoutMs });
 }
 
+/** Porcelain codes of a file with a merge conflict (both sides changed it, or one deleted what the other changed). */
+const CONFLICT = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
+
+/** A git operation that stopped halfway, by the file git leaves in its folder while it waits. */
+const IN_PROGRESS: [file: string, what: string, finish: string, abort: string | null][] = [
+  ["rebase-merge", "A rebase", "git rebase --continue", "git rebase --abort"],
+  ["rebase-apply", "A rebase or git am", "git rebase --continue", "git rebase --abort"],
+  ["MERGE_HEAD", "A merge", "git commit", "git merge --abort"],
+  ["CHERRY_PICK_HEAD", "A cherry-pick", "git cherry-pick --continue", "git cherry-pick --abort"],
+  ["REVERT_HEAD", "A revert", "git revert --continue", "git revert --abort"],
+  ["BISECT_LOG", "A bisect", "git bisect reset", null],
+];
+
+/**
+ * What git_status adds after git's short status (docs/product/desktop.md#merge-conflicts): the operation that stopped
+ * halfway, the files with conflicts, and how to go on, so a model that only knows "status" isn't left guessing.
+ * `inProgress`: the names in IN_PROGRESS that exist in the git folder.
+ */
+export function statusNote(short: string, inProgress: readonly string[]): string {
+  const conflicted = short
+    .split("\n")
+    .filter((l) => CONFLICT.has(l.slice(0, 2)))
+    .map((l) => l.slice(3).trim());
+  const op = IN_PROGRESS.find(([file]) => inProgress.includes(file));
+  if (!op && !conflicted.length) return "";
+  const lines: string[] = [];
+  if (op) lines.push(`${op[1]} is in progress and stopped${conflicted.length ? " on conflicts" : ""}.`);
+  if (conflicted.length) {
+    lines.push(`Files with conflicts: ${conflicted.join(", ")}.`);
+    lines.push("Resolve each one: read it, keep the right parts of both sides between the <<<<<<<, ======= and >>>>>>> markers and remove the markers, then git add it with run_command.");
+  }
+  if (op) lines.push(op[3] ? `When every file is resolved, finish with \`${op[2]}\`, or ask the user before giving up with \`${op[3]}\`.` : `End it with \`${op[2]}\` when you are done.`);
+  return lines.join("\n");
+}
+
 export async function gitStatus(p: Project): Promise<ToolResult> {
   const r = await git(p, ["status", "--short", "--branch"]);
   if (r.code !== 0) return { output: r.stderr.includes("not a git repository") ? "This folder is not a git repository." : clip(r.stderr) };
-  return { output: r.stdout.trim() || "Clean." };
+  const short = r.stdout.trimEnd();
+  const dir = await git(p, ["rev-parse", "--absolute-git-dir"]);
+  const gitDir = dir.code === 0 ? dir.stdout.trim() : "";
+  const inProgress = gitDir ? IN_PROGRESS.map(([f]) => f).filter((f) => existsSync(path.join(gitDir, f))) : [];
+  const note = statusNote(short, inProgress);
+  return { output: [short.trim() || "Clean.", note].filter(Boolean).join("\n\n") };
 }
 
 /** A commit, a branch or a range of them, as git_diff's `ref` takes it: names only, so it can never be an option. */
@@ -626,6 +694,25 @@ export async function projectInstructions(p: Project): Promise<string | null> {
   if (!local && !theirs.length) return shared ? clip(shared, 40_000) : null;
   const mine = local ? [`## The user's own instructions for this project (${LOCAL_INSTRUCTIONS}, not in the repo; they win where they differ)\n\n${clip(local, 10_000)}`] : [];
   return [shared ? clip(shared, 40_000) : "(No AGENTS.md at the project root.)", ...theirs, ...mine].join("\n\n");
+}
+
+/**
+ * The project's own test, lint, format and build commands for the prompt (docs/product/desktop.md#project-checks),
+ * from its config files at the main folder's root (lib/agent/project-checks.ts). Links aren't followed and big files
+ * are skipped, like everything read into the prompt.
+ */
+export async function projectChecks(p: Project): Promise<string | null> {
+  const files: Partial<Record<(typeof CHECK_FILES)[number], string>> = {};
+  await Promise.all(
+    CHECK_FILES.map(async (name) => {
+      const abs = path.join(p.root, name);
+      const s = await lstat(abs).catch(() => null);
+      if (!s?.isFile()) return;
+      // Lock files only count by being there.
+      files[name] = /lock/.test(name) || s.size > 256_000 ? "" : await readFile(abs, "utf8").catch(() => "");
+    }),
+  );
+  return checksFrom(files);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -747,14 +834,34 @@ export async function gitLog(p: Project, a: { count?: number; path?: string }): 
   return { output: r.stdout.trim() || "No commits." };
 }
 
-/** The model's commit, when the user asked for one (always asked about in the app): the given files, or everything. */
+/** Added to a commit that didn't happen: usually a pre-commit hook that failed or changed files. */
+const COMMIT_FAILED =
+  "[The commit didn't happen. If a pre-commit hook failed, fix what it reports; if it changed files (a formatter), check them with git_diff. Then call git_commit again. Never skip the hooks with --no-verify unless the user asks.]";
+
+/**
+ * The model's commit, when the user asked for one (always asked about in the app): exactly the given files (with
+ * `git commit -- paths`, so other changes already staged stay out of it), or everything. The project's commit hooks
+ * run as for any commit.
+ */
 export async function gitCommitTool(p: Project, a: { message: string; paths?: string[] }): Promise<ToolResult> {
   if (typeof a.message !== "string" || !a.message.trim()) throw new ToolError("Write a commit message.");
   const paths = Array.isArray(a.paths) && a.paths.length ? await Promise.all(a.paths.map(async (x) => rel(p, await safePath(p, String(x))))) : null;
+  // New files must be known to git before `commit -- paths` can take them.
   const add = await git(p, ["add", ...(paths ? ["--", ...paths] : ["-A"])]);
   if (add.code !== 0) return { output: clip(add.stderr), exitCode: add.code ?? -1 };
-  const r = await git(p, ["commit", "-m", a.message]);
-  return { output: clip((r.stdout + "\n" + r.stderr).trim()), exitCode: r.code ?? -1 };
+  const r = await git(p, ["commit", "-m", a.message, ...(paths ? ["--", ...paths] : [])], 300_000);
+  const out = clip((r.stdout + "\n" + r.stderr).trim());
+  return { output: r.code === 0 ? out : `${out}\n${COMMIT_FAILED}`, exitCode: r.code ?? -1 };
+}
+
+/** `git_blame`: who last changed each line of a file (or of a range of it), and in which commit. */
+export async function gitBlame(p: Project, a: { path: string; start?: number; end?: number }): Promise<ToolResult> {
+  const file = rel(p, await safePath(p, a.path));
+  const start = Math.max(1, Math.floor(Number(a.start) || 1));
+  const end = a.end === undefined ? start + 199 : Math.max(start, Math.floor(Number(a.end) || start));
+  const r = await git(p, ["blame", "--date=short", "-L", `${start},${Math.min(end, start + 999)}`, "--", file]);
+  if (r.code !== 0) return { output: clip(r.stderr.trim()) };
+  return { output: clip(r.stdout.trimEnd() || "No lines.", WHOLE_OUTPUT) };
 }
 
 /** Lists branches, or switches to one (`create` makes it first). */

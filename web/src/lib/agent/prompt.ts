@@ -30,6 +30,8 @@ export interface PromptContext {
   instructions: string | null;
   /** The project map (docs/product/desktop.md#project-map): main files and their declaration lines, made at the session's start. */
   projectMap?: string | null;
+  /** The project's own test, lint, format and build commands, from its config files (lib/agent/project-checks.ts). */
+  checks?: string | null;
   /** Computer access on: the computer tools are offered too (docs/product/desktop.md#computer-access). */
   computer?: boolean;
   /** Screen control on (docs/product/desktop.md#screen-control): the app_* and screen_* tools are offered too. */
@@ -62,6 +64,9 @@ export interface PromptContext {
 
 const PROJECT_MAP_INTRO =
   "Project map: the files the rest of the code uses most, with their main declarations as line: text, ranked from the project's files when this session started (files changed since may differ). It is a starting point, not the whole project: grep, glob and outline find the rest.";
+
+const CHECKS_INTRO =
+  "Project checks: the commands this project's config files define for tests, linting, type checks, formatting and builds (from package.json scripts with its package manager, Makefile, justfile, pyproject.toml, Cargo.toml, go.mod). Run these rather than guessing a command; run a narrower one (one test file) while you work and the full one before you finish.";
 
 const osName = (p: string) => (p === "darwin" ? "macOS" : p === "win32" ? "Windows" : p === "linux" ? "Linux" : p);
 
@@ -111,7 +116,7 @@ export function agentSystemPrompt(o: PromptContext): string {
     "- Make focused changes with edit_file (exact text, unique match), or multi_edit for several changes to one file; apply_patch when you'd rather write one patch across several files. Use write_file for new files, move_file to move or rename, delete_file to delete.",
     "- Do the work in the project with the tools: create files with write_file and change them with edit_file. Never answer with code for the user to copy and save; they see your changes as diffs.",
     "- Match the project's style and conventions. Do what was asked and no more: no unrelated changes, refactors or extra features. Mention anything else you notice instead.",
-    "- Check your work: run the project's tests, type checker or build when they exist, and fix what fails.",
+    `- Check your work: run the project's tests, type checker or build when they exist${o.checks ? " (its own commands are under Project checks below; AGENTS.md wins where it names others)" : ""}, run its linter and formatter on what you changed, and fix what fails.`,
     "- For work with several steps, keep a task list with update_todos.",
     ...(o.codeMode
       ? ["- When a step needs many similar tool calls (reading or searching many files, the same edit in many places), do them in one run_script call: await tools.<name>({...}) in a loop, console.log what you need. Each call inside is still checked and approved on its own."]
@@ -130,7 +135,7 @@ export function agentSystemPrompt(o: PromptContext): string {
     ...foldersLines(o.folders),
     ...(o.screen ? [`- ${SCREEN_PROMPT}`] : []),
     `- Commands run with ${o.platform === "win32" ? "cmd.exe" : "bash"} in the project folder${o.sandbox ? `, in a sandbox: they can write only inside the project and temp folders, and ${o.network ? "have network access" : "have no network (package installs and downloads fail; tell the user if you need it turned on)"}` : ", as the user, without a sandbox: they have network access and can install tools or push"}. Give long commands a timeout; one still running at its timeout moves to the background, and you're told when it ends. For servers and watchers that never exit, use start_background, check them with read_background, and stop them with stop_background when done. The user has a terminal of their own in the app: when they mention something they ran or an error they saw there, read it with read_terminal (you can't type into it).`,
-    "- Don't commit, switch branches, push or change git history unless the user asks; they usually review and commit from the app. When they ask for a commit, use git_commit with a message that describes the change.",
+    "- Don't commit, switch branches, push or change git history unless the user asks; they usually review and commit from the app. When they ask for a commit, use git_commit with a message that describes the change in the style of the project's recent commits (git_log): only the files of this change, and the project's commit hooks run, so fix what a hook reports instead of skipping it. Never force-push, reset --hard, rebase, amend or use --no-verify unless the user asked for exactly that; the app asks them before each of these. To find why code is the way it is, use git_blame, then git_diff with that commit. When git_status shows conflicts, resolve the markers in each file and finish the merge or rebase it names. For GitHub (pull requests, issues, CI runs) use the gh command with run_command when it is installed.",
     "- If something is unclear or risky (deleting data, large rewrites), ask the user first.",
     "- The user may send a message while you work; it arrives between your steps and is part of this task: take it into account right away.",
     "- A change happens only through a tool call: to fix something, call edit_file (or another file tool) and then run the check. Saying what you will do or did is not doing it.",
@@ -157,6 +162,7 @@ export function agentSystemPrompt(o: PromptContext): string {
       ...o.references.map((r) => `- ${r.name} (${r.source}): ${r.use || "(no note on when to use it)"}`),
     );
   if (o.projectMap) lines.push("", PROJECT_MAP_INTRO, "<project_map>", o.projectMap, "</project_map>");
+  if (o.checks) lines.push("", CHECKS_INTRO, "<project_checks>", o.checks, "</project_checks>");
   if (o.mode === "plan")
     lines.push(
       "",
@@ -214,7 +220,7 @@ export function subagentSystemPrompt(o: Omit<PromptContext, "mode" | "sandbox" |
       ]
     : [
         `You are a research subagent in NeuralGTR Code, working in the user's project "${o.projectName}" (${o.root}) on their own computer (${osName(o.platform)}).`,
-        "The main agent handed you one task. You can only read the project (list_dir, glob, grep, read_file, read_files, outline, git_status, git_diff, git_log) and the web (web_search, fetch_url): you can't edit files or run commands.",
+        "The main agent handed you one task. You can only read the project (list_dir, glob, grep, read_file, read_files, outline, git_status, git_diff, git_log, git_blame) and the web (web_search, fetch_url): you can't edit files or run commands.",
         "",
         "How to work:",
         "- Search wide first with glob and grep, then read the parts that matter. Put independent calls in the same reply: they run at the same time.",
@@ -226,6 +232,7 @@ export function subagentSystemPrompt(o: Omit<PromptContext, "mode" | "sandbox" |
         `Today is ${now.toISOString().slice(0, 10)}.`,
       ];
   if (o.projectMap) lines.push("", PROJECT_MAP_INTRO, "<project_map>", o.projectMap, "</project_map>");
+  if (o.edit && o.checks) lines.push("", CHECKS_INTRO, "<project_checks>", o.checks, "</project_checks>");
   if (o.references?.length)
     lines.push("", "References outside the project, read with the reference tool:", ...o.references.map((r) => `- ${r.name} (${r.source}): ${r.use || "(no note)"}`));
   if (o.instructions?.trim())

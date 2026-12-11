@@ -90,6 +90,33 @@ export const BUILT_IN_SKILLS: BuiltInSkill[] = [
     ].join("\n"),
   ),
   skill(
+    "fix-ci",
+    "Read the failing CI checks of this branch or a PR and fix them",
+    [
+      "Find out why the continuous integration checks fail and fix them.",
+      "",
+      "1. Find the failures with run_command and the GitHub CLI (it needs the network): `gh pr checks <number>` for a pull request named in the task, else `gh pr checks` for this branch's, or `gh run list --branch <branch> --limit 5`. Then read the failed job's log with `gh run view <run-id> --log-failed`. Without gh, or for another host, ask the user for the failing log.",
+      "2. Reproduce each failure locally with the same command the CI job runs (the workflow file under .github/workflows/ shows it), so you fix the real cause.",
+      "3. Fix the code, not the check: never skip, disable or loosen a test, linter or CI step to make it pass, unless the check itself is wrong (say so).",
+      "4. Run the failing commands again until they pass, then the project's other checks.",
+      "",
+      "Report what failed, why, and what you changed. Don't commit or push unless the task says to.",
+    ].join("\n"),
+  ),
+  skill(
+    "resolve-conflicts",
+    "Resolve merge or rebase conflicts",
+    [
+      "Resolve the conflicts of the merge, rebase or cherry-pick in progress.",
+      "",
+      "1. git_status names the operation and the files with conflicts. For each, read the whole file and see what each side meant: git_log and git_diff with ref on both branches show why each side changed.",
+      "2. Edit each file to keep the intent of both sides, and remove every <<<<<<<, ======= and >>>>>>> marker. Ask the user with ask_user when the two sides really disagree on what the code should do.",
+      "3. Run the project's tests or build, then `git add` the resolved files and finish with the command git_status names (`git rebase --continue`, `git commit`, ...) with run_command.",
+      "",
+      "Never abort the operation, or take one side wholesale (`checkout --ours/--theirs`) for a file with real changes on both sides, without asking. Report each file and how you resolved it.",
+    ].join("\n"),
+  ),
+  skill(
     "create-skill",
     "Write a new skill for this project",
     [

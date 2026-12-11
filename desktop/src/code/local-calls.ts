@@ -22,7 +22,7 @@ import { HOOK_POINTS, loadPlugins, pluginSummary, type Plugin } from "./plugins.
 import { projectMap } from "./project-map.js";
 import { commandBlock, commandText, listAgents, listCustom, nestedInstructions, runCommandFile } from "./skills.js";
 import { Snapshots } from "./snapshots.js";
-import { backgroundEnded, projectInstructions, type Project } from "./tools.js";
+import { backgroundEnded, projectChecks, projectInstructions, type Project } from "./tools.js";
 
 export interface LocalProject extends Project {
   id: string;
@@ -174,6 +174,7 @@ export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: (
     "code:agents": async () => listAgents(p, o.home),
     "code:instructions": async () => projectInstructions(p),
     "code:project-map": async () => projectMap(p.root),
+    "code:project-checks": async () => projectChecks(p),
     // Yours only: a project's references.json needs the app's approval dialog (docs/product/desktop.md#references).
     "code:references": async () => referencesForPrompt({ root: p.root }),
     "code:nested-instructions": async (a) => nestedInstructions(p, String(a.path ?? "")),

@@ -58,7 +58,7 @@ import { loadRemembered, REMEMBERABLE_EXTRAS, rememberedCommand, saveRemembered,
 import { Snapshots } from "./snapshots.js";
 import { computerId, computerName } from "./this-computer.js";
 import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalKeys, terminalResize, terminalState, type TerminalState } from "./terminal.js";
-import { backgroundEnded, gitCommit, locate, networkOffReady, projectInstructions, projectRoots, sandboxAvailable, sandboxCovers, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
+import { backgroundEnded, gitCommit, locate, networkOffReady, projectChecks, projectInstructions, projectRoots, sandboxAvailable, sandboxCovers, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
 import { createWorktree, finishTaskWorktree, mergeHelper, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
 import { systemLocale, translator } from "../i18n.js";
 
@@ -171,6 +171,8 @@ const HOST_CHANNELS = new Set([
   "code:instructions",
   // The project map in the prompt (docs/product/desktop.md#project-map): declaration lines of the project's own files.
   "code:project-map",
+  // The project's own test, lint and build commands in the prompt (docs/product/desktop.md#project-checks).
+  "code:project-checks",
   // The references the prompt lists (docs/product/desktop.md#references); a project's file is asked about first.
   "code:references",
   "code:nested-instructions",
@@ -659,6 +661,7 @@ export function installCodeHost(): void {
 
   handle("code:instructions", async (_e, a) => projectInstructions(project(a.project)));
   handle("code:project-map", async (_e, a) => projectMap(project(a.project).root));
+  handle("code:project-checks", async (_e, a) => projectChecks(project(a.project)));
   // A project's .neuralgtr/references.json is approved like its hooks (a worktree shares the approval); yours isn't asked.
   setReferenceApproval(async (id, hash, _text, refs) => {
     const p = project(id);

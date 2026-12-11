@@ -1231,6 +1231,8 @@ Skills**; kept on this device, `lib/agent/skill-settings.ts`): it leaves the men
 | `/fix [bug]` | Finds and fixes a bug (or, alone, whatever the project's checks report). |
 | `/explain [what]` | Explains part of the code; changes nothing. |
 | `/commit [message]` | Commits the changes with `git_commit` (still asked), in the style of `git_log`. |
+| `/fix-ci [PR]` | Reads the failing CI checks of this branch or a pull request (`gh pr checks`, `gh run view --log-failed`), reproduces them with the workflow's own commands and fixes the code, never the check. Doesn't commit or push unless told to. |
+| `/resolve-conflicts` | Resolves the conflicts of a merge, rebase or cherry-pick in progress ([merge conflicts](#merge-conflicts)): keeps both sides' intent, asks when they really disagree, runs the checks, then finishes the operation. Never aborts without asking. |
 | `/pr [what]` | Pushes the branch and opens a pull request with the GitHub CLI (`gh pr create`), titled and described from the branch's changes and the project's template; makes a branch first when on the default one. The push and `gh` are commands, asked as your mode asks; without `gh` it gives the push's compare address. Never merges. |
 | `/create-skill [what for]` | The agent writes a new skill for the project (`.neuralgtr/skills/<name>/SKILL.md`), asking what it is for if you didn't say. |
 | `/browser [task]` | Does a task in your own Chrome through the [browser extension](browser-extension.md) (paired in **Settings → Code → Browser extension**). Plain asking works too: the `user_browser_*` tools are offered whenever a browser is paired. |
@@ -2387,7 +2389,9 @@ but every piece below is in scope:
   images and screenshots as input.
 - **Long tasks:** context compaction so a session can run for hours, checkpoints at every step,
   rewind to any point.
-- **Git and GitHub:** branches, commits, pull requests, reading CI results and fixing failures.
+- **Git and GitHub:** branches, commits, pull requests, reading CI results and fixing failures (built: the
+  [git tools](#git), `/pr`, `/review`, `/fix-ci`, `/resolve-conflicts`, [project checks](#project-checks); staging
+  hunks in the Changes view is left, [#86](https://github.com/NeuralGTR/NeuralGTR/issues/86)).
 - **Headless mode:** the same agent from a `neuralgtr` command in the terminal, for scripts and CI.
 
 ### Tools
@@ -2397,9 +2401,9 @@ process, `desktop/src/code/tools.ts`):
 
 | Group | Tools |
 | --- | --- |
-| Read | `read_file`, `read_files` (up to 20 files or ranges in one call, each under a `==> path <==` header; 500 lines of each by default), `outline` (a file's functions, classes, types or headings with line numbers, by line patterns for JS/TS, Python, Go, Rust, the JVM languages, Swift, C/C++, Ruby, PHP, shell, Markdown, CSS and SQL; `desktop/src/code/outline.ts`), `list_dir` (with `depth` up to 5, the folders inside too, at most 1,000 entries; dependencies and builds listed but not opened), `glob`, `grep`, `git_status`, `git_diff` (the uncommitted changes, or with `ref` a commit, a range such as `main...ngtr/task-1`; `stat` for a file summary), `git_log`, `search_sessions` ([finding past work](#finding-past-work)), `skill` ([skills](#skills-and-slash-commands)), `read_terminal` (your [terminal](#terminal)) |
+| Read | `read_file`, `read_files` (up to 20 files or ranges in one call, each under a `==> path <==` header; 500 lines of each by default), `outline` (a file's functions, classes, types or headings with line numbers, by line patterns for JS/TS, Python, Go, Rust, the JVM languages, Swift, C/C++, Ruby, PHP, shell, Markdown, CSS and SQL; `desktop/src/code/outline.ts`), `list_dir` (with `depth` up to 5, the folders inside too, at most 1,000 entries; dependencies and builds listed but not opened), `glob`, `grep`, `git_status`, `git_diff` (the uncommitted changes, or with `ref` a commit, a range such as `main...ngtr/task-1`; `stat` for a file summary), `git_log`, `git_blame` (who last changed each line of a file or a range of it, and in which commit; 200 lines by default, 1,000 at most), `search_sessions` ([finding past work](#finding-past-work)), `skill` ([skills](#skills-and-slash-commands)), `read_terminal` (your [terminal](#terminal)) |
 | Edit | `edit_file` (exact string replace, which smaller models handle best; the same text on both sides is reported as "no change needed", not a failure, so a model doesn't loop re-reading an edit it already made; when the text isn't found exactly, the usual slips are forgiven if the match is still unique: line numbers copied from `read_file`, CRLF, trailing spaces, other indentation (the new text takes the file's), `\n` written as an escape; otherwise the error shows the closest lines to copy from; `replaceExact` in `desktop/src/code/rules.ts`; every Code request turns the server's DRY repeat penalty off (`dry_multiplier: 0`), since it pushes the model away from text already in the context and so bends copied `old_string`s), `multi_edit` (several replacements in one file, all or none), `apply_patch` ([several files in one patch](#apply-patch)), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
-| Run | `run_command` (sandboxed, with a timeout; one still running at its timeout moves to the background instead of being killed, unless all 5 background slots are taken; with **Network** off, a download or install that fails, or any failure that names a DNS or connect error, gets a note saying the network is off and retrying won't help, `networkBlocked` in `desktop/src/code/rules.ts`), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` |
+| Run | `run_command` (sandboxed, with a timeout; one still running at its timeout moves to the background instead of being killed, unless all 5 background slots are taken; with **Network** off, a download or install that fails, or any failure that names a DNS or connect error, gets a note saying the network is off and retrying won't help, `networkBlocked` in `desktop/src/code/rules.ts`), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` (exactly the files named, or everything; see [Git](#git)) |
 | Web | `web_search`, `fetch_url`, run on our server like in chats ([web.md](web.md#tools)) |
 | Show | `show_artifact` (a page, picture, document or diagram the agent made, as a card you open; [artifacts](#artifacts)) |
 | Make | `generate_image`, `generate_video` (with your own provider, saved in the project; only when one of your providers makes them; [pictures and videos](#pictures-and-videos)) |
@@ -2412,9 +2416,13 @@ once; any other call waits until the reads before it are done, so an edit or com
 asks for independent reads in one reply, `read_files` for files it already knows, `list_dir` with `depth` and
 `outline` on long files, so a task takes fewer steps.
 
+`glob` leaves out what git ignores (`.gitignore`, `.git/info/exclude`, your global excludes file), from one
+`git ls-files --ignored --directory` call; so does `grep` when ripgrep isn't installed (ripgrep respects them itself).
+`list_dir` still lists everything, ignored folders included, so the agent can see they are there.
+
 Plan mode gets the reading, web and page tools only; read-only subagents get the reading and web tools. A
 screenshot from computer access is sent to the model as an image after the tool results. Pull requests
-go through your own `git push` and GitHub CLI (`gh`) as commands (`/pr`).
+go through your own `git push` and GitHub CLI (`gh`) as commands (`/pr`, `/fix-ci`; [Git](#git)).
 
 Any tool call that fails the same way a second time in one turn (same tool, same arguments, same output) gets a
 note that repeating it won't help; a third try of that exact call isn't run (`sameFailures` in
@@ -2432,6 +2440,71 @@ tool's result and a computer command now come back up to 8M characters instead o
 2,000 lines / 50 KB and keeps the whole text in the browser for 7 days with `read_output`, which
 reads lines by `offset` or lists the ones that match a pattern (`lib/tools/tool-output.ts`).
 `read_file` and `read_output` results are never cut and saved again.
+
+#### Git
+
+The git tools run `git` in the project with a fixed argument list (no shell), in the sandbox when the project has it
+on, and with the repository's `core.fsmonitor` ignored (`git` in `desktop/src/code/tools.ts`). What they do beyond
+plain git:
+
+- **Commits.** `git_commit` is asked about every time, in every mode. With `paths` it commits exactly those files
+  (`git add -- paths`, then `git commit -- paths`), so changes you staged yourself stay out of it. The project's commit
+  hooks run as for any commit (pre-commit, commit-msg; in the sandbox when it is on), with up to 5 minutes for them.
+  When the commit doesn't happen, the result says why and tells the agent to fix what the hook reports, or check what
+  a formatter hook changed, and commit again, never with `--no-verify`. The prompt asks for messages in the style of
+  the project's recent commits (`git_log`). **Commit all** in the Inspector's **Changes** tab commits everything with
+  your message.
+- **History.** `git_log`, `git_diff` with `ref` (a commit shows its message and changes) and `git_blame`, so the agent
+  can find why code is the way it is before changing it.
+- **GitHub.** Pull requests, issues and CI runs go through the GitHub CLI (`gh`) as commands: `/pr`, `/review <PR>`,
+  `/fix-ci` ([skills](#skills-and-slash-commands)). `gh` uses your own sign-in, and needs the network (on by default;
+  in the sandbox, the project's **Network** switch).
+
+##### Merge conflicts
+
+When a merge, rebase, cherry-pick or revert stops, `git_status` adds what git's short status doesn't say: which
+operation is in progress (by the file git leaves in its folder, `MERGE_HEAD`, `rebase-merge`, ...), the files with
+conflicts, how to resolve them, and the command that finishes the operation, plus the one that abandons it, which
+the agent is told to ask about first (`statusNote` in `desktop/src/code/tools.ts`). `/resolve-conflicts` walks the
+agent through it.
+
+##### Git commands that are always asked
+
+A command that throws work away or rewrites history is asked about every time, in every mode (full auto too) and
+whatever the allow rules say, like a commit (`riskyGit` in `web/src/lib/agent/git-safety.ts`, checked by
+`needsApproval`): a force push (`--force`, `--force-with-lease`, a `+refspec`), deleting a remote branch, `reset
+--hard`, `clean -f`, a rebase (but not `--abort`), `commit --amend`, `--no-verify` on a commit, merge or push,
+`branch -D`, `checkout -- <files>`, `checkout .` or `restore` without `--staged`, `switch --discard-changes`, `stash
+drop` and `stash clear`, deleting a tag, `filter-branch`, `filter-repo`, `reflog expire`, `gc --prune` and `worktree
+remove --force`. These can't be undone from the app's checkpoints, and a push reaches other people.
+
+The command line is read with the parser the permission rules use, so the git command is found after `cd x &&`,
+inside `bash -c '…'`, after git's own options (`git -C dir -c k=v rebase`) and by full path. A line the parser can't
+read is split on whitespace and shell separators, which may ask more often but never misses one. Automations have no
+one to ask, so they never run these, and a subagent that edits leaves them to the main agent. The prompt also tells
+the agent never to use them unless you asked for exactly that.
+
+#### Project checks
+
+At a session's start (and again after a compaction, like the [project map](#project-map), so the prompt stays the
+same between), the desktop app reads the project's config files at its root and puts the commands they define for
+tests, linting, type checks, formatting and builds in the system prompt, under **Project checks**
+(`web/src/lib/agent/project-checks.ts`, read by `projectChecks` in `desktop/src/code/tools.ts` over `code:project-checks`;
+`ngtr` reads them the same way):
+
+| File | Commands |
+| --- | --- |
+| `package.json` | its `test`, `lint`, `typecheck`, `format`, `build`, `check`, `ci` scripts and their `test:*` / `lint:*` variants, run with the package manager its lock file names (`npm`, `pnpm`, `yarn`, `bun`; else `packageManager`), each with the script's own command |
+| `deno.json` | its check tasks, `deno test`, `deno lint`, `deno fmt --check` |
+| `Makefile`, `justfile` | its `test`, `lint`, `check`, `fmt`, `build`, `ci`, ... targets |
+| `pyproject.toml` | `pytest`, `ruff check .`, `ruff format --check .`, `mypy .`, `pyright` when it names them, through `uv run` or `poetry run` when the project uses them |
+| `Cargo.toml` | `cargo test`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check` |
+| `go.mod` | `go test ./...`, `go vet ./...`, `gofmt -l .` |
+
+At most 16 lines. Links aren't followed and files over 256 KB are skipped. The prompt tells the agent to run these
+rather than guess, a narrower one while it works and the full one before it finishes, and that `AGENTS.md` wins
+where it names other commands. A subagent that edits gets them too. Nothing runs by itself: the agent runs them with
+`run_command`, asked as your mode asks.
 
 #### Apply patch
 

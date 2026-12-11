@@ -11,11 +11,15 @@ import {
   backgroundEnded,
   backgroundTransition,
   editFile,
+  gitBlame,
+  gitCommitTool,
   gitDiff,
+  gitStatus,
   globTool,
   grepTool,
   listDir,
   outlineTool,
+  projectChecks,
   projectInstructions,
   readBackground,
   readFileTool,
@@ -24,6 +28,7 @@ import {
   runCommand,
   sandboxAvailable,
   showArtifact,
+  statusNote,
   stopAllBackground,
   writeMedia,
   writeFileTool,
@@ -172,6 +177,104 @@ describe("git_diff refs", () => {
     expect((await gitDiff(p, { ref: "feature" })).output).toBe("No changes.");
     expect((await gitDiff(p, {})).output).toBe("No changes.");
     for (const ref of ["--output=/tmp/x", "-p", "main;rm", "a b", "main....x", "$(id)"]) await expect(gitDiff(p, { ref })).rejects.toThrow(/isn't a commit/);
+  });
+});
+
+describe("git tools", () => {
+  const sh = (...args: string[]) => execFileSync("git", args, { cwd: p.root, encoding: "utf8" }).trim();
+  beforeEach(() => {
+    sh("init", "-q", "-b", "main");
+    sh("config", "user.email", "t@example.com");
+    sh("config", "user.name", "Tess");
+    sh("config", "commit.gpgsign", "false");
+    sh("add", "-A");
+    sh("commit", "-qm", "first");
+  });
+
+  it("git_commit with paths commits only those files, leaving other staged changes out", async () => {
+    writeFileSync(path.join(p.root, "src", "a.ts"), "export const a = 2;\n");
+    writeFileSync(path.join(p.root, "README.md"), "# staged by the user\n");
+    writeFileSync(path.join(p.root, "new.ts"), "export {};\n");
+    sh("add", "README.md");
+    const r = await gitCommitTool(p, { message: "Change a", paths: ["src/a.ts", "new.ts"] });
+    expect(r.exitCode).toBe(0);
+    expect(sh("show", "--name-only", "--format=", "HEAD").split("\n").sort()).toEqual(["new.ts", "src/a.ts"]);
+    // The user's staged README is still staged, not committed.
+    expect(sh("diff", "--cached", "--name-only")).toBe("README.md");
+  });
+
+  it.runIf(process.platform !== "win32")("git_commit runs the pre-commit hook and says what to do when it fails", async () => {
+    const hook = path.join(p.root, ".git", "hooks", "pre-commit");
+    writeFileSync(hook, "#!/bin/sh\necho 'lint failed: a.ts' >&2\nexit 1\n", { mode: 0o755 });
+    writeFileSync(path.join(p.root, "src", "a.ts"), "export const a = 3;\n");
+    const r = await gitCommitTool(p, { message: "Change a" });
+    expect(r.exitCode).not.toBe(0);
+    expect(r.output).toContain("lint failed: a.ts");
+    expect(r.output).toContain("The commit didn't happen");
+    expect(r.output).toContain("Never skip the hooks with --no-verify");
+    expect(sh("log", "--format=%s")).toBe("first");
+  });
+
+  it("git_status names a merge's conflicts and how to finish it", async () => {
+    sh("switch", "-qc", "other");
+    writeFileSync(path.join(p.root, "src", "a.ts"), "export const a = 'other';\n");
+    sh("commit", "-qam", "other side");
+    sh("switch", "-q", "main");
+    writeFileSync(path.join(p.root, "src", "a.ts"), "export const a = 'main';\n");
+    sh("commit", "-qam", "main side");
+    expect(() => sh("merge", "other")).toThrow();
+    const out = (await gitStatus(p)).output;
+    expect(out).toMatch(/^## main\nUU src\/a\.ts/);
+    expect(out).toContain("A merge is in progress and stopped on conflicts.");
+    expect(out).toContain("Files with conflicts: src/a.ts.");
+    expect(out).toContain("finish with `git commit`, or ask the user before giving up with `git merge --abort`");
+    // With nothing in progress, nothing is added.
+    sh("merge", "--abort");
+    expect((await gitStatus(p)).output).toBe("## main");
+  });
+
+  it.each<[string, string, string[], RegExp | null]>([
+    ["a clean tree", "## main", [], null],
+    ["a rebase stopped on a conflict", "## HEAD (no branch)\nUU lib/x.py\nAA new.py", ["rebase-merge"], /A rebase is in progress and stopped on conflicts\.\nFiles with conflicts: lib\/x\.py, new\.py\.[\s\S]*`git rebase --continue`, or ask the user before giving up with `git rebase --abort`/],
+    ["a cherry-pick with every conflict resolved", "## main\nM  a.ts", ["CHERRY_PICK_HEAD"], /^A cherry-pick is in progress and stopped\.\nWhen every file is resolved, finish with `git cherry-pick --continue`/],
+    ["a bisect", "## main", ["BISECT_LOG"], /End it with `git bisect reset` when you are done\.$/],
+  ])("statusNote: %s", (_name, short, ops, note) => {
+    const out = statusNote(short, ops);
+    if (note) expect(out).toMatch(note);
+    else expect(out).toBe("");
+  });
+
+  it("git_blame shows who changed each line and in which commit", async () => {
+    writeFileSync(path.join(p.root, "src", "a.ts"), "export const a = 1;\nexport const b = 20;\n");
+    sh("commit", "-qam", "Make b twenty");
+    const id = sh("rev-parse", "--short", "HEAD");
+    const out = (await gitBlame(p, { path: "src/a.ts", start: 2, end: 2 })).output;
+    expect(out.split("\n")).toHaveLength(1);
+    expect(out).toMatch(new RegExp(`^${id}\\w* \\(Tess \\d{4}-\\d{2}-\\d{2} +2\\) export const b = 20;$`));
+    await expect(gitBlame(p, { path: "../outside.ts" })).rejects.toThrow(/outside the project/);
+  });
+
+  it("glob leaves out what .gitignore ignores, and keeps it outside a repository", async () => {
+    mkdirSync(path.join(p.root, "out"));
+    writeFileSync(path.join(p.root, "out", "gen.ts"), "x\n");
+    writeFileSync(path.join(p.root, "src", "secret.local.ts"), "x\n");
+    writeFileSync(path.join(p.root, ".gitignore"), "out/\n*.local.ts\n");
+    expect((await globTool(p, { pattern: "**/*.ts" })).output).toBe("src/a.ts");
+    rmSync(path.join(p.root, ".git"), { recursive: true, force: true });
+    expect((await globTool(p, { pattern: "**/*.ts" })).output.split("\n")).toEqual(["out/gen.ts", "src/a.ts", "src/secret.local.ts"]);
+  });
+});
+
+describe("project checks", () => {
+  it("reads the commands from the project's own files, with its package manager, and never follows a link out", async () => {
+    expect(await projectChecks(p)).toBeNull();
+    writeFileSync(path.join(p.root, "package.json"), JSON.stringify({ scripts: { test: "vitest run", dev: "vite" } }));
+    writeFileSync(path.join(p.root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+    expect(await projectChecks(p)).toBe("- `pnpm test` (vitest run)");
+    const outside = mkdtempSync(path.join(os.tmpdir(), "ngtr-out-"));
+    writeFileSync(path.join(outside, "Cargo.toml"), "[package]\n");
+    symlinkSync(path.join(outside, "Cargo.toml"), path.join(p.root, "Cargo.toml"));
+    expect(await projectChecks(p)).not.toContain("cargo");
   });
 });
 

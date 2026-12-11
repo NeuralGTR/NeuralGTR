@@ -45,6 +45,8 @@ describe("ngtr's calls", () => {
     expect(await call("code:instructions", { project: id })).toContain("Use tabs.");
     writeFileSync(path.join(root, "util.py"), "def parse_config(text):\n    return text\n");
     expect(await call("code:project-map", { project: id })).toContain("util.py:\n  1: def parse_config(text):");
+    writeFileSync(path.join(root, "Cargo.toml"), "[package]\nname = \"x\"\n");
+    expect(await call("code:project-checks", { project: id })).toContain("- `cargo test`");
     const snap = String(await call("code:checkpoint", { project: id, label: "before" }));
     await call("code:tool", { project: id, name: "write_file", args: { path: "a.txt", content: "two\n" }, hooks: false, format: false });
     expect(readFileSync(path.join(root, "a.txt"), "utf8")).toBe("two\n");

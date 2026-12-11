@@ -641,6 +641,12 @@ export function createHost(env: HostEnv): AgentHost {
         projectMap = { text: await env.call<string | null>("code:project-map", { project: ctx.project.id }).catch(() => null), compaction: lastCompaction };
         patch(id, { projectMap });
       }
+      // The project's own test, lint and build commands (docs/product/desktop.md#project-checks), kept like the map.
+      let projectChecks = sessions.get(id)?.projectChecks;
+      if (!projectChecks || projectChecks.compaction !== lastCompaction) {
+        projectChecks = { text: await env.call<string | null>("code:project-checks", { project: ctx.project.id }).catch(() => null), compaction: lastCompaction };
+        patch(id, { projectChecks });
+      }
       // Screen control is for a model that sees the screenshots (docs/product/desktop.md#screen-control).
       const seesScreen = screenOn && sameModel && ctx.modelInfo?.vision === true;
       const options: RunOptions = {
@@ -657,6 +663,7 @@ export function createHost(env: HostEnv): AgentHost {
           mode: mode(),
           instructions: settled.prompt.agents,
           projectMap: projectMap?.text,
+          checks: projectChecks.text,
           computer: sessions.get(id)?.computer !== false,
           screen: seesScreen && sessions.get(id)?.computer !== false,
           userBrowser: userBrowserPaired(),
@@ -673,7 +680,7 @@ export function createHost(env: HostEnv): AgentHost {
         subagent: prefs.subagents
           ? {
               system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, folders: ctx.project.folders, platform: ctx.platform, instructions, projectMap: projectMap?.text, references: refs.references }),
-              editSystem: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions, projectMap: projectMap?.text, references: refs.references, edit: true }),
+              editSystem: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions, projectMap: projectMap?.text, checks: projectChecks.text, references: refs.references, edit: true }),
               maxSteps: prefs.subagentSteps,
               agents,
               // A command's helper runs on the command's model, if it names one.

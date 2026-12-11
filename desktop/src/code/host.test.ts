@@ -376,6 +376,19 @@ describe("code:project-map (the project map in Code's prompt)", () => {
   });
 });
 
+describe("code:project-checks (the project's own commands in Code's prompt)", () => {
+  it("answers the agent host with the project's checks, and refuses another site, a paired device and an unknown project", async () => {
+    const p = await addProject("checks");
+    writeFileSync(path.join(p.root, "go.mod"), "module example.com/x\n");
+    const r = await callFromHost("code:project-checks", { project: p.id });
+    expect(r).toMatchObject({ ok: true });
+    expect((r as { value: string }).value).toContain("- `go test ./...`");
+    expect(await callFromHost("code:project-checks", { project: "nope" })).toMatchObject({ ok: false });
+    await expect(invoke("code:project-checks", { project: p.id }, "https://evil.example/")).rejects.toThrow("Not allowed.");
+    expect(await callFromRemote("code:project-checks", { project: p.id })).toMatchObject({ ok: false });
+  });
+});
+
 describe("code:task-worktree (an editing subagent's worktree)", () => {
   it.each(["main", "ngtr/session-abc", "ngtr/task-../../x", "ngtr/task-ABC", "feature/ngtr/task-1"])("refuses to continue the branch %s, from the window and the agent host", async (branch) => {
     const p = await addProject("repo");

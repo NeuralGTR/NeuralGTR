@@ -1050,6 +1050,15 @@ listed above are left out). Roughly in order of value for the effort.
       docs/operations/corporate-networks.md)
 - [x] **Troubleshooting:** a doc and commands for logs, the agent host's state, heap and CPU profiles, and what to
       attach to a bug report (nothing private by default) (8286d2c, [troubleshooting.md](../operations/troubleshooting.md), 2026-11-28)
+- [x] **Git and developer tools** (2026-12-12, [desktop.md](../product/desktop.md#git)): `git_blame`; `git_commit` with
+      paths commits only those files and says what to do when a commit hook fails; `git_status` names a merge's or
+      rebase's conflicts and how to finish it; force pushes, `reset --hard`, rebases, `--amend`, `--no-verify` and other
+      history rewrites asked every time in every mode ([always asked](../product/desktop.md#git-commands-that-are-always-asked));
+      the project's own test, lint and build commands in the prompt ([project checks](../product/desktop.md#project-checks));
+      `glob` and the fallback `grep` respect `.gitignore`; `/fix-ci` and `/resolve-conflicts`
+  - [ ] Stage, unstage and commit single files or hunks from the Changes view and `ngtr`'s `/diff` ([#86](https://github.com/NeuralGTR/NeuralGTR/issues/86))
+  - [ ] Open `path:line` from replies and diffs in your editor, also from `ngtr` in VS Code ([#87](https://github.com/NeuralGTR/NeuralGTR/issues/87))
+  - [ ] Project checks for monorepo subfolders and from CI workflows ([#88](https://github.com/NeuralGTR/NeuralGTR/issues/88))
 
 ## Archived: gtr-1-lite and beyond
 - [ ] ~~Multi-GPU DDP run; FSDP if memory requires it~~ dropped (GTR archived, 2026-11-30)

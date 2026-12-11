@@ -228,6 +228,26 @@ describe("agent host", () => {
     expect(mapCalls).toBe(1);
   });
 
+  it("asks the desktop app for the project's checks once per session and puts them in the prompt", async () => {
+    let checksCalls = 0;
+    const t = setup([], {
+      settings: () => ({ ...DEFAULT_CODE_SETTINGS, mcp: false, hooks: false }),
+      call: async <T,>(channel: string, arg?: unknown) => {
+        if (channel === "code:project-checks") return (checksCalls++, (arg as { project: string }).project ? "- `pnpm test` (vitest run)" : null) as T;
+        if (channel === "code:checkpoint") return "snap" as T;
+        if (channel === "code:custom") return { skills: [], commands: [] } as T;
+        return null as T;
+      },
+    });
+    const system = (b: Record<string, unknown>) => String((b.messages as { content: unknown }[])[0].content);
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.send", id: "s1", text: "one", ctx });
+    await t.host.handle({ type: "session.send", id: "s1", text: "two", ctx });
+    expect(checksCalls).toBe(1);
+    expect(system(t.bodies[0])).toContain("<project_checks>\n- `pnpm test` (vitest run)\n</project_checks>");
+    expect(system(t.bodies[1])).toBe(system(t.bodies[0]));
+  });
+
   it("lists references in the prompt, offers the reference tool, attaches @name and shows a file's problem once", async () => {
     const refs = { references: [{ name: "docs", source: "../product-docs", use: "How billing should behave" }], notes: [".neuralgtr/references.json isn't approved, so the project's references aren't used."] };
     const t = setup([], {

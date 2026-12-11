@@ -131,6 +131,16 @@ describe("prompt", () => {
     expect(p).toContain("Use tabs.");
     expect(p).toMatch(/AGENTS\.md.*before doing anything else/);
   });
+  it("lists the project's own checks for the agent and an editing subagent, and points the check step at them", () => {
+    const checks = "- `pnpm test` (vitest run)";
+    const p = agentSystemPrompt({ ...base, instructions: null, checks });
+    expect(p).toContain(`<project_checks>\n${checks}\n</project_checks>`);
+    expect(p).toMatch(/Check your work: .*under Project checks below/);
+    expect(agentSystemPrompt({ ...base, instructions: null })).not.toContain("project_checks");
+    expect(subagentSystemPrompt({ ...base, instructions: null, checks, edit: true })).toContain(checks);
+    // A research subagent runs nothing.
+    expect(subagentSystemPrompt({ ...base, instructions: null, checks })).not.toContain(checks);
+  });
   it("says subfolder AGENTS.md files come with tool results, also when the root has none", () => {
     expect(agentSystemPrompt({ ...base, instructions: "x" })).toMatch(/subfolder that has its own AGENTS\.md, it is added/);
     expect(agentSystemPrompt({ ...base, instructions: null })).toMatch(/root has no AGENTS\.md.*added to that tool's result/);

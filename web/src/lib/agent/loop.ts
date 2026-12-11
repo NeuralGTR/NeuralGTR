@@ -454,7 +454,7 @@ const PAGED = new Set(["read_output", "read_file"]);
  * Calls that only read and keep no state between calls, so several in one reply can run at the same time. Not the
  * agent's browser (one page, in order), MCP tools (a server may not take calls at once) or anything that edits or runs.
  */
-const PARALLEL_READS = new Set(["read_file", "read_files", "outline", "list_dir", "glob", "grep", "git_status", "git_diff", "git_log", "web_search", "fetch_url", "reference", "search_sessions", "skill"]);
+const PARALLEL_READS = new Set(["read_file", "read_files", "outline", "list_dir", "glob", "grep", "git_status", "git_diff", "git_log", "git_blame", "web_search", "fetch_url", "reference", "search_sessions", "skill"]);
 const MAX_PARALLEL_READS = 8;
 /** Tools a script can't call: the ones that end the turn, ask the user, keep the task list, start subagents or work with other sessions, and itself. */
 const NOT_IN_SCRIPTS = new Set(["run_script", "task", "ask_user", "propose_plan", "update_todos", "read_output", "start_helper", "wait_for_sessions", "merge_helper", "message_session"]);

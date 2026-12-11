@@ -12,6 +12,7 @@ import { describeBrowserCall, isUserBrowserTool, READING_USER_BROWSER_TOOLS, USE
 import { ACTING_COMPUTER_TOOLS, computerTools, describeComputerCall, isComputerTool } from "@/lib/desktop/computer";
 import { READING_SCREEN_TOOLS, SCREEN_TOOLS, isScreenTool } from "@/lib/desktop/screen";
 import { WEB_TOOLS, describeWebCall, isWebTool } from "@/lib/tools/web-tools";
+import { riskyGit } from "./git-safety";
 
 export type Mode = "ask" | "auto-edit" | "full-auto" | "plan";
 
@@ -253,6 +254,12 @@ export const TOOL_DEFS: ToolDef[] = [
     kind: "read",
     description: "Show recent commits (hash, date, author, subject), optionally only those touching a path.",
     parameters: obj({ count: int("How many (default 15, max 100)"), path: str("Only commits touching this path") }),
+  },
+  {
+    name: "git_blame",
+    kind: "read",
+    description: "Show who last changed each line of a file and in which commit (hash, author, date), to find why code is the way it is; then git_diff with ref set to that commit shows the whole change. 200 lines from start by default, at most 1000.",
+    parameters: obj({ path: str("File path relative to the project"), start: int("First line (default 1)"), end: int("Last line") }, ["path"]),
   },
   {
     name: "git_branch",
@@ -718,7 +725,7 @@ export const COMMAND_TOOLS = new Set(["run_command", "start_background"]);
  * Whether a tool call needs the user's OK first. Reads never do. Edits do in "ask" mode. Commands do in
  * "ask" mode; in auto-edit and full auto they run without asking, in the sandbox when the project has it on, else as
  * the user (their choice, confirmed when they turned it off). `allowed`: an allow rule decides this call
- * (lib/agent/policy.ts), which skips the question, except for the calls asked every time (commits, merges, subagents
+ * (lib/agent/policy.ts), which skips the question, except for the calls asked every time (commits, risky git commands, merges, subagents
  * that edit; computer access and the user's browser ask in their own windows).
  */
 export function needsApproval(
@@ -740,6 +747,9 @@ export function needsApproval(
   if (name === "start_helper") return mode !== "full-auto";
   if (name === "merge_helper") return true;
   if (name === "git_commit") return true;
+  // A git command that throws work away or rewrites history (a force push, reset --hard, a rebase, --no-verify;
+  // git-safety.ts): asked every time, in every mode and whatever the rules say, like a commit.
+  if (COMMAND_TOOLS.has(name) && riskyGit(String(args.command ?? ""))) return true;
   if (opts.allowed) return false;
   if (isMcpTool(name)) return !opts.mcp?.find((t) => t.name === name)?.readOnly && mode !== "full-auto";
   // Clicking and typing in the agent's browser act on the user's running app: asked in Ask mode, like an edit.
@@ -837,6 +847,8 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
       return `Deleted ${s("path")}`;
     case "git_log":
       return "Read the git log";
+    case "git_blame":
+      return `Blamed ${s("path")}${args.start ? `:${s("start")}` : ""}`;
     case "reference":
       return args.pattern ? `Searched ${s("name")}${args.path ? `/${s("path")}` : ""} for ${s("pattern")}` : `Read ${s("name")}${args.path ? `/${s("path")}` : ""}`;
     case "skill":

@@ -50,6 +50,7 @@ export function toolActivity(name: string, args: Record<string, unknown>): strin
     case "git_status":
     case "git_diff":
     case "git_log":
+    case "git_blame":
       return t("activity.checkingGit");
     case "web_search":
       return t("activity.searchingWeb", { query: clip(str(args.query), 32) });
