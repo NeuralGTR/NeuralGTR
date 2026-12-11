@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site-url";
 import { surface } from "@/lib/surface";
 
 /**
@@ -11,7 +12,5 @@ export const docsHref = (slug: string | null, base = docsBase()) => (slug ? `${b
 
 /** The website's home from the docs: `/` on one host, else `NEURALGTR_SITE_URL` or https://neuralgtr.com. */
 export function siteHome(): string {
-  if (surface() === "all") return "/";
-  const v = process.env.NEURALGTR_SITE_URL?.trim().replace(/\/+$/, "");
-  return `${v && /^https?:\/\/[^/\s]+$/.test(v) ? v : "https://neuralgtr.com"}/`;
+  return surface() === "all" ? "/" : `${siteUrl()}/`;
 }

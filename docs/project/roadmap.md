@@ -1035,12 +1035,14 @@ listed above are left out). Roughly in order of value for the effort.
 - [x] Branch protection on `main` (required CI checks, no force-push or deletion)
 
 ## To check later (not scheduled)
-- [ ] **Hardcoded English and other hardcoding** (owner, 2026-11-24). Audit what assumes English
-      or is fixed in code instead of config: web UI strings (the catalogs exist, docs/product/i18n.md; most screens
-      still to move), the app's system
-      prompt blocks and grounded instructions, word lists and regexes (SFT refusal and identity
-      filters, eval checks in `neuralgtr/evals/suites.py` / `skill_evals.py`, the loop guard, the name check's
-      common words in `lib/search/verify.ts`, `location.ts`), synthetic training rows (identity,
-      grounded, visuals: English only), date and number formats, plus hardcoded model ids, URLs
-      and limits that belong in config. Output: a list of what to make language-aware or
-      configurable, by priority. ([#64](https://github.com/NeuralGTR/NeuralGTR/issues/64))
+- [x] **Hardcoded English and other hardcoding** (owner, 2026-11-24): audited 2026-12-11, the list is in
+      [#64](https://github.com/NeuralGTR/NeuralGTR/issues/64). UI text and a second language were already tracked
+      (#29 to #33); the archived GTR code's English lists stay as they are. What's left, by priority:
+  - [ ] Load Pyodide, Mermaid and the voice models from a configurable address, not only jsDelivr ([#75](https://github.com/NeuralGTR/NeuralGTR/issues/75))
+  - [ ] Honour `HF_ENDPOINT` for local-model downloads and search ([#76](https://github.com/NeuralGTR/NeuralGTR/issues/76))
+  - [ ] Auto search, location and visual-answer rules for languages other than English ([#77](https://github.com/NeuralGTR/NeuralGTR/issues/77))
+  - [ ] Memory hints for languages other than English ([#78](https://github.com/NeuralGTR/NeuralGTR/issues/78))
+  - [ ] Thinking written into the reply detected in other languages ([#79](https://github.com/NeuralGTR/NeuralGTR/issues/79))
+  - [ ] The cited-answer name check's words and ordinals for other languages ([#80](https://github.com/NeuralGTR/NeuralGTR/issues/80))
+  - [ ] Numbers and dates on screen through the app's formatter ([#81](https://github.com/NeuralGTR/NeuralGTR/issues/81))
+  - [ ] Realtime voice's model and transcription model as options ([#82](https://github.com/NeuralGTR/NeuralGTR/issues/82))
