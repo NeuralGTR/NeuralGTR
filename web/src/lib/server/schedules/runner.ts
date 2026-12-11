@@ -103,7 +103,7 @@ async function reply(s: DueSchedule, user: UserRow, signal: AbortSignal): Promis
   );
   if (!res.ok) {
     const text = (await res.text().catch(() => "")).slice(0, 200);
-    throw new Error(errorText("schedules.noAnswer", { status: res.status, detail: text || "none" }));
+    throw new Error(errorText("schedules.noAnswer", { status: String(res.status), detail: text || "none" }));
   }
   const json = (await res.json()) as {
     choices?: { message?: { content?: string } }[];

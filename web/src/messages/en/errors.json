@@ -28,7 +28,7 @@
     "signupClosed": "Sign-up is closed. Ask an admin for an account.",
     "tooManyAttempts": "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
     "tooManyCodes": "Too many wrong codes. Start again.",
-    "tooManyComputers": "An account lists up to {max} computers. Sign one out first.",
+    "tooManyComputers": "An account lists up to {max, number} computers. Sign one out first.",
     "totpOff": "Turn on two-step verification first.",
     "totpOn": "Two-step verification is already on.",
     "totpRestart": "Start the setup again.",
@@ -72,7 +72,7 @@
   },
   "limits": {
     "allowance": "You've used {which, select, week {this week's} session {this 5-hour} other {the guest}} allowance of model time on NeuralGTR's hosted models. It frees up again {until}. {who, select, account {Models on your own provider keys still work.} other {Signing in gives you a bigger allowance.}}",
-    "dailyRequests": "You have used today's {limit} requests. The limit resets at midnight UTC.",
+    "dailyRequests": "You have used today's {limit, number} requests. The limit resets at midnight UTC.",
     "searchDay": "You've used today's web searches through NeuralGTR. Choose another search engine in Settings → Tools → Search with, or try again tomorrow.",
     "searchMinute": "Too many web searches in a minute. Wait a moment.",
     "siteCapacity": "NeuralGTR's hosted models have used this month's capacity. They come back {until} (the 1st, UTC); models on your own provider keys still work.",
@@ -82,7 +82,7 @@
   },
   "media": {
     "describe": "Describe what to make.",
-    "promptLength": "The description is empty or longer than {max} characters.",
+    "promptLength": "The description is empty or longer than {max, number} characters.",
     "stopped": "Stopped.",
     "videoTooLarge": "The video is larger than the server passes on."
   },
@@ -97,7 +97,7 @@
     "name": "Give the passkey a name.",
     "noSuch": "No such passkey.",
     "removed": "That passkey is already removed.",
-    "tooMany": "You can keep up to {max} passkeys. Remove one first.",
+    "tooMany": "You can keep up to {max, number} passkeys. Remove one first.",
     "unverified": "That passkey couldn't be checked. Try again."
   },
   "providers": {
@@ -112,7 +112,7 @@
     "pasteKey": "Paste your {provider} API key.",
     "redirect": "The provider answered with a redirect, which isn't followed. Check its address.",
     "serviceUnreachable": "The service can't be reached from here.",
-    "tooMany": "You can connect up to {max} providers."
+    "tooMany": "You can connect up to {max, number} providers."
   },
   "relay": {
     "dailyLimit": "This pairing passed its limit for today. It works again tomorrow.",
@@ -131,7 +131,7 @@
     "noSuch": "No such schedule.",
     "off": "Scheduled chats aren't available on this server.",
     "resumeFirst": "Resume the schedule first.",
-    "tooMany": "You can have up to {max} scheduled chats."
+    "tooMany": "You can have up to {max, number} scheduled chats."
   },
   "search": {
     "hostedDown": "NeuralGTR's web search isn't answering. Try again in a moment."
@@ -164,16 +164,16 @@
     "removed": "{reason, select, none {An admin removed this chat.} other {An admin removed this chat: {reason}}}",
     "reportClosed": "That report is already closed.",
     "reportWholeChat": "This report is about a whole chat, not one message.",
-    "tooManyChats": "You can share up to {max} chats. Stop sharing some first.",
-    "tooManyMembers": "A shared chat can have up to {max} people."
+    "tooManyChats": "You can share up to {max, number} chats. Stop sharing some first.",
+    "tooManyMembers": "A shared chat can have up to {max, number} people."
   },
   "skills": {
     "describe": "Say what the skill should do.",
     "unusable": "The model didn't write a usable skill. Try again or describe it differently."
   },
   "sync": {
-    "itemTooLarge": "An item is larger than {mb} MB.",
-    "quota": "Your synced data would pass {mb} MB. Delete some chats, attachments or knowledge."
+    "itemTooLarge": "An item is larger than {mb, number} MB.",
+    "quota": "Your synced data would pass {mb, number} MB. Delete some chats, attachments or knowledge."
   },
   "voice": {
     "realtimeNeedsOpenai": "Realtime voice works with an OpenAI connection. Pick one of its models, or turn Realtime voice off in Settings → Voice.",
