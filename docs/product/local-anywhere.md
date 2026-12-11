@@ -1,10 +1,11 @@
 # Local Anywhere
 
-Status (2026-12-10): built, wherever the relay runs (`NEURALGTR_PHONE_RELAY=on`); in the desktop app since
-0.2.0 (`ANYWHERE_OUT` in `web/src/lib/site.ts`, which the website, the comparison and the model read).
+Status (2026-12-11): built, wherever the relay runs (`NEURALGTR_PHONE_RELAY=on`); in the desktop app since
+0.2.0 (`ANYWHERE_OUT` in `web/src/lib/site.ts`, which the website, the comparison and the model read). The desktop app and
+`ngtr` can use another computer's models too (2026-12-11).
 
-Local Anywhere lets a phone, or any browser, chat with the local models on your own computer. The desktop app serves them;
-the browser app at neuralgtr.com (or your own server) shows them in its model picker. This page covers how it works, both
+Local Anywhere lets a phone, any browser, another computer's desktop app or `ngtr` chat with the local models on your own
+computer. The desktop app serves them; the other device shows them in its model picker or `ngtr models`. This page covers how it works, both
 sides of it, connecting through an account, what is private and what it doesn't do. Pairing, the encrypted channel and the
 relay are the ones [Code on your phone](phone.md) uses.
 
@@ -13,7 +14,7 @@ relay are the ones [Code on your phone](phone.md) uses.
 - [Using it](#using-it)
 - [How it works](#how-it-works)
 - [On the computer](#on-the-computer)
-- [In the browser](#in-the-browser)
+- [On the other device](#on-the-other-device)
 - [Through your account](#through-your-account)
 - [What is private](#what-is-private)
 - [Limits](#limits)
@@ -26,7 +27,8 @@ relay are the ones [Code on your phone](phone.md) uses.
 3. The page that opens connects and offers **Start chatting**. The computer's models are in the model picker, under
    **Local Anywhere**, with the computer's name.
 
-A browser signed in to the same account needs no code: the computer is listed in **Settings → Models → Your computers**
+On a device that can't scan it (another computer's desktop app, `ngtr`), paste the link under the code instead
+([On the other device](#on-the-other-device)). A browser or desktop app signed in to the same account needs no code: the computer is listed in **Settings → Models → Your computers**
 ([Through your account](#through-your-account)). The computer must be awake with NeuralGTR open; a window isn't needed.
 
 ## How it works
@@ -70,7 +72,22 @@ isn't on the list in `web/src/lib/pairing/anywhere-protocol.ts`:
 The settings live in the main process (`desktop/src/code/local-anywhere.ts`, `local-anywhere.json` in the app's data). The
 device keys are encrypted with the system keychain; without one, connecting a device says so and stops.
 
-## In the browser
+## On the other device
+
+The browser app, the desktop app's window and `ngtr` use one client (`web/src/lib/pairing/anywhere-client.ts`). They
+differ only in where they keep the pairing and which relay they can reach:
+
+| Device | How it connects | Where the pairing is kept | Relay |
+| --- | --- | --- | --- |
+| Browser app | Scan the code, paste its link, or **Connect** a computer in the account | IndexedDB, key not extractable | The site's own (a link must be for that site) |
+| Desktop app | Paste the link, or **Connect** a computer in the account | IndexedDB, key not extractable | The account service's, forwarded by the main process (below) |
+| `ngtr` | `ngtr models connect '<link>'` ([desktop.md](desktop.md#ngtr-and-your-account)) | `computers.json` in `ngtr`'s folder (0600) | The link's own site, reached directly |
+
+In the desktop app the window may only call its own address, so the main process forwards its relay requests to the
+account service's relay (`relayForward` in `desktop/src/account.ts`), signed in or not, without the session: only a room's
+listening stream and its posts, and only as the device that uses a computer (`as=phone`, `relayPath` in
+`desktop/src/account-rules.ts`). A link made for another site is refused with a message saying so. The app's own computer
+is left out of the account's computers it offers to connect.
 
 **Settings → Models → Your computers** lists connected computers with how many models each has and whether it can be reached,
 with **Check** and a remove button. The model picker shows their models under **Local Anywhere** and a **Your computer** button.
@@ -113,12 +130,14 @@ So say "end-to-end encrypted between your phone and your computer". Don't say th
 
 - The relay passes 256 MB a day and 600 messages a minute each way per device ([phone.md](phone.md#the-relay)); a very large
   attachment is refused with a message.
-- The desktop app, the browser extension and `ngtr` can't use another computer's models yet; the browser app can, on any
-  system.
+- The browser extension can't use another computer's models yet; the browser app, the desktop app and `ngtr` can
+  ([roadmap](../project/roadmap.md)). `ngtr` connects by link only, not through the account.
+- A Code session uses the models of the computer it runs on, not another computer's.
 - A model's provider options (Settings → Models, per model) are those set on the computer.
 - Closing a laptop's lid puts it to sleep whatever the setting.
-- The computer needs the desktop app running; a server without a screen can't share models yet
-  ([roadmap](../project/roadmap.md)).
+- The computer needs the desktop app running; a server without a screen can't share models yet. That needs the agent
+  host to run without the app (`ngtr serve`, [roadmap](../project/roadmap.md)), a model server there, and a way for such a
+  server to approve a device without a native dialog, which is the owner's decision.
 
 **Cost:** the relay runs in the web process that is already up, under the caps above, so there is nothing to pay per use.
 
@@ -129,7 +148,9 @@ So say "end-to-end encrypted between your phone and your computer". Don't say th
 | What may be asked, and the messages | `web/src/lib/pairing/anywhere-protocol.ts` |
 | The computer's side | `web/src/lib/agent/node/anywhere.ts`, started by `phones.ts` in the agent host |
 | Settings, awake, native question | `desktop/src/code/local-anywhere.ts`, `agent-host.ts` (`anywhere:*`, `phone:*` channels) |
-| The browser's link | `web/src/lib/pairing/anywhere-machine.ts` (states), `anywhere-link.ts` (driver), `anywhere-client.ts`, `anywhere-store.ts` |
+| The other device's link | `web/src/lib/pairing/anywhere-machine.ts` (states), `anywhere-link.ts` (driver), `anywhere-client.ts` (`AnywhereReach`, `readLink`), `anywhere-store.ts` (`ComputerStore`) |
+| The desktop window's relay | `desktop/src/account.ts` (`relayForward`), `account-rules.ts` (`relayPath`) |
+| `ngtr`'s pairings | `desktop/cli/computers.ts` |
 | Which way a model request goes | `web/src/lib/chat/model-fetch.ts` |
 | Model ids and list | `web/src/lib/models/anywhere.ts`, `web/src/hooks/use-anywhere.ts` |
 | Screens | `web/src/components/chat/anywhere-settings.tsx`, `anywhere-computers.tsx`, `web/src/components/pairing/anywhere-page.tsx` (`/pair/models`) |

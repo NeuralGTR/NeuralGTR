@@ -2,21 +2,23 @@
 
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { MonitorIcon, TrashIcon } from "@/components/ui/icons";
 import { useAnywhereJoin, useComputers, useSharingComputers } from "@/hooks/use-anywhere";
+import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import type { AnywhereComputer } from "@/lib/models/anywhere";
 import { forgetComputer, refreshComputer } from "@/lib/pairing/anywhere-client";
 
-import { secondaryBtn } from "./settings-controls";
+import { input, secondaryBtn } from "./settings-controls";
 
 const card = "flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border bg-background";
 const b = (chunks: ReactNode) => <b className="font-medium text-foreground">{chunks}</b>;
 
 /**
- * Settings → Models → Your computers, in the browser (docs/product/local-anywhere.md#in-the-browser): the computers
- * whose local models this browser uses, the account's others that offer theirs, and how to connect one.
+ * Settings → Models → Your computers, in the browser and the desktop app (docs/product/local-anywhere.md#on-the-other-device):
+ * the computers whose local models this device uses, the account's others that offer theirs, and how to connect one
+ * (by its code, or by pasting the link under it).
  */
 export function AnywhereComputers() {
   const t = useTranslations("anywhere.computers");
@@ -25,6 +27,8 @@ export function AnywhereComputers() {
   const { state, join } = useAnywhereJoin();
   const kept = new Set(computers.map((c) => (c as AnywhereComputer & { account?: string }).account).filter(Boolean));
   const others = list.status === "ready" ? list.computers.filter((c) => c.online && !kept.has(c.id)) : [];
+  const [link, setLink] = useState("");
+  const desktop = useDesktopBridge();
 
   return (
     <div className="flex flex-col gap-6">
@@ -94,6 +98,23 @@ export function AnywhereComputers() {
           </ul>
         </section>
       )}
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (link.trim()) join({ link, account: null });
+        }}
+      >
+        <h3 className="px-1 text-sm font-semibold">{t("linkTitle")}</h3>
+        <p className="px-1 text-sm leading-5 text-muted">{t("linkHint")}</p>
+        <div className="flex gap-2">
+          <input value={link} onChange={(e) => setLink(e.target.value)} aria-label={t("linkLabel")} placeholder={t("linkLabel")} spellCheck={false} autoComplete="off" className={`${input} min-w-0 flex-1`} />
+          <button type="submit" disabled={state.status === "asking" || !link.trim()} className={`${secondaryBtn} disabled:opacity-50`}>
+            {state.status === "asking" && state.account === null ? t("asking") : t("linkConnect")}
+          </button>
+        </div>
+      </form>
+      {state.status === "connected" && <p role="status" className="text-sm leading-5 text-muted">{t("joined", { name: state.name, count: state.models })}</p>}
       {state.status === "failed" && (
         <p role="alert" className="text-sm leading-5 text-danger">
           {state.error}
@@ -106,9 +127,11 @@ export function AnywhereComputers() {
           <li>{t.rich("stepOn", { b })}</li>
           <li>{t.rich("stepScan", { b })}</li>
         </ol>
-        <Link href="/download" className={`${secondaryBtn} self-start bg-background`}>
-          {t("download")}
-        </Link>
+        {!desktop && (
+          <Link href="/download" className={`${secondaryBtn} self-start bg-background`}>
+            {t("download")}
+          </Link>
+        )}
       </section>
     </div>
   );

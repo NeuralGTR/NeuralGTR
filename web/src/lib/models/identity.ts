@@ -23,7 +23,7 @@ export function identityBlock(model: ModelInfo | string, where: "chat" | "code",
     where === "code"
       ? "NeuralGTR Code, the coding agent of NeuralGTR (a private AI workspace), in its desktop app"
       : `the chat of NeuralGTR, a private AI workspace${opts.extension ? ", in its browser extension's side panel" : opts.desktop ? ", in its desktop app" : ""}`;
-  const served = isAnywhereModel(m) ? `the user's own computer "${m.provider?.label ?? ""}", where you run; they reach you from a browser (Local Anywhere)` : m.provider ? `the user's own ${m.provider.label} connection` : "NeuralGTR's servers";
+  const served = isAnywhereModel(m) ? `the user's own computer "${m.provider?.label ?? ""}", where you run; they reach you from another device (Local Anywhere)` : m.provider ? `the user's own ${m.provider.label} connection` : "NeuralGTR's servers";
   return [
     `About you: you are ${who}, running in ${app}. This conversation is served by ${served}.`,
     // Models fill gaps from training: a misquoted id, a guessed size or website, "running on <maker>'s servers" (probed 2026-11-26).

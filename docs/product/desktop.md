@@ -1958,6 +1958,18 @@ neuralgtr.com. They are listed in `ngtr models` beside the service's (`--model` 
 model name). A chat with one of them has no web search unless you give `ngtr` a search engine
 ([below](#without-a-neuralgtr-server)).
 
+`ngtr models connect` uses another computer's local models through [Local Anywhere](local-anywhere.md#on-the-other-device),
+end-to-end encrypted over the relay. Paste the link under the code that computer shows:
+
+```bash
+ngtr models connect 'https://neuralgtr.com/pair/models#v=1&r=...'   # the link under the computer's code
+ngtr models computers                      # the computers ngtr is connected to
+ngtr models disconnect 'Studio Mac'
+```
+
+Their models are listed in `ngtr models` beside the others. The pairing's key is kept in `ngtr`'s folder
+(`computers.json`, private to you), like its account session.
+
 #### Without a NeuralGTR server
 
 `ngtr --standalone` answers the three app paths the agent host calls itself (`/api/models`, `/api/chat`, `/api/tools`)

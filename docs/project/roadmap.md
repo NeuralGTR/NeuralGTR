@@ -223,8 +223,11 @@ without an account, and the app is free.
       user's computer, encrypted end to end over the phone relay; off by default
       ([local-anywhere.md](../product/local-anywhere.md)) ([#13](https://github.com/NeuralGTR/NeuralGTR/issues/13))
   - [x] Released in desktop 0.2.0 (2026-12-10), and the website says so ([#73](https://github.com/NeuralGTR/NeuralGTR/issues/73))
-  - [ ] From a computer without a window (a server), and from the desktop app, the extension and `ngtr` as the other
-        device ([limits](../product/local-anywhere.md#limits)) ([#74](https://github.com/NeuralGTR/NeuralGTR/issues/74))
+  - [x] The desktop app and `ngtr` as the other device, and joining any device by pasting the computer's link (2026-12-11,
+        [local-anywhere.md](../product/local-anywhere.md#on-the-other-device))
+  - [ ] The browser extension as the other device, and a server without a window as the computer (waits on `ngtr serve`,
+        [#62](https://github.com/NeuralGTR/NeuralGTR/issues/62), and how such a server approves a device)
+        ([limits](../product/local-anywhere.md#limits)) ([#74](https://github.com/NeuralGTR/NeuralGTR/issues/74))
 - [x] **Speed check for local models** (2026-12-11): how fast a model reads the prompt and writes on this computer
       (tokens per second), from **Your models**, to compare sizes and settings
       ([desktop.md](../product/desktop.md#speed-check)) ([#14](https://github.com/NeuralGTR/NeuralGTR/issues/14))

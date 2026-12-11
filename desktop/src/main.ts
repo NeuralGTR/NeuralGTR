@@ -37,7 +37,7 @@ import {
 
 import { DESKTOP_HEADER } from "@/lib/surface";
 
-import { accountForward, installAccount, startRelay } from "./account.js";
+import { accountForward, installAccount, relayForward, startRelay } from "./account.js";
 import { installAgentHost } from "./code/agent-host.js";
 import { installCodeHost, stopAllCommands } from "./code/host.js";
 import { useScreenControl } from "./code/screen.js";
@@ -231,8 +231,9 @@ function serveApp(serverOrigin: string, token: string): void {
   ses.protocol.handle(APP_SCHEME, async (req) => {
     const url = new URL(req.url);
     if (url.host !== "app") return new Response("Not found", { status: 404 });
-    // Signed in to a NeuralGTR service: account requests go there instead (src/account.ts).
-    const forwarded = await accountForward(req, url);
+    // Signed in to a NeuralGTR service: account requests go there instead (src/account.ts); the phone relay is the
+    // service's, signed in or not (Local Anywhere on another computer, docs/product/local-anywhere.md#on-the-other-device).
+    const forwarded = (await relayForward(req, url)) ?? (await accountForward(req, url));
     if (forwarded) return forwarded;
     const headers = new Headers(req.headers);
     // Browser-managed headers make net.fetch apply CORS (fonts failed); the window is the only client

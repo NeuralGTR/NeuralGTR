@@ -215,3 +215,70 @@ describe("the relay to the service's hosted models (docs/product/desktop.md#host
     expect(await res.json()).toEqual({ error: expect.stringMatching(/neuralgtr\.example/) });
   });
 });
+
+describe("the window's phone relay (docs/product/local-anywhere.md#on-the-other-device)", () => {
+  const ROOM = "abcdefghijklmnopqrstuv";
+  /** A launch, and what the service's relay got from the window's requests. */
+  async function forward({ signedIn }: { signedIn: boolean }) {
+    if (signedIn) saveSignIn("https://neuralgtr.example");
+    await launch({ packaged: true });
+    const { relayForward } = await import("./account");
+    const { APP_ORIGIN } = await import("./policy");
+    const got: { url: string; method: string; cookie: string | null; body: string | null }[] = [];
+    electron.fetch = async (u, init) => {
+      const headers = new Headers(init?.headers);
+      got.push({ url: u, method: init?.method ?? "GET", cookie: headers.get("cookie"), body: init?.body ? await new Response(init.body as BodyInit).text() : null });
+      return init?.method === "POST" ? new Response(null, { status: 204 }) : new Response("data: frame\n\n", { headers: { "content-type": "text/event-stream", "set-cookie": "x=1" } });
+    };
+    const send = (method: string, pathAndQuery: string, body?: string) => {
+      const req = new Request(`${APP_ORIGIN}${pathAndQuery}`, { method, ...(body ? { body } : {}) });
+      return relayForward(req, new URL(req.url));
+    };
+    return { send, got };
+  }
+
+  it.each([
+    ["listening as the device that uses the computer", "GET", `/api/relay/${ROOM}?as=phone`, true],
+    ["posting a frame as that device", "POST", `/api/relay/${ROOM}?as=phone`, true],
+    ["listening as the computer", "GET", `/api/relay/${ROOM}?as=desktop`, false],
+    ["no side named", "GET", `/api/relay/${ROOM}`, false],
+    ["a second parameter", "GET", `/api/relay/${ROOM}?as=phone&to=x`, false],
+    ["not a room", "GET", "/api/relay/short?as=phone", false],
+    ["a path below a room", "GET", `/api/relay/${ROOM}/x?as=phone`, false],
+    ["another method", "DELETE", `/api/relay/${ROOM}?as=phone`, false],
+    ["another route", "GET", "/api/remote", false],
+  ])("%s -> forwarded %s", async (_name, method, pathAndQuery, forwarded) => {
+    const { send, got } = await forward({ signedIn: true });
+    const res = await send(method, pathAndQuery, method === "POST" ? "sealed" : undefined);
+    expect(res !== null).toBe(forwarded);
+    expect(got.length).toBe(forwarded ? 1 : 0);
+    if (forwarded) expect(got[0].url).toBe(`https://neuralgtr.example/api/relay/${ROOM}?as=phone`);
+  });
+
+  it("answers as a relay that is off when the build names no service", async () => {
+    const { send, got } = await forward({ signedIn: false });
+    expect((await send("GET", `/api/relay/${ROOM}?as=phone`))?.status).toBe(404);
+    expect(got).toEqual([]);
+  });
+
+  it("streams the relay back without the session or the service's cookies", async () => {
+    const { send, got } = await forward({ signedIn: true });
+    const res = (await send("GET", `/api/relay/${ROOM}?as=phone`))!;
+    expect(await res.text()).toBe("data: frame\n\n");
+    expect(res.headers.get("content-type")).toBe("text/event-stream");
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(got[0].cookie).toBeNull();
+    const posted = (await send("POST", `/api/relay/${ROOM}?as=phone`, "sealed"))!;
+    expect(posted.status).toBe(204);
+    expect(got[1]).toMatchObject({ method: "POST", body: "sealed", cookie: null });
+  });
+
+  it("names this computer's account id, so the window leaves itself out", async () => {
+    const invoke = await launch({ packaged: true });
+    const a = await invoke("account:status");
+    const b = await invoke("account:status");
+    if (!a.ok || !b.ok) throw new Error("no status");
+    expect((a.value as { computer?: string }).computer).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    expect((b.value as { computer?: string }).computer).toBe((a.value as { computer?: string }).computer);
+  });
+});

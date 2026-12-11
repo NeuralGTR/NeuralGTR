@@ -129,11 +129,14 @@ export async function startPairing(): Promise<{
   };
 }
 
-/** The phone's side: the `join` frame to send, and the shared key (not extractable: it stays in the browser). */
-export async function joinPairing(offer: PairingOffer, name: string, use: PairingUse = "code"): Promise<{ frame: string; key: CryptoKey; code: string }> {
+/**
+ * The phone's side: the `join` frame to send, and the shared key. Not extractable in a browser, where it stays in
+ * IndexedDB; `extractable` only for a program that keeps it in a private file of its own (`ngtr`).
+ */
+export async function joinPairing(offer: PairingOffer, name: string, use: PairingUse = "code", extractable = false): Promise<{ frame: string; key: CryptoKey; code: string }> {
   if (!isRoom(offer.room)) throw new Error("This pairing link isn't complete. Scan the code again.");
   const { pair, pub } = await keyPair();
-  const key = await derive(pair.privateKey, offer.desktopKey, offer.room, offer.desktopKey, pub, false);
+  const key = await derive(pair.privateKey, offer.desktopKey, offer.room, offer.desktopKey, pub, extractable);
   const proof = await seal(key, proofAad(offer.room, pub), JSON.stringify({ name: name.slice(0, 60), ...(use === "models" ? { use } : {}) }));
   return { frame: JSON.stringify({ t: "join", pub, proof }), key, code: await pairingCode(offer.desktopKey, pub) };
 }

@@ -18,7 +18,7 @@ function takeOffer(): PairingOffer | null {
   return offer;
 }
 
-/** Connecting this browser to a computer's local models from its code (docs/product/local-anywhere.md#in-the-browser). */
+/** Connecting this browser to a computer's local models from its code (docs/product/local-anywhere.md#on-the-other-device). */
 export function AnywherePage() {
   const t = useTranslations("anywhere.page");
   const { state, join } = useAnywhereJoin();

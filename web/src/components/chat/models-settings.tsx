@@ -136,7 +136,7 @@ export function ModelsSettings({
   const t = useTranslations("settings.models");
   const desktop = useDesktopBridge();
   const [tab, setTab] = useState<ModelsTab>(
-    firstTab && (firstTab !== "local" || desktop) && (firstTab !== "computers" || !desktop)
+    firstTab && (firstTab !== "local" || desktop)
       ? firstTab
       : desktop
         ? "local"
@@ -444,13 +444,13 @@ export function ModelsSettings({
                   icon: <MonitorIcon size={15} />,
                 },
               ]
-            : [
-                {
-                  id: "computers" as const,
-                  label: t("tabs.computers"),
-                  icon: <MonitorIcon size={15} />,
-                },
-              ]),
+            : []),
+          // Another computer's models, in a browser and in the desktop app (docs/product/local-anywhere.md#on-the-other-device).
+          {
+            id: "computers" as const,
+            label: t("tabs.computers"),
+            icon: <MonitorIcon size={15} />,
+          },
           {
             id: "providers" as const,
             label: t("tabs.providers"),
@@ -471,7 +471,7 @@ export function ModelsSettings({
       {tab === "local" && desktop && (
         <LocalModelsSettings onChanged={onLocalChanged} />
       )}
-      {tab === "computers" && !desktop && <AnywhereComputers />}
+      {tab === "computers" && <AnywhereComputers />}
       {tab === "providers" && (
         <div className="flex flex-col gap-4">
           <p className="text-sm leading-5 text-muted">{t("useYourOwnApi")}</p>

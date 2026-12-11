@@ -12,7 +12,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/relay/[room]/route";
 import { localConnectionId } from "@/lib/models/local-label";
 import { encodeDeviceConnections, externalModelId } from "@/lib/models/providers";
+import { anywhereId } from "@/lib/models/anywhere";
+import { anywhereRequest, joinComputer, readLink, setAnywhereReach } from "@/lib/pairing/anywhere-client";
 import { anywhereLink, ComputerAway } from "@/lib/pairing/anywhere-link";
+import { keptComputers, setComputerStore, type KeptComputer } from "@/lib/pairing/anywhere-store";
 import { createChannel, joinPairing, startPairing, exportKey } from "@/lib/pairing/channel";
 import type { PhonePairing } from "@/lib/pairing/pairing";
 import { connectRelay } from "@/lib/pairing/relay-client";
@@ -179,5 +182,76 @@ describe("a browser paired for local models", () => {
     vi.useRealTimers();
     expect(asked).toEqual([]);
     link.close();
+  });
+});
+
+describe("a device that isn't a page of the site (ngtr, the extension, the desktop app's window)", () => {
+  /** A store in memory, as `ngtr` keeps its own file, and a reach that knows one relay. */
+  function device(relay: string | null) {
+    const kept = new Map<string, KeptComputer>();
+    setComputerStore({
+      list: async () => [...kept.values()],
+      get: async (id) => kept.get(id),
+      put: async (c) => void kept.set(c.id, c),
+      delete: async (id) => void kept.delete(id),
+    });
+    setAnywhereReach({ name: () => "ngtr on Linux", extractable: true, relayFor: async (site) => (site === null || site === relay ? relay : null) });
+    return kept;
+  }
+
+  it("uses a computer it keeps itself, through that computer's relay", async () => {
+    const c = await computer();
+    const kept = device(RELAY);
+    const id = anywhereId(c.room);
+    kept.set(id, { id, name: "Studio Mac", platform: "darwin", models: [{ id: MODEL }], room: c.room, key: c.key, relay: RELAY, pairedAt: 1 });
+    const res = await anywhereRequest(`ext:${id}:${MODEL}`, "/api/chat", { method: "POST", body: JSON.stringify(chat({ model: `ext:${id}:${MODEL}` })) });
+    expect(asked[0]?.body).toMatchObject({ model: ID });
+    const text = res.text();
+    write("data: hi\n\n");
+    reply!.close();
+    expect(await text).toBe("data: hi\n\n");
+    expect((await keptComputers()).map((k) => k.id)).toEqual([id]);
+  });
+
+  it("joins from a pasted link with a key it can keep, and is listed with the computer's models", async () => {
+    const c = await computer();
+    device(RELAY);
+    c.send({ t: "pair", id: 7, relay: RELAY, access: "watch", use: "models" });
+    await vi.waitFor(() => expect(c.out.some((m) => m.t === "reply" && m.id === 7)).toBe(true));
+    const r = c.out.find((m) => m.t === "reply" && m.id === 7) as Extract<FromHost, { t: "reply" }>;
+    const { link } = (r.ok ? r.value : {}) as { link: string };
+    const { offer, site } = readLink(link);
+    const joining = joinComputer(offer, null, () => undefined, site);
+    // The main process stores the new pairing and gives the host the list again, as in the app.
+    await vi.waitFor(() => expect(c.out.some((m) => m.t === "paired")).toBe(true), { timeout: 5000 });
+    const paired = (c.out.find((m) => m.t === "paired") as { pairing: PhonePairing }).pairing;
+    expect(paired).toMatchObject({ name: "ngtr on Linux", use: "models" });
+    c.send({ t: "phones", list: [c.pairing, paired] });
+    const joined = await joining;
+    expect(joined).toMatchObject({ name: "Studio Mac", relay: RELAY, models: [{ id: MODEL, context_length: 8192, vision: true }] });
+    expect(joined.key.extractable).toBe(true);
+  }, 15_000);
+
+  it.each([
+    ["a link for a site it can't reach", "https://other.test", "This link is for https://other.test"],
+    ["the account's computers with no relay to reach them", null, "isn’t set up to reach your computers"],
+  ])("refuses %s before sending anything", async (_n, site, words) => {
+    device(site === null ? null : RELAY);
+    const sent = vi.fn();
+    vi.stubGlobal("fetch", sent);
+    await expect(joinComputer({ room: "abcdefghijklmnopqrstuv", desktopKey: "k".repeat(60) }, null, () => undefined, site)).rejects.toThrow(words);
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a computer's link", `https://relay.test/pair/models#v=1&r=abcdefghijklmnopqrstuv&k=${"k".repeat(60)}`, "https://relay.test"],
+    ["with spaces around it", ` https://relay.test/pair/models#v=1&r=abcdefghijklmnopqrstuv&k=${"k".repeat(60)}\n`, "https://relay.test"],
+    ["a Code pairing link", `https://relay.test/pair#v=1&r=abcdefghijklmnopqrstuv&k=${"k".repeat(60)}`, null],
+    ["plain http to another machine", `http://relay.test/pair/models#v=1&r=abcdefghijklmnopqrstuv&k=${"k".repeat(60)}`, null],
+    ["a broken offer", "https://relay.test/pair/models#v=1&r=short&k=x", null],
+    ["not an address", "pair/models", null],
+  ])("reads %s", (_n, link, site) => {
+    if (site) expect(readLink(link).site).toBe(site);
+    else expect(() => readLink(link)).toThrow("isn’t a Local Anywhere link");
   });
 });

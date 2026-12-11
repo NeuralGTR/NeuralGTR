@@ -6,11 +6,11 @@
 
 import type { PairingOffer } from "./channel";
 
-/** `account`: the computer's id in the account, when it was asked through it. */
-export interface JoinTarget {
-  offer: PairingOffer;
-  account: string | null;
-}
+/**
+ * A computer to connect: from its offer (`account`: its id in the account, when asked through it), or from the link
+ * under its code, pasted on a device that didn't scan it (read by the driver: lib/pairing/anywhere-client.ts readLink).
+ */
+export type JoinTarget = { offer: PairingOffer; account: string | null } | { link: string; account: null };
 
 export type JoinState =
   | { status: "idle" }

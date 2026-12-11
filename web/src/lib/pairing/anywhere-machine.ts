@@ -1,5 +1,5 @@
 /**
- * The browser's link to one computer for Local Anywhere (docs/product/local-anywhere.md#in-the-browser;
+ * The browser's link to one computer for Local Anywhere (docs/product/local-anywhere.md#on-the-other-device;
  * web/AGENTS.md#lifecycles-are-state-machines): opened when a request needs it, live once the computer answered,
  * closed again after a quiet spell. Pure; anywhere-link.ts is the driver.
  */

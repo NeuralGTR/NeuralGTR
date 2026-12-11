@@ -15,11 +15,11 @@ import { keptComputers, onComputers } from "@/lib/pairing/anywhere-store";
 import type { ChatSettings } from "@/types/chat";
 
 /**
- * Every model on offer: the server's, and in a browser those of the user's own computers (Local Anywhere,
+ * Every model on offer: the server's, and those of the user's other computers (Local Anywhere,
  * docs/product/local-anywhere.md), which work even when our server has none.
  */
 async function listModels(): Promise<ModelInfo[]> {
-  const away = desktopBridge() ? [] : anywhereModels(await keptComputers());
+  const away = anywhereModels(await keptComputers());
   return fetchModels().then(
     (list) => [...list, ...away],
     (e: unknown) => (away.length ? away : Promise.reject(e)),

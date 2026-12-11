@@ -11,9 +11,17 @@ import { connectRelay, RelayPostError } from "./relay-client";
 /** How long a join keeps trying to reach the computer. */
 const JOIN_MS = 60_000;
 
-export async function sendJoin(offer: PairingOffer, use: PairingUse): Promise<{ key: CryptoKey; code: string }> {
-  const j = await joinPairing(offer, deviceName(navigator.userAgent), use);
-  const relay = connectRelay({ origin: location.origin, room: offer.room, as: "phone", onFrame: () => {}, onOnline: () => {} });
+/** Where the join goes and what the device calls itself; a page's own origin and browser by default. */
+export interface JoinFrom {
+  relay: string;
+  name: string;
+  /** For a program that keeps the key in a file of its own (joinPairing). */
+  extractable?: boolean;
+}
+
+export async function sendJoin(offer: PairingOffer, use: PairingUse, from?: JoinFrom): Promise<{ key: CryptoKey; code: string }> {
+  const j = await joinPairing(offer, from?.name ?? deviceName(navigator.userAgent), use, from?.extractable ?? false);
+  const relay = connectRelay({ origin: from?.relay ?? location.origin, room: offer.room, as: "phone", onFrame: () => {}, onOnline: () => {} });
   const until = Date.now() + JOIN_MS;
   try {
     // The computer listens while its code is showing; until then the relay says it isn't connected.

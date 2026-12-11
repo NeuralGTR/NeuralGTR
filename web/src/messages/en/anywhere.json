@@ -6,7 +6,10 @@
     "unreadable": "Your computer answered with something this page can’t read. Update NeuralGTR on it and try again.",
     "noAnswer": "Your computer didn’t let this browser in. Make sure NeuralGTR is open on it, then try again and allow it there.",
     "linkGone": "This code isn’t valid any more. Make a new one on your computer and scan it.",
-    "insecure": "Connecting a computer needs a secure page. Open this address with https://."
+    "insecure": "Connecting a computer needs a secure page. Open this address with https://.",
+    "notLink": "That isn’t a Local Anywhere link. On your computer, click Connect a phone or browser and copy the link under the code.",
+    "otherSite": "This link is for {site}, which this app can’t reach. On your computer, set Website or server to the one this app uses, then make a new code.",
+    "noRelay": "This app isn’t set up to reach your computers. Sign in to your account, or connect with a link from your computer."
   },
   "share": {
     "title": "Local Anywhere",
@@ -46,6 +49,11 @@
     "stepOn": "Turn on <b>Local Anywhere</b> there. Not there? Update the app.",
     "stepScan": "Click <b>Connect a phone or browser</b> and scan the code with this device. Signed in to the same account on both? Your computer shows up here instead.",
     "download": "Get the desktop app",
+    "linkTitle": "Have a link?",
+    "linkHint": "Paste the link under your computer’s code to connect this device without scanning it.",
+    "linkLabel": "Link from your computer",
+    "linkConnect": "Connect",
+    "joined": "Connected to {name}. {count, plural, =0 {It has no models yet.} one {Its model is in your model menu.} other {Its # models are in your model menu.}}",
     "relayOff": "This server doesn’t pass messages to computers yet. Its owner turns that on with NEURALGTR_PHONE_RELAY=on."
   },
   "page": {

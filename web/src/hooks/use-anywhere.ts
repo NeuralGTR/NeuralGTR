@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
-import { desktopBridge } from "@/lib/desktop/desktop-bridge";
+import { desktopBridge, desktopCall } from "@/lib/desktop/desktop-bridge";
 import { anywhereModels, type AnywhereComputer } from "@/lib/models/anywhere";
-import { joinComputer, onReach, reachOf, refreshComputer, type Reach } from "@/lib/pairing/anywhere-client";
+import { joinComputer, onReach, reachOf, readLink, refreshComputer, type Reach } from "@/lib/pairing/anywhere-client";
 import { idleJoin, transition, type JoinEffect, type JoinEvent, type JoinState, type JoinTarget } from "@/lib/pairing/anywhere-join-machine";
 import { keptComputers, onComputers } from "@/lib/pairing/anywhere-store";
 import type { ListedComputer } from "@/lib/pairing/computers";
@@ -48,7 +48,9 @@ export function useAnywhereJoin(): { state: JoinState; join: (t: JoinTarget) => 
       if (done.current.has(e)) continue;
       done.current.add(e);
       const { attempt, target } = e;
-      joinComputer(target.offer, target.account, (code) => dispatch({ type: "code", attempt, code })).then(
+      const onCode = (code: string) => dispatch({ type: "code", attempt, code });
+      const joined = "link" in target ? Promise.resolve().then(() => readLink(target.link)).then((l) => joinComputer(l.offer, null, onCode, l.site)) : joinComputer(target.offer, target.account, onCode);
+      joined.then(
         (c) => dispatch({ type: "connected", attempt, name: c.name, models: c.models.length, first: anywhereModels([c])[0]?.id ?? null }),
         (err: unknown) => dispatch({ type: "failed", attempt, error: err instanceof Error ? err.message : String(err) }),
       );
@@ -59,16 +61,23 @@ export function useAnywhereJoin(): { state: JoinState; join: (t: JoinTarget) => 
 
 export type AccountComputers = { status: "loading" } | { status: "ready"; computers: ListedComputer[] };
 
-/** The account's computers with Local Anywhere on (none when signed out), and whether this site runs the relay. */
+/**
+ * The account's other computers with Local Anywhere on (none when signed out), and whether this site runs the relay.
+ * In the desktop app the relay is the account service's (the main process forwards to it), and the app's own computer
+ * is left out of the list.
+ */
 export function useSharingComputers(): { list: AccountComputers; relay: boolean } {
   const [list, setList] = useState<AccountComputers>({ status: "loading" });
   const [relay, setRelay] = useState(true);
   useEffect(() => {
-    if (desktopBridge()) return;
     let live = true;
     const get = (path: string) => fetch(path, { cache: "no-store", signal: AbortSignal.timeout(15_000) }).then((r) => (r.ok ? r.json() : null), () => null) as Promise<unknown>;
-    void get("/api/remote").then((v) => live && v && setRelay((v as { on?: boolean }).on === true));
-    void get("/api/account/computers").then((v) => live && setList({ status: "ready", computers: ((v as { computers?: ListedComputer[] } | null)?.computers ?? []).filter((c) => c.models) }));
+    const desktop = !!desktopBridge();
+    if (!desktop) void get("/api/remote").then((v) => live && v && setRelay((v as { on?: boolean }).on === true));
+    const self = desktop ? desktopCall<{ computer?: string }>("account:status").then((a) => a.computer ?? null, () => null) : Promise.resolve(null);
+    void Promise.all([get("/api/account/computers"), self]).then(
+      ([v, own]) => live && setList({ status: "ready", computers: ((v as { computers?: ListedComputer[] } | null)?.computers ?? []).filter((c) => c.models && c.id !== own) }),
+    );
     return () => {
       live = false;
     };

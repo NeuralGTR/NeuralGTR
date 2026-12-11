@@ -18,6 +18,7 @@ import readline from "node:readline/promises";
 import { Readable, Writable } from "node:stream";
 
 import { fetchModels, streamCompletion, type ModelInfo } from "@/lib/chat/api-client";
+import { anywhereModels } from "@/lib/models/anywhere";
 import { chooseModel } from "@/lib/models/model-choice";
 import { parseExternalId } from "@/lib/models/providers";
 import { describeAttachments, imageDescriber } from "@/lib/chat/image-describe";
@@ -39,6 +40,8 @@ import { serveHost } from "@/lib/agent/wire";
 import { bugReport, hostState, logTo, MAX_PROFILE_MS, tailLog } from "@/lib/agent/node/diagnostics";
 import { applyNetwork, describeNetwork, loadNetworkSettings } from "@/lib/network/corporate";
 import { runWebTool } from "@/lib/tools/web-tools";
+import { forgetComputer, joinComputer, readLink } from "@/lib/pairing/anywhere-client";
+import { keptComputers } from "@/lib/pairing/anywhere-store";
 
 import { localCalls, localProject, pluginApprovals, type AskPlugin } from "../src/code/local-calls.js";
 import { sandboxAvailable, useSandboxHelper } from "../src/code/tools.js";
@@ -46,6 +49,7 @@ import { sandboxAvailable, useSandboxHelper } from "../src/code/tools.js";
 import { fileAttachment, mentionAttachments, resolvePath, shellAttachment } from "./attach.js";
 import { addProvider, login, logout, providerConnections, providersText, readAccount, readProviders, removeProvider, serviceOrigin } from "./account.js";
 import { EXIT_LIMITED, lastChat, runChat } from "./chat.js";
+import { keepComputersIn } from "./computers.js";
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
 import { followSession } from "./log.js";
 import { addUserServer, mcpAuth, mcpCalls, mcpListText, openInBrowser, remoteServer, removeUserServer } from "./mcp.js";
@@ -404,6 +408,8 @@ async function main(): Promise<void> {
   if (o.command === "debug") return debugCommand(o, where, project.root);
   if (o.command === "mcp") return mcpCommand(o, dir, project.root);
 
+  // Other computers' local models (Local Anywhere, cli/computers.ts): kept in ngtr's folder, reached over the relay.
+  keepComputersIn(dir, o.server);
   // Models added with `ngtr models add` (account.ts): kept in ngtr's folder, sent with every request.
   if (o.command === "models" && o.args.length) return modelsCommand(o, dir);
   const saved = providerConnections(readProviders(dir));
@@ -432,7 +438,7 @@ async function main(): Promise<void> {
     if (bearer) headers.set("authorization", `Bearer ${bearer}`);
     return send(`${origin}${input}`, { ...init, headers });
   };
-  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const route = async (input: RequestInfo | URL, init?: RequestInit) => {
     if (!(typeof input === "string" && input.startsWith("/"))) return send(input, init);
     if (local) return local.fetch(input, init);
     if (!mine) return toServer(input, init);
@@ -448,6 +454,17 @@ async function main(): Promise<void> {
     if (!server?.ok) return ownList.length ? Response.json({ data: ownList }) : (server ?? Response.json({ error: say("couldnTReach", { origin }) }, { status: 502 }));
     const list = (await server.json()) as { data?: unknown[] };
     return Response.json({ ...list, data: [...(list.data ?? []), ...ownList] });
+  };
+  // Requests for another computer's model never come here: lib/chat/model-fetch.ts sends them to it. Its models join
+  // the list, also when the server can't be reached.
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (!(typeof input === "string" && input.split("?")[0] === "/api/models")) return route(input, init);
+    const away = anywhereModels(await keptComputers());
+    if (!away.length) return route(input, init);
+    const res = await route(input, init).catch(() => null);
+    if (!res?.ok) return Response.json({ data: away });
+    const list = (await res.json()) as { data?: unknown[] };
+    return Response.json({ ...list, data: [...(list.data ?? []), ...away] });
   };
   const serverName = local ? say("yourProvidersStandalone") : origin;
 
@@ -1061,6 +1078,32 @@ async function modelsCommand(o: Options, dir: string): Promise<void> {
   if (sub === "remove") {
     if (!what || more.length) fail(say("ngtrModelsRemoveNameNgtr"));
     process.stdout.write(removeProvider(dir, what) ? say("removed2", { what }) : say("ngtrHasNoModelAdded", { what }));
+    return;
+  }
+  // Another computer's models (docs/product/local-anywhere.md#on-the-other-device).
+  if (sub === "connect") {
+    if (!what || more.length) fail(say("ngtrModelsConnectLink"));
+    try {
+      const { offer, site } = readLink(what);
+      const c = await joinComputer(offer, null, () => undefined, site);
+      process.stdout.write(say("connectedToComputer", { name: c.name, count: c.models.length }));
+    } catch (e) {
+      fail(e instanceof Error ? e.message : String(e));
+    }
+    return;
+  }
+  if (sub === "computers") {
+    if (what) fail(say("ngtrModelsComputersTakesNo"));
+    const list = await keptComputers();
+    process.stdout.write(list.length ? list.map((c) => say("computerLine", { name: c.name, count: c.models.length, relay: new URL(c.relay ?? o.server).host })).join("") : say("noComputers"));
+    return;
+  }
+  if (sub === "disconnect") {
+    if (!what || more.length) fail(say("ngtrModelsDisconnectName"));
+    const c = (await keptComputers()).find((x) => x.name === what || x.id === what);
+    if (!c) fail(say("noComputerNamed", { what }));
+    await forgetComputer(c.id);
+    process.stdout.write(say("disconnectedComputer", { name: c.name }));
     return;
   }
   if (sub !== "add") fail(say("unknownNgtrModelsUseNgtr", { value: o.args.join(" ") }));

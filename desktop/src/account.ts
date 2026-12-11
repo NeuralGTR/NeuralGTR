@@ -33,6 +33,7 @@ import {
   readCallback,
   readFeatures,
   relayCredential,
+  relayPath,
   savedFeatures,
   sessionFromSetCookie,
   startAccount,
@@ -46,6 +47,7 @@ import {
   type AccountUser,
 } from "./account-rules.js";
 import { fromApp } from "./code/host.js";
+import { computerId } from "./code/this-computer.js";
 import { isAppUrl } from "./policy.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -97,7 +99,8 @@ let state: AccountState = startAccount("");
 /** Settings → Your data's switches (account-rules.ts ACCOUNT_FEATURES), kept here so the page can't get around them. */
 let features: AccountFeatures = readFeatures(null);
 const userAgent = () => desktopUserAgent(app.getVersion(), process.platform);
-const viewNow = () => ({ ...viewOf(state), features });
+// `computer`: this computer's id in the account, so the window leaves itself out of the account's computers it may use.
+const viewNow = () => ({ ...viewOf(state), features, computer: computerId() });
 
 function broadcast(): void {
   for (const w of BrowserWindow.getAllWindows()) if (isAppUrl(w.webContents.getURL())) w.webContents.send("account:changed", viewNow());
@@ -361,6 +364,43 @@ export async function accountForward(req: Request, url: URL): Promise<Response |
   const out = new Headers(res.headers);
   out.delete("set-cookie");
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: out });
+}
+
+/**
+ * One of the window's requests to the phone relay (`relayPath`), sent to the service's relay: the window's page may
+ * only call its own origin, and the service is the one relay it reaches. No session or cookie goes with it; the relay
+ * needs none. The service's answer streams back as it comes (the relay's listening stream).
+ */
+export async function relayForward(req: Request, url: URL): Promise<Response | null> {
+  const to = relayPath(req.method, url);
+  if (!to) return null;
+  const { server } = state;
+  // No service in this build: the relay answers as one that is turned off.
+  if (!server) return Response.json({ error: "Not found." }, { status: 404 });
+  const headers = new Headers({ "user-agent": userAgent() });
+  for (const h of ["content-type", "accept"]) {
+    const v = req.headers.get(h);
+    if (v) headers.set(h, v);
+  }
+  const post = req.method === "POST";
+  try {
+    const res = await net.fetch(`${server}${to}`, {
+      method: req.method,
+      headers,
+      body: post ? req.body : undefined,
+      redirect: "manual",
+      cache: "no-store",
+      ...(post ? { duplex: "half" } : {}),
+    } as RequestInit);
+    const out = new Headers();
+    for (const h of ["content-type", "cache-control", "retry-after"]) {
+      const v = res.headers.get(h);
+      if (v) out.set(h, v);
+    }
+    return new Response(res.status === 204 ? null : res.body, { status: res.status, headers: out });
+  } catch {
+    return Response.json({ error: unreachable(server) }, { status: 502 });
+  }
 }
 
 /** The account's provider list as the service last gave it (no keys), for the relay; cleared on any change. */

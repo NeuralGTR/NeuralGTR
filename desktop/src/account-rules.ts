@@ -5,6 +5,8 @@
  * service instead of the bundled server once signed in.
  */
 
+import { isRoom } from "@/lib/pairing/channel";
+
 export interface AccountUser {
   id: string;
   email: string;
@@ -178,6 +180,19 @@ export function accountRoute(method: string, pathname: string): AccountFeature |
   if (pathname === "/api/account/passkeys") return method === "GET" ? "account" : null;
   if (pathname === "/api/account" || pathname.startsWith("/api/account/")) return "account";
   return null;
+}
+
+/**
+ * Which of the window's requests go to the phone relay of the service (Local Anywhere, the window as the device that
+ * uses another computer's models; docs/product/local-anywhere.md#on-the-other-device): the path and query to send, or
+ * null. Signed in or not, since the relay needs no account. Only as that device (`as=phone`): the window never listens
+ * as a computer, which the agent host does itself, and nothing but a room's listen and post goes through.
+ */
+export function relayPath(method: string, url: URL): string | null {
+  const m = /^\/api\/relay\/([^/]+)$/.exec(url.pathname);
+  if (!m || !isRoom(m[1]) || (method !== "GET" && method !== "POST")) return null;
+  if ([...url.searchParams.keys()].join() !== "as" || url.searchParams.get("as") !== "phone") return null;
+  return `/api/relay/${m[1]}?as=phone`;
 }
 
 /**
