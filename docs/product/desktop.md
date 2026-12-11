@@ -1828,7 +1828,7 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | `--session <id>` | a new session | Go on with that session (an id or its start; `ngtr session list` shows them). |
 | `--from-chat <code>` | none | Start a new session with a chat continued from a browser or the extension: **Continue in Code** there gives the code ([web.md](web.md#continue-in-code)). Needs `ngtr login` to the same account; the code works once, for 10 minutes. With `-p`, the task after `-p` goes after the chat's. |
 | `--archived` | off | With `-p`: keep the session out of lists once the task ends (`ngtr session list --archived` shows it). |
-| `--agent <name>` | none | Run as one of the project's custom agents. Not in `ngtr` yet: it waits for custom agents in the agent host, and says so. |
+| `--agent <name>` | none | Run as one of the project's (or your) main custom agents ([Custom agents](#custom-agents)); the session keeps it. An unknown name, or a subagent's, is an error that lists the ones there are. |
 | `--from <n>` | `0` | With `log`: start at message `n` (`-3`: the third from the end). |
 | `-f`, `--follow` | off | With `log`: keep printing what the session does until Ctrl+C. |
 

@@ -7,7 +7,7 @@ import { exportSession, importSession, SESSION_FORMAT } from "@/lib/agent/sessio
 
 import { cleanSharedSession } from "@/lib/agent/session-share";
 
-import { exportText, findSession, pickModel, readSessionFile, sessionsText, shareBody } from "./sessions";
+import { exportText, findSession, pickAgent, pickModel, readSessionFile, sessionsText, shareBody } from "./sessions";
 
 const s = (id: string, over: Partial<CodeSession> = {}): CodeSession => ({ id, projectId: "local:/a", title: `Title ${id}`, createdAt: 0, updatedAt: 0, items: [], todos: [], mode: "ask", ...over });
 
@@ -99,4 +99,16 @@ describe("ngtr --model", () => {
     ["not-listed#fast", { model: "not-listed", variant: "fast" }],
   ])("%s", (asked, want) => expect(pickModel(models, asked)).toEqual(want));
   it("refuses a variant that doesn't exist, naming the ones that do", () => expect(pickModel(models, "gtr-1#turbo")).toEqual({ error: expect.stringMatching(/no model variant "turbo".*fast, deep/) }));
+
+  // --agent: the main agents the host would run as, read from the same files (.neuralgtr/agents/, yours).
+  const agentFiles = [
+    { name: "docs-writer", source: "project" as const, text: "---\ndescription: Writes docs\n---\nWrite the docs." },
+    { name: "explore", source: "user" as const, text: "---\ndescription: Looks around\nmode: subagent\n---\nLook." },
+  ];
+  it.each([
+    ["a main agent of the project", agentFiles, "docs-writer", { agent: "docs-writer" }],
+    ["a subagent, which can't be run as", agentFiles, "explore", { error: expect.stringMatching(/no custom agent called “explore”.*docs-writer/) }],
+    ["a name that isn't there", agentFiles, "nope", { error: expect.stringContaining("The ones here:") }],
+    ["any name where there are none", [], "docs-writer", { error: expect.stringContaining(".neuralgtr/agents/<name>.md") }],
+  ])("--agent: %s", (_, files, asked, want) => expect(pickAgent(files, asked)).toEqual(want));
 });

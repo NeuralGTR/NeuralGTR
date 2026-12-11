@@ -4,7 +4,7 @@
  */
 
 import type { ModelInfo } from "@/lib/chat/api-client";
-import { MODEL_VARIANTS, splitModel } from "@/lib/agent/agents";
+import { mainAgents, MODEL_VARIANTS, resolveAgents, splitModel, type AgentFile } from "@/lib/agent/agents";
 import type { CodeSession } from "@/lib/agent/protocol";
 import { exportSession, importSession, SESSION_FORMAT, SessionFileError } from "@/lib/agent/session-export";
 import { shareSession } from "@/lib/agent/session-share";
@@ -96,6 +96,17 @@ export function pickModel(models: readonly ModelInfo[], asked: string): { model:
   if (variant !== undefined && !Object.hasOwn(MODEL_VARIANTS, variant)) return { error: say("thereIsNoModelVariant", { variant, asked, value: Object.keys(MODEL_VARIANTS).join(", ") }) };
   const id = (models.find((m) => m.id === name) ?? models.find((m) => m.id.endsWith(`:${name}`)))?.id ?? name;
   return variant ? { model: id, variant } : { model: id };
+}
+
+/**
+ * `--agent <name>` (docs/product/desktop.md#custom-agents): one of the main agents in this project's
+ * `.neuralgtr/agents/` or yours, read as the agent host reads them. An unknown name is an error before anything runs,
+ * where the host would run the turn as the default agent with a note.
+ */
+export function pickAgent(files: readonly AgentFile[], asked: string): { agent: string } | { error: string } {
+  const names = mainAgents(resolveAgents(files).agents).map((a) => a.name);
+  if (names.includes(asked)) return { agent: asked };
+  return { error: say("noSuchAgent", { asked, count: names.length, value: names.join(", ") }) };
 }
 
 /** `ngtr models`: id, provider, window and price per million tokens. */

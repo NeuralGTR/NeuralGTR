@@ -48,7 +48,6 @@
     "ngtrSessionListTakesNo": "ngtr session list takes no more words; --all, --archived and --json are its options.",
     "noSessionOrMoreThan": "No session {id}, or more than one starts with it. ngtr session list --all shows them.",
     "ngtrSessionNeedsASession": "ngtr session {sub} needs a session id (ngtr session list shows them).",
-    "agentNeedsCustomAgentsIn": "--agent needs custom agents in the agent host, which this ngtr doesn't have yet. Use --mode, or a skill (/name) in the interface.",
     "aPluginThatIsOff": "\nA plugin that is off is asked about when ngtr starts a turn.\n",
     "noPluginsPutOneIn": "No plugins. Put one in ~/.neuralgtr/plugins/'<name>'/ or this project's .neuralgtr/plugins/ (docs/product/desktop.md#plugins).\n",
     "unknownNgtrPluginsUseNgtr": "Unknown: ngtr plugins {sub}. Use ngtr plugins, or ngtr plugins off '<name>'.",
@@ -474,7 +473,8 @@
     "thatIsnTJsonA": "That isn't JSON (a file from ngtr session export, or the app's Export session).",
     "noSessionsYet": "No sessions yet.\n",
     "noArchivedSessions": "No archived sessions.\n",
-    "justNow": "just now"
+    "justNow": "just now",
+    "noSuchAgent": "There is no custom agent called “{asked}”. {count, plural, =0 {This project has none: add one as .neuralgtr/agents/'<name>'.md (docs/product/desktop.md#custom-agents).} other {The ones here: {value}.}}"
   },
   "whatsNew": {
     "mermaidDiagramsAndMathDrawn": "Mermaid diagrams and math drawn as text; replies stay tidy while they stream",

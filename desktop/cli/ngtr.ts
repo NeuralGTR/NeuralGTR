@@ -25,6 +25,7 @@ import { describeAttachments, imageDescriber } from "@/lib/chat/image-describe";
 import { DEFAULT_CODE_SETTINGS } from "@/lib/agent/code-settings";
 import { DEFAULT_ATTENTION, type AttentionSettings } from "@/lib/agent/attention";
 import { mediaKinds } from "@/lib/media/media";
+import type { AgentFile } from "@/lib/agent/agents";
 import type { UsageLimits } from "@/lib/agent/limits";
 import { cleanTarget } from "@/lib/agent/policy";
 import { createHost } from "@/lib/agent/host";
@@ -54,7 +55,7 @@ import { keepComputersIn } from "./computers.js";
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
 import { followSession } from "./log.js";
 import { addUserServer, mcpAuth, mcpCalls, mcpListText, openInBrowser, remoteServer, removeUserServer } from "./mcp.js";
-import { exportText, findSession, modelsText, pickModel, readSessionFile, sessionsText } from "./sessions.js";
+import { exportText, findSession, modelsText, pickAgent, pickModel, readSessionFile, sessionsText } from "./sessions.js";
 import { shareCommand, shareSession, unshareSession, type AccountService } from "./share.js";
 import { standalone } from "./standalone.js";
 import { awaitAnswer, installKind, paths, registerRunning, runningList, sendControl, uninstall, upgrade, type Paths } from "./upkeep.js";
@@ -646,7 +647,9 @@ async function main(): Promise<void> {
   } catch (e) {
     return fail(local ? say("couldnTListYourProviders", { value: e instanceof Error ? e.message : String(e) }) : say("couldnTReachStartThe", { origin, value: e instanceof Error ? e.message : String(e) }));
   }
-  if (o.agent) fail(AGENT_NOT_YET);
+  // --agent: one of the project's (or your) custom agents, checked before anything runs (docs/product/desktop.md#custom-agents).
+  const agent = o.agent ? pickAgent((await localCall<AgentFile[]>("code:agents").catch(() => [])) ?? [], o.agent) : null;
+  if (agent && "error" in agent) fail(agent.error);
   // --model takes the id as listed or a provider's own model name, with an optional #variant (pickModel). Without one,
   // the same default as the app's Code (lib/models/model-choice.ts), which never picks a research model or one of your
   // own providers' for you. With --standalone every model is your own, so the first is taken.
@@ -677,10 +680,11 @@ async function main(): Promise<void> {
     : o.resume
       ? Object.values(view.sessions).filter((s) => s.projectId === project.id).sort((a, b) => b.updatedAt - a.updatedAt)[0]
       : undefined;
-  const session: CodeSession = last ?? { id: newId(), projectId: project.id, title: say("newSession"), createdAt: Date.now(), updatedAt: Date.now(), items: [], todos: [], mode: o.mode, model, ...(variant ? { variant } : {}), ...(o.archived ? { archived: true } : {}) };
+  const session: CodeSession = last ?? { id: newId(), projectId: project.id, title: say("newSession"), createdAt: Date.now(), updatedAt: Date.now(), items: [], todos: [], mode: o.mode, model, ...(variant ? { variant } : {}), ...(agent ? { agent: agent.agent } : {}), ...(o.archived ? { archived: true } : {}) };
   if (last && o.archived && !last.archived) await host.handle({ type: "session.set", id: last.id, set: { archived: true } });
   // The session keeps the plain id and the variant on its own, as the app's variant menu sets it.
   if (last && variant && last.variant !== variant) await host.handle({ type: "session.set", id: last.id, set: { variant } });
+  if (last && agent && last.agent !== agent.agent) await host.handle({ type: "session.set", id: last.id, set: { agent: agent.agent } });
   // --file: attached to the first message, as `@path` mentions are to each one.
   const files = await Promise.all(o.files.map((f) => fileAttachment(resolvePath(process.cwd(), f), path.basename(f)))).catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)));
   // --from-chat: the chat a browser or the extension handed over (POST /api/handoffs), taken once with this account's
@@ -934,9 +938,6 @@ async function pluginsCommand(stateDir: string, root: string, args: string): Pro
   }
   if (list.some((p) => !p.approved)) process.stdout.write(say("aPluginThatIsOff"));
 }
-
-/** Said for --agent until custom agents reach the agent host (the agent-core work, docs/project/roadmap.md). */
-const AGENT_NOT_YET = say("agentNeedsCustomAgentsIn");
 
 /** A yes/no on the terminal, for what can't be undone; no terminal is a no. */
 async function confirmLine(question: string): Promise<boolean> {

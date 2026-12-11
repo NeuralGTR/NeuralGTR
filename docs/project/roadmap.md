@@ -871,8 +871,6 @@ client attaches to, and reach into editors. In rough order; each works with any 
    - Corporate networks on a real company network (its own CA, client certificates, a proxy with a password);
      only checked in tests.
 6. **Gaps in committed work:**
-   - `ngtr --agent` is parsed but refused (`AGENT_NOT_YET` in `desktop/cli/ngtr.ts`) until custom agents work in
-     `-p`.
    - The `ngtr` edit preview shows an empty last numbered row when a file ends with a newline.
    - `ngtr`'s MCP sign-ins sit in a mode-600 `<state>/mcp-auth.json`, not the keychain the desktop app uses
      (`desktop/src/code/mcp-auth.ts`).
@@ -1024,10 +1022,9 @@ listed above are left out). Roughly in order of value for the effort.
       viewer with a file tree, Mermaid diagrams and LaTeX drawn as text, Markdown that stays well-formed while it
       streams, and what's new shown once after an update (f0abc4e, e42aa2f, 8c36096, 2026-11-28,
       [desktop.md](../product/desktop.md#themes-and-keybinds))
-- [ ] **`ngtr` for scripts, more:** `--file` (attach files), `--session <id>`, `--agent`, `--archived` (kept out of
+- [x] **`ngtr` for scripts, more:** `--file` (attach files), `--session <id>`, `--agent`, `--archived` (kept out of
       lists) for `-p`; `ngtr session list|delete|export|import`, `ngtr mcp add|auth|logout`, `ngtr models`,
-      `ngtr reload` and `ngtr debug config|paths|heap-dump` (all but `--agent`: 42c8b2a, 5bd113a; `--agent` is parsed
-      and waits on custom agents in `-p`) ([#59](https://github.com/NeuralGTR/NeuralGTR/issues/59))
+      `ngtr reload` and `ngtr debug config|paths|heap-dump` (42c8b2a, 5bd113a; `--agent` 2026-12-12)
 - [x] **`ngtr` without a NeuralGTR server:** provider keys from the environment (`--standalone`), so it runs in CI
       with the user's own key (42c8b2a, 2026-11-28, [desktop.md](../product/desktop.md#without-a-neuralgtr-server))
 - [ ] **Coding agent in GitHub and GitLab:** `/ngtr fix this` in an issue or pull request comment runs `ngtr` on
