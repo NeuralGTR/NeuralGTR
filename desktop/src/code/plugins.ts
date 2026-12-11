@@ -17,6 +17,9 @@ import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { translator } from "../i18n.js";
+
+const say = translator("desktop.plugins");
 
 export const HOOK_POINTS = ["sessionStart", "systemPrompt", "modelRequest", "permission", "beforeTool", "afterTool", "turnEnd"] as const;
 
@@ -183,9 +186,9 @@ export function pluginSummary(p: Plugin): string {
   const points = p.hooks ? HOOK_POINTS.filter((pt) => new RegExp(`\\b${pt}\\b`).test(p.hooks!)) : [];
   const lines = [
     m.description ?? "",
-    points.length ? `• Hooks in the agent loop: ${points.join(", ")} (${m.hooks}). They run in an isolated engine with no files, network or commands, and can add to the agent's instructions, tune model requests, refuse or block a tool call (never approve one), add notes to questions and results, and ask it to keep going.` : "",
-    m.themes.length ? `• Themes: ${m.themes.map((t) => t.name).join(", ")}` : "",
-    m.slots.length ? `• ${m.slots.map((s) => (s.slot === "composer" ? `Composer button "${s.label}"` : `Inspector panel "${s.title}"`)).join("\n• ")}` : "",
+    points.length ? say("hooks", { points: points.join(", "), file: m.hooks ?? "" }) : "",
+    m.themes.length ? say("themes", { names: m.themes.map((t) => t.name).join(", ") }) : "",
+    m.slots.length ? `• ${m.slots.map((s) => (s.slot === "composer" ? say("composerButton", { label: s.label }) : say("inspectorPanel", { title: s.title }))).join("\n• ")}` : "",
   ];
   return lines.filter(Boolean).join("\n");
 }

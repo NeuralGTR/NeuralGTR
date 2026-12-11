@@ -60,6 +60,9 @@ import { computerId, computerName } from "./this-computer.js";
 import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalKeys, terminalResize, terminalState, type TerminalState } from "./terminal.js";
 import { backgroundEnded, gitCommit, locate, networkOffReady, projectInstructions, projectRoots, sandboxAvailable, sandboxCovers, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
 import { createWorktree, finishTaskWorktree, mergeHelper, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
+import { systemLocale, translator } from "../i18n.js";
+
+const say = translator("desktop.dialogs", () => systemLocale(app.getPreferredSystemLanguages()));
 
 export interface StoredProject extends Project {
   id: string;
@@ -227,9 +230,9 @@ async function activeHooks(e: IpcMainInvokeEvent | null, p: StoredProject): Prom
   const list = proj.hooks.map((h) => `• ${h.event}${h.tools ? ` (${h.tools.join(", ")})` : ""}: ${h.command}`).join("\n");
   // A worktree session shares its project's approval: the same file asks once.
   const ok = await approveFile(e, "hooks", p.worktreeOf ?? p.id, proj.hash, {
-    message: `Run the hooks in ${p.name}?`,
-    detail: `This project's .neuralgtr/hooks.json runs these commands around the agent's work:\n\n${list.slice(0, 3000)}\n\nThey run in the sandbox, like the agent's commands. Only allow hooks you trust. You'll be asked again if the file changes.`,
-    allow: "Run them",
+    message: say("hooksMessage", { project: p.name }),
+    detail: say("hooksDetail", { list: list.slice(0, 3000) }),
+    allow: say("hooksAllow"),
   });
   return ok ? [...files.user, ...proj.hooks] : files.user;
 }
@@ -250,11 +253,9 @@ async function pluginList(e: IpcMainInvokeEvent | null, p: StoredProject | null,
     let approved = !pl.error && isTrusted("plugin", key, pl.hash);
     if (!approved && ask && !pl.error && pl.manifest) {
       approved = await approveFile(e, "plugin", key, pl.hash, {
-        message: `Turn on the plugin ${pl.manifest.name}${pl.scope === "project" ? ` from ${p!.name}` : ""}?`,
-        detail: `${pluginSummary(pl)}
-
-From ${pl.dir}. Only turn on plugins you trust. You'll be asked again if its files change.`,
-        allow: "Turn on",
+        message: say("pluginMessage", { name: pl.manifest.name, project: pl.scope === "project" ? p!.name : "none" }),
+        detail: say("pluginDetail", { summary: pluginSummary(pl), dir: pl.dir }),
+        allow: say("pluginAllow"),
       });
     }
     const m = pl.manifest;
@@ -573,10 +574,9 @@ export function installCodeHost(): void {
       const win = windowOf(e);
       const opts = {
         type: "question" as const,
-        message: "Set up network off for commands?",
-        detail:
-          "Windows can only take the network away from programs that run as another account. NeuralGTR makes a hidden account, NeuralGTRSandbox, and a Windows Firewall rule that blocks its network; commands with the network off run as it, with the same sandbox. Windows asks for an administrator once, and then it works in every project.",
-        buttons: ["Set up", "Cancel"],
+        message: say("networkOffMessage"),
+        detail: say("networkOffDetail"),
+        buttons: [say("setUp"), say("cancel")],
         defaultId: 0,
         cancelId: 1,
       };
@@ -605,10 +605,9 @@ export function installCodeHost(): void {
       const win = windowOf(e);
       const opts = {
         type: "warning" as const,
-        message: `Turn the sandbox off for ${p.name}?`,
-        detail:
-          "The agent's commands, git, hooks and the terminal in this project will run as you: they can read and change any of your files, use your keys (~/.ssh, keychains) and reach the internet. In Auto-edit and Full auto they run without asking. Turn it back on any time.",
-        buttons: ["Turn off", "Cancel"],
+        message: say("sandboxOffMessage", { project: p.name }),
+        detail: say("sandboxOffDetail"),
+        buttons: [say("turnOff"), say("cancel")],
         defaultId: 1,
         cancelId: 1,
       };
@@ -664,9 +663,9 @@ export function installCodeHost(): void {
   setReferenceApproval(async (id, hash, _text, refs) => {
     const p = project(id);
     return approveFile(null, "references", p.worktreeOf ?? p.id, hash, {
-      message: `Let the agent read these references in ${p.name}?`,
-      detail: `This project's .neuralgtr/references.json points the agent at folders and repositories outside it, to read only:\n\n${approvalDetail(refs)}\n\nRepositories are cloned into the app's data folder and refreshed once a day. You'll be asked again if the file changes.`,
-      allow: "Allow",
+      message: say("referencesMessage", { project: p.name }),
+      detail: say("referencesDetail", { list: approvalDetail(refs) }),
+      allow: say("allow"),
     });
   });
   handle("code:references", async (_e, a) => referencesForPrompt(project(a.project)));
@@ -687,9 +686,9 @@ export function installCodeHost(): void {
     return runCommandFile(p, name, String(a.args ?? "").slice(0, 10_000), {
       approve: (text) =>
         approveFile(e, "command", `${p.worktreeOf ?? p.id}:${name}`, hooksHash(text), {
-          message: `Run the commands in this project's /${name}?`,
-          detail: `${path.join(".neuralgtr", "commands", `${name}.md`)} (or .agents/commands) runs commands on your computer when you use it:\n\n${text}`,
-          allow: "Run",
+          message: say("commandMessage", { name }),
+          detail: say("commandDetail", { file: path.join(".neuralgtr", "commands", `${name}.md`), text }),
+          allow: say("run"),
         }),
       run: (command) => commandBlock(p, command),
     });
@@ -728,7 +727,7 @@ export function installCodeHost(): void {
     const name = String(a.name ?? "");
     const zip = await exportSkill(p, name);
     const win = windowOf(e);
-    const opts = { title: "Export skill", defaultPath: path.join(app.getPath("downloads"), `${name}.zip`), filters: [{ name: "Zip", extensions: ["zip"] }] };
+    const opts = { title: say("exportSkill"), defaultPath: path.join(app.getPath("downloads"), `${name}.zip`), filters: [{ name: "Zip", extensions: ["zip"] }] };
     const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
     if (r.canceled || !r.filePath) return null;
     writeFileSync(r.filePath, zip);
@@ -740,7 +739,7 @@ export function installCodeHost(): void {
   const catalogPaths = { state: path.join(app.getPath("userData"), "skill-catalogs.json"), skills: path.join(os.homedir(), ".neuralgtr", "skills") };
   const askCatalog = (e: IpcMainInvokeEvent | null) => async (t: { message: string; detail: string; allow: string }) => {
     const win = windowOf(e);
-    const opts = { type: "warning" as const, message: t.message, detail: t.detail.slice(0, 4000), buttons: [t.allow, "Cancel"], defaultId: 1, cancelId: 1, noLink: true };
+    const opts = { type: "warning" as const, message: t.message, detail: t.detail.slice(0, 4000), buttons: [t.allow, say("cancel")], defaultId: 1, cancelId: 1, noLink: true };
     return (win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)).response === 0;
   };
   handle("code:catalogs", async () => readCatalogs(catalogPaths));
@@ -843,11 +842,11 @@ export function installCodeHost(): void {
         type: "warning" as const,
         message,
         detail,
-        buttons: ["Allow", "Don't allow"],
+        buttons: [say("allow"), say("dontAllow")],
         defaultId: 1,
         cancelId: 1,
         noLink: true,
-        checkboxLabel: "Don't ask again for this tool",
+        checkboxLabel: say("dontAskTool"),
         checkboxChecked: false,
       };
       const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
@@ -986,11 +985,11 @@ export function installCodeHost(): void {
           type: "warning" as const,
           message,
           detail,
-          buttons: ["Allow", "Don't allow"],
+          buttons: [say("allow"), say("dontAllow")],
           defaultId: 1,
           cancelId: 1,
           noLink: true,
-          ...(REMEMBERABLE_EXTRAS.has(name) ? { checkboxLabel: "Don't ask again for this", checkboxChecked: false } : {}),
+          ...(REMEMBERABLE_EXTRAS.has(name) ? { checkboxLabel: say("dontAskThis"), checkboxChecked: false } : {}),
         };
         const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
         if (r.response !== 0) throw new ToolError("The user didn't allow this. Ask them what to do instead.");
@@ -1012,14 +1011,14 @@ export function installCodeHost(): void {
     if (!skip) {
       const { message, detail } = approvalText(name, args, target);
       const checkbox = reading
-        ? `Don't ask again for files in ${folder}`
+        ? say("dontAskFolder", { folder })
         : name === "run_terminal" && sandboxCovers(computerPolicy(os.homedir()))
-          ? "Let this command use my keys and credentials (~/.ssh, ~/.aws, ...)"
+          ? say("useKeys")
           : undefined;
       // A command or a write can be allowed for good, but only that exact command in that folder, or that exact file
       // (Settings -> Chat -> Allowed without asking removes it).
-      const always = name === "run_terminal" ? "Always run this command" : name === "write_computer_file" ? "Always allow writing this file" : null;
-      const buttons = [name === "run_terminal" ? "Run" : "Allow", ...(always ? [always] : []), "Don't allow"];
+      const always = name === "run_terminal" ? say("alwaysRun") : name === "write_computer_file" ? say("alwaysWrite") : null;
+      const buttons = [name === "run_terminal" ? say("run") : say("allow"), ...(always ? [always] : []), say("dontAllow")];
       const win = windowOf(e);
       const opts = {
         type: "warning" as const,

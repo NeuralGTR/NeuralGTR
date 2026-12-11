@@ -14,6 +14,9 @@ import type { Diagnose } from "@/lib/agent/node/diagnostics";
 
 import { tailLog } from "./log-file.js";
 import { updatesEnabled } from "./updates.js";
+import { systemLocale, translator } from "./i18n.js";
+
+const t = translator("desktop.troubleshooting", () => systemLocale(app.getPreferredSystemLanguages()));
 
 export const mainLogFile = () => path.join(app.getPath("logs"), "main.log");
 
@@ -69,58 +72,57 @@ const facts = () => ({
 async function bugReport(): Promise<void> {
   const choice = await box({
     type: "info",
-    message: "Save a bug report",
-    detail:
-      "It holds the app's version, settings without secrets, what the agent host is doing and recent log lines. No chats, files or keys, and nothing is sent: you get a file to read and share yourself.",
-    checkboxLabel: "Include session titles",
+    message: t("bugReport"),
+    detail: t("bugReportDetail"),
+    checkboxLabel: t("includeTitles"),
     checkboxChecked: false,
-    buttons: ["Save…", "Cancel"],
+    buttons: [t("saveEllipsis"), t("cancel")],
     defaultId: 0,
     cancelId: 1,
   });
   if (choice.response !== 0) return;
   const r = await askHost({ what: "report", app: "NeuralGTR Desktop", facts: facts(), log: tailLog(mainLogFile()), titles: choice.checkboxChecked }, 20_000);
-  if (!r.ok) return failed("The bug report couldn't be made.", r.error);
+  if (!r.ok) return failed(t("bugReportFailed"), r.error);
   await saveTo(`neuralgtr-bug-report-${stamp()}.md`, { name: "Markdown", extensions: ["md"] }, String(r.value));
 }
 
 async function cpuProfile(): Promise<void> {
   const choice = await box({
     type: "info",
-    message: "Profile the agent host",
-    detail: `For the next ${PROFILE_MS / 1000} seconds the agent host records where its time goes. Start, then do the slow thing in Code. Open the file in a browser's developer tools (Performance).`,
-    buttons: ["Start", "Cancel"],
+    message: t("profile"),
+    detail: t("profileDetail", { seconds: PROFILE_MS / 1000 }),
+    buttons: [t("start"), t("cancel")],
     defaultId: 0,
     cancelId: 1,
   });
   if (choice.response !== 0) return;
   const r = await askHost({ what: "cpu-profile", ms: PROFILE_MS }, PROFILE_MS + 20_000);
-  if (!r.ok) return failed("The profile couldn't be made.", r.error);
-  await saveTo(`agent-host-${stamp()}.cpuprofile`, { name: "CPU profile", extensions: ["cpuprofile"] }, String(r.value));
+  if (!r.ok) return failed(t("profileFailed"), r.error);
+  await saveTo(`agent-host-${stamp()}.cpuprofile`, { name: t("cpuProfile"), extensions: ["cpuprofile"] }, String(r.value));
 }
 
 async function heapSnapshot(): Promise<void> {
   const choice = await box({
     type: "warning",
-    message: "Save the agent host's memory",
-    detail: "A heap snapshot holds everything the agent host has in memory, your sessions' text included. Share it only with someone you'd show those sessions to.",
-    buttons: ["Save", "Cancel"],
+    message: t("heap"),
+    detail: t("heapDetail"),
+    buttons: [t("save"), t("cancel")],
     defaultId: 0,
     cancelId: 1,
   });
   if (choice.response !== 0) return;
   const r = await askHost({ what: "heap-snapshot", dir: app.getPath("logs") }, 120_000);
-  if (!r.ok) return failed("The snapshot couldn't be saved.", r.error);
+  if (!r.ok) return failed(t("heapFailed"), r.error);
   shell.showItemInFolder(String(r.value));
 }
 
 export function troubleshootingItems(): MenuItemConstructorOptions[] {
-  const run = (f: () => Promise<void>) => () => void f().catch((e: unknown) => failed("Something went wrong.", e instanceof Error ? e.message : String(e)));
+  const run = (f: () => Promise<void>) => () => void f().catch((e: unknown) => failed(t("failed"), e instanceof Error ? e.message : String(e)));
   return [
-    { label: "Show Logs", click: () => void shell.openPath(app.getPath("logs")) },
-    { label: "Save Bug Report…", click: run(bugReport) },
+    { label: t("showLogs"), click: () => void shell.openPath(app.getPath("logs")) },
+    { label: t("saveBugReport"), click: run(bugReport) },
     { type: "separator" },
-    { label: "Profile the Agent Host…", click: run(cpuProfile) },
-    { label: "Save Agent Host Memory…", click: run(heapSnapshot) },
+    { label: t("profileMenu"), click: run(cpuProfile) },
+    { label: t("heapMenu"), click: run(heapSnapshot) },
   ];
 }

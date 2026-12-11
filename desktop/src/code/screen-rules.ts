@@ -5,6 +5,9 @@
  */
 
 import { ToolError } from "./rules.js";
+import { translator } from "../i18n.js";
+
+const say = translator("desktop.screen");
 
 /** Background app control's tools: one named app, without the user's pointer or keyboard (docs/product/desktop.md#background-app-control). */
 export const APP_TOOLS = new Set(["app_list", "app_open", "app_screenshot", "app_click", "app_scroll", "app_type", "app_key"]);
@@ -433,43 +436,39 @@ export function toScreen(shot: Shot, x: number, y: number) {
 // ── Words ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export const START_QUESTION = {
-  message: "Let NeuralGTR see and use your screen?",
-  detail:
-    "It takes screenshots of your screen or of one app's window and sends them to the model you chose, and clicks, types and scrolls in your apps when you ask it to, in the background where it can. Terminals, system settings and password managers stay off limits. You can change your answer in Settings → Tools → Screen control.\n\nWhen it uses your whole screen, the edges glow; press Esc or Stop to end it. Working in one app in the background, it leaves your pointer and keyboard alone.",
+  get message() {
+    return say("startMessage");
+  },
+  get detail() {
+    return say("startDetail");
+  },
 };
 
+const minutes = IDLE_MS / 60_000;
+
 export function openQuestion(app: Pick<ScreenApp, "name">): { message: string; detail: string } {
-  return {
-    message: `Let it open ${app.name} and use it in the background?`,
-    detail: `It starts ${app.name} without bringing it in front of what you're doing, then can see its windows and click, type, scroll and press keys in them until it hasn't used ${app.name} for ${IDLE_MS / 60_000} minutes. Only allow apps you'd let someone use for you.`,
-  };
+  return { message: say("openMessage", { app: app.name }), detail: say("openDetail", { app: app.name, minutes }) };
 }
 
 export function backgroundQuestion(app: Pick<ScreenApp, "name">): { message: string; detail: string } {
-  return {
-    message: `Let it use ${app.name} in the background?`,
-    detail: `It can see ${app.name}'s windows and click, type, scroll and press keys in them while you keep using your computer, until it hasn't used ${app.name} for ${IDLE_MS / 60_000} minutes. Only allow apps you'd let someone use for you.`,
-  };
+  return { message: say("backgroundMessage", { app: app.name }), detail: say("backgroundDetail", { app: app.name, minutes }) };
 }
 
 export function appQuestion(app: ScreenApp): { message: string; detail: string } {
-  return {
-    message: `Let it use ${app.name}?`,
-    detail: `It can click, type, scroll and press keys in ${app.name} until screen control ends (Stop, Esc, or ${IDLE_MS / 60_000} minutes without use). Only allow apps you'd let someone use while you watch.`,
-  };
+  return { message: say("appMessage", { app: app.name }), detail: say("appDetail", { app: app.name, minutes }) };
 }
 
 /** Wayland doesn't say which app is where, so each action is asked about on its own. */
 export function actionQuestion(a: ScreenAction): { message: string; detail: string } {
-  const what =
+  const message =
     a.kind === "click"
-      ? `${a.count === 2 ? "double-click" : a.count === 3 ? "triple-click" : a.button === "right" ? "right-click" : "click"} where the cursor points`
+      ? say("actionClick", { kind: a.count === 2 ? "double" : a.count === 3 ? "triple" : a.button === "right" ? "right" : "single" })
       : a.kind === "scroll"
-        ? "scroll where the cursor points"
+        ? say("actionScroll")
         : a.kind === "type"
-          ? `type: ${a.text.length > 200 ? `${a.text.slice(0, 200)}…` : a.text}`
+          ? say("actionType", { text: a.text.length > 200 ? `${a.text.slice(0, 200)}…` : a.text })
           : a.kind === "key"
-            ? `press ${a.keys}`
-            : "take a screenshot";
-  return { message: `Let it ${what}?`, detail: "On Wayland the system doesn't tell NeuralGTR which app is there, so each click, key and typing is asked about." };
+            ? say("actionKey", { keys: a.keys })
+            : say("actionScreenshot");
+  return { message, detail: say("actionDetail") };
 }

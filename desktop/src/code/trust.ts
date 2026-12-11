@@ -10,6 +10,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { BrowserWindow, app, dialog, type IpcMainInvokeEvent } from "electron";
+import { systemLocale, translator } from "../i18n.js";
+
+const say = translator("desktop.dialogs", () => systemLocale(app.getPreferredSystemLanguages()));
 
 export type TrustKind = "hooks" | "mcp" | "plugin" | "command" | "references";
 
@@ -52,7 +55,7 @@ export async function approveFile(
   if (!q) {
     q = (async () => {
       const win = e ? BrowserWindow.fromWebContents(e.sender) : null;
-      const opts = { type: "warning" as const, message: text.message, detail: text.detail.slice(0, 4000), buttons: [text.allow, "Don't run"], defaultId: 1, cancelId: 1, noLink: true };
+      const opts = { type: "warning" as const, message: text.message, detail: text.detail.slice(0, 4000), buttons: [text.allow, say("dontRun")], defaultId: 1, cancelId: 1, noLink: true };
       const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
       if (r.response === 0) writeFileSync(file(), JSON.stringify({ ...read(), [key(kind, projectId)]: hash }, null, 2));
       else declined.add(k);

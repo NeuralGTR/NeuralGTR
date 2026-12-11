@@ -28,7 +28,7 @@ vi.mock("electron", () => {
   const stub = new Proxy({}, { get: () => vi.fn() });
   return {
     ipcMain: { handle: (channel: string, fn: (e: unknown, arg: unknown) => unknown) => ipc.handlers.set(channel, fn), on: vi.fn() },
-    app: { getPath: () => ipc.userData, getVersion: () => "0.0.0", on: vi.fn(), isPackaged: false },
+    app: { getPath: () => ipc.userData, getVersion: () => "0.0.0", on: vi.fn(), isPackaged: false, getPreferredSystemLanguages: () => ["en-US"] },
     dialog: {
       showOpenDialog: async () => ({ canceled: false, filePaths: typeof ipc.pick === "string" ? [ipc.pick] : ipc.pick }),
       showMessageBox: async (opts: { message: string; detail: string; checkboxLabel?: string }) => {

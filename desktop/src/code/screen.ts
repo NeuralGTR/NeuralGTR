@@ -69,6 +69,9 @@ import {
   type Shot,
 } from "./screen-rules.js";
 import type { ToolResult } from "./tools.js";
+import { systemLocale, translator } from "../i18n.js";
+
+const say = translator("desktop.dialogs", () => systemLocale(app.getPreferredSystemLanguages()));
 
 /** How long the cursor glides to a point before the click, so the user can follow it (the extension's GLIDE_MS). */
 const GLIDE_MS = 420;
@@ -461,9 +464,9 @@ const DENIED =
   "The user said no to screen control, so it is off. Don't ask for it again; do the task another way or tell them what you would have done. They can turn it on again in Settings → Tools → Screen control.";
 
 /** The native dialog: free-standing (the app window may be behind the app in use), "Don't allow" by default. */
-async function ask(q: { message: string; detail: string }, allow = "Allow"): Promise<boolean> {
+async function ask(q: { message: string; detail: string }, allow = say("allow")): Promise<boolean> {
   if (process.platform === "darwin") app.focus({ steal: true });
-  const r = await dialog.showMessageBox({ type: "warning", message: q.message, detail: q.detail, buttons: [allow, "Don't allow"], defaultId: 1, cancelId: 1, noLink: true });
+  const r = await dialog.showMessageBox({ type: "warning", message: q.message, detail: q.detail, buttons: [allow, say("dontAllow")], defaultId: 1, cancelId: 1, noLink: true });
   return r.response === 0;
 }
 

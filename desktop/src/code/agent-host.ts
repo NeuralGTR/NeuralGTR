@@ -40,6 +40,9 @@ import { mainLogFile, useDiagnostics } from "../troubleshooting.js";
 import { computerId, computerName } from "./this-computer.js";
 import { anywhereFrom, approveModels, awakeKeeper, connectedNotice, loadAnywhere, saveAnywhere } from "./local-anywhere.js";
 import { callFromHost, callFromRemote, fromApp } from "./host.js";
+import { systemLocale, translator } from "../i18n.js";
+
+const say = translator("desktop.dialogs", () => systemLocale(app.getPreferredSystemLanguages()));
 
 type Result = { ok: true; value: unknown } | { ok: false; error: string };
 type FromHost =
@@ -153,20 +156,17 @@ const LISTED_BEAT_MS = 2 * 60_000;
  * the access the person gives it, or null. The page can't answer it: it's this process's own dialog.
  */
 async function approveBrowser(name: string, code: string): Promise<{ access: Access; remember: boolean } | null> {
-  const buttons = ["Don't allow", "Full control", "Answer and steer", "Watch only"];
+  const buttons = [say("dontAllow"), say("browserFull"), say("browserSteer"), say("browserWatch")];
   const answers: (Access | null)[] = [null, "full", "steer", "watch"];
   const { response, checkboxChecked } = await dialog.showMessageBox({
     type: "question",
-    message: `Let “${name}” use NeuralGTR Code on this computer?`,
-    detail:
-      `A browser signed in to your NeuralGTR account asked to connect. Allow it only if you just asked from it, and check that it shows the code ${code}.\n\n` +
-      "Full control starts sessions and turns in your projects. Answer and steer only answers and steers turns started here. " +
-      "Computer access, the sandbox and project hooks always ask here. You can remove it, and change whether this is asked, in Settings → Code → Phones and browsers.",
+    message: say("browserMessage", { name }),
+    detail: say("browserDetail", { code }),
     buttons,
     defaultId: 0,
     cancelId: 0,
     noLink: true,
-    checkboxLabel: "Don't ask again for browsers signed in to my account",
+    checkboxLabel: say("browserRemember"),
     checkboxChecked: false,
   });
   const access = answers[response] ?? null;
@@ -420,8 +420,8 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
           void answer.then((value) => {
             if (value && decision.kind === "allow" && Notification.isSupported())
               new Notification({
-                title: "A browser connected to NeuralGTR Code",
-                body: `“${name}”, signed in to your account, was let in without asking. Change this in Settings → Code → Phones and browsers.`,
+                title: say("browserLetIn"),
+                body: say("browserLetInBody", { name }),
               }).show();
             proc.postMessage({ t: "called", id: m.id, ok: true, value });
           });

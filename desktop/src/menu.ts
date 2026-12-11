@@ -8,6 +8,9 @@ import { BrowserWindow, Menu, app, clipboard, shell, type MenuItemConstructorOpt
 
 import { troubleshootingItems } from "./troubleshooting.js";
 import { checkForUpdatesNow } from "./updates.js";
+import { systemLocale, translator } from "./i18n.js";
+
+const t = translator("desktop.menu", () => systemLocale(app.getPreferredSystemLanguages()));
 
 const send = (command: string) => () => BrowserWindow.getFocusedWindow()?.webContents.send("command", command);
 
@@ -28,9 +31,9 @@ export function installAppMenu(): void {
             label: app.name,
             submenu: [
               { role: "about" },
-              { label: "Check for Updates…", click: checkForUpdatesNow },
+              { label: t("checkUpdates"), click: checkForUpdatesNow },
               { type: "separator" },
-              { label: "Settings…", accelerator: "CmdOrCtrl+,", click: send("settings") },
+              { label: t("settings"), accelerator: "CmdOrCtrl+,", click: send("settings") },
               { type: "separator" },
               { role: "services" },
               { type: "separator" },
@@ -44,23 +47,23 @@ export function installAppMenu(): void {
         ]
       : []),
     {
-      label: "File",
+      label: t("file"),
       submenu: [
-        { label: "New Chat", accelerator: "CmdOrCtrl+N", click: send("new-chat") },
-        pageShortcut("New Private Chat", "CmdOrCtrl+Shift+P", "private-chat"),
+        { label: t("newChat"), accelerator: "CmdOrCtrl+N", click: send("new-chat") },
+        pageShortcut(t("newPrivateChat"), "CmdOrCtrl+Shift+P", "private-chat"),
         { type: "separator" },
-        pageShortcut("Search Chats…", "CmdOrCtrl+K", "search"),
+        pageShortcut(t("searchChats"), "CmdOrCtrl+K", "search"),
         { type: "separator" },
-        { label: "Open Code", accelerator: "CmdOrCtrl+Shift+C", click: send("code") },
-        ...(mac ? [] : ([{ type: "separator" }, { label: "Settings…", accelerator: "CmdOrCtrl+,", click: send("settings") }, { label: "Check for Updates…", click: checkForUpdatesNow }, { role: "quit" }] as MenuItemConstructorOptions[])),
+        { label: t("openCode"), accelerator: "CmdOrCtrl+Shift+C", click: send("code") },
+        ...(mac ? [] : ([{ type: "separator" }, { label: t("settings"), accelerator: "CmdOrCtrl+,", click: send("settings") }, { label: t("checkUpdates"), click: checkForUpdatesNow }, { role: "quit" }] as MenuItemConstructorOptions[])),
         ...(mac ? ([{ type: "separator" }, { role: "close" }] as MenuItemConstructorOptions[]) : []),
       ],
     },
     { role: "editMenu" },
     {
-      label: "View",
+      label: t("view"),
       submenu: [
-        pageShortcut("Toggle Sidebar", "CmdOrCtrl+B", "toggle-sidebar"),
+        pageShortcut(t("toggleSidebar"), "CmdOrCtrl+B", "toggle-sidebar"),
         { type: "separator" },
         { role: "resetZoom" },
         { role: "zoomIn" },
@@ -74,9 +77,9 @@ export function installAppMenu(): void {
     {
       role: "help",
       submenu: [
-        pageShortcut("Keyboard Shortcuts", "CmdOrCtrl+/", "shortcuts"),
+        pageShortcut(t("shortcuts"), "CmdOrCtrl+/", "shortcuts"),
         { type: "separator" },
-        { label: "Troubleshooting", submenu: troubleshootingItems() },
+        { label: t("troubleshooting"), submenu: troubleshootingItems() },
       ],
     },
   ];
@@ -91,12 +94,12 @@ export function installContextMenu(contents: WebContents): void {
       items.push({ label: word, click: () => contents.replaceMisspelling(word) });
     }
     if (params.misspelledWord) {
-      items.push({ label: "Learn Spelling", click: () => contents.session.addWordToSpellCheckerDictionary(params.misspelledWord) });
+      items.push({ label: t("learnSpelling"), click: () => contents.session.addWordToSpellCheckerDictionary(params.misspelledWord) });
       items.push({ type: "separator" });
     }
     if (params.linkURL && /^https?:/i.test(params.linkURL)) {
-      items.push({ label: "Open Link in Browser", click: () => void shell.openExternal(params.linkURL) });
-      items.push({ label: "Copy Link", click: () => clipboard.writeText(params.linkURL) });
+      items.push({ label: t("openLink"), click: () => void shell.openExternal(params.linkURL) });
+      items.push({ label: t("copyLink"), click: () => clipboard.writeText(params.linkURL) });
       items.push({ type: "separator" });
     }
     const { editFlags, isEditable, selectionText } = params;
@@ -105,7 +108,7 @@ export function installContextMenu(contents: WebContents): void {
       items.push({ type: "separator" }, { role: "selectAll" });
     } else if (selectionText.trim()) {
       items.push({ role: "copy" });
-      if (process.platform === "darwin") items.push({ type: "separator" }, { label: `Look Up “${selectionText.trim().slice(0, 30)}”`, click: () => contents.showDefinitionForSelection() });
+      if (process.platform === "darwin") items.push({ type: "separator" }, { label: t("lookUp", { text: selectionText.trim().slice(0, 30) }), click: () => contents.showDefinitionForSelection() });
     }
     while (items.at(-1)?.type === "separator") items.pop();
     if (items.length) Menu.buildFromTemplate(items).popup();

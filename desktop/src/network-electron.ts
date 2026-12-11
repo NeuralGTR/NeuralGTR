@@ -8,6 +8,9 @@ import { app, dialog, session } from "electron";
 import { NetworkError, applyNetwork, loadNetworkSettings, networkEnv, parseNetworkSettings, type NetworkSettings } from "@/lib/network/corporate";
 
 import { chromiumProxy, proxyFromResolved } from "./network.js";
+import { systemLocale, translator } from "./i18n.js";
+
+const t = translator("desktop.network", () => systemLocale(app.getPreferredSystemLanguages()));
 
 let childEnv: Record<string, string> = {};
 
@@ -42,8 +45,8 @@ export async function useNetwork(env: Record<string, string | undefined>): Promi
     }
     applyNetwork(s, env);
   } catch (e) {
-    const msg = e instanceof NetworkError ? e.message : `The network settings couldn't be used: ${e instanceof Error ? e.message : String(e)}`;
-    dialog.showErrorBox("Network settings", `${msg}\n\nNeuralGTR goes on with the system's network settings. Fix ~/.neuralgtr/network.json or the NEURALGTR_* variables and restart.`);
+    const msg = e instanceof NetworkError ? e.message : t("unusable", { error: e instanceof Error ? e.message : String(e) });
+    dialog.showErrorBox(t("title"), t("fallback", { message: msg }));
     s = parseNetworkSettings(null, {});
   }
   childEnv = networkEnv(s);

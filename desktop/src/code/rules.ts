@@ -7,6 +7,9 @@
 import path from "node:path";
 
 import { remoteCallAllowed } from "@/lib/pairing/pairing";
+import { translator } from "../i18n.js";
+
+const say = translator("desktop.computer");
 
 /** Thrown for anything the agent may not do; its message goes back to the model as the tool's result. */
 export class ToolError extends Error {}
@@ -502,25 +505,25 @@ export function approvalText(name: string, a: Record<string, unknown>, where: st
   const s = (k: string) => String(a[k] ?? "");
   switch (name) {
     case "run_terminal":
-      return { message: "Run this command on your computer?", detail: `${s("command")}\n\nIn: ${where}\n\nIt runs as you, with network, outside the project sandbox.` };
+      return { message: say("runMessage"), detail: say("runDetail", { command: s("command"), where }) };
     case "write_computer_file": {
       const lines = s("content").split("\n").length;
-      return { message: "Write this file on your computer?", detail: `${where}\n\n${lines} ${lines === 1 ? "line" : "lines"}. An existing file is replaced.` };
+      return { message: say("writeMessage"), detail: say("writeDetail", { where, lines }) };
     }
     case "list_computer_dir":
-      return { message: "Let it see what's in this folder?", detail: where };
+      return { message: say("listMessage"), detail: where };
     case "open_url":
-      return { message: "Open this page in your browser?", detail: s("url") };
+      return { message: say("openMessage"), detail: s("url") };
     case "read_clipboard":
-      return { message: "Let it read your clipboard?", detail: "What you copied last is sent to the model you chose." };
+      return { message: say("readClipboardMessage"), detail: say("readClipboardDetail") };
     case "write_clipboard": {
       const t = s("text");
-      return { message: "Copy this to your clipboard?", detail: t.length > 400 ? `${t.slice(0, 400)}…` : t };
+      return { message: say("writeClipboardMessage"), detail: t.length > 400 ? `${t.slice(0, 400)}…` : t };
     }
     case "take_screenshot":
-      return { message: "Let it take a screenshot of your screen?", detail: "The picture is sent to the model you chose." };
+      return { message: say("screenshotMessage"), detail: say("screenshotDetail") };
     default:
-      return { message: "Let it read this file?", detail: `${where}\n\nThe file's text is sent to the model you chose.` };
+      return { message: say("readMessage"), detail: say("readDetail", { where }) };
   }
 }
 

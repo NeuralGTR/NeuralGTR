@@ -17,6 +17,9 @@ import { guardedGet, httpsUrl } from "../net-guard.js";
 import { resolveInside } from "./rules.js";
 import { skillFromFiles } from "./skills.js";
 import { readZip } from "./zip.js";
+import { translator } from "../i18n.js";
+
+const say = translator("desktop.catalogs");
 
 export const MAX_INDEX_BYTES = 1_000_000;
 export const MAX_ZIP_BYTES = 5_000_000;
@@ -99,12 +102,12 @@ export function indexHash(url: string, index: CatalogIndex): string {
 /** The text of the approval dialog. */
 export function approvalText(url: string, index: CatalogIndex, current?: Catalog): { message: string; detail: string; allow: string } {
   const host = new URL(url).host;
-  const was = current?.version ? ` (now ${current.version})` : "";
+  const was = current?.version ? say("was", { version: current.version }) : "";
   const lines = index.skills.map((s) => `• ${s.name}${s.description ? `: ${s.description.slice(0, 120)}` : ""}`);
   return {
-    message: current?.version ? `Update the skill catalog from ${host} to version ${index.version}?` : `Install the skills from ${host}?`,
-    detail: `${index.name ? `${index.name}\n` : ""}${url}\nVersion ${index.version}${was}\n\nThese skills go into your own skills folder, where the agent can read and follow them in every project:\n${lines.join("\n")}`,
-    allow: current?.version ? "Update" : "Install",
+    message: current?.version ? say("updateMessage", { host, version: index.version }) : say("installMessage", { host }),
+    detail: say("detail", { name: index.name ? `${index.name}\n` : "", url, version: index.version, was, list: lines.join("\n") }),
+    allow: current?.version ? say("update") : say("install"),
   };
 }
 

@@ -53,7 +53,7 @@ vi.mock("electron", () => {
   const display = { id: 1, bounds: { x: 0, y: 0, width: 1600, height: 900 }, workArea: { x: 0, y: 25, width: 1600, height: 875 }, scaleFactor: 1 };
   const keys = new Set<string>();
   return {
-    app: { focus: () => {}, getPath: () => ui.userData, relaunch: () => ui.restarted++, quit: () => {} },
+    app: { focus: () => {}, getPath: () => ui.userData, relaunch: () => ui.restarted++, quit: () => {}, getPreferredSystemLanguages: () => ["en-US"] },
     BrowserWindow,
     dialog: {
       showMessageBox: async (o: { message: string }) => {

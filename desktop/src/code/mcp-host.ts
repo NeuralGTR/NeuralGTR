@@ -48,6 +48,10 @@ import {
 } from "./mcp.js";
 import { ToolError, commandEnv, mcpPolicy } from "./rules.js";
 import { sandboxArgv, sandboxAvailable, tempDirs, type Project } from "./tools.js";
+import { formatter } from "@/lib/i18n/core";
+import { systemLocale, translator } from "../i18n.js";
+
+const say = translator("desktop.dialogs", () => systemLocale(app.getPreferredSystemLanguages()));
 
 export interface McpProject extends Project {
   id: string;
@@ -262,9 +266,9 @@ export async function projectTools(e: IpcMainInvokeEvent | null, p: McpProject) 
       .map(([n, s]) => `• ${n}: ${s.type === "stdio" ? [s.command, ...s.args].join(" ") : s.url}`)
       .join("\n");
     const ok = await approveFile(e, "mcp", p.id, proj.hash, {
-      message: `Start the MCP servers in ${p.name}?`,
-      detail: `This project's ${proj.files.join(" and ")} ${proj.files.length > 1 ? "add" : "adds"} these tool servers for the agent:\n\n${list.slice(0, 3000)}\n\nLocal servers run in the sandbox but may use the network. Only allow servers you trust. You'll be asked again if ${proj.files.length > 1 ? "they change" : "the file changes"}.`,
-      allow: "Start them",
+      message: say("mcpMessage", { project: p.name }),
+      detail: say("mcpDetail", { files: formatter().list(proj.files, "and"), count: proj.files.length, list: list.slice(0, 3000) }),
+      allow: say("mcpAllow"),
     });
     if (ok) for (const [name, server] of Object.entries(proj.servers)) if (!servers.some((x) => x.name === name)) servers.push({ name, scope: "project", server });
   }

@@ -13,6 +13,9 @@ import { createHash } from "node:crypto";
 
 import { onHost } from "./host-command.js";
 import { ToolError, WHOLE_OUTPUT, clip } from "./rules.js";
+import { translator } from "../i18n.js";
+
+const say = translator("desktop.computer");
 
 export const PROTOCOL_VERSION = "2025-06-18";
 
@@ -130,8 +133,8 @@ export function chatCallQuestion(name: string, args: Record<string, unknown>): {
   let shown = JSON.stringify(args, null, 2);
   if (shown.length > 1500) shown = `${shown.slice(0, 1500)}\n…`;
   return {
-    message: `Let the model use ${tool} on your MCP server ${server}?`,
-    detail: `A chat wants to call this tool with:\n\n${shown}\n\nThe server doesn't mark it as only reading, so it may change something. Allow it only if this is what you asked for.`,
+    message: say("mcpChatMessage", { tool, server }),
+    detail: say("mcpChatDetail", { args: shown }),
   };
 }
 

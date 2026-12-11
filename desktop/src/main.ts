@@ -54,6 +54,9 @@ import { offerMoveToApplications } from "./install-place.js";
 import { installUpdates } from "./updates.js";
 
 import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv, squirrelEvent, WEB_ENV_SKIPPED } from "./policy.js";
+import { systemLocale, translator } from "./i18n.js";
+
+const t = translator("desktop.app", () => systemLocale(app.getPreferredSystemLanguages()));
 
 /** The managed policy for the bundled server (docs/product/desktop.md#managed-policy): read at its start. */
 const currentPolicyJson = () => {
@@ -103,13 +106,13 @@ function lifeEvent(ev: LifeEvent): void {
     return;
   }
   tray ??= new Tray(trayIcon());
-  tray.setToolTip(`NeuralGTR: ${label}`);
+  tray.setToolTip(t("trayTooltip", { label }));
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label, enabled: false },
       { type: "separator" },
-      { label: "Open NeuralGTR", click: () => showWindow() },
-      { label: life.status !== "quitting" && life.running > 0 ? "Quit and stop running turns" : "Quit NeuralGTR", click: () => lifeEvent({ type: "quit" }) },
+      { label: t("open"), click: () => showWindow() },
+      { label: life.status !== "quitting" && life.running > 0 ? t("quitStopping") : t("quit"), click: () => lifeEvent({ type: "quit" }) },
     ]),
   );
 }
@@ -139,7 +142,7 @@ function serverScript(): string {
 async function waitForServer(origin: string, token: string, timeoutMs = 30_000): Promise<void> {
   const until = Date.now() + timeoutMs;
   while (Date.now() < until) {
-    if (!server) throw new Error("The web server stopped while starting.");
+    if (!server) throw new Error(t("serverStopped"));
     try {
       const res = await fetch(`${origin}/api/version`, { headers: { [DESKTOP_HEADER]: token } });
       if (res.status < 500) return;
@@ -148,7 +151,7 @@ async function waitForServer(origin: string, token: string, timeoutMs = 30_000):
     }
     await new Promise((r) => setTimeout(r, 25));
   }
-  throw new Error("The web server didn't start in time.");
+  throw new Error(t("serverSlow"));
 }
 
 /**
@@ -184,7 +187,7 @@ function startServer(port: number, token: string, relay: { url: string; secret: 
   child.on("exit", (code) => {
     server = null;
     if (!quitting) {
-      dialog.showErrorBox("NeuralGTR stopped", `The local web server exited (code ${code}). NeuralGTR will close.`);
+      dialog.showErrorBox(t("stopped"), t("stoppedDetail", { code: String(code) }));
       app.quit();
     }
   });
@@ -415,7 +418,7 @@ if (squirrel) {
     .whenReady()
     .then(start)
     .catch((err: unknown) => {
-      dialog.showErrorBox("NeuralGTR couldn't start", err instanceof Error ? err.message : String(err));
+      dialog.showErrorBox(t("cantStart"), err instanceof Error ? err.message : String(err));
       quitting = true;
       server?.kill();
       app.quit();
