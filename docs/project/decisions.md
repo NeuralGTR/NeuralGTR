@@ -3245,3 +3245,15 @@ goes through the service's SearXNG unless an engine was chosen or one runs on th
 - **Jimp's PNG, JPEG and GIF codecs and its resize** are bundled into `ngtr`'s one file (about 1.4 MB more), so the npm
   package keeps no native parts and works the same on every system. The system's own tools (`sips`, PowerShell) would
   differ by system and Linux has none for certain. WebP has no pure-JavaScript decoder and goes as it is.
+
+## 2026-12-11: A server without a screen approves a device with a code in its terminal
+
+- **Owner's decision.** When a server without a screen shares its local models through Local Anywhere (once `ngtr serve`
+  runs the agent host there, [#62](https://github.com/NeuralGTR/NeuralGTR/issues/62)), a new device is let in from the
+  server's terminal: it prints the pairing link and code there (what the desktop app shows in its window), and a device
+  that asks through the account is approved by the six-digit code both sides show, typed or confirmed in that terminal.
+- **Why:** the desktop app's native dialog is the person at the computer saying yes; on a server the terminal that
+  started `ngtr serve` is the same person. A web page or the account service approving it would let whoever holds the
+  account, or the service, into the server's models without anyone at the server.
+- **Not built yet:** it waits on `ngtr serve`. Until then a server can't share models
+  ([local-anywhere.md](../product/local-anywhere.md#limits)).

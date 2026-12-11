@@ -136,8 +136,9 @@ So say "end-to-end encrypted between your phone and your computer". Don't say th
 - A model's provider options (Settings → Models, per model) are those set on the computer.
 - Closing a laptop's lid puts it to sleep whatever the setting.
 - The computer needs the desktop app running; a server without a screen can't share models yet. That needs the agent
-  host to run without the app (`ngtr serve`, [roadmap](../project/roadmap.md)), a model server there, and a way for such a
-  server to approve a device without a native dialog, which is the owner's decision.
+  host to run without the app (`ngtr serve`, [roadmap](../project/roadmap.md)) and a model server there. Such a server will
+  let a device in from its terminal, with the pairing code shown there
+  ([decision](../project/decisions.md#2026-12-11-a-server-without-a-screen-approves-a-device-with-a-code-in-its-terminal)).
 
 **Cost:** the relay runs in the web process that is already up, under the caps above, so there is nothing to pay per use.
 
