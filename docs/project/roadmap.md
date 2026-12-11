@@ -186,7 +186,9 @@ without an account, and the app is free.
         [web.md](../product/web.md#continue-in-code))
   - [x] `ngtr`'s sessions in the account, listed in a browser's Code page and on the phone (2026-12-11,
         [sync.md](../product/sync.md#code-sessions))
-  - [ ] `ngtr`'s sessions answered and continued from a browser or the phone, over the relay
+  - [x] `ngtr`'s sessions followed, answered and continued from a phone or browser paired with `/phone`, over the
+        relay (2026-12-11, [remote.md](../product/remote.md#from-ngtr))
+  - [ ] Pairing with `ngtr` through the account: **Continue on …** from its synced sessions
   - [ ] `/share` in `ngtr`: waits on Code session share links ([#63](https://github.com/NeuralGTR/NeuralGTR/issues/63))
 - [x] Owner: a signed and notarized macOS build (2026-12-07): Developer ID signing, notarized with `APPLE_KEYCHAIN_PROFILE`
       (or an App Store Connect API key), so the download opens without warnings ([desktop.md](../product/desktop.md#builds)) ([#3](https://github.com/NeuralGTR/NeuralGTR/issues/3))

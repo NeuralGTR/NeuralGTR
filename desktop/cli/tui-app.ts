@@ -39,6 +39,7 @@ import { filterPalette, keepRedo, lastUndoable, sessionChoices, type RedoEntry }
 import { parseUnifiedDiff, untrackedFile, type DiffView } from "./diffview.js";
 import { ACTIONS, bindingFor, keyLabel, loadPrefs, loadThemes, matches, savePrefs, type Target } from "./prefs.js";
 import { whatsNew } from "./whats-new.js";
+import { pairedText } from "./phones.js";
 import { colorDepth, edit, emptyEditor, frame, HELP_LINES, markdown, MODE_HELP, MODE_LABEL, paint, readMouse, SCREEN_OFF, SCREEN_ON, themeColors, replyNotStarted, setText, type Colors, type Editor, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
 import { envLocale, translator } from "../src/i18n.js";
 
@@ -61,6 +62,7 @@ const TUI_COMMANDS: SlashCommand[] = [
   { name: "keys", description: say("yourKeyBindingsAndThe"), kind: "app" },
   { name: "plugins", description: say("thePluginsAndTheirHooks"), kind: "app" },
   { name: "browser", description: say("connectYourOwnBrowserThe"), kind: "app" },
+  { name: "phone", description: say("pairAPhoneOrBrowser"), kind: "app" },
   { name: "clear", description: say("startANewSessionSame"), kind: "app" },
   { name: "exit", description: say("quitTheSessionIsKept"), kind: "app" },
 ];
@@ -90,6 +92,10 @@ export interface TuiOptions {
   onReload: (f: () => void) => void;
   /** The bell and the terminal's notification when a session needs you or finishes (docs/product/desktop.md#attention). */
   attention: AttentionSettings;
+  /** `/phone` (cli/phones.ts): what to show for its arguments. */
+  phone: (args: string) => Promise<Line[]>;
+  /** Hears when a phone or browser pairs, while the interface runs. */
+  onPhonePaired: (f: (name: string) => void) => void;
 }
 
 export function runTui(o: TuiOptions): Promise<void> {
@@ -832,6 +838,9 @@ export function runTui(o: TuiOptions): Promise<void> {
           const s = await o.host.handle({ type: "browser.status" });
           return showBrowser(args === "pair" || !s.connected.length);
         }
+        case "phone":
+          panel = { title: say("labelPhones"), lines: await o.phone(args) };
+          return;
         case "clear":
           return newSession();
         case "undo":
@@ -1163,6 +1172,10 @@ export function runTui(o: TuiOptions): Promise<void> {
       void projectFiles(ctx.project.root).then((f) => (files = f));
       o.setPluginAsker(askPlugin);
       o.setConfirmAsker((title, text) => new Promise<boolean>((resolve) => ask({ kind: "confirm", title, text, selected: 0 }, (c) => resolve(c === 0))));
+      o.onPhonePaired((name) => {
+        panel = { title: say("labelPhones"), lines: [[{ text: "● ", style: "ok" }, { text: pairedText(name) }]] };
+        redraw();
+      });
       refreshCustom();
       refreshPlugins();
       o.onReload(() => {

@@ -26,7 +26,8 @@ import {
   type Access,
   type AccountTrust,
   type PhonePairing as Pairing,
-  type PushTarget,
+  cleanPairing,
+  cleanPushTarget,
   pairingUse,
 } from "@/lib/pairing/pairing";
 
@@ -93,33 +94,6 @@ const phonesFile = () => path.join(app.getPath("userData"), "phone-pairings.bin"
 /** The relay address last used, so the field starts with it (not a secret). */
 const relayFile = () => path.join(app.getPath("userData"), "phone-relay.txt");
 
-/** A stored or new pairing, checked; pairings saved before access levels keep what they had (canAct: steer, else watch). */
-function asPairing(p: unknown): Pairing | null {
-  const x = p as (Partial<Pairing> & { canAct?: unknown }) | null;
-  if (!x || typeof x.id !== "string" || typeof x.name !== "string" || typeof x.relay !== "string" || typeof x.room !== "string" || typeof x.key !== "string") return null;
-  const access: Access = x.access && ACCESS.includes(x.access) ? x.access : x.canAct === true ? "steer" : "watch";
-  const push = asPushTarget(x.push);
-  return {
-    id: x.id,
-    name: x.name,
-    relay: x.relay,
-    room: x.room,
-    key: x.key,
-    createdAt: typeof x.createdAt === "number" ? x.createdAt : 0,
-    access,
-    ...(push ? { push } : {}),
-    ...(x.via === "account" ? { via: "account" as const } : {}),
-    ...(x.use === "models" ? { use: "models" as const } : {}),
-  };
-}
-
-function asPushTarget(v: unknown): PushTarget | null {
-  const t = v as Partial<PushTarget> | null | undefined;
-  const str = (x: unknown) => typeof x === "string" && x.length > 0 && x.length < 2048;
-  if (!t || !str(t.endpoint) || !str(t.p256dh) || !str(t.auth) || !t.vapid || !str(t.vapid.publicKey) || !str(t.vapid.privateKey)) return null;
-  return { endpoint: t.endpoint!, p256dh: t.p256dh!, auth: t.auth!, vapid: { publicKey: t.vapid.publicKey, privateKey: t.vapid.privateKey } };
-}
-
 const listedFile = () => path.join(app.getPath("userData"), "computer-listed.txt");
 /**
  * Whether this computer lists itself in the account it's signed in to (Settings -> Code -> Phones and browsers). On
@@ -177,7 +151,7 @@ function loadPhones(): Pairing[] {
   try {
     if (!safeStorage.isEncryptionAvailable()) return [];
     const list = JSON.parse(safeStorage.decryptString(readFileSync(phonesFile()))) as unknown;
-    return Array.isArray(list) ? list.map(asPairing).filter((p): p is Pairing => p !== null).slice(0, 2 * MAX_PHONES) : [];
+    return Array.isArray(list) ? list.map(cleanPairing).filter((p): p is Pairing => p !== null).slice(0, 2 * MAX_PHONES) : [];
   } catch {
     return [];
   }
@@ -371,7 +345,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
         case "rules":
           return broadcast("agent:rules", { projectId: m.projectId, rules: m.rules });
         case "paired": {
-          const pairing = asPairing(m.pairing);
+          const pairing = cleanPairing(m.pairing);
           if (!pairing) return;
           try {
             setPhones(addPairing(phones, pairing));
@@ -382,7 +356,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
           return;
         }
         case "phone-push": {
-          const push = m.push === null ? null : asPushTarget(m.push);
+          const push = m.push === null ? null : cleanPushTarget(m.push);
           if (m.push !== null && !push) return;
           const at = phones.findIndex((p) => p.id === m.id);
           if (at < 0) return;

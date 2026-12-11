@@ -60,6 +60,7 @@ import { awaitAnswer, installKind, paths, registerRunning, runningList, sendCont
 import { statsText } from "./stats.js";
 import { runTui } from "./tui-app.js";
 import { loadPrefs } from "./prefs.js";
+import { ngtrPhones, pairedText, phoneCommand } from "./phones.js";
 import { ngtrComputer, syncSessions } from "./session-sync.js";
 import { envLocale, translator } from "../src/i18n.js";
 
@@ -550,6 +551,23 @@ async function main(): Promise<void> {
           put: (body) => toServer("/api/code-sessions", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) }),
         })
       : null;
+  // Phones and browsers paired with ngtr follow and answer its sessions while it runs (docs/product/remote.md#from-ngtr),
+  // through the relay on its server.
+  let onPhonePaired: (name: string) => void = (name) => void process.stderr.write(`\n${pairedText(name)}\n`);
+  const phones =
+    o.command === "chat" && !local
+      ? ngtrPhones({
+          dir,
+          host,
+          relay: origin,
+          project: { addedAt: 0, ...project },
+          sandbox: !!o.sandbox,
+          call: localCall,
+          models: () => fetchModels(),
+          onPaired: (p) => onPhonePaired(p.name),
+        })
+      : null;
+  process.once("exit", () => phones?.stop());
   /** The last copy before ngtr exits, waited for at most 3 seconds. */
   const lastCopy = () => (synced ? Promise.race([synced.flush(), new Promise<void>((r) => setTimeout(r, 3000).unref())]) : Promise.resolve());
 
@@ -694,6 +712,8 @@ async function main(): Promise<void> {
       setConfirmAsker: (a) => (askConfirm = a),
       onReload: (f) => reloaders.add(f),
       attention: o.attention,
+      phone: (args) => phoneCommand(phones, args),
+      onPhonePaired: (f) => (onPhonePaired = f),
     });
     // The last save is 600 ms behind (host.ts); then nothing keeps the process alive.
     await lastCopy();
@@ -826,6 +846,11 @@ async function main(): Promise<void> {
     if (/^\/browser(\s+pair)?\s*$/.test(text.trim())) {
       const s = await host.handle({ type: "browser.pair" });
       process.stderr.write(s.error ? `${s.error}\n` : say("enterThisCodeInThe", { code: s.pairing?.code ?? "" }));
+      continue;
+    }
+    if (/^\/phone(\s|$)/.test(text.trim())) {
+      const lines = await phoneCommand(phones, text.trim().slice(6));
+      process.stderr.write(`${lines.map((l) => l.map((seg) => seg.text).join("")).join("\n")}\n`);
       continue;
     }
     // `!command`: run in the project; its output goes with the next message (docs/product/desktop.md#ngtr).

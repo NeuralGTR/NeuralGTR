@@ -1159,6 +1159,7 @@ export const HELP_LINES: Line[] = [
       ["/btw <question>", say("aSideQuestionEvenWhile")],
       ["/plugins", say("thePluginsAndTheirHooks")],
       ["/browser", say("connectYourOwnBrowserBrowser")],
+      ["/phone", say("pairAPhoneOrBrowser")],
       ["/review, /test …", say("skillsTheBuiltInsAnd")],
       ["/exit", say("labelQuit")],
     ] as const

@@ -264,7 +264,8 @@
     "labelKeys3": "keys",
     "labelYes": "Yes",
     "labelNo": "No",
-    "labelTurnOn": "Turn on"
+    "labelTurnOn": "Turn on",
+    "pairAPhoneOrBrowser": "Pair a phone or browser to follow and answer sessions"
   },
   "app": {
     "whatSNewInNgtr": "What's new in ngtr {version}",
@@ -357,7 +358,9 @@
     "labelPlugins": "Plugins",
     "labelBrowser": "Browser",
     "labelHelp": "Help",
-    "labelFiles": "Files"
+    "labelFiles": "Files",
+    "labelPhones": "Phones and browsers",
+    "pairAPhoneOrBrowser": "Pair a phone or browser to follow and answer sessions here"
   },
   "prefs": {
     "notValidJsonSoIt": "{f}: not valid JSON, so it was left out.",
@@ -472,5 +475,18 @@
   },
   "chat": {
     "newStartsOverModelId": "/new starts over · /model '<id>' switches model · /search auto|on|off · /exit (or Ctrl+D) ends · Ctrl+C stops a reply"
+  },
+  "phones": {
+    "scan": "Scan this with your phone's camera, or open the link in a browser:",
+    "access": "{access, select, watch {It can follow sessions, and nothing else.} steer {It can follow sessions, answer the agent, allow or deny a command, send messages and stop a turn.} other {It can also start sessions in this folder and read its files and changes.}}",
+    "once": "The link works once, for {minutes, plural, one {# minute} other {# minutes}}. Paired devices reach ngtr while it runs.",
+    "paired": "Paired with {name}.",
+    "none": "No phone or browser is paired. /phone shows a link to pair one.",
+    "item": "{name} · {access, select, watch {can follow} steer {can answer and send} other {full control}}{push, select, on { · notifications} other {}}",
+    "listHint": "/phone remove '<name>' unpairs one. /phone watch, /phone steer or /phone full pairs another with that access.",
+    "removed": "Unpaired {name}.",
+    "notFound": "No paired device is called “{name}”. /phone list shows them.",
+    "noRelay": "Pairing needs a NeuralGTR server to relay through; with --standalone there's none.",
+    "usage": "/phone [watch|steer|full], /phone list, /phone remove '<name>'"
   }
 }

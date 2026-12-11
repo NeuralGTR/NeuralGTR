@@ -130,6 +130,33 @@ export function remoteCallAllowed(channel: string, arg: unknown): boolean {
   return typeof name === "string" && REMOTE_TOOLS.has(name);
 }
 
+/** A stored or new pairing, checked; pairings saved before access levels keep what they had (canAct: steer, else watch). */
+export function cleanPairing(p: unknown): PhonePairing | null {
+  const x = p as (Partial<PhonePairing> & { canAct?: unknown }) | null;
+  if (!x || typeof x.id !== "string" || typeof x.name !== "string" || typeof x.relay !== "string" || typeof x.room !== "string" || typeof x.key !== "string") return null;
+  const access: Access = x.access && ACCESS_LEVELS.includes(x.access) ? x.access : x.canAct === true ? "steer" : "watch";
+  const push = cleanPushTarget(x.push);
+  return {
+    id: x.id,
+    name: x.name,
+    relay: x.relay,
+    room: x.room,
+    key: x.key,
+    createdAt: typeof x.createdAt === "number" ? x.createdAt : 0,
+    access,
+    ...(push ? { push } : {}),
+    ...(x.via === "account" ? { via: "account" as const } : {}),
+    ...(x.use === "models" ? { use: "models" as const } : {}),
+  };
+}
+
+export function cleanPushTarget(v: unknown): PushTarget | null {
+  const t = v as Partial<PushTarget> | null | undefined;
+  const str = (x: unknown) => typeof x === "string" && x.length > 0 && x.length < 2048;
+  if (!t || !str(t.endpoint) || !str(t.p256dh) || !str(t.auth) || !t.vapid || !str(t.vapid.publicKey) || !str(t.vapid.privateKey)) return null;
+  return { endpoint: t.endpoint!, p256dh: t.p256dh!, auth: t.auth!, vapid: { publicKey: t.vapid.publicKey, privateKey: t.vapid.privateKey } };
+}
+
 /** A pairing link stays open this long for a device to scan it. */
 export const PAIRING_TTL_MS = 10 * 60_000;
 /** Devices one computer keeps paired, for Code and for its local models each. */

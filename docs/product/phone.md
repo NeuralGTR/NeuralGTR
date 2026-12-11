@@ -34,6 +34,8 @@ uses the same pairing, channel and relay, with its own page and its own, separat
 4. Scan it with the phone's camera. The phone page opens, joins, and the phone appears in the list named after the device ("iPhone",
    "Android phone"); the name can be changed.
 
+From [`ngtr`](desktop.md#ngtr), `/phone` shows the same QR code and link in the terminal ([remote.md](remote.md#from-ngtr)).
+
 A browser signed in to your account can skip the code: with **Connect through your account** on (the default), it lists
 your synced sessions and **Continue on …** pairs with the session's computer; the computer asks in a native dialog
 first, once per browser, or not at all if you choose so ([remote.md](remote.md#asking-once)).

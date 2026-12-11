@@ -1035,7 +1035,8 @@ is read: other tools' instruction files are not.
 under a heading that says they are yours (they win where the two differ), for rules you don't want in the repo
 (your branch names, a local database, how you like replies). Keep the file out of git (see
 [The .neuralgtr folder](#the-neuralgtr-folder)). **Settings → Code → Instructions for every project** is the same
-for all your projects. Neither file is read if it links out of the project.
+for all your projects. Neither file is read if it links out of the project. A folder linked to a NeuralGTR project
+([web.md](web.md#projects)) also gets that project's instructions and memories, after your own instructions.
 
 #### Instruction updates
 
@@ -2079,6 +2080,7 @@ holds only the shell from before `ngtr` started. To select text with the mouse w
 | `/keys` | The leader key and every binding, yours over the defaults, and what was wrong in `ngtr.json`. |
 | `/btw <question>` | A [side question](#side-questions-in-code) about the session, also while it works, answered by its model in a panel; not added to the session. Esc closes it. |
 | `/plugins` | The [plugins](#plugins) found for this folder, whether each is on, and their hooks. |
+| `/phone` | Pair a phone or browser to follow and answer this run's sessions: a QR code and link (`/phone watch`, `/phone full` for that access), `/phone list`, `/phone remove <name>` ([remote.md](remote.md#from-ngtr)). |
 | `/browser` | Connect your own browser ([browser-extension.md](browser-extension.md#connecting-the-desktop-app-and-ngtr)): shows a pairing code, or the connected browser. `/browser pair` pairs another one; `/browser <task>` does a task in it. |
 | `/review`, `/test`, … | Skills: the built-ins and the project's. |
 

@@ -12,6 +12,7 @@ computer's local models instead, see [Local Anywhere](local-anywhere.md).
 
 - [Using it](#using-it)
 - [From your synced sessions](#from-your-synced-sessions)
+- [From ngtr](#from-ngtr)
 - [Access levels](#access-levels)
 - [Pairing through your account](#pairing-through-your-account)
 - [Asking once](#asking-once)
@@ -65,6 +66,25 @@ A listed computer says it's still on every 2 minutes (`LISTED_BEAT_MS` in `deskt
 list reports `online` for one heard from in the last 5 minutes (`ONLINE_MS` in `web/src/lib/server/accounts/computers.ts`).
 The session to open is kept in session storage (`neuralgtr.code.open`) across the trip to `/pair`. A browser pairs with
 one computer at a time: continuing a session on another computer pairs with that one instead.
+
+## From ngtr
+
+[`ngtr`](desktop.md#ngtr), NeuralGTR Code in a terminal, pairs phones and browsers too, through the relay on the server it
+uses (`desktop/cli/phones.ts`, the same links as the desktop app: `web/src/lib/agent/node/phones.ts`).
+
+- **`/phone`** shows a QR code in the terminal and the link under it, for **Answer and steer**; `/phone watch` and
+  `/phone full` pair with that access. Scan it with the phone, or open the link in a browser: a phone gets the phone
+  page, and a browser with full access gets the Code workspace for `ngtr`'s folder. The link works once, for 10
+  minutes; the interface says when a device paired.
+- **`/phone list`** shows the paired devices, **`/phone remove <name>`** unpairs one.
+- **While `ngtr` runs.** Paired devices reach `ngtr` only while it runs; the next run connects them again. Its
+  sessions also show, read-only, in the account's Code page when `ngtr` is signed in ([sync.md](sync.md#code-sessions)).
+- **One folder.** A device with full access sees `ngtr`'s folder as the computer's one project and gets the same
+  remote calls and checks as with the desktop app ([What the computer checks](#what-the-computer-checks)).
+- **Kept in `phones.json`** in `ngtr`'s folder, readable only by you (`ngtr` has no keychain; its account session is
+  kept the same way). Phones that turned notifications on hear when a session needs an answer or a long turn ends.
+- **Not here yet:** pairing through the account (**Continue on …** from a synced session) and `--standalone` (there is
+  no server to relay through).
 
 ## Access levels
 
@@ -212,6 +232,7 @@ A server offers remote Code wherever it runs the relay: `NEURALGTR_PHONE_RELAY=o
 | Is it offered here | `web/src/app/api/remote/route.ts` |
 | Your computers (list, offers, approval) | `web/src/components/code/your-computers.tsx`, `web/src/app/api/account/computers/route.ts`, `web/src/lib/server/accounts/computers.ts`, `desktop/src/code/agent-host.ts`, `desktop/src/code/this-computer.ts` |
 | Synced sessions in a browser, whether a computer can be reached | `web/src/components/code/synced-code.tsx`, `web/src/lib/pairing/computers.ts` |
+| `ngtr`'s pairings and `/phone` | `desktop/cli/phones.ts`, `web/src/lib/pairing/qr-text.ts` |
 | Sessions kept to the computer | `web/src/lib/pairing/remote-guard.ts` (`keepLocal`, `RemoteSessions`), `web/src/lib/agent/node/phones.ts` |
 | Host side (serving by level, answering calls) | `web/src/lib/agent/node/phones.ts`, `host-process.ts` |
 | Main-process check | `desktop/src/code/rules.ts`, `desktop/src/code/host.ts` (`callFromRemote`), `agent-host.ts` |
