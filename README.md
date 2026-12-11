@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img alt="A lease attached to a NeuralGTR chat, asked whether it can be ended early, and the answer citing its clauses" src="docs/images/demo.gif" width="100%">
+  <img alt="NeuralGTR Desktop: downloading it, the first run getting a local model, a lease asked about with that model, and Code fixing two failing tests" src="docs/images/demo.gif" width="100%">
 </p>
 
 **NeuralGTR** works with any model: one running on your own computer, your own key for a provider or any

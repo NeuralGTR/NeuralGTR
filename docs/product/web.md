@@ -1689,10 +1689,11 @@ web/src/
 
 ## README images
 
-The README shows `docs/images/demo.gif`, a short recording of the chat: a lease attached, a question typed, the
-answer streaming in. `docs/images/app-chat-dark.png` is the chat with a chart, used for the website's screenshot.
-Regenerate both after a visible UI change with the dev server running on :3000 and ffmpeg installed (it encodes the
-GIF; `brew install ffmpeg`):
+The README shows `docs/images/demo.gif`, a short recording of NeuralGTR Desktop: the download page, the first run
+getting a local model that fits the computer (**On this computer**), a lease attached and asked about with that model,
+then a Code session that finds and fixes two failing tests. `docs/images/app-chat-dark.png` is the chat with a chart,
+used for the website's screenshot. Regenerate both after a visible UI change with the dev server running on :3000 and
+ffmpeg installed (it encodes the GIF; `brew install ffmpeg`):
 
 ```bash
 node scripts/readme/screenshots.mjs
@@ -1701,9 +1702,14 @@ node scripts/readme/screenshots.mjs
 It starts headless Chrome on a throwaway profile (`--chrome PATH` for another install, `--url` for
 another server, `--only shot` or `--only demo` for one of the two), loads the app (`/app`) with sample chats put in
 `localStorage`, captures the desktop chat with a chart (dark), then records the demo as a run of screenshots turned
-into a GIF. No model is called: a stand-in for the page's `fetch` answers `/api/models` with a sample list of the
-hosted open models and `/api/chat` with a sample reply streamed word by word, and refuses every other call that would
-reach a model. The chats, the lease and the reply are sample data.
+into a GIF, one scene at a time so page loads are left out. No model is called and nothing is downloaded: a stand-in
+for the page's `fetch` answers `/api/models` with a sample list of the hosted open models (plus the device's own
+connections, so the local model joins the picker) and `/api/chat` with a sample reply streamed word by word, and
+refuses every other call that would reach a model. For the demo, `scripts/readme/desktop-stand-in.js` stands in for
+the desktop app's bridge (`window.neuralgtrDesktop`): a Mac with 16 GB, a sample download and start of the
+recommended model, and a sample Code project (`slugify`) whose session is a scripted run of agent-protocol events.
+Calls it doesn't know answer "not in the demo". The chats, the lease, the reply and the session are sample data; when
+a part of the app the demo shows changes its bridge calls or protocol events, update the stand-in with it.
 
 The Code screenshots (`docs/images/code-shots/changes-*.png`) are a real session in NeuralGTR Desktop, since the Code
 workspace runs only there: a small sample project with two failing tests (a `slugify` function, `node --test`), the

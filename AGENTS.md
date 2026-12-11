@@ -423,7 +423,7 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
 CONTRIBUTING.md, CLA.md, TRADEMARKS.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 configs/mixes/        SFT data mixes for open-weight fine-tunes (`export-sft --mix`, e.g. v8.yaml; SFTConfig keys)
-scripts/readme/       screenshots.mjs (the README's demo GIF and the chat screenshot into docs/images/, headless Chrome + ffmpeg, no model called; docs/product/web.md#readme-images)
+scripts/readme/       screenshots.mjs (the README's demo GIF and the chat screenshot into docs/images/, headless Chrome + ffmpeg, no model called; docs/product/web.md#readme-images); desktop-stand-in.js the desktop bridge played with sample data for the demo
 scripts/app-prompts/  Node bridge (bridge.mjs + loader hooks) that runs web/src/lib prompt code for app_prompts.py
 scripts/kaggle/       Kaggle staging, pretrain, fine-tune, preference (DPO/GRPO) and reasoning-trace (traces.py) notebook cells (docs/compute/kaggle.md, docs/models/fine-tuning.md, run log in docs/models/fine-tune-log.md,
                       version summary + needed changes in docs/models/model-versions.md)

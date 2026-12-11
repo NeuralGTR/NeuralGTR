@@ -241,7 +241,8 @@ without an account, and the app is free.
         (2026-12-07: never set on Heroku; on a Modal-only deploy, drop it from the `neuralgtr-web` secret if it's there)
 - [x] A short demo GIF at the top of the README: a question about a file (2026-12-07, `scripts/readme/screenshots.mjs`,
       [web.md](../product/web.md#readme-images))
-- [ ] The README demo, the rest: download, first run and Code, once the desktop download is published ([#65](https://github.com/NeuralGTR/NeuralGTR/issues/65))
+- [x] The README demo, the rest (2026-12-11): the download page, the desktop app's first run getting a local model and answering
+      about the lease with it, and a short Code session fixing two failing tests ([web.md](../product/web.md#readme-images)) ([#65](https://github.com/NeuralGTR/NeuralGTR/issues/65))
 - [x] Owner: decide on a contributor agreement before outside contributions (needed only to relicense later): [CLA.md](../../CLA.md), checked by `.github/workflows/cla.yml`
 - [x] **Terms of Service and Privacy Policy** (2026-12-01): `/terms` and `/privacy-policy`, linked from sign-up and the footer ([web.md](../product/web.md#terms-and-privacy-policy)); the owner still reviews the text and decides the governing law
 
