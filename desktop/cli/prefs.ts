@@ -9,6 +9,9 @@ import os from "node:os";
 import path from "node:path";
 
 import { PALETTE_KEYS, type PaletteKey, type Theme } from "./tui.js";
+import { envLocale, translator } from "../src/i18n.js";
+
+const say = translator("ngtr.prefs", envLocale);
 
 export const ngtrDir = () => path.join(os.homedir(), ".neuralgtr");
 export const prefsFile = () => path.join(ngtrDir(), "ngtr.json");
@@ -25,18 +28,18 @@ export interface ThemeDef {
 
 /** The built-in themes besides `auto` (follow the terminal), `dark` and `light`: stronger contrast for each. */
 export const BUILT_IN_THEMES: ThemeDef[] = [
-  { name: "dark", base: "dark", colors: {}, description: "The app's dark palette" },
-  { name: "light", base: "light", colors: {}, description: "The app's light palette" },
+  { name: "dark", base: "dark", colors: {}, description: say("theAppSDarkPalette") },
+  { name: "light", base: "light", colors: {}, description: say("theAppSLightPalette") },
   {
     name: "dark-contrast",
     base: "dark",
-    description: "Dark, with brighter text and stronger panels",
+    description: say("darkWithBrighterTextAnd"),
     colors: { muted: "#d0d0d0", faint: "#9a9a9a", accent: "#ffffff", code: "#f0f0f0", panel: "#1f1f1f", panel2: "#3a3a3a", sel: "#4a4a4a", add: "#1f4d2e", del: "#5a2328" },
   },
   {
     name: "light-contrast",
     base: "light",
-    description: "Light, with darker text and stronger panels",
+    description: say("lightWithDarkerTextAnd"),
     colors: { muted: "#333333", faint: "#6b6b6b", accent: "#000000", code: "#1a1a1a", panel: "#ececec", panel2: "#dcdcdc", sel: "#d0d0d0", add: "#c2efcc", del: "#fbcfcf" },
   },
 ];
@@ -45,16 +48,16 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 /** A theme file's content checked: `{ "base": "dark" | "light", "colors": { "<key>": "#rrggbb" } }`. */
 export function parseTheme(name: string, raw: unknown): { theme: ThemeDef | null; error?: string } {
-  if (!raw || typeof raw !== "object") return { theme: null, error: `Theme ${name}: not a JSON object.` };
+  if (!raw || typeof raw !== "object") return { theme: null, error: say("themeNotAJsonObject", { name }) };
   const r = raw as { base?: unknown; colors?: unknown; description?: unknown };
-  if (r.base !== "dark" && r.base !== "light") return { theme: null, error: `Theme ${name}: "base" must be "dark" or "light".` };
+  if (r.base !== "dark" && r.base !== "light") return { theme: null, error: say("themeBaseMustBeDark", { name }) };
   const colors: Partial<Record<PaletteKey, string>> = {};
   const bad: string[] = [];
   for (const [k, v] of Object.entries(r.colors && typeof r.colors === "object" ? r.colors : {})) {
     if ((PALETTE_KEYS as readonly string[]).includes(k) && typeof v === "string" && HEX.test(v)) colors[k as PaletteKey] = v;
     else bad.push(k);
   }
-  return { theme: { name, base: r.base, colors, description: typeof r.description === "string" ? r.description.slice(0, 80) : "Your theme" }, ...(bad.length ? { error: `Theme ${name}: left out ${bad.join(", ")} (keys are ${PALETTE_KEYS.join(", ")}; values #rrggbb).` } : {}) };
+  return { theme: { name, base: r.base, colors, description: typeof r.description === "string" ? r.description.slice(0, 80) : say("yourTheme") }, ...(bad.length ? { error: say("themeLeftOutKeysAre", { name, value: bad.join(", "), value2: PALETTE_KEYS.join(", ") }) } : {}) };
 }
 
 /** The built-in themes and yours from `~/.neuralgtr/themes/*.json` (yours win on a name clash), with what was wrong. */
@@ -69,7 +72,7 @@ export function loadThemes(): { themes: ThemeDef[]; errors: string[] } {
     try {
       raw = JSON.parse(readFileSync(path.join(dir, f), "utf8"));
     } catch {
-      errors.push(`Theme ${name}: not valid JSON.`);
+      errors.push(say("themeNotValidJson", { name }));
       continue;
     }
     const r = parseTheme(name, raw);
@@ -83,17 +86,17 @@ export function loadThemes(): { themes: ThemeDef[]; errors: string[] } {
 
 /** What a key can do besides running a /command line. */
 export const ACTIONS = {
-  palette: "the command palette",
-  editor: "write the message in $EDITOR",
-  "paste-image": "attach the clipboard's image",
-  "next-mode": "next permission mode",
-  redraw: "redraw the screen",
-  "scroll-up": "scroll the transcript up",
-  "scroll-down": "scroll the transcript down",
-  "tab-new": "a new tab with a new session",
-  "tab-next": "the next tab",
-  "tab-prev": "the previous tab",
-  "tab-close": "close this tab (the session is kept)",
+  palette: say("theCommandPalette"),
+  editor: say("writeTheMessageInEditor"),
+  "paste-image": say("attachTheClipboardSImage"),
+  "next-mode": say("nextPermissionMode"),
+  redraw: say("redrawTheScreen"),
+  "scroll-up": say("scrollTheTranscriptUp"),
+  "scroll-down": say("scrollTheTranscriptDown"),
+  "tab-new": say("aNewTabWithA"),
+  "tab-next": say("theNextTab"),
+  "tab-prev": say("thePreviousTab"),
+  "tab-close": say("closeThisTabTheSession"),
 } as const;
 export type Action = keyof typeof ACTIONS;
 
@@ -174,11 +177,11 @@ export function parseKeymap(leaderRaw: unknown, keysRaw: unknown): { keymap: Key
   let leader = parseKey("ctrl+x")!;
   if (leaderRaw !== undefined) {
     const l = typeof leaderRaw === "string" ? parseKey(leaderRaw) : null;
-    if (!l || RESERVED.includes(typeof leaderRaw === "string" ? leaderRaw.toLowerCase() : "")) errors.push(`"leader": ${JSON.stringify(leaderRaw)} isn't a key ngtr can use (like "ctrl+x"); Ctrl+X it is.`);
+    if (!l || RESERVED.includes(typeof leaderRaw === "string" ? leaderRaw.toLowerCase() : "")) errors.push(say("leaderIsnTAKey", { value: JSON.stringify(leaderRaw) }));
     else leader = l;
   }
   const merged: Record<string, unknown> = { ...DEFAULT_KEYS, ...(keysRaw && typeof keysRaw === "object" ? (keysRaw as Record<string, unknown>) : {}) };
-  if (keysRaw !== undefined && (!keysRaw || typeof keysRaw !== "object")) errors.push(`"keys" must be an object like {"leader n": "/new"}.`);
+  if (keysRaw !== undefined && (!keysRaw || typeof keysRaw !== "object")) errors.push(say("keysMustBeAnObject"));
   const bindings: Binding[] = [];
   for (const [k, v] of Object.entries(merged)) {
     if (v === null) continue;
@@ -186,21 +189,21 @@ export function parseKeymap(leaderRaw: unknown, keysRaw: unknown): { keymap: Key
     const key = parseKey(m[2]);
     const lead = !!m[1];
     if (!key) {
-      errors.push(`"${k}": not a key (write it like "ctrl+o", "alt+n", "f2" or "leader n").`);
+      errors.push(say("notAKeyWriteIt", { k }));
       continue;
     }
     if (!lead && RESERVED.includes(m[2].trim().toLowerCase())) {
-      errors.push(`"${k}": Ctrl+C, Enter and Esc keep their meaning; bind it after the leader instead.`);
+      errors.push(say("ctrlCEnterAndEsc", { k }));
       continue;
     }
     // A plain letter or symbol alone would stop you typing it.
     if (!lead && key.name.length === 1 && !key.ctrl && !key.meta) {
-      errors.push(`"${k}": a key you type in messages; bind it after the leader ("leader ${m[2].trim()}") or with ctrl/alt.`);
+      errors.push(say("aKeyYouTypeIn", { k, value: m[2].trim() }));
       continue;
     }
     const target: Target | null = typeof v !== "string" ? null : v.startsWith("/") || v.startsWith("!") ? { line: v.slice(0, 2000) } : v in ACTIONS ? { action: v as Action } : null;
     if (!target) {
-      errors.push(`"${k}": ${JSON.stringify(v)} is neither a /command nor one of ${Object.keys(ACTIONS).join(", ")}.`);
+      errors.push(say("isNeitherACommandNor", { k, value: JSON.stringify(v), value2: Object.keys(ACTIONS).join(", ") }));
       continue;
     }
     bindings.push({ leader: lead, key, target, label: `${lead ? `${keyLabel(leader)} ` : ""}${keyLabel(key)}` });
@@ -229,9 +232,9 @@ function readPrefsFile(): { data: Record<string, unknown>; error?: string } {
   if (!existsSync(f)) return { data: {} };
   try {
     const d: unknown = JSON.parse(readFileSync(f, "utf8"));
-    return d && typeof d === "object" && !Array.isArray(d) ? { data: d as Record<string, unknown> } : { data: {}, error: `${f}: not a JSON object.` };
+    return d && typeof d === "object" && !Array.isArray(d) ? { data: d as Record<string, unknown> } : { data: {}, error: say("notAJsonObject", { f }) };
   } catch {
-    return { data: {}, error: `${f}: not valid JSON, so it was left out.` };
+    return { data: {}, error: say("notValidJsonSoIt", { f }) };
   }
 }
 

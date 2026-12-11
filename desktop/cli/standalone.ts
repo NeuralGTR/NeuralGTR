@@ -15,6 +15,9 @@ import { checkUrl, isPublicIp } from "@/lib/search/url-guard";
 import { providerChat, providerModels } from "@/lib/server/providers";
 import type { ChatBody } from "@/lib/server/providers/shared";
 import { backendSearch } from "@/lib/server/search-backends";
+import { envLocale, translator } from "../src/i18n.js";
+
+const say = translator("ngtr.standalone", envLocale);
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 const PAGE_CHARS = 1_000_000;
@@ -50,7 +53,7 @@ export function standalone(connections: ResolvedConnection[], search: SearchBack
     for (const k of ["web_search", "read_links", "reply_id"]) delete rest[k];
     const parsed = parseExternalId(rest.model);
     const conn = parsed ? connections.find((c) => c.id === parsed.connectionId) : undefined;
-    if (!parsed || !conn) return json({ error: `No provider key for ${rest.model ?? "this model"} in the environment. ngtr models --standalone lists what the keys give.` }, 404);
+    if (!parsed || !conn) return json({ error: say("noProviderKeyForIn", { model: rest.model ?? "none" }) }, 404);
     return providerChat(conn, parsed.model, rest, signal);
   };
 
@@ -81,7 +84,7 @@ export function standalone(connections: ResolvedConnection[], search: SearchBack
       if (route === "/api/models") return json({ data: await models(signal) });
       if (route === "/api/chat" && init.method === "POST") return chat(body() as ChatBody, signal);
       if (route === "/api/tools" && init.method === "POST") return tool(body(), signal);
-      return json({ error: `${route} needs a NeuralGTR server; ngtr runs with --standalone (drop it and pass --server).` }, 404);
+      return json({ error: say("needsANeuralgtrServerNgtr", { route }) }, 404);
     },
   };
 }

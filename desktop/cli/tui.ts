@@ -11,6 +11,9 @@ import type { Mode } from "@/lib/agent/tools";
 
 import { fileTree, type DiffView } from "./diffview.js";
 import { inlineMath, latexText, mermaidText } from "./textart.js";
+import { envLocale, translator } from "../src/i18n.js";
+
+const say = translator("ngtr.tui", envLocale);
 
 // ---------- the line editor ----------
 
@@ -373,12 +376,12 @@ const STYLE_DEF: Record<Style, { fg?: Ink; bg?: Ink; bold?: true; dim?: true; re
   ])) as Record<`mode-${Mode}` | `badge-${Mode}`, { fg?: Ink; bg?: Ink; bold?: true; reverse?: true }>),
 };
 
-export const MODE_LABEL: Record<Mode, string> = { ask: "Ask", "auto-edit": "Auto-edit", "full-auto": "Full auto", plan: "Plan" };
+export const MODE_LABEL: Record<Mode, string> = { ask: say("labelAsk"), "auto-edit": say("labelAutoEdit"), "full-auto": say("fullAuto"), plan: say("labelPlan") };
 export const MODE_HELP: Record<Mode, string> = {
-  ask: "asks before edits and commands",
-  "auto-edit": "edits and runs commands without asking",
-  "full-auto": "also deletes files and uses MCP tools without asking",
-  plan: "reads only, then proposes a plan",
+  ask: say("asksBeforeEditsAndCommands"),
+  "auto-edit": say("editsAndRunsCommandsWithout"),
+  "full-auto": say("alsoDeletesFilesAndUses"),
+  plan: say("readsOnlyThenProposesA"),
 };
 
 export const plainText = (l: Line) => l.map((s) => s.text).join("");
@@ -712,37 +715,37 @@ export const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", 
 
 /** How a tool call is named in the transcript: a verb and what it acts on. */
 const TOOL_VERB: Record<string, string> = {
-  read_file: "Read",
-  write_file: "Write",
-  edit_file: "Edit",
-  multi_edit: "Edit",
-  apply_patch: "Patch",
-  move_file: "Move",
-  delete_file: "Delete",
-  list_dir: "List",
-  glob: "Find",
-  grep: "Search",
-  run_command: "Run",
-  start_background: "Start",
-  read_background: "Output of",
-  stop_background: "Stop",
-  read_terminal: "Read terminal",
-  web_search: "Web search",
-  fetch_url: "Fetch",
-  task: "Agent",
-  skill: "Skill",
-  git_status: "Git status",
-  git_diff: "Git diff",
-  git_log: "Git log",
-  git_commit: "Commit",
-  git_branch: "Branch",
-  update_todos: "Todos",
-  run_script: "Script",
-  search_sessions: "Search sessions",
-  read_output: "Read output",
-  browser_open: "Open",
-  ask_user: "Question",
-  propose_plan: "Plan",
+  read_file: say("labelRead"),
+  write_file: say("labelWrite"),
+  edit_file: say("labelEdit"),
+  multi_edit: say("labelEdit"),
+  apply_patch: say("labelPatch"),
+  move_file: say("labelMove"),
+  delete_file: say("labelDelete"),
+  list_dir: say("labelList"),
+  glob: say("labelFind"),
+  grep: say("labelSearch"),
+  run_command: say("labelRun"),
+  start_background: say("labelStart"),
+  read_background: say("outputOf"),
+  stop_background: say("labelStop2"),
+  read_terminal: say("readTerminal"),
+  web_search: say("webSearch"),
+  fetch_url: say("labelFetch"),
+  task: say("labelAgent"),
+  skill: say("labelSkill"),
+  git_status: say("gitStatus"),
+  git_diff: say("gitDiff"),
+  git_log: say("gitLog"),
+  git_commit: say("labelCommit"),
+  git_branch: say("labelBranch"),
+  update_todos: say("labelTodos2"),
+  run_script: say("labelScript"),
+  search_sessions: say("searchSessions"),
+  read_output: say("readOutput"),
+  browser_open: say("labelOpen"),
+  ask_user: say("labelQuestion"),
+  propose_plan: say("labelPlan"),
 };
 
 /** A small icon per kind of tool, so a run of tool rows reads at a glance. */
@@ -781,7 +784,6 @@ export function lineChanges(before: string, after: string): { add: number; del: 
   return { add: b.length - same, del: a.length - same };
 }
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const MAX_DIFF = 14;
 
 /**
@@ -794,11 +796,11 @@ export function toolLines(it: ToolItem, width: number, tick = 0): Line[] {
   const iconStyle: Style = running ? "accent" : it.status === "error" ? "error" : it.status === "waiting" ? "warn" : "muted";
   const icon: Seg = { text: running ? SPINNER[tick % SPINNER.length] : toolIcon(it.name), style: iconStyle };
   const tail: Line = [];
-  if (it.sub?.length) tail.push({ text: `  ${plural(it.sub.filter((s) => s.kind === "tool").length, "step")}`, style: "muted" });
-  if (it.status === "denied") tail.push({ text: "  declined", style: "muted" });
-  if (it.status === "stopped") tail.push({ text: "  stopped", style: "muted" });
-  if (it.status === "waiting") tail.push({ text: "  waiting for you", style: "warn" });
-  if (it.background?.status === "running") tail.push({ text: "  in the background", style: "muted" });
+  if (it.sub?.length) tail.push({ text: say("steps", { count: it.sub.filter((s) => s.kind === "tool").length }), style: "muted" });
+  if (it.status === "denied") tail.push({ text: say("labelDeclined"), style: "muted" });
+  if (it.status === "stopped") tail.push({ text: say("labelStopped"), style: "muted" });
+  if (it.status === "waiting") tail.push({ text: say("waitingForYou"), style: "warn" });
+  if (it.background?.status === "running") tail.push({ text: say("inTheBackground"), style: "muted" });
   const output = clean(it.output ?? "").trim();
   const block = width - 2;
   const indent = (ls: Line[]) => ls.map((l): Line => [{ text: "  " }, ...l]);
@@ -810,7 +812,7 @@ export function toolLines(it: ToolItem, width: number, tick = 0): Line[] {
       // The end of a command's output: where its result usually is.
       const lines = output.split("\n").filter((l) => l.trim() && !/^\[exit code 0\]$/.test(l.trim()));
       const shown = lines.slice(-4);
-      if (lines.length > shown.length) rows.push([{ text: `… ${plural(lines.length - shown.length, "line")} before`, style: "faint" }]);
+      if (lines.length > shown.length) rows.push([{ text: say("linesBefore", { count: lines.length - shown.length }), style: "faint" }]);
       for (const l of shown) rows.push([{ text: l, style: /^\[exit code [1-9]/.test(l) || it.status === "error" ? "error" : "muted" }]);
     }
     return indent(panel(rows, block, { bar: it.status === "error" ? "error" : running ? "accent" : "faint" }));
@@ -835,7 +837,7 @@ export function toolLines(it: ToolItem, width: number, tick = 0): Line[] {
       if (edits.length > 1) rows.push([{ text: e.path, style: "muted" }]);
       rows.push(...diffLines(diffRows(e.before, e.after), block - 4, true));
     }
-    const shown = rows.length > MAX_DIFF ? [...rows.slice(0, MAX_DIFF), [{ text: `… ${plural(rows.length - MAX_DIFF, "more line")}`, style: "faint" as const }]] : rows;
+    const shown = rows.length > MAX_DIFF ? [...rows.slice(0, MAX_DIFF), [{ text: say("moreLines", { count: rows.length - MAX_DIFF }), style: "faint" as const }]] : rows;
     if (shown.length) out.push(...indent(panel(shown, block)));
   }
   const under = (text: string, style: Style) => wrapSegs([{ text, style }], width, [{ text: "    └ ", style: "faint" }], [{ text: "      " }]).slice(0, 3);
@@ -863,7 +865,7 @@ export function transcript(items: readonly AgentItem[], width: number, tick = 0)
           const text = it.command ?? it.text;
           const rows = text.split("\n").flatMap((l) => wrapSegs([{ text: l }], width - 4));
           if (it.attachments?.length) rows.push([{ text: `📎 ${it.attachments.map((a) => a.name).join(", ")}`, style: "muted" }]);
-          if (it.queued) rows.push([{ text: "Sent when this turn ends", style: "muted" }]);
+          if (it.queued) rows.push([{ text: say("sentWhenThisTurnEnds"), style: "muted" }]);
           out.push(...panel([[], ...rows, []], width, { bar: it.steer || it.queued ? "warn" : "accent" }));
         }
         out.push([]);
@@ -873,8 +875,8 @@ export function transcript(items: readonly AgentItem[], width: number, tick = 0)
         if (it.text.trim()) {
           gap();
           out.push(...markdown(it.text, width, "  ", { streaming: it.streaming }));
-        } else if (it.streaming && it.drafting) out.push([{ text: "  " }, { text: SPINNER[tick % SPINNER.length], style: "accent" }, { text: ` Writing ${it.drafting.path ?? it.drafting.name}… ${Math.round(it.drafting.chars / 1000)}K`, style: "muted" }]);
-        else if (it.streaming && it.reasoning) out.push([{ text: "  " }, { text: SPINNER[tick % SPINNER.length], style: "accent" }, { text: " Thinking…", style: "muted" }]);
+        } else if (it.streaming && it.drafting) out.push([{ text: "  " }, { text: SPINNER[tick % SPINNER.length], style: "accent" }, { text: say("writingK", { value: it.drafting.path ?? it.drafting.name, value2: Math.round(it.drafting.chars / 1000) }), style: "muted" }]);
+        else if (it.streaming && it.reasoning) out.push([{ text: "  " }, { text: SPINNER[tick % SPINNER.length], style: "accent" }, { text: say("labelThinking"), style: "muted" }]);
         if (it.retry) out.push([{ text: "  ↻ ", style: "warn" }, { text: it.retry, style: "warn" }]);
         else if (!it.streaming && it.retries?.length) out.push(...wrapSegs([{ text: it.retries.join(" "), style: "faint" }], width, [{ text: "  ↻ ", style: "faint" }]));
         break;
@@ -885,13 +887,13 @@ export function transcript(items: readonly AgentItem[], width: number, tick = 0)
         break;
       case "plan": {
         gap();
-        const status = it.status === "proposed" ? "  /approve to carry it out" : it.status === "approved" ? "  approved" : "  changed";
-        out.push(...panel([[], [{ text: "Plan", style: "mode-plan" }, { text: status, style: "muted" }], [], ...markdown(it.plan, width - 4, ""), []], width, { bar: "mode-plan" }));
+        const status = it.status === "proposed" ? say("approveToCarryItOut") : it.status === "approved" ? "  approved" : "  changed";
+        out.push(...panel([[], [{ text: say("labelPlan"), style: "mode-plan" }, { text: status, style: "muted" }], [], ...markdown(it.plan, width - 4, ""), []], width, { bar: "mode-plan" }));
         break;
       }
       case "compaction":
         gap();
-        out.push([{ text: "  ✻ ", style: "faint" }, { text: it.status === "running" ? "Summing up the session so far…" : it.status === "done" ? `Earlier work summed up (${it.steps} steps)` : "Couldn't sum up the session", style: "muted" }]);
+        out.push([{ text: "  ✻ ", style: "faint" }, { text: it.status === "running" ? say("summingUpTheSessionSo") : it.status === "done" ? say("earlierWorkSummedUpSteps", { steps: it.steps }) : say("couldnTSumUpThe"), style: "muted" }]);
         break;
       case "error":
         gap();
@@ -1011,10 +1013,10 @@ const STATUS_STYLE: Record<string, Style> = { M: "warn", A: "ok", "?": "ok", D: 
  */
 export function diffViewLines(v: DiffView, width: number, height: number): Line[] {
   const total = v.files.reduce((a, f) => ({ add: a.add + f.added, del: a.del + f.removed }), { add: 0, del: 0 });
-  const head: Line = [{ text: "  Changes", style: "bold" }, { text: ` · ${plural(v.files.length, "file")} `, style: "muted" }, { text: `+${total.add} `, style: "add" }, { text: `−${total.del}`, style: "del" }];
-  const hint: Line = [{ text: "  ↑↓ file · PgUp PgDn scroll · r reload · esc closes", style: "faint" }];
+  const head: Line = [{ text: say("labelChanges"), style: "bold" }, { text: say("fileCount", { count: v.files.length }), style: "muted" }, { text: `+${total.add} `, style: "add" }, { text: `−${total.del}`, style: "del" }];
+  const hint: Line = [{ text: say("filePgupPgdnScrollR"), style: "faint" }];
   const room = Math.max(1, height - 2);
-  if (!v.files.length) return [head, [], [{ text: "  No changes against the last commit.", style: "muted" }], hint];
+  if (!v.files.length) return [head, [], [{ text: say("noChangesAgainstTheLast"), style: "muted" }], hint];
   const wide = width >= 80;
   const tree = fileTree(v.files.map((f) => f.path));
   const treeLines = (w: number): Line[] =>
@@ -1036,7 +1038,7 @@ export function diffViewLines(v: DiffView, width: number, height: number): Line[
   const diffLines = (w: number): Line[] => {
     const numW = String(Math.max(1, ...f.rows.map((r) => r?.n ?? 0))).length;
     const rows: Line[] = f.binary
-      ? [[{ text: "  A binary file: not shown.", style: "muted" }]]
+      ? [[{ text: say("aBinaryFileNotShown"), style: "muted" }]]
       : f.rows.map((r) =>
           r === null
             ? [{ text: `${" ".repeat(numW + 2)}⋯`, style: "faint" }]
@@ -1049,7 +1051,7 @@ export function diffViewLines(v: DiffView, width: number, height: number): Line[
   const selRow = tree.findIndex((r) => r.file === v.selected);
   if (!wide) {
     const body = v.focus === "diff" ? diffLines(width).slice(0, room) : keep(treeLines(width), selRow);
-    return [head, ...body, ...Array.from({ length: room - body.length }, (): Line => []), [{ text: v.focus === "diff" ? "  PgUp PgDn scroll · esc back to the files" : "  ↑↓ file · enter opens it · r reload · esc closes", style: "faint" }]];
+    return [head, ...body, ...Array.from({ length: room - body.length }, (): Line => []), [{ text: v.focus === "diff" ? say("pgupPgdnScrollEscBack") : say("fileEnterOpensItR"), style: "faint" }]];
   }
   const lw = Math.min(40, Math.max(24, Math.floor(width * 0.3)));
   const left = keep(treeLines(lw), selRow);
@@ -1107,62 +1109,62 @@ export function welcome(s: Screen, width: number): Line[] {
     [],
     [{ text: s.project, style: "bold" }, { text: `  ${home(s.root)}`, style: "muted" }],
     [{ text: MODE_LABEL[s.mode], style: `mode-${s.mode}` }, { text: ` · ${MODE_HELP[s.mode]}`, style: "muted" }],
-    s.sandbox ? [{ text: "sandbox on", style: "ok" }, { text: " · commands can't write outside the project", style: "muted" }] : [{ text: "sandbox off", style: "warn" }, { text: " · commands run as you (--sandbox turns it on)", style: "muted" }],
-    ...(s.plugins ? [[{ text: plural(s.plugins, "plugin"), style: "muted" as const }, { text: " on", style: "muted" as const }]] : []),
+    s.sandbox ? [{ text: say("sandboxOn"), style: "ok" }, { text: say("commandsCanTWriteOutside"), style: "muted" }] : [{ text: say("sandboxOff"), style: "warn" }, { text: say("commandsRunAsYouSandbox"), style: "muted" }],
+    ...(s.plugins ? [[{ text: say("pluginsOn", { count: s.plugins }), style: "muted" as const }]] : []),
     [],
-    [{ text: "/", style: "accent" }, { text: " commands   ", style: "muted" }, { text: "Shift+Tab", style: "accent" }, { text: " mode   ", style: "muted" }, { text: "Esc", style: "accent" }, { text: " stop   ", style: "muted" }, { text: "/help", style: "accent" }, { text: " keys", style: "muted" }],
+    [{ text: "/", style: "accent" }, { text: say("labelCommands"), style: "muted" }, { text: "Shift+Tab", style: "accent" }, { text: say("labelMode"), style: "muted" }, { text: "Esc", style: "accent" }, { text: say("labelStop"), style: "muted" }, { text: "/help", style: "accent" }, { text: say("labelKeys"), style: "muted" }],
   ];
   return [...logo, [], ...facts].map((l) => fitLine(center(l, width), width));
 }
 
 /** The keys and commands, for /help. */
 export const HELP_LINES: Line[] = [
-  [{ text: "Keys", style: "bold" }],
+  [{ text: say("labelKeys2"), style: "bold" }],
   ...(
     [
-      ["Enter", "send (while it works: add to the running task)"],
-      ["Alt+Enter", "while it works: send when the task ends"],
-      ["Esc", "stop the agent; close a menu or panel"],
-      ["Shift+Tab", "next mode: Ask → Auto-edit → Full auto → Plan"],
-      ["↑ ↓", "earlier messages; move in a menu"],
-      ["Tab", "complete a / command or an @file"],
-      ["@path", "attach a file (@src/a.ts#20-45: those lines)"],
-      ["!command", "run it in the project; the output goes with your next message"],
-      ["Ctrl+G", "write the message in $VISUAL / $EDITOR"],
-      ["Ctrl+P", "the command palette: type to filter, Enter to run"],
-      ["Ctrl+X <key>", "the leader: N new tab, ←/→ switch tabs, W close tab, D /diff; /keys lists them"],
-      ["Ctrl+V", "attach the image on the clipboard (or paste an image's path)"],
-      ["PgUp PgDn, wheel", "scroll the transcript (select text with Fn-, Option- or Shift-drag)"],
-      ["Ctrl+A / E", "start / end of the line"],
-      ["Ctrl+W / U / K", "delete a word / to the start / to the end"],
-      ["Ctrl+L", "redraw the screen"],
-      ["Ctrl+C", "stop; on an empty line, quit"],
-      ["Ctrl+D", "quit on an empty line (the session is kept: ngtr -c)"],
+      ["Enter", say("sendWhileItWorksAdd")],
+      ["Alt+Enter", say("whileItWorksSendWhen")],
+      ["Esc", say("stopTheAgentCloseA")],
+      ["Shift+Tab", say("nextModeAskAutoEdit")],
+      ["↑ ↓", say("earlierMessagesMoveInA")],
+      ["Tab", say("completeACommandOrAn")],
+      ["@path", say("attachAFileSrcA")],
+      ["!command", say("runItInTheProject")],
+      ["Ctrl+G", say("writeTheMessageInVisual")],
+      ["Ctrl+P", say("theCommandPaletteTypeTo")],
+      ["Ctrl+X <key>", say("theLeaderNNewTab")],
+      ["Ctrl+V", say("attachTheImageOnThe")],
+      ["PgUp PgDn, wheel", say("scrollTheTranscriptSelectText")],
+      ["Ctrl+A / E", say("startEndOfTheLine")],
+      ["Ctrl+W / U / K", say("deleteAWordToThe")],
+      ["Ctrl+L", say("redrawTheScreen")],
+      ["Ctrl+C", say("stopOnAnEmptyLine")],
+      ["Ctrl+D", say("quitOnAnEmptyLine")],
     ] as const
   ).map(([k, v]): Line => [{ text: `  ${k.padEnd(16)} `, style: "accent" }, { text: v, style: "muted" }]),
   [],
-  [{ text: "Commands", style: "bold" }],
+  [{ text: say("labelCommands2"), style: "bold" }],
   ...(
     [
-      ["/model", "pick the model"],
-      ["/mode", "the permission mode (also /ask, /auto-edit, /full-auto)"],
-      ["/plan <task>", "read only, then propose a plan for the task"],
-      ["/goal <goal>", "keep working across turns until it is met"],
-      ["/approve", "carry out the plan it proposed"],
-      ["/new", "start a new session"],
-      ["/sessions", "pick another session in this folder"],
-      ["/diff", "the changes in this folder: files as a tree, each file's diff"],
-      ["/theme, /keys", "pick the colours; your keys (~/.neuralgtr/ngtr.json)"],
-      ["/undo, /redo", "take back the last message and its file changes; put them back"],
-      ["/btw <question>", "a side question, even while it works; not added to the session"],
-      ["/plugins", "the plugins and their hooks"],
-      ["/browser", "connect your own browser; /browser <task> works in it"],
-      ["/review, /test …", "skills: the built-ins and the project's (/ lists them)"],
-      ["/exit", "quit"],
+      ["/model", say("pickTheModel")],
+      ["/mode", say("thePermissionModeAlsoAsk")],
+      ["/plan <task>", say("readOnlyThenProposeA")],
+      ["/goal <goal>", say("keepWorkingAcrossTurnsUntil")],
+      ["/approve", say("carryOutThePlanIt")],
+      ["/new", say("startANewSession")],
+      ["/sessions", say("pickAnotherSessionInThis")],
+      ["/diff", say("theChangesInThisFolder")],
+      ["/theme, /keys", say("pickTheColoursYourKeys")],
+      ["/undo, /redo", say("takeBackTheLastMessage")],
+      ["/btw <question>", say("aSideQuestionEvenWhile")],
+      ["/plugins", say("thePluginsAndTheirHooks")],
+      ["/browser", say("connectYourOwnBrowserBrowser")],
+      ["/review, /test …", say("skillsTheBuiltInsAnd")],
+      ["/exit", say("labelQuit")],
     ] as const
   ).map(([k, v]): Line => [{ text: `  ${k.padEnd(16)} `, style: "accent" }, { text: v, style: "muted" }]),
   [],
-  [{ text: "Colours follow the terminal's background; /theme or NGTR_THEME picks a theme, NO_COLOR turns them off.", style: "faint" }],
+  [{ text: say("coloursFollowTheTerminalS"), style: "faint" }],
 ];
 
 /**
@@ -1172,7 +1174,7 @@ export const HELP_LINES: Line[] = [
 function inputBox(s: Screen, width: number): { lines: Line[]; cursor: { row: number; col: number } } {
   const inner = width - 4;
   const prompt = "› ";
-  const placeholder = s.status === "working" ? "Add to the task, or Esc to stop" : "Ask anything: / for commands, @ for files, ! for a shell command";
+  const placeholder = s.status === "working" ? say("addToTheTaskOr") : say("askAnythingForCommandsFor");
   const all = hardWrap(prompt + s.editor.text, inner);
   const shownFrom = Math.max(0, all.length - 6);
   const shown = all.slice(shownFrom);
@@ -1186,7 +1188,7 @@ function inputBox(s: Screen, width: number): { lines: Line[]; cursor: { row: num
   );
   const shell = s.editor.text.startsWith("!");
   const info: Line = shell
-    ? [{ text: "Shell", style: "warn" }, { text: " · ", style: "faint" }, { text: "runs in the project; the output goes with your next message", style: "muted" }]
+    ? [{ text: say("labelShell"), style: "warn" }, { text: " · ", style: "faint" }, { text: say("runsInTheProjectThe"), style: "muted" }]
     : [{ text: MODE_LABEL[s.mode], style }, { text: " · ", style: "faint" }, { text: s.model }];
   if (s.attached?.length) info.push({ text: " · ", style: "faint" }, { text: `+ ${s.attached.join(", ")}`, style: "accent" });
   return { lines: panel([[], ...content, [], info, []], width, { bar: style }), cursor: { row: 1 + row, col: 2 + textWidth(before.at(-1) ?? "") } };
@@ -1200,27 +1202,27 @@ function questionBox(q: Question, width: number): Line[] {
   const title = (t: string): Line => [{ text: "△ ", style: "warn" }, { text: t, style: "warn" }];
   if (q.kind === "confirm") {
     const [first, ...rest] = q.text.split("\n");
-    const body = [[], title(q.title), ...wrapSegs([{ text: first, style: "bold" }], inner), ...rest.flatMap((l) => wrapSegs([{ text: l, style: "muted" }], inner)), [], choices(["Yes", "No"], q.selected), []];
+    const body = [[], title(q.title), ...wrapSegs([{ text: first, style: "bold" }], inner), ...rest.flatMap((l) => wrapSegs([{ text: l, style: "muted" }], inner)), [], choices([say("labelYes"), say("labelNo")], q.selected), []];
     return panel(body, width, { bar: "warn" });
   }
   if (q.kind === "plugin") {
     const body = [
       [],
       title("Plugin"),
-      ...wrapSegs([{ text: `Turn on the plugin ${q.name}${q.scope === "project" ? " from this project" : ""}?`, style: "bold" }], inner),
+      ...wrapSegs([{ text: say("turnOnThePlugin", { name: q.name, scope: q.scope }), style: "bold" }], inner),
       ...q.summary.split("\n").flatMap((l) => wrapSegs([{ text: l, style: "muted" }], inner)),
-      ...wrapSegs([{ text: `From ${home(q.dir)}. Only turn on plugins you trust; you'll be asked again if its files change.`, style: "faint" }], inner),
+      ...wrapSegs([{ text: say("fromOnlyTurnOnPlugins", { value: home(q.dir) }), style: "faint" }], inner),
       [],
-      choices(["Turn on", "Don't run"], q.selected),
+      choices([say("labelTurnOn"), say("donTRun")], q.selected),
       [],
     ];
     return panel(body, width, { bar: "warn" });
   }
   const t = q.tool;
   const what: Line[] = [];
-  if (!t) what.push([{ text: "A tool call needs your answer.", style: "bold" }]);
+  if (!t) what.push([{ text: say("aToolCallNeedsYour"), style: "bold" }]);
   else if (t.name === "run_command" || t.name === "start_background") {
-    what.push([{ text: t.name === "run_command" ? "Run this command?" : "Start this in the background?", style: "bold" }]);
+    what.push([{ text: t.name === "run_command" ? say("runThisCommand") : say("startThisInTheBackground"), style: "bold" }]);
     what.push(...panel(wrapSegs([{ text: String(t.args.command ?? ""), style: "code" }], inner - 4, [{ text: "$ ", style: "muted" }]), inner, { bg: "panel2" }));
     if (t.args.cwd) what.push([{ text: `in ${String(t.args.cwd)}`, style: "muted" }]);
   } else if (t.name === "edit_file" || t.name === "write_file" || t.name === "multi_edit" || t.name === "apply_patch") {
@@ -1231,7 +1233,7 @@ function questionBox(q: Question, width: number): Line[] {
     if (t.name === "task") what.push(...wrapSegs([{ text: String(t.args.prompt ?? ""), style: "muted" }], inner).slice(0, 6));
   }
   if (t?.notice) what.push(...t.notice.split("\n").flatMap((l) => wrapSegs([{ text: l, style: "warn" }], inner, [{ text: "▸ ", style: "warn" }])));
-  return panel([[], title("Permission needed"), ...what, [], choices(q.choices, q.selected), []], width, { bar: "warn" });
+  return panel([[], title(say("permissionNeeded")), ...what, [], choices(q.choices, q.selected), []], width, { bar: "warn" });
 }
 
 /** The first lines of what an edit would change, as − and + lines on red and green. */
@@ -1252,7 +1254,7 @@ export function diffPreview(t: Pick<ToolItem, "name" | "args">, width: number, m
       else if (/^\*\*\* (Update|Add|Delete) File/.test(l)) lines.push(fitLine([{ text: l.replace(/^\*\*\* /, ""), style: "muted" }], width));
     }
   for (const [before, after] of pairs) lines.push(...diffLines(diffRows(before, after, 0), width, false));
-  return lines.length > max ? [...lines.slice(0, max), [{ text: `… ${plural(lines.length - max, "more line")}`, style: "faint" }]] : lines;
+  return lines.length > max ? [...lines.slice(0, max), [{ text: say("moreLines", { count: lines.length - max }), style: "faint" }]] : lines;
 }
 
 /** The menu as a floating panel, the selected row highlighted; at most `max` rows shown around the selection. */
@@ -1286,7 +1288,7 @@ function todoLines(todos: readonly Todo[], width: number): Line[] {
   const from = Math.max(0, Math.min(at - 1, todos.length - 5));
   const done = todos.filter((t) => t.status === "completed").length;
   return [
-    [{ text: "  Todos ", style: "bold" }, { text: `${done}/${todos.length}`, style: "muted" }],
+    [{ text: say("labelTodos"), style: "bold" }, { text: `${done}/${todos.length}`, style: "muted" }],
     ...todos.slice(from, from + 5).map((t) => fitLine([{ text: "  " }, mark[t.status], { text: t.content, style: t.status === "completed" ? "faint" : t.status === "in_progress" ? "bold" : "muted" }], width)),
   ];
 }
@@ -1296,9 +1298,9 @@ const clock = (s: number) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${Strin
 /** The footer: folder:branch, the sandbox and plugins on the left; key hints on the right as they fit. */
 function footer(s: Screen, width: number): Line {
   const left: Line = [{ text: " " }, { text: s.project, style: "muted" }, ...(s.branch ? [{ text: `:${s.branch}`, style: "faint" as const }] : []), { text: "  " }];
-  left.push(s.sandbox ? { text: "sandbox", style: "ok" } : { text: "no sandbox", style: "faint" });
-  if (s.plugins) left.push({ text: `  ${plural(s.plugins, "plugin")}`, style: "muted" });
-  const hints: [string, string][] = s.question ? [["←→", "choose"], ["enter", "answer"], ["esc", "decline"]] : s.status === "working" ? [["esc", "stop"], ["enter", "add to task"]] : [["shift+tab", "mode"], ["/", "commands"], ["/help", "keys"]];
+  left.push(s.sandbox ? { text: say("labelSandbox"), style: "ok" } : { text: say("noSandbox"), style: "faint" });
+  if (s.plugins) left.push({ text: say("pluginCount", { count: s.plugins }), style: "muted" });
+  const hints: [string, string][] = s.question ? [["←→", say("labelChoose")], ["enter", say("labelAnswer")], ["esc", say("labelDecline")]] : s.status === "working" ? [["esc", say("labelStop3")], ["enter", say("addToTask")]] : [["shift+tab", say("labelMode2")], ["/", say("labelCommands3")], ["/help", say("labelKeys3")]];
   let right: Line = [];
   for (const [k, v] of hints) {
     const next: Line = [...right, ...(right.length ? [{ text: "  " }] : []), { text: k, style: "muted" }, { text: ` ${v}`, style: "faint" }];
@@ -1332,10 +1334,10 @@ export function frame(s: Screen, cols: number, rows: number): { lines: Line[]; c
   const status: Line[] = [...todoLines(s.todos, width)];
   if (s.status === "working" && !s.question)
     status.push(
-      [{ text: "  " }, { text: SPINNER[s.tick % SPINNER.length], style: `mode-${s.mode}` }, { text: ` ${s.wait?.title ?? "Working"}`, style: `mode-${s.mode}` }, { text: `  ${clock(s.elapsed)} · esc to stop`, style: "muted" }],
+      [{ text: "  " }, { text: SPINNER[s.tick % SPINNER.length], style: `mode-${s.mode}` }, { text: ` ${s.wait?.title ?? "Working"}`, style: `mode-${s.mode}` }, { text: say("escToStop", { value: clock(s.elapsed) }), style: "muted" }],
       ...(s.wait?.detail ? wrapSegs([{ text: s.wait.detail, style: "muted" }], width, [{ text: "    " }]) : []),
     );
-  else if (s.question) status.push([{ text: "  △ ", style: "warn" }, { text: "Waiting for your answer", style: "warn" }, { text: "  y/n works too", style: "muted" }]);
+  else if (s.question) status.push([{ text: "  △ ", style: "warn" }, { text: say("waitingForYourAnswer"), style: "warn" }, { text: say("yNWorksToo"), style: "muted" }]);
   // A blank line between the transcript and what sits under it.
   const stack = [[], ...status, ...over];
 
@@ -1350,14 +1352,14 @@ export function frame(s: Screen, cols: number, rows: number): { lines: Line[]; c
     // A key and what it does (an accent column ending in a space): what it does wraps under itself.
     const hangs = (l: Line) => l.length > 1 && l[0].style === "accent" && l[0].text.endsWith(" ") && lineWidth([l[0]]) <= (width - 4) / 2;
     const inner = s.panel.lines.flatMap((l) => (lineWidth(l) <= width - 4 ? [l] : hangs(l) ? wrapSegs(l.slice(1), width - 4, [l[0]]) : wrapSegs(l, width - 4)));
-    body = panel([[], [{ text: s.panel.title, style: "bold" }, { text: "  esc closes", style: "faint" }], [], ...inner, []], width, { bar: "accent" }).slice(0, room);
+    body = panel([[], [{ text: s.panel.title, style: "bold" }, { text: say("escCloses"), style: "faint" }], [], ...inner, []], width, { bar: "accent" }).slice(0, room);
   } else if (empty) body = welcome(s, width).slice(0, room);
   else {
     const all = transcript(s.items, width, s.tick);
     maxScroll = Math.max(0, all.length - room);
     const scroll = Math.min(s.scroll, maxScroll);
     body = all.slice(Math.max(0, all.length - room - scroll), all.length - scroll);
-    if (scroll) body[body.length - 1] = fitLine([{ text: `  ↓ ${plural(scroll, "more line")} below · PgDn`, style: "warn" }], width);
+    if (scroll) body[body.length - 1] = fitLine([{ text: say("belowPgdn", { count: scroll }), style: "warn" }], width);
   }
   const free = Math.max(0, room - body.length);
   const blank = (n: number) => Array.from({ length: n }, (): Line => []);

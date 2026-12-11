@@ -13,6 +13,9 @@ import v8 from "node:v8";
 import { cpuProfile } from "@/lib/agent/node/diagnostics";
 import { NGTR_PACKAGE } from "@/lib/ngtr-package";
 import { newer } from "@/lib/semver";
+import { envLocale, translator } from "../src/i18n.js";
+
+const say = translator("ngtr.upkeep", envLocale);
 
 export const PACKAGE = NGTR_PACKAGE;
 
@@ -43,31 +46,31 @@ const run = (args: string[]) =>
 export async function upgrade(version: string, script: string, check: boolean): Promise<number> {
   const kind = installKind(script);
   if (kind === "homebrew") {
-    process.stdout.write("This ngtr was installed with Homebrew: upgrade it with brew upgrade ngtr.\n");
+    process.stdout.write(say("thisNgtrWasInstalledWith2"));
     return 0;
   }
   if (kind === "app") {
-    process.stdout.write("This ngtr comes with the NeuralGTR app: it updates with the app (NeuralGTR → Check for Updates).\n");
+    process.stdout.write(say("thisNgtrComesWithThe2"));
     return 0;
   }
   if (kind === "source") {
-    process.stdout.write(`This ngtr was built from a checkout (${script}). Upgrade it with: git pull && cd desktop && npm run cli\n`);
+    process.stdout.write(say("thisNgtrWasBuiltFrom2", { script }));
     return 0;
   }
   const latest = await latestVersion();
   if (!latest) {
-    process.stderr.write(`ngtr: couldn't ask npm for the newest ${PACKAGE} (offline, or npm isn't on PATH).\n`);
+    process.stderr.write(say("ngtrCouldnTAskNpm", { PACKAGE }));
     return 1;
   }
   if (!newer(latest, version)) {
-    process.stdout.write(`ngtr ${version} is the newest.\n`);
+    process.stdout.write(say("ngtrIsTheNewest", { version }));
     return 0;
   }
   if (check) {
-    process.stdout.write(`ngtr ${latest} is out (you have ${version}). Run ngtr upgrade.\n`);
+    process.stdout.write(say("ngtrIsOutYouHave", { latest, version }));
     return 0;
   }
-  process.stdout.write(`Upgrading ngtr ${version} → ${latest}…\n`);
+  process.stdout.write(say("upgradingNgtr", { version, latest }));
   return run(["install", "-g", `${PACKAGE}@${latest}`]);
 }
 
@@ -78,25 +81,25 @@ export async function upgrade(version: string, script: string, check: boolean): 
 export async function uninstall(script: string, stateDir: string, opts: { purge: boolean; yes: boolean; confirm: (q: string) => Promise<boolean> }): Promise<number> {
   const kind = installKind(script);
   if (opts.purge) {
-    if (!existsSync(stateDir)) process.stdout.write(`Nothing to delete at ${stateDir}.\n`);
-    else if (opts.yes || (await opts.confirm(`Delete ${stateDir}? Its saved sessions, checkpoints and approvals go too; this can't be undone. [y/N] `))) {
+    if (!existsSync(stateDir)) process.stdout.write(say("nothingToDeleteAt", { stateDir }));
+    else if (opts.yes || (await opts.confirm(say("deleteItsSavedSessionsCheckpoints", { stateDir })))) {
       rmSync(stateDir, { recursive: true, force: true });
-      process.stdout.write(`Deleted ${stateDir}.\n`);
+      process.stdout.write(say("deleted", { stateDir }));
     } else {
-      process.stdout.write("Kept it.\n");
+      process.stdout.write(say("keptIt"));
       return 1;
     }
   }
   if (kind === "homebrew") {
-    process.stdout.write("This ngtr was installed with Homebrew: remove it with brew uninstall ngtr.\n");
+    process.stdout.write(say("thisNgtrWasInstalledWith"));
     return 0;
   }
   if (kind === "app") {
-    process.stdout.write("This ngtr comes with the NeuralGTR app: it goes when the app is removed.\n");
+    process.stdout.write(say("thisNgtrComesWithThe"));
     return 0;
   }
   if (kind === "source") {
-    process.stdout.write(`This ngtr was built from a checkout: run npm unlink -g neuralgtr-desktop (if you linked it), or delete ${script}.\n`);
+    process.stdout.write(say("thisNgtrWasBuiltFrom", { script }));
     return 0;
   }
   return run(["uninstall", "-g", PACKAGE]);

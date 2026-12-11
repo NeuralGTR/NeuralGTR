@@ -40,26 +40,29 @@ import { parseUnifiedDiff, untrackedFile, type DiffView } from "./diffview.js";
 import { ACTIONS, bindingFor, keyLabel, loadPrefs, loadThemes, matches, savePrefs, type Target } from "./prefs.js";
 import { whatsNew } from "./whats-new.js";
 import { colorDepth, edit, emptyEditor, frame, HELP_LINES, markdown, MODE_HELP, MODE_LABEL, paint, readMouse, SCREEN_OFF, SCREEN_ON, themeColors, replyNotStarted, setText, type Colors, type Editor, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
+import { envLocale, translator } from "../src/i18n.js";
+
+const say = translator("ngtr.app", envLocale);
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
 type ToolItem = Extract<AgentItem, { kind: "tool" }>;
 
 /** The slash commands only the terminal has, shown in the / menu beside the shared ones (lib/agent/commands.ts). */
 const TUI_COMMANDS: SlashCommand[] = [
-  { name: "help", description: "Keys and commands", kind: "app" },
-  { name: "model", description: "Pick the model", kind: "app" },
-  { name: "mode", description: "Pick the permission mode", kind: "app" },
-  { name: "approve", description: "Carry out the plan it proposed", kind: "app" },
-  { name: "undo", description: "Take back the last message: the conversation and its file changes", kind: "app" },
-  { name: "redo", description: "Put back what /undo took", kind: "app" },
-  { name: "sessions", description: "Pick another session in this folder", kind: "app" },
-  { name: "diff", description: "The changes in this folder: files as a tree, each file's diff", kind: "app" },
-  { name: "theme", description: "Pick the colours (saved in ~/.neuralgtr/ngtr.json)", kind: "app" },
-  { name: "keys", description: "Your key bindings and the leader key", kind: "app" },
-  { name: "plugins", description: "The plugins and their hooks", kind: "app" },
-  { name: "browser", description: "Connect your own browser (the NeuralGTR extension), or do a task in it", kind: "app" },
-  { name: "clear", description: "Start a new session (same as /new)", kind: "app" },
-  { name: "exit", description: "Quit (the session is kept: ngtr -c)", kind: "app" },
+  { name: "help", description: say("keysAndCommands"), kind: "app" },
+  { name: "model", description: say("pickTheModel"), kind: "app" },
+  { name: "mode", description: say("pickThePermissionMode"), kind: "app" },
+  { name: "approve", description: say("carryOutThePlanIt"), kind: "app" },
+  { name: "undo", description: say("takeBackTheLastMessage"), kind: "app" },
+  { name: "redo", description: say("putBackWhatUndoTook"), kind: "app" },
+  { name: "sessions", description: say("pickAnotherSessionInThis"), kind: "app" },
+  { name: "diff", description: say("theChangesInThisFolder"), kind: "app" },
+  { name: "theme", description: say("pickTheColoursSavedIn"), kind: "app" },
+  { name: "keys", description: say("yourKeyBindingsAndThe"), kind: "app" },
+  { name: "plugins", description: say("thePluginsAndTheirHooks"), kind: "app" },
+  { name: "browser", description: say("connectYourOwnBrowserThe"), kind: "app" },
+  { name: "clear", description: say("startANewSessionSame"), kind: "app" },
+  { name: "exit", description: say("quitTheSessionIsKept"), kind: "app" },
 ];
 /** Shared commands that need the app's windows; left out of the terminal's menu. */
 const APP_ONLY = new Set(["skills", "import-skill", "export-skill"]);
@@ -251,7 +254,7 @@ export function runTui(o: TuiOptions): Promise<void> {
 
   const toolChoices = (t: ToolItem | undefined) => {
     const always = t && (t.name === "run_command" || ["edit_file", "write_file", "multi_edit", "move_file", "apply_patch"].includes(t.name));
-    return always ? ["Yes", t.name === "run_command" ? "Yes, and don't ask again for this command" : "Yes, and allow all edits", "No"] : ["Yes", "No"];
+    return always ? ["Yes", t.name === "run_command" ? say("yesAndDonTAsk") : say("yesAndAllowAllEdits"), "No"] : ["Yes", "No"];
   };
 
   const askPlugin: AskPlugin = (q) =>
@@ -279,7 +282,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       if (input.isTTY) input.setRawMode(false);
       input.pause();
       out.write(SCREEN_OFF);
-      process.stderr.write(`Session saved. Go on with: ngtr -c\n`);
+      process.stderr.write(say("sessionSavedGoOnWith"));
       resolve();
     };
 
@@ -368,7 +371,7 @@ export function runTui(o: TuiOptions): Promise<void> {
 
     /** A new session: in this tab (`/new`), or in a new tab beside it (the running one keeps running). */
     const openNew = async (tab: boolean) => {
-      const s: CodeSession = { id: newId(), projectId: ctx.project.id, title: "New session", createdAt: Date.now(), updatedAt: Date.now(), items: [], todos: [], mode, model: ctx.model };
+      const s: CodeSession = { id: newId(), projectId: ctx.project.id, title: say("newSession"), createdAt: Date.now(), updatedAt: Date.now(), items: [], todos: [], mode, model: ctx.model };
       await o.host.handle({ type: "session.create", session: s });
       tabs = tab ? [...tabs, s.id] : tabs.map((id) => (id === sessionId ? s.id : id));
       leaveSession();
@@ -387,21 +390,21 @@ export function runTui(o: TuiOptions): Promise<void> {
     /** /undo: the host's rewind to before the last message you typed; the message comes back into the box. */
     const undo = async () => {
       const s = session();
-      if (running()) return void (note = "Stop the running turn first (Esc), then /undo.");
+      if (running()) return void (note = say("stopTheRunningTurnFirst2"));
       const msg = s && lastUndoable(s.items);
-      if (!s || !msg) return void (note = "There is nothing to undo in this session.");
+      if (!s || !msg) return void (note = say("thereIsNothingToUndo"));
       redoStack = keepRedo(redoStack, s, undoneAt);
       const before = structuredClone(s);
       // The folder as it is now, so /redo can put the files back too.
-      const snapshot = await o.call<string>("code:checkpoint", { project: ctx.project.id, label: "before /undo" }).catch(() => null);
+      const snapshot = await o.call<string>("code:checkpoint", { project: ctx.project.id, label: say("beforeUndo") }).catch(() => null);
       let text: string;
       try {
         text = await o.host.handle({ type: "session.rewind", id: sessionId, itemId: msg.id, project: ctx.project });
-        note = "Took back the last message and its file changes. /redo puts them back.";
+        note = say("tookBackTheLastMessage");
       } catch (e) {
         // No checkpoint before it (checkpoints off) or another session working here: the conversation only.
         text = await o.host.handle({ type: "session.rewind", id: sessionId, itemId: msg.id, project: ctx.project, restore: "conversation" });
-        note = `${e instanceof Error ? e.message : String(e)} Took back the conversation only; files are as they were.`;
+        note = say("tookBackTheConversationOnly", { value: e instanceof Error ? e.message : String(e) });
       }
       redoStack.push({ session: before, snapshot });
       markUndone();
@@ -410,15 +413,15 @@ export function runTui(o: TuiOptions): Promise<void> {
 
     /** /redo: the session as it was before the last /undo, and the folder as it was then. */
     const redo = async () => {
-      if (running()) return void (note = "Stop the running turn first (Esc), then /redo.");
+      if (running()) return void (note = say("stopTheRunningTurnFirst"));
       redoStack = keepRedo(redoStack, session(), undoneAt);
       const e = redoStack.pop();
-      if (!e) return void (note = "Nothing to redo: /redo puts back what /undo took, until something new happens in the session.");
+      if (!e) return void (note = say("nothingToRedoRedoPuts"));
       try {
         if (e.snapshot) await o.call("code:restore", { project: ctx.project.id, id: e.snapshot });
       } catch (err) {
         redoStack.push(e);
-        return void (note = `Couldn't put the files back: ${err instanceof Error ? err.message : String(err)}`);
+        return void (note = say("couldnTPutTheFiles", { value: err instanceof Error ? err.message : String(err) }));
       }
       // The host has no command to set a session's items, so it is put back whole under the same id.
       await o.host.handle({ type: "session.delete", id: e.session.id });
@@ -427,23 +430,23 @@ export function runTui(o: TuiOptions): Promise<void> {
       if (back && editor.text === (back.command ?? back.text)) editor = emptyEditor(editor.history);
       if (redoStack.length) markUndone();
       else undoneAt = null;
-      note = e.snapshot ? "Put back the message and its files." : "Put back the message (the files couldn't be checkpointed, so they are as they are).";
+      note = e.snapshot ? say("putBackTheMessageAnd") : say("putBackTheMessageThe");
     };
 
     /** /sessions: this folder's sessions, newest first; picking one switches to it (a running one keeps running). */
     const pickSession = () => {
       const list = sessionChoices(view.sessions, ctx.project.id);
-      if (!list.length) return void (note = "There are no other sessions in this folder.");
+      if (!list.length) return void (note = say("thereAreNoOtherSessions"));
       const now = Date.now();
       const ago = (t: number) => {
         const m = Math.round((now - t) / 60_000);
-        return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 48 * 60 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
+        return m < 1 ? say("justNow") : m < 60 ? `${m}m ago` : m < 48 * 60 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
       };
       menu = {
         kind: "pick",
-        title: "Sessions",
+        title: say("labelSessions"),
         items: list.map((x) => ({
-          label: x.title.replace(/\s+/g, " ").slice(0, 60) || "New session",
+          label: x.title.replace(/\s+/g, " ").slice(0, 60) || say("newSession"),
           detail: `${ago(x.updatedAt)} · ${x.items.filter((it) => it.kind === "user" && !it.auto).length} msg`,
           hint: x.id === sessionId ? "current" : view.running[x.id] ? "working" : undefined,
         })),
@@ -477,34 +480,34 @@ export function runTui(o: TuiOptions): Promise<void> {
       scroll = 0;
       redoStack = [];
       undoneAt = null;
-      note = `Session: ${s.title}`;
+      note = say("session", { title: s.title });
       askPending();
     };
 
     /** Tabs: the next or previous one, or close this one (its session is kept; /sessions opens it again). */
     const cycleTab = (step: number) => {
-      if (tabs.length < 2) return void (note = "One tab open. Ctrl+X N opens another.");
+      if (tabs.length < 2) return void (note = say("oneTabOpenCtrlX"));
       const next = view.sessions[tabs[(tabs.indexOf(sessionId) + step + tabs.length) % tabs.length]];
       if (next) switchTo(next);
     };
     const closeTab = () => {
-      if (tabs.length < 2) return void (note = "This is the only tab. /exit quits (the session is kept).");
+      if (tabs.length < 2) return void (note = say("thisIsTheOnlyTab"));
       const at = tabs.indexOf(sessionId);
       const next = view.sessions[tabs[at === tabs.length - 1 ? at - 1 : at + 1]];
       const closing = sessionId;
       if (next) switchTo(next);
       tabs = tabs.filter((id) => id !== closing);
-      note = view.running[closing] ? "Tab closed; its turn goes on in the background (/sessions shows it)." : "Tab closed; the session is kept.";
+      note = view.running[closing] ? say("tabClosedItsTurnGoes") : say("tabClosedTheSessionIs");
     };
 
     /** /diff: the folder's changes against the last commit, untracked files too, in the viewer. */
     const openDiff = async (keep = false) => {
       const root = ctx.project.root;
       const git = (args: string[]) => new Promise<string | null>((resolve) => execFile("git", args, { cwd: root, timeout: 15_000, maxBuffer: 32 * 1024 * 1024 }, (err, stdout) => resolve(err ? null : stdout)));
-      if ((await git(["rev-parse", "--is-inside-work-tree"]))?.trim() !== "true") return void (note = "/diff shows git's changes, and this folder isn't a git repository.");
+      if ((await git(["rev-parse", "--is-inside-work-tree"]))?.trim() !== "true") return void (note = say("diffShowsGitSChanges"));
       const hasHead = (await git(["rev-parse", "--verify", "-q", "HEAD"])) !== null;
       const diff = await git(["diff", ...(hasHead ? ["HEAD"] : ["--cached"]), "--no-color", "--no-ext-diff", "-M", "--"]);
-      if (diff === null) return void (note = "git diff failed in this folder.");
+      if (diff === null) return void (note = say("gitDiffFailedInThis"));
       const files = parseUnifiedDiff(diff);
       const others = ((await git(["ls-files", "--others", "--exclude-standard", "-z"])) ?? "").split("\0").filter(Boolean).slice(0, 500);
       for (const f of others) {
@@ -526,17 +529,17 @@ export function runTui(o: TuiOptions): Promise<void> {
     /** /theme: auto (follow the terminal) or a theme; picked themes are saved in ngtr.json. */
     const pickThemeMenu = () => {
       themes = loadThemes();
-      const list = [{ name: "auto", description: "Follow the terminal's background (dark or light)" }, ...themes.themes];
+      const list = [{ name: "auto", description: say("followTheTerminalSBackground") }, ...themes.themes];
       menu = {
         kind: "pick",
-        title: "Theme",
+        title: say("labelTheme"),
         items: list.map((t) => ({ label: t.name, detail: t.description, hint: t.name === prefs.theme ? "current" : undefined })),
         selected: Math.max(0, list.findIndex((t) => t.name === prefs.theme)),
         pick: (i) => {
           prefs = { ...prefs, theme: list[i].name };
           colors = themeColors(depth, process.env, prefs.theme, themes.themes, bgReply);
           const saved = savePrefs({ theme: prefs.theme });
-          note = process.env.NGTR_THEME ? `NGTR_THEME=${process.env.NGTR_THEME} is set, so it wins over the saved theme.` : saved ? `Theme: ${prefs.theme} (saved in ~/.neuralgtr/ngtr.json)` : `Theme: ${prefs.theme} for this run (ngtr.json couldn't be written; is it valid JSON?)`;
+          note = process.env.NGTR_THEME ? say("ngtrThemeIsSetSo", { NGTRTHEME: process.env.NGTR_THEME }) : saved ? say("themeSavedInNeuralgtrNgtr", { theme: prefs.theme }) : say("themeForThisRunNgtr", { theme: prefs.theme });
           drawn = false;
         },
       };
@@ -547,14 +550,14 @@ export function runTui(o: TuiOptions): Promise<void> {
     const showKeys = () => {
       const lead = keyLabel(prefs.keymap.leader);
       const lines: Line[] = [
-        [{ text: "Leader ", style: "bold" }, { text: lead, style: "accent" }, { text: ": press it, then the key.", style: "muted" }],
+        [{ text: say("labelLeader"), style: "bold" }, { text: lead, style: "accent" }, { text: say("pressItThenTheKey"), style: "muted" }],
         [],
         ...prefs.keymap.bindings.map((b): Line => [{ text: `  ${b.label.padEnd(18)} `, style: "accent" }, { text: "line" in b.target ? b.target.line : `${ACTIONS[b.target.action]}`, style: "muted" }]),
         [],
-        [{ text: 'Change them in ~/.neuralgtr/ngtr.json: {"leader": "ctrl+x", "keys": {"leader g": "/goal", "f5": "/diff", "leader d": null}}', style: "faint" }],
+        [{ text: say("changeThemInNeuralgtrNgtr"), style: "faint" }],
         ...prefs.errors.map((e): Line => [{ text: e, style: "warn" }]),
       ];
-      panel = { title: "Keys", lines };
+      panel = { title: say("labelKeys"), lines };
     };
 
     /** What a key binding runs: an action, or a line as if typed. */
@@ -568,7 +571,7 @@ export function runTui(o: TuiOptions): Promise<void> {
         case "editor":
           return void openEditor();
         case "paste-image":
-          return void clipboardImage().then((f) => (f ? attachImage(f) : ((note = "There's no image on the clipboard."), redraw())));
+          return void clipboardImage().then((f) => (f ? attachImage(f) : ((note = say("thereSNoImageOn2")), redraw())));
         case "next-mode":
           setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
           note = `${MODE_LABEL[mode]}: ${MODE_HELP[mode]}`;
@@ -596,7 +599,7 @@ export function runTui(o: TuiOptions): Promise<void> {
 
     /** /btw: a side question about the session, answered by its model in a panel without tools; not added to it. */
     const sideQuestion = (question: string) => {
-      if (!question) return void (note = "/btw <question>: ask about the session, even while it works; the answer isn't added to it.");
+      if (!question) return void (note = say("btwQuestionAskAboutThe"));
       side?.abort();
       const ctl = new AbortController();
       side = ctl;
@@ -604,7 +607,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       const show = (status: string) => {
         if (side !== ctl) return;
         const width = Math.max(20, (out.columns || 80) - 6);
-        panel = { title: `Side question${status}`, lines: [[{ text: question, style: "muted" }], [], ...(answer ? markdown(answer, width, "", { streaming: status !== "" }) : [[{ text: "…", style: "faint" as const }]])] };
+        panel = { title: say("sideQuestion", { status }), lines: [[{ text: question, style: "muted" }], [], ...(answer ? markdown(answer, width, "", { streaming: status !== "" }) : [[{ text: "…", style: "faint" as const }]])] };
         redraw();
       };
       show(" · answering");
@@ -622,7 +625,7 @@ export function runTui(o: TuiOptions): Promise<void> {
         ctl.signal,
       ).catch((e: unknown) => {
         if (ctl.signal.aborted) return;
-        answer = `${answer}\n\n**Couldn't answer:** ${e instanceof Error ? e.message : String(e)}`;
+        answer = say("couldnTAnswer", { answer, value: e instanceof Error ? e.message : String(e) });
         show("");
       });
     };
@@ -632,15 +635,15 @@ export function runTui(o: TuiOptions): Promise<void> {
       const commands = [...slashCommands(custom).filter((c) => !TUI_COMMANDS.some((t) => t.name === c.name)), ...TUI_COMMANDS].filter((c) => !APP_ONLY.has(c.name));
       const entries = [
         ...commands.map((c) => ({ label: `/${c.name}`, detail: c.description, hint: c.kind === "skill" ? "skill" : c.kind === "command" ? "command" : undefined, go: () => (c.hint ? void (editor = setText(editor, `/${c.name} `)) : void run(`/${c.name}`).then(redraw)) })),
-        { label: "Edit the message in $EDITOR", detail: "Ctrl+G", go: () => void openEditor() },
-        { label: "Attach the clipboard's image", detail: "Ctrl+V", go: () => void clipboardImage().then((f) => (f ? attachImage(f) : ((note = "There's no image on the clipboard."), redraw()))) },
-        { label: "Next permission mode", detail: "Shift+Tab", go: () => setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]) },
+        { label: say("editTheMessageInEditor"), detail: "Ctrl+G", go: () => void openEditor() },
+        { label: say("attachTheClipboardSImage"), detail: "Ctrl+V", go: () => void clipboardImage().then((f) => (f ? attachImage(f) : ((note = say("thereSNoImageOn2")), redraw()))) },
+        { label: say("nextPermissionMode"), detail: "Shift+Tab", go: () => setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]) },
       ];
       const found = filterPalette(entries, paletteQuery);
       menu = {
         kind: "palette",
-        title: `Commands  › ${paletteQuery}`,
-        items: found.length ? found : [{ label: "Nothing matches", detail: "Backspace to change what you typed" }],
+        title: say("commands", { paletteQuery }),
+        items: found.length ? found : [{ label: say("nothingMatches"), detail: say("backspaceToChangeWhatYou") }],
         selected: menu?.kind === "palette" ? Math.min(menu.selected, Math.max(0, found.length - 1)) : 0,
         pick: (i) => found[i]?.go(),
       };
@@ -650,7 +653,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       const list = o.models.length ? o.models : [{ id: ctx.model } as ModelInfo];
       menu = {
         kind: "pick",
-        title: "Model",
+        title: say("labelModel"),
         items: list.map((m) => ({ label: modelTitle(m), detail: [m.provider?.label, m.context_length ? `${shortTokens(m.context_length)} context` : ""].filter(Boolean).join(" · ") || undefined, hint: m.id === ctx.model ? "current" : undefined })),
         selected: Math.max(0, list.findIndex((m) => m.id === ctx.model)),
         pick: (i) => {
@@ -659,7 +662,7 @@ export function runTui(o: TuiOptions): Promise<void> {
           ctx.modelInfo = m;
           ctx.contextTokens = m.context_length ?? ctx.contextTokens;
           void o.host.handle({ type: "session.set", id: sessionId, set: { model: m.id } });
-          note = `Model: ${modelTitle(m)}`;
+          note = say("model", { value: modelTitle(m) });
         },
       };
     };
@@ -667,7 +670,7 @@ export function runTui(o: TuiOptions): Promise<void> {
     const pickMode = () => {
       menu = {
         kind: "pick",
-        title: "Permission mode",
+        title: say("permissionMode"),
         items: MODES.map((m) => ({ label: MODE_LABEL[m], detail: MODE_HELP[m], hint: m === mode ? "current" : undefined })),
         selected: MODES.indexOf(mode),
         pick: (i) => setMode(MODES[i]),
@@ -689,9 +692,9 @@ export function runTui(o: TuiOptions): Promise<void> {
             ...(p.error ? [[{ text: `  ${p.error}`, style: "error" as const }]] : []),
             [],
           ])
-        : [[{ text: "No plugins. Put one in ~/.neuralgtr/plugins/<name>/ or the project's .neuralgtr/plugins/.", style: "muted" }], []];
-      lines.push([{ text: "A plugin that is off is asked about at the start of the next turn. Turn one off again with ngtr plugins off <name>.", style: "faint" }]);
-      panel = { title: "Plugins", lines };
+        : [[{ text: say("noPluginsPutOneIn"), style: "muted" }], []];
+      lines.push([{ text: say("aPluginThatIsOff"), style: "faint" }]);
+      panel = { title: say("labelPlugins"), lines };
       redraw();
     };
 
@@ -703,30 +706,30 @@ export function runTui(o: TuiOptions): Promise<void> {
     const showBrowser = async (pair: boolean) => {
       const render = (s: BrowserLinkStatus): Line[] => {
         const lines: Line[] = [];
-        for (const b of s.connected) lines.push([{ text: "● ", style: "ok" }, { text: `${b.browser}`, style: "bold" }, { text: ` connected · extension ${b.version}`, style: "muted" }]);
+        for (const b of s.connected) lines.push([{ text: "● ", style: "ok" }, { text: `${b.browser}`, style: "bold" }, { text: say("connectedExtension", { version: b.version }), style: "muted" }]);
         if (s.error) lines.push([{ text: s.error, style: "error" }]);
         if (s.pairing) {
           const left = Math.max(0, Math.round((s.pairing.expires - Date.now()) / 60_000));
           lines.push(
             ...(s.connected.length ? [[] as Line] : []),
-            [{ text: "Connect your browser", style: "bold" }],
-            [{ text: "  1  ", style: "accent" }, { text: "Install the NeuralGTR extension in Chrome or Edge.", style: "muted" }],
-            [{ text: "  2  ", style: "accent" }, { text: "Click its toolbar button, then More → Settings, and enter this code:", style: "muted" }],
+            [{ text: say("connectYourBrowser"), style: "bold" }],
+            [{ text: "  1  ", style: "accent" }, { text: say("installTheNeuralgtrExtensionIn"), style: "muted" }],
+            [{ text: "  2  ", style: "accent" }, { text: say("clickItsToolbarButtonThen"), style: "muted" }],
             [],
             [{ text: `       ${s.pairing.code}`, style: "heading" }],
             [],
-            [{ text: `  The code works once, for ${left < 1 ? "less than a minute" : `${left} more minute${left === 1 ? "" : "s"}`}.`, style: "faint" }],
+            [{ text: say("theCodeWorksOnceFor", { minutes: left < 1 ? 0 : left }), style: "faint" }],
           );
         } else if (s.connected.length) {
-          lines.push([], [{ text: "Ask for something in your browser, or /browser <task>. /browser pair connects another browser.", style: "muted" }]);
+          lines.push([], [{ text: say("askForSomethingInYour"), style: "muted" }]);
         } else if (s.paired) {
-          lines.push([{ text: "○ ", style: "muted" }, { text: "Your browser isn't connected right now: it reconnects by itself while the extension is on.", style: "muted" }], [], [{ text: "/browser pair connects a browser again.", style: "faint" }]);
+          lines.push([{ text: "○ ", style: "muted" }, { text: say("yourBrowserIsnTConnected"), style: "muted" }], [], [{ text: say("browserPairConnectsABrowser"), style: "faint" }]);
         }
-        lines.push([], [{ text: "The extension asks you before NeuralGTR acts on a new site, and only uses its own tab group.", style: "faint" }]);
+        lines.push([], [{ text: say("theExtensionAsksYouBefore"), style: "faint" }]);
         return lines;
       };
       const first = await o.host.handle(pair ? { type: "browser.pair" } : { type: "browser.status" });
-      panel = { title: "Browser", lines: render(first) };
+      panel = { title: say("labelBrowser"), lines: render(first) };
       if (browserWatch) clearInterval(browserWatch);
       browserWatch = setInterval(() => {
         if (panel?.title !== "Browser") {
@@ -735,7 +738,7 @@ export function runTui(o: TuiOptions): Promise<void> {
           return;
         }
         void o.host.handle({ type: "browser.status" }).then((s) => {
-          if (panel?.title === "Browser") panel = { title: "Browser", lines: render(s) };
+          if (panel?.title === "Browser") panel = { title: say("labelBrowser"), lines: render(s) };
           redraw();
         });
       }, 1000);
@@ -745,19 +748,19 @@ export function runTui(o: TuiOptions): Promise<void> {
     /** `!command`: run in the project like the agent's commands (sandbox, hooks, policy); the output joins the next message. */
     const runShell = async (command: string) => {
       if (!command) {
-        note = "!<command> runs it in the project; its output goes with your next message.";
+        note = say("commandRunsItInThe");
         return;
       }
-      note = `Running ${command}…`;
+      note = say("running", { command });
       redraw();
       const r = await o
         .call<{ output: string; exitCode?: number }>("code:tool", { project: ctx.project.id, name: "run_command", args: { command } })
-        .catch((e: unknown) => ({ output: `Error: ${e instanceof Error ? e.message : String(e)}`, exitCode: 1 }));
+        .catch((e: unknown) => ({ output: say("error", { value: e instanceof Error ? e.message : String(e) }), exitCode: 1 }));
       pendingFiles.push(shellAttachment(command, r.output, r.exitCode));
       note = null;
       const lines: Line[] = r.output.trimEnd().split("\n").slice(-200).map((l) => [{ text: l, style: "code" as const }]);
-      if (r.exitCode) lines.push([{ text: `exit code ${r.exitCode}`, style: "error" }]);
-      lines.push([], [{ text: "This output goes with your next message. Esc closes this.", style: "faint" }]);
+      if (r.exitCode) lines.push([{ text: say("exitCode", { exitCode: r.exitCode }), style: "error" }]);
+      lines.push([], [{ text: say("thisOutputGoesWithYour"), style: "faint" }]);
       panel = { title: `$ ${command}`, lines };
     };
 
@@ -779,7 +782,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       out.write(SCREEN_ON);
       drawn = false;
       if (code === 0) editor = setText(editor, text);
-      else note = `${cmd} ended with ${code === 127 ? "an error (is it installed? set VISUAL or EDITOR)" : `code ${code}`}; the message is as it was.`;
+      else note = say("endedWithTheMessageIs", { cmd, code: String(code), missing: code === 127 ? "yes" : "no" });
       updateMenus();
       draw();
     };
@@ -788,7 +791,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       try {
         const a = await fileAttachment(resolvePath(ctx.project.root, file), path.basename(file));
         pendingFiles.push(a);
-        note = `Attached ${a.name}: it goes with your next message.`;
+        note = say("attachedItGoesWithYour", { name: a.name });
       } catch (e) {
         note = e instanceof Error ? e.message : String(e);
       }
@@ -814,7 +817,7 @@ export function runTui(o: TuiOptions): Promise<void> {
         case "quit":
           return quit();
         case "help":
-          panel = { title: "Help", lines: HELP_LINES };
+          panel = { title: say("labelHelp"), lines: HELP_LINES };
           return;
         case "model":
           return pickModel();
@@ -848,7 +851,7 @@ export function runTui(o: TuiOptions): Promise<void> {
         case "approve": {
           const last = session()?.items.findLast((it) => it.kind === "plan");
           if (!last || last.kind !== "plan" || last.status !== "proposed") {
-            note = "There is no proposed plan to approve. Use /plan <task> to make one.";
+            note = say("thereIsNoProposedPlan");
             return;
           }
           if (mode === "plan") setMode("auto-edit");
@@ -868,7 +871,7 @@ export function runTui(o: TuiOptions): Promise<void> {
           return;
         case "goal":
           if (!action.objective) {
-            note = "/goal <goal>: it keeps working across turns until the goal is met (docs: Goal mode).";
+            note = say("goalGoalItKeepsWorking");
             return;
           }
           return sendTurn(action.objective, { goal: true, command: text });
@@ -883,7 +886,7 @@ export function runTui(o: TuiOptions): Promise<void> {
                 .then((r) => r.output)
                 .catch(() => "");
           if (!body) {
-            note = `Couldn't load the skill ${action.name}.`;
+            note = say("couldnTLoadTheSkill", { name: action.name });
             return;
           }
           return sendTurn(skillMessage(action.name, body, action.args), { command: text });
@@ -895,12 +898,12 @@ export function runTui(o: TuiOptions): Promise<void> {
             const { prompt, ...run } = await o.call<{ prompt: string } & CommandRun>("code:command-run", { project: ctx.project.id, name: action.name, args: action.args });
             return sendTurn(prompt, { command: text, run });
           } catch (e) {
-            note = e instanceof Error ? e.message : `Couldn't run the command ${action.name}.`;
+            note = e instanceof Error ? e.message : say("couldnTRunTheCommand", { name: action.name });
             return;
           }
         }
         default:
-          note = `/${name} works in the app's window; the terminal doesn't have it.`;
+          note = say("worksInTheAppS", { name: name ?? "" });
       }
     };
 
@@ -912,7 +915,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       if (!found.length) return false;
       menu = {
         kind: "mention",
-        title: "Files",
+        title: say("labelFiles"),
         items: found.map((f) => ({ label: f })),
         selected: menu?.kind === "mention" ? Math.min(menu.selected, found.length - 1) : 0,
         pick: (i) => {
@@ -1025,7 +1028,7 @@ export function runTui(o: TuiOptions): Promise<void> {
           return redraw();
         }
         if (fresh && k.name !== "escape") {
-          note = `${keyLabel(prefs.keymap.leader)} then that key does nothing. /keys lists them.`;
+          note = say("thenThatKeyDoesNothing", { value: keyLabel(prefs.keymap.leader) });
           return redraw();
         }
       }
@@ -1111,7 +1114,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       } else if (k.ctrl && k.name === "v") {
         void clipboardImage().then((file) => {
           if (file) return attachImage(file);
-          note = "There's no image on the clipboard. Paste text with your terminal's paste (Cmd+V, Ctrl+Shift+V).";
+          note = say("thereSNoImageOn");
           redraw();
         });
       } else if (k.ctrl && k.name === "l") {
@@ -1169,12 +1172,12 @@ export function runTui(o: TuiOptions): Promise<void> {
         void projectFiles(ctx.project.root).then((f) => (files = f));
         refreshCustom();
         refreshPlugins();
-        note = "Reloaded: models, skills, commands and plugins.";
+        note = say("reloadedModelsSkillsCommandsAnd");
         redraw();
       });
       // What's new, once per version (cli/whats-new.ts); and anything wrong in ngtr.json or the themes.
       const fresh = whatsNew(o.version, prefs.seenVersion, Object.keys(view.sessions).length > 1 || o.session.items.length > 0);
-      if (fresh) panel = { title: `What's new in ngtr ${o.version}`, lines: fresh.map((l): Line => [{ text: "• ", style: "accent" }, { text: l }]) };
+      if (fresh) panel = { title: say("whatSNewInNgtr", { version: o.version }), lines: fresh.map((l): Line => [{ text: "• ", style: "accent" }, { text: l }]) };
       if (prefs.seenVersion !== o.version) savePrefs({ seenVersion: o.version });
       const problems = [...prefs.errors, ...themes.errors];
       if (problems.length) note = problems.join(" ");

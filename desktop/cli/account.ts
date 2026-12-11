@@ -20,6 +20,9 @@ import path from "node:path";
 import { PROVIDERS, type ProviderKind, type ResolvedConnection } from "@/lib/models/providers";
 
 import { linkPageUrl, readCallback } from "../src/account-rules.js";
+import { envLocale, translator } from "../src/i18n.js";
+
+const say = translator("ngtr.account", envLocale);
 
 export interface SavedAccount {
   /** The service's origin, e.g. https://neuralgtr.com. */
@@ -71,33 +74,33 @@ export async function login(dir: string, server: string, open: (url: string) => 
         res.end(html);
       };
       const got = req.method === "GET" && !used ? readCallback(new URL(req.url ?? "/", "http://127.0.0.1"), state) : null;
-      if (!got) return reply(404, page(false, "This page isn't part of signing in."));
+      if (!got) return reply(404, page(false, say("thisPageIsnTPart")));
       used = true;
       clearTimeout(timer);
       http.close();
       if ("error" in got) {
-        reply(200, page(false, `${got.error} You can close this tab.`));
+        reply(200, page(false, say("youCanCloseThisTab2", { error: got.error })));
         return reject(new Error(got.error));
       }
-      reply(200, page(true, "You can close this tab and go back to your terminal."));
+      reply(200, page(true, say("youCanCloseThisTab")));
       resolve(got.code);
     });
     const timer = setTimeout(() => {
       http.close();
-      reject(new Error("Signing in took too long. Run ngtr login again."));
+      reject(new Error(say("signingInTookTooLong")));
     }, WAIT_MS);
-    http.on("error", () => reject(new Error("ngtr couldn't wait for the browser on this computer.")));
+    http.on("error", () => reject(new Error(say("ngtrCouldnTWaitFor"))));
     // Loopback only, on a port the system picks: nothing outside this computer can reach it.
     http.listen(0, "127.0.0.1", () => {
       const address = http.address();
-      if (!address || typeof address === "string") return reject(new Error("ngtr couldn't wait for the browser on this computer."));
-      open(linkPageUrl(server, { port: address.port, state, challenge, name: `ngtr on ${hostname().replace(/\.local$/, "")}`, client: "cli" }));
+      if (!address || typeof address === "string") return reject(new Error(say("ngtrCouldnTWaitFor")));
+      open(linkPageUrl(server, { port: address.port, state, challenge, name: say("ngtrOn", { value: hostname().replace(/\.local$/, "") }), client: "cli" }));
     });
   });
   const res = await fetch(`${server}/api/auth/device/token`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, verifier }) }).catch(() => null);
-  if (!res) throw new Error(`Couldn't reach ${server}.`);
+  if (!res) throw new Error(say("couldnTReach", { server }));
   const body = (await res.json().catch(() => ({}))) as { token?: string; user?: { email?: string }; error?: string };
-  if (!res.ok || !body.token) throw new Error(body.error ?? `${server} didn't sign ngtr in (${res.status}).`);
+  if (!res.ok || !body.token) throw new Error(body.error ?? say("didnTSignNgtrIn", { server, status: res.status }));
   const account = { server, token: body.token, email: body.user?.email ?? "" };
   writePrivate(accountPath(dir), account);
   return account;
@@ -146,18 +149,18 @@ export function addProvider(dir: string, what: string, o: { key?: string; name?:
     try {
       u = new URL(what.replace(/\/+$/, ""));
     } catch {
-      return { error: `${what} isn't an address.` };
+      return { error: say("isnTAnAddress", { what }) };
     }
-    if (u.username || u.password) return { error: "Put the key in --key, not in the address." };
+    if (u.username || u.password) return { error: say("putTheKeyInKey") };
     const name = (o.name ?? u.hostname).trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").slice(0, 40);
     p = { name, kind: "custom", key: o.key?.trim() ?? "", baseUrl: u.toString().replace(/\/+$/, ""), ...(o.models?.length ? { models: o.models } : {}) };
   } else {
     const kind = what.trim().toLowerCase();
-    if (!kinds.includes(kind)) return { error: `${what} isn't a provider ngtr knows. Use one of ${kinds.join(", ")}, or an OpenAI-compatible server's address.` };
-    if (!o.key?.trim()) return { error: `ngtr models add ${kind} needs --key (or the key on stdin).` };
+    if (!kinds.includes(kind)) return { error: say("isnTAProviderNgtr", { what, value: kinds.join(", ") }) };
+    if (!o.key?.trim()) return { error: say("ngtrModelsAddNeedsKey", { kind }) };
     p = { name: kind, kind: kind as ProviderKind, key: o.key.trim() };
   }
-  if (/\s/.test(p.key)) return { error: "That key has spaces in it." };
+  if (/\s/.test(p.key)) return { error: say("thatKeyHasSpacesIn") };
   writePrivate(providersPath(dir), [...readProviders(dir).filter((x) => x.name !== p.name), p]);
   return p;
 }
@@ -187,6 +190,6 @@ export function providerConnections(list: SavedProvider[]): ResolvedConnection[]
 
 /** `ngtr models list`'s lines: names and where they go, never a key. */
 export function providersText(list: SavedProvider[]): string {
-  if (!list.length) return "No models added to ngtr. ngtr models add <provider> --key <key>, or ngtr models add <address> for an OpenAI-compatible server.\n";
+  if (!list.length) return say("noModelsAddedToNgtr");
   return `${list.map((p) => `${p.name.padEnd(14)} ${p.kind === "custom" ? p.baseUrl : PROVIDERS[p.kind].label}${p.key ? "" : " (no key)"}`).join("\n")}\n`;
 }

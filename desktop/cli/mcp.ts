@@ -27,6 +27,10 @@ import { oauth, type Entry } from "../src/code/mcp-oauth.js";
 import { ToolError, commandEnv, mcpPolicy } from "../src/code/rules.js";
 import { runHooks } from "../src/code/run-tool.js";
 import { sandboxArgv, sandboxAvailable, tempDirs, type Project } from "../src/code/tools.js";
+import { formatter } from "@/lib/i18n/core";
+import { envLocale, translator } from "../src/i18n.js";
+
+const say = translator("ngtr.mcp", envLocale);
 
 const CONNECT_MS = 30_000;
 const CALL_MS = 5 * 60_000;
@@ -67,23 +71,23 @@ export function readUserServers(state: string): Record<string, McpServer> {
  * Checked as the app checks a server (src/code/mcp.ts parseServer) before it is saved; the same name is replaced.
  */
 export function addUserServer(state: string, name: string, words: string[], env: string[], headers: string[]): McpServer {
-  if (!words.length) throw new ToolError("ngtr mcp add <name> <command> [args...], or ngtr mcp add <name> <https://url>.");
+  if (!words.length) throw new ToolError(say("ngtrMcpAddNameCommand"));
   const pairs = (list: string[], sep: string, what: string) =>
     Object.fromEntries(
       list.map((x) => {
         const i = x.indexOf(sep);
-        if (i < 1) throw new ToolError(`${what} ${x.slice(0, 40)} needs the form NAME${sep}value.`);
+        if (i < 1) throw new ToolError(say("needsTheFormNamevalue", { what, value: x.slice(0, 40), sep }));
         return [x.slice(0, i).trim(), x.slice(i + 1).trim()];
       }),
     );
   const remote = /^https?:\/\//i.test(words[0]);
-  if (remote && words.length > 1) throw new ToolError("A remote server is only its address; local servers take a command and arguments.");
-  if (remote && env.length) throw new ToolError("--env is for a local server; a remote one takes --header.");
-  if (!remote && headers.length) throw new ToolError("--header is for a remote server; a local one takes --env.");
+  if (remote && words.length > 1) throw new ToolError(say("aRemoteServerIsOnly"));
+  if (remote && env.length) throw new ToolError(say("envIsForALocal"));
+  if (!remote && headers.length) throw new ToolError(say("headerIsForARemote"));
   const server = parseServer(name, remote ? { url: words[0], headers: pairs(headers, ":", "--header") } : { command: words[0], args: words.slice(1), env: pairs(env, "=", "--env") });
   const all = readJson(userMcpFile(state));
   const servers = { ...((all.mcpServers as Record<string, unknown>) ?? {}), [name]: server.type === "http" ? { url: server.url, headers: server.headers } : { command: server.command, args: server.args, env: server.env } };
-  if (Object.keys(servers).length > 20) throw new ToolError("At most 20 MCP servers.");
+  if (Object.keys(servers).length > 20) throw new ToolError(say("atMost20McpServers"));
   writeJson(state, userMcpFile(state), { ...all, mcpServers: servers });
   return server;
 }
@@ -134,7 +138,7 @@ export function mcpAuth(state: string, open: (url: string) => void) {
 
 /** Opens a page in the system's browser, and always prints it too (a terminal over SSH has no browser to open). */
 export function openInBrowser(url: string): void {
-  process.stderr.write(`Opening your browser to sign in. If it doesn't open, go to:\n  ${url}\n`);
+  process.stderr.write(say("openingYourBrowserToSign", { url }));
   const [cmd, args] = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
   spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => undefined).unref();
 }
@@ -178,8 +182,8 @@ export function mcpCalls(o: { state: string; root: string; sandbox: boolean; ask
       client = new McpClient(new StdioTransport(cmd, args, { cwd: root, env }));
     }
     try {
-      await withTimeout(CONNECT_MS, undefined, (signal) => client.connect(signal), "Starting the MCP server");
-      return { client, tools: await withTimeout(CONNECT_MS, undefined, (signal) => client.listTools(signal), "Listing the MCP server's tools") };
+      await withTimeout(CONNECT_MS, undefined, (signal) => client.connect(signal), say("startingTheMcpServer"));
+      return { client, tools: await withTimeout(CONNECT_MS, undefined, (signal) => client.listTools(signal), say("listingTheMcpServerS")) };
     } catch (e) {
       client.close();
       throw e;
@@ -202,13 +206,13 @@ export function mcpCalls(o: { state: string; root: string; sandbox: boolean; ask
       const ask = o.ask();
       if (!ok && ask && !declined.has(proj.hash)) {
         const names = Object.entries(proj.servers).map(([n, s]) => `    ${n}: ${s.type === "http" ? s.url : [s.command, ...s.args].join(" ")}`);
-        ok = await ask(`This project's ${proj.files.join(" and ")} add${proj.files.length > 1 ? "" : "s"} MCP servers for the agent:\n${names.join("\n").slice(0, 3000)}\n  Local servers run commands on this computer${o.sandbox ? " (in the sandbox)" : ""} and may use the network. Start them?`);
+        ok = await ask(say("thisProjectSAddMcp", { files: formatter().list(proj.files, "and"), count: proj.files.length, list: names.join("\n").slice(0, 3000), sandbox: o.sandbox ? "on" : "off" }));
         if (ok) approve(o.state, o.root, proj.hash);
         else declined.add(proj.hash);
       }
       if (ok) {
         for (const [name, server] of Object.entries(proj.servers)) if (!(name in mine)) list.push({ name, scope: "project", server });
-      } else errors.push({ name: proj.files.join(", "), scope: "project", tools: [], error: "Not started: this project's MCP servers start once you approve them (ngtr asks in a terminal).", needsSignIn: false });
+      } else errors.push({ name: proj.files.join(", "), scope: "project", tools: [], error: say("notStartedThisProjectS"), needsSignIn: false });
     }
     return { list, errors };
   };
@@ -241,7 +245,7 @@ export function mcpCalls(o: { state: string; root: string; sandbox: boolean; ask
             };
           } catch (e) {
             const signIn = e instanceof McpAuthRequired;
-            return { name, scope, tools: [], needsSignIn: signIn, error: signIn ? `${name} asks you to sign in: ngtr mcp auth ${name}` : e instanceof Error ? e.message : String(e) };
+            return { name, scope, tools: [], needsSignIn: signIn, error: signIn ? say("asksYouToSignIn", { name }) : e instanceof Error ? e.message : String(e) };
           }
         }),
       );
@@ -281,17 +285,17 @@ export async function mcpListText(state: string, root: string): Promise<string> 
   const auth = mcpAuth(state, () => undefined);
   try {
     const mine = Object.entries(readUserServers(state));
-    lines.push(`Yours (${userMcpFile(state)}):`, ...(mine.length ? mine.map(([n, s]) => show(n, s, s.type === "http" && auth.signedIn(s.url) ? "  signed in" : "")) : ["  none: ngtr mcp add <name> <command...> | <url>"]));
+    lines.push(say("yours2", { value: userMcpFile(state) }), ...(mine.length ? mine.map(([n, s]) => show(n, s, s.type === "http" && auth.signedIn(s.url) ? say("signedIn") : "")) : [say("noneYet")]));
   } catch (e) {
-    lines.push(`Yours: ${e instanceof Error ? e.message : String(e)}`);
+    lines.push(say("yours", { value: e instanceof Error ? e.message : String(e) }));
   }
   const proj = await readProject(root);
   if (proj) {
-    lines.push("", `This project's (${proj.files.join(", ")}):`);
+    lines.push("", say("thisProjectS", { value: proj.files.join(", ") }));
     if (proj.error) lines.push(`  ${proj.error}`);
     else {
       const ok = approved(state, root, proj.hash);
-      lines.push(...Object.entries(proj.servers).map(([n, s]) => show(n, s)), ok ? "  approved" : "  not approved yet: ngtr asks before starting them, in a terminal");
+      lines.push(...Object.entries(proj.servers).map(([n, s]) => show(n, s)), ok ? "  approved" : say("notApprovedYetNgtrAsks"));
     }
   }
   return `${lines.join("\n")}\n`;
@@ -300,7 +304,7 @@ export async function mcpListText(state: string, root: string): Promise<string> 
 /** The address of a remote server by its name (yours, or the project's), for `ngtr mcp auth|logout`. */
 export async function remoteServer(state: string, root: string, name: string): Promise<string> {
   const s = readUserServers(state)[name] ?? (await readProject(root))?.servers[name];
-  if (!s) throw new ToolError(`There is no MCP server named ${name} (ngtr mcp list shows them).`);
-  if (s.type !== "http") throw new ToolError(`${name} runs on this computer; only remote servers sign in.`);
+  if (!s) throw new ToolError(say("thereIsNoMcpServer", { name }));
+  if (s.type !== "http") throw new ToolError(say("runsOnThisComputerOnly", { name }));
   return s.url;
 }

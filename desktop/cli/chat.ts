@@ -18,6 +18,9 @@ import { productsBlock } from "@/lib/models/products";
 import type { Attachment, SearchInfo } from "@/types/chat";
 
 import { mentionAttachments } from "./attach.js";
+import { envLocale, translator } from "../src/i18n.js";
+
+const say = translator("ngtr.chat", envLocale);
 
 export type SearchMode = "auto" | "on" | "off";
 
@@ -107,7 +110,7 @@ export interface ChatOptions {
  */
 export const EXIT_LIMITED = 75;
 
-const HELP = "/new starts over · /model <id> switches model · /search auto|on|off · /exit (or Ctrl+D) ends · Ctrl+C stops a reply";
+const HELP = say("newStartsOverModelId");
 
 /** Runs the chat; resolves to the exit code. */
 export async function runChat(o: ChatOptions): Promise<number> {

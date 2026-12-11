@@ -54,6 +54,9 @@ import { standalone } from "./standalone.js";
 import { awaitAnswer, installKind, paths, registerRunning, runningList, sendControl, uninstall, upgrade, type Paths } from "./upkeep.js";
 import { statsText } from "./stats.js";
 import { runTui } from "./tui-app.js";
+import { envLocale, translator } from "../src/i18n.js";
+
+const say = translator("ngtr.cli", envLocale);
 
 declare const __NGTR_SERVER__: string | undefined;
 /**
@@ -63,82 +66,7 @@ declare const __NGTR_SERVER__: string | undefined;
  */
 const DEFAULT_SERVER = typeof __NGTR_SERVER__ === "string" && __NGTR_SERVER__ ? __NGTR_SERVER__ : "http://127.0.0.1:3000";
 
-const HELP = `ngtr: NeuralGTR in your terminal: Code, and chats
-
-Usage:
-  ngtr [options] [task]        talk to the agent in this folder (task: the first message)
-  ngtr -p <task> [options]     do one task, print the reply, exit (1 if it failed)
-  ngtr chat [message]          a plain chat with a model, no project tools (-c goes on with the last chat;
-                               --search auto|on|off; @path attaches a file; /help inside)
-  ngtr chat -p <message>       one question, the reply on stdout (or pipe the message in)
-  ngtr login [--server <url>]  sign in to your NeuralGTR account in your browser: your models, keys and allowance
-  ngtr logout                  sign out (the session ends on the service too)
-  ngtr account                 which account and service ngtr uses
-  ngtr host [options]          serve agent-protocol/v1 over stdio, one JSON message per line
-  ngtr plugins                 list the plugins for this folder and whether each is on
-  ngtr plugins off <name>      turn a plugin off again (it is asked about the next time)
-  ngtr stats [--all]           sessions, tool calls, tokens and cost in this folder (--all: every folder)
-  ngtr log [session] [options] replay a session (default: the last in this folder) from --from <n>;
-                               --follow keeps printing what it does (also stream-json)
-  ngtr session list [--all] [--archived] [--json]   the saved sessions in this folder (--all: every folder)
-  ngtr session delete <id>     delete a saved session (an id or its start)
-  ngtr session export <id> [--out <file>] [--strip]   a session as the app's session file (stdout without --out);
-                               --strip removes secrets, file contents and paths before sharing
-  ngtr session import <file>   add sessions from a file (the app's or ngtr's; - reads stdin)
-  ngtr mcp list                the MCP servers ngtr uses here: yours and the project's
-  ngtr mcp add <name> <command...> | <url>   add one of yours (--env K=V, --header K:V; repeatable)
-  ngtr mcp remove <name>       remove one of yours
-  ngtr mcp auth <name>         sign in to a remote server that asks for it (OAuth, in your browser)
-  ngtr mcp logout <name>       forget that sign-in
-  ngtr models [--json]         the models ngtr can use (from the server, your added models, or the environment's keys)
-  ngtr models add <provider> [--key <key>]   add a provider's models with your key (anthropic, openai, openrouter,
-                               gemini, ...); without --key it asks, unseen
-  ngtr models add <url> [--key <key>] [--name <n>] [--models a,b]   an OpenAI-compatible server (Ollama, LM Studio, vLLM)
-  ngtr models keys             the models you added (names only)
-  ngtr models remove <name>    remove one
-  ngtr reload                  running ngtrs re-read skills, commands, plugins, MCP servers and models
-  ngtr debug config|paths      what ngtr runs with, and where it keeps things (no keys shown)
-  ngtr debug logs              where ngtr's log is, and its last lines
-  ngtr debug state [--pid <n>] what a running ngtr's agent host is doing (counts and states; --with-titles adds titles)
-  ngtr debug cpu-profile [--pid <n>] [--seconds 10]   a CPU profile of a running ngtr
-  ngtr debug heap-dump [--pid <n>]   a heap snapshot of a running ngtr (or of this one)
-  ngtr debug report [--out <file>] [--with-titles]   a bug report to read and share yourself (nothing is sent)
-  ngtr upgrade [--check]       install the newest ngtr from npm
-  ngtr uninstall [--purge]     remove ngtr (--purge: its saved sessions too, after asking)
-
-Options:
-  --server <url>   NeuralGTR server for model requests (NGTR_SERVER; default the one ngtr login signed in to,
-                   else ${DEFAULT_SERVER}, as a guest)
-  --standalone     no NeuralGTR server: models straight from your providers, with keys from the environment
-                   (ANTHROPIC_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY, GEMINI_API_KEY, ... or NGTR_BASE_URL +
-                   NGTR_API_KEY; web search with NGTR_SEARCH=<exa|tavily|firecrawl|parallel>:<key>) (NGTR_STANDALONE=1)
-  --env-keys       with a server: send those environment keys with each request, as the app sends keys kept on
-                   a device (NGTR_ENV_KEYS=1)
-  --model <id>     model to use, id#fast or id#deep for a variant (NGTR_MODEL, default the same as the app's Code)
-  --mode <mode>    ask | auto-edit | full-auto | plan (default ask)
-  --agent <name>   the agent to work as (built-in or from .neuralgtr/agents/)
-  --file <path>    attach a file to the first message (repeatable; images too). @path#20-45 in a message works too
-  --session <id>   go on with this saved session (an id or its start)
-  --archived       keep the session out of lists (ngtr session list --archived shows it)
-  --no-input       never ask: a call that needs approval is denied
-  --sandbox        run commands in the sandbox (macOS; default: as you)
-  -c, --continue   go on with the last session in this folder
-  --dir <path>     the project folder (default: the current folder)
-  --plain          line by line instead of the full-screen interface
-  --no-plugins     don't load plugins (docs/product/desktop.md#plugins)
-  --no-bell, --no-notify  no bell / no terminal notification when a session needs you or finishes
-                   (docs/product/desktop.md#attention)
-  --output-format <f>  with -p: text (the reply), json (one result object at the end) or
-                   stream-json (one JSON event per line as it works); with log: text or stream-json
-  --from <n>       with log: start at message n (0 is the first, -3 the third from the end)
-  -f, --follow     with log: keep printing until Ctrl+C
-  --max-turn-tokens <n>     stop a turn once it used n tokens (docs/product/desktop.md#usage-limits)
-  --max-session-tokens <n>  stop once the session used n tokens
-  --max-cost <usd>          stop once the session cost this much at list prices
-  --allow <rule>, --deny <rule>  a permission rule for this run, after the project's (repeatable; a command like
-                   "npm test", a tool like mcp__github__*; docs/product/desktop.md#permission-rules)
-  -v, --version    the version
-  -h, --help       this text`;
+const HELP = say("ngtrNeuralgtrInYourTerminal", { DEFAULTSERVER: DEFAULT_SERVER });
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
 
@@ -259,7 +187,7 @@ function parseArgs(argv: string[]): Options {
     attention: { ...DEFAULT_ATTENTION },
   };
   const rest: string[] = [];
-  const value = (i: number, flag: string) => argv[i + 1] ?? fail(`${flag} needs a value.`);
+  const value = (i: number, flag: string) => argv[i + 1] ?? fail(say("needsAValue", { flag }));
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     // After a subcommand's command words (`ngtr mcp add x npx -y server`), everything is theirs.
@@ -281,7 +209,7 @@ function parseArgs(argv: string[]): Options {
       o.serverGiven = true;
     } else if (a === "--search") {
       const v = value(i++, a);
-      if (v !== "auto" && v !== "on" && v !== "off") fail("--search is auto, on or off.");
+      if (v !== "auto" && v !== "on" && v !== "off") fail(say("searchIsAutoOnOr"));
       o.search = v;
     } else if (a === "--key") o.key = value(i++, a);
     else if (a === "--name") o.name = value(i++, a);
@@ -295,24 +223,24 @@ function parseArgs(argv: string[]): Options {
     else if (a === "--archived") o.archived = true;
     else if (a === "--mode") {
       const m = value(i++, a) as Mode;
-      if (!MODES.includes(m)) fail(`--mode is one of ${MODES.join(", ")}.`);
+      if (!MODES.includes(m)) fail(say("modeIsOneOf", { value: MODES.join(", ") }));
       o.mode = m;
     } else if (a === "--no-input") o.input = false;
     else if (a === "--sandbox") {
-      if (!sandboxAvailable()) fail("--sandbox needs macOS, Linux with bubblewrap (bwrap) installed and allowed to run, or Windows with ngtr-sandbox.exe beside ngtr; this system has no command sandbox.");
+      if (!sandboxAvailable()) fail(say("sandboxNeedsMacosLinuxWith"));
       o.sandbox = true;
     }
     else if (a === "-c" || a === "--continue") o.resume = true;
     else if (a === "--dir") o.dir = value(i++, a);
     else if (a === "--max-turn-tokens" || a === "--max-session-tokens" || a === "--max-cost") {
       const n = Number(value(i++, a));
-      if (!Number.isFinite(n) || n < 0) fail(`${a} needs a number (0 is no cap).`);
+      if (!Number.isFinite(n) || n < 0) fail(say("needsANumber0Is", { a }));
       o.limits = { ...o.limits, [a === "--max-turn-tokens" ? "turnTokens" : a === "--max-session-tokens" ? "sessionTokens" : "sessionCost"]: n };
     }
     else if (a === "--allow" || a === "--deny") {
       const text = value(i++, a);
       const target = cleanTarget(text);
-      if (!target) fail(`${a} "${text}" isn't a rule: a command (optionally with *, no ; & | $ or redirects) or a tool name.`);
+      if (!target) fail(say("isnTARuleA", { a, text }));
       o.rules.push(`${a.slice(2)} ${target}`);
     }
     else if (a === "--plain") o.plain = true;
@@ -321,7 +249,7 @@ function parseArgs(argv: string[]): Options {
     else if (a === "--no-notify") o.attention.notify = false;
     else if (a === "--output-format") {
       const f = value(i++, a) as OutputFormat;
-      if (!FORMATS.includes(f)) fail(`--output-format is one of ${FORMATS.join(", ")}.`);
+      if (!FORMATS.includes(f)) fail(say("outputFormatIsOneOf", { value: FORMATS.join(", ") }));
       o.format = f;
     } else if (a === "--all") o.all = true;
     else if (a === "--json") o.json = true;
@@ -331,11 +259,11 @@ function parseArgs(argv: string[]): Options {
     else if (a === "--header") o.headers.push(value(i++, a));
     else if (a === "--pid") {
       const v = value(i++, a);
-      if (!/^\d+$/.test(v)) fail("--pid takes a process id.");
+      if (!/^\d+$/.test(v)) fail(say("pidTakesAProcessId"));
       o.pid = Number(v);
     } else if (a === "--seconds") {
       const v = Number(value(i++, a));
-      if (!Number.isInteger(v) || v < 1 || v * 1000 > MAX_PROFILE_MS) fail(`--seconds takes a whole number from 1 to ${MAX_PROFILE_MS / 1000}.`);
+      if (!Number.isInteger(v) || v < 1 || v * 1000 > MAX_PROFILE_MS) fail(say("secondsTakesAWholeNumber", { value: MAX_PROFILE_MS / 1000 }));
       o.seconds = v;
     } else if (a === "--with-titles") o.withTitles = true;
     else if (a === "--purge") o.purge = true;
@@ -343,11 +271,11 @@ function parseArgs(argv: string[]): Options {
     else if (a === "--check") o.check = true;
     else if (a === "--from") {
       const v = value(i++, a);
-      if (!/^-?\d+$/.test(v)) fail("--from takes a message number, like 0 or -3.");
+      if (!/^-?\d+$/.test(v)) fail(say("fromTakesAMessageNumber"));
       o.from = Number(v);
     } else if (a === "-f" || a === "--follow") o.follow = true;
     else if (a === "-" && rest[0] === "session") rest.push(a);
-    else if (a.startsWith("-")) fail(`Unknown option ${a}. See ngtr --help.`);
+    else if (a.startsWith("-")) fail(say("unknownOptionSeeNgtrHelp", { a }));
     else rest.push(a);
   }
   // `ngtr chat [message]` (and `ngtr chat -p <message>`): a plain chat, not the coding agent (cli/chat.ts).
@@ -364,29 +292,29 @@ function parseArgs(argv: string[]): Options {
     o.args = rest.splice(0);
   }
   if (o.command === "chat" || o.command === "plugins") o.task = (o.command === "plugins" ? o.args : rest).join(" ");
-  else if (o.command === "stats" && o.args.length) fail(`Unknown: ngtr stats ${o.args.join(" ")}. Use ngtr stats, or ngtr stats --all.`);
+  else if (o.command === "stats" && o.args.length) fail(say("unknownNgtrStatsUseNgtr", { value: o.args.join(" ") }));
   else if (o.command === "log") {
-    if (o.args.length > 1) fail("ngtr log takes one session id.");
+    if (o.args.length > 1) fail(say("ngtrLogTakesOneSession"));
     o.task = o.args[0] ?? "";
-    if (o.format === "json") fail("ngtr log prints text or stream-json.");
+    if (o.format === "json") fail(say("ngtrLogPrintsTextOr"));
   }
-  if (o.format !== "text" && o.command !== "print" && o.command !== "log") fail("--output-format goes with -p or log.");
-  if (o.search !== "auto" && o.command !== "talk") fail("--search goes with ngtr chat.");
-  if ((o.key || o.name || o.modelIds.length) && !(o.command === "models" && o.args[0] === "add")) fail("--key, --name and --models go with ngtr models add.");
-  if ((o.from || o.follow) && o.command !== "log") fail("--from and --follow go with ngtr log.");
-  if (o.all && o.command !== "stats" && o.command !== "session") fail("--all goes with ngtr stats or ngtr session list.");
-  if (o.json && o.command !== "session" && o.command !== "models" && o.command !== "mcp") fail("--json goes with ngtr session list, ngtr models or ngtr mcp list.");
-  if ((o.files.length || (o.archived && o.command !== "session") || o.session || o.agent) && o.command !== "print" && o.command !== "chat") fail("--file, --session, --archived and --agent go with -p or the interface.");
-  if (o.strip && !(o.command === "session" && o.args[0] === "export")) fail("--strip goes with ngtr session export.");
-  if (o.session && o.resume) fail("--session and --continue both pick a session; use one.");
-  if (o.standalone && o.envKeys) fail("--env-keys goes with a server; --standalone uses the keys itself.");
+  if (o.format !== "text" && o.command !== "print" && o.command !== "log") fail(say("outputFormatGoesWithP"));
+  if (o.search !== "auto" && o.command !== "talk") fail(say("searchGoesWithNgtrChat"));
+  if ((o.key || o.name || o.modelIds.length) && !(o.command === "models" && o.args[0] === "add")) fail(say("keyNameAndModelsGo"));
+  if ((o.from || o.follow) && o.command !== "log") fail(say("fromAndFollowGoWith"));
+  if (o.all && o.command !== "stats" && o.command !== "session") fail(say("allGoesWithNgtrStats"));
+  if (o.json && o.command !== "session" && o.command !== "models" && o.command !== "mcp") fail(say("jsonGoesWithNgtrSession"));
+  if ((o.files.length || (o.archived && o.command !== "session") || o.session || o.agent) && o.command !== "print" && o.command !== "chat") fail(say("fileSessionArchivedAndAgent"));
+  if (o.strip && !(o.command === "session" && o.args[0] === "export")) fail(say("stripGoesWithNgtrSession"));
+  if (o.session && o.resume) fail(say("sessionAndContinueBothPick"));
+  if (o.standalone && o.envKeys) fail(say("envKeysGoesWithA"));
   // Without a terminal on stdin there is no one to ask.
   if (o.command !== "chat" || !process.stdin.isTTY) o.input = o.input && o.command === "chat" && !!process.stdin.isTTY;
   try {
     const u = new URL(o.server);
     if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error();
   } catch {
-    fail(`--server must be an http(s) URL, not ${o.server}.`);
+    fail(say("serverMustBeAnHttp", { server: o.server }));
   }
   return o;
 }
@@ -429,11 +357,11 @@ async function main(): Promise<void> {
   const account = readAccount(dir);
   if (account && !o.serverGiven) o.server = account.server;
   if (o.command === "login") {
-    if (o.args.length) fail("ngtr login takes no arguments; --server names the service.");
-    const server = serviceOrigin(o.server) ?? fail(`${o.server} isn't a NeuralGTR service's address (https, or http on this computer).`);
+    if (o.args.length) fail(say("ngtrLoginTakesNoArguments"));
+    const server = serviceOrigin(o.server) ?? fail(say("isnTANeuralgtrService", { server: o.server }));
     try {
       const a = await login(dir, server, openInBrowser);
-      process.stdout.write(`Signed in to ${a.server} as ${a.email}. ngtr now uses your account's models, keys and allowance there.\n`);
+      process.stdout.write(say("signedInToAsNgtr", { server: a.server, email: a.email }));
     } catch (e) {
       fail(e instanceof Error ? e.message : String(e));
     }
@@ -441,11 +369,11 @@ async function main(): Promise<void> {
   }
   if (o.command === "logout") {
     const a = await logout(dir);
-    process.stdout.write(a ? `Signed out of ${a.server}.\n` : "ngtr isn't signed in.\n");
+    process.stdout.write(a ? say("signedOutOf2", { server: a.server }) : say("ngtrIsnTSignedIn"));
     return;
   }
   if (o.command === "account") {
-    process.stdout.write(account ? `Signed in to ${account.server} as ${account.email}.\n` : `Not signed in: ngtr uses ${o.server} as a guest. ngtr login signs in.\n`);
+    process.stdout.write(account ? say("signedInToAs", { server: account.server, email: account.email }) : say("notSignedInNgtrUses", { server: o.server }));
     return;
   }
 
@@ -468,9 +396,9 @@ async function main(): Promise<void> {
     return;
   }
   if (o.command === "reload") {
-    if (o.args.length) fail("ngtr reload takes no arguments.");
+    if (o.args.length) fail(say("ngtrReloadTakesNoArguments"));
     const asked = sendControl(where.run, "reload");
-    process.stdout.write(asked.length ? `Asked ${asked.length} running ngtr to reload: ${asked.map((r) => `${r.project} (${r.pid})`).join(", ")}.\n` : "No ngtr is running.\n");
+    process.stdout.write(asked.length ? say("askedRunningNgtrToReload", { askedCount: asked.length, value: asked.map((r) => `${r.project} (${r.pid})`).join(", ") }) : say("noNgtrIsRunning"));
     return;
   }
   if (o.command === "debug") return debugCommand(o, where, project.root);
@@ -483,7 +411,7 @@ async function main(): Promise<void> {
   const envConns = o.standalone || o.envKeys ? envConnections(process.env) : [];
   const envSearch = o.standalone || o.envKeys ? envSearchBackend(process.env) : null;
   const local = o.standalone ? standalone([...saved, ...envConns], envSearch) : null;
-  if (local && !envConns.length && !saved.length) fail("--standalone needs a provider key in the environment: ANTHROPIC_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY, GEMINI_API_KEY, DEEPSEEK_API_KEY, XAI_API_KEY, MISTRAL_API_KEY, GROQ_API_KEY, CEREBRAS_API_KEY, TOGETHER_API_KEY, FIREWORKS_API_KEY, or NGTR_BASE_URL (+ NGTR_API_KEY) for an OpenAI-compatible server.");
+  if (local && !envConns.length && !saved.length) fail(say("standaloneNeedsAProviderKey"));
   const extra = o.envKeys ? envHeaders(envConns, envSearch) : {};
   // Models added with ngtr models add are called from this computer, never through the server: their keys stay here,
   // and a server on this computer or your network (Ollama, LM Studio) is reachable while the service isn't.
@@ -517,26 +445,26 @@ async function main(): Promise<void> {
     // The server's models and your own, in one list; your own alone when the server can't be reached.
     const [server, own] = await Promise.all([toServer(input, init).catch(() => null), mine.fetch(input, init)]);
     const ownList = ((await own.json()) as { data: unknown[] }).data;
-    if (!server?.ok) return ownList.length ? Response.json({ data: ownList }) : (server ?? Response.json({ error: `Couldn't reach ${origin}.` }, { status: 502 }));
+    if (!server?.ok) return ownList.length ? Response.json({ data: ownList }) : (server ?? Response.json({ error: say("couldnTReach", { origin }) }, { status: 502 }));
     const list = (await server.json()) as { data?: unknown[] };
     return Response.json({ ...list, data: [...(list.data ?? []), ...ownList] });
   };
-  const serverName = local ? "your providers (--standalone)" : origin;
+  const serverName = local ? say("yourProvidersStandalone") : origin;
 
   if (o.command === "talk") {
-    const models = await fetchModels().catch((e: unknown) => fail(local ? `Couldn't list your providers' models (${e instanceof Error ? e.message : String(e)}).` : `Couldn't reach ${origin} (${e instanceof Error ? e.message : String(e)}). Pass --server, sign in with ngtr login, or run --standalone with a provider key.`));
+    const models = await fetchModels().catch((e: unknown) => fail(local ? say("couldnTListYourProviders", { value: e instanceof Error ? e.message : String(e) }) : say("couldnTReachPassServer", { origin, value: e instanceof Error ? e.message : String(e) })));
     const picked = o.model ? pickModel(models, o.model) : null;
     if (picked && "error" in picked) return fail(picked.error);
     const model = picked ? picked.model : local ? models[0]?.id : chooseModel(models, "", true);
-    if (!model) return fail(models.length ? `${serverName} only offers models from your own providers; pick one with --model (ngtr models lists them).` : `${serverName} offers no models.`);
+    if (!model) return fail(models.length ? say("onlyOffersModelsFromYour2", { serverName }) : say("offersNoModels2", { serverName }));
     const resume = o.resume ? lastChat(dir) : null;
-    if (o.resume && !resume) return fail("There's no chat to go on with yet.");
+    if (o.resume && !resume) return fail(say("thereSNoChatTo"));
     // Piped input is one question, after the message if there is one (`git diff | ngtr chat "review this"`): the reply,
     // then exit.
     const piped = !process.stdin.isTTY ? (await new Response(Readable.toWeb(process.stdin) as ReadableStream).text()).trim() : "";
     const first = [o.task, piped].filter(Boolean).join("\n\n");
     const once = o.args[0] === "once" || !process.stdin.isTTY;
-    if (once && !first) return fail("ngtr chat -p needs a message.");
+    if (once && !first) return fail(say("ngtrChatPNeedsA"));
     process.exitCode = await runChat({ dir, root: process.cwd(), models, model, search: o.search, first, once, resume, out: process.stdout, err: process.stderr });
     return;
   }
@@ -549,7 +477,7 @@ async function main(): Promise<void> {
   let askConfirm: ((title: string, text: string) => Promise<boolean>) | null = null;
   const localCall = localCalls(project, dir, { askPlugin: () => askPlugin, plugins: o.plugins }) as <T>(channel: string, arg?: unknown) => Promise<T>;
   // MCP servers are ngtr's own (cli/mcp.ts); every other desktop call is answered by local-calls.ts.
-  const mcp = mcpCalls({ state: dir, root: project.root, sandbox: o.sandbox, ask: () => (askConfirm ? (q) => askConfirm!("MCP servers", q) : null) });
+  const mcp = mcpCalls({ state: dir, root: project.root, sandbox: o.sandbox, ask: () => (askConfirm ? (q) => askConfirm!(say("mcpServers"), q) : null) });
   process.once("exit", () => mcp.close());
   const mcpRunning = new Map<string, AbortController>();
   const call = (async (channel: string, arg?: unknown) => {
@@ -590,7 +518,7 @@ async function main(): Promise<void> {
     await host.load();
     const mine = Object.values(host.snapshot().sessions);
     const target = o.task ? mine.find((s) => s.id === o.task || s.id.startsWith(o.task)) : mine.filter((s) => s.projectId === project.id).sort((a, b) => b.updatedAt - a.updatedAt)[0];
-    if (!target) return fail(o.task ? `No session ${o.task}. ngtr stats --all lists where sessions are.` : `No sessions in ${project.name} yet.`);
+    if (!target) return fail(o.task ? say("noSessionNgtrStatsAll", { task: o.task }) : say("noSessionsInYet", { name: project.name }));
     if (o.format === "text") process.stderr.write(`${target.title} · ${target.id}${o.follow ? " · following (Ctrl+C to stop)" : ""}\n`);
     const stop = new AbortController();
     process.once("SIGINT", () => stop.abort());
@@ -605,14 +533,14 @@ async function main(): Promise<void> {
     const prices = await Promise.race([fetchModels(), new Promise<ModelInfo[]>((r) => setTimeout(() => r([]), 3000).unref())])
       .then((list) => Object.fromEntries(list.flatMap((m) => (m.pricing ? [[m.id, m.pricing]] : []))))
       .catch(() => ({}));
-    process.stdout.write(statsText(Object.values(host.snapshot().sessions).filter((s) => o.all || s.projectId === project.id), o.all ? "every folder" : project.name, prices));
+    process.stdout.write(statsText(Object.values(host.snapshot().sessions).filter((s) => o.all || s.projectId === project.id), o.all ? say("everyFolder") : project.name, prices));
     return;
   }
 
   if (o.command === "session") return sessionCommand(o, host, project);
 
   if (o.command === "models") {
-    const list = await fetchModels().catch((e: unknown) => fail(`Couldn't list models from ${serverName} (${e instanceof Error ? e.message : String(e)}).`));
+    const list = await fetchModels().catch((e: unknown) => fail(say("couldnTListModelsFrom", { serverName, value: e instanceof Error ? e.message : String(e) })));
     if (o.json) process.stdout.write(`${JSON.stringify(list.map((m) => ({ id: m.id, provider: m.provider?.label ?? null, context_length: m.context_length ?? null, vision: !!m.vision, pricing: m.pricing ?? null })))}\n`);
     else process.stdout.write(modelsText(list));
     return;
@@ -633,7 +561,7 @@ async function main(): Promise<void> {
   try {
     models = await fetchModels();
   } catch (e) {
-    return fail(local ? `Couldn't list your providers' models (${e instanceof Error ? e.message : String(e)}).` : `Couldn't reach ${origin} (${e instanceof Error ? e.message : String(e)}). Start the web app (cd web && npm run dev), pass --server, or run --standalone with a provider key in the environment.`);
+    return fail(local ? say("couldnTListYourProviders", { value: e instanceof Error ? e.message : String(e) }) : say("couldnTReachStartThe", { origin, value: e instanceof Error ? e.message : String(e) }));
   }
   if (o.agent) fail(AGENT_NOT_YET);
   // --model takes the id as listed or a provider's own model name, with an optional #variant (pickModel). Without one,
@@ -645,7 +573,7 @@ async function main(): Promise<void> {
   const model = picked ? picked.model : local ? models[0]?.id : chooseModel(models, "", true, "code");
   if (!model)
     return fail(
-      local ? "Your providers list no models. With NGTR_BASE_URL, NGTR_MODELS=<id,...> names them." : models.length ? `${origin} only offers models from your own providers; pick one with --model (ngtr models lists them).` : `${origin} offers no models.`,
+      local ? say("yourProvidersListNoModels") : models.length ? say("onlyOffersModelsFromYour", { origin }) : say("offersNoModels", { origin }),
     );
   const info = models.find((m) => m.id === model);
   const ctx: RunContext = {
@@ -662,11 +590,11 @@ async function main(): Promise<void> {
   await host.load();
   let view = host.snapshot();
   const last = o.session
-    ? (findSession(Object.values(view.sessions), o.session) ?? fail(`No session ${o.session}. ngtr session list --all lists them.`))
+    ? (findSession(Object.values(view.sessions), o.session) ?? fail(say("noSessionNgtrSessionList", { session: o.session })))
     : o.resume
       ? Object.values(view.sessions).filter((s) => s.projectId === project.id).sort((a, b) => b.updatedAt - a.updatedAt)[0]
       : undefined;
-  const session: CodeSession = last ?? { id: newId(), projectId: project.id, title: "New session", createdAt: Date.now(), updatedAt: Date.now(), items: [], todos: [], mode: o.mode, model, ...(variant ? { variant } : {}), ...(o.archived ? { archived: true } : {}) };
+  const session: CodeSession = last ?? { id: newId(), projectId: project.id, title: say("newSession"), createdAt: Date.now(), updatedAt: Date.now(), items: [], todos: [], mode: o.mode, model, ...(variant ? { variant } : {}), ...(o.archived ? { archived: true } : {}) };
   if (last && o.archived && !last.archived) await host.handle({ type: "session.set", id: last.id, set: { archived: true } });
   // The session keeps the plain id and the variant on its own, as the app's variant menu sets it.
   if (last && variant && last.variant !== variant) await host.handle({ type: "session.set", id: last.id, set: { variant } });
@@ -733,8 +661,8 @@ async function main(): Promise<void> {
     };
   if (rl && o.command === "chat")
     askPlugin = async (q) => {
-      process.stderr.write(`\n  Plugin ${q.name}${q.scope === "project" ? " (from this project)" : ""}: ${q.summary.replace(/\n/g, "\n  ")}\n  From ${q.dir}\n`);
-      const a = (await rl.question("  Turn it on? [y]es, [n]o: ")).trim().toLowerCase();
+      process.stderr.write(say("pluginFrom", { name: q.name, scope: q.scope, summary: q.summary.replace(/\n/g, "\n  "), dir: q.dir }));
+      const a = (await rl.question(say("turnItOnYEs"))).trim().toLowerCase();
       return a === "y" || a === "yes";
     };
   const before = new Set((last?.items ?? []).map((it) => it.id));
@@ -762,12 +690,12 @@ async function main(): Promise<void> {
   else if (last.mode !== o.mode) await host.handle({ type: "session.set", id: last.id, set: { mode: o.mode } });
 
   async function answer(tool: Extract<AgentItem, { kind: "tool" }> | undefined): Promise<Approval> {
-    const what = tool ? `${tool.name} ${summary(tool.args)}` : "a tool call";
+    const what = tool ? `${tool.name} ${summary(tool.args)}` : say("aToolCall");
     if (!rl) {
-      process.stderr.write(`\n  denied (no one to ask): ${what}\n`);
+      process.stderr.write(say("deniedNoOneToAsk", { what }));
       return "deny";
     }
-    const a = (await rl.question(`\n  Allow ${what}? [y]es, [a]lways, [n]o: `)).trim().toLowerCase();
+    const a = (await rl.question(say("allowYEsALways", { what }))).trim().toLowerCase();
     return a === "y" || a === "yes" ? "once" : a === "a" || a === "always" ? "always" : "deny";
   }
 
@@ -780,7 +708,7 @@ async function main(): Promise<void> {
       pending = [];
       await host.handle({ type: "session.send", id: session.id, text, ctx, ...(attachments.length ? { attachments } : {}) });
       const s = view.sessions[session.id];
-      if (s?.items.at(-1)?.kind === "plan" && o.mode === "plan") out.write("\n(The plan is ready: run ngtr -c --mode auto-edit to carry it out.)\n");
+      if (s?.items.at(-1)?.kind === "plan" && o.mode === "plan") out.write(say("thePlanIsReadyRun"));
       out.write("\n");
       return true;
     } catch (e) {
@@ -798,7 +726,7 @@ async function main(): Promise<void> {
   });
 
   if (o.command === "print") {
-    if (!o.task.trim()) fail("-p needs a task.");
+    if (!o.task.trim()) fail(say("pNeedsATask"));
     emit({ type: "start", session: session.id, model, project: project.name, mode: o.mode, sandbox: ctx.sandbox });
     const sent = await turn(o.task);
     // A finished turn brings an archived session back into the lists (host.ts); --archived keeps a script's run out.
@@ -817,7 +745,7 @@ async function main(): Promise<void> {
         session: session.id,
         model,
         text: reply?.kind === "assistant" ? reply.text.trim() : "",
-        ...(error?.kind === "error" ? { error: error.text } : !sent ? { error: "The turn failed (see stderr)." } : {}),
+        ...(error?.kind === "error" ? { error: error.text } : !sent ? { error: say("theTurnFailedSeeStderr") } : {}),
         ...(limited ? { limited: true } : {}),
         tool_calls: stats.toolCalls,
         files_changed: stats.filesChanged,
@@ -842,19 +770,19 @@ async function main(): Promise<void> {
     // Connecting the browser extension: a code to type into it (the full-screen interface shows a panel instead).
     if (/^\/browser(\s+pair)?\s*$/.test(text.trim())) {
       const s = await host.handle({ type: "browser.pair" });
-      process.stderr.write(s.error ? `${s.error}\n` : `Enter this code in the NeuralGTR extension (toolbar button → More → Settings): ${s.pairing?.code} (works once, for 5 minutes)\n`);
+      process.stderr.write(s.error ? `${s.error}\n` : say("enterThisCodeInThe", { code: s.pairing?.code ?? "" }));
       continue;
     }
     // `!command`: run in the project; its output goes with the next message (docs/product/desktop.md#ngtr).
     if (text.trim().startsWith("!")) {
       const command = text.trim().slice(1).trim();
       const r = command
-        ? await call<{ output: string; exitCode?: number }>("code:tool", { project: project.id, name: "run_command", args: { command } }).catch((e: unknown) => ({ output: `Error: ${e instanceof Error ? e.message : String(e)}`, exitCode: 1 }))
+        ? await call<{ output: string; exitCode?: number }>("code:tool", { project: project.id, name: "run_command", args: { command } }).catch((e: unknown) => ({ output: say("error", { value: e instanceof Error ? e.message : String(e) }), exitCode: 1 }))
         : null;
       if (r) {
-        process.stderr.write(`${r.output.trimEnd()}\n${r.exitCode ? `(exit code ${r.exitCode}) ` : ""}This output goes with your next message.\n`);
+        process.stderr.write(say("thisOutputGoesWithYour", { output: r.output.trimEnd(), code: r.exitCode ? String(r.exitCode) : "none" }));
         pending.push(shellAttachment(command, r.output, r.exitCode));
-      } else process.stderr.write("!<command> runs it in the project; its output goes with your next message.\n");
+      } else process.stderr.write(say("commandRunsItInThe"));
       continue;
     }
     if (text.trim()) await turn(text);
@@ -872,15 +800,15 @@ async function pluginsCommand(stateDir: string, root: string, args: string): Pro
   const [sub, ...rest] = args.split(/\s+/).filter(Boolean);
   if (sub === "off") {
     const name = rest.join(" ");
-    if (!name) fail("ngtr plugins off needs a plugin's name.");
-    if (!(await approvals.forget(name))) fail(`No plugin ${name} is on here. See ngtr plugins.`);
-    process.stdout.write(`${name} is off. ngtr asks about it again the next time it starts.\n`);
+    if (!name) fail(say("ngtrPluginsOffNeedsA"));
+    if (!(await approvals.forget(name))) fail(say("noPluginIsOnHere", { name }));
+    process.stdout.write(say("isOffNgtrAsksAbout", { name }));
     return;
   }
-  if (sub) fail(`Unknown: ngtr plugins ${sub}. Use ngtr plugins, or ngtr plugins off <name>.`);
+  if (sub) fail(say("unknownNgtrPluginsUseNgtr", { sub }));
   const list = await approvals.list(null);
   if (!list.length) {
-    process.stdout.write("No plugins. Put one in ~/.neuralgtr/plugins/<name>/ or this project's .neuralgtr/plugins/ (docs/product/desktop.md#plugins).\n");
+    process.stdout.write(say("noPluginsPutOneIn"));
     return;
   }
   for (const p of list) {
@@ -889,11 +817,11 @@ async function pluginsCommand(stateDir: string, root: string, args: string): Pro
     if (p.points.length) process.stdout.write(`     hooks: ${p.points.join(", ")}\n`);
     if (p.error) process.stdout.write(`     ${p.error}\n`);
   }
-  if (list.some((p) => !p.approved)) process.stdout.write("\nA plugin that is off is asked about when ngtr starts a turn.\n");
+  if (list.some((p) => !p.approved)) process.stdout.write(say("aPluginThatIsOff"));
 }
 
 /** Said for --agent until custom agents reach the agent host (the agent-core work, docs/project/roadmap.md). */
-const AGENT_NOT_YET = "--agent needs custom agents in the agent host, which this ngtr doesn't have yet. Use --mode, or a skill (/name) in the interface.";
+const AGENT_NOT_YET = say("agentNeedsCustomAgentsIn");
 
 /** A yes/no on the terminal, for what can't be undone; no terminal is a no. */
 async function confirmLine(question: string): Promise<boolean> {
@@ -911,12 +839,12 @@ async function sessionCommand(o: Options, host: ReturnType<typeof createHost>, p
   const all = Object.values(host.snapshot().sessions);
   const here = all.filter((s) => o.all || s.projectId === project.id);
   const pick = (id: string | undefined) => {
-    if (!id) fail(`ngtr session ${sub} needs a session id (ngtr session list shows them).`);
-    return findSession(all, id) ?? fail(`No session ${id}, or more than one starts with it. ngtr session list --all shows them.`);
+    if (!id) fail(say("ngtrSessionNeedsASession", { sub }));
+    return findSession(all, id) ?? fail(say("noSessionOrMoreThan", { id }));
   };
   switch (sub ?? "list") {
     case "list": {
-      if (args.length) fail("ngtr session list takes no more words; --all, --archived and --json are its options.");
+      if (args.length) fail(say("ngtrSessionListTakesNo"));
       if (o.json) {
         process.stdout.write(`${JSON.stringify(here.filter((s) => !!s.archived === o.archived).map((s) => ({ id: s.id, title: s.title, folder: s.projectId.replace(/^local:/, ""), created_at: s.createdAt, updated_at: s.updatedAt, messages: s.items.filter((it) => it.kind === "user" && !it.auto).length, model: s.model ?? null, archived: !!s.archived })))}\n`);
         return;
@@ -928,7 +856,7 @@ async function sessionCommand(o: Options, host: ReturnType<typeof createHost>, p
     case "delete": {
       const s = pick(args[0]);
       await host.handle({ type: "session.delete", id: s.id });
-      process.stdout.write(`Deleted ${s.id.slice(0, 10)} (${s.title}).\n`);
+      process.stdout.write(say("deleted", { value: s.id.slice(0, 10), title: s.title }));
       // The host saves a beat after a change (host.ts).
       await new Promise((r) => setTimeout(r, 800));
       return;
@@ -941,14 +869,14 @@ async function sessionCommand(o: Options, host: ReturnType<typeof createHost>, p
         writeFileSync(o.out, text, { mode: 0o600 });
         process.stderr.write(
           o.strip
-            ? `Wrote ${s.title} to ${o.out}, with common secret shapes, file contents and paths removed. Redaction catches the usual shapes, not every secret: read it before sharing.\n`
-            : `Wrote ${s.title} to ${o.out}. It holds the whole session as it is (your messages, file contents the agent read, command output): check it before sharing, or export with --strip.\n`,
+            ? say("wroteToWithCommonSecret", { title: s.title, out: o.out })
+            : say("wroteToItHoldsThe", { title: s.title, out: o.out }),
         );
       } else process.stdout.write(text);
       return;
     }
     case "import": {
-      const file = args[0] ?? fail("ngtr session import needs a file (or - for stdin).");
+      const file = args[0] ?? fail(say("ngtrSessionImportNeedsA"));
       const text = file === "-" ? readFileSync(0, "utf8") : readFileSync(file, "utf8");
       let sessions;
       try {
@@ -958,12 +886,12 @@ async function sessionCommand(o: Options, host: ReturnType<typeof createHost>, p
       }
       // Each gets a new id, as in the app, so importing a file twice gives two sessions.
       await host.handle({ type: "sessions.import", sessions });
-      process.stdout.write(`Added ${sessions.map((x) => `${x.id.slice(0, 10)} (${x.title})`).join(", ")} to ${project.name}. Go on with one: ngtr --session <id>\n`);
+      process.stdout.write(say("addedToGoOnWith", { value: sessions.map((x) => `${x.id.slice(0, 10)} (${x.title})`).join(", "), name: project.name }));
       await new Promise((r) => setTimeout(r, 800));
       return;
     }
     default:
-      fail(`Unknown: ngtr session ${sub}. Use list, delete, export or import.`);
+      fail(say("unknownNgtrSessionUseList", { sub }));
   }
 }
 
@@ -998,7 +926,7 @@ async function debugCommand(o: Options, where: Paths, root: string): Promise<voi
     // Without passwords or passphrases (docs/operations/corporate-networks.md).
     network: describeNetwork(loadNetworkSettings()),
     plugins: o.plugins,
-    theme: process.env.NGTR_THEME ?? "from the terminal",
+    theme: process.env.NGTR_THEME ?? say("fromTheTerminal"),
     color: process.env.NO_COLOR ? "off" : (process.env.COLORTERM ?? "256"),
     running: runningList(where.run).map((r) => ({ pid: r.pid, project: r.project })),
   });
@@ -1015,8 +943,8 @@ async function debugCommand(o: Options, where: Paths, root: string): Promise<voi
   // One running ngtr: the one --pid names, or the only one.
   const pick = () => {
     const running = runningList(where.run).filter((r) => o.pid === null || r.pid === o.pid);
-    if (o.pid !== null && !running.length) fail(`No ngtr with process id ${o.pid} is running (ngtr debug config lists them).`);
-    if (running.length > 1 && o.pid === null) fail(`${running.length} ngtr's are running; pick one with --pid (${running.map((r) => `${r.pid}: ${r.project}`).join(", ")}).`);
+    if (o.pid !== null && !running.length) fail(say("noNgtrWithProcessId", { pid: o.pid }));
+    if (running.length > 1 && o.pid === null) fail(say("ngtrSAreRunningPick", { runningCount: running.length, value: running.map((r) => `${r.pid}: ${r.project}`).join(", ") }));
     return running[0] ?? null;
   };
   const stateOf = async (pid: number) => {
@@ -1026,20 +954,20 @@ async function debugCommand(o: Options, where: Paths, root: string): Promise<voi
   };
   if (sub === "state") {
     const r = pick();
-    if (!r) fail("No ngtr is running. Start one, then ask again from another terminal.");
+    if (!r) fail(say("noNgtrIsRunningStart2"));
     const state = await stateOf(r.pid);
-    if (!state) fail("It didn't answer within 10 seconds.");
+    if (!state) fail(say("itDidnTAnswerWithin2"));
     process.stdout.write(`${JSON.stringify(state, null, 2)}\n`);
     return;
   }
   if (sub === "cpu-profile") {
     const r = pick();
-    if (!r) fail("No ngtr is running. Start one, then profile it from another terminal while it does the slow thing.");
+    if (!r) fail(say("noNgtrIsRunningStart"));
     sendControl(where.run, "cpu-profile", r.pid, String(o.seconds * 1000));
-    process.stdout.write(`Profiling ngtr ${r.pid} for ${o.seconds} s: do the slow thing in it now.\n`);
+    process.stdout.write(say("profilingNgtrForSDo", { pid: r.pid, seconds: o.seconds }));
     const file = await awaitAnswer(where.run, r.pid, o.seconds * 1000 + 20_000);
-    if (!file) fail("It didn't answer.");
-    process.stdout.write(`Wrote ${file}. Open it in a browser's developer tools (Performance).\n`);
+    if (!file) fail(say("itDidnTAnswer"));
+    process.stdout.write(say("wroteOpenItInA", { file }));
     return;
   }
   if (sub === "report") {
@@ -1047,25 +975,25 @@ async function debugCommand(o: Options, where: Paths, root: string): Promise<voi
     const report = bugReport({ app: "ngtr", facts: config(), host: r ? await stateOf(r.pid) : null, log: tailLog(logFile), withTitles: o.withTitles });
     const out = resolvePath(process.cwd(), o.out ?? `ngtr-bug-report-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.md`);
     writeFileSync(out, report, { mode: 0o600 });
-    process.stdout.write(`Wrote ${out}. Nothing was sent: read it, then attach it where you report the problem.\n`);
+    process.stdout.write(say("wroteNothingWasSentRead", { out }));
     return;
   }
   if (sub === "heap-dump") {
     const running = runningList(where.run).filter((r) => o.pid === null || r.pid === o.pid);
-    if (o.pid !== null && !running.length) fail(`No ngtr with process id ${o.pid} is running (ngtr debug config lists them).`);
+    if (o.pid !== null && !running.length) fail(say("noNgtrWithProcessId", { pid: o.pid }));
     if (!running.length) {
       const file = v8.writeHeapSnapshot(path.join(where.state, `ngtr-${process.pid}-${Date.now()}.heapsnapshot`));
-      process.stdout.write(`No other ngtr is running; wrote this one's heap to ${file}\n`);
+      process.stdout.write(say("noOtherNgtrIsRunning", { file }));
       return;
     }
-    if (running.length > 1 && o.pid === null) fail(`${running.length} ngtr's are running; pick one with --pid (${running.map((r) => `${r.pid}: ${r.project}`).join(", ")}).`);
+    if (running.length > 1 && o.pid === null) fail(say("ngtrSAreRunningPick", { runningCount: running.length, value: running.map((r) => `${r.pid}: ${r.project}`).join(", ") }));
     sendControl(where.run, "heap-dump", running[0].pid);
     const file = await awaitAnswer(where.run, running[0].pid, 60_000);
-    if (!file) fail("It didn't answer within a minute.");
-    process.stdout.write(`Wrote ${file}. It holds what ngtr had in memory (your session's text included): check before sharing.\n`);
+    if (!file) fail(say("itDidnTAnswerWithin"));
+    process.stdout.write(say("wroteItHoldsWhatNgtr", { file }));
     return;
   }
-  fail("Use ngtr debug config, paths, logs, state, cpu-profile, heap-dump or report.");
+  fail(say("useNgtrDebugConfigPaths"));
 }
 
 const summary = (args: Record<string, unknown>) => {
@@ -1126,23 +1054,23 @@ void main();
 async function modelsCommand(o: Options, dir: string): Promise<void> {
   const [sub, what, ...more] = o.args;
   if (sub === "keys") {
-    if (what) fail("ngtr models keys takes no arguments.");
+    if (what) fail(say("ngtrModelsKeysTakesNo"));
     process.stdout.write(providersText(readProviders(dir)));
     return;
   }
   if (sub === "remove") {
-    if (!what || more.length) fail("ngtr models remove <name> (ngtr models keys lists them).");
-    process.stdout.write(removeProvider(dir, what) ? `Removed ${what}.\n` : `ngtr has no model added as ${what}.\n`);
+    if (!what || more.length) fail(say("ngtrModelsRemoveNameNgtr"));
+    process.stdout.write(removeProvider(dir, what) ? say("removed2", { what }) : say("ngtrHasNoModelAdded", { what }));
     return;
   }
-  if (sub !== "add") fail(`Unknown: ngtr models ${o.args.join(" ")}. Use ngtr models, ngtr models add, ngtr models remove or ngtr models keys.`);
-  if (!what || more.length) fail("ngtr models add <provider> [--key <key>], or ngtr models add <address> [--key <key>] [--name <name>] [--models a,b] for an OpenAI-compatible server.");
+  if (sub !== "add") fail(say("unknownNgtrModelsUseNgtr", { value: o.args.join(" ") }));
+  if (!what || more.length) fail(say("ngtrModelsAddProviderKey"));
   // A key on the command line stays in the shell's history: without --key it is read from stdin, unseen when typed.
   let key = o.key ?? "";
-  if (!key && !/^https?:\/\//i.test(what)) key = await readSecret(`${what} API key: `);
+  if (!key && !/^https?:\/\//i.test(what)) key = await readSecret(say("apiKey", { what }));
   const r = addProvider(dir, what, { key, name: o.name ?? undefined, models: o.modelIds });
   if ("error" in r) fail(r.error);
-  process.stdout.write(`Added ${r.name}. Its models are in ngtr models (--model picks one); ngtr calls it from this computer, so the key never goes to the server.\n`);
+  process.stdout.write(say("addedItsModelsAreIn", { name: r.name }));
 }
 
 /** A line from stdin: typed without echo in a terminal, or read whole when piped. */
@@ -1160,7 +1088,7 @@ async function readSecret(prompt: string): Promise<string> {
 
 async function mcpCommand(o: Options, state: string, root: string): Promise<void> {
   const [sub, name, ...words] = o.args;
-  const need = () => name ?? fail(`ngtr mcp ${sub} needs a server name.`);
+  const need = () => name ?? fail(say("ngtrMcpNeedsAServer", { sub }));
   switch (sub) {
     case undefined:
     case "list":
@@ -1169,31 +1097,31 @@ async function mcpCommand(o: Options, state: string, root: string): Promise<void
     case "add": {
       try {
         const s = addUserServer(state, need(), words, o.env, o.headers);
-        process.stdout.write(`Added ${name}: ${s.type === "http" ? s.url : [s.command, ...s.args].join(" ")}. Its tools come with the next message${s.type === "http" ? `; if it asks for a sign-in, run ngtr mcp auth ${name}` : ""}.\n`);
+        process.stdout.write(say("addedItsToolsComeWith", { name, target: s.type === "http" ? s.url : [s.command, ...s.args].join(" "), kind: s.type }));
       } catch (e) {
         fail(e instanceof Error ? e.message : String(e));
       }
       return;
     }
     case "remove":
-      if (words.length) fail("ngtr mcp remove takes one name.");
-      process.stdout.write(removeUserServer(state, need()) ? `Removed ${name}.\n` : `You have no MCP server named ${name}.\n`);
+      if (words.length) fail(say("ngtrMcpRemoveTakesOne"));
+      process.stdout.write(removeUserServer(state, need()) ? say("removed", { name }) : say("youHaveNoMcpServer", { name }));
       return;
     case "auth":
     case "logout": {
-      if (words.length) fail(`ngtr mcp ${sub} takes one name.`);
+      if (words.length) fail(say("ngtrMcpTakesOneName", { sub }));
       try {
         const url = await remoteServer(state, root, need());
         const auth = mcpAuth(state, openInBrowser);
         if (sub === "logout") {
           auth.signOut(url);
-          process.stdout.write(`Signed out of ${name}.\n`);
+          process.stdout.write(say("signedOutOf", { name }));
         } else {
           // The server's refusal may say where its sign-in settings are (WWW-Authenticate); ask it once first.
           const probe = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: "{}", signal: AbortSignal.timeout(15_000) }).catch(() => null);
           await probe?.body?.cancel();
           await auth.signIn(url, probe?.status === 401 ? (probe.headers.get("www-authenticate") ?? "") : "");
-          process.stdout.write(`Signed in to ${name}.\n`);
+          process.stdout.write(say("signedInTo", { name }));
         }
       } catch (e) {
         fail(e instanceof Error ? e.message : String(e));
@@ -1201,6 +1129,6 @@ async function mcpCommand(o: Options, state: string, root: string): Promise<void
       return;
     }
     default:
-      fail(`Unknown: ngtr mcp ${sub}. Use list, add, remove, auth or logout.`);
+      fail(say("unknownNgtrMcpUseList", { sub }));
   }
 }

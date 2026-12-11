@@ -9,6 +9,9 @@ import type { CodeSession } from "@/lib/agent/protocol";
 import { exportSession, importSession, SESSION_FORMAT, SessionFileError } from "@/lib/agent/session-export";
 import { priceLabel, shortTokens } from "@/lib/models/catalog";
 import { modelTitle } from "@/lib/models/model-strengths";
+import { envLocale, translator } from "../src/i18n.js";
+
+const say = translator("ngtr.sessions", envLocale);
 
 /** A session by its id or the start of it; null when none or more than one match. */
 export function findSession(list: readonly CodeSession[], id: string): CodeSession | null {
@@ -20,7 +23,7 @@ export function findSession(list: readonly CodeSession[], id: string): CodeSessi
 
 const ago = (ms: number, now: number) => {
   const m = Math.round((now - ms) / 60_000);
-  if (m < 1) return "just now";
+  if (m < 1) return say("justNow");
   if (m < 60) return `${m}m ago`;
   const h = Math.round(m / 60);
   return h < 48 ? `${h}h ago` : `${Math.round(h / 24)}d ago`;
@@ -29,7 +32,7 @@ const ago = (ms: number, now: number) => {
 /** The sessions newest first: id, when, messages, title (and the folder with `--all`). Archived ones only when asked. */
 export function sessionsText(list: readonly CodeSession[], opts: { archived: boolean; folders?: Record<string, string>; now: number }): string {
   const shown = list.filter((s) => (opts.archived ? s.archived : !s.archived)).sort((a, b) => b.updatedAt - a.updatedAt);
-  if (!shown.length) return opts.archived ? "No archived sessions.\n" : "No sessions yet.\n";
+  if (!shown.length) return opts.archived ? say("noArchivedSessions") : say("noSessionsYet");
   const rows = shown.map((s) => {
     const msgs = s.items.filter((it) => it.kind === "user" && !it.auto).length;
     return [s.id.slice(0, 10), ago(s.updatedAt, opts.now), `${msgs} msg`, ...(opts.folders ? [opts.folders[s.projectId] ?? s.projectId.slice(0, 8)] : []), s.title.replace(/\s+/g, " ").slice(0, 60)];
@@ -58,18 +61,18 @@ export function readSessionFile(text: string, projectId: string, now: number): C
   try {
     data = JSON.parse(text);
   } catch {
-    throw new SessionFileError("That isn't JSON (a file from ngtr session export, or the app's Export session).");
+    throw new SessionFileError(say("thatIsnTJsonA"));
   }
   const format = data && typeof data === "object" && !Array.isArray(data) ? (data as { format?: unknown }).format : undefined;
   if (format === SESSION_FORMAT) return [importSession(text, projectId, now)];
-  if (format !== undefined && format !== OLD_FORMAT) throw new SessionFileError("That isn't a NeuralGTR Code session file.");
+  if (format !== undefined && format !== OLD_FORMAT) throw new SessionFileError(say("thatIsnTANeuralgtr"));
   const sessions = (data as { sessions?: unknown }).sessions;
   const list: unknown[] = Array.isArray(data) ? data : Array.isArray(sessions) ? sessions : [data];
   return list.map((session, i) => {
     try {
       return importSession(JSON.stringify({ format: SESSION_FORMAT, session }), projectId, now);
     } catch (e) {
-      throw new SessionFileError(`Session ${i + 1} in the file: ${e instanceof Error ? e.message : String(e)}`);
+      throw new SessionFileError(say("sessionInTheFile", { value: i + 1, value2: e instanceof Error ? e.message : String(e) }));
     }
   });
 }
@@ -82,14 +85,14 @@ export function readSessionFile(text: string, projectId: string, now: number): C
 export function pickModel(models: readonly ModelInfo[], asked: string): { model: string; variant?: string } | { error: string } {
   if (models.some((m) => m.id === asked)) return { model: asked };
   const { model: name, variant } = splitModel(asked);
-  if (variant !== undefined && !Object.hasOwn(MODEL_VARIANTS, variant)) return { error: `There is no model variant "${variant}" (in --model ${asked}). Variants: ${Object.keys(MODEL_VARIANTS).join(", ")}.` };
+  if (variant !== undefined && !Object.hasOwn(MODEL_VARIANTS, variant)) return { error: say("thereIsNoModelVariant", { variant, asked, value: Object.keys(MODEL_VARIANTS).join(", ") }) };
   const id = (models.find((m) => m.id === name) ?? models.find((m) => m.id.endsWith(`:${name}`)))?.id ?? name;
   return variant ? { model: id, variant } : { model: id };
 }
 
 /** `ngtr models`: id, provider, window and price per million tokens. */
 export function modelsText(list: readonly ModelInfo[]): string {
-  if (!list.length) return "No models.\n";
+  if (!list.length) return say("noModels");
   // The id first (what --model takes), then the name the app shows for it when that says more.
   const rows = list.map((m) => [
     m.id,

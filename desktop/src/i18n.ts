@@ -11,6 +11,16 @@ import { DEFAULT_LOCALE, type Locale, type Namespace } from "@/messages";
 /** The locale with a catalog closest to the system's languages (`app.getPreferredSystemLanguages()`), else English. */
 export const systemLocale = (preferred: readonly string[]): Locale => negotiateLocale({ acceptLanguage: preferred.join(",") });
 
+/**
+ * The terminal's language for ngtr, the POSIX way: LC_ALL, then LC_MESSAGES, then LANG (`de_DE.UTF-8` → `de-DE`),
+ * matched to the closest catalog; `C`, `POSIX` and nothing set mean English.
+ */
+export function envLocale(): Locale {
+  const raw = process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || "";
+  const tag = raw.split(/[.@]/)[0].replace(/_/g, "-");
+  return tag && tag !== "C" && tag !== "POSIX" ? systemLocale([tag]) : DEFAULT_LOCALE;
+}
+
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 /**

@@ -2,16 +2,19 @@ import { sessionStats } from "@/lib/agent/stats";
 import type { CodeSession } from "@/lib/agent/protocol";
 import { formatCost, replyCost } from "@/lib/chat/chat-usage";
 import type { ModelPricing } from "@/lib/models/catalog";
+import { envLocale, translator } from "../src/i18n.js";
+
+const say = translator("ngtr.stats", envLocale);
 
 /**
  * `ngtr stats`: what the saved sessions did, by model, with the providers' own token counts where they sent them,
  * and their cost at `prices` (the server's model list, from the model catalog) for models that have one.
  */
 export function statsText(sessions: readonly CodeSession[], where: string, prices: Readonly<Record<string, ModelPricing>> = {}): string {
-  if (!sessions.length) return `No sessions in ${where} yet.\n`;
+  if (!sessions.length) return say("noSessionsInYet", { where });
   const rows = new Map<string, { sessions: number; turns: number; tools: number; files: number; input: number; output: number; cached: number }>();
   for (const s of sessions) {
-    const model = s.model ?? "(no model)";
+    const model = s.model ?? say("noModel");
     const st = sessionStats(s.items);
     const r = rows.get(model) ?? { sessions: 0, turns: 0, tools: 0, files: 0, input: 0, output: 0, cached: 0 };
     r.sessions++;
@@ -47,8 +50,8 @@ export function statsText(sessions: readonly CodeSession[], where: string, price
     ...names.map((m) => line(m, rows.get(m)!)),
     ...(names.length > 1 ? [line("Total", total)] : []),
     "",
-    "Tokens are the providers' own counts; replies from before ngtr kept them, or from servers that don't send them, count 0.",
-    "Cost uses the model catalog's list prices (models.dev); - is a model without one (ours, a custom server). ≥: the total leaves those out.",
+    say("tokensAreTheProvidersOwn"),
+    say("costUsesTheModelCatalog"),
     "",
   ].join("\n");
 }
