@@ -54,7 +54,7 @@ import { keepComputersIn } from "./computers.js";
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
 import { followSession } from "./log.js";
 import { addUserServer, mcpAuth, mcpCalls, mcpListText, openInBrowser, remoteServer, removeUserServer } from "./mcp.js";
-import { exportText, findSession, modelsText, pickModel, readSessionFile, sessionsText } from "./sessions.js";
+import { exportText, findSession, modelsText, pickModel, readSessionFile, sessionsText, shareBody } from "./sessions.js";
 import { standalone } from "./standalone.js";
 import { awaitAnswer, installKind, paths, registerRunning, runningList, sendControl, uninstall, upgrade, type Paths } from "./upkeep.js";
 import { statsText } from "./stats.js";
@@ -129,6 +129,8 @@ interface Options {
   withTitles: boolean;
   /** `ngtr session export --strip`: fit to share (lib/agent/session-export.ts). */
   strip: boolean;
+  /** `ngtr session share --diffs`: the link shows the changed lines too (lib/agent/session-share.ts). */
+  diffs: boolean;
   purge: boolean;
   yes: boolean;
   check: boolean;
@@ -188,6 +190,7 @@ function parseArgs(argv: string[]): Options {
     seconds: 10,
     withTitles: false,
     strip: false,
+    diffs: false,
     purge: false,
     yes: false,
     check: false,
@@ -267,6 +270,7 @@ function parseArgs(argv: string[]): Options {
     else if (a === "--json") o.json = true;
     else if (a === "--out") o.out = value(i++, a);
     else if (a === "--strip") o.strip = true;
+    else if (a === "--diffs") o.diffs = true;
     else if (a === "--env") o.env.push(value(i++, a));
     else if (a === "--header") o.headers.push(value(i++, a));
     else if (a === "--pid") {
@@ -318,6 +322,7 @@ function parseArgs(argv: string[]): Options {
   if (o.json && o.command !== "session" && o.command !== "models" && o.command !== "mcp") fail(say("jsonGoesWithNgtrSession"));
   if ((o.files.length || (o.archived && o.command !== "session") || o.session || o.agent) && o.command !== "print" && o.command !== "chat") fail(say("fileSessionArchivedAndAgent"));
   if (o.strip && !(o.command === "session" && o.args[0] === "export")) fail(say("stripGoesWithNgtrSession"));
+  if (o.diffs && !(o.command === "session" && o.args[0] === "share")) fail(say("diffsGoesWithNgtrSessionShare"));
   if (o.session && o.resume) fail(say("sessionAndContinueBothPick"));
   if (o.fromChat && o.command !== "print" && o.command !== "chat") fail(say("fromChatGoesWith"));
   if (o.fromChat && (o.session || o.resume)) fail(say("fromChatStartsANew"));
@@ -594,7 +599,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (o.command === "session") return sessionCommand(o, host, project);
+  if (o.command === "session") return sessionCommand(o, host, project, bearer ? { origin, call: toServer } : null);
 
   if (o.command === "models") {
     const list = await fetchModels().catch((e: unknown) => fail(say("couldnTListModelsFrom", { serverName, value: e instanceof Error ? e.message : String(e) })));
@@ -915,7 +920,20 @@ async function confirmLine(question: string): Promise<boolean> {
 }
 
 /** `ngtr session list|delete|export|import`. */
-async function sessionCommand(o: Options, host: ReturnType<typeof createHost>, project: { id: string; name: string }): Promise<void> {
+/** The account's service, when ngtr is signed in to the one it uses (`ngtr login`): sharing goes there. */
+type AccountService = { origin: string; call: (path: string, init?: RequestInit) => Promise<Response> };
+
+/** A call to the account's service: its JSON, or the service's own error in plain words. */
+async function serviceJson<T>(service: AccountService, path: string, init?: RequestInit): Promise<T> {
+  const res = await service.call(path, { ...init, headers: { "content-type": "application/json", ...init?.headers }, signal: AbortSignal.timeout(30_000) }).catch((e: unknown) =>
+    fail(say("couldnTReachTheAccount", { origin: service.origin, value: e instanceof Error ? e.message : String(e) })),
+  );
+  const data = (await res.json().catch(() => ({}))) as T & { error?: unknown };
+  if (!res.ok) fail(typeof data.error === "string" ? data.error : say("theServiceAnswered", { status: res.status }));
+  return data;
+}
+
+async function sessionCommand(o: Options, host: ReturnType<typeof createHost>, project: { id: string; name: string }, service: AccountService | null): Promise<void> {
   const [sub, ...args] = o.args;
   await host.load();
   const all = Object.values(host.snapshot().sessions);
@@ -955,6 +973,25 @@ async function sessionCommand(o: Options, host: ReturnType<typeof createHost>, p
             : say("wroteToItHoldsThe", { title: s.title, out: o.out }),
         );
       } else process.stdout.write(text);
+      return;
+    }
+    case "share": {
+      const s = pick(args[0]);
+      if (!service) fail(say("sharingNeedsNgtrLogin"));
+      const body = shareBody(s, { root: s.projectId.replace(/^local:/, ""), diffs: o.diffs });
+      const shared = await serviceJson<{ link: string | null }>(service, "/api/shared-sessions", { method: "POST", body: JSON.stringify(body) });
+      if (!shared.link) fail(say("noLinkCameBack"));
+      process.stdout.write(`${service.origin}/share/${shared.link}\n`);
+      process.stderr.write(o.diffs ? say("sharedWithDiffs", { title: s.title }) : say("shared", { title: s.title }));
+      return;
+    }
+    case "unshare": {
+      const s = pick(args[0]);
+      if (!service) fail(say("sharingNeedsNgtrLogin"));
+      const { items } = await serviceJson<{ items: { id: string }[] }>(service, `/api/shared-sessions?source=${encodeURIComponent(s.id)}`);
+      if (!items.length) fail(say("notShared", { title: s.title }));
+      await serviceJson(service, `/api/shared-sessions/${encodeURIComponent(items[0].id)}`, { method: "DELETE" });
+      process.stdout.write(say("unshared", { title: s.title }));
       return;
     }
     case "import": {

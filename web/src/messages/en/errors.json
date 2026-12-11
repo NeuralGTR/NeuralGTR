@@ -175,8 +175,13 @@
     "removed": "{reason, select, none {An admin removed this chat.} other {An admin removed this chat: {reason}}}",
     "reportClosed": "That report is already closed.",
     "reportWholeChat": "This report is about a whole chat, not one message.",
+    "sessionGone": "That shared session is already gone.",
+    "sessionNotFound": "This shared session doesn't exist, or it isn't yours.",
+    "sessionRemoved": "{reason, select, none {An admin removed this session's link.} other {An admin removed this session's link: {reason}}}",
+    "sessionTooLarge": "This session is too large to share as a link. Export it to share instead.",
     "tooManyChats": "You can share up to {max, number} chats. Stop sharing some first.",
-    "tooManyMembers": "A shared chat can have up to {max, number} people."
+    "tooManyMembers": "A shared chat can have up to {max, number} people.",
+    "tooManySessions": "You can share up to {max, number} Code sessions. Delete some links first."
   },
   "skills": {
     "describe": "Say what the skill should do.",

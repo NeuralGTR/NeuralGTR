@@ -5,7 +5,9 @@ import { newId, type AgentItem } from "@/lib/agent/loop";
 import type { CodeSession } from "@/lib/agent/protocol";
 import { exportSession, importSession, SESSION_FORMAT } from "@/lib/agent/session-export";
 
-import { exportText, findSession, pickModel, readSessionFile, sessionsText } from "./sessions";
+import { cleanSharedSession } from "@/lib/agent/session-share";
+
+import { exportText, findSession, pickModel, readSessionFile, sessionsText, shareBody } from "./sessions";
 
 const s = (id: string, over: Partial<CodeSession> = {}): CodeSession => ({ id, projectId: "local:/a", title: `Title ${id}`, createdAt: 0, updatedAt: 0, items: [], todos: [], mode: "ask", ...over });
 
@@ -56,6 +58,14 @@ describe("ngtr session", () => {
     expect(text).not.toContain("/work/app");
     expect(text).not.toContain("sk-abcdefghijklmnop1234");
     expect(JSON.parse(text)).toMatchObject({ stripped: true, session: { title: "Fix <project>/src/a.ts" } });
+  });
+
+  it("share sends the stripped copy the app sends, which the service accepts as it is", () => {
+    const body = shareBody(mine, { root: "/work/app", diffs: false });
+    expect(body.source).toBe("abcd1234");
+    expect(JSON.stringify(body)).not.toContain("/work/app");
+    expect(JSON.stringify(body)).not.toContain("sk-abcdefghijklmnop1234");
+    expect(cleanSharedSession(JSON.parse(JSON.stringify(body.session)))).toEqual(body.session);
   });
 
   it.each([

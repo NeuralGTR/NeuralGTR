@@ -178,7 +178,9 @@
     "dismiss": "Dismiss",
     "removeMessage": "Remove message",
     "removeChat": "Remove chat",
-    "confirmRemoveChat": "Remove “{title}” for everyone? Its messages are deleted."
+    "confirmRemoveChat": "Remove “{title}” for everyone? Its messages are deleted.",
+    "aCodeSessionLink": " · a Code session's link",
+    "removeLink": "Remove link"
   },
   "settings": {
     "accountsMode": "Accounts mode",

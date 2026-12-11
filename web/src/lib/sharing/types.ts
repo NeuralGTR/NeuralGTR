@@ -1,5 +1,6 @@
 import type { Attachment, ChatMessage } from "@/types/chat";
 import type { ProjectColorId, ProjectIconId } from "@/lib/chat/project-look";
+import type { SharedSessionContent } from "@/lib/agent/session-share";
 import { translator } from "@/lib/i18n/core";
 
 /** Shared and group chats (docs/product/sharing.md): the shapes the routes send and the browser reads. */
@@ -85,6 +86,25 @@ export interface SharedLinkView {
   updatedAt: number;
 }
 
+/** A Code session shared as a link (docs/product/sharing.md#code-session-links), as its owner sees it. */
+export interface SharedCodeSession {
+  id: string;
+  title: string;
+  /** The link's token; null once an admin removed it. */
+  link: string | null;
+  /** The changed lines are shared, not only which files changed. */
+  diffs: boolean;
+  /** When the session last changed as the link shows it (the session's own time, from its computer). */
+  sessionUpdatedAt: number;
+  status: "active" | "removed";
+  removedReason: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** What `/api/share/[token]` answers: a shared chat, or a shared Code session. */
+export type LinkView = ({ kind: "chat" } & SharedLinkView) | { kind: "code"; session: SharedSessionContent };
+
 /** Live updates on /api/shared/[id]/events. */
 export type SharedEvent =
   | { type: "messages"; messages: SharedMessage[] }
@@ -109,6 +129,8 @@ export type ReportStatus = "open" | "resolved" | "dismissed";
 /** A report as admins see it (Admin -> Reports). */
 export interface Report {
   id: string;
+  /** What was reported: a shared chat (or a message in it), or a Code session's link. */
+  kind: "chat" | "code";
   chatId: string | null;
   chatTitle: string;
   chatStatus: "active" | "removed" | "gone";

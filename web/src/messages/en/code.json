@@ -350,7 +350,9 @@
     "otherDevices": "Other devices",
     "onYourOtherDevices": "Shown on your phone and browsers, and synced",
     "keptToThisComputer": "Only on this computer: not synced, and paired devices can't see or control it",
-    "showOnOtherDevices": "Show on other devices"
+    "showOnOtherDevices": "Show on other devices",
+    "shareLink": "Share link…",
+    "shareLinkHint": "A read-only link to this session, without secrets, file contents or your computer's folders"
   },
   "remoteCode": {
     "codeRemotely": "Code Remotely",
@@ -522,7 +524,9 @@
       "stopped": "Stopped",
       "background": "Running in the background…",
       "ended": "Ended"
-    }
+    },
+    "sharedDiffCut": "Longer changes are cut here.",
+    "outputNotShared": "The output isn't shared."
   },
   "worktreeMenu": {
     "thisSessionWorksIn": "This session works in its own worktree, on {branch}",

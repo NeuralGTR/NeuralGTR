@@ -524,6 +524,27 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE shared_chats ADD COLUMN project_id TEXT REFERENCES shared_projects(id) ON DELETE SET NULL;
   CREATE INDEX shared_chats_project ON shared_chats(project_id);
   `,
+  // Code sessions shared as read-only links (docs/product/sharing.md#code-session-links): the stripped session, encrypted,
+  // one row per session an account shared (`source`: a keyed hash of the account and the session's id on its computer, so
+  // sharing it again updates the same link). Reports can be about one.
+  `
+  CREATE TABLE shared_code_sessions (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    source TEXT NOT NULL,
+    title TEXT NOT NULL,                -- encrypted
+    data TEXT NOT NULL,                 -- encrypted JSON of the shared session; '' once an admin removed it
+    link_hash TEXT UNIQUE,              -- SHA-256 of the link's token; NULL once an admin removed it
+    link_token TEXT,                    -- the token itself, encrypted, so the owner can copy it again
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'removed')),
+    removed_reason TEXT NOT NULL DEFAULT '',
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL
+  );
+  CREATE UNIQUE INDEX shared_code_sessions_source ON shared_code_sessions(owner_id, source);
+
+  ALTER TABLE reports ADD COLUMN code_session_id TEXT REFERENCES shared_code_sessions(id) ON DELETE SET NULL;
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */
@@ -541,6 +562,7 @@ export const TABLES = [
   "shared_chats",
   "shared_members",
   "shared_messages",
+  "shared_code_sessions",
   "reports",
   "sync_items",
   "provider_keys",

@@ -93,5 +93,49 @@
     "leave": "Leave project",
     "leaveConfirm": "Leave and remove my copy",
     "leaveNote": "You leave the project and its shared chats; chats you shared with it go back to you alone. The owner can invite you again."
+  },
+  "codeShare": {
+    "title": "Share “{title}”",
+    "loading": "Loading…",
+    "signInToShare": "Sign in to your NeuralGTR account to share a session as a link. The link is kept on the account's service, where anyone you send it to can open it.",
+    "waitingForSignIn": "Finish signing in in your browser, then share the session.",
+    "signIn": "Sign in",
+    "sharingOff": "Sharing is turned off for this app in Settings → Your data.",
+    "accountsOff": "Sharing needs accounts, which are turned off on this server. Use Export to share to send the session as a file instead.",
+    "intro": "Anyone with the link can read this session. They can't write in it or see anything on your computer.",
+    "includeChanges": "Include the changed lines",
+    "includeChangesHint": "Shows what each edit changed in the project's files, a few lines around each change, with common secrets redacted. Off: only which files changed and how many lines.",
+    "removed": "{reason, select, none {An admin removed this link.} other {An admin removed this link: {reason}}}",
+    "link": "Link",
+    "copyLink": "Copy link",
+    "stale": "The session changed since you shared it. Update the link to show it as it is now.",
+    "notes": {
+      "shows": "The link shows your messages, the model's replies and the steps it took, folded as in the app.",
+      "removed": "Left out: command and tool output, the text of files it read or wrote, attachments' contents, screenshots, and your computer's folders (the project's folder becomes '<project>', home folders ~). Common secret shapes are redacted.",
+      "changes": "The changed lines go only when you tick the box above. Files outside the project never go.",
+      "stored": "The copy is kept encrypted on the account's service until you delete the link. Search engines don't list it.",
+      "report": "Anyone with the link can report it."
+    },
+    "deleteLink": "Delete link",
+    "confirmDelete": "Delete this link? It stops working and the shared copy is deleted from the server.",
+    "newLink": "New link",
+    "create": "Create link",
+    "update": "Update link",
+    "sharing": "Sharing…",
+    "done": "Done",
+    "failed": "Couldn't reach the account's service. Try again."
+  },
+  "sharedSession": {
+    "untitled": "Code session",
+    "readOnly": "A shared NeuralGTR Code session, read only. Updated {value}.",
+    "readOnlyWithModel": "A shared NeuralGTR Code session with {model}, read only. Updated {value}.",
+    "whatIsShared": "Command output, file contents and the computer's folders aren't shared. Edits show which files changed.",
+    "whatIsSharedWithDiffs": "Command output, file contents and the computer's folders aren't shared. Edits show the lines they changed.",
+    "noteFrom": "Note from “{title}”",
+    "appNote": "A note from NeuralGTR Code",
+    "attachments": "{count, plural, one {# attachment} other {# attachments}}",
+    "thinking": "Thinking",
+    "plan": "Plan",
+    "compacted": "{steps, plural, one {# earlier step was} other {# earlier steps were}} summarized to fit the model's context."
   }
 }

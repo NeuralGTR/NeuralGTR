@@ -70,7 +70,7 @@ import { allowedMode, modesFor } from "@/lib/managed-policy";
 import { completeMention, mentionAt, mentionOptions, type MentionOption } from "@/lib/agent/mentions";
 import { matchCommands, parseCommand, skillMessage, slashCommands, type CustomList, type SlashCommand } from "@/lib/agent/commands";
 import { onSkillsOff, skillsOff } from "@/lib/agent/skill-settings";
-import { emptyAssistant, lookupsState, lookupsSummary, sessionAsMessages, transcriptEntries } from "@/lib/agent/transcript";
+import { emptyAssistant, sessionAsMessages, transcriptEntries } from "@/lib/agent/transcript";
 import { codeCommentBlock } from "@/lib/agent/code-comment";
 import { modelTitle } from "@/lib/models/model-strengths";
 import { quoteBlock, withQuestion } from "@/lib/chat/side-question";
@@ -91,12 +91,10 @@ import {
   ClockIcon,
   CloseIcon,
   CodeIcon,
-  TerminalIcon,
   FolderIcon,
   GlobeIcon,
   MoreIcon,
   PlusIcon,
-  SearchIcon,
   ShieldIcon,
   SidebarIcon,
   StopIcon,
@@ -110,7 +108,7 @@ import { TurnFiles, reveal } from "./files-panel";
 import { Inspector, type InspectorTab } from "./inspector";
 import { MentionMenu } from "./mention-menu";
 import { SlashMenu } from "./slash-menu";
-import { ToolCard } from "./tool-card";
+import { Lookups, ToolCard } from "./tool-card";
 import { GoalBar } from "./goal-bar";
 import { RewindMenu } from "./rewind-menu";
 import { WorktreeMenu } from "./worktree-menu";
@@ -1848,38 +1846,6 @@ function CompactionNote({ item }: { item: Extract<AgentItem, { kind: "compaction
         <Markdown text={item.text} />
       </div>
     </details>
-  );
-}
-
-/**
- * Lookups and commands (reads, searches, listings, commands; lib/agent/transcript.ts), one or a run of them, as one quiet
- * line: "Ran 4 commands, read 3 files", a lone call's own line, or what the running one does; it opens to their cards.
- */
-function Lookups({ tools }: { tools: Extract<AgentItem, { kind: "tool" }>[] }) {
-  const tr = useTranslations("code.codeWorkspace");
-  const [open, setOpen] = useState(false);
-  const { failed, running } = lookupsState(tools);
-  return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        className="flex min-h-9 max-w-full items-center gap-2 rounded-lg px-1 text-left text-sm text-muted hover:text-foreground"
-      >
-        {tools.some((t) => t.name === "run_command") ? <TerminalIcon size={14} className="shrink-0" /> : <SearchIcon size={14} className="shrink-0" />}
-        <span className={`min-w-0 truncate ${running ? "shimmer-text" : ""}`}>{running ?? lookupsSummary(tools)}</span>
-        {failed > 0 && <span className="shrink-0 text-danger">{tr("failed", { failed })}</span>}
-        <ChevronDownIcon size={12} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && (
-        <div className="mt-1 flex flex-col gap-2 border-l border-border pl-3">
-          {tools.map((t) => (
-            <ToolCard key={t.id} item={t} />
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 

@@ -9,11 +9,12 @@ import { Markdown } from "@/components/chat/markdown";
 import { DownloadIcon, FlagIcon, LogoLockup } from "@/components/ui/icons";
 import { downloadFile, fileSlug } from "@/lib/chat/chat-export";
 import { linkCitations } from "@/lib/search/citations";
-import type { SharedLinkView } from "@/lib/sharing/types";
+import type { LinkView, SharedLinkView } from "@/lib/sharing/types";
 
 import { ReportDialog } from "./report-dialog";
+import { SharedSessionView } from "./shared-session-view";
 
-type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ok"; chat: SharedLinkView };
+type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ok"; view: LinkView };
 
 /** A shared chat as Markdown, names included. */
 export function linkViewToMarkdown(chat: SharedLinkView): string {
@@ -27,7 +28,7 @@ export function linkViewToMarkdown(chat: SharedLinkView): string {
   return parts.join("\n").trimEnd() + "\n";
 }
 
-/** /share/[token]: anyone with the link reads the chat; no account, no writing. */
+/** /share/[token]: anyone with the link reads the chat or Code session; no account, no writing. */
 export function SharedLinkPage() {
   const t = useTranslations("share.sharedLinkPage");
   const format = useFormatter();
@@ -41,7 +42,7 @@ export function SharedLinkPage() {
       .then(async (r) => {
         const data = await r.json().catch(() => ({}));
         if (!alive) return;
-        if (r.ok) setState({ kind: "ok", chat: data as SharedLinkView });
+        if (r.ok) setState({ kind: "ok", view: data as LinkView });
         else setState({ kind: "error", message: r.status === 404 || r.status === 410 ? t("linkGone") : data.error || t("loadFailed") });
       })
       .catch(() => alive && setState({ kind: "error", message: t("unreachable") }));
@@ -50,25 +51,30 @@ export function SharedLinkPage() {
     };
   }, [token, t]);
 
-  const chat = state.kind === "ok" ? state.chat : null;
+  const view = state.kind === "ok" ? state.view : null;
+  const chat = view?.kind === "chat" ? view : null;
+  const code = view?.kind === "code" ? view.session : null;
+  const title = chat?.title ?? code?.title ?? "";
   return (
     <div className="min-h-dvh bg-background text-foreground">
       <header className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link href="/" aria-label={t("neuralgtr")}>
           <LogoLockup />
         </Link>
-        {chat && (
+        {view && (
           <div className="flex items-center gap-1">
+            {chat && (
+              <button
+                type="button"
+                onClick={() => downloadFile(`${fileSlug(chat.title)}.md`, linkViewToMarkdown(chat), "text/markdown")}
+                className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground"
+              >
+                <DownloadIcon size={15} /> <span className="hidden sm:inline">{t("markdown")}</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => downloadFile(`${fileSlug(chat.title)}.md`, linkViewToMarkdown(chat), "text/markdown")}
-              className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground"
-            >
-              <DownloadIcon size={15} /> <span className="hidden sm:inline">{t("markdown")}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => downloadFile(`${fileSlug(chat.title)}.json`, JSON.stringify(chat, null, 2), "application/json")}
+              onClick={() => downloadFile(`${fileSlug(title) || "session"}.json`, JSON.stringify(chat ?? code, null, 2), "application/json")}
               className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground"
             >
               <DownloadIcon size={15} /> <span className="hidden sm:inline">{t("json")}</span>
@@ -92,6 +98,14 @@ export function SharedLinkPage() {
               {t("startAChat")}
             </Link>
           </div>
+        )}
+        {code && (
+          <>
+            <SharedSessionView session={code} />
+            <p className="mt-12 border-t border-border pt-6 text-center text-sm text-muted">
+              {t.rich("aiCanMakeMistakes", { link: (chunks) => <Link href="/app" className="underline underline-offset-4">{chunks}</Link> })}
+            </p>
+          </>
         )}
         {chat && (
           <>

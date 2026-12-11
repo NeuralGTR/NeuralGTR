@@ -171,6 +171,8 @@ export function accountRoute(method: string, pathname: string): AccountFeature |
   if (pathname === "/api/schedules" || pathname.startsWith("/api/schedules/")) return pathname !== "/api/schedules/tick" ? "schedules" : null;
   // Shared chats and reports about them live on the service: people on other devices read and write them there.
   if (pathname === "/api/shared" || pathname.startsWith("/api/shared/")) return "sharing";
+  // Code sessions shared as links: the stripped copy lives on the service, where the link is opened.
+  if (pathname === "/api/shared-sessions" || pathname.startsWith("/api/shared-sessions/")) return "sharing";
   if (pathname === "/api/reports") return method === "POST" ? "sharing" : null;
   // Listing, saving and removing the account's provider keys (Settings → Models); using them goes through the relay.
   if (pathname === "/api/providers") return method === "GET" || method === "POST" || method === "DELETE" ? "providers" : null;

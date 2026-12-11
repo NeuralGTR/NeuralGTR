@@ -1,7 +1,8 @@
+import type { SharedSessionContent } from "@/lib/agent/session-share";
 import { api } from "@/lib/accounts/client";
 import type { ChatMessage, Conversation, SharedInfo } from "@/types/chat";
 
-import { SHARED_MESSAGE_FIELDS, shareableField, type SharedChatDetail, type SharedChatSummary, type SharedMessage } from "./types";
+import { SHARED_MESSAGE_FIELDS, shareableField, type SharedChatDetail, type SharedChatSummary, type SharedCodeSession, type SharedMessage } from "./types";
 
 /**
  * The browser side of shared chats (docs/product/sharing.md): calls to /api/shared and the pure merge
@@ -79,3 +80,11 @@ export const shareApi = {
 /** The full address of a read-only link. */
 /** The read-only page's address: on the service the chat lives on (`base`, NeuralGTR Desktop's account server), else this site. */
 export const shareUrl = (token: string, base?: string) => `${base || (typeof window === "undefined" ? "" : window.location.origin)}/share/${token}`;
+
+/** Code sessions shared as links (docs/product/sharing.md#code-session-links). `source`: the session's id on this computer. */
+export const codeShareApi = {
+  find: (source: string) => api<{ items: SharedCodeSession[] }>(`/api/shared-sessions?source=${encodeURIComponent(source)}`).then((r) => r.items[0] ?? null),
+  share: (source: string, session: SharedSessionContent) => api<SharedCodeSession>("/api/shared-sessions", { body: { source, session } }),
+  newLink: (id: string) => api<SharedCodeSession>(`/api/shared-sessions/${encodeURIComponent(id)}`, { method: "PATCH", body: { link: true } }),
+  remove: (id: string) => api(`/api/shared-sessions/${encodeURIComponent(id)}`, { method: "DELETE" }),
+};

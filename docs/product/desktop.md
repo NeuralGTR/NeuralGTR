@@ -567,9 +567,9 @@ more.**
 
 Each thing that uses the service can be turned off for this app in **Settings → Your data → Through your account**,
 so nothing of that kind leaves the computer: **Your account's model providers**, **Sync**, **Scheduled chats** and
-**Shared chats**. All are on after signing in. The main process keeps the choice (`account-features.json` in the
+**Shared chats** (shared chats and projects, and Code session links). All are on after signing in. The main process keeps the choice (`account-features.json` in the
 app's data folder) and enforces it: a request for a feature that's off gets a 403 saying so, whatever the page sends,
-and the relay lists no providers. With **Shared chats** off, the **Share** buttons are hidden; with **Sync** off,
+and the relay lists no providers. With **Shared chats** off, the **Share** buttons are hidden and **Share link…** says it's off; with **Sync** off,
 nothing syncs, as when signed out.
 
 ## Security
@@ -889,6 +889,13 @@ A session can go into a file and come back, to keep it, move it to another compu
 Neither keeps what belongs to this computer: checkpoints (the files' snapshots), the worktree, a running turn, a lead or
 automation, plugin context. Redaction catches the usual shapes, not every secret, so read a file before you share it.
 
+**Share link…**, above the two buttons, publishes the same stripped session as a read-only link on the account's
+service instead of a file, with which project files each edit changed (and, if you tick **Include the changed lines**,
+those lines). Signed out, it offers to sign in; with **Shared chats** off in Settings → Your data it says so. Sharing
+the session again updates what the link shows; **New link** and **Delete link** replace or end it. What a link holds
+and leaves out is in [Code session links](sharing.md#code-session-links); `ngtr session share` does the same from a
+terminal.
+
 **Import a session…** in a project's **⋯** menu reads such a file into a new session of that project, with a new id;
 steps that were running when it was exported show as stopped. A file that isn't a session, or whose steps don't have
 the shape the app reads, is refused whole with the reason. `ngtr session export|import` read and write the same file
@@ -902,7 +909,7 @@ with it on **Overview**. Tabs:
 
 | Tab | What it shows and does |
 | --- | --- |
-| **Overview** | Status (working, waiting for you, done) with **Stop**; the model and where it sends the code; the permission mode as a choice with each mode's meaning; the project folder (**Show in Finder**), sandbox, a **Network** switch for commands, whether there is an AGENTS.md and a git repository; the session's name (editable), when it started, messages, tool calls (reads, edits), files saved, commands (failed ones in red), subagents, errors, **Tokens used** (the providers' own counts, in and out, with the share read from the [prompt cache](providers.md#prompt-caching); shown once a provider has sent a count) and a context bar; the task list; every checkpoint with **Rewind**; the project's always-allowed commands (remove one with ×); **Export session** and **Export to share** ([Exporting and importing a session](#exporting-and-importing-a-session)); **Delete session**. |
+| **Overview** | Status (working, waiting for you, done) with **Stop**; the model and where it sends the code; the permission mode as a choice with each mode's meaning; the project folder (**Show in Finder**), sandbox, a **Network** switch for commands, whether there is an AGENTS.md and a git repository; the session's name (editable), when it started, messages, tool calls (reads, edits), files saved, commands (failed ones in red), subagents, errors, **Tokens used** (the providers' own counts, in and out, with the share read from the [prompt cache](providers.md#prompt-caching); shown once a provider has sent a count) and a context bar; the task list; every checkpoint with **Rewind**; the project's always-allowed commands (remove one with ×); **Share link…**, **Export session** and **Export to share** ([Exporting and importing a session](#exporting-and-importing-a-session)); **Delete session**. |
 | **Files** | Every file in the project with a filter; see below. |
 | **Changes** | The session's changes as diffs, **Undo all changes in this session**, **Commit all**. |
 | **Terminal** | The project's own shell, with the same sandbox setting as the agent's commands; the agent can read it ([Terminal](#terminal)). |
@@ -1872,6 +1879,8 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | `ngtr session list [--all] [--archived] [--json]` | The saved sessions in this folder, newest first (`--all`: every folder). |
 | `ngtr session delete <id> [--yes]` | Delete a session (asks first unless `--yes`). |
 | `ngtr session export <id> [--out <file>] [--strip]` | A session as the app's session file (`neuralgtr-code-session/v1`, [Exporting and importing a session](#exporting-and-importing-a-session)), to stdout or a file. `--strip` is the app's **Export to share**: secrets, file contents and paths removed. |
+| `ngtr session share <id> [--diffs]` | A read-only link to the session on the account's service ([Code session links](sharing.md#code-session-links)); needs `ngtr login`. Prints the link; running it again updates what the link shows. `--diffs` includes the changed lines. |
+| `ngtr session unshare <id>` | End the session's link: the shared copy is deleted from the service. |
 | `ngtr session import <file>` | Read a session file into this folder as a new session (`-` reads stdin): one from the app's **Export session** or `ngtr session export`, or `ngtr`'s older export (a list of sessions, `neuralgtr-code-sessions/v1`). Each import gets a new id, as in the app. |
 | `ngtr models [--json]` | The models the server (or the keys, with `--standalone`) offers: id, the name the app shows for it, provider, window, price. |
 | `ngtr reload [--pid <n>]` | Running `ngtr`s re-read the models, skills, commands and plugins. |

@@ -23,7 +23,8 @@ export interface SessionFile {
   session: Exported;
 }
 
-const REMOVED = "[removed]";
+/** What stands in for removed file contents and output. */
+export const REMOVED = "[removed]";
 
 /** Common secret shapes; `$1` keeps a `name=` prefix so the redaction still reads. */
 const SECRETS: RegExp[] = [
@@ -52,7 +53,7 @@ const HOME = /(?:\/Users\/|\/home\/)[^/\s"'`]+|[A-Za-z]:\\Users\\[^\\\s"'`]+/g;
  * Text fit to share: the project's folders become `<project>`, any home folder `~`, secrets `[secret]`. `roots` is
  * longest first, so a worktree inside the main project's folder is replaced whole, not as `<project>/…/worktree`.
  */
-function cleanText(text: string, roots: readonly string[]): string {
+export function cleanText(text: string, roots: readonly string[]): string {
   let inProject = text;
   for (const root of roots) inProject = inProject.split(root).join("<project>");
   return redactSecrets(inProject.replace(HOME, "~"));
@@ -92,10 +93,10 @@ const cleanAttachment = (a: Attachment, roots: readonly string[]): Attachment =>
   truncated: false,
 });
 
-function cleanItem(it: AgentItem, roots: readonly string[]): AgentItem {
+export function cleanItem(it: AgentItem, roots: readonly string[]): AgentItem {
   switch (it.kind) {
     case "user":
-      return { ...it, text: cleanText(it.text, roots), ...(it.attachments ? { attachments: it.attachments.map((a) => cleanAttachment(a, roots)) } : {}), ...(it.from ? { from: { ...it.from, title: cleanText(it.from.title, roots) } } : {}) };
+      return { ...it, text: cleanText(it.text, roots), ...(it.command ? { command: cleanText(it.command, roots) } : {}), ...(it.attachments ? { attachments: it.attachments.map((a) => cleanAttachment(a, roots)) } : {}), ...(it.from ? { from: { ...it.from, title: cleanText(it.from.title, roots) } } : {}) };
     case "assistant":
       return {
         ...it,
@@ -128,9 +129,12 @@ function cleanItem(it: AgentItem, roots: readonly string[]): AgentItem {
 }
 
 /** Checkpoints point at this computer's snapshots, so they never leave it; a subagent's steps lose theirs too. */
-function withoutCheckpoints(items: AgentItem[]): AgentItem[] {
+export function withoutCheckpoints(items: AgentItem[]): AgentItem[] {
   return items.flatMap((it) => (it.kind === "checkpoint" ? [] : it.kind === "tool" && it.sub ? [{ ...it, sub: withoutCheckpoints(it.sub) }] : [it]));
 }
+
+/** The folders a session worked in, longest first, so a worktree inside the project's folder is replaced whole. */
+export const sortRoots = (roots: readonly string[]) => [...new Set(roots.filter(Boolean))].sort((a, b) => b.length - a.length);
 
 /**
  * The session as a file. `strip`: secrets, file contents and paths removed (`roots` are the folders it worked in, the
@@ -138,7 +142,7 @@ function withoutCheckpoints(items: AgentItem[]): AgentItem[] {
  */
 export function exportSession(s: CodeSession, o: { strip: boolean; roots: readonly string[]; now: number }): SessionFile {
   const items = withoutCheckpoints(s.items);
-  const roots = [...new Set(o.roots.filter(Boolean))].sort((a, b) => b.length - a.length);
+  const roots = sortRoots(o.roots);
   const clean = (t: string) => (o.strip ? cleanText(t, roots) : t);
   return {
     format: SESSION_FORMAT,
@@ -166,7 +170,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 const str = (v: unknown): v is string => typeof v === "string";
 
 /** Checks an item's shape where the app reads it; a file that doesn't fit is refused whole. */
-function validItem(v: unknown): v is AgentItem {
+export function validItem(v: unknown): v is AgentItem {
   if (!isObj(v) || !str(v.id) || !ITEM_KINDS.has(v.kind as AgentItem["kind"])) return false;
   switch (v.kind) {
     case "user":

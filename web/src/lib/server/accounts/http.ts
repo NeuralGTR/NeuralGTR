@@ -16,6 +16,7 @@ import {
   AccountError,
   DEFAULT_SETTINGS,
   BEARER_METHODS,
+  CLI_METHOD,
   MFA_FIRST,
   SESSION_MAX_DAYS,
   STRONG_METHODS,
@@ -321,6 +322,34 @@ export async function body<T = Record<string, unknown>>(request: Request): Promi
   }
 }
 
+/**
+ * A JSON body of at most `maxBytes`, read as it arrives: past that it stops reading and answers 413 with `tooBig`, so a
+ * huge body is never held in memory. Works without Content-Length too (NeuralGTR Desktop forwards bodies as a stream).
+ */
+export async function limitedBody<T = Record<string, unknown>>(request: Request, maxBytes: number, tooBig: string): Promise<T> {
+  if (Number(request.headers.get("content-length")) > maxBytes) throw new AccountError(tooBig, 413);
+  const reader = request.body?.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  if (reader)
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel();
+        throw new AccountError(tooBig, 413);
+      }
+      chunks.push(value);
+    }
+  try {
+    const data = JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+    return (data && typeof data === "object" ? data : {}) as T;
+  } catch {
+    return {} as T;
+  }
+}
+
 type Ctx = { request: Request; client: Client };
 type Authed = Ctx & { user: UserRow; sessionId: string; method: string };
 
@@ -343,19 +372,23 @@ export function handler(fn: (ctx: Ctx) => Promise<Response> | Response, opts: { 
   };
 }
 
-/** A route for signed-in users (401 otherwise). */
-export function userHandler(fn: (ctx: Authed) => Promise<Response> | Response) {
+/**
+ * A route for signed-in users (401 otherwise). `cli`: ngtr's own session (`ngtr login`, a Bearer token) may call it too;
+ * the browser extension's may not (403).
+ */
+export function userHandler(fn: (ctx: Authed) => Promise<Response> | Response, opts: { cli?: boolean } = {}) {
   return handler(async (ctx) => {
-    const s = await currentUser(ctx.request);
+    const s = await currentUser(ctx.request, { bearer: opts.cli });
     if (!s) throw new AccountError(errorText("accounts.signInFirst"), 401);
+    if (BEARER_METHODS.has(s.method) && s.method !== CLI_METHOD) throw new AccountError(errorText("codeSessions.notThisClient"), 403);
     return fn({ ...ctx, ...s });
   });
 }
 
 /** Same as userHandler, for dynamic routes (`/api/account/sessions/[id]`). */
-export function userRoute<P>(fn: (ctx: Authed, params: P) => Promise<Response> | Response) {
+export function userRoute<P>(fn: (ctx: Authed, params: P) => Promise<Response> | Response, opts: { cli?: boolean } = {}) {
   return (request: Request, { params }: { params: Promise<P> }) =>
-    userHandler(async (ctx) => fn(ctx, await params))(request);
+    userHandler(async (ctx) => fn(ctx, await params), opts)(request);
 }
 
 /**

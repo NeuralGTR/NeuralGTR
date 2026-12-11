@@ -25,6 +25,7 @@ import { all, count, get, run, transaction } from "../accounts/db";
 import { AccountError, audit, getUser, getUserByEmail, type Client, type UserRow } from "../accounts/store";
 import { mailEnabled } from "../mail/mail";
 
+import { adminRemoveCodeShare, codeShareByToken, codeShareTitle } from "./code-sessions";
 import { decrypt, encrypt } from "./crypto";
 import { publish } from "./events";
 import { projectPeople } from "./projects";
@@ -399,6 +400,7 @@ export async function linkView(token: unknown): Promise<SharedLinkView> {
 interface ReportRow {
   id: string;
   chat_id: string | null;
+  code_session_id: string | null;
   message_id: string | null;
   reporter_id: string | null;
   reason: ReportReason;
@@ -412,7 +414,8 @@ interface ReportRow {
 
 /**
  * Files a report about a chat (or one message in it). A member reports from the chat; anyone
- * with a read-only link can report through it (`token`), signed in or not.
+ * with a read-only link can report through it (`token`), signed in or not. A Code session's link
+ * (docs/product/sharing.md#code-session-links) is reported whole, through its token.
  */
 export async function createReport(
   input: { chatId?: unknown; token?: unknown; messageId?: unknown; reason?: unknown; details?: unknown },
@@ -423,7 +426,11 @@ export async function createReport(
   if (!reason) throw new AccountError(errorText("sharing.pickReason"));
   const details = typeof input.details === "string" ? input.details.trim().slice(0, 2000) : "";
   let chat: ChatRow | null = null;
-  if (input.token !== undefined) chat = await chatByToken(input.token);
+  if (input.token !== undefined) {
+    const code = await codeShareByToken(input.token);
+    if (code) return reportCodeShare(code, reason, details, reporter, client);
+    chat = await chatByToken(input.token);
+  }
   else if (reporter && typeof input.chatId === "string") chat = (await access(input.chatId, reporter)).chat;
   if (!chat) throw new AccountError(errorText("sharing.cantReport"), 404);
   const messageId = typeof input.messageId === "string" ? input.messageId : null;
@@ -451,6 +458,34 @@ export async function createReport(
   return id;
 }
 
+/** A report about a shared Code session: the whole link, with the last few messages as the snapshot. */
+async function reportCodeShare(
+  code: NonNullable<Awaited<ReturnType<typeof codeShareByToken>>>,
+  reason: ReportReason,
+  details: string,
+  reporter: UserRow | null,
+  client: Client,
+): Promise<string> {
+  const snapshot = code.content.items
+    .flatMap((it) => (it.kind === "user" && !it.auto ? [{ author: "Owner", role: "user", content: it.text.slice(0, 4000) }] : it.kind === "assistant" && it.text ? [{ author: "Assistant", role: "assistant", content: it.text.slice(0, 4000) }] : []))
+    .slice(-6);
+  const id = newId("rep");
+  await run(
+    `INSERT INTO reports (id, code_session_id, reporter_id, reporter_ip, reason, details, snapshot, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    id,
+    code.id,
+    reporter?.id ?? null,
+    client.ip,
+    reason,
+    details,
+    encrypt(JSON.stringify(snapshot), reportContext(id)),
+    Date.now(),
+  );
+  await audit("share.report", { actor: reporter?.id ?? null, target: code.id, ip: client.ip, detail: { report: id, reason } });
+  return id;
+}
+
 export async function listReports(status: unknown = "open"): Promise<Report[]> {
   const s = status === "resolved" || status === "dismissed" || status === "all" ? status : "open";
   const rows = await all<ReportRow>(
@@ -460,13 +495,15 @@ export async function listReports(status: unknown = "open"): Promise<Report[]> {
   const out: Report[] = [];
   for (const r of rows) {
     const chat = r.chat_id ? await chatRow(r.chat_id) : undefined;
-    const owner = chat ? await getUser(chat.owner_id) : undefined;
+    const code = r.code_session_id ? await codeShareTitle(r.code_session_id) : null;
+    const owner = chat ? await getUser(chat.owner_id) : code ? await getUser(code.owner) : undefined;
     const reporter = r.reporter_id ? await getUser(r.reporter_id) : undefined;
     out.push({
       id: r.id,
-      chatId: r.chat_id,
-      chatTitle: chat ? decrypt(chat.title, titleContext(chat.id)) : "(deleted chat)",
-      chatStatus: chat ? chat.status : "gone",
+      kind: r.code_session_id ? "code" : "chat",
+      chatId: r.chat_id ?? r.code_session_id,
+      chatTitle: chat ? decrypt(chat.title, titleContext(chat.id)) : code ? code.title : "(deleted chat)",
+      chatStatus: chat ? chat.status : code ? code.status : "gone",
       owner: owner ? { id: owner.id, email: owner.email } : null,
       messageId: r.message_id,
       snapshot: r.snapshot ? JSON.parse(decrypt(r.snapshot, reportContext(r.id))) : [],
@@ -510,6 +547,8 @@ export async function resolveReport(id: string, admin: UserRow, action: unknown,
   if (a === "remove_message") {
     if (!r.chat_id || !r.message_id) throw new AccountError(errorText("sharing.reportWholeChat"));
     await deleteMessage(r.chat_id, admin, r.message_id, { admin: true, client });
+  } else if (a === "remove_chat" && r.code_session_id) {
+    await adminRemoveCodeShare(r.code_session_id, admin, text || reportReasonLabel(r.reason), client);
   } else if (a === "remove_chat") {
     if (!r.chat_id) throw new AccountError(errorText("sharing.chatGone"), 409);
     await adminRemoveChat(r.chat_id, admin, text || reportReasonLabel(r.reason), client);
@@ -517,7 +556,9 @@ export async function resolveReport(id: string, admin: UserRow, action: unknown,
   const status: ReportStatus = a === "dismiss" ? "dismissed" : "resolved";
   // Acting on one report closes the other open reports about the same thing.
   const same =
-    a === "remove_chat"
+    a === "remove_chat" && r.code_session_id
+      ? await all<{ id: string }>("SELECT id FROM reports WHERE code_session_id = ? AND status = 'open'", r.code_session_id)
+      : a === "remove_chat"
       ? await all<{ id: string }>("SELECT id FROM reports WHERE chat_id = ? AND status = 'open'", r.chat_id)
       : a === "remove_message"
         ? await all<{ id: string }>("SELECT id FROM reports WHERE chat_id = ? AND message_id = ? AND status = 'open'", r.chat_id, r.message_id)
@@ -526,6 +567,6 @@ export async function resolveReport(id: string, admin: UserRow, action: unknown,
   for (const { id: rid } of same) {
     await run("UPDATE reports SET status = ?, resolution = ?, resolved_by = ?, resolved_at = ? WHERE id = ?", status, resolution, admin.id, Date.now(), rid);
   }
-  await audit("admin.report_resolve", { actor: admin.id, target: r.chat_id, ip: client.ip, detail: { report: id, action: a } });
+  await audit("admin.report_resolve", { actor: admin.id, target: r.chat_id ?? r.code_session_id, ip: client.ip, detail: { report: id, action: a } });
 }
 

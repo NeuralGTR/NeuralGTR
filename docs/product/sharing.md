@@ -1,7 +1,8 @@
 # Shared and group chats
 
 A signed-in person can share a chat with other NeuralGTR accounts. Everyone in it sees new
-messages live, can write, and the model answers each message. A read-only link can also be turned on.
+messages live, can write, and the model answers each message. A read-only link can also be turned on,
+and a NeuralGTR Code session can be shared as a read-only link too.
 Sharing needs accounts ([accounts.md](accounts.md)); private chats can't be shared.
 
 ## Contents
@@ -9,6 +10,7 @@ Sharing needs accounts ([accounts.md](accounts.md)); private chats can't be shar
 - [How it works](#how-it-works)
 - [Read-only link](#read-only-link)
 - [Shared projects](#shared-projects)
+- [Code session links](#code-session-links)
 - [Storage and encryption](#storage-and-encryption)
 - [Moderation](#moderation)
 - [Limits](#limits)
@@ -73,10 +75,42 @@ page, opens the same kind of dialog as a chat's. Where sharing can't happen, the
 - Store: `lib/server/sharing/projects.ts` (tables `shared_projects`, `shared_project_members` and `shared_chats.project_id`),
   browser side `lib/sharing/projects.ts`.
 
+## Code session links
+
+A Code session can be shared as a read-only link (`/share/<token>`, the same page and the same kind of token as a
+chat's link): **Share link…** in the Code Inspector's **Overview** ([desktop.md](desktop.md#exporting-and-importing-a-session)),
+or `ngtr session share <id>` after `ngtr login`. In the desktop app it goes to the account's service, so the link points
+there, not at the app; signed out, the dialog offers to sign in.
+
+- **What the link shows:** your messages, the model's replies (and its thinking, folded), its plans, and every step it
+  took, folded the way the app folds them (runs of reads, searches and commands as one line; `lib/agent/transcript.ts`).
+  Each edit shows which files in the project it changed, with line counts (`+3 -1`).
+- **What it leaves out:** the same as **Export to share** (`lib/agent/session-export.ts`): the output of every command
+  and tool, the text a write, edit, patch or script call carried, attachments' contents, screenshots and artifacts,
+  checkpoints, token counts and costs, which provider connection the model went through, and the computer's folders (the
+  project's folder and a worktree's become `<project>`, home folders `~`). Common secret shapes are redacted (API keys
+  and tokens, private keys, `password=`/`token=` values, passwords in URLs). Redaction catches the usual shapes, not
+  every secret.
+- **The changed lines, only if you choose:** **Include the changed lines** (`--diffs` in `ngtr`) adds what each edit
+  changed in the project's files, 3 lines around each change, at most 400 lines a file, secrets redacted. Without it no
+  line of a file goes. A file outside the project (computer access) never goes, not even its name.
+- **Checked twice:** the app makes the copy (`lib/agent/session-share.ts`, it knows the project's folders), and the
+  server checks it again before keeping it (`cleanSharedSession`): it keeps only the fields the page shows, strips
+  secrets, output, file text and home folders a second time, drops a change outside the project and drops the changed
+  lines unless the copy says you chose them.
+- **Updating and ending it:** sharing the same session again replaces what its link shows and keeps the link (the dialog
+  says when the session changed since). **New link** replaces the token, so the old link stops working; **Delete link**
+  (`ngtr session unshare <id>`) deletes the copy from the server. Nothing updates by itself.
+- **Moderation:** anyone with the link can report it (the whole session); an admin can remove it like a chat, and the
+  owner's dialog then says why. Store: `lib/server/sharing/code-sessions.ts` (table `shared_code_sessions`, reports'
+  `code_session_id`).
+
 ## Storage and encryption
 
 - Tables `shared_chats`, `shared_members`, `shared_messages` and `shared_reports` in the
   accounts database (`lib/server/accounts/db.ts` migrations, `lib/server/sharing/store.ts`).
+- A Code session's link lives in `shared_code_sessions`: its title, the session's stripped copy and the link token are
+  encrypted the same way; the session's id on your computer is kept only as a keyed hash.
 - Titles, messages and link tokens are encrypted with AES-256-GCM (`lib/server/sharing/crypto.ts`).
   Each value is bound to its chat (associated data), so a value can't be moved to another row.
 - **Key:** `NEURALGTR_DATA_KEY` (at least 32 characters; make one with
@@ -113,6 +147,11 @@ From `SHARE_LIMITS` in `lib/sharing/types.ts`:
 | people in a shared project (`SHARED_PROJECT_LIMITS`) | 20 |
 | shared projects per owner | 50 |
 | one shared project (as JSON, files included) | 8 MB |
+| Code session links per account (`SESSION_SHARE_LIMITS`, `lib/agent/session-share.ts`) | 200 |
+| one shared Code session (as JSON) | 4 MB |
+| changed lines per file in a Code session link | 400 |
+| sharing or updating Code session links, per account | 60 an hour |
+| link views (`/api/share/<token>`), per network address (IPv6 by /64) | 120 a minute |
 
 Messages also count against the normal chat rate limits ([accounts.md](accounts.md#usage-and-limits)).
 
@@ -131,18 +170,22 @@ own. Sharing answers 403 until the address is confirmed.
 | `/api/shared/[id]/members` | POST | add a person by `{email}` (owner) |
 | `/api/shared/[id]/members/[userId]` | DELETE | remove a person (owner) |
 | `/api/shared/[id]/events` | GET | live updates (SSE) |
-| `/api/share/[token]` | GET | the read-only link view |
+| `/api/share/[token]` | GET | the read-only link view: `{kind: "chat", ...}` or `{kind: "code", session}` |
+| `/api/shared-sessions` | GET, POST | my Code session links (`?source=<session id>`: that session's); share a session or update its link (`{source, session}`). The app's session or `ngtr`'s (`ngtr login`), never the browser extension's |
+| `/api/shared-sessions/[id]` | PATCH, DELETE | `{link: true}`: a new link; delete the link (yours only; another account's answers 404) |
 | `/api/shared-projects` | GET, POST | my shared projects with what they share; share a project (`{project}`) |
 | `/api/shared-projects/[id]` | GET, PATCH, DELETE | detail with people; change what it shares (anyone in it); stop sharing (owner) |
 | `/api/shared-projects/[id]/members` | POST | add a person by `{email}` (owner) |
 | `/api/shared-projects/[id]/members/[userId]` | DELETE | remove a person (owner), or leave (your own id) |
-| `/api/reports` | POST | report `{chatId\|token, messageId?, reason, details}` |
+| `/api/reports` | POST | report `{chatId\|token, messageId?, reason, details}` (a Code session's link by its `token`) |
 | `/api/admin/reports` | GET | reports (`status`) |
 | `/api/admin/reports/[id]` | POST | `{action: dismiss\|remove_message\|remove_chat, note}` |
 
 ## Privacy
 
 - Your other chats stay in your browser. Only chats and projects you share are on the server.
+- A Code session is on the server only while it has a link, and only as the stripped copy above. Your files, command
+  output and computer's folders never go; the changed lines only when you include them.
 - A shared project never carries anyone's memories, knowledge bases or Code links.
 - Memory facts are never sent in shared chats, so others don't see them in the model's answers.
 - Deleting an account removes its memberships and deletes the chats it owns. Its messages in other

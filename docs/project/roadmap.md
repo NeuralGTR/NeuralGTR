@@ -1036,9 +1036,10 @@ listed above are left out). Roughly in order of value for the effort.
 - [ ] **A headless agent host with the web app in front** (2026-12-06): `ngtr serve` runs the agent host on a server
       or a computer without a window, and the web app's Code view connects to it (signed in, never open to the network
       without a key) ([#62](https://github.com/NeuralGTR/NeuralGTR/issues/62))
-- [ ] **Share a Code session as a link** (2026-12-06): **Export to share**'s stripped session published as a
-      read-only link through the account's [sharing](../product/sharing.md), with the same removal of secrets, file
-      contents and paths ([#63](https://github.com/NeuralGTR/NeuralGTR/issues/63))
+- [x] **Share a Code session as a link** (2026-12-06, done 2026-12-11): **Export to share**'s stripped session published as a
+      read-only link through the account's [sharing](../product/sharing.md#code-session-links), with the same removal of secrets, file
+      contents and paths; which files each edit changed, the changed lines only when chosen; **Share link…** in the
+      Inspector and `ngtr session share` ([#63](https://github.com/NeuralGTR/NeuralGTR/issues/63))
 - [x] **Push notifications to a paired phone,** encrypted for that phone, when a session needs an answer or finishes
       (2026-11-28, standard Web Push with a VAPID key per pairing, no accounts or env vars;
       [phone.md](../product/phone.md#notifications))

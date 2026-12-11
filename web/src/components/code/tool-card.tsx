@@ -5,7 +5,10 @@ import { useState } from "react";
 
 import { diffLines, diffStats } from "@/lib/agent/diff";
 import { toolEdits, type AgentItem } from "@/lib/agent/loop";
+import { REMOVED } from "@/lib/agent/session-export";
+import type { SharedChange } from "@/lib/agent/session-share";
 import { commandRule, describeCall } from "@/lib/agent/tools";
+import { lookupsState, lookupsSummary } from "@/lib/agent/transcript";
 import type { Approval } from "@/lib/agent/sessions";
 import { isComputerTool } from "@/lib/desktop/computer";
 import { openPreview } from "@/lib/visuals/preview";
@@ -13,7 +16,7 @@ import { ChevronDownIcon, EditIcon, FileIcon, ImageIcon, SearchIcon, SparkleIcon
 
 import { Markdown } from "@/components/chat/markdown";
 
-import { EditDiff } from "./diff-view";
+import { EditDiff, UnifiedDiff } from "./diff-view";
 
 type ToolItem = Extract<AgentItem, { kind: "tool" }>;
 
@@ -81,7 +84,18 @@ function useToolWords() {
  * (open by default), commands their output, subagents (`task`) their steps and report. A call waiting for
  * the user's OK shows the approval buttons.
  */
-export function ToolCard({ item, onAnswer, onChoose }: { item: ToolItem; onAnswer?: (a: Approval) => void; onChoose?: (answer: string) => void }) {
+export function ToolCard({
+  item,
+  onAnswer,
+  onChoose,
+  changes,
+}: {
+  item: ToolItem;
+  onAnswer?: (a: Approval) => void;
+  onChoose?: (answer: string) => void;
+  /** A shared session's copy (docs/product/sharing.md#code-session-links): the files this call changed, in place of its edits. */
+  changes?: SharedChange[];
+}) {
   if (item.name === "ask_user" && item.status === "done") return <AskCard item={item} onChoose={onChoose} />;
   if (item.artifact) return <ArtifactCard artifact={item.artifact} />;
   // A run_script call waiting for the user: the approval is for one call inside it, shown with that call's own card.
@@ -93,7 +107,7 @@ export function ToolCard({ item, onAnswer, onChoose }: { item: ToolItem; onAnswe
         <ToolCardInner item={inner} onAnswer={onAnswer} />
       </div>
     );
-  return <ToolCardInner item={item} onAnswer={onAnswer} />;
+  return <ToolCardInner item={item} onAnswer={onAnswer} changes={changes} />;
 }
 
 /** show_artifact (docs/product/desktop.md#artifacts): the file it shared, opened in the preview beside the session. */
@@ -141,17 +155,20 @@ function AskCard({ item, onChoose }: { item: ToolItem; onChoose?: (answer: strin
   );
 }
 
-function ToolCardInner({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Approval) => void }) {
+function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?: (a: Approval) => void; changes?: SharedChange[] }) {
   const t = useTranslations("code.toolCard");
   const words = useToolWords();
   const edits = toolEdits(item);
-  const isEdit = edits.length > 0;
+  const shared = changes?.length ? changes : null;
+  const isEdit = edits.length > 0 || !!shared?.some((c) => c.diff);
   const isCommand = item.name === "run_command" || item.name === "run_terminal";
   const [open, setOpen] = useState(isEdit || item.status === "waiting");
   const Icon = ICON[item.name] ?? FileIcon;
   const stats = edits.length
     ? edits.map((e) => diffStats(diffLines(e.before, e.after))).reduce((a, b) => ({ added: a.added + b.added, removed: a.removed + b.removed }))
-    : null;
+    : shared
+      ? shared.reduce((a, b) => ({ added: a.added + b.added, removed: a.removed + b.removed }), { added: 0, removed: 0 })
+      : null;
   const bg = item.background;
   const failed = item.status === "error" || bg?.status === "error" || (isCommand && item.status === "done" && item.exitCode !== undefined && item.exitCode !== 0);
   const rule = isCommand ? commandRule(String(item.args.command ?? "")) : null;
@@ -212,6 +229,7 @@ function ToolCardInner({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Appr
             // eslint-disable-next-line @next/next/no-img-element -- a data URL from the desktop app
             <img src={item.image} alt={t("screenshot")} className="max-h-80 w-full object-contain" />
           )}
+          {shared && <SharedChanges changes={shared} />}
           {edits.length > 1 ? (
             edits.map((e) => (
               <div key={e.path} className="border-b border-border last:border-b-0">
@@ -225,6 +243,8 @@ function ToolCardInner({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Appr
             <div className="max-h-96 overflow-auto px-3 py-2 text-sm">
               <Markdown text={(bg ? bg.report : item.output) ?? ""} />
             </div>
+          ) : shared ? null : item.output === REMOVED ? (
+            <p className="px-3 py-2 text-xs text-muted">{t("outputNotShared")}</p>
           ) : item.output && item.status !== "waiting" ? (
             <pre className="max-h-80 overflow-auto px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap text-muted">{item.output}</pre>
           ) : null}
@@ -277,5 +297,62 @@ function SubagentSteps({ steps }: { steps: ToolItem[] }) {
         );
       })}
     </ul>
+  );
+}
+
+/** A shared session's changes: each file with its line counts, and its changed lines when they were shared. */
+function SharedChanges({ changes }: { changes: SharedChange[] }) {
+  const t = useTranslations("code.toolCard");
+  return (
+    <>
+      {changes.map((c, i) => (
+        <div key={`${c.path}-${i}`} className="border-b border-border last:border-b-0">
+          <p className="flex items-center gap-2 px-3 py-2 font-mono text-xs text-muted">
+            <span className="min-w-0 flex-1 truncate">{c.path}</span>
+            <span className="shrink-0">
+              <span className="text-[#16a34a]">+{c.added}</span> <span className="text-danger">-{c.removed}</span>
+            </span>
+          </p>
+          {c.diff !== undefined ? (
+            <>
+              <UnifiedDiff text={c.diff} />
+              {c.cut && <p className="px-3 pb-2 text-xs text-muted">{t("sharedDiffCut")}</p>}
+            </>
+          ) : null}
+        </div>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Lookups and commands (reads, searches, listings, commands; lib/agent/transcript.ts), one or a run of them, as one quiet
+ * line: "Ran 4 commands, read 3 files", a lone call's own line, or what the running one does; it opens to their cards.
+ */
+export function Lookups({ tools }: { tools: Extract<AgentItem, { kind: "tool" }>[] }) {
+  const tr = useTranslations("code.codeWorkspace");
+  const [open, setOpen] = useState(false);
+  const { failed, running } = lookupsState(tools);
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex min-h-9 max-w-full items-center gap-2 rounded-lg px-1 text-left text-sm text-muted hover:text-foreground"
+      >
+        {tools.some((t) => t.name === "run_command") ? <TerminalIcon size={14} className="shrink-0" /> : <SearchIcon size={14} className="shrink-0" />}
+        <span className={`min-w-0 truncate ${running ? "shimmer-text" : ""}`}>{running ?? lookupsSummary(tools)}</span>
+        {failed > 0 && <span className="shrink-0 text-danger">{tr("failed", { failed })}</span>}
+        <ChevronDownIcon size={12} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="mt-1 flex flex-col gap-2 border-l border-border pl-3">
+          {tools.map((t) => (
+            <ToolCard key={t.id} item={t} />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

@@ -30,7 +30,9 @@ import type { Mode } from "@/lib/agent/tools";
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 import { usePlugins } from "@/lib/desktop/plugins-client";
 import { allowedMode, modesFor } from "@/lib/managed-policy";
-import { CloseIcon, DownloadIcon, FolderIcon, TrashIcon } from "@/components/ui/icons";
+import dynamic from "next/dynamic";
+
+import { CloseIcon, DownloadIcon, FolderIcon, ShareIcon, TrashIcon } from "@/components/ui/icons";
 import { downloadFile, fileSlug } from "@/lib/chat/chat-export";
 import { exportSession } from "@/lib/agent/session-export";
 
@@ -45,6 +47,9 @@ import { RulesEditor } from "./rules-editor";
 import { FilesList, reveal } from "./files-panel";
 import { SkillsPanel } from "./skills-panel";
 import { TerminalPanel } from "./terminal-panel";
+
+// Loaded when it opens (docs/product/web.md#loading-speed).
+const CodeShareDialog = dynamic(() => import("@/components/share/code-share-dialog").then((m) => m.CodeShareDialog));
 
 export type InspectorTab = "overview" | "files" | "changes" | "terminal" | "browser" | "skills";
 
@@ -196,6 +201,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
   const stats = useMemo(() => sessionStats(session.items), [session.items]);
   const checkpoints = session.items.filter((it): it is Checkpoint => it.kind === "checkpoint");
   const [title, setTitle] = useState(session.title);
+  const [sharing, setSharing] = useState(false);
   const [instructions, setInstructions] = useState<"yes" | "no" | null>(null);
   const [repo, setRepo] = useState<boolean | null>(null);
   const [hooks, setHooks] = useState<HookList | null>(null);
@@ -431,6 +437,15 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
       <PluginSections projectId={project.id} />
 
       <div className="flex flex-col items-start gap-1 px-4 py-4">
+        <button
+          type="button"
+          onClick={() => setSharing(true)}
+          title={tr("shareLinkHint")}
+          className="flex min-h-9 items-center gap-2 rounded-full px-3 text-sm hover:bg-hover"
+        >
+          <ShareIcon size={14} /> {tr("shareLink")}
+        </button>
+        {sharing && <CodeShareDialog open onClose={() => setSharing(false)} session={session} roots={[project.root, props.mainRoot ?? ""]} />}
         {([false, true] as const).map((strip) => (
           <button
             key={String(strip)}

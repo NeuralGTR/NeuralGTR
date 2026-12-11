@@ -7,6 +7,7 @@ import type { ModelInfo } from "@/lib/chat/api-client";
 import { MODEL_VARIANTS, splitModel } from "@/lib/agent/agents";
 import type { CodeSession } from "@/lib/agent/protocol";
 import { exportSession, importSession, SESSION_FORMAT, SessionFileError } from "@/lib/agent/session-export";
+import { shareSession } from "@/lib/agent/session-share";
 import { priceLabel, shortTokens } from "@/lib/models/catalog";
 import { modelTitle } from "@/lib/models/model-strengths";
 import { envLocale, translator } from "../src/i18n.js";
@@ -50,6 +51,13 @@ const OLD_FORMAT = "neuralgtr-code-sessions/v1";
  * folder) becomes `<project>`.
  */
 export const exportText = (s: CodeSession, o: { strip: boolean; root: string; now: number }) => `${JSON.stringify(exportSession(s, { strip: o.strip, roots: [o.root], now: o.now }), null, 2)}\n`;
+
+/**
+ * `ngtr session share`: what `POST /api/shared-sessions` gets, the same stripped copy the app's **Share link…** sends
+ * (lib/agent/session-share.ts; docs/product/sharing.md#code-session-links). `root`: the session's folder, replaced by
+ * `<project>`. `diffs`: the changed lines go too.
+ */
+export const shareBody = (s: CodeSession, o: { root: string; diffs: boolean }) => ({ source: s.id, session: shareSession(s, { roots: [o.root], diffs: o.diffs }) });
 
 /**
  * Sessions read back from a file (`ngtr session import`), each a new session in `projectId` with a new id: the app's

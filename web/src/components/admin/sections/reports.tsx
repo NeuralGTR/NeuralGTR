@@ -68,7 +68,7 @@ function ReportCard({ report: r, onDone }: { report: Report; onDone: () => void 
       </div>
       <p className="mt-1 text-xs text-muted">
         {t("owner", { chatTitle: r.chatTitle })} {r.owner?.email ?? t("deleted")} {t("reportedBy")} {r.reporter?.email ?? t("someoneWithTheLink")}
-        {r.messageId ? t("oneMessage") : t("theWholeChat")}
+        {r.messageId ? t("oneMessage") : r.kind === "code" ? t("aCodeSessionLink") : t("theWholeChat")}
       </p>
       {r.details && <p className="mt-2 text-sm leading-6 whitespace-pre-wrap">{r.details}</p>}
       <details className="mt-3 rounded-xl bg-surface text-sm" open={r.status === "open"}>
@@ -103,7 +103,7 @@ function ReportCard({ report: r, onDone }: { report: Report; onDone: () => void 
             )}
             {r.chatStatus === "active" && (
               <Button variant="danger" busy={busy} onClick={() => void act("remove_chat")}>
-                {t("removeChat")}
+                {r.kind === "code" ? t("removeLink") : t("removeChat")}
               </Button>
             )}
           </div>
