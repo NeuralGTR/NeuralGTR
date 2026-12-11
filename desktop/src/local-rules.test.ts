@@ -115,6 +115,11 @@ describe("local models", () => {
     expect(args[args.indexOf("--host") + 1]).toBe("127.0.0.1");
     expect(args).toContain("--jinja");
   });
+  it("runs an embedding model for embeddings only, each input in one batch", () => {
+    const args = llamaArgs({ ...run, mtp: true, embed: true });
+    expect(args).toContain("--embeddings");
+    expect([args[args.indexOf("-ub") + 1], args.includes("--spec-type"), args[args.indexOf("--host") + 1]]).toEqual(["8192", false, "127.0.0.1"]);
+  });
 });
 
 describe("hardware", () => {

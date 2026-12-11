@@ -14,6 +14,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as createSocket } from "node:net";
 
+import { MessageStream, chatRequest, countFrom, errorFrom, messageFrom } from "./local-anthropic.js";
 import { NONE, idle, loaded, loading, makeRoom, transition, type RunEvent, type Runs } from "./local-run-machine.js";
 
 /** How to start a model's engine on a port, and the memory it will take. */
@@ -33,12 +34,20 @@ export interface RunnerOptions {
   launch: (id: string) => Promise<Launch>;
   /** The models the gateway lists, with the context each runs with. */
   models: () => { id: string; context: number | undefined }[];
-  /** Which engine runs a model: MLX's server answers fewer of the paths. */
-  engine: (id: string) => "llama" | "mlx";
+  /** Which engine runs a model (MLX's server answers fewer of the paths), and whether it is an embedding model. */
+  engine: (id: string) => { engine: "llama" | "mlx"; embed: boolean };
   /** Unload a model after this long without a request, ms; 0 keeps it. */
   idleMs: () => number;
   changed: () => void;
-  words: { busy: (ids: string[]) => string; stopped: (log: string) => string; slow: () => string; unknown: () => string; openaiOnly: () => string };
+  words: {
+    busy: (ids: string[]) => string;
+    stopped: (log: string) => string;
+    slow: () => string;
+    unknown: () => string;
+    noResponses: () => string;
+    embedOnly: () => string;
+    noEmbeddings: () => string;
+  };
 }
 
 interface Proc {
@@ -52,11 +61,21 @@ interface Proc {
 }
 
 /**
- * What the gateway passes to a model's engine: llama-server answers all of them; MLX's server only the OpenAI-style
- * completions. The local API for other apps forwards the same list (local-api-rules.ts).
+ * What the gateway passes to a model's engine. The local API for other apps forwards the same list (local-api-rules.ts).
  */
-export const GATEWAY_PATHS = ["/v1/chat/completions", "/v1/completions", "/v1/responses", "/v1/messages", "/v1/messages/count_tokens"];
-const MLX_PATHS = new Set(["/v1/chat/completions", "/v1/completions"]);
+export const GATEWAY_PATHS = ["/v1/chat/completions", "/v1/completions", "/v1/responses", "/v1/messages", "/v1/messages/count_tokens", "/v1/embeddings"];
+const MESSAGES = new Set(["/v1/messages", "/v1/messages/count_tokens"]);
+
+/**
+ * Why a model can't answer a path, or null when it can. An embedding model (started with `--embeddings`) answers only
+ * embeddings and no other model does; MLX's server speaks OpenAI's chat format only, so Anthropic-style requests are
+ * translated for it (local-anthropic.ts) and the Responses API isn't offered.
+ */
+function refusal(path: string, m: { engine: "llama" | "mlx"; embed: boolean }): "embedOnly" | "noEmbeddings" | "noResponses" | null {
+  if (m.embed) return path === "/v1/embeddings" ? null : "embedOnly";
+  if (path === "/v1/embeddings") return "noEmbeddings";
+  return m.engine === "mlx" && path === "/v1/responses" ? "noResponses" : null;
+}
 
 /** A large model on a slow disk takes minutes to read. */
 const LOAD_TIMEOUT = 300_000;
@@ -240,7 +259,8 @@ export class LocalRunner {
       res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
       res.end(JSON.stringify(body));
     };
-    const fail = (status: number, message: string) => json(status, { error: { message } });
+    // In the shape both kinds of client read: OpenAI's `error.message`, Anthropic's `type` and `error.type`.
+    const fail = (status: number, message: string) => json(status, { type: "error", error: { type: status === 503 ? "overloaded_error" : status >= 500 ? "api_error" : "invalid_request_error", message } });
     if (!this.allowed(req)) return fail(403, "Not allowed.");
     if (req.method === "GET" && req.url === "/v1/models") {
       return json(200, { object: "list", data: this.o.models().map((m) => ({ id: m.id, object: "model", owned_by: "local", context_length: m.context })) });
@@ -257,7 +277,10 @@ export class LocalRunner {
     }
     const id = typeof asked?.model === "string" ? asked.model : "";
     if (!this.o.models().some((m) => m.id === id)) return fail(404, this.o.words.unknown());
-    if (this.o.engine(id) === "mlx" && !MLX_PATHS.has(path)) return fail(400, this.o.words.openaiOnly());
+    const kind = this.o.engine(id);
+    const refused = refusal(path, kind);
+    if (refused) return fail(400, this.o.words[refused]());
+    const translated = kind.engine === "mlx" && MESSAGES.has(path);
     let proc: Proc;
     try {
       proc = await this.claim(id, true);
@@ -273,12 +296,20 @@ export class LocalRunner {
     // Stopped while the model was loading: nothing left to answer.
     if (res.destroyed) return done();
     // MLX's server treats any other name as a model to fetch.
-    const sent = proc.alias ? Buffer.from(JSON.stringify({ ...asked, model: proc.alias })) : body;
+    const model = proc.alias ?? id;
+    const sent = translated ? Buffer.from(JSON.stringify(chatRequest({ ...asked, model }, path.endsWith("/count_tokens")))) : proc.alias ? Buffer.from(JSON.stringify({ ...asked, model })) : body;
     const up = request(
-      { host: "127.0.0.1", port: proc.port, path, method: "POST", headers: { "content-type": "application/json", "content-length": sent.length, authorization: `Bearer ${this.secret}` } },
+      {
+        host: "127.0.0.1",
+        port: proc.port,
+        path: translated ? "/v1/chat/completions" : path,
+        method: "POST",
+        headers: { "content-type": "application/json", "content-length": sent.length, authorization: `Bearer ${this.secret}` },
+      },
       (r) => {
-        res.writeHead(r.statusCode ?? 502, { "content-type": r.headers["content-type"] ?? "application/json", "cache-control": "no-store" });
         r.on("error", () => res.destroy());
+        if (translated) return void translate(r, res, id, path.endsWith("/count_tokens"));
+        res.writeHead(r.statusCode ?? 502, { "content-type": r.headers["content-type"] ?? "application/json", "cache-control": "no-store" });
         r.pipe(res);
       },
     );
@@ -298,6 +329,38 @@ export class LocalRunner {
     this.server?.close();
     this.server?.closeAllConnections();
   }
+}
+
+/**
+ * The engine's OpenAI-style answer to a translated Anthropic-style request, passed back in Anthropic's format: a
+ * stream event by event as it comes, anything else once whole.
+ */
+async function translate(r: IncomingMessage, res: ServerResponse, model: string, count: boolean): Promise<void> {
+  const status = r.statusCode ?? 502;
+  const head = (code: number, type: string) => res.writeHead(code, { "content-type": type, "cache-control": "no-store" });
+  if (status < 300 && /event-stream/.test(r.headers["content-type"] ?? "")) {
+    head(200, "text/event-stream");
+    const stream = new MessageStream(model);
+    r.setEncoding("utf8");
+    r.on("data", (text: string) => res.write(stream.push(text)));
+    r.on("end", () => res.end(stream.end()));
+    return;
+  }
+  let text: string;
+  try {
+    text = (await readBody(r)).toString("utf8");
+  } catch {
+    return void res.destroy();
+  }
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    // an engine that didn't answer in JSON: an error below
+  }
+  const ok = status < 300 && parsed !== null;
+  head(ok ? 200 : status < 300 ? 502 : status, "application/json");
+  res.end(JSON.stringify(ok ? (count ? countFrom(parsed) : messageFrom(parsed, model)) : errorFrom(status, text)));
 }
 
 async function readBody(req: IncomingMessage): Promise<Buffer> {

@@ -1,5 +1,5 @@
-// Stands in for llama-server in local-runner.test.ts: answers /health once it has "loaded", and chat requests with what
-// it was sent (the model, the path, its key), in two parts. `node fake-engine.mjs <port> [crash]`.
+// Stands in for llama-server and MLX's server in local-runner.test.ts: answers /health once it has "loaded", and other
+// requests with what it was sent (the model, the path, its key), in two parts. `node fake-engine.mjs <port> [crash]`.
 import { createServer } from "node:http";
 
 const [port, mode] = process.argv.slice(2);
@@ -13,6 +13,28 @@ createServer(async (req, res) => {
   let body = "";
   for await (const part of req) body += part;
   const asked = JSON.parse(body);
+  // An OpenAI-style chat request, as MLX's server answers one: it says back the request it got, whole or streamed.
+  if (req.url === "/v1/chat/completions" && Array.isArray(asked.messages)) {
+    const said = JSON.stringify({ model: asked.model, messages: asked.messages, tools: asked.tools, max_tokens: asked.max_tokens, auth: req.headers.authorization === `Bearer ${process.env.LLAMA_API_KEY}` });
+    const usage = { prompt_tokens: asked.messages.length * 10, completion_tokens: 3 };
+    if (asked.tools?.length && asked.tool_choice === "required") {
+      const call = { id: "call_1", type: "function", function: { name: asked.tools[0].function.name, arguments: '{"q":"x"}' } };
+      if (!asked.stream) return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ choices: [{ message: { content: "", tool_calls: [call] }, finish_reason: "tool_calls" }], usage }));
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: "call_1", function: { name: call.function.name, arguments: "" } }] } }] })}\n\n`);
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: call.function.arguments } }] }, finish_reason: "tool_calls" }] })}\n\n`);
+      return res.end(`data: ${JSON.stringify({ choices: [], usage })}\n\ndata: [DONE]\n\n`);
+    }
+    if (asked.max_tokens === -1) return res.writeHead(422, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: "max_tokens must be positive" } }));
+    if (!asked.stream) return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ choices: [{ message: { content: said }, finish_reason: "stop" }], usage }));
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    // Split mid-line, as a network can.
+    const text = [said.slice(0, 10), said.slice(10)].map((content) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`).join("");
+    res.write(text.slice(0, 25));
+    res.write(text.slice(25));
+    res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "length" }] })}\n\n`);
+    return res.end(`data: ${JSON.stringify({ choices: [], usage })}\n\ndata: [DONE]\n\n`);
+  }
   res.writeHead(200, { "content-type": "text/event-stream" });
   res.write(`data: ${JSON.stringify({ model: asked.model, path: req.url, pid: process.pid, auth: req.headers.authorization === `Bearer ${process.env.LLAMA_API_KEY}` })}\n\n`);
   if (asked.hang) return req.socket.on("close", () => console.log("reader left"));

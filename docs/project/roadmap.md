@@ -212,7 +212,11 @@ without an account, and the app is free.
       127.0.0.1 with a key the app shows, kept in the keychain; a model loads when a request names it, and the section
       gives the two blocks to paste into a tool. Loopback host only, web pages only when listed
       ([desktop.md](../product/desktop.md#a-local-api-for-other-apps)) ([#12](https://github.com/NeuralGTR/NeuralGTR/issues/12))
-  - [ ] Embeddings, speech, and Anthropic-style requests for MLX models ([#83](https://github.com/NeuralGTR/NeuralGTR/issues/83))
+  - [x] Embeddings and Anthropic-style requests for MLX models (2026-12-11): `/v1/embeddings` from embedding models
+        (llama-server with `--embeddings`, kept out of the chat picker), and `/v1/messages` for MLX models translated in
+        the gateway ([desktop.md](../product/desktop.md#a-local-api-for-other-apps)) ([#83](https://github.com/NeuralGTR/NeuralGTR/issues/83))
+  - [ ] Speech: transcription and speech output, once the app has a local engine for them on every system
+        ([#85](https://github.com/NeuralGTR/NeuralGTR/issues/85))
 - [x] **The account is part of Settings** (2026-12-10): one place instead of a page of its own; `/account` opens it there
       ([accounts.md](../product/accounts.md#in-settings))
 - [x] **Local models from your other devices: Local Anywhere** (2026-12-10): a phone or any browser uses the models on the

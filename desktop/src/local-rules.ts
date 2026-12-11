@@ -81,10 +81,13 @@ export function modelIdFromName(file: string, taken: string[]): string {
  * context is drafted from it (`ngram-mod`, which costs nothing when there is no match), and a model with its own
  * prediction layers, in the file (`mtp`) or beside it (`draft`), drafts the rest.
  */
-export function llamaArgs(o: { model: string; port: number; alias: string; ctx: number; fast: boolean; mtp: boolean; draft: string | null }): string[] {
+export function llamaArgs(o: { model: string; port: number; alias: string; ctx: number; fast: boolean; mtp: boolean; draft: string | null; embed?: boolean }): string[] {
+  const common = ["-m", o.model, "--host", "127.0.0.1", "--port", String(o.port), "--alias", o.alias, "-c", String(o.ctx)];
+  // An embedding model reads each input in one batch, so a batch holds the whole context; it writes nothing to speed up.
+  if (o.embed) return [...common, "--embeddings", "-b", String(o.ctx), "-ub", String(o.ctx)];
   const predicts = o.mtp || !!o.draft;
   return [
-    ...["-m", o.model, "--host", "127.0.0.1", "--port", String(o.port), "--alias", o.alias, "-c", String(o.ctx)],
+    ...common,
     ...["--jinja", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0", "--reasoning-format", "deepseek"],
     ...(o.fast ? ["--spec-type", predicts ? "draft-mtp,ngram-mod" : "ngram-mod"] : []),
     ...(o.fast && predicts ? ["--spec-draft-n-max", "3"] : []),

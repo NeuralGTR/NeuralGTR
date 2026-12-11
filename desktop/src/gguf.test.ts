@@ -20,7 +20,7 @@ describe("a GGUF header", () => {
   it("counts only a hybrid model's attention layers, from their tensors", () => {
     const meta = { "general.architecture": "qwen35", "qwen35.block_count": 3, "qwen35.context_length": 262_144, "qwen35.attention.head_count": 16 };
     const tensors = { "blk.1.attn_k.weight": [2560, 512], "blk.1.attn_v.weight": [2560, 512], "blk.0.ssm_in.weight": [2560, 100] };
-    expect(read(ggufFile(meta, tensors))).toEqual({ arch: "qwen35", trained: 262_144, cache: [{ values: 1024, window: null }], mtp: false });
+    expect(read(ggufFile(meta, tensors))).toEqual({ arch: "qwen35", trained: 262_144, cache: [{ values: 1024, window: null }], mtp: false, embed: false });
   });
   it("counts from the metadata when the layers have no tensors of their own, or are in a split model's other files", () => {
     const meta = { "general.architecture": "x", "x.block_count": 2, "x.embedding_length": 64, "x.attention.head_count": 8, "x.attention.head_count_kv": 2 };
@@ -37,6 +37,13 @@ describe("a GGUF header", () => {
     const tensors = { "blk.0.attn_k.weight": [8, 8], "blk.0.attn_v.weight": [8, 8], "blk.1.attn_k.weight": [8, 8], "blk.1.attn_v.weight": [8, 8] };
     expect(read(ggufFile(meta, tensors))).toMatchObject({ mtp: true, cache: [{ values: 16 }] });
   });
+  it.each<[string, Record<string, unknown>, boolean]>([
+    ["a decoder that says how its vectors are pooled (Qwen3-Embedding)", { "general.architecture": "qwen3", "qwen3.pooling_type": 3 }, true],
+    ["an encoder (nomic-embed-text)", { "general.architecture": "nomic-bert", "nomic-bert.pooling_type": 1 }, true],
+    ["an encoder that doesn't say", { "general.architecture": "bert" }, true],
+    ["a reranker", { "general.architecture": "qwen3", "qwen3.pooling_type": 4 }, false],
+    ["a chat model", { "general.architecture": "qwen3" }, false],
+  ])("tells an embedding model: %s", (_name, meta, embed) => expect(read(ggufFile(meta, {}))?.embed).toBe(embed));
   it.each<[string, Buffer]>([
     ["another kind of file", Buffer.from("not a model at all, just some text")],
     ["an empty file", Buffer.alloc(0)],

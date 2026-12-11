@@ -25,7 +25,8 @@ describe("who may call the local API", () => {
     ["DNS rebinding: a loopback address under another name", { host: "evil.example:11800" }, "host"],
     ["another port in the Host", { host: "127.0.0.1:80" }, "host"],
     ["no Host", { host: undefined }, "host"],
-    ["a path the engine has but the API doesn't pass", { url: "/v1/embeddings" }, "path"],
+    ["embeddings", { url: "/v1/embeddings" }, "forward"],
+    ["speech, which no local engine here answers", { url: "/v1/audio/transcriptions" }, "path"],
     ["llama-server's own pages", { method: "GET", url: "/props" }, "path"],
     ["GET on a POST path", { method: "GET" }, "method"],
   ])("%s", (_name, over, want) => {

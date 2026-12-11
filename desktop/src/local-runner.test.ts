@@ -20,11 +20,11 @@ async function start(over: Partial<Record<string, Partial<Launch> & { crash?: bo
       const { crash, ...rest } = over[id] ?? {};
       return { file: process.execPath, args: (port) => [ENGINE, String(port), ...(crash ? ["crash"] : [])], env: {}, need: 6, budget: 10, ...rest };
     },
-    models: () => ["a", "b", "broken", "mlx"].map((id) => ({ id, context: 4096 })),
-    engine: (id) => (id === "mlx" ? "mlx" : "llama"),
+    models: () => ["a", "b", "broken", "mlx", "embed"].map((id) => ({ id, context: 4096 })),
+    engine: (id) => ({ engine: id === "mlx" ? "mlx" : "llama", embed: id === "embed" }),
     idleMs: () => idleMs,
     changed: () => undefined,
-    words: { busy: (ids) => `busy: ${ids}`, stopped: (log) => `stopped: ${log}`, slow: () => "slow", unknown: () => "unknown", openaiOnly: () => "openai only" },
+    words: { busy: (ids) => `busy: ${ids}`, stopped: (log) => `stopped: ${log}`, slow: () => "slow", unknown: () => "unknown", noResponses: () => "no responses", embedOnly: () => "embed only", noEmbeddings: () => "no embeddings" },
   });
   await runner.listen();
 }
@@ -45,8 +45,12 @@ describe("the gateway", () => {
     ["for a model that isn't here", { model: "/etc/passwd" }, {}, 404],
     ["with no model", {}, {}, 404],
     ["that isn't JSON", "{", {}, 400],
-    ["for a path it doesn't pass on", { model: "a" }, { path: "/embeddings" }, 404],
-    ["for an Anthropic-style message to an MLX model", { model: "mlx" }, { path: "/messages" }, 400],
+    ["for a path it doesn't pass on", { model: "a" }, { path: "/audio/transcriptions" }, 404],
+    ["for the Responses API on an MLX model", { model: "mlx" }, { path: "/responses" }, 400],
+    ["for embeddings from a chat model", { model: "a" }, { path: "/embeddings" }, 400],
+    ["for embeddings from an MLX model", { model: "mlx" }, { path: "/embeddings" }, 400],
+    ["for a chat from an embedding model", { model: "embed" }, {}, 400],
+    ["for an Anthropic-style message to an embedding model", { model: "embed" }, { path: "/messages" }, 400],
   ])("refuses a request %s, and loads nothing", async (_name, body, o, status) => {
     await start();
     expect((await ask(body, o)).status).toBe(status);
@@ -65,6 +69,57 @@ describe("the gateway", () => {
   it.each(["/completions", "/messages", "/messages/count_tokens", "/responses"])("passes %s on to the engine", async (p) => {
     await start();
     expect(await ask({ model: "a" }, { path: `${p}?beta=true` }).then(first)).toMatchObject({ model: "a", path: `/v1${p}`, auth: true });
+  });
+
+  it("passes embeddings on to an embedding model's engine", async () => {
+    await start();
+    expect(await ask({ model: "embed", input: ["hello"] }, { path: "/embeddings" }).then(first)).toMatchObject({ model: "embed", path: "/v1/embeddings", auth: true });
+  });
+
+  describe("Anthropic-style requests to an MLX model, translated", () => {
+    const message = { model: "mlx", max_tokens: 50, system: [{ type: "text", text: "Be brief." }], messages: [{ role: "user", content: [{ type: "text", text: "Hi" }] }] };
+    type Said = { model: string; messages: { role: string; content: unknown }[]; tools?: unknown; auth: boolean };
+
+    it("answers a message whole, in Anthropic's format, from the engine's chat completion", async () => {
+      await start({ mlx: { alias: "default_model" } });
+      const r = await ask(message, { path: "/messages" });
+      const got = (await r.json()) as { type: string; model: string; content: { type: string; text: string }[]; stop_reason: string; usage: object };
+      expect(got).toMatchObject({ type: "message", model: "mlx", stop_reason: "end_turn", usage: { input_tokens: 20, output_tokens: 3 } });
+      const said = JSON.parse(got.content[0].text) as Said;
+      expect(said).toMatchObject({ model: "default_model", auth: true, messages: [{ role: "system", content: "Be brief." }, { role: "user", content: "Hi" }] });
+    });
+
+    it("streams a message as Anthropic's events, even when the engine's lines arrive cut in two", async () => {
+      await start({ mlx: { alias: "default_model" } });
+      const text = await (await ask({ ...message, stream: true }, { path: "/messages" })).text();
+      const events = text.split("\n\n").filter(Boolean).map((e) => ({ name: /^event: (.+)$/m.exec(e)?.[1], data: JSON.parse(/^data: (.+)$/m.exec(e)![1]) as { delta?: { text?: string } } }));
+      expect(events.map((e) => e.name)).toEqual(["message_start", "content_block_start", "content_block_delta", "content_block_delta", "content_block_stop", "message_delta", "message_stop"]);
+      const said = JSON.parse(events.filter((e) => e.name === "content_block_delta").map((e) => e.data.delta?.text).join("")) as Said;
+      expect(said.messages.at(-1)).toEqual({ role: "user", content: "Hi" });
+      expect(events[5].data).toMatchObject({ delta: { stop_reason: "max_tokens" }, usage: { input_tokens: 20, output_tokens: 3 } });
+    });
+
+    it("passes tools and the model's tool call through, whole and streamed", async () => {
+      await start();
+      const tools = { tools: [{ name: "search", description: "Search", input_schema: { type: "object" } }], tool_choice: { type: "any" } };
+      const whole = (await (await ask({ ...message, ...tools }, { path: "/messages" })).json()) as { content: object[]; stop_reason: string };
+      expect(whole).toMatchObject({ stop_reason: "tool_use", content: [{ type: "tool_use", id: "call_1", name: "search", input: { q: "x" } }] });
+      const text = await (await ask({ ...message, ...tools, stream: true }, { path: "/messages" })).text();
+      expect(text).toContain('"content_block":{"type":"tool_use","id":"call_1","name":"search","input":{}}');
+      expect(text).toContain('"delta":{"type":"input_json_delta","partial_json":"{\\"q\\":\\"x\\"}"}');
+      expect(text).toContain('"stop_reason":"tool_use"');
+    });
+
+    it("counts a prompt's tokens with the engine", async () => {
+      await start();
+      expect(await (await ask(message, { path: "/messages/count_tokens" })).json()).toEqual({ input_tokens: 20 });
+    });
+
+    it("passes the engine's error back in Anthropic's shape", async () => {
+      await start();
+      const r = await ask({ ...message, max_tokens: -1 }, { path: "/messages" });
+      expect([r.status, await r.json()]).toEqual([422, { type: "error", error: { type: "invalid_request_error", message: "max_tokens must be positive" } }]);
+    });
   });
 
   it("calls an engine's model by the name it knows", async () => {

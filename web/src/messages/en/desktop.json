@@ -49,7 +49,9 @@
     "unreadable": "{name} isn't a file the app can run.",
     "speedFailed": "The speed check didn't finish: {error}",
     "speedNothing": "The model wrote nothing to measure. Try the check again.",
-    "openaiOnly": "This model runs on the MLX engine, which answers OpenAI-style requests only (/v1/chat/completions and /v1/completions). Use one of those, or a GGUF version of the model."
+    "noResponses": "This model runs on the MLX engine, which doesn't answer /v1/responses. Use /v1/chat/completions, /v1/completions or /v1/messages, or a GGUF version of the model.",
+    "embedOnly": "This is an embedding model: it answers /v1/embeddings only. Pick a chat model for anything else.",
+    "noEmbeddings": "This model doesn't make embeddings. Use an embedding model from Your models, such as nomic-embed-text or Qwen3-Embedding in GGUF."
   },
   "install": {
     "moveTitle": "Move NeuralGTR to your Applications folder?",
@@ -216,7 +218,7 @@
       "host": "Only requests to 127.0.0.1, localhost or [::1] are answered.",
       "origin": "Web pages can call the local API only when they are listed in NeuralGTR: Settings → Models → On this computer → Local API for other apps.",
       "key": "Send the key NeuralGTR shows in Settings → Models → On this computer → Local API for other apps, in an \"Authorization: Bearer\" header or an \"x-api-key\" header.",
-      "path": "The local API answers /v1/models, /v1/chat/completions, /v1/completions, /v1/responses, /v1/messages and /v1/messages/count_tokens.",
+      "path": "The local API answers /v1/models, /v1/chat/completions, /v1/completions, /v1/responses, /v1/messages, /v1/messages/count_tokens and /v1/embeddings.",
       "method": "That method isn't answered here: /v1/models takes GET, the others POST."
     },
     "noKeychain": "The local API keeps its key in the system keychain, which isn't available here.",

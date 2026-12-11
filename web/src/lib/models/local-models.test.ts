@@ -13,6 +13,7 @@ const model = (id: string, running: LocalModel["running"]): LocalModel => ({
   engine: "llama",
   context: 32_768,
   offered: true,
+  embed: false,
   drafts: "repeats",
   fit: { level: "fits", need: 2, memory: 16, gpu: true, diskShort: false },
   running,

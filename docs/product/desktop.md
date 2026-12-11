@@ -3300,14 +3300,30 @@ two formats, and a request that names a model loads it, as a chat's does
 | `GET /v1/models` | OpenAI's list, or Anthropic's when the request has `anthropic-version` |
 | `POST /v1/chat/completions`, `/v1/completions`, `/v1/responses` | OpenAI-compatible |
 | `POST /v1/messages`, `/v1/messages/count_tokens` | Anthropic-style |
+| `POST /v1/embeddings` | OpenAI-compatible, from an embedding model |
 
-The model name is a model's id from **Your models**. Every path goes to the model's engine through the gateway:
-llama-server answers them all; MLX's server only `/v1/chat/completions` and `/v1/completions`, and the others say so.
-Embeddings and speech aren't offered yet (llama-server serves embeddings only when started for them).
+The model name is a model's id from **Your models**. Every path goes to the model's engine through the gateway
+(`refusal` in `desktop/src/local-runner.ts` says which model answers which path, in words when it can't):
+
+- **llama-server** answers them all for chat models.
+- **MLX models** answer everything but `/v1/responses`. MLX's server speaks only OpenAI's chat format, so the gateway
+  translates Anthropic-style requests for it (`desktop/src/local-anthropic.ts`): the system prompt, images, tools and
+  tool results, and the stream's events (text, thinking, tool calls, the usage at the end). `count_tokens` asks the
+  engine for one token and reads how long the prompt was. MLX runs no embedding models.
+- **Embedding models** answer `/v1/embeddings` only. A GGUF whose header says how its vectors are pooled, or whose
+  architecture can only encode (BERT and its kind), is one (`embed` in `desktop/src/gguf.ts`): llama-server runs it with
+  `--embeddings`, reading each input in one batch, with no more context than it was trained for. Such models show
+  **Embeddings** in **Your models**, have no speed check, and are never in the chat picker. Get one with Ollama
+  (`ollama pull nomic-embed-text`) or LM Studio and add it under **Already on this computer**
+  ([Models you already have](#models-you-already-have)); **Find a model** searches chat models only.
+- **Speech isn't offered yet** (`/v1/audio/transcriptions`, `/v1/audio/speech`): the app has no local engine for it.
+  llama.cpp's release has no Whisper server, whisper.cpp doesn't publish server builds for every system, and models that
+  read audio through llama-server need an audio projector the app doesn't download
+  ([#85](https://github.com/NeuralGTR/NeuralGTR/issues/85)).
 
 **Pointing a tool at it** is one copy: the section shows the address and the key, and two blocks to paste,
-`OPENAI_BASE_URL` / `OPENAI_API_KEY` for OpenAI-compatible tools and `ANTHROPIC_BASE_URL` / `ANTHROPIC_API_KEY` for
-Anthropic-style ones.
+`OPENAI_BASE_URL` / `OPENAI_API_KEY` for OpenAI-compatible tools (embeddings too) and `ANTHROPIC_BASE_URL` /
+`ANTHROPIC_API_KEY` for Anthropic-style ones, with a line on which models answer what.
 
 **Who may call it** (checked on every request, in this order, `check` in `local-api-rules.ts`; everything else is refused):
 

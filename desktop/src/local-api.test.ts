@@ -27,11 +27,11 @@ const freePort = () =>
 beforeEach(async () => {
   runner = new LocalRunner({
     launch: async () => ({ file: process.execPath, args: (p) => [ENGINE, String(p)], env: {}, need: 1, budget: 10 }),
-    models: () => [{ id: "a", context: 4096 }],
-    engine: () => "llama",
+    models: () => [{ id: "a", context: 4096 }, { id: "e", context: 512 }],
+    engine: (id) => ({ engine: "llama", embed: id === "e" }),
     idleMs: () => 0,
     changed: () => undefined,
-    words: { busy: () => "busy", stopped: () => "stopped", slow: () => "slow", unknown: () => "unknown", openaiOnly: () => "openai only" },
+    words: { busy: () => "busy", stopped: () => "stopped", slow: () => "slow", unknown: () => "unknown", noResponses: () => "no responses", embedOnly: () => "embed only", noEmbeddings: () => "no embeddings" },
   });
   await runner.listen();
   api = new LocalApi({
@@ -76,6 +76,13 @@ describe("the local API", () => {
     expect(await list.json()).toMatchObject({ data: [{ type: "model", id: "a", display_name: "Model A" }] });
     const r = await call("/v1/messages", { headers: { authorization: "", "x-api-key": KEY }, body: JSON.stringify({ model: "a" }) });
     expect(JSON.parse((await r.text()).split("\n")[0].slice(6))).toMatchObject({ path: "/v1/messages" });
+  });
+
+  it("passes embeddings on, with the same key", async () => {
+    await api.apply(settings());
+    const r = await call("/v1/embeddings", { body: JSON.stringify({ model: "e", input: "hello" }) });
+    expect(JSON.parse((await r.text()).split("\n")[0].slice(6))).toMatchObject({ model: "e", path: "/v1/embeddings", auth: true });
+    expect((await call("/v1/embeddings", { headers: { authorization: "Bearer nope" }, body: "{}" })).status).toBe(401);
   });
 
   it.each<[string, RequestInit, number]>([

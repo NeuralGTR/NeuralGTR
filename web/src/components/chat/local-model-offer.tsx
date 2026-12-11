@@ -28,7 +28,7 @@ export function LocalOffer({ query }: { query: string }) {
   if (!status) return null;
   const d = status.download;
   const q = query.trim().toLowerCase();
-  const stopped = status.server ? status.models.filter((m) => !m.offered && (!q || m.name.toLowerCase().includes(q))) : [];
+  const stopped = status.server ? status.models.filter((m) => !m.offered && !m.embed && (!q || m.name.toLowerCase().includes(q))) : [];
   const found = !q && status.server && !status.models.length ? status.found.filter((f) => f.engine === "llama" && f.fit.level !== "too-big").slice(0, 2) : [];
   const offers = !found.length && !q && status.server && !status.models.length && !downloadBusy(d) ? status.suggestions.filter((s) => s.recommended).slice(0, 2) : [];
   const start = (id: string, work: () => Promise<void> = () => startLocalModel(id)) => {

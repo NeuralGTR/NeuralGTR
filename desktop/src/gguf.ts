@@ -21,7 +21,16 @@ export interface GgufInfo {
   cache: CacheLayer[];
   /** The file carries the model's own multi-token-prediction layers, so it can draft for itself. */
   mtp: boolean;
+  /** An embedding model: it turns text into vectors and doesn't write (llama-server runs it with `--embeddings`). */
+  embed?: boolean;
 }
+
+/**
+ * Embedding models say how their vectors are pooled (`<arch>.pooling_type`: 1 mean, 2 CLS, 3 last); encoder-only
+ * architectures can't write at all. Rerankers (pooling 4, rank) are neither chat nor embedding models here.
+ */
+const ENCODERS = new Set(["bert", "nomic-bert", "nomic-bert-moe", "jina-bert-v2", "jina-bert-v3", "modern-bert", "neo-bert", "eurobert", "t5encoder"]);
+const isEmbedding = (arch: string, pooling: Value | undefined) => (typeof pooling === "number" ? pooling >= 1 && pooling <= 3 : ENCODERS.has(arch));
 
 type Value = number | string | boolean | Value[];
 
@@ -171,6 +180,7 @@ export function readGguf(file: string): GgufInfo | null {
       trained: num(meta.get(`${arch}.context_length`)),
       cache: cacheLayers(arch, meta, outputs),
       mtp: predict > 0 && [...outputs.keys()].some((k) => k.startsWith(`blk.${blocks - predict}.`)),
+      embed: isEmbedding(arch, meta.get(`${arch}.pooling_type`)),
     };
   } catch {
     return null;

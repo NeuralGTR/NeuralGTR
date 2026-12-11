@@ -47,8 +47,10 @@ export interface LocalModel {
   fit: Fit;
   /** The context it runs with here, tokens. */
   context: number;
-  /** In the picker: it should run here, or the user started it by hand once. */
+  /** In the picker: it should run here, or the user started it by hand once. Never an embedding model. */
   offered: boolean;
+  /** An embedding model: it answers `/v1/embeddings` in the local API for other apps, and can't chat. */
+  embed: boolean;
   /** How it writes ahead (docs/product/desktop.md#faster-replies); null when its engine can't. */
   drafts: "predicts" | "repeats" | null;
   /** The user turned that off. */

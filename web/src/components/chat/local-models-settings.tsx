@@ -290,6 +290,7 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
                     <span>{m.quant ? t("sizeQuant", { quant: m.quant, size: gbOf(m.size) }) : t("size", { size: gbOf(m.size) })}</span>
                     <span title={t("installed.contextTip")}>{t("installed.context", { tokens: Math.round(m.context / 1024) })}</span>
                     {m.app && <span>{t("installed.from", { app: m.app })}</span>}
+                    {m.embed && <span title={t("installed.embedTip")}>{t("installed.embed")}</span>}
                     {m.running ? <RunState model={m} /> : m.fit.level !== "fits" && <FitNote fit={m.fit} platform={platform} compact />}
                   </p>
                   <div className="mt-1 flex flex-wrap items-center gap-x-4 text-xs text-muted">
@@ -304,14 +305,17 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
                         {t("installed.speed", { read: m.speed.read, write: m.speed.write })}
                       </span>
                     )}
-                    <button
-                      type="button"
-                      disabled={!!busy || (m.engine === "mlx" ? !status.mlx.installed : !status.server)}
-                      onClick={() => void act(`${m.id}:speed`, "local-models:speed", { id: m.id })}
-                      className="min-h-7 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-40"
-                    >
-                      {busy === `${m.id}:speed` ? t("installed.checking") : m.speed ? t("installed.checkAgain") : t("installed.checkSpeed")}
-                    </button>
+                    {/* The speed check writes a reply, which an embedding model can't. */}
+                    {!m.embed && (
+                      <button
+                        type="button"
+                        disabled={!!busy || (m.engine === "mlx" ? !status.mlx.installed : !status.server)}
+                        onClick={() => void act(`${m.id}:speed`, "local-models:speed", { id: m.id })}
+                        className="min-h-7 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-40"
+                      >
+                        {busy === `${m.id}:speed` ? t("installed.checking") : m.speed ? t("installed.checkAgain") : t("installed.checkSpeed")}
+                      </button>
+                    )}
                   </div>
                 </div>
                 <button

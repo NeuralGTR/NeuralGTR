@@ -209,7 +209,10 @@ async function launch(id: string): Promise<Launch> {
   }
   const bin = llamaServer();
   if (!bin) throw new Error(t("noServer"));
-  return { ...common, file: bin, args: (port) => llamaArgs({ model: m.path, port, alias: m.id, ctx: p.ctx, fast: p.fast, mtp: p.mtp, draft: p.draft }), env };
+  // An embedding model reads no more than it was trained for: past that its positions mean nothing.
+  const embed = !!infoOf(m)?.embed;
+  const ctx = embed ? Math.min(p.ctx, infoOf(m)?.trained ?? p.ctx) : p.ctx;
+  return { ...common, file: bin, args: (port) => llamaArgs({ model: m.path, port, alias: m.id, ctx, fast: p.fast, mtp: p.mtp, draft: p.draft, embed }), env };
 }
 
 /** A check that hasn't finished in this long ends as failed: 850 tokens read and 128 written, on a slow computer. */
@@ -242,15 +245,24 @@ async function measureSpeed(id: string): Promise<Speed> {
   return speed;
 }
 
-/** A model the app offers without being asked: one that should run here, or that the user started by hand. */
-const offered = (m: LocalModel, hw: Hardware) => m.tried === true || fitOf(plan(m, hw).weight, { ...hw, freeDisk: null }).level !== "too-big";
+/** An embedding model, which answers `/v1/embeddings` only (gguf.ts `embed`); MLX's server runs none. */
+const embeds = (m: LocalModel) => m.engine !== "mlx" && !!infoOf(m)?.embed;
+
+/**
+ * A model the chat picker offers without being asked: one that should run here, or that the user started by hand.
+ * Never an embedding model, which can't chat.
+ */
+const offered = (m: LocalModel, hw: Hardware) => !embeds(m) && (m.tried === true || fitOf(plan(m, hw).weight, { ...hw, freeDisk: null }).level !== "too-big");
 
 /** The last answer of `hardware()`, for the gateway's list of models, which doesn't wait for it. */
 let known: Hardware | null = null;
 const runner = new LocalRunner({
   launch,
   models: () => load().map((m) => ({ id: m.id, context: known ? plan(m, known).ctx : undefined })),
-  engine: (id) => load().find((m) => m.id === id)?.engine ?? "llama",
+  engine: (id) => {
+    const m = load().find((x) => x.id === id);
+    return { engine: m?.engine ?? "llama", embed: !!m && embeds(m) };
+  },
   idleMs: () => settings().idleMinutes * 60_000,
   changed: () => broadcast(),
   words: {
@@ -258,7 +270,9 @@ const runner = new LocalRunner({
     stopped: (log) => t("stopped", { log }),
     slow: () => t("slow"),
     unknown: () => t("unknown"),
-    openaiOnly: () => t("openaiOnly"),
+    noResponses: () => t("noResponses"),
+    embedOnly: () => t("embedOnly"),
+    noEmbeddings: () => t("noEmbeddings"),
   },
 });
 
@@ -392,8 +406,9 @@ async function status() {
         fit: fitOf(p.weight, { ...hw, freeDisk: null }),
         context: p.ctx,
         offered: offered(m, hw),
+        embed: embeds(m),
         // How it drafts: with its own prediction layers, from the context only, or not at all (MLX).
-        drafts: m.engine === "mlx" ? null : p.draft || p.mtp ? "predicts" : "repeats",
+        drafts: m.engine === "mlx" || embeds(m) ? null : p.draft || p.mtp ? "predicts" : "repeats",
         running: state && { ready: state === "ready" },
       };
     }),
