@@ -1,7 +1,7 @@
 {
   "name": "neuralgtr-vscode",
   "displayName": "NeuralGTR",
-  "description": "Open ngtr, NeuralGTR Code in a terminal, beside your editor, with the open file or selection",
+  "description": "%description%",
   "version": "0.1.0",
   "private": true,
   "publisher": "neuralgtr",
@@ -14,7 +14,7 @@
   "activationEvents": [],
   "contributes": {
     "commands": [
-      { "command": "neuralgtr.ngtr", "title": "Open ngtr with this file", "category": "NeuralGTR" }
+      { "command": "neuralgtr.ngtr", "title": "%command%", "category": "NeuralGTR" }
     ],
     "keybindings": [
       { "command": "neuralgtr.ngtr", "key": "ctrl+alt+g", "mac": "cmd+alt+g" }
@@ -25,8 +25,8 @@
     "configuration": {
       "title": "NeuralGTR",
       "properties": {
-        "neuralgtr.ngtr.path": { "type": "string", "default": "ngtr", "description": "The ngtr command: a name on your PATH or a full path." },
-        "neuralgtr.ngtr.args": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Extra arguments for ngtr, such as [\"--mode\", \"auto-edit\"] or [\"--standalone\"]." }
+        "neuralgtr.ngtr.path": { "type": "string", "default": "ngtr", "description": "%pathSetting%" },
+        "neuralgtr.ngtr.args": { "type": "array", "items": { "type": "string" }, "default": [], "description": "%argsSetting%" }
       }
     }
   },

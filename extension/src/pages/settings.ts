@@ -5,7 +5,12 @@
 
 import { loadAccount } from "../account";
 import type { PageRequest } from "../background";
+import { fillText } from "./text";
 import { fillIcons, setIcon } from "./icons";
+import { translator } from "@/lib/i18n/core";
+import { browserLocale } from "@/lib/i18n/locale";
+
+const say = translator("extension", browserLocale());
 
 interface Status {
   version: string;
@@ -57,18 +62,18 @@ async function render() {
   $("state").textContent = s.paused ? "Paused" : s.running ? "Working" : "On";
   $("state").className = `pill ${s.paused ? "off" : "on"}`;
   setIcon($("pause"), s.paused ? "play" : "pause");
-  $("pause").title = s.paused ? "Let NeuralGTR use the browser again" : "Pause: stop what NeuralGTR is doing and refuse new actions";
+  $("pause").title = s.paused ? say("settings.letNeuralgtrUseTheBrowser") : say("settings.pauseStopWhatNeuralgtrIs");
   $("pause").setAttribute("aria-label", $("pause").title);
-  $("version").textContent = `Version ${s.version}`;
+  $("version").textContent = say("settings.version", { version: s.version });
   const a = await loadAccount();
-  $("account").textContent = a.user ? `Signed in as ${a.user.email} · ${host(a.server)}` : `Chats with your NeuralGTR at ${host(a.server)}`;
+  $("account").textContent = a.user ? say("settings.signedInAs", { email: a.user.email, value: host(a.server) }) : say("settings.chatsWithYourNeuralgtrAt", { value: host(a.server) });
 
   list(
     $("callers"),
     s.callers.map((c) => row(`${c.client} · ${c.from.startsWith("http") ? host(c.from) : c.from}`, { dot: true, on: true })),
-    "Nothing is using it right now.",
+    say("settings.nothingIsUsingItRight"),
   );
-  $("tabs").textContent = s.tabs.length ? `${s.tabs.length} tab${s.tabs.length === 1 ? "" : "s"} in the NeuralGTR group${s.running ? ` · working…` : ""}` : "NeuralGTR only uses tabs in its own tab group.";
+  $("tabs").textContent = s.tabs.length ? say("settings.tabInTheNeuralgtrGroup", { count: s.tabs.length, working: s.running ? "yes" : "no" }) : say("settings.neuralgtrOnlyUsesTabsIn");
 
   list(
     $("links"),
@@ -76,17 +81,17 @@ async function render() {
       // The signed-in server is connected while you're signed in to it; pages connected before can be disconnected.
       ...s.pages.map((origin) =>
         s.apps.includes(origin)
-          ? row(`NeuralGTR at ${host(origin)}`, { dot: true, on: true, action: ["Disconnect", () => void ask({ type: "forget-app", origin }).then(render)] })
-          : row(`NeuralGTR at ${host(origin)} (signed in)`, { dot: true, on: true }),
+          ? row(say("settings.neuralgtrAt", { value: host(origin) }), { dot: true, on: true, action: ["Disconnect", () => void ask({ type: "forget-app", origin }).then(render)] })
+          : row(say("settings.neuralgtrAtSignedIn", { value: host(origin) }), { dot: true, on: true }),
       ),
       ...s.links.map((l) => row(l.name, { dot: true, on: l.connected, action: ["Forget", () => void ask({ type: "forget-link", id: l.id }).then(render)] })),
     ],
-    "None connected.",
+    say("settings.noneConnected"),
   );
   list(
     $("allowed"),
     s.allowed.map((site) => row(host(site), { action: ["Remove", () => void ask({ type: "forget-site", site }).then(render)] })),
-    "None. Sites you allow when NeuralGTR asks show here.",
+    say("settings.noneSitesYouAllowWhen"),
   );
   ($("ask-every") as HTMLInputElement).checked = s.askEvery;
   ($("ask-new-sites") as HTMLInputElement).checked = s.askNewSites;
@@ -97,6 +102,7 @@ async function render() {
   );
 }
 
+fillText();
 fillIcons();
 
 $("pause").addEventListener("click", async () => {
@@ -112,7 +118,7 @@ $("pair").addEventListener("submit", async (e) => {
   const code = input.value.trim();
   if (!code) return;
   msg.className = "muted";
-  msg.textContent = "Connecting…";
+  msg.textContent = say("settings.connecting");
   const r = await ask<{ error: string | null }>({ type: "pair-app", code });
   msg.className = r.error ? "error" : "note";
   msg.textContent = r.error ?? "Connected.";

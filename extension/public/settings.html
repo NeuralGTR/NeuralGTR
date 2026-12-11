@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>NeuralGTR settings</title>
+    <title data-i18n="settings.title"></title>
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="settings.css" />
   </head>
   <body class="settings">
     <header class="top">
-      <span class="brand"><span class="mark" data-icon="logo"></span><span>NeuralGTR settings</span></span>
+      <span class="brand"><span class="mark" data-icon="logo"></span><span data-i18n="settings.title"></span></span>
       <span class="grow"></span>
       <span id="state" class="pill"></span>
       <button id="pause" class="icon" type="button"></button>
@@ -18,33 +18,33 @@
     <p id="account" class="muted account"></p>
 
     <section class="card">
-      <h2>Using your browser now</h2>
+      <h2 data-i18n="settings.usingNow"></h2>
       <ul id="callers" class="list"></ul>
       <p id="tabs" class="muted small"></p>
     </section>
 
     <details class="card fold" id="sites-fold" open>
-      <summary><h2>Sites</h2><span data-icon="chevron" class="chev"></span></summary>
+      <summary><h2 data-i18n="settings.sites"></h2><span data-icon="chevron" class="chev"></span></summary>
       <ul id="allowed" class="list"></ul>
-      <p class="muted small">NeuralGTR acts in its tabs without asking. Turn on a question if you want one (looking at a page never asks):</p>
-      <label class="check"><input id="ask-new-sites" type="checkbox" /> Ask before acting on a new site</label>
-      <label class="check"><input id="ask-every" type="checkbox" /> Ask before every action</label>
-      <h3>Never use</h3>
+      <p class="muted small" data-i18n="settings.sitesHint"></p>
+      <label class="check"><input id="ask-new-sites" type="checkbox" /> <span data-i18n="settings.askNewSites"></span></label>
+      <label class="check"><input id="ask-every" type="checkbox" /> <span data-i18n="settings.askEvery"></span></label>
+      <h3 data-i18n="settings.neverUse"></h3>
       <ul id="blocked" class="list"></ul>
       <form id="block" class="row">
-        <input id="block-entry" type="text" placeholder="example.com or *.example.com" autocomplete="off" spellcheck="false" />
-        <button type="submit">Block</button>
+        <input id="block-entry" type="text" data-i18n-placeholder="settings.blockPlaceholder" autocomplete="off" spellcheck="false" />
+        <button type="submit" data-i18n="settings.block"></button>
       </form>
     </details>
 
     <details class="card fold" id="advanced-fold" open>
-      <summary><h2>Connected: NeuralGTR pages, the desktop app and ngtr</h2><span data-icon="chevron" class="chev"></span></summary>
+      <summary><h2 data-i18n="settings.connected"></h2><span data-icon="chevron" class="chev"></span></summary>
       <ul id="links" class="list"></ul>
       <form id="pair" class="row">
-        <input id="code" type="text" placeholder="Code, e.g. ABCD-EF23" autocomplete="off" spellcheck="false" maxlength="12" />
-        <button class="primary" type="submit">Connect</button>
+        <input id="code" type="text" data-i18n-placeholder="settings.codePlaceholder" autocomplete="off" spellcheck="false" maxlength="12" />
+        <button class="primary" type="submit" data-i18n="settings.connect"></button>
       </form>
-      <p class="muted small">Chats on the NeuralGTR you signed in to can use this browser by themselves. Get a code in the desktop app (Settings → Code → Browser extension) or in ngtr (<code>/browser</code>).</p>
+      <p class="muted small" data-i18n="settings.pairHint"></p>
       <p id="pair-msg" class="small"></p>
     </details>
 

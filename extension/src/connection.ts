@@ -5,6 +5,10 @@
  */
 
 import type { ServerMode } from "./panel-machine";
+import { translator } from "@/lib/i18n/core";
+import { browserLocale } from "@/lib/i18n/locale";
+
+const say = translator("extension", browserLocale());
 
 /** At most this many servers are offered from open tabs. */
 const MAX_FOUND = 3;
@@ -68,43 +72,43 @@ export interface Check {
 /** Each part of the connection in plain words, with the one thing to do when it doesn't work. Problems come first. */
 export function connectionChecks(f: Facts): Check[] {
   const rows: Check[] = [];
-  if (f.paused) rows.push({ id: "paused", state: "fix", title: "NeuralGTR is paused", detail: "It won't use your browser until you resume it.", action: { id: "resume", label: "Resume" } });
+  if (f.paused) rows.push({ id: "paused", state: "fix", title: say("connection.neuralgtrIsPaused"), detail: say("connection.itWonTUseYour"), action: { id: "resume", label: "Resume" } });
 
   if (!f.access) {
-    rows.push({ id: "server", state: "fix", title: `Allow access to ${f.host}`, detail: "Chrome asks once before the extension may talk to your NeuralGTR.", action: { id: "allow", label: "Allow" } });
+    rows.push({ id: "server", state: "fix", title: say("connection.allowAccessTo", { host: f.host }), detail: say("connection.chromeAsksOnceBeforeThe"), action: { id: "allow", label: "Allow" } });
   } else if (f.reachable === false) {
-    rows.push({ id: "server", state: "fix", title: `Can't reach ${f.host}`, detail: "Check that NeuralGTR is running there, or use another address.", action: { id: "retry", label: "Try again" } });
+    rows.push({ id: "server", state: "fix", title: say("connection.canTReach", { host: f.host }), detail: say("connection.checkThatNeuralgtrIsRunning"), action: { id: "retry", label: say("connection.tryAgain") } });
   } else {
-    rows.push({ id: "server", state: "ok", title: `Connected to ${f.host}` });
+    rows.push({ id: "server", state: "ok", title: say("connection.connectedTo", { host: f.host }) });
   }
 
   if (f.access && f.reachable !== false && f.account) {
     const { mode, email } = f.account;
-    if (email) rows.push({ id: "account", state: "ok", title: `Signed in as ${email}` });
-    else if (mode === "off") rows.push({ id: "account", state: "ok", title: "No account needed", detail: "This NeuralGTR doesn't use accounts." });
-    else if (mode === "optional") rows.push({ id: "account", state: "info", title: "Chatting as a guest", detail: "Sign in to use your own models and keys.", action: { id: "sign-in", label: "Sign in" } });
-    else rows.push({ id: "account", state: "fix", title: "Not signed in", detail: "This NeuralGTR needs an account.", action: { id: "sign-in", label: "Sign in" } });
+    if (email) rows.push({ id: "account", state: "ok", title: say("connection.signedInAs", { email }) });
+    else if (mode === "off") rows.push({ id: "account", state: "ok", title: say("connection.noAccountNeeded"), detail: say("connection.thisNeuralgtrDoesnTUse") });
+    else if (mode === "optional") rows.push({ id: "account", state: "info", title: say("connection.chattingAsAGuest"), detail: say("connection.signInToUseYour"), action: { id: "sign-in", label: say("connection.signIn") } });
+    else rows.push({ id: "account", state: "fix", title: say("connection.notSignedIn"), detail: say("connection.thisNeuralgtrNeedsAnAccount"), action: { id: "sign-in", label: say("connection.signIn") } });
   }
 
   if (f.model) {
     rows.push(
       f.model.tools
-        ? { id: "model", state: "ok", title: `${f.model.name} can use your browser` }
-        : { id: "model", state: "fix", title: `${f.model.name} can't use your browser`, detail: "It chats, but can't open or read pages. Pick another model in the model menu." },
+        ? { id: "model", state: "ok", title: say("connection.canUseYourBrowser", { name: f.model.name }) }
+        : { id: "model", state: "fix", title: say("connection.canTUseYourBrowser", { name: f.model.name }), detail: say("connection.itChatsButCanT") },
     );
   }
 
   if (f.access && f.reachable !== false) {
     rows.push(
       f.pages > 0
-        ? { id: "pages", state: "ok", title: "Chats on NeuralGTR can use this browser", detail: f.pages === 1 ? "1 NeuralGTR tab is connected." : `${f.pages} NeuralGTR tabs are connected.` }
-        : { id: "pages", state: "info", title: "Chats on NeuralGTR can use this browser", detail: `They connect when you open ${f.host} in this browser.`, action: { id: "open-server", label: "Open" } },
+        ? { id: "pages", state: "ok", title: say("connection.chatsOnNeuralgtrCanUse"), detail: say("connection.tabsConnected", { count: f.pages }) }
+        : { id: "pages", state: "info", title: say("connection.chatsOnNeuralgtrCanUse"), detail: say("connection.theyConnectWhenYouOpen", { host: f.host }), action: { id: "open-server", label: "Open" } },
     );
   }
 
   if (f.desktop.linked)
-    rows.push(f.desktop.connected ? { id: "desktop", state: "ok", title: "Linked to the desktop app" } : { id: "desktop", state: "info", title: "Desktop app linked", detail: "It reconnects by itself when the app is open." });
-  else rows.push({ id: "desktop", state: "info", title: "Desktop app not linked", detail: "Sign in to both with the same account, or pair them with a code.", action: { id: "pair", label: "Pair" } });
+    rows.push(f.desktop.connected ? { id: "desktop", state: "ok", title: say("connection.linkedToTheDesktopApp") } : { id: "desktop", state: "info", title: say("connection.desktopAppLinked"), detail: say("connection.itReconnectsByItselfWhen") });
+  else rows.push({ id: "desktop", state: "info", title: say("connection.desktopAppNotLinked"), detail: say("connection.signInToBothWith"), action: { id: "pair", label: "Pair" } });
 
   const order = { fix: 0, info: 1, ok: 2 } as const;
   return rows.map((r, i) => ({ r, i })).sort((a, b) => order[a.r.state] - order[b.r.state] || a.i - b.i).map(({ r }) => r);

@@ -15,6 +15,14 @@ export function translator<N extends Namespace>(namespace: N, locale: Locale = D
   return createTranslator({ locale, messages: messagesFor(locale), namespace, formats });
 }
 
+/**
+ * A message by a key known only at run time, for keys written outside TypeScript where the catalog test reads them
+ * (the browser extension's `data-i18n` attributes, extension/src/pages/text.ts). Those messages take no arguments.
+ */
+export function messageLookup(namespace: Namespace, locale: Locale = DEFAULT_LOCALE): (key: string) => string {
+  return createTranslator({ locale, messages: messagesFor(locale), namespace, formats }) as unknown as (key: string) => string;
+}
+
 /** Dates, numbers, relative times and lists in a locale; `timeZone` defaults to the runtime's own. */
 export function formatter(locale: Locale = DEFAULT_LOCALE, timeZone?: string) {
   return createFormatter({ locale, formats, timeZone, onError: ignoreTimeZoneFallback });

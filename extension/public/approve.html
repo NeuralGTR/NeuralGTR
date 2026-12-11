@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Allow NeuralGTR?</title>
+    <title data-i18n="approve.pageTitle"></title>
     <link rel="stylesheet" href="style.css" />
     <style>
       body { display: flex; flex-direction: column; min-height: 100vh; background: var(--sidebar); }
@@ -24,17 +24,17 @@
       <div class="head">
         <span class="favicon" data-icon="globe"></span>
         <div>
-          <h1 id="title">Allow NeuralGTR on this site?</h1>
+          <h1 id="title" data-i18n="approve.title"></h1>
           <p class="site" id="site"></p>
         </div>
       </div>
       <div class="what"><span class="muted small" id="who"></span><span id="what"></span></div>
-      <p class="warn">It acts as you, signed in where you are. You can stop it at any time from the side panel (More → Pause NeuralGTR). Pages can hide instructions meant to trick an AI: only allow sites you trust it to use for this task.</p>
+      <p class="warn" data-i18n="approve.warning"></p>
     </main>
     <div class="buttons">
-      <button class="primary" id="once" autofocus>Allow until I close the browser</button>
-      <button id="always">Always allow on this site</button>
-      <button class="danger" id="deny">Don't allow</button>
+      <button class="primary" id="once" autofocus data-i18n="approve.once"></button>
+      <button id="always" data-i18n="approve.always"></button>
+      <button class="danger" id="deny" data-i18n="approve.deny"></button>
     </div>
     <script type="module" src="approve.js"></script>
   </body>

@@ -11,6 +11,10 @@
  *
  * The pure parts (addresses, the callback check) are tested in account.test.ts; the chrome.* calls are in functions.
  */
+import { translator } from "@/lib/i18n/core";
+import { browserLocale } from "@/lib/i18n/locale";
+
+const say = translator("extension", browserLocale());
 
 declare const __NEURALGTR_SERVER__: string | undefined;
 
@@ -72,12 +76,12 @@ export function parseCallback(url: string, extensionId: string, state: string): 
   try {
     u = new URL(url);
   } catch {
-    return { error: "The sign-in didn't come back." };
+    return { error: say("account.theSignInDidnT2") };
   }
-  if (u.origin !== `https://${extensionId}.chromiumapp.org` || u.pathname !== "/callback") return { error: "The sign-in came back to the wrong address." };
-  if (u.searchParams.get("state") !== state) return { error: "The sign-in didn't match: try again." };
+  if (u.origin !== `https://${extensionId}.chromiumapp.org` || u.pathname !== "/callback") return { error: say("account.theSignInCameBack") };
+  if (u.searchParams.get("state") !== state) return { error: say("account.theSignInDidnT") };
   const code = u.searchParams.get("code");
-  if (!code) return { error: "You didn't sign the extension in." };
+  if (!code) return { error: say("account.youDidnTSignThe") };
   return { code };
 }
 
@@ -110,7 +114,7 @@ export const authHeaders = (a: Pick<Account, "token">): Record<string, string> =
 /** Whether the server has accounts on, and who the stored token signs in as (null when it ended). */
 export async function serverSession(a: Account, signal?: AbortSignal): Promise<{ mode: "off" | "optional" | "required"; user: AccountUser | null }> {
   const res = await fetch(`${a.server}/api/auth/session`, { headers: authHeaders(a), credentials: "omit", signal });
-  if (!res.ok) throw new Error(`The server answered ${res.status}.`);
+  if (!res.ok) throw new Error(say("account.theServerAnswered", { status: res.status }));
   const s = (await res.json()) as { mode?: string; user?: AccountUser | null };
   const mode = s.mode === "off" || s.mode === "required" ? s.mode : "optional";
   return { mode, user: s.user ?? null };
@@ -125,7 +129,7 @@ export async function signIn(server: string): Promise<AccountUser> {
     end = await chrome.identity.launchWebAuthFlow({ url: linkUrl(server, id, p), interactive: true });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    throw new Error(/did not approve|closed|cancel/i.test(msg) ? "The sign-in window was closed before you signed in." : `Couldn't open the sign-in: ${msg}`, { cause: e });
+    throw new Error(/did not approve|closed|cancel/i.test(msg) ? say("account.theSignInWindowWas") : say("account.couldnTOpenTheSign", { msg }), { cause: e });
   }
   const got = parseCallback(end ?? "", id, p.state);
   if ("error" in got) throw new Error(got.error);
@@ -136,7 +140,7 @@ export async function signIn(server: string): Promise<AccountUser> {
     body: JSON.stringify({ code: got.code, verifier: p.verifier }),
   });
   const body = (await res.json().catch(() => ({}))) as { token?: string; user?: AccountUser; error?: string };
-  if (!res.ok || !body.token || !body.user) throw new Error(body.error ?? `The server answered ${res.status}.`);
+  if (!res.ok || !body.token || !body.user) throw new Error(body.error ?? say("account.theServerAnswered", { status: res.status }));
   await chrome.storage.local.set({ server, token: body.token, user: { email: body.user.email, name: body.user.name ?? null } });
   return body.user;
 }

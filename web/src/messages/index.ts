@@ -17,6 +17,7 @@ import composer from "./en/composer.json" with { type: "json" };
 import desktop from "./en/desktop.json" with { type: "json" };
 import docs from "./en/docs.json" with { type: "json" };
 import errors from "./en/errors.json" with { type: "json" };
+import extension from "./en/extension.json" with { type: "json" };
 import localModels from "./en/localModels.json" with { type: "json" };
 import mail from "./en/mail.json" with { type: "json" };
 import ngtr from "./en/ngtr.json" with { type: "json" };
@@ -29,9 +30,10 @@ import sidebar from "./en/sidebar.json" with { type: "json" };
 import site from "./en/site.json" with { type: "json" };
 import ui from "./en/ui.json" with { type: "json" };
 import updates from "./en/updates.json" with { type: "json" };
+import vscode from "./en/vscode.json" with { type: "json" };
 
-/** Every namespace, keyed by its file name; a new file is added here. `desktop` is the desktop main process's (desktop/src/i18n.ts); `errors` holds what the server's routes answer; `ngtr` is the terminal app's (desktop/cli). */
-const en = { account, admin, anywhere, changelog, chat, code, common, composer, desktop, docs, errors, localModels, mail, ngtr, pages, pairing, settings, share, shortcuts, sidebar, site, ui, updates };
+/** Every namespace, keyed by its file name; a new file is added here. `desktop` is the desktop main process's (desktop/src/i18n.ts); `errors` holds what the server's routes answer; `ngtr` is the terminal app's (desktop/cli); `extension` the browser extension's; `vscode` the VS Code extension's. */
+const en = { account, admin, anywhere, changelog, chat, code, common, composer, desktop, docs, errors, extension, localModels, mail, ngtr, pages, pairing, settings, share, shortcuts, sidebar, site, ui, updates, vscode };
 
 export type Messages = typeof en;
 export type Namespace = keyof Messages;

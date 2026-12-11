@@ -18,8 +18,10 @@ import { DEFAULT_LOCALE, LOCALES, NAMESPACES, messagesFor } from "@/messages";
 const SRC = path.resolve(import.meta.dirname, "../..");
 const REPO = path.resolve(SRC, "../..");
 const MESSAGES_DIR = path.join(SRC, "messages");
-/** Code that reads the catalogs: the web app, and the desktop app's main process and ngtr (desktop/src/i18n.ts). */
-const ROOTS = [SRC, path.join(REPO, "desktop/src"), path.join(REPO, "desktop/cli")];
+/** Code that reads the catalogs: the web app, the desktop app's main process and ngtr (desktop/src/i18n.ts), the extensions. */
+const ROOTS = [SRC, ...["desktop/src", "desktop/cli", "extension/src", "vscode/src"].map((p) => path.join(REPO, p))];
+/** Pages whose fixed words are `data-i18n` keys of a namespace (extension/src/pages/text.ts). */
+const HTML_PAGES = { extension: path.join(REPO, "extension/public") };
 
 /** Functions that return a translator; the first argument is the namespace (a dotted prefix). */
 const FACTORIES = new Set(["useTranslations", "getTranslations", "translator"]);
@@ -94,6 +96,18 @@ function usedKeys() {
     };
     visit(source);
   }
+  for (const [ns, dir] of Object.entries(HTML_PAGES)) {
+    for (const name of readdirSync(dir).filter((f) => f.endsWith(".html"))) {
+      const text = readFileSync(path.join(dir, name), "utf8");
+      for (const m of text.matchAll(/data-i18n(?:-[a-z-]+)?="([^"]+)"/g)) used.set(`${ns}.${m[1]}`, `${path.relative(REPO, path.join(dir, name))}`);
+    }
+  }
+  // The extension's manifest names `manifest` messages as __MSG_key__ (extension/scripts/build.mjs writes _locales).
+  for (const m of readFileSync(path.join(REPO, "extension/public/manifest.json"), "utf8").matchAll(/__MSG_(\w+)__/g)) {
+    used.set(`extension.manifest.${m[1]}`, "extension/public/manifest.json");
+  }
+  // The VS Code extension's package.json names `package` messages as %key% (vscode/scripts/build.mjs writes package.nls.json).
+  for (const m of readFileSync(path.join(REPO, "vscode/package.json"), "utf8").matchAll(/"%(\w+)%"/g)) used.set(`vscode.package.${m[1]}`, "vscode/package.json");
   return { used, dynamic };
 }
 

@@ -48,3 +48,8 @@ export function negotiateLocale({ cookie, acceptLanguage }: { cookie?: string | 
   }
   return DEFAULT_LOCALE;
 }
+
+/** The browser's languages matched to a catalog, for pages without a cookie or server: the browser extension's. */
+export function browserLocale(): Locale {
+  return negotiateLocale({ acceptLanguage: typeof navigator === "undefined" ? null : navigator.languages.join(",") });
+}

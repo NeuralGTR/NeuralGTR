@@ -21,6 +21,10 @@ import { GLIDE_MS, type OverlayCommand, overlayExpression } from "./overlay";
 import { needsAsk, refusal, siteOf, type SiteAnswer, type Use } from "./policy";
 import { shotClip, type Viewport } from "./shot";
 import { type AXNode, findNodes, formatTree, Refs } from "./snapshot";
+import { translator } from "@/lib/i18n/core";
+import { browserLocale } from "@/lib/i18n/locale";
+
+const say = translator("extension", browserLocale());
 
 const VERSION = chrome.runtime.getManifest().version;
 const GROUP_TITLE = "NeuralGTR";
@@ -128,7 +132,7 @@ chrome.runtime.onConnect.addListener((port) => {
   if (port.name === "neuralgtr-panel") {
     if (port.sender?.id !== chrome.runtime.id || !(port.sender.url ?? "").startsWith(chrome.runtime.getURL("panel.html"))) return port.disconnect();
     const key = `panel:${randomNonce()}`;
-    const c: Caller = { key, client: "NeuralGTR for Chrome", from: "Side panel", send: (m) => port.postMessage(m) };
+    const c: Caller = { key, client: "NeuralGTR for Chrome", from: say("background.sidePanel"), send: (m) => port.postMessage(m) };
     callers.set(key, c);
     port.onMessage.addListener((m) => onCallerMessage(c, m));
     port.onDisconnect.addListener(() => {
@@ -199,7 +203,7 @@ function connect(port: number, pair?: string): Promise<string | null> {
     try {
       ws = new WebSocket(`ws://127.0.0.1:${port}${LINK_PATH}`);
     } catch {
-      return finish("Couldn't connect.");
+      return finish(say("background.couldnTConnect"));
     }
     const nonce = randomNonce();
     let stage: "hi" | "proof" | "open" = "hi";
@@ -210,7 +214,7 @@ function connect(port: number, pair?: string): Promise<string | null> {
     let opened = false;
     let ping: ReturnType<typeof setInterval> | undefined;
     const timer = setTimeout(() => {
-      finish("The app didn't answer.");
+      finish(say("background.theAppDidnTAnswer"));
       ws.close();
     }, 8000);
     ws.onopen = async () => {
@@ -229,7 +233,7 @@ function connect(port: number, pair?: string): Promise<string | null> {
       }
       if (stage === "hi") {
         if (m.type !== "proof" || typeof m.nonce !== "string" || typeof m.mac !== "string") {
-          finish(m.type === "no" ? (m as { reason: string }).reason : "That isn't a NeuralGTR app.");
+          finish(m.type === "no" ? (m as { reason: string }).reason : say("background.thatIsnTANeuralgtr"));
           return ws.close();
         }
         const { links } = await settings();
@@ -247,7 +251,7 @@ function connect(port: number, pair?: string): Promise<string | null> {
         }
         // The app proves it holds the secret before the extension says anything that depends on it.
         if (!sameMac(m.mac, await linkMac(secret, "app", nonce, m.nonce))) {
-          finish(pair ? "That code doesn't match: check it and try again." : viaAccount ? "That app is signed in to a different NeuralGTR account." : "The app on that port isn't the one this link was made with.");
+          finish(pair ? say("background.thatCodeDoesnTMatch") : viaAccount ? say("background.thatAppIsSignedIn") : say("background.theAppOnThatPort"));
           return ws.close();
         }
         ws.send(JSON.stringify({ type: "proof", mac: await linkMac(secret, "ext", nonce, m.nonce) }));
@@ -260,7 +264,7 @@ function connect(port: number, pair?: string): Promise<string | null> {
           await save({ links: [...s.links.filter((l) => l.id !== m.id), { id: m.id, token: m.token, name: String(m.name || "NeuralGTR"), ...(viaAccount ? { account: true } : {}) }] });
           linkId = m.id;
         } else if (m.type !== "ready" || pair || viaAccount) {
-          finish(m.type === "no" ? m.reason : "The app refused the link.");
+          finish(m.type === "no" ? m.reason : say("background.theAppRefusedTheLink"));
           return ws.close();
         }
         stage = "open";
@@ -284,7 +288,7 @@ function connect(port: number, pair?: string): Promise<string | null> {
       if (ping) clearInterval(ping);
       if (sockets.get(port) === ws) sockets.delete(port);
       callers.delete(`link:${port}`);
-      finish(opened ? "The app closed the link." : NOT_LISTENING);
+      finish(opened ? say("background.theAppClosedTheLink") : NOT_LISTENING);
       void badge();
     };
     ws.onerror = () => undefined;
@@ -292,7 +296,7 @@ function connect(port: number, pair?: string): Promise<string | null> {
 }
 
 /** What connect() says when nothing listens on the port (the app isn't running). */
-const NOT_LISTENING = "Couldn't connect: is the app running?";
+const NOT_LISTENING = say("background.couldnTConnectIsThe");
 const misses: Misses = new Map();
 
 /**
@@ -873,22 +877,22 @@ async function act(name: BrowserToolName, a: Record<string, any>, tabId: number,
 /** One line for the approval window: "Click e12 on github.com". */
 function describe(name: string, a: Record<string, unknown>): string {
   const verb: Record<string, string> = {
-    user_browser_tabs: a.action === "open" ? `Open ${String(a.url)}` : "Use its tabs",
-    user_browser_navigate: a.url ? `Go to ${String(a.url)}` : `Go ${String(a.action ?? "back")}`,
-    user_browser_snapshot: "Read the page",
-    user_browser_find: `Find “${String(a.query)}” on the page`,
-    user_browser_read: "Read the page's text",
-    user_browser_screenshot: "Take a screenshot",
-    user_browser_click: `Click ${String(a.ref ?? "a point")}`,
-    user_browser_type: `Type into ${String(a.ref)}`,
-    user_browser_select: `Choose “${String(a.value)}”`,
-    user_browser_press: `Press ${String(a.keys)}`,
+    user_browser_tabs: a.action === "open" ? say("background.open", { value: String(a.url) }) : say("background.useItsTabs"),
+    user_browser_navigate: a.url ? say("background.goTo", { value: String(a.url) }) : `Go ${String(a.action ?? "back")}`,
+    user_browser_snapshot: say("background.readThePage"),
+    user_browser_find: say("background.findOnThePage", { value: String(a.query) }),
+    user_browser_read: say("background.readThePageSText"),
+    user_browser_screenshot: say("background.takeAScreenshot"),
+    user_browser_click: say("background.click", { value: String(a.ref ?? "a point") }),
+    user_browser_type: say("background.typeInto", { value: String(a.ref) }),
+    user_browser_select: say("background.choose", { value: String(a.value) }),
+    user_browser_press: say("background.press", { value: String(a.keys) }),
     user_browser_scroll: "Scroll",
-    user_browser_hover: `Point at ${String(a.ref)}`,
-    user_browser_wait: "Wait for the page",
-    user_browser_eval: "Run a script in the page",
-    user_browser_console: "Read the console",
-    user_browser_network: "Read the network log",
+    user_browser_hover: say("background.pointAt", { value: String(a.ref) }),
+    user_browser_wait: say("background.waitForThePage"),
+    user_browser_eval: say("background.runAScriptInThe"),
+    user_browser_console: say("background.readTheConsole"),
+    user_browser_network: say("background.readTheNetworkLog"),
   };
   return verb[name] ?? name;
 }
@@ -998,7 +1002,7 @@ chrome.runtime.onMessage.addListener((raw, sender, reply) => {
       case "pair-app": {
         // Only an app that is showing a code answers a pairing (the others say no without counting a try), so trying
         // each port in turn finds it; its own answer (a wrong code) is the one worth showing.
-        let error = "No NeuralGTR app is waiting to connect. In the desktop app: Settings → Code → Browser extension; in ngtr: /browser.";
+        let error = say("background.noNeuralgtrAppIsWaiting");
         for (const port of LINK_PORTS) {
           if (sockets.has(port)) continue;
           const e = await connect(port, m.code);

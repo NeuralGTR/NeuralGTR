@@ -48,7 +48,12 @@ import {
   workingLabel,
 } from "../panel-machine";
 import type { PageRequest } from "../background";
+import { fillText } from "./text";
 import { fillIcons, setIcon } from "./icons";
+import { translator } from "@/lib/i18n/core";
+import { browserLocale } from "@/lib/i18n/locale";
+
+const say = translator("extension", browserLocale());
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const ask = <T>(m: PageRequest) => chrome.runtime.sendMessage(m) as Promise<T>;
@@ -169,9 +174,9 @@ async function request(at: number) {
       const err = (await res.json().catch(() => ({}))) as { error?: unknown; signIn?: boolean };
       if (res.status === 401 && err.signIn) {
         await signOut();
-        dispatchAccount({ type: "signed-out", error: errorText(err.error, "Sign in again.") });
+        dispatchAccount({ type: "signed-out", error: errorText(err.error, say("panel.signInAgain")) });
       }
-      return dispatch({ type: "failed", attempt: at, error: errorText(err.error, `The server answered ${res.status}.`), now: Date.now() });
+      return dispatch({ type: "failed", attempt: at, error: errorText(err.error, say("panel.theServerAnswered", { status: res.status })), now: Date.now() });
     }
     await readReply(res.body, {
       onDelta: (text) => {
@@ -196,7 +201,7 @@ async function request(at: number) {
     });
   } catch (e) {
     if (ac.signal.aborted) return;
-    const msg = e instanceof TypeError ? `Couldn't reach ${a.server}. Is the server running, and is the address right (More → Server)?` : e instanceof Error ? e.message : String(e);
+    const msg = e instanceof TypeError ? say("panel.couldnTReachIsThe", { server: a.server }) : e instanceof Error ? e.message : String(e);
     dispatch({ type: "failed", attempt: at, error: msg, now: Date.now() });
   } finally {
     if (replyAbort === ac) replyAbort = null;
@@ -291,7 +296,7 @@ async function imageDataUrl(file: Blob): Promise<string> {
   const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height));
   const canvas = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)));
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Couldn't read the image.");
+  if (!ctx) throw new Error(say("panel.couldnTReadTheImage"));
   ctx.fillStyle = "#fff"; // transparent PNGs get a white background in JPEG
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
@@ -300,7 +305,7 @@ async function imageDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(new Error("Couldn't read the image."));
+    r.onerror = () => reject(new Error(say("panel.couldnTReadTheImage")));
     r.readAsDataURL(blob);
   });
 }
@@ -312,17 +317,17 @@ async function addImages(files: Iterable<File>) {
   imageNote = null;
   for (const f of files) {
     if (!f.type.startsWith("image/")) {
-      imageNote = `${f.name || "That file"} isn't an image. The side panel takes images; for other files use NeuralGTR itself.`;
+      imageNote = say("panel.isnTAnImageThe", { value: f.name || "That file" });
       continue;
     }
     if (images.length >= MAX_IMAGES) {
-      imageNote = `Up to ${MAX_IMAGES} images a message.`;
+      imageNote = say("panel.upToImagesAMessage", { count: MAX_IMAGES });
       break;
     }
     try {
       images = [...images, await imageDataUrl(f)];
     } catch {
-      imageNote = `Couldn't read ${f.name || "the image"}.`;
+      imageNote = say("panel.couldnTRead", { value: f.name || "the image" });
     }
   }
   // With images, only models that read them are offered: switch if this one doesn't.
@@ -341,7 +346,7 @@ function pickVisionModel() {
 function visionProblem(): string | null {
   if (imageNote) return imageNote;
   if (models.status !== "ready" || !needsVision(chat.chat, images.length) || pickable(models.list, true).length) return null;
-  return "None of your models can read images. Remove the image, or connect a model that sees images in NeuralGTR (Settings → Models).";
+  return say("panel.noneOfYourModelsCan");
 }
 
 let shownImages: string[] | null = null;
@@ -355,12 +360,12 @@ function renderImages() {
     ...images.map((src, i) => {
       const img = el("img", "thumb");
       img.src = src;
-      img.alt = `Image ${i + 1}`;
+      img.alt = say("panel.image", { value: i + 1 });
       const del = el("button", "thumb-del", "");
       setIcon(del, "cross");
       del.type = "button";
-      del.title = "Remove this image";
-      del.setAttribute("aria-label", "Remove this image");
+      del.title = say("panel.removeThisImage");
+      del.setAttribute("aria-label", say("panel.removeThisImage"));
       del.addEventListener("click", () => {
         images = images.filter((_, j) => j !== i);
         imageNote = null;
@@ -416,7 +421,7 @@ async function loadAccountState() {
     if (!s.user && a.token) await chrome.storage.local.set({ token: null, user: null });
     dispatchAccount({ type: "loaded", attempt: at, access: true, mode: s.mode, user: s.user });
   } catch (e) {
-    dispatchAccount({ type: "load-failed", attempt: at, error: e instanceof Error && e.name !== "TimeoutError" && !(e instanceof TypeError) ? e.message : `Couldn't reach ${a.server}.` });
+    dispatchAccount({ type: "load-failed", attempt: at, error: e instanceof Error && e.name !== "TimeoutError" && !(e instanceof TypeError) ? e.message : say("panel.couldnTReach", { server: a.server }) });
   }
 }
 
@@ -437,13 +442,13 @@ async function startSignIn() {
   const granted = await askServerAccess(server);
   dispatchAccount({ type: "sign-in", attempt: at });
   try {
-    if (!granted) throw new Error(`Chrome didn't let the extension reach ${host(server)}. Choose Connect again and allow it.`);
+    if (!granted) throw new Error(say("panel.chromeDidnTLetThe2", { value: host(server) }));
     const s = await serverSession(await loadAccount(), AbortSignal.timeout(10_000));
     if (!guest && s.mode !== "required") return dispatchAccount({ type: "signed-in", attempt: at, mode: s.mode, user: s.user });
     const user = await signIn(server);
     dispatchAccount({ type: "signed-in", attempt: at, mode: s.mode, user });
   } catch (e) {
-    const error = e instanceof TypeError ? `Couldn't reach ${host(server)}. Is NeuralGTR running there?` : e instanceof Error ? e.message : String(e);
+    const error = e instanceof TypeError ? say("panel.couldnTReachIsNeuralgtr", { value: host(server) }) : e instanceof Error ? e.message : String(e);
     dispatchAccount({ type: "sign-in-failed", attempt: at, error });
     // A guest stays in the chat and hears it there; otherwise the connect screen is worked out again (access, a
     // server that doesn't answer) with the reason on it.
@@ -469,14 +474,14 @@ async function loadModels() {
     const res = await fetch(`${a.server}/api/models`, { headers: authHeaders(a), credentials: "omit", signal: AbortSignal.timeout(20_000) });
     const body = (await res.json().catch(() => ({}))) as { data?: ModelInfo[]; error?: unknown };
     const list = offeredModels(body.data ?? []);
-    if (!list.length) throw new Error(errorText(body.error, "The server has no models to chat with right now."));
+    if (!list.length) throw new Error(errorText(body.error, say("panel.theServerHasNoModels")));
     models = { status: "ready", list };
     const saved = ((await chrome.storage.local.get("model")).model as string) ?? "";
     const pick = chooseModel(list, chat.chat.model || saved, !chat.chat.model);
     dispatch({ type: "model", model: pick });
     pickVisionModel();
   } catch (e) {
-    models = { status: "failed", error: e instanceof Error && e.name !== "TimeoutError" ? e.message : "The models didn't load. Try again in a moment." };
+    models = { status: "failed", error: e instanceof Error && e.name !== "TimeoutError" ? e.message : say("panel.theModelsDidnTLoad") };
     render();
   }
 }
@@ -559,7 +564,7 @@ function itemNode(it: Item): HTMLElement {
         for (const src of it.images) {
           const img = el("img", "thumb");
           img.src = src;
-          img.alt = "Attached image";
+          img.alt = say("panel.attachedImage");
           row.append(img);
         }
         li.append(row);
@@ -650,20 +655,20 @@ function renderTab() {
   } else setIcon(icon, "tab");
   chip.append(icon, el("span", "chip-label", current.title || host(current.url!)));
   chip.setAttribute("aria-pressed", String(useTab));
-  chip.title = useTab ? `NeuralGTR may use this tab (${host(current.url!)}). Click to leave it out.` : "Click to let NeuralGTR use this tab";
+  chip.title = useTab ? say("panel.neuralgtrMayUseThisTab", { value: host(current.url!) }) : say("panel.clickToLetNeuralgtrUse");
 }
 
 function renderModels() {
   const select = $<HTMLSelectElement>("model");
   select.replaceChildren();
   if (models.status !== "ready") {
-    select.append(el("option", "", models.status === "loading" ? "Loading…" : "No models"));
+    select.append(el("option", "", models.status === "loading" ? say("panel.loading") : say("panel.noModels")));
     select.disabled = true;
     return;
   }
   const list = pickable(models.list, needsVision(chat.chat, images.length));
   if (!list.length) {
-    select.append(el("option", "", "No model reads images"));
+    select.append(el("option", "", say("panel.noModelReadsImages")));
     select.disabled = true;
     return;
   }
@@ -687,7 +692,7 @@ function renderGate() {
   setIcon(mark, "logo");
   gate.append(mark);
   if (account.status === "loading") {
-    gate.append(el("p", "muted", "Connecting…"));
+    gate.append(el("p", "muted", say("panel.connecting")));
     return;
   }
   const where = host(account.server);
@@ -698,27 +703,27 @@ function renderGate() {
     b.addEventListener("click", onClick);
     return b;
   };
-  const otherAddress = button("Use another address", "link", openServerDialog);
+  const otherAddress = button(say("panel.useAnotherAddress"), "link", openServerDialog);
 
   if (account.status === "unreachable") {
-    gate.append(el("h2", "", `Can't reach ${where}`), el("p", "muted", found.length ? "Is NeuralGTR running there? Or use one you have open:" : "Is NeuralGTR running there? Start it and try again, or use the address you open NeuralGTR at."));
+    gate.append(el("h2", "", say("panel.canTReach", { where })), el("p", "muted", found.length ? say("panel.isNeuralgtrRunningThereOr") : say("panel.isNeuralgtrRunningThereStart")));
     if (found.length) gate.append(foundList());
     if (gateError) gate.append(el("p", "error", gateError));
-    gate.append(button("Try again", found.length ? "wide" : "primary wide", () => void loadAccountState()), otherAddress);
+    gate.append(button(say("panel.tryAgain"), found.length ? "wide" : "primary wide", () => void loadAccountState()), otherAddress);
     return;
   }
   if ((account.status === "signed-out" && !account.access) || (account.status === "signing-in" && connecting)) {
     // Not connected yet. NeuralGTR open in a tab is the likeliest one the person uses: offered first, one click each.
-    gate.append(el("h2", "", "Connect to NeuralGTR"), el("p", "muted", found.length ? "Chat with NeuralGTR beside any page. Which one do you use?" : `Chat with NeuralGTR beside any page. Chrome asks once to let the extension reach ${where}.`));
+    gate.append(el("h2", "", say("panel.connectToNeuralgtr")), el("p", "muted", found.length ? say("panel.chatWithNeuralgtrBesideAny2") : say("panel.chatWithNeuralgtrBesideAny", { where })));
     if (found.length) gate.append(foundList());
     if (gateError) gate.append(el("p", "error", gateError));
-    gate.append(found.length ? button(`Use ${where}`, "link", () => void startSignIn()) : button(account.status === "signing-in" ? "Connecting…" : `Connect to ${where}`, "primary wide", () => void startSignIn()), otherAddress);
+    gate.append(found.length ? button(say("panel.use", { where }), "link", () => void startSignIn()) : button(account.status === "signing-in" ? say("panel.connecting") : say("panel.connectTo", { where }), "primary wide", () => void startSignIn()), otherAddress);
     return;
   }
-  gate.append(el("h2", "", "Sign in to NeuralGTR"), el("p", "muted", `NeuralGTR at ${where} needs an account. Sign in to chat here with your models.`));
+  gate.append(el("h2", "", say("panel.signInToNeuralgtr")), el("p", "muted", say("panel.neuralgtrAtNeedsAnAccount", { where })));
   if (account.status === "signed-out" && account.error) gate.append(el("p", "error", account.error));
   if (gateError) gate.append(el("p", "error", gateError));
-  gate.append(button(account.status === "signing-in" ? "Signing in…" : "Sign in", "primary wide", () => void startSignIn()), otherAddress);
+  gate.append(button(account.status === "signing-in" ? say("panel.signingIn") : say("panel.signIn"), "primary wide", () => void startSignIn()), otherAddress);
 }
 
 /** Shown on the connect screen when something goes wrong while switching to a found server. */
@@ -729,7 +734,7 @@ function foundList(): HTMLElement {
   for (const origin of found) {
     const icon = el("span", "fav");
     setIcon(icon, "logo");
-    const use = el("button", "primary", "Use this");
+    const use = el("button", "primary", say("panel.useThis"));
     use.type = "button";
     use.addEventListener("click", () => void useServer(origin));
     box.append(el("div", "found-row", icon, el("span", "found-host", host(origin)), use));
@@ -744,14 +749,14 @@ function foundList(): HTMLElement {
 async function useServer(origin: string) {
   gateError = null;
   if (!(await askServerAccess(origin))) {
-    gateError = `Chrome didn't let the extension reach ${host(origin)}.`;
+    gateError = say("panel.chromeDidnTLetThe", { value: host(origin) });
     return render();
   }
   try {
     const res = await fetch(`${origin}/api/auth/session`, { credentials: "omit", signal: AbortSignal.timeout(8000) });
     if (!res.ok || !isSessionReply(await res.json().catch(() => null))) throw new Error("not NeuralGTR");
   } catch {
-    gateError = `${host(origin)} didn't answer as NeuralGTR.`;
+    gateError = say("panel.didnTAnswerAsNeuralgtr", { value: host(origin) });
     return render();
   }
   if (busy(chat)) stop();
@@ -790,7 +795,7 @@ function render() {
   const send = $<HTMLButtonElement>("send");
   const replying = busy(chat);
   setIcon(send, replying ? "stop" : "up");
-  send.title = replying ? "Stop" : "Send";
+  send.title = replying ? say("panel.stop") : say("panel.send");
   send.setAttribute("aria-label", send.title);
   send.classList.toggle("stopping", replying);
   send.disabled = !replying && (!canSend(chat, $<HTMLTextAreaElement>("input").value, chat.chat.model, images.length) || !!visionProblem());
@@ -824,21 +829,21 @@ async function renderHistory() {
           const del = el("button", "icon small", "");
           setIcon(del, "cross");
           del.type = "button";
-          del.title = "Delete this chat";
-          del.setAttribute("aria-label", "Delete this chat");
+          del.title = say("panel.deleteThisChat");
+          del.setAttribute("aria-label", say("panel.deleteThisChat"));
           del.addEventListener("click", () => void deleteChat(c.id));
           return el("li", "hist", open, del);
         })
-      : [el("li", "muted", "No earlier chats yet. They're kept in this browser only.")]),
+      : [el("li", "muted", say("panel.noEarlierChatsYetThey"))]),
   );
 }
 
 function renderAccountMenu() {
   const head = $("menu-account");
   head.replaceChildren();
-  const guestLabel = account.status === "ready" && account.mode === "off" ? "No account needed" : "Guest";
+  const guestLabel = account.status === "ready" && account.mode === "off" ? say("panel.noAccountNeeded") : "Guest";
   if (account.status === "ready") head.append(el("strong", "", account.user?.email ?? guestLabel), el("span", "muted small", host(account.server)));
-  else head.append(el("span", "muted", "Not connected"));
+  else head.append(el("span", "muted", say("panel.notConnected")));
   $("signout-btn").hidden = !(account.status === "ready" && account.user);
   $("signin-btn").hidden = !(account.status === "ready" && !account.user && account.mode === "optional");
 }
@@ -851,7 +856,7 @@ function renderStatus() {
   $("status-host").textContent = host(account.server);
   const state = account.status === "loading" || account.status === "signing-in" ? "wait" : account.status === "ready" && !paused ? "ok" : "fix";
   $("status-dot").className = `dot ${state === "ok" ? "" : state}`;
-  btn.title = state === "ok" ? `Connected to ${host(account.server)}. Check the connection` : paused ? "NeuralGTR is paused. Check the connection" : "Check the connection";
+  btn.title = state === "ok" ? say("panel.connectedToCheckTheConnection", { value: host(account.server) }) : paused ? say("panel.neuralgtrIsPausedCheckThe") : say("panel.checkTheConnection");
 }
 
 // ---------- the server dialog ----------
@@ -869,7 +874,7 @@ $("server-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const server = cleanServer($<HTMLInputElement>("server-input").value);
   if (!server) {
-    $("server-error").textContent = "That isn't a web address (https://… or http://…).";
+    $("server-error").textContent = say("panel.thatIsnTAWeb");
     $("server-error").hidden = false;
     return;
   }
@@ -894,7 +899,7 @@ $("menu-btn").addEventListener("click", async (e) => {
   if (!menu.hidden) return closeMenu();
   const s = await ask<{ askEvery: boolean; paused: boolean }>({ type: "status" });
   $<HTMLInputElement>("ask-every").checked = !!s?.askEvery;
-  $("pause-btn").textContent = s?.paused ? "Resume NeuralGTR" : "Pause NeuralGTR";
+  $("pause-btn").textContent = s?.paused ? say("panel.resumeNeuralgtr") : say("panel.pauseNeuralgtr");
   menu.hidden = false;
   $("menu-btn").setAttribute("aria-expanded", "true");
 });
@@ -1080,6 +1085,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
+fillText();
 fillIcons();
 void ask<{ paused: boolean }>({ type: "status" }).then((st) => {
   paused = !!st?.paused;

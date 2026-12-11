@@ -7,7 +7,13 @@ import path from "node:path";
 
 import * as vscode from "vscode";
 
+import { translator } from "@/lib/i18n/core";
+import { negotiateLocale } from "@/lib/i18n/locale";
+
 import { mention, projectPath, selectedLines } from "./mention.js";
+
+/** VS Code's display language, matched to a catalog. */
+const say = translator("vscode", negotiateLocale({ acceptLanguage: vscode.env.language }));
 
 /** The ngtr terminal opened for each folder. */
 const open = new Map<string, vscode.Terminal>();
@@ -21,7 +27,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const started = startedAt.get(t);
       startedAt.delete(t);
       if (started && Date.now() - started < 5000 && t.exitStatus?.code !== 0) {
-        void vscode.window.showErrorMessage("ngtr didn't start. Install it with `npm install -g @neuralgtr/ngtr`, or set NeuralGTR › Ngtr: Path to where it is.", "Open settings").then((pick) => {
+        void vscode.window.showErrorMessage(say("notStarted"), say("openSettings")).then((pick) => {
           if (pick) void vscode.commands.executeCommand("workbench.action.openSettings", "neuralgtr.ngtr");
         });
       }
@@ -45,7 +51,7 @@ function openNgtr(): void {
     if (rel) {
       const s = editor!.selection;
       text = mention(rel, selectedLines({ startLine: s.start.line, startChar: s.start.character, endLine: s.end.line, endChar: s.end.character }));
-    } else void vscode.window.showWarningMessage("This file is outside the folder ngtr runs in, so it wasn't added.");
+    } else void vscode.window.showWarningMessage(say("outsideFolder"));
   }
 
   const key = folder ?? "";

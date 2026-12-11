@@ -13,6 +13,10 @@ import { describeBrowserCall } from "@/lib/browser/tools";
 import type { ContentPart } from "@/lib/chat/attachment-content";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { type WaitStage, waitStage } from "@/lib/chat/wait-status";
+import { translator } from "@/lib/i18n/core";
+import { browserLocale } from "@/lib/i18n/locale";
+
+const say = translator("extension", browserLocale());
 
 /** Browser actions in one turn at most, so a looping model can't go on for ever. */
 export const MAX_STEPS = 40;
@@ -105,7 +109,7 @@ export interface Next {
   effects: Effect[];
 }
 
-export const newChat = (id: string, model: string, now: number): Chat => ({ id, title: "New chat", model, items: [], messages: [], updated: now });
+export const newChat = (id: string, model: string, now: number): Chat => ({ id, title: say("chat.newChat"), model, items: [], messages: [], updated: now });
 
 export const startPanel = (chat: Chat): ChatState => ({ status: "idle", chat, error: null });
 
@@ -122,7 +126,7 @@ const mapSteps = (items: Item[], f: (s: Step) => Step): Item[] => items.map((it)
 
 const titleOf = (text: string) => {
   const t = text.replace(/\s+/g, " ").trim();
-  return t.length > 60 ? `${t.slice(0, 57)}…` : t || "New chat";
+  return t.length > 60 ? `${t.slice(0, 57)}…` : t || say("chat.newChat");
 };
 
 /** Tool-call ids the model reuses (call_0 every round) are made unique within the chat, so results land on their own step. */
@@ -191,13 +195,13 @@ export function transition(s: ChatState, ev: ChatEvent): Next {
       const text = last?.kind === "reply" ? last.text : "";
       if (!ev.calls.length) {
         const items = [...s.chat.items];
-        if (!text.trim() && last?.kind !== "reply") items.push({ kind: "note", text: "The model sent an empty reply. Try again, or pick another model.", error: true });
-        if (ev.reason === "length") items.push({ kind: "note", text: "The reply hit the model's length limit." });
+        if (!text.trim() && last?.kind !== "reply") items.push({ kind: "note", text: say("chat.theModelSentAnEmpty"), error: true });
+        if (ev.reason === "length") items.push({ kind: "note", text: say("chat.theReplyHitTheModel") });
         const messages: WireMessage[] = text ? [...s.chat.messages, { role: "assistant", content: text }] : s.chat.messages;
         return same({ status: "idle", chat: { ...s.chat, items, messages, updated: ev.now }, error: null });
       }
       if (s.steps + ev.calls.length > MAX_STEPS) {
-        const items: Item[] = [...s.chat.items, { kind: "note", text: `Stopped after ${s.steps} browser actions in one go. Say “go on” to let it continue.` }];
+        const items: Item[] = [...s.chat.items, { kind: "note", text: say("chat.stoppedAfterBrowserActionsIn", { steps: s.steps }) }];
         const messages: WireMessage[] = text ? [...s.chat.messages, { role: "assistant", content: text }] : s.chat.messages;
         return same({ status: "idle", chat: { ...s.chat, items, messages, updated: ev.now }, error: null });
       }

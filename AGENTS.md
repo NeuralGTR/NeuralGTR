@@ -404,7 +404,8 @@ extension/            NeuralGTR for Chrome (MV3 + TypeScript, esbuild; docs/prod
                       identity, model choice and tool repair; scripts/build.mjs builds dist/ (load unpacked; --zip for the store;
                       NEURALGTR_EXTENSION_SERVER sets the default server)
 vscode/               NeuralGTR for VS Code (TypeScript, esbuild; docs/product/vscode.md): src/extension.ts opens `ngtr` in a terminal beside
-                      the editor, src/mention.ts the open file or selection as an @-mention (tested); scripts/build.mjs builds dist/
+                      the editor, src/mention.ts the open file or selection as an @-mention (tested); scripts/build.mjs builds dist/ and package.nls.json
+                      (its words from web/src/messages, docs/product/i18n.md#the-vs-code-extension)
 evals/real-search/    queries.txt: hand-written queries for the frozen real-search set (results go to data/evals/)
 evals/app/            the app scoreboard's cases (docs/product/scoreboard.md): code/<id>/ (case.json, project/, hidden checks) and chat.json
 deploy/               free hosting on Modal (docs/operations/hosting.md, docs/operations/services.md): modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run each
@@ -784,7 +785,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
 - GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request to `main`, once a day and by hand.
   A first job (**What changed**) picks the areas a change touches, and each job below runs only for its area: a pull
   request against its base, a push against the last commit whose CI passed on `main`; the daily run and a run by hand
-  check everything. The area rules follow what each part reads (the desktop app, the extension and the Python tests read
+  check everything. The area rules follow what each part reads (the desktop app, both extensions and the Python tests read
   `web/src`; the Python tests read `desktop/src`): when a part starts reading another folder, add it to its rule in the
   same change. A change to `ci.yml` runs everything.
   - **Python:** `uv sync --locked` (lockfile must match `pyproject.toml`),

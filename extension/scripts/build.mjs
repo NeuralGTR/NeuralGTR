@@ -2,7 +2,7 @@
 // NEURALGTR_EXTENSION_SERVER sets the NeuralGTR server a fresh install's side-panel chat signs in to (src/account.ts);
 // without it, a local dev server at http://localhost:3000. People can change it in the panel (More → Server).
 import { execFileSync } from "node:child_process";
-import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { build } from "esbuild";
@@ -20,6 +20,18 @@ const manifestPath = path.join(dist, "manifest.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 manifest.version = pkg.version;
 writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+
+// The manifest's words (__MSG_name__) come from the `manifest` group of the extension's catalog, in Chrome's _locales
+// format, one folder per catalog language (docs/product/i18n.md#the-browser-extension).
+const messagesDir = path.resolve(root, "../web/src/messages");
+for (const locale of readdirSync(messagesDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name)) {
+  const catalog = path.join(messagesDir, locale, "extension.json");
+  if (!existsSync(catalog)) continue;
+  const words = JSON.parse(readFileSync(catalog, "utf8")).manifest;
+  const folder = path.join(dist, "_locales", locale.replace("-", "_"));
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(path.join(folder, "messages.json"), `${JSON.stringify(Object.fromEntries(Object.entries(words).map(([k, v]) => [k, { message: v }])), null, 2)}\n`);
+}
 
 await build({
   entryPoints: {

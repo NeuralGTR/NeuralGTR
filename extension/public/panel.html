@@ -9,32 +9,32 @@
   </head>
   <body class="panel">
     <header class="bar">
-      <button class="status" id="status-btn" type="button" title="Check the connection" hidden><span class="dot" id="status-dot"></span><span class="status-host" id="status-host"></span></button>
+      <button class="status" id="status-btn" type="button" data-i18n-title="panel.checkTheConnection" hidden><span class="dot" id="status-dot"></span><span class="status-host" id="status-host"></span></button>
       <span class="grow"></span>
-      <button class="icon" id="history-btn" type="button" title="Earlier chats" aria-label="Earlier chats" data-icon="history"></button>
-      <button class="icon" id="new-btn" type="button" title="New chat" aria-label="New chat" data-icon="new"></button>
-      <button class="icon" id="menu-btn" type="button" title="More" aria-label="More" aria-haspopup="menu" data-icon="more"></button>
+      <button class="icon" id="history-btn" type="button" data-i18n-title="panel.earlierChats" data-i18n-aria-label="panel.earlierChats" data-icon="history"></button>
+      <button class="icon" id="new-btn" type="button" data-i18n-title="panel.newChat" data-i18n-aria-label="panel.newChat" data-icon="new"></button>
+      <button class="icon" id="menu-btn" type="button" data-i18n-title="panel.more" data-i18n-aria-label="panel.more" aria-haspopup="menu" data-icon="more"></button>
     </header>
 
     <div class="menu" id="menu" role="menu" hidden>
       <div class="menu-head" id="menu-account"></div>
-      <button class="menu-item" id="signin-btn" type="button" role="menuitem" hidden>Sign in</button>
-      <button class="menu-item" id="check-btn" type="button" role="menuitem">Check connection</button>
-      <label class="menu-item check"><input id="ask-every" type="checkbox" /> Ask before every action</label>
-      <button class="menu-item" id="pause-btn" type="button" role="menuitem">Pause NeuralGTR</button>
-      <button class="menu-item" id="settings-btn" type="button" role="menuitem">Settings</button>
-      <button class="menu-item" id="server-btn" type="button" role="menuitem">Change server…</button>
-      <button class="menu-item danger" id="signout-btn" type="button" role="menuitem">Sign out</button>
+      <button class="menu-item" id="signin-btn" type="button" role="menuitem" hidden data-i18n="panel.signIn"></button>
+      <button class="menu-item" id="check-btn" type="button" role="menuitem" data-i18n="panel.checkConnection"></button>
+      <label class="menu-item check"><input id="ask-every" type="checkbox" /> <span data-i18n="panel.askBeforeEveryAction"></span></label>
+      <button class="menu-item" id="pause-btn" type="button" role="menuitem"></button>
+      <button class="menu-item" id="settings-btn" type="button" role="menuitem" data-i18n="panel.settings"></button>
+      <button class="menu-item" id="server-btn" type="button" role="menuitem" data-i18n="panel.changeServer"></button>
+      <button class="menu-item danger" id="signout-btn" type="button" role="menuitem" data-i18n="panel.signOut"></button>
     </div>
 
     <main id="scroll">
       <section class="gate" id="gate" hidden></section>
       <section class="history" id="history" hidden>
-        <h2>Earlier chats</h2>
+        <h2 data-i18n="panel.earlierChats"></h2>
         <ul id="history-list"></ul>
       </section>
       <section class="empty" id="empty" hidden>
-        <p class="hello">What should I do in this tab?</p>
+        <p class="hello" data-i18n="panel.hello"></p>
       </section>
       <ol class="log" id="log" aria-live="polite"></ol>
       <div class="working" id="working" hidden>
@@ -47,14 +47,14 @@
       <p class="error" id="error" hidden></p>
       <form class="composer" id="composer">
         <div class="images" id="images" hidden></div>
-        <textarea id="input" rows="1" placeholder="Ask NeuralGTR to do something here" aria-label="Message"></textarea>
+        <textarea id="input" rows="1" data-i18n-placeholder="panel.inputPlaceholder" data-i18n-aria-label="panel.message"></textarea>
         <div class="tools">
-          <button class="icon attach" id="attach-btn" type="button" title="Attach images" aria-label="Attach images" data-icon="image"></button>
+          <button class="icon attach" id="attach-btn" type="button" data-i18n-title="panel.attachImages" data-i18n-aria-label="panel.attachImages" data-icon="image"></button>
           <input id="file-input" type="file" accept="image/*" multiple hidden />
-          <button class="chip" id="tab-chip" type="button" aria-pressed="true" title="Let NeuralGTR use this tab"></button>
+          <button class="chip" id="tab-chip" type="button" aria-pressed="true"></button>
           <span class="grow"></span>
-          <label class="model" title="Model"><select id="model" aria-label="Model"></select></label>
-          <button class="send" id="send" type="submit" title="Send" aria-label="Send" data-icon="up"></button>
+          <label class="model" data-i18n-title="panel.model"><select id="model" data-i18n-aria-label="panel.model"></select></label>
+          <button class="send" id="send" type="submit" data-icon="up"></button>
         </div>
       </form>
       <p class="tab-note" id="tab-note" hidden></p>
@@ -62,20 +62,20 @@
 
     <dialog id="server-dialog">
       <form method="dialog" id="server-form">
-        <h2>Your NeuralGTR</h2>
-        <p class="muted">The address you open NeuralGTR at, like <code>localhost:3000</code> or <code>neuralgtr.example.com</code>.</p>
+        <h2 data-i18n="panel.yourNeuralgtr"></h2>
+        <p class="muted" data-i18n="panel.serverHint"></p>
         <input id="server-input" type="url" placeholder="https://neuralgtr.example" autocomplete="off" spellcheck="false" />
         <p class="error" id="server-error" hidden></p>
         <div class="row end">
-          <button type="button" id="server-cancel">Cancel</button>
-          <button class="primary" type="submit">Save</button>
+          <button type="button" id="server-cancel" data-i18n="panel.cancel"></button>
+          <button class="primary" type="submit" data-i18n="panel.save"></button>
         </div>
       </form>
     </dialog>
     <dialog id="check-dialog" aria-labelledby="check-title">
       <div class="check-head">
-        <h2 id="check-title">Connection</h2>
-        <button class="icon" id="check-close" type="button" title="Close" aria-label="Close" data-icon="cross"></button>
+        <h2 id="check-title" data-i18n="panel.connection"></h2>
+        <button class="icon" id="check-close" type="button" data-i18n-title="panel.close" data-i18n-aria-label="panel.close" data-icon="cross"></button>
       </div>
       <ul class="checks" id="check-list"></ul>
     </dialog>

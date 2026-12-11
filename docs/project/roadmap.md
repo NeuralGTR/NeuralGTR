@@ -488,8 +488,8 @@ build it once in `web/src/lib/` and use it in both.
       alerts and no sharing ([mail.md](../product/mail.md#confirming-the-address), 2026-12-09)
 - [x] **Bot check on sign-up and Forgot password:** Cloudflare Turnstile, off until its keys are set, failing closed
       ([accounts.md](../product/accounts.md#bot-check), 2026-12-09)
-- [ ] **UI strings onto the catalogs, the rest:** errors from `app/api/`, the desktop's other dialogs and menus, `ngtr`
-      and the extensions, in that order ([i18n.md](../product/i18n.md#migrated-areas)) ([#29](https://github.com/NeuralGTR/NeuralGTR/issues/29), [#30](https://github.com/NeuralGTR/NeuralGTR/issues/30), [#31](https://github.com/NeuralGTR/NeuralGTR/issues/31), [#32](https://github.com/NeuralGTR/NeuralGTR/issues/32))
+- [x] **UI strings onto the catalogs, the rest:** errors from `app/api/`, the desktop's other dialogs and menus, `ngtr`
+      and the extensions ([i18n.md](../product/i18n.md#migrated-areas), 2026-12-11) ([#29](https://github.com/NeuralGTR/NeuralGTR/issues/29), [#30](https://github.com/NeuralGTR/NeuralGTR/issues/30), [#31](https://github.com/NeuralGTR/NeuralGTR/issues/31), [#32](https://github.com/NeuralGTR/NeuralGTR/issues/32))
 - [ ] **A second language,** when the owner picks one: its catalogs, per-locale rendering and a language setting
       ([i18n.md](../product/i18n.md#adding-a-language)) ([#33](https://github.com/NeuralGTR/NeuralGTR/issues/33))
 

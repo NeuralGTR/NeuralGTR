@@ -77,11 +77,11 @@ jobs:
               web/src/*|web/package.json|web/package-lock.json|desktop/src/*) python=true ;;
             esac
             case "$f" in web/*|heroku.yml) web=true ;; esac
-            # The desktop app, ngtr and the extension build on web/src and web's packages; the desktop tests also read evals/app
+            # The desktop app, ngtr and both extensions build on web/src and web's packages; the desktop tests also read evals/app
             # (the scoreboard's cases).
             case "$f" in desktop/*|evals/app/*|web/src/*|web/package.json|web/package-lock.json) desktop=true ;; esac
             case "$f" in extension/*|web/src/*|web/package.json|web/package-lock.json) extension=true ;; esac
-            case "$f" in vscode/*) vscode=true ;; esac
+            case "$f" in vscode/*|web/src/*|web/package.json|web/package-lock.json) vscode=true ;; esac
             case "$f" in desktop/native/terminal/*) terminal=true ;; esac
             case "$f" in desktop/native/input/*) input=true ;; esac
             case "$f" in desktop/native/sandbox-win/*) sandbox=true ;; esac
@@ -216,8 +216,13 @@ jobs:
         with:
           node-version: lts/*
           cache: npm
-          cache-dependency-path: vscode/package-lock.json
+          cache-dependency-path: |
+            vscode/package-lock.json
+            web/package-lock.json
       - run: npm ci
+      # Its words come from web/src/messages through use-intl, so the typecheck and the bundle need web's packages.
+      - run: npm ci --ignore-scripts
+        working-directory: web
       - name: Lint and typecheck
         run: npm run lint
       - name: Unit tests
