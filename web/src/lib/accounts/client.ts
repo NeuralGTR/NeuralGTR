@@ -84,4 +84,3 @@ export function deviceName(ua: string): string {
   return os ? t("device.on", { browser, os }) : browser;
 }
 
-export const compact = (n: number) => Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);

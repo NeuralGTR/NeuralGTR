@@ -8,7 +8,7 @@ import { Avatar, Bars, Button, Notice, Row, inputClass } from "@/components/acco
 import { CopyButton } from "@/components/ui/copy-button";
 import { ArrowLeftIcon } from "@/components/ui/icons";
 import { useAdminAction, useAdminData } from "@/hooks/use-admin-data";
-import { ago, api, compact, deviceName } from "@/lib/accounts/client";
+import { ago, api, deviceName } from "@/lib/accounts/client";
 import { STAFF_ROLES, permissionsFor, type Permission, type StaffRole } from "@/lib/accounts/permissions";
 import type { AdminUserDetail } from "@/lib/accounts/types";
 
@@ -70,8 +70,8 @@ export function UserPage({ id }: { id: string }) {
             <Figures
               items={[
                 { label: t("today"), value: data.usage.today, hint: data.usage.limit === null ? t("noLimit") : t("of", { limit: data.usage.limit }) },
-                { label: t("allRequests"), value: compact(data.usage.totals.requests) },
-                { label: t("tokens"), value: compact(u.tokensTotal) },
+                { label: t("allRequests"), value: format.number(data.usage.totals.requests, "compact") },
+                { label: t("tokens"), value: format.number(u.tokensTotal, "compact") },
                 { label: t("lastActive"), value: ago(u.lastSeenAt), hint: t("joined", { value: format.dateTime(new Date(u.createdAt), "short") }) },
               ]}
             />
@@ -82,7 +82,7 @@ export function UserPage({ id }: { id: string }) {
             </div>
           )}
           <Bars data={data.usage.days.map((d) => ({ day: d.day, value: d.requests }))} label={t("requestsPerDay")} height={64} />
-          {data.models.length > 0 && <p className="mt-2 text-xs text-muted">{t("models", { join: format.list(data.models.map((m) => `${m.model} (${compact(m.requests)})`), "unit") })}</p>}
+          {data.models.length > 0 && <p className="mt-2 text-xs text-muted">{t("models", { join: format.list(data.models.map((m) => `${m.model} (${format.number(m.requests, "compact")})`), "unit") })}</p>}
 
           <Row
             title={t("staffRole")}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { DesktopSignIn } from "@/components/account/desktop-sign-in";
@@ -195,15 +195,10 @@ function ScheduleRow(props: {
   onDelete: () => void;
 }) {
   const t = useTranslations("chat.schedulesDialog");
+  const format = useFormatter();
   const { s } = props;
   const next = s.nextRunAt
-    ? new Intl.DateTimeFormat(undefined, {
-        weekday: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        month: "short",
-        day: "numeric",
-      }).format(s.nextRunAt)
+    ? format.dateTime(s.nextRunAt, { weekday: "short", hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" })
     : null;
   return (
     <li className="rounded-xl border border-border px-4 py-3">

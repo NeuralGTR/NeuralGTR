@@ -7,7 +7,7 @@
  * This module parses and checks that spec and does the math (scales, ticks, number
  * format). It is pure, so it is tested; chart-block.tsx draws the SVG.
  */
-import { translator } from "@/lib/i18n/core";
+import { formatter, translator } from "@/lib/i18n/core";
 
 export type ChartType = "bar" | "line" | "area" | "pie" | "donut" | "scatter";
 
@@ -178,22 +178,18 @@ export function valueExtent(spec: ChartSpec): [number, number] {
   return [lo, hi];
 }
 
-/** Compact number for axes and tooltips: 1,234 / 12.5K / 3.4M / 0.042. */
+/** Compact number for axes and tooltips, in the app's locale: 1,234 / 12.5K / 3.4M / 0.042. */
 export function formatValue(v: number, unit?: string): string {
   const a = Math.abs(v);
+  const f = formatter();
   let s: string;
-  if (a >= 1e12) s = `${trim(v / 1e12)}T`;
-  else if (a >= 1e9) s = `${trim(v / 1e9)}B`;
-  else if (a >= 1e6) s = `${trim(v / 1e6)}M`;
-  else if (a >= 1e4) s = `${trim(v / 1e3)}K`;
-  else if (a >= 100 || Number.isInteger(v)) s = Math.round(v).toLocaleString("en-US");
-  else s = String(Number(v.toPrecision(3)));
+  if (a >= 1e4) s = f.number(v, { notation: "compact", maximumSignificantDigits: 3 });
+  else if (a >= 100 || Number.isInteger(v)) s = f.number(Math.round(v));
+  else s = f.number(v, { maximumSignificantDigits: 3 });
   if (!unit) return s;
   if (unit === "$" || unit === "€" || unit === "£") return v < 0 ? `-${unit}${s.slice(1)}` : `${unit}${s}`;
   return unit === "%" ? `${s}%` : `${s} ${unit}`;
 }
-
-const trim = (n: number) => String(Number(n.toFixed(n >= 100 || n <= -100 ? 0 : 1)));
 
 /** The chart as CSV (the "table view" and Download). */
 export function chartCsv(spec: ChartSpec): string {

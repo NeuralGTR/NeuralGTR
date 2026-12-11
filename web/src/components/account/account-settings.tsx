@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Group, Row, secondaryBtn } from "@/components/chat/settings-controls";
 import { CopyButton } from "@/components/ui/copy-button";
 import { useDesktopAccount } from "@/hooks/use-desktop-account";
-import { ago, api, compact, deviceName } from "@/lib/accounts/client";
+import { ago, api, deviceName } from "@/lib/accounts/client";
 import { addPasskey, passkeyError, passkeysSupported } from "@/lib/accounts/passkeys";
 import type { AccountSection, GoogleResult } from "@/lib/accounts/settings-link";
 import { clearSyncedLocalData } from "@/lib/sync/client";
@@ -797,6 +797,7 @@ function Activity() {
 }
 
 function Usage({ data }: { data: AccountDetails }) {
+  const format = useFormatter();
   const t = useTranslations("account.accountPage");
   const u = data.usage;
   return (
@@ -806,9 +807,9 @@ function Usage({ data }: { data: AccountDetails }) {
       </p>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={t("today")} value={u.today} hint={u.limit === null ? t("noDailyLimit") : t("ofPerDay", { limit: u.limit })} />
-        <Stat label={t("last30Days")} value={compact(u.days.reduce((s, d) => s + d.requests, 0))} hint={t("requests")} />
-        <Stat label={t("allTime")} value={compact(u.totals.requests)} hint={t("requests")} />
-        <Stat label={t("tokensAllTime")} value={compact(u.totals.promptTokens + u.totals.completionTokens)} hint={t("writtenByTheModel", { compact: compact(u.totals.completionTokens) })} />
+        <Stat label={t("last30Days")} value={format.number(u.days.reduce((s, d) => s + d.requests, 0), "compact")} hint={t("requests")} />
+        <Stat label={t("allTime")} value={format.number(u.totals.requests, "compact")} hint={t("requests")} />
+        <Stat label={t("tokensAllTime")} value={format.number(u.totals.promptTokens + u.totals.completionTokens, "compact")} hint={t("writtenByTheModel", { compact: format.number(u.totals.completionTokens, "compact") })} />
       </div>
       {u.allowance && (u.allowance.window || u.allowance.week) && (
         <div className="mt-6">

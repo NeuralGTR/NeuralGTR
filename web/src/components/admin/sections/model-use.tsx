@@ -3,7 +3,6 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { compact } from "@/lib/accounts/client";
 import type { AdminStats } from "@/lib/accounts/types";
 
 import { ConsoleLink } from "../console-context";
@@ -23,10 +22,10 @@ export function ModelUse({ stats: s }: { stats: AdminStats }) {
       <Block title={t("title")} hint={t("hint")}>
         <Figures
           items={[
-            { label: t("requestsToday"), value: compact(s.requests.today) },
-            { label: t("requestsWeek"), value: compact(s.requests.week) },
-            { label: t("requestsMonth"), value: compact(s.requests.month) },
-            { label: t("tokensMonth"), value: compact(s.tokens.month) },
+            { label: t("requestsToday"), value: format.number(s.requests.today, "compact") },
+            { label: t("requestsWeek"), value: format.number(s.requests.week, "compact") },
+            { label: t("requestsMonth"), value: format.number(s.requests.month, "compact") },
+            { label: t("tokensMonth"), value: format.number(s.tokens.month, "compact") },
             { label: t("sharedChats"), value: format.number(s.shared.chats) },
           ]}
         />
@@ -44,8 +43,8 @@ export function ModelUse({ stats: s }: { stats: AdminStats }) {
               {s.models.map((m) => (
                 <tr key={m.model}>
                   <td className="truncate py-2 pr-3">{m.model || t("none")}</td>
-                  <td className="py-2 pr-3 tabular-nums">{compact(m.requests)}</td>
-                  <td className="py-2 tabular-nums">{compact(m.tokens)}</td>
+                  <td className="py-2 pr-3 tabular-nums">{format.number(m.requests, "compact")}</td>
+                  <td className="py-2 tabular-nums">{format.number(m.tokens, "compact")}</td>
                 </tr>
               ))}
             </Table>
@@ -63,8 +62,8 @@ export function ModelUse({ stats: s }: { stats: AdminStats }) {
                       {u.email}
                     </ConsoleLink>
                   </td>
-                  <td className="py-2 pr-3 tabular-nums">{compact(u.requests)}</td>
-                  <td className="py-2 tabular-nums">{compact(u.tokens)}</td>
+                  <td className="py-2 pr-3 tabular-nums">{format.number(u.requests, "compact")}</td>
+                  <td className="py-2 tabular-nums">{format.number(u.tokens, "compact")}</td>
                 </tr>
               ))}
             </Table>

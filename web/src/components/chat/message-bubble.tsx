@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState, type KeyboardEvent } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
@@ -76,8 +76,6 @@ export interface SharedBubble {
   onRemove: () => void;
 }
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-const when = (t?: number) => (t ? timeFormat.format(t) : undefined);
 
 const actionBtn =
   "flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40";
@@ -300,6 +298,8 @@ function Reasoning({ text, active }: { text: string; active: boolean }) {
 }
 
 function UserMessage({ message, busy, onEdit, onBranch, shared }: MessageBubbleProps) {
+  const format = useFormatter();
+  const when = (at?: number) => (at ? format.dateTime(at, "full") : undefined);
   const t = useTranslations("chat.messageBubble");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
@@ -453,6 +453,8 @@ function MemoryNote({ changes }: { changes: MemoryChange[] }) {
 }
 
 function AssistantMessage({ message, isStreaming, isLast, step, turn, busy, onRegenerate, onContinue, onBranch, speech, shared, provider, files, citations }: MessageBubbleProps) {
+  const format = useFormatter();
+  const when = (at?: number) => (at ? format.dateTime(at, "full") : undefined);
   const t = useTranslations("chat.messageBubble");
   const sources = message.search?.sources ?? [];
   // What is shown and copied: with its [n] citations linked, or without them (the default).

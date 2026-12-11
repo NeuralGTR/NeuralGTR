@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Avatar, Button, Notice, inputClass } from "@/components/account/ui";
 import { DownloadIcon, PlusIcon, SearchIcon } from "@/components/ui/icons";
 import { useAdminData } from "@/hooks/use-admin-data";
-import { ago, compact } from "@/lib/accounts/client";
+import { ago } from "@/lib/accounts/client";
 import { STAFF_ROLES } from "@/lib/accounts/permissions";
 import type { AdminUserRow, Page } from "@/lib/accounts/types";
 
@@ -115,7 +115,7 @@ export function Users() {
                       {u.requestsToday}
                       {u.dailyLimit !== null && <span className="text-muted"> / {u.dailyLimit}</span>}
                     </td>
-                    <td className="py-2.5 pr-3 tabular-nums max-sm:hidden">{compact(u.requestsTotal)}</td>
+                    <td className="py-2.5 pr-3 tabular-nums max-sm:hidden">{format.number(u.requestsTotal, "compact")}</td>
                     <td className="py-2.5 pr-3 whitespace-nowrap text-muted max-sm:pr-0 max-sm:text-right">{ago(u.lastSeenAt)}</td>
                     <td className="py-2.5 text-muted max-sm:hidden">{format.dateTime(new Date(u.createdAt), "short")}</td>
                   </tr>
