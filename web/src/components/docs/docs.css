@@ -70,7 +70,9 @@
     --site-text: var(--d-text);
     --site-muted: var(--d-muted);
     --site-fill: var(--d-hover);
+    --site-fill-2: var(--d-hover);
     --site-panel: var(--d-subtle);
+    --site-panel-2: var(--d-bg);
     --site-line: var(--d-line);
     --site-line-strong: var(--d-line-strong);
     --site-shadow: var(--d-shadow);

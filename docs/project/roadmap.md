@@ -125,9 +125,6 @@ without an account, and the app is free.
 - [x] The website redesigned for local-model and privacy-minded users and teams: every product, local models in
       three steps, where each chat goes, teams; pictures drawn in code, hand-drawn people and a rounded look of its own
       ([web.md](../product/web.md#website))
-- [x] The website redesigned around the real app (owner, 2026-12-12): glass surfaces and a soft wash of colour, real
-      screenshots of the app in light and dark taken by `scripts/readme/screenshots.mjs --only site`, no drawn people
-      or drawn mock-ups ([web.md](../product/web.md#website), [decisions.md](decisions.md#2026-12-12-the-website-shows-the-real-app))
 - [x] The website open to search engines and AI crawlers: robots.txt that welcomes AI crawlers, llms.txt and
       llms-full.txt, a title, description and canonical link per page, Organization, WebSite, SoftwareApplication and
       FAQPage structured data (2026-11-30, [web.md](../product/web.md#search-engines-and-ai-crawlers))

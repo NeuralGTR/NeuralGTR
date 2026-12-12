@@ -8,19 +8,32 @@ import type { Locale } from "@/messages";
 
 import { type ProductId, siteContent } from "./content";
 import { JsonLd } from "./json-ld";
-import { PageHero, SiteIcon, Section, Tick, wrap } from "./parts";
-import { Screen, type ScreenName } from "./screen";
+import { PageHero, PRODUCT_LOOK, SiteIcon, Section, Tick, wrap } from "./parts";
 import { productJsonLd, productPageMetadata } from "./seo";
 import { Actions, EndCta, Status } from "./shell";
 
-/** The page for one product (app/(site)/products/<id>/page.tsx): what it is, a screenshot of it at work, what it does. */
+/** The page for one product (app/(site)/products/<id>/page.tsx): what it is, a scene of it at work, what it does. */
 
 export async function productMetadata(id: ProductId): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
   return productPageMetadata(siteContent(locale).product(id));
 }
 
-export function ProductPage({ id, screen, children }: { id: ProductId; screen?: ScreenName; children?: ReactNode }) {
+/** A real screenshot in the app's matching theme (globals.css shows .brand-light or .brand-dark). */
+export function Shot({ light, dark, alt, width, height }: { light: string; dark?: string; alt: string; width: number; height: number }) {
+  return (
+    <div className="site-box site-scene site-strong overflow-hidden">
+      {/* eslint-disable-next-line @next/next/no-img-element -- fixed screenshots */}
+      <img src={light} alt={alt} width={width} height={height} className={`${dark ? "brand-light" : ""} h-auto w-full`} />
+      {dark && (
+        // eslint-disable-next-line @next/next/no-img-element -- fixed screenshots
+        <img src={dark} alt={alt} width={width} height={height} className="brand-dark h-auto w-full" />
+      )}
+    </div>
+  );
+}
+
+export function ProductPage({ id, scene, children }: { id: ProductId; scene: ReactNode; children?: ReactNode }) {
   const { PRODUCTS, product } = siteContent(useLocale());
   const t = useTranslations("site.productPage");
   const p = product(id);
@@ -28,35 +41,31 @@ export function ProductPage({ id, screen, children }: { id: ProductId; screen?: 
   return (
     <>
       <JsonLd data={productJsonLd(p)} />
-      <PageHero icon={p.icon} title={p.title} actions={id === "web" ? <Actions /> : undefined}>
+      <PageHero icon={p.icon} title={p.title} tint={PRODUCT_LOOK[id].tint} person={PRODUCT_LOOK[id].person} actions={id === "web" ? <Actions /> : undefined}>
         {p.lead}
       </PageHero>
-      {screen && (
-        <section className={`${wrap} mt-10 sm:mt-14`}>
-          <Screen name={screen} priority />
-        </section>
-      )}
       <Section>
-        <div className="site-glass site-card grid gap-10 p-7 sm:p-12 lg:grid-cols-[0.8fr_1.2fr]">
+        <div className="grid items-start gap-12 lg:grid-cols-[1.25fr_1fr]">
+          {scene}
           <div>
             <Status product={p} className="mb-4" />
             <h2 className="site-display text-3xl sm:text-4xl">{t("whatItDoes")}</h2>
+            <ul className="mt-6 space-y-3.5">
+              {p.points.map((pt) => (
+                <Tick key={pt}>{pt}</Tick>
+              ))}
+            </ul>
           </div>
-          <ul className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-            {p.points.map((pt) => (
-              <Tick key={pt}>{pt}</Tick>
-            ))}
-          </ul>
         </div>
       </Section>
       {children}
       <section>
         <div className={`${wrap} pt-8`}>
           <h2 className="text-lg font-semibold">{t("alsoInNeuralgtr")}</h2>
-          <ul className="mt-5 flex flex-wrap gap-2.5">
+          <ul className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
             {others.map((o) => (
               <li key={o.id}>
-                <Link href={`/products/${o.id}`} className="site-glass flex items-center gap-2 rounded-full px-4 py-2 text-[14px] shadow-none! hover:border-[var(--site-line-strong)]">
+                <Link href={`/products/${o.id}`} className="flex items-center gap-2 text-[15px] text-[var(--site-muted)] hover:text-[var(--site-text)]">
                   <SiteIcon name={o.icon} size={2} />
                   {o.name}
                 </Link>

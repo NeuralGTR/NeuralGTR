@@ -4,7 +4,8 @@ import { getLocale } from "next-intl/server";
 import Link from "next/link";
 
 import { siteContent } from "@/components/site/content";
-import { IconChip, PageHero, Section, Tick } from "@/components/site/parts";
+import { PageHero, PRODUCT_LOOK, SiteIcon, Section, Tick } from "@/components/site/parts";
+import { Person } from "@/components/site/people";
 import { EndCta, Status } from "@/components/site/shell";
 import { sitePageMetadata } from "@/components/site/seo";
 import type { Locale } from "@/messages";
@@ -18,15 +19,17 @@ export default function ProductsPage() {
   const t = useTranslations("site.products");
   return (
     <>
-      <PageHero icon="team" title={t("oneWorkspaceWhereverYou")}>
+      <PageHero icon="team" tint="lilac" person="arms" title={t("oneWorkspaceWhereverYou")}>
         {t("theSameModelsChats")}
       </PageHero>
-      <Section className="pt-12 sm:pt-16">
+      <Section>
         <ul className="grid gap-4 lg:grid-cols-2">
           {PRODUCTS.map((p) => (
             <li key={p.id} className="flex">
-              <Link href={`/products/${p.id}`} className="site-glass site-card site-raise flex w-full flex-col p-6 sm:p-8">
-                <IconChip name={p.icon} />
+              <Link href={`/products/${p.id}`} data-tint={PRODUCT_LOOK[p.id].tint} className="site-box site-raise group relative flex w-full flex-col overflow-hidden p-6 sm:p-8">
+                <span className="flex size-14 items-center justify-center rounded-full bg-[var(--site-bg)]">
+                  <SiteIcon name={p.icon} size={3} />
+                </span>
                 <span className="site-display mt-6 text-3xl">{p.name}</span>
                 <Status product={p} className="mt-2" />
                 <span className="mt-3 text-[15px] leading-6 text-[var(--site-muted)]">{p.lead}</span>
@@ -35,7 +38,12 @@ export default function ProductsPage() {
                     <Tick key={pt}>{pt}</Tick>
                   ))}
                 </ul>
-                <span className="mt-8 text-sm font-medium">{t("moreAbout", { name: p.name })}</span>
+                <span className="mt-8 flex items-end justify-between gap-4">
+                  <span className="flex items-center gap-2 text-sm font-medium">
+                    {t("moreAbout", { name: p.name })}
+                  </span>
+                  <Person name={PRODUCT_LOOK[p.id].person} className="-mb-8 hidden h-36 w-auto shrink-0 sm:block" />
+                </span>
               </Link>
             </li>
           ))}

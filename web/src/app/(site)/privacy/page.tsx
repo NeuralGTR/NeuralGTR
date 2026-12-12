@@ -18,7 +18,7 @@ export default function PrivacyPage() {
   const t = useTranslations("site.privacy");
   return (
     <>
-      <PageHero icon="lock" title={t("privateByDefault")}>
+      <PageHero icon="lock" tint="sage" person="shades" title={t("privateByDefault")}>
         {t("yourChatsAreYours")}{" "}
         <Link href="/privacy-policy" className="underline underline-offset-4">
           {t("readThePolicy")}
@@ -35,7 +35,7 @@ export default function PrivacyPage() {
         </ul>
       </Section>
       <section className="px-4 sm:px-6">
-        <div className="site-glass site-card mx-auto max-w-6xl">
+        <div className="site-invert mx-auto max-w-6xl rounded-[var(--site-radius)]">
         <Section>
           <Heading title={t("itDependsOnThe")} />
           <ul className="mt-10 grid gap-6 md:grid-cols-3">

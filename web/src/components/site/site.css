@@ -1,176 +1,198 @@
-/* The website's look (components/site/, docs/product/web.md#website): calm neutrals, a soft wash of colour behind the
-   page's top (.site-aura), translucent glass for the header, cards and buttons (.site-glass), large tight Geist
-   headings, and real screenshots of the app in a window frame (.site-frame). Light or dark follows the app's theme
-   rules (the system setting unless data-theme picks one). Nothing moves on its own; under reduced motion nothing moves
-   at all. Scoped to .site so the app's tokens stay untouched. */
+/* The website's look (components/site/, docs/product/web.md#website): plain neutrals, Geist headings set large and
+   tight, rounded tiles with no borders, a few soft tints that tell the products apart, ink pill buttons like the app's,
+   and the hand-drawn people (people.tsx). Light or dark follows the app's theme rules (the system setting unless
+   data-theme picks one); dark uses the app's charcoal. Motion: the people sway a little and the scenes play; all of it
+   stops under reduced motion, and nothing waits for a script to be shown. Scoped to
+   .site so the app's tokens stay untouched. */
 
 .site,
 :root:has(.site) {
-  --site-bg: #f6f6f7;
-  --site-panel: #ffffff;
-  --site-line: rgb(0 0 0 / 0.08);
-  --site-line-strong: rgb(0 0 0 / 0.18);
-  --site-text: #111113;
-  --site-muted: #6b6b73;
-  --site-fill: rgb(0 0 0 / 0.045);
-  --site-glass: rgb(255 255 255 / 0.62);
-  --site-glass-strong: rgb(255 255 255 / 0.8);
-  --site-glass-edge: rgb(255 255 255 / 0.7);
-  --site-aura-1: rgb(120 160 255 / 0.32);
-  --site-aura-2: rgb(190 140 255 / 0.24);
-  --site-aura-3: rgb(110 220 200 / 0.2);
-  --site-shadow: 0 1px 1px rgb(0 0 0 / 0.04), 0 8px 24px -6px rgb(0 0 0 / 0.08);
-  --site-shadow-lg: 0 2px 4px rgb(0 0 0 / 0.04), 0 30px 80px -20px rgb(20 20 40 / 0.28);
+  --site-bg: #fafafa;
+  --site-panel: #f2f2f3;
+  --site-panel-2: #ffffff;
+  --site-line: #e4e4e7;
+  --site-line-strong: #b4b4b9;
+  --site-text: #171717;
+  --site-muted: #62626a;
+  --site-fill: #ebebed;
+  --site-fill-2: #dfdfe2;
+  --site-sunk: #f2f2f3;
+  --ink: #171717;
+  --paper: #fafafa;
+  /* Product tints: soft enough that ink reads on all of them. */
+  --tint-sand: #ececee;
+  --tint-sage: #dfeadb;
+  --tint-sky: #dde8f2;
+  --tint-lilac: #e8e1f1;
+  --tint-peach: #f5dfd6;
+  /* People's colours (people.tsx): warmer and stronger than the tiles they stand on. */
+  --peep-1: #f4c38f;
+  --peep-2: #a9d8b4;
+  --peep-3: #a9c8ec;
+  --peep-4: #cdb9ef;
+  --peep-5: #f2ab98;
+  --site-shadow: 0 1px 2px rgb(23 23 23 / 0.06), 0 12px 32px -8px rgb(23 23 23 / 0.14);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .site,
   :root:not([data-theme="light"]):has(.site) {
-    --site-bg: #0b0b0d;
-    --site-panel: #161618;
-    --site-line: rgb(255 255 255 / 0.09);
-    --site-line-strong: rgb(255 255 255 / 0.2);
-    --site-text: #f2f2f0;
-    --site-muted: #9a9aa2;
-    --site-fill: rgb(255 255 255 / 0.06);
-    --site-glass: rgb(28 28 32 / 0.55);
-    --site-glass-strong: rgb(28 28 32 / 0.78);
-    --site-glass-edge: rgb(255 255 255 / 0.1);
-    --site-aura-1: rgb(70 110 255 / 0.28);
-    --site-aura-2: rgb(150 90 255 / 0.2);
-    --site-aura-3: rgb(40 190 170 / 0.14);
-    --site-shadow: 0 1px 1px rgb(0 0 0 / 0.4), 0 8px 24px -6px rgb(0 0 0 / 0.5);
-    --site-shadow-lg: 0 2px 4px rgb(0 0 0 / 0.4), 0 30px 80px -20px rgb(0 0 0 / 0.8);
+    --site-bg: #171717;
+    --site-panel: #212121;
+    --site-panel-2: #2a2a2a;
+    --site-line: #333333;
+    --site-line-strong: #5a5a5a;
+    --site-text: #ededea;
+    --site-muted: #a3a29c;
+    --site-fill: #2c2c2c;
+    --site-fill-2: #383838;
+    --site-sunk: #1c1c1c;
+    --ink: #ededea;
+    --paper: #171717;
+    --tint-sand: #262626;
+    --tint-sage: #242a24;
+    --tint-sky: #23282e;
+    --tint-lilac: #28252e;
+    --tint-peach: #2d2725;
+    --peep-1: #d9ad7f;
+    --peep-2: #93bf9d;
+    --peep-3: #94b2d4;
+    --peep-4: #b5a3d6;
+    --peep-5: #d69684;
+    --site-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -8px rgb(0 0 0 / 0.6);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] .site,
 :root[data-theme="dark"]:has(.site) {
-  --site-bg: #0b0b0d;
-  --site-panel: #161618;
-  --site-line: rgb(255 255 255 / 0.09);
-  --site-line-strong: rgb(255 255 255 / 0.2);
-  --site-text: #f2f2f0;
-  --site-muted: #9a9aa2;
-  --site-fill: rgb(255 255 255 / 0.06);
-  --site-glass: rgb(28 28 32 / 0.55);
-  --site-glass-strong: rgb(28 28 32 / 0.78);
-  --site-glass-edge: rgb(255 255 255 / 0.1);
-  --site-aura-1: rgb(70 110 255 / 0.28);
-  --site-aura-2: rgb(150 90 255 / 0.2);
-  --site-aura-3: rgb(40 190 170 / 0.14);
-  --site-shadow: 0 1px 1px rgb(0 0 0 / 0.4), 0 8px 24px -6px rgb(0 0 0 / 0.5);
-  --site-shadow-lg: 0 2px 4px rgb(0 0 0 / 0.4), 0 30px 80px -20px rgb(0 0 0 / 0.8);
+  --site-bg: #171717;
+  --site-panel: #212121;
+  --site-panel-2: #2a2a2a;
+  --site-line: #333333;
+  --site-line-strong: #5a5a5a;
+  --site-text: #ededea;
+  --site-muted: #a3a29c;
+  --site-fill: #2c2c2c;
+  --site-fill-2: #383838;
+  --site-sunk: #1c1c1c;
+  --ink: #ededea;
+  --paper: #171717;
+  --tint-sand: #262626;
+  --tint-sage: #242a24;
+  --tint-sky: #23282e;
+  --tint-lilac: #28252e;
+  --tint-peach: #2d2725;
+  --peep-1: #d9ad7f;
+  --peep-2: #93bf9d;
+  --peep-3: #94b2d4;
+  --peep-4: #b5a3d6;
+  --peep-5: #d69684;
+  --site-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -8px rgb(0 0 0 / 0.6);
   color-scheme: dark;
 }
 .site {
-  --site-radius: 1.75rem;
+  --site-radius: 1.5rem;
   background: var(--site-bg);
   color: var(--site-text);
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
 }
 
 .site-display {
   font-weight: 600;
-  letter-spacing: -0.04em;
-  line-height: 1.04;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
 }
 .site-mono {
   font-family: var(--font-geist-mono), ui-monospace, monospace;
 }
-/* The second half of a big statement: the same words, fading from the text colour to the muted one. */
-.site-fade-text {
-  background: linear-gradient(180deg, var(--site-text) 10%, var(--site-muted));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+
+/* An ink band: the text colour as the background, for the one section a page should stand apart. */
+.site-invert {
+  --site-bg: var(--ink);
+  --site-panel: color-mix(in oklab, var(--ink) 88%, var(--paper));
+  --site-panel-2: color-mix(in oklab, var(--ink) 80%, var(--paper));
+  --site-text: var(--paper);
+  --site-muted: color-mix(in oklab, var(--paper) 62%, var(--ink));
+  --site-line: color-mix(in oklab, var(--ink) 75%, var(--paper));
+  --site-line-strong: color-mix(in oklab, var(--ink) 55%, var(--paper));
+  --site-fill: color-mix(in oklab, var(--ink) 82%, var(--paper));
+  background: var(--site-bg);
+  color: var(--site-text);
+}
+/* In dark mode the band is a lifted charcoal instead of a light block. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .site-invert {
+    --ink: #242424;
+    --paper: #ededea;
+  }
+}
+:root[data-theme="dark"] .site-invert {
+  --ink: #242424;
+  --paper: #ededea;
+}
+/* A soft section: tiles in it turn to the page colour. */
+.site-sunk {
+  background: var(--site-sunk);
 }
 
-/* A soft wash of colour behind a page's top or a panel: three blurred light sources, no image. */
-.site-aura {
+/* A tile: soft fill, large radius, no border. */
+.site-box {
   position: relative;
-  isolation: isolate;
-}
-.site-aura::before {
-  content: "";
-  position: absolute;
-  inset: -10% -5% auto;
-  z-index: -1;
-  height: min(52rem, 120%);
-  pointer-events: none;
-  background:
-    radial-gradient(40% 50% at 22% 30%, var(--site-aura-1), transparent 70%),
-    radial-gradient(38% 46% at 78% 26%, var(--site-aura-2), transparent 70%),
-    radial-gradient(42% 40% at 50% 70%, var(--site-aura-3), transparent 70%);
-  filter: blur(40px);
-}
-
-/* Glass: translucent, blurring what's behind it, a hairline edge and a faint top light. */
-.site-glass {
-  background: var(--site-glass);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  backdrop-filter: saturate(180%) blur(24px);
-  border: 1px solid var(--site-line);
-  box-shadow:
-    inset 0 1px 0 var(--site-glass-edge),
-    var(--site-shadow);
-}
-/* A card: glass with the site's large radius. */
-.site-card {
   border-radius: var(--site-radius);
+  background: var(--tile, var(--site-panel));
 }
-/* A plain panel where glass would show nothing behind it (long lists, tables). */
-.site-panel {
-  border-radius: var(--site-radius);
-  background: var(--site-panel);
-  border: 1px solid var(--site-line);
+.site-sunk .site-box {
+  background: var(--site-panel-2);
 }
-/* A card that lifts a little under the pointer. */
+/* A tile tinted for a product or a topic: only the tile's own fill (--tile), never what sits on it (data-tint="sand" | "sage" | "sky" | "lilac" | "peach"). */
+[data-tint="sand"] {
+  --tile: var(--tint-sand);
+}
+[data-tint="sage"] {
+  --tile: var(--tint-sage);
+}
+[data-tint="sky"] {
+  --tile: var(--tint-sky);
+}
+[data-tint="lilac"] {
+  --tile: var(--tint-lilac);
+}
+[data-tint="peach"] {
+  --tile: var(--tint-peach);
+}
+.site-sunk .site-box[data-tint] {
+  background: var(--tile);
+}
+/* A window with a shadow (the scenes and screenshots). */
+.site-strong {
+  box-shadow: var(--site-shadow);
+}
+/* A scene of the app keeps the app's own neutral colours, even on a tinted tile. */
+.site-box.site-scene {
+  --tile: initial;
+  background: var(--site-panel-2);
+}
+/* A tile that lifts a little under the pointer. */
 .site-raise {
   transition:
-    transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 0.5s ease,
-    border-color 0.3s ease;
+    transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.4s ease;
 }
 a.site-raise:hover,
 a.site-raise:focus-visible {
-  transform: translateY(-3px);
-  border-color: var(--site-line-strong);
-  box-shadow:
-    inset 0 1px 0 var(--site-glass-edge),
-    var(--site-shadow-lg);
+  transform: translateY(-4px);
+  box-shadow: var(--site-shadow);
 }
 
-/* A real screenshot of the app in a window frame (parts.tsx, Screen). */
-.site-frame {
-  position: relative;
-  overflow: hidden;
-  border-radius: 1.125rem;
-  border: 1px solid var(--site-line-strong);
-  background: var(--site-panel);
-  box-shadow: var(--site-shadow-lg);
-}
-/* A phone: the screenshot inside a rounded glass body. */
-.site-phone {
-  overflow: hidden;
-  border-radius: 2.75rem;
-  padding: 0.5rem;
-}
-.site-phone > div {
-  overflow: hidden;
-  border-radius: 2.3rem;
-}
-
-/* Pill buttons: ink for the main one, glass for the other. */
+/* Pill buttons in ink, like the app's, or an outlined one. */
 .site-btn {
   display: inline-flex;
-  min-height: 2.875rem;
+  min-height: 3rem;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0 1.375rem;
-  border: 1px solid transparent;
+  padding: 0 1.5rem;
+  border: 1px solid var(--site-text);
   border-radius: 999px;
   white-space: nowrap;
   font-size: 15px;
@@ -180,25 +202,19 @@ a.site-raise:focus-visible {
   transition:
     opacity 0.2s ease,
     background 0.2s ease,
-    transform 0.2s ease;
+    color 0.2s ease;
 }
 .site-btn:hover {
-  opacity: 0.85;
-}
-.site-btn:active {
-  transform: scale(0.98);
+  opacity: 0.86;
 }
 .site-btn.site-ghost {
-  background: var(--site-glass);
+  background: transparent;
   color: var(--site-text);
-  border-color: var(--site-line);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
+  border-color: var(--site-line-strong);
 }
 .site-btn.site-ghost:hover {
   opacity: 1;
-  background: var(--site-glass-strong);
-  border-color: var(--site-line-strong);
+  background: var(--site-fill);
 }
 .site-btn[aria-disabled="true"],
 .site-btn[aria-disabled="true"]:hover {
@@ -209,27 +225,11 @@ a.site-raise:focus-visible {
   cursor: not-allowed;
 }
 
-/* The header: a glass bar that the page scrolls under. The blur sits on a layer behind it, because a backdrop-filter
-   on the header itself would make it the containing block of the phone menu's fixed panel. */
-.site-header {
-  border-bottom: 1px solid var(--site-line);
-}
-.site-header::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: color-mix(in oklab, var(--site-bg) 72%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-}
-
 /* The Products flyout: opens on hover and on keyboard focus. */
 .site-menu {
   visibility: hidden;
   opacity: 0;
-  transform: translateY(-4px) scale(0.99);
-  transform-origin: top left;
+  transform: translateY(-4px);
   transition:
     opacity 0.2s ease,
     transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
@@ -247,30 +247,86 @@ a.site-raise:focus-visible {
   opacity: 0;
 }
 
+/* People (people.tsx): heavier ink lines, a flat colour of their own, and a sticker edge in that colour around the
+   figure. Ink stays dark in both themes, like a printed drawing; in dark mode the colours are a little softer. */
+.site-person {
+  color: #1d1c1a;
+  overflow: visible;
+}
+/* The figure's paths are drawn twice from one copy (people.tsx). A <use> copy takes its look only through inherited
+   properties, not classes or variables: ink shapes (fill="currentColor") fill and line with the copy's colour, and
+   coloured shapes (.peep-fill, no fill of their own) take the copy's fill and line. The edge copy is all the figure's
+   colour with a wide line; the ink copy has thin dark lines and coloured shapes without one. */
+.site-person [fill="currentColor"] {
+  stroke: currentColor;
+}
+.site-person .peep-edge {
+  color: var(--peep-colour, var(--site-line));
+  fill: var(--peep-colour, var(--site-line));
+  stroke: var(--peep-colour, var(--site-line));
+  stroke-width: var(--peep-edge, 12px);
+  stroke-linejoin: round;
+}
+.site-person .peep-ink {
+  fill: var(--peep-colour, var(--site-panel));
+  stroke: none;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
 .site-marquee {
   display: flex;
   width: max-content;
-  animation: site-marquee 60s linear infinite;
-}
-/* The strip's ends fade out instead of cutting off. */
-.site-marquee-mask {
-  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  animation: site-marquee 50s linear infinite;
 }
 
+.site-caret::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: currentColor;
+  animation: site-blink 1s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* People sway a little, each on its own beat (--sway-delay). */
+  .site-sway {
+    transform-origin: 50% 100%;
+    animation: site-sway 4.5s ease-in-out infinite alternate;
+    animation-delay: var(--sway-delay, 0s);
+  }
+}
+
+@keyframes site-sway {
+  from {
+    transform: rotate(-1.2deg);
+  }
+  to {
+    transform: rotate(1.2deg) translateY(-3px);
+  }
+}
 @keyframes site-marquee {
   to {
     transform: translateX(-50%);
   }
 }
+@keyframes site-blink {
+  50% {
+    opacity: 0;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .site-marquee {
+  .site-marquee,
+  .site-caret::after {
     animation: none;
   }
   .site-raise,
   a.site-raise:hover,
-  .site-menu,
-  .site-btn {
+  .site-menu {
     transform: none;
     transition: none;
   }

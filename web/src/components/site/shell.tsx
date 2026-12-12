@@ -9,7 +9,9 @@ import { DOWNLOAD_URL, SOURCE_URL } from "@/lib/site";
 
 import { AnalyticsChoice } from "./analytics-choice";
 import { type Product, siteContent } from "./content";
-import { IconChip } from "./parts";
+import { Person } from "./people";
+import type { PersonName } from "./people-data";
+import { PRODUCT_LOOK, SiteIcon } from "./parts";
 import { MenuTrigger } from "./menu-trigger";
 import { PhoneMenu } from "./phone-menu";
 import { SocialLinks } from "./social";
@@ -21,7 +23,7 @@ import { ThemeSwitch } from "./theme-switch";
  */
 
 const wrap = "mx-auto w-full max-w-6xl px-4 sm:px-6";
-const navLink = "rounded-full px-3 py-1.5 text-[13.5px] font-medium text-[var(--site-muted)] transition-colors hover:text-[var(--site-text)]";
+const navLink = "rounded-full px-3.5 py-2 text-sm font-medium text-[var(--site-muted)] hover:bg-[var(--site-fill)] hover:text-[var(--site-text)]";
 
 /** A product that isn't out yet says so in plain text; one anyone can use today needs no label. */
 export function Status({ product, className = "" }: { product: Product; className?: string }) {
@@ -71,10 +73,12 @@ function ProductsMenu() {
       </Link>
       {/* pt-3 bridges the gap so the menu stays open while the pointer moves down into it. */}
       <div className="site-menu absolute left-0 top-full z-40 w-[27rem] pt-3">
-        <div className="site-glass rounded-3xl bg-[var(--site-glass-strong)]! p-2">
+        <div className="site-box site-strong bg-[var(--site-panel-2)]! p-2">
           {PRODUCTS.map((p) => (
             <Link key={p.id} href={`/products/${p.id}`} className="flex items-start gap-3 rounded-2xl p-3 hover:bg-[var(--site-fill)] focus-visible:bg-[var(--site-fill)]">
-              <IconChip name={p.icon} size="sm" />
+              <span data-tint={PRODUCT_LOOK[p.id].tint} className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--tile)]">
+                <SiteIcon name={p.icon} size={2} />
+              </span>
               <span className="min-w-0">
                 <span className="block text-sm font-semibold">{p.name}</span>
                 <span className="block text-xs leading-5 text-[var(--site-muted)]">{p.line}</span>
@@ -93,10 +97,10 @@ export function SiteHeader() {
   const { PAGES, PRODUCTS } = siteContent(useLocale());
   const t = useTranslations("site.shell");
   return (
-    <header className="site-header sticky top-0 z-30">
-      <div className={`${wrap} grid h-14 grid-cols-[1fr_auto] items-center gap-3 lg:grid-cols-[1fr_auto_1fr]`}>
+    <header className="sticky top-0 z-30 bg-[var(--site-bg)]">
+      <div className={`${wrap} grid h-16 grid-cols-[1fr_auto] items-center gap-3 lg:grid-cols-[1fr_auto_1fr]`}>
         <Link href="/" aria-label={t("neuralgtrHome")} className="w-fit shrink-0">
-          <LogoLockup height={22} />
+          <LogoLockup height={26} />
         </Link>
         <nav aria-label={t("site")} className="hidden items-center gap-0.5 lg:flex">
           <ProductsMenu />
@@ -107,7 +111,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="flex items-center justify-end gap-1">
-          <Link href="/app" className="site-btn min-h-8! px-3.5! text-[13px]!">
+          <Link href="/app" className="site-btn min-h-9! px-4! text-sm!">
             {t("openTheApp")}
           </Link>
           <PhoneMenu pages={PAGES.map(({ href, label }) => ({ href, label }))} products={PRODUCTS.map(({ id, icon, name }) => ({ id, icon, name }))} />
@@ -171,7 +175,7 @@ export function SiteFooter() {
     { title: t("company"), links: company.map(page) },
   ];
   return (
-    <footer className="mt-auto border-t border-[var(--site-line)]">
+    <footer className="site-sunk mt-auto">
       <div className={`${wrap} grid gap-12 py-16 lg:grid-cols-[1fr_3fr]`}>
         <div className="max-w-xs">
           <LogoLockup height={24} />
@@ -209,20 +213,33 @@ export function SiteFooter() {
   );
 }
 
-/** The end of every page: a call to action on a glass panel over the soft wash of colour. */
+const CROWD: PersonName[] = ["walk", "talk", "chair", "wave", "arms", "point", "stand"];
+
+/** The end of every page: a call to action over a row of people. */
 export function EndCta({ title, children }: { title?: ReactNode; children?: ReactNode }) {
   const t = useTranslations("site.shell");
   return (
-    <section className={`${wrap} py-20 sm:py-32`}>
-      <div className="site-aura">
-        <div className="site-glass site-card flex flex-col items-center px-6 py-16 text-center sm:py-24">
-          <h2 className="site-display max-w-3xl text-[2.25rem] text-balance sm:text-6xl">{title ?? t("tryItInYourBrowser")}</h2>
-          <p className="mt-5 max-w-xl text-lg text-[var(--site-muted)] text-pretty">
-            {children ?? (DOWNLOAD_URL ? t("freeWithNoAccount") : t("noAccountNoDownload"))}
-          </p>
-          <div className="mt-9 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
-            <Actions />
-          </div>
+    <section className={`${wrap} py-20 sm:py-28`}>
+      <div className="site-invert flex flex-col items-center overflow-hidden rounded-[var(--site-radius)] px-6 pt-16 text-center sm:pt-24">
+        <h2 className="site-display max-w-3xl text-[2.25rem] text-balance sm:text-6xl">{title ?? t("tryItInYourBrowser")}</h2>
+        <p className="mt-5 max-w-xl text-lg text-[var(--site-muted)] text-pretty">
+          {children ??
+            (DOWNLOAD_URL
+              ? t("freeWithNoAccount")
+              : t("noAccountNoDownload"))}
+        </p>
+        <div className="mt-9 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
+          <Actions />
+        </div>
+        <div aria-hidden className="mt-14 flex h-40 w-full max-w-4xl items-end justify-center gap-2 sm:h-56 sm:gap-6">
+          {CROWD.map((name, i) => (
+            <Person
+              key={name}
+              name={name}
+              delay={i * -0.7}
+              className={`site-sway -mb-6 h-full w-auto ${i === 0 || i === CROWD.length - 1 ? "hidden sm:block" : ""}`}
+            />
+          ))}
         </div>
       </div>
     </section>

@@ -46,7 +46,7 @@ export function ThemeSwitch() {
           title={label}
           onClick={() => pick(value)}
           className={`flex size-8 items-center justify-center rounded-full transition-colors ${
-            theme === value ? "bg-[var(--site-line)] text-[var(--site-text)]" : "text-[var(--site-muted)] hover:text-[var(--site-text)]"
+            theme === value ? "bg-[var(--site-fill-2)] text-[var(--site-text)]" : "text-[var(--site-muted)] hover:text-[var(--site-text)]"
           }`}
         >
           <Icon size={15} />

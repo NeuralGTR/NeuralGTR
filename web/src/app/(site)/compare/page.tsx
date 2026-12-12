@@ -34,13 +34,13 @@ export default function ComparePage() {
   const cols = [{ name: "NeuralGTR" }, ...RIVALS];
   return (
     <>
-      <PageHero icon="chart" title={t("localAndCloudModels")}>
+      <PageHero icon="chart" tint="sky" person="stand" title={t("localAndCloudModels")}>
         {t("neuralgtrNextToThe")}
       </PageHero>
 
       <Section>
         {/* Wide screens: one table; our column is a soft band, not a block. */}
-        <div className="site-panel hidden overflow-hidden md:block">
+        <div className="site-box hidden overflow-hidden bg-[var(--site-panel-2)]! md:block">
           <table className="w-full table-fixed border-collapse text-left">
             <caption className="sr-only">{t("neuralgtrComparedWith", { join: format.list(RIVALS.map((r) => r.name), { type: "conjunction" }) })}</caption>
             <thead>
@@ -49,7 +49,7 @@ export default function ComparePage() {
                   <span className="text-sm font-normal text-[var(--site-muted)]">{t("asOf", { comparedAsOf: asOf })}</span>
                 </th>
                 {cols.map((c, i) => (
-                  <th key={c.name} scope="col" className={`px-3 pt-7 pb-5 text-center align-top ${i === 0 ? "rounded-t-2xl bg-[var(--site-fill)]" : ""}`}>
+                  <th key={c.name} scope="col" className={`px-3 pt-7 pb-5 text-center align-top ${i === 0 ? "rounded-t-2xl bg-[var(--tint-sky)]" : ""}`}>
                     <span className="flex flex-col items-center gap-2.5">
                       {i === 0 ? <RivalMark rival="neuralgtr" size={40} /> : <RivalMark rival={RIVALS[i - 1]} size={40} />}
                       <span className="text-sm font-semibold">{c.name}</span>
@@ -65,7 +65,7 @@ export default function ComparePage() {
                     {row.feature}
                   </th>
                   {row.marks.map((m, i) => (
-                    <td key={i} className={`px-3 py-4 text-center ${i === 0 ? "bg-[var(--site-fill)]" : ""}`}>
+                    <td key={i} className={`px-3 py-4 text-center ${i === 0 ? "bg-[var(--tint-sky)]" : ""}`}>
                       <MarkCell mark={m} />
                     </td>
                   ))}
@@ -78,11 +78,11 @@ export default function ComparePage() {
         {/* Phones: a card per feature, ours first. */}
         <ul className="space-y-4 md:hidden">
           {COMPARE.map((row) => (
-            <li key={row.feature} className="site-panel overflow-hidden p-4">
+            <li key={row.feature} className="site-box overflow-hidden bg-[var(--site-panel-2)]! p-4">
               <h2 className="font-semibold">{row.feature}</h2>
               <ul className="mt-3 divide-y divide-[var(--site-line)]">
                 {[{ name: "NeuralGTR" }, ...RIVALS].map((r, i) => (
-                  <li key={r.name} className={`flex items-center gap-3 py-2.5 ${i === 0 ? "-mx-2 rounded-xl border-0! bg-[var(--site-fill)] px-2" : ""}`}>
+                  <li key={r.name} className={`flex items-center gap-3 py-2.5 ${i === 0 ? "-mx-2 rounded-xl border-0! bg-[var(--tint-sky)] px-2" : ""}`}>
                     {i === 0 ? <RivalMark rival="neuralgtr" size={26} /> : <RivalMark rival={RIVALS[i - 1]} size={26} />}
                     <span className={`flex-1 text-sm ${i === 0 ? "font-semibold" : ""}`}>{r.name}</span>
                     <span className="flex max-w-[45%] justify-end text-right">
@@ -101,7 +101,7 @@ export default function ComparePage() {
       </Section>
 
       <section className="px-4 sm:px-6">
-        <div className="site-glass site-card mx-auto max-w-6xl">
+        <div className="site-invert mx-auto max-w-6xl rounded-[var(--site-radius)]">
         <Section>
           <Heading title={t("comingFromAnotherApp")} />
           <ul className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">

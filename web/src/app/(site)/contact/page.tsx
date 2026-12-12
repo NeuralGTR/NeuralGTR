@@ -33,7 +33,7 @@ export default function ContactPage() {
     : [];
   return (
     <>
-      <PageHero icon="mail" title={t("title")}>
+      <PageHero icon="mail" tint="peach" person="wave" title={t("title")}>
         {t("lead", { email: CONTACT_EMAIL })}
       </PageHero>
       <Section className="sm:py-20!">
@@ -69,7 +69,7 @@ export default function ContactPage() {
                   href={s.url}
                   target="_blank"
                   rel="noopener noreferrer me"
-                  className="flex items-center gap-2.5 rounded-full bg-[var(--site-fill)] py-2 pr-4 pl-3 text-sm font-medium hover:bg-[var(--site-line)]"
+                  className="flex items-center gap-2.5 rounded-full bg-[var(--site-fill)] py-2 pr-4 pl-3 text-sm font-medium hover:bg-[var(--site-fill-2)]"
                 >
                   <SocialMark id={s.id} size={16} />
                   {s.name}
