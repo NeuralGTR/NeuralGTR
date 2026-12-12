@@ -83,3 +83,54 @@ describe("thinking written into the reply", () => {
     }
   });
 });
+
+// Real replies (2026-12-12): Mistral Small told to think out loud, in Spanish, German and French, then answering; and
+// Qwen4's and Mistral's answers written to the user, which must stream untouched.
+const PLANNED: [string, string, string][] = [
+  [
+    "Spanish",
+    "El usuario quiere una función en Python que invierta una cadena. Para lograr esto, necesito crear una función que tome una cadena como entrada y devuelva la cadena invertida.",
+    "Aquí tienes la función:\n\n```python\ndef invertir(s):\n    return s[::-1]\n```",
+  ],
+  [
+    "German",
+    "Der Nutzer möchte eine Python-Funktion, die einen gegebenen String umdreht. Um dies zu erreichen, werde ich eine Funktion namens `umdrehen` erstellen.",
+    "Hier ist die Python-Funktion:\n\n```python\ndef umdrehen(s):\n    return s[::-1]\n```",
+  ],
+  [
+    "French",
+    "L'utilisateur souhaite une fonction Python qui inverse une chaîne de caractères. Pour répondre à cette demande, je vais créer une fonction qui prend une chaîne en entrée.",
+    "Voici la fonction :\n\n```python\ndef inverse_chaine(chaine):\n    return chaine[::-1]\n```",
+  ],
+  [
+    "Italian",
+    "L'utente vuole una funzione Python che inverta una stringa. Devo scrivere una funzione breve e chiara.",
+    "Ecco la funzione:\n\n```python\ndef inverti(s):\n    return s[::-1]\n```",
+  ],
+  [
+    "Portuguese",
+    "O usuário quer uma função em Python que inverta uma string. Vou escrever uma função curta.",
+    "Aqui está a função:\n\n```python\ndef inverter(s):\n    return s[::-1]\n```",
+  ],
+];
+
+describe("thinking written into the reply in other languages", () => {
+  it.each(PLANNED)("%s: planning about the user goes to the reasoning, the answer stays", (_, planning, answer) => {
+    const r = route(`${planning}\n\n${answer}`);
+    expect(r.reasoning.trim()).toBe(planning);
+    expect(r.text.trim()).toBe(answer);
+  });
+
+  it.each([
+    ["Qwen4", "# Script para renombrar fotos por su fecha\n\n## Cómo funciona\n\nEl script lee la **fecha de creación** (EXIF) de cada imagen."],
+    ["Mistral", "Hier ist ein Python-Skript, das alle Fotos in einem Ordner nach ihrem Erstellungsdatum umbenennt."],
+    ["Gemma", "Pour réaliser cela, nous allons utiliser la bibliothèque standard `os` et `Pillow`."],
+    // An answer about a user, not planning about the person asking: no planning in it, so it stays.
+    ["a user story", "El usuario quiere poder restablecer su contraseña desde la pantalla de inicio de sesión.\n\nCriterios de aceptación: …"],
+    ["a German answer", "Der Nutzer möchte sein Passwort zurücksetzen: Das geht unter Einstellungen → Konto."],
+  ])("%s: an answer written to the user is untouched", (_, answer) => {
+    const r = route(answer);
+    expect(r.text).toBe(answer);
+    expect(r.reasoning).toBe("");
+  });
+});

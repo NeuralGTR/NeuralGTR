@@ -509,7 +509,8 @@ What the model knows besides the chat itself (`lib/chat/context.ts`):
 A few decisions are made by quick word rules before or instead of a model call: whether Auto search searches first
 and whether a question cares about recency ([search.md](search.md#when-the-search-runs-before-the-reply)), whether a message needs the
 user's place, which [visual answer](#visual-answers) a message asks for, small talk that isn't a chat title, the
-memory hints ([memory.md](memory.md)) and the [cited-answer check](search.md#pieces). Each rule is a
+memory hints ([memory.md](memory.md)), [thinking in the reply](#thinking-in-the-reply) and the
+[cited-answer check](search.md#pieces). Each rule is a
 table of phrases per language in `lib/text-languages.ts`: English, Spanish, Portuguese, French, German and Italian.
 
 - **Matched on the message, not the interface language.** Every language's phrases are tested at once, so a short
@@ -932,6 +933,10 @@ me build… I should… Actually, I can just…"). Two layers keep it out, for a
 
 Checked on 2026-12-07 with the hosted models told to plan out loud: Mistral Small's and Qwen4's planning (before a
 file write) moved into the pill, gpt-oss's came as reasoning anyway, and answers written to the user were untouched.
+The openers and planning words cover Spanish, Portuguese, French, German and Italian too ("El usuario quiere… necesito",
+"Der Nutzer möchte… werde ich"; [Rules in other languages](#rules-in-other-languages)). Checked on 2026-12-12: the
+hosted models answering in Spanish, German and French slipped no thinking into 12 replies (gpt-oss's came as reasoning);
+told to think out loud, Mistral Small opened each language that way, and those replies are the tests' samples.
 
 ## No em dashes
 

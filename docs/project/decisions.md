@@ -3298,7 +3298,8 @@ goes through the service's SearXNG unless an engine was chosen or one runs on th
 - **What:** the word rules that decide without a model (Auto search, recency, asking for the place, visual answers,
   small-talk titles, memory hints, the cited-answer check) are tables of phrases per language in
   `web/src/lib/text-languages.ts`: English, Spanish, Portuguese, French, German and Italian
-  ([web.md](../product/web.md#rules-in-other-languages); issues #77, #78, #80).
+  ([web.md](../product/web.md#rules-in-other-languages); issues #77, #78, #80). Thinking written into the reply
+  (#79) followed, from real samples of the hosted models in those languages.
 - **Why tables matched on the message:** every language is tested at once, so a three-word message needs no language
   detection, and the interface language says nothing about what someone types. A language no table covers falls
   through to the model, as all of them did before, which keeps the rule that nothing depends on the rules firing.

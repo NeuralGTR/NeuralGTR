@@ -13,6 +13,8 @@
  * paragraph is held until it ends, so the user never sees planning appear and then vanish.
  */
 
+import { anyPhrase } from "@/lib/text-languages";
+
 export type SplitState =
   /** At the start: not enough text yet to tell what it is. `trim`: drop leading space (after a think block). */
   | { mode: "start"; held: string; trim?: boolean }
@@ -35,13 +37,20 @@ export interface Routed {
 export const newSplit = (): SplitState => ({ mode: "start", held: "" });
 
 /**
- * How self-talk can begin (`SELF_START`), in lower case. Text is held only while its first words could still be one
- * of these, so an answer streams from its first word.
+ * How self-talk can begin (`SELF_START`), in lower case, in each language the rules cover (lib/text-languages.ts). Text
+ * is held only while its first words could still be one of these, so an answer streams from its first word.
  */
-const OPENERS = ["the user", "user", "ok", "okay", "alright", "so", "hmm", "well", "we need", "we have", "we should", "we must", "let me"];
+const OPENERS = [
+  ...["the user", "user", "ok", "okay", "alright", "so", "hmm", "well", "we need", "we have", "we should", "we must", "let me"],
+  ...["el usuario", "la usuaria", "vale", "bueno", "déjame"],
+  ...["o usuário", "a usuária", "deixe-me"],
+  ...["l'utilisateur", "l’utilisateur", "l'utilisatrice", "l’utilisatrice", "bon", "alors", "laisse-moi"],
+  ...["der nutzer", "die nutzerin", "der benutzer", "die benutzerin", "der user", "also", "lass mich"],
+  ...["l'utente", "l’utente", "allora", "fammi"],
+];
 function mayBeSelf(lead: string): boolean {
   const l = lead.toLowerCase();
-  return OPENERS.some((o) => o.startsWith(l) || (l.startsWith(o) && !/[a-z']/.test(l.charAt(o.length))));
+  return OPENERS.some((o) => o.startsWith(l) || (l.startsWith(o) && !/[\p{L}'’]/u.test(l.charAt(o.length))));
 }
 
 const OPEN = "<think>";
@@ -59,13 +68,42 @@ const SELF_START = [
   /^(?:(?:ok(?:ay)?|alright|so|hmm+)[,.!]?\s+)+(?:so\s+)?i\s+(?:need|have)\s+to\b/i,
   /^we\s+(?:need|have|should|must)\s+to\s+(?:answer|respond|reply|provide|give|write|figure|produce|output|create|make|build|check)\b/i,
   /^let\s+me\s+(?:think|figure\s+out|analy[sz]e|consider|break\s+(?:this|it)\s+down)\b/i,
+  // The same in the other languages (lib/text-languages.ts): the user named in the third person, or "let me think".
+  /^(?:(?:vale|bueno|bien|ok)[,.!]?\s+)*(?:el\s+usuario|la\s+usuaria)\s+(?:solo\s+)?(?:quiere|pide|pregunta|necesita|desea|solicita|busca|está\s+(?:pidiendo|preguntando|buscando)|ha\s+(?:pedido|preguntado)|escribió|dice|parece)(?![\p{L}])/iu,
+  /^(?:(?:ok|bem|bom)[,.!]?\s+)*(?:o\s+usuário|a\s+usuária)\s+(?:só\s+)?(?:quer|pede|pergunta|precisa|deseja|solicita|procura|está\s+(?:pedindo|perguntando)|pediu|perguntou|escreveu|diz|parece)(?![\p{L}])/iu,
+  /^(?:(?:bon|alors|ok|d['’]accord)[,.!]?\s+)*l['’]utilisat(?:eur|rice)\s+(?:veut|souhaite|demande|cherche|aimerait|voudrait|a\s+(?:demandé|besoin|écrit)|écrit|dit|semble)(?![\p{L}])/iu,
+  /^(?:(?:also|ok|gut|okay)[,.!]?\s+)*(?:der|die)\s+(?:nutzer(?:in)?|benutzer(?:in)?|user(?:in)?)\s+(?:will|möchte|fragt|bittet|braucht|sucht|wünscht|hätte\s+gern|hat\s+(?:gefragt|geschrieben)|schreibt|sagt|scheint)(?![\p{L}])/iu,
+  /^(?:(?:ok|bene|allora)[,.!]?\s+)*l['’]utente\s+(?:vuole|chiede|desidera|cerca|vorrebbe|ha\s+(?:chiesto|bisogno|scritto)|scrive|dice|sembra)(?![\p{L}])/iu,
+  /^(?:déjame\s+pensar|deixe-me\s+pensar|laisse-moi\s+réfléchir|lass\s+mich\s+(?:überlegen|nachdenken)|fammi\s+pensare)(?![\p{L}])/iu,
 ];
-const PLANNING =
-  /\b(?:let\s+me|let's|i\s+should|i'll|i\s+will|i\s+need\s+to|i\s+can|i\s+could|we\s+need|we\s+should|should\s+i|maybe|probably|perhaps|actually)\b/i;
+const PLANNING = anyPhrase({
+  en: "let\\s+me|let's|i\\s+should|i'll|i\\s+will|i\\s+need\\s+to|i\\s+can|i\\s+could|we\\s+need|we\\s+should|should\\s+i|maybe|probably|perhaps|actually",
+  es: "necesito|tengo\\s+que|voy\\s+a|debo|debería|puedo|podría|quizás?|tal\\s+vez|probablemente|en\\s+realidad",
+  pt: "preciso|tenho\\s+que|vou|devo|deveria|posso|poderia|talvez|provavelmente|na\\s+verdade",
+  fr: "je\\s+vais|je\\s+dois|il\\s+faut|je\\s+devrais|je\\s+peux|je\\s+pourrais|peut-être|probablement|en\\s+fait",
+  de: "ich\\s+werde|werde\\s+ich|ich\\s+muss|muss\\s+ich|ich\\s+sollte|sollte\\s+ich|ich\\s+kann|ich\\s+könnte|vielleicht|wahrscheinlich|eigentlich",
+  it: "devo|dovrei|posso|potrei|farò|vado\\s+a|forse|probabilmente|in\\s+realtà",
+});
 /** A paragraph that goes on planning: it talks about the user, or starts as planning does. */
-const SELF_ABOUT_USER = /\b(?:the\s+user(?:'s)?|they\s+(?:want|asked|said|need|can|could|might)|their\s+(?:computer|browser|machine|project|request|question|message|screen|files?|folder))\b/i;
-const SELF_LEAD =
-  /^(?:let\s+me|let's|i\s+should|i'll|i\s+will|i\s+need\s+to|i\s+can|i\s+could|i\s+think|i'm\s+going\s+to|maybe|actually|hmm+|wait|ok(?:ay)?|alright|so[,\s]|first[,\s]|then[,\s]|now[,\s]|next[,\s]|also[,\s]|but\s|or\s|should\s+i|we\s+(?:need|should|can))/i;
+const SELF_ABOUT_USER = anyPhrase({
+  en: "the\\s+user(?:'s)?|they\\s+(?:want|asked|said|need|can|could|might)|their\\s+(?:computer|browser|machine|project|request|question|message|screen|files?|folder)",
+  es: "el\\s+usuario|la\\s+usuaria",
+  pt: "o\\s+usuário|a\\s+usuária|do\\s+usuário",
+  fr: "l'utilisat(?:eur|rice)",
+  de: "der\\s+nutzer(?:in)?|des\\s+nutzers|der\\s+benutzer(?:in)?|des\\s+benutzers",
+  it: "l'utente|dell'utente",
+});
+const SELF_LEAD = anyPhrase(
+  {
+    en: "let\\s+me|let's|i\\s+should|i'll|i\\s+will|i\\s+need\\s+to|i\\s+can|i\\s+could|i\\s+think|i'm\\s+going\\s+to|maybe|actually|hmm+|wait|ok(?:ay)?|alright|so(?=[,\\s])|first(?=[,\\s])|then(?=[,\\s])|now(?=[,\\s])|next(?=[,\\s])|also(?=[,\\s])|but(?=\\s)|or(?=\\s)|should\\s+i|we\\s+(?:need|should|can)",
+    es: "voy\\s+a|necesito|tengo\\s+que|debo|primero|luego|después|quizás?|tal\\s+vez|espera|bueno|vale",
+    pt: "vou|preciso|tenho\\s+que|devo|primeiro|depois|talvez|espera",
+    fr: "je\\s+vais|je\\s+dois|il\\s+faut|d'abord|ensuite|peut-être|attends|voici\\s+comment\\s+je\\s+vais",
+    de: "ich\\s+werde|ich\\s+muss|ich\\s+sollte|zuerst|danach|vielleicht|moment",
+    it: "devo|farò|prima|poi|forse|aspetta",
+  },
+  { at: "start" },
+);
 const LIST_ITEM = /^(?:[-*•]|\d+[.)])\s/;
 
 const looksLikeStart = (p: string) => SELF_START.some((r) => r.test(p)) && PLANNING.test(p);
