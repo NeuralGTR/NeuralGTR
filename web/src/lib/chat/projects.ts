@@ -67,6 +67,44 @@ export function workspaceContext(p: Project, memories: readonly Memory[]): Works
   };
 }
 
+/** Each Code project on `computer` linked to one of `projects`, with that project's context, by Code project id. */
+export function linkedWorkspaces(projects: readonly Project[], memories: readonly Memory[], computer: string): Record<string, WorkspaceContext> {
+  const out: Record<string, WorkspaceContext> = {};
+  for (const p of projects) for (const l of p.code ?? []) if (l.computer === computer && !out[l.project]) out[l.project] = workspaceContext(p, memories);
+  return out;
+}
+
+/** The file in the desktop app's data folder where the agent host keeps that context (and `ngtr` reads it). */
+export const WORKSPACES_FILE = "code-workspaces.json";
+
+/** Most linked Code projects whose context the window hands the agent host (one per Code project on this computer). */
+export const MAX_WORKSPACES = 200;
+
+/**
+ * Each linked Code project's context by its id, as the window hands it to the agent host (`workspaces.set`) and the
+ * host keeps it in the app's data, so automations and `ngtr` in that folder get the project too
+ * (docs/product/web.md#projects). Read from a message or a file: anything malformed is left out, and every part is
+ * cut to the sizes a turn takes.
+ */
+export function readWorkspaces(raw: unknown): Record<string, WorkspaceContext> {
+  const out: Record<string, WorkspaceContext> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [id, w] of Object.entries(raw).slice(0, MAX_WORKSPACES)) {
+    if (!id || id.length > 300 || !w || typeof w !== "object") continue;
+    const { name, instructions, memories } = w as Record<string, unknown>;
+    if (typeof name !== "string" || typeof instructions !== "string" || !Array.isArray(memories)) continue;
+    out[id] = {
+      name: name.slice(0, 200),
+      instructions: instructions.slice(0, WORKSPACE_CHARS),
+      memories: memories
+        .filter((m): m is string => typeof m === "string")
+        .slice(0, WORKSPACE_MEMORIES)
+        .map((m) => m.slice(0, 2_000)),
+    };
+  }
+  return out;
+}
+
 /**
  * The project's part of a Code session's instructions, after the user's own. Empty when the project adds nothing.
  * It goes with the user's instructions so a later edit reaches the session as a dated note (lib/agent/instruction-updates.ts).

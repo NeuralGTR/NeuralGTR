@@ -82,6 +82,7 @@ import { PreviewPanel } from "./preview-panel";
 import { KnowledgePicker } from "./knowledge-picker";
 import { ProjectDialog } from "./project-dialog";
 import { projectChats, projectForCode, workspaceContext } from "@/lib/chat/projects";
+import { useLinkedWorkspaces } from "@/hooks/use-linked-workspaces";
 import { ProjectHeader, ProjectPanels, type PeopleAccess } from "./project-home";
 import { SearchDialog } from "./search-dialog";
 import { SelectionToolbar } from "./selection-toolbar";
@@ -504,6 +505,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
 
   // The desktop app's native menus (File -> New Chat, View -> Toggle Sidebar, ...; lib/desktop/desktop-app.ts).
   const isDesktopApp = useIsDesktopApp();
+  useLinkedWorkspaces(chat.projects, chat.memories, isDesktopApp);
   useLocalModels(
     chat.settings.model,
     // The chosen local model was deleted: the chat picks another, as on a first visit.

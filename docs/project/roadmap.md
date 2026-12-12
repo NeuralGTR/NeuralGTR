@@ -41,7 +41,8 @@ their open items are dropped. Model versions: [model-versions.md](../models/mode
       Code work; a redesigned share dialog ([web.md](../product/web.md#projects))
   - [x] Shared projects with other accounts, behind `NEURALGTR_SHARED_PROJECTS` ([sharing.md](../product/sharing.md#shared-projects))
   - [ ] Try shared projects with real accounts, then remove the flag
-  - [ ] The project's context in `ngtr` and automations (they don't come from the window that knows the projects)
+  - [x] The project's context in `ngtr` and automations (2026-12-12): the window hands it to the agent host, which keeps
+        it for automations and for `ngtr` in the same folder ([web.md](../product/web.md#projects))
 - [x] Sync at once (2026-12-09): other devices hear of a change through `/api/sync/events` and pull it straight away;
       the theme and Code's settings sync too, and a search engine can be kept in the account for every device
       ([sync.md](../product/sync.md#how-it-syncs), [search.md](../product/search.md#search-backends))

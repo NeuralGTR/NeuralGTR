@@ -13,6 +13,7 @@ import { appendFile, mkdir, readFile, readdir, rename, rm, writeFile } from "nod
 import path from "node:path";
 
 import { MAX_AUTOMATIONS, type Automation } from "../automations";
+import { readWorkspaces } from "@/lib/chat/projects";
 import type { HostEnv } from "../host";
 import type { CodeSession } from "../protocol";
 import { sessionIndex, type SessionIndex } from "./search-index";
@@ -103,6 +104,32 @@ export function fileStore(dir: string, o: { log?: boolean } = {}): HostEnv["stor
   };
 }
 
+/** Writes `data` to `file` whole or not at all: a temporary file renamed over it, readable by this user only. */
+async function writeJson(file: string, data: unknown, n: number): Promise<void> {
+  await mkdir(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${n}.tmp`;
+  await writeFile(tmp, JSON.stringify(data), { mode: 0o600 });
+  await rename(tmp, file);
+}
+
+/**
+ * The linked Code projects' context (`workspaces.set`, docs/product/web.md#projects): one JSON file in the app's data
+ * folder, which `ngtr` reads too (desktop/cli/workspace.ts). Null when there is none yet.
+ */
+export function workspaceStore(file: string): NonNullable<HostEnv["workspaces"]> {
+  let writes = 0;
+  return {
+    async load() {
+      try {
+        return readWorkspaces(JSON.parse(await readFile(file, "utf8")));
+      } catch {
+        return null;
+      }
+    },
+    save: (map) => writeJson(file, map, ++writes),
+  };
+}
+
 /** Automations (docs/product/desktop.md#automations): one JSON file in the app's data folder, written the same safe way. */
 export function automationStore(file: string): NonNullable<HostEnv["automations"]> {
   let writes = 0;
@@ -117,11 +144,6 @@ export function automationStore(file: string): NonNullable<HostEnv["automations"
         return [];
       }
     },
-    async save(list) {
-      await mkdir(path.dirname(file), { recursive: true });
-      const tmp = `${file}.${process.pid}.${++writes}.tmp`;
-      await writeFile(tmp, JSON.stringify(list), { mode: 0o600 });
-      await rename(tmp, file);
-    },
+    save: (list) => writeJson(file, list, ++writes),
   };
 }

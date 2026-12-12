@@ -35,6 +35,7 @@ import { announceInPage } from "./attention-client";
 import { onRules, readRules, writeRules } from "./project-rules";
 import { applyEvent, emptyView, type Approval, type CodeSession, type CommandRun, type HostEvent, type HostView, type RewindRestore, type RunContext } from "./protocol";
 import type { Mode } from "./tools";
+import type { WorkspaceContext } from "@/lib/chat/projects";
 
 export type { Approval, CodeSession, CommandRun, RewindRestore, RunContext } from "./protocol";
 
@@ -321,6 +322,8 @@ export const saveAutomation = (a: AutomationInput) => link.handle({ type: "autom
 export const deleteAutomation = (id: string) => link.handle({ type: "automation.delete", id });
 /** Runs one now: the new session's id, or null when it was skipped (its last run says why). */
 export const runAutomation = (id: string) => link.handle({ type: "automation.run", id });
+/** The linked projects' context for automations and `ngtr`, which run without the window (docs/product/web.md#projects). */
+export const setWorkspaces = (workspaces: Record<string, WorkspaceContext>) => link.handle({ type: "workspaces.set", workspaces });
 
 /** The first checkpoint of a session: what "Review changes" compares against. */
 export const firstCheckpoint = (s: CodeSession) => s.items.find((it): it is Extract<AgentItem, { kind: "checkpoint" }> => it.kind === "checkpoint") ?? null;

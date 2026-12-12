@@ -153,6 +153,12 @@ export type HostCommand =
   | { type: "automation.delete"; id: string }
   /** Runs an automation now, outside its schedule (it still counts against the daily cap). */
   | { type: "automation.run"; id: string }
+  /**
+   * The window's NeuralGTR projects as each linked Code project's context, by Code project id (lib/chat/projects.ts
+   * `readWorkspaces`): automations and `ngtr` in those folders get it without the window (docs/product/web.md#projects).
+   * No paired device may send it (lib/pairing/pairing.ts).
+   */
+  | { type: "workspaces.set"; workspaces: Record<string, WorkspaceContext> }
   /** The link to the user's own browser (the extension, docs/product/browser-extension.md#connecting-the-desktop-app-and-ngtr). */
   | { type: "browser.status" }
   | { type: "browser.pair" }
@@ -175,6 +181,7 @@ export const COMMAND_TYPES: ReadonlySet<HostCommand["type"]> = new Set([
   "automation.save",
   "automation.delete",
   "automation.run",
+  "workspaces.set",
 ] satisfies HostCommand["type"][]);
 
 /** What each command resolves to. */
@@ -197,6 +204,7 @@ export interface HostResults {
   "automation.delete": void;
   /** The id of the session the run started, or null when it couldn't start now (the reason is in its last run). */
   "automation.run": string | null;
+  "workspaces.set": void;
   "browser.status": BrowserLinkStatus;
   /** The status with the new pairing code. */
   "browser.pair": BrowserLinkStatus;

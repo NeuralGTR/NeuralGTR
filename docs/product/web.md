@@ -444,7 +444,11 @@ Projects live in `localStorage` and sync with an account ([sync.md](sync.md)).
   instructions (`RunContext.workspace`; a change reaches a running session as a dated note,
   [desktop.md](desktop.md#instruction-updates)); the project's chats get the titles and last replies of the five
   latest synced Code sessions there ([sync.md](sync.md#code-sessions)); the tab lists those sessions and opens or
-  starts one (`lib/chat/projects.ts`). `ngtr` and automations don't get the project's context yet.
+  starts one (`lib/chat/projects.ts`). The window hands the agent host the linked projects' context whenever it changes
+  (`workspaces.set`, kept in `code-workspaces.json` in the app's data folder), so [automations](desktop.md#automations)
+  run with the project's instructions and memories as they are at the run, and [`ngtr`](desktop.md#ngtr) started in
+  the folder reads the same file (`desktop/cli/workspace.ts`; the app's Flatpak and Snap keep their data elsewhere, so
+  `ngtr` doesn't find it there). Only the window sends it: no paired phone or browser can.
 - **Shared projects:** shared with other accounts, everyone in it edits its name, description, instructions and
   files, and chats can be shared with the whole project ([sharing.md](sharing.md#shared-projects)).
 - **In the sidebar:** the arrow beside a project's name opens or closes the list of its chats under it (the project

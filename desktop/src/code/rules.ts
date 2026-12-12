@@ -88,6 +88,9 @@ export function addFolders(root: string, folders: readonly string[], picked: rea
   return out;
 }
 
+/** The desktop app's list of Code projects, in its data folder; `ngtr` reads it to find the project for its folder. */
+export const CODE_PROJECTS_FILE = "code-projects.json";
+
 /** Where projects started without a folder live (docs/product/desktop.md#starting-without-a-folder). */
 export const SCRATCH_DIR = "NeuralGTR Code";
 

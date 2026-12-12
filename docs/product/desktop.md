@@ -1043,8 +1043,8 @@ under a heading that says they are yours (they win where the two differ), for ru
 (your branch names, a local database, how you like replies). Keep the file out of git (see
 [The .neuralgtr folder](#the-neuralgtr-folder)). **Settings → Code → Instructions for every project** is the same
 for all your projects. Neither file is read if it links out of the project. A folder linked to a NeuralGTR project
-([web.md](web.md#projects)) also gets that project's instructions and memories, after your own instructions. A folder linked to a NeuralGTR project
-([web.md](web.md#projects)) also gets that project's instructions and memories, after your own instructions.
+([web.md](web.md#projects)) also gets that project's instructions and memories, after your own instructions, in
+sessions, automations and `ngtr` alike.
 
 #### Instruction updates
 

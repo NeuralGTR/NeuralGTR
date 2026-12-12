@@ -23,7 +23,7 @@ import { installedEditors, openInEditor } from "./editors.js";
 import { runExtraTool } from "./extras.js";
 import { SCREEN_TOOLS } from "./screen-rules.js";
 import { SCREEN_ACCESS, openScreenSettings, restartForScreenControl, screenPermissions, screenSettings, screenStatus, screenTool, screenTurnEnded, setScreenSettings, stopAppControl, showLiveApp, stopScreenControl } from "./screen.js";
-import { EXTRA_TOOLS, SCRATCH_DIR, ToolError, addFolders, approvalText, computerPolicy, canPreview, isInside, nextScratchName, projectFolderAllowed, remoteCallAllowed } from "./rules.js";
+import { CODE_PROJECTS_FILE, EXTRA_TOOLS, SCRATCH_DIR, ToolError, addFolders, approvalText, computerPolicy, canPreview, isInside, nextScratchName, projectFolderAllowed, remoteCallAllowed } from "./rules.js";
 import {
   commandBlock,
   commandText,
@@ -80,7 +80,7 @@ export interface StoredProject extends Project {
   helper?: boolean;
 }
 
-const file = () => path.join(app.getPath("userData"), "code-projects.json");
+const file = () => path.join(app.getPath("userData"), CODE_PROJECTS_FILE);
 
 function load(): StoredProject[] {
   try {

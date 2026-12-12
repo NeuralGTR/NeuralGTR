@@ -55,6 +55,7 @@ import { keepComputersIn } from "./computers.js";
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
 import { followSession } from "./log.js";
 import { addUserServer, mcpAuth, mcpCalls, mcpListText, openInBrowser, remoteServer, removeUserServer } from "./mcp.js";
+import { desktopDataDir, desktopWorkspace } from "./workspace";
 import { exportText, findSession, modelsText, pickAgent, pickModel, readSessionFile, sessionsText } from "./sessions.js";
 import { shareCommand, shareSession, unshareSession, type AccountService } from "./share.js";
 import { standalone } from "./standalone.js";
@@ -671,6 +672,8 @@ async function main(): Promise<void> {
     sandbox: o.sandbox,
     platform: process.platform,
     media: mediaKinds(models),
+    // The NeuralGTR project this folder is linked to in the desktop app: its instructions and memories.
+    workspace: desktopWorkspace(desktopDataDir(), project.root),
   };
 
   await host.load();

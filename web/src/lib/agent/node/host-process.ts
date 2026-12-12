@@ -36,7 +36,8 @@ import { LINK_PORTS } from "@/lib/browser/link";
 
 import { type BrowserLink, browserLink } from "./browser-link";
 import { diagnose, type Diagnose } from "./diagnostics";
-import { automationStore, fileStore } from "./file-store";
+import { automationStore, fileStore, workspaceStore } from "./file-store";
+import { WORKSPACES_FILE } from "@/lib/chat/projects";
 import { localModelsIn } from "./anywhere";
 import { phoneLinks, type GuestUsage, type PhoneLinks } from "./phones";
 import type { PushMessage } from "./web-push";
@@ -162,6 +163,7 @@ export function startHostProcess(port: Port): void {
       // The app's one host owns this folder, so it continues turns a crash or quit cut off (ngtr's hosts share theirs).
       recover: true,
       automations: automationStore(path.join(m.dir, "code-automations.json")),
+      workspaces: workspaceStore(path.join(m.dir, WORKSPACES_FILE)),
       browser: true,
       // The agent's session and worktree tools (docs/product/desktop.md#session-and-worktree-tools).
       worktrees: true,

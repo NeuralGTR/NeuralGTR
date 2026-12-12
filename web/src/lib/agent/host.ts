@@ -5,7 +5,7 @@
  * model, settings, rules, storage) comes in through `HostEnv`; nothing here touches the window, React or storage.
  */
 
-import { workspaceInstructions } from "@/lib/chat/projects";
+import { readWorkspaces, workspaceInstructions, type WorkspaceContext } from "@/lib/chat/projects";
 import { generateMedia, madeNote } from "@/lib/media/client";
 import { isMediaTool, mediaPath } from "@/lib/media/media";
 import type { CodeProject, ToolRunResult } from "@/lib/desktop/desktop-bridge";
@@ -117,6 +117,11 @@ export interface HostEnv {
    * (the desktop app's background process) has them; without it the automation commands fail.
    */
   automations?: { load: () => Promise<Automation[]>; save: (list: Automation[]) => Promise<void> };
+  /**
+   * Where the linked Code projects' context is kept (`workspaces.set`), for automations, which run without the window,
+   * and for `ngtr`, which reads the same file. Only the desktop app's background process has it.
+   */
+  workspaces?: { load: () => Promise<Record<string, WorkspaceContext> | null>; save: (map: Record<string, WorkspaceContext>) => Promise<void> };
   /** Which app this host runs in, for what the model is told about it (lib/models/products.ts); the desktop app when unset. */
   app?: "desktop" | "ngtr";
   /** The desktop app runs the agent's browser (`code:browser`); `ngtr` has none. */
@@ -240,6 +245,8 @@ export function createHost(env: HostEnv): AgentHost {
   let loading: Promise<void> | null = null;
   let loaded = false;
   let automations: Automation[] = [];
+  /** The window's latest context per linked Code project; null until it's known, when automations keep their own. */
+  let workspaces: Record<string, WorkspaceContext> | null = null;
   // Sessions that work together (lib/agent/team.ts): each session's last run context (to wake it), notes from other
   // sessions not yet given to its agent, the sessions each one waits for, and the turns a team started on its own.
   const ctxs = new Map<string, RunContext>();
@@ -1227,8 +1234,10 @@ export function createHost(env: HostEnv): AgentHost {
       const last = sessions.get(id)?.items.at(-1);
       return last?.kind === "error" ? { status: "failed", note: last.text.slice(0, 300) } : { status: "done" };
     };
+    // The project's instructions and memories as they are now, not as they were when the automation was saved.
+    const ctx: RunContext = workspaces ? { ...a.ctx, workspace: workspaces[a.ctx.project.id] } : a.ctx;
     if (!a.worktree) {
-      await send(id, a.prompt, a.ctx);
+      await send(id, a.prompt, ctx);
       return outcome();
     }
     let wt: { project: string; branch: string; root: string };
@@ -1241,7 +1250,7 @@ export function createHost(env: HostEnv): AgentHost {
     }
     patch(id, { workProjectId: wt.project, branch: wt.branch });
     const project = { ...a.ctx.project, id: wt.project, root: wt.root, worktreeOf: a.ctx.project.id, branch: wt.branch };
-    await send(id, a.prompt, { ...a.ctx, project });
+    await send(id, a.prompt, { ...ctx, project });
     const result = outcome();
     const day = new Date(now).toISOString().slice(0, 16).replace("T", " ");
     try {
@@ -1396,6 +1405,12 @@ export function createHost(env: HostEnv): AgentHost {
         if (!a) throw new Error("That automation is gone.");
         return startAutomation(a, Date.now());
       }
+      case "workspaces.set": {
+        if (!env.workspaces) return;
+        workspaces = readWorkspaces(cmd.workspaces);
+        void env.workspaces.save(workspaces).catch(() => undefined);
+        return;
+      }
       case "sessions.import": {
         let added = 0;
         for (const raw of cmd.sessions) {
@@ -1438,6 +1453,10 @@ export function createHost(env: HostEnv): AgentHost {
         loaded = true;
         emit({ type: "sessions.loaded", sessions: [...sessions.values()] });
         recoverTurns();
+        if (env.workspaces) {
+          const kept = await env.workspaces.load().catch(() => null);
+          if (kept) workspaces ??= kept;
+        }
         if (env.automations) {
           automations = await env.automations.load().catch(() => []);
           emit({ type: "automations.changed", automations });
