@@ -11,6 +11,7 @@ Sharing needs accounts ([accounts.md](accounts.md)); private chats can't be shar
 - [Read-only link](#read-only-link)
 - [Shared projects](#shared-projects)
 - [Code session links](#code-session-links)
+- [Shared models](#shared-models)
 - [Storage and encryption](#storage-and-encryption)
 - [Moderation](#moderation)
 - [Limits](#limits)
@@ -105,6 +106,35 @@ there, not at the app; signed out, the dialog offers to sign in.
   owner's dialog then says why. Store: `lib/server/sharing/code-sessions.ts` (table `shared_code_sessions`, reports'
   `code_session_id`).
 
+## Shared models
+
+Off unless the server sets `NEURALGTR_SHARED_MODELS=1` (the session info's `sharedModels` tells the app; it is being tried
+before the flag goes, [#89](https://github.com/NeuralGTR/NeuralGTR/issues/89)). Someone who runs a model (their own
+server, a business's endpoint, or a provider key) can let other accounts use it without handing out the key:
+**Settings → Models → Shared** shares one of the account's connections ([providers.md](providers.md)).
+
+- **Making a share:** pick the connection, give it a name, choose which of its models are shared, a daily limit per person
+  (requests a day, 200 by default, 0 for none) and how many people may join (20 by default). The app gives an invite link,
+  `/join/models#<token>`: the token is in the part after `#`, so it never reaches a server's logs, and the server keeps
+  only its hash. **New link** makes the old one stop working; **Turn off link** stops new people joining.
+- **Joining:** the link's page shows what is shared and by whom, asks the person to sign in if they aren't, and
+  **Join** adds them. The models then show in their picker as `<name> (shared by <owner>)`, in the browser and in the
+  desktop app when signed in. A member can **Leave**; the owner can remove anyone, change the limit or delete the share.
+- **The server keeps the rules.** A member's request goes through the owner's connection on the server
+  (`lib/server/sharing/model-shares.ts`): the key never reaches the member, only the shared models are allowed, the
+  day's count is claimed in one database statement before the request is sent (429 once the limit is reached), and the
+  member's per-model provider options are dropped. Shared connections are for chat only: images, video and realtime
+  voice refuse them, as does the desktop relay's model listing.
+- **Who sees what.** The owner sees members' names, email addresses and today's requests; members see the owner's name.
+  Messages go to the owner's provider as the owner's own would, and aren't stored on our server; that provider, and so
+  its owner, may see them. Request counts are kept 30 days. Deleting the connection deletes its shares.
+- **Limits** (`MODEL_SHARE_LIMITS`, `lib/sharing/model-shares.ts`): 10 shares per owner, 200 people per share, 50 models
+  per share. Making a share needs a confirmed email address where the server sends email.
+- Store: tables `model_shares`, `model_share_members`, `model_share_usage`; routes in [API routes](#api-routes).
+
+To share a model running on your own computer without an account on either side, use Local Anywhere's guests instead
+([local-anywhere.md](local-anywhere.md#sharing-with-other-people)).
+
 ## Storage and encryption
 
 - Tables `shared_chats`, `shared_members`, `shared_messages` and `shared_reports` in the
@@ -177,6 +207,9 @@ own. Sharing answers 403 until the address is confirmed.
 | `/api/shared-projects/[id]` | GET, PATCH, DELETE | detail with people; change what it shares (anyone in it); stop sharing (owner) |
 | `/api/shared-projects/[id]/members` | POST | add a person by `{email}` (owner) |
 | `/api/shared-projects/[id]/members/[userId]` | DELETE | remove a person (owner), or leave (your own id) |
+| `/api/model-shares` | GET, POST, PATCH, DELETE | the connections I share (with members and today's use) and the shared models I'm in; share a connection; change one (`{id, name?, models?, perDay?, maxMembers?, link?: "new"\|"off"}`); delete (`?id=`) |
+| `/api/model-shares/join` | POST | `{token}`: what an invite link offers; `{token, join: true}`: join it |
+| `/api/model-shares/members` | DELETE | `?share=&user=`: remove a person (owner), or leave (your own id) |
 | `/api/reports` | POST | report `{chatId\|token, messageId?, reason, details}` (a Code session's link by its `token`) |
 | `/api/admin/reports` | GET | reports (`status`) |
 | `/api/admin/reports/[id]` | POST | `{action: dismiss\|remove_message\|remove_chat, note}` |

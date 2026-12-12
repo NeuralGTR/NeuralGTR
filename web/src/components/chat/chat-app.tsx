@@ -1221,6 +1221,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
           setGoogleResult(null);
         }}
         signedIn={!!user}
+        sharedModels={!!account.info && account.info.mode !== "off" && !featureOff(desktopAccount, "providers") && account.info.sharedModels === true}
         onAccountChanged={refreshAccount}
         googleResult={googleResult}
         settings={chat.settings}

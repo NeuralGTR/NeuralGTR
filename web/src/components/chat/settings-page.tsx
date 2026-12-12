@@ -94,6 +94,8 @@ interface SettingsPageProps {
   knowledge: Knowledge;
   /** Someone is signed in: their account's sections show (docs/product/accounts.md#in-settings). */
   signedIn: boolean;
+  /** Connections can be shared with other accounts here (docs/product/sharing.md#shared-models). */
+  sharedModels?: boolean;
   /** Their name or email changed. */
   onAccountChanged: () => void;
   /** What the Google round trip that opened Settings did. */
@@ -465,6 +467,7 @@ function SettingsBody(props: SettingsPageProps) {
                 models={props.models ?? []}
                 // The desktop app is signed in whether or not sync is on; its own switch decides the account's providers.
                 signedIn={providersSignedIn}
+                sharedModels={providersSignedIn && props.sharedModels === true}
                 onModelsChanged={props.onRetryServer}
                 tab={props.modelsTab}
                 bases={props.knowledge.bases}

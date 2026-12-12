@@ -54,10 +54,12 @@ export async function relayAccount(): Promise<{ connections: ResolvedConnection[
   try {
     const res = await fetch(`${r.url}/api/providers`, { headers: { [RELAY_HEADER]: r.secret }, signal: AbortSignal.timeout(8000) });
     if (!res.ok) return none;
-    const data = (await res.json()) as { connections?: unknown; search?: unknown };
+    const data = (await res.json()) as { connections?: unknown; search?: unknown; shared?: unknown };
     const search = !!data.search && typeof data.search === "object";
     if (!Array.isArray(data.connections)) return { connections: [], search };
-    const connections = data.connections.flatMap((input) => {
+    // Shared models come without an address: the service has it, and every request goes there anyway.
+    const shared = (Array.isArray(data.shared) ? data.shared : []).map((s) => (s && typeof s === "object" ? { baseUrl: "https://shared.invalid/v1", ...(s as object) } : s));
+    const connections = [...data.connections, ...shared].flatMap((input) => {
       try {
         const c = normalizeConnection(input, { requireKey: false });
         // A made-up id would name nothing on the service: leave the entry out.

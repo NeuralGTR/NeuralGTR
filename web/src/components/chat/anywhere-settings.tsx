@@ -7,6 +7,7 @@ import { TrashIcon } from "@/components/ui/icons";
 import { desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
 import type { ModelsTrust } from "@/lib/pairing/pairing";
 
+import { AnywhereGuests } from "./anywhere-guests";
 import { usePairDialog } from "./pair-dialog";
 import type { ShownPhone } from "./phones-settings";
 import { input, Row, secondaryBtn, Switch } from "./settings-controls";
@@ -43,7 +44,8 @@ export function AnywhereSettings({ hasModels }: { hasModels: boolean }) {
       setKeychain(v.keychain);
       setAccount(v.listed && !!v.account);
     }, fail);
-    return onDesktopEvent("phone:changed", (list) => Array.isArray(list) && setPhones(list as ShownPhone[]));
+    // Read again on a change rather than taken from the event: the list carries guests' counts for today.
+    return onDesktopEvent("phone:changed", () => void desktopCall<{ phones: ShownPhone[] }>("phone:list").then((v) => setPhones(v.phones), fail));
   }, []);
 
   if (!sharing) return error ? <p className="text-sm text-danger">{error}</p> : null;
@@ -51,7 +53,8 @@ export function AnywhereSettings({ hasModels }: { hasModels: boolean }) {
     setError(null);
     void desktopCall<Sharing>("anywhere:set", change).then(setSharing, fail);
   };
-  const devices = phones.filter((p) => p.use === "models");
+  const devices = phones.filter((p) => p.use === "models" && !p.guest);
+  const guests = phones.filter((p) => p.use === "models" && p.guest);
   return (
     <section className="rounded-2xl border border-border bg-background px-4 sm:px-5">
       <Row title={t("title")} hint={t("hint")}>
@@ -88,6 +91,7 @@ export function AnywhereSettings({ hasModels }: { hasModels: boolean }) {
               </ul>
             </Row>
           )}
+          <AnywhereGuests guests={guests} relay={relay.trim()} ready={!!relay.trim() && keychain && hasModels} onError={fail} />
           <Row title={t("trust")} hint={t("trustHint", { account: account ? "on" : "none" })}>
             {account && (
               <select value={sharing.trust} onChange={(e) => set({ trust: e.target.value as ModelsTrust })} aria-label={t("trust")} className={`${input} w-auto`}>

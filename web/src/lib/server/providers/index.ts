@@ -9,6 +9,7 @@ import { currentConnections } from "./context";
 import { EndpointError } from "./endpoint";
 import { openaiChat, openaiModels } from "./openai";
 import { relayFetch, relayJson } from "./relay";
+import { claimSharedRequest } from "../sharing/model-shares";
 import { takesVideo, type ChatBody, type ListedModel } from "./shared";
 import { translator } from "@/lib/i18n/core";
 
@@ -35,6 +36,17 @@ export const notConnected = () =>
   Response.json({ error: errorText("providers.modelGone") }, { status: 404 });
 
 export async function providerChat(conn: ResolvedConnection, model: string, body: ChatBody, signal: AbortSignal): Promise<Response> {
+  // Someone else's connection (docs/product/sharing.md#shared-models): only the models they share, none of the raw
+  // provider options (which could name another model), and only within today's requests. Every model call of a member
+  // comes through here, from the web app and from NeuralGTR Desktop's relay alike.
+  if (conn.share) {
+    if (!conn.models.includes(model)) return Response.json({ error: errorText("modelShares.notListed") }, { status: 404 });
+    const claim = await claimSharedRequest(conn.share);
+    if (!claim.ok) return Response.json({ error: claim.error }, { status: 429 });
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { provider_options, ...rest } = body;
+    body = rest as ChatBody;
+  }
   try {
     if (conn.where === "relay") return await relayFetch({ op: "chat", id: conn.id, model, body }, signal);
     return conn.kind === "anthropic" ? await anthropicChat(conn, model, body, signal) : await openaiChat(conn, model, body, signal);

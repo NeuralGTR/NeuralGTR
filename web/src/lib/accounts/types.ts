@@ -73,6 +73,8 @@ export interface SessionInfo {
   mail?: boolean;
   /** Projects can be shared with other accounts here (docs/product/sharing.md#shared-projects; NEURALGTR_SHARED_PROJECTS=1). */
   sharedProjects?: boolean;
+  /** Provider connections can be shared with other accounts here (docs/product/sharing.md#shared-models; NEURALGTR_SHARED_MODELS=1). */
+  sharedModels?: boolean;
   /**
    * The Turnstile site key when sign-up and "Forgot password?" ask for the bot check (docs/product/accounts.md#bot-check),
    * or null when it is off.

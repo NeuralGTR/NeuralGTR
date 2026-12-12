@@ -26,7 +26,7 @@
     "scan": "Scan this with your phone’s camera, or open the link in another browser. It works once, for 10 minutes.",
     "paired": "Connected. “{name}” can now chat with this computer’s models.",
     "noModels": "Get a model below first: there is nothing to share yet.",
-    "devices": "Connected devices",
+    "devices": "Your connected devices",
     "since": "Since {when, date, medium}",
     "remove": "Remove {name}",
     "keychain": "Connecting a device needs the system keychain, which isn’t available."
@@ -54,7 +54,11 @@
     "linkLabel": "Link from your computer",
     "linkConnect": "Connect",
     "joined": "Connected to {name}. {count, plural, =0 {It has no models yet.} one {Its model is in your model menu.} other {Its # models are in your model menu.}}",
-    "relayOff": "This server doesn’t pass messages to computers yet. Its owner turns that on with NEURALGTR_PHONE_RELAY=on."
+    "relayOff": "This server doesn’t pass messages to computers yet. Its owner turns that on with NEURALGTR_PHONE_RELAY=on.",
+    "guestOf": "Shared with you by its owner",
+    "guestLeft": "{left, number} of {perDay, number} requests left today",
+    "guestUntil": "Until {when, date, medium}",
+    "guestNote": "This computer belongs to someone else, who can see what you send to its models."
   },
   "page": {
     "connecting": "Connecting to your computer…",
@@ -62,6 +66,29 @@
     "ready": "{count, plural, =0 {It has no models yet. Get one in NeuralGTR on your computer, and it shows up here.} one {Its model is in your model menu.} other {Its # models are in your model menu.}} It answers whenever it’s awake with NeuralGTR open.",
     "start": "Start chatting",
     "noLink": "Open this page by scanning the code your computer shows.",
-    "failed": "Couldn’t connect"
+    "failed": "Couldn’t connect",
+    "guestNote": "This computer belongs to the person who invited you. Their computer runs the model, so they can see what you send to it."
+  },
+  "guests": {
+    "title": "People you share with",
+    "hint": "Let friends, family or a team chat with this computer’s models from their own NeuralGTR. Their messages reach this computer end-to-end encrypted, and it can see what they send, so only invite people who trust you with that. This computer must be on with NeuralGTR open.",
+    "name": "Their name",
+    "namePlaceholder": "Sam, or the team’s name",
+    "perDay": "Requests a day",
+    "perDayHint": "A reply, each step of a tool and a chat title each count as one. 0 means no limit.",
+    "length": "For",
+    "lengthOption": "{days, plural, =0 {Until I remove them} one {# day} other {# days}}",
+    "invite": "Create an invite link",
+    "inviteTitle": "Invite {name}",
+    "send": "Send this link to {name}. It works once, for 24 hours, while this computer is on and NeuralGTR is open.",
+    "joined": "{name} joined and can now chat with this computer’s models.",
+    "none": "Nobody yet.",
+    "until": "until {when, date, medium}",
+    "ended": "ended {when, date, medium}",
+    "limitLabel": "Requests a day for {name}",
+    "remove": "Stop sharing with {name}",
+    "confirmRemove": "Stop sharing this computer’s models with {name}? They’ll need a new invite to come back.",
+    "usedAny": "{used, plural, one {# request} other {# requests}} today",
+    "usedOf": "{used, number} of {perDay, number} today"
   }
 }

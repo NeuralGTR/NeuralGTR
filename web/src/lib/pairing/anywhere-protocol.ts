@@ -8,6 +8,8 @@
 
 import type { OfferedModel } from "@/lib/models/anywhere";
 
+import { parseGuestOffer, type GuestOffer } from "./guests";
+
 export type Method = "GET" | "POST" | "DELETE";
 
 /** Browser -> computer. */
@@ -28,6 +30,8 @@ export interface Offer {
   name: string;
   platform: string;
   models: OfferedModel[];
+  /** Present when this device is a guest of the computer's owner (docs/product/local-anywhere.md#sharing-with-other-people). */
+  guest?: GuestOffer;
 }
 
 /** Requests one browser may have open at once: a few chats and their titles. */
@@ -133,6 +137,7 @@ export function parseAnswers(text: string): Answer[] {
 export function parseOffer(v: unknown): Offer | null {
   if (!object(v) || typeof v.name !== "string" || typeof v.platform !== "string" || !Array.isArray(v.models)) return null;
   const models = v.models.filter((m): m is OfferedModel & Record<string, unknown> => object(m) && typeof m.id === "string" && m.id.length > 0 && m.id.length <= 200);
+  const guest = parseGuestOffer(v.guest);
   return {
     name: v.name.trim().slice(0, 40) || "Computer",
     platform: v.platform,
@@ -142,5 +147,6 @@ export function parseOffer(v: unknown): Offer | null {
       ...(m.vision === true ? { vision: true } : {}),
       ...(m.video === true ? { video: true } : {}),
     })),
+    ...(guest ? { guest } : {}),
   };
 }

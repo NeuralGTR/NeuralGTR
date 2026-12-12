@@ -29,8 +29,10 @@ import {
   type PhonePairing as Pairing,
   cleanPairing,
   cleanPushTarget,
+  pairingGroup,
   pairingUse,
 } from "@/lib/pairing/pairing";
+import { cleanGuestTerms, MAX_GUESTS } from "@/lib/pairing/guests";
 
 import { accountRequest, accountService, browserLinkKey, signedInService, watchAccount } from "../account.js";
 import { appendLog } from "../log-file.js";
@@ -163,7 +165,7 @@ function savePhones(list: Pairing[]): void {
 }
 
 /** What the window sees of a pairing: everything but the key. */
-const shown = (p: Pairing) => ({ id: p.id, name: p.name, relay: p.relay, createdAt: p.createdAt, access: p.access, notifications: !!p.push, use: pairingUse(p) });
+const shown = (p: Pairing) => ({ id: p.id, name: p.name, relay: p.relay, createdAt: p.createdAt, access: p.access, notifications: !!p.push, use: pairingUse(p), ...(p.guest ? { guest: p.guest } : {}) });
 
 /** The parts of the host's events the main process reads (web/src/lib/agent/protocol.ts HostEvent). */
 type Seen =
@@ -302,7 +304,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
   /** A browser of the same account asked for the local models: let in only while Local Anywhere is on. */
   async function letModelsIn(name: string, code: string): Promise<boolean> {
     if (!anywhere.on) return false;
-    const paired = phones.filter((p) => pairingUse(p) === "models");
+    const paired = phones.filter((p) => pairingGroup(p) === "models");
     if (paired.length >= MAX_PHONES && !paired.some((p) => p.via === "account")) return false;
     if (anywhere.trust === "allow") {
       if (Notification.isSupported()) new Notification(connectedNotice(name)).show();
@@ -432,7 +434,9 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     return proc;
   }
 
-  const ask = (msg: { t: "command"; cmd: unknown } | { t: "snapshot" } | { t: "pair"; relay: string; access: Access; use: "code" | "models" } | { t: "diagnose"; ask: unknown }) =>
+  const ask = (
+    msg: { t: "command"; cmd: unknown } | { t: "snapshot" } | { t: "pair"; relay: string; access: Access; use: "code" | "models"; guest?: unknown } | { t: "guest-usage" } | { t: "diagnose"; ask: unknown },
+  ) =>
     new Promise<Result>((resolve) => {
       const id = ++nextId;
       waiting.set(id, resolve);
@@ -477,16 +481,27 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
       // never paired: the service this app signs in to
     }
     const keychain = safeStorage.isEncryptionAvailable();
-    return { ok: true, value: { phones: phones.map(shown), relay: relay || accountService(), keychain, listed, trust, account: signedInService() } };
+    // Guests' requests today, from the host that counts them; none while it isn't running.
+    const counted = child && phones.some((p) => p.guest) ? await ask({ t: "guest-usage" }) : null;
+    const usage = counted?.ok && counted.value && typeof counted.value === "object" ? (counted.value as Record<string, number>) : {};
+    const list = phones.map((p) => (p.guest ? { ...shown(p), usedToday: typeof usage[p.id] === "number" ? usage[p.id] : 0 } : shown(p)));
+    return { ok: true, value: { phones: list, relay: relay || accountService(), keychain, listed, trust, account: signedInService() } };
   });
   handle("phone:pair", async (a) => {
     if (typeof a.relay !== "string" || a.relay.length > 300) return { ok: false, error: "Give the relay's address." };
     if (!safeStorage.isEncryptionAvailable()) return { ok: false, error: "Pairing a phone needs the system keychain, which isn't available." };
     const use = a.use === "models" ? "models" : "code";
     if (use === "models" && !anywhere.on) return { ok: false, error: "Turn on Local Anywhere first." };
-    if (phones.filter((p) => pairingUse(p) === use).length >= MAX_PHONES) return { ok: false, error: `You can pair up to ${MAX_PHONES} devices. Remove one first.` };
+    // An invite for another person (docs/product/local-anywhere.md#sharing-with-other-people): models only, with terms.
+    const guest = a.guest === undefined ? undefined : cleanGuestTerms(a.guest);
+    if (guest === null) return { ok: false, error: "Give the person a name." };
+    if (guest && use !== "models") return { ok: false, error: "Only a computer's models can be shared with other people." };
+    const group = guest ? "guest" : use;
+    const max = guest ? MAX_GUESTS : MAX_PHONES;
+    if (phones.filter((p) => pairingGroup(p) === group).length >= max)
+      return { ok: false, error: guest ? `You can share with up to ${MAX_GUESTS} people. Remove one first.` : `You can pair up to ${MAX_PHONES} devices. Remove one first.` };
     const access = ACCESS.find((x) => x === a.access) ?? "watch";
-    const r = await ask({ t: "pair", relay: a.relay, access, use });
+    const r = await ask({ t: "pair", relay: a.relay, access, use, ...(guest ? { guest } : {}) });
     if (r.ok) writeFileSync(relayFile(), a.relay.trim());
     return r;
   });
@@ -528,7 +543,10 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     if (!p) return { ok: false, error: "That phone isn't paired." };
     const name = typeof a.name === "string" && a.name.trim() ? a.name.trim().slice(0, 60) : p.name;
     const asked = ACCESS.find((x) => x === a.access);
-    setPhones(phones.map((x) => (x === p ? { ...p, name, access: asked ?? p.access } : x)));
+    // A guest's terms can be changed later (a higher limit, a later end); the host reconnects them with the new ones.
+    const terms = p.guest && a.guest !== undefined ? cleanGuestTerms({ ...p.guest, ...(a.guest as object), label: name }) : p.guest ? { ...p.guest, label: name } : undefined;
+    if (terms === null) return { ok: false, error: "Give the person a name." };
+    setPhones(phones.map((x) => (x === p ? { ...p, name, access: asked ?? p.access, ...(terms ? { guest: terms } : {}) } : x)));
     return { ok: true, value: true };
   });
   handle("phone:remove", async (a) => {

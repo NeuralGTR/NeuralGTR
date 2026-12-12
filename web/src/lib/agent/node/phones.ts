@@ -13,6 +13,7 @@ import { createChannel, exportKey, importKey, offerToFragment, startPairing, typ
 import { accessOf, commandsFor, PAIRING_TTL_MS, remoteCallAllowed, pairingUse, type Access, type PhonePairing, type PushReply, type PushRequest, type PushTarget, type VapidKeys } from "@/lib/pairing/pairing";
 import { guardCommand, keepLocal, RemoteSessions, type DesktopFacts } from "@/lib/pairing/remote-guard";
 import { connectRelay, relayOrigin, RelayPostError, type RelayLink, type RelayState } from "@/lib/pairing/relay-client";
+import { countOne, GUEST_INVITE_TTL_MS, type DayCount, type GuestTerms } from "@/lib/pairing/guests";
 
 import type { AgentHost } from "../host";
 import type { HostEvent, HostView } from "../protocol";
@@ -27,8 +28,11 @@ export type RemoteCall = (channel: string, arg?: unknown) => Promise<unknown>;
 export interface PhoneLinks {
   /** The pairings as stored now: connects new ones, drops removed ones, reconnects changed ones. */
   set(list: PhonePairing[]): void;
-  /** Opens a pairing link for a phone to scan; `onPaired` hears when one joins. One at a time. */
-  pair(relay: string, access: Access, use?: PairingUse): Promise<{ link: string; expiresAt: number }>;
+  /**
+   * Opens a pairing link for a phone to scan; `onPaired` hears when one joins. One at a time. With `guest`, it is an
+   * invite for another person to this computer's models, open for a day (docs/product/local-anywhere.md#sharing-with-other-people).
+   */
+  pair(relay: string, access: Access, use?: PairingUse, guest?: GuestTerms): Promise<{ link: string; expiresAt: number }>;
   cancel(): void;
   /**
    * Pairing through the account (docs/product/remote.md#pairing-through-your-account): with a relay, keeps one standing
@@ -38,6 +42,12 @@ export interface PhoneLinks {
   /** Tells every phone that turned notifications on (docs/product/phone.md#notifications). */
   notify(m: PushMessage): void;
   stop(): void;
+}
+
+/** Guests' request counts per day, by pairing id, kept by the host across restarts (host-process.ts). */
+export interface GuestUsage {
+  get(id: string): DayCount | undefined;
+  set(id: string, c: DayCount): void;
 }
 
 /** How a standing offer reaches the account and asks the person (the main process does both). */
@@ -72,7 +82,7 @@ export function phoneLinks(
   remote: RemoteCall,
   lobby: Lobby,
   onPush: (id: string, push: PushTarget | null) => void,
-  anywhere: Pick<AnywhereOptions, "computer" | "models" | "working">,
+  anywhere: Pick<AnywhereOptions, "computer" | "models" | "working"> & { usage?: GuestUsage },
 ): PhoneLinks {
   // Sessions kept to this computer: followed before any connection hears an event, and left out of what devices see.
   const kept = new RemoteSessions((id) => host.snapshot().sessions[id]);
@@ -107,6 +117,8 @@ export function phoneLinks(
   // What decides whether a link must reconnect: a changed push subscription doesn't.
   const same = (p: PhonePairing) => JSON.stringify({ ...p, push: undefined });
   let pending: { close: () => void } | null = null;
+  /** Guests' counts: the host's file in the desktop app; in memory where nothing keeps them (ngtr shares no models). */
+  const guestCounts: GuestUsage = anywhere.usage ?? memoryUsage();
   /** Background replies each models pairing started, kept across its connections. */
   const replies = new Map<string, Set<string>>();
 
@@ -155,7 +167,9 @@ export function phoneLinks(
             });
           if (pairingUse(p) === "models") {
             if (!replies.has(p.id)) replies.set(p.id, new Set());
-            conn = serveAnywhere({ ...anywhere, replies: replies.get(p.id)!, send });
+            const usage = guestCounts;
+            const guest = p.guest ? { terms: p.guest, used: () => usage.get(p.id), count: () => usage.set(p.id, countOne(usage.get(p.id), Date.now())) } : undefined;
+            conn = serveAnywhere({ computer: anywhere.computer, models: anywhere.models, working: anywhere.working, replies: replies.get(p.id)!, send, ...(guest ? { guest } : {}) });
           } else conn = serveHost(host, (m) => void send(JSON.stringify(m)).catch(() => {}), serving(p));
         },
       });
@@ -255,12 +269,14 @@ export function phoneLinks(
         });
       }
     },
-    async pair(raw, access, use = "code") {
+    async pair(raw, access, use = "code", guest) {
       cancel();
       const origin = relayOrigin(raw);
       if (!origin) throw new Error("Give the relay's address, starting with https://.");
+      if (guest && use !== "models") throw new Error("Only a computer's models can be shared with other people.");
       const offer = await startPairing();
-      const expiresAt = Date.now() + PAIRING_TTL_MS;
+      const ttl = guest ? GUEST_INVITE_TTL_MS : PAIRING_TTL_MS;
+      const expiresAt = Date.now() + ttl;
       let done = false;
       let up: (s: RelayState) => void = () => {};
       const first = new Promise<RelayState>((resolve) => (up = resolve));
@@ -278,17 +294,19 @@ export function phoneLinks(
             close();
             onPaired({
               id: randomUUID(),
-              name: a.name,
+              // A guest is listed by the name the owner gave them; their browser's own name says little to the owner.
+              name: guest ? guest.label : a.name,
               relay: origin,
               room: offer.offer.room,
               key: await exportKey(a.key),
               createdAt: Date.now(),
               access,
               ...(use === "models" ? { use } : {}),
+              ...(guest ? { guest } : {}),
             });
           }),
       });
-      const timer = setTimeout(() => close(), PAIRING_TTL_MS);
+      const timer = setTimeout(() => close(), ttl);
       const close = () => {
         clearTimeout(timer);
         relay.close();
@@ -327,4 +345,9 @@ export function phoneLinks(
       links.clear();
     },
   };
+}
+
+function memoryUsage(): GuestUsage {
+  const counts = new Map<string, DayCount>();
+  return { get: (id) => counts.get(id), set: (id, c) => void counts.set(id, c) };
 }

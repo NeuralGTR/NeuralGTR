@@ -15,6 +15,7 @@
  * full access makes its desktop calls as `remote-call`, which the main process answers from a shorter allowlist.
  */
 
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { fetchModels, streamCompletion } from "@/lib/chat/api-client";
@@ -23,6 +24,7 @@ import { PROVIDERS_HEADER } from "@/lib/models/providers";
 import { SEARCH_HEADER } from "@/lib/search/backends";
 import type { PairingOffer, PairingUse } from "@/lib/pairing/channel";
 import { ACCESS_LEVELS, type Access, type PhonePairing, type PushTarget } from "@/lib/pairing/pairing";
+import { cleanGuestTerms, dayOf, type DayCount } from "@/lib/pairing/guests";
 import { DESKTOP_HEADER } from "@/lib/surface";
 import { runWebTool } from "@/lib/tools/web-tools";
 
@@ -36,7 +38,7 @@ import { type BrowserLink, browserLink } from "./browser-link";
 import { diagnose, type Diagnose } from "./diagnostics";
 import { automationStore, fileStore } from "./file-store";
 import { localModelsIn } from "./anywhere";
-import { phoneLinks, type PhoneLinks } from "./phones";
+import { phoneLinks, type GuestUsage, type PhoneLinks } from "./phones";
 import type { PushMessage } from "./web-push";
 import { quickjs, runScriptInHost } from "./script-engine";
 
@@ -56,7 +58,9 @@ export type ToHost =
   /** `search`: the page's search backend header (lib/search/backends.ts), for the web tools. */
   | { t: "providers"; value: string | null; search?: string | null }
   | { t: "phones"; list: PhonePairing[] }
-  | { t: "pair"; id: number; relay: string; access: Access; use?: PairingUse }
+  | { t: "pair"; id: number; relay: string; access: Access; use?: PairingUse; guest?: unknown }
+  /** Guests' request counts today, by pairing id, for the owner's list. */
+  | { t: "guest-usage"; id: number }
   | { t: "pair-cancel" }
   /** Pairing through the account: the service to keep an offer open on while signed in, or null. */
   | { t: "lobby"; relay: string | null }
@@ -108,6 +112,7 @@ export function startHostProcess(port: Port): void {
   const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   let nextCall = 0;
   let working = 0;
+  let guestUsage: (GuestUsage & { today: () => Record<string, number> }) | null = null;
 
   const awaitAnswer = <T>(send: (id: number) => void) =>
     new Promise<T>((resolve, reject) => {
@@ -184,6 +189,7 @@ export function startHostProcess(port: Port): void {
         computer: m.computer ?? { name: "Computer", platform: process.platform },
         models: () => localModelsIn(providers),
         working: (change) => port.postMessage({ t: "anywhere", working: (working += change) }),
+        usage: (guestUsage = usageFile(path.join(m.dir, "guest-usage.json"))),
       },
     );
     phones.set(m.phones);
@@ -207,8 +213,12 @@ export function startHostProcess(port: Port): void {
       case "pair":
         return reply(m.id, async () => {
           if (!phones) throw new Error("The agent host isn't ready.");
-          return phones.pair(m.relay, ACCESS_LEVELS.includes(m.access) ? m.access : "watch", m.use === "models" ? "models" : "code");
+          const guest = m.guest === undefined ? undefined : cleanGuestTerms(m.guest);
+          if (guest === null) throw new Error("Give the person a name.");
+          return phones.pair(m.relay, ACCESS_LEVELS.includes(m.access) ? m.access : "watch", m.use === "models" ? "models" : "code", guest);
         });
+      case "guest-usage":
+        return reply(m.id, async () => guestUsage?.today() ?? {});
       case "pair-cancel":
         return phones?.cancel();
       case "lobby":
@@ -241,4 +251,37 @@ export function startHostProcess(port: Port): void {
         return reply(m.id, () => diagnose(host?.snapshot() ?? null, m.ask));
     }
   });
+}
+
+/**
+ * Guests' request counts (lib/pairing/guests.ts), in a small file of the host's folder so restarting the app doesn't
+ * hand out a fresh day. Only today's counts are kept.
+ */
+function usageFile(file: string): GuestUsage & { today: () => Record<string, number> } {
+  let counts: Record<string, DayCount> = {};
+  try {
+    const raw = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+    for (const [id, c] of Object.entries(raw)) {
+      const x = c as Partial<DayCount> | null;
+      if (x && typeof x.day === "string" && typeof x.n === "number") counts[id] = { day: x.day, n: x.n };
+    }
+  } catch {
+    // no guests yet
+  }
+  return {
+    get: (id) => counts[id],
+    set(id, c) {
+      const today = dayOf(Date.now());
+      counts = Object.fromEntries(Object.entries({ ...counts, [id]: c }).filter(([, x]) => x.day === today));
+      try {
+        writeFileSync(file, JSON.stringify(counts), { mode: 0o600 });
+      } catch {
+        // counted in memory for this run
+      }
+    },
+    today: () => {
+      const today = dayOf(Date.now());
+      return Object.fromEntries(Object.entries(counts).flatMap(([id, c]) => (c.day === today ? [[id, c.n]] : [])));
+    },
+  };
 }

@@ -3,7 +3,8 @@
  * connected browser's model requests, checked against the allowlist (lib/pairing/anywhere-protocol.ts) and passed to
  * the app's own bundled server. The host's `fetch` gives those requests the app's headers (host-process.ts), so only
  * a request that `forwardable` let through may reach it. A pairing for local models gets this and nothing else: no
- * Code sessions, no tools, no hosted or keyed models.
+ * Code sessions, no tools, no hosted or keyed models. A guest's pairing (lib/pairing/guests.ts) also has its owner's
+ * terms checked before each request: until when, and how many requests a day.
  */
 
 import { fetchModels } from "@/lib/chat/api-client";
@@ -11,6 +12,7 @@ import { localConnectionId, isLocalLabel } from "@/lib/models/local-label";
 import { isLocalModel } from "@/lib/models/model-choice";
 import { decodeDeviceConnections, externalModelId, parseExternalId } from "@/lib/models/providers";
 import { forwardable, MAX_OPEN, MODELS_PATH, parseAsk, type Answer, type Ask, type Offer } from "@/lib/pairing/anywhere-protocol";
+import { guestOffer, guestRefusal, type DayCount, type GuestTerms } from "@/lib/pairing/guests";
 
 import type { Connection } from "../wire";
 
@@ -36,6 +38,8 @@ export interface AnywhereOptions {
   send: (text: string) => Promise<void>;
   /** A reply started (+1) or ended (-1), also one that runs on after the browser left: the computer stays awake for it. */
   working: (change: 1 | -1) => void;
+  /** Set for a guest: their terms, today's count, and counting one more request (kept on disk by the host). */
+  guest?: { terms: GuestTerms; used: () => DayCount | undefined; count: () => void };
 }
 
 export function serveAnywhere(o: AnywhereOptions): Connection {
@@ -81,6 +85,7 @@ export function serveAnywhere(o: AnywhereOptions): Connection {
     const seen = new Map((await fetchModels()).filter(isLocalModel).map((m) => [parseExternalId(m.id)?.model, m]));
     return {
       ...o.computer,
+      ...(o.guest ? { guest: guestOffer(o.guest.terms, o.guest.used(), Date.now()) } : {}),
       models: [...models.keys()].map((id) => {
         const m = seen.get(id);
         return { id, ...(m?.context_length ? { context_length: m.context_length } : {}), ...(m?.vision ? { vision: true } : {}), ...(m?.video ? { video: true } : {}) };
@@ -92,9 +97,16 @@ export function serveAnywhere(o: AnywhereOptions): Connection {
     if (a.method === "GET" && a.path === MODELS_PATH) return answer(a.id, 200, await offer());
     const f = forwardable(a, o.models(), o.replies);
     if (!f.ok) return answer(a.id, f.status, { error: f.error });
+    // Reading, steering or stopping a reply the guest already started isn't a new request; anything that asks the model is.
+    const counted = o.guest && f.method === "POST" && !f.path.startsWith("/api/chat/replies/") ? o.guest : null;
+    if (counted) {
+      const no = guestRefusal(counted.terms, counted.used(), Date.now());
+      if (no) return answer(a.id, no.status, { error: no.error });
+    }
     if (open.size >= MAX_OPEN) return answer(a.id, 429, { error: "Your computer is busy with this browser's other chats. Try again when one finishes." });
     const job = { abort: new AbortController(), background: !!f.reply };
     open.set(a.id, job);
+    counted?.count();
     if (f.reply) {
       o.replies.add(f.reply);
       // The server forgets a finished reply after a while; the oldest ids go with it.

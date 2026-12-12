@@ -19,6 +19,7 @@ import {
   PlusIcon,
   SlidersIcon,
   TrashIcon,
+  UsersIcon,
 } from "@/components/ui/icons";
 import { BrandTile } from "@/components/ui/provider-logos";
 
@@ -60,6 +61,7 @@ import { providerRefusal } from "@/lib/managed-policy";
 import type { ChatSettings, KnowledgeBase, SpendLimits } from "@/types/chat";
 
 import { AnywhereComputers } from "./anywhere-computers";
+import { SharedModelsSettings } from "./shared-models-settings";
 import { LocalModelsSettings } from "./local-models-settings";
 import { PresetsSettings } from "./presets-settings";
 import {
@@ -72,7 +74,7 @@ import {
 } from "./settings-controls";
 
 /** Settings → Models' tabs: models on this computer (desktop app) or on the user's computers (a browser), the user's own providers, and how models are used. */
-export type ModelsTab = "local" | "computers" | "providers" | "presets" | "preferences";
+export type ModelsTab = "local" | "computers" | "providers" | "shared" | "presets" | "preferences";
 
 /**
  * Settings → Models (docs/product/providers.md), in tabs: On this computer (desktop app), the user's own providers (API keys for OpenAI, Anthropic,
@@ -86,6 +88,8 @@ interface ModelsSettingsProps {
   models: ModelInfo[];
   /** Signed in with accounts on: connections can be kept in the account. */
   signedIn: boolean;
+  /** Connections can be shared with other accounts, and shares joined (docs/product/sharing.md#shared-models). */
+  sharedModels?: boolean;
   /** Reloads the model list after a connection changes. */
   onModelsChanged: () => void;
   /** The tab to open on (default: On this computer in the desktop app, Providers elsewhere). */
@@ -129,6 +133,7 @@ export function ModelsSettings({
   onChange,
   models,
   signedIn,
+  sharedModels = false,
   onModelsChanged,
   tab: firstTab,
   bases = [],
@@ -456,6 +461,16 @@ export function ModelsSettings({
             label: t("tabs.providers"),
             icon: <KeyIcon size={15} />,
           },
+          // Connections shared with other accounts, and the ones shared with you (docs/product/sharing.md#shared-models).
+          ...(sharedModels
+            ? [
+                {
+                  id: "shared" as const,
+                  label: t("tabs.shared"),
+                  icon: <UsersIcon size={15} />,
+                },
+              ]
+            : []),
           {
             id: "presets" as const,
             label: t("tabs.presets"),
@@ -472,6 +487,7 @@ export function ModelsSettings({
         <LocalModelsSettings onChanged={onLocalChanged} />
       )}
       {tab === "computers" && <AnywhereComputers />}
+      {tab === "shared" && sharedModels && <SharedModelsSettings connections={account} onModelsChanged={onModelsChanged} />}
       {tab === "providers" && (
         <div className="flex flex-col gap-4">
           <p className="text-sm leading-5 text-muted">{t("useYourOwnApi")}</p>

@@ -95,7 +95,7 @@ function linkOf(c: Pick<KeptComputer, "id" | "room" | "key" | "relay">): Anywher
 }
 
 /** What the computer offers now; kept for the model list when it changed. */
-async function readOffer(c: Pick<KeptComputer, "id" | "room" | "key" | "relay">): Promise<Pick<AnywhereComputer, "name" | "platform" | "models">> {
+async function readOffer(c: Pick<KeptComputer, "id" | "room" | "key" | "relay">): Promise<Pick<AnywhereComputer, "name" | "platform" | "models" | "guest">> {
   const res = await linkOf(c).request("GET", MODELS_PATH, undefined, AbortSignal.timeout(30_000));
   const offer = parseOffer(await res.json());
   const t = translator("anywhere");
@@ -110,7 +110,7 @@ export async function refreshComputer(id: string): Promise<void> {
   const offer = await readOffer(c);
   // Removed here while it answered: don't bring it back.
   const now = await keptComputer(id);
-  if (now && JSON.stringify([now.name, now.platform, now.models]) !== JSON.stringify([offer.name, offer.platform, offer.models])) await keepComputer({ ...now, ...offer });
+  if (now && JSON.stringify([now.name, now.platform, now.models, now.guest]) !== JSON.stringify([offer.name, offer.platform, offer.models, offer.guest])) await keepComputer({ ...now, ...offer });
 }
 
 /** Keeps a computer that let this browser in, with the models it has. Resolves once it answered. */

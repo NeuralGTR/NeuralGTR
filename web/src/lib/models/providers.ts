@@ -82,6 +82,11 @@ export interface ResolvedConnection extends ProviderConnection {
   key: string;
   headers: ProviderHeaders;
   where: "account" | "device" | "relay";
+  /**
+   * Another account's connection this user is a member of (docs/product/sharing.md#shared-models): `id` is the share's,
+   * the key the owner's. Every request is counted against the share's daily limit before it goes out.
+   */
+  share?: { id: string; member: string; perDay: number };
 }
 
 /** The model picker's view of a connection. */

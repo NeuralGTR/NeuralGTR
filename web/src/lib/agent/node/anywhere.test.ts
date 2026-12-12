@@ -68,7 +68,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function computer() {
+async function computer(guest?: PhonePairing["guest"]) {
   const out: FromHost[] = [];
   let deliver: (e: { data: unknown }) => void = () => {};
   startHostProcess({ on: (_e, fn) => void (deliver = fn), postMessage: (m) => void out.push(m) });
@@ -78,7 +78,7 @@ async function computer() {
   const p = await startPairing();
   const j = await joinPairing(p.offer, "Safari on iOS", "models");
   const a = (await p.accept(j.frame))!;
-  const pairing: PhonePairing = { id: "p1", name: a.name, relay: RELAY, room: p.offer.room, key: await exportKey(a.key), createdAt: 1, access: "watch", use: a.use };
+  const pairing: PhonePairing = { id: "p1", name: a.name, relay: RELAY, room: p.offer.room, key: await exportKey(a.key), createdAt: 1, access: "watch", use: a.use, ...(guest ? { guest } : {}) };
   send({ t: "phones", list: [pairing] });
   const working = () => (out.findLast((m) => m.t === "anywhere") as { working: number } | undefined)?.working ?? 0;
   return { out, send, pairing, working, room: p.offer.room, key: j.key };
@@ -180,6 +180,37 @@ describe("a browser paired for local models", () => {
     await vi.advanceTimersByTimeAsync(12_000);
     await gone;
     vi.useRealTimers();
+    expect(asked).toEqual([]);
+    link.close();
+  });
+});
+
+// docs/product/local-anywhere.md#sharing-with-other-people: another person's browser, let in by an invite, gets the
+// models within the owner's terms; the computer counts and refuses, the guest's page can't skip it.
+describe("a guest of the computer's owner", () => {
+  it("is told its terms, uses its requests for the day, then is refused without reaching the model", async () => {
+    const c = await computer({ label: "Sam", perDay: 2 });
+    const link = anywhereLink({ origin: RELAY, room: c.room, key: c.key });
+    expect(await (await link.request("GET", "/models")).json()).toMatchObject({ guest: { perDay: 2, left: 2 } });
+    for (let i = 0; i < 2; i++) {
+      const res = await link.request("POST", "/api/title", { model: MODEL, user: "a", reply: "b" });
+      expect(res.status).toBe(200);
+    }
+    const refused = await link.request("POST", "/api/chat", chat());
+    expect(refused.status).toBe(429);
+    expect(asked.map((a) => a.path)).toEqual(["/api/title", "/api/title"]);
+    expect(await (await link.request("GET", "/models")).json()).toMatchObject({ guest: { perDay: 2, left: 0 } });
+    // Counted on disk, so the host can show the owner today's number.
+    c.send({ t: "guest-usage", id: 5 });
+    await vi.waitFor(() => expect(c.out.find((m) => m.t === "reply" && m.id === 5)).toMatchObject({ ok: true, value: { p1: 2 } }));
+    link.close();
+  });
+
+  it("is refused once the invite has ended", async () => {
+    const c = await computer({ label: "Sam", perDay: 0, until: Date.now() - 1 });
+    const link = anywhereLink({ origin: RELAY, room: c.room, key: c.key });
+    const res = await link.request("POST", "/api/chat", chat());
+    expect(res.status).toBe(403);
     expect(asked).toEqual([]);
     link.close();
   });

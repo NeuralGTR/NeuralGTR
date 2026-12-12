@@ -22,6 +22,7 @@ export async function POST(request: Request) {
     return await withConnections(request, who.user, async () => {
       const ext = resolveExternal(parsed.model);
       if (!ext) return notConnected();
+      if (ext.conn.share) return Response.json({ error: errorText("modelShares.noMedia") }, { status: 403 });
       if (ext.conn.kind !== "openai")
         return Response.json({ error: errorText("voice.realtimeNeedsOpenai") }, { status: 400 });
       return await openaiRealtimeCall(ext.conn, parsed.sdp, realtimeSession(parsed), request.signal);

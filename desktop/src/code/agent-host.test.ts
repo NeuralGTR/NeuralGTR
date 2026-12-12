@@ -124,6 +124,32 @@ describe("Local Anywhere in the main process", () => {
     expect(readFileSync(path.join(e.userData, "phone-pairings.bin"), "utf8")).not.toContain("key2");
   });
 
+  // docs/product/local-anywhere.md#sharing-with-other-people: an invite for another person carries checked terms to the
+  // host; the guest is listed apart, with today's count from the host, and its terms can be changed later.
+  it("invites a guest with terms, lists them with today's count, and changes their limit", async () => {
+    const call = await launch();
+    await call("anywhere:set", { on: true });
+    expect(await call("phone:pair", { relay: "https://r.test", use: "models", guest: { label: " " } })).toMatchObject({ ok: false, error: "Give the person a name." });
+    expect(await call("phone:pair", { relay: "https://r.test", use: "code", guest: { label: "Sam" } })).toMatchObject({ ok: false });
+    const asked = call("phone:pair", { relay: "https://r.test", use: "models", guest: { label: "Sam", perDay: 3.7, extra: "x" } });
+    await vi.waitFor(() => expect(e.host!.got.some((m) => m.t === "pair")).toBe(true));
+    const pair = e.host!.got.find((m) => m.t === "pair") as { id: number; guest: unknown; use: string };
+    expect(pair).toMatchObject({ use: "models", guest: { label: "Sam", perDay: 3 } });
+    e.host!.emit("message", { t: "reply", id: pair.id, ok: true, value: { link: "https://r.test/pair/models#x", expiresAt: 1 } });
+    expect((await asked).ok).toBe(true);
+
+    e.host!.emit("message", { t: "paired", pairing: { ...pairing(7, "models"), name: "Sam", guest: { label: "Sam", perDay: 3 } } });
+    const listed = call("phone:list");
+    await vi.waitFor(() => expect(e.host!.got.some((m) => m.t === "guest-usage")).toBe(true));
+    const usage = e.host!.got.find((m) => m.t === "guest-usage") as { id: number };
+    e.host!.emit("message", { t: "reply", id: usage.id, ok: true, value: { p7: 2 } });
+    expect(((await listed).value as { phones: object[] }).phones).toEqual([expect.objectContaining({ id: "p7", guest: { label: "Sam", perDay: 3 }, usedToday: 2 })]);
+
+    await call("phone:set", { id: "p7", guest: { perDay: 50 } });
+    expect(served()).toEqual(["p7"]);
+    expect((e.host!.got.findLast((m) => m.t === "phones") as { list: { guest?: object }[] }).list[0].guest).toEqual({ label: "Sam", perDay: 50 });
+  });
+
   it("asks about a browser of the account each time until told not to, with its own question and answer", async () => {
     const call = await launch();
     await call("anywhere:set", { on: true });

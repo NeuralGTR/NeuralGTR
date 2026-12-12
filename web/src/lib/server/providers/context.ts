@@ -9,6 +9,7 @@ import type { UserRow } from "../accounts/store";
 import { withSearchBackend, withSearchEngine } from "../search-backends";
 import type { SearchBackend } from "@/lib/search/backends";
 
+import { memberConnections } from "../sharing/model-shares";
 import { relayAccount, relayConnections } from "./relay";
 import { accountSearchBackend } from "./search-store";
 import { accountConnections } from "./store";
@@ -22,11 +23,11 @@ import { accountConnections } from "./store";
 const store = new AsyncLocalStorage<ResolvedConnection[]>();
 
 /**
- * This request's connections: the account's (when signed in; in NeuralGTR Desktop, through the service, relay.ts),
- * then this device's.
+ * This request's connections: the account's (when signed in; in NeuralGTR Desktop, through the service, relay.ts), with
+ * the shared models it is a member of (docs/product/sharing.md#shared-models), then this device's.
  */
 export async function requestConnections(request: Request, user: Pick<UserRow, "id"> | null): Promise<ResolvedConnection[]> {
-  const account = user ? await safe(() => accountConnections(user.id)) : await relayConnections();
+  const account = user ? await safe(() => accountAndShared(user.id)) : await relayConnections();
   const ids = new Set(account.map((c) => c.id));
   const device = decodeDeviceConnections(request.headers.get(PROVIDERS_HEADER))
     .filter((c) => !ids.has(c.id))
@@ -35,6 +36,13 @@ export async function requestConnections(request: Request, user: Pick<UserRow, "
   // are left out here, so no request reaches them whatever the page sends.
   const policy = readPolicy(process.env.NEURALGTR_MANAGED_POLICY);
   return [...account, ...device].filter((c) => !providerRefusal(policy, c));
+}
+
+/** The account's own connections, then the shares it is in (an id it already has wins). */
+export async function accountAndShared(userId: string): Promise<ResolvedConnection[]> {
+  const [own, shared] = await Promise.all([accountConnections(userId), memberConnections(userId).catch(() => [])]);
+  const ids = new Set(own.map((c) => c.id));
+  return [...own, ...shared.filter((c) => !ids.has(c.id))];
 }
 
 async function safe(fn: () => Promise<ResolvedConnection[]>): Promise<ResolvedConnection[]> {

@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
+import type { GuestTerms } from "@/lib/pairing/guests";
 import type { PairingUse } from "@/lib/pairing/channel";
 import { ACCESS_LEVELS, ACCOUNT_TRUSTS, type Access, type AccountTrust } from "@/lib/pairing/pairing";
 
@@ -21,6 +22,10 @@ export interface ShownPhone {
   notifications?: boolean;
   /** For Code (this section), or for the local models (anywhere-settings.tsx). */
   use?: PairingUse;
+  /** Another person let in by an invite, with the terms set for them (anywhere-guests.tsx). */
+  guest?: GuestTerms;
+  /** A guest's requests today. */
+  usedToday?: number;
 }
 
 function useAccessText() {

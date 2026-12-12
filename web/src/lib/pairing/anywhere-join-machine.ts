@@ -16,14 +16,15 @@ export type JoinState =
   | { status: "idle" }
   /** `code` is set once the computer shows its question. */
   | { status: "asking"; attempt: number; account: string | null; code: string | null }
-  | { status: "connected"; name: string; models: number; first: string | null }
+  /** `guest`: the computer is someone else's, who let this browser in by an invite. */
+  | { status: "connected"; name: string; models: number; first: string | null; guest: boolean }
   | { status: "failed"; error: string };
 
 export type JoinEvent =
   | { type: "join"; target: JoinTarget }
   | { type: "code"; attempt: number; code: string }
   /** `first`: the model list's id of its first model. */
-  | { type: "connected"; attempt: number; name: string; models: number; first: string | null }
+  | { type: "connected"; attempt: number; name: string; models: number; first: string | null; guest: boolean }
   | { type: "failed"; attempt: number; error: string };
 
 export type JoinEffect = { type: "join"; attempt: number; target: JoinTarget };
@@ -43,7 +44,7 @@ export function transition(s: JoinState, ev: JoinEvent): { state: JoinState; eff
       return s.status === "asking" && s.attempt === ev.attempt ? { state: { ...s, code: ev.code }, effects: [] } : same;
     case "connected":
       if (s.status !== "asking" || s.attempt !== ev.attempt) return same;
-      return { state: { status: "connected", name: ev.name, models: ev.models, first: ev.first }, effects: [] };
+      return { state: { status: "connected", name: ev.name, models: ev.models, first: ev.first, guest: ev.guest }, effects: [] };
     case "failed":
       return s.status === "asking" && s.attempt === ev.attempt ? { state: { status: "failed", error: ev.error }, effects: [] } : same;
   }

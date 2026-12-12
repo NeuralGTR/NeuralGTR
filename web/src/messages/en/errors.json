@@ -204,5 +204,19 @@
     "tooManyMembers": "A shared project can have up to {max, number} people.",
     "ownerCantLeave": "The owner can't leave. Delete the project for everyone instead.",
     "notMember": "They are not in this project."
+  },
+  "modelShares": {
+    "notFound": "This shared model doesn't exist, or you are no longer in it.",
+    "needName": "Give the share a name.",
+    "needModels": "Pick at least one model to share.",
+    "noConnection": "That connection isn't in your account. Add it under Settings → Models first.",
+    "tooMany": "You can share up to {max, number} connections. Stop sharing one first.",
+    "notMember": "They are not in this share.",
+    "badLink": "This invite link doesn't work any more. Ask the person who sent it for a new one.",
+    "ownShare": "This is your own share.",
+    "full": "This share is full. Ask the person who sent the link to make room.",
+    "limit": "You've used today's {perDay, number} requests on this shared model. They start again tomorrow (UTC).",
+    "noMedia": "Shared models are for chats: pictures, videos and voice calls use your own provider.",
+    "notListed": "That model isn't one the owner shares."
   }
 }

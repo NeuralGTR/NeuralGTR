@@ -3,6 +3,7 @@ import { accountsMode, currentUser, json } from "@/lib/server/accounts/http";
 import { botCheckSiteKey, getSettings, googleEnabled, hasExtensionSession, toPublic } from "@/lib/server/accounts/store";
 import { mailEnabled } from "@/lib/server/mail/mail";
 import { sharedProjectsOn } from "@/lib/server/sharing/projects";
+import { sharedModelsOn } from "@/lib/server/sharing/model-shares";
 import { requestSurface } from "@/lib/server/request-surface";
 import { adminLink, appLink } from "@/lib/surface";
 
@@ -28,6 +29,7 @@ export async function GET(request: Request) {
     extension: s ? await hasExtensionSession(s.user.id) : false,
     mail: mailEnabled(),
     sharedProjects: !console && sharedProjectsOn(),
+    sharedModels: !console && sharedModelsOn(),
     botCheck: console ? null : botCheckSiteKey(),
   } satisfies SessionInfo);
 }

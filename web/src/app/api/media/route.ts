@@ -42,7 +42,8 @@ export async function POST(request: Request) {
     const tool = kind === "image" ? "generate_image" : "generate_video";
     if (toolOff(readPolicy(process.env.NEURALGTR_MANAGED_POLICY), tool)) return fail(`Not run: your organization's policy turns off ${tool}.`, 403);
     return await withConnections(request, who.user, async () => {
-      const conn = pickConnection(currentConnections(), kind, typeof body?.connection === "string" ? body.connection : null);
+      // A shared model is someone else's key, for chats only (docs/product/sharing.md#shared-models).
+      const conn = pickConnection(currentConnections().filter((c) => !c.share), kind, typeof body?.connection === "string" ? body.connection : null);
       const offer = conn && offerFor(conn.kind, kind);
       if (!conn || !offer)
         return fail(`None of your providers makes ${kind === "image" ? "pictures" : "videos"}. Add an ${kind === "image" ? "OpenAI, xAI or Google Gemini" : "xAI or Google Gemini"} key in Settings → Models.`, 404);
@@ -78,7 +79,7 @@ export async function GET(request: Request) {
     const job = params.get("job") ?? "";
     const id = params.get("connection") ?? "";
     return await withConnections(request, who.user, async () => {
-      const conn = currentConnections().find((c) => c.id === id);
+      const conn = currentConnections().find((c) => c.id === id && !c.share);
       const offer = conn && offerFor(conn.kind, "video");
       if (!conn || !offer) return fail(errorText("providers.notConnected"), 404);
       try {

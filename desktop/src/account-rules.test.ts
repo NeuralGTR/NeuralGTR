@@ -132,6 +132,9 @@ describe("requests sent to the service once signed in", () => {
     ["GET", "/api/providers/search", "providers"],
     ["PUT", "/api/providers/search", "providers"],
     ["DELETE", "/api/providers/search", "providers"],
+    ["GET", "/api/model-shares", "providers"],
+    ["POST", "/api/model-shares/join", "providers"],
+    ["DELETE", "/api/model-shares/members", "providers"],
     // A key typed for this device is tested here, never sent to the service; the page never calls the relay itself.
     ["POST", "/api/providers/test", null],
     ["POST", "/api/providers/relay", null],

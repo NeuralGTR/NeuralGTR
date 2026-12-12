@@ -51,6 +51,9 @@ export function AnywhereComputers() {
                         {t("reach", { status })}
                       </span>
                       <span title={c.models.map((m) => m.id).join("\n")}>{t("models", { count: c.models.length })}</span>
+                      {c.guest && <span title={t("guestNote")}>{t("guestOf")}</span>}
+                      {c.guest?.left !== undefined && <span>{t("guestLeft", { left: c.guest.left, perDay: c.guest.perDay })}</span>}
+                      {c.guest?.until && <span>{t("guestUntil", { when: new Date(c.guest.until) })}</span>}
                     </p>
                   </div>
                   <button type="button" disabled={status === "connecting"} aria-label={t("checkName", { name: c.name })} onClick={() => void refreshComputer(c.id).catch(() => undefined)} className={`${secondaryBtn} disabled:opacity-50`}>

@@ -3274,6 +3274,25 @@ goes through the service's SearXNG unless an engine was chosen or one runs on th
   its members, so moderation, reports, limits and encryption are the same.
 - **Why the last change wins:** projects change rarely and by few people; merging text is more than this needs now.
 
+## 2026-12-12: Hosting a model for other people, two ways
+
+- **What:** a person can let others (friends, a family, a team, a small business) use a model they run, in two ways.
+  **Guests on Local Anywhere:** the desktop app invites a person by link to the computer's local models, with a daily
+  limit and an end date ([local-anywhere.md](../product/local-anywhere.md#sharing-with-other-people)). **Shared models:**
+  an account shares one of its connections with other accounts by invite link, with a daily limit per person
+  ([sharing.md](../product/sharing.md#shared-models)), behind `NEURALGTR_SHARED_MODELS`.
+- **Why both:** guests keep messages end to end encrypted and need no account, but the computer must be on; a shared
+  connection works with the host's computer off and for models that run elsewhere, but its messages pass through our
+  server to the host's provider. The owner chose both.
+- **Why the computer or the server keeps the limits:** a limit in the guest's or member's app could be skipped. The
+  computer checks each guest message before the model sees it; the server claims a member's request in one statement
+  before sending it, so two requests at once can't both take the last one.
+- **Why shared connections are chat only:** images, video and realtime voice cost the owner much more per request and
+  can't be counted the same way; they can be added with their own limit later.
+- **Why the invite token is in the link's `#` part and kept as a hash:** the part after `#` never reaches a server's
+  logs, and a database leak doesn't give working invites.
+- **Terms and privacy policy** say what the host sees and is responsible for (`LEGAL_VERSION` 2026-12-12).
+
 ## 2026-12-12: Quick word rules in more languages
 
 - **What:** the word rules that decide without a model (Auto search, recency, asking for the place, visual answers,

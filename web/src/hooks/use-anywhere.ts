@@ -51,7 +51,7 @@ export function useAnywhereJoin(): { state: JoinState; join: (t: JoinTarget) => 
       const onCode = (code: string) => dispatch({ type: "code", attempt, code });
       const joined = "link" in target ? Promise.resolve().then(() => readLink(target.link)).then((l) => joinComputer(l.offer, null, onCode, l.site)) : joinComputer(target.offer, target.account, onCode);
       joined.then(
-        (c) => dispatch({ type: "connected", attempt, name: c.name, models: c.models.length, first: anywhereModels([c])[0]?.id ?? null }),
+        (c) => dispatch({ type: "connected", attempt, name: c.name, models: c.models.length, first: anywhereModels([c])[0]?.id ?? null, guest: !!c.guest }),
         (err: unknown) => dispatch({ type: "failed", attempt, error: err instanceof Error ? err.message : String(err) }),
       );
     }

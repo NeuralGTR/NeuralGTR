@@ -21,5 +21,8 @@
   },
   "share": {
     "metaTitle": "Shared on NeuralGTR"
+  },
+  "joinModels": {
+    "metaTitle": "Join a shared model"
   }
 }

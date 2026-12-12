@@ -137,5 +137,24 @@
     "thinking": "Thinking",
     "plan": "Plan",
     "compacted": "{steps, plural, one {# earlier step was} other {# earlier steps were}} summarized to fit the model's context."
+  },
+  "modelInvite": {
+    "loading": "Opening the invite…",
+    "noLink": "This page needs the invite link someone sent you. Open the whole link they shared.",
+    "signInTitle": "Sign in to join",
+    "signInBody": "Shared models belong to an account, so you can use them on every device you sign in to. Sign in or create a free account, and you'll come back here.",
+    "signIn": "Sign in",
+    "title": "{owner} shares “{name}” with you",
+    "models": "{count, plural, one {Model} other {Models}}: {list}",
+    "limit": "{perDay, plural, =0 {No daily limit} other {Up to # requests a day}}",
+    "where": "{provider, select, none {Your messages to these models go to a server {owner} runs.} other {Your messages to these models go to {provider}, which {owner} chose.}}",
+    "privacy": "{owner}, and the server or provider that runs these models, may be able to see what you send to these models. Your other chats, memories and settings stay yours. You can leave at any time in Settings → Models → Shared.",
+    "join": "Join",
+    "joining": "Joining…",
+    "notNow": "Not now",
+    "joinedTitle": "You're in “{name}”",
+    "joinedBody": "Its models are in your model picker now, marked with who shares them.",
+    "start": "Start chatting",
+    "failedTitle": "This invite didn't work"
   }
 }

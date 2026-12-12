@@ -247,6 +247,12 @@ without an account, and the app is free.
   - [ ] A server without a window as the computer (waits on `ngtr serve`,
         [#62](https://github.com/NeuralGTR/NeuralGTR/issues/62); it approves a device with a code in its terminal)
         ([limits](../product/local-anywhere.md#limits)) ([#74](https://github.com/NeuralGTR/NeuralGTR/issues/74))
+  - [x] Sharing the computer's models with other people (2026-12-12): invite links for guests with a daily limit and an
+        end date, kept by the computer ([local-anywhere.md](../product/local-anywhere.md#sharing-with-other-people))
+- [x] **Shared models** (2026-12-12): share a connection from the account (a server, an endpoint or a key) with other
+      accounts by invite link, with a daily limit per person, without giving out the key; behind `NEURALGTR_SHARED_MODELS`
+      ([sharing.md](../product/sharing.md#shared-models))
+  - [ ] Try it with real accounts, then remove the flag ([#89](https://github.com/NeuralGTR/NeuralGTR/issues/89))
 - [x] **Speed check for local models** (2026-12-11): how fast a model reads the prompt and writes on this computer
       (tokens per second), from **Your models**, to compare sizes and settings
       ([desktop.md](../product/desktop.md#speed-check)) ([#14](https://github.com/NeuralGTR/NeuralGTR/issues/14))

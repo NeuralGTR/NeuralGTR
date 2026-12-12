@@ -545,6 +545,40 @@ export const MIGRATIONS: string[] = [
 
   ALTER TABLE reports ADD COLUMN code_session_id TEXT REFERENCES shared_code_sessions(id) ON DELETE SET NULL;
   `,
+  // Shared models (docs/product/sharing.md#shared-models): an account's provider connection offered to other accounts
+  // by an invite link, who is in each share, and each member's requests per day (kept 30 days) for the daily limit.
+  `
+  CREATE TABLE model_shares (
+    id TEXT PRIMARY KEY,                -- also the connection id in members' model ids
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    connection_id TEXT NOT NULL,        -- the owner's provider_keys id
+    name TEXT NOT NULL,
+    models TEXT NOT NULL,               -- JSON array of model ids, at least one
+    per_day INTEGER NOT NULL,           -- requests a day per member; 0 = no limit
+    max_members INTEGER NOT NULL,
+    link_hash TEXT UNIQUE,              -- SHA-256 of the invite link's token; NULL while the link is off
+    link_token TEXT,                    -- the token itself, encrypted, so the owner can copy the link again
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL
+  );
+  CREATE INDEX model_shares_owner ON model_shares(owner_id);
+
+  CREATE TABLE model_share_members (
+    share_id TEXT NOT NULL REFERENCES model_shares(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    added_at BIGINT NOT NULL,
+    PRIMARY KEY (share_id, user_id)
+  );
+  CREATE INDEX model_share_members_user ON model_share_members(user_id);
+
+  CREATE TABLE model_share_usage (
+    share_id TEXT NOT NULL REFERENCES model_shares(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,                  -- UTC, YYYY-MM-DD
+    requests INTEGER NOT NULL,
+    PRIMARY KEY (share_id, user_id, day)
+  );
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */
@@ -583,6 +617,9 @@ export const TABLES = [
   "mail_days",
   "analytics_events",
   "install_counts",
+  "model_shares",
+  "model_share_members",
+  "model_share_usage",
 ] as const;
 
 /** What `migrate` needs from a connection: parameterized queries and multi-statement scripts. */

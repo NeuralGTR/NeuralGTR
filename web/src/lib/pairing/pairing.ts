@@ -7,6 +7,7 @@
 import type { HostCommand } from "@/lib/agent/protocol";
 
 import type { PairingUse } from "./channel";
+import { cleanGuestTerms, MAX_GUESTS, type GuestTerms } from "./guests";
 
 /**
  * What a paired device may do, chosen per device when it pairs and changeable later:
@@ -42,9 +43,17 @@ export interface PhonePairing {
    * (docs/product/local-anywhere.md): its `access` is never read.
    */
   use?: PairingUse;
+  /**
+   * Someone other than the owner, let in by an invite link (docs/product/local-anywhere.md#sharing-with-other-people):
+   * a `models` pairing with the terms the owner set. Guests are listed and counted apart from the owner's own devices.
+   */
+  guest?: GuestTerms;
 }
 
 export const pairingUse = (p: Pick<PhonePairing, "use">): PairingUse => (p.use === "models" ? "models" : "code");
+
+/** Which list a pairing is counted in: the owner's Code devices, the owner's models devices, or guests. */
+export const pairingGroup = (p: Pick<PhonePairing, "use" | "guest">): PairingUse | "guest" => (p.guest && pairingUse(p) === "models" ? "guest" : pairingUse(p));
 
 /** A pairing's VAPID key (RFC 8292): the public key as browsers take it (65 bytes) and the private scalar, base64url. */
 export interface VapidKeys {
@@ -136,6 +145,7 @@ export function cleanPairing(p: unknown): PhonePairing | null {
   if (!x || typeof x.id !== "string" || typeof x.name !== "string" || typeof x.relay !== "string" || typeof x.room !== "string" || typeof x.key !== "string") return null;
   const access: Access = x.access && ACCESS_LEVELS.includes(x.access) ? x.access : x.canAct === true ? "steer" : "watch";
   const push = cleanPushTarget(x.push);
+  const guest = x.use === "models" ? cleanGuestTerms(x.guest) : null;
   return {
     id: x.id,
     name: x.name,
@@ -147,6 +157,7 @@ export function cleanPairing(p: unknown): PhonePairing | null {
     ...(push ? { push } : {}),
     ...(x.via === "account" ? { via: "account" as const } : {}),
     ...(x.use === "models" ? { use: "models" as const } : {}),
+    ...(guest ? { guest } : {}),
   };
 }
 
@@ -182,9 +193,17 @@ export function lobbyDecision(trust: AccountTrust, list: readonly PhonePairing[]
   return trust === "ask" ? { kind: "ask" } : { kind: "allow", access: trust };
 }
 
-/** The list with `p` added; when its use is full, the oldest of that use made through the account makes room, else the oldest one. */
+/**
+ * The list with `p` added; when its group is full, the oldest of that group made through the account makes room, else
+ * the oldest one. A guest never replaces another guest: the owner removes one first.
+ */
 export function addPairing(list: readonly PhonePairing[], p: PhonePairing): PhonePairing[] {
-  const same = list.filter((x) => pairingUse(x) === pairingUse(p)).sort((a, b) => a.createdAt - b.createdAt);
+  const group = pairingGroup(p);
+  const same = list.filter((x) => pairingGroup(x) === group).sort((a, b) => a.createdAt - b.createdAt);
+  if (group === "guest") {
+    if (same.length >= MAX_GUESTS) throw new Error(`You can share with up to ${MAX_GUESTS} people. Remove one first.`);
+    return [...list, p];
+  }
   if (same.length < MAX_PHONES) return [...list, p];
   const old = same.find((x) => x.via === "account") ?? same[0];
   return [...list.filter((x) => x !== old), p];

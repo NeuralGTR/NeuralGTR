@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { addPairing, lobbyDecision, MAX_PHONES, type PhonePairing } from "./pairing";
+import { MAX_GUESTS } from "./guests";
+import { addPairing, cleanPairing, lobbyDecision, MAX_PHONES, pairingGroup, type PhonePairing } from "./pairing";
 
 const pairing = (n: number, via?: "account"): PhonePairing => ({
   id: `p${n}`,
@@ -52,4 +53,29 @@ it("each use has its own full list", () => {
   const next = addPairing(list, pairing(100));
   expect(next.some((p) => p.id === "p0")).toBe(false);
   expect(next.some((p) => p.id === "p99")).toBe(true);
+});
+
+// docs/product/local-anywhere.md#sharing-with-other-people: guests have their own list; they never push the owner's
+// devices off it, and a full list of guests refuses a new one instead of dropping someone the owner invited.
+describe("guests", () => {
+  const guest = (n: number): PhonePairing => ({ ...pairing(n), use: "models", guest: { label: `Guest ${n}`, perDay: 10 } });
+
+  it("counts guests apart from the owner's models devices", () => {
+    const devices = Array.from({ length: MAX_PHONES }, (_, i) => ({ ...pairing(i), use: "models" as const }));
+    const list = addPairing(devices, guest(50));
+    expect(list).toHaveLength(MAX_PHONES + 1);
+    expect(addPairing(list, { ...pairing(60), use: "models" }).some((p) => p.id === "p50")).toBe(true);
+  });
+
+  it("refuses a guest past the limit and keeps everyone", () => {
+    const list = Array.from({ length: MAX_GUESTS }, (_, i) => guest(i));
+    expect(() => addPairing(list, guest(99))).toThrow(/up to 20 people/);
+  });
+
+  it("keeps a guest's terms through a save, and drops them from a Code pairing", () => {
+    const saved = JSON.parse(JSON.stringify(guest(1)));
+    expect(cleanPairing(saved)?.guest).toEqual({ label: "Guest 1", perDay: 10 });
+    expect(cleanPairing({ ...saved, use: undefined })?.guest).toBeUndefined();
+    expect(pairingGroup(cleanPairing(saved)!)).toBe("guest");
+  });
 });

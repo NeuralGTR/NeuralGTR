@@ -5,7 +5,7 @@ import { claimMedia, generateImage, MediaError, pollVideo, returnMedia, startVid
 import { providerChat, providerModels } from "@/lib/server/providers";
 import { EndpointError } from "@/lib/server/providers/endpoint";
 import { accountSearchBackend } from "@/lib/server/providers/search-store";
-import { accountConnections } from "@/lib/server/providers/store";
+import { accountAndShared } from "@/lib/server/providers/context";
 import { backendSearch } from "@/lib/server/search-backends";
 import type { RelayRequest } from "@/lib/server/providers/relay";
 import type { ChatBody } from "@/lib/server/providers/shared";
@@ -34,8 +34,10 @@ export const POST = userHandler(async ({ request, user }) => {
       throw new AccountError(e instanceof Error ? e.message : String(e), 502);
     }
   }
-  const conn = typeof b.id === "string" ? (await accountConnections(user.id)).find((c) => c.id === b.id) : undefined;
+  const conn = typeof b.id === "string" ? (await accountAndShared(user.id)).find((c) => c.id === b.id) : undefined;
   if (!conn) throw new AccountError(errorText("providers.notInAccount"), 404);
+  // A shared connection is for chats; the rest would spend the owner's key outside the share's limit.
+  if (conn.share && b.op !== "chat" && b.op !== "models") throw new AccountError(errorText("modelShares.noMedia"), 403);
   const signal = request.signal;
   try {
     switch (b.op) {
@@ -46,7 +48,7 @@ export const POST = userHandler(async ({ request, user }) => {
       }
       case "models":
         // `all`: the models the provider lists itself, for Test connection (the ones typed in are skipped).
-        return json({ models: await providerModels(b.all ? { ...conn, models: [] } : conn, AbortSignal.any([signal, AbortSignal.timeout(10_000)])) });
+        return json({ models: await providerModels(b.all && !conn.share ? { ...conn, models: [] } : conn, AbortSignal.any([signal, AbortSignal.timeout(10_000)])) });
       case "image":
       case "video": {
         const prompt = typeof b.prompt === "string" ? b.prompt.trim() : "";

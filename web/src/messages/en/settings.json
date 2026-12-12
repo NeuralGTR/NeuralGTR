@@ -250,7 +250,8 @@
       "computers": "Your computers",
       "providers": "API keys",
       "preferences": "Preferences",
-      "presets": "Presets"
+      "presets": "Presets",
+      "shared": "Shared"
     },
     "groups": {
       "helper": "Background work and spending",
@@ -664,5 +665,39 @@
     "exportPartial": "{count, plural, one {# document was} other {# documents were}} left out of the file: the text isn't on this device.",
     "syncError": "Couldn't copy the documents to or from your account: {error}",
     "arriving": "{count, plural, one {# document is} other {# documents are}} still on the way from your other device."
+  },
+  "sharedModels": {
+    "loading": "Loading…",
+    "intro": "Let friends, family or your team use a model you connected, from their own NeuralGTR account: a provider key or a model server you run. Your key stays on the server; nobody you invite sees it. Their messages go to your provider or server, so you and it may be able to see them, and they are told so before joining.",
+    "yours": "You share",
+    "addFirst": "Add a connection to your account on the Providers tab first (kept in your account, not on this device), then share it here.",
+    "ownedLine": "{connection} · {count, plural, one {# model} other {# models}} · {people, number} of {max, number} people",
+    "perDay": "Requests a day each",
+    "copyLink": "Copy invite link",
+    "newLink": "New link",
+    "linkOff": "Turn link off",
+    "linkOn": "Turn invite link on",
+    "confirmNewLink": "Make a new link? The old one stops working; people already in stay.",
+    "nobody": "Nobody has joined yet. Send them the invite link.",
+    "remove": "Remove {name}",
+    "confirmRemove": "Remove {name}? They lose these models at once and need the link to come back.",
+    "delete": "Stop sharing {name}",
+    "confirmDelete": "Stop sharing “{name}”? Everyone in it loses these models at once.",
+    "newTitle": "Share a connection",
+    "connection": "Connection",
+    "name": "Name people see",
+    "namePlaceholder": "Family models, or Acme AI",
+    "models": "Models to share",
+    "modelsPlaceholder": "model ids, one per line or separated by commas",
+    "modelsHint": "Leave it empty to share the models the connection lists. Only these can be used.",
+    "maxMembers": "People at most",
+    "costNote": "You pay your provider for what they use. A request is one call to the model: a reply, each step of a tool, a chat title. Check that your provider's terms let you share access.",
+    "create": "Create and get a link",
+    "joined": "Shared with you",
+    "joinedLine": "by {owner} · {count, plural, one {# model} other {# models}}",
+    "leave": "Leave",
+    "confirmLeave": "Leave “{name}”? You'll need a new invite to come back.",
+    "usedAny": "{used, plural, one {# request} other {# requests}} today",
+    "usedOf": "{used, number} of {perDay, number} today"
   }
 }

@@ -16,6 +16,7 @@ relay are the ones [Code on your phone](phone.md) uses.
 - [On the computer](#on-the-computer)
 - [On the other device](#on-the-other-device)
 - [Through your account](#through-your-account)
+- [Sharing with other people](#sharing-with-other-people)
 - [What is private](#what-is-private)
 - [Limits](#limits)
 - [Code](#code)
@@ -114,6 +115,27 @@ shows it under **In your account** with **Connect**. The computer then asks in a
 a six-digit code that the browser shows too. **Don't ask again** (or **Let them in** in the settings) lets later browsers of the
 account in without the question, with a notification each time. Doing so trusts the account, and the service that keeps
 the list, with the use of the computer's models.
+
+## Sharing with other people
+
+The computer can share its models with other people too: friends, a family, a team or a small business. In the desktop
+app, **Settings → Code → Local Anywhere → People you share with** invites a person by name, with a daily limit (200
+messages by default, or none) and how long it lasts (a day, a week, 30 days or until you remove them). The invite is a
+link like a device's, but it works for 24 hours instead of 10 minutes, so it can be sent by message. The person opens it
+in any NeuralGTR (a browser, the desktop app, `ngtr`, the extension) and the computer's models show in their picker, with
+how many messages are left today.
+
+- **A guest is a person, not one of your devices.** Guests are listed apart from your devices and counted apart (up to 20,
+  `MAX_GUESTS` in `lib/pairing/guests.ts`). They can use the models only: never Code, the computer's files or its terminal,
+  whatever the computer's own devices may do.
+- **The computer keeps the rules.** Each message a guest sends is checked by the computer before it reaches the model
+  (`guestRefusal`): past the end date it answers 403, past today's limit 429, and the count is kept in the app's data
+  (`guest-usage.json`), counted per day on the computer's clock. Changing the limit, or **Remove**, takes effect at once.
+- **What the host sees.** The messages are end-to-end encrypted between the guest and the computer, as for your own
+  devices, so the relay can't read them; the computer, and so its owner, can. The app tells the guest whose computer it is.
+- **The computer must be on**, with the desktop app running, as for your own devices. To share a model that runs
+  elsewhere (a server, a provider key) with people who are signed in, share a connection from the account instead
+  ([sharing.md](sharing.md#shared-models)).
 
 ## What is private
 

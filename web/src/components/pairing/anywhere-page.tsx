@@ -45,6 +45,7 @@ export function AnywherePage() {
           <>
             <h1 className="text-2xl font-semibold tracking-tight">{t("connected", { name: state.name })}</h1>
             <p className="text-[15px] leading-6 text-muted">{t("ready", { count: state.models })}</p>
+            {state.guest && <p className="text-[15px] leading-6 text-muted">{t("guestNote")}</p>}
             <a href="/app" onClick={() => first && pickOnOpen(first)} className="mt-2 flex min-h-12 items-center justify-center rounded-full bg-foreground px-6 font-medium text-background">
               {t("start")}
             </a>

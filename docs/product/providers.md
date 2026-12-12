@@ -76,6 +76,9 @@ providers allow it only in their own apps ([decisions.md](../project/decisions.m
   NeuralGTR Desktop, signed in, uses these too without ever holding the key: its requests go through the account
   service, which makes them with the key ([desktop.md](desktop.md#your-accounts-providers)).
 
+An account connection can be shared with other accounts, who use its models without seeing the key
+([sharing.md](sharing.md#shared-models)); removing the connection ends its shares.
+
 Adding, changing and removing a connection is written to the audit log with the provider kind and
 host only.
 

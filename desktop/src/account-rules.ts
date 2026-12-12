@@ -176,6 +176,9 @@ export function accountRoute(method: string, pathname: string): AccountFeature |
   if (pathname === "/api/reports") return method === "POST" ? "sharing" : null;
   // Listing, saving and removing the account's provider keys (Settings → Models); using them goes through the relay.
   if (pathname === "/api/providers") return method === "GET" || method === "POST" || method === "DELETE" ? "providers" : null;
+  // Shared models (docs/product/sharing.md#shared-models): your shares and the ones you're in live on the service; their
+  // chats go through the relay like your own providers', under the same switch.
+  if (pathname === "/api/model-shares" || pathname === "/api/model-shares/join" || pathname === "/api/model-shares/members") return "providers";
   // The account's search engine (Settings → Tools → Search with); searching with it goes through the relay too.
   if (pathname === "/api/providers/search") return method === "GET" || method === "PUT" || method === "DELETE" ? "providers" : null;
   // The account's sections in Settings. Adding a passkey stays on the service's site: a passkey belongs to its address.

@@ -8,6 +8,7 @@
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { localLabel } from "@/lib/models/local-label";
 import { externalModelId, parseExternalId } from "@/lib/models/providers";
+import type { GuestOffer } from "@/lib/pairing/guests";
 
 const PREFIX = "anywhere";
 const ID = /^anywhere[a-z0-9]{8}$/;
@@ -27,6 +28,8 @@ export interface AnywhereComputer {
   name: string;
   platform: string;
   models: OfferedModel[];
+  /** This device is a guest of the computer's owner, with these terms (docs/product/local-anywhere.md#sharing-with-other-people). */
+  guest?: GuestOffer;
 }
 
 /** The connection id for a pairing, from its room: the same room always gives the same one. */
