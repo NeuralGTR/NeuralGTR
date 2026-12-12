@@ -3,6 +3,7 @@
  * questions about what is new or current, the latest first. Pure functions (no network).
  */
 
+import { anyPhrase } from "@/lib/text-languages";
 import { tokenize } from "./rank";
 
 /** One SearXNG result (the fields we use). */
@@ -20,9 +21,23 @@ export interface Hit {
  */
 export type Freshness = "news" | "recent" | null;
 
-const NEWS = /\b(news|headlines?|breaking|today|tonight|yesterday|this (week|weekend|morning)|right now|just (happened|announced|released)|live|ongoing)\b/i;
-const RECENT =
-  /\b(latest|newest|recent(ly)?|current(ly)?|now|nowadays|this (month|year|season)|upcoming|prices?|release date|released|launch(ed)?|updates?|updated|who (is|are) the|standings|rankings?)\b/i;
+// In each language the rules cover (lib/text-languages.ts).
+const NEWS = anyPhrase({
+  en: "news|headlines?|breaking|today|tonight|yesterday|this (week|weekend|morning)|right now|just (happened|announced|released)|live|ongoing",
+  es: "noticias|titulares|última hora|hoy|esta noche|ayer|esta semana|ahora mismo|en directo|en vivo",
+  pt: "notícias|manchetes|última hora|hoje|esta noite|ontem|esta semana|agora mesmo|ao vivo",
+  fr: "actualités?|infos|dernière minute|aujourd'hui|ce soir|hier|cette semaine|en ce moment|en direct",
+  de: "nachrichten|schlagzeilen|eilmeldung|heute|heute abend|gestern|diese woche|gerade jetzt|live",
+  it: "notizie|ultim'ora|oggi|stasera|ieri|questa settimana|in diretta",
+});
+const RECENT = anyPhrase({
+  en: "latest|newest|recent(ly)?|current(ly)?|now|nowadays|this (month|year|season)|upcoming|prices?|release date|released|launch(ed)?|updates?|updated|who (is|are) the|standings|rankings?",
+  es: "últim[oa]s?|reciente(s|mente)?|actual(es|mente)?|ahora|este (mes|año)|precios?|lanzamiento|clasificación",
+  pt: "últim[oa]s?|recente(s|mente)?|atua(l|is|lmente)|agora|este (mês|ano)|preços?|lançamento|classificação",
+  fr: "derni(er|ère|ers|ères)|récent(e|es|s)?|récemment|actuel(le|s|les)?|actuellement|maintenant|cette année|ce mois-ci|prix|sortie|classement",
+  de: "neueste[nrs]?|aktuelle?[nrs]?|aktuell|jetzt|dieses jahr|diesen monat|preise?|erscheinungsdatum|rangliste",
+  it: "ultim[oie]|recent[ei]|recentemente|attual(e|i|mente)|adesso|ora|quest'anno|questo mese|prezz[oi]|uscita|classifica",
+});
 
 export function freshness(question: string, today: string): Freshness {
   if (NEWS.test(question)) return "news";

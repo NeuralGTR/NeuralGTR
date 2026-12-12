@@ -277,7 +277,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       admin/ is the console (docs/product/admin.md): admin-app.tsx shell, console.css its chart colours (docs/product/admin.md#look), shared.tsx the pieces every section is built from, sections/ one file per section (overview.tsx how many people use the app, column-chart.tsx the one chart), command-palette.tsx (Cmd+K);
                       analytics/analytics-beacon.tsx counts pages, time, vitals and download clicks in the website, docs and app layouts; site/analytics-choice.tsx the footer's off switch
   src/hooks/          use-*.ts React hooks; use-chat.ts (conversations and replies) builds on use-memories.ts and use-models.ts; use-mode-text.ts the Code permission modes' words
-  src/lib/            logic by feature; small shared helpers at the top (surface.ts host rules, site-pages.ts the website's paths (shared with the extension), site-url.ts the site's address (NEURALGTR_SITE_URL), secure-context.ts uuid() and
+  src/lib/            logic by feature; small shared helpers at the top (surface.ts host rules, site-pages.ts the website's paths (shared with the extension), site-url.ts the site's address (NEURALGTR_SITE_URL), text-languages.ts the quick word rules' phrase tables per language (docs/product/web.md#rules-in-other-languages), secure-context.ts uuid() and
                       copyText() for plain-HTTP pages (web/AGENTS.md), content-policy.ts hosted-channel
                       setting, theme.ts, csv.ts exports, admin-routes.ts console addresses, health.ts, usage-meter.ts, donate.ts Donate
                       dialog addresses, app-version.ts build id + update card (api/version, docs/product/web.md#updates),

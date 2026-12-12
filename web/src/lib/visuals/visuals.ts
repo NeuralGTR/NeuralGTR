@@ -3,6 +3,7 @@
  * draws (tables, charts, diagrams, callouts), and the table helpers behind the table
  * toolbar (sort, copy, CSV). Pure, so it is tested.
  */
+import { anyPhrase } from "@/lib/text-languages";
 import { csvCell } from "@/lib/visuals/chart";
 
 /**
@@ -200,15 +201,51 @@ export const fileSlug = (title: string | undefined, fallback: string) =>
 
 export type VisualKind = "quiz" | "flashcards" | "diagram" | "chart" | "table";
 
+// What each kind is called, in each language the rules cover (lib/text-languages.ts); checked in this order.
+const VISUAL_WORDS: [VisualKind, RegExp][] = [
+  [
+    "flashcards",
+    anyPhrase({
+      en: "flash ?cards?",
+      es: "tarjetas de (estudio|memoria)|fichas de estudio",
+      pt: "cartões de (estudo|memorização)|flashcards?",
+      fr: "fiches de révision|cartes mémoire",
+      de: "karteikarten|lernkarten",
+      it: "schede di studio|flashcards?",
+    }),
+  ],
+  [
+    "quiz",
+    anyPhrase({
+      en: "quiz|quizzes|test me|test my|practice (questions|test|quiz)|multiple[- ]choice|mcqs?|exam questions",
+      es: "cuestionario|examen de práctica|pregúntame|preguntas tipo test|opción múltiple",
+      pt: "questionário|me teste|múltipla escolha|perguntas de prova",
+      fr: "questionnaire|interroge-moi|qcm|choix multiples?",
+      de: "teste mich|frag mich ab|prüfungsfragen",
+      it: "questionario|interrogami|scelta multipla|domande d'esame",
+    }),
+  ],
+  [
+    "diagram",
+    anyPhrase({
+      en: "diagram|flow ?chart|mind ?map|timeline|sequence diagram|state diagram|org chart|er diagram",
+      es: "diagrama( de flujo)?|mapa mental|línea de tiempo|cronología|organigrama",
+      pt: "diagrama|fluxograma|mapa mental|linha do tempo|organograma",
+      fr: "diagramme|organigramme|carte mentale|carte heuristique|frise chronologique",
+      de: "flussdiagramm|ablaufdiagramm|mindmap|zeitleiste|zeitstrahl|organigramm",
+      it: "diagramma( di flusso)?|mappa mentale|linea del tempo|organigramma",
+    }),
+  ],
+  [
+    "chart",
+    anyPhrase({ en: "chart|graph|plot", es: "gráfic[oa]", pt: "gráfico", fr: "graphique|courbe", de: "diagramm|schaubild", it: "grafico" }),
+  ],
+  ["table", anyPhrase({ en: "table|tabulate|spreadsheet", es: "tabla", pt: "tabela", fr: "tableau", de: "tabelle", it: "tabella" })],
+];
+
 /** What a message asks for, if it clearly asks for a visual. */
 export function visualRequest(text: string): VisualKind | null {
-  const t = text.toLowerCase();
-  if (/\bflash ?cards?\b/.test(t)) return "flashcards";
-  if (/\b(quiz|quizzes|test me|test my|practice (questions|test|quiz)|multiple[- ]choice|mcqs?|exam questions)\b/.test(t)) return "quiz";
-  if (/\b(diagram|flow ?chart|mind ?map|timeline|sequence diagram|state diagram|org chart|er diagram)\b/.test(t)) return "diagram";
-  if (/\b(chart|graph|plot)\b/.test(t)) return "chart";
-  if (/\b(table|tabulate|spreadsheet)\b/.test(t)) return "table";
-  return null;
+  return VISUAL_WORDS.find(([, words]) => words.test(text))?.[0] ?? null;
 }
 
 /** Hints are wrapped in these tags so the server can leave them out of web search queries. */

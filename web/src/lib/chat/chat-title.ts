@@ -1,4 +1,5 @@
 import { plainDashes } from "@/lib/chat/dashes";
+import { anyPhrase } from "@/lib/text-languages";
 
 /** Chat naming: GTR writes a short title for a chat from its first exchange. */
 
@@ -21,8 +22,18 @@ export function titlePrompt(user: string, reply: string): string {
   ].join("\n");
 }
 
-/** Small talk has nothing to name yet; the chat is named on a later message. */
-const SMALL_TALK = /^(hi|hey|hello|greetings?|thanks|thank you|how can i help|good (morning|evening|night))\b/i;
+/** Small talk has nothing to name yet; the chat is named on a later message (each language in lib/text-languages.ts). */
+const SMALL_TALK = anyPhrase(
+  {
+    en: "hi|hey|hello|greetings?|thanks|thank you|how can i help|good (morning|evening|night)",
+    es: "hola|saludos?|gracias|buenos días|buenas (tardes|noches)|en qué puedo ayudar(te|le)?",
+    pt: "olá|oi|saudações|obrigad[oa]|bom dia|boa (tarde|noite)|como posso ajudar",
+    fr: "salut|bonjour|bonsoir|merci|comment puis-je (vous|t')aider",
+    de: "hallo|grüße|danke|guten (morgen|tag|abend)|wie kann ich (dir|ihnen)? ?helfen",
+    it: "ciao|saluti|grazie|buongiorno|buonasera|come posso aiutar(ti|la)",
+  },
+  { at: "start" },
+);
 
 /** Cleans the model's output into a title, or null when it is not usable (then the chat keeps its name). */
 export function cleanTitle(output: string, reply = ""): string | null {

@@ -44,7 +44,8 @@ The fields after `createdAt` are optional, so memories saved before they existed
 ## Writing: the model proposes, the app applies
 
 1. After a reply, if the user's message looks like it says something lasting about them
-   (`MEMORY_HINT`: "I'm a nurse", "call me Sam", "I moved to Berlin", "forget that…"), the browser
+   (`MEMORY_HINT`: "I'm a nurse", "call me Sam", "I moved to Berlin", "forget that…", and the same in Spanish,
+   Portuguese, French, German and Italian, [web.md](web.md#rules-in-other-languages)), the browser
    sends it to `POST /api/memory` with the reply (for context) and the **30 memories most related
    to the message** (BM25), numbered. Most messages match nothing and cost no extra model call.
 2. The model answers with JSON changes. The request carries a JSON schema (`MEMORY_SCHEMA`, OpenAI

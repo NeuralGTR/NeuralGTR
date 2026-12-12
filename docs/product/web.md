@@ -6,7 +6,7 @@ OpenAI-compatible APIs.
 
 ## Contents
 
-- **Basics:** [Run it](#run-it) · [Addresses](#addresses) · [Website](#website) · [Stack](#stack) · [How it works](#how-it-works) · [Projects](#projects) · [Context](#context)
+- **Basics:** [Run it](#run-it) · [Addresses](#addresses) · [Website](#website) · [Stack](#stack) · [How it works](#how-it-works) · [Projects](#projects) · [Context](#context) · [Rules in other languages](#rules-in-other-languages)
 - **Models:** [Model picker](#model-picker) · [Model presets](#model-presets) · [Model identity](#model-identity) · [NeuralGTR products](#neuralgtr-products) · [Continue in Code](#continue-in-code) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost) · [Spending limits](#spending-limits)
 - **Replies:** [Visual answers](#visual-answers) · [Thinking in the reply](#thinking-in-the-reply) · [No em dashes](#no-em-dashes) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode) · [Realtime voice](#realtime-voice)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Installing the web app](#installing-the-web-app) · [Updates](#updates) · [Loading speed](#loading-speed)
@@ -503,6 +503,24 @@ What the model knows besides the chat itself (`lib/chat/context.ts`):
 - **Context length:** the model's context comes from its server (`/v1/models`), or can be declared
   in `NEURALGTR_API_URLS` as `url#id@32768`. When several servers serve one model, the smallest
   context is used, so a reply that falls over to another server still fits.
+
+## Rules in other languages
+
+A few decisions are made by quick word rules before or instead of a model call: whether Auto search searches first
+and whether a question cares about recency ([search.md](search.md#when-the-search-runs-before-the-reply)), whether a message needs the
+user's place, which [visual answer](#visual-answers) a message asks for, small talk that isn't a chat title, the
+memory hints ([memory.md](memory.md)) and the [cited-answer check](search.md#pieces). Each rule is a
+table of phrases per language in `lib/text-languages.ts`: English, Spanish, Portuguese, French, German and Italian.
+
+- **Matched on the message, not the interface language.** Every language's phrases are tested at once, so a short
+  message needs no language detection, and someone using the English interface can write in Spanish. Phrases are
+  chosen so they aren't everyday words in another listed language.
+- **Whole words in any script.** JavaScript's `\b` only knows ASCII letters, so it fails next to "ú" or "ß"; the
+  tables use Unicode letter boundaries instead, and a typographic apostrophe matches a plain one.
+- **Grammar that depends on the language** is read from longer text: `textLanguage` names a reply's language from its
+  most common words. The cited-answer check skips another language's grammar words only in text written in it, and
+  in German, where every noun is capitalised, it checks a lone capitalised word only when it is clearly a name.
+- **Other languages behave as before:** no rule fires and the model decides.
 
 ## Model picker
 

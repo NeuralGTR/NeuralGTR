@@ -17,6 +17,7 @@
  */
 
 import { tokenize } from "@/lib/search/rank";
+import { anyPhrase } from "@/lib/text-languages";
 import type { Conversation, Memory, MemoryCategory, MemoryChange } from "@/types/chat";
 
 export const MAX_MEMORIES = 200;
@@ -32,16 +33,34 @@ const CATEGORY_IDS = new Set<string>(MEMORY_CATEGORIES.map((c) => c.id));
  * Messages that may hold something worth remembering, changing or forgetting (the user talking
  * about themselves or asking to be remembered). Only these trigger the extra model call.
  */
-export const MEMORY_HINT =
-  /\b(remember|don't forget|forget|my name|call me|years old|no longer|not anymore|any ?more|from now on|i'm from|i am from|i (?:always|never|usually)|i(?:'m| am) (?:a|an|vegan|vegetarian|allergic|married|single|pregnant|retired|learning|studying|working|building|writing|training|based|moving)\b|i(?:'ve| have)? ?(?:just |recently |finally |now |also |actually |still )?(?:moved|got|adopted|started|quit|left|joined|married|bought|became|graduated|retired|switched|work|live|study|prefer|like|love|hate|don't like|can't|use|speak|have (?:a|an|two|three|four|kids|children)|was born)\b|my (?:wife|husband|partner|boyfriend|girlfriend|son|daughter|kids?|children|mom|mother|dad|father|brother|sister|dog|cat|pet|job|company|boss|team|birthday|favorite|favourite|goal|project|startup|thesis|diet|allergy|pronouns|name))\b/i;
+export const MEMORY_HINT = anyPhrase({
+  en: "remember|don't forget|forget|my name|call me|years old|no longer|not anymore|any ?more|from now on|i'm from|i am from|i (?:always|never|usually)|i(?:'m| am) (?:a|an|vegan|vegetarian|allergic|married|single|pregnant|retired|learning|studying|working|building|writing|training|based|moving)\\b|i(?:'ve| have)? ?(?:just |recently |finally |now |also |actually |still )?(?:moved|got|adopted|started|quit|left|joined|married|bought|became|graduated|retired|switched|work|live|study|prefer|like|love|hate|don't like|can't|use|speak|have (?:a|an|two|three|four|kids|children)|was born)\\b|my (?:wife|husband|partner|boyfriend|girlfriend|son|daughter|kids?|children|mom|mother|dad|father|brother|sister|dog|cat|pet|job|company|boss|team|birthday|favorite|favourite|goal|project|startup|thesis|diet|allergy|pronouns|name)",
+  es: "recuerda|no olvides|olvida(lo)?|me llamo|mi nombre|llámame|tengo \\d+ años|ya no|a partir de ahora|soy de|vivo en|trabajo (en|como|de)|soy (vegan[oa]|vegetarian[oa]|alérgic[oa]|casad[oa]|solter[oa])|prefiero|me (gusta|encanta)|odio|no me gusta|mi (esposa|esposo|marido|mujer|pareja|novi[oa]|hij[oa]|madre|padre|herman[oa]|perro|gato|trabajo|empresa|jefe|cumpleaños|proyecto)|mis hijos",
+  pt: "lembre(-se)?|não esqueça|esqueça|esquece|meu nome|me chame|me chamo|tenho \\d+ anos|não mais|a partir de agora|sou d[eoa]|moro em|trabalho (em|como|de)|sou (vegan[oa]|vegetarian[oa]|alérgic[oa]|casad[oa]|solteir[oa])|prefiro|eu (gosto|adoro|odeio)|não gosto|minha (esposa|mulher|namorada|filha|mãe|irmã|empresa)|meu (marido|namorado|filho|pai|irmão|cachorro|gato|trabalho|chefe|aniversário|projeto)|meus filhos",
+  fr: "souviens-toi|rappelle-toi|n'oublie pas|oublie|ne\\s\\p{L}+\\splus|je m'appelle|mon nom|appelle-moi|j'ai \\d+ ans|plus maintenant|à partir de maintenant|désormais|je viens de|j'habite|je vis à|je travaille|je suis (végan|végétarien|allergique|marié|célibataire)\\p{L}*|je préfère|j'aime|j'adore|je déteste|ma (femme|copine|fille|mère|sœur|soeur|entreprise)|mon (mari|copain|fils|père|frère|chien|chat|travail|patron|anniversaire|projet)|mes enfants",
+  de: "merk dir|vergiss|ich heiße|mein name|nenn mich|ich bin \\d+( jahre alt)?|nicht mehr|ab jetzt|von nun an|ich komme aus|ich wohne|ich lebe in|ich arbeite|ich bin (veganer(in)?|vegetarier(in)?|allergisch|verheiratet|single)|ich (mag|liebe|hasse)|ich bevorzuge|meine (frau|freundin|tochter|mutter|schwester|firma|partnerin|kinder)|mein (mann|freund|sohn|vater|bruder|hund|chef|geburtstag|projekt|job)",
+  it: "ricorda(ti)?|non dimenticare|dimentica|mi chiamo|il mio nome|chiamami|ho \\d+ anni|non più|d'ora in poi|da ora in poi|sono di|vivo a|abito a|lavoro (a|come|in)|sono (vegan[oa]|vegetarian[oa]|allergic[oa]|sposat[oa]|single)|preferisco|mi piace|adoro|odio|non mi piace|mia (moglie|ragazza|figlia|madre|sorella|azienda)|mio (marito|ragazzo|figlio|padre|fratello|cane|gatto|lavoro|capo|compleanno|progetto)|i miei figli",
+});
 
 /** The user asked GTR to forget, or said something is no longer true: only then may GTR delete a memory. */
-export const FORGET_HINT =
-  /\b(forget|delete|remove|erase|don't remember|stop remembering|no longer|not anymore|(?:not|never|\w+n't)\b.{0,40}\bany ?more|isn't true|is wrong|was wrong|that's wrong|not true|never mind|scratch that|i quit|i left|we broke up|divorced|passed away|died)\b/i;
+export const FORGET_HINT = anyPhrase({
+  en: "forget|delete|remove|erase|don't remember|stop remembering|no longer|not anymore|(?:not|never|\\w+n't)\\b.{0,40}\\bany ?more|isn't true|is wrong|was wrong|that's wrong|not true|never mind|scratch that|i quit|i left|we broke up|divorced|passed away|died",
+  es: "olvida(lo)?|borra|elimina|ya no|no es verdad|no es cierto|está mal|eso está mal|no importa|déjalo|me divorcié|falleció|murió|lo dejé|renuncié",
+  pt: "esqueça|esquece|apague|remova|não mais|já não|não é verdade|está errado|deixa pra lá|me divorciei|faleceu|morreu|pedi demissão|terminamos",
+  fr: "oublie|supprime|efface|plus maintenant|ne\\s\\p{L}+\\s(plus|jamais)|ce n'est pas vrai|c'est faux|laisse tomber|peu importe|divorcé(e)?|décédé(e)?|est mort(e)?|j'ai démissionné|on a rompu",
+  de: "vergiss|lösche|entferne|nicht mehr|stimmt nicht|ist falsch|egal|geschieden|gestorben|verstorben|ich habe gekündigt|wir haben uns getrennt",
+  it: "dimentica|cancella|elimina|rimuovi|non più|non è vero|è sbagliato|lascia perdere|non importa|divorziat[oa]|è mort[oa]|ho lasciato il lavoro|ci siamo lasciati",
+});
 
 /** Messages that refer to an earlier chat; these get passages from the saved history. */
-export const CHAT_RECALL_HINT =
-  /\b(last time|the other day|earlier (?:chat|conversation)|(?:previous|past|another|other|old|last) (?:chat|conversation|session)s?|we (?:talked|spoke|discussed|chatted|went over|worked on)|you (?:told|said to|gave|showed|suggested|recommended|helped) me|you (?:said|mentioned|wrote)\b.{0,20}\b(?:before|earlier|yesterday|last)|remember when|do you remember|as (?:we|i) (?:discussed|mentioned|said)|like (?:we|i) (?:discussed|said|talked about)|where (?:we|did we) leave off|pick up where|continue (?:our|the|where)|yesterday|last (?:week|month|night))\b/i;
+export const CHAT_RECALL_HINT = anyPhrase({
+  en: "last time|the other day|earlier (?:chat|conversation)|(?:previous|past|another|other|old|last) (?:chat|conversation|session)s?|we (?:talked|spoke|discussed|chatted|went over|worked on)|you (?:told|said to|gave|showed|suggested|recommended|helped) me|you (?:said|mentioned|wrote)\\b.{0,20}\\b(?:before|earlier|yesterday|last)|remember when|do you remember|as (?:we|i) (?:discussed|mentioned|said)|like (?:we|i) (?:discussed|said|talked about)|where (?:we|did we) leave off|pick up where|continue (?:our|the|where)|yesterday|last (?:week|month|night)",
+  es: "la última vez|el otro día|(otro|otra|el anterior|la anterior) (chat|conversación)|(hablamos|conversamos) (de|sobre)|me (dijiste|recomendaste|sugeriste)|te acuerdas|recuerdas cuando|como (dijimos|hablamos)|donde lo dejamos|ayer|la semana pasada|el mes pasado",
+  pt: "da última vez|outro dia|(outra|última) conversa|conversa anterior|(falamos|conversamos) (sobre|de)|você (me disse|recomendou|sugeriu)|lembra quando|você lembra|como (falamos|combinamos)|onde paramos|ontem|semana passada|mês passado",
+  fr: "la dernière fois|l'autre jour|(une )?autre (conversation|discussion)|conversation précédente|on a parlé|nous avons parlé|tu m'as (dit|conseillé|recommandé)|tu te souviens|souviens-toi quand|comme on a dit|où on s'est arrêtés?|hier|la semaine dernière|le mois dernier",
+  de: "letztes mal|neulich|(im )?(letzten|vorherigen|anderen) (chat|gespräch)|wir haben (über|darüber) (gesprochen|geredet)|du hast mir (gesagt|empfohlen|gezeigt)|erinnerst du dich|weißt du noch|wie besprochen|wo wir aufgehört haben|gestern|letzte woche|letzten monat",
+  it: "l'ultima volta|l'altro giorno|(un'altra|altra) (chat|conversazione)|conversazione precedente|abbiamo parlato|mi hai (detto|consigliato|suggerito)|ti ricordi|ricordi quando|come (abbiamo detto|dicevamo)|dove eravamo rimasti|ieri|la settimana scorsa|il mese scorso",
+});
 
 // ---------------------------------------------------------------------------------------------
 // Storage
@@ -60,16 +79,67 @@ export function normalizeMemories(list: unknown): Memory[] {
 }
 
 /** A rough category when GTR didn't give one (and for memories from before categories). */
+// What each category's facts mention, in each language the rules cover (lib/text-languages.ts); checked in this order.
+const CATEGORY_WORDS: [MemoryCategory, RegExp][] = [
+  [
+    "identity",
+    anyPhrase({
+      en: "name|called|years old|age|born|pronouns|lives? in|from|nationality|speaks?|native",
+      es: "nombre|se llama|me llamo|años|edad|naci(ó|do|da)|vive en|nacionalidad|habla",
+      pt: "nome|se chama|me chamo|anos de idade|idade|nasceu|mora em|nacionalidade|fala",
+      fr: "nom|s'appelle|ans|âge|né(e)?|habite|nationalité|parle",
+      de: "name|heißt|jahre alt|alter|geboren|wohnt in|lebt in|staatsangehörigkeit|spricht",
+      it: "nome|si chiama|anni|età|nat[oa]|vive a|abita a|nazionalità|parla",
+    }),
+  ],
+  [
+    "relationship",
+    anyPhrase({
+      en: "wife|husband|partner|boyfriend|girlfriend|son|daughter|kids?|children|mother|father|mom|dad|brother|sister|friend|dog|cat|pet",
+      es: "esposa|esposo|marido|mujer|pareja|novi[oa]|hij[oa]s?|madre|padre|mamá|papá|herman[oa]|amig[oa]|perro|gato|mascota",
+      pt: "esposa|marido|mulher|namorad[oa]|filh[oa]s?|mãe|pai|irmã|irmão|amig[oa]|cachorro|gato|animal de estimação",
+      fr: "femme|mari|copain|copine|fils|fille|enfants?|mère|père|maman|papa|frère|sœur|soeur|ami(e)?|chien|chat",
+      de: "frau|mann|partner(in)?|freund(in)?|sohn|tochter|kinder?|mutter|vater|mama|papa|bruder|schwester|hund|katze|haustier",
+      it: "moglie|marito|ragazz[oa]|figli[oa]?|madre|padre|mamma|papà|fratello|sorella|amic[oa]|cane|gatto",
+    }),
+  ],
+  [
+    "work",
+    anyPhrase({
+      en: "works?|job|employ|company|engineer|developer|nurse|teacher|doctor|student|studies|studying|university|school|career|boss|team",
+      es: "trabaja|trabajo|empleo|empresa|ingenier[oa]|desarrollador(a)?|enfermer[oa]|profesor(a)?|médic[oa]|estudiante|estudia|universidad|escuela|carrera|jefe",
+      pt: "trabalha|trabalho|emprego|empresa|engenheir[oa]|desenvolvedor(a)?|enfermeir[oa]|professor(a)?|médic[oa]|estudante|estuda|universidade|escola|carreira|chefe",
+      fr: "travaille|travail|emploi|entreprise|ingénieur(e)?|développeur|développeuse|infirmier|infirmière|professeur(e)?|médecin|étudiant(e)?|étudie|université|école|carrière|patron",
+      de: "arbeitet|arbeit|job|firma|unternehmen|ingenieur(in)?|entwickler(in)?|pfleger(in)?|lehrer(in)?|arzt|ärztin|student(in)?|studiert|universität|schule|karriere|chef(in)?",
+      it: "lavora|lavoro|impiego|azienda|ingegnere|sviluppatore|sviluppatrice|infermier[ea]|insegnante|medico|studente|studentessa|studia|università|scuola|carriera|capo",
+    }),
+  ],
+  [
+    "project",
+    anyPhrase({
+      en: "project|building|goal|plans?|learning|training for|writing a|startup|thesis|wants? to",
+      es: "proyecto|objetivo|meta|planea|aprendiendo|entrenando para|escribiendo|tesis|quiere",
+      pt: "projeto|objetivo|meta|planeja|aprendendo|treinando para|escrevendo|tese|quer",
+      fr: "projet|objectif|but|prévoit|apprend|s'entraîne pour|écrit|thèse|veut",
+      de: "projekt|ziel|plant|lernt|trainiert für|schreibt|abschlussarbeit|doktorarbeit|möchte|will",
+      it: "progetto|obiettivo|pianifica|sta imparando|si allena per|sta scrivendo|tesi|vuole",
+    }),
+  ],
+  [
+    "preference",
+    anyPhrase({
+      en: "prefers?|likes?|loves?|hates?|dislikes?|favou?rite|enjoys?|wants answers|vegan|vegetarian|allergic|avoid",
+      es: "prefiere|le gusta|le encanta|odia|no le gusta|favorit[oa]|vegan[oa]|vegetarian[oa]|alérgic[oa]|evita",
+      pt: "prefere|gosta|adora|odeia|não gosta|favorit[oa]|vegan[oa]|vegetarian[oa]|alérgic[oa]|evita",
+      fr: "préfère|aime|adore|déteste|favori(te)?|préféré(e)?|végan(e)?|végétarien(ne)?|allergique|évite",
+      de: "bevorzugt|mag|liebt|hasst|lieblings\\p{L}*|veganer(in)?|vegan|vegetarier(in)?|allergisch|vermeidet",
+      it: "preferisce|gli piace|le piace|ama|odia|preferit[oa]|vegan[oa]|vegetarian[oa]|allergic[oa]|evita",
+    }),
+  ],
+];
+
 export function guessCategory(text: string): MemoryCategory {
-  const t = text.toLowerCase();
-  if (/\b(name|called|years old|age|born|pronouns|lives? in|from|nationality|speaks?|native)\b/.test(t)) return "identity";
-  if (/\b(wife|husband|partner|boyfriend|girlfriend|son|daughter|kids?|children|mother|father|mom|dad|brother|sister|friend|dog|cat|pet)\b/.test(t))
-    return "relationship";
-  if (/\b(works?|job|employ|company|engineer|developer|nurse|teacher|doctor|student|studies|studying|university|school|career|boss|team)\b/.test(t))
-    return "work";
-  if (/\b(project|building|goal|plans?|learning|training for|writing a|startup|thesis|wants? to)\b/.test(t)) return "project";
-  if (/\b(prefers?|likes?|loves?|hates?|dislikes?|favou?rite|enjoys?|wants answers|vegan|vegetarian|allergic|avoid)\b/.test(t)) return "preference";
-  return "other";
+  return CATEGORY_WORDS.find(([, words]) => words.test(text))?.[0] ?? "other";
 }
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, MAX_TEXT);

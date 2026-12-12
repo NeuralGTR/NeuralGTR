@@ -1,4 +1,5 @@
 import { NOW_PREFIX, PLACE_PREFIX } from "@/lib/chat/context";
+import { anyPhrase } from "@/lib/text-languages";
 
 /**
  * Automatic search: decides per message whether GTR should search the web.
@@ -9,13 +10,28 @@ import { MAX_QUERIES, parseQueries } from "./prompt";
 
 export type Decision = "search" | "skip" | "ask";
 
-/** Things that change over time or need looking up. */
-const NEEDS_WEB =
-  /\b(latest|newest|recent(ly)?|today|tonight|yesterday|tomorrow|this (week|month|year|season)|right now|currently|current|nowadays|news|headlines?|price of|prices?|stock|exchange rate|weather|forecast|score|who won|winners?|results? of|election|released?|release date|upcoming|schedule|ceo|president|prime minister|chancellor|leader of|head of|owner of|owns|net worth|population|how old is|still alive|search (the web|online|for)|look (it|this|that) up|google it|sources?|links?)\b/i;
+/** Things that change over time or need looking up, in each language the rules cover (lib/text-languages.ts). */
+const NEEDS_WEB = anyPhrase({
+  en: "latest|newest|recent(ly)?|today|tonight|yesterday|tomorrow|this (week|month|year|season)|right now|currently|current|nowadays|news|headlines?|price of|prices?|stock|exchange rate|weather|forecast|score|who won|winners?|results? of|election|released?|release date|upcoming|schedule|ceo|president|prime minister|chancellor|leader of|head of|owner of|owns|net worth|population|how old is|still alive|search (the web|online|for)|look (it|this|that) up|google it|sources?|links?",
+  es: "últimas noticias|últim[oa]s? (versión|modelo|actualización)|reciente(s|mente)?|hoy|esta noche|ayer|esta semana|este (mes|año)|ahora mismo|actualmente|noticias|titulares|precios?|cotización|bolsa|tipo de cambio|clima|pronóstico|marcador|resultados? del?|quién ganó|ganador(es|a)?|elecciones|lanzamiento|fecha de (lanzamiento|estreno)|estreno|presidente|primer ministro|director ejecutivo|población|patrimonio|busca(r|lo)? en (internet|la web|google)|fuentes|enlaces",
+  pt: "últimas notícias|últim[oa]s? (versão|modelo|atualização)|recente(s|mente)?|hoje|esta noite|ontem|esta semana|este (mês|ano)|agora mesmo|atualmente|notícias|manchetes|preços?|cotação|bolsa|taxa de câmbio|clima|previsão( do tempo)?|placar|resultados? d[oa]s?|quem ganhou|vencedor(es|a)?|eleições|lançamento|data de lançamento|estreia|presidente|primeiro-ministro|população|patrimônio|pesquis(e|ar) na (internet|web)|fontes",
+  fr: "dernières (nouvelles|infos|actualités)|derni(er|ère) (version|modèle|mise à jour)|récent(e|es|s)?|récemment|aujourd'hui|ce soir|hier|cette (semaine|année)|ce mois-ci|en ce moment|actuellement|actualités?|infos|nouvelles|gros titres|prix|cours de (l'action|bourse)|bourse|taux de change|météo|prévisions?|qui a gagné|gagnant(e|s|es)?|élections?|date de sortie|est sorti(e)?|président(e)?|premier ministre|pdg|population|fortune|cherche(r)? sur (internet|le web|google)|sources|liens",
+  de: "neueste[nrs]?|aktuelle[nrs]?|aktuell|kürzlich|heute|heute abend|gestern|diese woche|dieses jahr|diesen monat|gerade jetzt|derzeit|momentan|nachrichten|schlagzeilen|preise?|aktienkurs|börse|wechselkurs|wetter|wettervorhersage|vorhersage|spielstand|ergebnisse? (von|des|der)|wer hat gewonnen|gewinner(in)?|wahlen|wahlergebnis(se)?|veröffentlicht|erscheinungsdatum|präsident(in)?|premierminister(in)?|bundeskanzler(in)?|einwohner(zahl)?|bevölkerung|vermögen|such(e)? im (internet|netz|web)|quellen",
+  it: "ultime notizie|ultim[oa] (versione|modello|aggiornamento)|recent[ei]|recentemente|oggi|stasera|ieri|questa settimana|quest'anno|questo mese|in questo momento|attualmente|notizie|prezz[oi]|quotazione|borsa|tasso di cambio|meteo|previsioni|punteggio|risultat[oi] d[ei]|chi ha vinto|vincitor[ei]|elezioni|data di uscita|presidente|primo ministro|amministratore delegato|popolazione|patrimonio|cerca(re)? (su internet|sul web|su google)|fonti",
+});
 
 /** Small talk and tasks the model does on its own. */
-const NO_WEB =
-  /^(hi|hey|hello|yo|thanks|thank you|ok(ay)?|cool|nice|great|lol|good (morning|night|evening)|bye|how are you|who are you|what('?s| is) your name)\b/i;
+const NO_WEB = anyPhrase(
+  {
+    en: "hi|hey|hello|yo|thanks|thank you|ok(ay)?|cool|nice|great|lol|good (morning|night|evening)|bye|how are you|who are you|what('?s| is) your name",
+    es: "hola|buenas|gracias|muchas gracias|vale|genial|adiós|buenos días|buenas (tardes|noches)|qué tal|cómo estás|quién eres",
+    pt: "olá|oi|obrigad[oa]|valeu|beleza|tchau|bom dia|boa (tarde|noite)|tudo bem|como vai|quem é você",
+    fr: "salut|bonjour|bonsoir|coucou|merci|d'accord|super|au revoir|ça va|comment ça va|qui es-tu",
+    de: "hallo|servus|moin|danke|danke schön|super|tschüss|guten (morgen|tag|abend)|wie geht's|wie geht es dir|wer bist du",
+    it: "ciao|salve|grazie|va bene|ottimo|arrivederci|buongiorno|buonasera|buonanotte|come stai|chi sei",
+  },
+  { at: "start" },
+);
 /**
  * Questions about GTR itself (its purpose, maker, abilities, model): its identity is in its
  * training, and search results about "purpose" or "AI models" would only pull it off topic.
@@ -34,7 +50,14 @@ const SCHOOL =
   /\b(multiplication|times tables?|addition|subtraction|division|fractions?|equations?|algebra|geometry|calculus|derivatives?|integrals?|grammar|vocabulary|spelling|conjugat\w*|periodic table|photosynthesis)\b|\d+\s*[x×*+\-/^]\s*\d+/i;
 
 /** An explicit ask for the web, which wins even in a chat about the user's own files. */
-const EXPLICIT_WEB = /\b(search (the web|online|the internet|for)|look (it|this|that|them) up|google (it|this|that)|on the (web|internet)|online|latest news)\b/i;
+const EXPLICIT_WEB = anyPhrase({
+  en: "search (the web|online|the internet|for)|look (it|this|that|them) up|google (it|this|that)|on the (web|internet)|online|latest news",
+  es: "busca(r|lo)? en (internet|la web|google)|en internet",
+  pt: "pesquis(e|ar) na (internet|web)|na internet",
+  fr: "cherche(r)? sur (internet|le web|google)|sur internet",
+  de: "such(e)? im (internet|netz|web)|im internet",
+  it: "cerca(re)? (su internet|sul web|su google)|su internet",
+});
 /**
  * About the conversation or its files: a correction ("that's not what the .txt says"), a
  * reference to an earlier reply or an attachment. The answer is in the chat, never on the web.
@@ -141,8 +164,14 @@ export const searchAsTyped = (question: string, context: string) =>
   !question.includes("<attachment name=");
 
 /** Questions whose answer depends on where or when the user is. */
-const LOCAL_WORDS =
-  /\b(weather|forecast|near( me|by)?|nearest|local|around here|here|tonight|today|tomorrow|this (week|weekend|evening)|open now|time is it|my (city|area|town|country))\b/i;
+const LOCAL_WORDS = anyPhrase({
+  en: "weather|forecast|near( me|by)?|nearest|local|around here|here|tonight|today|tomorrow|this (week|weekend|evening)|open now|time is it|my (city|area|town|country)",
+  es: "clima|pronóstico|cerca de mí|cercan[oa]s?|más cercan[oa]|por aquí|hoy|esta noche|mañana|este fin de semana|abiert[oa]s? ahora|en mi (ciudad|zona|país)",
+  pt: "previsão do tempo|clima|perto de mim|mais perto|por aqui|hoje|esta noite|amanhã|este fim de semana|abert[oa]s? agora|na minha (cidade|região)|no meu país",
+  fr: "météo|près de (moi|chez moi)|le plus proche|la plus proche|par ici|aujourd'hui|ce soir|demain|ce week-end|ouvert(e|s)? maintenant|dans (ma ville|mon quartier|mon pays)",
+  de: "wetter|wettervorhersage|in meiner nähe|nächstgelegene[nrs]?|hier in der gegend|heute|heute abend|morgen|dieses wochenende|jetzt geöffnet|in meiner (stadt|gegend)|in meinem land",
+  it: "meteo|vicino a me|qui vicino|più vicin[oa]|oggi|stasera|domani|questo fine settimana|apert[oi] ora|nella mia (città|zona)|nel mio paese",
+});
 
 const withoutLocality = (context: string) =>
   context

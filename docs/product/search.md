@@ -38,6 +38,9 @@ For a model without tools, `web/src/lib/search/decide.ts` settles clear cases wi
 | skip | greetings and small talk, questions about the assistant itself ("what is your purpose", "who made you", "what can you do", "are you ChatGPT": its identity is in its system prompt, and pages about "purpose" pulled it off topic), tasks the model does itself (write, translate, summarize, fix, code, make, plan, brainstorm, "give me 5 ideas"), quizzes, games, lessons and practice ("quiz me", "teach me", "let's play", "tell me a joke"), school math and grammar ("multiplication table", "7 x 8"), messages in a chat with attached files (unless they ask for the web outright), messages about the chat itself ("that's not what the .txt says"), questions about the user's own material ("my canvas", "this code", "my document") |
 | ask the model | everything else |
 
+The "search" and small-talk rules, and which questions care about recency, cover Spanish, Portuguese, French, German
+and Italian too, matched on the message ([web.md](web.md#rules-in-other-languages)).
+
 When unsure, one short model call (`planPrompt`) either writes the search
 queries or answers `NO_SEARCH`, so deciding and query writing cost one call. Like the big chat
 apps, where the model decides to search with the whole chat in view, the call sees the
@@ -155,7 +158,10 @@ browser ──> /api/chat {web_search: "auto" | "on"}
   and a run of capitalised words in a cited sentence that no cited source mentions ("founded by
   Sam Walton [2]" when page 2 names other founders) joins the same red note. Grammar words,
   months and a plain word that opens a sentence ("Despite", "Several") are skipped; a bold list
-  item's name is checked. It catches made-up names and names cited to the wrong page, not an
+  item's name is checked. In a reply written in Spanish, Portuguese, French, German or Italian that language's grammar
+  words are skipped too, its ordinal words ("sexto", "sechsten") and forms like "6º" or "6e" read as numbers, and in
+  German a lone capitalised word counts as a name only when it is clearly one, since every noun is capitalised
+  ([web.md](web.md#rules-in-other-languages)). It catches made-up names and names cited to the wrong page, not an
   item that is in its source but doesn't meet the question's condition (only training fixes
   that: the `filtered` scenario in `grounded_hard.py`).
 - **Repeated items.** A list that names the same item twice (v6 listed Walmart and eBay twice

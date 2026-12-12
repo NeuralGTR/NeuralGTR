@@ -5,17 +5,36 @@
  */
 
 import { ownWords } from "@/lib/chat/side-question";
+import { anyPhrase } from "@/lib/text-languages";
+
+// Each rule covers the languages in lib/text-languages.ts.
 
 /** Places near the user: "near me", "nearest pharmacy", "around here", "in my area". */
-const NEAR =
-  /\b(near (me|here|us)|nearby|nearest|closest|around (here|me|us)|close to (me|here)|in my (area|city|town|neighbou?rhood|region|country|state)|my (area|city|town|neighbou?rhood|location)|where i (am|live)|local (news|weather|time|events?|restaurants?|shops?|stores?|places|doctors?|dentists?|services|laws?|elections?)|open (now|today|tonight)|delivery to me)\b/i;
+const NEAR = anyPhrase({
+  en: "near (me|here|us)|nearby|nearest|closest|around (here|me|us)|close to (me|here)|in my (area|city|town|neighbou?rhood|region|country|state)|my (area|city|town|neighbou?rhood|location)|where i (am|live)|local (news|weather|time|events?|restaurants?|shops?|stores?|places|doctors?|dentists?|services|laws?|elections?)|open (now|today|tonight)|delivery to me",
+  es: "cerca de (mí|aquí)|cercan[oa]s?|más cercan[oa]|por aquí|en mi (zona|ciudad|barrio|país|región)|donde (estoy|vivo)|abiert[oa]s? (ahora|hoy)",
+  pt: "perto de mim|perto daqui|mais perto|mais próxim[oa]|por aqui|na minha (região|cidade|área)|no meu (bairro|país)|onde (estou|moro)|abert[oa]s? (agora|hoje)",
+  fr: "près de (moi|chez moi|d'ici)|à proximité|le plus proche|la plus proche|autour de moi|dans (ma ville|mon quartier|ma région|mon pays)|où (je suis|j'habite|je vis)|ouvert(e|s|es)? (maintenant|aujourd'hui)",
+  de: "in meiner nähe|in der nähe(?! von)|nächstgelegene[nrs]?|hier in der gegend|in meiner (stadt|gegend|region)|in meinem (land|viertel)|wo ich (bin|wohne)|jetzt geöffnet|heute geöffnet",
+  it: "vicino a me|qui vicino|più vicin[oa]|nei dintorni|nella mia (città|zona|regione)|nel mio (quartiere|paese)|dove (sono|abito|vivo)|apert[oi] (ora|oggi)",
+});
 
 /** Questions about the weather or the sky that need a place unless the message names one. */
-const PLACE_WORDS =
-  /\b(weather|forecast|temperature outside|sunrise|sunset|air quality|pollen count|(will|is) it (going to )?(rain|snow|be (hot|cold|warm|sunny|windy))|(rain|snow)(ing)? (today|tonight|tomorrow|this (week|weekend)|later))\b/i;
+const PLACE_WORDS = anyPhrase({
+  en: "weather|forecast|temperature outside|sunrise|sunset|air quality|pollen count|(will|is) it (going to )?(rain|snow|be (hot|cold|warm|sunny|windy))|(rain|snow)(ing)? (today|tonight|tomorrow|this (week|weekend)|later)",
+  es: "clima|qué tiempo hace|el tiempo (hoy|mañana)|pronóstico|amanecer|atardecer|calidad del aire|va a (llover|nevar)|lloverá|nevará",
+  pt: "previsão do tempo|como está o tempo|clima|nascer do sol|pôr do sol|qualidade do ar|vai (chover|nevar)",
+  fr: "météo|quel temps|prévisions|lever du soleil|coucher du soleil|qualité de l'air|va-t-il (pleuvoir|neiger)|il va (pleuvoir|neiger)",
+  de: "wetter|wettervorhersage|sonnenaufgang|sonnenuntergang|luftqualität|regnet es|wird es (regnen|schneien)|schneit es",
+  it: "meteo|che tempo fa|previsioni|alba|tramonto|qualità dell'aria|pioverà|nevicherà",
+});
 
-/** "weather in Paris", "forecast for Lagos", "sunset at Big Sur": a capitalized place after in/for/at. */
-const NAMED_PLACE = /\b(in|for|at|near|around)\s+(the\s+)?\p{Lu}/u;
+/**
+ * "weather in Paris", "clima en Madrid", "Wetter in Berlin": a capitalized place after a preposition (and an
+ * article), in each language the rules cover.
+ */
+const NAMED_PLACE =
+  /(?<![\p{L}\p{N}])(in|for|at|near|around|en|para|em|no|na|à|au|aux|pour|près de|für|bei|nach|a|di|da|per)\s+((the|el|la|los|las|o|os|as|le|les|der|die|das|il|lo)\s+)?\p{Lu}/u;
 
 /**
  * Whether `text` asks something whose answer depends on where the user is and names no place. Only the user's own

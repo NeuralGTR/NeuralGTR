@@ -14,6 +14,7 @@
  * condition; that needs the model's own reading of the sources (v8 trains it).
  */
 
+import { textLanguage, type RuleLanguage } from "@/lib/text-languages";
 import type { SearchSource } from "@/types/chat";
 
 /** Most figures kept per source (a long table can hold hundreds). */
@@ -21,15 +22,31 @@ const MAX_FIGURES = 300;
 /** Most names kept per source. */
 const MAX_NAMES = 400;
 
-const ORDINALS = [
-  "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
-  "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth",
-  "nineteenth", "twentieth",
-];
-const ORDINAL_RE = new RegExp(`\\b(${ORDINALS.join("|")})\\b`, "gi");
+/** Ordinal words in each language the rules cover (lib/text-languages.ts): position i is the number i + 1. */
+const ORDINAL_WORDS: Record<RuleLanguage, string[]> = {
+  en: [
+    "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
+    "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth",
+    "nineteenth", "twentieth",
+  ],
+  es: ["primero|primera|primer", "segundo|segunda", "tercero|tercera|tercer", "cuarto|cuarta", "quinto|quinta", "sexto|sexta", "séptimo|séptima", "octavo|octava", "noveno|novena", "décimo|décima"],
+  pt: ["primeiro|primeira", "segundo|segunda", "terceiro|terceira", "quarto|quarta", "quinto|quinta", "sexto|sexta", "sétimo|sétima", "oitavo|oitava", "nono|nona", "décimo|décima"],
+  fr: ["premier|première", "deuxième|seconde", "troisième", "quatrième", "cinquième", "sixième", "septième", "huitième", "neuvième", "dixième"],
+  de: ["erste", "zweite", "dritte", "vierte", "fünfte", "sechste", "siebte", "achte", "neunte", "zehnte"].map((w) =>
+    ["", "r", "n", "s", "m"].map((end) => w + end).join("|"),
+  ),
+  it: ["primo|prima", "secondo|seconda", "terzo|terza", "quarto|quarta", "quinto|quinta", "sesto|sesta", "settimo|settima", "ottavo|ottava", "nono|nona", "decimo|decima"],
+};
+// "segundo" is also Spanish for "second" (time) and "quarto" Portuguese for "room": a figure only counts when a
+// cited source has it, so a misread word can at worst leave a figure unflagged.
+const ORDINAL_VALUE = new Map(
+  Object.values(ORDINAL_WORDS).flatMap((words) => words.flatMap((forms, i) => forms.split("|").map((w) => [w, i + 1] as const))),
+);
+const ORDINAL_RE = new RegExp(`(?<![\\p{L}\\p{N}])(${[...ORDINAL_VALUE.keys()].join("|")})(?![\\p{L}\\p{N}])`, "giu");
 
-// A number not glued to a word or another number: "4,060", "3.92", "7.0%", "18th"; not the "4" in "Q4".
-const NUMBER_RE = /(?<![\w.,])(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?:\s?(%)|(st|nd|rd|th)\b)?(?![\w])/g;
+// A number not glued to a word or another number: "4,060", "3.92", "7.0%", "18th" (and "18º", "18e", "18ème");
+// not the "4" in "Q4".
+const NUMBER_RE = /(?<![\w.,])(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?:\s?(%)|(st|nd|rd|th|er|re|ère|ème|e|º|ª)(?![\p{L}\p{N}]))?(?![\w])/gu;
 
 interface Figure {
   /** As written in the text ("3.92", "7.0%", "18th"). */
@@ -43,7 +60,7 @@ interface Figure {
 
 function figures(text: string): Figure[] {
   const out: Figure[] = [];
-  const words = text.replace(ORDINAL_RE, (w) => `${ORDINALS.indexOf(w.toLowerCase()) + 1}th`);
+  const words = text.replace(ORDINAL_RE, (w) => `${ORDINAL_VALUE.get(w.toLowerCase())}th`);
   for (const m of words.matchAll(NUMBER_RE)) {
     const [whole, int, frac = "", pct, ord] = m;
     const value = Number(`${int.replace(/,/g, "")}${frac ? `.${frac}` : ""}`);
@@ -67,28 +84,68 @@ export function sourceFigures(text: string): string[] {
 // A capitalised word ("Walton", "eBay", "IMF", "Zürich"), with any possessive dropped.
 const NAME_RE = /(?<![\p{L}\p{N}])(\p{Lu}[\p{L}\p{M}]*|\p{Ll}\p{Lu}[\p{L}\p{M}]*)(?:['’]s)?(?![\p{L}\p{N}])/gu;
 
-// Capitalised for grammar, not because they're names: never checked.
-const COMMON = new Set(
-  (
-    "a an the this that these those it its i we you he she they my our your their there here " +
-    "and or but so yet if when while where which who what why how as at by for from in into of on " +
-    "to with without about after before since until than then also however although because " +
-    "according based most some many all each both other another every any no not yes one two three " +
-    "first second third last next new more less only just even still other overall note notes " +
-    "today yesterday tomorrow monday tuesday wednesday thursday friday saturday sunday january " +
-    "february march april may june july august september october november december founded " +
-    "source sources results result answer summary conclusion overview key total ok sure"
-  ).split(" "),
-);
-
+/** A word as names are compared: lowercase, accents dropped ("Zürich" and "zurich" match). */
 const nameKey = (w: string) => w.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "");
+const words = (list: string) => new Set(list.split(" ").map(nameKey));
+
+// Capitalised for grammar, not because they're names: never checked. English always; another language's words only
+// in text written in it (lib/text-languages.ts), so "Ela" or "Lei" stays a name in an English reply.
+const COMMON: Record<RuleLanguage, ReadonlySet<string>> = {
+  en: words(
+    "a an the this that these those it its i we you he she they my our your their there here and or but so yet if " +
+    "when while where which who what why how as at by for from in into of on to with without about after before " +
+    "since until than then also however although because according based most some many all each both other " +
+    "another every any no not yes one two three first second third last next new more less only just even still " +
+    "other overall note notes today yesterday tomorrow monday tuesday wednesday thursday friday saturday sunday " +
+    "january february march april may june july august september october november december founded source sources " +
+    "results result answer summary conclusion overview key total ok sure",
+  ),
+  es: words(
+    "el la los las un una unos unas lo este esta estos estas ese esa eso yo tú él ella nosotros ellos ellas mi su " +
+    "y o pero si cuando donde según desde hasta entre sobre con sin para por en de del al que como también además " +
+    "sin embargo aunque porque hoy ayer mañana lunes martes miércoles jueves viernes sábado domingo enero febrero " +
+    "marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre fuente fuentes resumen conclusión",
+  ),
+  pt: words(
+    "o os as um uma uns umas esse essa isso eu ele ela nós eles elas meu seu e ou mas se quando onde segundo até " +
+    "sobre com sem para em do da dos das no na nos nas ao também além porém embora porque hoje ontem amanhã " +
+    "segunda terça quarta quinta sexta sábado domingo janeiro fevereiro março maio junho julho setembro outubro " +
+    "novembro dezembro fonte fontes resumo conclusão",
+  ),
+  fr: words(
+    "le les une des ce cet cette ces je tu il elle nous vous ils elles mon son et ou mais si quand où selon " +
+    "depuis jusqu entre avec sans pour par dans du au aux que comme aussi cependant bien puisque parce aujourd " +
+    "hier demain lundi mardi mercredi jeudi vendredi samedi dimanche janvier février mars avril mai juin juillet " +
+    "août septembre octobre novembre décembre source résumé conclusion",
+  ),
+  de: words(
+    "der die das den dem des ein eine einen einem einer dieser diese dieses ich du er sie es wir ihr mein sein " +
+    "und oder aber wenn als wo laut seit bis zwischen über mit ohne für von zu im in am auf auch jedoch obwohl " +
+    "weil heute gestern morgen montag dienstag mittwoch donnerstag freitag samstag sonntag januar februar märz " +
+    "mai juni juli oktober dezember quelle quellen zusammenfassung fazit insgesamt",
+  ),
+  it: words(
+    "il lo gli i un uno una questo questa questi queste quello io lui lei noi loro mio suo e o ma se quando dove " +
+    "secondo da fino tra fra su con senza per in di del della dei al alla che come anche però sebbene perché oggi " +
+    "ieri domani lunedì martedì mercoledì giovedì venerdì sabato domenica gennaio febbraio marzo aprile maggio " +
+    "giugno luglio agosto settembre ottobre novembre dicembre fonte fonti riepilogo conclusione",
+  ),
+};
+
+/** The grammar words for a text: English, and its own language's when it reads as another one. */
+function commonFor(text: string): (key: string) => boolean {
+  const lang = textLanguage(text);
+  return (k) => COMMON.en.has(k) || (!!lang && COMMON[lang].has(k));
+}
+
 
 /** The capitalised words in the text a model saw for one source, lowercased (stored with the source). */
 export function sourceNames(text: string): string[] {
   const seen = new Set<string>();
+  const common = commonFor(text);
   for (const m of text.matchAll(NAME_RE)) {
     const k = nameKey(m[1]);
-    if (k.length < 2 || COMMON.has(k)) continue;
+    if (k.length < 2 || common(k)) continue;
     seen.add(k);
     if (seen.size >= MAX_NAMES) break;
   }
@@ -100,7 +157,7 @@ export function sourceNames(text: string): string[] {
  * single plain word at the start ("Despite", "Several") is skipped too, unless the sentence opens
  * in bold (a list item's name) or the word is capitalised inside ("eBay", "IMF").
  */
-function nameRuns(text: string, boldLead: boolean): string[][] {
+function nameRuns(text: string, boldLead: boolean, common: (key: string) => boolean, nouns: boolean): string[][] {
   const runs: { words: string[]; start: number }[] = [];
   let end = -1;
   for (const m of text.matchAll(NAME_RE)) {
@@ -109,7 +166,7 @@ function nameRuns(text: string, boldLead: boolean): string[][] {
     const last = runs.at(-1);
     const joined = last?.words.length && /^[\s&-]*$/.test(text.slice(end, m.index));
     end = m.index + m[0].length;
-    if (k.length < 2 || COMMON.has(k)) {
+    if (k.length < 2 || common(k)) {
       runs.push({ words: [], start: end });
       continue;
     }
@@ -120,7 +177,10 @@ function nameRuns(text: string, boldLead: boolean): string[][] {
     .filter(({ words, start }) => {
       if (!words.length) return false;
       const initial = !/[\p{L}\p{N}]/u.test(text.slice(0, start));
-      return !initial || words.length > 1 || boldLead || /\p{Lu}/u.test(words[0].slice(1));
+      const inner = /\p{Lu}/u.test(words[0].slice(1));
+      // German capitalises every noun, so there a lone capitalised word is only a name when it says so itself.
+      if (nouns) return words.length > 1 || inner || (initial && boldLead);
+      return !initial || words.length > 1 || boldLead || inner;
     })
     .map((r) => r.words);
 }
@@ -191,12 +251,14 @@ export function unverifiedNames(markdown: string, sources: SearchSource[]): Unve
   if (!byN.size) return [];
   const out: UnverifiedFigure[] = [];
   const seen = new Set<string>();
+  const common = commonFor(markdown);
+  const nouns = textLanguage(markdown) === "de";
   for (const s of citedSentences(markdown)) {
     const cited = s.cited.filter((n) => byN.has(n));
     if (!cited.length || cited.length < s.cited.length) continue;
     const known = new Set(cited.flatMap((n) => byN.get(n)!));
     const text = s.text.replace(CITE_RE, " ");
-    for (const run of nameRuns(text.replace(/\*\*|__/g, ""), /^\s*\*\*/.test(text))) {
+    for (const run of nameRuns(text.replace(/\*\*|__/g, ""), /^\s*\*\*/.test(text), common, nouns)) {
       if (run.every((w) => known.has(nameKey(w)))) continue;
       const name = run.join(" ");
       const key = `${name}|${cited.join(",")}`;

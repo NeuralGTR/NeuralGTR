@@ -3273,3 +3273,18 @@ goes through the service's SearXNG unless an engine was chosen or one runs on th
   had there before, or their memories. Sharing a chat with the project reuses shared chats, with the project's people as
   its members, so moderation, reports, limits and encryption are the same.
 - **Why the last change wins:** projects change rarely and by few people; merging text is more than this needs now.
+
+## 2026-12-12: Quick word rules in more languages
+
+- **What:** the word rules that decide without a model (Auto search, recency, asking for the place, visual answers,
+  small-talk titles, memory hints, the cited-answer check) are tables of phrases per language in
+  `web/src/lib/text-languages.ts`: English, Spanish, Portuguese, French, German and Italian
+  ([web.md](../product/web.md#rules-in-other-languages); issues #77, #78, #80).
+- **Why tables matched on the message:** every language is tested at once, so a three-word message needs no language
+  detection, and the interface language says nothing about what someone types. A language no table covers falls
+  through to the model, as all of them did before, which keeps the rule that nothing depends on the rules firing.
+- **Why these languages:** the most used ones written in the Latin alphabet, where the same word-boundary approach
+  works. Languages without spaces between words (Chinese, Japanese, Thai) need another kind of rule.
+- **Why the cited-answer check reads the reply's language:** grammar words and German noun capitals depend on the
+  language, and another language's grammar word can be a name in English ("Ela", "Lei"), so those words are skipped
+  only in text written in that language.
