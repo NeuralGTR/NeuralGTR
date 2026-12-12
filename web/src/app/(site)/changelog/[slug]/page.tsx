@@ -105,7 +105,7 @@ export default async function ReleasePage({ params }: PageProps<"/changelog/[slu
         </div>
         <nav aria-label={t("pagination")} className="mt-16 grid max-w-3xl gap-3 sm:grid-cols-2">
           {newer ? (
-            <Link href={releasePath(newer)} className="site-box flex flex-col gap-1 p-5 hover:bg-[var(--site-fill)]">
+            <Link href={releasePath(newer)} className="site-glass site-card site-raise flex flex-col gap-1 p-5">
               <span className="text-sm text-[var(--site-muted)]">{t("newer")}</span>
               <span className="font-medium text-pretty">{newer.title}</span>
             </Link>
@@ -113,7 +113,7 @@ export default async function ReleasePage({ params }: PageProps<"/changelog/[slu
             <span className="hidden sm:block" />
           )}
           {older && (
-            <Link href={releasePath(older)} className="site-box flex flex-col gap-1 p-5 hover:bg-[var(--site-fill)] sm:text-right">
+            <Link href={releasePath(older)} className="site-glass site-card site-raise flex flex-col gap-1 p-5 sm:text-right">
               <span className="text-sm text-[var(--site-muted)]">{t("older")}</span>
               <span className="font-medium text-pretty">{older.title}</span>
             </Link>

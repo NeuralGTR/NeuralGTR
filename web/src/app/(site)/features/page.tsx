@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import { getLocale } from "next-intl/server";
 
 import { siteContent } from "@/components/site/content";
-import { PageHero, Section } from "@/components/site/parts";
-import { ChartScene, DocsScene, MemoryScene, PythonScene, SearchScene, VoiceScene } from "@/components/site/scenes";
+import { FeatureRow, PageHero, PointGrid, Section } from "@/components/site/parts";
+import { Screen, type ScreenName } from "@/components/site/screen";
 import { EndCta } from "@/components/site/shell";
 import { sitePageMetadata } from "@/components/site/seo";
 import type { Locale } from "@/messages";
@@ -13,43 +13,44 @@ export async function generateMetadata(): Promise<Metadata> {
   return sitePageMetadata("/features", (await getLocale()) as Locale);
 }
 
-const SCENES = [SearchScene, DocsScene, ChartScene, VoiceScene, MemoryScene, PythonScene];
+/** The features shown in a screenshot of the app, by their place in FEATURES; the rest are cards. */
+const SHOWN: Partial<Record<number, ScreenName>> = { 1: "documents", 2: "chat", 4: "memory" };
 
 export default function FeaturesPage() {
   const { FEATURES, MORE } = siteContent(useLocale());
   const tr = useTranslations("site.features");
+  const shown = FEATURES.flatMap((f, i) => (SHOWN[i] ? [{ ...f, screen: SHOWN[i] }] : []));
+  const rest = FEATURES.filter((_, i) => !SHOWN[i]);
   return (
     <>
-      <PageHero icon="bolt" tint="peach" person="walk" title={tr("everythingYouDExpect")}>
+      <PageHero icon="bolt" title={tr("everythingYouDExpect")}>
         {tr("everyFeatureWorksWith")}
       </PageHero>
-      <Section>
-        <ul className="grid gap-x-8 gap-y-14 md:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((f, i) => {
-            const Scene = SCENES[i];
-            return (
-              <li key={f.title}>
-                <Scene />
-                <h2 className="mt-7 text-lg font-semibold">{f.title}</h2>
-                <p className="mt-1.5 text-sm leading-6 text-[var(--site-muted)]">{f.body}</p>
-              </li>
-            );
-          })}
-        </ul>
+      <Section className="pt-12 sm:pt-16">
+        <div className="space-y-28 sm:space-y-36">
+          {shown.map((f, i) => (
+            <FeatureRow key={f.title} flip={i % 2 === 1} title={f.title} screen={<Screen name={f.screen} />}>
+              <p>{f.body}</p>
+            </FeatureRow>
+          ))}
+        </div>
+      </Section>
+      <Section className="pt-0 sm:pt-0">
+        <PointGrid items={rest} />
       </Section>
       <section className="px-4 sm:px-6">
-        <div className="site-invert mx-auto max-w-6xl rounded-[var(--site-radius)]">
-        <Section>
-          <h2 className="site-display text-3xl font-semibold sm:text-4xl">{tr("andMore")}</h2>
-          <ul className="mt-10 grid gap-px bg-[var(--site-line)] sm:grid-cols-2 lg:grid-cols-4">
-            {MORE.map(([t, b]) => (
-              <li key={t} className="bg-[var(--site-bg)] p-5">
-                <h3 className="font-semibold">{t}</h3>
-                <p className="mt-1.5 text-sm leading-6 text-[var(--site-muted)]">{b}</p>
-              </li>
-            ))}
-          </ul>
-        </Section>
+        <div className="site-glass site-card mx-auto max-w-6xl">
+          <Section>
+            <h2 className="site-display text-3xl sm:text-4xl">{tr("andMore")}</h2>
+            <ul className="mt-10 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+              {MORE.map(([t, b]) => (
+                <li key={t} className="border-t border-[var(--site-line)] pt-5">
+                  <h3 className="font-semibold">{t}</h3>
+                  <p className="mt-1.5 text-sm leading-6 text-[var(--site-muted)]">{b}</p>
+                </li>
+              ))}
+            </ul>
+          </Section>
         </div>
       </section>
       <EndCta />

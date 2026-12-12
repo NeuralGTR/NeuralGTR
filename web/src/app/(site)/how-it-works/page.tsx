@@ -4,7 +4,7 @@ import { getLocale } from "next-intl/server";
 
 import { KEYS, siteContent } from "@/components/site/content";
 import { EngineMark, Heading, MoreLink, PageHero, Section } from "@/components/site/parts";
-import { LocalModelScene, RoutesScene } from "@/components/site/scenes";
+import { Screen } from "@/components/site/screen";
 import { EndCta } from "@/components/site/shell";
 import { ProviderLogo } from "@/components/ui/provider-logos";
 import { sitePageMetadata } from "@/components/site/seo";
@@ -25,14 +25,14 @@ export default function HowItWorksPage() {
   ];
   return (
     <>
-      <PageHero icon="question" tint="sky" person="point" title={tr("oneAppYouChoose")}>
+      <PageHero icon="question" title={tr("oneAppYouChoose")}>
         {tr("neuralgtrIsTheApp2")}
       </PageHero>
 
       <Section>
-        <ul className="grid gap-x-10 gap-y-10 md:grid-cols-3">
+        <ul className="grid gap-4 md:grid-cols-3">
           {ROUTES.map((r) => (
-            <li key={r.title} className="flex flex-col border-t border-[var(--site-line)] pt-6">
+            <li key={r.title} className="site-glass site-card flex flex-col p-7">
               <h2 className="text-xl font-semibold">{r.title}</h2>
               <p className="mt-1 text-sm text-[var(--site-muted)]">{r.where}</p>
               <p className="mt-4 flex-1 text-[15px] leading-6">{r.body}</p>
@@ -50,21 +50,21 @@ export default function HowItWorksPage() {
           <Heading title={tr("thePickerShowsWhere")}>
             {tr("everyChatNamesIts")}
           </Heading>
-          <RoutesScene />
+          <Screen name="picker" />
         </div>
       </Section>
 
-      <section className="site-sunk">
+      <section>
         <Section>
           <div className="grid items-center gap-12 lg:grid-cols-[1.2fr_1fr]">
-            <LocalModelScene />
+            <Screen name="models" />
             <div>
               <Heading title={tr("aModelOnYour")}>
                 {local.a}
               </Heading>
               <ul className="mt-8 flex flex-wrap gap-2">
                 {ENGINES.map((e) => (
-                  <li key={e.name} className="flex items-center gap-2 rounded-full bg-[var(--site-panel-2)] px-3.5 py-1.5 text-sm">
+                  <li key={e.name} className="flex items-center gap-2 site-glass rounded-full px-3.5 py-1.5 text-sm">
                     <EngineMark engine={e} /> {e.name}
                   </li>
                 ))}

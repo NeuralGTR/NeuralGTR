@@ -250,7 +250,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       (site)/ the website's pages (/, /how-it-works, /local-models, /products/<id>, /features, /compare, /privacy, /teams, /faq, /contact, /download, /terms, /privacy-policy) around one layout;
                       sitemap.ts /sitemap.xml from components/site/site-map.ts (every public page: sitemap, breadcrumbs.tsx, navigation JSON-LD; docs/product/web.md#sitemap-and-sitelinks);
                       components/site/: content.ts builds the pages' copy from the `site` catalog per locale (siteContent(locale)), shell.tsx header and footer, parts.tsx line icons and shared pieces,
-                      scenes.tsx the animated scenes drawn in code, people.tsx + people-data.ts the hand-drawn people (after Open Peeps, CC0, restyled),
+                      screen.tsx the real screenshots of the app (public/site/, scripts/readme/screenshots.mjs --only site), parts.tsx's FeatureRow and PointGrid,
                       social.tsx the social accounts' marks (SOCIAL_LINKS and CONTACT_EMAIL in lib/site.ts),
                       legal.tsx the terms and privacy policy pages (docs/product/web.md#terms-and-privacy-policy), site.css the site's look, theme-switch.tsx; links in lib/site.ts;
                       seo.ts what search engines and AI crawlers read (robots.ts, llms.txt, llms-full.txt, page metadata, JSON-LD via json-ld.tsx;
@@ -272,7 +272,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
   content/docs/       the docs site's pages, one Markdown file each with front matter (docs/product/docs-site.md#content)
   src/proxy.ts        keeps each host to its routes (NEURALGTR_SURFACE: product vs admin console vs docs, lib/surface.ts; the docs and admin hosts by name, NEURALGTR_DOCS_URL,
                       NEURALGTR_ADMIN_URL, passed on in the x-neuralgtr-surface header that lib/server/request-surface.ts reads; docs/operations/services.md#one-process-several-hosts), redirects /account, /admin (and /app when accounts are required) to /login, and old /code to /app/code
-  public/brand/       NeuralGTR lockups (light/dark); public/site/ screenshots on the website and the Code page
+  public/brand/       NeuralGTR lockups (light/dark); public/site/ screenshots of the app on the website and the Code page
   src/components/     React components by feature (chat/ (project-home.tsx a project's page), share/ (share-panel.tsx the pieces every share dialog is built from, code-share-dialog.tsx a Code session's **Share link…**, shared-session-view.tsx its link's page), account/ (sign-in, and account-settings.tsx the account's sections of Settings), admin/, share/, pairing/ the phone page), shared pieces in ui/;
                       admin/ is the console (docs/product/admin.md): admin-app.tsx shell, console.css its chart colours (docs/product/admin.md#look), shared.tsx the pieces every section is built from, sections/ one file per section (overview.tsx how many people use the app, column-chart.tsx the one chart), command-palette.tsx (Cmd+K);
                       analytics/analytics-beacon.tsx counts pages, time, vitals and download clicks in the website, docs and app layouts; site/analytics-choice.tsx the footer's off switch
@@ -423,7 +423,7 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
 CONTRIBUTING.md, CLA.md, TRADEMARKS.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 configs/mixes/        SFT data mixes for open-weight fine-tunes (`export-sft --mix`, e.g. v8.yaml; SFTConfig keys)
-scripts/readme/       screenshots.mjs (the README's demo GIF and the chat screenshot into docs/images/, headless Chrome + ffmpeg, no model called; docs/product/web.md#readme-images); desktop-stand-in.js the desktop bridge played with sample data for the demo
+scripts/readme/       screenshots.mjs (the README's demo GIF and the chat screenshot into docs/images/, and with --only site the website's screenshots into web/public/site/; headless Chrome + ffmpeg, no model called; docs/product/web.md#readme-images); desktop-stand-in.js the desktop bridge played with sample data
 scripts/app-prompts/  Node bridge (bridge.mjs + loader hooks) that runs web/src/lib prompt code for app_prompts.py
 scripts/kaggle/       Kaggle staging, pretrain, fine-tune, preference (DPO/GRPO) and reasoning-trace (traces.py) notebook cells (docs/compute/kaggle.md, docs/models/fine-tuning.md, run log in docs/models/fine-tune-log.md,
                       version summary + needed changes in docs/models/model-versions.md)

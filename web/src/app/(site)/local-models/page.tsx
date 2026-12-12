@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import { getLocale } from "next-intl/server";
 
 import { siteContent } from "@/components/site/content";
-import { EngineMark, Heading, MoreLink, PageHero, SiteIcon, Section } from "@/components/site/parts";
-import { AnywhereScene, HeroScene, LocalModelScene } from "@/components/site/scenes";
+import { EngineMark, Heading, IconChip, MoreLink, PageHero, Section } from "@/components/site/parts";
+import { Screen } from "@/components/site/screen";
 import { EndCta, Status } from "@/components/site/shell";
 import { sitePageMetadata } from "@/components/site/seo";
 import type { Locale } from "@/messages";
@@ -25,7 +25,7 @@ export default function LocalModelsPage() {
   ];
   return (
     <>
-      <PageHero icon="computer" tint="sand" person="chair" title={t("title")}>
+      <PageHero icon="computer" title={t("title")}>
         {t("lead")}
       </PageHero>
 
@@ -42,7 +42,7 @@ export default function LocalModelsPage() {
               ))}
             </ol>
           </div>
-          <LocalModelScene />
+          <Screen name="models" />
         </div>
       </Section>
 
@@ -57,7 +57,7 @@ export default function LocalModelsPage() {
             <p className="mt-4 text-[15px] leading-7 text-[var(--site-muted)]">{t("serversBody")}</p>
             <ul className="mt-6 flex flex-wrap gap-2">
               {ENGINES.map((e) => (
-                <li key={e.name} className="flex items-center gap-2 rounded-full bg-[var(--site-fill)] px-3 py-1.5 text-sm">
+                <li key={e.name} className="flex items-center gap-2 site-glass rounded-full px-3 py-1.5 text-sm shadow-none!">
                   <EngineMark engine={e} /> {e.name}
                 </li>
               ))}
@@ -67,33 +67,35 @@ export default function LocalModelsPage() {
       </Section>
 
       <section className="px-4 sm:px-6">
-        <div className="site-invert mx-auto max-w-6xl rounded-[var(--site-radius)]">
+        <div className="site-glass site-card mx-auto max-w-6xl">
           <Section>
             <div className="grid items-center gap-12 lg:grid-cols-[1fr_1.2fr]">
               <div>
-                <SiteIcon name="lock" size={5} />
+                <IconChip name="lock" />
                 <div className="mt-6">
                   <Heading title={t("privateTitle")}>
                     {offline("withALocalModel")}
                   </Heading>
                 </div>
               </div>
-              <HeroScene />
+              <Screen name="documents" />
             </div>
           </Section>
         </div>
       </section>
 
       <Section className="pb-0 sm:pb-0">
-        <div className="grid items-center gap-12 lg:grid-cols-[1fr_1.2fr]">
-          <div>
-            <Heading title={t("anywhereTitle")}>{t("anywhereBody")}</Heading>
-            <Status product={product("local-anywhere")} className="mt-6" />
-            <div className="mt-6">
-              <MoreLink href="/products/local-anywhere">{t("moreAnywhere")}</MoreLink>
-            </div>
+        <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
+          <IconChip name="globe" />
+          <div className="mt-8">
+            <Heading title={t("anywhereTitle")} center>
+              {t("anywhereBody")}
+            </Heading>
           </div>
-          <AnywhereScene />
+          <Status product={product("local-anywhere")} className="mt-6" />
+          <div className="mt-6">
+            <MoreLink href="/products/local-anywhere">{t("moreAnywhere")}</MoreLink>
+          </div>
         </div>
       </Section>
 

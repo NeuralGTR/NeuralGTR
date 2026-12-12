@@ -64,11 +64,11 @@ header and footer (`(site)/layout.tsx`, `components/site/shell.tsx`):
 
 | Page | What it says |
 | --- | --- |
-| `/` | What it is (one interface for every model: a workspace, not one more chatbot), **Open in your browser** and the download, the app at work, a strip of what it works with, feature rows (local models, Code, screen control, remote coding from a phone or browser, your own keys), a grid of what a chat app won't do (start-up speed, the encrypted remote link, the sandbox, sessions that work together, automations), the products, the privacy promises, a comparison teaser, a closing call. It shows only what makes someone want to install and use the app; chat features (search, documents, voice) are on `/features` |
+| `/` | What it is (one interface for every model: a workspace, not one more chatbot), **Open in your browser** and the download, a screenshot of the app, a strip of what it works with, feature rows with screenshots (local models, Code, your own keys), cards for screen control, remote coding from a phone or browser and Local Anywhere, a grid of what a chat app won't do (start-up speed, the encrypted remote link, the sandbox, sessions that work together, automations), the products, the privacy promises, a comparison teaser, a closing call. It shows only what makes someone want to install and use the app; chat features (search, documents, voice) are on `/features` |
 | `/how-it-works` | The three routes (your computer, your own key, our hosted models) with where your messages go, the picker, local models, providers, ways in |
 | `/local-models` | Running open models on your own computer: three steps, what fits your machine, the local servers it connects to, why it is private |
-| `/products` and `/products/<id>` | Desktop, Code, `ngtr`, the Chrome extension, the browser app, Code on your phone and Local Anywhere: each with its own page, an animated scene, what it does and whether it is out yet |
-| `/features` | Search, documents, charts, voice, memory and Python, each with a scene, then the rest |
+| `/products` and `/products/<id>` | Desktop, Code, `ngtr`, the Chrome extension, the browser app, Code on your phone and Local Anywhere: each with its own page, a screenshot of the app where there is one to show, what it does and whether it is out yet |
+| `/features` | Documents, charts and memory, each next to a screenshot; search, voice and Python as cards; then the rest |
 | `/compare` | The comparison (below) and notes for people coming from other apps |
 | `/privacy`, `/teams`, `/faq` | The promises, self-hosting and team controls, questions and answers |
 | `/contact` | How to reach us: two choices, people using the app and companies, each an **Email us** link to `CONTACT_EMAIL` (`neuralgtr@gmail.com` for now) with its own subject; security reports, bugs, and questions and ideas (Discussions) on GitHub; then the social accounts. Plain `mailto:` links, no form, so nothing is stored on our side |
@@ -79,33 +79,31 @@ Everything the pages say comes from the `site` message catalog (`messages/en/sit
 `siteContent(locale)` in `components/site/content.ts`, so the pages, the menu and the footer agree; page titles come
 from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-areas)).
 
-- **Look.** A plain, rounded look of the site's own (`components/site/site.css`): neutral greys, the app's charcoal
-  in dark mode, large tight Geist headings, soft tints that tell the products apart (`PRODUCT_LOOK` in
-  `components/site/parts.tsx`), ink pill buttons like the app's, and line icons in the app's style (`SiteIcon`). Pages
-  open with a centred statement; feature rows alternate sides, short copy next to a live scene. It follows the light or
-  dark theme like the app, scoped to `.site`.
-- **What the site avoids.** Lists of points are plain text divided by hairlines, not a tile each; headings have no
-  small label above them; buttons and links carry no arrows; a product that anyone can use has no status badge (one
-  that isn't out yet says so in plain text); nothing pulses, glows or fades in as it scrolls; and the copy has no
-  numbered sections, invented figures or two-word slogans.
-- **People.** Hand-drawn people (`components/site/people.tsx`, after Open Peeps, CC0) stand beside page tops, product
-  tiles and the closing call, and sway a little. They are restyled for the site: heavier dark ink lines, a flat colour
-  each (`--peep-1` … `--peep-5` in `site.css`), a sticker edge in that colour so they read on light and dark tiles, and
-  some turned to face the other way.
+- **Look.** Calm and simple, with depth from translucency (`components/site/site.css`): soft neutrals (near-black in
+  dark mode), a soft wash of colour behind each page's top and the closing panel (`.site-aura`, three blurred
+  gradients, no image), and glass for the header, cards, buttons and menus (`.site-glass`: translucent, blurring what
+  is behind it, a hairline edge). Large tight Geist headings, ink pill buttons like the app's, and line icons in the
+  app's style (`SiteIcon`, on a small glass tile with `IconChip`). Pages open with a centred statement over the wash;
+  feature rows alternate sides, short copy next to a screenshot (`FeatureRow` in `components/site/parts.tsx`); short
+  points are glass cards with an icon (`PointGrid`). It follows the light or dark theme like the app, scoped to
+  `.site`. The header's blur sits on a layer behind it (`.site-header::before`), so the phone menu's fixed panel
+  isn't held inside the header.
+- **What the site avoids.** No drawings of people or mascots, and no drawn mock-ups of the app: what shows the app is
+  a real screenshot. Headings have no small label above them; buttons and links carry no arrows; a product that
+  anyone can use has no status badge (one that isn't out yet says so in plain text); nothing pulses or fades in as it
+  scrolls (the logo strip scrolls slowly and stops under **Reduce motion**); and the copy has no numbered sections,
+  invented figures or two-word slogans.
+- **Real screenshots of the app**, not illustrations ([README images](#readme-images) says how they're taken).
+  `Screen` (`components/site/screen.tsx`) shows `web/public/site/<name>-light.png` or `-dark.png` to match the
+  page's theme, in a window frame (a glass body for the phone one), through `next/image` so each is sent at the
+  size the screen needs. `SCREENS` lists them with their sizes and the `site.screens` catalog their descriptions for
+  screen readers. Products with nothing of their own to show yet (`ngtr`, the Chrome extension, Code on your phone)
+  have no screenshot rather than a made-up one.
 - **Logos.** The "Works with" strip and **How it works** show each local server's and provider's mark, from the same
   MIT icon set as the app's provider logos (`AppLogo` and `ProviderLogo` in `components/ui/provider-logos.tsx`);
-  llama.cpp and generic OpenAI-compatible servers, which have none there, get a line icon. A tint colours only its
-  tile (`--tile`), never what sits on it, so the scenes keep the app's neutral colours. The comparison's tiles
-  (`components/site/rival-mark.tsx`) are the exception: each product shows in its own app icon's colours, taken from
-  its own site, and Claude shows the Claude app's mark rather than Anthropic's.
-- **Animated scenes, not still pictures.** `components/site/scenes.tsx` draws short looping clips of real flows in
-  code: a chat about a contract answered by a local model offline, the picker switching routes, a local model
-  downloading and starting, Code fixing a bug (read, diff, **Allow** / **Deny**, tests, checkpoint), screen control filling in a spreadsheet
-  (screenshot, click, typing, the glow and the **Pause** / **Stop** bar), `ngtr` in a terminal, the extension asking before it reads a site, and one per feature. They follow the theme, weigh nothing
-  and play only while on screen; each has a pause button, a text description for screen readers, and shows its last
-  frame still under **Reduce motion**. Keep their steps and labels the app's own; when the UI they show changes,
-  change them too. Product pages for Code and the browser app also show a real screenshot. The clips use the
-  app's own look (Geist text, its small radii and grey sidebar), so they match the real app.
+  llama.cpp and generic OpenAI-compatible servers, which have none there, get a line icon. The comparison's tiles
+  (`components/site/rival-mark.tsx`) show each product in its own app icon's colours, taken from its own site, and
+  Claude shows the Claude app's mark rather than Anthropic's.
 - **Availability.** Each product shows whether it is out: the browser app **Available now**; the desktop app, Code
   `ngtr` and Code on your phone (which pairs with the desktop app) **Coming soon** until `DOWNLOAD_URL` is set; the
   Chrome extension until it is in the Chrome Web Store. Products that don't exist yet aren't listed.
@@ -126,7 +124,7 @@ from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-ar
   Interpreter: local models, any provider with your own keys, no account, chat with documents, web search, voice, a
   coding agent, using your apps (computer use), steering coding sessions from your phone, whether that remote link is end-to-end encrypted, a desktop app on all three
   systems, free, and (only once `SOURCE_URL` is set) open-source code. A plain tick means yes and a short dash no;
-  NeuralGTR's column is a soft tinted band. Each product shows its own mark (`components/site/rival-mark.tsx`, same
+  NeuralGTR's column is a soft band. Each product shows its own mark (`components/site/rival-mark.tsx`, same
   icon set; initials where the set has none). LM Studio's agent is Bionic, a separate app, and cells only Bionic earns
   say so. Cells are conservative: where a product has a feature with a catch, the cell says it in words (**Limited**,
   **Separate app**, **In its Bionic app**, **Through a local server**, **With an account**, **macOS and Windows**,
@@ -135,8 +133,8 @@ from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-ar
   phones each feature is a card, NeuralGTR first.
 - **Only real features.** Every product and feature named exists today; a limit or setting is described as it
   works (Code's usage limits are per turn and session, not per day).
-- **Phones.** One column, every page in the menu, **Open the app** kept; scenes reflow (the extension's side panel
-  goes under the page). Check every page at 375 px wide after changing it: nothing may scroll sideways.
+- **Phones.** One column, every page in the menu, **Open the app** kept; screenshots go under their copy at full
+  width. Check every page at 375 px wide after changing it: nothing may scroll sideways.
 - **The desktop app has no website:** its `/` and the site's pages go to `/app` (`lib/surface.ts`).
 - **Local Anywhere** shows as released (the product page, the comparison, the FAQ and the model's own product list)
   because `ANYWHERE_OUT` in `web/src/lib/site.ts` is true, since desktop 0.2.0 ([local-anywhere.md](local-anywhere.md)).
@@ -146,10 +144,9 @@ from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-ar
   set do the pages call the code open source and link to it (set it back to null if the repository goes private).
 - **Every privacy line** on the page is one [direction.md](direction.md) marks true. When a promise changes
   there, change the page in the same change.
-- **The screenshots** are `web/public/site/chat.png`, the README's `docs/images/app-chat-dark.png` resized to
-  1600 px wide (`sips -Z 1600`), and `changes-light.png` / `changes-dark.png` (on the Code product page and the app's
-  Code page), from the full-size window captures in `docs/images/code-shots/`. Refresh them when the README images are
-  retaken ([README images](#readme-images)).
+- **The screenshots** are retaken with `node scripts/readme/screenshots.mjs --only site` after a visible UI change
+  ([README images](#readme-images)). `changes-light.png` / `changes-dark.png` (the Code product page and the app's
+  Code page) are window captures from the desktop app, kept from `docs/images/code-shots/`.
 
 ### Changelog
 
@@ -1713,7 +1710,7 @@ and the **Is it quick?** FAQ). What keeps it that way:
 | Parts not on screen at first | Code, Settings, Schedules, voice mode and the canvas are their own scripts (`next/dynamic`, `ssr: false`): Settings and Schedules load right after the chat, the rest when they're shown | `components/chat/chat-app.tsx` |
 | Math and code highlighting | KaTeX and highlight.js load as soon as a reply has math or a code fence, otherwise when the browser is idle after the first reply shows; until then such text shows as plain source | `components/chat/markdown.tsx` |
 | Office files | The unzip library for Word and Excel files loads when one is attached | `lib/chat/attachments.ts` |
-| The website's drawings | Each figure's paths are in the page once, drawn twice (edge and ink) with `<use>` | `components/site/people.tsx`, `site.css` |
+| The website's screenshots | Sent through `next/image` at the size the screen needs; below the first screen only the page theme's copy loads (the other is hidden and lazy) | `components/site/screen.tsx` |
 
 Measured on a production build (2026-12-06), gzipped:
 
@@ -1770,24 +1767,33 @@ web/src/
 
 The README shows `docs/images/demo.gif`, a short recording of NeuralGTR Desktop: the download page, the first run
 getting a local model that fits the computer (**On this computer**), a lease attached and asked about with that model,
-then a Code session that finds and fixes two failing tests. `docs/images/app-chat-dark.png` is the chat with a chart,
-used for the website's screenshot. Regenerate both after a visible UI change with the dev server running on :3000 and
-ffmpeg installed (it encodes the GIF; `brew install ffmpeg`):
+then a Code session that finds and fixes two failing tests. `docs/images/app-chat-dark.png` is the chat with a chart.
+The website's screenshots of the app ([Website](#website)) come from the same script. Regenerate them after a visible
+UI change with the dev server running on :3000 and ffmpeg installed (it encodes the GIF; `brew install ffmpeg`):
 
 ```bash
 node scripts/readme/screenshots.mjs
+node scripts/readme/screenshots.mjs --only site
 ```
 
 It starts headless Chrome on a throwaway profile (`--chrome PATH` for another install, `--url` for
-another server, `--only shot` or `--only demo` for one of the two), loads the app (`/app`) with sample chats put in
+another server, `--only shot`, `--only demo` or `--only site` for one part), loads the app (`/app`) with sample chats put in
 `localStorage`, captures the desktop chat with a chart (dark), then records the demo as a run of screenshots turned
-into a GIF, one scene at a time so page loads are left out. No model is called and nothing is downloaded: a stand-in
+into a GIF, one scene at a time so page loads are left out. `--only site` writes `web/public/site/<name>-{light,dark}.png`
+in each theme at 1600 x 1000: the chat with a chart (`chat`), a question about an attached lease (`documents`), the
+model picker (`picker`), **Settings → Models** with a local model running (`models`), **Settings → Memory** with sample
+memories (`memory`) and a finished Code session (`code`), all in the desktop app with the model already downloaded;
+then the browser app at phone width (`phone`, 390 x 844 at 3x, without the desktop bridge, so a hosted model answers).
+No model is called and nothing is downloaded: a stand-in
 for the page's `fetch` answers `/api/models` with a sample list of the hosted open models (plus the device's own
 connections, so the local model joins the picker) and `/api/chat` with a sample reply streamed word by word, and
-refuses every other call that would reach a model. For the demo, `scripts/readme/desktop-stand-in.js` stands in for
+refuses every other call that would reach a model. For the demo and the site's desktop screens,
+`scripts/readme/desktop-stand-in.js` stands in for
 the desktop app's bridge (`window.neuralgtrDesktop`): a Mac with 16 GB, a sample download and start of the
-recommended model, and a sample Code project (`slugify`) whose session is a scripted run of agent-protocol events.
-Calls it doesn't know answer "not in the demo". The chats, the lease, the reply and the session are sample data; when
+recommended model (already running when `window.__standIn.modelReady` is set), and a sample Code project (`slugify`)
+whose session is a scripted run of agent-protocol events.
+Calls it doesn't know answer "not in the demo"; a screen that shows that text needs the call added to the stand-in.
+The chats, the lease, the memories, the reply and the session are sample data; when
 a part of the app the demo shows changes its bridge calls or protocol events, update the stand-in with it.
 
 The Code screenshots (`docs/images/code-shots/changes-*.png`) are a real session in NeuralGTR Desktop, since the Code

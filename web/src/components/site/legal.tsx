@@ -30,12 +30,12 @@ export function LegalPage({ page, title, intro, sections }: { page: "terms" | "p
   return (
     <>
       <section className={`${wrap} pt-6 sm:pt-10`}>
-        <div data-tint={page === "terms" ? "sand" : "sage"} className="site-box px-6 py-8 sm:px-12 sm:py-12">
-          <span className="flex size-10 items-center justify-center rounded-full bg-[var(--site-bg)]">
+        <div className="site-glass site-card px-6 py-8 sm:px-12 sm:py-12">
+          <span className="site-glass flex size-10 items-center justify-center rounded-xl">
             <SiteIcon name={page === "terms" ? "doc" : "shield"} size={2.5} />
           </span>
           <h1 className="site-display mt-6 text-[2.25rem] text-balance sm:text-5xl">{title}</h1>
-          <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--site-bg)] px-3 py-1 text-sm text-[var(--site-muted)]">
+          <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--site-fill)] px-3 py-1 text-sm text-[var(--site-muted)]">
             {t("updated", { date })}
           </p>
           <p className="mt-5 max-w-2xl text-base leading-7 text-pretty sm:text-lg sm:leading-8">{intro}</p>
@@ -44,7 +44,7 @@ export function LegalPage({ page, title, intro, sections }: { page: "terms" | "p
 
       <div className={`${wrap} grid gap-10 pt-10 pb-20 sm:pb-28 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-16 lg:pt-14`}>
         <aside className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto">
-          <details className="site-box group p-2 lg:hidden">
+          <details className="site-glass group rounded-2xl p-2 lg:hidden">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
               {t("contents")}
               <span aria-hidden className="transition-transform group-open:rotate-90">
@@ -75,7 +75,7 @@ export function LegalPage({ page, title, intro, sections }: { page: "terms" | "p
             </section>
           ))}
 
-          <div className="site-box mt-12 flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+          <div className="site-glass site-card mt-12 flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
             <p className="flex items-center gap-3 text-sm">
               <SiteIcon name="mail" size={2.5} />
               <span>

@@ -12,7 +12,7 @@ import type { RIVALS } from "./content";
  */
 const TILES: Record<string, { background: string; color: string }> = {
   ChatGPT: { background: "#ffffff", color: "#000000" },
-  Claude: { background: "var(--site-fill-2)", color: "#d97757" },
+  Claude: { background: "var(--site-fill)", color: "#d97757" },
   opencode: { background: "#131010", color: "#ffffff" },
   "LM Studio": { background: "linear-gradient(135deg, #6b74ed, #5018c0)", color: "#ffffff" },
   Ollama: { background: "#ffffff", color: "#000000" },
@@ -30,7 +30,7 @@ export function RivalMark({ rival, size = 44 }: { rival: (typeof RIVALS)[number]
       </span>
     );
   }
-  const tile = TILES[rival.name] ?? { background: "var(--site-fill-2)", color: "inherit" };
+  const tile = TILES[rival.name] ?? { background: "var(--site-fill)", color: "inherit" };
   // The white tiles get a hairline so they keep their edge on the light theme.
   const ring = tile.background === "#ffffff" ? "ring-1 ring-black/10" : "";
   return (

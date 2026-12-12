@@ -1,7 +1,7 @@
-// README images (docs/product/web.md#readme-images): the chat screenshot and the demo GIF.
-// Needs Google Chrome, ffmpeg (for the GIF) and the web app running on :3000 (cd web && npm run dev).
-//   node scripts/readme/screenshots.mjs [--only shot|demo] [--chrome PATH] [--url http://localhost:3000]
-// Writes docs/images/app-chat-dark.png and docs/images/demo.gif. The chats shown are sample data put in
+// README and website images (docs/product/web.md#readme-images): the chat screenshot, the demo GIF and the website's
+// screenshots of the app. Needs Google Chrome, ffmpeg (for the GIF) and the web app running on :3000 (cd web && npm run dev).
+//   node scripts/readme/screenshots.mjs [--only shot|demo|site] [--chrome PATH] [--url http://localhost:3000]
+// Writes docs/images/app-chat-dark.png, docs/images/demo.gif and web/public/site/<screen>-{light,dark}.png. The chats shown are sample data put in
 // localStorage of a throwaway Chrome profile, and the demo's reply is a sample streamed by a stand-in for the page's
 // fetch; the desktop app's bridge is a stand-in too (desktop-stand-in.js): nothing is sent to a model.
 import { execFileSync, spawn } from "node:child_process";
@@ -46,6 +46,13 @@ const convs = [
   chat("Spanish practice", 120, "Hola", "¡Hola!"),
 ];
 const settings = { tips: false, tipsSeen: [] };
+const memories = [
+  "Prefers short answers with a table when comparing things.",
+  "Works in Python and TypeScript; uses uv and pnpm.",
+  "Lives in Lisbon; uses euros and the metric system.",
+  "Training for a half marathon in April.",
+  "Is vegetarian.",
+].map((text, i) => ({ id: id(), text, createdAt: now - (i + 1) * 30 * H, updatedAt: now - (i + 1) * 30 * H }));
 
 // The demo: a lease attached and asked about.
 const leaseFile = path.join(profile, "Apartment lease.txt");
@@ -245,12 +252,99 @@ const demo = async () => {
   ]);
 };
 
+// The website's screenshots (docs/product/web.md#readme-images): the desktop app (its bridge is the stand-in, with the
+// local model already running) at 1600 x 1000 in each theme, and the browser app at phone width.
+const siteOut = path.join(root, "web/public/site");
+const siteShot = async (name) => {
+  // No focus ring left from a click (the keyboard's, which the clicks above would otherwise show).
+  await evalJs(`document.activeElement?.blur(); true`);
+  const r = await send("Page.captureScreenshot", { format: "png" });
+  fs.writeFileSync(path.join(siteOut, `${name}.png`), Buffer.from(r.result.data, "base64"));
+  console.log("saved", `web/public/site/${name}.png`);
+};
+const lease = { id: id(), title: "Ending the lease early", named: true, updatedAt: now - 0.1 * H, messages: [
+  { id: id(), role: "user", content: question, createdAt: now - 0.11 * H,
+    attachments: [{ id: id(), name: "Apartment lease.pdf", size: 412_000, kind: "pdf", text: fs.readFileSync(leaseFile, "utf8"), truncated: false }] },
+  { id: id(), role: "assistant", content: reply, createdAt: now - 0.1 * H, stats: { tokens: 118, ms: 2900 } }] };
+const site = async () => {
+  const desktop = async () => [
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__standIn = { modelReady: true };" }),
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "desktop-stand-in.js"), "utf8") }),
+  ].map((r) => r.result.identifier);
+  const store = async (chats, extra = "") => {
+    await send("Page.navigate", { url: `${app}/app` });
+    await sleep(2500);
+    await evalJs(`localStorage.clear();
+      localStorage.setItem("neuralgtr.conversations.v1", ${JSON.stringify(JSON.stringify(chats))});
+      localStorage.setItem("neuralgtr.settings.v1", ${JSON.stringify(JSON.stringify(settings))});
+      localStorage.setItem("neuralgtr.memory.v1", ${JSON.stringify(JSON.stringify(memories))});
+      localStorage.setItem("neuralgtr.signupNudge", "0");
+      localStorage.setItem("neuralgtr.welcome", "1"); ${extra} true`);
+  };
+  const esc = async () => {
+    const key = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
+    await send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+    await sleep(600);
+  };
+  for (const scheme of ["light", "dark"]) {
+    const bridge = await desktop();
+    await setup(1440, 900, scheme, 1600 / 1440);
+    await store([lease, ...convs]);
+    await send("Page.navigate", { url: `${app}/app` });
+    await sleep(6000);
+    // The first run asks where chats should run: the local model, as the desktop app's first run suggests.
+    await click("On this computer", 4000).catch(() => {});
+    await sleep(3000);
+    await openChart();
+    await siteShot(`chat-${scheme}`);
+    await click("Ending the lease early");
+    await sleep(2500);
+    await siteShot(`documents-${scheme}`);
+    await click("Qwen3.5 9B", 3000).catch(() => click("Gemma"));
+    await sleep(1500);
+    await siteShot(`picker-${scheme}`);
+    await esc();
+    await click("Settings");
+    await sleep(1500);
+    await click("Models");
+    await sleep(1500);
+    await siteShot(`models-${scheme}`);
+    await click("Memory", 3000);
+    await sleep(1500);
+    await siteShot(`memory-${scheme}`);
+    await send("Page.navigate", { url: `${app}/app/code` });
+    await sleep(6000);
+    await click("New session");
+    await sleep(1200);
+    await evalJs(`document.querySelector("textarea")?.focus(); true`);
+    await send("Input.insertText", { text: task });
+    await enter();
+    await sleep(14000);
+    // The inspector closed, so the session has the window.
+    await evalJs(`document.querySelector('[aria-label="Close inspector"]')?.click(); true`);
+    await sleep(1200);
+    await siteShot(`code-${scheme}`);
+    // The browser app (no desktop bridge, so a hosted model) at phone width, with the answer about the lease.
+    for (const identifier of bridge) await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+    await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
+    await send("Page.navigate", { url: `${app}/app` });
+    await sleep(6000);
+    await evalJs(`[...document.querySelectorAll("button[aria-label]")].find((b) => /sidebar|menu|chats/i.test(b.getAttribute("aria-label")))?.click(); true`);
+    await sleep(1200);
+    await click("Ending the lease early");
+    await sleep(2500);
+    await siteShot(`phone-${scheme}`);
+  }
+};
+
 await send("Page.enable");
 await send("DOM.enable");
 await send("Page.addScriptToEvaluateOnNewDocument", { source: fakeFetch });
 fs.mkdirSync(out, { recursive: true });
-if (only !== "demo") { const desk = 2000 / 1440; await setup(1440, 900, "dark", desk); await open(convs); await openChart(); await shot("app-chat-dark"); }
-if (only !== "shot") await demo();
+if (only === "site") await site();
+else if (only !== "demo") { const desk = 2000 / 1440; await setup(1440, 900, "dark", desk); await open(convs); await openChart(); await shot("app-chat-dark"); }
+if (only !== "shot" && only !== "site") await demo();
 ws.close();
 await new Promise((r) => { proc.once("exit", r); proc.kill(); });
 fs.rmSync(profile, { recursive: true, force: true });

@@ -3308,3 +3308,20 @@ goes through the service's SearXNG unless an engine was chosen or one runs on th
 - **Why the cited-answer check reads the reply's language:** grammar words and German noun capitals depend on the
   language, and another language's grammar word can be a name in English ("Ela", "Lei"), so those words are skipped
   only in text written in that language.
+
+## 2026-12-12: The website shows the real app
+
+The owner asked for a redesign of the website: simpler and more modern, with translucency, real screenshots of the
+app instead of drawn examples, and without the drawn people.
+
+- **Real screenshots instead of drawn scenes.** The animated scenes (`components/site/scenes.tsx`) drew the app in
+  code. They had to be kept in step with the UI by hand and still read as illustrations. The site now shows
+  screenshots of the real app (`components/site/screen.tsx`), taken by `scripts/readme/screenshots.mjs --only site`
+  with sample data and the desktop bridge's stand-in, so retaking them after a UI change is one command and no model
+  or account is involved. A product with nothing of its own to show yet gets no picture rather than a made-up one.
+- **No drawn people.** The hand-drawn people (after Open Peeps, `components/site/people.tsx`) are gone with the scenes:
+  they took space from what the product does and didn't fit a calmer look.
+- **Glass and a soft wash of colour.** Depth comes from translucent surfaces (`backdrop-filter`) and three blurred
+  gradients behind page tops, all CSS, so the site still weighs little and needs no script to show. The per-product
+  tints went with the people; products are told apart by their icon and name.
+

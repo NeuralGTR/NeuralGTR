@@ -3,13 +3,11 @@ import type { ReactNode } from "react";
 
 import { AppLogo } from "@/components/ui/provider-logos";
 
-import type { ProductId, siteContent } from "./content";
-import { Person } from "./people";
-import type { PersonName } from "./people-data";
+import type { siteContent } from "./content";
 
 /**
  * The website's shared pieces (docs/product/web.md#website): line icons in the app's style, section headings, page
- * tops, and which tint and person each product and page gets. Colours come from site.css, so they follow the theme.
+ * tops, the app's screenshots, feature rows and point grids. Colours come from site.css, so they follow the theme.
  */
 
 // 24x24 line paths, drawn like the app's icons (components/ui/icons.tsx).
@@ -73,59 +71,70 @@ export function SiteIcon({ name, size = 3, label, className = "" }: { name: Site
 export const wrap = "mx-auto w-full max-w-6xl px-4 sm:px-6";
 export const lead = "mt-5 max-w-2xl text-lg leading-8 text-[var(--site-muted)] text-pretty sm:text-xl sm:leading-8";
 
-export type Tint = "sand" | "sage" | "sky" | "lilac" | "peach";
-
-/** Each product's tint and person, so a product looks the same wherever it shows. */
-export const PRODUCT_LOOK: Record<ProductId, { tint: Tint; person: PersonName }> = {
-  desktop: { tint: "sand", person: "chair" },
-  code: { tint: "sky", person: "think" },
-  cli: { tint: "lilac", person: "squat" },
-  extension: { tint: "sage", person: "point" },
-  web: { tint: "peach", person: "wave" },
-  phone: { tint: "sky", person: "walk" },
-  "local-anywhere": { tint: "sage", person: "sit" },
-};
-
 /** A section heading: display title, optional lead. */
 export function Heading({ title, children, center = false }: { title: ReactNode; children?: ReactNode; center?: boolean }) {
   return (
     <div className={center ? "mx-auto flex max-w-3xl flex-col items-center text-center" : ""}>
-      <h2 className="site-display text-[2.25rem] text-balance sm:text-6xl">{title}</h2>
+      <h2 className="site-display text-[2.25rem] text-balance sm:text-[3.5rem]">{title}</h2>
       {children && <p className={`${lead} ${center ? "mx-auto" : ""}`}>{children}</p>}
     </div>
   );
 }
 
-/** The top of every page but the home page: a tinted panel with the page's title and lead, and a person beside it. */
-export function PageHero({
-  icon,
-  title,
-  children,
-  actions,
-  tint = "sand",
-  person = "stand",
-}: {
-  icon: SiteIconName;
-  title: ReactNode;
-  children?: ReactNode;
-  actions?: ReactNode;
-  tint?: Tint;
-  person?: PersonName;
-}) {
+/** A small glass tile holding a line icon. */
+export function IconChip({ name, size = "md" }: { name: SiteIconName; size?: "sm" | "md" }) {
   return (
-    <section className={`${wrap} pt-6 sm:pt-10`}>
-      <div data-tint={tint} className="site-box grid items-end gap-6 overflow-hidden px-6 pt-10 sm:px-12 sm:pt-16 lg:grid-cols-[1fr_auto]">
-        <div className="pb-10 sm:pb-16">
-          <span className="mb-8 flex size-12 items-center justify-center rounded-full bg-[var(--site-bg)]">
-            <SiteIcon name={icon} size={3} />
-          </span>
-          <h1 className="site-display max-w-3xl text-[2.5rem] text-balance sm:text-6xl">{title}</h1>
-          {children && <p className={lead}>{children}</p>}
-          {actions && <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">{actions}</div>}
-        </div>
-        <Person name={person} className="site-sway -mb-2 hidden h-72 w-auto self-end lg:block" />
+    <span className={`site-glass flex shrink-0 items-center justify-center ${size === "sm" ? "size-10 rounded-xl" : "size-12 rounded-2xl"}`}>
+      <SiteIcon name={name} size={size === "sm" ? 2.25 : 2.75} />
+    </span>
+  );
+}
+
+/** The top of every page but the home page: the page's title and lead, centred over the soft wash of colour. */
+export function PageHero({ icon, title, children, actions }: { icon: SiteIconName; title: ReactNode; children?: ReactNode; actions?: ReactNode }) {
+  return (
+    <section className="site-aura">
+      <div className={`${wrap} flex flex-col items-center pt-14 pb-6 text-center sm:pt-24 sm:pb-10`}>
+        <IconChip name={icon} />
+        <h1 className="site-display mt-8 max-w-4xl text-[2.6rem] text-balance sm:text-7xl">{title}</h1>
+        {children && <p className={`${lead} mx-auto`}>{children}</p>}
+        {actions && <div className="mt-9 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">{actions}</div>}
       </div>
     </section>
+  );
+}
+
+/** A feature told in two columns: the words on one side, a screenshot of the app doing it on the other (sides alternate). */
+export function FeatureRow({ title, children, more, screen, flip = false }: { title: string; children: ReactNode; more?: [string, string]; screen: ReactNode; flip?: boolean }) {
+  return (
+    <div className="grid items-center gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+      <div className={flip ? "lg:order-2" : ""}>
+        <h3 className="site-display text-[2rem] text-balance sm:text-5xl">{title}</h3>
+        <div className="mt-5 space-y-4 text-lg leading-8 text-[var(--site-muted)] text-pretty">{children}</div>
+        {more && (
+          <div className="mt-8">
+            <MoreLink href={more[0]}>{more[1]}</MoreLink>
+          </div>
+        )}
+      </div>
+      <div>{screen}</div>
+    </div>
+  );
+}
+
+/** A grid of short points, each a glass card with an icon. */
+export function PointGrid({ items, columns = 3 }: { items: { icon: SiteIconName; title: string; body: string }[]; columns?: 2 | 3 | 4 }) {
+  const cols = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-2 lg:grid-cols-3", 4: "sm:grid-cols-2 lg:grid-cols-4" }[columns];
+  return (
+    <ul className={`grid gap-4 ${cols}`}>
+      {items.map((f) => (
+        <li key={f.title} className="site-glass site-card p-6 sm:p-7">
+          <IconChip name={f.icon} size="sm" />
+          <p className="mt-5 font-semibold">{f.title}</p>
+          <p className="mt-1.5 text-[15px] leading-6 text-[var(--site-muted)]">{f.body}</p>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -153,7 +162,7 @@ export function MoreLink({ href, children }: { href: string; children: ReactNode
 /** A section of a page. */
 export function Section({ children, className = "", id }: { children: ReactNode; className?: string; id?: string }) {
   return (
-    <section id={id} className={`${wrap} py-20 sm:py-28 ${className}`}>
+    <section id={id} className={`${wrap} py-20 sm:py-32 ${className}`}>
       {children}
     </section>
   );

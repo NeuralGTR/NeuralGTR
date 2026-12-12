@@ -12,8 +12,10 @@
   // ---- local models ----
   const fit = { level: "fits", need: 7.4 * GB, memory: 16 * GB, gpu: true };
   const pick = { repo: "unsloth/Qwen3.5-9B-GGUF", name: "Qwen3.5 9B", quant: "Q4_K_M", size: 5.68 * GB };
-  let model = null;
   let download = { status: "idle" };
+  const installed = () => ({ id: "qwen3.5-9b", name: pick.name, path: "~/Library/Application Support/NeuralGTR/models/Qwen3.5-9B-Q4_K_M.gguf", size: pick.size, managed: true, repo: pick.repo, quant: pick.quant, engine: "llama", fit, context: 32768, offered: true, drafts: "predicts", running: null });
+  // The website's screenshots start with the model already downloaded and running (window.__standIn, screenshots.mjs).
+  let model = window.__standIn?.modelReady ? { ...installed(), running: { ready: true } } : null;
   const status = () => ({
     server: "/Applications/NeuralGTR.app/Contents/Resources/llama/llama-server",
     hardware: { platform: "darwin", arch: "arm64", memory: 16 * GB, cpus: 10, gpu: { name: "Apple M4", vram: 16 * GB, unified: true }, freeDisk: 240 * GB },
@@ -37,7 +39,7 @@
     }
     download = { status: "idle" };
     emit("local-models:progress", download);
-    model = { id: "qwen3.5-9b", name: pick.name, path: "~/Library/Application Support/NeuralGTR/models/Qwen3.5-9B-Q4_K_M.gguf", size: pick.size, managed: true, repo: pick.repo, quant: pick.quant, engine: "llama", fit, context: 32768, offered: true, drafts: "predicts", running: null };
+    model = installed();
     emit("local-models:changed", null);
   };
   const startModel = async () => {
@@ -155,6 +157,9 @@
     "local-models:status": () => status(),
     "local-models:download": async () => (await getModel(), { id: model.id }),
     "local-models:start": () => startModel(),
+    "local-api:status": () => ({ state: { status: "off" }, on: false, port: 1234, key: "demo", origins: [], url: "http://127.0.0.1:1234/v1", keychain: true }),
+    "anywhere:get": () => ({ on: false, awake: true, trust: "ask" }),
+    "phone:list": () => ({ phones: [], relay: "https://neuralgtr.com", keychain: true, listed: false, account: null }),
   };
 
   window.neuralgtrDesktop = {

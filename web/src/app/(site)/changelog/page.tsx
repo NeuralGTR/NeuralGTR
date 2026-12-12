@@ -63,7 +63,7 @@ export default async function ChangelogPage() {
 
       <section className={`${wrap} pt-14 sm:pt-20`} aria-label={t("releases")}>
         {releases.length === 0 ? (
-          <div className="site-box flex max-w-3xl flex-col items-start gap-4 p-8 sm:p-10">
+          <div className="site-glass site-card flex max-w-3xl flex-col items-start gap-4 p-8 sm:p-10">
             <span className="grid size-12 place-items-center rounded-full bg-[var(--site-fill)]">
               <SiteIcon name="bolt" size={2.5} />
             </span>

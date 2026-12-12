@@ -18,7 +18,7 @@ export default function TeamsPage() {
   const selfHost = FAQ.find((f) => f.id === "canMyCompany")!;
   return (
     <>
-      <PageHero icon="team" tint="sage" person="talk" title={tr("runItOnYour")}>
+      <PageHero icon="team" title={tr("runItOnYour")}>
         {selfHost.a}
       </PageHero>
       <Section>
@@ -35,7 +35,7 @@ export default function TeamsPage() {
         </div>
       </Section>
       <section className="px-4 sm:px-6">
-        <div className="site-invert mx-auto max-w-6xl rounded-[var(--site-radius)]">
+        <div className="site-glass site-card mx-auto max-w-6xl">
         <Section>
           <div className="flex flex-col gap-8 md:flex-row md:items-center">
             <SiteIcon name="lock" size={6} />

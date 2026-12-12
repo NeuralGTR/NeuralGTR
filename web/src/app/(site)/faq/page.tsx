@@ -19,11 +19,11 @@ export default function FaqPage() {
   return (
     <>
       <JsonLd data={faqJsonLd(FAQ)} />
-      <PageHero icon="question" tint="lilac" person="think" title={t("questionsAnswered")} />
+      <PageHero icon="question" title={t("questionsAnswered")} />
       <Section>
         <div className="mx-auto max-w-3xl space-y-4">
           {FAQ.map((f, i) => (
-            <details key={f.q} open={i === 0} className="site-box group">
+            <details key={f.q} open={i === 0} className="site-glass site-card group rounded-2xl!">
               <summary className="flex cursor-pointer list-none items-center gap-4 p-5 font-semibold [&::-webkit-details-marker]:hidden">
                 <span className="flex-1">{f.q}</span>
                 <span className="transition-transform duration-100 group-open:rotate-90">
