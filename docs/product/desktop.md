@@ -3283,7 +3283,8 @@ Choosing the size (`pickQuant`): Q4_K_M, or Q5_K_M / Q6_K / Q8_0 when that needs
 Otherwise the best quantization that fits, otherwise the smallest. Full-precision files are used only when there is
 nothing else. Split files download as one model. A repository's image add-on and imatrix files (`mmproj` or
 `imatrix` anywhere in the name, `notAModel`) are never offered as a size, and a file or link to one is refused: llama-server
-can't run them on their own.
+can't run them on their own. Such files an older build saved in `<userData>/models` as if they were models are deleted
+when the app next reads its models (`removeLeftovers`).
 
 Downloads run in the main process (`desktop/src/local-download-machine.ts`), one at a time, only from
 `https://huggingface.co` / `hf.co`. The page names a repository and a file, never a path. A download is saved in
@@ -3302,7 +3303,9 @@ counted as if every layer kept everything. With that (`needFor` in `desktop/src/
   memory, or 60% of memory on the CPU.
 - **Whether it fits** (`fitOf`) is judged with 16K of context. Past the budget it is **tight** while it still runs (85%
   of memory on Apple silicon, spilling from a GPU into memory, 80% on the CPU). Too little disk space is called out too.
-  A model that won't fit is never blocked: it shows **May be slow** or **May not fit**, with how much it needs.
+  A model that won't fit is never blocked: it shows **May be slow** or **May not fit**, with how much it needs. Before
+  downloading one that **May not fit** (from any **Get** button or a pasted link), the app asks in a native dialog
+  (**Download Anyway** or **Cancel**), since it would most likely fail to load.
 - **The context it runs with** (`contextFor`) is the largest that fits the budget, up to 64K (128K with more than 24 GB to
   spend) and never more than the model was trained for; 8K at the least. When the header can't be read it is 32K.
 - **The GPU** gets as many layers as its free memory holds and the rest run on the CPU, decided by llama.cpp at each

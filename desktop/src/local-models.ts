@@ -14,7 +14,7 @@
 
 import { execFile } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { createWriteStream, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { createWriteStream, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { mkdir, rename, rm, statfs } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -391,6 +391,7 @@ async function hardware(): Promise<Hardware> {
 }
 
 async function status() {
+  removeLeftovers();
   const hw = await hardware();
   const list = load();
   return {
@@ -522,9 +523,10 @@ async function fetchFiles(id: number, parts: { url: string; name: string; size: 
 /**
  * One download, from a repository (the quantization `pickQuant` chooses, or the one asked for) or a pasted link.
  * Returns the new model's id, or null when it was cancelled or failed (the download state says which). Throws only
- * before it starts (a bad link, another download running). A model that may not fit downloads anyway: the page warned.
+ * before it starts (a bad link, another download running). A model too big for this computer's memory is asked about
+ * first in a native dialog (`askTooBig`), whichever button or link started it; the answer No cancels it.
  */
-async function startDownload(a: Record<string, unknown>): Promise<string | null> {
+async function startDownload(a: Record<string, unknown>, win: BrowserWindow | null): Promise<string | null> {
   const id = nextDownload++;
   const repo = a.repo;
   const engine: Engine = a.engine === "mlx" ? "mlx" : "llama";
@@ -564,6 +566,12 @@ async function startDownload(a: Record<string, unknown>): Promise<string | null>
       if (head && !head.ok) throw httpError(head.status);
       parts = [{ url, name: label, size: Number(head?.headers.get("content-length") ?? 0) }];
     }
+    const weights = parts.reduce((n, p) => n + p.size, 0) - (draft?.size ?? 0);
+    if (weights > 0 && fitOf({ size: weights }, await hardware()).level === "too-big" && !(await askTooBig(win, quant ? `${label} ${quant}` : label, weights))) {
+      ctl.abort();
+      dispatch({ type: "cancel" });
+      return null;
+    }
     const first = path.join(dir(), parts[0].name);
     const file = engine === "mlx" ? path.dirname(first) : first;
     if (load().some((m) => m.path === file)) throw new Error(t("exists", { name: label }));
@@ -594,6 +602,46 @@ async function startDownload(a: Record<string, unknown>): Promise<string | null>
   } finally {
     if (downloadAbort === ctl) downloadAbort = null;
     broadcast();
+  }
+}
+
+/**
+ * Whether to download a model that is too big for this computer's memory (`fitOf` says "too-big": it would fail to
+ * load or stall the computer). Asked in the main process so every way to start a download gets the same question.
+ */
+async function askTooBig(win: BrowserWindow | null, name: string, size: number): Promise<boolean> {
+  const hw = await hardware();
+  const fit = fitOf({ size }, hw);
+  const values = { name, device: process.platform === "darwin" ? "mac" : "other", need: Math.ceil(fit.need / 1e9), memory: Math.round(fit.memory / 1024 ** 3), size: Math.ceil(size / 1e9) };
+  const opts = {
+    type: "warning" as const,
+    message: t("tooBig", values),
+    detail: t("tooBigDetail", values),
+    buttons: [t("downloadAnyway"), t("cancel")],
+    defaultId: 1,
+    cancelId: 1,
+  };
+  const { response } = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+  return response === 0;
+}
+
+/**
+ * Removes image add-ons (vision projectors) and imatrix files an older build saved in the models folder as if they were
+ * models (they can never load; `load` already hides them), each time the page asks for the status. A draft model
+ * listed beside a model is kept.
+ */
+function removeLeftovers(): void {
+  let names: string[];
+  try {
+    names = readdirSync(dir());
+  } catch {
+    return;
+  }
+  const list = load();
+  const used = new Set(list.flatMap((m) => [m.path, m.draft?.path]));
+  for (const name of names) {
+    const file = path.join(dir(), name);
+    if (/\.gguf$/i.test(name) && /mmproj|imatrix/i.test(name) && !used.has(file)) rmSync(file, { force: true });
   }
 }
 
@@ -643,8 +691,8 @@ export async function installLocalModels(): Promise<void> {
     return status();
   });
 
-  handle("local-models:download", async (_e, a) => {
-    const id = await startDownload(a);
+  handle("local-models:download", async (e, a) => {
+    const id = await startDownload(a, BrowserWindow.fromWebContents(e.sender));
     return { id, status: await status() };
   });
 

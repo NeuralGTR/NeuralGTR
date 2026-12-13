@@ -16,12 +16,21 @@ const ipc = vi.hoisted(() => ({
   handlers: new Map<string, (e: unknown, arg: unknown) => unknown>(),
   userData: "",
   sent: [] as { channel: string; data: unknown }[],
+  /** The button the native "too big" question is answered with (0 Download Anyway, 1 Cancel), and what it was asked. */
+  answer: 1,
+  asked: [] as string[],
 }));
 
 vi.mock("electron", () => ({
   ipcMain: { handle: (channel: string, fn: (e: unknown, arg: unknown) => unknown) => ipc.handlers.set(channel, fn) },
   app: { getPath: () => ipc.userData, getPreferredSystemLanguages: () => ["en-US"] },
-  dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: [] }) },
+  dialog: {
+    showOpenDialog: async () => ({ canceled: true, filePaths: [] }),
+    showMessageBox: async (...args: unknown[]) => {
+      ipc.asked.push((args.at(-1) as { message: string }).message);
+      return { response: ipc.answer };
+    },
+  },
   // The keychain, as a reversible stand-in: what is written is never the plain settings.
   safeStorage: {
     isEncryptionAvailable: () => true,
@@ -98,6 +107,7 @@ beforeAll(() => installLocalModels());
 beforeEach(() => {
   ipc.userData = mkdtempSync(path.join(os.tmpdir(), "ngtr-local-"));
   ipc.sent = [];
+  ipc.asked = [];
   // Where Ollama's and LM Studio's folders are looked for.
   for (const home of ["HOME", "USERPROFILE"]) vi.stubEnv(home, path.join(ipc.userData, "home"));
   vi.stubEnv("OLLAMA_MODELS", undefined);
@@ -105,6 +115,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(fakeFetch));
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   rmSync(ipc.userData, { recursive: true, force: true });
@@ -196,6 +207,38 @@ describe("local models over IPC", () => {
     const got = await value<{ id: string; status: Status }>(invoke("local-models:download", { repo: REPO, file: "Tiny-Q4_K_M.gguf" }));
     expect(got.status.models.find((x) => x.id === got.id)?.quant).toBe("Q4_K_M");
     expect(existsSync(path.join(ipc.userData, "outside.gguf"))).toBe(false);
+  });
+
+  it.each([
+    ["asks before a model too big for the memory and gets it on Download Anyway", 0, true],
+    ["asks before a model too big for the memory and gets nothing on Cancel", 1, false],
+  ])("%s", async (_name, answer, got) => {
+    ipc.answer = answer;
+    vi.spyOn(os, "totalmem").mockReturnValue(1024 ** 3);
+    const r = await value<{ id: string | null; status: Status }>(invoke("local-models:download", { repo: REPO, file: "Tiny-Q4_K_M.gguf" }));
+    expect(ipc.asked).toEqual([expect.stringMatching(/^Tiny Q4_K_M is too big for this (Mac|computer)$/)]);
+    expect(r.status.download).toEqual({ status: "idle" });
+    expect(r.status.models.map((m) => m.id)).toEqual(got ? [r.id] : []);
+    expect(hf.urls.some((u) => u.includes("/resolve/main/"))).toBe(got);
+  });
+
+  it("doesn't ask about a model that fits", async () => {
+    await value(invoke("local-models:download", { repo: REPO }));
+    expect(ipc.asked).toEqual([]);
+  });
+
+  it("removes image add-ons and imatrix files an older build saved as models, and keeps the rest", async () => {
+    const models = path.join(ipc.userData, "models");
+    mkdirSync(models, { recursive: true });
+    const names = ["M.mmproj-Q8_0.gguf", "mmproj-M-F16.gguf", "M.imatrix.gguf", "Kept-Q4_K_M.gguf", "mtp-Kept.gguf", "notes-mmproj.txt"];
+    for (const n of names) writeFileSync(path.join(models, n), "x");
+    writeFileSync(
+      path.join(ipc.userData, "local-models.json"),
+      JSON.stringify([{ id: "kept", name: "Kept", path: path.join(models, "Kept-Q4_K_M.gguf"), size: 1, managed: true, draft: { path: path.join(models, "mtp-Kept.gguf"), size: 1 } }]),
+    );
+    const s = await value<Status>(invoke("local-models:status", {}));
+    expect(readdirSync(models).sort()).toEqual(["Kept-Q4_K_M.gguf", "mtp-Kept.gguf", "notes-mmproj.txt"]);
+    expect(s.models.map((m) => m.id)).toEqual(["kept"]);
   });
 
   it("ends a gated model's download as failed with what to do, until dismissed", async () => {

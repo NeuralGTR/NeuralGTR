@@ -27,7 +27,7 @@ const quietBtn = "flex min-h-9 shrink-0 items-center gap-1 rounded-full border b
 const card = "rounded-2xl border border-border bg-background";
 const sectionTitle = "text-sm font-semibold";
 
-/** "Recommended", or a plain warning that a model may not fit (never a block: any model downloads). */
+/** "Recommended", or a plain warning that a model may not fit (never a block: one too big is asked about before it downloads, desktop/src/local-models.ts). */
 export function FitNote({ fit, platform, compact = false }: { fit: Fit; platform?: string; compact?: boolean }) {
   const t = useTranslations("localModels.fit");
   const where = fit.gpu && platform !== "darwin" ? "gpu" : deviceOf(platform);
