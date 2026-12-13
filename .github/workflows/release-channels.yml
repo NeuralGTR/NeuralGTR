@@ -83,6 +83,8 @@ jobs:
         if: env.TAP_KEY != ''
         run: |
           brew tap neuralgtr/tap "$GITHUB_WORKSPACE/tap"
+          # Homebrew loads formulae only from taps you trust; this one is our own checkout.
+          brew trust neuralgtr/tap
           brew style neuralgtr/tap
           brew audit --strict --formula neuralgtr/tap/ngtr
           brew audit --strict --cask neuralgtr/tap/neuralgtr
