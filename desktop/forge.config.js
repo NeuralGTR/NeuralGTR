@@ -44,7 +44,10 @@ const windowsSign =
       : undefined;
 // Squirrel.Windows makes a delta package (only what changed) against the release the update feed offers now, which it
 // downloads from there; the installed app then fetches the delta instead of the whole app (docs/product/desktop.md#updates).
+// Only release builds ask for it (NEURALGTR_SQUIRREL_DELTA=1, set on a version tag): any other build still carries the
+// live release's version, and Squirrel would look for a base package older than the one it downloads, and fail.
 const updateFeed = process.env.NEURALGTR_UPDATE_FEED?.replace(/\/+$/, "");
+const deltaFeed = process.env.NEURALGTR_SQUIRREL_DELTA === "1" && updateFeed?.startsWith("https://") ? updateFeed : undefined;
 
 // The Linux packages' desktop entry and metadata, shared by .deb, .rpm and AppImage.
 const linux = {
@@ -94,7 +97,7 @@ export default {
         name: "NeuralGTR",
         setupIcon: "assets/icon.ico",
         ...(windowsSign ? { windowsSign } : {}),
-        ...(updateFeed?.startsWith("https://") ? { remoteReleases: `${updateFeed}/win32-${arch}` } : {}),
+        ...(deltaFeed ? { remoteReleases: `${deltaFeed}/win32-${arch}` } : {}),
       }),
     },
     // bubblewrap is recommended, not required: it is the command sandbox (docs/product/desktop.md#the-sandbox-on-linux).

@@ -425,7 +425,8 @@ How it works (`desktop/src/updates.ts`):
   happens in the background, then a "Restart Now / Later" prompt, so a running task is never cut off without asking.
   On Windows Squirrel downloads only what changed: each release build makes a delta package against the release the
   feed offers at the time (`remoteReleases` in `forge.config.js`), and a copy one version behind fetches that instead
-  of the whole app.
+  of the whole app. Only a version tag's build does this (`NEURALGTR_SQUIRREL_DELTA=1`, set by the workflow): a build
+  by hand or on a pull request still has the live release's version, so it makes the full package alone.
 - **Linux**, by how the copy was installed (`linuxInstall` in `desktop/src/update-machine.ts`):
 
   | Copy | How it updates |

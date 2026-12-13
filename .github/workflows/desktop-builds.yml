@@ -141,6 +141,8 @@ jobs:
       - name: Build the packages
         run: npm run ${{ matrix.make }}
         env:
+          # Release builds make the Windows delta package against the release the feed offers (forge.config.js).
+          NEURALGTR_SQUIRREL_DELTA: ${{ startsWith(github.ref, 'refs/tags/v') && '1' || '' }}
           # Microsoft's signtool plugin signs in to Azure with these (a service principal with the signer role).
           AZURE_CLIENT_ID: ${{ runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v') && secrets.AZURE_CLIENT_ID || '' }}
           AZURE_CLIENT_SECRET: ${{ runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v') && secrets.AZURE_CLIENT_SECRET || '' }}
