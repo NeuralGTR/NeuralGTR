@@ -1275,7 +1275,7 @@ async function mcpCommand(o: Options, state: string, root: string): Promise<void
         const url = await remoteServer(state, root, need());
         const auth = mcpAuth(state, openInBrowser);
         if (sub === "logout") {
-          auth.signOut(url);
+          await auth.signOut(url);
           process.stdout.write(say("signedOutOf", { name }));
         } else {
           // The server's refusal may say where its sign-in settings are (WWW-Authenticate); ask it once first.

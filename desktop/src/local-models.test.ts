@@ -33,9 +33,9 @@ vi.mock("electron", () => ({
   },
   // The keychain, as a reversible stand-in: what is written is never the plain settings.
   safeStorage: {
-    isEncryptionAvailable: () => true,
-    encryptString: (v: string) => Buffer.from(v).reverse(),
-    decryptString: (b: Buffer) => Buffer.from(b).reverse().toString(),
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (v: string) => Buffer.from(v).reverse(),
+    decryptStringAsync: async (b: Buffer) => ({ result: Buffer.from(b).reverse().toString(), shouldReEncrypt: false }),
   },
   BrowserWindow: {
     fromWebContents: () => null,
@@ -49,6 +49,7 @@ import { decodeDeviceConnections, encodeDeviceConnections } from "@/lib/models/p
 import { ggufFile } from "./test/gguf-file";
 
 const { installLocalModels, withGateway } = await import("./local-models");
+const { startKeychain } = await import("./keychain");
 const { APP_ORIGIN } = await import("./policy");
 
 type Reply = { ok: true; value: unknown } | { ok: false; error: string };
@@ -103,7 +104,10 @@ function fakeFetch(input: string | URL, init?: RequestInit): Promise<Response> {
   return Promise.resolve(new Response("", { status: 404 }));
 }
 
-beforeAll(() => installLocalModels());
+beforeAll(async () => {
+  await startKeychain();
+  await installLocalModels();
+});
 beforeEach(() => {
   ipc.userData = mkdtempSync(path.join(os.tmpdir(), "ngtr-local-"));
   ipc.sent = [];

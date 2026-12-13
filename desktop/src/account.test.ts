@@ -31,9 +31,9 @@ vi.mock("electron", () => ({
     focus: () => undefined,
   },
   safeStorage: {
-    isEncryptionAvailable: () => true,
-    encryptString: (s: string) => Buffer.from(s).reverse(),
-    decryptString: (b: Buffer) => Buffer.from(b).reverse().toString(),
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (s: string) => Buffer.from(s).reverse(),
+    decryptStringAsync: async (b: Buffer) => ({ result: Buffer.from(b).reverse().toString(), shouldReEncrypt: false }),
   },
   shell: { openExternal: async (url: string) => void electron.opened.push(url) },
   net: { fetch: (url: string, init?: RequestInit) => electron.fetch(url, init) },
@@ -50,7 +50,8 @@ async function launch({ packaged }: { packaged: boolean }) {
   vi.resetModules();
   const { installAccount } = await import("./account");
   const { APP_ORIGIN } = await import("./policy");
-  installAccount();
+  await (await import("./keychain")).startKeychain();
+  await installAccount();
   return async (channel: string, arg: unknown = {}, url = `${APP_ORIGIN}/app`): Promise<Reply> => {
     const fn = electron.handlers.get(channel);
     if (!fn) throw new Error(`No handler for ${channel}`);

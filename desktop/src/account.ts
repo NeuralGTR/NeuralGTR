@@ -13,14 +13,15 @@
  */
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { hostname } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
-import { BrowserWindow, app, ipcMain, net, safeStorage, shell } from "electron";
+import { BrowserWindow, app, ipcMain, net, shell } from "electron";
+import { keychainAvailable, readSealed, writeSealed } from "./keychain.js";
 
 import {
   ACCOUNT_FEATURES,
@@ -82,10 +83,11 @@ interface Saved {
   user: AccountUser;
 }
 
-function load(): AccountState {
+async function load(): Promise<AccountState> {
   try {
-    if (!safeStorage.isEncryptionAvailable()) return startAccount(buildServer());
-    const s = JSON.parse(safeStorage.decryptString(readFileSync(accountFile()))) as Saved;
+    const text = await readSealed(accountFile());
+    if (text === null) return startAccount(buildServer());
+    const s = JSON.parse(text) as Saved;
     // A sign-in a run from source made to the local dev server is left to it (accountOrigin): signed out here.
     const server = accountOrigin(s.server, fromSource());
     if (!server || typeof s.token !== "string" || !s.user?.id) return startAccount(buildServer());
@@ -289,16 +291,13 @@ function run(e: AccountEffect): void {
       return;
     case "save":
       if (state.status !== "signed-in") return;
-      if (!safeStorage.isEncryptionAvailable()) return;
-      try {
-        const saved: Saved = { server: state.server, token: state.token, user: state.user };
-        writeFileSync(accountFile(), safeStorage.encryptString(JSON.stringify(saved)), { mode: 0o600 });
-      } catch {
-        // Signed in for this launch; the next launch asks again.
-      }
+      if (!keychainAvailable()) return;
+      // On failure: signed in for this launch; the next launch asks again.
+      void writeSealed(accountFile(), JSON.stringify({ server: state.server, token: state.token, user: state.user } satisfies Saved)).catch(() => undefined);
       return;
     case "clear":
-      rmSync(accountFile(), { force: true });
+      // After any save still being written.
+      void writeSealed(accountFile(), null).catch(() => undefined);
       return;
     case "revoke":
       void post(`${e.server}/api/auth/logout`, {}, e.token).catch(() => undefined);
@@ -549,15 +548,15 @@ function loadFeatures(): AccountFeatures {
   }
 }
 
-export function installAccount(): void {
-  state = load();
+export async function installAccount(): Promise<void> {
+  state = await load();
   features = loadFeatures();
   const handle = (channel: string, fn: (arg: Record<string, unknown>) => Result) =>
     ipcMain.handle(channel, (e, arg: unknown) => {
       fromApp(e);
       return fn((arg && typeof arg === "object" ? arg : {}) as Record<string, unknown>);
     });
-  const view = (): Result => ({ ok: true, value: { ...viewNow(), keychain: safeStorage.isEncryptionAvailable() } });
+  const view = (): Result => ({ ok: true, value: { ...viewNow(), keychain: keychainAvailable() } });
 
   handle("account:status", view);
   handle("account:sign-in", (a) => {

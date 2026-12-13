@@ -9,11 +9,12 @@
  * (docs/product/phone.md): their keys are kept here, encrypted the same way, and the host connects them.
  */
 
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BrowserWindow, Notification, app, dialog, ipcMain, safeStorage, shell, utilityProcess, type UtilityProcess } from "electron";
+import { BrowserWindow, Notification, app, dialog, ipcMain, shell, utilityProcess, type UtilityProcess } from "electron";
+import { keychainAvailable, readSealed, writeSealed } from "../keychain.js";
 
 import { attentionWatcher } from "@/lib/agent/attention";
 import type { RunView } from "@/lib/agent/protocol";
@@ -72,25 +73,17 @@ function hostScript(): string {
 
 const providersFile = () => path.join(app.getPath("userData"), "code-providers.bin");
 
-function loadDeviceKeys(): DeviceKeys {
-  try {
-    if (!safeStorage.isEncryptionAvailable()) return deviceKeysFrom(null);
-    return parseDeviceKeys(safeStorage.decryptString(readFileSync(providersFile())));
-  } catch {
-    return deviceKeysFrom(null);
-  }
+async function loadDeviceKeys(): Promise<DeviceKeys> {
+  const text = await readSealed(providersFile());
+  return text === null ? deviceKeysFrom(null) : parseDeviceKeys(text);
 }
 
 function saveDeviceKeys(keys: DeviceKeys): void {
-  try {
-    // Without the keychain they aren't written down; the host keeps them in memory until the app quits, and the window
-    // keeps its own copy in Local Storage (web/src/lib/desktop/device-keys.ts).
-    const value = serializeDeviceKeys(keys);
-    if (!value) rmSync(providersFile(), { force: true });
-    else if (safeStorage.isEncryptionAvailable()) writeFileSync(providersFile(), safeStorage.encryptString(value), { mode: 0o600 });
-  } catch {
-    // kept in memory
-  }
+  // Without the keychain they aren't written down; the host keeps them in memory until the app quits, and the window
+  // keeps its own copy in Local Storage (web/src/lib/desktop/device-keys.ts).
+  const value = serializeDeviceKeys(keys);
+  if (value && !keychainAvailable()) return;
+  void writeSealed(providersFile(), value || null).catch(() => undefined); // on failure, kept in memory
 }
 
 const phonesFile = () => path.join(app.getPath("userData"), "phone-pairings.bin");
@@ -147,10 +140,11 @@ async function approveBrowser(name: string, code: string): Promise<{ access: Acc
   return access ? { access, remember: checkboxChecked } : null;
 }
 
-function loadPhones(): Pairing[] {
+async function loadPhones(): Promise<Pairing[]> {
   try {
-    if (!safeStorage.isEncryptionAvailable()) return [];
-    const list = JSON.parse(safeStorage.decryptString(readFileSync(phonesFile()))) as unknown;
+    const text = await readSealed(phonesFile());
+    if (text === null) return [];
+    const list = JSON.parse(text) as unknown;
     return Array.isArray(list) ? list.map(cleanPairing).filter((p): p is Pairing => p !== null).slice(0, 2 * MAX_PHONES) : [];
   } catch {
     return [];
@@ -159,9 +153,9 @@ function loadPhones(): Pairing[] {
 
 /** Throws when the keychain can't keep them: a phone's key is never written down in the clear. */
 function savePhones(list: Pairing[]): void {
-  if (!list.length) return rmSync(phonesFile(), { force: true });
-  if (!safeStorage.isEncryptionAvailable()) throw new Error("Pairing a phone needs the system keychain, which isn't available.");
-  writeFileSync(phonesFile(), safeStorage.encryptString(JSON.stringify(list)), { mode: 0o600 });
+  if (list.length && !keychainAvailable()) throw new Error("Pairing a phone needs the system keychain, which isn't available.");
+  // On failure the pairings last until the app quits.
+  void writeSealed(phonesFile(), list.length ? JSON.stringify(list) : null).catch((e: unknown) => console.error("Couldn't save the phone pairings:", e));
 }
 
 /** What the window sees of a pairing: everything but the key. */
@@ -192,7 +186,9 @@ const broadcast = (channel: string, data: unknown) => {
  * `onWork` hears how many turns run and automations are on; `openWindow` opens the app's window (a notification's
  * click). The host starts right away, so automations run from launch, before Code is opened.
  */
-export function installAgentHost(server: { origin: string; token: string }, onWork: (w: Work) => void, openWindow: () => void): { stop: () => void } {
+export async function installAgentHost(server: { origin: string; token: string }, onWork: (w: Work) => void, openWindow: () => void): Promise<{ stop: () => void }> {
+  // Read before anything else here, so nothing below runs while they are still on their way.
+  const [savedKeys, savedPhones] = await Promise.all([loadDeviceKeys(), loadPhones()]);
   let child: UtilityProcess | null = null;
   const running = new Set<string>();
   const titles = new Map<string, string>();
@@ -253,9 +249,9 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
   };
   let stopping = false;
   let nextId = 0;
-  let keys = loadDeviceKeys();
+  let keys = savedKeys;
   const waiting = new Map<number, (r: Result) => void>();
-  let phones = loadPhones();
+  let phones = savedPhones;
   // Pairing through the account: the host keeps an offer open on the signed-in service; it is listed there under this
   // computer's id, again after a rotated session (the old row went with the old session) and gone when signed out.
   let listed = loadListed();
@@ -265,7 +261,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     writeFileSync(trustFile(), next);
   };
   let offer: { room: string; desktopKey: string } | null = null;
-  const lobbyRelay = () => (listed && safeStorage.isEncryptionAvailable() ? signedInService() : null);
+  const lobbyRelay = () => (listed && keychainAvailable() ? signedInService() : null);
   const publish = () => {
     const id = computerId();
     if (!offer || !lobbyRelay()) return void accountRequest("DELETE", `/api/account/computers?id=${id}`);
@@ -463,7 +459,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     return { ok: true, value: true };
   });
   // The window's This-device keys: read when it opens (with whether the keychain keeps them), written on every change.
-  handle("agent:providers-get", async () => ({ ok: true, value: { ...keys, keychain: safeStorage.isEncryptionAvailable() } }));
+  handle("agent:providers-get", async () => ({ ok: true, value: { ...keys, keychain: keychainAvailable() } }));
   handle("agent:providers", async (a) => {
     const next = deviceKeysFrom({ providers: a.value, search: a.search });
     if (next.providers === keys.providers && next.search === keys.search) return { ok: true, value: true };
@@ -480,7 +476,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     } catch {
       // never paired: the service this app signs in to
     }
-    const keychain = safeStorage.isEncryptionAvailable();
+    const keychain = keychainAvailable();
     // Guests' requests today, from the host that counts them; none while it isn't running.
     const counted = child && phones.some((p) => p.guest) ? await ask({ t: "guest-usage" }) : null;
     const usage = counted?.ok && counted.value && typeof counted.value === "object" ? (counted.value as Record<string, number>) : {};
@@ -489,7 +485,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
   });
   handle("phone:pair", async (a) => {
     if (typeof a.relay !== "string" || a.relay.length > 300) return { ok: false, error: "Give the relay's address." };
-    if (!safeStorage.isEncryptionAvailable()) return { ok: false, error: "Pairing a phone needs the system keychain, which isn't available." };
+    if (!keychainAvailable()) return { ok: false, error: "Pairing a phone needs the system keychain, which isn't available." };
     const use = a.use === "models" ? "models" : "code";
     if (use === "models" && !anywhere.on) return { ok: false, error: "Turn on Local Anywhere first." };
     // An invite for another person (docs/product/local-anywhere.md#sharing-with-other-people): models only, with terms.

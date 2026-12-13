@@ -12,8 +12,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { app, safeStorage, shell } from "electron";
+import { app, shell } from "electron";
 
+import { keychainAvailable, seal, unseal } from "../keychain.js";
 import { oauth, type Entry } from "./mcp-oauth.js";
 import { ToolError } from "./rules.js";
 
@@ -28,22 +29,23 @@ function readAll(): Record<string, string> {
   }
 }
 
-function load(key: string): Entry | null {
+async function load(key: string): Promise<Entry | null> {
   const sealed = readAll()[key];
-  if (typeof sealed !== "string" || !safeStorage.isEncryptionAvailable()) return null;
+  if (typeof sealed !== "string" || !keychainAvailable()) return null;
   try {
-    return JSON.parse(safeStorage.decryptString(Buffer.from(sealed, "base64"))) as Entry;
+    return JSON.parse(await unseal(Buffer.from(sealed, "base64"))) as Entry;
   } catch {
     return null;
   }
 }
 
-function save(key: string, entry: Entry | null): void {
+async function save(key: string, entry: Entry | null): Promise<void> {
+  if (entry && !keychainAvailable()) throw new ToolError("The system keychain isn't available, so the sign-in can't be kept safely.");
+  const sealed = entry ? (await seal(JSON.stringify(entry))).toString("base64") : null;
+  // Read after sealing, so the file is read, changed and written in one go and no other entry's change is lost.
   const all = readAll();
-  if (entry) {
-    if (!safeStorage.isEncryptionAvailable()) throw new ToolError("The system keychain isn't available, so the sign-in can't be kept safely.");
-    all[key] = safeStorage.encryptString(JSON.stringify(entry)).toString("base64");
-  } else delete all[key];
+  if (sealed) all[key] = sealed;
+  else delete all[key];
   writeFileSync(file(), `${JSON.stringify(all, null, 2)}\n`, { mode: 0o600 });
 }
 

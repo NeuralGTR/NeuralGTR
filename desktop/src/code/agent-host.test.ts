@@ -27,7 +27,7 @@ vi.mock("electron", () => {
     app: { getPath: () => e.userData, getVersion: () => "0.0.0", on: vi.fn(), isPackaged: true, getPreferredSystemLanguages: () => ["en-US"] },
     dialog: { showMessageBox: async (o: { message: string; detail: string }) => (e.asked.push(`${o.message} ${o.detail}`), e.answer) },
     powerSaveBlocker: { start: () => (e.awake++, 1), stop: () => void e.awake-- },
-    safeStorage: { isEncryptionAvailable: () => true, encryptString: (s: string) => Buffer.from(s).reverse(), decryptString: (b: Buffer) => Buffer.from(b).reverse().toString() },
+    safeStorage: { isAsyncEncryptionAvailable: async () => true, encryptStringAsync: async (s: string) => Buffer.from(s).reverse(), decryptStringAsync: async (b: Buffer) => ({ result: Buffer.from(b).reverse().toString(), shouldReEncrypt: false }), },
     BrowserWindow: { getAllWindows: () => [], getFocusedWindow: () => null, fromWebContents: () => null },
     Notification: class {
       static isSupported = () => false;
@@ -61,7 +61,8 @@ async function launch() {
   vi.resetModules();
   const { installAgentHost } = await import("./agent-host");
   const { APP_ORIGIN } = await import("../policy");
-  installAgentHost({ origin: "http://127.0.0.1:9", token: "t" }, (w) => (work = w), () => undefined);
+  await (await import("../keychain")).startKeychain();
+  await installAgentHost({ origin: "http://127.0.0.1:9", token: "t" }, (w) => (work = w), () => undefined);
   return async (channel: string, arg: unknown = {}, url = `${APP_ORIGIN}/app`) => (await e.handlers.get(channel)!({ senderFrame: { url }, sender: {} }, arg)) as { ok: boolean; value?: unknown; error?: string };
 }
 

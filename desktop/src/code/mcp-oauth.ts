@@ -41,9 +41,9 @@ export interface Entry {
 
 /** Where the tokens are kept and how the sign-in page is opened, by whoever signs in (the app, or ngtr). */
 export interface TokenStore {
-  load(key: string): Entry | null;
-  /** `null` forgets the entry. Throws when it can't be kept safely. */
-  save(key: string, entry: Entry | null): void;
+  load(key: string): Promise<Entry | null>;
+  /** `null` forgets the entry. Rejects when it can't be kept safely. */
+  save(key: string, entry: Entry | null): Promise<void>;
   open(url: string): void | Promise<void>;
   /** Named on the page the browser shows at the end ("go back to …"). */
   app: string;
@@ -190,7 +190,7 @@ export function oauth(st: TokenStore) {
             ...(client.clientSecret ? { client_secret: client.clientSecret } : {}),
           });
           const tokens = readTokens(raw, Date.now());
-          st.save(key, { tokens, clientId: client.clientId, ...(client.clientSecret ? { clientSecret: client.clientSecret } : {}), tokenEndpoint: as.tokenEndpoint, resource });
+          await st.save(key, { tokens, clientId: client.clientId, ...(client.clientSecret ? { clientSecret: client.clientSecret } : {}), tokenEndpoint: as.tokenEndpoint, resource });
         };
         const timer = setTimeout(() => end(new ToolError("Signing in took too long. Try again.")), WAIT_MS);
         const end = (e?: unknown) => {
@@ -227,7 +227,7 @@ export function oauth(st: TokenStore) {
     const running = refreshing.get(key);
     if (running) return running;
     const p = (async () => {
-      const e = st.load(key);
+      const e = await st.load(key);
       if (!e?.tokens.refreshToken) return false;
       try {
         const raw = await postForm(e.tokenEndpoint, {
@@ -237,11 +237,11 @@ export function oauth(st: TokenStore) {
           resource: e.resource,
           ...(e.clientSecret ? { client_secret: e.clientSecret } : {}),
         });
-        st.save(key, { ...e, tokens: readTokens(raw, Date.now(), e.tokens) });
+        await st.save(key, { ...e, tokens: readTokens(raw, Date.now(), e.tokens) });
         return true;
       } catch {
         // A refused refresh token is no use any more: the next request asks for a sign-in.
-        st.save(key, null);
+        await st.save(key, null).catch(() => undefined);
         return false;
       }
     })().finally(() => refreshing.delete(key));
@@ -254,8 +254,8 @@ export function oauth(st: TokenStore) {
     const key = keyOf(serverUrl);
     return {
       async token() {
-        let e = st.load(key);
-        if (e && !tokenFresh(e.tokens, Date.now()) && (await refresh(key))) e = st.load(key);
+        let e = await st.load(key);
+        if (e && !tokenFresh(e.tokens, Date.now()) && (await refresh(key))) e = await st.load(key);
         return e?.tokens.accessToken ?? null;
       },
       refresh: () => refresh(key),
@@ -265,7 +265,7 @@ export function oauth(st: TokenStore) {
   return {
     signIn,
     signOut: (serverUrl: string) => st.save(keyOf(serverUrl), null),
-    signedIn: (serverUrl: string): boolean => !!st.load(keyOf(serverUrl)),
+    signedIn: async (serverUrl: string): Promise<boolean> => !!(await st.load(keyOf(serverUrl))),
     tokenSource,
   };
 }

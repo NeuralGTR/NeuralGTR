@@ -38,7 +38,7 @@ vi.mock("electron", () => {
     },
     BrowserWindow: { fromWebContents: none, getFocusedWindow: none, getAllWindows: () => [] },
     shell: stub,
-    safeStorage: { isEncryptionAvailable: () => false },
+    safeStorage: { isAsyncEncryptionAvailable: async () => false },
     session: stub,
     net: stub,
     Notification: class {},

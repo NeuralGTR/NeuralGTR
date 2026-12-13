@@ -24,7 +24,9 @@ import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { app, safeStorage, type IpcMainInvokeEvent } from "electron";
+import { app, type IpcMainInvokeEvent } from "electron";
+
+import { keychainAvailable, seal as sealText, unseal as unsealText } from "../keychain.js";
 
 import { approveFile, forget, isTrusted } from "./trust.js";
 import { signIn, signOut, signedIn, tokenSource } from "./mcp-auth.js";
@@ -74,21 +76,23 @@ export interface ServerView {
   needsSignIn?: boolean;
 }
 
-const view = (name: string, s: McpServer): ServerView =>
+const view = async (name: string, s: McpServer): Promise<ServerView> =>
   s.type === "stdio"
     ? { name, type: "stdio", command: s.command, args: s.args, envKeys: Object.keys(s.env), headerKeys: [] }
-    : { name, type: "http", url: s.url, envKeys: [], headerKeys: Object.keys(s.headers), signedIn: signedIn(s.url), needsSignIn: challenges.has(s.url) };
+    : { name, type: "http", url: s.url, envKeys: [], headerKeys: Object.keys(s.headers), signedIn: await signedIn(s.url), needsSignIn: challenges.has(s.url) };
+const views = (servers: Record<string, McpServer>) => Promise.all(Object.entries(servers).map(([n, s]) => view(n, s)));
 
 // ---------- your servers, secrets encrypted ----------
 
 const userFile = () => path.join(app.getPath("userData"), "mcp-servers.json");
 type Stored = Record<string, McpServer>;
 
-const seal = (v: string) => `enc:${safeStorage.encryptString(v).toString("base64")}`;
-const unseal = (v: string) => (v.startsWith("enc:") ? safeStorage.decryptString(Buffer.from(v.slice(4), "base64")) : v);
-const mapValues = (o: Record<string, string>, f: (v: string) => string) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
+const seal = async (v: string) => `enc:${(await sealText(v)).toString("base64")}`;
+const unseal = (v: string) => (v.startsWith("enc:") ? unsealText(Buffer.from(v.slice(4), "base64")) : Promise.resolve(v));
+const mapValues = async (o: Record<string, string>, f: (v: string) => Promise<string>) =>
+  Object.fromEntries(await Promise.all(Object.entries(o).map(async ([k, v]) => [k, await f(v)] as const)));
 
-function readUser(): { servers: Stored; error?: string } {
+async function readUser(): Promise<{ servers: Stored; error?: string }> {
   let text: string;
   try {
     text = readFileSync(userFile(), "utf8");
@@ -99,7 +103,7 @@ function readUser(): { servers: Stored; error?: string } {
     const raw = parseMcpConfig(text, "Your MCP servers");
     const servers: Stored = {};
     for (const [n, s] of Object.entries(raw))
-      servers[n] = s.type === "stdio" ? { ...s, env: mapValues(s.env, unseal) } : { ...s, headers: mapValues(s.headers, unseal) };
+      servers[n] = s.type === "stdio" ? { ...s, env: await mapValues(s.env, unseal) } : { ...s, headers: await mapValues(s.headers, unseal) };
     return { servers };
   } catch (e) {
     return { servers: {}, error: e instanceof Error ? e.message : String(e) };
@@ -110,9 +114,9 @@ function readUser(): { servers: Stored; error?: string } {
  * Saves your servers from the page's list. A value of `null` in env or headers keeps the stored one (the page
  * never has it); a string replaces it. Returns what the page may see.
  */
-export function saveUserServers(list: unknown): ServerView[] {
+export async function saveUserServers(list: unknown): Promise<ServerView[]> {
   if (!Array.isArray(list) || list.length > 20) throw new ToolError("At most 20 MCP servers.");
-  const old = readUser().servers;
+  const old = (await readUser()).servers;
   const out: Stored = {};
   for (const item of list) {
     const o = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
@@ -131,12 +135,12 @@ export function saveUserServers(list: unknown): ServerView[] {
     out[name] = parseServer(name, { ...o, env: keep("env"), headers: keep("headers") });
   }
   const secret = Object.values(out).some((s) => Object.keys(s.type === "stdio" ? s.env : s.headers).length);
-  if (secret && !safeStorage.isEncryptionAvailable()) throw new ToolError("The system keychain isn't available, so tokens and env values can't be stored safely.");
+  if (secret && !keychainAvailable()) throw new ToolError("The system keychain isn't available, so tokens and env values can't be stored safely.");
   const sealed: Record<string, unknown> = {};
-  for (const [n, s] of Object.entries(out)) sealed[n] = s.type === "stdio" ? { ...s, env: mapValues(s.env, seal) } : { ...s, headers: mapValues(s.headers, seal) };
+  for (const [n, s] of Object.entries(out)) sealed[n] = s.type === "stdio" ? { ...s, env: await mapValues(s.env, seal) } : { ...s, headers: await mapValues(s.headers, seal) };
   writeFileSync(userFile(), `${JSON.stringify({ mcpServers: sealed }, null, 2)}\n`, { mode: 0o600 });
   closeConnections();
-  return Object.entries(out).map(([n, s]) => view(n, s));
+  return views(out);
 }
 
 // ---------- the project's MCP files ----------
@@ -152,13 +156,13 @@ async function readProject(root: string): Promise<ProjectMcp | null> {
 
 /** For Settings and the Inspector: your servers and the project's, without secret values. */
 export async function listServers(p: McpProject | null) {
-  const user = readUser();
+  const user = await readUser();
   const proj = p ? await readProject(p.root) : null;
   return {
-    user: Object.entries(user.servers).map(([n, s]) => view(n, s)),
+    user: await views(user.servers),
     userError: user.error ?? null,
     project: proj
-      ? { servers: Object.entries(proj.servers).map(([n, s]) => view(n, s)), error: proj.error ?? null, trusted: !!p && !!proj.hash && isTrusted("mcp", p.id, proj.hash) }
+      ? { servers: await views(proj.servers), error: proj.error ?? null, trusted: !!p && !!proj.hash && isTrusted("mcp", p.id, proj.hash) }
       : null,
   };
 }
@@ -259,7 +263,7 @@ export interface ToolSpec {
  * about first; a server that fails is reported with its error, the others still work.
  */
 export async function projectTools(e: IpcMainInvokeEvent | null, p: McpProject) {
-  const servers = userList();
+  const servers = await userList();
   const proj = await readProject(p.root);
   if (proj && !proj.error && Object.keys(proj.servers).length) {
     const list = Object.entries(proj.servers)
@@ -275,7 +279,7 @@ export async function projectTools(e: IpcMainInvokeEvent | null, p: McpProject) 
   return startServers(p, servers);
 }
 
-const userList = () => Object.entries(readUser().servers).map(([name, server]) => ({ name, scope: "user" as Scope, server }));
+const userList = async () => Object.entries((await readUser()).servers).map(([name, server]) => ({ name, scope: "user" as Scope, server }));
 
 /** The model's names for a server's resource tools; left out when the server has real tools of those names. */
 const RESOURCE_TOOLS = [
@@ -328,7 +332,7 @@ async function startServers(p: McpProject, servers: { name: string; scope: Scope
  * connection is closed so the next message connects with the new token.
  */
 export async function signInServer(p: McpProject | null, name: string, out = false): Promise<void> {
-  const mine = readUser().servers[name];
+  const mine = (await readUser()).servers[name];
   let server = mine;
   if (!server && p) {
     const proj = await readProject(p.root);
@@ -336,7 +340,7 @@ export async function signInServer(p: McpProject | null, name: string, out = fal
   }
   if (!server) throw new ToolError(`There is no MCP server named ${name}.`);
   if (server.type !== "http") throw new ToolError(`${name} runs on this computer; only remote servers sign in.`);
-  if (out) signOut(server.url);
+  if (out) await signOut(server.url);
   else await signIn(server.url, challenges.get(server.url) ?? "");
   challenges.delete(server.url);
   for (const [key, c] of conns)
@@ -359,7 +363,7 @@ function chatProject(): McpProject {
   return { id: "@chats", name: "chats", root, network: true };
 }
 
-export const chatTools = () => startServers(chatProject(), userList());
+export const chatTools = async () => startServers(chatProject(), await userList());
 
 /** Whether a chat's call may run without asking: only a tool the server marks as read-only, decided here, never by the page. */
 export function chatToolReadOnly(name: string): boolean {

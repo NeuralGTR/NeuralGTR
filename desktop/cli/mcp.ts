@@ -124,8 +124,8 @@ function approve(state: string, root: string, hash: string): void {
 export function mcpAuth(state: string, open: (url: string) => void) {
   const file = path.join(state, "mcp-auth.json");
   return oauth({
-    load: (key) => (readJson(file)[key] as Entry | undefined) ?? null,
-    save: (key, entry) => {
+    load: async (key) => (readJson(file)[key] as Entry | undefined) ?? null,
+    save: async (key, entry) => {
       const all = readJson(file);
       if (entry) all[key] = entry;
       else delete all[key];
@@ -285,7 +285,8 @@ export async function mcpListText(state: string, root: string): Promise<string> 
   const auth = mcpAuth(state, () => undefined);
   try {
     const mine = Object.entries(readUserServers(state));
-    lines.push(say("yours2", { value: userMcpFile(state) }), ...(mine.length ? mine.map(([n, s]) => show(n, s, s.type === "http" && auth.signedIn(s.url) ? say("signedIn") : "")) : [say("noneYet")]));
+    const shown = await Promise.all(mine.map(async ([n, s]) => show(n, s, s.type === "http" && (await auth.signedIn(s.url)) ? say("signedIn") : "")));
+    lines.push(say("yours2", { value: userMcpFile(state) }), ...(mine.length ? shown : [say("noneYet")]));
   } catch (e) {
     lines.push(say("yours", { value: e instanceof Error ? e.message : String(e) }));
   }

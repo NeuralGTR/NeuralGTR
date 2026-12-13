@@ -39,6 +39,7 @@ import { DESKTOP_HEADER } from "@/lib/surface";
 
 import { accountForward, installAccount, relayForward, startRelay } from "./account.js";
 import { installAgentHost } from "./code/agent-host.js";
+import { startKeychain } from "./keychain.js";
 import { installCodeHost, stopAllCommands } from "./code/host.js";
 import { useScreenControl } from "./code/screen.js";
 import { useTerminalService } from "./code/terminal-service.js";
@@ -363,7 +364,8 @@ async function start(): Promise<void> {
   const inputExe = process.platform === "win32" ? "ngtr-input.exe" : "ngtr-input";
   useScreenControl(app.isPackaged ? path.join(process.resourcesPath, "bin", inputExe) : path.join(here, "..", "build", "bin", inputExe));
   installCodeHost();
-  installAccount();
+  await startKeychain();
+  await installAccount();
   showWindow = () => {
     const win = BrowserWindow.getAllWindows()[0];
     if (!win) return void createWindow(origin);
@@ -373,7 +375,7 @@ async function start(): Promise<void> {
   };
   // Before the agent host, which gets the local models' address with its first message.
   await installLocalModels();
-  agentHost = installAgentHost({ origin: serverOrigin, token }, (w) => lifeEvent({ type: "work", ...w }), () => showWindow());
+  agentHost = await installAgentHost({ origin: serverOrigin, token }, (w) => lifeEvent({ type: "work", ...w }), () => showWindow());
   installUpdates();
   markReady();
   await firstWindow;

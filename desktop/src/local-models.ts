@@ -22,7 +22,8 @@ import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { pipeline } from "node:stream/promises";
 
-import { BrowserWindow, app, dialog, ipcMain, safeStorage, type IpcMainInvokeEvent } from "electron";
+import { BrowserWindow, app, dialog, ipcMain, type IpcMainInvokeEvent } from "electron";
+import { keychainAvailable, readSealed, writeSealed } from "./keychain.js";
 
 import { localConnectionId } from "@/lib/models/local-label";
 import { decodeDeviceConnections, encodeDeviceConnections } from "@/lib/models/providers";
@@ -282,17 +283,17 @@ const ta = translator("desktop.localApi", () => systemLocale(app.getPreferredSys
 const apiFile = () => path.join(app.getPath("userData"), "local-api.json");
 
 /** Its settings, the key among them, encrypted with the system keychain; off when there is none to read them with. */
-function apiSettings(): ApiSettings {
+async function apiSettings(): Promise<ApiSettings> {
   try {
-    if (!safeStorage.isEncryptionAvailable()) return settingsFrom(null);
-    return settingsFrom(JSON.parse(safeStorage.decryptString(readFileSync(apiFile()))));
+    const text = await readSealed(apiFile());
+    return settingsFrom(text === null ? null : JSON.parse(text));
   } catch {
     return settingsFrom(null);
   }
 }
-function saveApiSettings(s: ApiSettings): void {
-  if (!safeStorage.isEncryptionAvailable()) throw new Error(ta("noKeychain"));
-  writeFileSync(apiFile(), safeStorage.encryptString(JSON.stringify(s)), { mode: 0o600 });
+async function saveApiSettings(s: ApiSettings): Promise<void> {
+  if (!keychainAvailable()) throw new Error(ta("noKeychain"));
+  await writeSealed(apiFile(), JSON.stringify(s));
 }
 const newApiKey = () => `ngtr-local-${randomBytes(32).toString("base64url")}`;
 
@@ -308,9 +309,9 @@ const api = new LocalApi({
 });
 
 /** What Settings shows: the state, the address, the key (the page is the app's own window), the allowed pages. */
-function apiStatus() {
-  const s = apiSettings();
-  return { state: api.status, on: s.on, port: s.port, key: s.key, origins: s.origins, url: `http://127.0.0.1:${s.port}/v1`, keychain: safeStorage.isEncryptionAvailable() };
+async function apiStatus() {
+  const s = await apiSettings();
+  return { state: api.status, on: s.on, port: s.port, key: s.key, origins: s.origins, url: `http://127.0.0.1:${s.port}/v1`, keychain: keychainAvailable() };
 }
 
 /**
@@ -811,24 +812,24 @@ export async function installLocalModels(): Promise<void> {
   handle("local-api:status", async () => apiStatus());
 
   handle("local-api:set", async (_e, a) => {
-    const current = apiSettings();
+    const current = await apiSettings();
     const next = changeFrom(a, current);
     if ("error" in next) throw new Error(next.error === "port" ? ta("badPort") : ta("badOrigin", { value: next.value ?? "" }));
     // The key is made the first time it is turned on, and kept after.
     const s = next.on && !next.key ? { ...next, key: newApiKey() } : next;
-    saveApiSettings(s);
+    await saveApiSettings(s);
     await api.apply(s);
     return apiStatus();
   });
 
   handle("local-api:new-key", async () => {
-    const s = { ...apiSettings(), key: newApiKey() };
-    saveApiSettings(s);
+    const s = { ...(await apiSettings()), key: newApiKey() };
+    await saveApiSettings(s);
     await api.apply(s);
     return apiStatus();
   });
 
   void hardware();
   await runner.listen();
-  await api.apply(apiSettings());
+  await api.apply(await apiSettings());
 }
