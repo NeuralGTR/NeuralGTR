@@ -1768,11 +1768,12 @@ web/src/
 
 ## README images
 
-The README shows `docs/images/demo.gif`, a short recording of NeuralGTR Desktop: the download page, the first run
-getting a local model that fits the computer (**On this computer**), a lease attached and asked about with that model,
-then a Code session that finds and fixes two failing tests. `docs/images/app-chat-dark.png` is the chat with a chart,
-used for the website's screenshot. Regenerate both after a visible UI change with the dev server running on :3000 and
-ffmpeg installed (it encodes the GIF; `brew install ffmpeg`):
+The README shows `docs/images/demo.gif`, a short recording of NeuralGTR Desktop in use, taken in one go the way a
+person would drive it: a chart asked of the model on this computer, the model picker (the model on this computer, your
+own Mistral key, the hosted open models) switched to the Mistral model, a question that searches the web first and
+answers with numbered sources, **Code** fixing two failing tests in a project, then **Settings → Models → API keys**.
+`docs/images/app-chat-dark.png` is the chat with a chart, used for the website's screenshot. Regenerate both after a
+visible UI change with the dev server running on :3000 and ffmpeg installed (it encodes the GIF; `brew install ffmpeg`):
 
 ```bash
 node scripts/readme/screenshots.mjs
@@ -1781,14 +1782,19 @@ node scripts/readme/screenshots.mjs
 It starts headless Chrome on a throwaway profile (`--chrome PATH` for another install, `--url` for
 another server, `--only shot` or `--only demo` for one of the two), loads the app (`/app`) with sample chats put in
 `localStorage`, captures the desktop chat with a chart (dark), then records the demo as a run of screenshots turned
-into a GIF, one scene at a time so page loads are left out. No model is called and nothing is downloaded: a stand-in
-for the page's `fetch` answers `/api/models` with a sample list of the hosted open models (plus the device's own
-connections, so the local model joins the picker) and `/api/chat` with a sample reply streamed word by word, and
-refuses every other call that would reach a model. For the demo, `scripts/readme/desktop-stand-in.js` stands in for
-the desktop app's bridge (`window.neuralgtrDesktop`): a Mac with 16 GB, a sample download and start of the
-recommended model, and a sample Code project (`slugify`) whose session is a scripted run of agent-protocol events.
-Calls it doesn't know answer "not in the demo". The chats, the lease, the reply and the session are sample data; when
-a part of the app the demo shows changes its bridge calls or protocol events, update the stand-in with it.
+into a GIF (about a minute, 2 MB). Headless screenshots have no system pointer, so the page draws one (a top-layer
+popover, so it stays above open dialogs) and shows a ring where it clicks; the script moves it along eased paths with
+real mouse events (menus open, rows light up on hover), clicks with real mouse events and types key by key. No model
+is called and nothing is downloaded: a stand-in for the page's `fetch` answers `/api/models` with a sample list of the
+hosted open models (plus the device's own connections, so the local model and the Mistral key join the picker) and
+`/api/chat` with sample replies streamed word by word, picked by the message's words (the search one sends the
+search's progress and sources first, as the server does), and refuses every other call that would reach a model.
+`scripts/readme/desktop-stand-in.js` stands in for the desktop app's bridge (`window.neuralgtrDesktop`): a Mac with
+16 GB and one local model already running, a Mistral connection kept on the device (with a placeholder key), and a
+sample Code project (`slugify`) whose session is a scripted run of agent-protocol events. Calls it doesn't know answer
+"not in the demo", which shows on screen, so a part of the app the demo shows that changes its bridge calls or
+protocol events needs the stand-in updated with it. The chats, the replies, the sources and the session are sample
+data.
 
 The Code screenshots (`docs/images/code-shots/changes-*.png`) are a real session in NeuralGTR Desktop, since the Code
 workspace runs only there: a small sample project with two failing tests (a `slugify` function, `node --test`), the

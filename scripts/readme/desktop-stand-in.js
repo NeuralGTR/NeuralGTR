@@ -1,7 +1,7 @@
 // A stand-in for NeuralGTR Desktop's bridge (window.neuralgtrDesktop, desktop/src/preload.cts) for the README demo
 // (docs/product/web.md#readme-images), run in headless Chrome before the page's own scripts. It plays sample data: a
-// computer with 16 GB, the first run downloading and starting a local model, and a Code session that fixes two failing
-// tests. Nothing is downloaded, run or sent to a model; every other call answers "not in the demo".
+// computer with 16 GB and one local model already downloaded, a Mistral key kept on this device, and a Code session that
+// fixes two failing tests. Nothing is downloaded, run or sent to a model; every other call answers "not in the demo".
 (() => {
   const GB = 1e9;
   const listeners = new Map();
@@ -12,39 +12,22 @@
   // ---- local models ----
   const fit = { level: "fits", need: 7.4 * GB, memory: 16 * GB, gpu: true };
   const pick = { repo: "unsloth/Qwen3.5-9B-GGUF", name: "Qwen3.5 9B", quant: "Q4_K_M", size: 5.68 * GB };
-  let model = null;
-  let download = { status: "idle" };
+  const model = { id: "qwen3.5-9b", name: pick.name, path: "~/Library/Application Support/NeuralGTR/models/Qwen3.5-9B-Q4_K_M.gguf", size: pick.size, managed: true, repo: pick.repo, quant: pick.quant, engine: "llama", fit, context: 32768, offered: true, drafts: "predicts", running: { ready: true } };
   const status = () => ({
     server: "/Applications/NeuralGTR.app/Contents/Resources/llama/llama-server",
     hardware: { platform: "darwin", arch: "arm64", memory: 16 * GB, cpus: 10, gpu: { name: "Apple M4", vram: 16 * GB, unified: true }, freeDisk: 240 * GB },
     gateway: { url: "http://127.0.0.1:39281/v1", key: "demo" },
-    models: model ? [model] : [],
+    models: [model],
     found: [],
     mlx: { available: true, installed: false, outdated: false },
     settings: { idleMinutes: 15 },
     suggestions: [{ ...pick, fit, recommended: true, score: null, top: true }],
-    download,
+    download: { status: "idle" },
   });
-  const getModel = async () => {
-    download = { status: "preparing", id: 1, label: pick.name };
-    emit("local-models:progress", download);
-    await wait(500);
-    const steps = 28;
-    for (let i = 0; i <= steps; i++) {
-      download = { status: "downloading", id: 1, label: pick.name, quant: pick.quant, done: (pick.size * i) / steps, total: pick.size };
-      emit("local-models:progress", download);
-      await wait(110);
-    }
-    download = { status: "idle" };
-    emit("local-models:progress", download);
-    model = { id: "qwen3.5-9b", name: pick.name, path: "~/Library/Application Support/NeuralGTR/models/Qwen3.5-9B-Q4_K_M.gguf", size: pick.size, managed: true, repo: pick.repo, quant: pick.quant, engine: "llama", fit, context: 32768, offered: true, drafts: "predicts", running: null };
-    emit("local-models:changed", null);
-  };
-  const startModel = async () => {
-    await wait(700);
-    model = { ...model, running: { ready: true } };
-    emit("local-models:changed", null);
-  };
+
+  // ---- your own API key (kept in the keychain in the real app; the key here is a placeholder) ----
+  const providers = [{ id: "mistral01", kind: "mistral", label: "Mistral", baseUrl: "https://api.mistral.ai/v1", models: ["mistral-large-latest", "mistral-medium-latest", "mistral-small-latest"], key: "demo", headers: {} }];
+  const encoded = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(providers)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
   // ---- Code ----
   const project = { id: "p-slugify", name: "slugify", root: "~/dev/slugify", network: true, addedAt: Date.now() - 864e5 };
@@ -132,7 +115,7 @@
 
   const handlers = {
     "account:status": () => ({ status: "signed-out", server: "https://neuralgtr.com", error: null, keychain: true }),
-    "agent:providers-get": () => ({ providers: null, search: null, keychain: true }),
+    "agent:providers-get": () => ({ providers: encoded, search: null, keychain: true }),
     "agent:providers": () => null,
     "agent:config": () => null,
     "agent:snapshot": () => ({ loaded: true, sessions, running: {}, automations: [], seq }),
@@ -153,8 +136,10 @@
     "code:custom": () => ({ commands: [], skills: [], agents: [] }),
     "code:managed-policy": () => ({ policy: null, path: "" }),
     "local-models:status": () => status(),
-    "local-models:download": async () => (await getModel(), { id: model.id }),
-    "local-models:start": () => startModel(),
+    "local-models:start": () => null,
+    "local-api:status": () => ({ state: { status: "off" }, on: false, port: 39280, key: "", origins: [], url: "http://127.0.0.1:39280/v1", keychain: true }),
+    "anywhere:get": () => ({ on: false, awake: false, trust: "ask" }),
+    "phone:list": () => ({ phones: [], relay: "https://neuralgtr.com", keychain: true, listed: false, account: null }),
   };
 
   window.neuralgtrDesktop = {

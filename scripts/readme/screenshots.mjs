@@ -2,8 +2,9 @@
 // Needs Google Chrome, ffmpeg (for the GIF) and the web app running on :3000 (cd web && npm run dev).
 //   node scripts/readme/screenshots.mjs [--only shot|demo] [--chrome PATH] [--url http://localhost:3000]
 // Writes docs/images/app-chat-dark.png and docs/images/demo.gif. The chats shown are sample data put in
-// localStorage of a throwaway Chrome profile, and the demo's reply is a sample streamed by a stand-in for the page's
-// fetch; the desktop app's bridge is a stand-in too (desktop-stand-in.js): nothing is sent to a model.
+// localStorage of a throwaway Chrome profile, and the demo's replies are samples streamed by a stand-in for the page's
+// fetch; the desktop app's bridge is a stand-in too (desktop-stand-in.js): nothing is sent to a model. The demo is one
+// take driven like a person would: a drawn pointer moves and clicks (real mouse events), text is typed key by key.
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -47,29 +48,25 @@ const convs = [
 ];
 const settings = { tips: false, tipsSeen: [] };
 
-// The demo: a lease attached and asked about.
-const leaseFile = path.join(profile, "Apartment lease.txt");
-fs.writeFileSync(leaseFile, `RESIDENTIAL LEASE
-
-1. Parties. This Lease is between the Landlord and the Tenant named on page 1.
-2. Notices. Notices to the Landlord go to the address on page 1, in writing.
-3. Term. Twelve (12) months, starting on the first day of the month after signing.
-4. Rent. $1,850 per month, due on the 1st.
-9. Deposit. One month's rent, returned within thirty (30) days after the move-out inspection.
-12. Early termination. The Tenant may end this Lease before its term by giving sixty (60) days' written notice
-    and paying a fee equal to one (1) month's rent with the notice.
-`);
-const question = "Can I end this lease early? What would it cost?";
+// The demo's messages and the sample replies the stand-in streams back (picked by the message's words).
+const askChart = "Chart the populations of the five largest EU countries";
+const askSearch = "How tall is the Eiffel Tower now?";
 const task = "Two tests in test/ are failing. Find out why and fix them.";
-const reply = `Yes. **Clause 12 (Early termination)** lets you end it before the term:
-
-- **Notice:** 60 days, in writing, to the address in clause 2.
-- **Fee:** one month's rent, **$1,850**, paid with the notice.
-- **Deposit:** back within 30 days of the move-out inspection (clause 9).
-
-> "The Tenant may end this Lease before its term by giving sixty (60) days' written notice…"
-
-So notice on **March 1** ends the lease on **April 30**, and it costs **$1,850** in all.`;
+const populations = '```chart\n' + JSON.stringify({ type: "bar", title: "Population, 1 January 2024", x: ["Germany", "France", "Italy", "Spain", "Poland"], series: [{ name: "Population", data: [83.4, 68.4, 59.0, 48.6, 36.6] }], unit: "M" }) + '\n```';
+const replies = [
+  { when: "five largest", text: `Here they are, in millions (Eurostat, 1 January 2024):\n\n${populations}\n\nGermany alone has more people than Spain and Poland together.` },
+  {
+    when: "Eiffel",
+    search: {
+      queries: ["Eiffel Tower height 2024"],
+      sources: [
+        { n: 1, title: "The Eiffel Tower in figures", url: "https://www.toureiffel.paris/en/the-monument/key-figures", snippet: "Height: 330 metres with the antennas at the top. The iron structure itself is 300 metres tall." },
+        { n: 2, title: "Eiffel Tower", url: "https://en.wikipedia.org/wiki/Eiffel_Tower", snippet: "In March 2022 a new digital radio antenna raised the tower's height by six metres, to 330 m." },
+      ],
+    },
+    text: "It's **330 metres** tall, counting the antennas at the top [1]. It grew by 6 metres in March 2022, when a new digital radio antenna was fitted [2]. The iron structure on its own is 300 metres [1].",
+  },
+];
 
 // Stands in for the page's fetch before any of its scripts run (both images): /api/chat answers with the sample reply as a stream,
 // /api/models a sample list of the hosted open models, reads that call no model go through, and everything else gets a
@@ -89,13 +86,23 @@ const fakeFetch = `(() => {
       return Response.json({ data: [{ id: "gemma-4-26b-a4b", context_length: 131072, vision: true }, { id: "qwen4-35b-a3b", context_length: 131072 }, ...own] });
     }
     if (url.pathname !== "/api/chat") return new Response("{}", { status: 503, headers: { "Content-Type": "application/json" } });
-    const words = ${JSON.stringify(reply)}.split(/(?<= )/);
+    let asked = "";
+    try { const m = JSON.parse(init.body).messages.filter((m) => m.role === "user").at(-1).content; asked = typeof m === "string" ? m : m.map((p) => p.text ?? "").join(" "); } catch {}
+    const replies = ${JSON.stringify(replies)};
+    const r = replies.find((r) => asked.includes(r.when)) ?? { text: "This is a sample reply." };
+    const words = r.text.split(/(?<= )/);
     const enc = new TextEncoder();
     const chunk = (o) => enc.encode("data: " + JSON.stringify(o) + "\\n\\n");
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
     const body = new ReadableStream({ async start(c) {
-      await new Promise((r) => setTimeout(r, 700));
-      for (const w of words) { c.enqueue(chunk({ choices: [{ index: 0, delta: { content: w } }] })); await new Promise((r) => setTimeout(r, 45)); }
-      c.enqueue(chunk({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 412, completion_tokens: 118, total_tokens: 530 } }));
+      if (r.search) {
+        c.enqueue(chunk({ neuralgtr: { search: { status: "searching", queries: r.search.queries } } }));
+        await wait(1400);
+        c.enqueue(chunk({ neuralgtr: { search: { status: "done", queries: r.search.queries, sources: r.search.sources } } }));
+      }
+      await wait(600);
+      for (const w of words) { c.enqueue(chunk({ choices: [{ index: 0, delta: { content: w } }] })); await wait(40); }
+      c.enqueue(chunk({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 412, completion_tokens: words.length * 2, total_tokens: 412 + words.length * 2 } }));
       c.enqueue(enc.encode("data: [DONE]\\n\\n"));
       c.close();
     } });
@@ -175,74 +182,148 @@ const record = async (name, scenes) => {
   console.log("saved", `docs/images/${name}.gif`, `(${(fs.statSync(gif).size / 1e6).toFixed(1)} MB, ${frames.length} frames)`);
 };
 
-// Clicks the button whose text starts with `text` (else the innermost element that says it), waiting up to `ms` for it to appear.
-const click = async (text, ms = 8000) => {
+// ---- A person at the controls --------------------------------------------------------------------------------------
+// A drawn pointer (the screenshots have no system cursor) in the page's top layer, so it stays above open dialogs, and
+// a ring where it clicks. The clicks themselves are real mouse events at the pointer's spot.
+const pointer = `(() => {
+  const css = "position:fixed;inset:auto;left:0;top:0;margin:0;padding:0;border:0;background:transparent;overflow:visible;pointer-events:none;";
+  let shown = -1;
+  const parts = () => {
+    let c = document.getElementById("demo-pointer");
+    if (!c) {
+      c = document.createElement("div");
+      c.id = "demo-pointer";
+      c.popover = "manual";
+      c.style.cssText = css + "width:26px;height:26px;transform:translate(-60px,-60px);filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))";
+      c.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24"><path d="M5 2.5v17l4.3-4.1 3 6.6 2.9-1.3-3-6.5h6.1z" fill="#fff" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+      const r = document.createElement("div");
+      r.id = "demo-ring";
+      r.popover = "manual";
+      r.style.cssText = css + "width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.45);opacity:0";
+      document.body.append(r, c);
+    }
+    // Shown again whenever a dialog opens, so it is the top layer's last (highest) element.
+    const open = document.querySelectorAll("dialog[open], [popover]:popover-open:not(#demo-pointer):not(#demo-ring)").length;
+    if (open !== shown) { shown = open; for (const e of [document.getElementById("demo-ring"), c]) { if (e.matches(":popover-open")) e.hidePopover(); e.showPopover(); } }
+    return { c, r: document.getElementById("demo-ring") };
+  };
+  window.__pointer = (x, y) => { parts().c.style.transform = "translate(" + (x - 5) + "px," + (y - 2.5) + "px)"; };
+  window.__ring = (x, y) => { const { r } = parts(); r.style.left = x - 18 + "px"; r.style.top = y - 18 + "px"; r.animate([{ opacity: 0.9, transform: "scale(.3)" }, { opacity: 0, transform: "scale(1.3)" }], { duration: 500, easing: "ease-out" }); };
+})();`;
+let at = { x: 640, y: 420 };
+const mouse = (type, x, y, extra = {}) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", ...extra });
+// Moves the pointer to (x, y) along an eased path, hovering what it passes.
+const glide = async (x, y, ms = 650) => {
+  const from = at, steps = Math.max(8, Math.round(ms / 28));
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps, e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+    const p = { x: from.x + (x - from.x) * e, y: from.y + (y - from.y) * e };
+    await evalJs(`window.__pointer(${p.x}, ${p.y})`);
+    await mouse("mouseMoved", p.x, p.y, { button: "none" });
+    await sleep(ms / steps);
+  }
+  at = { x, y };
+};
+// The visible element to aim at: a CSS selector, or text a button, link, option or menu item starts with
+// (else the innermost element that says exactly that); waits up to `ms` for it to appear.
+const find = async (target, ms = 8000) => {
+  const js = `(() => {
+    const t = ${JSON.stringify(target)};
+    const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
+    let e;
+    if (t.css) e = [...document.querySelectorAll(t.css)].filter(seen).at(t.last ? -1 : 0);
+    else {
+      const all = [...document.querySelectorAll("button,a,[role=button],[role=option],[role=menuitem],[role=tab]")].filter(seen);
+      e = all.find((e) => e.textContent.trim().startsWith(t.text)) ?? [...document.querySelectorAll("body *")].filter(seen).reverse().find((e) => e.textContent.trim() === t.text);
+    }
+    if (!e) return null;
+    const r = e.getBoundingClientRect();
+    return { x: r.left + Math.min(r.width / 2, t.left ?? r.width / 2), y: r.top + r.height / 2 };
+  })()`;
   for (let t = 0; t < ms; t += 250) {
-    const hit = await evalJs(`(() => { const t = ${JSON.stringify(text)}; const e = [...document.querySelectorAll("button,a,[role=button]")].find((e) => e.textContent.trim().startsWith(t)) ?? [...document.querySelectorAll("body *")].reverse().find((e) => e.textContent.trim() === t); if (!e) return false; e.click(); return true; })()`);
-    if (hit) return;
+    const hit = await evalJs(js);
+    if (hit) return hit;
     await sleep(250);
   }
-  throw new Error(`nothing to click: ${text}\n${(await evalJs("document.body.innerText"))?.slice(0, 1500)}`);
+  throw new Error(`nothing to aim at: ${JSON.stringify(target)}\n${(await evalJs("document.body.innerText"))?.slice(0, 1500)}`);
 };
-const type = async (text) => { for (const ch of text) { await send("Input.insertText", { text: ch }); await sleep(55); } };
+const click = async (target, ms) => {
+  const p = await find(typeof target === "string" ? { text: target } : target);
+  await glide(p.x, p.y, ms);
+  await sleep(120);
+  await evalJs(`window.__ring(${p.x}, ${p.y})`);
+  await mouse("mousePressed", p.x, p.y, { clickCount: 1 });
+  await sleep(70);
+  await mouse("mouseReleased", p.x, p.y, { clickCount: 1 });
+};
+const type = async (text) => { for (const ch of text) { await send("Input.insertText", { text: ch }); await sleep(38 + Math.random() * 40); } };
 const enter = async () => {
   const key = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
   await send("Input.dispatchKeyEvent", { type: "keyDown", text: "\r", ...key });
   await send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
 };
 
-// The demo, in NeuralGTR Desktop (the bridge is a stand-in, desktop-stand-in.js): the download page, the first run
-// getting a local model, a question about a lease to that model, then a short Code session.
+// The demo, in NeuralGTR Desktop (the bridge is a stand-in, desktop-stand-in.js), as one take: the model picker (a model
+// on this computer, your own key, hosted ones), a chart answered by the local model, a question answered from a web
+// search with its sources, a Code session fixing two failing tests and its changes, then Settings → Models.
 const demo = async () => {
   await setup(1280, 800, "dark", 1);
   await send("Page.addScriptToEvaluateOnNewDocument", { source: fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "desktop-stand-in.js"), "utf8") });
-  await record("demo", [
-    {
-      ready: async () => { await send("Page.navigate", { url: `${app}/download` }); await sleep(5000); },
-      act: async () => { await sleep(1800); await evalJs(`window.scrollBy({ top: 260, behavior: "smooth" }); true`); await sleep(1800); },
-      hold: 0.6,
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: pointer });
+  await record("demo", [{
+    ready: async () => {
+      await send("Page.navigate", { url: `${app}/app` });
+      await sleep(2500);
+      await evalJs(`localStorage.clear();
+        localStorage.setItem("neuralgtr.conversations.v1", ${JSON.stringify(JSON.stringify(convs.slice(1)))});
+        localStorage.setItem("neuralgtr.settings.v1", ${JSON.stringify(JSON.stringify({ ...settings, citations: true }))});
+        localStorage.setItem("neuralgtr.signupNudge", "0");
+        localStorage.setItem("neuralgtr.setup", "1"); true`);
+      await send("Page.reload");
+      await sleep(6000);
+      await evalJs(`window.__pointer(${at.x}, ${at.y})`);
     },
-    {
-      ready: async () => {
-        await send("Page.navigate", { url: `${app}/app` });
-        await sleep(2500);
-        await evalJs(`localStorage.clear();
-          localStorage.setItem("neuralgtr.conversations.v1", ${JSON.stringify(JSON.stringify(convs.slice(1)))});
-          localStorage.setItem("neuralgtr.settings.v1", ${JSON.stringify(JSON.stringify(settings))});
-          localStorage.setItem("neuralgtr.signupNudge", "0"); true`);
-        await send("Page.reload");
-        await sleep(6000);
-      },
-      act: async () => {
-        await sleep(1500);
-        await click("On this computer");
-        await sleep(6500);
-        const input = await send("Runtime.evaluate", { expression: `[...document.querySelectorAll('input[type=file]')].find((e) => e.accept.includes(".pdf"))` });
-        await send("DOM.setFileInputFiles", { files: [leaseFile], objectId: input.result.result.objectId });
-        await sleep(1200);
-        await evalJs(`document.querySelector("textarea")?.focus(); true`);
-        await type(question);
-        await sleep(500);
-        await enter();
-        await sleep(700 + reply.split(" ").length * 50 + 2500);
-      },
-      hold: 1.5,
+    act: async () => {
+      await sleep(700);
+      // A chart, answered by the model on this computer.
+      await click({ css: "textarea" });
+      await type(askChart);
+      await sleep(300);
+      await enter();
+      await sleep(5200);
+      // The picker: models on this computer, your own key, the hosted ones. Then a question that needs today's
+      // facts, which searches first and cites what it read.
+      await click({ css: '[aria-label^="Model:"]' });
+      await sleep(900);
+      await glide(at.x + 40, at.y - 330, 900);
+      await sleep(400);
+      await click("mistral-large-latest");
+      await sleep(600);
+      await click({ css: "textarea" });
+      await type(askSearch);
+      await sleep(300);
+      await enter();
+      await sleep(5000);
+      // NeuralGTR Code in a project.
+      await click("Code", 900);
+      await sleep(2200);
+      await click("New session");
+      await sleep(1200);
+      await click({ css: "textarea" });
+      await type(task);
+      await sleep(300);
+      await enter();
+      await sleep(9500);
+      // Settings → Models.
+      await click({ text: "Settings" }, 900);
+      await sleep(1200);
+      await click({ text: "Models" });
+      await sleep(1600);
+      await click({ text: "API keys" });
+      await sleep(2200);
     },
-    {
-      ready: async () => { await send("Page.navigate", { url: `${app}/app/code` }); await sleep(6000); },
-      act: async () => {
-        await sleep(1000);
-        await click("New session");
-        await sleep(1200);
-        await evalJs(`document.querySelector("textarea")?.focus(); true`);
-        await type(task);
-        await sleep(400);
-        await enter();
-        await sleep(9000);
-      },
-      hold: 3,
-    },
-  ]);
+    hold: 2,
+  }]);
 };
 
 await send("Page.enable");
