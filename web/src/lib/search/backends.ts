@@ -5,7 +5,7 @@
  * them. Shared by the browser and the server.
  */
 
-export type SearchBackendKind = "exa" | "tavily" | "firecrawl" | "parallel";
+export type SearchBackendKind = "exa" | "tavily" | "firecrawl" | "parallel" | "brave" | "serper" | "jina" | "linkup" | "perplexity" | "kagi";
 
 export interface SearchBackendPreset {
   label: string;
@@ -20,6 +20,12 @@ export const SEARCH_BACKENDS: Record<SearchBackendKind, SearchBackendPreset> = {
   tavily: { label: "Tavily", keysUrl: "https://app.tavily.com", price: "1 credit per search (1,000 free a month, then about $0.008)" },
   firecrawl: { label: "Firecrawl", keysUrl: "https://www.firecrawl.dev/app/api-keys", price: "2 credits per 10 results" },
   parallel: { label: "Parallel", keysUrl: "https://platform.parallel.ai", price: "about $1–5 per 1,000 searches, by mode" },
+  brave: { label: "Brave Search", keysUrl: "https://api-dashboard.search.brave.com/app/keys", price: "about $5 per 1,000 searches (monthly free credit)" },
+  serper: { label: "Serper (Google results)", keysUrl: "https://serper.dev/api-key", price: "about $0.30–1 per 1,000 searches (2,500 free)" },
+  jina: { label: "Jina Search", keysUrl: "https://jina.ai/api-dashboard/key-manager", price: "paid in tokens (10 million free with a new key)" },
+  linkup: { label: "Linkup", keysUrl: "https://app.linkup.so", price: "about €5 per 1,000 standard searches" },
+  perplexity: { label: "Perplexity Search", keysUrl: "https://www.perplexity.ai/account/api/keys", price: "about $5 per 1,000 searches" },
+  kagi: { label: "Kagi", keysUrl: "https://kagi.com/settings/api", price: "about $25 per 1,000 searches (Kagi's API is invite-only)" },
 };
 
 export const SEARCH_BACKEND_KINDS = Object.keys(SEARCH_BACKENDS) as SearchBackendKind[];

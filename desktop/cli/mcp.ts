@@ -20,6 +20,8 @@ import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import { CONNECTORS, connectorById } from "@/lib/connectors/directory";
+
 import { managedPolicy, policyRefusal } from "../src/managed-policy.js";
 import { blocks, hookNote, loadHooks } from "../src/code/hooks.js";
 import { HttpTransport, McpAuthRequired, McpClient, PROJECT_MCP_FILES, StdioTransport, mcpToolName, parseMcpConfig, parseServer, projectMcpConfig, withTimeout, type McpServer, type McpTool } from "../src/code/mcp.js";
@@ -71,6 +73,10 @@ export function readUserServers(state: string): Record<string, McpServer> {
  * Checked as the app checks a server (src/code/mcp.ts parseServer) before it is saved; the same name is replaced.
  */
 export function addUserServer(state: string, name: string, words: string[], env: string[], headers: string[]): McpServer {
+  // `ngtr mcp add notion`: a connector from the directory (web/src/lib/connectors/directory.ts) by its id.
+  const connector = !words.length ? connectorById(name) : undefined;
+  if (connector?.token && !headers.length) throw new ToolError(say("connectorNeedsToken", { name: connector.name, url: connector.token.url, id: connector.id, header: connector.token.header, format: connector.token.format.replace("{token}", "<token>") }));
+  if (connector) words = [connector.url];
   if (!words.length) throw new ToolError(say("ngtrMcpAddNameCommand"));
   const pairs = (list: string[], sep: string, what: string) =>
     Object.fromEntries(
@@ -90,6 +96,13 @@ export function addUserServer(state: string, name: string, words: string[], env:
   if (Object.keys(servers).length > 20) throw new ToolError(say("atMost20McpServers"));
   writeJson(state, userMcpFile(state), { ...all, mcpServers: servers });
   return server;
+}
+
+/** `ngtr mcp connectors`: the directory, one line each. */
+export function connectorsText(): string {
+  const width = Math.max(...CONNECTORS.map((c) => c.id.length));
+  const how = { oauth: say("connectorSignsIn"), token: say("connectorToken"), none: say("connectorPublic") };
+  return say("connectorsList", { list: CONNECTORS.map((c) => `  ${c.id.padEnd(width)}  ${c.name} (${how[c.auth]})`).join("\n") });
 }
 
 export function removeUserServer(state: string, name: string): boolean {

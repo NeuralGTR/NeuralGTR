@@ -292,6 +292,15 @@ without an account, and the app is free.
       chat models only in the list, catalog prices ([providers.md](../product/providers.md#providers), 2026-11-26)
 - [x] Presets for local hosts: Ollama and LM Studio, with their default local address (editable) and no key needed
       ([providers.md](../product/providers.md#providers), 2026-12-07; [#20](https://github.com/NeuralGTR/NeuralGTR/issues/20), [#21](https://github.com/NeuralGTR/NeuralGTR/issues/21))
+- [x] More presets (2026-12-14): Hugging Face, NVIDIA, DeepInfra, Moonshot, Qwen, Z.ai, MiniMax, Cohere, open-model hosts,
+      Azure AI Foundry, Vercel AI Gateway, and local LiteLLM, vLLM, llama.cpp and Jan; a search box over them
+      ([providers.md](../product/providers.md#providers))
+- [x] **Connectors** (2026-12-14): a directory of app makers' remote MCP servers connected in one click, custom ones,
+      Settings → Connectors and `ngtr mcp add <id>` ([connectors.md](../product/connectors.md))
+- [x] **NeuralGTR as an MCP server** (2026-12-14): `ngtr mcp serve` for Claude, editors and other AI apps
+      ([connectors.md](../product/connectors.md#neuralgtr-as-a-connector))
+- [ ] Connectors in the browser-only web app: our server's MCP client, OAuth, tokens encrypted per account, Privacy
+      Policy update ([#90](https://github.com/NeuralGTR/NeuralGTR/issues/90))
 - [x] **App scoreboard** (2026-12-09): fixed Code and chat tasks run through the real app (`ngtr`) on each model, each
       checked by a test or a rule, with pass rates, 95% intervals and a regression check against an earlier report
       ([scoreboard.md](../product/scoreboard.md))
@@ -924,6 +933,7 @@ client attaches to, and reach into editors. In rough order; each works with any 
 - [x] **More web search backends** with the user's own key (Exa, Tavily, Firecrawl, Parallel) next to SearXNG, in
       Settings → Tools → **Search with**, key kept in the browser (2026-11-27,
       [search.md](../product/search.md#search-backends))
+  - [x] Brave Search, Serper, Jina, Linkup, Perplexity and Kagi too (2026-12-14)
   - [x] For `ngtr` and scheduled chats (no browser behind them): a key from the environment or the account (2026-12-12,
         [search.md](../product/search.md#search-backends))
   - [x] **Your own SearXNG** as a backend (an address instead of a key; one on this computer works in the desktop app

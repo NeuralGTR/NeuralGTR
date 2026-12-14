@@ -6,7 +6,7 @@ import { SITE_URL } from "@/lib/site-url";
 
 import { siteContent } from "./content";
 import { siteMap } from "./site-map";
-import { CRAWLERS, faqJsonLd, jsonLdText, PRIVATE_PATHS, productJsonLd, robotsFor, SITE_PATHS, sitePageMetadata } from "./seo";
+import { CRAWLERS, faqJsonLd, jsonLdText, PRIVATE_PATHS, productJsonLd, productsJsonLd, robotsFor, SITE_PATHS, sitePageMetadata } from "./seo";
 
 /** robots.txt as crawlers read it: the user agents of each group and its Allow / Disallow lines. */
 function groups(surface: Parameters<typeof robotsFor>[0]) {
@@ -89,6 +89,10 @@ describe("page metadata and structured data", () => {
       expect(ld.operatingSystem).toBeTruthy();
       expect(ld.url).toBe(`${SITE_URL}/products/${p.id}`);
     }
+    const list = productsJsonLd(siteContent().PRODUCTS);
+    expect(list.itemListElement).toHaveLength(siteContent().PRODUCTS.length);
+    expect(list.itemListElement[0]).toMatchObject({ "@type": "ListItem", position: 1, item: { offers: { price: "0" } } });
+    expect(list.itemListElement[0].item).not.toHaveProperty("@context");
     const faq = faqJsonLd(siteContent().FAQ);
     expect(faq.mainEntity[0]).toMatchObject({ "@type": "Question", acceptedAnswer: { "@type": "Answer" } });
   });

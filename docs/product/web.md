@@ -120,7 +120,7 @@ from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-ar
   account), **Resources** (docs, FAQ, changelog and, only once `SOURCE_URL` is set, the source code and license) and
   **Company** (teams, contact). **Download** links
   `/download`, which says when the desktop app is coming until `DOWNLOAD_URL` is set; the header's desktop button
-  links there too. Under them, beside the copyright line, small icons for the social accounts (`SOCIAL_LINKS` in `lib/site.ts`, `components/site/social.tsx`: X, Instagram, TikTok, YouTube; the same list is the Organization structured data's `sameAs`) and a **System / Light / Dark** switch
+  links there too. Under them, beside the copyright line, the contact email as text (`CONTACT_EMAIL`, so people and AI assistants find it on every page), small icons for the social accounts (`SOCIAL_LINKS` in `lib/site.ts`, `components/site/social.tsx`: X, Instagram, TikTok, YouTube; the same list is the Organization structured data's `sameAs`) and a **System / Light / Dark** switch
   (`components/site/theme-switch.tsx`) saves the same choice as Settings in the app (`lib/theme.ts`).
 - **The comparison** (`/compare`) puts NeuralGTR next to ChatGPT, Claude, opencode, LM Studio, Ollama and Open
   Interpreter: local models, any provider with your own keys, no account, chat with documents, web search, voice, a
@@ -239,7 +239,7 @@ scripts (check with `curl -s http://localhost:3000/faq`).
 | `/llms.txt` | `app/llms.txt/route.ts`, `llmsText()` | The [llms.txt](https://llmstxt.org) summary: what NeuralGTR is, a link and one line for every page in the sitemap and every product, and a link to the full file. |
 | `/llms-full.txt` | `app/llms-full.txt/route.ts`, `llmsFullText()` | The website's text in one Markdown file: how it works, every product with its points and status, features, privacy promises, teams, the comparison as a table, and the FAQ. |
 | Page metadata | root layout, `(site)/layout.tsx`, `sitePageMetadata()` | `metadataBase` is the site's address (`SITE_URL`, `lib/site-url.ts`). Each page has its own title (the site layout adds ` · NeuralGTR`; the home page's title is whole), description, canonical link, Open Graph and Twitter cards with the share banner (`app/opengraph-image.png`, `twitter-image.png`). The root sets `applicationName`, keywords and `max-snippet:-1`, `max-image-preview:large` for Google. Signed-in pages keep their own `noindex`. |
-| Structured data (JSON-LD) | `components/site/json-ld.tsx` | Every website page: `Organization` and `WebSite`. Each product page: a free `SoftwareApplication` (`WebApplication` for the browser app and the phone page) with its operating systems, features and the AGPL license while `SOURCE_URL` is set. `/faq`: `FAQPage`. Breadcrumbs and the navigation list come from `components/site/site-map.ts`. |
+| Structured data (JSON-LD) | `components/site/json-ld.tsx` | Every website page: `Organization` and `WebSite`. The home page: every product as an `ItemList` of those `SoftwareApplication`s (`productsJsonLd`). Each product page: a free `SoftwareApplication` (`WebApplication` for the browser app and the phone page) with its operating systems, features and the AGPL license while `SOURCE_URL` is set. `/faq`: `FAQPage`. Breadcrumbs and the navigation list come from `components/site/site-map.ts`. |
 
 - **Site verification.** neuralgtr.com is verified by DNS records at the DNS host, not by tags in the pages: a
   Google Search Console domain property (a TXT record, covering every subdomain) and Bing Webmaster Tools sites for
@@ -1015,7 +1015,7 @@ results back, up to 12 rounds per message (Settings → Tools → **Tool rounds 
 | `run_terminal`, `read_computer_file`, `list_computer_dir`, `write_computer_file`, `open_url`, `read_clipboard`, `write_clipboard`, `take_screenshot`, `notify` | NeuralGTR Desktop with computer access on, not in shared chats | The desktop app, asked in a native dialog ([Computer access](desktop.md#computer-access)) |
 | `user_browser_*` (tabs, navigate, snapshot, find, read, click, type, fill, select, press, scroll, hover, screenshot, wait, console, network) | The NeuralGTR browser extension is connected to this page (or, in NeuralGTR Desktop, paired with the app), not in shared chats | Your own Chrome, in its **NeuralGTR** tab group; it acts there without asking unless you turn a question on in the extension's settings ([Browser extension](browser-extension.md)) |
 | `generate_image`, `generate_video` | One of your providers makes pictures or videos (OpenAI, xAI, Google Gemini), not in private or shared chats | Your provider, through our server's `api/media` ([Image and video generation](#image-and-video-generation)) |
-| `mcp__<server>__<tool>` | NeuralGTR Desktop with **MCP servers in chats** on, not in shared chats | Your MCP servers, started by the desktop app; a tool that may change something is asked about in a native dialog ([MCP servers in chats](desktop.md#mcp-servers-in-chats)) |
+| `mcp__<server>__<tool>` | NeuralGTR Desktop with **Use connectors in chats** on (Settings → Connectors), not in shared chats | Your MCP servers and [connectors](connectors.md), run by the desktop app; a tool that may change something is asked about in a native dialog ([MCP servers in chats](desktop.md#mcp-servers-in-chats)) |
 | `continue_in_code` | NeuralGTR Desktop, not in private or shared chats | The app's **Continue in Code** dialog: the user picks the project and starts the session ([Continue in Code](#continue-in-code)) |
 
 The calls stay out of the way of the answer, and the parts of one reply (words before a search, the search line, the
@@ -1567,7 +1567,8 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
     Code), temperature, max reply length (4096 tokens by default, up to 8192).
   - **Tools:** **Web** (automatic web search, search backend, read linked pages, citation numbers), **Answers and
     code** (visual answers, run Python, tool rounds per message), and **This computer** in the desktop app (computer
-    access, screen control, MCP servers in chats).
+    access, screen control).
+  - **Connectors:** apps and MCP servers the model can use, and the **Use connectors in chats** switch ([Connectors](connectors.md)).
   - **Memory:** memory and earlier-chat lookup on or off, and every memory grouped by category (add, edit, pin, scope
     to a project, forget, search, export).
   - **Voice:** natural voice, realtime voice, speech language.

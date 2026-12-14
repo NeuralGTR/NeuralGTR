@@ -54,7 +54,8 @@ import { EXIT_LIMITED, lastChat, runChat } from "./chat.js";
 import { keepComputersIn } from "./computers.js";
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
 import { followSession } from "./log.js";
-import { addUserServer, mcpAuth, mcpCalls, mcpListText, openInBrowser, remoteServer, removeUserServer } from "./mcp.js";
+import { addUserServer, connectorsText, mcpAuth, mcpCalls, mcpListText, openInBrowser, remoteServer, removeUserServer } from "./mcp.js";
+import { serveMcp } from "./mcp-serve.js";
 import { desktopDataDir, desktopWorkspace } from "./workspace";
 import { exportText, findSession, modelsText, pickAgent, pickModel, readSessionFile, sessionsText } from "./sessions.js";
 import { shareCommand, shareSession, unshareSession, type AccountService } from "./share.js";
@@ -363,7 +364,7 @@ async function main(): Promise<void> {
   }
   // Commands that never touch the folder's files (chats, the account, saved models) run anywhere, the home folder too;
   // the rest are the agent's and keep to a project folder.
-  const anywhere = ["talk", "login", "logout", "account", "models"].includes(o.command);
+  const anywhere = ["talk", "login", "logout", "account", "models"].includes(o.command) || (o.command === "mcp" && (o.args[0] === "serve" || o.args[0] === "connectors"));
   const project = (() => {
     try {
       return { ...localProject(o.dir), ...(o.sandbox ? { sandbox: true } : {}) };
@@ -424,7 +425,8 @@ async function main(): Promise<void> {
     return;
   }
   if (o.command === "debug") return debugCommand(o, where, project.root);
-  if (o.command === "mcp") return mcpCommand(o, dir, project.root);
+  // `ngtr mcp serve` needs ngtr's models and search, set up below; the other mcp subcommands only edit files.
+  if (o.command === "mcp" && o.args[0] !== "serve") return mcpCommand(o, dir, project.root);
 
   // Other computers' local models (Local Anywhere, cli/computers.ts): kept in ngtr's folder, reached over the relay.
   keepComputersIn(dir, o.server);
@@ -485,6 +487,11 @@ async function main(): Promise<void> {
     return Response.json({ ...list, data: [...(list.data ?? []), ...away] });
   };
   const serverName = local ? say("yourProvidersStandalone") : origin;
+
+  if (o.command === "mcp") {
+    if (o.args.length > 1) fail(say("ngtrMcpServeTakesNothing"));
+    return serveMcp(VERSION.replace(/^v/, ""));
+  }
 
   if (o.command === "talk") {
     const models = await fetchModels().catch((e: unknown) => fail(local ? say("couldnTListYourProviders", { value: e instanceof Error ? e.message : String(e) }) : say("couldnTReachPassServer", { origin, value: e instanceof Error ? e.message : String(e) })));
@@ -1184,7 +1191,7 @@ function jsonPrinter(old: ReadonlySet<string>, emit: (event: Record<string, unkn
 
 void main();
 
-/** `ngtr mcp list|add|remove|auth|logout` (docs/product/desktop.md#mcp-servers-in-ngtr). */
+/** `ngtr mcp list|connectors|add|remove|auth|logout` (docs/product/desktop.md#mcp-servers-in-ngtr); `serve` is in main. */
 /** `ngtr models add|remove|keys` (account.ts): models of ngtr's own, kept in its folder. */
 async function modelsCommand(o: Options, dir: string): Promise<void> {
   const [sub, what, ...more] = o.args;
@@ -1264,6 +1271,9 @@ async function mcpCommand(o: Options, state: string, root: string): Promise<void
       }
       return;
     }
+    case "connectors":
+      process.stdout.write(connectorsText());
+      return;
     case "remove":
       if (words.length) fail(say("ngtrMcpRemoveTakesOne"));
       process.stdout.write(removeUserServer(state, need()) ? say("removed", { name }) : say("youHaveNoMcpServer", { name }));

@@ -62,6 +62,8 @@ const FIELDS: Partial<Record<ResolvedConnection["kind"], string[]>> = {
   cerebras: [...CORE, "seed", "parallel_tool_calls", "reasoning_effort"],
   together: [...CORE, "frequency_penalty", "presence_penalty", "seed"],
   fireworks: [...CORE, "frequency_penalty", "presence_penalty", "seed"],
+  // The other hosts: the core every one of them takes, and nothing they might refuse.
+  ...Object.fromEntries((["huggingface", "nvidia", "deepinfra", "moonshot", "qwen", "zai", "minimax", "cohere", "sambanova", "nebius", "hyperbolic", "novita", "featherless", "chutes", "siliconflow", "venice", "upstage", "ai21", "scaleway", "meta", "vercel"] as const).map((k) => [k, CORE])),
 };
 
 export function openaiPayload(conn: Pick<ResolvedConnection, "kind">, model: string, body: ChatBody): Record<string, unknown> {
@@ -155,7 +157,7 @@ export function renameReasoning(): TransformStream<Uint8Array, Uint8Array> {
 export const isGeminiChatModel = (id: string) => /gemini|gemma/.test(id) && !/(embedding|image|tts|live|native-audio|aqa)/.test(id);
 
 /** The open-model hosts list speech, embedding, image, moderation and rerank models too: keep the ones that chat. */
-const HOSTS = new Set<ResolvedConnection["kind"]>(["mistral", "groq", "cerebras", "together", "fireworks"]);
+const HOSTS = new Set<ResolvedConnection["kind"]>(["mistral", "groq", "cerebras", "together", "fireworks", "huggingface", "nvidia", "deepinfra", "sambanova", "nebius", "hyperbolic", "novita", "featherless", "chutes", "siliconflow", "venice", "scaleway"]);
 export const isHostedChatModel = (id: string) => !/(embed|whisper|tts|playai|ocr|moderation|guard|rerank|flux|stable-diffusion|sdxl|image|transcri)/i.test(id);
 
 /** OpenAI lists embedding, audio and image models too: keep the ones that chat. */

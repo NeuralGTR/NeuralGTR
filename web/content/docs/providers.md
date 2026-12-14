@@ -19,7 +19,7 @@ Its models appear in the picker under **Your own models**, in a group for that c
 
 ## Supported providers
 
-OpenAI, Anthropic, Google Gemini, DeepSeek, xAI, Mistral, Groq, Cerebras, Together AI, Fireworks AI and OpenRouter each have a ready-made entry. **Custom** takes any OpenAI-compatible server: vLLM, Ollama, LM Studio, llama-server or a gateway.
+Over 40 providers have a ready-made entry, among them OpenAI, Anthropic, Google Gemini, DeepSeek, xAI, Mistral, Groq, Cerebras, Together AI, Fireworks AI, OpenRouter, Hugging Face, NVIDIA, DeepInfra, Moonshot (Kimi), Alibaba Cloud (Qwen), Z.ai, Cohere, Azure AI Foundry and Vercel AI Gateway, and local servers such as Ollama, LM Studio, vLLM, llama.cpp, LiteLLM and Jan. Type in **Search providers** to find one. **Custom** takes any other OpenAI-compatible server.
 
 Under **Advanced** you can limit which models are shown and add extra headers (one `Name: value` per line), such as an organization id.
 

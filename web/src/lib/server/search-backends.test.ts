@@ -13,6 +13,13 @@ const REPLIES: Record<Exclude<SearchBackend["kind"], "searxng">, unknown> = {
   tavily: { results: [{ title: "Tavily page", url: "https://a.example/2", content: "a snippet", published_date: "2026-11-21" }] },
   firecrawl: { success: true, data: { web: [{ title: "Firecrawl page", url: "https://a.example/3", description: "a description" }] } },
   parallel: { search_id: "s", results: [{ url: "https://a.example/4", title: "Parallel page", publish_date: "2026-11-22", excerpts: ["an excerpt"] }] },
+  // The tests ask for news, so Brave's and Serper's news replies.
+  brave: { type: "news", results: [{ title: "Brave page", url: "https://a.example/5", description: "a description", page_age: "2026-11-23T08:00:00" }] },
+  serper: { news: [{ title: "Serper page", link: "https://a.example/6", snippet: "a snippet", date: "2026-11-24" }] },
+  jina: { code: 200, data: [{ title: "Jina page", url: "https://a.example/7", description: "a description", date: "2026-11-25" }] },
+  linkup: { results: [{ type: "text", name: "Linkup page", url: "https://a.example/8", content: "some content" }] },
+  perplexity: { results: [{ title: "Perplexity page", url: "https://a.example/9", snippet: "a snippet", date: "2026-11-26" }] },
+  kagi: { data: [{ t: 0, url: "https://a.example/0", title: "Kagi page", snippet: "a snippet", published: "2026-11-27T00:00:00Z" }, { t: 1, list: ["related"] }] },
 };
 
 const toolCall = (backend: SearchBackend | null, query: string) =>
@@ -47,11 +54,11 @@ describe("search backends", () => {
   it.each(Object.keys(REPLIES) as (keyof typeof REPLIES)[])("%s: sends the key its way and turns the reply into hits", (kind) => {
     const call = backendCall({ kind, key: "KEY" }, "rust release", { categories: "news", time_range: "week" });
     expect(JSON.stringify(call.headers)).toContain("KEY");
-    expect(JSON.stringify(call.body)).not.toContain("KEY");
+    expect(JSON.stringify(call.body ?? {}) + call.url).not.toContain("KEY");
     const [hit] = call.hits(REPLIES[kind]);
     expect(hit.url).toMatch(/^https:\/\/a\.example\/\d$/);
     expect(hit.title).toMatch(/page$/);
-    if (kind !== "firecrawl") expect(hit.publishedDate).toMatch(/^2026-11-2/);
+    if (kind !== "firecrawl" && kind !== "linkup") expect(hit.publishedDate).toMatch(/^2026-11-2/);
     // A reply that isn't the expected shape gives no hits rather than throwing.
     expect(call.hits({ unexpected: true })).toEqual([]);
   });
@@ -61,7 +68,12 @@ describe("search backends", () => {
     expect(backendCall({ kind: "tavily", key: "k" }, "q", fresh).body).toMatchObject({ topic: "news", time_range: "week" });
     expect(backendCall({ kind: "firecrawl", key: "k" }, "q", fresh).body).toMatchObject({ sources: ["news"], tbs: "qdr:w" });
     expect(backendCall({ kind: "exa", key: "k" }, "q", fresh).body).toMatchObject({ category: "news" });
-    expect(String(backendCall({ kind: "exa", key: "k" }, "q", fresh).body.startPublishedDate)).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(backendCall({ kind: "brave", key: "k" }, "q", fresh).url).toBe("https://api.search.brave.com/res/v1/news/search?q=q&count=10&freshness=pw");
+    expect(backendCall({ kind: "brave", key: "k" }, "q").url).toBe("https://api.search.brave.com/res/v1/web/search?q=q&count=10");
+    expect(backendCall({ kind: "serper", key: "k" }, "q", fresh)).toMatchObject({ url: "https://google.serper.dev/news", body: { tbs: "qdr:w" } });
+    expect(backendCall({ kind: "perplexity", key: "k" }, "q", fresh).body).toMatchObject({ search_recency_filter: "week" });
+    expect(String(backendCall({ kind: "linkup", key: "k" }, "q", fresh).body?.fromDate)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(String(backendCall({ kind: "exa", key: "k" }, "q", fresh).body?.startPublishedDate)).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(backendCall({ kind: "tavily", key: "k" }, "q").body).toMatchObject({ topic: "general" });
   });
 

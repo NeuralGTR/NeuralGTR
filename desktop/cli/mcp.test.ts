@@ -45,6 +45,17 @@ describe("your MCP servers (ngtr mcp add/remove)", () => {
     expect(Object.keys(readUserServers(state))).toEqual(["echo"]);
   });
 
+  it("adds a connector from the directory by its id, and asks a token one for its header", () => {
+    const { state } = fresh();
+    addUserServer(state, "notion", [], [], []);
+    expect(() => addUserServer(state, "github", [], [], [])).toThrow(/GitHub needs a token: make one at https:\/\/github.com\/settings\/personal-access-tokens, then ngtr mcp add github --header "Authorization: Bearer <token>"/);
+    addUserServer(state, "github", [], [], ["Authorization: Bearer t"]);
+    expect(readUserServers(state)).toEqual({
+      notion: { type: "http", url: "https://mcp.notion.com/mcp", headers: {} },
+      github: { type: "http", url: "https://api.githubcopilot.com/mcp/", headers: { Authorization: "Bearer t" } },
+    });
+  });
+
   it.each([
     [["bad name"], [process.execPath], [], [], /letters, numbers/],
     [["x"], [], [], [], /ngtr mcp add <name>/],

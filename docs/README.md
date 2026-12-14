@@ -24,6 +24,7 @@ Everything a person using NeuralGTR sees: the chat, search, memory, accounts and
 | [Product direction](product/direction.md) | What NeuralGTR is, the privacy promises and their status, the plan for each channel |
 | [Web app](product/web.md) | The website and the Next.js chat app: addresses, model picker, visual answers, voice mode, phones, design, layout |
 | [Bring your own model](product/providers.md) | External providers and OpenAI-compatible servers: keys, per-model options, the SSRF guard |
+| [Connectors](product/connectors.md) | Apps and MCP servers models can use in one click, and NeuralGTR as an MCP server for other AI apps |
 | [Web search](product/search.md) | Self-hosted SearXNG and our search layer: queries, page reading, ranking, citations |
 | [Memory](product/memory.md) | What the model saves, updates and forgets across chats, and how it recalls earlier chats |
 | [Shared and group chats](product/sharing.md) | Live shared chats, read-only links, server-side encryption, reports and moderation |

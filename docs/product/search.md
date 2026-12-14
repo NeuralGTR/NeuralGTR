@@ -249,7 +249,7 @@ exposing it anywhere.
 
 SearXNG is the default and costs nothing. Anyone can search through their own SearXNG or a paid search API with their
 own key instead: **Settings → Tools → Search with** picks **Your own SearXNG** (takes its address) or **Exa**, **Tavily**,
-**Firecrawl** or **Parallel** (takes the key). Where it is kept:
+**Firecrawl**, **Parallel**, **Brave Search**, **Serper**, **Jina**, **Linkup**, **Perplexity** or **Kagi** (takes the key). Where it is kept:
 
 - **In your account** (signed in, **Keep in my account** on, the default then): the backend, key or address included, is
   encrypted with your own key on the server like an [account provider key](providers.md) (`search_backends`,
@@ -273,6 +273,12 @@ tool work unchanged, with any model.
 | Tavily | `POST api.tavily.com/search`, basic depth | `topic: news`, `time_range` | 1 credit per search; 1,000 free a month, then about $0.008 ([tavily.com/pricing](https://www.tavily.com/pricing)) |
 | Firecrawl | `POST api.firecrawl.dev/v2/search` | `sources: news`, `tbs: qdr:*` | 2 credits per 10 results ([firecrawl.dev/pricing](https://www.firecrawl.dev/pricing)) |
 | Parallel | `POST api.parallel.ai/v1/search`, fast mode | `after_date` | about $1–5 per 1,000 searches by mode ([parallel.ai/pricing](https://parallel.ai/pricing)) |
+| Brave Search | `GET api.search.brave.com/res/v1/web/search` (`news/search` for news) | `freshness: pd/pw/pm/py` | about $5 per 1,000 searches, with a monthly free credit ([brave.com/search/api](https://brave.com/search/api/)) |
+| Serper | `POST google.serper.dev/search` (`/news` for news) | `tbs: qdr:*` | about $0.30–1 per 1,000 searches, 2,500 free ([serper.dev](https://serper.dev)) |
+| Jina | `GET s.jina.ai`, without page content | none | paid in tokens, 10 million free with a new key ([jina.ai](https://jina.ai/reader/)) |
+| Linkup | `POST api.linkup.so/v1/search`, standard depth | `fromDate` | about €5 per 1,000 standard searches ([linkup.so/pricing](https://www.linkup.so/pricing)) |
+| Perplexity | `POST api.perplexity.ai/search` | `search_recency_filter` | about $5 per 1,000 searches ([docs.perplexity.ai](https://docs.perplexity.ai)) |
+| Kagi | `GET kagi.com/api/v0/search` | none | about $25 per 1,000 searches; the API is invite-only ([help.kagi.com](https://help.kagi.com/kagi/api/search.html)) |
 
 - **Cap:** at most 40 searches a minute per key in one server process (`BACKEND_SEARCHES_PER_MINUTE`); a deep research
   run makes about a dozen, so the cap only stops a loop or a bug from running up the user's bill.

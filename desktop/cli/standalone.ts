@@ -9,12 +9,13 @@
 import { lookup } from "node:dns/promises";
 
 import { externalModelId, parseExternalId, type ResolvedConnection } from "@/lib/models/providers";
-import { searchBackendLabel, type SearchBackend } from "@/lib/search/backends";
+import { SEARCH_BACKEND_KINDS, searchBackendLabel, type SearchBackend } from "@/lib/search/backends";
 import { htmlToText } from "@/lib/search/html";
 import { checkUrl, isPublicIp } from "@/lib/search/url-guard";
 import { providerChat, providerModels } from "@/lib/server/providers";
 import type { ChatBody } from "@/lib/server/providers/shared";
 import { backendSearch } from "@/lib/server/search-backends";
+import { SEARCH_ENV } from "./env-keys.js";
 import { envLocale, translator } from "../src/i18n.js";
 
 const say = translator("ngtr.standalone", envLocale);
@@ -61,7 +62,7 @@ export function standalone(connections: ResolvedConnection[], search: SearchBack
     const args = body.args ?? {};
     try {
       if (body.tool === "web_search") {
-        if (!search) return json({ output: "Not run: web search without a NeuralGTR server needs a search engine: your own SearXNG (NGTR_SEARCH=searxng:<address>) or a search key (NGTR_SEARCH=<exa|tavily|firecrawl|parallel>:<key>, or EXA_API_KEY, TAVILY_API_KEY, FIRECRAWL_API_KEY, PARALLEL_API_KEY).", failed: true });
+        if (!search) return json({ output: `Not run: web search without a NeuralGTR server needs a search engine: your own SearXNG (NGTR_SEARCH=searxng:<address>) or a search key (NGTR_SEARCH=<kind>:<key> with ${SEARCH_BACKEND_KINDS.join(", ")}, or ${Object.values(SEARCH_ENV).join(", ")}).`, failed: true });
         const q = String(args.query ?? "").trim().slice(0, 300);
         if (!q) throw new Error("query is empty.");
         const hits = (await backendSearch(search, q, signal)).filter((h) => h.url && checkUrl(h.url)).slice(0, 8);

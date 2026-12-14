@@ -258,7 +258,7 @@
       "perModel": "One model at a time",
       "file": "Back up your setup"
     },
-    "providerBlurb": "{kind, select, openai {GPT models} anthropic {Claude models} deepseek {Chat and reasoning models} gemini {Gemini models} xai {Grok models} mistral {Mistral and Codestral models} groq {Open models, very fast} cerebras {Open models, very fast} together {Open models in the cloud} fireworks {Open models in the cloud} openrouter {Hundreds of models, one key} ollama {Run models locally} lmstudio {Run local models on your machine} custom {vLLM, a gateway} other {}}",
+    "providerBlurb": "{kind, select, openai {GPT models} anthropic {Claude models} deepseek {Chat and reasoning models} gemini {Gemini models} xai {Grok models} mistral {Mistral and Codestral models} groq {Open models, very fast} cerebras {Open models, very fast} together {Open models in the cloud} fireworks {Open models in the cloud} openrouter {Hundreds of models, one key} huggingface {Open models from many hosts} nvidia {Open models on NVIDIA's cloud} deepinfra {Open models, low prices} moonshot {Kimi models} qwen {Qwen models} zai {GLM models} minimax {MiniMax models} cohere {Command models} sambanova {Open models, very fast} nebius {Open models in Europe and the US} hyperbolic {Open models in the cloud} novita {Open models in the cloud} featherless {Thousands of open models} chutes {Open models, decentralized} siliconflow {Open models in the cloud} venice {Private open models} upstage {Solar models} ai21 {Jamba models} scaleway {Open models in Europe} meta {Llama models} vercel {Many providers, one key} azure {Models in your Azure resource} litellm {Your own gateway} vllm {Your own model server} llamacpp {Your own model server} jan {Run local models on your machine} ollama {Run models locally} lmstudio {Run local models on your machine} custom {Any OpenAI-compatible server} other {}}",
     "presets": {
       "intro": "A preset is a model saved with a name, its own instructions, options and knowledge. Pick it in the model picker like a model.",
       "none": "No presets yet.",
@@ -289,7 +289,8 @@
       "knowledge": "Knowledge bases it searches",
       "cancel": "Cancel",
       "save": "Save"
-    }
+    },
+    "searchProviders": "Search providers"
   },
   "phones": {
     "phonesAndBrowsers": "Phones and browsers",
@@ -444,8 +445,6 @@
     "letTheModelRun": "Let the model run Python",
     "computerAccess": "Computer access",
     "theModelCanRun": "The model can run commands in the terminal and read, list and write files on this computer when you ask. The app asks you before every one (a folder to read, an exact command or file can be allowed without asking, below); keys and credentials (~/.ssh, ~/.aws, ...) stay blocked. Not in shared chats.",
-    "mcpServersInChats": "MCP servers in chats",
-    "offerTheToolsOf": "Offer the tools of your MCP servers (Settings → Code) in chats, to any model. The app asks you before every call that may change something. Not in shared chats.",
     "naturalVoice": "Natural voice",
     "theNaturalVoiceKokoro": "The natural voice (Kokoro) runs in this browser and speaks English; the first use downloads its model once (326 MB with WebGPU, 92 MB without), and your system's voice speaks until it is ready. Off, or for other languages, your system's voice speaks.",
     "realtimeVoice": "Realtime voice",
@@ -498,7 +497,8 @@
       "profile": "Profile",
       "security": "Security",
       "devices": "Devices",
-      "usage": "Usage"
+      "usage": "Usage",
+      "connectors": "Connectors"
     },
     "themes": {
       "system": "System",
@@ -541,7 +541,8 @@
       "profile": "Your name, email and picture.",
       "security": "How you sign in: your password, passkeys, Google and two-step verification.",
       "devices": "Where you are signed in, and what happened on your account.",
-      "usage": "How much you have used the models we host."
+      "usage": "How much you have used the models we host.",
+      "connectors": "Apps the model can use for you in chats and in Code: your work tools, code hosts, docs and more."
     },
     "groups": {
       "look": "Look and feel",
@@ -699,5 +700,53 @@
     "confirmLeave": "Leave “{name}”? You'll need a new invite to come back.",
     "usedAny": "{used, plural, one {# request} other {# requests}} today",
     "usedOf": "{used, number} of {perDay, number} today"
+  },
+  "connectors": {
+    "loading": "Loading…",
+    "searchPlaceholder": "Search connectors",
+    "category": "Category",
+    "categories": {
+      "all": "All",
+      "work": "Work and projects",
+      "code": "Code and infrastructure",
+      "docs": "Docs and knowledge",
+      "business": "Business and payments",
+      "files": "Files and design",
+      "search": "Search and the web"
+    },
+    "directory": "Connectors you can add",
+    "directoryHint": "Each one is the app maker's own MCP server. Connecting opens its sign-in in your browser, or asks for a token, and the app keeps what it gets encrypted on this computer.",
+    "browserHint": "{count, number} connectors are ready to add in NeuralGTR Desktop (Settings → Connectors) and in ngtr (the command beside each). They run on your computer, which keeps their sign-ins.",
+    "getDesktop": "Get NeuralGTR Desktop",
+    "useInChats": "Use connectors in chats",
+    "useInChatsHint": "Offer your connectors' tools in chats, to any model. The app asks you before every call that may change something. Not in shared chats. NeuralGTR Code uses them while Settings → Code → MCP servers is on.",
+    "yours": "Your connectors",
+    "yoursHint": "Remote MCP servers you added, here or in Settings → Code.",
+    "noneYet": "None yet. Add one below.",
+    "fileError": "Your MCP servers file: {error} Adding a connector replaces it.",
+    "remove": "Remove {name}",
+    "auth": {
+      "oauth": "Sign in with your account",
+      "token": "Needs a token",
+      "none": "Public, no sign-in"
+    },
+    "connect": "Connect",
+    "connected": "Connected",
+    "connecting": "Connecting…",
+    "removing": "Removing…",
+    "finishSigningIn": "Finish signing in in your browser…",
+    "failed": "Couldn't finish with {name}: {error}",
+    "dismiss": "Dismiss",
+    "nothingFound": "No connector matches. Add it as a custom connector below if you have its address.",
+    "pasteToken": "Your {name} token",
+    "makeToken": "Make a token",
+    "custom": "Custom connector",
+    "customHint": "Any remote MCP server (Streamable HTTP). If it asks for a sign-in, Sign in appears under it in Your connectors.",
+    "customName": "Name, e.g. tracker",
+    "customUrl": "Server address",
+    "customUrlPlaceholder": "https://example.com/mcp",
+    "customHeaders": "Headers, if it needs any, one per line: Authorization: Bearer token",
+    "addCustom": "Add connector",
+    "ngtrCommand": "ngtr mcp add {id}"
   }
 }

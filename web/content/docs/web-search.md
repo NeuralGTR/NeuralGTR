@@ -30,4 +30,4 @@ Web search works without setting anything up. The search words go to NeuralGTR's
 
 ## Your own search service
 
-You can use your own key for a search API (Exa, Tavily, Firecrawl or Parallel) or the address of your own SearXNG server. Your search settings are kept in your browser.
+You can use your own key for a search API (Exa, Tavily, Firecrawl, Parallel, Brave Search, Serper, Jina, Linkup, Perplexity or Kagi) or the address of your own SearXNG server. Your search settings are kept in your browser.

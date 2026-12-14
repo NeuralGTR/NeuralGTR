@@ -357,7 +357,7 @@
         "points": {
           "runsOpenModels": "Runs open models with llama.cpp: a recommended one in one click, or any GGUF from Hugging Face",
           "connectsToOllama": "Connects to Ollama, LM Studio or any OpenAI-compatible server you already run",
-          "everythingInThe": "Everything in the browser app, plus your MCP servers in chats",
+          "everythingInThe": "Everything in the browser app, plus connectors (your apps and MCP servers) in chats",
           "computerAccessWhen": "Computer access when you ask: the model can run a command, open a file or take a screenshot, and asks before each step",
           "worksWithoutAn": "Works without an account; sign in only if you want sync",
           "macosWindowsAnd": "macOS, Windows and Linux: deb, rpm, AppImage, Flatpak, Snap and AUR"

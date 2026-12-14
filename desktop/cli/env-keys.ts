@@ -22,10 +22,42 @@ export const PROVIDER_ENV: [ProviderKind, string][] = [
   ["cerebras", "CEREBRAS_API_KEY"],
   ["together", "TOGETHER_API_KEY"],
   ["fireworks", "FIREWORKS_API_KEY"],
+  ["huggingface", "HF_TOKEN"],
+  ["nvidia", "NVIDIA_API_KEY"],
+  ["deepinfra", "DEEPINFRA_API_KEY"],
+  ["moonshot", "MOONSHOT_API_KEY"],
+  ["qwen", "DASHSCOPE_API_KEY"],
+  ["zai", "ZAI_API_KEY"],
+  ["minimax", "MINIMAX_API_KEY"],
+  ["cohere", "COHERE_API_KEY"],
+  ["sambanova", "SAMBANOVA_API_KEY"],
+  ["nebius", "NEBIUS_API_KEY"],
+  ["hyperbolic", "HYPERBOLIC_API_KEY"],
+  ["novita", "NOVITA_API_KEY"],
+  ["featherless", "FEATHERLESS_API_KEY"],
+  ["chutes", "CHUTES_API_KEY"],
+  ["siliconflow", "SILICONFLOW_API_KEY"],
+  ["venice", "VENICE_API_KEY"],
+  ["upstage", "UPSTAGE_API_KEY"],
+  ["ai21", "AI21_API_KEY"],
+  ["scaleway", "SCW_SECRET_KEY"],
+  ["meta", "LLAMA_API_KEY"],
+  ["vercel", "AI_GATEWAY_API_KEY"],
 ];
 
 /** Search backends' variables; `NGTR_SEARCH=<kind>:<key>` (or `searxng:<address>`) wins over them. */
-export const SEARCH_ENV: Record<SearchBackendKind, string> = { exa: "EXA_API_KEY", tavily: "TAVILY_API_KEY", firecrawl: "FIRECRAWL_API_KEY", parallel: "PARALLEL_API_KEY" };
+export const SEARCH_ENV: Record<SearchBackendKind, string> = {
+  exa: "EXA_API_KEY",
+  tavily: "TAVILY_API_KEY",
+  firecrawl: "FIRECRAWL_API_KEY",
+  parallel: "PARALLEL_API_KEY",
+  brave: "BRAVE_API_KEY",
+  serper: "SERPER_API_KEY",
+  jina: "JINA_API_KEY",
+  linkup: "LINKUP_API_KEY",
+  perplexity: "PERPLEXITY_API_KEY",
+  kagi: "KAGI_API_KEY",
+};
 
 const looksLikeKey = (v: string | undefined): v is string => !!v && v.trim().length >= 8 && v.trim().length <= 400 && !/\s/.test(v.trim());
 

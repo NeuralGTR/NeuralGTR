@@ -23,6 +23,7 @@ import {
   SpeakerIcon,
   SunIcon,
   TerminalIcon,
+  LinkIcon,
   UserIcon,
 } from "@/components/ui/icons";
 import { useAnalyticsChoice } from "@/hooks/use-analytics-choice";
@@ -47,6 +48,7 @@ import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 import { RememberedSettings } from "./remembered-settings";
 import { ScreenControlSettings } from "./screen-control-settings";
 import { CodeSettingsSection } from "./code-settings";
+import { ConnectorsSettings } from "./connectors-settings";
 import { KnowledgeSettings } from "./knowledge-settings";
 import { MemorySettings, type MemoryPatch } from "./memory-settings";
 import { SkillsSettings } from "./skills-settings";
@@ -107,13 +109,14 @@ interface SettingsPageProps {
 }
 
 export type SettingsSection = SectionId;
-type SectionId = "general" | "models" | "responses" | "tools" | "skills" | "code" | "memory" | "knowledge" | "voice" | AccountSection | "data";
+type SectionId = "general" | "models" | "responses" | "tools" | "connectors" | "skills" | "code" | "memory" | "knowledge" | "voice" | AccountSection | "data";
 
 const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
   { id: "general", icon: <SettingsIcon size={17} /> },
   { id: "models", icon: <CanvasIcon size={17} /> },
   { id: "responses", icon: <SparkleIcon size={17} /> },
   { id: "tools", icon: <TerminalIcon size={17} /> },
+  { id: "connectors", icon: <LinkIcon size={17} /> },
   { id: "memory", icon: <BulbIcon size={17} /> },
   { id: "knowledge", icon: <BookIcon size={17} /> },
   { id: "voice", icon: <SpeakerIcon size={17} /> },
@@ -278,6 +281,7 @@ function SettingsBody(props: SettingsPageProps) {
     models: tr("intros.models"),
     responses: tr("intros.responses"),
     tools: tr("intros.tools"),
+    connectors: tr("intros.connectors"),
     skills: tr("intros.skills"),
     code: tr("intros.code"),
     memory: tr("intros.memory"),
@@ -294,6 +298,7 @@ function SettingsBody(props: SettingsPageProps) {
     models: tr("sections.models"),
     responses: tr("sections.responses"),
     tools: tr("sections.tools"),
+    connectors: tr("sections.connectors"),
     skills: tr("sections.skills"),
     code: tr("sections.code"),
     memory: tr("sections.memory"),
@@ -572,15 +577,12 @@ function SettingsBody(props: SettingsPageProps) {
                     )}
                     {desktop && settings.computerAccess && <ScreenControlSettings />}
                     {desktop && <RememberedSettings />}
-                    {desktop && (
-                      <Row title={tr("mcpServersInChats")} hint={tr("offerTheToolsOf")}>
-                        <Switch checked={settings.mcpInChats} onChange={(v) => set("mcpInChats", v)} label={tr("mcpServersInChats")} />
-                      </Row>
-                    )}
                   </Group>
                 )}
               </>
             )}
+
+            {section === "connectors" && <ConnectorsSettings desktop={desktop} inChats={settings.mcpInChats} setInChats={(v) => set("mcpInChats", v)} />}
 
             {section === "skills" && (
               <Group>

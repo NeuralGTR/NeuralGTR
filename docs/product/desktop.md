@@ -1592,8 +1592,8 @@ size.
 
 ### MCP servers in chats
 
-With **Settings → Tools → MCP servers in chats** on (off by default), chats offer the tools of **your** servers to
-any model, the same `mcp__<server>__<tool>` tools (`web/src/lib/tools/mcp-tools.ts`, `chat:mcp-tools` and
+With **Settings → Connectors → Use connectors in chats** on (off by default; connecting one turns it on), chats offer
+the tools of **your** servers and [connectors](connectors.md) to any model, the same `mcp__<server>__<tool>` tools (`web/src/lib/tools/mcp-tools.ts`, `chat:mcp-tools` and
 `chat:mcp-call` in `host.ts`):
 
 - **Only yours,** never a project's files: a chat has no project. Local servers run under the same sandbox profile
@@ -1916,7 +1916,12 @@ ngtr mcp list                 # yours and this project's, without secret values
 ngtr mcp auth docs            # sign in to a remote server that asks for it (OAuth, in your browser)
 ngtr mcp logout docs          # forget that sign-in
 ngtr mcp remove github
+ngtr mcp connectors           # the connector directory (docs/product/connectors.md)
+ngtr mcp add notion           # a connector by its id; a token one also takes --header
+ngtr mcp serve                # NeuralGTR itself as an MCP server for other AI apps, over stdio
 ```
+
+`ngtr mcp serve` is described in [Connectors](connectors.md#neuralgtr-as-a-connector).
 
 - **Yours** are kept in `mcp.json` in `ngtr`'s folder (the common `mcpServers` shape), and sign-ins in
   `mcp-auth.json` beside it; both files are readable by you only (mode 600). Everything after `ngtr mcp add <name>`

@@ -79,7 +79,8 @@ const since = (range: string | undefined) => (range && RANGE_DAYS[range] ? new D
 interface Call {
   url: string;
   headers: Record<string, string>;
-  body: Record<string, unknown>;
+  /** Sent as JSON with POST; without one the call is a GET with the query in `url`. */
+  body?: Record<string, unknown>;
   hits: (json: unknown) => Hit[];
 }
 
@@ -134,6 +135,55 @@ export function backendCall(b: Extract<SearchBackend, { key: string }>, query: s
             publishedDate: str(r.publish_date),
           })),
       };
+    case "brave": {
+      const freshness = fresh.range ? { day: "pd", week: "pw", month: "pm", year: "py" }[fresh.range] : undefined;
+      return {
+        url: `https://api.search.brave.com/res/v1/${fresh.news ? "news" : "web"}/search?${new URLSearchParams({ q: query.slice(0, 400), count: "10", ...(freshness ? { freshness } : {}) })}`,
+        headers: { "X-Subscription-Token": b.key },
+        hits: (j) => {
+          const o = j as { results?: unknown; web?: { results?: unknown } };
+          return list(o.web?.results ?? o.results).map((r) => ({ url: str(r.url), title: str(r.title) ?? "", content: str(r.description) ?? "", publishedDate: str(r.page_age) ?? str(r.age) }));
+        },
+      };
+    }
+    case "serper":
+      return {
+        url: `https://google.serper.dev/${fresh.news ? "news" : "search"}`,
+        headers: { "X-API-KEY": b.key },
+        body: { q: query, num: 10, ...(fresh.range ? { tbs: `qdr:${fresh.range[0]}` } : {}) },
+        hits: (j) => {
+          const o = j as { organic?: unknown; news?: unknown };
+          return [...list(o.organic), ...list(o.news)].map((r) => ({ url: str(r.link), title: str(r.title) ?? "", content: str(r.snippet) ?? "", publishedDate: str(r.date) }));
+        },
+      };
+    case "jina":
+      return {
+        url: `https://s.jina.ai/?${new URLSearchParams({ q: query.slice(0, 500) })}`,
+        // Only the result list: the pages themselves are read later, by fetch_url, as for every engine.
+        headers: { ...bearer, "X-Respond-With": "no-content" },
+        hits: (j) => list((j as { data?: unknown }).data).map((r) => ({ url: str(r.url), title: str(r.title) ?? "", content: str(r.description) ?? str(r.content) ?? "", publishedDate: str(r.date) })),
+      };
+    case "linkup":
+      return {
+        url: "https://api.linkup.so/v1/search",
+        headers: bearer,
+        body: { q: query, depth: "standard", outputType: "searchResults", ...(since(fresh.range) ? { fromDate: since(fresh.range)!.slice(0, 10) } : {}) },
+        hits: (j) => list((j as { results?: unknown }).results).map((r) => ({ url: str(r.url), title: str(r.name) ?? "", content: (str(r.content) ?? "").slice(0, 600) })),
+      };
+    case "perplexity":
+      return {
+        url: "https://api.perplexity.ai/search",
+        headers: bearer,
+        body: { query, max_results: 10, ...(fresh.range ? { search_recency_filter: fresh.range } : {}) },
+        hits: (j) => list((j as { results?: unknown }).results).map((r) => ({ url: str(r.url), title: str(r.title) ?? "", content: (str(r.snippet) ?? "").slice(0, 600), publishedDate: str(r.date) })),
+      };
+    case "kagi":
+      return {
+        url: `https://kagi.com/api/v0/search?${new URLSearchParams({ q: query.slice(0, 400), limit: "10" })}`,
+        headers: { Authorization: `Bot ${b.key}` },
+        // t: 0 is a result; 1 is a list of related searches.
+        hits: (j) => list((j as { data?: unknown }).data).filter((r) => r.t === 0).map((r) => ({ url: str(r.url), title: str(r.title) ?? "", content: str(r.snippet) ?? "", publishedDate: str(r.published) })),
+      };
   }
 }
 
@@ -179,12 +229,13 @@ export async function backendSearch(b: SearchBackend, query: string, signal: Abo
   if (!take(b.key)) throw new Error(`${label}: more than ${BACKEND_SEARCHES_PER_MINUTE} searches in a minute; wait a moment.`);
   const call = backendCall(b, query, extra);
   const res = await fetch(call.url, {
-    method: "POST",
-    headers: { ...call.headers, "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(call.body),
+    method: call.body ? "POST" : "GET",
+    headers: { ...call.headers, ...(call.body ? { "Content-Type": "application/json" } : {}), Accept: "application/json" },
+    ...(call.body ? { body: JSON.stringify(call.body) } : {}),
     signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
   });
-  if (res.status === 401 || res.status === 403) throw new Error(`${label} refused the key. Check it in Settings → Tools → Search with.`);
+  // Brave answers a key it doesn't know with 422.
+  if (res.status === 401 || res.status === 403 || (b.kind === "brave" && res.status === 422)) throw new Error(`${label} refused the key. Check it in Settings → Tools → Search with.`);
   if (res.status === 402 || res.status === 429) throw new Error(`${label} is out of credits or rate-limited (${res.status}). Check your ${label} account.`);
   if (!res.ok) throw new Error(`${label} returned ${res.status}.`);
   return call.hits(await res.json()).filter((h) => !!h.url);

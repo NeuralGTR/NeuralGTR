@@ -11,7 +11,8 @@ import { AnywhereScene, CodeScene, HeroScene, LocalModelScene, PhoneScene, Route
 import { Actions, EndCta, Status } from "@/components/site/shell";
 import { RivalMark } from "@/components/site/rival-mark";
 import { ProviderLogo } from "@/components/ui/provider-logos";
-import { sitePageMetadata } from "@/components/site/seo";
+import { JsonLd } from "@/components/site/json-ld";
+import { productsJsonLd, sitePageMetadata } from "@/components/site/seo";
 import type { Locale } from "@/messages";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -69,6 +70,7 @@ export default function HomePage() {
   ];
   return (
     <>
+      <JsonLd data={productsJsonLd(PRODUCTS)} />
       <section className={`${wrap} flex flex-col items-center pt-16 text-center sm:pt-24`}>
         <h1 className="site-display max-w-4xl text-[2.75rem] text-balance sm:text-7xl">{t("oneInterfaceForEvery")}</h1>
         <p className="mt-6 max-w-2xl text-lg leading-8 text-pretty sm:text-[1.375rem] sm:leading-9">

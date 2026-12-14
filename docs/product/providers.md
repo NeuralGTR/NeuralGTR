@@ -37,15 +37,31 @@ model list and headers. The model picker's "Connect your own API key" opens it.
 | OpenRouter | `https://openrouter.ai/api/v1` (fixed) | extra samplers (`top_k`, `min_p`, `repetition_penalty`) pass; Think turns on `reasoning`; its `delta.reasoning` stream is renamed to `reasoning_content` |
 | Ollama | `http://127.0.0.1:11434/v1` (editable) | local server, OpenAI-compatible; the key is optional. Local/private addresses only work where they're allowed (`NEURALGTR_LOCAL_PROVIDERS=1` on a self-hosted or desktop install) |
 | LM Studio | `http://127.0.0.1:1234/v1` (editable) | local server, OpenAI-compatible; the key is optional. Local/private addresses only work where they're allowed (`NEURALGTR_LOCAL_PROVIDERS=1` on a self-hosted or desktop install) |
+| Hugging Face | `https://router.huggingface.co/v1` (fixed) | Inference Providers' router; standard fields; chat models only in the list |
+| NVIDIA NIM | `https://integrate.api.nvidia.com/v1` (fixed) | standard fields |
+| DeepInfra | `https://api.deepinfra.com/v1/openai` (fixed) | standard fields; chat models only |
+| Moonshot AI (Kimi) | `https://api.moonshot.ai/v1` (fixed) | standard fields |
+| Alibaba Cloud (Qwen) | `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` (editable, for the China or US region) | standard fields |
+| Z.ai (GLM) | `https://api.z.ai/api/paas/v4` (fixed) | standard fields |
+| MiniMax | `https://api.minimax.io/v1` (fixed) | standard fields |
+| Cohere | `https://api.cohere.ai/compatibility/v1` (fixed) | Cohere's OpenAI-compatible endpoint; standard fields |
+| SambaNova, Nebius Token Factory, Hyperbolic, Novita AI, Featherless, Chutes, SiliconFlow, Scaleway | each host's OpenAI-compatible address (fixed) | open-model hosts; standard fields; chat models only |
+| Venice | `https://api.venice.ai/api/v1` (fixed) | private open models; standard fields |
+| Upstage (Solar), AI21 Labs, Meta Llama API | each one's OpenAI-compatible address (fixed) | standard fields |
+| Vercel AI Gateway | `https://ai-gateway.vercel.sh/v1` (fixed) | one key for many providers' models; standard fields |
+| Azure AI Foundry | your resource's address (editable, required) | your deployment's OpenAI-compatible `/openai/v1` address; standard fields |
+| LiteLLM, vLLM, llama.cpp server, Jan | `http://127.0.0.1:<port>/v1` (editable) | local or self-hosted servers; the key is optional; local addresses need `NEURALGTR_LOCAL_PROVIDERS=1` outside the desktop app |
 | Custom | any OpenAI-compatible server | vLLM, llama-server, a gateway. Gets the request as the app sends it. The key is optional |
 
-The model lists of Mistral, Groq, Cerebras, Together and Fireworks also hold speech, embedding, image,
+The model lists of Mistral, Groq, Cerebras, Together, Fireworks and the open-model hosts above also hold speech, embedding, image,
 moderation and rerank models; only the chat models are shown (`isHostedChatModel` in `openai.ts`).
 
 Each connection has a name, the key, an optional list of models to show (empty: every chat model
 the provider lists, cached for five minutes) and optional **extra headers** (`Name: value` per
 line: an organization id, a gateway's own key). **Test connection** lists the provider's models before saving. Account keys are stored in
 `provider_keys`; migration 6 dropped its fixed list of kinds so new presets need no migration.
+
+**Settings → Models** has a search box over the providers, since the list is long.
 
 Model ids are `ext:<connection id>:<model id>`. The picker shows them in a group per connection,
 with a filter box when the list is long; the composer shows the provider's name next to the model.
@@ -151,7 +167,8 @@ without hand-written tables (`lib/models/catalog.ts`, fetched by `lib/server/cat
   **Images** shows for models that read them.
 - **Which wins:** the window a provider's own listing reports (OpenRouter's does) wins; the catalog fills
   it in when the listing doesn't say. Vision comes from the catalog when it lists the model.
-- **Matching:** by the provider's own catalog entry (OpenAI, Anthropic, DeepSeek, Google, xAI, Mistral, Groq, Cerebras, Together, Fireworks, OpenRouter;
+- **Matching:** by the provider's own catalog entry (OpenAI, Anthropic, DeepSeek, Google, xAI, Mistral, Groq, Cerebras, Together, Fireworks, OpenRouter and the newer hosted presets
+  that the catalog lists, such as Moonshot, Alibaba, Z.ai, DeepInfra and Novita;
   Gemini's `models/` prefix is dropped). A custom endpoint's model is matched by bare id across the whole
   catalog, for its window and capabilities only, never a price (another host's price isn't yours).
   Ollama tags such as `qwen3:8b` aren't in it.

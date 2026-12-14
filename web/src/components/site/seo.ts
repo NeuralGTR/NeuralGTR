@@ -208,6 +208,22 @@ export function productJsonLd(p: Product) {
   };
 }
 
+/**
+ * Every product as one ItemList of SoftwareApplications, for the home page: what NeuralGTR offers, said in structured
+ * data rather than left for a crawler to guess from the page's prose.
+ */
+export function productsJsonLd(products: Product[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    itemListElement: products.map((p, i) => {
+      const item: Record<string, unknown> = { ...productJsonLd(p) };
+      delete item["@context"];
+      return { "@type": "ListItem", position: i + 1, item };
+    }),
+  };
+}
+
 export function faqJsonLd(faq: { q: string; a: string }[]) {
   return {
     "@context": "https://schema.org",

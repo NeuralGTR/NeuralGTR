@@ -156,6 +156,7 @@ export function ModelsSettings({
     deviceConnections(),
   );
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [providerQuery, setProviderQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [test, setTest] = useState<TestResult | null>(null);
@@ -507,11 +508,21 @@ export function ModelsSettings({
               <h3 className="mb-2 px-1 text-sm font-semibold">
                 {count ? t("addAnother") : t("connectAProvider")}
               </h3>
+              <input
+                value={providerQuery}
+                onChange={(e) => setProviderQuery(e.target.value)}
+                placeholder={t("searchProviders")}
+                aria-label={t("searchProviders")}
+                className={`${input} mb-2`}
+              />
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {PROVIDER_KINDS.filter(
                   (k) =>
-                    !policy?.providers.allow ||
-                    policy.providers.allow.includes(k),
+                    (!policy?.providers.allow ||
+                      policy.providers.allow.includes(k)) &&
+                    `${k} ${PROVIDERS[k].label}`
+                      .toLowerCase()
+                      .includes(providerQuery.trim().toLowerCase()),
                 ).map((k) => (
                   <button
                     key={k}

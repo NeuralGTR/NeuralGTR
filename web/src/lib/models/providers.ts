@@ -10,7 +10,47 @@
  *   `X-NeuralGTR-Providers` header and never stored on the server. Guests use this.
  */
 
-export type ProviderKind = "openai" | "anthropic" | "deepseek" | "gemini" | "xai" | "mistral" | "groq" | "cerebras" | "together" | "fireworks" | "openrouter" | "ollama" | "lmstudio" | "custom";
+export type ProviderKind =
+  | "openai"
+  | "anthropic"
+  | "deepseek"
+  | "gemini"
+  | "xai"
+  | "mistral"
+  | "groq"
+  | "cerebras"
+  | "together"
+  | "fireworks"
+  | "openrouter"
+  | "huggingface"
+  | "nvidia"
+  | "deepinfra"
+  | "moonshot"
+  | "qwen"
+  | "zai"
+  | "minimax"
+  | "cohere"
+  | "sambanova"
+  | "nebius"
+  | "hyperbolic"
+  | "novita"
+  | "featherless"
+  | "chutes"
+  | "siliconflow"
+  | "venice"
+  | "upstage"
+  | "ai21"
+  | "scaleway"
+  | "meta"
+  | "vercel"
+  | "azure"
+  | "litellm"
+  | "ollama"
+  | "lmstudio"
+  | "vllm"
+  | "llamacpp"
+  | "jan"
+  | "custom";
 
 export interface ProviderPreset {
   label: string;
@@ -36,8 +76,37 @@ export const PROVIDERS: Record<ProviderKind, ProviderPreset> = {
   together: { label: "Together AI", baseUrl: "https://api.together.xyz/v1", keysUrl: "https://api.together.ai/settings/api-keys", editableUrl: false, keyOptional: false },
   fireworks: { label: "Fireworks AI", baseUrl: "https://api.fireworks.ai/inference/v1", keysUrl: "https://fireworks.ai/account/api-keys", editableUrl: false, keyOptional: false },
   openrouter: { label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", keysUrl: "https://openrouter.ai/keys", editableUrl: false, keyOptional: false },
+  // More hosts of open models, each checked to answer its OpenAI-compatible /models and /chat/completions (2026-12-14).
+  huggingface: { label: "Hugging Face", baseUrl: "https://router.huggingface.co/v1", keysUrl: "https://huggingface.co/settings/tokens", editableUrl: false, keyOptional: false },
+  nvidia: { label: "NVIDIA NIM", baseUrl: "https://integrate.api.nvidia.com/v1", keysUrl: "https://build.nvidia.com/settings/api-keys", editableUrl: false, keyOptional: false },
+  deepinfra: { label: "DeepInfra", baseUrl: "https://api.deepinfra.com/v1/openai", keysUrl: "https://deepinfra.com/dash/api_keys", editableUrl: false, keyOptional: false },
+  moonshot: { label: "Moonshot AI (Kimi)", baseUrl: "https://api.moonshot.ai/v1", keysUrl: "https://platform.moonshot.ai/console/api-keys", editableUrl: false, keyOptional: false },
+  // Alibaba Cloud's international endpoint; in mainland China it is dashscope.aliyuncs.com, so the address can change.
+  qwen: { label: "Alibaba Cloud (Qwen)", baseUrl: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", keysUrl: "https://modelstudio.console.alibabacloud.com", editableUrl: true, keyOptional: false },
+  zai: { label: "Z.ai (GLM)", baseUrl: "https://api.z.ai/api/paas/v4", keysUrl: "https://z.ai/manage-apikey/apikey-list", editableUrl: false, keyOptional: false },
+  minimax: { label: "MiniMax", baseUrl: "https://api.minimax.io/v1", keysUrl: "https://platform.minimax.io", editableUrl: false, keyOptional: false },
+  cohere: { label: "Cohere", baseUrl: "https://api.cohere.ai/compatibility/v1", keysUrl: "https://dashboard.cohere.com/api-keys", editableUrl: false, keyOptional: false },
+  sambanova: { label: "SambaNova", baseUrl: "https://api.sambanova.ai/v1", keysUrl: "https://cloud.sambanova.ai/apis", editableUrl: false, keyOptional: false },
+  nebius: { label: "Nebius Token Factory", baseUrl: "https://api.tokenfactory.nebius.com/v1", keysUrl: "https://tokenfactory.nebius.com", editableUrl: false, keyOptional: false },
+  hyperbolic: { label: "Hyperbolic", baseUrl: "https://api.hyperbolic.xyz/v1", keysUrl: "https://app.hyperbolic.ai", editableUrl: false, keyOptional: false },
+  novita: { label: "Novita AI", baseUrl: "https://api.novita.ai/openai/v1", keysUrl: "https://novita.ai/settings/key-management", editableUrl: false, keyOptional: false },
+  featherless: { label: "Featherless", baseUrl: "https://api.featherless.ai/v1", keysUrl: "https://featherless.ai/account/api-keys", editableUrl: false, keyOptional: false },
+  chutes: { label: "Chutes", baseUrl: "https://llm.chutes.ai/v1", keysUrl: "https://chutes.ai", editableUrl: false, keyOptional: false },
+  siliconflow: { label: "SiliconFlow", baseUrl: "https://api.siliconflow.com/v1", keysUrl: "https://cloud.siliconflow.com", editableUrl: false, keyOptional: false },
+  venice: { label: "Venice", baseUrl: "https://api.venice.ai/api/v1", keysUrl: "https://venice.ai", editableUrl: false, keyOptional: false },
+  upstage: { label: "Upstage (Solar)", baseUrl: "https://api.upstage.ai/v1", keysUrl: "https://console.upstage.ai/api-keys", editableUrl: false, keyOptional: false },
+  ai21: { label: "AI21 Labs", baseUrl: "https://api.ai21.com/studio/v1", keysUrl: "https://studio.ai21.com", editableUrl: false, keyOptional: false },
+  scaleway: { label: "Scaleway", baseUrl: "https://api.scaleway.ai/v1", keysUrl: "https://console.scaleway.com", editableUrl: false, keyOptional: false },
+  meta: { label: "Meta Llama API", baseUrl: "https://api.llama.com/compat/v1", keysUrl: "https://llama.developer.meta.com", editableUrl: false, keyOptional: false },
+  // Gateways in front of many providers: the address is the user's own (an Azure resource, a LiteLLM proxy).
+  vercel: { label: "Vercel AI Gateway", baseUrl: "https://ai-gateway.vercel.sh/v1", keysUrl: "https://vercel.com/ai-gateway", editableUrl: false, keyOptional: false },
+  azure: { label: "Azure AI Foundry", baseUrl: "", keysUrl: "https://ai.azure.com", editableUrl: true, keyOptional: false },
+  litellm: { label: "LiteLLM", baseUrl: "http://127.0.0.1:4000/v1", editableUrl: true, keyOptional: true },
   ollama: { label: "Ollama", baseUrl: "http://127.0.0.1:11434/v1", editableUrl: true, keyOptional: true },
   lmstudio: { label: "LM Studio", baseUrl: "http://127.0.0.1:1234/v1", editableUrl: true, keyOptional: true },
+  vllm: { label: "vLLM", baseUrl: "http://127.0.0.1:8000/v1", editableUrl: true, keyOptional: true },
+  llamacpp: { label: "llama.cpp server", baseUrl: "http://127.0.0.1:8080/v1", editableUrl: true, keyOptional: true },
+  jan: { label: "Jan", baseUrl: "http://127.0.0.1:1337/v1", editableUrl: true, keyOptional: true },
   custom: { label: "Custom (OpenAI-compatible)", baseUrl: "", editableUrl: true, keyOptional: true },
 };
 
