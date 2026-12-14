@@ -3308,3 +3308,24 @@ goes through the service's SearXNG unless an engine was chosen or one runs on th
 - **Why the cited-answer check reads the reply's language:** grammar words and German noun capitals depend on the
   language, and another language's grammar word can be a name in English ("Ela", "Lei"), so those words are skipped
   only in text written in that language.
+
+## 2026-12-15: Update check
+
+The weekly check, run with the owner's go-ahead.
+
+- **Packages:** Python: FastAPI 0.168, uvicorn 0.57, huggingface-hub 2.7, ruff 0.17.7 and smaller bumps (`uv lock
+  --upgrade`). Web app: Next.js 16.5.1, next-intl 4.17, the Anthropic SDK 1.21, SimpleWebAuthn 14.2, PGlite 0.6.3,
+  eslint 10.17. Desktop app: Electron 45.7, jimp 2.3.1, typescript-eslint 8.76. Both extensions: eslint and
+  typescript-eslint. `cargo update` in the terminal service and the input helper (patch releases only; `zbus` still 5.x);
+  the Windows sandbox had nothing to update.
+- **MLX engine:** re-pinned with `node desktop/scripts/pin-mlx.mjs` (uv 0.13.15; mlx-lm 0.32.2 and Python 3.13.18
+  unchanged). **llama.cpp:** v1.1.1 (b12977) is still the newest stable release.
+- **Held, unchanged:** TypeScript 6.0 (TypeScript 7.0 is out, but typescript-eslint 8.76 still accepts only below 6.1);
+  `zbus` 5.x; `@types/vscode` stays at 1.146 to match the VS Code extension's `engines.vscode` (types newer than the
+  oldest VS Code it supports would let it call APIs that version lacks).
+- **Still current:** every GitHub Action and Docker tag, Node 26, Rust 1.100.1, Python 3.15 (3.16 is in alpha).
+- **Audits:** `pip-audit` no known vulnerabilities; `npm audit` 0 in the web app and both extensions. In the desktop
+  app, the same 11 moderate `glob` 7 advisories as on 2026-12-07 (the packaging makers still need `@electron/asar` 3).
+  The `tar` override stays: `@electron/rebuild` 4.2.1 still uses node-gyp 12, which asks for tar 7.
+- **Comparison table:** no change found in the compared products' pages since the 2026-12-10 check; `COMPARED_AS_OF`
+  stays 2026-12.
