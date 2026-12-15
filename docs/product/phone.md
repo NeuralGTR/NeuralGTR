@@ -123,12 +123,22 @@ can't do that." Computer access stays a native dialog on the computer, never on 
 
 ## The channel
 
-`web/src/lib/pairing/channel.ts`, Web Crypto only:
+`web/src/lib/pairing/channel.ts`: Web Crypto, plus X25519 and ML-KEM-768 from the pure-JS noble libraries (`@noble/curves`,
+`@noble/post-quantum`), so it runs the same in the phone's page and the desktop app.
 
-- **Pairing:** the desktop makes an ECDH P-256 key pair and a random room id. The link carries
-  `#v=1&r=<room>&k=<desktop public key>`. The phone makes its own key pair, derives the shared key and sends its
-  public key with a proof sealed with that key. The desktop accepts only a proof that opens with the same key.
-- **Key:** HKDF-SHA256 over the ECDH secret (salt: the room; info: both public keys), giving an AES-GCM-256 key.
+- **Pairing (v2, hybrid post-quantum):** the desktop makes an X25519 key pair and a random room id. The link carries
+  `#v=2&r=<room>&k=<desktop X25519 public key>`. The phone makes an X25519 key pair and an ML-KEM-768 key pair and
+  sends `join`: both public keys and a proof sealed with a key from the X25519 secret alone. The desktop accepts only
+  a proof that opens, encapsulates a second secret to the phone's ML-KEM key and answers `welcome` with the ciphertext
+  and a confirmation sealed with the final key. The phone checks that confirmation before it keeps the pairing.
+- **Key:** HKDF-SHA256 over both secrets, X25519 then ML-KEM (salt: the room; info: both X25519 keys and hashes of
+  the ML-KEM key and ciphertext), giving an AES-GCM-256 key. Traffic recorded today stays sealed even if X25519 is
+  broken later by a quantum computer, as long as ML-KEM holds. The proof (the device's name and what it joins for) is
+  sealed under X25519 alone.
+- **Why the ML-KEM key isn't in the link:** it is 1,184 bytes, which would make the QR code too dense to scan on a
+  screen or in a terminal. So it travels in `join`, and pairing takes one more message.
+- **Older computers:** a phone still joins a v1 link (`#v=1`, ECDH P-256 alone, no `welcome`) from a computer on an
+  app from before v2. New offers are always v2. Pairings made before keep their key and keep working.
 - **Frames:** every message is AES-GCM sealed with a fresh IV. The additional data binds the room, the direction and
   both sides' connection nonces and a counter that only goes up, so a frame can't be replayed, reordered, reflected
   back to its sender or carried into another room or connection. Big messages go in 256 KB parts (32 MB at most).

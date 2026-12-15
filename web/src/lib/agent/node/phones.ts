@@ -225,6 +225,8 @@ export function phoneLinks(
           void offer.accept(frame).then(async (a) => {
             if (!a || deciding || stopped) return;
             deciding = true;
+            // The browser can't make the key without it; it still gets nothing until the person allows it.
+            await relay?.post(a.welcome).catch(() => {});
             const access = await lobby.ask({ name: a.name, code: a.code, use: a.use }).catch(() => null);
             if (stopped) return;
             rotate();
@@ -291,6 +293,8 @@ export function phoneLinks(
           void offer.accept(frame).then(async (a) => {
             if (!a || done || Date.now() > expiresAt) return;
             done = true;
+            // The phone makes the key from this; a phone that misses it fails its pairing and scans again.
+            await relay.post(a.welcome).catch(() => {});
             close();
             onPaired({
               id: randomUUID(),

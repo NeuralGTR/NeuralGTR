@@ -330,7 +330,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
     search/           web search layer (docs/product/search.md): hits.ts freshness + hit ranking; verify.ts reply figures and names
                       vs cited sources, repeated list items; backends.ts + device-search.ts the user's own search API key (Exa, Tavily,
                       Firecrawl, Parallel, Brave, Serper, Jina, Linkup, Perplexity, Kagi) or own SearXNG address (kept in the browser, docs/product/search.md#search-backends), sent to lib/server/search-backends.ts
-    pairing/          Code on your phone and remote control (docs/product/phone.md, docs/product/remote.md): channel.ts (ECDH pairing + AES-GCM frames), relay-client.ts,
+    pairing/          Code on your phone and remote control (docs/product/phone.md, docs/product/remote.md): channel.ts (hybrid X25519 + ML-KEM-768 pairing, AES-GCM frames), relay-client.ts,
                       pairing.ts (PhonePairing, access levels, command and call allowlists), push-machine.ts + hooks/use-phone-push.ts + public/pair-sw.js (phone notifications), phone-machine.ts + phone-store.ts (phone page), pair-machine.ts (desktop dialog),
                       remote-guard.ts (a full-control device's commands rebuilt from the computer's facts; sessions kept to the computer out of every device's reach),
                       computers.ts (whether a synced session's computer can be reached), remote-bridge.ts + remote-machine.ts

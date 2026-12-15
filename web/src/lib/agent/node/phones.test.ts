@@ -5,7 +5,8 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GET, POST } from "@/app/api/relay/[room]/route";
-import { createChannel, joinPairing, offerFromFragment } from "@/lib/pairing/channel";
+import { createChannel, offerFromFragment } from "@/lib/pairing/channel";
+import { sendJoin } from "@/lib/pairing/join";
 import type { PhonePairing } from "@/lib/pairing/pairing";
 import { connectRelay } from "@/lib/pairing/relay-client";
 import { resetRateLimitsForTests } from "@/lib/server/accounts/http";
@@ -73,19 +74,10 @@ async function startHost() {
   return { out, send, reply, remoteCalls };
 }
 
-/** The phone's page, without the page: join from the link, then talk to the host through the relay with the SDK. */
+/** The phone's page, without the page: join from the link (and take the computer's welcome), then talk to the host through the relay with the SDK. */
 async function phone(link: string) {
   const offer = offerFromFragment(new URL(link).hash)!;
-  const joined = await joinPairing(offer, "Test phone");
-  const ready = connectRelay({
-    origin: RELAY,
-    room: offer.room,
-    as: "phone",
-    onFrame: () => {},
-    onOnline: () => {},
-  });
-  await vi.waitFor(() => ready.post(joined.frame));
-  ready.close();
+  const joined = await sendJoin(offer, "code", { relay: RELAY, name: "Test phone" });
   return { offer, key: joined.key };
 }
 
@@ -144,7 +136,7 @@ describe("paired phones", () => {
     h.send({ t: "pair", id: 2, relay: `${RELAY}/some/page`, access: "steer" });
     const r = await h.reply(2);
     const { link } = (r.ok ? r.value : {}) as { link: string };
-    expect(link.startsWith(`${RELAY}/pair#v=1&r=`)).toBe(true);
+    expect(link.startsWith(`${RELAY}/pair#v=2&r=`)).toBe(true);
 
     const p = await phone(link);
     await vi.waitFor(() => expect(h.out.some((m) => m.t === "paired")).toBe(true));

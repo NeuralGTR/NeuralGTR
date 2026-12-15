@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isRoom } from "@/lib/pairing/channel";
+import { isOfferKey, isRoom } from "@/lib/pairing/channel";
 
 import { decryptWith, encryptWith } from "../sharing/crypto";
 import { userKey } from "../sync/store";
@@ -23,8 +23,6 @@ export const MAX_COMPUTERS = 10;
 export const ONLINE_MS = 5 * 60_000;
 const PLATFORMS = new Set(["darwin", "win32", "linux"]);
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
-/** A raw P-256 public key (65 bytes) in base64url. */
-const PUBLIC_KEY = /^[A-Za-z0-9_-]{87}$/;
 
 export interface Computer {
   id: string;
@@ -47,7 +45,7 @@ export function cleanComputer(raw: unknown): Listed {
   const bad = () => new AccountError("That isn't a computer NeuralGTR Desktop would list.", 400);
   if (typeof r.id !== "string" || !ID.test(r.id)) throw bad();
   if (typeof r.platform !== "string" || !PLATFORMS.has(r.platform)) throw bad();
-  if (!isRoom(r.room) || typeof r.key !== "string" || !PUBLIC_KEY.test(r.key)) throw bad();
+  if (!isRoom(r.room) || !isOfferKey(r.key)) throw bad();
   const name = typeof r.name === "string" ? r.name.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 60) : "";
   return { id: r.id, name: name || "Computer", platform: r.platform, room: r.room, key: r.key, models: r.models === true };
 }

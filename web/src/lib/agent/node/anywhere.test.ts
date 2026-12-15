@@ -81,7 +81,7 @@ async function computer(guest?: PhonePairing["guest"]) {
   const pairing: PhonePairing = { id: "p1", name: a.name, relay: RELAY, room: p.offer.room, key: await exportKey(a.key), createdAt: 1, access: "watch", use: a.use, ...(guest ? { guest } : {}) };
   send({ t: "phones", list: [pairing] });
   const working = () => (out.findLast((m) => m.t === "anywhere") as { working: number } | undefined)?.working ?? 0;
-  return { out, send, pairing, working, room: p.offer.room, key: j.key };
+  return { out, send, pairing, working, room: p.offer.room, key: (await j.finish(a.welcome))! };
 }
 const chat = (o: Record<string, unknown> = {}) => ({ model: MODEL, messages: [{ role: "user", content: "hi" }], stream: true, ...o });
 
@@ -275,10 +275,10 @@ describe("a device that isn't a page of the site (ngtr, the extension, the deskt
   });
 
   it.each([
-    ["a computer's link", `https://relay.test/pair/models#v=1&r=abcdefghijklmnopqrstuv&k=${"k".repeat(60)}`, "https://relay.test"],
-    ["with spaces around it", ` https://relay.test/pair/models#v=1&r=abcdefghijklmnopqrstuv&k=${"k".repeat(60)}\n`, "https://relay.test"],
-    ["a Code pairing link", `https://relay.test/pair#v=1&r=abcdefghijklmnopqrstuv&k=${"k".repeat(60)}`, null],
-    ["plain http to another machine", `http://relay.test/pair/models#v=1&r=abcdefghijklmnopqrstuv&k=${"k".repeat(60)}`, null],
+    ["a computer's link", `https://relay.test/pair/models#v=2&r=abcdefghijklmnopqrstuv&k=${"k".repeat(43)}`, "https://relay.test"],
+    ["with spaces around it", ` https://relay.test/pair/models#v=2&r=abcdefghijklmnopqrstuv&k=${"k".repeat(43)}\n`, "https://relay.test"],
+    ["a Code pairing link", `https://relay.test/pair#v=2&r=abcdefghijklmnopqrstuv&k=${"k".repeat(43)}`, null],
+    ["plain http to another machine", `http://relay.test/pair/models#v=2&r=abcdefghijklmnopqrstuv&k=${"k".repeat(43)}`, null],
     ["a broken offer", "https://relay.test/pair/models#v=1&r=short&k=x", null],
     ["not an address", "pair/models", null],
   ])("reads %s", (_n, link, site) => {

@@ -10,7 +10,8 @@ import { createHost } from "@/lib/agent/host";
 import type { CodeSession } from "@/lib/agent/protocol";
 import { createClient, type Transport } from "@/lib/agent/sdk";
 import type { ServerMessage } from "@/lib/agent/wire";
-import { createChannel, joinPairing, offerFromFragment } from "@/lib/pairing/channel";
+import { createChannel, offerFromFragment } from "@/lib/pairing/channel";
+import { sendJoin } from "@/lib/pairing/join";
 import { connectRelay } from "@/lib/pairing/relay-client";
 import { resetRateLimitsForTests } from "@/lib/server/accounts/http";
 
@@ -59,13 +60,10 @@ function start(dir = mkdtempSync(path.join(os.tmpdir(), "ngtr-phones-")), accoun
   return { dir, host, phones, paired, calls };
 }
 
-/** The phone page, without the page: join from the link shown in the terminal, then talk through the relay. */
+/** The phone page, without the page: join from the link shown in the terminal (and take its welcome), then talk through the relay. */
 async function join(link: string) {
   const offer = offerFromFragment(new URL(link).hash)!;
-  const joined = await joinPairing(offer, "Pixel");
-  const r = connectRelay({ origin: RELAY, room: offer.room, as: "phone", onFrame: () => {}, onOnline: () => {} });
-  await vi.waitFor(() => r.post(joined.frame));
-  r.close();
+  const joined = await sendJoin(offer, "code", { relay: RELAY, name: "Pixel" });
   return { room: offer.room, key: joined.key };
 }
 
@@ -163,11 +161,7 @@ describe("phones paired with ngtr", () => {
 
     /** A browser signed in to the account: joins with the offer it read from the list, as /pair does. */
     async function browserJoins(offer: Record<string, string>, name = "Firefox on laptop") {
-      const joined = await joinPairing({ room: offer.room, desktopKey: offer.key }, name);
-      const r = connectRelay({ origin: RELAY, room: offer.room, as: "phone", onFrame: () => {}, onOnline: () => {} });
-      await vi.waitFor(() => r.post(joined.frame));
-      r.close();
-      return joined;
+      return sendJoin({ room: offer.room, desktopKey: offer.key }, "code", { relay: RELAY, name });
     }
 
     it("lists ngtr with an offer; a browser that joins gets in only with the terminal's answer, and the offer is used up", async () => {

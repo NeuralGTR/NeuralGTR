@@ -14,7 +14,7 @@ import type { LinkState } from "./anywhere-machine";
 import { MODELS_PATH, parseOffer, type Method } from "./anywhere-protocol";
 import { dropComputer, keepComputer, keptComputer, keptComputers, type KeptComputer } from "./anywhere-store";
 import { MAX_MESSAGE, offerFromFragment, type PairingOffer } from "./channel";
-import { sendJoin } from "./join";
+import { NoWelcome, sendJoin } from "./join";
 import { relayOrigin, RelayPostError } from "./relay-client";
 
 /** How this device reaches the relay a computer listens on. */
@@ -139,7 +139,7 @@ export async function joinComputer(offer: PairingOffer, account: string | null, 
   try {
     joined = await sendJoin(offer, "models", { relay, name: reach.name(), extractable: reach.extractable });
   } catch (e) {
-    if (e instanceof RelayPostError && e.status === 409) throw new Error(account ? t("errors.noAnswer") : t("errors.linkGone"));
+    if ((e instanceof RelayPostError && e.status === 409) || e instanceof NoWelcome) throw new Error(account ? t("errors.noAnswer") : t("errors.linkGone"));
     throw e;
   }
   if (account) onCode(joined.code);

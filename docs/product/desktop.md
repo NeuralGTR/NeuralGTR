@@ -1986,7 +1986,7 @@ model name). A chat with one of them has no web search unless you give `ngtr` a 
 end-to-end encrypted over the relay. Paste the link under the code that computer shows:
 
 ```bash
-ngtr models connect 'https://neuralgtr.com/pair/models#v=1&r=...'   # the link under the computer's code
+ngtr models connect 'https://neuralgtr.com/pair/models#v=2&r=...'   # the link under the computer's code
 ngtr models computers                      # the computers ngtr is connected to
 ngtr models disconnect 'Studio Mac'
 ```

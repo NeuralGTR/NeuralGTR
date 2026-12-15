@@ -1,17 +1,27 @@
 /**
  * The end-to-end encrypted channel between NeuralGTR Desktop and a paired phone (docs/product/phone.md). Both sides
  * send frames through our relay (app/api/relay), which passes them along and can't read or forge them. Isomorphic:
- * WebCrypto only, so the same code runs in the phone's page and in the desktop app's agent host.
+ * WebCrypto and pure-JS noble curves, so the same code runs in the phone's page and in the desktop app's agent host.
  *
- * Pairing: the computer shows a link (as a QR code) with a random room id and its public key in the URL's fragment,
- * which never reaches a server. The phone makes its own key pair and sends `join` with its public key and a `proof`:
- * a frame sealed with the key both sides derive (ECDH P-256 → HKDF-SHA-256 → AES-256-GCM). Only someone who scanned
- * the link has the computer's public key, so the relay can't put its own key in the phone's place.
+ * Pairing (v2, hybrid post-quantum): the computer shows a link (as a QR code) with a random room id and its X25519
+ * public key in the URL's fragment, which never reaches a server. The phone makes an X25519 key and an ML-KEM-768 key
+ * and sends `join` with both public keys and a `proof` sealed with a key from the X25519 secret alone. Only someone who
+ * scanned the link has the computer's public key, so the relay can't put its own key in the phone's place. The computer
+ * checks the proof, encapsulates a second secret to the phone's ML-KEM key and answers `welcome` with the ciphertext.
+ * The pairing's key comes from both secrets (X25519 ‖ ML-KEM → HKDF-SHA-256 → AES-256-GCM), so traffic recorded today
+ * stays sealed even if X25519 falls to a quantum computer later. ML-KEM's public key (1,184 bytes) would make the QR
+ * code too dense to scan, so it travels in `join` instead of in the link.
+ *
+ * v1 (ECDH P-256 alone, one message) is still joined, so a phone can pair with a computer on an older app; new offers
+ * are always v2. Which one an offer is shows in its key's length.
  *
  * Frames: each side starts a connection with a fresh random nonce (`open`), and every later frame is sealed with
  * both sides' current nonces and a counter in its additional data. So a frame can't be replayed, reordered, sent
  * the other way or into another connection, and one from the relay is rejected.
  */
+
+import { x25519 } from "@noble/curves/ed25519.js";
+import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 
 export type Role = "desktop" | "phone";
 
@@ -21,7 +31,7 @@ export type PairingUse = "code" | "models";
 /** What a pairing link carries, after the `#`. */
 export interface PairingOffer {
   room: string;
-  /** The computer's public key (raw P-256 point, base64url). */
+  /** The computer's public key, base64url: X25519 (43 characters) for v2, a raw P-256 point (87) from an older app. */
   desktopKey: string;
 }
 
@@ -36,6 +46,16 @@ const PART = 96 * 1024;
 export const MAX_MESSAGE = 32 * 1024 * 1024;
 const ROOM = /^[A-Za-z0-9_-]{22}$/;
 const INFO = "neuralgtr-pair-v1";
+const INFO2 = "neuralgtr-pair-v2";
+/** An X25519 key in base64url (32 bytes): a v2 offer. A P-256 point (65 bytes) is 87 characters: v1. */
+const X25519_KEY = /^[A-Za-z0-9_-]{43}$/;
+const P256_KEY = /^[A-Za-z0-9_-]{87}$/;
+/** ML-KEM-768's encapsulation key (1,184 bytes) and ciphertext (1,088 bytes), in base64url. */
+const KEM_KEY = 1579;
+const KEM_CT = 1451;
+
+/** Whether a computer's key can be an offer's: X25519 (v2) or P-256 from an older app (v1). */
+export const isOfferKey = (s: unknown): s is string => typeof s === "string" && (X25519_KEY.test(s) || P256_KEY.test(s));
 
 const subtle = () => {
   const s = globalThis.crypto?.subtle;
@@ -59,13 +79,15 @@ export function fromB64u(s: string): Uint8Array<ArrayBuffer> {
 const random = (n: number) => b64u(globalThis.crypto.getRandomValues(new Uint8Array(n)));
 export const isRoom = (s: unknown): s is string => typeof s === "string" && ROOM.test(s);
 
+// ---- v1: ECDH P-256, still joined for computers on an older app ----
+
 async function keyPair() {
   const pair = await subtle().generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
   const pub = b64u(new Uint8Array(await subtle().exportKey("raw", pair.publicKey)));
   return { pair, pub };
 }
 
-/** The shared key: from the ECDH secret, bound to the room and both public keys. */
+/** The v1 shared key: from the ECDH secret, bound to the room and both public keys. */
 async function derive(own: CryptoKey, peerPub: string, room: string, desktopPub: string, phonePub: string, extractable: boolean): Promise<CryptoKey> {
   const peer = await subtle().importKey("raw", fromB64u(peerPub), { name: "ECDH", namedCurve: "P-256" }, false, []);
   const bits = await subtle().deriveBits({ name: "ECDH", public: peer }, own, 256);
@@ -79,6 +101,40 @@ async function derive(own: CryptoKey, peerPub: string, room: string, desktopPub:
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
+
+// ---- v2: X25519 + ML-KEM-768 ----
+
+const sha = async (text: string | Uint8Array<ArrayBuffer>) =>
+  b64u(new Uint8Array(await subtle().digest("SHA-256", typeof text === "string" ? enc.encode(text) : text)));
+
+/** X25519's shared secret, refused when the peer's key is a low-order point (the secret would be all zeros). */
+function x25519Secret(own: Uint8Array, peerPub: string): Uint8Array<ArrayBuffer> {
+  const s = x25519.getSharedSecret(own, fromB64u(peerPub));
+  if (s.every((b) => b === 0)) throw new Error("not a usable key");
+  return new Uint8Array(s);
+}
+
+async function hkdf(ikm: Uint8Array<ArrayBuffer>, room: string, info: string, extractable: boolean): Promise<CryptoKey> {
+  const base = await subtle().importKey("raw", ikm, "HKDF", false, ["deriveKey"]);
+  return subtle().deriveKey({ name: "HKDF", hash: "SHA-256", salt: fromB64u(room), info: enc.encode(info) }, base, { name: "AES-GCM", length: 256 }, extractable, [
+    "encrypt",
+    "decrypt",
+  ]);
+}
+
+/** The key that seals the `join` proof: X25519 alone, bound to the room, both X25519 keys and the phone's ML-KEM key. */
+const joinKey = (classic: Uint8Array<ArrayBuffer>, room: string, desktopPub: string, phonePub: string, kemHash: string) =>
+  hkdf(classic, room, `${INFO2}|join|${desktopPub}|${phonePub}|${kemHash}`, false);
+
+/** The pairing's key: both secrets, bound to the room, both X25519 keys, the ML-KEM key and its ciphertext. */
+function pairKey(classic: Uint8Array, kem: Uint8Array, room: string, desktopPub: string, phonePub: string, kemHash: string, ctHash: string, extractable: boolean) {
+  const ikm = new Uint8Array(classic.length + kem.length);
+  ikm.set(classic);
+  ikm.set(kem, classic.length);
+  return hkdf(ikm, room, `${INFO2}|${desktopPub}|${phonePub}|${kemHash}|${ctHash}`, extractable);
+}
+
+const welcomeAad = (room: string, phonePub: string) => `${room}|welcome|${phonePub}`;
 
 async function seal(key: CryptoKey, aad: string, text: string): Promise<{ iv: string; c: string }> {
   const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
@@ -101,44 +157,100 @@ const proofAad = (room: string, phonePub: string) => `${room}|join|${phonePub}`;
 
 // ---- pairing ----
 
+/** What the computer's `accept` gives for a join that proved it has the offer's key. */
+export interface Accepted {
+  key: CryptoKey;
+  name: string;
+  code: string;
+  use: PairingUse;
+  /** The `welcome` frame to post back to the device: it can't make the key without it. Posted before anything else. */
+  welcome: string;
+}
+
 /** The computer's side of a new pairing: the offer goes in the link, `accept` takes the phone's `join`. */
 export async function startPairing(): Promise<{
   offer: PairingOffer;
   /** `use`: what the device says it joins for, inside the sealed proof; a link's own purpose counts before it. */
-  accept: (frame: string) => Promise<{ key: CryptoKey; name: string; code: string; use: PairingUse } | null>;
+  accept: (frame: string) => Promise<Accepted | null>;
 }> {
   const room = random(16);
-  const { pair, pub } = await keyPair();
+  const own = x25519.utils.randomSecretKey();
+  const pub = b64u(x25519.getPublicKey(own));
   return {
     offer: { room, desktopKey: pub },
     async accept(frame) {
       const j = parse(frame);
-      if (j?.t !== "join" || typeof j.pub !== "string" || j.pub.length > 200) return null;
-      let key: CryptoKey;
+      if (j?.t !== "join" || typeof j.pub !== "string" || !X25519_KEY.test(j.pub) || typeof j.kem !== "string" || j.kem.length !== KEM_KEY) return null;
+      const phonePub = j.pub;
       try {
-        key = await derive(pair.privateKey, j.pub, room, pub, j.pub, true);
+        const kem = fromB64u(j.kem);
+        const kemHash = await sha(kem);
+        const classic = x25519Secret(own, phonePub);
+        const proof = await unseal(await joinKey(classic, room, pub, phonePub, kemHash), proofAad(room, phonePub), (j.proof ?? {}) as { iv?: unknown; c?: unknown });
+        if (proof === null) return null;
+        const said = parse(proof);
+        const { cipherText, sharedSecret } = ml_kem768.encapsulate(kem);
+        const ct = b64u(cipherText);
+        const key = await pairKey(classic, sharedSecret, room, pub, phonePub, kemHash, await sha(cipherText as Uint8Array<ArrayBuffer>), true);
+        const confirm = await seal(key, welcomeAad(room, phonePub), "{}");
+        return {
+          key,
+          name: (said?.name as string | undefined)?.toString().slice(0, 60) || "Phone",
+          code: await pairingCode(pub, phonePub),
+          use: said?.use === "models" ? "models" : "code",
+          welcome: JSON.stringify({ t: "welcome", ct, confirm }),
+        };
       } catch {
         return null;
       }
-      const proof = await unseal(key, proofAad(room, j.pub), (j.proof ?? {}) as { iv?: unknown; c?: unknown });
-      if (proof === null) return null;
-      const said = parse(proof);
-      const name = (said?.name as string | undefined)?.toString().slice(0, 60) || "Phone";
-      return { key, name, code: await pairingCode(pub, j.pub), use: said?.use === "models" ? "models" : "code" };
     },
   };
 }
 
 /**
- * The phone's side: the `join` frame to send, and the shared key. Not extractable in a browser, where it stays in
- * IndexedDB; `extractable` only for a program that keeps it in a private file of its own (`ngtr`).
+ * The phone's side: the `join` frame to send, and `finish`, which makes the shared key from the computer's `welcome`
+ * (null for any other frame; keep waiting). A computer on an older app (a v1 offer) sends no welcome: `finish` is then
+ * ready at once and takes no frame. The key isn't extractable in a browser, where it stays in IndexedDB; `extractable`
+ * only for a program that keeps it in a private file of its own (`ngtr`).
  */
-export async function joinPairing(offer: PairingOffer, name: string, use: PairingUse = "code", extractable = false): Promise<{ frame: string; key: CryptoKey; code: string }> {
-  if (!isRoom(offer.room)) throw new Error("This pairing link isn't complete. Scan the code again.");
-  const { pair, pub } = await keyPair();
-  const key = await derive(pair.privateKey, offer.desktopKey, offer.room, offer.desktopKey, pub, extractable);
-  const proof = await seal(key, proofAad(offer.room, pub), JSON.stringify({ name: name.slice(0, 60), ...(use === "models" ? { use } : {}) }));
-  return { frame: JSON.stringify({ t: "join", pub, proof }), key, code: await pairingCode(offer.desktopKey, pub) };
+export async function joinPairing(
+  offer: PairingOffer,
+  name: string,
+  use: PairingUse = "code",
+  extractable = false,
+): Promise<{ frame: string; code: string; welcome: boolean; finish: (frame?: string) => Promise<CryptoKey | null> }> {
+  if (!isRoom(offer.room) || !isOfferKey(offer.desktopKey)) throw new Error("This pairing link isn't complete. Scan the code again.");
+  const said = JSON.stringify({ name: name.slice(0, 60), ...(use === "models" ? { use } : {}) });
+  if (P256_KEY.test(offer.desktopKey)) {
+    const { pair, pub } = await keyPair();
+    const key = await derive(pair.privateKey, offer.desktopKey, offer.room, offer.desktopKey, pub, extractable);
+    const proof = await seal(key, proofAad(offer.room, pub), said);
+    return { frame: JSON.stringify({ t: "join", pub, proof }), code: await pairingCode(offer.desktopKey, pub), welcome: false, finish: async () => key };
+  }
+  const own = x25519.utils.randomSecretKey();
+  const pub = b64u(x25519.getPublicKey(own));
+  const kem = ml_kem768.keygen();
+  const kemHash = await sha(kem.publicKey as Uint8Array<ArrayBuffer>);
+  const classic = x25519Secret(own, offer.desktopKey);
+  const proof = await seal(await joinKey(classic, offer.room, offer.desktopKey, pub, kemHash), proofAad(offer.room, pub), said);
+  return {
+    frame: JSON.stringify({ t: "join", pub, kem: b64u(kem.publicKey), proof }),
+    code: await pairingCode(offer.desktopKey, pub),
+    welcome: true,
+    async finish(frame) {
+      const w = frame === undefined ? null : parse(frame);
+      if (w?.t !== "welcome" || typeof w.ct !== "string" || w.ct.length !== KEM_CT) return null;
+      try {
+        const ct = fromB64u(w.ct);
+        const secret = ml_kem768.decapsulate(ct, kem.secretKey);
+        const key = await pairKey(classic, secret, offer.room, offer.desktopKey, pub, kemHash, await sha(ct), extractable);
+        // ML-KEM never fails to decapsulate: a wrong or swapped ciphertext gives another secret, caught here.
+        return (await unseal(key, welcomeAad(offer.room, pub), (w.confirm ?? {}) as { iv?: unknown; c?: unknown })) === null ? null : key;
+      } catch {
+        return null;
+      }
+    },
+  };
 }
 
 /**
@@ -153,13 +265,15 @@ export async function pairingCode(desktopPub: string, phonePub: string): Promise
   return `${d.slice(0, 3)} ${d.slice(3)}`;
 }
 
-export const offerToFragment = (o: PairingOffer) => `v=1&r=${o.room}&k=${o.desktopKey}`;
+export const offerToFragment = (o: PairingOffer) => `v=${X25519_KEY.test(o.desktopKey) ? 2 : 1}&r=${o.room}&k=${o.desktopKey}`;
 
 export function offerFromFragment(hash: string): PairingOffer | null {
   const q = new URLSearchParams(hash.replace(/^#/, ""));
   const room = q.get("r");
   const desktopKey = q.get("k");
-  return q.get("v") === "1" && isRoom(room) && desktopKey && /^[A-Za-z0-9_-]{40,120}$/.test(desktopKey) ? { room, desktopKey } : null;
+  const v = q.get("v");
+  const ok = (v === "2" && X25519_KEY.test(desktopKey ?? "")) || (v === "1" && P256_KEY.test(desktopKey ?? ""));
+  return ok && isRoom(room) && desktopKey ? { room, desktopKey } : null;
 }
 
 export const exportKey = async (key: CryptoKey) => b64u(new Uint8Array(await subtle().exportKey("raw", key)));

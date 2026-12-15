@@ -3329,3 +3329,24 @@ The weekly check, run with the owner's go-ahead.
   The `tar` override stays: `@electron/rebuild` 4.2.1 still uses node-gyp 12, which asks for tar 7.
 - **Comparison table:** no change found in the compared products' pages since the 2026-12-10 check; `COMPARED_AS_OF`
   stays 2026-12.
+
+## 2026-12-15: Hybrid post-quantum pairing for phones and browsers
+
+- **What:** pairing a phone or browser with the desktop app (Code on your phone, remote control, Local Anywhere) now
+  makes its key from X25519 and ML-KEM-768 together (v2), instead of ECDH P-256 alone. Details:
+  [phone.md](../product/phone.md#the-channel).
+- **Why:** Chrome said on 2026-12-03 that it will stop trusting CA keys on ECDSA P-256 from 2027-03-15, and it urges
+  hybrid post-quantum key exchange (X25519MLKEM768). The CA rule doesn't reach our pairing, which isn't TLS, but the
+  risk behind it does: our relay carries pairing traffic, and someone who records it now could open it once quantum
+  computers break elliptic curves. A hybrid holds while either half does. AES-256-GCM and HKDF-SHA256 stay. The web
+  app's own TLS already negotiates X25519MLKEM768, and its certificate chain has no P-256 CA key.
+- **Shape:** the ML-KEM key (1,184 bytes) would make the QR code too dense to scan, so the link keeps a 32-byte X25519
+  key and the ML-KEM key travels in the phone's `join`; the computer answers with a `welcome`. One more message, the
+  same link size.
+- **Library:** browsers' Web Crypto has no ML-KEM yet, so X25519 and ML-KEM come from `@noble/curves` and
+  `@noble/post-quantum` (MIT, pure JS, no other dependencies), the same code in every browser and in Node. Move to
+  Web Crypto's ML-KEM once browsers ship it.
+- **Compatibility:** a phone still joins a v1 (P-256) link from a computer on an older app; new offers are v2 only.
+  Existing pairings keep their key. Drop v1 joining once desktop versions before v2 are no longer in use.
+- **Unchanged:** Web Push keeps P-256 (RFC 8291 and RFC 8292 require it), and passkeys keep accepting ES256, which
+  nearly every authenticator uses.

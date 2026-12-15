@@ -8,7 +8,7 @@ import { emptyView, type HostCommand, type HostView } from "@/lib/agent/protocol
 import type { ServerMessage } from "@/lib/agent/wire";
 import { createChannel, offerFromFragment, type Channel, type PairingOffer } from "@/lib/pairing/channel";
 import { startPhone, transition, type PhoneEffect, type PhoneEvent, type PhoneState } from "@/lib/pairing/phone-machine";
-import { sendJoin } from "@/lib/pairing/join";
+import { NoWelcome, sendJoin } from "@/lib/pairing/join";
 import { clearPairing, loadPairing, savePairing } from "@/lib/pairing/phone-store";
 import type { PushReply, PushRequest } from "@/lib/pairing/pairing";
 import { connectRelay, RelayPostError, type RelayLink } from "@/lib/pairing/relay-client";
@@ -150,7 +150,7 @@ async function join(
     return computer;
   } catch (e) {
     const why =
-      e instanceof RelayPostError && e.status === 409
+      (e instanceof RelayPostError && e.status === 409) || e instanceof NoWelcome
         ? t("phone.codeGone")
         : e instanceof Error
           ? e.message
