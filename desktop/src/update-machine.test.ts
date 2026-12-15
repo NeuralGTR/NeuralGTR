@@ -1,26 +1,33 @@
 import { describe, expect, it } from "vitest";
 
-import { canCheck, heldByRollout, isManual, linuxInstall, parseLatest, rolloutGroup, sumFor, transition, type UpdateEvent, type UpdateState } from "./update-machine";
+import { answersInDialog, canCheck, type CheckBy, heldByRollout, isManual, linuxInstall, parseLatest, rolloutGroup, sumFor, transition, type UpdateEvent, type UpdateState } from "./update-machine";
 
 /** Contracts of the update check (update-machine.ts, docs/product/desktop.md#updates). */
 const run = (events: UpdateEvent[], from: UpdateState = { status: "idle" }) => events.reduce(transition, from);
 
 describe("transition", () => {
-  it("a build without a feed stays off", () => expect(run([{ type: "check", manual: true }], { status: "off" })).toEqual({ status: "off" }));
+  it("a build without a feed stays off", () => expect(run([{ type: "check", by: "menu" }], { status: "off" })).toEqual({ status: "off" }));
 
   it.each<[string, UpdateEvent[], UpdateState]>([
-    ["up to date", [{ type: "check", manual: false }, { type: "none" }], { status: "idle" }],
-    ["found, downloaded, ready", [{ type: "check", manual: false }, { type: "found" }, { type: "downloaded" }], { status: "ready" }],
-    ["a failed download can be retried", [{ type: "check", manual: false }, { type: "found" }, { type: "failed" }, { type: "check", manual: true }], { status: "checking", manual: true }],
-    ["a second check while one runs is ignored", [{ type: "check", manual: false }, { type: "check", manual: true }], { status: "checking", manual: false }],
-    ["nothing restarts a check once an update waits for a restart", [{ type: "check", manual: false }, { type: "downloaded" }, { type: "check", manual: true }], { status: "ready" }],
+    ["up to date", [{ type: "check", by: "auto" }, { type: "none" }], { status: "idle" }],
+    ["found, downloaded, ready", [{ type: "check", by: "auto" }, { type: "found" }, { type: "downloaded" }], { status: "ready" }],
+    ["a failure keeps its reason", [{ type: "check", by: "settings" }, { type: "failed", message: "offline" }], { status: "error", message: "offline" }],
+    ["a failed download can be retried", [{ type: "check", by: "auto" }, { type: "found" }, { type: "failed", message: "x" }, { type: "check", by: "menu" }], { status: "checking", by: "menu" }],
+    ["a second check while one runs is ignored", [{ type: "check", by: "auto" }, { type: "check", by: "settings" }], { status: "checking", by: "auto" }],
+    ["nothing restarts a check once an update waits for a restart", [{ type: "check", by: "auto" }, { type: "downloaded" }, { type: "check", by: "menu" }], { status: "ready" }],
   ])("%s", (_name, events, expected) => expect(run(events)).toEqual(expected));
 
-  it("a menu check stays manual while it downloads, so its outcome is shown", () => {
-    const s = run([{ type: "check", manual: true }, { type: "found" }]);
-    expect(isManual(s)).toBe(true);
-    expect(canCheck(s)).toBe(false);
-    expect(isManual(run([{ type: "check", manual: false }]))).toBe(false);
+  it.each<[CheckBy, boolean, boolean]>([
+    // who started it, skips the rollout and shows its outcome, answers in dialogs
+    ["auto", false, false],
+    ["menu", true, true],
+    ["settings", true, false],
+  ])("a check by %s: manual %s, dialogs %s, also while it downloads", (by, manual, dialogs) => {
+    for (const s of [run([{ type: "check", by }]), run([{ type: "check", by }, { type: "found" }])]) {
+      expect(isManual(s)).toBe(manual);
+      expect(answersInDialog(s)).toBe(dialogs);
+      expect(canCheck(s)).toBe(false);
+    }
   });
 
   it("an event that doesn't apply returns the same state", () => {

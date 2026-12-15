@@ -498,7 +498,8 @@
       "security": "Security",
       "devices": "Devices",
       "usage": "Usage",
-      "connectors": "Connectors"
+      "connectors": "Connectors",
+      "about": "About"
     },
     "themes": {
       "system": "System",
@@ -542,7 +543,8 @@
       "security": "How you sign in: your password, passkeys, Google and two-step verification.",
       "devices": "Where you are signed in, and what happened on your account.",
       "usage": "How much you have used the models we host.",
-      "connectors": "Apps the model can use for you in chats and in Code: your work tools, code hosts, docs and more."
+      "connectors": "Apps the model can use for you in chats and in Code: your work tools, code hosts, docs and more.",
+      "about": "Which version you have, its updates, and where NeuralGTR comes from."
     },
     "groups": {
       "look": "Look and feel",
@@ -748,5 +750,44 @@
     "customHeaders": "Headers, if it needs any, one per line: Authorization: Bearer token",
     "addCustom": "Add connector",
     "ngtrCommand": "ngtr mcp add {id}"
+  },
+  "about": {
+    "version": "Version {version}",
+    "desktopTitle": "NeuralGTR Desktop",
+    "olderApp": "This copy is too old to show its updates here. Use Check for Updates… in the app's menu.",
+    "webTitle": "NeuralGTR on the web",
+    "webHint": "This page always runs the newest version. When a new one is published, it offers to reload.",
+    "webHintBuild": "This page always runs the newest version. When a new one is published, it offers to reload. Build {build}.",
+    "whatsNew": "What's new",
+    "releaseNotes": "Release notes",
+    "releaseNotesHint": "What changed in each version.",
+    "changelog": "Changelog",
+    "openSource": "Open source",
+    "openSourceHint": "NeuralGTR is free and open source under the GNU AGPL v3.0.",
+    "sourceCode": "Source code",
+    "legal": "Terms and privacy",
+    "legalHint": "The rules for using NeuralGTR and what happens to your data.",
+    "privacyPolicy": "Privacy policy",
+    "terms": "Terms of Service",
+    "checkNow": "Check now",
+    "getItNow": "Get it now",
+    "restart": "Restart to update",
+    "download": "Download",
+    "checking": "Checking…",
+    "downloading": "Downloading…",
+    "lines": {
+      "off": "This build doesn't update itself. Download new versions from the website.",
+      "notChecked": "NeuralGTR checks for updates by itself a few seconds after it opens, then every 4 hours.",
+      "upToDate": "Up to date. Last checked {when}.",
+      "checking": "Checking for updates…",
+      "downloading": "Downloading the update. You can keep working.",
+      "ready": "A new version is ready. Restart NeuralGTR to use it: anything still running (a reply, a coding task) stops.",
+      "readyVersion": "Version {version} is ready. Restart NeuralGTR to use it: anything still running (a reply, a coding task) stops.",
+      "failed": "Couldn't check for updates: {error}",
+      "rollingOut": "Version {version} is out. New versions reach every copy over a few days; get it now if you don't want to wait.",
+      "systemUpdates": "Version {version} is out. Your system's software updates install it with your other apps.",
+      "store": "Version {version} is out. It installs with your other apps' updates from the store you got NeuralGTR from.",
+      "download": "Version {version} is out. This copy can't install updates itself: download it and install it over this one. Your chats and settings stay."
+    }
   }
 }

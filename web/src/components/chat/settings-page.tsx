@@ -14,6 +14,7 @@ import {
   CodeIcon,
   ChartIcon,
   DownloadIcon,
+  InfoIcon,
   FileIcon,
   MonitorIcon,
   MoonIcon,
@@ -47,6 +48,7 @@ import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 
 import { RememberedSettings } from "./remembered-settings";
 import { ScreenControlSettings } from "./screen-control-settings";
+import { AboutSettings } from "./about-settings";
 import { CodeSettingsSection } from "./code-settings";
 import { ConnectorsSettings } from "./connectors-settings";
 import { KnowledgeSettings } from "./knowledge-settings";
@@ -109,7 +111,7 @@ interface SettingsPageProps {
 }
 
 export type SettingsSection = SectionId;
-type SectionId = "general" | "models" | "responses" | "tools" | "connectors" | "skills" | "code" | "memory" | "knowledge" | "voice" | AccountSection | "data";
+type SectionId = "general" | "models" | "responses" | "tools" | "connectors" | "skills" | "code" | "memory" | "knowledge" | "voice" | AccountSection | "data" | "about";
 
 const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
   { id: "general", icon: <SettingsIcon size={17} /> },
@@ -127,6 +129,7 @@ const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
   { id: "devices", icon: <MonitorIcon size={17} /> },
   { id: "usage", icon: <ChartIcon size={17} /> },
   { id: "data", icon: <DownloadIcon size={17} /> },
+  { id: "about", icon: <InfoIcon size={17} /> },
 ];
 
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -292,6 +295,7 @@ function SettingsBody(props: SettingsPageProps) {
     devices: tr("intros.devices"),
     usage: tr("intros.usage"),
     data: tr("intros.data"),
+    about: tr("intros.about"),
   };
   const sectionLabels: Record<SectionId, string> = {
     general: tr("sections.general"),
@@ -309,6 +313,7 @@ function SettingsBody(props: SettingsPageProps) {
     devices: tr("sections.devices"),
     usage: tr("sections.usage"),
     data: tr("sections.data"),
+    about: tr("sections.about"),
   };
 
   const importFile = async (file: File) => {
@@ -679,6 +684,8 @@ function SettingsBody(props: SettingsPageProps) {
             )}
 
             {isAccountSection(section) && <AccountSettings section={section} details={details} google={props.googleResult ?? null} />}
+
+            {section === "about" && <AboutSettings desktop={desktop} />}
 
             {section === "data" && (
               <>

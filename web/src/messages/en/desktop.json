@@ -19,7 +19,8 @@
     "badAnswer": "The update server's answer wasn't understood.",
     "repositoryDetail": "Your system's software updates install it with your other apps (or run sudo apt upgrade, or sudo dnf upgrade).",
     "storeDetail": "It installs with your other apps' updates from the store you got NeuralGTR from.",
-    "checksumMismatch": "The download didn't match the release's checksum, so it wasn't installed."
+    "checksumMismatch": "The download didn't match the release's checksum, so it wasn't installed.",
+    "notReady": "No update is waiting for a restart."
   },
   "localModels": {
     "gated": "This model asks you to accept its terms on Hugging Face first, which the app can't do for you. Pick another model.",
@@ -75,6 +76,7 @@
   },
   "menu": {
     "checkUpdates": "Check for Updates…",
+    "about": "About NeuralGTR",
     "settings": "Settings…",
     "file": "File",
     "newChat": "New Chat",

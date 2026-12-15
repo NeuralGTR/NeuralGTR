@@ -441,9 +441,17 @@ How it works (`desktop/src/updates.ts`):
   skips the wait. **To stop a bad release**, mark it as a pre-release on GitHub: the feed then offers the release before
   it again (copies that already installed it stay on it until the fix, the next PATCH).
 - **Lifecycle:** one state machine (`desktop/src/update-machine.ts`: off, idle, checking, downloading, ready, error;
-  tested), driven by `desktop/src/updates.ts`.
+  tested), driven by `desktop/src/updates.ts`. A check records who started it (the app itself, the menu or Settings),
+  which decides whether it skips the rollout and whether it answers in dialogs.
 - **When:** the first check 10 seconds after launch, then every 4 hours. **Check for Updates…** in the app menu (File
   menu on Windows and Linux) checks now and says when the app is up to date.
+- **Settings → About** shows the same state in the window, live: the version, up to date and when it last checked,
+  checking, downloading, a failure with its reason, **Restart to update** once one is ready, and a newer version this
+  copy hasn't got (still held by the rollout, with **Get it now**; or one it can't install itself, with **Download**).
+  Its **Check now** skips the rollout like the menu's, but answers in the page instead of dialogs. The page asks the
+  main process through `updates:status`, `updates:check` and `updates:restart` and hears `updates:changed`
+  (`web/src/lib/desktop/update-status.ts` checks what arrives and picks what the row says). On Windows and Linux,
+  **Help → About NeuralGTR** opens it; on macOS the app menu has the system's About panel.
 - **Safety:** the feed is HTTPS only, and only ever hands out files of the repository's own release on github.com;
   Squirrel.Mac checks the code signature before installing, so a tampered zip is refused.
 - **Privacy:** the check sends only the app version and system in the URL, no identifiers, and nothing of it is stored.

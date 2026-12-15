@@ -517,6 +517,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
       "private-chat": togglePrivate,
       search: () => (inCode ? window.dispatchEvent(new Event(CODE_SEARCH_EVENT)) : setSearchOpen(true)),
       settings: () => openSettings(),
+      about: () => openSettings("about"),
       shortcuts: () => setShortcutsOpen(true),
       code: () => goView("code"),
       "toggle-sidebar": () => (isDesktop ? toggleDesktop(!desktopOpen) : setMobileOpen((v) => !v)),

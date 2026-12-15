@@ -9,7 +9,9 @@
  *
  * Updates go out in stages (update-machine.ts, `heldByRollout`): a copy's random group, kept on this computer, decides
  * on which of the first seven days after a release it is offered; "Check for Updates…" gets it at once. The lifecycle is
- * the machine in update-machine.ts; this file is its driver.
+ * the machine in update-machine.ts; this file is its driver. Settings → About reads the same state (`updates:status`,
+the `updates:changed` event) and starts a check or the restart (`updates:check`, `updates:restart`); a check started
+there shows its outcome in the page instead of in dialogs.
  *
  * The feed's address is fixed at build time (`NEURALGTR_UPDATE_FEED` when running `npm run make`, written
  * to dist/build-info.json by scripts/build-info.mjs). Without one (local builds), updates are off. The
@@ -25,15 +27,18 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 
-import { app, autoUpdater, dialog, net, shell } from "electron";
+import { app, autoUpdater, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent, net, shell } from "electron";
 
+import type { UpdateHow, UpdateView } from "@/lib/desktop/update-status";
 import { newer } from "@/lib/semver";
 
 import { systemLocale, translator } from "./i18n.js";
 import { installCounting } from "./install-count.js";
-import { updateFeedUrl } from "./policy.js";
+import { isAppUrl, updateFeedUrl } from "./policy.js";
 import {
+  answersInDialog,
   canCheck,
+  type CheckBy,
   heldByRollout,
   isManual,
   type Latest,
@@ -53,7 +58,36 @@ const FOUR_HOURS = 4 * 60 * 60 * 1000;
 const t = translator("desktop.updates", () => systemLocale(app.getPreferredSystemLanguages()));
 
 let state: UpdateState = { status: "off" };
-const send = (e: UpdateEvent) => (state = transition(state, e));
+/** The feed's newest release as last read, and when the update server last answered: what Settings → About shows. */
+let latest: Latest | null = null;
+let checkedAt: number | null = null;
+let how: UpdateHow = "auto";
+
+/** What Settings → About shows (web/src/lib/desktop/update-status.ts). */
+function view(): UpdateView {
+  const version = app.getVersion();
+  return {
+    version,
+    status: state.status,
+    error: state.status === "error" ? state.message : null,
+    checkedAt,
+    newer: latest && newer(latest.version, version) ? { version: latest.version, name: latest.name, url: latest.url } : null,
+    how,
+  };
+}
+
+function broadcast(): void {
+  const v = view();
+  for (const w of BrowserWindow.getAllWindows()) if (isAppUrl(w.webContents.getURL())) w.webContents.send("updates:changed", v);
+}
+
+function send(e: UpdateEvent): void {
+  state = transition(state, e);
+  if (e.type === "none" || e.type === "found" || e.type === "downloaded") checkedAt = Date.now();
+  broadcast();
+}
+
+const reason = (err: unknown) => (err instanceof Error ? err.message : String(err));
 /** Runs one check for the platform's updater; set when updates are on. */
 let run: (manual: boolean) => Promise<void> = async () => {};
 /** Installs what is ready: Squirrel's update, or the AppImage already swapped in. */
@@ -91,21 +125,42 @@ function group(): number {
 async function fetchLatest(url: string): Promise<Latest> {
   const res = await net.fetch(url, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(t("serverAnswered", { status: res.status }));
-  const latest = parseLatest(await res.json());
-  if (!latest) throw new Error(t("badAnswer"));
-  return latest;
+  const parsed = parseLatest(await res.json());
+  if (!parsed) throw new Error(t("badAnswer"));
+  latest = parsed;
+  return parsed;
 }
 
-/** Whether `latest` waits for this copy's turn: only an automatic check of a version newer than this one. */
-const waits = (latest: Latest, manual: boolean) => !manual && newer(latest.version, app.getVersion()) && heldByRollout(group(), latest.date, Date.now());
+/** Whether `release` waits for this copy's turn: only an automatic check of a version newer than this one. */
+const waits = (release: Latest, manual: boolean) => !manual && newer(release.version, app.getVersion()) && heldByRollout(group(), release.date, Date.now());
 
 /** Whether updates are on in this build (Help → Troubleshooting). */
 export const updatesEnabled = () => state.status !== "off";
 
-function start(manual: boolean): void {
+function start(by: CheckBy): void {
   if (!canCheck(state)) return;
-  send({ type: "check", manual });
-  void run(manual);
+  send({ type: "check", by });
+  void run(by !== "auto");
+}
+
+/** Settings → About's calls: the state, a check, the restart. Only NeuralGTR's own page may make them. */
+function handleCalls(): void {
+  const handle = (channel: string, fn: () => { ok: true; value: unknown } | { ok: false; error: string }) =>
+    ipcMain.handle(channel, (e: IpcMainInvokeEvent) => {
+      if (!isAppUrl(e.senderFrame?.url ?? "")) throw new Error("Only NeuralGTR's own page can do this.");
+      return fn();
+    });
+  handle("updates:status", () => ({ ok: true, value: view() }));
+  handle("updates:check", () => {
+    if (state.status === "off") return { ok: false, error: t("off") };
+    start("settings");
+    return { ok: true, value: view() };
+  });
+  handle("updates:restart", () => {
+    if (state.status !== "ready") return { ok: false, error: t("notReady") };
+    install();
+    return { ok: true, value: null };
+  });
 }
 
 export function installUpdates(): void {
@@ -115,9 +170,11 @@ export function installUpdates(): void {
   // it native. Only on macOS: Squirrel.Windows can't swap an x64 install for an arm64 one.
   const arch = process.platform === "darwin" && app.runningUnderARM64Translation ? "arm64" : process.arch;
   const feed = updateFeedUrl(buildFeed(), process.platform, arch, app.getVersion());
+  handleCalls();
   if (!feed || !app.isPackaged) return;
   if (process.platform === "linux") {
     const kind = linuxInstall(process.env, existsSync);
+    how = kind;
     run = (manual) => linuxCheck(feed.latest, kind, manual);
     install = () => {
       app.relaunch({ execPath: process.env.APPIMAGE });
@@ -136,39 +193,40 @@ export function installUpdates(): void {
     return;
   }
   send({ type: "enabled" });
-  setTimeout(() => start(false), 10_000);
-  setInterval(() => start(false), FOUR_HOURS).unref();
+  setTimeout(() => start("auto"), 10_000);
+  setInterval(() => start("auto"), FOUR_HOURS).unref();
 }
 
 function watchSquirrel(): void {
   autoUpdater.on("update-available", () => send({ type: "found" }));
   autoUpdater.on("update-not-available", () => {
-    const manual = isManual(state);
+    const dialogs = answersInDialog(state);
     send({ type: "none" });
-    if (manual) void dialog.showMessageBox({ message: t("upToDate"), detail: t("version", { version: app.getVersion() }) });
+    if (dialogs) void dialog.showMessageBox({ message: t("upToDate"), detail: t("version", { version: app.getVersion() }) });
   });
   autoUpdater.on("error", (err) => {
-    const manual = isManual(state);
-    send({ type: "failed" });
-    if (manual) dialog.showErrorBox(t("checkFailed"), err.message);
+    const dialogs = answersInDialog(state);
+    send({ type: "failed", message: err.message });
+    if (dialogs) dialog.showErrorBox(t("checkFailed"), err.message);
   });
   autoUpdater.on("update-downloaded", (_e, notes, name) => {
+    // Settings shows its own Restart button; a check it started doesn't also pop up a dialog.
+    const settings = isManual(state) && !answersInDialog(state);
     send({ type: "downloaded" });
-    offerRestart(name || null, typeof notes === "string" ? notes : "");
+    if (!settings) offerRestart(name || null, typeof notes === "string" ? notes : "");
   });
 }
 
 /** macOS and Windows: the rollout decides first, then Squirrel checks, downloads and reports through its events. */
 async function squirrelCheck(latestUrl: string, manual: boolean): Promise<void> {
-  if (!manual) {
-    try {
-      if (waits(await fetchLatest(latestUrl), manual)) {
-        send({ type: "none" });
-        return;
-      }
-    } catch {
-      // The feed also answers Squirrel's own request: let that check report a failure.
+  // Read for the rollout, and for Settings → About to name the newest version.
+  try {
+    if (waits(await fetchLatest(latestUrl), manual)) {
+      send({ type: "none" });
+      return;
     }
+  } catch {
+    // The feed also answers Squirrel's own request: let that check report a failure.
   }
   autoUpdater.checkForUpdates();
 }
@@ -188,7 +246,7 @@ function offerRestart(name: string | null, notes: string): void {
     });
 }
 
-/** The menu's "Check for Updates…". */
+/** The menu's "Check for Updates…": answers in dialogs. */
 export function checkForUpdatesNow(): void {
   if (state.status === "off") {
     void dialog.showMessageBox({ message: t("off"), detail: t("offDetail") });
@@ -202,7 +260,7 @@ export function checkForUpdatesNow(): void {
     void dialog.showMessageBox({ message: state.status === "checking" ? t("checking") : t("downloading") });
     return;
   }
-  start(true);
+  start("menu");
 }
 
 /**
@@ -210,19 +268,19 @@ export function checkForUpdatesNow(): void {
  * executable and renamed over the running file (which keeps running from the old one until the restart). Returns false
  * when the AppImage's folder can't be written to, so the app falls back to saying a new version is out.
  */
-async function replaceAppImage(latest: Latest): Promise<boolean> {
+async function replaceAppImage(release: Latest): Promise<boolean> {
   const target = process.env.APPIMAGE;
-  if (!target || !latest.appimage || !latest.sums) return false;
+  if (!target || !release.appimage || !release.sums) return false;
   try {
     await access(path.dirname(target), constants.W_OK);
   } catch {
     return false;
   }
-  const sums = await net.fetch(latest.sums, { signal: AbortSignal.timeout(30_000) });
+  const sums = await net.fetch(release.sums, { signal: AbortSignal.timeout(30_000) });
   if (!sums.ok) throw new Error(t("serverAnswered", { status: sums.status }));
-  const want = sumFor(await sums.text(), decodeURIComponent(path.posix.basename(new URL(latest.appimage).pathname)));
+  const want = sumFor(await sums.text(), decodeURIComponent(path.posix.basename(new URL(release.appimage).pathname)));
   if (!want) throw new Error(t("badAnswer"));
-  const res = await net.fetch(latest.appimage, { signal: AbortSignal.timeout(60 * 60_000) });
+  const res = await net.fetch(release.appimage, { signal: AbortSignal.timeout(60 * 60_000) });
   if (!res.ok || !res.body) throw new Error(t("serverAnswered", { status: res.status }));
   const temp = `${target}.download`;
   const hash = createHash("sha256");
@@ -241,46 +299,50 @@ async function replaceAppImage(latest: Latest): Promise<boolean> {
 
 /** Linux: read `latest.json`, then update as this copy was installed (`linuxInstall`). */
 async function linuxCheck(latestUrl: string, kind: LinuxInstall, manual: boolean): Promise<void> {
-  let latest: Latest;
+  // Only the menu's check answers in dialogs; Settings shows the same outcome in the page.
+  const dialogs = answersInDialog(state);
+  let release: Latest;
   try {
-    latest = await fetchLatest(latestUrl);
+    release = await fetchLatest(latestUrl);
   } catch (err) {
-    send({ type: "failed" });
-    if (manual) dialog.showErrorBox(t("checkFailed"), err instanceof Error ? err.message : String(err));
+    send({ type: "failed", message: reason(err) });
+    if (dialogs) dialog.showErrorBox(t("checkFailed"), reason(err));
     return;
   }
-  if (!newer(latest.version, app.getVersion())) {
+  if (!newer(release.version, app.getVersion())) {
     send({ type: "none" });
-    if (manual) void dialog.showMessageBox({ message: t("upToDate"), detail: t("version", { version: app.getVersion() }) });
+    if (dialogs) void dialog.showMessageBox({ message: t("upToDate"), detail: t("version", { version: app.getVersion() }) });
     return;
   }
-  if (waits(latest, manual)) {
+  if (waits(release, manual)) {
     send({ type: "none" });
     return;
   }
-  const name = latest.name ?? t("readyFallbackName");
-  if (kind === "appimage" && latest.appimage) {
+  const name = release.name ?? t("readyFallbackName");
+  if (kind === "appimage" && release.appimage) {
     send({ type: "found" });
     try {
-      if (await replaceAppImage(latest)) {
+      if (await replaceAppImage(release)) {
         send({ type: "downloaded" });
-        offerRestart(latest.name, "");
+        if (!manual || dialogs) offerRestart(release.name, "");
         return;
       }
     } catch (err) {
-      send({ type: "failed" });
-      if (manual) dialog.showErrorBox(t("checkFailed"), err instanceof Error ? err.message : String(err));
+      send({ type: "failed", message: reason(err) });
+      if (dialogs) dialog.showErrorBox(t("checkFailed"), reason(err));
       return;
     }
   }
   send({ type: "none" });
   if (kind === "repository" || kind === "store") {
-    // The system's updates install it; only a check asked for says so.
-    if (manual) void dialog.showMessageBox({ type: "info", message: t("available", { name }), detail: kind === "repository" ? t("repositoryDetail") : t("storeDetail") });
+    // The system's updates install it; only a check from the menu says so in a dialog.
+    if (dialogs) void dialog.showMessageBox({ type: "info", message: t("available", { name }), detail: kind === "repository" ? t("repositoryDetail") : t("storeDetail") });
     return;
   }
-  if (!manual && told === latest.version) return;
-  told = latest.version;
+  // Settings shows a Download button itself; the automatic notice still comes once per version.
+  if (manual && !dialogs) return;
+  if (!manual && told === release.version) return;
+  told = release.version;
   const { response } = await dialog.showMessageBox({
     type: "info",
     message: t("available", { name }),
@@ -289,5 +351,5 @@ async function linuxCheck(latestUrl: string, kind: LinuxInstall, manual: boolean
     defaultId: 0,
     cancelId: 1,
   });
-  if (response === 0) void shell.openExternal(latest.url);
+  if (response === 0) void shell.openExternal(release.url);
 }

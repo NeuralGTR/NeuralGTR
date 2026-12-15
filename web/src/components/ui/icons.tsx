@@ -23,6 +23,13 @@ function Icon({ size = 18, children, ...props }: IconProps) {
   );
 }
 
+export const InfoIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 8h.01" />
+  </Icon>
+);
+
 export const ArrowUpIcon = (p: IconProps) => (
   <Icon {...p} strokeWidth={2.2}>
     <path d="M12 19V5M5 12l7-7 7 7" />

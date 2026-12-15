@@ -103,6 +103,9 @@ const CALLS = new Set([
   "account:set-feature",
   "counting:get",
   "counting:set",
+  "updates:status",
+  "updates:check",
+  "updates:restart",
   "phone:list",
   "phone:pair",
   "phone:cancel",
@@ -132,7 +135,7 @@ const CALLS = new Set([
   "local-api:set",
   "local-api:new-key",
 ]);
-const EVENTS = new Set(["local-models:changed", "local-models:progress", "local-api:changed", "code:terminal", "code:browser-state", "agent:event", "agent:rules", "agent:reset", "phone:changed", "phone:paired", "account:changed", "mcp:form", "screen:setup", "screen:live"]);
+const EVENTS = new Set(["local-models:changed", "local-models:progress", "local-api:changed", "code:terminal", "code:browser-state", "agent:event", "agent:rules", "agent:reset", "phone:changed", "phone:paired", "account:changed", "mcp:form", "screen:setup", "screen:live", "updates:changed"]);
 
 contextBridge.exposeInMainWorld(
   "neuralgtrDesktop",

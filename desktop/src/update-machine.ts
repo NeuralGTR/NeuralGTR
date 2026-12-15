@@ -1,26 +1,29 @@
 /**
  * The update check's lifecycle and rules (docs/product/desktop.md#updates), pure so they are tested as tables; the
  * driver is updates.ts. One state is the truth: off (a build without a feed), idle, checking, downloading, ready to
- * install on restart, or error. A check started from the menu is `manual`: it answers even when there is nothing to do,
- * and skips the staged rollout.
+ * install on restart, or error. A check says who started it: the app on its own (`auto`), the menu's "Check for
+ * Updates…" (`menu`, which answers in a dialog) or Settings → About (`settings`, which shows its outcome in the page).
+ * Either of the last two answers even when there is nothing to do, and skips the staged rollout.
  */
+
+export type CheckBy = "auto" | "menu" | "settings";
 
 export type UpdateState =
   | { status: "off" }
   | { status: "idle" }
-  | { status: "checking"; manual: boolean }
-  | { status: "downloading"; manual: boolean }
+  | { status: "checking"; by: CheckBy }
+  | { status: "downloading"; by: CheckBy }
   | { status: "ready" }
-  | { status: "error" };
+  | { status: "error"; message: string };
 
 export type UpdateEvent =
   | { type: "enabled" }
-  | { type: "check"; manual: boolean }
+  | { type: "check"; by: CheckBy }
   /** Nothing to install now: up to date, held by the rollout, or left to the system's own updates. */
   | { type: "none" }
   | { type: "found" }
   | { type: "downloaded" }
-  | { type: "failed" };
+  | { type: "failed"; message: string };
 
 export function transition(s: UpdateState, e: UpdateEvent): UpdateState {
   switch (s.status) {
@@ -28,16 +31,16 @@ export function transition(s: UpdateState, e: UpdateEvent): UpdateState {
       return e.type === "enabled" ? { status: "idle" } : s;
     case "idle":
     case "error":
-      return e.type === "check" ? { status: "checking", manual: e.manual } : s;
+      return e.type === "check" ? { status: "checking", by: e.by } : s;
     case "checking":
       if (e.type === "none") return { status: "idle" };
-      if (e.type === "found") return { status: "downloading", manual: s.manual };
+      if (e.type === "found") return { status: "downloading", by: s.by };
       if (e.type === "downloaded") return { status: "ready" };
-      return e.type === "failed" ? { status: "error" } : s;
+      return e.type === "failed" ? { status: "error", message: e.message } : s;
     case "downloading":
       if (e.type === "downloaded") return { status: "ready" };
       if (e.type === "none") return { status: "idle" };
-      return e.type === "failed" ? { status: "error" } : s;
+      return e.type === "failed" ? { status: "error", message: e.message } : s;
     case "ready":
       return s;
   }
@@ -45,8 +48,15 @@ export function transition(s: UpdateState, e: UpdateEvent): UpdateState {
 
 /** Whether a new check may start (none runs, and nothing waits for a restart). */
 export const canCheck = (s: UpdateState) => s.status === "idle" || s.status === "error";
-/** Whether the running check was asked for from the menu, so its outcome is shown. */
-export const isManual = (s: UpdateState) => (s.status === "checking" || s.status === "downloading") && s.manual;
+/** Who started the running check, or null when none runs. */
+const startedBy = (s: UpdateState): CheckBy | null => (s.status === "checking" || s.status === "downloading" ? s.by : null);
+/** Whether the running check was asked for (the menu or Settings): it skips the rollout and its outcome is shown. */
+export const isManual = (s: UpdateState) => {
+  const by = startedBy(s);
+  return by === "menu" || by === "settings";
+};
+/** Whether the running check answers in native dialogs: only the menu's, since Settings shows its outcome itself. */
+export const answersInDialog = (s: UpdateState) => startedBy(s) === "menu";
 
 /**
  * The staged rollout: every copy keeps a random group from 0 to 6 on this computer (never sent anywhere), and a new

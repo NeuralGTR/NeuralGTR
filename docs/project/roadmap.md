@@ -174,6 +174,9 @@ without an account, and the app is free.
   - [x] Make the Linux repositories' signing key, the Homebrew tap's deploy key and npm's trusted publishing (2026-12-09)
   - [x] Set the Mac signing secrets for CI (2026-12-10)
   - [x] Submit the first winget version by hand (2026-12-10, waiting for winget's review)
+- [x] **Version and updates in Settings** (2026-12-15): **Settings → About** shows the version, whether the desktop
+      app is up to date, a download in progress, **Check now** and **Restart to update**; **Help → About NeuralGTR** on
+      Windows and Linux opens it ([desktop.md](../product/desktop.md#updates))
   - [x] Add `WINGET_TOKEN` (2026-12-10)
   - [ ] Sign the Windows packages with Azure Artifact Signing once it is affordable (desktop.md#signing-on-windows)
 - [ ] Publish the browser extension in the Chrome Web Store and set `EXTENSION_URL` in `web/src/lib/site.ts` (the

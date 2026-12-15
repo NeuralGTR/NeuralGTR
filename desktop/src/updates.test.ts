@@ -1,0 +1,134 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Contracts of Settings → About's update calls (updates.ts, docs/product/desktop.md#updates): the raw messages the page
+ * sends through the real handlers and their sender check. Only Electron is stood in for, and the build's feed address
+ * (build-info.json, which a packaged build has beside the code).
+ */
+
+const electron = vi.hoisted(() => ({
+  handlers: new Map<string, (e: unknown, arg?: unknown) => unknown>(),
+  userData: "",
+  feed: null as string | null,
+  latest: null as unknown,
+  fetchFails: false,
+  dialogs: [] as string[],
+  sent: [] as { channel: string; data: unknown }[],
+}));
+
+vi.mock("node:fs", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  const readFileSync = ((file: string, ...rest: unknown[]) =>
+    String(file).endsWith("build-info.json") ? JSON.stringify({ updateFeed: electron.feed }) : (fs.readFileSync as (...a: unknown[]) => unknown)(file, ...rest)) as typeof fs.readFileSync;
+  return { ...fs, default: { ...fs, readFileSync }, readFileSync };
+});
+
+vi.mock("electron", () => ({
+  app: {
+    isPackaged: true,
+    runningUnderARM64Translation: false,
+    getVersion: () => "0.3.0",
+    getPath: () => electron.userData,
+    getPreferredSystemLanguages: () => ["en"],
+    relaunch: () => {},
+    quit: () => {},
+  },
+  autoUpdater: { on: () => {}, setFeedURL: () => {}, checkForUpdates: () => {}, quitAndInstall: () => {} },
+  BrowserWindow: {
+    getAllWindows: () => [{ webContents: { getURL: () => "neuralgtr://app/app", send: (channel: string, data: unknown) => electron.sent.push({ channel, data }) } }],
+  },
+  dialog: {
+    showMessageBox: async (o: { message: string }) => (electron.dialogs.push(o.message), { response: 1 }),
+    showErrorBox: (title: string) => electron.dialogs.push(title),
+  },
+  ipcMain: { handle: (channel: string, fn: (e: unknown, arg?: unknown) => unknown) => electron.handlers.set(channel, fn) },
+  net: {
+    fetch: async () => {
+      if (electron.fetchFails) throw new Error("offline");
+      return new Response(JSON.stringify(electron.latest), { status: 200 });
+    },
+  },
+  shell: { openExternal: async () => {} },
+}));
+
+const RELEASE = { version: "0.4.0", name: "NeuralGTR 0.4.0", url: "https://github.com/o/r/releases/tag/v0.4.0", date: "2026-12-01" };
+const PAGE = "neuralgtr://app/app";
+const invoke = (channel: string, from = PAGE) => electron.handlers.get(channel)!({ senderFrame: { url: from } });
+const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+
+async function start(feed: string | null) {
+  electron.feed = feed;
+  vi.resetModules();
+  const updates = await import("./updates");
+  updates.installUpdates();
+  return updates;
+}
+
+beforeEach(() => {
+  // The Linux driver: it reads latest.json itself, so a check runs end to end here on any system.
+  Object.defineProperty(process, "platform", { value: "linux" });
+  vi.stubEnv("APPIMAGE", "");
+  vi.stubEnv("SNAP", "");
+  vi.stubEnv("FLATPAK_ID", "");
+  vi.useFakeTimers();
+  electron.userData = mkdtempSync(path.join(os.tmpdir(), "ngtr-updates-"));
+  electron.handlers.clear();
+  electron.latest = RELEASE;
+  electron.fetchFails = false;
+  electron.dialogs = [];
+  electron.sent = [];
+});
+afterEach(() => {
+  Object.defineProperty(process, "platform", platform);
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+  rmSync(electron.userData, { recursive: true, force: true });
+});
+
+describe("Settings → About's update calls", () => {
+  it("say a build without a feed is off, and refuse a check there", async () => {
+    await start(null);
+    expect(invoke("updates:status")).toEqual({ ok: true, value: { version: "0.3.0", status: "off", error: null, checkedAt: null, newer: null, how: "auto" } });
+    expect(invoke("updates:check")).toMatchObject({ ok: false });
+    expect(invoke("updates:restart")).toMatchObject({ ok: false });
+  });
+
+  it("refuse every other page", async () => {
+    await start("https://neuralgtr.com/updates/desktop");
+    for (const channel of ["updates:status", "updates:check", "updates:restart"]) expect(() => invoke(channel, "https://example.com/")).toThrow();
+  });
+
+  it("run a check that shows its outcome in the page, never in a dialog, and tell every window", async () => {
+    await start("https://neuralgtr.com/updates/desktop");
+    expect(invoke("updates:check")).toMatchObject({ ok: true, value: { status: "checking" } });
+    await vi.waitFor(() => expect(invoke("updates:status")).toMatchObject({ value: { status: "idle" } }));
+    expect(invoke("updates:status")).toMatchObject({
+      value: { status: "idle", how: "package", newer: { version: "0.4.0", url: "https://github.com/o/r/releases/tag/v0.4.0" } },
+    });
+    expect((invoke("updates:status") as { value: { checkedAt: unknown } }).value.checkedAt).toEqual(expect.any(Number));
+    expect(electron.dialogs).toEqual([]);
+    expect(electron.sent.map((s) => s.channel)).toContain("updates:changed");
+    // Nothing was downloaded, so there is nothing to restart into.
+    expect(invoke("updates:restart")).toMatchObject({ ok: false });
+  });
+
+  it("keep a failed check's reason for the page", async () => {
+    electron.fetchFails = true;
+    await start("https://neuralgtr.com/updates/desktop");
+    invoke("updates:check");
+    await vi.waitFor(() => expect(invoke("updates:status")).toMatchObject({ value: { status: "error", error: "offline" } }));
+    expect(electron.dialogs).toEqual([]);
+  });
+
+  it("leave the menu's check answering in dialogs", async () => {
+    electron.latest = { ...RELEASE, version: "0.3.0" };
+    const updates = await start("https://neuralgtr.com/updates/desktop");
+    updates.checkForUpdatesNow();
+    await vi.waitFor(() => expect(electron.dialogs).toEqual(["NeuralGTR is up to date."]));
+    expect(invoke("updates:status")).toMatchObject({ value: { status: "idle", newer: null } });
+  });
+});

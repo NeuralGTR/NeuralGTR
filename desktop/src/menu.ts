@@ -80,6 +80,8 @@ export function installAppMenu(): void {
         pageShortcut(t("shortcuts"), "CmdOrCtrl+/", "shortcuts"),
         { type: "separator" },
         { label: t("troubleshooting"), submenu: troubleshootingItems() },
+        // macOS has About in the app menu; elsewhere it opens Settings → About (the version and updates).
+        ...(mac ? [] : ([{ type: "separator" }, { label: t("about"), click: send("about") }] as MenuItemConstructorOptions[])),
       ],
     },
   ];

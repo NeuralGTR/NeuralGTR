@@ -1702,6 +1702,12 @@ A tab opened before a deploy keeps running the old page code against the new ser
 - The close button hides it until the next reload. Off in development (the dev server reloads code itself).
 - `/api/version` returns only the build id and reads nothing about the user.
 
+**Settings → About** says which version is running (`components/chat/about-settings.tsx`). In a browser that is this
+build, which is always the newest, with a link to the [changelog](#changelog). In the desktop app it is the app's
+version and its updates: whether it is up to date and when it last checked, **Check now**, a download in progress,
+**Restart to update**, and a newer version that hasn't reached this copy yet ([desktop.md](desktop.md#updates)). Both
+link to the source code, the terms and the privacy policy.
+
 ## Loading speed
 
 The interface should open quickly on a slow phone as well as a fast computer, and the website says so (its home page
