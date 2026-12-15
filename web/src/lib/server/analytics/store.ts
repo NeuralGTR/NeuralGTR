@@ -50,7 +50,7 @@ let prunedAt = 0;
 export async function record(b: Beacon, c: Context): Promise<void> {
   const visitor = visitorKey(c.visitor);
   const last = await get<{ session: string; ts: number }>(
-    "SELECT session, ts FROM analytics_events WHERE visitor = ? ORDER BY ts DESC LIMIT 1",
+    "SELECT session, ts FROM analytics_events WHERE visitor = ? ORDER BY ts DESC, id DESC LIMIT 1",
     visitor,
   );
   // Arriving again from another site or a tagged campaign link starts a new visit, as Google Analytics counts, so the
@@ -228,7 +228,7 @@ async function exitPages(q: ReportQuery): Promise<Row[]> {
   const rows = await all<{ key: string; visitors: unknown; views: unknown }>(
     `WITH last AS (
        SELECT DISTINCT ON (session) session, visitor, path FROM analytics_events
-       WHERE kind = 'pageview' AND ${w.sql} ORDER BY session, ts DESC)
+       WHERE kind = 'pageview' AND ${w.sql} ORDER BY session, ts DESC, id DESC)
      SELECT path AS key, COUNT(DISTINCT visitor) AS visitors, COUNT(*) AS views FROM last GROUP BY 1 ORDER BY visitors DESC, key LIMIT 50`,
     ...w.args,
   );
