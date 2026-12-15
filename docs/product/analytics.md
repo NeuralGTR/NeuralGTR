@@ -164,7 +164,8 @@ typed or chose by name.
 
 How many people use the app is on the [Overview](admin.md#overview) ([People](#people)). **Analytics** (`/analytics` on
 the console's host, permission `analytics.view`) has the details, with a **range** (today, 24 hours, 7, 30 or 90 days, 12
-months; in the browser's time zone) and an **area** (all, website, docs, app), in three views:
+months; in the browser's time zone) and an **area** (all, website, docs, app), in three views. Each view says in a
+line what it shows, and **What these numbers mean** under the totals defines each one in plain words:
 
 - **Visitors:** totals with the change from the period before (visitors, visits, pageviews, views per visit, bounce
   rate (visits of one page) and visit length), a **chart** of visitors or pageviews by hour, day, week or month with a

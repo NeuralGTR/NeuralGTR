@@ -254,7 +254,7 @@ function SettingsBody(props: SettingsPageProps) {
   const [asked, setSection] = useState<SectionId>(props.section ?? "general");
   // Signed out meanwhile, or never in: the account's sections aren't there.
   const section = isAccountSection(asked) && !props.signedIn ? "general" : asked;
-  const details = useAccountDetails(props.signedIn && (isAccountSection(section) || section === "data"), props.onAccountChanged);
+  const details = useAccountDetails(props.signedIn && (isAccountSection(section) || section === "data" || section === "about"), props.onAccountChanged);
   // Phones show the sections as a scrolling row: the one that is open is always in view. A frame later, because the
   // dialog around this opens after it has mounted, and a closed one can't scroll.
   const currentTab = useRef<HTMLButtonElement>(null);
@@ -685,7 +685,9 @@ function SettingsBody(props: SettingsPageProps) {
 
             {isAccountSection(section) && <AccountSettings section={section} details={details} google={props.googleResult ?? null} />}
 
-            {section === "about" && <AboutSettings desktop={desktop} />}
+            {section === "about" && (
+              <AboutSettings desktop={desktop} devices={props.signedIn ? (details.data?.sessions ?? null) : null} onDevices={() => setSection("devices")} />
+            )}
 
             {section === "data" && (
               <>

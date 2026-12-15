@@ -1705,8 +1705,10 @@ A tab opened before a deploy keeps running the old page code against the new ser
 **Settings → About** says which version is running (`components/chat/about-settings.tsx`). In a browser that is this
 build, which is always the newest, with a link to the [changelog](#changelog). In the desktop app it is the app's
 version and its updates: whether it is up to date and when it last checked, **Check now**, a download in progress,
-**Restart to update**, and a newer version that hasn't reached this copy yet ([desktop.md](desktop.md#updates)). Both
-link to the source code, the terms and the privacy policy.
+**Restart to update**, and a newer version that hasn't reached this copy yet ([desktop.md](desktop.md#updates)), as
+one line with one button. Signed in, it also lists the devices the account is signed in on (what each is, from its
+sessions, and when it was last used), with **Manage devices** opening **Settings → Devices**. Both link to the
+changelog, the source code, the terms and the privacy policy.
 
 ## Loading speed
 

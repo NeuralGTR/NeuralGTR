@@ -63,7 +63,10 @@ export function Analytics() {
   return (
     <>
       <div className="mb-8 flex flex-col gap-4">
-        <Choice label={t("view")} value={view} onChange={setView} options={(["visitors", "app", "speed"] as const).map((id) => ({ id, label: t("viewNames", { id }) }))} />
+        <div>
+          <Choice label={t("view")} value={view} onChange={setView} options={(["visitors", "app", "speed"] as const).map((id) => ({ id, label: t("viewNames", { id }) }))} />
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">{t("viewIntros", { id: view })}</p>
+        </div>
         {/* Filters in one row above everything they change. */}
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label={t("range")} value={range} onChange={(e) => setRange(e.target.value as RangeId)} className={`${selectClass} max-sm:h-11`}>
@@ -113,6 +116,17 @@ export function Analytics() {
       {r && view === "visitors" && (
         <>
           <Kpis totals={r.totals} previous={r.previous} />
+          <details className="mt-5 max-w-2xl text-sm">
+            <summary className="cursor-pointer text-muted hover:text-foreground">{t("whatTheyMean")}</summary>
+            <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
+              {(["visitors", "visits", "pageviews", "viewsPerVisit", "bounceRate", "visitDuration"] as const).map((id) => (
+                <div key={id} className="contents">
+                  <dt className="font-medium">{t("kpi", { id })}</dt>
+                  <dd className="text-muted max-sm:mb-2">{t("kpiMeaning", { id })}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
           <div className="pt-10 pb-8">
             <div className="mb-5">
               <Choice label={t("chartMetric")} value={metric} onChange={setMetric} options={(["visitors", "pageviews"] as const).map((id) => ({ id, label: t("kpi", { id }) }))} />

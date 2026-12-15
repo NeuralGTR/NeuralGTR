@@ -59,7 +59,9 @@ A role without `analytics.view` (Moderator, Support) sees the accounts and what 
 ## App installs
 
 **App installs** (`/installs`, permission `analytics.view`) answers how many copies of the desktop app are in use and
-which version each is on:
+which version each is on. It opens with three numbers that frame the answer, each with what it misses: copies that
+reported they were used (the lowest count), installer downloads from GitHub (the highest, bots included) and signed-in
+devices. Then, in detail:
 
 - **Copies in use** today, or in the last 7 or 30 days, with the change from the range before, new installs, updates
   installed, the version each copy is on now (the newest release marked) and its system, and a chart of copies used each

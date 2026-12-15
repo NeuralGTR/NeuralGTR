@@ -13,8 +13,9 @@ import { ColumnChart } from "./column-chart";
 const REFRESH_MS = 60_000;
 
 /**
- * App installs (docs/product/admin.md#app-installs): how many copies of the desktop app are in use, the version each
- * is on, then what is known without counting copies (signed-in devices, downloads).
+ * App installs (docs/product/admin.md#app-installs). It opens with the answer to "how many people have it?" as three
+ * numbers that frame it: copies that reported they were used (the lowest count), installer downloads (the highest),
+ * and signed-in devices. Each section after it says what it counts, and what it misses, in a sentence.
  */
 export function Installs() {
   const t = useTranslations("admin.installs");
@@ -30,63 +31,88 @@ export function Installs() {
   if (!r) return error ? <Notice>{error}</Notice> : <Loading />;
   const change = r.before ? (r.now.total - r.before) / r.before : null;
   const date = (day: string) => format.dateTime(new Date(`${day}T00:00:00Z`), { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+  const downloads = r.downloads?.reduce((n, d) => n + d.mac + d.windows + d.linux, 0) ?? null;
+  const devices = r.devices.reduce((n, d) => n + d.devices, 0);
+  const ngtr = r.ngtr?.reduce((n, v) => n + v.downloads, 0) ?? null;
 
   return (
     <>
       {error && <Notice>{error}</Notice>}
       {!data.enabled && <Notice kind="info">{t("off")}</Notice>}
-      {r.since === null ? (
-        <section className="pb-10">
-          <h2 className="text-lg font-semibold">{t("waiting")}</h2>
-          <p className="mt-1 max-w-2xl text-[15px] leading-7 text-muted">{t("waitingHint")}</p>
-        </section>
-      ) : (
-        <>
-          <Choice label={t("range")} value={range} onChange={setRange} options={(Object.keys(INSTALL_RANGES) as InstallRange[]).map((id) => ({ id, label: t("ranges", { id }) }))} />
-          <section className="pt-8 pb-10">
-            <p className="text-6xl font-semibold tracking-tight">{format.number(r.now.total)}</p>
-            <h2 className="mt-2 text-lg">{t("inUse", { count: r.now.total, range: r.range })}</h2>
-            {change !== null && (
-              <p className="mt-1 text-sm text-muted">
-                {t("change", {
-                  direction: change > 0 ? "more" : change < 0 ? "fewer" : "same",
-                  value: format.number(Math.abs(change), { style: "percent", maximumFractionDigits: 0 }),
-                  range: r.range,
-                })}
-              </p>
-            )}
-            <div className="mt-8">
+
+      <section className="pb-10">
+        <h2 className="text-lg font-semibold">{t("glance")}</h2>
+        <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">{t("glanceHint")}</p>
+        <dl className="mt-6 grid gap-x-10 gap-y-6 sm:grid-cols-3">
+          {[
+            { label: t("inUseShort", { range }), value: format.number(r.now.total), hint: t("inUseHint") },
+            { label: t("downloadsShort"), value: downloads === null ? "-" : format.number(downloads), hint: t("downloadsShortHint") },
+            { label: t("devicesShort"), value: format.number(devices), hint: t("devicesShortHint") },
+          ].map((f) => (
+            <div key={f.label} className="flex flex-col-reverse justify-end">
+              <dt className="mt-1 text-sm">
+                {f.label}
+                <span className="mt-1 block text-[13px] leading-5 text-muted">{f.hint}</span>
+              </dt>
+              <dd className="text-4xl font-semibold tracking-tight tabular-nums">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <Block
+        title={t("inUseTitle")}
+        hint={t("howCounted")}
+        action={<Choice label={t("range")} value={range} onChange={setRange} options={(Object.keys(INSTALL_RANGES) as InstallRange[]).map((id) => ({ id, label: t("ranges", { id }) }))} />}
+      >
+        {r.since === null ? (
+          <p className="max-w-2xl text-sm leading-6 text-muted">{t("waitingHint")}</p>
+        ) : (
+          <>
+            <p className="text-[15px]">
+              {t("inUse", { count: r.now.total, range: r.range })}
+              {change !== null && (
+                <span className="text-muted">
+                  {" "}
+                  {t("change", {
+                    direction: change > 0 ? "more" : change < 0 ? "fewer" : "same",
+                    value: format.number(Math.abs(change), { style: "percent", maximumFractionDigits: 0 }),
+                    range: r.range,
+                  })}
+                </span>
+              )}
+            </p>
+            <div className="mt-6">
               <Figures
                 items={[
-                  { label: t("installed"), value: format.number(r.now.installed) },
-                  { label: t("updated"), value: format.number(r.now.updated) },
+                  { label: t("installed"), value: format.number(r.now.installed), hint: t("installedHint") },
+                  { label: t("updated"), value: format.number(r.now.updated), hint: t("updatedHint") },
                   { label: t("installedEver", { date: date(r.since) }), value: format.number(r.installedEver) },
                 ]}
               />
             </div>
-          </section>
-          <div className="grid gap-x-12 md:grid-cols-2">
-            <Top
-              title={t("versions")}
-              rows={r.now.versions.map((v) => ({
-                key: v.version,
-                label: (
-                  <>
-                    {v.version}
-                    {v.version === r.latest && <span className="ml-2 text-sm text-muted">{t("newest")}</span>}
-                  </>
-                ),
-                value: v.copies,
-              }))}
-            />
-            <Top title={t("systems")} rows={r.now.systems.map((s) => ({ key: `${s.platform}-${s.arch}`, label: t("system", { platform: s.platform, arch: s.arch }), value: s.copies }))} />
-          </div>
-          <Block title={t("chartTitle")} hint={t("howCounted")}>
+            <div className="mt-2 grid gap-x-12 md:grid-cols-2">
+              <Top
+                title={t("versions")}
+                rows={r.now.versions.map((v) => ({
+                  key: v.version,
+                  label: (
+                    <>
+                      {v.version}
+                      {v.version === r.latest && <span className="ml-2 text-sm text-muted">{t("newest")}</span>}
+                    </>
+                  ),
+                  value: v.copies,
+                }))}
+              />
+              <Top title={t("systems")} rows={r.now.systems.map((s) => ({ key: `${s.platform}-${s.arch}`, label: t("system", { platform: s.platform, arch: s.arch }), value: s.copies }))} />
+            </div>
+            <h3 className="mt-2 mb-4 text-sm font-medium">{t("chartTitle")}</h3>
             <ColumnChart bucket="day" label={t("chart")} series={[{ label: t("copies"), color: "var(--chart)" }]} points={r.series.map((p) => ({ at: p.at, values: [p.copies] }))} />
-          </Block>
-        </>
-      )}
-      <Top title={t("devices")} hint={t("devicesHint")} rows={r.devices.map((d) => ({ key: `${d.app} ${d.version}`, label: t("device", { app: d.app, version: d.version }), value: d.devices }))} />
+          </>
+        )}
+      </Block>
+
       <Block title={t("downloads")} hint={t("downloadsHint")}>
         {r.downloads === null ? (
           <p className="text-sm text-muted">{t("downloadsFailed")}</p>
@@ -108,12 +134,19 @@ export function Installs() {
           </Table>
         )}
       </Block>
+
+      <Top title={t("devices")} hint={t("devicesHint")} rows={r.devices.map((d) => ({ key: `${d.app} ${d.version}`, label: t("device", { app: d.app, version: d.version }), value: d.devices }))} />
+
       {r.ngtr === null ? (
         <Block title={t("ngtr")} hint={t("ngtrHint")}>
           <p className="text-sm text-muted">{t("ngtrFailed")}</p>
         </Block>
       ) : (
-        <Top title={t("ngtr")} hint={t("ngtrHint")} rows={r.ngtr.map((v) => ({ key: v.version, label: v.version, value: v.downloads }))} />
+        <Top
+          title={t("ngtrTotal", { count: ngtr ?? 0 })}
+          hint={t("ngtrHint")}
+          rows={r.ngtr.map((v) => ({ key: v.version, label: v.version, value: v.downloads }))}
+        />
       )}
     </>
   );
