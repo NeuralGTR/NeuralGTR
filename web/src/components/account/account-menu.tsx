@@ -155,31 +155,25 @@ const hostOf = (server: string) => {
 const menuItem = "flex h-9 w-full items-center gap-2.5 px-3 text-left text-sm transition-colors hover:bg-hover max-md:h-11";
 
 /**
- * The optional sign-up prompt for guests: after every few messages (Admin -> Settings), a
- * small card above the message box. Chatting never needs it; "Not now" hides it until next time.
+ * The optional sign-up prompt for guests: after every few messages (Admin -> Settings), one quiet line above the
+ * message box. Chatting never needs it; **Maybe later** asks again much later, **No thanks** never again here.
  */
-export function SignupNudge({ signupOpen, onDismiss }: { signupOpen: boolean; onDismiss: () => void }) {
+export function SignupNudge({ signupOpen, onDismiss }: { signupOpen: boolean; onDismiss: (never: boolean) => void }) {
   const t = useTranslations("account.accountMenu");
+  const quiet = "rounded-full px-2 py-1 text-muted hover:bg-hover hover:text-foreground max-md:py-2";
   return (
-    <div role="status" className="mx-auto mb-2 flex w-full max-w-3xl flex-col gap-3 rounded-2xl border border-border bg-background px-4 py-3 shadow-soft sm:flex-row sm:items-center">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">{t("enjoyingNeuralgtr")}</p>
-        <p className="text-sm leading-5 text-muted">
-          {signupOpen ? t("createAFreeAccount") : t("signIn")} {t("toKeepYourChats")}
-        </p>
-      </div>
-      <div className="flex shrink-0 gap-2">
-        <button type="button" onClick={onDismiss} className="rounded-full px-3 py-2 text-sm text-muted hover:bg-hover hover:text-foreground">
-          {t("notNow")}
-        </button>
-        <Link href="/login" onClick={onDismiss} className="rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
-          {t("signIn")}
+    <div role="status" className="mx-auto mb-2 flex w-full max-w-3xl flex-wrap items-center gap-x-2 gap-y-1 px-2 text-xs">
+      <p className="min-w-0 flex-1 basis-full text-muted sm:basis-0">{t("nudge")}</p>
+      <div className="flex shrink-0 items-center gap-1">
+        <Link href={signupOpen ? "/login?mode=signup" : "/login"} onClick={() => onDismiss(false)} className="rounded-full px-2 py-1 font-medium text-foreground hover:bg-hover max-md:py-2">
+          {signupOpen ? t("signUp") : t("signIn")}
         </Link>
-        {signupOpen && (
-          <Link href="/login?mode=signup" onClick={onDismiss} className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90">
-            {t("signUp")}
-          </Link>
-        )}
+        <button type="button" onClick={() => onDismiss(false)} className={quiet}>
+          {t("maybeLater")}
+        </button>
+        <button type="button" onClick={() => onDismiss(true)} className={quiet}>
+          {t("noThanks")}
+        </button>
       </div>
     </div>
   );

@@ -453,9 +453,10 @@ build it once in `web/src/lib/` and use it in both.
       model catalog (`lib/chat/chat-usage.ts`, 2026-11-26)
 - [x] **A spending cap** per chat or per day for the user's own keys, from the same usage ([web.md](../product/web.md#spending-limits), 2026-11-26)
 - [x] **Ask about part of a reply:** select text in a reply and comment on it or ask about it, quoted in the
-      next message ([web.md](../product/web.md#ask-about-part-of-a-reply), 2026-11-26)
+      next message ([web.md](../product/web.md#quotes-in-messages), 2026-11-26); the toolbar on replies was removed
+      (owner, 2026-12-19), quotes typed or pasted still show as quotes
 - [x] **Collapse long messages** and **side questions** that are answered without becoming part of the chat
-      ([web.md](../product/web.md#side-questions), 2026-11-26)
+      (2026-11-26); side questions are now in Code only ([code.md](../product/code.md#side-questions-in-code), 2026-12-19)
 - [x] **Scheduled chats:** a prompt that runs on a schedule ("every morning, the news on X") on our servers and
       leaves the reply in a chat, with a cap on runs ([web.md](../product/web.md#scheduled-chats); behind
       `NEURALGTR_SCHEDULED_CHATS`)

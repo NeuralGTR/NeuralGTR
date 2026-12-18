@@ -24,7 +24,7 @@ describe("needsLocation", () => {
     "here is my code, why does it fail?",
   ])("doesn't ask for %s", (text) => expect(needsLocation(text)).toBe(false));
 
-  // A quoted reply (Ask about this) is what the user asks about, not a question about their place.
+  // A quoted reply ("> …") is what the user asks about, not a question about their place.
   it("goes by the user's own words, not a reply they quoted", () => {
     const reply = "Visit a site near you, or search the local news.";
     expect(needsLocation(quoteBlock(reply))).toBe(false);

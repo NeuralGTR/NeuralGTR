@@ -422,7 +422,6 @@
   "selectionToolbar": {
     "selectedText": "Selected text",
     "comment": "Comment",
-    "askAboutThis": "Ask about this",
     "sideQuestion": "Side question"
   },
   "sideQuestionPanel": {

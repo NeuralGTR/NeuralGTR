@@ -1,5 +1,5 @@
 /**
- * A side question's lifecycle (docs/product/web.md#side-questions; web/AGENTS.md "Lifecycles are state machines"):
+ * A side question's lifecycle (docs/product/code.md#side-questions-in-code; web/AGENTS.md "Lifecycles are state machines"):
  * the panel is closed, open for a question (maybe with a quoted part of a reply), asking (the answer streaming in),
  * answered, or failed. `attempt` ties streamed text and the end of a request to the question that started it, so
  * a late answer to an earlier question, or after the panel closed, is dropped.

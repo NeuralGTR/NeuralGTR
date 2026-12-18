@@ -5,10 +5,9 @@
     "admin": "Admin",
     "adminPanel": "Admin panel",
     "signOut": "Sign out",
-    "enjoyingNeuralgtr": "Enjoying NeuralGTR?",
-    "toKeepYourChats": "to keep your chats and memories on every device (encrypted) and see your usage. Optional: you can keep chatting as you are, and your chats stay in this browser.",
-    "createAFreeAccount": "Create a free account",
-    "notNow": "Not now",
+    "nudge": "A free account keeps your chats and memories on every device. Optional: chatting works the same without one.",
+    "maybeLater": "Maybe later",
+    "noThanks": "No thanks",
     "serviceUnavailable": "Signed in as {email}, but {host} isn't answering, so nothing syncs for now.",
     "tryAgain": "Try again"
   },

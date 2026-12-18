@@ -30,14 +30,23 @@ export function safeNext(next: string | null | undefined): string {
 
 export const NUDGE_KEY = "neuralgtr.signupNudge";
 
+/** What NUDGE_KEY holds after **No thanks**: the prompt never shows again in this browser. */
+export const NUDGE_NEVER = "never";
+/** **Maybe later** waits this many rounds before asking again. */
+export const NUDGE_LATER_ROUNDS = 4;
+
 /**
- * Guest sign-up prompt: counts messages sent since the last prompt; after `every` of them the
- * chat offers (optionally) to sign up or sign in. "Not now" starts the count again.
+ * Guest sign-up prompt: counts messages sent since the last prompt (`stored`, NUDGE_KEY's value); after `every` of
+ * them the chat offers (optionally) to sign up or sign in. Returns what to store and whether to show it.
  */
-export function nudgeAfterSend(sinceLast: number, every: number): { sinceLast: number; show: boolean } {
-  const next = sinceLast + 1;
-  return every > 0 && next >= every ? { sinceLast: next, show: true } : { sinceLast: next, show: false };
+export function nudgeAfterSend(stored: string | null, every: number): { stored: string; show: boolean } {
+  if (stored === NUDGE_NEVER) return { stored, show: false };
+  const next = (Number(stored) || 0) + 1;
+  return { stored: String(next), show: every > 0 && next >= every };
 }
+
+/** The count after **Maybe later**: the prompt comes back only after NUDGE_LATER_ROUNDS rounds of messages. */
+export const nudgeLater = (every: number) => String(-(NUDGE_LATER_ROUNDS - 1) * every);
 
 /** Short relative time: "just now", "5 min ago", "3 h ago", "2 d ago", else a date. */
 export function ago(ms: number | null | undefined, now = Date.now()): string {

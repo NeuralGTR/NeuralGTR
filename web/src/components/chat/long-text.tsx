@@ -7,7 +7,7 @@ import { ChevronDownIcon } from "@/components/ui/icons";
 import { isLongMessage, quoteParts } from "@/lib/chat/side-question";
 
 /**
- * Your text with the parts you quoted from a reply ("> …", Ask about this) shown as quotes, not as raw "> " lines.
+ * Your text with the parts you quoted from a reply ("> …") shown as quotes, not as raw "> " lines.
  * A message with no quote is the plain text.
  */
 export function Quoted({ text }: { text: string }) {

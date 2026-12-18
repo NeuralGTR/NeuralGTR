@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ago, deviceName, nudgeAfterSend, safeNext } from "./client";
+import { ago, deviceName, NUDGE_NEVER, nudgeAfterSend, nudgeLater, safeNext } from "./client";
 
 describe("account client helpers", () => {
   it("only follows same-site next paths, else lands in the chat", () => {
@@ -11,16 +11,28 @@ describe("account client helpers", () => {
     expect(safeNext(null)).toBe("/app");
   });
 
-  it("prompts guests every N messages, never when N is 0", () => {
-    let n = 0;
+  // The guest's answer to each prompt, and the messages at which it showed.
+  function prompts(answer: "later" | "never", messages: number, every = 5): number[] {
+    let stored: string | null = null;
     const shown: number[] = [];
-    for (let i = 1; i <= 10; i++) {
-      const r = nudgeAfterSend(n, 5);
-      n = r.show ? 0 : r.sinceLast; // "Not now" starts the count again.
-      if (r.show) shown.push(i);
+    for (let i = 1; i <= messages; i++) {
+      const r = nudgeAfterSend(stored, every);
+      stored = r.stored;
+      if (!r.show) continue;
+      shown.push(i);
+      stored = answer === "later" ? nudgeLater(every) : NUDGE_NEVER;
     }
-    expect(shown).toEqual([5, 10]);
-    expect(nudgeAfterSend(100, 0).show).toBe(false);
+    return shown;
+  }
+
+  it("asks guests after N messages, then four times as rarely after Maybe later", () => {
+    expect(prompts("later", 45)).toEqual([5, 25, 45]);
+  });
+
+  it("never asks again after No thanks, and never when N is 0", () => {
+    expect(prompts("never", 100)).toEqual([5]);
+    expect(nudgeAfterSend("100", 0).show).toBe(false);
+    expect(nudgeAfterSend(null, 1).show).toBe(true);
   });
 
   it("names devices and times", () => {

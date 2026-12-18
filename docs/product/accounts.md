@@ -95,9 +95,10 @@ are copied as they are.
 
 In `optional` mode a guest can chat as before. The sidebar shows **Sign up** and **Sign in**.
 After every few messages a guest sends (5 by default, set in Admin → Settings → "Ask guests to
-sign up every", 0 turns it off), a small card above the message box offers sign-up or sign-in.
-**Not now** hides the card until the next round. The counter is kept in the browser
-(`localStorage` key `neuralgtr.signupNudge`), and signing in does not move or upload any chats.
+sign up every", 0 turns it off), one quiet line above the message box offers an account. It never
+blocks chatting: **Maybe later** asks again only after four times as many messages, and **No thanks** never asks
+again in that browser. The counter (or `never`) is kept in the browser (`localStorage` key `neuralgtr.signupNudge`),
+and signing in does not move or upload any chats.
 
 Accounts are for people **18 or older**. Creating one needs a single box ticked on the sign-up form: "I'm 18 or
 older, and I agree to the Terms of Service and the Privacy Policy". `/api/auth/signup`, and a Google sign-up

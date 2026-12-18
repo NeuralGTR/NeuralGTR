@@ -3,30 +3,17 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
-import { streamChat, streamCompletion, type StreamHandlers } from "@/lib/chat/api-client";
+import { streamCompletion, type StreamHandlers } from "@/lib/chat/api-client";
 import { SIDE_MAX_TOKENS, sideQuestionMessages, type SideHistory } from "@/lib/chat/side-question";
 import { closedSide, sideTransition, type SideQuestion } from "@/lib/chat/side-question-machine";
 import { identityBlock } from "@/lib/models/identity";
 import type { ModelInfo } from "@/lib/chat/api-client";
-import type { ChatSettings } from "@/types/chat";
 
 /** No first word or end after this long: the request is given up, so the panel can't wait forever. */
 const SIDE_TIMEOUT_MS = 120_000;
 
 /** Sends one side question and streams its answer to `handlers`; resolves when it ends. */
 export type SideRequest = (quote: string, question: string, handlers: StreamHandlers, signal: AbortSignal) => Promise<void>;
-
-/**
- * A chat's side questions: the chat's model and options, without the chat's tools, search or Think (a quick answer).
- */
-export function chatSideRequest(settings: ChatSettings, models: readonly ModelInfo[], history: SideHistory): SideRequest {
-  return (quote, question, handlers, signal) => {
-    const model = models.find((m) => m.id === settings.model) ?? settings.model;
-    const body = sideQuestionMessages(identityBlock(model, "chat"), history, quote, question);
-    const side: ChatSettings = { ...settings, webSearch: false, autoSearch: false, research: false, codeTool: false, readLinks: false, think: false };
-    return streamChat(body, side, handlers, signal, { max_tokens: Math.min(settings.maxTokens, SIDE_MAX_TOKENS), tools: undefined });
-  };
-}
 
 /** A Code session's side questions (docs/product/code.md#side-questions-in-code): the session's model, no tools. */
 export function codeSideRequest(model: ModelInfo | string, history: SideHistory): SideRequest {
@@ -38,7 +25,7 @@ export function codeSideRequest(model: ModelInfo | string, history: SideHistory)
 }
 
 /**
- * Side questions (docs/product/web.md#side-questions): asked in a panel about the chat or Code session (or a quoted
+ * Side questions (docs/product/code.md#side-questions-in-code): asked in a panel about a Code session (or a quoted
  * part of it) and answered by its model, without being added to it. The driver for side-question-machine.ts;
  * `request` sends the question, and a new `key` (another chat or session) closes the panel.
  */

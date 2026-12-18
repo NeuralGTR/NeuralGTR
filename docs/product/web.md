@@ -8,7 +8,7 @@ OpenAI-compatible APIs.
 
 - **Basics:** [Run it](#run-it) · [Addresses](#addresses) · [Website](#website) · [Stack](#stack) · [How it works](#how-it-works) · [Projects](#projects) · [Context](#context) · [Rules in other languages](#rules-in-other-languages)
 - **Models:** [Model picker](#model-picker) · [Model presets](#model-presets) · [Model identity](#model-identity) · [NeuralGTR products](#neuralgtr-products) · [Continue in Code](#continue-in-code) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost) · [Spending limits](#spending-limits)
-- **Replies:** [Visual answers](#visual-answers) · [Thinking in the reply](#thinking-in-the-reply) · [No em dashes](#no-em-dashes) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode) · [Realtime voice](#realtime-voice)
+- **Replies:** [Visual answers](#visual-answers) · [Thinking in the reply](#thinking-in-the-reply) · [No em dashes](#no-em-dashes) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Quotes in messages](#quotes-in-messages) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode) · [Realtime voice](#realtime-voice)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Installing the web app](#installing-the-web-app) · [Updates](#updates) · [Loading speed](#loading-speed)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
 
@@ -483,7 +483,7 @@ What the model knows besides the chat itself (`lib/chat/context.ts`):
   composer with **Share location** (the browser asks for permission, then Detect as above), **Type a
   place**, **Send without** (not asked again until the tab is closed) and **Don't ask again**
   (remembered in this browser). Once a place is set the message is sent with it. Messages that name
-  a place ("weather in Paris") don't ask, and neither do words inside a [quoted reply](#ask-about-part-of-a-reply) (`needsLocation`, `lib/chat/location.ts`; the card is
+  a place ("weather in Paris") don't ask, and neither do words inside a [quoted reply](#quotes-in-messages) (`needsLocation`, `lib/chat/location.ts`; the card is
   `components/chat/location-prompt.tsx`). Voice mode never stops to ask.
 - **Search uses them:** questions about your own date, time or place ("what day is it") are not
   searched, since the answer is already in the prompt. Local questions ("weather here", "near me")
@@ -1176,30 +1176,17 @@ fences and thinking, and names and describes a reply that left out its front mat
 Nothing is saved until you check the draft and press **Save**. In Code, `/create-skill` also has the agent
 write a skill into the project.
 
-## Ask about part of a reply
+## Quotes in messages
 
-Select text in a reply and a small toolbar appears under it (`components/chat/selection-toolbar.tsx`, only inside
-one finished reply, marked `data-reply-text`; placed in the window within 16px of each edge, with 40px buttons for
-phones, and below the selection, where a phone's own copy menu isn't):
+A part of a reply quoted in a message (`> ...` lines, typed or pasted, or from **Ask in chat** in a Code side question)
+is shown as a quote in your sent message (`Quoted` in `components/chat/long-text.tsx`). The quote is part of the
+message, so any model sees which part you mean, but Auto search and link reading go by your own words only
+(`ownWords`, `lib/chat/side-question.ts`): a quoted reply that says "today" doesn't send it to the web, and a message
+that is only a quote never searches. Sent with nothing of your own under it, the quote goes with **Explain this
+part.** added (`withQuestion`), shown in your message.
 
-- **Ask about this** puts the selection into the message box as a Markdown quote (`> ...`, cut at 1,500
-  characters, `quoteBlock` in `lib/chat/side-question.ts`), under anything already typed, with the cursor after it.
-  The quote is part of the next message, so any model sees which part you mean. Your sent message shows it as a
-  quote (`Quoted` in `components/chat/long-text.tsx`), and Auto search and link reading go by your own words only
-  (`ownWords`): a quoted reply that says "today" doesn't send it to the web, and a message that is only a quote never searches.
-  Sent with nothing of your own under it, the quote goes with **Explain this part.** added (`withQuestion`), shown in your message.
-- **Side question** opens the [side question](#side-questions) panel with the selection quoted.
-
-## Side questions
-
-A side question is answered in a panel and isn't added to the chat (`components/chat/side-question-panel.tsx`,
-`hooks/use-side-question.ts`, the lifecycle in `lib/chat/side-question-machine.ts`, tested in
-`side-question.test.ts`). It goes to the chat's model with the chat's latest messages as context (up to 24,000
-characters, newest first) and a short system line saying it's a side question; it has no tools, search or Think,
-and up to 1,500 tokens. After two minutes without an end it gives up with a message. **Ask in chat** puts the
-question (and its quote) in the message box instead, and **Ask another** keeps the quote for a new question. A side
-question isn't kept: closing the panel, or switching chats, ends it. Code has side questions too, about a session
-([desktop.md](code.md#side-questions-in-code)).
+Selecting text in a reply shows no toolbar (owner, 2026-12-19: it got in the way of selecting and copying); in Code,
+selected lines of a diff still offer **Comment** and **Side question** ([code.md](code.md#commenting-on-code)).
 
 ## Long messages
 

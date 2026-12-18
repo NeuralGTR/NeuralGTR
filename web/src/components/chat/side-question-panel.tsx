@@ -24,8 +24,8 @@ interface SidePanelProps {
 }
 
 /**
- * A side question (docs/product/web.md#side-questions): asked about the chat, or a quoted part of a reply,
- * and answered here. Neither the question nor the answer is added to the chat.
+ * A side question (docs/product/code.md#side-questions-in-code): asked about a Code session, or selected code,
+ * and answered here. Neither the question nor the answer is added to it.
  */
 export function SideQuestionPanel({ state, model, onAsk, onStop, onAgain, onClose, onAskInChat, subject = "chat" }: SidePanelProps) {
   const t = useTranslations("chat.sideQuestionPanel");

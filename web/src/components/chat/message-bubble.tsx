@@ -483,8 +483,7 @@ function AssistantMessage({ message, isStreaming, isLast, step, turn, busy, onRe
           quiet={!message.retry && (message.search?.status === "searching" || message.search?.status === "reading")}
         />
       ) : message.content ? (
-        // data-reply-text: where the selection toolbar offers "Ask about this" (selection-toolbar.tsx).
-        <div data-reply-text={isStreaming ? undefined : message.id}>
+        <div>
           <Markdown text={shown} streaming={isStreaming} interactive={isLast && !busy && (!shared || shared.mine)} />
         </div>
       ) : isStreaming || message.toolCalls?.length ? null : (

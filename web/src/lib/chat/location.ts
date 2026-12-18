@@ -38,7 +38,7 @@ const NAMED_PLACE =
 
 /**
  * Whether `text` asks something whose answer depends on where the user is and names no place. Only the user's own
- * words count: a reply they quoted (Ask about this) may say "near you" without the question being about their place.
+ * words count: a reply they quoted ("> …") may say "near you" without the question being about their place.
  */
 export function needsLocation(text: string): boolean {
   const t = ownWords(text).slice(0, 2000);

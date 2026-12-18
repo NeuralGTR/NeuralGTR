@@ -856,7 +856,7 @@ export function SessionView(props: {
         </div>
       </div>
 
-      <SelectionToolbar onQuote={(text) => toComposer(quoteBlock(text))} onSide={side.open} onComment={(spot, code) => toComposer(codeCommentBlock(spot, code))} />
+      <SelectionToolbar onSide={side.open} onComment={(spot, code) => toComposer(codeCommentBlock(spot, code))} />
       <SideQuestionPanel
         state={side.state}
         subject="session"
@@ -1039,8 +1039,7 @@ function Item(props: {
               so a long wait doesn't look like a frozen app. */}
           {it.streaming && !it.text && !it.reasoning && !it.drafting && <WaitLine provider={props.provider} quiet={false} retry={it.retry} />}
           {it.text && (
-            // data-reply-text: where the selection toolbar offers "Ask about this" (selection-toolbar.tsx).
-            <div className="text-[15px] leading-7" data-reply-text={it.streaming ? undefined : ""}>
+            <div className="text-[15px] leading-7">
               <Markdown text={it.text} streaming={it.streaming} />
             </div>
           )}

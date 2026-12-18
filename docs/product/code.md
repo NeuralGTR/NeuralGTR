@@ -196,15 +196,18 @@ diffs mark their lines with `data-code-path` and `data-line`, and the toolbar is
 `components/chat/selection-toolbar.tsx`). Only removed lines have no number in the new file, so their reference
 names just the file. The comment is part of your next message, so any model sees exactly which code you mean;
 while the agent works it [steers the turn](#steering) like any message. Selecting text in one of the agent's replies
-offers **Ask about this**, which quotes it the same way as in chats ([web.md](web.md#ask-about-part-of-a-reply)).
+shows nothing, so selecting and copying aren't in the way.
 
 ## Side questions in Code
 
-**Side question** in the same toolbar, or `/btw question` in the composer, asks about the session in a panel without
-adding to it, as in chats ([web.md](web.md#side-questions)). It goes to the session's model with no tools: the
-messages you sent, the agent's replies, its plans and one line per tool call (`sessionAsMessages` in
-`web/src/lib/agent/transcript.ts`), newest first up to 24,000 characters. `/btw` works while a turn runs, since it
-never touches the turn; **Ask the agent** puts the question in the message box instead. Your own long messages
+**Side question** in the diff toolbar, or `/btw question` in the composer, asks about the session in a panel without
+adding to it (`components/chat/side-question-panel.tsx`, `hooks/use-side-question.ts`, the lifecycle in
+`lib/chat/side-question-machine.ts`). It goes to the session's model with no tools, search or Think, and up to 1,500
+tokens: the messages you sent, the agent's replies, its plans and one line per tool call (`sessionAsMessages` in
+`web/src/lib/agent/transcript.ts`), newest first up to 24,000 characters. After two minutes without an end it gives
+up with a message. `/btw` works while a turn runs, since it never touches the turn; **Ask the agent** puts the
+question (and its quote) in the message box instead, and **Ask another** keeps the quote for a new question. A side
+question isn't kept: closing the panel, or switching sessions, ends it. Your own long messages
 (a pasted log or file) fold to their first lines with **Show more**, the same rule as in chats
 ([web.md](web.md#long-messages)).
 

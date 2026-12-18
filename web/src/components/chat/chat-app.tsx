@@ -28,7 +28,7 @@ import { ReportDialog } from "@/components/share/report-dialog";
 import { ProjectShareDialog } from "@/components/share/project-share-dialog";
 import { ShareDialog } from "@/components/share/share-dialog";
 import { AccountMenu, SignupNudge } from "@/components/account/account-menu";
-import { NUDGE_KEY, nudgeAfterSend } from "@/lib/accounts/client";
+import { NUDGE_KEY, NUDGE_NEVER, nudgeAfterSend, nudgeLater } from "@/lib/accounts/client";
 import { settingsLink, withoutSettingsLink, type GoogleResult } from "@/lib/accounts/settings-link";
 import { analyticsBlocked, setAnalyticsChoice } from "@/lib/analytics/client";
 import { estimateTokens } from "@/lib/chat/attachments";
@@ -58,8 +58,6 @@ import { useTheme } from "@/hooks/use-theme";
 import { useVoiceMode } from "@/hooks/use-voice-mode";
 import { useRealtimeVoice } from "@/hooks/use-realtime-voice";
 import { REALTIME_MODEL, REALTIME_VOICES, type RealtimeVoice } from "@/lib/voice/realtime-request";
-import { chatSideRequest, useSideQuestion } from "@/hooks/use-side-question";
-import { quoteBlock } from "@/lib/chat/side-question";
 import type { Conversation, Project, SpendLimits } from "@/types/chat";
 
 import { ActionMenu } from "./action-menu";
@@ -85,8 +83,6 @@ import { projectChats, projectForCode, workspaceContext } from "@/lib/chat/proje
 import { useLinkedWorkspaces } from "@/hooks/use-linked-workspaces";
 import { ProjectHeader, ProjectPanels, type PeopleAccess } from "./project-home";
 import { SearchDialog } from "./search-dialog";
-import { SelectionToolbar } from "./selection-toolbar";
-import { SideQuestionPanel } from "./side-question-panel";
 import type { ModelsTab } from "./models-settings";
 import type { SettingsSection } from "./settings-page";
 import { ShortcutsDialog } from "./shortcuts-dialog";
@@ -277,8 +273,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
     (...args: Parameters<typeof chatSend>) => {
       if (promptEvery > 0) {
         try {
-          const r = nudgeAfterSend(Number(window.localStorage.getItem(NUDGE_KEY)) || 0, promptEvery);
-          window.localStorage.setItem(NUDGE_KEY, String(r.sinceLast));
+          const r = nudgeAfterSend(window.localStorage.getItem(NUDGE_KEY), promptEvery);
+          window.localStorage.setItem(NUDGE_KEY, r.stored);
           if (r.show) setNudge(true);
         } catch {
           // Storage blocked: no prompt, chatting works as always.
@@ -319,12 +315,16 @@ function ChatView({ initialView }: { initialView: AppView }) {
     if (awaitingPlace) void send(...awaitingPlace);
     setAwaitingPlace(null);
   };
-  const dismissNudge = useCallback(() => {
-    setNudge(false);
-    try {
-      window.localStorage.setItem(NUDGE_KEY, "0");
-    } catch {}
-  }, []);
+  // Maybe later (and opening sign-in) waits a few rounds; No thanks never asks again in this browser.
+  const dismissNudge = useCallback(
+    (never: boolean) => {
+      setNudge(false);
+      try {
+        window.localStorage.setItem(NUDGE_KEY, never ? NUDGE_NEVER : nudgeLater(promptEvery));
+      } catch {}
+    },
+    [promptEvery],
+  );
   const { theme, setTheme, custom: customTheme, setCustom: setCustomTheme } = useTheme();
   // Desktop: a persistent, collapsible column. Mobile: an overlay drawer, closed by default.
   const [desktopOpen, setDesktopOpen] = useState(loadSidebarOpen);
@@ -625,10 +625,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const currentModel = chat.models.find((m) => m.id === chat.settings.model);
   const usage = contextUsage(messages, chat.active?.summary ? estimateTokens(chat.active.summary.text) : 0);
   const lastStats = messages.findLast((m) => m.role === "assistant" && m.stats)?.stats;
-  // Ask about part of a reply, and side questions (docs/product/web.md#ask-about-part-of-a-reply).
-  const [insert, setInsert] = useState<{ key: number; text: string } | undefined>();
-  const toComposer = (text: string) => setInsert((p) => ({ key: (p?.key ?? 0) + 1, text }));
-  const side = useSideQuestion(chatSideRequest(chat.settings, chat.models, messages), chat.activeId);
   const picker = (placement: "up" | "down") => (
     <span data-tip="model" className="contents">
       <ModelPicker
@@ -704,7 +700,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
       onSendNow={chat.sendNow}
       onUnqueue={chat.unqueue}
       modelPicker={isPhone ? undefined : picker("up")}
-      insert={insert}
     />
   );
 
@@ -1176,21 +1171,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
       {handoff.state.status !== "idle" && <HandoffDialog state={handoff.state} dispatch={handoff.dispatch} onStart={handoff.start} onCancel={handoff.cancel} />}
       {terminalHandoff.state.status !== "idle" && <TerminalHandoffDialog state={terminalHandoff.state} dispatch={terminalHandoff.dispatch} onMake={terminalHandoff.make} onClose={terminalHandoff.close} />}
       {isDesktopApp && <ScreenSetupDialog />}
-      {/* Code has its own, which also comments on selected code (components/code/code-workspace.tsx). */}
-      {view !== "code" && <SelectionToolbar onQuote={(text) => toComposer(quoteBlock(text))} onSide={side.open} />}
-      <SideQuestionPanel
-        state={side.state}
-        model={modelTitle({ id: chat.settings.model }, chat.settings.modelOptions[chat.settings.model]?.alias)}
-        onAsk={side.ask}
-        onStop={side.stop}
-        onAgain={side.again}
-        onClose={side.close}
-        onAskInChat={(question) => {
-          const quote = side.state.status === "closed" ? "" : side.state.quote;
-          side.close();
-          toComposer(`${quote ? quoteBlock(quote) : ""}${question}`);
-        }}
-      />
       <ProjectDialog
         project={projectOpen}
         onPeople={sharedProjectsOn && me ? setShareProject : undefined}

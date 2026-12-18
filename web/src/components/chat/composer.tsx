@@ -94,7 +94,7 @@ interface ComposerProps {
   modelPicker?: ReactNode;
   /** The chat's context use and model details, for the context meter beside the model menu. */
   context?: ContextInfo;
-  /** Text to add to the box (a quoted part of a reply, docs/product/web.md#ask-about-part-of-a-reply); a new key adds it again. */
+  /** Text to add to the box (a Code comment or side question, docs/product/code.md#commenting-on-code); a new key adds it again. */
   insert?: { key: number; text: string };
 }
 

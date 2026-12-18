@@ -1,7 +1,7 @@
 import type { OutgoingMessage } from "@/lib/chat/api-client";
 
 /**
- * Asking about part of a reply and side questions (docs/product/web.md#ask-about-part-of-a-reply): the quote that
+ * Quotes in messages and side questions (docs/product/web.md#quotes-in-messages): the quote that
  * goes into the message box, the long-message fold, and what a side question sends. A side question is answered
  * with the chat as context but is never added to it.
  */
@@ -48,7 +48,7 @@ export const ownWords = (text: string) =>
 export const BARE_QUOTE_ASK = "Explain this part.";
 
 /**
- * A message as sent from the box: one that is only a quote (Ask about this, then Enter) gets `BARE_QUOTE_ASK` under
+ * A message as sent from the box: one that is only a quote gets `BARE_QUOTE_ASK` under
  * it, the way other chat apps read it. Without words of its own, models answered something off to the side (probed
  * 2026-11-27: "The user's local time is 13:21."). Anything else is sent as typed.
  */
