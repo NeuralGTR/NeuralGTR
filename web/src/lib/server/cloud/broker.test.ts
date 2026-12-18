@@ -17,7 +17,7 @@ import { cloudProvider } from "./providers";
 
 const client = { ip: "127.0.0.1", userAgent: "test" };
 const PW = "correct horse battery";
-const ENV = ["NEURALGTR_CLOUD_CODING", "NEURALGTR_CLOUD_PROVIDER", "NEURALGTR_PHONE_RELAY", "NEURALGTR_CLOUD_RUNS_PER_DAY", "NEURALGTR_CLOUD_ACCOUNT_CAP_USD", "NEURALGTR_CLOUD_SERVER_CAP_USD", "NEURALGTR_CLOUD_MAX_RUNS"];
+const ENV = ["NEURALGTR_CLOUD_CODING", "NEURALGTR_CLOUD_PROVIDER", "NEURALGTR_PHONE_RELAY", "NEURALGTR_CLOUD_RUNS_PER_DAY", "NEURALGTR_CLOUD_ACCOUNT_CAP_USD", "NEURALGTR_CLOUD_SERVER_CAP_USD", "NEURALGTR_CLOUD_MAX_RUNS", "NEURALGTR_HOSTING_BUDGET_USD", "NEURALGTR_CLOUD_WORKER_VERSION", "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET"];
 
 let fake: FakeProvider;
 beforeEach(async () => {
@@ -230,4 +230,21 @@ describe("the cloud runs route", () => {
     await start(me);
     expect((await start(other)).status).toBe(503);
   });
+
+  it("offers Modal only with its keys and a worker version, and starts nothing past the hosting budget", async () => {
+    const me = await signedIn("a@example.com");
+    process.env.NEURALGTR_CLOUD_PROVIDER = "modal";
+    expect((await start(me)).status).toBe(503);
+    process.env.MODAL_TOKEN_ID = "ak-test";
+    process.env.MODAL_TOKEN_SECRET = "as-test";
+    process.env.NEURALGTR_CLOUD_WORKER_VERSION = "not a version";
+    expect((await start(me)).status).toBe(503);
+    process.env.NEURALGTR_CLOUD_WORKER_VERSION = "1.2.3";
+    expect(cloudProvider()?.provider.label).toBe("Modal");
+    // The budget is checked before Modal is called: nothing here reaches it.
+    process.env.NEURALGTR_HOSTING_BUDGET_USD = "0";
+    expect((await start(me)).status).toBe(429);
+    expect(await runs(me)).toEqual([]);
+  });
 });
+

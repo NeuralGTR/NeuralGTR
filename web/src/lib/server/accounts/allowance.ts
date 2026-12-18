@@ -12,6 +12,8 @@ import { keyedHash } from "@/lib/server/sharing/crypto";
 import { all, run } from "./db";
 
 export const SITE = "site";
+/** The hosted GPUs' billed awake time (lib/server/hosting-budget.ts), kept for the month like the site's. */
+export const GPU = "gpu";
 /** Past this share of the site's monthly cap guests stop, so accounts keep what is left. */
 export const GUEST_SITE_SHARE = 0.8;
 
@@ -64,6 +66,23 @@ export async function siteMonth(settings: AdminSettings, now = Date.now()): Prom
 
 let prunedAt = 0;
 
+/** Adds `ms` of billed GPU time to this month's meter (lib/server/hosting-budget.ts). */
+export async function recordGpu(ms: number, now = Date.now()): Promise<void> {
+  if (!(ms > 0)) return;
+  await run(
+    "INSERT INTO spend (subject, bucket, ms) VALUES (?, ?, ?) ON CONFLICT (subject, bucket) DO UPDATE SET ms = spend.ms + excluded.ms",
+    GPU,
+    bucketOf(now),
+    Math.round(ms),
+  );
+}
+
+/** Billed GPU time this UTC month, ms. */
+export async function gpuMonthMs(now = Date.now()): Promise<number> {
+  const start = monthStart(now);
+  return (await buckets(GPU, start)).filter((b) => b.bucket >= start).reduce((s, b) => s + b.ms, 0);
+}
+
 /** Adds `ms` of model time to `subject` (null: the site only, e.g. an admin) and to the site total. */
 export async function recordSpend(subject: string | null, ms: number, now = Date.now()): Promise<void> {
   if (!(ms > 0)) return;
@@ -76,9 +95,9 @@ export async function recordSpend(subject: string | null, ms: number, now = Date
       Math.round(ms),
     );
   }
-  // Old buckets go at most once an hour: nothing reads account rows past a week or site rows past a month.
+  // Old buckets go at most once an hour: nothing reads account rows past a week or site and GPU rows past a month.
   if (now - prunedAt > 60 * 60_000) {
     prunedAt = now;
-    await run("DELETE FROM spend WHERE (subject <> ? AND bucket < ?) OR bucket < ?", SITE, now - KEEP_MS - BUCKET_MS, now - KEEP_SITE_MS);
+    await run("DELETE FROM spend WHERE (subject NOT IN (?, ?) AND bucket < ?) OR bucket < ?", SITE, GPU, now - KEEP_MS - BUCKET_MS, now - KEEP_SITE_MS);
   }
 }

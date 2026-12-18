@@ -722,8 +722,10 @@ the cost. Each item works with any model, not only GTR.
   - [x] The provider interface and a fake provider for tests (2026-12-18, [cloud-coding.md](../product/cloud-coding.md#providers))
   - [x] A tools-only worker in the sandbox, joined over the relay; the model calls stay on your side (2026-12-18, `ngtr cloud-worker`)
   - [x] A broker that starts, stops and deletes sandboxes, with caps (2026-12-18)
-  - [ ] An opt-in **New cloud computer** screen in Code, behind a flag: built (2026-12-18, `NEURALGTR_CLOUD_CODING`); left
-    for the owner: a paid provider and its adapter, naming it in the Privacy Policy and Terms, and the manual test run ([#71](https://github.com/NeuralGTR/NeuralGTR/issues/71))
+  - [x] The Modal provider, sharing one monthly hosting budget with the hosted models, named in the Privacy Policy and
+    Terms (2026-12-19, [cloud-coding.md](../product/cloud-coding.md#modal))
+  - [ ] An opt-in **New cloud computer** screen in Code, behind a flag: built (2026-12-18, `NEURALGTR_CLOUD_CODING`); left:
+    an `ngtr` release with the worker, the Modal settings, and the manual test run ([#71](https://github.com/NeuralGTR/NeuralGTR/issues/71))
 - [x] **Installable web app** (PWA) for the chats and Code (3aaaa9e, 2026-11-27)
 - [x] **Plugins:** typed hook points in the loop (system prompt, before and after a tool, turn end) run in QuickJS,
       and UI plugins with themes and slots, approval-gated like hooks and MCP files are today

@@ -3546,3 +3546,24 @@ What each provider says about a third-party app signing in with a consumer plan 
   change.
 - **Why that is safe enough:** both were built with their server checks and limits tested, and the Terms and Privacy
   Policy already describe them. Cloud coding stays off: it has no paid provider yet and can't work without one.
+
+## 2026-12-19: Modal for cloud computers, and one hosting budget the app enforces
+
+- **What:** cloud coding's provider is Modal Sandboxes (`web/src/lib/server/cloud/modal-provider.ts`,
+  [cloud-coding.md](../product/cloud-coding.md#modal)), the same account that runs the hosted models' GPUs. Everything
+  the web app spends there has one monthly amount, $23 by default (`NEURALGTR_HOSTING_BUDGET_USD`,
+  [hosting.md](../operations/hosting.md#the-hosting-budget)), and the per-account allowance defaults are strict
+  (10 minutes per 5 hours, 20 a week, guests 2 per 5 hours; cloud computers 3 runs a day, $0.25 an account and $2 the
+  server a month).
+- **Why Modal:** it has every need of the provider interface (a launch secret, a hard expiry it enforces, an outbound
+  allowlist, deletion it confirms, published prices) and $30 a month of free credits with no end date, which the
+  hosted models already use. Daytona ($200 once) and E2B ($100 once, one-hour sessions) only last until their credit is
+  gone.
+- **Why the app keeps its own budget:** the owner asked that the free credits last 10 to 20 people and that the card on
+  file is never charged. Modal bills use past the credits to the card, and the per-account allowance counts model time,
+  which misses most of what a scale-to-zero GPU bills for a light user (the start and the idle tail). So the meter
+  counts GPU awake time per server and the cloud runs' charges, and stops the hosted models and cloud computers before
+  the credits run out, failing closed. $23 leaves room for storage beyond Modal's free storage, network egress and the
+  estimate's error. Modal's own workspace spend limit at $0 stays the hard stop at the provider (owner's setting).
+- **Defaults, not settings in the database, carry the strict allowance:** a site whose admin saved Admin → Settings
+  before keeps its saved values; the hosting budget holds either way.

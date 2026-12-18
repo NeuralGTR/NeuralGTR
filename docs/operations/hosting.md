@@ -450,9 +450,9 @@ own GPU, the idle tail after the last reply, and the prompt cache's memory, abou
 - **Site model time per month** (Admin → Settings): start at the GPU-hours the budget buys (e.g. 30 with the
   memory included), which is
   safe even if every reply ran alone; raise it once the Usage numbers show how many chats overlap.
-- **Per account:** the defaults (30 minutes per 5 hours, 120 a week) mean one heavy user can use about 8 hours of
-  model time a month, so the month's cap covers a few dozen active people, and many more light ones.
-- **Guests:** 5 minutes per 5 hours per network, and they stop at 80% of the site's month.
+- **Per account:** the defaults are strict (10 minutes per 5 hours, 20 a week), so one heavy user can use about
+  1.5 hours of model time a month and the budget below lasts 10 to 20 regular users, more light ones.
+- **Guests:** 2 minutes per 5 hours per network, and they stop at 80% of the site's month.
 - **How many at once:** `PARALLEL` replies per GPU stream together; the next waits in the queue, and each account
   may have 2 at once. Measure with `scripts/serve/loadtest.py` (below) after each deploy.
 
@@ -488,6 +488,27 @@ the 8-user first-token wait is too long, lower `PARALLEL` or raise `MAX_GPUS`. P
 limits in the web app ([accounts.md](../product/accounts.md)) keep one account from filling every slot.
 Not yet measured on the L4: record the numbers here after the first deploy.
 
+### The hosting budget
+
+Everything the web app spends at Modal has one monthly amount, enforced by the app itself
+(`web/src/lib/server/hosting-budget.ts`, the arithmetic in `web/src/lib/accounts/hosting-budget.ts`), so it stops
+before Modal's $30 of monthly free credits are used and nothing is charged to the card on file:
+
+- **What it counts.** The hosted models' GPUs by their billed awake time, not model time: a request to a sleeping GPU
+  counts a minute for it to start, and every request keeps it awake for the 2-minute idle tail (`SCALEDOWN`);
+  overlapping requests count once. Each GPU-hour is priced at `NEURALGTR_GPU_HOUR_USD` (default $1.30: an A10G's
+  $0.99, the dearer of the two the GPUs run on, plus the container's memory). Cloud computers count their runs'
+  charges ([cloud-coding.md](../product/cloud-coding.md#caps-and-cost)). Only servers at `*.modal.run` are counted.
+- **When it's used up,** every hosted-model request (chats, helper calls, the desktop app's hosted models, scheduled
+  chats, waking a GPU) is answered with the site's monthly-capacity message until the 1st (UTC), without reaching the
+  GPU, and no cloud computer starts. Your own keys and local models keep working. If the meter can't be read, it
+  refuses (money fails closed).
+- **The amount:** `NEURALGTR_HOSTING_BUDGET_USD`, default $23 a month, under the $30 with room for storage beyond
+  Modal's free storage, network egress and the estimate's error. `off` turns it off. The meter starts empty on its
+  first day; spending before it existed isn't counted.
+- **Still set Modal's own spend limit** (Modal → **Usage & Billing**, the workspace **spend limit**, at $0): the app's
+  meter is an estimate, and Modal's limit is what stops out-of-pocket charges at the provider.
+
 ## Web app settings for hosting
 
 The same environment variables as local use (`web/.env.example`), plus:
@@ -512,6 +533,7 @@ The same environment variables as local use (`web/.env.example`), plus:
 | `NEURALGTR_ADMIN_URL`, `NEURALGTR_APP_URL` | the console's own address and the product's ([The admin host](#the-admin-host)) |
 | `NEURALGTR_ANALYTICS` | `off` stops the [usage statistics](../product/analytics.md#running-it) everywhere; on by default |
 | `NEURALGTR_SCHEDULED_CHATS` | `on` runs scheduled chats ([web.md](../product/web.md#scheduled-chats)); off by default. Limits: `NEURALGTR_SCHEDULES_PER_USER` (default 10), `NEURALGTR_SCHEDULE_RUNS_PER_DAY` (default 12) |
+| `NEURALGTR_HOSTING_BUDGET_USD`, `NEURALGTR_GPU_HOUR_USD` | the monthly amount the app may spend at Modal (default 23, `off` for none) and what a GPU costs an hour awake (default 1.30) ([The hosting budget](#the-hosting-budget)) |
 | `NEURALGTR_PHONE_RELAY` | `on` runs the relay for phones and browsers paired with NeuralGTR Desktop ([phone.md](../product/phone.md#running-a-relay)), which also offers remote Code at `/app/code` ([remote.md](../product/remote.md)); off by default. It sees only sealed frames, their sizes and times, and IPs |
 | `NEURALGTR_CRON_SECRET` | turns on `POST /api/schedules/tick` for a cron (below); make one with `openssl rand -hex 32` |
 | `NEURALGTR_PASSKEY_RP_ID` | the passkey domain; only needed when the product and admin console run on separate hosts under one domain ([accounts.md](../product/accounts.md#passkeys)) |

@@ -399,21 +399,23 @@ one of the GPU's reply slots, reading the prompt and writing the reply (`modelMs
   models for a stream with usage, so a client can't skip the charge. When the GPU is busy with other chats a
   reply's own timing grows with the batch, up to about 1.5 times; that is accepted, since a busy GPU is exactly
   when time is scarce.
-- **Two rolling windows**, the way the major chat products limit plans: any **5 hours** (default 30 minutes of
-  model time) and any **7 days** (default 120 minutes). The 5-hour window stops a burst; the week stops a
+- **Two rolling windows**, the way the major chat products limit plans: any **5 hours** (default 10 minutes of
+  model time) and any **7 days** (default 20 minutes). The 5-hour window stops a burst; the week stops a
   steady heavy user from taking a share the others need. Both are Admin → Settings, 0 turns one off. Spend is
   kept in 10-minute buckets (table `spend`), so when a window is full the exact time it frees up is known
   and shown.
 - **What it buys.** A typical chat reply (a few thousand fresh prompt tokens and a few hundred written) takes
-  5-15 seconds, so 30 minutes is roughly 150 such replies per 5 hours; a Code task of many steps can use several
-  minutes. Most people never see the limit.
-- **Guests** get their own, smaller 5-hour allowance (default 5 minutes) per network (the address, or its IPv6
+  5-15 seconds, so 10 minutes is roughly 50 such replies per 5 hours and 20 minutes about 100 a week; a Code task
+  of many steps can use several minutes. The defaults are strict so the hosted models' monthly budget
+  ([hosting.md](../operations/hosting.md#the-hosting-budget)) is shared by many people.
+- **Guests** get their own, smaller 5-hour allowance (default 2 minutes) per network (the address, or its IPv6
   /64). The network is stored only as a keyed hash (HMAC with `NEURALGTR_DATA_KEY`), never as an address.
   Guests have no weekly limit: without an account there is nothing stable to hold one to.
 - **The site's month** (off by default, Admin → Settings → **Site model time per month**, in hours): all hosted
   replies together, per UTC month. It keeps the hosting inside its budget ([hosting.md](../operations/hosting.md#usage-allowance-and-the-budget)).
-  Guests stop at 80% of it, so accounts keep the last fifth; accounts stop at 100%. The provider's own budget
-  (Modal's workspace budget) stays the hard stop; this one is what makes the app say so in plain words first.
+  Guests stop at 80% of it, so accounts keep the last fifth; accounts stop at 100%. Beside it, the hosting budget
+  ([hosting.md](../operations/hosting.md#the-hosting-budget)) stops the hosted models when the month's estimated GPU
+  cost is used, with the same message; Modal's own spend limit stays the hard stop at the provider.
 - **What isn't charged:** the web app's helper calls (titles, memory, summaries, search plans; small and capped per
   minute), and models on the user's own keys. NeuralGTR Desktop's helper calls reach the hosted models through
   `/api/hosted/v1/chat/completions`, which can't tell a helper from any other request that isn't streamed, so

@@ -111,9 +111,10 @@ export const DEFAULT_SETTINGS: AdminSettings = {
   signupPromptEvery: 5,
   perMinute: 20,
   concurrent: 2,
-  allowanceWindow: 30,
-  allowanceWeek: 120,
-  guestWindow: 5,
+  // Strict by default, so the hosting budget (docs/operations/hosting.md#the-hosting-budget) is shared by many people.
+  allowanceWindow: 10,
+  allowanceWeek: 20,
+  guestWindow: 2,
   siteMonthHours: null,
 };
 

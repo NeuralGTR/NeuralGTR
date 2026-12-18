@@ -8,6 +8,7 @@ import { isExternalModel, type ProviderInfo } from "@/lib/models/providers";
 import { MODEL_API_KEY, MODEL_API_URL, MODEL_SERVERS, RESEARCH_MODELS } from "./config";
 import { externalContext, externalModels, notConnected, providerChat, resolveExternal } from "./providers";
 import { recordCall, timed } from "./health";
+import { budgetRefusal, requestEnded, requestStarted } from "./hosting-budget";
 import { takesVideo, type ChatBody } from "./providers/shared";
 import { translator } from "@/lib/i18n/core";
 
@@ -73,6 +74,8 @@ async function ownModels(): Promise<{ models: ServedModel[]; down: string[] }> {
           ),
         };
       try {
+        // Asking a server that scales to zero wakes it, so it counts toward the hosting budget like a chat does.
+        requestStarted(url, Date.now());
         const res = await timed("model", url, () =>
           fetch(`${url}/v1/models`, {
             cache: "no-store",
@@ -150,6 +153,8 @@ export async function chatCompletions(body: { model?: string; [key: string]: unk
     return ext ? providerChat(ext.conn, ext.model, { ...(body as ChatBody), model: ext.model }, signal) : notConnected();
   }
   const servers = await modelServers(body.model);
+  const refused = await budgetRefusal(servers);
+  if (refused) return refused;
   // Options meant for external providers stay out of our own servers' requests. Effort goes through only
   // at a level this model's template takes: llama-server answers any other with a 400 (Qwen3.8 has no "high").
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -161,6 +166,8 @@ export async function chatCompletions(body: { model?: string; [key: string]: unk
     const last = i === servers.length - 1;
     // Time to the server's answer (headers, for a stream), waits for a waking GPU included.
     const start = performance.now();
+    const startedAt = Date.now();
+    requestStarted(url, startedAt);
     try {
       const post = () =>
         fetch(`${url}/v1/chat/completions`, {
@@ -179,15 +186,49 @@ export async function chatCompletions(body: { model?: string; [key: string]: unk
         res = await post();
       }
       recordCall("model", { ms: performance.now() - start, status: res.status, url });
-      if (last || !shouldFallback(res.status)) return res;
+      if (last || !shouldFallback(res.status)) return onEnd(res, () => requestEnded(url, startedAt, Date.now()));
       await res.body?.cancel();
+      requestEnded(url, startedAt, Date.now());
     } catch (e) {
+      requestEnded(url, startedAt, Date.now());
       if (!signal.aborted) recordCall("model", { ms: performance.now() - start, status: null, error: e, url });
       if (signal.aborted || last) throw e;
       failure = e;
     }
   }
   throw failure;
+}
+
+/** `res` with its body passed through unchanged, calling `end` once when the body is read to its end, fails or is cancelled. */
+function onEnd(res: Response, end: () => void): Response {
+  if (!res.body) {
+    end();
+    return res;
+  }
+  let ended = false;
+  const once = () => {
+    if (!ended) (ended = true), end();
+  };
+  const reader = res.body.getReader();
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          once();
+          controller.close();
+        } else controller.enqueue(value);
+      } catch (e) {
+        once();
+        controller.error(e);
+      }
+    },
+    cancel(reason) {
+      once();
+      return reader.cancel(reason);
+    },
+  });
+  return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
 }
 
 /** Whether any message carries a video part (OpenAI-style `video_url`, as llama-server takes it). */
@@ -237,6 +278,7 @@ export async function askModel(
 export async function wakeModel(model: string): Promise<void> {
   if (!model || isExternalModel(model)) return;
   const [url] = await modelServers(model);
-  if (!url) return;
+  if (!url || (await budgetRefusal([url]))) return;
+  requestStarted(url, Date.now());
   void fetch(`${url}/health`, { headers: authHeaders(), cache: "no-store", signal: AbortSignal.timeout(10_000) }).catch(() => {});
 }

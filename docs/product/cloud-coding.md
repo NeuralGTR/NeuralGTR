@@ -1,10 +1,9 @@
 # Cloud coding
 
-Status (2026-12-18): built behind `NEURALGTR_CLOUD_CODING` (off by default), with no paid provider turned on. The
-provider interface, a fake provider for tests, a local development provider, the tools-only worker, the broker with
-its caps and the **New cloud computer** screen are in. What's left before anyone uses it is the owner's: choosing and
-paying for a provider, writing its adapter, naming it in the Privacy Policy and Terms, and one manual test run
-([What's left](#whats-left)).
+Status (2026-12-19): built behind `NEURALGTR_CLOUD_CODING` (off by default). The provider interface, a fake provider
+for tests, a local development provider, the [Modal](#modal) provider, the tools-only worker, the broker with its caps
+and the **New cloud computer** screen are in, and the Privacy Policy and Terms name Modal. What's left before anyone
+uses it: an `ngtr` release with the worker, the Modal settings, and one manual test run ([What's left](#whats-left)).
 
 This page covers running NeuralGTR Code's tools in a disposable sandbox at a hosting provider instead of on your
 computer: what you see, what runs where, how the repository and the credentials get there, what each party can see,
@@ -139,15 +138,17 @@ Enforced on the server, in the broker, not in the page:
 | --- | --- | --- |
 | Runs per account at once | 1, and none while the last one's cleanup is unconfirmed (a unique index in the database) | none |
 | Run length | 30 minutes, the provider's hard expiry | none |
-| Runs per account per day | 5 | `NEURALGTR_CLOUD_RUNS_PER_DAY` |
-| Spend per account per month | $0.50 (reserved plus charged) | `NEURALGTR_CLOUD_ACCOUNT_CAP_USD` |
-| Spend for the whole server per month | $5 | `NEURALGTR_CLOUD_SERVER_CAP_USD` |
-| Runs open across the server | 10 | `NEURALGTR_CLOUD_MAX_RUNS` |
+| Runs per account per day | 3 | `NEURALGTR_CLOUD_RUNS_PER_DAY` |
+| Spend per account per month | $0.25 (reserved plus charged) | `NEURALGTR_CLOUD_ACCOUNT_CAP_USD` |
+| Spend for the whole server per month | $2 | `NEURALGTR_CLOUD_SERVER_CAP_USD` |
+| Runs open across the server | 3 | `NEURALGTR_CLOUD_MAX_RUNS` |
+| Everything at Modal per month (with the hosted models' GPUs) | $23 | `NEURALGTR_HOSTING_BUDGET_USD` ([hosting.md](../operations/hosting.md#the-hosting-budget)) |
 
-**Cost.** The price is the provider's, per sandbox-minute, set in the adapter from the provider's pricing page; no
-provider is chosen yet. For scale, the provider proposed in #51 lists about $0.014 to $0.017 per awake hour for
-2 vCPU and 4 GiB ([its pricing](https://canter.dev/pricing/infra), as of 2026-12-07), so one 30-minute run is under
-one cent, and the defaults above cap a month at $5. The relay's traffic is the web container's, under its own caps
+**Cost.** The price is the provider's, set in the adapter from its pricing. With [Modal](#modal) a sandbox is
+limited to 1 core and 1 GiB, at most $0.1659 an hour (Modal's Sandbox prices, $0.1419 per core-hour and $0.024 per
+GiB-hour, `modal billing rates`, 2026-12-19), so a 30-minute run reserves about 8.3 cents and is charged for the time
+it ran; an idle worker uses far less than its limits. The defaults above cap an account at 3 full runs a month and the
+server at $2. The relay's traffic is the web container's, under its own caps
 ([phone.md](phone.md#running-a-relay)).
 
 ## Providers
@@ -166,13 +167,32 @@ egress limited to the relay (or at least no route to the user's other computers)
 documented prices. Its name, what it sees and its price go in the Privacy Policy, the Terms and this page before the
 flag is turned on anywhere.
 
-There are two providers in the repository, neither paid:
+There are three providers in the repository:
+
+- **Modal** (`lib/server/cloud/modal-provider.ts`), the one for production; [below](#modal).
 
 - **The fake** (`lib/cloud/fake-provider.ts`) keeps sandboxes in memory, enforces the expiry with its own timer, and
   can be told to fail, hang or fail halfway at any call. Tests use it.
 - **Local** (`lib/server/cloud/local-provider.ts`) is for development only and refused in production: it clones the
   repository into a temporary folder on the server's own machine and runs the worker there as a child process. It
   shows what a real adapter does, and lets the whole flow be driven on a laptop.
+
+### Modal
+
+Each run is a [Modal Sandbox](https://modal.com/docs/guide/sandbox) in the app `neuralgtr-cloud`, named by its run id,
+so the broker can ask about it or delete it by that id alone.
+
+| Need | How |
+| --- | --- |
+| Launch secret | the invitation is a Modal Secret made for the run; the start script writes it to a private file, drops it from its environment, then starts `ngtr cloud-worker` |
+| Hard expiry | `timeoutMs` set to the run's expiry: Modal ends the sandbox itself, even if our server never calls again |
+| Network | an outbound policy that allows only the repository's host (for the clone) and the relay's, and blocks the rest |
+| Deletion it can confirm | `terminate`, then a lookup by name that finds no running sandbox |
+| Prices | Modal's Sandbox rates, at the sandbox's hard limits (1 core, 1 GiB) |
+
+The image is `node:24-slim` with git and `@neuralgtr/ngtr` at `NEURALGTR_CLOUD_WORKER_VERSION`, a release that has
+`ngtr cloud-worker` (the first is the release after 0.3.0). The repository and commit are passed to the start script
+as arguments, never written into it.
 
 ## Threat model
 
@@ -196,10 +216,12 @@ Three settings on the web server, all needed:
 | Setting | Value |
 | --- | --- |
 | `NEURALGTR_CLOUD_CODING` | `on` (off by default; nothing shows without it) |
-| `NEURALGTR_CLOUD_PROVIDER` | the adapter's name; `local` only outside production |
+| `NEURALGTR_CLOUD_PROVIDER` | the adapter's name: `modal`, or `local` only outside production |
 | `NEURALGTR_PHONE_RELAY` | `on` (the relay the worker joins) |
 
-Accounts must be on (`NEURALGTR_ACCOUNTS`). For the `local` provider, also `NEURALGTR_CLOUD_LOCAL_WORKER`: the full
+Accounts must be on (`NEURALGTR_ACCOUNTS`). For `modal`, also `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` (a token from
+Modal → Settings → API tokens) and `NEURALGTR_CLOUD_WORKER_VERSION` (an `ngtr` release with the worker); without them
+it isn't offered. For the `local` provider, also `NEURALGTR_CLOUD_LOCAL_WORKER`: the full
 path of a built `ngtr` (`cd desktop && npm run cli`, then `desktop/build/cli/ngtr.cjs`). The routes answer 404 while
 the flag is off.
 
@@ -222,10 +244,8 @@ By hand, once a provider is chosen: one public commit, one command, then access 
 
 ## What's left
 
-- **The provider** (owner): choose one, pay for it, write its adapter against the interface, and check the hard expiry
-  and the deletion for real.
-- **The Privacy Policy and Terms** (owner): name the provider and what it sees, bump `LEGAL_VERSION`, before
-  `NEURALGTR_CLOUD_CODING` is turned on anywhere.
+- **A release with the worker** (the first `ngtr` after 0.3.0), then the Modal settings above, and checking the hard
+  expiry and the deletion for real on Modal.
 - **The manual test run** (#71).
 - **Later versions:** agent sessions whose tools run on the cloud computer (the host's tool calls sent to the worker),
   writes and more commands under the session's permission mode, private repositories through a GitHub App, the
@@ -241,5 +261,5 @@ By hand, once a provider is chosen: one public commit, one command, then access 
 | Worker logic, network fence | `web/src/lib/cloud/worker.ts` |
 | The page's side of the link | `web/src/lib/cloud/link.ts` |
 | The screen | `web/src/lib/cloud/cloud-machine.ts`, `web/src/components/code/cloud-computer.tsx` |
-| Broker, routes, local provider | `web/src/lib/server/cloud/broker.ts`, `providers.ts`, `local-provider.ts`, `web/src/app/api/cloud/runs/route.ts` |
+| Broker, routes, providers | `web/src/lib/server/cloud/broker.ts`, `providers.ts`, `modal-provider.ts`, `local-provider.ts`, `web/src/app/api/cloud/runs/route.ts` |
 | The worker program | `desktop/cli/cloud-worker.ts` (`ngtr cloud-worker`) |

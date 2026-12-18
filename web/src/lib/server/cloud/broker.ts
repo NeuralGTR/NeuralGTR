@@ -9,6 +9,7 @@ import { translator } from "@/lib/i18n/core";
 
 import { AccountError } from "../accounts/core";
 import { all, count, get, run, transaction } from "../accounts/db";
+import { budgetAllows } from "../hosting-budget";
 
 const errorText = translator("errors");
 
@@ -28,10 +29,10 @@ const setting = (name: string, fallback: number) => {
   return Number.isFinite(n) && n >= 0 && process.env[name]?.trim() ? n : fallback;
 };
 export const caps = () => ({
-  runsPerDay: Math.floor(setting("NEURALGTR_CLOUD_RUNS_PER_DAY", 5)),
-  accountMicros: Math.round(setting("NEURALGTR_CLOUD_ACCOUNT_CAP_USD", 0.5) * MICROS),
-  serverMicros: Math.round(setting("NEURALGTR_CLOUD_SERVER_CAP_USD", 5) * MICROS),
-  maxRuns: Math.floor(setting("NEURALGTR_CLOUD_MAX_RUNS", 10)),
+  runsPerDay: Math.floor(setting("NEURALGTR_CLOUD_RUNS_PER_DAY", 3)),
+  accountMicros: Math.round(setting("NEURALGTR_CLOUD_ACCOUNT_CAP_USD", 0.25) * MICROS),
+  serverMicros: Math.round(setting("NEURALGTR_CLOUD_SERVER_CAP_USD", 2) * MICROS),
+  maxRuns: Math.floor(setting("NEURALGTR_CLOUD_MAX_RUNS", 3)),
 });
 
 /** How long the provider gets to make a sandbox, and to answer a status or delete. */
@@ -144,6 +145,8 @@ export async function startRun(provider: SandboxProvider, providerName: string, 
   const reserved = provider.quote(RUN_MS);
   const id = `run_${randomBytes(16).toString("base64url")}`;
   const expiresAt = now + RUN_MS;
+  // Modal's runs share the hosting budget with the hosted models' GPUs (lib/server/hosting-budget.ts); it fails closed.
+  if (providerName === "modal" && !(await budgetAllows(reserved, now).catch(() => false))) throw new AccountError(errorText("cloud.serverCap"), 429);
   await transaction(async () => {
     if (await count("SELECT COUNT(*) AS n FROM cloud_runs WHERE user_id = ? AND cleaned_at IS NULL", userId))
       throw new AccountError(errorText("cloud.oneAtATime"), 409);
