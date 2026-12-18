@@ -227,7 +227,9 @@ later (Settings → Security → Google). It is OpenID Connect's server flow (au
   that would create an account opens the sign-up step with the Terms box instead of creating it silently.
 - **Accounts with no password:** a Google-made account has no usable password. Sensitive changes (email, password,
   two-step, passkeys, deleting the account) then ask for a fresh Google sign-in (`prompt=login`), which marks the
-  session for 5 minutes (`sessions.reauth_at`); the change is repeated within that time.
+  session for 5 minutes (`sessions.reauth_at`); the change is repeated within that time. Settings shows the
+  **Confirm with Google** box only once a change needs it (the server answered that it does), under that change,
+  never before.
 - **Connecting:** **Connect Google** asks for the password first (a borrowed session can't add its own way in), then
   runs a Google round trip. A Google account already linked to another NeuralGTR account is refused. **Disconnect**
   needs the password, so an account made with Google sets one first (a passkey alone can't confirm a sensitive change

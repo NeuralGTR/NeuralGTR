@@ -438,7 +438,7 @@ export function ModelsSettings({
   );
 
   return (
-    <div className="mt-4 flex flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <Tabs
         label={t("tabs.label")}
         value={tab}

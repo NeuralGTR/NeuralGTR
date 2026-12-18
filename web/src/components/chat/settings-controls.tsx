@@ -43,7 +43,8 @@ export function Group({ title, hint, children, tone }: { title?: string; hint?: 
 /** Tabs inside a section (Settings → Models), as one segmented control. */
 export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: { id: T; label: string; icon?: ReactNode }[]; value: T; onChange: (id: T) => void; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto rounded-full bg-surface p-1 sm:self-start">
+    // Phones get a two-column grid, so every tab shows without sideways scrolling.
+    <div role="tablist" aria-label={label} className="grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1 sm:flex sm:self-start sm:overflow-x-auto sm:rounded-full">
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -51,9 +52,9 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
           role="tab"
           aria-selected={value === tab.id}
           onClick={() => onChange(tab.id)}
-          className="flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-sm whitespace-nowrap text-muted sm:px-4 transition-colors hover:text-foreground aria-selected:bg-background aria-selected:font-medium aria-selected:text-foreground aria-selected:shadow-sm"
+          className="flex min-h-10 min-w-0 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-sm whitespace-nowrap text-muted sm:min-h-9 sm:rounded-full sm:px-4 transition-colors hover:text-foreground aria-selected:bg-background aria-selected:font-medium aria-selected:text-foreground aria-selected:shadow-sm"
         >
-          {/* Phones show the labels alone, so every tab fits without scrolling. */}
+          {/* Phones show the labels alone, to keep the grid's cells short. */}
           {tab.icon && <span className="hidden sm:contents">{tab.icon}</span>}
           {tab.label}
         </button>

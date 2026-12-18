@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Group, Row, secondaryBtn } from "@/components/chat/settings-controls";
 import { CopyButton } from "@/components/ui/copy-button";
 import { useDesktopAccount } from "@/hooks/use-desktop-account";
-import { ago, api, deviceName } from "@/lib/accounts/client";
+import { ago, api, ApiError, deviceName } from "@/lib/accounts/client";
 import { addPasskey, passkeyError, passkeysSupported } from "@/lib/accounts/passkeys";
 import type { AccountSection, GoogleResult } from "@/lib/accounts/settings-link";
 import { clearSyncedLocalData } from "@/lib/sync/client";
@@ -72,9 +72,14 @@ export function GoogleNotice({ result }: { result: GoogleResult | null }) {
   return <Notice kind="ok">{result === "linked" ? t("googleLinked") : result === "unlinked" ? t("googleUnlinked") : t("googleConfirmed")}</Notice>;
 }
 
-function useAction() {
+/**
+ * An account action's busy state and its message. With `confirmNext` (a change that an account with no password
+ * confirms with a fresh Google sign-in), a 403 from the server also shows that confirmation, right under the error:
+ * only once the user is making the change, never before.
+ */
+function useAction(confirmNext?: string) {
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string; confirm?: boolean } | null>(null);
   const run = async (fn: () => Promise<string | void>) => {
     setBusy(true);
     setMsg(null);
@@ -82,12 +87,17 @@ function useAction() {
       const text = await fn();
       if (text) setMsg({ kind: "ok", text });
     } catch (e) {
-      setMsg({ kind: "error", text: e instanceof Error ? e.message : String(e) });
+      setMsg({ kind: "error", text: e instanceof Error ? e.message : String(e), confirm: !!confirmNext && e instanceof ApiError && e.status === 403 });
     } finally {
       setBusy(false);
     }
   };
-  const notice = msg && <Notice kind={msg.kind}>{msg.text}</Notice>;
+  const notice = msg && (
+    <>
+      <Notice kind={msg.kind}>{msg.text}</Notice>
+      {msg.confirm && confirmNext && <ConfirmGoogle next={confirmNext} />}
+    </>
+  );
   return { busy, run, notice };
 }
 
@@ -137,7 +147,7 @@ function ConfirmGoogle({ next }: { next: string }) {
 /** The Google row in Settings → Security: connect it, or disconnect it. */
 function Google({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
   const t = useTranslations("account.accountPage");
-  const a = useAction();
+  const a = useAction(SECTION_PATHS.security);
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"connect" | "disconnect" | null>(null);
   const site = useDesktopAccount().account?.server;
@@ -329,7 +339,7 @@ function Profile({ user, mail, onChange }: { user: PublicUser; mail: boolean; on
 
 function Security({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
   const t = useTranslations("account.accountPage");
-  const pw = useAction();
+  const pw = useAction(SECTION_PATHS.security);
   const [pwForm, setPwForm] = useState({ current: "", next: "", confirm: "" });
   const changePassword = (e: FormEvent) => {
     e.preventDefault();
@@ -343,11 +353,6 @@ function Security({ data, onChange }: { data: AccountDetails; onChange: () => vo
   };
   return (
     <Group>
-      {!data.user.hasPassword && (
-        <div className="border-b border-border py-4">
-          <ConfirmGoogle next={SECTION_PATHS.security} />
-        </div>
-      )}
       <Google data={data} onChange={onChange} />
       <Passkeys data={data} onChange={onChange} />
       <Row
@@ -381,7 +386,7 @@ function Security({ data, onChange }: { data: AccountDetails; onChange: () => vo
 
 function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
   const t = useTranslations("account.accountPage");
-  const a = useAction();
+  const a = useAction(SECTION_PATHS.security);
   const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
@@ -523,7 +528,7 @@ function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => v
 function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
   const t = useTranslations("account.accountPage");
   const format = useFormatter();
-  const a = useAction();
+  const a = useAction(SECTION_PATHS.security);
   const [password, setPassword] = useState("");
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<PasskeyInfo | null>(null);
@@ -849,7 +854,7 @@ export function ExportAccountRow() {
 /** Settings → Your data: deleting the account, with the password (or a fresh Google sign-in) and its email typed out. */
 export function DeleteAccountRow({ user }: { user: PublicUser }) {
   const t = useTranslations("account.accountPage");
-  const a = useAction();
+  const a = useAction(SECTION_PATHS.data);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const passwordless = !user.hasPassword;
@@ -868,7 +873,6 @@ export function DeleteAccountRow({ user }: { user: PublicUser }) {
         {!passwordless && (
           <Field label={t("password")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         )}
-        {passwordless && <ConfirmGoogle next={SECTION_PATHS.data} />}
         <Field label={t("typeToConfirm", { email: user.email })} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
         {a.notice}
         <Button type="submit" variant="danger" busy={a.busy} disabled={(!passwordless && !password) || confirm.trim().toLowerCase() !== user.email} className="self-start">
