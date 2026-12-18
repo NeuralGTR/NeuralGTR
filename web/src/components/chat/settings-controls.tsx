@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 /** Shared pieces of the Settings page. */
 export const input =
@@ -43,8 +43,14 @@ export function Group({ title, hint, children, tone }: { title?: string; hint?: 
 /** Tabs inside a section (Settings → Models), as one segmented control. */
 export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: { id: T; label: string; icon?: ReactNode }[]; value: T; onChange: (id: T) => void; label: string }) {
   return (
-    // Phones get a two-column grid, so every tab shows without sideways scrolling.
-    <div role="tablist" aria-label={label} className="grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1 sm:flex sm:self-start sm:overflow-x-auto sm:rounded-full">
+    // Never a row that scrolls sideways: two a row on phones; wider, one row of up to four, or two even rows (the
+    // desktop app's six tabs: two rows of three).
+    <div
+      role="tablist"
+      aria-label={label}
+      style={{ "--tab-cols": tabs.length <= 4 ? tabs.length : Math.ceil(tabs.length / 2) } as CSSProperties}
+      className="grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1 sm:grid-cols-[repeat(var(--tab-cols),minmax(0,1fr))]"
+    >
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -52,9 +58,9 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
           role="tab"
           aria-selected={value === tab.id}
           onClick={() => onChange(tab.id)}
-          className="flex min-h-10 min-w-0 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-sm whitespace-nowrap text-muted sm:min-h-9 sm:rounded-full sm:px-4 transition-colors hover:text-foreground aria-selected:bg-background aria-selected:font-medium aria-selected:text-foreground aria-selected:shadow-sm"
+          className="flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 text-center text-sm leading-tight text-muted sm:min-h-9 transition-colors hover:text-foreground aria-selected:bg-background aria-selected:font-medium aria-selected:text-foreground aria-selected:shadow-sm"
         >
-          {/* Phones show the labels alone, to keep the grid's cells short. */}
+          {/* Phones show the labels alone, to keep the cells short. */}
           {tab.icon && <span className="hidden sm:contents">{tab.icon}</span>}
           {tab.label}
         </button>
