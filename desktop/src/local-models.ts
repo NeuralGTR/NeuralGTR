@@ -20,6 +20,7 @@ import { decodeDeviceConnections, encodeDeviceConnections } from "@/lib/models/p
 import { systemLocale, translator } from "./i18n.js";
 import { isAppUrl } from "./policy.js";
 import { createLocalCore, findLlamaServer } from "./local-core.js";
+import { enginesIn } from "./local-engines.js";
 import { installMlx, mlxAvailable, mlxOutdated, mlxPython, removeMlx } from "./local-mlx.js";
 import { LocalApi } from "./local-api.js";
 import { changeFrom, settingsFrom, type ApiSettings } from "./local-api-rules.js";
@@ -68,6 +69,7 @@ const core = createLocalCore({
   dataDir: () => app.getPath("userData"),
   locale,
   llamaServer,
+  engines: enginesIn(() => path.join(app.getPath("userData"), "engines"), locale),
   mlx: { available: mlxAvailable, python: mlxPython, outdated: mlxOutdated, install: installMlx, remove: removeMlx },
   changed: broadcast,
   progress: (d) => send("local-models:progress", d),
@@ -216,6 +218,22 @@ export async function installLocalModels(): Promise<void> {
 
   handle("local-models:remove", async (_e, a) => {
     await core.remove(a.id);
+    return status();
+  });
+
+  // The optional GPU engines (docs/product/local-models.md#faster-gpu-engines).
+  handle("local-models:install-engine", async (_e, a) => {
+    await core.installEngine(a.name);
+    return status();
+  });
+
+  handle("local-models:use-engine", async (_e, a) => {
+    await core.useEngine(a.name === null ? null : a.name);
+    return status();
+  });
+
+  handle("local-models:remove-engine", async (_e, a) => {
+    await core.removeEngine(a.name);
     return status();
   });
 

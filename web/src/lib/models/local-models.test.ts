@@ -104,6 +104,7 @@ describe("the first run's one click", () => {
     models: [],
     found: [],
     mlx: { available: true, installed: false, outdated: false },
+    engines: null,
     settings: { idleMinutes: 30 },
     suggestions: [sug("small", false), sug("best", true)],
     download: { status: "idle" },

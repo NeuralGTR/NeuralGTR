@@ -562,7 +562,7 @@
     "listFailed": "\nThe local API didn't answer as expected: {detail}\n"
   },
   "serve": {
-    "help": "ngtr models serve|pull|search|local: local models without the desktop app (docs/product/local-models.md#running-on-a-server)\n\nUsage:\n  ngtr models serve [options]          the local API for every pulled model, loaded on request\n  ngtr models pull '<repo>' [--file '<file>'] [--force]   download a GGUF model from Hugging Face (the size this computer\n                                       fits, or --file); or a link to a .gguf\n  ngtr models search '<words>'          GGUF chat models on Hugging Face, with the size each would get here\n  ngtr models local                    the pulled models\n  ngtr models local remove '<id>'       remove one (a downloaded file is deleted)\n  ngtr models local key [--new]        the server's key (--new makes another; restart the server)\n\nOptions (and their environment variables):\n  --host '<address>'     the address to listen on (NEURALGTR_HOST; default 127.0.0.1)\n  --allow-network      needed for any address that isn't loopback (NEURALGTR_ALLOW_NETWORK=1)\n  --port '<port>'        (NEURALGTR_PORT; default 11800)\n  --origin '<origin>'    a web page that may call it, exact (repeatable; NEURALGTR_ORIGINS, comma-separated)\n  --idle-minutes '<n>'   unload a model after n idle minutes, 0 keeps it (NEURALGTR_IDLE_MINUTES; default 30)\n  --data '<folder>'      models, list and key (NEURALGTR_DATA; default ~/.neuralgtr/local)\n  NEURALGTR_LLAMA_SERVER   the llama-server to run (default: one on PATH, or Homebrew's)\n",
+    "help": "ngtr models serve|pull|search|local: local models without the desktop app (docs/product/local-models.md#running-on-a-server)\n\nUsage:\n  ngtr models serve [options]          the local API for every pulled model, loaded on request\n  ngtr models pull '<repo>' [--file '<file>'] [--force]   download a GGUF model from Hugging Face (the size this computer\n                                       fits, or --file); or a link to a .gguf\n  ngtr models search '<words>'          GGUF chat models on Hugging Face, with the size each would get here\n  ngtr models local                    the pulled models\n  ngtr models local remove '<id>'       remove one (a downloaded file is deleted)\n  ngtr models local key [--new]        the server's key (--new makes another; restart the server)\n  ngtr models engine                   the faster GPU engine this computer would get (CUDA, ROCm)\n  ngtr models engine install ['<name>'] [--no-check]   download it (or cuda-13, cuda-12, rocm) and check it sees the GPU\n  ngtr models engine use '<name>'|bundled   which engine runs models\n  ngtr models engine remove '<name>'    remove one\n\nOptions (and their environment variables):\n  --host '<address>'     the address to listen on (NEURALGTR_HOST; default 127.0.0.1)\n  --allow-network      needed for any address that isn't loopback (NEURALGTR_ALLOW_NETWORK=1)\n  --port '<port>'        (NEURALGTR_PORT; default 11800)\n  --origin '<origin>'    a web page that may call it, exact (repeatable; NEURALGTR_ORIGINS, comma-separated)\n  --idle-minutes '<n>'   unload a model after n idle minutes, 0 keeps it (NEURALGTR_IDLE_MINUTES; default 30)\n  --data '<folder>'      models, list and key (NEURALGTR_DATA; default ~/.neuralgtr/local)\n  NEURALGTR_LLAMA_SERVER   the llama-server to run (default: one on PATH, or Homebrew's)\n  NEURALGTR_ENGINES        where GPU engines are kept (default '<data>'/engines)\n",
     "needsValue": "{flag} needs a value.",
     "unknownFlag": "Unknown option {flag}. ngtr models serve --help lists them.",
     "keyOpen": "{file} can be read by other users. Run chmod 600 on it, or delete it and a new key is made.",
@@ -575,7 +575,7 @@
     "needsAllowNetwork": "{value} isn't this computer only: anyone who can reach it and has the key could use your models. Add --allow-network (NEURALGTR_ALLOW_NETWORK=1) to listen there.",
     "badPort": "Pick a port from 1024 to 65535.",
     "badOrigin": "\"{value}\" isn't a web address like https://example.com (no path, no wildcard).",
-    "noServer": "No llama-server found. Install llama.cpp (Homebrew, your package manager, or llama.cpp's release), or set NEURALGTR_LLAMA_SERVER to its path.",
+    "noServer": "No llama-server found. Install a GPU engine (ngtr models engine install), install llama.cpp (Homebrew, your package manager, or llama.cpp's release), or set NEURALGTR_LLAMA_SERVER to its path.",
     "loading": "loading {id}",
     "ready": "{id} is ready",
     "unloaded": "{id} unloaded",
@@ -603,6 +603,19 @@
     "noSuch": "There is no model {id}. ngtr models local lists them.\n",
     "keyUsage": "ngtr models local key [--new] takes no other words.",
     "newKey": "The old key stops working once the server restarts.\n",
-    "localUsage": "Use ngtr models local, ngtr models local remove '<id>' or ngtr models local key."
+    "localUsage": "Use ngtr models local, ngtr models local remove '<id>' or ngtr models local key.",
+    "engine": {
+      "offer": "This computer would get {engine} for {gpu}: ngtr models engine install.\n",
+      "oldDriver": "{gpu}'s driver ({driver}) is older than every CUDA engine needs. Update the NVIDIA driver to get one.\n",
+      "needsRocm": "{gpu} can use the ROCm engine once ROCm is installed (rocm.docs.amd.com).\n",
+      "none": "No faster engine for this computer: it has no NVIDIA or AMD GPU that llama.cpp builds one for.\n",
+      "line": "{name}  {size} GB  {state, select, using {in use} installed {installed} outdated {from an older build: install it again} other {not installed}}\n",
+      "failed": "{name} stopped while loading a model, so models run on the bundled engine: {log}\n",
+      "usage": "ngtr models engine [install ['<name>'] [--no-check] | use '<name>'|bundled | remove '<name>'].",
+      "noneToInstall": "No engine to install for this computer. ngtr models engine says why; name one to install it anyway.",
+      "installed": "Installed {name}; models run on it from their next load.\n",
+      "using": "Models run on {name} from their next load.\n",
+      "removed": "Removed {name}.\n"
+    }
   }
 }

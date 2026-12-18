@@ -483,7 +483,7 @@ consistent:
   `docs/project/decisions.md`): Python packages (`uv lock --upgrade`), web packages (`cd web && npm outdated`,
   then `npm install <pkg>@latest`), Python and Node versions, the Docker images in `deploy/` and
   `deploy/searxng/`, GitHub Action versions, tools in `scripts/`, and the bundled llama.cpp (`desktop/llama-server.json`:
-  the newest stable release's build and its archives' SHA-256, docs/product/local-models.md#the-bundled-llama-server), and the MLX engine
+  the newest stable release's build and its archives' SHA-256, the optional GPU engines' `engines` with it, docs/product/local-models.md#the-bundled-llama-server), and the MLX engine
   (`node desktop/scripts/pin-mlx.mjs`, docs/product/local-models.md#the-mlx-engine). Then run every check (pytest, ruff,
   web lint/test/build, `npm audit`, `pip-audit`) and fix what breaks.
   - In the same run, go through the same list against the code as it is now, even if nothing changed,

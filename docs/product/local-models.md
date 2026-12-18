@@ -19,6 +19,7 @@ a server without the app.
 - [Starting a coding tool on your local models](#starting-a-coding-tool-on-your-local-models)
 - [The MLX engine](#the-mlx-engine)
 - [The bundled llama-server](#the-bundled-llama-server)
+- [Faster GPU engines](#faster-gpu-engines)
 
 ## Overview
 
@@ -28,6 +29,7 @@ From top to bottom:
 
 - **This computer:** its memory, GPU (Apple silicon's shared memory, or an NVIDIA GPU from `nvidia-smi`) and free disk
   space, read in the main process (`local-models:status`). Every size on the page is judged against it.
+  Under it, on a computer with an NVIDIA or AMD GPU, the faster engine it could get ([Faster GPU engines](#faster-gpu-engines)).
 - **Your models:** downloaded and added models, each with the maker's logo, its size, quantization and context, whether
   it is running, **Start** and **Stop**, **Faster replies** ([Faster replies](#faster-replies)), **Check speed**
   ([Speed check](#speed-check)) and remove.
@@ -159,6 +161,9 @@ the model with the day it ran. Use it to compare sizes, engines or **Faster repl
   writing the time after it, from the token counts at the end of the stream. On llama-server the two agree within 1%.
 - The result is kept with the model (`speed` in `<userData>/local-models.json`) and dropped when **Faster replies** is
   switched, since it measured the other way of writing. A check that hasn't finished after 3 minutes ends with a message.
+- It records the engine it ran on (`engine`: the bundled one, a GPU engine's name, or MLX), and the last result on each
+  engine is kept too (`speeds`): with a GPU engine installed, a model shows what the other engine wrote, so the
+  difference is on the page ([Faster GPU engines](#faster-gpu-engines)).
 - Measured on a Mac with an M4 and 16 GB, Qwen3.5 2B at 8 bits (2026-12-11): about 1,000 tokens a second reading, 50 to
   80 writing.
 
@@ -412,7 +417,8 @@ made.
 | Linux x64, arm64 (every package) | `ubuntu-vulkan-x64`, `ubuntu-vulkan-arm64` | Vulkan; CPU when there is no Vulkan driver |
 
 Vulkan rather than CUDA or ROCm: one build reaches every vendor's GPU in about 40 MB, where CUDA's is about 400 MB and
-needs NVIDIA's runtime. The Vulkan and CPU code are separate libraries that llama.cpp loads only when the computer has
+needs NVIDIA's runtime. Those come as an optional download
+([Faster GPU engines](#faster-gpu-engines)). The Vulkan and CPU code are separate libraries that llama.cpp loads only when the computer has
 them, so the same build runs without a GPU. The Intel Mac build has no Metal library. Signing covers these files like
 the rest of the app ([Builds](desktop.md#builds)).
 
@@ -420,3 +426,46 @@ the rest of the app ([Builds](desktop.md#builds)).
 newest stable release (its build tag is the release's `nightly-tag.txt`) with the new archives' SHA-256, as GitHub
 lists them. A build from source without `npm run llama` falls back to the user's own llama-server (Homebrew's, or one in
 `/usr/local/bin`, `/usr/bin` or on `PATH`), and the page says how to get one when there is none.
+
+## Faster GPU engines
+
+Status (2026-12-18): **built**, tested with stand-in engines; not yet run on a real NVIDIA or AMD GPU
+([#96](https://github.com/NeuralGTR/NeuralGTR/issues/96)).
+
+The bundled llama-server runs on every GPU through Vulkan ([The bundled llama-server](#the-bundled-llama-server)). On
+NVIDIA and AMD GPUs, llama.cpp's CUDA and ROCm builds are usually faster, but each is hundreds of MB and needs the
+vendor's driver, so they are an optional download: **Settings → Models → On this computer** offers one under **This
+computer** when this computer has a GPU it would help, and `ngtr models engine` does the same on a server
+(`desktop/src/local-engines.ts`, rules in `local-engines-rules.ts`).
+
+| Engine | For | Builds (llama.cpp's own release, pinned) | Download |
+| --- | --- | --- | --- |
+| `cuda-13` | NVIDIA, driver 580 or newer, compute capability 7.5 or newer (Turing and later) | Linux x64, arm64; Windows x64, arm64 | about 680 MB with the CUDA runtime |
+| `cuda-12` | NVIDIA with an older driver (525.60 on Linux, 528.33 on Windows) or an older GPU (compute capability 5.0 to 7.0) | Linux x64; Windows x64 | about 770 to 830 MB with the CUDA runtime |
+| `rocm` | AMD | Linux x64 (needs ROCm installed: llama.cpp's Linux build doesn't carry its libraries); Windows x64 | about 310 MB |
+
+- **Pinned like the bundled build.** `engines` in `desktop/llama-server.json` names each engine's archives for each
+  system and processor with their SHA-256 and size, from the same llama.cpp build as the bundled one. An archive whose
+  SHA-256 differs is refused. Nothing is downloaded that isn't pinned there; macOS has none (Metal is bundled), and a
+  system or processor with no official build (Linux arm64 ROCm, Windows arm64 ROCm, Linux arm64 CUDA 12) is not offered.
+- **Which one is offered** (`pickEngine`): NVIDIA's driver version and compute capability come from `nvidia-smi`; an AMD
+  GPU from Linux's `/sys/class/drm` (and ROCm from `/opt/rocm` or `rocminfo`) or Windows's display adapters. A driver
+  too old for either CUDA build says so instead of offering one.
+- **Checked before it is used.** After the download, the engine runs `llama-server --list-devices`; unless it lists a
+  CUDA or ROCm device, it is removed again and the page says the engine couldn't use the GPU (most often a missing or
+  old driver, or ROCm not installed on Linux). Engines live in `<userData>/engines/<name>/` (`<data>/engines` for the
+  server, or `NEURALGTR_ENGINES`).
+- **Falls back on its own.** If the engine stops while a model is loading (a driver problem, a library missing), the
+  app goes back to the bundled engine for that request and every one after, and **This computer** says so with the
+  engine's last lines; **Use** tries it again.
+- **The speed check shows the difference.** A check records which engine ran it, and a model shows the last result on
+  each engine it was checked with ([Speed check](#speed-check)).
+- **Updates.** The weekly update check bumps the engines' pins with the bundled build. An engine from an older build
+  isn't used (the bundled one runs) until **Update** downloads the new one.
+- **On a server:** `ngtr models engine` lists what this computer would get, `ngtr models engine install [name]` gets
+  the one offered (or the one named), `ngtr models engine use <name|bundled>` and `ngtr models engine remove <name>`.
+  The Docker image takes `--build-arg ENGINE=cuda-13` (or `cuda-12`) to carry an engine, downloaded and checked
+  against its pins while the image is built; run it with `--gpus all` (NVIDIA Container Toolkit). ROCm isn't offered in
+  the image: llama.cpp's Linux ROCm build needs ROCm's own libraries, which would make it several GB; on an AMD server,
+  install ROCm and run `ngtr models engine install rocm` directly. CI builds only the default image (the CUDA one is
+  about 1.5 GB).

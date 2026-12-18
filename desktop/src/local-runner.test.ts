@@ -138,6 +138,49 @@ describe("the gateway", () => {
     expect(runner.state("broken")).toBeNull();
   });
 
+  it("goes back to the bundled engine once when a GPU engine stops while loading, and says which one failed", async () => {
+    const failed: string[] = [];
+    let gpu = true;
+    launched.length = 0;
+    runner = new LocalRunner({
+      // The GPU engine crashes; once told, the next launch is the bundled one.
+      launch: async () => {
+        launched.push(gpu ? "gpu" : "bundled");
+        const crash = gpu;
+        return {
+          file: process.execPath,
+          args: (port) => [ENGINE, String(port), ...(crash ? ["crash"] : [])],
+          env: {},
+          need: 6,
+          budget: 10,
+          onCrash: crash
+            ? (log) => {
+                failed.push(log);
+                gpu = false;
+              }
+            : undefined,
+        };
+      },
+      models: () => [{ id: "a", context: 4096 }],
+      engine: () => ({ engine: "llama", embed: false }),
+      idleMs: () => 0,
+      changed: () => undefined,
+      words: { busy: (ids) => `busy: ${ids}`, stopped: (log) => `stopped: ${log}`, slow: () => "slow", unknown: () => "unknown", noResponses: () => "no responses", embedOnly: () => "embed only", noEmbeddings: () => "no embeddings" },
+    });
+    await runner.listen();
+    const r = await ask({ model: "a" });
+    expect(r.status).toBe(200);
+    expect((await first(r)).model).toBe("a");
+    expect(launched).toEqual(["gpu", "bundled"]);
+    expect(failed).toEqual([expect.stringMatching(/unknown model architecture/)]);
+  });
+
+  it("doesn't retry a bundled engine that stops while loading", async () => {
+    await start({ broken: { crash: true } });
+    expect((await ask({ model: "broken" })).status).toBe(503);
+    expect(launched).toEqual(["broken"]);
+  });
+
   it("unloads the other model to make room, but never one that is answering", async () => {
     await start();
     const reader = new AbortController();

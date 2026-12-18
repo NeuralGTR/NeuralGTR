@@ -3460,6 +3460,25 @@ What each provider says about a third-party app signing in with a consumer plan 
 - **Before turning it on by default:** check it with a real plan, and add OpenAI as a processor of plan chats to the
   Privacy Policy if its wording about connected providers doesn't already cover a sign-in (bumping `LEGAL_VERSION`).
 
+## 2026-12-18: CUDA and ROCm as optional engines, Vulkan staying the default
+
+- **What:** on a computer with an NVIDIA or AMD GPU the app offers llama.cpp's CUDA or ROCm build as a download beside
+  the bundled Vulkan one; `ngtr models engine` does the same on a server
+  ([local-models.md](../product/local-models.md#faster-gpu-engines), [#96](https://github.com/NeuralGTR/NeuralGTR/issues/96)).
+- **Why optional:** the bundled build is about 40 MB and runs on every vendor's GPU. CUDA 13's build with its runtime is
+  about 680 MB (CUDA 12's about 770 to 830 MB, ROCm's about 310 MB), would be dead weight for everyone else, and only
+  works with the vendor's driver.
+- **Why only llama.cpp's official builds:** they are pinned by SHA-256 like the bundled one, so nothing unpinned runs.
+  Where llama.cpp publishes none (ROCm on arm64, CUDA 12 on Linux arm64) we offer nothing rather than build our own; a
+  user there can point the server at their own build (`NEURALGTR_LLAMA_SERVER`).
+- **Why CUDA 13 first, CUDA 12 as well:** CUDA 13's build is smaller and newer but needs driver 580 and drops GPUs
+  older than Turing; CUDA 12's covers older drivers and GPUs. The driver version and compute capability from
+  `nvidia-smi` pick one.
+- **Why the device check and the fallback:** a CUDA or ROCm build that can't load its backend still starts, silently on
+  the CPU, which would be slower than Vulkan. `--list-devices` after the download shows whether it sees the GPU; a crash
+  while loading a model sends that request and the ones after to the bundled engine, so a driver update can't leave
+  local models broken.
+
 ## 2026-12-18: Cloud coding starts as a tools-only worker behind a broker
 
 - **The loop and model calls stay on the user's side.** The sandbox runs only `ngtr cloud-worker`, which answers

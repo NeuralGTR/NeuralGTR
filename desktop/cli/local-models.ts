@@ -17,12 +17,13 @@ import { envLocale, translator } from "../src/i18n.js";
 import { LocalApi } from "../src/local-api.js";
 import { DEFAULT_PORT, keyOk, serverSettings } from "../src/local-api-rules.js";
 import { createLocalCore, findLlamaServer, type LocalCore } from "../src/local-core.js";
+import { enginesIn } from "../src/local-engines.js";
 import type { DownloadState } from "../src/local-download-machine.js";
 
 const say = translator("ngtr.serve", envLocale);
 
 /** The words after `ngtr models` this file answers; the others are ngtr.ts's. */
-export const LOCAL_SUBCOMMANDS = new Set(["serve", "pull", "search", "local"]);
+export const LOCAL_SUBCOMMANDS = new Set(["serve", "pull", "search", "local", "engine"]);
 
 interface Flags {
   words: string[];
@@ -35,6 +36,8 @@ interface Flags {
   file: string | null;
   force: boolean;
   fresh: boolean;
+  /** `engine install --no-check`: no GPU here to check with (a Docker image's build). */
+  check: boolean;
   help: boolean;
 }
 
@@ -56,6 +59,7 @@ export function parseFlags(argv: string[], env: NodeJS.ProcessEnv): Flags {
     file: null,
     force: false,
     fresh: false,
+    check: true,
     help: false,
   };
   let originsGiven = false;
@@ -75,6 +79,7 @@ export function parseFlags(argv: string[], env: NodeJS.ProcessEnv): Flags {
     else if (a === "--file") f.file = value();
     else if (a === "--force") f.force = true;
     else if (a === "--new") f.fresh = true;
+    else if (a === "--no-check") f.check = false;
     else if (a === "-h" || a === "--help") f.help = true;
     else if (a.startsWith("-")) refuse(say("unknownFlag", { flag: a }));
     else f.words.push(a);
@@ -83,6 +88,8 @@ export function parseFlags(argv: string[], env: NodeJS.ProcessEnv): Flags {
 }
 
 const keyFile = (data: string) => path.join(data, "api-key");
+/** The optional GPU engines: NEURALGTR_ENGINES (a Docker image keeps them outside the data volume), else `<data>/engines`. */
+const enginesDir = (f: Flags) => process.env.NEURALGTR_ENGINES || path.join(f.data, "engines");
 
 /**
  * The server's key, made on first use and kept in `<data>/api-key` for its owner only. A file others can read is
@@ -111,6 +118,7 @@ function core(f: Flags, idleMinutes?: number): LocalCore {
     dataDir: () => f.data,
     locale: envLocale,
     llamaServer: () => findLlamaServer(process.env.NEURALGTR_LLAMA_SERVER || null),
+    engines: enginesIn(() => enginesDir(f), envLocale),
     mlx: null,
     changed: () => undefined,
     progress: (d: DownloadState) => {
@@ -155,7 +163,7 @@ async function serve(f: Flags): Promise<void> {
     return;
   }
   const c = core(f, idle);
-  if (!findLlamaServer(process.env.NEURALGTR_LLAMA_SERVER || null)) refuse(say("noServer"));
+  if (!enginesIn(() => enginesDir(f), envLocale).current() && !findLlamaServer(process.env.NEURALGTR_LLAMA_SERVER || null)) refuse(say("noServer"));
   // Loads and unloads, said once each; never a request's text or the key.
   const states = new Map<string, string>();
   const log = (line: string) => process.stderr.write(`${new Date().toISOString()} ${line}\n`);
@@ -243,7 +251,57 @@ async function local(f: Flags): Promise<void> {
   }
 }
 
-/** `ngtr models <serve|pull|search|local> ...`; exits 2 with the reason in words when something is refused. */
+/** `ngtr models engine [install [name] [--no-check] | use <name|bundled> | remove <name>]`: the optional GPU engines. */
+async function engine(f: Flags): Promise<void> {
+  const [sub, what, ...more] = f.words;
+  const c = core(f);
+  try {
+    const st = (await c.status()).engines!;
+    if (sub === undefined || sub === "list") {
+      const o = st.offer;
+      process.stdout.write(
+        o.engine
+          ? say("engine.offer", { engine: o.engine, gpu: o.gpu })
+          : o.reason === "driver"
+            ? say("engine.oldDriver", { gpu: o.gpu, driver: o.driver })
+            : o.reason === "rocm"
+              ? say("engine.needsRocm", { gpu: o.gpu })
+              : say("engine.none"),
+      );
+      for (const e of st.engines) process.stdout.write(say("engine.line", { name: e.name, size: gb(e.size), state: e.installed ? (st.using === e.name ? "using" : "installed") : e.outdated ? "outdated" : "available" }));
+      if (st.failed) process.stdout.write(say("engine.failed", { name: st.failed.name, log: st.failed.log.trim().split("\n").slice(-2).join(" ") }));
+      return;
+    }
+    if (sub === "install") {
+      if (more.length) refuse(say("engine.usage"));
+      const name = what ?? st.offer.engine;
+      if (!name) refuse(say("engine.noneToInstall"));
+      await c.installEngine(name, f.check);
+      if (process.stderr.isTTY) process.stderr.write("\n");
+      const d = c.download;
+      if (d.status === "failed") refuse(d.error);
+      process.stdout.write(say("engine.installed", { name: name! }));
+      return;
+    }
+    if (sub === "use") {
+      if (!what || more.length) refuse(say("engine.usage"));
+      await c.useEngine(what === "bundled" ? null : what);
+      process.stdout.write(say("engine.using", { name: what! }));
+      return;
+    }
+    if (sub === "remove") {
+      if (!what || more.length) refuse(say("engine.usage"));
+      await c.removeEngine(what);
+      process.stdout.write(say("engine.removed", { name: what! }));
+      return;
+    }
+    refuse(say("engine.usage"));
+  } finally {
+    c.close();
+  }
+}
+
+/** `ngtr models <serve|pull|search|local|engine> ...`; exits 2 with the reason in words when something is refused. */
 export async function localModelsCommand(argv: string[]): Promise<void> {
   try {
     const [sub, ...rest] = argv;
@@ -257,6 +315,7 @@ export async function localModelsCommand(argv: string[]): Promise<void> {
     }
     if (sub === "pull") return await pull(f);
     if (sub === "search") return await search(f);
+    if (sub === "engine") return await engine(f);
     return await local(f);
   } catch (e) {
     process.stderr.write(`ngtr: ${e instanceof Error ? e.message : String(e)}\n`);

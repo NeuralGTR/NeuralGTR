@@ -57,6 +57,8 @@ import {
   type Quant,
   type Weight,
 } from "./local-rules.js";
+import { type Engines } from "./local-engines.js";
+import { engineNameOk } from "./local-engines-rules.js";
 import { LocalRunner, pathsFor, type Launch } from "./local-runner.js";
 import { readChunk, speedOf, speedRequest, type Measured, type Speed } from "./local-speed.js";
 
@@ -81,8 +83,13 @@ export interface LocalModel {
   app?: FoundModel["app"];
   /** Started by hand though it looked too big here, so it is offered like the others from then on. */
   tried?: boolean;
-  /** The last speed check here (local-speed.ts), with when it ran; dropped when a setting that changes it does. */
-  speed?: Speed & { at: string };
+  /**
+   * The last speed check here (local-speed.ts), with when it ran and on which engine (a GPU engine's name, or "bundled");
+   * dropped when a setting that changes it does.
+   */
+  speed?: Speed & { at: string; engine?: string };
+  /** The last check on each engine, so a faster engine's difference shows (docs/product/local-models.md#faster-gpu-engines). */
+  speeds?: Record<string, Speed & { at: string }>;
 }
 
 /** Settings for every local model, in `<data>/local-settings.json`. */
@@ -108,6 +115,8 @@ export interface CoreOptions {
   locale: Locale | (() => Locale);
   /** llama-server to run GGUF models with, or null when there is none. */
   llamaServer: () => string | null;
+  /** The optional GPU engines (local-engines.ts); when one is in use it runs GGUF models instead. */
+  engines: Engines | null;
   mlx: MlxEngine | null;
   /** The list or a model's state changed. */
   changed: () => void;
@@ -273,12 +282,20 @@ export function createLocalCore(o: CoreOptions) {
       if (!python) throw new Error(t("noMlx"));
       return { ...common, file: python, args: (port) => mlxArgs({ model: m.path, port, ctx: p.ctx }), env: { ...env, ...MLX_ENV }, alias: "default_model" };
     }
-    const bin = o.llamaServer();
+    // A GPU engine when one is in use; if it stops while loading, the bundled one from then on.
+    const gpu = o.engines?.current() ?? null;
+    const bin = gpu?.file ?? o.llamaServer();
     if (!bin) throw new Error(t("noServer"));
+    const onCrash = gpu
+      ? (log: string) => {
+          o.engines!.failed(gpu.name, log);
+          o.changed();
+        }
+      : undefined;
     // An embedding model reads no more than it was trained for: past that its positions mean nothing.
     const embed = !!infoOf(m)?.embed;
     const ctx = embed ? Math.min(p.ctx, infoOf(m)?.trained ?? p.ctx) : p.ctx;
-    return { ...common, file: bin, args: (port) => llamaArgs({ model: m.path, port, alias: m.id, ctx, fast: p.fast, mtp: p.mtp, draft: p.draft, embed }), env };
+    return { ...common, file: bin, args: (port) => llamaArgs({ model: m.path, port, alias: m.id, ctx, fast: p.fast, mtp: p.mtp, draft: p.draft, embed }), env, onCrash };
   }
 
   /** Runs the speed check on a loaded model through the gateway, the way a chat's request goes. */
@@ -384,6 +401,7 @@ export function createLocalCore(o: CoreOptions) {
         .filter((f) => !list.some((m) => m.path === f.path) && (f.engine !== "mlx" || mlxOn()))
         .map((f) => ({ id: f.id, name: f.name, size: f.size, app: f.app, engine: f.engine, fit: fitOf({ size: f.size }, { ...hw, freeDisk: null }) })),
       mlx: { available: mlxOn(), installed: !!o.mlx?.python(), outdated: mlxOn() && !!o.mlx?.outdated() },
+      engines: o.engines ? await o.engines.status() : null,
       settings: settings(),
       // Curated models, minus the ones already downloaded.
       suggestions: suggestions(hw).filter((s) => !list.some((m) => m.repo === s.repo)),
@@ -664,7 +682,7 @@ export function createLocalCore(o: CoreOptions) {
   async function setFast(id: unknown, on: boolean): Promise<void> {
     const m = find(id);
     // The last speed check measured the other way of writing.
-    save(load().map((x) => (x.id === m.id ? { ...x, slow: !on, speed: undefined } : x)));
+    save(load().map((x) => (x.id === m.id ? { ...x, slow: !on, speed: undefined, speeds: undefined } : x)));
     // It applies the next time the model loads: at once when it isn't answering anything.
     await runner.stopIfQuiet(m.id);
     o.changed();
@@ -682,7 +700,10 @@ export function createLocalCore(o: CoreOptions) {
     // Loading first, so the time it takes to read the weights isn't counted as reading the prompt.
     await runner.load(m.id);
     const s = await measureSpeed(m.id);
-    save(load().map((x) => (x.id === m.id ? { ...x, tried: true, speed: { ...s, at: new Date().toISOString() } } : x)));
+    const at = new Date().toISOString();
+    // MLX runs on its own engine; GGUF models on the GPU engine in use, or the bundled one.
+    const engine = m.engine === "mlx" ? "mlx" : (o.engines?.current()?.name ?? "bundled");
+    save(load().map((x) => (x.id === m.id ? { ...x, tried: true, speed: { ...s, at, engine }, speeds: { ...x.speeds, [engine]: { ...s, at } } } : x)));
     o.changed();
   }
 
@@ -703,6 +724,52 @@ export function createLocalCore(o: CoreOptions) {
     save(list.filter((x) => x.id !== m.id));
     o.changed();
     return true;
+  }
+
+  // ---- The optional GPU engines (local-engines.ts) ----
+
+  /** Unloads models that aren't answering, so the next request loads them on the engine now in use. */
+  const reloadQuiet = () => Promise.all(load().filter((m) => m.engine !== "mlx").map((m) => runner.stopIfQuiet(m.id)));
+
+  /** Downloads and checks an engine in the download slot, so it shows, cancels and fails like a model's download. */
+  async function installEngine(name: unknown, check = true): Promise<void> {
+    if (!o.engines || !engineNameOk(name)) throw new Error(t("unknown"));
+    const id = nextDownload++;
+    dispatch({ type: "start", id, label: name.toUpperCase() });
+    if (download.status !== "preparing" || download.id !== id) throw new Error(t("busy"));
+    const ctl = new AbortController();
+    downloadAbort = ctl;
+    try {
+      let resolved = false;
+      await o.engines.install(name, ctl.signal, (done, total) => {
+        if (!resolved) dispatch({ type: "resolved", id, label: name.toUpperCase(), quant: null, total });
+        resolved = true;
+        dispatch({ type: "progress", id, done });
+      }, check);
+      dispatch({ type: "finished", id });
+      await reloadQuiet();
+    } catch (e) {
+      if (!ctl.signal.aborted) dispatch({ type: "failed", id, error: e instanceof Error ? e.message : String(e) });
+    } finally {
+      if (downloadAbort === ctl) downloadAbort = null;
+      o.changed();
+    }
+  }
+
+  async function useEngine(name: unknown): Promise<void> {
+    if (!o.engines || (name !== null && !engineNameOk(name))) throw new Error(t("unknown"));
+    o.engines.use(name);
+    await reloadQuiet();
+    o.changed();
+  }
+
+  async function removeEngine(name: unknown): Promise<void> {
+    if (!o.engines || !engineNameOk(name)) throw new Error(t("unknown"));
+    if (busy(download)) throw new Error(t("busy"));
+    const using = o.engines.current()?.name === name;
+    if (using) await Promise.all(load().map((m) => runner.stop(m.id)));
+    await o.engines.remove(name);
+    o.changed();
   }
 
   function close(): void {
@@ -735,6 +802,9 @@ export function createLocalCore(o: CoreOptions) {
     start,
     speed,
     remove,
+    installEngine,
+    useEngine,
+    removeEngine,
     close,
   };
 }

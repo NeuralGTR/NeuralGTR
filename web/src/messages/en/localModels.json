@@ -46,7 +46,9 @@
     "speedTip": "Measured on this computer {at, date, short}: reading a prompt of about 850 tokens, then writing 128. Faster reading means long chats and files start sooner; faster writing means replies come quicker.",
     "checkSpeed": "Check speed",
     "checkAgain": "Check again",
-    "checking": "Checking…"
+    "checking": "Checking…",
+    "speedOn": "on {engine, select, bundled {the built-in engine} other {{engine}}}",
+    "speedOther": "{engine, select, bundled {Built-in engine} other {{engine}}}: writes {write, number} tokens/s"
   },
   "download": {
     "preparing": "Getting {name} ready…",
@@ -170,5 +172,19 @@
     "pagesHint": "One address per line, like https://example.com. Leave it empty unless a web app you use needs it: other pages are always refused.",
     "save": "Save",
     "pagesPlaceholder": "https://example.com"
+  },
+  "engine": {
+    "bundled": "Models run on the built-in engine (Vulkan, or Metal on a Mac).",
+    "using": "Models run on the {engine} engine, made for this GPU.",
+    "get": "Get {engine} for {gpu} ({size, number} GB)",
+    "update": "Update {engine} ({size, number} GB)",
+    "getTip": "A faster engine for this GPU from llama.cpp, checked before it is used. The built-in engine stays, and takes over if this one fails to start.",
+    "use": "Use {engine}",
+    "useBundled": "Use the built-in engine",
+    "remove": "Remove {engine}",
+    "confirmRemove": "Remove the {engine} engine? Models go back to the built-in one.",
+    "failed": "{engine} stopped while loading a model, so models run on the built-in engine again: {log}",
+    "oldDriver": "{gpu} could run faster with a CUDA engine once its driver ({driver}) is updated.",
+    "needsRocm": "{gpu} could run faster with the ROCm engine once ROCm is installed."
   }
 }

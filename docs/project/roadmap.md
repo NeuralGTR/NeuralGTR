@@ -172,7 +172,9 @@ without an account, and the app is free.
   - [x] Local models on a server without the desktop app (2026-12-18): `ngtr models serve`, a systemd unit and a Docker
         image, the app's own code behind them; loopback unless told otherwise, always the key
         ([local-models.md](../product/local-models.md#running-on-a-server)) ([#95](https://github.com/NeuralGTR/NeuralGTR/issues/95))
-  - [ ] Optional CUDA and ROCm engines for faster NVIDIA and AMD GPUs, Vulkan staying the default ([#96](https://github.com/NeuralGTR/NeuralGTR/issues/96))
+  - [x] Optional CUDA and ROCm engines for faster NVIDIA and AMD GPUs, Vulkan staying the default (2026-12-18): pinned
+        builds offered when they would help, checked with `--list-devices`, falling back to Vulkan; still to be tried on
+        a real NVIDIA and AMD GPU ([local-models.md](../product/local-models.md#faster-gpu-engines)) ([#96](https://github.com/NeuralGTR/NeuralGTR/issues/96))
 - [x] **The account is part of Settings** (2026-12-10): one place instead of a page of its own; `/account` opens it there
       ([accounts.md](../product/accounts.md#in-settings))
 - [x] **Local models from your other devices: Local Anywhere** (2026-12-10): a phone or any browser uses the models on the

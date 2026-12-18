@@ -7,7 +7,7 @@ import { CheckIcon, ChevronDownIcon, ChipIcon, DownloadIcon, FolderIcon, LinkIco
 import { BrandTile } from "@/components/ui/provider-logos";
 import { useLocalStatus, useModelSearch } from "@/hooks/use-local-models";
 import { desktopBridge, desktopCall } from "@/lib/desktop/desktop-bridge";
-import { downloadBusy, downloadShare, getAndStart, startLocalModel, addFoundModel as addFound, type DownloadState, type Engine, type Fit, type Hardware, type LocalModel, type LocalStatus, type Suggestion } from "@/lib/models/local-models";
+import { downloadBusy, downloadShare, getAndStart, startLocalModel, addFoundModel as addFound, type DownloadState, type Engine, type EnginesStatus, type Fit, type Hardware, type LocalModel, type LocalStatus, type Suggestion } from "@/lib/models/local-models";
 import { makerFromName } from "@/lib/models/model-strengths";
 
 import { AnywhereSettings } from "./anywhere-settings";
@@ -121,6 +121,51 @@ export function RunState({ model }: { model: LocalModel }) {
       <span className={`size-1.5 rounded-full bg-emerald-500 ${model.running.ready ? "" : "animate-pulse"}`} aria-hidden />
       {model.running.ready ? t("running") : t("starting")}
     </span>
+  );
+}
+
+/**
+ * The faster GPU engine this computer would get (docs/product/local-models.md#faster-gpu-engines): an optional download
+ * beside the bundled one, which models then run on; Use switches back, and a failed start says so.
+ */
+function EngineCard({ engines, disabled, act }: { engines: EnginesStatus; disabled: boolean; act: (channel: string, name: string | null) => void }) {
+  const t = useTranslations("localModels.engine");
+  const { offer, using, failed } = engines;
+  const installed = engines.engines.filter((e) => e.installed);
+  const offered = offer.engine ? engines.engines.find((e) => e.name === offer.engine) : undefined;
+  if (!installed.length && !offered && offer.engine === null && offer.reason === "none" && !failed) return null;
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl border border-border px-4 py-3">
+      <p className="text-sm leading-5">
+        {using ? t("using", { engine: using }) : t("bundled")}
+        {offer.engine === null && offer.reason === "driver" && <span className="block text-xs text-muted">{t("oldDriver", { gpu: offer.gpu, driver: offer.driver })}</span>}
+        {offer.engine === null && offer.reason === "rocm" && <span className="block text-xs text-muted">{t("needsRocm", { gpu: offer.gpu })}</span>}
+      </p>
+      {failed && <p className="text-xs leading-4 text-danger">{t("failed", { engine: failed.name, log: failed.log.trim().split("\n").slice(-2).join(" ") })}</p>}
+      <div className="flex flex-wrap gap-2">
+        {offered && !offered.installed && offer.engine && (
+          <button type="button" disabled={disabled} onClick={() => act("local-models:install-engine", offered.name)} className={getBtn} title={t("getTip")}>
+            <DownloadIcon size={13} /> {offered.outdated ? t("update", { engine: offered.name, size: gbOf(offered.size) }) : t("get", { engine: offered.name, gpu: offer.gpu, size: gbOf(offered.size) })}
+          </button>
+        )}
+        {installed.map((e) =>
+          using === e.name ? (
+            <button key={e.name} type="button" disabled={disabled} onClick={() => act("local-models:use-engine", null)} className={quietBtn}>
+              {t("useBundled")}
+            </button>
+          ) : (
+            <button key={e.name} type="button" disabled={disabled} onClick={() => act("local-models:use-engine", e.name)} className={quietBtn}>
+              {t("use", { engine: e.name })}
+            </button>
+          ),
+        )}
+        {installed.map((e) => (
+          <button key={`rm-${e.name}`} type="button" disabled={disabled} onClick={() => window.confirm(t("confirmRemove", { engine: e.name })) && act("local-models:remove-engine", e.name)} aria-label={t("remove", { engine: e.name })} className={quietBtn}>
+            <TrashIcon size={14} />
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -266,6 +311,7 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
       <div className="flex flex-col gap-3">
         <p className="text-sm leading-5 text-muted">{t("intro")}</p>
         {status && <HardwareCard hw={status.hardware} />}
+        {status?.engines && <EngineCard engines={status.engines} disabled={!!busy || downloading} act={(channel, name) => void act(`engine:${name}`, channel, { name })} />}
         {status && !status.server && (
           <p className="rounded-2xl border border-border px-4 py-3 text-sm leading-5 text-muted">
             {t("server.missing")} {platform === "darwin" ? t.rich("server.mac", { code }) : platform === "win32" ? t.rich("server.windows", { code }) : t.rich("server.linux", { code })}
@@ -303,8 +349,17 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
                     {m.speed && (
                       <span title={t("installed.speedTip", { at: new Date(m.speed.at) })} className="tabular-nums">
                         {t("installed.speed", { read: m.speed.read, write: m.speed.write })}
+                        {m.speed.engine && m.speed.engine !== "mlx" && status.engines?.engines.some((e) => e.installed) && ` ${t("installed.speedOn", { engine: m.speed.engine })}`}
                       </span>
                     )}
+                    {/* What the same check measured on the other engines, so a GPU engine's difference shows. */}
+                    {Object.entries(m.speeds ?? {})
+                      .filter(([e]) => e !== m.speed?.engine && e !== "mlx")
+                      .map(([e, s]) => (
+                        <span key={e} className="tabular-nums">
+                          {t("installed.speedOther", { engine: e, write: s.write })}
+                        </span>
+                      ))}
                     {/* The speed check writes a reply, which an embedding model can't. */}
                     {!m.embed && (
                       <button

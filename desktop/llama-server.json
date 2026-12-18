@@ -1,5 +1,5 @@
 {
-  "$comment": "The llama.cpp build bundled with the app (scripts/fetch-llama.mjs, docs/product/local-models.md#the-bundled-llama-server): a stable release's build, one archive per system and processor, each checked against its SHA-256. Bump with the weekly update check.",
+  "$comment": "The llama.cpp build bundled with the app (scripts/fetch-llama.mjs, docs/product/local-models.md#the-bundled-llama-server): a stable release's build, one archive per system and processor, each checked against its SHA-256. Bump with the weekly update check. `engines`: the optional CUDA and ROCm builds of the same release (src/local-engines.ts, docs/product/local-models.md#faster-gpu-engines), every archive with its SHA-256 and size; downloaded on request, never bundled.",
   "release": "v1.1.1",
   "build": "b12977",
   "archives": {
@@ -9,5 +9,56 @@
     "linux-arm64": { "file": "llama-b12977-bin-ubuntu-vulkan-arm64.tar.gz", "sha256": "de471cf4f19b56cf41e08ea224ab821977a5d04073e493719e1b37fea0148611" },
     "win32-x64": { "file": "llama-b12977-bin-win-vulkan-x64.zip", "sha256": "7eb25d19b6279242eadcd6bca45a1ffb2660b7de7fe074014ae6e2dc739c511f" },
     "win32-arm64": { "file": "llama-b12977-bin-win-vulkan-arm64.zip", "sha256": "11536dfbebeeecb78a628d7d25cc21cc620f685e90d1493b8cbf334078f79563" }
+  },
+  "engines": {
+    "cuda-13": {
+      "gpu": "nvidia",
+      "minDriver": { "linux": "580.65.06", "win32": "580.88" },
+      "minCompute": 7.5,
+      "archives": {
+        "linux-x64": [
+          { "file": "llama-b12977-bin-ubuntu-cuda-13.5-x64.tar.gz", "sha256": "2681e4e0c6ce86cd6ff90130b830a8afbeeb8da66ecb31003c22fd9b3e12b043", "size": 233670050 },
+          { "file": "cudart-llama-b12977-bin-ubuntu-cuda-13.5-x64.tar.gz", "sha256": "3be25df1d65371c4d7bba014ed12b8c4f2fcc557c3df2202b781503b6b876ba2", "size": 444080262 }
+        ],
+        "linux-arm64": [
+          { "file": "llama-b12977-bin-ubuntu-cuda-13.5-arm64.tar.gz", "sha256": "add44c88a3ba71f6738f7d8532786d1281a93606410e6e1cd53dd219828e0ca1", "size": 228562021 },
+          { "file": "cudart-llama-b12977-bin-ubuntu-cuda-13.5-arm64.tar.gz", "sha256": "30ce779518936d77631f76c507dfe944074b3b1e3018e900c4252377e1378853", "size": 559873948 }
+        ],
+        "win32-x64": [
+          { "file": "llama-b12977-bin-win-cuda-13.5-x64.zip", "sha256": "9498ee96fc0f1864422d0d9cc82edb0d5e604e3dc1b4dc80560d356a5d623a6e", "size": 234761095 },
+          { "file": "cudart-llama-bin-win-cuda-13.5-x64.zip", "sha256": "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba", "size": 426314199 }
+        ],
+        "win32-arm64": [
+          { "file": "llama-b12977-bin-win-cuda-13.5-arm64.zip", "sha256": "fa95776ed7ee6ddcec7d795f67a41f6d93e021c6e82b1b3d68dfc81d66429444", "size": 221886813 },
+          { "file": "cudart-llama-bin-win-cuda-13.5-arm64.zip", "sha256": "f89e7b2457f627d052dd99f42205ddfd01964454809754cdc649cffc74320dca", "size": 278821062 }
+        ]
+      }
+    },
+    "cuda-12": {
+      "gpu": "nvidia",
+      "minDriver": { "linux": "525.60.13", "win32": "528.33" },
+      "minCompute": 5.0,
+      "archives": {
+        "linux-x64": [
+          { "file": "llama-b12977-bin-ubuntu-cuda-12.8-x64.tar.gz", "sha256": "894a5a682bf6dd95782b2f3225da8eb042ec99dc1d934b0d6d8ac1088a2b9ef9", "size": 229754183 },
+          { "file": "cudart-llama-b12977-bin-ubuntu-cuda-12.8-x64.tar.gz", "sha256": "55bdcd57443b431f9397a7256dc9d292ceb9b001e452405be0d72662bc948964", "size": 594373580 }
+        ],
+        "win32-x64": [
+          { "file": "llama-b12977-bin-win-cuda-12.4-x64.zip", "sha256": "0a95aeee1a1289fb88b982f40885d9a404a5d924d127c8f8b75e6242a24a9591", "size": 375547503 },
+          { "file": "cudart-llama-bin-win-cuda-12.4-x64.zip", "sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6", "size": 391443627 }
+        ]
+      }
+    },
+    "rocm": {
+      "gpu": "amd",
+      "archives": {
+        "linux-x64": [
+          { "file": "llama-b12977-bin-ubuntu-rocm-10.0-x64.tar.gz", "sha256": "5ceb725790715a57e3dce0f4098bb46e8794fcc7cebb1d8af828d033d6a5f911", "size": 305991898 }
+        ],
+        "win32-x64": [
+          { "file": "llama-b12977-bin-win-rocm-10.0-x64.zip", "sha256": "b9db5b399f73743623151d88bd246588b733423e8fedc1566228ba08a78d3d9e", "size": 314779399 }
+        ]
+      }
+    }
   }
 }

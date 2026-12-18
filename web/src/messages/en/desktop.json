@@ -56,7 +56,14 @@
     "speedNothing": "The model wrote nothing to measure. Try the check again.",
     "noResponses": "This model runs on the MLX engine, which doesn't answer /v1/responses. Use /v1/chat/completions, /v1/completions or /v1/messages, or a GGUF version of the model.",
     "embedOnly": "This is an embedding model: it answers /v1/embeddings only. Pick a chat model for anything else.",
-    "noEmbeddings": "This model doesn't make embeddings. Use an embedding model from Your models, such as nomic-embed-text or Qwen3-Embedding in GGUF."
+    "noEmbeddings": "This model doesn't make embeddings. Use an embedding model from Your models, such as nomic-embed-text or Qwen3-Embedding in GGUF.",
+    "engine": {
+      "noBuild": "llama.cpp publishes no such engine for this system.",
+      "badHash": "{file} isn't the file NeuralGTR expects (its SHA-256 differs), so it wasn't used. Try again later.",
+      "noDevice": "The engine downloaded but couldn't use the GPU, so it was removed and the built-in engine stays. Check that the GPU's driver is installed and up to date. ({log})",
+      "download": "The engine's download failed (HTTP {status}). Try again later.",
+      "notInstalled": "That engine isn't installed. Get it first."
+    }
   },
   "install": {
     "moveTitle": "Move NeuralGTR to your Applications folder?",

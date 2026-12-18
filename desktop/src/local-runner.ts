@@ -27,6 +27,11 @@ export interface Launch {
   budget: number;
   /** The engine knows its one model by another name than the app's id (MLX). */
   alias?: string;
+  /**
+   * Started with an optional engine (docs/product/local-models.md#faster-gpu-engines): told when it stops before the model
+   * is ready, so the next launch uses the bundled one; the request then loads it once more on that.
+   */
+  onCrash?: (log: string) => void;
 }
 
 export interface RunnerOptions {
@@ -55,6 +60,11 @@ interface Proc {
   port: number;
   attempt: number;
   alias?: string;
+  onCrash?: (log: string) => void;
+  /** Ended by `stop`, not by itself. */
+  stopped?: boolean;
+  /** Stopped by itself before it was ready. */
+  crashed?: boolean;
   log: string;
   ready: Promise<void>;
   exited: Promise<void>;
@@ -138,8 +148,11 @@ export class LocalRunner {
     if (!loaded(this.runs, id)) await this.claim(id, false);
   }
 
-  /** The loaded model's process; `counted` marks a request on it in the same step, so it can't be unloaded in between. */
-  private async claim(id: string, counted: boolean): Promise<Proc> {
+  /**
+   * The loaded model's process; `counted` marks a request on it in the same step, so it can't be unloaded in between.
+   * An optional engine that crashed while loading is tried once more on the bundled one (`retried`).
+   */
+  private async claim(id: string, counted: boolean, retried = false): Promise<Proc> {
     const mine = this.turn.then(async () => {
       const run = this.runs[id];
       if (run?.status === "stopping") await this.procs.get(id)?.exited;
@@ -153,6 +166,10 @@ export class LocalRunner {
       await proc.ready;
     } catch (e) {
       if (counted) this.dispatch({ type: "done", id, attempt: proc.attempt, at: Date.now() });
+      if (proc.crashed && proc.onCrash && !retried) {
+        proc.onCrash(proc.log);
+        return this.claim(id, counted, true);
+      }
       throw e;
     }
     return proc;
@@ -167,7 +184,7 @@ export class LocalRunner {
     const attempt = ++this.attempts;
     this.dispatch({ type: "load", id, attempt, need: launch.need, at: Date.now() });
     const child = spawn(launch.file, launch.args(port), { env: { ...launch.env, LLAMA_API_KEY: this.secret }, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
-    const proc: Proc = { child, port, attempt, alias: launch.alias, log: "", ready: Promise.resolve(), exited: Promise.resolve() };
+    const proc: Proc = { child, port, attempt, alias: launch.alias, onCrash: launch.onCrash, log: "", ready: Promise.resolve(), exited: Promise.resolve() };
     const onLog = (d: Buffer) => {
       proc.log = (proc.log + d.toString()).slice(-8000);
     };
@@ -195,7 +212,10 @@ export class LocalRunner {
   private async waitReady(id: string, proc: Proc): Promise<void> {
     const until = Date.now() + LOAD_TIMEOUT;
     while (Date.now() < until) {
-      if (this.procs.get(id) !== proc || this.runs[id]?.status === "stopping") throw new Error(this.o.words.stopped(proc.log.trim().split("\n").slice(-3).join(" ")));
+      if (this.procs.get(id) !== proc || this.runs[id]?.status === "stopping") {
+        proc.crashed = !proc.stopped;
+        throw new Error(this.o.words.stopped(proc.log.trim().split("\n").slice(-3).join(" ")));
+      }
       const ok = await fetch(`http://127.0.0.1:${proc.port}/health`, { signal: AbortSignal.timeout(5000) }).then(
         (r) => r.ok,
         () => false,
@@ -211,6 +231,7 @@ export class LocalRunner {
   async stop(id: string): Promise<void> {
     const proc = this.procs.get(id);
     if (!proc) return;
+    proc.stopped = true;
     this.dispatch({ type: "stop", id });
     proc.child.kill();
     const force = setTimeout(() => proc.child.kill("SIGKILL"), KILL_AFTER);

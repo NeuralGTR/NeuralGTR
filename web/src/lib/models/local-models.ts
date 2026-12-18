@@ -56,8 +56,13 @@ export interface LocalModel {
   /** The user turned that off. */
   slow?: boolean;
   running: { ready: boolean } | null;
-  /** The last speed check here, tokens a second (docs/product/local-models.md#speed-check), and when it ran. */
-  speed?: { read: number; write: number; at: string };
+  /**
+   * The last speed check here, tokens a second (docs/product/local-models.md#speed-check), when it ran and on which
+   * engine ("bundled", a GPU engine's name, or "mlx").
+   */
+  speed?: { read: number; write: number; at: string; engine?: string };
+  /** The last check on each engine, to show what a GPU engine changed. */
+  speeds?: Record<string, { read: number; write: number; at: string }>;
 }
 
 export type Engine = "llama" | "mlx";
@@ -91,6 +96,18 @@ export interface Suggestion {
   top: boolean;
 }
 
+/** The optional CUDA and ROCm engines (desktop/src/local-engines.ts, docs/product/local-models.md#faster-gpu-engines). */
+export type GpuEngineName = "cuda-13" | "cuda-12" | "rocm";
+export interface EnginesStatus {
+  /** The engine this computer would get, or why none. */
+  offer: { engine: GpuEngineName; gpu: string } | { engine: null; reason: "none" } | { engine: null; reason: "driver"; gpu: string; driver: string } | { engine: null; reason: "rocm"; gpu: string };
+  /** The engine models run on; null: the bundled one. */
+  using: GpuEngineName | null;
+  /** The last engine that stopped while loading a model, which sent models back to the bundled one. */
+  failed: { name: GpuEngineName; log: string; at: string } | null;
+  engines: { name: GpuEngineName; gpu: "nvidia" | "amd"; size: number; installed: boolean; outdated: boolean; devices: string[] }[];
+}
+
 /** The main process's download (desktop/src/local-download-machine.ts), shown as it is. */
 export type DownloadState =
   | { status: "idle" }
@@ -112,6 +129,8 @@ export interface LocalStatus {
   found: FoundModel[];
   /** Apple's engine: whether it can run here, is installed, or needs the app's newer version. */
   mlx: { available: boolean; installed: boolean; outdated: boolean };
+  /** Null where there are none to offer (the browser). */
+  engines: EnginesStatus | null;
   settings: { idleMinutes: number };
   suggestions: Suggestion[];
   download: DownloadState;
