@@ -55,6 +55,7 @@ import { launchCommand } from "./launch.js";
 import { keepComputersIn } from "./computers.js";
 import { LOCAL_SUBCOMMANDS, localModelsCommand } from "./local-models.js";
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
+import { cloudWorker } from "./cloud-worker.js";
 import { followSession } from "./log.js";
 import { addUserServer, connectorsText, mcpAuth, mcpCalls, mcpListText, openInBrowser, remoteServer, removeUserServer } from "./mcp.js";
 import { serveMcp } from "./mcp-serve.js";
@@ -378,6 +379,9 @@ function stateDir(): string {
 }
 
 async function main(): Promise<void> {
+  // A cloud sandbox's tools-only worker (docs/product/cloud-coding.md#the-worker): its own flags, and none of ngtr's
+  // account, settings or models.
+  if (process.argv[2] === "cloud-worker") process.exit(await cloudWorker(process.argv.slice(3)));
   const started = Date.now();
   // On Windows the command sandbox is ngtr-sandbox.exe beside this script (docs/product/code.md#the-sandbox-on-windows).
   const here = path.dirname(process.argv[1] ?? ".");

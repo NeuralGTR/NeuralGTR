@@ -230,7 +230,8 @@ A server offers remote Code wherever it runs the relay: `NEURALGTR_PHONE_RELAY=o
   ([sync.md](sync.md#code-sessions)).
 - While a browser is paired and connected to one computer, its Code view is that computer's workspace; another
   computer's synced sessions show again once it isn't connected.
-- **Cloud coding:** a host in a hosted sandbox joining the relay as one more computer.
+- **Cloud coding:** the first part is built behind a flag: a tools-only worker in a hosted sandbox, reached over the
+  same relay ([cloud-coding.md](cloud-coding.md)).
 
 ## Code
 

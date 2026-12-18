@@ -828,10 +828,10 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 workspace={codeWorkspace}
                 frame={codeFrame}
                 page={(action) => <CodePage embedded action={action} />}
-                synced={me ? (pairByLink, connecting) => <SyncedCode frame={codeFrame} relayOffered connecting={connecting} onPairByLink={pairByLink} /> : undefined}
+                synced={me ? (pairByLink, connecting) => <SyncedCode frame={codeFrame} relayOffered connecting={connecting} onPairByLink={pairByLink} cloud={account.info?.cloudCoding === true} /> : undefined}
               />
             ) : me ? (
-              <SyncedCode frame={codeFrame} relayOffered={false} />
+              <SyncedCode frame={codeFrame} relayOffered={false} cloud={account.info?.cloudCoding === true} />
             ) : (
               codeFrame(<CodePage embedded />)
             )}

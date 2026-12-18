@@ -2,13 +2,18 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 
 import { Markdown } from "@/components/chat/markdown";
+import { Modal } from "@/components/ui/modal";
 import { ArrowLeftIcon, CodeIcon, MonitorIcon, TerminalIcon } from "@/components/ui/icons";
 import { computerReach, openAfterConnect, type ComputerList, type ComputerReach, type ListedComputer } from "@/lib/pairing/computers";
 import { DOWNLOAD_URL } from "@/lib/site";
 import { useSyncedCodeSessions, type SyncedCodeSession } from "@/lib/sync/code-sessions";
+
+// The cloud computer's screen loads only when it's opened (docs/product/web.md#loading-speed).
+const CloudComputer = dynamic(() => import("./cloud-computer").then((m) => m.CloudComputer), { ssr: false });
 
 /** How often the list of computers is read again while the page is visible, to see one come on or go off. */
 const POLL_MS = 60_000;
@@ -25,6 +30,7 @@ export function SyncedCode({
   relayOffered,
   connecting = null,
   onPairByLink,
+  cloud = false,
 }: {
   frame: (content: ReactNode) => ReactNode;
   relayOffered: boolean;
@@ -32,6 +38,8 @@ export function SyncedCode({
   connecting?: string | null;
   /** Pair with a link or QR code instead (the computer isn't signed in to this account). */
   onPairByLink?: () => void;
+  /** The server offers a New cloud computer (docs/product/cloud-coding.md, NEURALGTR_CLOUD_CODING). */
+  cloud?: boolean;
 }) {
   const t = useTranslations("code.syncedCode");
   const sessions = useSyncedCodeSessions();
@@ -45,7 +53,8 @@ export function SyncedCode({
     return [...by.values()];
   }, [sessions]);
 
-  if (!sessions.length) return <>{frame(<Empty onPairByLink={onPairByLink} />)}</>;
+  const cloudEntry = cloud ? <CloudEntry /> : null;
+  if (!sessions.length) return <>{frame(<Empty onPairByLink={onPairByLink} cloud={cloudEntry} />)}</>;
 
   // On a wide screen a session is always open (the latest, until one is picked); on a phone, the list until one is.
   const shown = sessions.find((s) => s.id === open) ?? groups[0][0];
@@ -54,6 +63,7 @@ export function SyncedCode({
   return frame(
     <div className="flex min-h-0 w-full flex-1">
       <nav aria-label={t("sessions")} className={`${open ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col gap-5 overflow-y-auto px-3 pb-6 md:w-72 md:border-r md:border-border`}>
+        {cloudEntry}
         {groups.map((list) => (
           <section key={list[0].computer.id}>
             <h2 className="flex items-center gap-2 px-2 pb-1 text-xs font-medium text-muted">
@@ -177,7 +187,7 @@ function StatusDot({ reach }: { reach: ComputerReach }) {
 }
 
 /** Signed in, nothing synced yet: where Code sessions come from. */
-function Empty({ onPairByLink }: { onPairByLink?: () => void }) {
+function Empty({ onPairByLink, cloud }: { onPairByLink?: () => void; cloud?: ReactNode }) {
   const t = useTranslations("code.syncedCode");
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-3 px-4 py-10 text-center">
@@ -201,8 +211,40 @@ function Empty({ onPairByLink }: { onPairByLink?: () => void }) {
             {t("empty.pairByLink")}
           </button>
         )}
+        {cloud}
       </div>
     </div>
+  );
+}
+
+/**
+ * **New cloud computer** and its dialog. The dialog stays mounted once opened, so closing it keeps the run's link;
+ * the screen says so.
+ */
+function CloudEntry() {
+  const t = useTranslations("code.cloudComputer");
+  const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setOpened(true);
+          setOpen(true);
+        }}
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-border px-5 text-sm hover:bg-hover sm:w-auto"
+      >
+        {t("open")}
+      </button>
+      {opened && (
+        <Modal open={open} onClose={() => setOpen(false)} title={t("title")} className="w-[min(36rem,calc(100vw-2rem))]">
+          <div className="overflow-y-auto px-6 pt-2 pb-6 text-left">
+            <CloudComputer />
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }
 

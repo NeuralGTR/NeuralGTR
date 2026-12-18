@@ -3454,3 +3454,22 @@ What each provider says about a third-party app signing in with a consumer plan 
   the ID token checked against OpenAI's keys, requests through the Responses API (`store: false`, streamed, no sampling
   or output limit), and OpenAI's required words ("Continue with ChatGPT", "Using ChatGPT plan", **Manage usage**).
   Not built yet; the owner decides whether to go ahead.
+
+## 2026-12-18: Cloud coding starts as a tools-only worker behind a broker
+
+- **The loop and model calls stay on the user's side.** The sandbox runs only `ngtr cloud-worker`, which answers
+  allowlisted, read-only tool requests over the encrypted relay. A third party's machine never gets a model key, an
+  account token or a transcript, which settled the owner's question in #51. The cost: a turn pauses while the user's
+  side is away, so "keeps going with the computer closed" waits for a later version.
+- **The pairing is reused, one-use.** The worker joins as the device side of the same hybrid pairing phones use; the
+  user's side accepts the first join only and checks the worker's `ready` (run, session, commit) before sending it
+  anything. The invitation passes through our server and the provider, so, like pairing through the account, they are
+  trusted not to use it; with read-only tools on public code the most they learn is which files are read.
+- **The worker fences its own network** (`fenceNetwork` installed as the process's `fetch`): only its relay room, no
+  credentials. An adapter must also limit egress at the provider; the fence covers the worker's own code.
+- **Caps live in the database.** One run per account until the provider confirms deletion is a partial unique index, so
+  a second tab or a direct request can't race it; the full quoted maximum is reserved before `create`; spend is capped
+  per account and per server per month. Delete is keyed by our run id, so the sweep after a crash is idempotent.
+- **No paid provider and no Privacy Policy change yet.** The flag stays off until the owner chooses a provider, names
+  it in the Privacy Policy and Terms (with `LEGAL_VERSION`) and runs the manual test (#71). The `fake` and `local`
+  providers are refused in production.

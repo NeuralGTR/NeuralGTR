@@ -37,6 +37,7 @@ Everything a person using NeuralGTR sees: the chat, search, memory, accounts and
 | [Agent host](product/agent-host.md) | Design: NeuralGTR Code's loop in a background process, and the protocol every client drives it with |
 | [Local Anywhere](product/local-anywhere.md) | The computer's local models from a phone or any browser: connecting, what a device may ask, what is private, limits |
 | [Code on your phone](product/phone.md) | Pairing a phone with the desktop app, the encrypted channel, the relay and what it sees |
+| [Cloud coding](product/cloud-coding.md) | Code's tools in a disposable hosted sandbox: the tools-only worker, the broker and its caps, the threat model (behind a flag) |
 | [Remote control of Code](product/remote.md) | The full Code workspace in any browser: access levels, how it connects, what the computer checks |
 | [Browser extension](product/browser-extension.md) | NeuralGTR for Chrome: chats, Code and `ngtr` use your own browser, with your OK per site |
 | [NeuralGTR Desktop](product/desktop.md) | The desktop app: Electron shell, startup, updates, signing in, security, builds, what is left |

@@ -75,6 +75,8 @@ export interface SessionInfo {
   sharedProjects?: boolean;
   /** Provider connections can be shared with other accounts here (docs/product/sharing.md#shared-models; NEURALGTR_SHARED_MODELS=1). */
   sharedModels?: boolean;
+  /** The New cloud computer screen is offered here (docs/product/cloud-coding.md; NEURALGTR_CLOUD_CODING=on). */
+  cloudCoding?: boolean;
   /**
    * The Turnstile site key when sign-up and "Forgot password?" ask for the bot check (docs/product/accounts.md#bot-check),
    * or null when it is off.

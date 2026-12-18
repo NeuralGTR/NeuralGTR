@@ -205,6 +205,9 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       pairing through the account: components/code/your-computers.tsx (Code → Your computers), api/account/computers +
                       lib/server/accounts/computers.ts (the listed offers), node/phones.ts `lobby` (the computer's standing offer);
                       hooks/use-phone.ts, components/chat/phones-settings.tsx (Settings → Code → Phones and browsers), pair-dialog.tsx;
+                      cloud coding (docs/product/cloud-coding.md, NEURALGTR_CLOUD_CODING): lib/cloud/ provider.ts (the sandbox provider interface) + fake-provider.ts, protocol.ts (the invitation,
+                      messages, WORKER_TOOLS, output cap), worker.ts (the tools-only worker's logic, fenceNetwork), link.ts (the user's side), cloud-machine.ts (the screen's lifecycle;
+                      components/code/cloud-computer.tsx, opened from synced-code.tsx); lib/server/cloud/ broker.ts (runs, caps, sweep; cloud_runs table) + providers.ts + local-provider.ts (development only), api/cloud/runs;
                       Local Anywhere (the computer's local models from another browser, docs/product/local-anywhere.md): anywhere-protocol.ts (what may be asked, the computer's allowlist), anywhere-machine.ts +
                       anywhere-link.ts (the browser's link), anywhere-client.ts, anywhere-store.ts, anywhere-join-machine.ts + join.ts, guests.ts (other people invited to the computer's models: daily limit, end date, docs/product/local-anywhere.md#sharing-with-other-people; components/chat/anywhere-guests.tsx); models/anywhere.ts (model ids), chat/model-fetch.ts (which way a model request goes), node/anywhere.ts (the computer's side),
                       desktop/src/code/local-anywhere.ts (its settings, native question, staying awake); hooks/use-anywhere.ts, components/chat/anywhere-settings.tsx + anywhere-computers.tsx, pair/models

@@ -218,5 +218,18 @@
     "limit": "You've used today's {perDay, number} requests on this shared model. They start again tomorrow (UTC).",
     "noMedia": "Shared models are for chats: pictures, videos and voice calls use your own provider.",
     "notListed": "That model isn't one the owner shares."
+  },
+  "cloud": {
+    "off": "Cloud computers aren't offered here.",
+    "noProvider": "No cloud provider is set up on this server.",
+    "needsRelay": "Cloud computers need this server's relay, and it's off.",
+    "badRequest": "That isn't a public repository and commit a cloud computer can copy.",
+    "oneAtATime": "You already have a cloud computer, or the last one is still being deleted. Stop it first, or try again in a minute.",
+    "dailyRuns": "You've started {max, plural, one {# cloud computer} other {# cloud computers}} today, the most for a day. Try again tomorrow.",
+    "accountCap": "Another cloud computer would go over your monthly limit. It resets at the start of next month.",
+    "serverCap": "Cloud computers have reached this server's monthly limit. Try again next month.",
+    "serverFull": "All cloud computers on this server are in use. Try again in a few minutes.",
+    "createFailed": "The provider couldn't start the cloud computer. Nothing was left running. Try again later.",
+    "notFound": "That cloud computer isn't yours or doesn't exist."
   }
 }

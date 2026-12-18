@@ -4,6 +4,7 @@ import { botCheckSiteKey, getSettings, googleEnabled, hasExtensionSession, toPub
 import { mailEnabled } from "@/lib/server/mail/mail";
 import { sharedProjectsOn } from "@/lib/server/sharing/projects";
 import { sharedModelsOn } from "@/lib/server/sharing/model-shares";
+import { cloudCodingOn } from "@/lib/server/cloud/broker";
 import { requestSurface } from "@/lib/server/request-surface";
 import { adminLink, appLink } from "@/lib/surface";
 
@@ -30,6 +31,7 @@ export async function GET(request: Request) {
     mail: mailEnabled(),
     sharedProjects: !console && sharedProjectsOn(),
     sharedModels: !console && sharedModelsOn(),
+    cloudCoding: !console && cloudCodingOn(),
     botCheck: console ? null : botCheckSiteKey(),
   } satisfies SessionInfo);
 }

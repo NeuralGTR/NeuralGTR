@@ -579,6 +579,25 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (share_id, user_id, day)
   );
   `,
+  // Cloud coding's runs (docs/product/cloud-coding.md#the-broker): when each sandbox started, expires and ended, what
+  // was reserved and charged, and when the provider confirmed it's gone. Never the repository, checkout or output.
+  // The partial unique index is the cap of one run per account, the last one's cleanup included.
+  `
+  CREATE TABLE cloud_runs (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL,
+    state TEXT NOT NULL,                -- starting, running, stopping, ended
+    created_at BIGINT NOT NULL,
+    expires_at BIGINT NOT NULL,
+    ended_at BIGINT,
+    reserved_micros BIGINT NOT NULL,    -- the quoted maximum, millionths of a US dollar
+    charged_micros BIGINT,              -- set when it ended
+    cleaned_at BIGINT                   -- when the provider confirmed the sandbox is gone
+  );
+  CREATE UNIQUE INDEX cloud_runs_one_open ON cloud_runs(user_id) WHERE cleaned_at IS NULL;
+  CREATE INDEX cloud_runs_created ON cloud_runs(created_at);
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */
@@ -620,6 +639,7 @@ export const TABLES = [
   "model_shares",
   "model_share_members",
   "model_share_usage",
+  "cloud_runs",
 ] as const;
 
 /** What `migrate` needs from a connection: parameterized queries and multi-statement scripts. */
