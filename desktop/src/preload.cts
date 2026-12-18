@@ -140,14 +140,16 @@ const CALLS = new Set([
   "local-models:install-engine",
   "local-models:use-engine",
   "local-models:remove-engine",
-  "local-models:install-engine",
-  "local-models:use-engine",
-  "local-models:remove-engine",
+  "local-models:import-status",
+  "local-models:import-check",
+  "local-models:import-quant",
+  "local-models:import-start",
+  "local-models:import-cancel",
   "local-api:status",
   "local-api:set",
   "local-api:new-key",
 ]);
-const EVENTS = new Set(["local-models:changed", "local-models:progress", "local-api:changed", "code:terminal", "code:browser-state", "agent:event", "agent:rules", "agent:reset", "phone:changed", "phone:paired", "account:changed", "plan:changed", "mcp:form", "screen:setup", "screen:live", "updates:changed"]);
+const EVENTS = new Set(["local-models:changed", "local-models:progress", "local-models:import", "local-api:changed", "code:terminal", "code:browser-state", "agent:event", "agent:rules", "agent:reset", "phone:changed", "phone:paired", "account:changed", "plan:changed", "mcp:form", "screen:setup", "screen:live", "updates:changed"]);
 
 contextBridge.exposeInMainWorld(
   "neuralgtrDesktop",

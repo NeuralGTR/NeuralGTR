@@ -7,8 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import pin from "../llama-convert.json";
 import server from "../llama-server.json";
-import { IDLE, busy, canStart, overall, preview, transition, type ImportEvent, type ImportState, type Source } from "./local-convert-machine";
-import { convertCommand, dataFile, importSizes, paramsFromApi, paramsOf, progressOf, quantOk, quantizeCommand, resultName, sourceFiles, unsupported } from "./local-convert-rules";
+import { IDLE, busy, canStart, overall, preview, transition, view, type ImportEvent, type ImportState, type Source } from "./local-convert-machine";
+import { convertCommand, dataFile, repoFromLink, importSizes, paramsFromApi, paramsOf, progressOf, quantOk, quantizeCommand, resultName, sourceFiles, unsupported } from "./local-convert-rules";
 import type { Hardware } from "./local-rules";
 
 const GB = 1e9;
@@ -156,4 +156,37 @@ describe("the import's lifecycle", () => {
   it("can't start with no weights counted", () => {
     expect(transition(checked(MAC, 0), { type: "start", attempt: 1 })).toMatchObject({ status: "failed", error: "source" });
   });
+});
+
+describe("what the window is shown", () => {
+  const FOLDER: Source = { source: "/Users/me/models/my-tune", remote: false };
+  const checkedFolder = (freeDisk: number) => [{ type: "check", attempt: 1, source: FOLDER, quant: "Q4_K_M" }, { type: "checked", attempt: 1, params: 1e9, download: 0, hw: { ...MAC, freeDisk } }].reduce((s, e) => transition(s, e as ImportEvent), IDLE);
+
+  it("names a folder by its last part and a finished file by its name, never a path", () => {
+    const v = view(checkedFolder(200 * GB), true);
+    expect(v).toMatchObject({ status: "checked", source: "my-tune", remote: false, quants: ["Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0", "Q3_K_M", "F16"], uv: true });
+    expect(JSON.stringify(v)).not.toContain("/Users/me");
+    expect(view({ status: "done", attempt: 1, file: "/Users/me/data/models/my-tune-Q4_K_M.gguf", size: 7 }, true)).toEqual({ status: "done", name: "my-tune-Q4_K_M.gguf", size: 7 });
+  });
+
+  it("marks the fit short of disk by what the whole import needs, not only the finished file", () => {
+    // 1B weights: a 0.6 GB result fits in 2.5 GB, but the 2 GB conversion beside it doesn't.
+    const v = view(checkedFolder(2.5 * GB), false);
+    expect(v).toMatchObject({ status: "checked", diskShort: true, uv: false, fit: { diskShort: true } });
+  });
+});
+
+describe("a repository named by the page", () => {
+  const HF = "https://huggingface.co";
+  it.each([
+    ["Qwen/Qwen3.5-4B", "Qwen/Qwen3.5-4B"],
+    ["  Qwen/Qwen3.5-4B  ", "Qwen/Qwen3.5-4B"],
+    ["https://huggingface.co/Qwen/Qwen3.5-4B", "Qwen/Qwen3.5-4B"],
+    ["https://hf.co/Qwen/Qwen3.5-4B/", "Qwen/Qwen3.5-4B"],
+    ["https://huggingface.co/Qwen/Qwen3.5-4B/tree/main", null],
+    ["https://evil.example/Qwen/Qwen3.5-4B", null],
+    ["../../etc", null],
+    ["/Users/me/models", null],
+    ["a/../b", null],
+  ])("%s → %s", (raw, want) => expect(repoFromLink(raw, HF)).toBe(want));
 });

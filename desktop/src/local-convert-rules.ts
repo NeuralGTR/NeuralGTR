@@ -10,7 +10,7 @@
  * downloaded or read, so a model in those formats is refused.
  */
 
-import { bitsOf, fitOf, type Fit, type Hardware } from "./local-rules.js";
+import { bitsOf, fitOf, repoIdOk, type Fit, type Hardware } from "./local-rules.js";
 
 const GB = 1e9;
 
@@ -20,6 +20,14 @@ export type ImportQuant = (typeof IMPORT_QUANTS)[number];
 export const DEFAULT_QUANT: ImportQuant = "Q4_K_M";
 
 export const quantOk = (q: unknown): q is ImportQuant => typeof q === "string" && (IMPORT_QUANTS as readonly string[]).includes(q.toUpperCase());
+
+/** A repository id (`owner/name`) or a Hugging Face link to one (or to the HF_ENDPOINT mirror), else null. */
+export function repoFromLink(raw: string, origin: string): string | null {
+  const text = raw.trim();
+  const m = /^https:\/\/(?:huggingface\.co|hf\.co)\/([^/]+\/[^/?#]+)\/?$/.exec(text) ?? (text.startsWith(`${origin}/`) ? /^https:\/\/[^/]+\/([^/]+\/[^/?#]+)\/?$/.exec(text) : null);
+  const repo = m ? m[1] : text;
+  return repoIdOk(repo) ? repo : null;
+}
 
 /** The files a conversion reads, at the top of the repository or folder. */
 const DATA_FILE = /^(?:[\w.-]+\.safetensors|model\.safetensors\.index\.json|config\.json|generation_config\.json|tokenizer\.json|tokenizer_config\.json|special_tokens_map\.json|added_tokens\.json|tokenizer\.model|vocab\.json|vocab\.txt|merges\.txt|chat_template\.jinja|chat_template\.json|preprocessor_config\.json)$/;

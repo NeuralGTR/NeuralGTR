@@ -49,6 +49,8 @@ From top to bottom:
   community fine-tunes included. NeuralGTR doesn't host or change them, and the page says to check each model's license.
   **Get** picks the size, and **Sizes** lists every quantization (`local-models:files`). Gated models say they need
   their terms accepted on Hugging Face.
+- **Import Safetensors weights:** a model published only as Safetensors weights, converted and made smaller here
+  ([Importing Safetensors weights](#importing-safetensors-weights)).
 - **Add from a file or a link:** pick a `.gguf` on disk (it stays where it is), or paste a Hugging Face link to one.
 
 **Hugging Face mirrors:** when the app is started with `HF_ENDPOINT` set to an `https://` origin (for example a Hugging
@@ -381,12 +383,19 @@ ngtr launch --list                      # the tools, whether each is installed, 
 
 ## Importing Safetensors weights
 
-Status: `ngtr models import` works; the same import in **Settings → Models → On this computer** is still to come
-([#93](https://github.com/NeuralGTR/NeuralGTR/issues/93)).
-
 A model published only as Safetensors weights (a new release, a fine-tune) is made into a GGUF on this computer with
 llama.cpp's own tools: its converter makes a 16-bit GGUF, and `llama-quantize` reduces it to the size you pick
 (`desktop/src/local-convert.ts`, rules in `local-convert-rules.ts`, the lifecycle in `local-convert-machine.ts`).
+
+**In the desktop app:** **Settings → Models → On this computer → Import Safetensors weights**. Paste a model's name
+(`owner/name`) or its Hugging Face link and press **Check**, or press **Import a folder…** and pick a folder of weights
+in the system's dialog. The numbers below show before anything is downloaded; pick a **Size**, then **Import**. The
+progress shows under it with **Stop**, and the finished model joins **Your models** like a download (removing it there
+deletes the file). The import runs in the app's main process (`desktop/src/local-models.ts`, the page's side in
+`web/src/components/chat/local-import.tsx`); the page names a repository and never a path, and a folder is only ever
+picked in the native dialog. One import runs at a time.
+
+**In a terminal:**
 
 ```bash
 ngtr models import Qwen/Qwen3.5-4B                       # a Hugging Face repository, at Q4_K_M
@@ -412,11 +421,13 @@ ngtr models import ./my-fine-tune --quant Q6_K --out ~/models   # a folder on di
   `uv` isn't installed by NeuralGTR; when it is missing the import says where to get it.
 - **`llama-quantize`** is the bundled one beside llama-server ([The bundled llama-server](#the-bundled-llama-server)),
   else one on `PATH` (llama.cpp's own builds, `brew install llama.cpp`). F16 needs none.
-- **Progress** is shown per step: getting the converter, downloading, converting, quantizing. Ctrl+C stops it.
+- **Progress** is shown per step: getting the converter, downloading, converting, quantizing. **Stop** in the app or
+  Ctrl+C in the terminal stops it.
   Everything is made in a folder of its own, deleted at the end whether it finished, failed or was stopped; only the
   finished `.gguf` moves to `--out` (by default `<data>/models`, beside the models `ngtr models pull` gets), under the
   model's name and size, never replacing a file, and is added to the local models `ngtr models serve` runs (`--data`
-  and `NEURALGTR_DATA` as for the other `ngtr models` commands). In the desktop app, add it with **Add from a file**.
+  and `NEURALGTR_DATA` as for the other `ngtr models` commands). The app's own import puts it in the app's models
+  folder.
 - **Checked** (2026-12-18): `HuggingFaceTB/SmolLM2-135M-Instruct` imported on a Mac at Q4_K_M with the pinned
   converter and the bundled llama-quantize, and the result answered through the bundled llama-server. The size shown
   first is an estimate: small models come out larger, since their embeddings stay at higher precision. The steps, refusals and clean-up are tested with stand-ins for both

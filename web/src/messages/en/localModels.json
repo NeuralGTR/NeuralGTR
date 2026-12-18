@@ -186,5 +186,28 @@
     "failed": "{engine} stopped while loading a model, so models run on the built-in engine again: {log}",
     "oldDriver": "{gpu} could run faster with a CUDA engine once its driver ({driver}) is updated.",
     "needsRocm": "{gpu} could run faster with the ROCm engine once ROCm is installed."
+  },
+  "import": {
+    "title": "Import Safetensors weights",
+    "hint": "For a model published only as Safetensors weights (no GGUF yet): NeuralGTR converts it with llama.cpp's own converter and makes it smaller, here on this computer.",
+    "placeholder": "owner/name or a Hugging Face link",
+    "label": "Hugging Face model to import",
+    "check": "Check",
+    "folder": "Import a folder…",
+    "checking": "Reading {source}…",
+    "cancel": "Cancel",
+    "summary": "{params, number} {unit, select, billion {billion} other {million}} weights{folder, select, yes {, from a folder on this computer} other {, {download, number} GB to download}}.",
+    "size": "Size",
+    "unquantized": "F16 (not made smaller)",
+    "result": "The model will be {size, number} GB; the import needs {disk, number} GB of free disk while it runs.",
+    "noUv": "The converter runs with uv, which isn't on this computer. <link>Install uv</link>, then check again.",
+    "start": "Import",
+    "step": "{step, select, converter {Getting llama.cpp's converter} download {Downloading the weights} convert {Converting to GGUF (the first time, this also installs the converter's Python packages, about 1 GB)} quantize {Making it smaller} other {Working}}",
+    "stop": "Stop",
+    "confirmStop": "Stop the import? What it made so far is deleted.",
+    "progressLabel": "Import progress",
+    "done": "Imported {name} ({size, number} GB). It's in your models above.",
+    "details": "Details",
+    "errors": "{error, select, source {{detail, select, pickled {Its weights are only in pickle files (.bin, .pt), which can run code when loaded; only Safetensors weights are imported.} noConfig {There's no config.json beside the weights.} gguf {It's already a GGUF model: get it with Find a model instead.} noWeights {There are no .safetensors files at its top level.} other {Couldn't read it. Check the name or the folder.}}} disk {There isn't enough free disk for this import. Free some, or pick a smaller size.} noQuantize {llama-quantize is missing from this app's llama.cpp. Reinstall the app, or pick F16.} converterDownload {Couldn't download llama.cpp's converter. Check the connection and try again.} converterChecksum {llama.cpp's converter didn't match its pinned checksum, so it wasn't used.} convert {The conversion failed.} unsupported {llama.cpp's converter doesn't support this model's architecture yet.} quantize {Making it smaller failed.} download {The download failed. Check the connection and try again.} gated {Hugging Face refused the download: the model may be gated (accept its terms on its page) or private.} other {The import failed.}}"
   }
 }

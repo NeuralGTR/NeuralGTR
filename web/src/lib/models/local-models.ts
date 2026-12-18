@@ -119,6 +119,36 @@ export const downloadBusy = (d: DownloadState) => d.status === "preparing" || d.
 /** 0 to 1, or null while the size isn't known yet. */
 export const downloadShare = (d: DownloadState) => (d.status === "downloading" && d.total > 0 ? Math.min(1, d.done / d.total) : null);
 
+/** Why an import failed (desktop/src/local-convert-rules.ts `ImportError`). */
+export type ImportError = "source" | "disk" | "no-uv" | "no-quantize" | "converter-download" | "converter-checksum" | "convert" | "unsupported" | "quantize" | "download" | "gated";
+export type ImportStep = "converter" | "download" | "convert" | "quantize";
+
+/**
+ * Importing Safetensors weights (docs/product/local-models.md#importing-safetensors-weights), as the main process
+ * reports it (desktop/src/local-convert-machine.ts `view`): one at a time, with the sizes and the fit before it starts.
+ */
+export type ImportView =
+  | { status: "idle" }
+  | { status: "checking"; source: string }
+  | {
+      status: "checked";
+      source: string;
+      remote: boolean;
+      quant: string;
+      quants: readonly string[];
+      uv: boolean;
+      params: number;
+      download: number;
+      converted: number;
+      result: number;
+      disk: number;
+      fit: Fit;
+      diskShort: boolean;
+    }
+  | { status: "working"; source: string; quant: string; step: ImportStep; progress: number | null }
+  | { status: "done"; name: string; size: number }
+  | { status: "failed"; error: ImportError; detail: string };
+
 export interface LocalStatus {
   /** llama-server's path, or null when it isn't installed. */
   server: string | null;

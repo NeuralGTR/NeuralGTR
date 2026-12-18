@@ -77,6 +77,15 @@ const TREE = [
   { type: "file", path: "README.md", size: 10 },
 ];
 
+/** A model published only as Safetensors weights, to import. */
+const ST = "org/Tiny-ST";
+const ST_TREE = [
+  { type: "file", path: "model.safetensors", size: 130, lfs: { size: 270e6 } },
+  { type: "file", path: "config.json", size: 600 },
+  { type: "file", path: "tokenizer.json", size: 2000 },
+  { type: "file", path: "modeling_tiny.py", size: 900 },
+];
+
 /** What Hugging Face answers, by address; `hang` makes file downloads never finish (for cancel). */
 const hf = { gated: false, hang: false, urls: [] as string[] };
 function fakeFetch(input: string | URL, init?: RequestInit): Promise<Response> {
@@ -85,6 +94,8 @@ function fakeFetch(input: string | URL, init?: RequestInit): Promise<Response> {
   const json = (v: unknown) => Promise.resolve(new Response(JSON.stringify(v), { headers: { "content-type": "application/json" } }));
   if (url.startsWith("https://huggingface.co/api/models?")) return json(SEARCH);
   if (url.startsWith(`https://huggingface.co/api/models/${REPO}/tree/main`)) return json(TREE);
+  if (url.startsWith(`https://huggingface.co/api/models/${ST}/tree/main`)) return json(ST_TREE);
+  if (url.startsWith(`https://huggingface.co/api/models/${ST}?`)) return json({ id: ST, safetensors: { total: 135e6 } });
   if (url.startsWith(`https://huggingface.co/api/models/${REPO}?`)) return json({ id: REPO, gated: hf.gated });
   if (url.startsWith(`https://huggingface.co/${REPO}/resolve/main/`)) {
     if (hf.gated) return Promise.resolve(new Response("", { status: 401 }));
@@ -144,6 +155,11 @@ describe("local models over IPC", () => {
     ["local-models:start", { id: "x" }],
     ["local-models:stop", { id: "x" }],
     ["local-models:remove", { id: "x" }],
+    ["local-models:import-status", {}],
+    ["local-models:import-check", { repo: "org/Tiny-ST" }],
+    ["local-models:import-quant", { quant: "Q8_0" }],
+    ["local-models:import-start", {}],
+    ["local-models:import-cancel", {}],
     ["local-api:status", {}],
     ["local-api:set", { on: true }],
     ["local-api:new-key", {}],
@@ -323,6 +339,43 @@ describe("local models over IPC", () => {
     await value(invoke("local-models:set-fast", { id, on: false }));
     expect(await value(invoke("local-models:status", {}))).toMatchObject({ settings: { idleMinutes: 0 }, models: [{ id, slow: true }] });
     expect(await value(invoke("local-models:set-fast", { id, on: true }))).toMatchObject({ models: [{ id, slow: false }] });
+  });
+});
+
+describe("importing Safetensors weights over IPC", () => {
+  type View = { status: string; source?: string; quant?: string; result?: number; download?: number; params?: number; error?: string; detail?: string };
+  afterEach(async () => void (await invoke("local-models:import-cancel", {})));
+
+  it.each([
+    [{ repo: "../../etc" }],
+    [{ repo: "/Users/me/models" }],
+    [{ repo: "https://evil.example/org/Tiny-ST" }],
+    [{}],
+  ])("refuses %o before fetching anything", async (arg) => {
+    expect((await invoke("local-models:import-check", arg)).ok).toBe(false);
+    expect(hf.urls).toEqual([]);
+  });
+
+  it("reads a repository's size, shows what the import makes, lets the size change, and cancels", async () => {
+    const v = await value<View>(invoke("local-models:import-check", { repo: `https://huggingface.co/${ST}` }));
+    expect(v).toMatchObject({ status: "checked", source: ST, quant: "Q4_K_M", params: 135e6, download: 270e6 + 600 + 2000 });
+    // Only data files: the repository's Python file is never fetched.
+    expect(hf.urls.some((u) => u.includes("modeling_tiny"))).toBe(false);
+    const q8 = await value<View>(invoke("local-models:import-quant", { quant: "q8_0" }));
+    expect(q8).toMatchObject({ status: "checked", quant: "Q8_0" });
+    expect(q8.result).toBeGreaterThan(v.result!);
+    expect((await invoke("local-models:import-quant", { quant: "Q2_XXL" })).ok).toBe(false);
+    expect(ipc.sent.filter((s) => s.channel === "local-models:import").map((s) => (s.data as View).status)).toEqual(["checking", "checked", "checked"]);
+    expect(await value(invoke("local-models:import-cancel", {}))).toEqual({ status: "idle" });
+    expect((await invoke("local-models:import-start", {})).ok).toBe(false);
+  });
+
+  it("says why a GGUF repository isn't imported", async () => {
+    expect(await value<View>(invoke("local-models:import-check", { repo: REPO }))).toMatchObject({ status: "failed", error: "source", detail: "gguf" });
+  });
+
+  it("leaves things as they were when the folder dialog is cancelled", async () => {
+    expect(await value(invoke("local-models:import-check", { folder: true }))).toEqual({ status: "idle" });
   });
 });
 

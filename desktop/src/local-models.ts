@@ -24,7 +24,10 @@ import { enginesIn } from "./local-engines.js";
 import { installMlx, mlxAvailable, mlxOutdated, mlxPython, removeMlx } from "./local-mlx.js";
 import { LocalApi } from "./local-api.js";
 import { changeFrom, settingsFrom, type ApiSettings } from "./local-api-rules.js";
-import type { Fit } from "./local-rules.js";
+import { hfOrigin, type Fit } from "./local-rules.js";
+import { ImportFailure, findQuantize, findUv, readSource, runImport } from "./local-convert.js";
+import { IDLE as IMPORT_IDLE, busy as importBusy, transition as importTransition, view as importView, type ImportEvent, type ImportState, type Source } from "./local-convert-machine.js";
+import { DEFAULT_QUANT, quantOk, repoFromLink, type ImportQuant, type SourceFile } from "./local-convert-rules.js";
 
 const locale = () => systemLocale(app.getPreferredSystemLanguages());
 const t = translator("desktop.localModels", locale);
@@ -77,6 +80,74 @@ const core = createLocalCore({
 });
 const runner = core.runner;
 
+// ---- Importing Safetensors weights (local-convert.ts; docs/product/local-models.md#importing-safetensors-weights) ----
+
+/** One import at a time, its lifecycle in local-convert-machine.ts; the window gets every change as `local-models:import`. */
+let importing: ImportState = IMPORT_IDLE;
+let importAttempt = 0;
+let importAbort: AbortController | null = null;
+let importFiles: SourceFile[] = [];
+const HF = hfOrigin(process.env.HF_ENDPOINT) ?? "https://huggingface.co";
+const hfToken = () => process.env.HF_TOKEN?.trim() || undefined;
+const importStatus = () => importView(importing, !!findUv());
+
+function importDispatch(e: ImportEvent): void {
+  const next = importTransition(importing, e);
+  if (next === importing) return;
+  importing = next;
+  send("local-models:import", importStatus());
+}
+
+const importFailed = (attempt: number, e: unknown) =>
+  importDispatch(e instanceof ImportFailure ? { type: "failed", attempt, error: e.error, detail: e.message === e.error ? "" : e.message } : { type: "failed", attempt, error: "convert", detail: e instanceof Error ? e.message : String(e) });
+
+/** Reads the source's files and size for the window to show before anything is downloaded or made. */
+async function checkImport(source: Source, quant: ImportQuant): Promise<void> {
+  const attempt = ++importAttempt;
+  importDispatch({ type: "check", attempt, source, quant });
+  const now = importing as ImportState;
+  if (now.status !== "checking" || now.attempt !== attempt) throw new Error(t("importBusy"));
+  importAbort?.abort();
+  const ctl = new AbortController();
+  importAbort = ctl;
+  try {
+    const read = await readSource(source, { origin: HF, token: hfToken(), signal: ctl.signal });
+    importFiles = read.files;
+    importDispatch({ type: "checked", attempt, params: read.params, download: read.download, hw: await core.hardware() });
+  } catch (e) {
+    if (!ctl.signal.aborted) importFailed(attempt, e);
+  }
+}
+
+/** Runs the checked import in the background; the finished model joins the list like a download. */
+function startImport(): void {
+  if (importing.status !== "checked") throw new Error(t("importNotChecked"));
+  const { attempt, source, quant } = importing;
+  importDispatch({ type: "start", attempt });
+  // Refused (too little disk): the window already shows why.
+  if ((importing as ImportState).status !== "working") return;
+  const ctl = new AbortController();
+  importAbort = ctl;
+  const data = app.getPath("userData");
+  void runImport({ attempt, source, quant, files: importFiles, work: path.join(data, "convert"), outDir: path.join(data, "models"), uv: findUv(), quantize: findQuantize(llamaServer()), origin: HF, token: hfToken(), signal: ctl.signal, emit: importDispatch })
+    .then((done) => {
+      core.addFile(done.file, { repo: source.remote ? source.source : undefined, quant });
+      importDispatch({ type: "done", attempt, ...done });
+    })
+    .catch((e) => {
+      if (!ctl.signal.aborted) importFailed(attempt, e);
+    })
+    .finally(() => {
+      if (importAbort === ctl) importAbort = null;
+    });
+}
+
+function cancelImport(): void {
+  importAbort?.abort();
+  importAbort = null;
+  importDispatch({ type: "cancel" });
+}
+
 // ---- The local API for other apps (local-api.ts) ----
 
 const ta = translator("desktop.localApi", locale);
@@ -127,6 +198,7 @@ export function withGateway(providers: string | null): string | null {
 }
 
 export function stopLocalModels(): void {
+  importAbort?.abort();
   void api.close();
   core.close();
 }
@@ -219,6 +291,46 @@ export async function installLocalModels(): Promise<void> {
   handle("local-models:remove", async (_e, a) => {
     await core.remove(a.id);
     return status();
+  });
+
+  // Importing Safetensors weights: the page names a repository (or a link to one) and never a path; a folder is picked
+  // in the native dialog here.
+  handle("local-models:import-status", async () => importStatus());
+
+  handle("local-models:import-check", async (e, a) => {
+    if (importBusy(importing)) throw new Error(t("importBusy"));
+    const quant = quantOk(a.quant) ? (String(a.quant).toUpperCase() as ImportQuant) : DEFAULT_QUANT;
+    let source: Source;
+    if (a.folder === true) {
+      const win = BrowserWindow.fromWebContents(e.sender);
+      const opts = { title: t("importTitle"), buttonLabel: t("importButton"), properties: ["openDirectory"] as "openDirectory"[] };
+      const picked = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+      const folder = picked.filePaths[0];
+      if (picked.canceled || !folder) return importStatus();
+      source = { source: folder, remote: false };
+    } else {
+      const repo = typeof a.repo === "string" ? repoFromLink(a.repo, HF) : null;
+      if (!repo) throw new Error(t("importNotARepo"));
+      source = { source: repo, remote: true };
+    }
+    await checkImport(source, quant);
+    return importStatus();
+  });
+
+  handle("local-models:import-quant", async (_e, a) => {
+    if (!quantOk(a.quant)) throw new Error("Invalid size.");
+    importDispatch({ type: "quant", quant: String(a.quant).toUpperCase() as ImportQuant });
+    return importStatus();
+  });
+
+  handle("local-models:import-start", async () => {
+    startImport();
+    return importStatus();
+  });
+
+  handle("local-models:import-cancel", async () => {
+    cancelImport();
+    return importStatus();
   });
 
   // The optional GPU engines (docs/product/local-models.md#faster-gpu-engines).

@@ -11,6 +11,7 @@ import { downloadBusy, downloadShare, getAndStart, startLocalModel, addFoundMode
 import { makerFromName } from "@/lib/models/model-strengths";
 
 import { AnywhereSettings } from "./anywhere-settings";
+import { LocalImport } from "./local-import";
 import { LocalApiSettings } from "./local-api-settings";
 
 /** File sizes as Hugging Face shows them (GB of 10^9 bytes), one decimal under 10. */
@@ -519,6 +520,8 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
         {/* A search of its own per format, so results of the other one never show under it. */}
         <ModelSearchResults key={engine} engine={engine} query={query} onError={setError} />
       </section>
+
+      {status && <LocalImport platform={platform} />}
 
       <details className={`${card} group px-4 py-3`}>
         <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium select-none">

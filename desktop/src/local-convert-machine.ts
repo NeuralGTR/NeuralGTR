@@ -9,7 +9,7 @@
  * one from an earlier attempt is ignored.
  */
 
-import { importCheck, importSizes, type ImportError, type ImportQuant, type ImportSizes } from "./local-convert-rules.js";
+import { IMPORT_QUANTS, importCheck, importSizes, type ImportError, type ImportQuant, type ImportSizes } from "./local-convert-rules.js";
 import type { Hardware } from "./local-rules.js";
 
 export type ImportStep = "converter" | "download" | "convert" | "quantize";
@@ -99,4 +99,39 @@ export function overall(s: ImportState): number | null {
     : { converter: [0, 0.02], download: [0.02, 0.4], convert: [0.4, 0.75], quantize: [0.75, 1] };
   const [from, to] = weights[s.step];
   return from + (to - from) * (s.progress ?? 0);
+}
+
+/**
+ * What the app's window shows (Settings → Models → On this computer → Import): the phase with its numbers, never a
+ * path. `uv` says whether the converter can run here, so a missing one is said before the import starts.
+ */
+export type ImportView =
+  | { status: "idle" }
+  | { status: "checking"; source: string }
+  | ({ status: "checked"; source: string; remote: boolean; quant: ImportQuant; quants: readonly ImportQuant[]; uv: boolean } & ImportSizes & ReturnType<typeof importCheck>)
+  | { status: "working"; source: string; quant: ImportQuant; step: ImportStep; progress: number | null }
+  | { status: "done"; name: string; size: number }
+  | { status: "failed"; error: ImportError; detail: string };
+
+/** A folder is named by its last part only. */
+const label = (s: Source) => (s.remote ? s.source : (s.source.split(/[\\/]/).filter(Boolean).pop() ?? s.source));
+
+export function view(s: ImportState, uv: boolean): ImportView {
+  switch (s.status) {
+    case "idle":
+      return s;
+    case "checking":
+      return { status: "checking", source: label(s.source) };
+    case "checked": {
+      const p = preview(s) as NonNullable<ReturnType<typeof preview>>;
+      // The fit's own disk check is for the finished file; the import needs room for its steps too.
+      return { status: "checked", source: label(s.source), remote: s.source.remote, quant: s.quant, quants: IMPORT_QUANTS, uv, ...p, fit: { ...p.fit, diskShort: p.diskShort } };
+    }
+    case "working":
+      return { status: "working", source: label(s.source), quant: s.quant, step: s.step, progress: overall(s) };
+    case "done":
+      return { status: "done", name: s.file.split(/[\\/]/).pop() ?? s.file, size: s.size };
+    case "failed":
+      return { status: "failed", error: s.error, detail: s.detail };
+  }
 }

@@ -621,14 +621,18 @@ export function createLocalCore(o: CoreOptions) {
     }
   }
 
-  /** Adds a GGUF file of the user's own, used where it is. */
-  function addFile(file: string): string {
+  /**
+   * Adds a GGUF file: the user's own, used where it is, or one an import made in the models folder (`from` says where
+   * it came from), which is the app's to delete like a download.
+   */
+  function addFile(file: string, from?: { repo?: string; quant?: string }): string {
     if (notAModel(file)) throw new Error(t("notAModel"));
     const list = load();
     const had = list.find((m) => m.path === file);
     if (had) return had.id;
     const id = modelIdFromName(path.basename(file), list.map((m) => m.id));
-    save([...list, { id, name: path.basename(file, ".gguf"), path: file, size: statSync(file).size, managed: false }]);
+    const managed = path.resolve(path.dirname(file)) === path.resolve(dir());
+    save([...list, { id, name: path.basename(file, ".gguf"), path: file, size: statSync(file).size, managed, ...(from?.repo ? { repo: from.repo } : {}), ...(from?.quant ? { quant: from.quant } : {}) }]);
     o.changed();
     return id;
   }

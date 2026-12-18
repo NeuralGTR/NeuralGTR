@@ -12,8 +12,8 @@ import path from "node:path";
 import { envLocale, translator } from "../src/i18n.js";
 import { ImportFailure, findQuantize, findUv, readSource, runImport, thisComputer } from "../src/local-convert.js";
 import { IDLE, overall, preview, transition, type ImportEvent, type ImportState, type Source } from "../src/local-convert-machine.js";
-import { DEFAULT_QUANT, IMPORT_QUANTS, quantOk, type ImportError, type ImportQuant } from "../src/local-convert-rules.js";
-import { hfOrigin, repoIdOk } from "../src/local-rules.js";
+import { DEFAULT_QUANT, IMPORT_QUANTS, quantOk, repoFromLink, type ImportError, type ImportQuant } from "../src/local-convert-rules.js";
+import { hfOrigin } from "../src/local-rules.js";
 
 const say = translator("ngtr.import", envLocale);
 
@@ -24,9 +24,8 @@ const gb = (n: number) => amount(n, "GB", "MB");
 /** A folder on disk, a repository id, or a Hugging Face link to one. */
 export function sourceOf(raw: string, origin: string): Source | null {
   if (existsSync(raw)) return statSync(raw).isDirectory() ? { source: path.resolve(raw), remote: false } : null;
-  const m = /^https:\/\/(?:huggingface\.co|hf\.co)\/([^/]+\/[^/?#]+)\/?$/.exec(raw) ?? (raw.startsWith(`${origin}/`) ? /^https:\/\/[^/]+\/([^/]+\/[^/?#]+)\/?$/.exec(raw) : null);
-  const repo = m ? m[1] : raw;
-  return repoIdOk(repo) ? { source: repo, remote: true } : null;
+  const repo = repoFromLink(raw, origin);
+  return repo ? { source: repo, remote: true } : null;
 }
 
 export function parseImport(argv: string[], data: string): { source: string; quant: ImportQuant; out: string; data: string } | string {
@@ -71,7 +70,7 @@ const words = (e: ImportError, detail: string): string =>
   })[e];
 
 /** `ngtr models import`; `add` puts the finished file in the local models list. Resolves to the exit code. */
-export async function importCommand(argv: string[], o: { data: string; llamaServer: string | null; add: (data: string, file: string) => string }): Promise<number> {
+export async function importCommand(argv: string[], o: { data: string; llamaServer: string | null; add: (data: string, file: string, from: { repo?: string; quant: string }) => string }): Promise<number> {
   const args = parseImport(argv, o.data);
   if (typeof args === "string") {
     process.stderr.write(`ngtr: ${args}\n`);
@@ -131,7 +130,7 @@ export async function importCommand(argv: string[], o: { data: string; llamaServ
     const done = await runImport({ attempt: 1, source, quant: args.quant, files: read.files, work: path.join(args.data, "convert"), outDir: args.out, uv: findUv(), quantize, origin, token, signal: stop.signal, emit: dispatch });
     dispatch({ type: "done", attempt: 1, ...done });
     if (tty) process.stderr.write("\r\x1b[2K");
-    const id = o.add(args.data, done.file);
+    const id = o.add(args.data, done.file, { repo: source.remote ? source.source : undefined, quant: args.quant });
     process.stdout.write(say("done", { file: done.file, size: gb(done.size), id }));
     return 0;
   } catch (e) {

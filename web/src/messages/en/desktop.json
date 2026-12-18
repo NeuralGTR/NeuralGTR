@@ -63,7 +63,12 @@
       "noDevice": "The engine downloaded but couldn't use the GPU, so it was removed and the built-in engine stays. Check that the GPU's driver is installed and up to date. ({log})",
       "download": "The engine's download failed (HTTP {status}). Try again later.",
       "notInstalled": "That engine isn't installed. Get it first."
-    }
+    },
+    "importBusy": "An import is already running. Stop it or wait for it to finish.",
+    "importNotChecked": "Choose the weights to import first.",
+    "importNotARepo": "That isn't a Hugging Face model. Paste its name (owner/name) or its link.",
+    "importTitle": "Import Safetensors weights",
+    "importButton": "Import this folder"
   },
   "install": {
     "moveTitle": "Move NeuralGTR to your Applications folder?",

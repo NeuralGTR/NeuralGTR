@@ -628,7 +628,7 @@
     "summary": "{source}: {params} weights{download}. At {quant} the model will be {size}; the import needs {disk} of free disk while it runs. {fit, select, fits {It fits this computer.} tight {It may be slow here (needs about {need}).} other {It may not fit this computer (needs about {need}).}}\n",
     "downloads": ", {size} to download",
     "progress": "{step, select, converter {Getting the converter} download {Downloading the weights} convert {Converting to GGUF (the first time, uv also installs the converter's Python packages)} quantize {Quantizing} other {Working}} {percent}",
-    "done": "Made {file} ({size}) and added it to the local models as {id}: ngtr models serve runs it. In the desktop app, add it with Settings → Models → On this computer → Add from a file.\n",
+    "done": "Made {file} ({size}) and added it to the local models as {id}: ngtr models serve runs it. The desktop app imports into its own models with Settings → Models → On this computer → Import Safetensors weights.\n",
     "stopped": "Stopped; nothing it made is left.\n",
     "errors": {
       "pickled": "its weights are only in pickle files (.bin, .pt), which can run code when loaded; only Safetensors weights are imported",

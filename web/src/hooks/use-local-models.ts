@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
-import { localGone, localToLoad, watchLocalModels, type DownloadState, type Engine, type LocalStatus, type RepoFiles, type SearchResult } from "@/lib/models/local-models";
+import { localGone, localToLoad, watchLocalModels, type DownloadState, type Engine, type ImportView, type LocalStatus, type RepoFiles, type SearchResult } from "@/lib/models/local-models";
 import { IDLE, openRepo, transition, type SearchState } from "@/lib/models/local-search-machine";
 
 /** Hugging Face can be slow; past this a search or a file list ends as failed instead of loading forever. */
@@ -103,4 +103,36 @@ export function useModelSearch(query: string, engine: Engine = "llama"): { searc
   );
 
   return { search, toggleSizes };
+}
+
+/**
+ * Importing Safetensors weights in NeuralGTR Desktop (Settings → Models → On this computer → Import): the main process
+ * runs the import and its lifecycle (desktop/src/local-convert-machine.ts) and reports each change; this mirrors it and
+ * sends the user's choices. A request the main process refuses comes back as `error`.
+ */
+export function useLocalImport() {
+  const [view, setView] = useState<ImportView>({ status: "idle" });
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    desktopCall<ImportView>("local-models:import-status").then((v) => live && setView(v), () => undefined);
+    const off = onDesktopEvent("local-models:import", (v) => setView(v as ImportView));
+    return () => {
+      live = false;
+      off();
+    };
+  }, []);
+  const call = useCallback((channel: string, arg?: unknown) => {
+    setError(null);
+    desktopCall<ImportView>(channel, arg).then(setView, (e) => setError(message(e)));
+  }, []);
+  return {
+    view,
+    error,
+    check: (repo: string, quant?: string) => call("local-models:import-check", { repo, quant }),
+    checkFolder: (quant?: string) => call("local-models:import-check", { folder: true, quant }),
+    setQuant: (quant: string) => call("local-models:import-quant", { quant }),
+    start: () => call("local-models:import-start"),
+    cancel: () => call("local-models:import-cancel"),
+  };
 }

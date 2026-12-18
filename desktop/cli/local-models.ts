@@ -314,7 +314,7 @@ export async function localModelsCommand(argv: string[]): Promise<void> {
       process.exitCode = await importCommand(rest, {
         data: parseFlags([], process.env).data,
         llamaServer: findLlamaServer(process.env.NEURALGTR_LLAMA_SERVER || null) ?? findLlamaServer(bundled),
-        add: (data, file) => core(parseFlags(["--data", data], process.env)).addFile(file),
+        add: (data, file, from) => core(parseFlags(["--data", data], process.env)).addFile(file, from),
       });
       return;
     }
