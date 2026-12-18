@@ -169,7 +169,9 @@ without an account, and the app is free.
         settings ([local-models.md](../product/local-models.md#starting-a-coding-tool-on-your-local-models)) ([#92](https://github.com/NeuralGTR/NeuralGTR/issues/92))
   - [ ] Import Safetensors weights and quantize them to GGUF on this computer ([#93](https://github.com/NeuralGTR/NeuralGTR/issues/93))
   - [ ] Your own model: a base, a system prompt, settings and a LoRA adapter, listed by its own name ([#94](https://github.com/NeuralGTR/NeuralGTR/issues/94))
-  - [ ] Local models on a server without the desktop app: a Linux service and a Docker image ([#95](https://github.com/NeuralGTR/NeuralGTR/issues/95))
+  - [x] Local models on a server without the desktop app (2026-12-18): `ngtr models serve`, a systemd unit and a Docker
+        image, the app's own code behind them; loopback unless told otherwise, always the key
+        ([local-models.md](../product/local-models.md#running-on-a-server)) ([#95](https://github.com/NeuralGTR/NeuralGTR/issues/95))
   - [ ] Optional CUDA and ROCm engines for faster NVIDIA and AMD GPUs, Vulkan staying the default ([#96](https://github.com/NeuralGTR/NeuralGTR/issues/96))
 - [x] **The account is part of Settings** (2026-12-10): one place instead of a page of its own; `/account` opens it there
       ([accounts.md](../product/accounts.md#in-settings))
@@ -248,8 +250,8 @@ without an account, and the app is free.
         check with a live key ([#17](https://github.com/NeuralGTR/NeuralGTR/issues/17))
   - [ ] Google Vertex AI: its OpenAI-compatible endpoint takes only short-lived Google access tokens, so it needs an
         adapter that signs in with a service account and renews the token (security review) ([#18](https://github.com/NeuralGTR/NeuralGTR/issues/18))
-  - [ ] GitHub Copilot, if GitHub's terms allow a third-party app to use it ([#97](https://github.com/NeuralGTR/NeuralGTR/issues/97))
-  - [ ] Sign in with a provider's plan instead of a key, for each provider whose terms allow it ([#98](https://github.com/NeuralGTR/NeuralGTR/issues/98))
+  - [ ] GitHub Copilot, if GitHub's terms allow a third-party app to use it: no model API for third-party apps, only the Copilot SDK's agent runtime; the owner's call (decisions.md, 2026-12-18) ([#97](https://github.com/NeuralGTR/NeuralGTR/issues/97))
+  - [ ] Sign in with a provider's plan instead of a key, for each provider whose terms allow it: only ChatGPT plans qualify (Anthropic and Google forbid it; decisions.md, 2026-12-18), to build in the desktop app behind `NEURALGTR_PLAN_SIGNIN` ([#98](https://github.com/NeuralGTR/NeuralGTR/issues/98))
 - [ ] **OpenAI Responses API** next to `/chat/completions` for OpenAI models ([providers.md](../product/providers.md#openai-responses-api))
   - [x] The route for the OpenAI preset, translated in one place with Chat Completions as the fallback: streaming text,
         reasoning summaries, tool calls, images, usage and errors, and reasoning carried between tool rounds (2026-12-18;

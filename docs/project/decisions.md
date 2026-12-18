@@ -3400,3 +3400,35 @@ The weekly check, run with the owner's go-ahead.
   that don't read it.
 - **Why Goose and Continue aren't in it:** Goose's documentation of its variables couldn't be reached to check, and
   Continue is an editor extension that reads only its config file, so there is nothing to start.
+
+## 2026-12-18: GitHub Copilot as a provider: no model API for third-party apps
+
+- **Finding** (read 2026-12-18): GitHub Models, the one OpenAI-compatible API on a GitHub token, was fully retired on
+  2026-07-30 (docs.github.com/en/rest/models/inference). GitHub documents no third-party access to the Copilot API or to
+  Copilot's own OAuth client, and no OAuth scope grants it. The documented route for apps is the **Copilot SDK** (MIT,
+  generally available; docs.github.com/en/copilot/how-tos/copilot-sdk/auth/authenticate): it takes the user's own
+  token from the app's own OAuth app (`gho_`/`ghu_`) or a fine-grained token, counts each prompt against the user's
+  Copilot plan, and is an agent runtime (sessions, Copilot's own planning and tools), not a chat completions API.
+- **Decision:** no Copilot preset and no workaround (reusing an editor's client id or calling the Copilot API directly).
+  Fitting the SDK in as a provider means running its runtime and turning its sessions into our chat stream with our own
+  tools; that is a design for the owner on [#97](https://github.com/NeuralGTR/NeuralGTR/issues/97).
+
+## 2026-12-18: Sign in with a provider plan, where its terms allow it
+
+What each provider says about a third-party app signing in with a consumer plan instead of an API key (read
+2026-12-18; [#98](https://github.com/NeuralGTR/NeuralGTR/issues/98)):
+
+| Provider | Answer | Source |
+| --- | --- | --- |
+| Anthropic (Claude plans) | Forbidden: third-party developers may not offer Claude.ai login or use plan credentials; use API keys | code.claude.com/docs/en/legal-and-compliance; Consumer Terms (effective 2025-10-08) |
+| Google (Gemini CLI, Code Assist, Google AI plans) | Forbidden: using the services behind Gemini CLI from third-party software violates its terms | geminicli.com/docs/resources/tos-privacy (updated 2026-04-10); Gemini API terms (2026-03-23) |
+| OpenAI (ChatGPT plans) | Allowed for open-source and locally run apps ("Sign in with ChatGPT" plan usage); a paid or remotely hosted app needs OpenAI's interest form | developers.openai.com/siwc/token-sharing-open-source |
+| GitHub Copilot | Only through the Copilot SDK (entry above) | docs.github.com/en/copilot |
+| OpenRouter | Its OAuth PKCE issues a credit-billed key, not a plan; a possible "Sign in with OpenRouter" later | openrouter.ai/docs/use-cases/oauth-pkce |
+
+- **Decision:** only ChatGPT plans qualify, and only in the desktop app (local; the hosted web app would need OpenAI's
+  form). It is to be built behind `NEURALGTR_PLAN_SIGNIN`, off by default: PKCE with a loopback redirect on 127.0.0.1,
+  the client registered on first sign-in, tokens sealed with the system keychain, refresh and revocation on sign-out,
+  the ID token checked against OpenAI's keys, requests through the Responses API (`store: false`, streamed, no sampling
+  or output limit), and OpenAI's required words ("Continue with ChatGPT", "Using ChatGPT plan", **Manage usage**).
+  Not built yet; the owner decides whether to go ahead.
