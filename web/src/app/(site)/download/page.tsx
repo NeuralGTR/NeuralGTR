@@ -6,6 +6,7 @@ import Link from "next/link";
 import { wrap } from "@/components/site/parts";
 import { DownloadForThisComputer } from "@/components/site/download-button";
 import { Actions } from "@/components/site/shell";
+import { docsPageUrl } from "@/lib/docs/url";
 import { DOWNLOAD_URL } from "@/lib/site";
 import { sitePageMetadata } from "@/components/site/seo";
 import type { Locale } from "@/messages";
@@ -17,12 +18,14 @@ export async function generateMetadata(): Promise<Metadata> {
 const link = "underline underline-offset-4 hover:text-[var(--site-text)]";
 // Each file starts at once through /download/<package> (a route handler, so a plain link rather than a client-side one).
 const fileHref = (pkg: string) => `/download/${pkg}`;
+// ngtr's two ways in (docs/product/desktop.md#homebrew, the npm package @neuralgtr/ngtr): commands, not words.
+const NGTR_INSTALL = ["npm install -g @neuralgtr/ngtr", "brew install neuralgtr/tap/ngtr"] as const;
 
 /**
  * /download: the desktop app for each system (docs/product/desktop.md#builds), kept to one screen: a title, the file
  * for the visitor's own computer, then one line per system. Every link starts its file at once through
- * /download/<package> (lib/changelog/downloads.ts). Until DOWNLOAD_URL is set (lib/site.ts) it says plainly that the app
- * isn't out yet and points to the browser app.
+ * /download/<package> (lib/changelog/downloads.ts), then `ngtr` for the terminal (npm or Homebrew). Until DOWNLOAD_URL is
+ * set (lib/site.ts) it says plainly that the app isn't out yet and points to the browser app.
  */
 export default function DownloadPage() {
   const t = useTranslations("site.download");
@@ -106,6 +109,28 @@ export default function DownloadPage() {
                 </div>
               </li>
             ))}
+            <li id="terminal" className="grid scroll-mt-24 gap-3 border-b border-[var(--site-line)] py-5 sm:grid-cols-[8rem_1fr] sm:gap-8">
+              <h2 className="text-lg font-semibold">{t("terminal")}</h2>
+              <div className="min-w-0">
+                <div className="flex flex-col gap-2">
+                  {NGTR_INSTALL.map((cmd) => (
+                    <code key={cmd} className="block overflow-x-auto rounded-lg border border-[var(--site-line)] px-3 py-2 font-mono text-sm whitespace-pre select-all">
+                      {cmd}
+                    </code>
+                  ))}
+                </div>
+                <p className="mt-3 text-sm leading-6 text-[var(--site-muted)]">
+                  {t.rich("terminalSteps", {
+                    code: (s) => <code className="font-mono text-[13px]">{s}</code>,
+                    docs: (s) => (
+                      <a href={docsPageUrl("vscode-and-ngtr")} className={link}>
+                        {s}
+                      </a>
+                    ),
+                  })}
+                </p>
+              </div>
+            </li>
           </ul>
           <p className="mt-6 text-sm text-[var(--site-muted)]">
             {t("keepsUpToDate")}{" "}

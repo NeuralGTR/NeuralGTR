@@ -103,6 +103,8 @@ without an account, and the app is free.
       Windows and Linux opens it ([desktop.md](../product/desktop.md#updates))
   - [x] Add `WINGET_TOKEN` (2026-12-10)
   - [ ] Sign the Windows packages with Azure Artifact Signing once it is affordable (desktop.md#signing-on-windows)
+- [x] The download page shows how to install `ngtr` (npm, Homebrew), what it needs and how to update it, and the
+      Homebrew cask for the Mac app (2026-12-19) ([#103](https://github.com/NeuralGTR/NeuralGTR/issues/103))
 - [ ] Publish the browser extension in the Chrome Web Store and set `EXTENSION_URL` in `web/src/lib/site.ts` (the
       model then gives its link when it recommends it) ([#4](https://github.com/NeuralGTR/NeuralGTR/issues/4))
 - [ ] Publish the Flatpak, Snap and AUR packages on Flathub, the Snap Store and the AUR (built and checked by

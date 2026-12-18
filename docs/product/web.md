@@ -72,7 +72,7 @@ header and footer (`(site)/layout.tsx`, `components/site/shell.tsx`):
 | `/compare` | The comparison (below) and notes for people coming from other apps |
 | `/privacy`, `/teams`, `/faq` | The promises, self-hosting and team controls, questions and answers |
 | `/contact` | How to reach us: two choices, people using the app and companies, each an **Email us** link to `CONTACT_EMAIL` (`neuralgtr@gmail.com` for now) with its own subject; security reports, bugs, and questions and ideas (Discussions) on GitHub; then the social accounts. Plain `mailto:` links, no form, so nothing is stored on our side |
-| `/download` | One screen: the file for the visitor's computer, then one line per system with its packages |
+| `/download` | One screen: the file for the visitor's computer, then one line per system with its packages, and `ngtr` for the terminal (npm, Homebrew) |
 | `/changelog` and `/changelog/<slug>` | Every release, newest first, and each release on its own page ([Changelog](#changelog)) |
 
 Everything the pages say comes from the `site` message catalog (`messages/en/site.json`) through
