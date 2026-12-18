@@ -1,3 +1,5 @@
+import { ROLLOUT_DEFAULT_DAYS, rolloutDays } from "@/lib/desktop/rollout";
+
 /**
  * The update check's lifecycle and rules (docs/product/desktop.md#updates), pure so they are tested as tables; the
  * driver is updates.ts. One state is the truth: off (a build without a feed), idle, checking, downloading, ready to
@@ -60,8 +62,9 @@ export const answersInDialog = (s: UpdateState) => startedBy(s) === "menu";
 
 /**
  * The staged rollout: every copy keeps a random group from 0 to 6 on this computer (never sent anywhere), and a new
- * version reaches group N on the Nth day after it was published, so a bad release reaches a seventh of the copies on
- * its first day. A check from the menu skips it.
+ * version reaches group N after N sevenths of the rollout's days (the feed's `rolloutDays`, set in the admin console;
+ * a week when the feed doesn't say), so a bad release reaches a seventh of the copies first. 0 days: every copy at
+ * once. A check from the menu skips it.
  */
 export const ROLLOUT_GROUPS = 7;
 const DAY = 24 * 60 * 60 * 1000;
@@ -72,15 +75,18 @@ export function rolloutGroup(raw: unknown): number | null {
   return typeof g === "number" && Number.isInteger(g) && g >= 0 && g < ROLLOUT_GROUPS ? g : null;
 }
 
-/** Whether a release published on `date` (YYYY-MM-DD) still waits for this copy's group at `now`. */
-export function heldByRollout(group: number, date: string, now: number): boolean {
+/** Whether a release published on `date` (YYYY-MM-DD), rolled out over `days`, still waits for this copy's group at `now`. */
+export function heldByRollout(group: number, date: string, now: number, days: number = ROLLOUT_DEFAULT_DAYS): boolean {
   const published = Date.parse(`${date}T00:00:00Z`);
   if (Number.isNaN(published)) return false;
-  return Math.floor((now - published) / DAY) < group;
+  return now - published < ((group * days) / ROLLOUT_GROUPS) * DAY;
 }
 
-/** The feed's `latest.json` (web/src/lib/changelog/update-feed.ts), checked: every address must be on github.com. */
-export type Latest = { version: string; name: string | null; url: string; date: string; appimage: string | null; sums: string | null };
+/**
+ * The feed's `latest.json` (web/src/lib/changelog/update-feed.ts), checked: every address must be on github.com.
+ * `rolloutDays` is null when the feed doesn't say.
+ */
+export type Latest = { version: string; name: string | null; url: string; date: string; rolloutDays: number | null; appimage: string | null; sums: string | null };
 
 const GITHUB = (v: unknown): v is string => typeof v === "string" && v.startsWith("https://github.com/");
 
@@ -92,7 +98,7 @@ export function parseLatest(json: unknown): Latest | null {
   if (!version || !date || !GITHUB(o.url)) return null;
   const name = typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 100) : null;
   const both = GITHUB(o.appimage) && GITHUB(o.sums);
-  return { version, name, url: o.url, date, appimage: both ? (o.appimage as string) : null, sums: both ? (o.sums as string) : null };
+  return { version, name, url: o.url, date, rolloutDays: rolloutDays(o.rolloutDays), appimage: both ? (o.appimage as string) : null, sums: both ? (o.sums as string) : null };
 }
 
 /** A file's SHA-256 in a SHA256SUMS.txt (`<hash>  <name>` lines), or null when it isn't listed. */

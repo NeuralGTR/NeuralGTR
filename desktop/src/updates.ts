@@ -8,7 +8,7 @@
  * Snap and Flatpak through their stores, and any other copy is told once per version that a new one is out.
  *
  * Updates go out in stages (update-machine.ts, `heldByRollout`): a copy's random group, kept on this computer, decides
- * on which of the first seven days after a release it is offered; "Check for Updates…" gets it at once. The lifecycle is
+ * when in the rollout it is offered (over the feed's `rolloutDays`, set in the admin console; a week when it doesn't say); "Check for Updates…" gets it at once. The lifecycle is
  * the machine in update-machine.ts; this file is its driver. Settings → About reads the same state (`updates:status`,
 the `updates:changed` event) and starts a check or the restart (`updates:check`, `updates:restart`); a check started
 there shows its outcome in the page instead of in dialogs.
@@ -132,7 +132,8 @@ async function fetchLatest(url: string): Promise<Latest> {
 }
 
 /** Whether `release` waits for this copy's turn: only an automatic check of a version newer than this one. */
-const waits = (release: Latest, manual: boolean) => !manual && newer(release.version, app.getVersion()) && heldByRollout(group(), release.date, Date.now());
+const waits = (release: Latest, manual: boolean) =>
+  !manual && newer(release.version, app.getVersion()) && heldByRollout(group(), release.date, Date.now(), release.rolloutDays ?? undefined);
 
 /** Whether updates are on in this build (Help → Troubleshooting). */
 export const updatesEnabled = () => state.status !== "off";

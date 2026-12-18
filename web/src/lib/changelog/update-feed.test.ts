@@ -23,6 +23,15 @@ describe("parseReleases keeps a release's files", () => {
 });
 
 describe("feedAnswer", () => {
+  // The admin console's rollout (lib/desktop/rollout.ts), in latest.json only; left out when the server has none.
+  it("sends the rollout length, 0 once the release went to everyone", () => {
+    const body = (rollout?: { days: number; releasedToAll: string | null }) => (feedAnswer(RELEASES, "linux-x64", "latest.json", null, rollout) as { body: object }).body;
+    expect(body()).not.toHaveProperty("rolloutDays");
+    expect(body({ days: 3, releasedToAll: null })).toMatchObject({ rolloutDays: 3 });
+    expect(body({ days: 3, releasedToAll: "0.1.1" })).toMatchObject({ rolloutDays: 3 });
+    expect(body({ days: 3, releasedToAll: "0.2.0" })).toMatchObject({ rolloutDays: 0 });
+  });
+
   it("macOS: Squirrel.Mac's JSON pointing at the universal zip, for either processor", () => {
     for (const target of ["darwin-arm64", "darwin-x64"]) {
       const a = feedAnswer(RELEASES, target, "RELEASES.json", "0.1.0");

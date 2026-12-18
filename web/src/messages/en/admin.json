@@ -218,6 +218,13 @@
     "noCap": "No cap",
     "announcement": "Announcement",
     "aShortMessageShown": "A short message shown above the chat for everyone (maintenance, news). Empty hides it.",
+    "updateRollout": "Desktop update rollout",
+    "updateRolloutHint": "Days a new desktop release takes to reach every installed copy, a seventh of them at a time, so a bad release can be stopped (mark it Pre-release on GitHub) before most people get it. 0 = everyone at once. Copies on 0.4.0 or older always take 7 days. Up to {max, number}.",
+    "updateRolloutDays": "Rollout length, days",
+    "releaseToEveryone": "Release {version} to everyone",
+    "releaseToEveryoneHint": "Ends the rollout of the current release: every copy that follows this setting gets it at its next check. The next release rolls out as set above.",
+    "reachingEveryCopy": "Every copy that follows this setting gets it at its next check.",
+    "releaseNow": "Release to everyone now",
     "saveSettings": "Save settings",
     "discard": "Discard"
   },

@@ -54,6 +54,8 @@
     "promptInterval": "The sign-up prompt interval must be 0-1000 messages.",
     "rateLimits": "Rate limits must be 0-10000 (0 = no limit).",
     "siteCap": "The site's monthly cap is a number of hours above 0, or empty for none.",
+    "rolloutDays": "The rollout is a whole number of days from 0 to {max, number}.",
+    "releaseVersion": "That isn't a release version.",
     "staffOnly": "Staff only.",
     "thisSession": "That is this session. Use Sign out instead.",
     "youAreOnlyAdmin": "You are the only admin. Make someone else an admin first."

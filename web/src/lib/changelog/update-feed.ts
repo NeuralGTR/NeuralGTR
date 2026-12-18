@@ -10,11 +10,14 @@
  *   package it names, `NeuralGTR-<version>-full.nupkg` or `-delta.nupkg` (only the changes since the release before),
  *   redirected to the release's `NeuralGTR-<version>-<arch>-full.nupkg` / `-delta.nupkg`.
  * - Every system: `<platform>-<arch>/latest.json`, the newest version, its name, its release page and the day it was
- *   published (for the staged rollout, desktop/src/update-rollout.ts); on Linux also the AppImage for that processor and
- *   the release's SHA256SUMS.txt, which an AppImage downloads to replace itself (desktop/src/updates.ts).
+ *   published, and how many days the staged rollout lasts (`rolloutDays`, set in the admin console, lib/desktop/rollout.ts;
+ *   left out when the server has no settings, so a copy waits its default week); on Linux also the AppImage for that
+ *   processor and the release's SHA256SUMS.txt, which an AppImage downloads to replace itself (desktop/src/updates.ts).
  *
  * Only the latest stable release is ever offered. Every address handed out is a file of that release on github.com.
  */
+
+import { feedRolloutDays } from "@/lib/desktop/rollout";
 
 import { latestRelease, plainText, type Release } from "./changelog";
 
@@ -28,8 +31,17 @@ export type FeedAnswer =
 const TARGET = /^(darwin|win32|linux)-(x64|arm64)$/;
 const VERSION = /^v?(\d+\.\d+\.\d+)$/;
 
-/** What the feed answers for one request. `current` is the version the app says it runs (macOS sends it). */
-export function feedAnswer(releases: Release[], target: string, file: string, current?: string | null): FeedAnswer {
+/**
+ * What the feed answers for one request. `current` is the version the app says it runs (macOS sends it); `rollout`, the
+ * admin console's rollout settings, when the server has them.
+ */
+export function feedAnswer(
+  releases: Release[],
+  target: string,
+  file: string,
+  current?: string | null,
+  rollout?: { days: number; releasedToAll: string | null },
+): FeedAnswer {
   const m = TARGET.exec(target);
   if (!m) return { kind: "not-found" };
   const [, platform, arch] = m;
@@ -63,7 +75,8 @@ export function feedAnswer(releases: Release[], target: string, file: string, cu
     if (!release || !version) return { kind: "not-found" };
     const appimage = platform === "linux" ? asset(`NeuralGTR-${version}-${arch}.AppImage`) : undefined;
     const sums = asset("SHA256SUMS.txt");
-    return { kind: "json", body: { version, name: release.title, url: release.url, date: release.date, ...(appimage && sums ? { appimage, sums } : {}) } };
+    const days = rollout ? { rolloutDays: feedRolloutDays(rollout.days, rollout.releasedToAll, version) } : {};
+    return { kind: "json", body: { version, name: release.title, url: release.url, date: release.date, ...days, ...(appimage && sums ? { appimage, sums } : {}) } };
   }
   return { kind: "not-found" };
 }

@@ -219,6 +219,10 @@ export interface AdminSettings {
   guestWindow: number;
   /** Hours of model time per UTC month for everyone together; past 80% guests stop, at 100% accounts too. null = off. */
   siteMonthHours: number | null;
+  /** Days a new desktop release takes to reach every copy (lib/desktop/rollout.ts); 0 = everyone at once. */
+  updateRolloutDays: number;
+  /** The desktop release an admin sent to everyone at once (Release to everyone now), or null. */
+  updateReleasedToAll: string | null;
 }
 
 export interface Page<T> {

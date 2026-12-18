@@ -3567,3 +3567,13 @@ What each provider says about a third-party app signing in with a consumer plan 
   estimate's error. Modal's own workspace spend limit at $0 stays the hard stop at the provider (owner's setting).
 - **Defaults, not settings in the database, carry the strict allowance:** a site whose admin saved Admin → Settings
   before keeps its saved values; the hosting budget holds either way.
+
+## 2026-12-19: The desktop update rollout is set in the admin console
+
+- **What:** the staged rollout's length (7 days by default, 0 to 14) and a **Release to everyone now** for the current
+  release are admin settings, sent to the app in the update feed (`rolloutDays`). The owner first asked for instant
+  updates, then kept the week and asked for this control instead, as Google Play, App Store Connect and opencode's
+  update service (a length per channel) offer.
+- **How:** each copy still decides on its own computer from its random group, so the feed learns nothing about it; only
+  the length moved to the server. A feed without the field (no accounts, or an older server) means 7 days, and copies
+  on 0.4.0 or older ignore the field, so nothing changes for them.

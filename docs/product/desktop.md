@@ -435,10 +435,12 @@ How it works (`desktop/src/updates.ts`):
   | `.deb`, `.rpm` with our repository | the system's own updates ([Linux repositories](#linux-repositories)); **Check for Updates…** says so |
   | Snap, Flatpak | their stores, once they're published there |
   | anything else (a zip, a package without the repository) | the app says once per version that a new one is out, with **Download** opening its release page |
-- **Staged rollout:** a new version reaches the copies over its first week, as Chrome's and Sparkle's phased updates
+- **Staged rollout:** a new version reaches the copies over its first days, as Chrome's and Sparkle's phased updates
   do. Each copy picks a random group from 0 to 6 once and keeps it in `update-group.json` in its data folder (never
-  sent); group N is offered a release from the Nth day after it was published (`heldByRollout`). **Check for Updates…**
-  skips the wait. **To stop a bad release**, mark it as a pre-release on GitHub: the feed then offers the release before
+  sent); group N is offered a release after N sevenths of the rollout (`heldByRollout`). The rollout's length comes from
+  the feed (`rolloutDays` in `latest.json`), set in the [admin console](admin.md#desktop-update-rollout): 7 days by
+  default, 0 for everyone at once, and **Release to everyone now** ends one release's rollout; a feed that doesn't
+  say, and copies on 0.4.0 or older, take 7 days. **Check for Updates…** skips the wait. **To stop a bad release**, mark it as a pre-release on GitHub: the feed then offers the release before
   it again (copies that already installed it stay on it until the fix, the next PATCH).
 - **Lifecycle:** one state machine (`desktop/src/update-machine.ts`: off, idle, checking, downloading, ready, error;
   tested), driven by `desktop/src/updates.ts`. A check records who started it (the app itself, the menu or Settings),

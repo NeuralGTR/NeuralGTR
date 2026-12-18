@@ -47,6 +47,16 @@ describe("staged rollout", () => {
     [6, "2026-12-07T00:00:00Z", false],
   ])("group %i at %s waits: %s", (group, now, waits) => expect(heldByRollout(group, published, at(now))).toBe(waits));
 
+  // The admin console's length (the feed's rolloutDays): groups spread over it, 0 days lets every copy update at once.
+  it.each([
+    [6, 0, "2026-12-01T00:00:00Z", false],
+    [6, 14, "2026-12-12T00:00:00Z", true],
+    [6, 14, "2026-12-13T00:00:00Z", false],
+    // group 3 of 7 over 2 days: 6/7 of a day, about 20.6 hours
+    [3, 2, "2026-12-01T20:00:00Z", true],
+    [3, 2, "2026-12-01T21:00:00Z", false],
+  ])("group %i over %i days at %s waits: %s", (group, days, now, waits) => expect(heldByRollout(group, published, at(now), days)).toBe(waits));
+
   it("a stored group is kept only when it is one", () => {
     expect(rolloutGroup({ group: 3 })).toBe(3);
     for (const raw of [{ group: 7 }, { group: -1 }, { group: 1.5 }, { group: "2" }, null, "x"]) expect(rolloutGroup(raw)).toBeNull();
@@ -54,9 +64,16 @@ describe("staged rollout", () => {
 });
 
 describe("parseLatest", () => {
+  it("keeps the feed's rollout length only when it is one", () => {
+    const base = { version: "0.3.0", name: "Faster", url: "https://github.com/o/r/releases/tag/v0.3.0", date: "2026-12-01" };
+    expect(parseLatest({ ...base, rolloutDays: 3 })?.rolloutDays).toBe(3);
+    expect(parseLatest({ ...base, rolloutDays: 0 })?.rolloutDays).toBe(0);
+    for (const bad of [-1, 15, 2.5, "3", null]) expect(parseLatest({ ...base, rolloutDays: bad })?.rolloutDays).toBeNull();
+  });
+
   const ok = { version: "0.3.0", name: "Faster", url: "https://github.com/o/r/releases/tag/v0.3.0", date: "2026-12-01" };
   it("keeps a valid answer, and the AppImage only with its checksums", () => {
-    expect(parseLatest(ok)).toEqual({ ...ok, appimage: null, sums: null });
+    expect(parseLatest(ok)).toEqual({ ...ok, rolloutDays: null, appimage: null, sums: null });
     const full = { ...ok, appimage: "https://github.com/o/r/releases/download/v0.3.0/NeuralGTR-0.3.0-x64.AppImage", sums: "https://github.com/o/r/releases/download/v0.3.0/SHA256SUMS.txt" };
     expect(parseLatest(full)).toMatchObject({ appimage: full.appimage, sums: full.sums });
     expect(parseLatest({ ...ok, appimage: full.appimage })).toMatchObject({ appimage: null });

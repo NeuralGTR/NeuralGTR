@@ -5,6 +5,7 @@ import "server-only";
 import type { AdminSettings, AuditEntry, PublicUser, Role, SecurityEvent, SignupMode, UserStatus } from "@/lib/accounts/types";
 import type { StaffRole } from "@/lib/accounts/permissions";
 import { normalizeEmail } from "@/lib/accounts/validate";
+import { ROLLOUT_DEFAULT_DAYS, ROLLOUT_MAX_DAYS, rolloutDays } from "@/lib/desktop/rollout";
 import { requestSurface } from "@/lib/server/request-surface";
 import { all, count, run, transaction } from "./db";
 import { translator } from "@/lib/i18n/core";
@@ -116,6 +117,8 @@ export const DEFAULT_SETTINGS: AdminSettings = {
   allowanceWeek: 20,
   guestWindow: 2,
   siteMonthHours: null,
+  updateRolloutDays: ROLLOUT_DEFAULT_DAYS,
+  updateReleasedToAll: null,
 };
 
 export async function getSettings(): Promise<AdminSettings> {
@@ -155,6 +158,16 @@ export async function updateSettings(patch: Partial<AdminSettings>): Promise<Adm
     const n = v === null || v === "" ? null : Number(v);
     if (n !== null && (!Number.isFinite(n) || n <= 0 || n > 1_000_000)) throw new AccountError(errorText("admin.siteCap"));
     next.siteMonthHours = n;
+  }
+  if (patch.updateRolloutDays !== undefined) {
+    const n = rolloutDays(Number(patch.updateRolloutDays));
+    if (n === null) throw new AccountError(errorText("admin.rolloutDays", { max: ROLLOUT_MAX_DAYS }));
+    next.updateRolloutDays = n;
+  }
+  if (patch.updateReleasedToAll !== undefined) {
+    const v = patch.updateReleasedToAll as unknown;
+    if (v !== null && !(typeof v === "string" && /^\d+\.\d+\.\d+$/.test(v))) throw new AccountError(errorText("admin.releaseVersion"));
+    next.updateReleasedToAll = v;
   }
   await transaction(async () => {
     for (const [k, v] of Object.entries(next)) {

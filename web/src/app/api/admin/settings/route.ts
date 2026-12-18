@@ -1,11 +1,19 @@
 import type { AdminSettings } from "@/lib/accounts/types";
+import { latestRelease } from "@/lib/changelog/changelog";
 import { accountsMode, adminHandler, body, json } from "@/lib/server/accounts/http";
 import { audit, getSettings, updateSettings } from "@/lib/server/accounts/store";
+import { loadReleases } from "@/lib/server/changelog";
 
-/** Site settings plus the server's fixed ones (from environment variables), shown read-only. */
-export const GET = adminHandler("settings.view", async () =>
-  json({ settings: await getSettings(), env: { mode: accountsMode(), adminEmails: Boolean(process.env.NEURALGTR_ADMIN_EMAILS?.trim()) } }),
-);
+/**
+ * Site settings plus the server's fixed ones (from environment variables), shown read-only, and the desktop release
+ * the update feed offers now (for Release to everyone now; null when GitHub doesn't answer).
+ */
+export const GET = adminHandler("settings.view", async () => {
+  const list = await loadReleases();
+  const tag = list.status === "ok" ? latestRelease(list.releases)?.tag : undefined;
+  const release = tag && /^v?(\d+\.\d+\.\d+)$/.exec(tag)?.[1];
+  return json({ settings: await getSettings(), release: release || null, env: { mode: accountsMode(), adminEmails: Boolean(process.env.NEURALGTR_ADMIN_EMAILS?.trim()) } });
+});
 
 export const PATCH = adminHandler("settings.manage", async ({ request, user, client }) => {
   const patch = await body<Partial<AdminSettings>>(request);

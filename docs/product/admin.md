@@ -14,6 +14,7 @@ what is inside it.
 - [Look](#look)
 - [Overview](#overview)
 - [App installs](#app-installs)
+- [Desktop update rollout](#desktop-update-rollout)
 - [Staff roles](#staff-roles)
 - [Sections and links](#sections-and-links)
 - [Search: Cmd+K](#search-cmdk)
@@ -70,6 +71,20 @@ devices. Then, in detail:
   the version its app updates to). This covers every version, and `ngtr`;
 - **Downloads** of each release's installers from GitHub, and of `ngtr` from npm in the last 7 days. These count
   automated downloads too. Both are public numbers, fetched at most once an hour, free of charge.
+
+## Desktop update rollout
+
+**Settings** (`/settings`, permission `settings.manage`) holds how a new desktop release reaches the installed copies
+([staged rollout](desktop.md#updates)), as Google Play and App Store Connect let a release be phased:
+
+- **Desktop update rollout:** the days a release takes to reach every copy, a seventh of them at a time (default 7,
+  0 = everyone at once, at most 14). Saved with the other settings.
+- **Release X to everyone now:** ends the current release's rollout at once (`updateReleasedToAll`); the next release
+  rolls out over the days set above. To stop a bad release instead, mark it **Pre-release** on GitHub.
+
+The update feed sends the length in `latest.json` (`rolloutDays`, `web/src/lib/desktop/rollout.ts`), and each copy
+waits its group's share of it. Copies on 0.4.0 or older don't read it and keep a week. Changes reach copies within a few
+minutes (the feed is cached for 5), and every change is in the [audit log](#audit-log).
 
 ## Staff roles
 

@@ -349,6 +349,16 @@ describe("usage and limits", () => {
     expect(((await gate(req)) as Response).status).toBe(401);
   });
 
+  // The desktop update rollout (lib/desktop/rollout.ts): whole days up to the cap, a release version or nothing.
+  it("keeps the rollout length and the released version only when they are ones", async () => {
+    expect((await updateSettings({})).updateRolloutDays).toBe(7);
+    expect((await updateSettings({ updateRolloutDays: 3 })).updateRolloutDays).toBe(3);
+    for (const bad of [-1, 15, 2.5, "x"]) await expect(updateSettings({ updateRolloutDays: bad as number })).rejects.toThrow();
+    expect((await updateSettings({ updateReleasedToAll: "0.4.1" })).updateReleasedToAll).toBe("0.4.1");
+    for (const bad of ["v0.4.1", "latest", 4]) await expect(updateSettings({ updateReleasedToAll: bad as string })).rejects.toThrow();
+    expect((await updateSettings({ updateReleasedToAll: null })).updateReleasedToAll).toBeNull();
+  });
+
   it("limits messages per minute and replies at once, per account and per guest IP", async () => {
     await createUser({ email: "admin@x.io", password: PW }, client);
     await createUser({ email: "u@x.io", password: PW }, client);

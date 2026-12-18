@@ -7,6 +7,7 @@ import { Badge, Button, Notice, Row, inputClass } from "@/components/account/ui"
 import { useAdminAction, useAdminData } from "@/hooks/use-admin-data";
 import { api } from "@/lib/accounts/client";
 import type { AdminSettings } from "@/lib/accounts/types";
+import { ROLLOUT_MAX_DAYS } from "@/lib/desktop/rollout";
 
 import { useConsole } from "../console-context";
 import { Loading, selectClass } from "../shared";
@@ -16,9 +17,10 @@ export function SettingsSection() {
   const t = useTranslations("admin.settings");
   const { can } = useConsole();
   const manage = can("settings.manage");
-  const { data, error, reload } = useAdminData<{ settings: AdminSettings; env: { mode: string; adminEmails: boolean } }>("/api/admin/settings");
+  const { data, error, reload } = useAdminData<{ settings: AdminSettings; release: string | null; env: { mode: string; adminEmails: boolean } }>("/api/admin/settings");
   const [draft, setDraft] = useState<AdminSettings | null>(null);
   const a = useAdminAction();
+  const releaseAction = useAdminAction();
   if (error) return <Notice>{error}</Notice>;
   if (!data) return <Loading />;
   const s = draft ?? data.settings;
@@ -140,6 +142,42 @@ export function SettingsSection() {
           className={`${inputClass} w-32 py-2`}
         />
       </Row>
+      <Row title={t("updateRollout")} hint={t("updateRolloutHint", { max: ROLLOUT_MAX_DAYS })}>
+        <input
+          type="number"
+          min={0}
+          max={ROLLOUT_MAX_DAYS}
+          aria-label={t("updateRolloutDays")}
+          value={s.updateRolloutDays}
+          onChange={(e) => set({ updateRolloutDays: Number(e.target.value) })}
+          className={`${inputClass} w-28 py-2`}
+        />
+      </Row>
+      {data.release && (
+        <Row
+          title={t("releaseToEveryone", { version: data.release })}
+          hint={
+            data.settings.updateReleasedToAll === data.release || data.settings.updateRolloutDays === 0
+              ? t("reachingEveryCopy")
+              : t("releaseToEveryoneHint")
+          }
+        >
+          {manage && data.settings.updateReleasedToAll !== data.release && data.settings.updateRolloutDays !== 0 && (
+            <Button
+              busy={releaseAction.busy}
+              onClick={() =>
+                void releaseAction.run(async () => {
+                  await api("/api/admin/settings", { method: "PATCH", body: { updateReleasedToAll: data.release } });
+                  await reload();
+                })
+              }
+            >
+              {t("releaseNow")}
+            </Button>
+          )}
+          {releaseAction.notice}
+        </Row>
+      )}
       <Row title={t("announcement")} hint={t("aShortMessageShown")} stack>
         <textarea
           value={s.announcement}
