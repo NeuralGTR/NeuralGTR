@@ -163,6 +163,12 @@ without an account, and the app is free.
         the gateway ([desktop.md](../product/local-models.md#a-local-api-for-other-apps)) ([#83](https://github.com/NeuralGTR/NeuralGTR/issues/83))
   - [ ] Speech: transcription and speech output, once the app has a local engine for them on every system
         ([#85](https://github.com/NeuralGTR/NeuralGTR/issues/85))
+- [ ] **More from local models** (2026-12-18): what the best local-model runners do that the app doesn't yet
+  - [ ] Other coding tools set up to use a local model in one step, `ngtr launch <tool>` ([#92](https://github.com/NeuralGTR/NeuralGTR/issues/92))
+  - [ ] Import Safetensors weights and quantize them to GGUF on this computer ([#93](https://github.com/NeuralGTR/NeuralGTR/issues/93))
+  - [ ] Your own model: a base, a system prompt, settings and a LoRA adapter, listed by its own name ([#94](https://github.com/NeuralGTR/NeuralGTR/issues/94))
+  - [ ] Local models on a server without the desktop app: a Linux service and a Docker image ([#95](https://github.com/NeuralGTR/NeuralGTR/issues/95))
+  - [ ] Optional CUDA and ROCm engines for faster NVIDIA and AMD GPUs, Vulkan staying the default ([#96](https://github.com/NeuralGTR/NeuralGTR/issues/96))
 - [x] **The account is part of Settings** (2026-12-10): one place instead of a page of its own; `/account` opens it there
       ([accounts.md](../product/accounts.md#in-settings))
 - [x] **Local models from your other devices: Local Anywhere** (2026-12-10): a phone or any browser uses the models on the
@@ -240,6 +246,8 @@ without an account, and the app is free.
         check with a live key ([#17](https://github.com/NeuralGTR/NeuralGTR/issues/17))
   - [ ] Google Vertex AI: its OpenAI-compatible endpoint takes only short-lived Google access tokens, so it needs an
         adapter that signs in with a service account and renews the token (security review) ([#18](https://github.com/NeuralGTR/NeuralGTR/issues/18))
+  - [ ] GitHub Copilot, if GitHub's terms allow a third-party app to use it ([#97](https://github.com/NeuralGTR/NeuralGTR/issues/97))
+  - [ ] Sign in with a provider's plan instead of a key, for each provider whose terms allow it ([#98](https://github.com/NeuralGTR/NeuralGTR/issues/98))
 - [ ] **OpenAI Responses API** next to `/chat/completions` for OpenAI models: reasoning carried between turns,
       the provider's own compaction for Code (an encrypted checkpoint that only works with the same model, so a
       model switch goes on from the full conversation), and its WebSocket mode ([#22](https://github.com/NeuralGTR/NeuralGTR/issues/22))
@@ -515,6 +523,8 @@ and privacy policy first.
       reply, and notifications for them ([#43](https://github.com/NeuralGTR/NeuralGTR/issues/43))
 - [ ] **Webhooks** for a self-hosted team: sign-ups, finished scheduled chats and reports sent to an address the team
       sets (through the SSRF guard) ([#46](https://github.com/NeuralGTR/NeuralGTR/issues/46))
+- [ ] **Messaging apps:** chat with your models from Telegram, Slack or Discord, with an allowlist of who may and a
+      daily limit; design first ([#101](https://github.com/NeuralGTR/NeuralGTR/issues/101))
 - [ ] **Several web servers at once** for big self-hosted teams: shared state (rate limits, reply streams, the
       relay) in a store such as Redis instead of one process's memory ([#44](https://github.com/NeuralGTR/NeuralGTR/issues/44))
 
@@ -1012,6 +1022,10 @@ listed above are left out). Roughly in order of value for the effort.
   - [ ] Stage, unstage and commit single files or hunks from the Changes view and `ngtr`'s `/diff` ([#86](https://github.com/NeuralGTR/NeuralGTR/issues/86))
   - [ ] Open `path:line` from replies and diffs in your editor, also from `ngtr` in VS Code ([#87](https://github.com/NeuralGTR/NeuralGTR/issues/87))
   - [ ] Project checks for monorepo subfolders and from CI workflows ([#88](https://github.com/NeuralGTR/NeuralGTR/issues/88))
+  - [ ] Redo after a rewind or `/undo` ([#91](https://github.com/NeuralGTR/NeuralGTR/issues/91))
+  - [ ] Plugins installed from a Git URL at a pinned commit, updated and removed on request ([#99](https://github.com/NeuralGTR/NeuralGTR/issues/99))
+  - [ ] Publish an artifact to your own host (S3, Cloudflare, Vercel) through a plugin, asked every time ([#102](https://github.com/NeuralGTR/NeuralGTR/issues/102))
+  - [ ] OpenTelemetry export of sessions to your own collector, off by default ([#100](https://github.com/NeuralGTR/NeuralGTR/issues/100))
 
 ## To check later (not scheduled)
 - [x] **Hardcoded English and other hardcoding** (owner, 2026-11-24): audited 2026-12-11, the list is in
