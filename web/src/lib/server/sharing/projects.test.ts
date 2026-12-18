@@ -13,7 +13,6 @@ import {
   getSharedProject,
   listSharedProjects,
   removeProjectMember,
-  requireSharedProjects,
   updateSharedProject,
 } from "./projects";
 import { createShared, getShared, listShared } from "./store";
@@ -38,7 +37,6 @@ async function statusOf(fn: () => unknown): Promise<number> {
 }
 
 beforeEach(async () => {
-  vi.stubEnv("NEURALGTR_SHARED_PROJECTS", "1");
   await resetDatabaseForTests();
   resetRateLimitsForTests();
   resetKeyForTests();
@@ -47,19 +45,6 @@ beforeEach(async () => {
   bo = await createUser({ email: "bo@x.io", password: PW }, client);
 });
 afterEach(() => vi.unstubAllEnvs());
-
-describe("the flag", () => {
-  it("hides shared projects while NEURALGTR_SHARED_PROJECTS is off", async () => {
-    vi.stubEnv("NEURALGTR_SHARED_PROJECTS", "");
-    expect(await statusOf(requireSharedProjects)).toBe(404);
-  });
-
-  it("won't share a chat with a project while it is off", async () => {
-    const p = await createSharedProject(owner, project, client);
-    vi.stubEnv("NEURALGTR_SHARED_PROJECTS", "");
-    expect(await statusOf(() => createShared(owner, { title: "Chat", messages: [], project: p.id }, client))).toBe(404);
-  });
-});
 
 describe("what a project shares", () => {
   it("keeps only the shareable fields of a file: never a path on someone's computer", () => {

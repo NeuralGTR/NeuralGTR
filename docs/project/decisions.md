@@ -3536,3 +3536,13 @@ What each provider says about a third-party app signing in with a consumer plan 
   policy, that the sign-in stays in the computer's keychain, and that a plan's use counts toward its limits
   (`LEGAL_VERSION` 2026-12-18).
 - **Still to do:** one real check of each; a problem found then is fixed in the next release.
+
+## 2026-12-18: Every finished feature visible in the app
+
+- **What:** the owner asked that every feature have its control in the app, since features behind a switch don't feel
+  like they exist. Shared projects and shared models lose their switches (`NEURALGTR_SHARED_PROJECTS`,
+  `NEURALGTR_SHARED_MODELS`) and are on for every signed-in account, like the Responses API and ChatGPT plan sign-in in
+  the entry above, without the try with real accounts that was planned first; a problem found later is fixed in the next
+  change.
+- **Why that is safe enough:** both were built with their server checks and limits tested, and the Terms and Privacy
+  Policy already describe them. Cloud coding stays off: it has no paid provider yet and can't work without one.

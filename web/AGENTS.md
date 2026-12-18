@@ -231,7 +231,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       allowance.ts the usage allowance in model time (spend table; the arithmetic in lib/accounts/allowance.ts, docs/product/accounts.md#usage-allowance),
                       address.ts visitor address from the proxy's X-Forwarded-For entry + IPv6 /64 (NEURALGTR_PROXY_HOPS),
                       client-version.ts 426 for too-old desktop/ngtr (NEURALGTR_MIN_CLIENT), admin; NEURALGTR_ACCOUNTS, NEURALGTR_ADMIN_EMAILS, NEURALGTR_DATABASE_URL, NEURALGTR_DB);
-                      sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY; projects.ts shared projects, NEURALGTR_SHARED_PROJECTS; code-sessions.ts Code session links, docs/product/sharing.md#code-session-links; model-shares.ts shared models (a connection shared with other accounts, NEURALGTR_SHARED_MODELS, api/model-shares, join/models, docs/product/sharing.md#shared-models); docs/product/sharing.md);
+                      sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY; projects.ts shared projects; code-sessions.ts Code session links, docs/product/sharing.md#code-session-links; model-shares.ts shared models (a connection shared with other accounts, api/model-shares, join/models, docs/product/sharing.md#shared-models); docs/product/sharing.md);
                       schedules/ (scheduled chats: store.ts encrypted schedules + runs and every limit, runner.ts the minute
                       ticker; api/schedules, api/schedules/tick for a cron; NEURALGTR_SCHEDULED_CHATS, docs/product/web.md#scheduled-chats);
                       relay.ts (the phone relay: rooms in memory, caps; docs/product/phone.md#the-relay);

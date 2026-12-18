@@ -19,14 +19,8 @@ const errorText = translator("errors");
  * (some or all of its models) to other accounts through an invite link. A member's model requests get the connection
  * as one of their own (lib/server/providers/context.ts), with the owner's key decrypted on the server for that request
  * only; it is never listed or sent to the member's browser or app. Every request a member makes is counted against the
- * share's daily limit here, before it reaches the provider (`claimSharedRequest`). Off unless NEURALGTR_SHARED_MODELS=1.
+ * share's daily limit here, before it reaches the provider (`claimSharedRequest`).
  */
-
-export const sharedModelsOn = () => process.env.NEURALGTR_SHARED_MODELS === "1";
-
-export function requireSharedModels() {
-  if (!sharedModelsOn()) throw new AccountError(errorText("modelShares.notFound"), 404);
-}
 
 interface ShareRow {
   id: string;
@@ -318,10 +312,9 @@ export const sharedLabel = (name: string, owner: string) => `${name} (shared by 
 
 /**
  * The shares a member is in, as connections of their own for one request, each with the owner's key. Left out: a share
- * whose owner's connection is gone or can't be decrypted. Nothing while the flag is off.
+ * whose owner's connection is gone or can't be decrypted.
  */
 export async function memberConnections(userId: string): Promise<ResolvedConnection[]> {
-  if (!sharedModelsOn()) return [];
   const rows = await all<ShareRow & { owner_name: string | null; owner_email: string | null }>(
     `SELECT s.*, u.name AS owner_name, u.email AS owner_email FROM model_share_members m
      JOIN model_shares s ON s.id = m.share_id JOIN users u ON u.id = s.owner_id WHERE m.user_id = ?`,

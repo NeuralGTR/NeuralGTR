@@ -71,9 +71,9 @@ export interface SessionInfo {
   extension?: boolean;
   /** This server sends account email (docs/product/mail.md), so the sign-in page offers "Forgot password?". */
   mail?: boolean;
-  /** Projects can be shared with other accounts here (docs/product/sharing.md#shared-projects; NEURALGTR_SHARED_PROJECTS=1). */
+  /** Projects can be shared with other accounts here (docs/product/sharing.md#shared-projects; false on an older server or the admin console). */
   sharedProjects?: boolean;
-  /** Provider connections can be shared with other accounts here (docs/product/sharing.md#shared-models; NEURALGTR_SHARED_MODELS=1). */
+  /** Provider connections can be shared with other accounts here (docs/product/sharing.md#shared-models; false on an older server or the admin console). */
   sharedModels?: boolean;
   /** The New cloud computer screen is offered here (docs/product/cloud-coding.md; NEURALGTR_CLOUD_CODING=on). */
   cloudCoding?: boolean;

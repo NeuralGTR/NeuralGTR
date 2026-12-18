@@ -241,7 +241,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const user = account.info?.user ?? null;
   const { refresh: refreshAccount } = account;
   const me = useMemo(() => (user ? { id: user.id, name: user.name || user.email.split("@")[0] } : null), [user]);
-  // Projects shared with other accounts (docs/product/sharing.md#shared-projects; NEURALGTR_SHARED_PROJECTS).
+  // Projects shared with other accounts (docs/product/sharing.md#shared-projects), where the account server offers them.
   const sharedProjectsOn = !!account.info && account.info.mode !== "off" && !featureOff(desktopAccount, "sharing") && account.info.sharedProjects === true;
   const chat = useChat(me, { sharedProjects: sharedProjectsOn });
   // Analytics turned off on another device (the synced setting) turns them off in this browser too, never on.

@@ -28,8 +28,7 @@ Built while the GTR models were the focus, and still the base of the app.
 - [x] Projects as workspaces (2026-12-11): a page per project (chats, files, instructions, project memory), linked to a
       Code folder on each computer so Code turns get the project's instructions and memories and its chats see recent
       Code work; a redesigned share dialog ([web.md](../product/web.md#projects))
-  - [x] Shared projects with other accounts, behind `NEURALGTR_SHARED_PROJECTS` ([sharing.md](../product/sharing.md#shared-projects))
-  - [ ] Try shared projects with real accounts, then remove the flag
+  - [x] Shared projects with other accounts, on for everyone since 2026-12-18 ([sharing.md](../product/sharing.md#shared-projects))
   - [x] The project's context in `ngtr` and automations (2026-12-12): the window hands it to the agent host, which keeps
         it for automations and for `ngtr` in the same folder ([web.md](../product/web.md#projects))
 - [x] Sync at once (2026-12-09): other devices hear of a change through `/api/sync/events` and pull it straight away;
@@ -193,9 +192,8 @@ without an account, and the app is free.
   - [x] Sharing the computer's models with other people (2026-12-12): invite links for guests with a daily limit and an
         end date, kept by the computer ([local-anywhere.md](../product/local-anywhere.md#sharing-with-other-people))
 - [x] **Shared models** (2026-12-12): share a connection from the account (a server, an endpoint or a key) with other
-      accounts by invite link, with a daily limit per person, without giving out the key; behind `NEURALGTR_SHARED_MODELS`
-      ([sharing.md](../product/sharing.md#shared-models))
-  - [ ] Try it with real accounts, then remove the flag ([#89](https://github.com/NeuralGTR/NeuralGTR/issues/89))
+      accounts by invite link, with a daily limit per person, without giving out the key; on for everyone since
+      2026-12-18 ([sharing.md](../product/sharing.md#shared-models)) ([#89](https://github.com/NeuralGTR/NeuralGTR/issues/89))
 - [x] **Speed check for local models** (2026-12-11): how fast a model reads the prompt and writes on this computer
       (tokens per second), from **Your models**, to compare sizes and settings
       ([desktop.md](../product/local-models.md#speed-check)) ([#14](https://github.com/NeuralGTR/NeuralGTR/issues/14))

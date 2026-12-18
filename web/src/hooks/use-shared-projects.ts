@@ -11,7 +11,7 @@ const PULL_MS = 60_000;
 const PUSH_MS = 800;
 
 interface Options {
-  /** Signed in, with shared projects on for this server (NEURALGTR_SHARED_PROJECTS). */
+  /** Signed in, on a server that offers shared projects. */
   on: boolean;
   projects: Project[];
   setProjects: Dispatch<SetStateAction<Project[]>>;

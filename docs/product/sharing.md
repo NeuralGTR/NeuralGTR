@@ -57,8 +57,8 @@ Sharing needs accounts ([accounts.md](accounts.md)); private chats can't be shar
 
 ## Shared projects
 
-Off unless the server sets `NEURALGTR_SHARED_PROJECTS=1` (it lands over several changes; the session info's
-`sharedProjects` tells the app). A project's **Share** button, or **Invite people** in the **People** panel on its
+On for every signed-in account (2026-12-18; the session info's `sharedProjects` tells the app, so an older server
+that lacks it shows nothing). A project's **Share** button, or **Invite people** in the **People** panel on its
 page, opens the same kind of dialog as a chat's. Where sharing can't happen, the panel says why instead of hiding.
 
 - **What is shared:** the project's name, description, tile (icon and colour), instructions and files. Everyone in it reads and edits them;
@@ -108,8 +108,7 @@ there, not at the app; signed out, the dialog offers to sign in.
 
 ## Shared models
 
-Off unless the server sets `NEURALGTR_SHARED_MODELS=1` (the session info's `sharedModels` tells the app; it is being tried
-before the flag goes, [#89](https://github.com/NeuralGTR/NeuralGTR/issues/89)). Someone who runs a model (their own
+On for every signed-in account (2026-12-18; the session info's `sharedModels` tells the app). Someone who runs a model (their own
 server, a business's endpoint, or a provider key) can let other accounts use it without handing out the key:
 **Settings → Models → Shared** shares one of the account's connections ([providers.md](providers.md)).
 

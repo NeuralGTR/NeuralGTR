@@ -20,7 +20,6 @@ import {
   ownedShares,
   previewInvite,
   removeShareMember,
-  requireSharedModels,
   updateModelShare,
 } from "./model-shares";
 
@@ -46,7 +45,6 @@ async function statusOf(fn: () => unknown): Promise<number> {
 }
 
 beforeEach(async () => {
-  vi.stubEnv("NEURALGTR_SHARED_MODELS", "1");
   vi.stubEnv("NEURALGTR_LOCAL_PROVIDERS", "1");
   await resetDatabaseForTests();
   resetRateLimitsForTests();
@@ -188,11 +186,4 @@ describe("shared models", () => {
     expect(await memberConnections(ana.id)).toEqual([]);
   });
 
-  it("doesn't exist while NEURALGTR_SHARED_MODELS is off", async () => {
-    const { token } = await shared();
-    await joinModelShare(ana, token, client);
-    vi.stubEnv("NEURALGTR_SHARED_MODELS", "");
-    expect(() => requireSharedModels()).toThrow(AccountError);
-    expect(await memberConnections(ana.id)).toEqual([]);
-  });
 });

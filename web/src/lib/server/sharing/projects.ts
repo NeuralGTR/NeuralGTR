@@ -21,15 +21,7 @@ const errorText = translator("errors");
  * instructions and files; they are stored encrypted, and everyone in it reads and edits them. Memories, knowledge
  * bases and Code links stay with each person. A chat is shared with a project by naming it when it is shared
  * (store.ts `createShared`): its members are then the project's, and they follow the project as people join and leave.
- * Off unless NEURALGTR_SHARED_PROJECTS=1 (`sharedProjectsOn`).
  */
-
-export const sharedProjectsOn = () => process.env.NEURALGTR_SHARED_PROJECTS === "1";
-
-/** Every route starts here: while the flag is off, shared projects don't exist. */
-export function requireSharedProjects() {
-  if (!sharedProjectsOn()) throw new AccountError(errorText("sharedProjects.notFound"), 404);
-}
 
 interface ProjectRow {
   id: string;
@@ -252,7 +244,7 @@ export async function removeProjectMember(id: string, user: UserRow, memberId: s
 
 /** The project's people other than `except`, to put in a chat shared with it (store.ts `createShared`). */
 export async function projectPeople(projectId: string, user: UserRow): Promise<string[]> {
-  if (!sharedProjectsOn() || !(await projectRoleOf(projectId, user.id))) throw new AccountError(errorText("sharedProjects.notFound"), 404);
+  if (!(await projectRoleOf(projectId, user.id))) throw new AccountError(errorText("sharedProjects.notFound"), 404);
   const rows = await all<{ user_id: string }>("SELECT user_id FROM shared_project_members WHERE project_id = ? AND user_id <> ?", projectId, user.id);
   return rows.map((r) => r.user_id);
 }
