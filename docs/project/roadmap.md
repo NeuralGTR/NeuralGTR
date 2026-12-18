@@ -164,7 +164,9 @@ without an account, and the app is free.
   - [ ] Speech: transcription and speech output, once the app has a local engine for them on every system
         ([#85](https://github.com/NeuralGTR/NeuralGTR/issues/85))
 - [ ] **More from local models** (2026-12-18): what the best local-model runners do that the app doesn't yet
-  - [ ] Other coding tools set up to use a local model in one step, `ngtr launch <tool>` ([#92](https://github.com/NeuralGTR/NeuralGTR/issues/92))
+  - [x] Other coding tools set up to use a local model in one step (2026-12-18): `ngtr launch <tool>` starts Claude Code,
+        Codex, opencode, Aider, Qwen Code or any command on a local model through the local API, without touching their
+        settings ([local-models.md](../product/local-models.md#starting-a-coding-tool-on-your-local-models)) ([#92](https://github.com/NeuralGTR/NeuralGTR/issues/92))
   - [ ] Import Safetensors weights and quantize them to GGUF on this computer ([#93](https://github.com/NeuralGTR/NeuralGTR/issues/93))
   - [ ] Your own model: a base, a system prompt, settings and a LoRA adapter, listed by its own name ([#94](https://github.com/NeuralGTR/NeuralGTR/issues/94))
   - [ ] Local models on a server without the desktop app: a Linux service and a Docker image ([#95](https://github.com/NeuralGTR/NeuralGTR/issues/95))

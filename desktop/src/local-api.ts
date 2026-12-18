@@ -13,7 +13,7 @@ import { OFF, check, corsHeaders, modelList, transition, type ApiEvent, type Api
 
 export interface LocalApiOptions {
   gateway: () => { url: string; key: string } | null;
-  models: () => { id: string; name: string; context: number | undefined }[];
+  models: () => { id: string; name: string; context: number | undefined; endpoints: string[] }[];
   changed: () => void;
   words: { notAllowed: (reason: string) => string; down: () => string };
 }

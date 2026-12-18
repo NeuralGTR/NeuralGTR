@@ -129,12 +129,16 @@ export function corsHeaders(origin: string | null): Record<string, string> {
 }
 
 /** The models in the format the client speaks: Anthropic's when it sends `anthropic-version`, else OpenAI's. */
-export function modelList(models: { id: string; name: string; context: number | undefined }[], anthropic: boolean): unknown {
+/**
+ * `GET /v1/models`. OpenAI's list also says which paths each model answers (`endpoints`), so a tool, or `ngtr launch`,
+ * can pick a chat model that speaks its format instead of an embedding model.
+ */
+export function modelList(models: { id: string; name: string; context: number | undefined; endpoints: string[] }[], anthropic: boolean): unknown {
   if (anthropic) {
     const data = models.map((m) => ({ type: "model", id: m.id, display_name: m.name, created_at: "1970-01-01T00:00:00Z" }));
     return { data, has_more: false, first_id: data[0]?.id ?? null, last_id: data.at(-1)?.id ?? null };
   }
-  return { object: "list", data: models.map((m) => ({ id: m.id, object: "model", owned_by: "local", context_length: m.context })) };
+  return { object: "list", data: models.map((m) => ({ id: m.id, object: "model", owned_by: "local", context_length: m.context, endpoints: m.endpoints })) };
 }
 
 // ---- The lifecycle ----

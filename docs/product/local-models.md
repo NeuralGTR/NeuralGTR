@@ -14,6 +14,7 @@ and the MLX engine, loading and unloading, the speed check, and the local API fo
 - [Speed check](#speed-check)
 - [Models you already have](#models-you-already-have)
 - [A local API for other apps](#a-local-api-for-other-apps)
+- [Starting a coding tool on your local models](#starting-a-coding-tool-on-your-local-models)
 - [The MLX engine](#the-mlx-engine)
 - [The bundled llama-server](#the-bundled-llama-server)
 
@@ -182,7 +183,7 @@ two formats, and a request that names a model loads it, as a chat's does
 
 | Path | Format |
 | --- | --- |
-| `GET /v1/models` | OpenAI's list, or Anthropic's when the request has `anthropic-version` |
+| `GET /v1/models` | OpenAI's list, with the paths each model answers (`endpoints`), or Anthropic's when the request has `anthropic-version` |
 | `POST /v1/chat/completions`, `/v1/completions`, `/v1/responses` | OpenAI-compatible |
 | `POST /v1/messages`, `/v1/messages/count_tokens` | Anthropic-style |
 | `POST /v1/embeddings` | OpenAI-compatible, from an embedding model |
@@ -208,7 +209,8 @@ The model name is a model's id from **Your models**. Every path goes to the mode
 
 **Pointing a tool at it** is one copy: the section shows the address and the key, and two blocks to paste,
 `OPENAI_BASE_URL` / `OPENAI_API_KEY` for OpenAI-compatible tools (embeddings too) and `ANTHROPIC_BASE_URL` /
-`ANTHROPIC_API_KEY` for Anthropic-style ones, with a line on which models answer what.
+`ANTHROPIC_API_KEY` for Anthropic-style ones, with a line on which models answer what. `ngtr launch` does it for the
+common coding tools in one step ([Starting a coding tool on your local models](#starting-a-coding-tool-on-your-local-models)).
 
 **Who may call it** (checked on every request, in this order, `check` in `local-api-rules.ts`; everything else is refused):
 
@@ -226,6 +228,59 @@ The model name is a model's id from **Your models**. Every path goes to the mode
   ([Loading and unloading](#loading-and-unloading)); headers other than the content type stay behind. Bodies are capped
   as the gateway's are.
 - A port already in use says so in the section and nothing listens elsewhere; changing the port moves it.
+
+## Starting a coding tool on your local models
+
+`ngtr launch <tool>` starts another coding tool on this computer with its address, key and model set to one of your
+local models, through [the local API](#a-local-api-for-other-apps) (`desktop/cli/launch.ts`; what each tool is started
+with is `desktop/cli/launch-tools.ts`, tested as one table). Nothing is written to the tool's own settings files:
+everything is in the environment and the arguments of that one run, so your setup of the tool is never changed and
+there is nothing to undo.
+
+```bash
+ngtr launch claude                      # Claude Code on a local model
+ngtr launch codex --model qwen3.5-9b    # Codex CLI on this model
+ngtr launch aider -- --no-auto-commits  # after --: the tool's own arguments
+ngtr launch env -- my-tool --flag       # any program that reads OPENAI_* or ANTHROPIC_* variables
+ngtr launch claude --dry-run            # print what it would run, the key shown as <key>
+ngtr launch --list                      # the tools, whether each is installed, the model each would get
+```
+
+| Tool | `ngtr launch` | What it is started with (from each tool's own documentation, checked 2026-12-18) |
+| --- | --- | --- |
+| Claude Code | `claude` | `ANTHROPIC_BASE_URL` (without `/v1`), the key as `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_MODEL` and the opus, sonnet, haiku and subagent model variables all set to the model, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`; `ANTHROPIC_API_KEY` and the Bedrock, Vertex and Foundry switches taken out of its environment |
+| Codex CLI | `codex` | `-c` overrides: a `neuralgtr` model provider at `/v1` with `wire_api = "responses"` and the key read from `NEURALGTR_API_KEY`, and the model |
+| opencode | `opencode` | `OPENCODE_CONFIG_CONTENT`, an inline config merged over yours, with a `neuralgtr` OpenAI-compatible provider and the model (`--model` on version 1; the new format and `--standalone` on version 2, read from `opencode --version`) |
+| Aider | `aider` | `OPENAI_API_BASE`, `OPENAI_API_KEY`, `--model openai/<id>` |
+| Qwen Code | `qwen` | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` |
+| Any command | `env -- <command>` | `OPENAI_BASE_URL`, `OPENAI_API_BASE`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` and `NEURALGTR_API_KEY` |
+
+- **The API and its key.** The local API must be on (**Settings → Models → On this computer → Local API for other
+  apps**); when nothing answers, `ngtr launch` says where to turn it on. The app keeps the key encrypted with the
+  system keychain, which `ngtr` can't open, so the first time `ngtr launch` asks you to paste it (unseen, only at a
+  terminal), checks it against the API and keeps it in `launch.json` in ngtr's folder, readable only by you (`0600`).
+  A key the API refuses later (after **New key**) is asked for again. `NGTR_LOCAL_API_KEY` is used instead when set,
+  and is never written down; `NGTR_LOCAL_API_URL` names another port (only `http` on `127.0.0.1`, `localhost` or
+  `[::1]` is accepted). `ngtr launch --forget` deletes the file.
+- **The key is never printed** and never put in an argument (others on the computer can read a process's arguments):
+  it goes only into the tool's environment. `--dry-run` shows it as `<key>`.
+- **The model.** `--model <id>`, else the one that tool had last, else you pick from a numbered list when there are
+  several (the first when not at a terminal). Only models that answer the tool's format are offered: the API's model
+  list says which paths each model answers (`endpoints` in `GET /v1/models`), so an embedding model is never offered,
+  and an MLX model isn't offered to Codex, which needs the Responses API. `NGTR_MODEL` (a server's model id) is not
+  used here.
+- **The context.** When the API says a model's context, Claude Code gets `CLAUDE_CODE_MAX_CONTEXT_TOKENS` and
+  `CLAUDE_CODE_MAX_OUTPUT_TOKENS` (a quarter of the window, at most 32K; Claude Code's default room for its answer leaves
+  nothing of a 32K window and it refuses every prompt), Codex `model_context_window`, and opencode the model's limits.
+- **The tool runs** in the folder `ngtr` was started in, with your terminal; `ngtr` waits for it and ends with its exit
+  code. A tool that isn't installed is named with where to get it; `ngtr` installs nothing.
+- **Your own settings can win.** Claude Code applies the `env` block of `~/.claude/settings.json` over the environment
+  it is started with; when that block sets the address, key or model, `ngtr launch` says so. Tools that only read a
+  settings file (the Continue extension, editors) aren't launched: paste the address and key from the settings section
+  into them.
+- **Checked** (2026-12-18): Claude Code 2.1 answered through `ngtr launch claude` from a stand-in for the local API
+  (the key, the model, a 32K context). The other tools follow their documentation and are covered by the table tests;
+  they weren't installed on the computer where this was written.
 
 ## The MLX engine
 

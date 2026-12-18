@@ -51,6 +51,7 @@ import { sandboxAvailable, useSandboxHelper } from "../src/code/tools.js";
 import { fileAttachment, mentionAttachments, resolvePath, shellAttachment } from "./attach.js";
 import { addProvider, login, logout, providerConnections, providersText, readAccount, readProviders, removeProvider, serviceOrigin } from "./account.js";
 import { EXIT_LIMITED, lastChat, runChat } from "./chat.js";
+import { launchCommand } from "./launch.js";
 import { keepComputersIn } from "./computers.js";
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
 import { followSession } from "./log.js";
@@ -82,9 +83,9 @@ const HELP = say("ngtrNeuralgtrInYourTerminal", { DEFAULTSERVER: DEFAULT_SERVER 
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
 
-type Command = "chat" | "print" | "talk" | "login" | "logout" | "account" | "host" | "plugins" | "stats" | "log" | "session" | "mcp" | "models" | "reload" | "debug" | "upgrade" | "uninstall";
+type Command = "chat" | "print" | "talk" | "login" | "logout" | "account" | "host" | "plugins" | "stats" | "log" | "session" | "mcp" | "models" | "launch" | "reload" | "debug" | "upgrade" | "uninstall";
 /** Commands named by the first word; the rest of the words are theirs (`args`). */
-const SUBCOMMANDS = new Set<Command>(["login", "logout", "account", "host", "plugins", "stats", "log", "session", "mcp", "models", "reload", "debug", "upgrade", "uninstall"]);
+const SUBCOMMANDS = new Set<Command>(["login", "logout", "account", "host", "plugins", "stats", "log", "session", "mcp", "models", "launch", "reload", "debug", "upgrade", "uninstall"]);
 
 interface Options {
   command: Command;
@@ -146,6 +147,13 @@ interface Options {
   /** Permission rules from --allow / --deny, as the user layer (docs/product/code.md#permission-rules). */
   rules: string[];
   attention: AttentionSettings;
+  /** `ngtr launch`: what comes after `--` (the tool's own arguments), --dry-run, --list, --forget. */
+  passthrough: string[];
+  /** --model on the command line, not NGTR_MODEL (a server's model id, which a local tool can't use). */
+  modelGiven: boolean;
+  dryRun: boolean;
+  list: boolean;
+  forget: boolean;
 }
 
 type OutputFormat = "text" | "json" | "stream-json";
@@ -203,6 +211,11 @@ function parseArgs(argv: string[]): Options {
     limits: { turnTokens: 0, sessionTokens: 0, sessionCost: 0 },
     rules: [],
     attention: { ...DEFAULT_ATTENTION },
+    passthrough: [],
+    modelGiven: false,
+    dryRun: false,
+    list: false,
+    forget: false,
   };
   const rest: string[] = [];
   const value = (i: number, flag: string) => argv[i + 1] ?? fail(say("needsAValue", { flag }));
@@ -212,6 +225,11 @@ function parseArgs(argv: string[]): Options {
     if (rest[0] === "mcp" && rest[1] === "add" && rest.length >= 3 && a !== "--env" && a !== "--header") {
       rest.push(a);
       continue;
+    }
+    // `ngtr launch <tool> -- <its own arguments>`: everything after `--` is the tool's.
+    if (a === "--" && rest[0] === "launch") {
+      o.passthrough = argv.slice(i + 1);
+      break;
     }
     if (a === "-h" || a === "--help") {
       process.stdout.write(`${HELP}\n`);
@@ -234,7 +252,10 @@ function parseArgs(argv: string[]): Options {
     else if (a === "--models") o.modelIds = value(i++, a).split(",").map((m) => m.trim()).filter(Boolean);
     else if (a === "--standalone") o.standalone = true;
     else if (a === "--env-keys") o.envKeys = true;
-    else if (a === "--model") o.model = value(i++, a);
+    else if (a === "--model") {
+      o.model = value(i++, a);
+      o.modelGiven = true;
+    }
     else if (a === "--agent") o.agent = value(i++, a);
     else if (a === "--file") o.files.push(value(i++, a));
     else if (a === "--session") o.session = value(i++, a);
@@ -289,6 +310,9 @@ function parseArgs(argv: string[]): Options {
     else if (a === "--purge") o.purge = true;
     else if (a === "--yes" || a === "-y") o.yes = true;
     else if (a === "--check") o.check = true;
+    else if (a === "--dry-run") o.dryRun = true;
+    else if (a === "--list") o.list = true;
+    else if (a === "--forget") o.forget = true;
     else if (a === "--from") {
       const v = value(i++, a);
       if (!/^-?\d+$/.test(v)) fail(say("fromTakesAMessageNumber"));
@@ -322,6 +346,8 @@ function parseArgs(argv: string[]): Options {
   if (o.search !== "auto" && o.command !== "talk") fail(say("searchGoesWithNgtrChat"));
   if ((o.key || o.name || o.modelIds.length) && !(o.command === "models" && o.args[0] === "add")) fail(say("keyNameAndModelsGo"));
   if ((o.from || o.follow) && o.command !== "log") fail(say("fromAndFollowGoWith"));
+  if ((o.dryRun || o.list || o.forget) && o.command !== "launch") fail(say("dryRunListForgetGoWithLaunch"));
+  if (o.command === "launch" && (o.args.length > 1 || (!o.args.length && !o.list && !o.forget))) fail(say("ngtrLaunchUsage"));
   if (o.all && o.command !== "stats" && o.command !== "session") fail(say("allGoesWithNgtrStats"));
   if (o.json && o.command !== "session" && o.command !== "models" && o.command !== "mcp") fail(say("jsonGoesWithNgtrSession"));
   if ((o.files.length || (o.archived && o.command !== "session") || o.session || o.agent) && o.command !== "print" && o.command !== "chat") fail(say("fileSessionArchivedAndAgent"));
@@ -364,7 +390,7 @@ async function main(): Promise<void> {
   }
   // Commands that never touch the folder's files (chats, the account, saved models) run anywhere, the home folder too;
   // the rest are the agent's and keep to a project folder.
-  const anywhere = ["talk", "login", "logout", "account", "models"].includes(o.command) || (o.command === "mcp" && (o.args[0] === "serve" || o.args[0] === "connectors"));
+  const anywhere = ["talk", "login", "logout", "account", "models", "launch"].includes(o.command) || (o.command === "mcp" && (o.args[0] === "serve" || o.args[0] === "connectors"));
   const project = (() => {
     try {
       return { ...localProject(o.dir), ...(o.sandbox ? { sandbox: true } : {}) };
@@ -401,6 +427,11 @@ async function main(): Promise<void> {
   }
 
   if (o.command === "plugins") return pluginsCommand(dir, project.root, o.task);
+  // Another coding tool on this computer's local models (cli/launch.ts); it runs in the folder ngtr was started in.
+  if (o.command === "launch") {
+    process.exitCode = await launchCommand({ tool: o.args[0] ?? "", model: o.modelGiven ? o.model : null, extra: o.passthrough, dryRun: o.dryRun, list: o.list, forget: o.forget }, dir, readSecret);
+    return;
+  }
   // The file itself, not the `bin/ngtr` link npm and Homebrew put on PATH: where it lives says how it was installed.
   const script = (() => {
     try {

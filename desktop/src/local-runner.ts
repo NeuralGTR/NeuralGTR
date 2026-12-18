@@ -77,6 +77,9 @@ function refusal(path: string, m: { engine: "llama" | "mlx"; embed: boolean }): 
   return m.engine === "mlx" && path === "/v1/responses" ? "noResponses" : null;
 }
 
+/** The paths a model answers, for the local API's model list (other apps pick a model that speaks their format). */
+export const pathsFor = (m: { engine: "llama" | "mlx"; embed: boolean }) => GATEWAY_PATHS.filter((p) => refusal(p, m) === null);
+
 /** A large model on a slow disk takes minutes to read. */
 const LOAD_TIMEOUT = 300_000;
 /** An engine that doesn't quit when told is ended. */

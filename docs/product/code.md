@@ -1274,7 +1274,9 @@ It runs the same agent host in its own process, with the same tools, sandbox and
 (`desktop/src/code/local-calls.ts`), in the folder it is started in. It needs no desktop app, only Node and a NeuralGTR
 service for the models (neuralgtr.com as a guest by default, or [your account](#ngtr-and-your-account)), models of your
 own ([`ngtr models add`](#ngtr-and-your-account)), or a provider key in the environment
-([without a NeuralGTR server](#without-a-neuralgtr-server)).
+([without a NeuralGTR server](#without-a-neuralgtr-server)). `ngtr launch <tool>` starts another coding tool (Claude Code,
+Codex, opencode, Aider, Qwen Code) on the desktop app's local models instead
+([Starting a coding tool on your local models](local-models.md#starting-a-coding-tool-on-your-local-models)).
 
 ```bash
 cd desktop && npm run cli          # builds build/cli/ngtr.cjs; npm link puts `ngtr` on your PATH
@@ -1283,6 +1285,7 @@ ngtr                               # talk to the agent in this folder
 ngtr chat                          # a plain chat with a model, no project tools
 ngtr login                         # sign in to your account in the browser
 ngtr models add anthropic          # your own provider (asks for the key, unseen), or an OpenAI-compatible address
+ngtr launch claude                 # another coding tool on this computer's local models (local-models.md)
 ngtr -p "fix the failing test"     # one task: the reply on stdout, tool lines on stderr, exit 1 if it failed
 ngtr -p "..." --output-format json # the same, with one JSON result on stdout at the end (for scripts and CI)
 ngtr stats                         # sessions, tool calls, tokens and cost in this folder (--all: every folder)

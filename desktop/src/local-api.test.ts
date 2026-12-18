@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { LocalApi } from "./local-api";
 import type { ApiSettings } from "./local-api-rules";
-import { LocalRunner } from "./local-runner";
+import { LocalRunner, pathsFor } from "./local-runner";
 
 const ENGINE = path.join(import.meta.dirname, "test", "fake-engine.mjs");
 const KEY = `ngtr-local-${"k".repeat(43)}`;
@@ -36,7 +36,10 @@ beforeEach(async () => {
   await runner.listen();
   api = new LocalApi({
     gateway: () => runner.gateway,
-    models: () => [{ id: "a", name: "Model A", context: 4096 }],
+    models: () => [
+      { id: "a", name: "Model A", context: 4096, endpoints: pathsFor({ engine: "mlx", embed: false }) },
+      { id: "e", name: "Embedder", context: 512, endpoints: pathsFor({ engine: "llama", embed: true }) },
+    ],
     changed: () => undefined,
     words: { notAllowed: (r) => `not allowed: ${r}`, down: () => "down" },
   });
@@ -70,10 +73,19 @@ describe("the local API", () => {
     expect(runner.state("a")).toBe("ready");
   });
 
+  it("lists each model with the paths it answers, so a tool can pick a chat model in its format", async () => {
+    await api.apply(settings());
+    const list = (await (await call("/v1/models", { method: "GET" })).json()) as { data: { id: string; endpoints: string[]; context_length: number }[] };
+    expect(list.data).toEqual([
+      expect.objectContaining({ id: "a", context_length: 4096, endpoints: ["/v1/chat/completions", "/v1/completions", "/v1/messages", "/v1/messages/count_tokens"] }),
+      expect.objectContaining({ id: "e", endpoints: ["/v1/embeddings"] }),
+    ]);
+  });
+
   it("answers Anthropic-style clients: the key as x-api-key, the model list in their format", async () => {
     await api.apply(settings());
     const list = await call("/v1/models", { method: "GET", headers: { authorization: "", "x-api-key": KEY, "anthropic-version": "2023-06-01" } });
-    expect(await list.json()).toMatchObject({ data: [{ type: "model", id: "a", display_name: "Model A" }] });
+    expect(await list.json()).toMatchObject({ data: [{ type: "model", id: "a", display_name: "Model A" }, { id: "e" }] });
     const r = await call("/v1/messages", { headers: { authorization: "", "x-api-key": KEY }, body: JSON.stringify({ model: "a" }) });
     expect(JSON.parse((await r.text()).split("\n")[0].slice(6))).toMatchObject({ path: "/v1/messages" });
   });

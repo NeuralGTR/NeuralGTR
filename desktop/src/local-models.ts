@@ -38,7 +38,7 @@ import { MLX_BYTES, MLX_ENV, mlxArgs, mlxFiles, mlxFolder, mlxFolderName } from 
 import { installMlx, mlxAvailable, mlxOutdated, mlxPython, removeMlx } from "./local-mlx.js";
 import { LocalApi } from "./local-api.js";
 import { changeFrom, settingsFrom, type ApiSettings } from "./local-api-rules.js";
-import { LocalRunner, type Launch } from "./local-runner.js";
+import { LocalRunner, pathsFor, type Launch } from "./local-runner.js";
 import { readChunk, speedOf, speedRequest, type Measured, type Speed } from "./local-speed.js";
 import {
   contextFor,
@@ -299,7 +299,7 @@ const newApiKey = () => `ngtr-local-${randomBytes(32).toString("base64url")}`;
 
 const api = new LocalApi({
   gateway: () => runner.gateway,
-  models: () => load().map((m) => ({ id: m.id, name: m.name, context: known ? plan(m, known).ctx : undefined })),
+  models: () => load().map((m) => ({ id: m.id, name: m.name, context: known ? plan(m, known).ctx : undefined, endpoints: pathsFor({ engine: m.engine ?? "llama", embed: embeds(m) }) })),
   changed: () => send("local-api:changed"),
   words: {
     notAllowed: (reason) =>

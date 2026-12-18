@@ -3379,3 +3379,24 @@ The weekly check, run with the owner's go-ahead.
   setting.
 - **Why fall back to Chat Completions:** an endpoint without `/responses` or a model the Responses API doesn't serve
   should keep working as before rather than fail.
+
+## 2026-12-18: `ngtr launch` sets tools up for one run, not in their settings
+
+- **What:** `ngtr launch <tool>` starts Claude Code, Codex CLI, opencode, Aider, Qwen Code or any command on a local model
+  through the desktop app's local API ([local-models.md](../product/local-models.md#starting-a-coding-tool-on-your-local-models),
+  [#92](https://github.com/NeuralGTR/NeuralGTR/issues/92)).
+- **Why only the environment and arguments of that run:** every tool here can be pointed at a server that way (Codex with
+  `-c` overrides, opencode with an inline config). Writing their settings files would mean merging into formats we
+  don't own, backups and an undo command, and would leave the key in a file the tool may sync or share. Started this
+  way, the user's own setup of each tool is untouched and keeps working on its usual provider outside `ngtr launch`.
+  Ollama's `ollama launch` writes profile files for some tools; we take the same tools without that.
+- **Why the user pastes the key once:** the app keeps it encrypted with the keychain through Electron, which `ngtr` (plain
+  Node) can't open, and handing it to any program that asks would make the key pointless. `ngtr` keeps the pasted key
+  in a file only its owner reads (`0600`), as it keeps its own account token, or takes `NGTR_LOCAL_API_KEY`.
+- **Why the key never goes in an argument:** other users of the computer can read a process's arguments; only the child's
+  environment gets it, and printing masks it.
+- **Why the model list says each model's paths (`endpoints`):** a tool sends one format, and an embedding model, or an
+  MLX model for Codex's Responses API, would fail on its first request. An addition to the list, ignored by clients
+  that don't read it.
+- **Why Goose and Continue aren't in it:** Goose's documentation of its variables couldn't be reached to check, and
+  Continue is an editor extension that reads only its config file, so there is nothing to start.
