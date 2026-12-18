@@ -3353,6 +3353,28 @@ The weekly check, run with the owner's go-ahead.
 - **Unchanged:** Web Push keeps P-256 (RFC 8291 and RFC 8292 require it), and passkeys keep accepting ES256, which
   nearly every authenticator uses.
 
+## 2026-12-18: Local models on a server, from the app's own code
+
+- **What:** `ngtr models serve` runs the desktop app's local models without the app, on a Linux server or in a
+  container, with a systemd unit and a Docker image in `deploy/local-models/`
+  ([local-models.md](../product/local-models.md#running-on-a-server), [#95](https://github.com/NeuralGTR/NeuralGTR/issues/95)).
+- **Why one implementation:** the model list, downloads, the context each model gets and loading on request moved out of
+  the Electron module into `desktop/src/local-core.ts`, which the app and `ngtr` both import. A second copy would drift
+  in the rules that decide whether a model fits or which file is downloaded.
+- **Why in `ngtr`:** it is already the command people install on a computer without the app (npm, Homebrew), and it
+  already bundles the desktop's Node code. Ollama's server is one binary for the same reason.
+- **Why the key is always required, on loopback too:** the same rule as the app's local API; a server is more often
+  shared than a laptop, and one rule is easier to reason about than two.
+- **Why another address needs `--allow-network` beside `--host`:** a typo or a copied command line shouldn't open the
+  models to a network. Ollama opens with one variable (`OLLAMA_HOST`); we ask for two. Beyond loopback the `Host` check
+  can't know the server's names, so it is dropped there and the key guards it.
+- **Why the key is a 0600 file, not the keychain:** a server has no keychain. A file only its owner reads is how SSH and
+  most services keep such keys; the server refuses to start if others can read it.
+- **Why the image builds `ngtr` from source and isn't published yet:** it then matches the commit it was built from with
+  nothing fetched but the pinned llama-server (checked by SHA-256). Publishing to a registry needs an account and a
+  signing decision, which are the owner's.
+- **Why Ubuntu, not Alpine:** llama.cpp's Linux builds are made on Ubuntu against glibc.
+
 ## 2026-12-18: OpenAI's Responses API, translated in one place
 
 - **What:** with `NEURALGTR_OPENAI_RESPONSES=1`, the OpenAI preset's chats go through `/v1/responses` instead of

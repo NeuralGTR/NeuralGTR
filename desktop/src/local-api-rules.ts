@@ -9,6 +9,7 @@
  */
 
 import { timingSafeEqual } from "node:crypto";
+import { isIP } from "node:net";
 
 import { GATEWAY_PATHS } from "./local-runner.js";
 
@@ -19,6 +20,11 @@ export interface ApiSettings {
   key: string;
   /** Web pages allowed to call it (exact origins, `https://example.com`); none by default. */
   origins: string[];
+  /**
+   * The address it listens on: 127.0.0.1 when missing, always in the app. Only `ngtr models serve` sets another
+   * (`serverSettings`, docs/product/local-models.md#running-on-a-server).
+   */
+  host?: string;
 }
 
 /** Away from the ports other local model servers use by default (Ollama 11434, LM Studio 1234, llama.cpp 8080). */
@@ -70,6 +76,22 @@ export function changeFrom(input: unknown, current: ApiSettings): ApiSettings | 
   return { ...current, on: typeof o.on === "boolean" ? o.on : current.on, port, origins };
 }
 
+/**
+ * The server's settings (`ngtr models serve`, docs/product/local-models.md#running-on-a-server) from its options, checked
+ * whole: an address that isn't loopback needs `allowNetwork` as well, so one option can't open it to a network by
+ * mistake, and the key must be one the server made. A bad origin refuses them rather than being dropped.
+ */
+export function serverSettings(o: { host: string; port: unknown; allowNetwork: boolean; origins: string[]; key: string }): ApiSettings | { error: "host" | "network" | "port" | "origin" | "key"; value?: string } {
+  const host = o.host.trim().replace(/^\[(.*)\]$/, "$1");
+  if (host !== "localhost" && !isIP(host)) return { error: "host", value: o.host };
+  if (!loopback(host) && !o.allowNetwork) return { error: "network", value: host };
+  if (!portOk(o.port)) return { error: "port" };
+  if (!keyOk(o.key)) return { error: "key" };
+  const bad = o.origins.find((x) => !originOf(x));
+  if (bad !== undefined || o.origins.length > MAX_ORIGINS) return { error: "origin", value: bad ?? "" };
+  return { on: true, port: o.port, key: o.key, origins: [...new Set(o.origins.map((x) => originOf(x)!))], host };
+}
+
 // ---- Requests ----
 
 export interface Asked {
@@ -98,10 +120,18 @@ function sameKey(given: string, key: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Which requests the API answers, in the order it checks: host, origin, path, key. */
+/** Addresses only this computer can reach. */
+export const loopback = (host: string | undefined): boolean => host === undefined || host === "localhost" || host === "::1" || /^127(\.\d{1,3}){3}$/.test(host);
+
+/**
+ * Which requests the API answers, in the order it checks: host, origin, path, key. On loopback the `Host` must be a
+ * loopback name (no DNS rebinding); listening on another address (the server, with `--allow-network`), it can't know the
+ * names it is reached by, so any `Host` is taken and the key, required everywhere, is what guards it.
+ */
 export function check(r: Asked, s: ApiSettings): Verdict {
   const host = (r.host ?? "").toLowerCase();
-  if (host !== `127.0.0.1:${s.port}` && host !== `localhost:${s.port}` && host !== `[::1]:${s.port}`) return { ok: false, status: 403, reason: "host", cors: null };
+  const named = host === `127.0.0.1:${s.port}` || host === `localhost:${s.port}` || host === `[::1]:${s.port}`;
+  if (!named && (loopback(s.host) || !host)) return { ok: false, status: 403, reason: "host", cors: null };
   // No Origin: a program, not a page. With one, only a page the user listed, and only that page is told it may read.
   const cors = r.origin === undefined ? null : s.origins.includes(r.origin) ? r.origin : undefined;
   if (cors === undefined) return { ok: false, status: 403, reason: "origin", cors: null };

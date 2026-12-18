@@ -53,6 +53,7 @@ import { addProvider, login, logout, providerConnections, providersText, readAcc
 import { EXIT_LIMITED, lastChat, runChat } from "./chat.js";
 import { launchCommand } from "./launch.js";
 import { keepComputersIn } from "./computers.js";
+import { LOCAL_SUBCOMMANDS, localModelsCommand } from "./local-models.js";
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
 import { followSession } from "./log.js";
 import { addUserServer, connectorsText, mcpAuth, mcpCalls, mcpListText, openInBrowser, remoteServer, removeUserServer } from "./mcp.js";
@@ -381,7 +382,10 @@ async function main(): Promise<void> {
   // On Windows the command sandbox is ngtr-sandbox.exe beside this script (docs/product/code.md#the-sandbox-on-windows).
   const here = path.dirname(process.argv[1] ?? ".");
   useSandboxHelper([path.join(here, "ngtr-sandbox.exe"), path.join(here, "..", "bin", "ngtr-sandbox.exe")].find((f) => existsSync(f)) ?? path.join(here, "ngtr-sandbox.exe"));
-  const o = parseArgs(process.argv.slice(2));
+  // Local models without the desktop app (cli/local-models.ts), with options of their own.
+  const argv = process.argv.slice(2);
+  if (argv[0] === "models" && LOCAL_SUBCOMMANDS.has(argv[1] ?? "")) return localModelsCommand(argv.slice(1));
+  const o = parseArgs(argv);
   // Corporate networks: ~/.neuralgtr/network.json and NEURALGTR_* variables (docs/operations/corporate-networks.md).
   try {
     applyNetwork(loadNetworkSettings());

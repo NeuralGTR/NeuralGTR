@@ -48,8 +48,9 @@ export class LocalApi {
   /** Listens, stops or moves to another port so the server matches the settings; a changed key applies at once. */
   async apply(s: ApiSettings): Promise<void> {
     const port = this.state.status === "off" ? null : this.state.port;
+    const host = this.settings?.host;
     this.settings = s;
-    if (s.on && port === s.port && this.state.status !== "failed") return;
+    if (s.on && port === s.port && s.host === host && this.state.status !== "failed") return;
     await this.close();
     if (!s.on) return;
     const attempt = ++this.attempts;
@@ -64,7 +65,7 @@ export class LocalApi {
         if (this.server === server) this.server = null;
         resolve();
       });
-      server.listen(s.port, "127.0.0.1", () => {
+      server.listen(s.port, s.host ?? "127.0.0.1", () => {
         this.dispatch({ type: "listening", attempt });
         resolve();
       });

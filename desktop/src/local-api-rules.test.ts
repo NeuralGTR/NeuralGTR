@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_SETTINGS, OFF, changeFrom, check, originOf, settingsFrom, transition, type ApiSettings, type Asked } from "./local-api-rules";
+import { DEFAULT_SETTINGS, OFF, changeFrom, check, originOf, serverSettings, settingsFrom, transition, type ApiSettings, type Asked } from "./local-api-rules";
 
 const KEY = `ngtr-local-${"a".repeat(43)}`;
 const ON: ApiSettings = { on: true, port: 11800, key: KEY, origins: ["https://app.example"] };
@@ -42,6 +42,47 @@ describe("who may call the local API", () => {
   it("has no key to match until one is made", () => {
     expect(check(ask({ authorization: "Bearer " }), { ...ON, key: "" })).toMatchObject({ ok: false, reason: "key" });
   });
+});
+
+describe("who may call the server on another address (ngtr models serve --allow-network)", () => {
+  const NET: ApiSettings = { ...ON, host: "0.0.0.0" };
+  it.each<[string, Partial<Asked>, string]>([
+    ["a program with the key, by the server's name", { host: "models.example:11800" }, "forward"],
+    ["by its address", { host: "192.168.1.5:11800" }, "forward"],
+    ["by a loopback name, on the server itself", {}, "forward"],
+    ["without the key", { host: "models.example:11800", authorization: undefined }, "key"],
+    ["with a wrong key", { host: "models.example:11800", authorization: `Bearer ${KEY.slice(0, -1)}b` }, "key"],
+    ["a page that isn't listed", { host: "models.example:11800", origin: "https://evil.example" }, "origin"],
+    ["a listed page", { host: "models.example:11800", origin: "https://app.example" }, "forward"],
+    ["no Host", { host: undefined }, "host"],
+  ])("%s", (_name, over, want) => {
+    const v = check(ask(over), NET);
+    expect(v.ok ? v.route : v.reason).toBe(want);
+  });
+
+  it("keeps the loopback Host rule when the server listens on loopback", () => {
+    expect(check(ask({ host: "evil.example:11800" }), { ...ON, host: "127.0.0.1" })).toMatchObject({ ok: false, reason: "host" });
+    expect(check(ask({ host: "evil.example:11800" }), { ...ON, host: "::1" })).toMatchObject({ ok: false, reason: "host" });
+  });
+});
+
+describe("the server's settings from its options", () => {
+  const base = { host: "127.0.0.1", port: 11800, allowNetwork: false, origins: [] as string[], key: KEY };
+  it.each<[string, Partial<typeof base>, ReturnType<typeof serverSettings>]>([
+    ["loopback by default", {}, { on: true, port: 11800, key: KEY, origins: [], host: "127.0.0.1" }],
+    ["::1 in brackets", { host: "[::1]" }, { on: true, port: 11800, key: KEY, origins: [], host: "::1" }],
+    ["localhost", { host: "localhost" }, { on: true, port: 11800, key: KEY, origins: [], host: "localhost" }],
+    ["every address with --allow-network", { host: "0.0.0.0", allowNetwork: true }, { on: true, port: 11800, key: KEY, origins: [], host: "0.0.0.0" }],
+    ["listed origins, once each", { origins: ["https://a.example/", "https://a.example"] }, { on: true, port: 11800, key: KEY, origins: ["https://a.example"], host: "127.0.0.1" }],
+    ["every address without --allow-network", { host: "0.0.0.0" }, { error: "network", value: "0.0.0.0" }],
+    ["a LAN address without it", { host: "192.168.1.5" }, { error: "network", value: "192.168.1.5" }],
+    ["IPv6 everywhere without it", { host: "::" }, { error: "network", value: "::" }],
+    ["a name, which could resolve anywhere", { host: "models.example", allowNetwork: true }, { error: "host", value: "models.example" }],
+    ["a privileged port", { port: 80 }, { error: "port" }],
+    ["no key", { key: "" }, { error: "key" }],
+    ["a key it didn't make", { key: "hunter2" }, { error: "key" }],
+    ["a wildcard origin", { origins: ["*"] }, { error: "origin", value: "*" }],
+  ])("%s", (_name, over, want) => expect(serverSettings({ ...base, ...over })).toEqual(want));
 });
 
 describe("the settings", () => {

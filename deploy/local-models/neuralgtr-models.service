@@ -1,0 +1,38 @@
+# NeuralGTR's local models as a service: `ngtr models serve` (docs/product/local-models.md#running-on-a-server).
+#   sudo useradd --system --home /var/lib/neuralgtr-models --create-home neuralgtr-models
+#   sudo cp neuralgtr-models.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#   sudo systemctl enable --now neuralgtr-models
+# ngtr is found on the default PATH (npm install -g puts it in /usr/local/bin). To let other computers use it, add
+# Environment=NEURALGTR_HOST=0.0.0.0 and Environment=NEURALGTR_ALLOW_NETWORK=1 (the key is always required).
+
+[Unit]
+Description=NeuralGTR local models
+Documentation=https://github.com/NeuralGTR/NeuralGTR/blob/main/docs/product/local-models.md#running-on-a-server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=neuralgtr-models
+Group=neuralgtr-models
+ExecStart=/usr/bin/env ngtr models serve
+Environment=NEURALGTR_DATA=/var/lib/neuralgtr-models
+Restart=on-failure
+RestartSec=3
+# Loading a large model reads it from disk; give it time to stop cleanly.
+TimeoutStopSec=30
+
+# It reads its models and writes its own folder, nothing else.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/neuralgtr-models
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

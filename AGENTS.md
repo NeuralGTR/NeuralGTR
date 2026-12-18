@@ -223,6 +223,9 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
                       hosted open model as its own app, `::fetch` downloads a GGUF into the volume),
                       modal/neuralgtr_web.py (Modal-only hosting: web app + SearXNG in one CPU container, accounts in a hosted Postgres via NEURALGTR_DATABASE_URL);
                       web/Dockerfile builds the web image (also on Heroku, from heroku.yml at the root; docs/operations/hosting.md#heroku)
+  local-models/       Dockerfile (`ngtr models serve` with the pinned llama-server, built from the repository's root,
+                      non-root, models in /data) + neuralgtr-models.service (a locked-down systemd unit);
+                      docs/product/local-models.md#running-on-a-server
   searxng/            self-hosted SearXNG for web search (docker-compose.yml, settings.yml); gcp-vm/ the hosted one on a Google
                       e2-micro: create.sh (firewall, metadata, the VM; run in Cloud Shell) + startup.sh (Docker, SearXNG, Caddy on
                       443 behind a secret path; docs/operations/hosting.md#the-searxng-vm)
@@ -296,6 +299,8 @@ cd desktop && npm run lint && npm test                  # must pass before commi
 cd vscode && npm ci && npm run lint && npm test && npm run build   # the VS Code extension (docs/product/vscode.md#installing-it to package it)
 cd extension && npm install && npm run lint && npm test && npm run build   # the browser extension; load extension/dist unpacked in chrome://extensions (NEURALGTR_EXTENSION_SERVER=https://... for its server)
 cd desktop && npm run cli && node build/cli/ngtr.cjs --help   # ngtr: NeuralGTR Code in a terminal (needs the web app running for models)
+ngtr models pull ggml-org/Qwen3.5-4B-GGUF && ngtr models serve   # local models without the app (docs/product/local-models.md#running-on-a-server)
+docker build -f deploy/local-models/Dockerfile -t neuralgtr-models .   # the same in a container (from the repository's root)
 cd desktop && npm run cli:pack                       # ngtr as an npm package: build/neuralgtr-ngtr-<version>.tgz
 cd desktop && npm run scoreboard -- --models <id,id> --server http://127.0.0.1:3000   # the app scoreboard: real tasks through ngtr per model (docs/product/scoreboard.md)
 cd desktop && npm run make:linux                     # packages for one system, every processor (make:mac, make:win; docs/product/desktop.md#builds)
@@ -604,6 +609,8 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   - **Web:** `npm ci`, `npm run lint`, `npm test` (vitest), `npm run build` (includes the TypeScript typecheck).
   - **Desktop:** `npm ci --ignore-scripts`, `npm run lint` (eslint + typecheck), `npm test` (vitest).
   - **Browser extension:** `npm ci`, `npm run lint` (eslint + typecheck), `npm test` (vitest), `npm run build`.
+  - **Local models image:** builds `deploy/local-models/Dockerfile`, runs it, and checks it runs without privileges and
+    answers only with its key (only when the image's files or the server's code change).
   - **VS Code extension:** `npm ci`, `npm run lint` (eslint + typecheck), `npm test` (vitest), `npm run build`.
   - **Windows sandbox** (on Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in
     `desktop/native/sandbox-win`, including the sandbox itself on a real Windows machine.

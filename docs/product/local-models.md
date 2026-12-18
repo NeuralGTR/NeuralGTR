@@ -3,7 +3,8 @@
 Status (2026-12-18): **released** in the desktop app ([desktop.md](desktop.md)).
 
 Models that run on the user's own computer in the desktop app: finding and downloading them, the bundled llama-server
-and the MLX engine, loading and unloading, the speed check, and the local API for other apps.
+and the MLX engine, loading and unloading, the speed check, the local API for other apps, and running the same models on
+a server without the app.
 
 ## Contents
 
@@ -14,6 +15,7 @@ and the MLX engine, loading and unloading, the speed check, and the local API fo
 - [Speed check](#speed-check)
 - [Models you already have](#models-you-already-have)
 - [A local API for other apps](#a-local-api-for-other-apps)
+- [Running on a server](#running-on-a-server)
 - [Starting a coding tool on your local models](#starting-a-coding-tool-on-your-local-models)
 - [The MLX engine](#the-mlx-engine)
 - [The bundled llama-server](#the-bundled-llama-server)
@@ -228,6 +230,95 @@ common coding tools in one step ([Starting a coding tool on your local models](#
   ([Loading and unloading](#loading-and-unloading)); headers other than the content type stay behind. Bodies are capped
   as the gateway's are.
 - A port already in use says so in the section and nothing listens elsewhere; changing the port moves it.
+
+## Running on a server
+
+Status (2026-12-18): **built**, tested on macOS and in CI; the Docker image is built in CI. Not yet run on a real Linux
+server with a GPU.
+
+The same local models run without the desktop app, on a Linux server, a computer without a screen or in a container, for
+the people and programs that use it: `ngtr models serve` (`desktop/cli/local-models.ts`). It is the app's own code, not a
+copy: the model list, choosing a size, downloads, the context each model gets, loading on request and unloading idle
+models live in `desktop/src/local-core.ts`, which the desktop app (`local-models.ts`, its window and keychain around it)
+and `ngtr` both import. In front of it is the local API ([A local API for other apps](#a-local-api-for-other-apps)) with
+the same paths, formats, key and origin rules.
+
+```bash
+ngtr models pull ggml-org/Qwen3.5-4B-GGUF       # the size this computer fits, as Get picks it in the app
+ngtr models serve                              # http://127.0.0.1:11800/v1, every pulled model, loaded on request
+```
+
+| Command | What it does |
+| --- | --- |
+| `ngtr models serve` | The local API on `127.0.0.1:11800`. Options below; `--help` lists them. |
+| `ngtr models pull <repo or link>` | Downloads a model from Hugging Face: a repository (`--file <file>` picks a size; otherwise the one the app would pick) or a link to a `.gguf`. One too big for this computer is asked about, or refused without a terminal unless `--force`. |
+| `ngtr models search <words>` | Hugging Face's GGUF chat models, most downloaded first, with the size each would get here. |
+| `ngtr models local` | The pulled models: id (what a request's `model` names), size, quantization, whether it fits. |
+| `ngtr models local remove <id>` | Removes one; a downloaded file is deleted, a file of your own stays. |
+| `ngtr models local key [--new]` | Shows the key; `--new` makes another and the old one stops working once the server restarts. |
+
+A pull while the server runs is picked up by its next request: the list is read from disk each time.
+
+**Where things are:** the data folder (`--data`, else `NEURALGTR_DATA`, else `~/.neuralgtr/local`) holds `models/`, the
+list (`local-models.json`), the settings (`local-settings.json`) and the key (`api-key`). The engine is llama-server:
+`NEURALGTR_LLAMA_SERVER`, else one on `PATH` or where Homebrew and packages put it. The Docker image carries the build
+the app bundles ([The bundled llama-server](#the-bundled-llama-server)). MLX models are the desktop app's only: the server
+runs GGUF.
+
+**Options** (each also an environment variable, for a service or a container):
+
+| Option | Variable | Default |
+| --- | --- | --- |
+| `--host <address>` | `NEURALGTR_HOST` | `127.0.0.1` |
+| `--port <port>` | `NEURALGTR_PORT` | `11800` |
+| `--allow-network` | `NEURALGTR_ALLOW_NETWORK=1` | off |
+| `--origin <origin>` (repeat) | `NEURALGTR_ORIGINS` (comma-separated) | none |
+| `--idle-minutes <n>` | `NEURALGTR_IDLE_MINUTES` | 30; `0` keeps models loaded |
+| `--data <folder>` | `NEURALGTR_DATA` | `~/.neuralgtr/local` |
+
+**Who may call it** (`serverSettings` and `check` in `desktop/src/local-api-rules.ts`; everything else is refused):
+
+- **This computer only, by default.** It listens on `127.0.0.1`. Another address (`0.0.0.0`, a LAN or VPN address) is
+  refused unless `--allow-network` is given too: one flag can't open it by mistake. On loopback, a `Host` that isn't a
+  loopback name is refused, as in the app (DNS rebinding); on another address any `Host` is accepted and the key is what
+  guards it.
+- **Always the key.** Made on first start (`ngtr-local-` and 32 random bytes), written to `<data>/api-key` readable by
+  its owner only (`0600`). The server refuses to start if others can read the file, as SSH does with keys. It is never
+  printed by `serve` or written to a log; `ngtr models local key` shows it when you ask. Compared in constant time.
+- **Pages only when listed.** A browser request carries an `Origin`; only exact origins given with `--origin` are
+  answered and told they may read the answer (CORS). A bad origin stops the server from starting rather than being
+  dropped.
+- **The engine is never reachable around it.** As in the app, models run behind the gateway on loopback with a secret
+  made at each start ([Loading and unloading](#loading-and-unloading)); the caller's key never reaches the engine.
+- **Plain HTTP.** For use beyond a trusted network, put it behind a reverse proxy with HTTPS (Caddy, nginx) or a VPN,
+  as with any model server. Logs name the model loaded or unloaded and failures, never a request's text or a key.
+
+**As a service** (`deploy/local-models/neuralgtr-models.service`): a systemd unit that runs `ngtr models serve` as its own
+user with the data in `/var/lib/neuralgtr-models`, restarts it, and locks it down (`NoNewPrivileges`, `ProtectSystem=strict`,
+`ProtectHome`, `PrivateTmp`, only its data folder writable). Install `ngtr` (`npm install -g @neuralgtr/ngtr`), then:
+
+```bash
+sudo useradd --system --home /var/lib/neuralgtr-models --create-home neuralgtr-models
+sudo cp deploy/local-models/neuralgtr-models.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now neuralgtr-models
+sudo -u neuralgtr-models ngtr models pull ggml-org/Qwen3.5-4B-GGUF --data /var/lib/neuralgtr-models
+sudo -u neuralgtr-models ngtr models local key --data /var/lib/neuralgtr-models
+```
+
+**In Docker** (`deploy/local-models/Dockerfile`, built from the repository's root): Ubuntu with Node, `ngtr` built from
+this repository and the pinned llama-server, running as a user without privileges, the data in the `/data` volume.
+Inside the container it listens on every address (the container's own network), so publish the port on loopback
+unless the network should reach it:
+
+```bash
+docker build -f deploy/local-models/Dockerfile -t neuralgtr-models .
+docker run -d --name neuralgtr-models -v neuralgtr-models:/data -p 127.0.0.1:11800:11800 neuralgtr-models
+docker exec neuralgtr-models ngtr models pull ggml-org/Qwen3.5-4B-GGUF
+docker exec neuralgtr-models ngtr models local key
+```
+
+A GPU reaches the container's Vulkan build with `--device /dev/dri` (AMD, Intel). CI builds the image on every change to
+it (`.github/workflows/ci.yml`, **Local models image**); it isn't published to a registry yet.
 
 ## Starting a coding tool on your local models
 

@@ -38,6 +38,7 @@ jobs:
       terminal: ${{ steps.areas.outputs.terminal }}
       input: ${{ steps.areas.outputs.input }}
       sandbox: ${{ steps.areas.outputs.sandbox }}
+      models-image: ${{ steps.areas.outputs.models-image }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -64,11 +65,13 @@ jobs:
             files="EVERYTHING"; echo "Checking everything ($EVENT)"
           fi
           python=false web=false desktop=false extension=false vscode=false terminal=false input=false sandbox=false
+          image=false
           while IFS= read -r f; do
             [ -z "$f" ] && continue
             case "$f" in
               EVERYTHING|.github/workflows/ci.yml)
-                python=true web=true desktop=true extension=true vscode=true terminal=true input=true sandbox=true ;;
+                python=true web=true desktop=true extension=true vscode=true terminal=true input=true sandbox=true
+                image=true ;;
             esac
             # Python: the package and its scripts, ruff on every .py file, and the web and desktop code its tests and
             # the prompt bridge read (scripts/app-prompts, neuralgtr/synthetic/codeagent.py).
@@ -85,9 +88,11 @@ jobs:
             case "$f" in desktop/native/terminal/*) terminal=true ;; esac
             case "$f" in desktop/native/input/*) input=true ;; esac
             case "$f" in desktop/native/sandbox-win/*) sandbox=true ;; esac
+            # The local-models image: its files, what it pins and the server's own code.
+            case "$f" in deploy/local-models/*|.dockerignore|desktop/llama-server.json|desktop/scripts/fetch-llama.mjs|desktop/scripts/build-cli.mjs|desktop/package-lock.json|desktop/cli/local-models.ts|desktop/src/local-core.ts|desktop/src/local-api*.ts|desktop/src/local-runner.ts) image=true ;; esac
           done <<< "$files"
           printf '%s\n' "python=$python" "web=$web" "desktop=$desktop" "extension=$extension" "vscode=$vscode" \
-            "terminal=$terminal" "input=$input" "sandbox=$sandbox" | tee -a "$GITHUB_OUTPUT"
+            "terminal=$terminal" "input=$input" "sandbox=$sandbox" "models-image=$image" | tee -a "$GITHUB_OUTPUT"
 
   python:
     name: Python (lint, format, tests)
@@ -295,13 +300,45 @@ jobs:
       - name: Tests
         run: cargo test --locked
 
+  # The local-models image (deploy/local-models/Dockerfile, docs/product/local-models.md#running-on-a-server): it builds,
+  # runs as a user without privileges, and answers only with its key.
+  models-image:
+    name: Local models image
+    needs: changes
+    if: needs.changes.outputs.models-image == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/local-models/Dockerfile
+          tags: neuralgtr-models:ci
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Runs without privileges and answers only with the key
+        run: |
+          docker run -d --name models -p 127.0.0.1:11800:11800 neuralgtr-models:ci
+          for i in $(seq 30); do curl -s -o /dev/null http://127.0.0.1:11800/v1/models && break; sleep 1; done
+          test "$(docker exec models id -u)" = 10001
+          docker exec models /opt/llama/llama-server --version
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:11800/v1/models)" = 401
+          key=$(docker exec models ngtr models local key)
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $key" http://127.0.0.1:11800/v1/models)" = 200
+          ! docker logs models 2>&1 | grep -qF "$key"
+
   # The one required check: passes when every job above passed or was skipped because its area didn't change.
   # Anything else fails it, including results other than failure and cancelled (a job that never got a runner
   # comes back "abandoned").
   ci-passed:
     name: CI passed
     if: always()
-    needs: [changes, python, web, desktop, extension, vscode, terminal-service, screen-input, windows-sandbox]
+    needs: [changes, python, web, desktop, extension, vscode, terminal-service, screen-input, windows-sandbox, models-image]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
