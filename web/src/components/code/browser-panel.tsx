@@ -24,7 +24,7 @@ const OVERLAYS = '[role="dialog"], [role="menu"], [role="listbox"], dialog[open]
 const btn = "flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent";
 
 /**
- * The Inspector's Browser tab (docs/product/desktop.md#the-agent-browser): the agent's browser for this project,
+ * The Inspector's Browser tab (docs/product/code.md#the-agent-browser): the agent's browser for this project,
  * docked here. The page itself is a native view the main process lays over the area below the toolbar; this
  * component reports where that area is and moves the view aside when a menu or dialog would be covered.
  */

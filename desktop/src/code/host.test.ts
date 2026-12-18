@@ -245,7 +245,7 @@ describe("opening in your editor (code:editors, code:open-editor)", () => {
   });
 });
 
-describe("remembered approvals (approvals:list, approvals:forget; docs/product/desktop.md#remembered-approvals)", () => {
+describe("remembered approvals (approvals:list, approvals:forget; docs/product/code.md#remembered-approvals)", () => {
   it("reads a folder without asking once ticked, asks again after it is removed, and never remembers a write", async () => {
     const folder = path.join(base, "notes");
     mkdirSync(folder);

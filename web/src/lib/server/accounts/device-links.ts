@@ -12,7 +12,7 @@ import "server-only";
  * Chrome's sign-in window (chrome.identity.launchWebAuthFlow) hands to that extension alone, and the session it gets is
  * an extension session, which works only as a bearer token on the chat routes (http.ts).
  *
- * `ngtr login` (docs/product/desktop.md#ngtr-and-your-account) uses the desktop app's loopback flow with `client=cli`;
+ * `ngtr login` (docs/product/code.md#ngtr-and-your-account) uses the desktop app's loopback flow with `client=cli`;
  * its session is bearer-only like the extension's, so a token read from the terminal's config can't change the account.
  *
  * A link someone else made and sent you gives them nothing: approving it sends the code to your own computer, and

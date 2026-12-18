@@ -103,7 +103,7 @@ export function serverEnv(opts: {
     // docs/product/desktop.md#signing-in).
     NEURALGTR_ACCOUNTS: "off",
     NEURALGTR_DB: `${opts.dataDir}/pglite`,
-    // Providers the team's policy doesn't allow are dropped by the server (docs/product/desktop.md#managed-policy).
+    // Providers the team's policy doesn't allow are dropped by the server (docs/product/code.md#managed-policy).
     NEURALGTR_MANAGED_POLICY: opts.managedPolicy,
     // Signed in, the account's providers are reached through the main process, which adds the session
     // (docs/product/desktop.md#your-accounts-providers). Set last: an env file can't point it elsewhere.

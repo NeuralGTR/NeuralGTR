@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   if (who instanceof Response) return who;
   const body = (await request.json().catch(() => null)) as { tool?: unknown; args?: Record<string, unknown> } | null;
   const args = body?.args && typeof body.args === "object" ? body.args : {};
-  // A team's managed policy (desktop app, docs/product/desktop.md#managed-policy) can turn the web tools off.
+  // A team's managed policy (desktop app, docs/product/code.md#managed-policy) can turn the web tools off.
   if (typeof body?.tool === "string" && toolOff(readPolicy(process.env.NEURALGTR_MANAGED_POLICY), body.tool)) {
     who.release();
     return Response.json({ output: `Not run: your organization's policy turns off ${body.tool}.`, failed: true });

@@ -290,7 +290,7 @@ tool work unchanged, with any model.
 - **No browser behind them:** a scheduled chat searches with the account's backend when the account keeps one
   (`withAccountConnections` in `lib/server/providers/context.ts`), else with the server's SearXNG. `ngtr` signed in to
   the account searches with the account's backend through its server; `ngtr --standalone` or `--env-keys` takes one from
-  the environment instead (`NGTR_SEARCH`, or a backend's own key variable; [desktop.md](desktop.md#ngtr)), which wins
+  the environment instead (`NGTR_SEARCH`, or a backend's own key variable; [desktop.md](code.md#ngtr)), which wins
   over the account's as a device's does.
 
 ### Your own SearXNG

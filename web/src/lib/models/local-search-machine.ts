@@ -1,5 +1,5 @@
 /**
- * Searching Hugging Face for a local model (docs/product/desktop.md#local-models), as a state machine
+ * Searching Hugging Face for a local model (docs/product/local-models.md), as a state machine
  * (web/AGENTS.md#lifecycles-are-state-machines). The desktop main process does the fetching (`local-models:search`,
  * `local-models:files`); components/chat/local-models-settings.tsx is the driver (debounce, calls, timeouts).
  *

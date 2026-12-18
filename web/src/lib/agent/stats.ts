@@ -1,5 +1,5 @@
 /**
- * What a NeuralGTR Code session has done so far, for the Inspector's overview (docs/product/desktop.md#inspector):
+ * What a NeuralGTR Code session has done so far, for the Inspector's overview (docs/product/code.md#inspector):
  * turns, tool calls by kind, files saved, commands and failures, subagents, and a rough context estimate.
  */
 

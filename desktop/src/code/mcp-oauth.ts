@@ -1,5 +1,5 @@
 /**
- * The OAuth sign-in to a remote MCP server (docs/product/desktop.md#signing-in-to-mcp-servers), without where the
+ * The OAuth sign-in to a remote MCP server (docs/product/code.md#signing-in-to-mcp-servers), without where the
  * tokens are kept or how the browser is opened: the app keeps them encrypted with the system keychain (mcp-auth.ts),
  * `ngtr` in a file only you can read (desktop/cli/mcp.ts). The rules (addresses, metadata, the authorization request)
  * are in mcp-auth-rules.ts.

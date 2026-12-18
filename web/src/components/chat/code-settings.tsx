@@ -21,7 +21,7 @@ import { Row, Switch, input, secondaryBtn } from "./settings-controls";
 const key = () => JSON.stringify(codeSettings());
 
 /**
- * Settings → Code (docs/product/desktop.md#settings): defaults for new sessions and how the agent works.
+ * Settings → Code (docs/product/code.md#settings): defaults for new sessions and how the agent works.
  * The sandbox, project paths and the computer-access question are fixed in the desktop app and aren't here.
  */
 export function CodeSettingsSection() {

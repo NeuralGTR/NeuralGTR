@@ -115,16 +115,16 @@ export interface CodeProject {
   id: string;
   name: string;
   root: string;
-  /** More folders the project works in, by full path (docs/product/desktop.md#projects-with-several-folders). */
+  /** More folders the project works in, by full path (docs/product/code.md#projects-with-several-folders). */
   folders?: string[];
   network: boolean;
   addedAt: number;
-  /** Started without a folder: lives in ~/NeuralGTR Code (docs/product/desktop.md#starting-without-a-folder). */
+  /** Started without a folder: lives in ~/NeuralGTR Code (docs/product/code.md#starting-without-a-folder). */
   scratch?: boolean;
-  /** true: the user turned the sandbox on for this project's commands; off by default (docs/product/desktop.md#turning-the-sandbox-on-or-off). */
+  /** true: the user turned the sandbox on for this project's commands; off by default (docs/product/code.md#turning-the-sandbox-on-or-off). */
   sandbox?: boolean;
   /**
-   * A Code session's own git worktree of the project with this id (docs/product/desktop.md#worktrees): a checkout in
+   * A Code session's own git worktree of the project with this id (docs/product/code.md#worktrees): a checkout in
    * ~/NeuralGTR Code/.worktrees on `branch`, merged back into `baseBranch`. Not listed as a project of its own.
    */
   worktreeOf?: string;
@@ -146,7 +146,7 @@ export interface ToolRunResult {
   exitCode?: number;
   /** take_screenshot: the screen as a data URL, sent to the model as an image. */
   image?: string;
-  /** show_artifact: the file it shared, kept in the session for the user to open (docs/product/desktop.md#artifacts). */
+  /** show_artifact: the file it shared, kept in the session for the user to open (docs/product/code.md#artifacts). */
   artifact?: Artifact;
 }
 

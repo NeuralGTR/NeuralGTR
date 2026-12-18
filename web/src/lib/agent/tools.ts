@@ -1,6 +1,6 @@
 /**
  * NeuralGTR Code's tools as the model sees them (OpenAI function format, which every provider route
- * converts), and which of them need the user's OK in each mode (docs/product/desktop.md#permissions).
+ * converts), and which of them need the user's OK in each mode (docs/product/code.md#permissions).
  * The tools run in the desktop app's main process (desktop/src/code/tools.ts), except the page's own:
  * `update_todos`, `propose_plan` and `task` (a read-only subagent the page runs, loop.ts `runSubagent`).
  * With computer access on, the session also gets the computer tools (lib/desktop/computer.ts), which the
@@ -299,7 +299,7 @@ export const TOOL_DEFS: ToolDef[] = [
       "Read the last lines of the user's own terminal in this project (the Terminal tab), to see what they ran and its output, e.g. an error they mention. Read only: you can't type into it; run commands with run_command.",
     parameters: obj({ lines: { type: "integer", description: "How many lines from the end (default 100, at most 500)" } }, []),
   },
-  // The agent's browser (docs/product/desktop.md#the-agent-browser): the user's dev server or the project's pages.
+  // The agent's browser (docs/product/code.md#the-agent-browser): the user's dev server or the project's pages.
   {
     name: "browser_open",
     kind: "read",
@@ -448,7 +448,7 @@ export const TOOL_DEFS: ToolDef[] = [
       ["description", "prompt"],
     ),
   },
-  // Sessions that work together (docs/product/desktop.md#sessions-that-work-together); run by the agent host (host.ts).
+  // Sessions that work together (docs/product/code.md#sessions-that-work-together); run by the agent host (host.ts).
   {
     name: "team_board",
     kind: "page",
@@ -486,7 +486,7 @@ export const TOOL_DEFS: ToolDef[] = [
       ["description", "prompt"],
     ),
   },
-  // The session's own name and worktree (docs/product/desktop.md#session-and-worktree-tools); run by the agent host.
+  // The session's own name and worktree (docs/product/code.md#session-and-worktree-tools); run by the agent host.
   {
     name: "rename_session",
     kind: "page",
@@ -570,7 +570,7 @@ const spec = (t: ToolDef): ToolSpec => ({
   },
 });
 
-/** A tool from an MCP server the user connected (desktop/src/code/mcp-host.ts, docs/product/desktop.md#mcp-servers). */
+/** A tool from an MCP server the user connected (desktop/src/code/mcp-host.ts, docs/product/code.md#mcp-servers). */
 export interface McpToolInfo {
   /** What the model calls it: mcp__<server>__<tool>. */
   name: string;
@@ -600,10 +600,10 @@ export function toolsFor(
   mode: Mode,
   opts: {
     computer?: boolean;
-    /** Screen control on in the desktop app (docs/product/desktop.md#screen-control): with `computer`, the screen tools. */
+    /** Screen control on in the desktop app (docs/product/code.md#screen-control): with `computer`, the screen tools. */
     screen?: boolean;
     skills?: boolean;
-    /** The project has references (docs/product/desktop.md#references): the reference tool is offered. */
+    /** The project has references (docs/product/code.md#references): the reference tool is offered. */
     references?: boolean;
     web?: boolean;
     subagents?: boolean;
@@ -649,9 +649,9 @@ export function toolsFor(
 const BACKGROUND = new Set(["read_background", "stop_background"]);
 /** The agent's browser tools, run by the desktop app (`code:browser`); one page per project, so not for subagents. */
 export const isBrowserTool = (name: string) => name.startsWith("browser_");
-/** The team tools (docs/product/desktop.md#sessions-that-work-together), and the ones only a session that isn't a helper gets. */
+/** The team tools (docs/product/code.md#sessions-that-work-together), and the ones only a session that isn't a helper gets. */
 export const TEAM_TOOLS = new Set(["team_board", "message_session", "wait_for_sessions", "start_helper", "merge_helper"]);
-/** The session and worktree tools (docs/product/desktop.md#session-and-worktree-tools), run by the agent host. */
+/** The session and worktree tools (docs/product/code.md#session-and-worktree-tools), run by the agent host. */
 export const SESSION_TOOLS = new Set(["rename_session", "list_worktrees", "create_worktree", "move_to_worktree", "remove_worktree"]);
 const WORKTREE_TOOLS = new Set(["list_worktrees", "create_worktree", "move_to_worktree", "remove_worktree"]);
 const LEAD_TOOLS = new Set(["start_helper", "merge_helper"]);
@@ -697,7 +697,7 @@ export function commandRule(command: string): string | null {
 }
 
 /**
- * Whether a rule matches one simple command (docs/product/desktop.md#permission-rules). A rule without `*` is a word
+ * Whether a rule matches one simple command (docs/product/code.md#permission-rules). A rule without `*` is a word
  * prefix ("npm test" matches "npm test -- -u", not "npm testing"). With `*` it is a pattern: `*` matches any text, and
  * a trailing " *" also matches nothing ("git status *" matches "git status" and "git status -s").
  */
@@ -739,7 +739,7 @@ export function needsApproval(
   if (isComputerTool(name) || isUserBrowserTool(name)) return false;
   // MCP tools act outside the project (an API, a database, a browser): asked unless they only read, the mode is
   // full auto, or an allow rule covers the tool ("Always" adds one to the project's rules).
-  // A subagent that edits (docs/product/desktop.md#subagents-that-edit) gets its own worktree and a commit on its own
+  // A subagent that edits (docs/product/code.md#subagents-that-edit) gets its own worktree and a commit on its own
   // branch: the user's call each time, like a commit.
   if (name === "task") return args.edit === true;
   // A helper session gets a worktree and edits there in the session's mode: asked, unless the user chose full auto. A
@@ -898,7 +898,7 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
 
 /**
  * Whether a model is known to work the agent's tools. Today's GTR models were never trained on them and
- * answer with code instead of writing files (docs/product/desktop.md#when-a-model-answers-with-code);
+ * answer with code instead of writing files (docs/product/code.md#when-a-model-answers-with-code);
  * this turns true for GTR once a version is trained on coding-agent rows and passes the agent eval.
  */
 export function agentReady(m: { id: string; provider?: unknown }): boolean {

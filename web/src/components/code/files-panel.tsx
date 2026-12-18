@@ -42,7 +42,7 @@ export function FileActions({ project, path }: { project: CodeProject; path: str
 }
 
 /**
- * Every file in the project, with where the folder is on disk (docs/product/desktop.md#where-your-files-are).
+ * Every file in the project, with where the folder is on disk (docs/product/code.md#where-your-files-are).
  * Pages, images, PDFs and text open in their default app; anything can be shown in Finder. Shown in the
  * Inspector's Files tab; `version` changes when the session does, so new files appear.
  */

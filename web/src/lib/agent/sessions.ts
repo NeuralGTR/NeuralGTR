@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * NeuralGTR Code's sessions (docs/product/desktop.md#the-coding-agent): many at once, each tied to a project
+ * NeuralGTR Code's sessions (docs/product/code.md): many at once, each tied to a project
  * folder, running in the background while you look at another one. The page is a client of the agent host
  * (lib/agent/host.ts, docs/product/agent-host.md): it sends protocol commands and keeps its view by folding the
  * host's events into it. In the desktop app the host runs in its background process, so turns outlive the window and
@@ -103,7 +103,7 @@ function pageLink(): Link {
   host.subscribe((ev) => {
     if (link !== host) return;
     setView(applyEvent(view, ev));
-    // A session that needs an answer or finished, while the user looks elsewhere (docs/product/desktop.md#attention).
+    // A session that needs an answer or finished, while the user looks elsewhere (docs/product/code.md#attention).
     const a = ev.type === "run.changed" ? watch(ev.id, ev.run, view.sessions[ev.id]?.title ?? "") : null;
     if (a) announceInPage(a, codeSettings().attention);
   });
@@ -236,7 +236,7 @@ export function useCodeState(): HostView {
 }
 
 /** A new session; it is in the view as soon as this returns (the host takes it before any await). */
-/** A new session; `worktree`: it works in its own git worktree (docs/product/desktop.md#worktrees). */
+/** A new session; `worktree`: it works in its own git worktree (docs/product/code.md#worktrees). */
 export function createSession(projectId: string, mode: Mode = codeSettings().defaultMode, worktree?: CodeProject): CodeSession {
   const s: CodeSession = {
     ...(worktree ? { workProjectId: worktree.id, branch: worktree.branch } : {}),
@@ -263,15 +263,15 @@ export const deleteSession = (id: string) => void link.handle({ type: "session.d
 export const renameSession = (id: string, title: string) => void link.handle({ type: "session.set", id, set: { title } });
 /** Remembers the model picked in a session. */
 export const setSessionModel = (id: string, model: string) => void link.handle({ type: "session.set", id, set: { model } });
-/** The custom agent a session runs as and its model variant ("" for the default; docs/product/desktop.md#custom-agents). */
+/** The custom agent a session runs as and its model variant ("" for the default; docs/product/code.md#custom-agents). */
 export const setSessionAgent = (id: string, set: { agent?: string; variant?: string }) => void link.handle({ type: "session.set", id, set });
 /** Turns computer access on or off for a session; it applies from the next step. */
 export const setComputerAccess = (id: string, on: boolean) => void link.handle({ type: "session.set", id, set: { computer: on } });
-/** Keeps a session to this computer, or not (docs/product/desktop.md#sessions-kept-to-this-computer). */
+/** Keeps a session to this computer, or not (docs/product/code.md#sessions-kept-to-this-computer). */
 export const setSessionLocal = (id: string, local: boolean) => void link.handle({ type: "session.set", id, set: { local } });
 /** Switching to plan mode remembers the mode to go back to when the plan is approved. */
 export const setMode = (id: string, mode: Mode) => void link.handle({ type: "session.set", id, set: { mode } });
-/** Clears the sidebar's unread dot, or moves a session in or out of the archive (docs/product/desktop.md#finding-past-work). */
+/** Clears the sidebar's unread dot, or moves a session in or out of the archive (docs/product/code.md#finding-past-work). */
 export const setSessionFlags = (id: string, set: { unread?: boolean; archived?: boolean }) => void link.handle({ type: "session.set", id, set });
 
 // ---- running ----
@@ -283,7 +283,7 @@ export const stop = (id: string) => void link.handle({ type: "session.stop", id 
  * A message sent while the agent works: added to the running turn before its next step (loop.ts `inbox`). Messages
  * the turn ends without taking are sent as the next message. False when nothing is running (send it instead).
  */
-/** `queue`: sent when the turn ends instead of before its next step (docs/product/desktop.md#steering). */
+/** `queue`: sent when the turn ends instead of before its next step (docs/product/code.md#steering). */
 export const steer = (id: string, text: string, queue = false) => link.handle({ type: "session.steer", id, text, ...(queue ? { queue } : {}) });
 
 /** Messages waiting to be added to the running turn, for the view. */
@@ -300,7 +300,7 @@ export const answer = (id: string, approval: Approval) => void link.handle({ typ
 export const send = (id: string, text: string, ctx: RunContext, attachments: Attachment[] = [], command?: string, run?: CommandRun) =>
   link.handle({ type: "session.send", id, text, ctx, attachments, command, ...(run ? { run } : {}) });
 
-/** Starts goal mode (docs/product/desktop.md#goal-mode): the agent works toward `objective` across turns until it's met. */
+/** Starts goal mode (docs/product/code.md#goal-mode): the agent works toward `objective` across turns until it's met. */
 export const sendGoal = (id: string, objective: string, ctx: RunContext, attachments: Attachment[] = []) =>
   link.handle({ type: "session.send", id, text: objective, ctx, attachments, goal: true });
 
@@ -310,12 +310,12 @@ export const approvePlan = (id: string, ctx: RunContext) => link.handle({ type: 
 /**
  * Rewinds a session to before a message (`itemId`: its checkpoint or the message): by default the folder goes back to
  * the checkpoint and the conversation from there on is removed; `restore` picks only one of the two
- * (docs/product/desktop.md#rewind). Returns that message's text for the composer ("" for files only).
+ * (docs/product/code.md#rewind). Returns that message's text for the composer ("" for files only).
  */
 export const rewind = (id: string, itemId: string, project: CodeProject, restore?: RewindRestore) =>
   link.handle({ type: "session.rewind", id, itemId, project, ...(restore ? { restore } : {}) });
 
-// ---- automations (docs/product/desktop.md#automations) ----
+// ---- automations (docs/product/code.md#automations) ----
 
 /** Adds or changes an automation; throws the host's plain message when something is wrong with it. */
 export const saveAutomation = (a: AutomationInput) => link.handle({ type: "automation.save", automation: a });
@@ -328,12 +328,12 @@ export const setWorkspaces = (workspaces: Record<string, WorkspaceContext>) => l
 /** The first checkpoint of a session: what "Review changes" compares against. */
 export const firstCheckpoint = (s: CodeSession) => s.items.find((it): it is Extract<AgentItem, { kind: "checkpoint" }> => it.kind === "checkpoint") ?? null;
 
-/** The project's and user's agent files (agents.ts reads them; docs/product/desktop.md#custom-agents). */
+/** The project's and user's agent files (agents.ts reads them; docs/product/code.md#custom-agents). */
 export async function loadAgentFiles(projectId: string): Promise<AgentFile[]> {
   return codeCall<AgentFile[]>("code:agents", { project: projectId }).catch(() => []);
 }
 
-/** The project's and user's skills and custom slash commands, read fresh (docs/product/desktop.md#skills-and-slash-commands). */
+/** The project's and user's skills and custom slash commands, read fresh (docs/product/code.md#skills-and-slash-commands). */
 export async function loadCustom(projectId: string): Promise<CustomList> {
   return codeCall<CustomList>("code:custom", { project: projectId }).catch(() => ({ skills: [], commands: [] }));
 }
@@ -368,13 +368,13 @@ export const exportSkill = (projectId: string | undefined, name: string) => desk
 export const commandPrompt = (projectId: string, name: string) => codeCall<string>("code:command", { project: projectId, name });
 
 /**
- * A custom command run with what the user typed after it (docs/product/desktop.md#custom-commands): the desktop app
+ * A custom command run with what the user typed after it (docs/product/code.md#custom-commands): the desktop app
  * fills `$1`, `$2`, `$ARGUMENTS`, runs its `` !`command` `` blocks and reads its front matter.
  */
 export const runCommandFile = (projectId: string, name: string, args: string) =>
   codeCall<{ prompt: string } & CommandRun>("code:command-run", { project: projectId, name, args });
 
-/** A hook (docs/product/desktop.md#hooks), as in hooks.json. */
+/** A hook (docs/product/code.md#hooks), as in hooks.json. */
 export interface CodeHook {
   event: "before_tool" | "after_tool" | "turn_end";
   tools?: string[];
@@ -393,7 +393,7 @@ export const saveUserHooks = (hooks: CodeHook[]) => desktopCall<CodeHook[]>("cod
 /** Forgets the approval of a project's hooks: they're asked about again before they next run. */
 export const untrustHooks = (projectId: string) => desktopCall<boolean>("code:hooks-untrust", { project: projectId });
 
-/** An MCP server as the page sees it (docs/product/desktop.md#mcp-servers): names of env and header values, never the values. */
+/** An MCP server as the page sees it (docs/product/code.md#mcp-servers): names of env and header values, never the values. */
 export interface McpServerView {
   name: string;
   type: "stdio" | "http";
@@ -402,7 +402,7 @@ export interface McpServerView {
   url?: string;
   envKeys: string[];
   headerKeys: string[];
-  /** A remote server: the app holds an OAuth sign-in for it / it last asked for one (docs/product/desktop.md#signing-in-to-mcp-servers). */
+  /** A remote server: the app holds an OAuth sign-in for it / it last asked for one (docs/product/code.md#signing-in-to-mcp-servers). */
   signedIn?: boolean;
   needsSignIn?: boolean;
 }

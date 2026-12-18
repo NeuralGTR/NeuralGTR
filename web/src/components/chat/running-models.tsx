@@ -12,7 +12,7 @@ import { makerFromName } from "@/lib/models/model-strengths";
 import { RunState } from "./local-models-settings";
 
 /**
- * The header's "N models running" button in NeuralGTR Desktop (docs/product/desktop.md#local-models): shown while a
+ * The header's "N models running" button in NeuralGTR Desktop (docs/product/local-models.md): shown while a
  * local model runs or downloads, and its menu lists them with Stop, Stop all and a way to Settings → Models. Each
  * running model holds memory until it's stopped, so this keeps that visible from every chat.
  */

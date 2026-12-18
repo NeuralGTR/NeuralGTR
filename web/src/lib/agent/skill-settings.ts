@@ -1,5 +1,5 @@
 /**
- * Which skills are turned off in NeuralGTR Code (docs/product/desktop.md#skills-and-slash-commands). Kept in
+ * Which skills are turned off in NeuralGTR Code (docs/product/code.md#skills-and-slash-commands). Kept in
  * this app's storage, and synced with the account (lib/sync/preferences.ts), by name, for every project: a turned-off skill isn't listed to the
  * agent, isn't in the / menu, and the skill tool won't load it.
  */

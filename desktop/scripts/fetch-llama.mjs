@@ -1,4 +1,4 @@
-// Fetches the llama-server the app bundles (docs/product/desktop.md#the-bundled-llama-server): llama.cpp's own
+// Fetches the llama-server the app bundles (docs/product/local-models.md#the-bundled-llama-server): llama.cpp's own
 // release build for each processor given (default: this one), pinned with its SHA-256 in llama-server.json, into
 // build/llama/<arch>/. Only llama-server, the libraries it loads and the licenses are kept.
 // forge.config.js puts the matching folder in each package as resources/llama; `npm start` uses build/llama/<arch>.

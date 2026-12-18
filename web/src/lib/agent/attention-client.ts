@@ -1,5 +1,5 @@
 /**
- * Attention in a web browser (docs/product/desktop.md#attention): the page's own host announces a session that needs
+ * Attention in a web browser (docs/product/code.md#attention): the page's own host announces a session that needs
  * an answer or finished, while the tab is hidden or the window isn't in front. The desktop app announces from its main
  * process instead (desktop/src/code/agent-host.ts), so this runs only for the page's host.
  */

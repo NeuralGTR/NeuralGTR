@@ -2,7 +2,7 @@
 //! where, and _NET_ACTIVE_WINDOW for which app has the keyboard. Characters the keyboard map lacks are typed through a
 //! spare keycode that is mapped for the moment and put back, the way xdotool does it.
 //!
-//! Background control of one app (docs/product/desktop.md#background-app-control) sends the events to that window
+//! Background control of one app (docs/product/code.md#background-app-control) sends the events to that window
 //! (XSendEvent, as `xdotool --window` does) instead of through XTest, so the pointer and the keyboard stay the user's.
 //! Some apps ignore events sent this way (they're marked as sent); the screen tools remain for those. Only characters
 //! on the keyboard map can be typed this way, since borrowing a keycode would change the user's own keyboard.

@@ -8,7 +8,7 @@ import { diffLines, diffStats, hunks, newLineNumbers } from "@/lib/agent/diff";
 /**
  * An edit as a diff with line numbers: removed lines red, added green, a few lines of context. With `path`, its
  * lines can be selected and commented on (`data-code-path`, `data-line`: the line in the file as it is now;
- * docs/product/desktop.md#commenting-on-code).
+ * docs/product/code.md#commenting-on-code).
  */
 export function EditDiff({ before, after, maxLines = 400, path }: { before: string; after: string; maxLines?: number; path?: string }) {
   const t = useTranslations("code.diffView");

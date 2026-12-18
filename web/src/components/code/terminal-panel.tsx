@@ -34,7 +34,7 @@ export function shortCwd(cwd: string, root: string): string {
 }
 
 /**
- * The Inspector's Terminal tab (docs/product/desktop.md#terminal): the project's sandboxed shell. One command per
+ * The Inspector's Terminal tab (docs/product/code.md#terminal): the project's sandboxed shell. One command per
  * line; while a command runs, typed lines go to its input. Ctrl+C stops the running command, Ctrl+L clears.
  * In a real terminal (the terminal service), a full-screen program (vim, top, less) shows as its screen and gets
  * every key. The agent can read what is here (read_terminal), never type into it.

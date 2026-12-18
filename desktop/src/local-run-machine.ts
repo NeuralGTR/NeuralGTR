@@ -1,5 +1,5 @@
 /**
- * Which local models are loaded (docs/product/desktop.md#loading-and-unloading), as a pure state machine
+ * Which local models are loaded (docs/product/local-models.md#loading-and-unloading), as a pure state machine
  * (web/AGENTS.md#lifecycles-are-state-machines); local-runner.ts is its driver. A request that names a model loads it, a
  * model nobody has asked for a while is unloaded, and models that aren't answering make room for one that is asked for.
  */

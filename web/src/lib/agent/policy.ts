@@ -1,5 +1,5 @@
 /**
- * Permission rules (docs/product/desktop.md#permission-rules): one vocabulary for a project's saved approvals, your own
+ * Permission rules (docs/product/code.md#permission-rules): one vocabulary for a project's saved approvals, your own
  * rules for every project and a team's managed policy. A rule is "allow" or "deny" and a target: a tool name pattern
  * (`delete_file`, `mcp__github__*`, `browser_*`) or `command(<command rule>)` for the commands the agent runs.
  *

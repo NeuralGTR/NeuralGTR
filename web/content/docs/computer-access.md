@@ -4,7 +4,7 @@ description: In the desktop app, let the model run commands, work with files any
 section: code
 order: 20
 reviewed: 2026-11-30
-sources: docs/product/desktop.md#computer-access, docs/product/desktop.md#screen-control
+sources: docs/product/code.md#computer-access, docs/product/code.md#screen-control
 ---
 
 In the [desktop app](/desktop-app), chats and Code can reach beyond the project folder when you ask: install a tool, read a file in Downloads, or click through an app for you. Neither works on the web or in shared chats.

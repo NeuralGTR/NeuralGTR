@@ -100,7 +100,7 @@ export default {
         ...(deltaFeed ? { remoteReleases: `${deltaFeed}/win32-${arch}` } : {}),
       }),
     },
-    // bubblewrap is recommended, not required: it is the command sandbox (docs/product/desktop.md#the-sandbox-on-linux).
+    // bubblewrap is recommended, not required: it is the command sandbox (docs/product/code.md#the-sandbox-on-linux).
     // Both add NeuralGTR's package repository when installed (packaging/linux/, docs/product/desktop.md#linux-repositories).
     {
       name: "@electron-forge/maker-deb",
@@ -130,10 +130,10 @@ export default {
   ],
   hooks: {
     // Each package gets the terminal service built for its processor (scripts/build-terminal.mjs,
-    // docs/product/desktop.md#terminal) and screen control's input helper (scripts/build-input.mjs,
-    // docs/product/desktop.md#screen-control), and each Windows package the command sandbox (scripts/build-sandbox.mjs,
-    // docs/product/desktop.md#the-sandbox-on-windows), in resources/bin; and llama.cpp's llama-server for local models
-    // in resources/llama (scripts/fetch-llama.mjs, docs/product/desktop.md#the-bundled-llama-server).
+    // docs/product/code.md#terminal) and screen control's input helper (scripts/build-input.mjs,
+    // docs/product/code.md#screen-control), and each Windows package the command sandbox (scripts/build-sandbox.mjs,
+    // docs/product/code.md#the-sandbox-on-windows), in resources/bin; and llama.cpp's llama-server for local models
+    // in resources/llama (scripts/fetch-llama.mjs, docs/product/local-models.md#the-bundled-llama-server).
     // A package without them is not made.
     packageAfterCopy: async (_config, buildPath, _electronVersion, platform, arch) => {
       const llama = path.resolve("build", "llama", arch);

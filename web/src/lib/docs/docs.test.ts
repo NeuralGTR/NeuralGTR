@@ -10,7 +10,7 @@ import { llmsFullText, llmsText, neighbours, robotsText, searchIndex, sitemapXml
 import { docsPageUrl, docsUrl, isDocsHost } from "./url";
 
 const page = (over = "") =>
-  `---\ntitle: Local models\ndescription: Run a model on your own computer.\nsection: models\norder: 0\nreviewed: 2026-11-30\nsources: docs/product/desktop.md#local-models\n---\n\nIntro.\n\n## Picking a size\n\nText.\n\n### On a Mac\n\nMore.\n${over}`;
+  `---\ntitle: Local models\ndescription: Run a model on your own computer.\nsection: models\norder: 0\nreviewed: 2026-11-30\nsources: docs/product/local-models.md\n---\n\nIntro.\n\n## Picking a size\n\nText.\n\n### On a Mac\n\nMore.\n${over}`;
 
 describe("docs addresses", () => {
   it("reads the docs host and builds page URLs", () => {
@@ -62,7 +62,7 @@ describe("docs pages", () => {
       section: "models",
       order: 0,
       reviewed: "2026-11-30",
-      sources: ["docs/product/desktop.md#local-models"],
+      sources: ["docs/product/local-models.md"],
     });
     const bad = (text: string) => {
       const r = parseDoc(text);

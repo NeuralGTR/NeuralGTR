@@ -1,5 +1,5 @@
 /**
- * Mermaid diagrams and LaTeX as plain text for ngtr's full-screen interface (docs/product/desktop.md#the-full-screen-interface).
+ * Mermaid diagrams and LaTeX as plain text for ngtr's full-screen interface (docs/product/code.md#the-full-screen-interface).
  * A terminal can't draw them, so flowcharts become one row per edge, sequence diagrams one row per message, and math
  * the Unicode it reads as (α, ∑, x², √(x)). What isn't understood comes back as it was, never dropped.
  */

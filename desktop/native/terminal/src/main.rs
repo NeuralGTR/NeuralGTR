@@ -1,4 +1,4 @@
-//! `ngtr-terminal`: NeuralGTR Code's terminal service (docs/product/desktop.md#terminal). It owns the projects' real
+//! `ngtr-terminal`: NeuralGTR Code's terminal service (docs/product/code.md#terminal). It owns the projects' real
 //! terminals (a PTY on macOS and Linux, ConPTY on Windows), keeps their screen and recent output, and runs on its
 //! own, so the terminals survive the app quitting or restarting. The app starts it when a terminal is first needed
 //! and talks to it over a local socket only this user can reach, after a hello with the token from the service file.

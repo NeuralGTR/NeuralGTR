@@ -1,11 +1,11 @@
 /**
  * The desktop calls the agent host makes (`HostEnv.call`), answered in the same process for `ngtr`
- * (docs/product/desktop.md#ngtr), with the same tool code and sandbox as the app's main process (run-tool.ts,
+ * (docs/product/code.md#ngtr), with the same tool code and sandbox as the app's main process (run-tool.ts,
  * tools.ts). It serves one project, the folder ngtr was started in, and a call naming any other project is refused.
  *
  * What only the app can ask about stays off here, failing closed: computer access (its question lives in the app's
  * native dialog), MCP servers and a project's own hooks (both need the app's per-file approval, trust.ts). Your own
- * hooks in ~/.neuralgtr/hooks.json do run. Plugins (docs/product/desktop.md#plugins) run once you approve them in the
+ * hooks in ~/.neuralgtr/hooks.json do run. Plugins (docs/product/code.md#plugins) run once you approve them in the
  * terminal (`askPlugin`); the approvals are ngtr's own, kept in its state folder, never in the project.
  */
 
@@ -134,9 +134,9 @@ export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: (
   const userHooks = async (on: unknown): Promise<Hook[]> => (on === false ? [] : (await loadHooks(null)).user);
 
   const channels: Record<string, (a: Args) => Promise<unknown>> = {
-    // The team's managed policy applies to ngtr too (docs/product/desktop.md#managed-policy); runTool enforces it.
+    // The team's managed policy applies to ngtr too (docs/product/code.md#managed-policy); runTool enforces it.
     "code:managed-policy": async () => ({ policy: managedPolicy(), path: policyPath() }),
-    // Approved plugins (docs/product/desktop.md#plugins); with `ask`, new ones are asked about in the terminal.
+    // Approved plugins (docs/product/code.md#plugins); with `ask`, new ones are asked about in the terminal.
     "code:plugins": async (a) => ({ plugins: o.plugins === false ? [] : await approvals.list(a.ask === true ? (o.askPlugin?.() ?? null) : null) }),
     "code:command": async (a) => commandText(p, String(a.name ?? ""), o.home),
     // A project's command with !`…` blocks needs the desktop app's approval (trust.ts), which ngtr can't give: refused.
@@ -175,7 +175,7 @@ export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: (
     "code:instructions": async () => projectInstructions(p),
     "code:project-map": async () => projectMap(p.root),
     "code:project-checks": async () => projectChecks(p),
-    // Yours only: a project's references.json needs the app's approval dialog (docs/product/desktop.md#references).
+    // Yours only: a project's references.json needs the app's approval dialog (docs/product/code.md#references).
     "code:references": async () => referencesForPrompt({ root: p.root }),
     "code:nested-instructions": async (a) => nestedInstructions(p, String(a.path ?? "")),
   };

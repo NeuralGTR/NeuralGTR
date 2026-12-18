@@ -1,5 +1,5 @@
 /**
- * Attention (docs/product/desktop.md#attention): a sound and a system notification when a Code session needs your
+ * Attention (docs/product/code.md#attention): a sound and a system notification when a Code session needs your
  * answer or finishes its turn, while you're looking elsewhere. Each is switched on its own in Settings → Code (in
  * `ngtr`, `--no-bell` and `--no-notify`).
  *

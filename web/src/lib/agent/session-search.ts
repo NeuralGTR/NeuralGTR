@@ -1,5 +1,5 @@
 /**
- * Finding past work across Code sessions (docs/product/desktop.md#finding-past-work): the sidebar's **Search
+ * Finding past work across Code sessions (docs/product/code.md#finding-past-work): the sidebar's **Search
  * sessions** and the agent's `search_sessions` tool both use this. A session matches when every word of the query is
  * in its title, your messages, the agent's replies or the paths of the files it changed.
  */

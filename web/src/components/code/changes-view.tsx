@@ -14,7 +14,7 @@ import { RefreshIcon } from "@/components/ui/icons";
 import { UnifiedDiff } from "./diff-view";
 
 /**
- * Review a session's changes (docs/product/desktop.md#undo-and-review): every file changed since the
+ * Review a session's changes (docs/product/code.md#undo-and-review): every file changed since the
  * session's first checkpoint, undo all of it, or commit with the user's own message. The agent never
  * commits by itself; only this button does. Shown in the Inspector's Changes tab (inspector.tsx); `version`
  * changes when the session does, so the list reloads after each edit.

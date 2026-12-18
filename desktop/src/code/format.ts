@@ -1,5 +1,5 @@
 /**
- * Formatters after the agent's edits (docs/product/desktop.md#formatters): when a file tool writes a file, the
+ * Formatters after the agent's edits (docs/product/code.md#formatters): when a file tool writes a file, the
  * project's own formatter for it runs on that file, so the agent's code matches the project's style without a
  * hook. A formatter only runs where the project already uses it (its config file, or the language's standard
  * tool), from the project's own install where there is one, in the same sandbox as the agent's commands.

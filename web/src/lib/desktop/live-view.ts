@@ -1,5 +1,5 @@
 /**
- * The live view of background app control (docs/product/desktop.md#the-live-view): while a model uses an app in the
+ * The live view of background app control (docs/product/code.md#the-live-view): while a model uses an app in the
  * background, the desktop app's main process sends small pictures of that app's window (`screen:live`), and the reply
  * that is running shows them as one card. A pure machine: frames arrive, `ended` closes it, a new reply starts clean.
  */

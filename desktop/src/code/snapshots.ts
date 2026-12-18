@@ -1,5 +1,5 @@
 /**
- * Checkpoints of a project folder (docs/product/desktop.md#undo-and-review): before each agent turn that may
+ * Checkpoints of a project folder (docs/product/code.md#undo-and-review): before each agent turn that may
  * change files, the whole folder is recorded in a git repository of the app's own
  * (`<userData>/snapshots/<id>.git`), never in the user's history. Restoring puts every file back the way
  * it was and removes files made since. Works in folders that aren't git repositories too. Files the
@@ -99,7 +99,7 @@ export class Snapshots {
   }
 
   /**
-   * A checkpoint of every folder of a project (docs/product/desktop.md#projects-with-several-folders): the main
+   * A checkpoint of every folder of a project (docs/product/code.md#projects-with-several-folders): the main
    * folder's id alone when it has no others, else that id followed by `,<folder key>:<id>` for each other folder.
    */
   async takeAll(roots: readonly string[], label: string): Promise<string> {

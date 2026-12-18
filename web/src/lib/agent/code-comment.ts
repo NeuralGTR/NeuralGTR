@@ -1,7 +1,7 @@
 import { MAX_QUOTE_CHARS } from "@/lib/chat/side-question";
 
 /**
- * Commenting on selected code in a Code session (docs/product/desktop.md#commenting-on-code): lines selected in a
+ * Commenting on selected code in a Code session (docs/product/code.md#commenting-on-code): lines selected in a
  * diff go into the message box as the file, the line numbers and the code, with room for your comment under it.
  */
 

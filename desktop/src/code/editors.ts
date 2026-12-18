@@ -1,5 +1,5 @@
 /**
- * Opening a Code project, or a file in it, in the user's own editor (docs/product/desktop.md#opening-in-your-editor).
+ * Opening a Code project, or a file in it, in the user's own editor (docs/product/code.md#opening-in-your-editor).
  * The main process finds the editors installed here (an app bundle on macOS, the editor's command on PATH elsewhere)
  * and starts the chosen one on a path it resolved inside the project itself; the page names only the editor's id.
  */

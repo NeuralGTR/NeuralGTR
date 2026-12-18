@@ -1,5 +1,5 @@
 /**
- * Screen control (docs/product/desktop.md#screen-control): chats and Code see the screen and click, type, scroll and
+ * Screen control (docs/product/code.md#screen-control): chats and Code see the screen and click, type, scroll and
  * press keys in the computer's apps. On wherever its input helper is installed (owner, 2026-11-30).
  *
  * Everything is decided here, in the main process, never in the page. The first screen call ever asks the user in a
@@ -14,7 +14,7 @@
  * While it runs the screen's edges glow and NeuralGTR's cursor glides to each point (an overlay window that ignores
  * the mouse, like the browser extension's in a tab), and a bar offers Pause and Stop; Esc stops it too.
  *
- * Background app control (the app_* tools, docs/product/desktop.md#background-app-control) uses one named app's
+ * Background app control (the app_* tools, docs/product/code.md#background-app-control) uses one named app's
  * window instead: a picture of that window alone, and input the helper delivers to that window without the user's
  * pointer or keyboard, so the user keeps working. It shares the first-use answer, the refused apps and "Ask before
  * using each app" (asked per app, before its first picture), but has no glow, bar or Esc key: nothing on the screen
@@ -153,7 +153,7 @@ async function requestRecording(): Promise<void> {
 
 /**
  * Clears this app's own entry for a permission it doesn't have, before asking again. macOS ties a grant to the app's
- * signature, so after an update with a new one (every ad hoc build, docs/product/desktop.md#screen-control) System
+ * signature, so after an update with a new one (every ad hoc build, docs/product/code.md#screen-control) System
  * Settings still shows NeuralGTR switched on while the new build counts as not allowed, and switching it on again does
  * nothing. Reset, the request adds a fresh entry that works. Only our own bundle id (read from the running app's
  * Info.plist; none outside a .app bundle) and only a permission that is missing, so a working grant is never touched.
@@ -393,7 +393,7 @@ function teardown(): void {
 
 /**
  * Added to every whole-screen picture where background control works: the prompt tells the model to use the screen
- * only as a last resort, and this reminds every model, whether or not it followed the prompt (docs/product/desktop.md#screen-control).
+ * only as a last resort, and this reminds every model, whether or not it followed the prompt (docs/product/code.md#screen-control).
  */
 const WHOLE_SCREEN_NOTE =
   "The whole-screen tools are taking over the user's screen, pointer and keyboard. For any step in a single app, use the app_* tools instead (app_screenshot, app_click, app_type, ...) so the user gets their computer back.";
@@ -724,7 +724,7 @@ async function windowShot(w: AppWindow): Promise<ToolResult> {
 }
 
 // ── Opening apps ──────────────────────────────────────────────────────────────────────────────────────────────────
-// app_open (docs/product/desktop.md#opening-an-app): starts an installed app, or asks a running one for a window,
+// app_open (docs/product/code.md#opening-an-app): starts an installed app, or asks a running one for a window,
 // without bringing it in front of the user. Only apps the system lists as installed can be opened, never a program
 // the model names, so it can't run commands; refused and read-only apps stay closed.
 
@@ -836,7 +836,7 @@ async function openApp(h: Helper, name: string): Promise<ToolResult> {
 
 // ── The live view ─────────────────────────────────────────────────────────────────────────────────────────────────
 // While the model uses an app in the background, the chat (or Code session) that is replying shows that window live
-// (docs/product/desktop.md#the-live-view): a small picture of it sent to the app's windows (`screen:live`) every
+// (docs/product/code.md#the-live-view): a small picture of it sent to the app's windows (`screen:live`) every
 // LIVE_EVERY_MS, from the model's first call until LIVE_FOR_MS after its last one; `{ ended: true }` then closes it.
 // Only the window the model is using is pictured, and only into NeuralGTR's own windows.
 

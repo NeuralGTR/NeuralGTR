@@ -165,13 +165,13 @@ export function startHostProcess(port: Port): void {
       automations: automationStore(path.join(m.dir, "code-automations.json")),
       workspaces: workspaceStore(path.join(m.dir, WORKSPACES_FILE)),
       browser: true,
-      // The agent's session and worktree tools (docs/product/desktop.md#session-and-worktree-tools).
+      // The agent's session and worktree tools (docs/product/code.md#session-and-worktree-tools).
       worktrees: true,
       // The user's own browser, through the extension (docs/product/browser-extension.md): the app's port is the first.
       userBrowser: (userBrowser = browserLink({ dir: m.dir, ports: LINK_PORTS.slice(0, 1), name: "NeuralGTR Desktop", client: "NeuralGTR Code" })),
-      // Code mode's QuickJS engine, in this Node process only (docs/product/desktop.md#code-mode).
+      // Code mode's QuickJS engine, in this Node process only (docs/product/code.md#code-mode).
       runScript: runScriptInHost,
-      // Plugins' hooks (docs/product/desktop.md#plugins) run in the same engine.
+      // Plugins' hooks (docs/product/code.md#plugins) run in the same engine.
       pluginEngine: quickjs,
     });
     userBrowser.setAccountKey(browserKey);

@@ -1,6 +1,6 @@
 /**
  * What's new in each ngtr version, shown once in a panel the first time a new version starts
- * (docs/product/desktop.md#the-full-screen-interface). Add the next version's lines when it is released; keep each
+ * (docs/product/code.md#the-full-screen-interface). Add the next version's lines when it is released; keep each
  * line short and say what you can do, not how it was built.
  */
 import { envLocale, translator } from "../src/i18n.js";

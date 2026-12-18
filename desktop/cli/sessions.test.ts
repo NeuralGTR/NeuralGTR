@@ -32,7 +32,7 @@ describe("ngtr session", () => {
     expect(sessionsText([], { archived: false, now })).toBe("No sessions yet.\n");
   });
 
-  // One format with the app (docs/product/desktop.md#exporting-and-importing-a-session): a file from either opens in the other.
+  // One format with the app (docs/product/code.md#exporting-and-importing-a-session): a file from either opens in the other.
   const item = (text: string) => ({ id: newId(), kind: "user", text }) as AgentItem;
   const tool = { id: "t1", kind: "tool", callId: "c1", name: "read_file", args: { path: "/work/app/src/a.ts" }, status: "done", output: "API_KEY=sk-abcdefghijklmnop1234" } as AgentItem;
   const mine = s("abcd1234", { projectId: "local:/work/app", title: "Fix /work/app/src/a.ts", items: [item("look at /work/app/src/a.ts"), tool], model: "m1", variant: "deep" });

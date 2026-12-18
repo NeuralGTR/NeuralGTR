@@ -1002,7 +1002,7 @@ export function AnywhereScene() {
 }
 
 /**
- * Screen control in the desktop app (docs/product/desktop.md#screen-control): the model looks, clicks a cell and types,
+ * Screen control in the desktop app (docs/product/code.md#screen-control): the model looks, clicks a cell and types,
  * while the screen's edges glow and the Pause / Stop bar sits at the top.
  */
 export function ScreenScene() {

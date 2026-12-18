@@ -161,7 +161,7 @@ message; [below](#continue-in-code)), **Check connection**, **Ask before every a
 
 ### Continue in Code
 
-Signed in, **More → Continue in Code** moves the chat's task into [NeuralGTR Code](desktop.md#ngtr) in your terminal, as
+Signed in, **More → Continue in Code** moves the chat's task into [NeuralGTR Code](code.md#ngtr) in your terminal, as
 in a browser chat ([web.md](web.md#continue-in-code)): check the goal and whether the chat's latest messages (and
 their images) go along, then **Get the command** gives `ngtr --from-chat <code>` to run in your project's folder, with
 `ngtr` signed in to the same account. The code works once, for 10 minutes. The dialog is driven by the web app's own
@@ -284,7 +284,7 @@ The schemas, descriptions and prompt lines are shared by chats, Code and `ngtr` 
 the extension checks every call's arguments against them where the call arrives. A snapshot is cut at about 24,000
 characters, with a note pointing to `find` or `interactive`. Refs stay the same for an element until the page
 navigates. The extension's tools are named `user_browser_*` so they never clash with Code's own
-[agent browser](desktop.md#the-agent-browser) (`browser_*`), which is for your dev server.
+[agent browser](code.md#the-agent-browser) (`browser_*`), which is for your dev server.
 
 ## How it works
 

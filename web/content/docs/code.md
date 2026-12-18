@@ -4,7 +4,7 @@ description: A coding agent that works in a folder on your computer: it reads, e
 section: code
 order: 0
 reviewed: 2026-11-30
-sources: docs/product/desktop.md#the-coding-agent
+sources: docs/product/code.md
 ---
 
 **NeuralGTR Code** is a coding agent in the [desktop app](/desktop-app). Give it a task in a folder on your computer and it reads the code, edits files, runs commands and tests, and shows you every change. It works with any model that can call tools: a local one, your own provider, or a hosted one. It's also in a terminal as [ngtr](/vscode-and-ngtr).

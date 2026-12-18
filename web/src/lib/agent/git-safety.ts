@@ -1,5 +1,5 @@
 /**
- * git commands that throw work away or rewrite history (docs/product/desktop.md#git-commands-that-are-always-asked):
+ * git commands that throw work away or rewrite history (docs/product/code.md#git-commands-that-are-always-asked):
  * a force push, `reset --hard`, `clean -f`, a rebase, `commit --amend`, skipping hooks with `--no-verify`, deleting an
  * unmerged branch, dropping a stash. NeuralGTR Code asks about these every time, in every mode and whatever the allow
  * rules say (`needsApproval` in tools.ts), the way it asks about a commit: they can't be undone from the app's

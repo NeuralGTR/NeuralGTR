@@ -16,7 +16,7 @@ interface Remembered {
 }
 
 /**
- * Settings → Chat → Allowed without asking (docs/product/desktop.md#remembered-approvals): the questions the user ticked
+ * Settings → Chat → Allowed without asking (docs/product/code.md#remembered-approvals): the questions the user ticked
  * "Don't ask again" or "Always" for, each removable. The list lives in the desktop main process, which is what decides; this
  * page only shows it.
  */

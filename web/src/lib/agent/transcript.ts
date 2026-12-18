@@ -2,7 +2,7 @@ import type { AgentItem } from "./loop";
 import { describeCall } from "./tools";
 
 /**
- * How a Code session's transcript is shown (docs/product/desktop.md#a-quieter-transcript): runs of lookups (reads,
+ * How a Code session's transcript is shown (docs/product/code.md#a-quieter-transcript): runs of lookups (reads,
  * searches, listings) and commands fold into one line, and the session as plain messages for a side question.
  */
 

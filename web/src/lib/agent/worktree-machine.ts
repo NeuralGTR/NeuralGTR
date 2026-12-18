@@ -1,5 +1,5 @@
 /**
- * A worktree session's branch menu (docs/product/desktop.md#worktrees): its status (commits ahead, uncommitted
+ * A worktree session's branch menu (docs/product/code.md#worktrees): its status (commits ahead, uncommitted
  * changes), merging it back and removing it. One union, one pure transition (web/AGENTS.md#lifecycles-are-state-machines);
  * the driver is components/code/worktree-menu.tsx.
  */

@@ -1,5 +1,5 @@
 /**
- * The coding agent's tools, run in the main process for one project's folders (docs/product/desktop.md#tools).
+ * The coding agent's tools, run in the main process for one project's folders (docs/product/code.md#tools).
  * Every path goes through `locate` plus a real-path check (no symlink out of the project's folders), and
  * commands run in the sandbox when the project has it on (Seatbelt on macOS, bubblewrap on Linux, a restricted token on
  * Windows; rules.ts): writes
@@ -44,19 +44,19 @@ export interface Project {
   /** The main folder: commands, git, the terminal and the project's own files (.neuralgtr/, AGENTS.md) are here. */
   root: string;
   /**
-   * More folders the project works in besides `root`, each a full path (docs/product/desktop.md#projects-with-several-folders).
+   * More folders the project works in besides `root`, each a full path (docs/product/code.md#projects-with-several-folders).
    * The file tools reach them by full path, and the sandbox lets commands write them too.
    */
   folders?: string[];
   /** Commands may reach the network (package installs); on for new projects, the user can turn it off. */
   network: boolean;
   /**
-   * A worktree session's project (docs/product/desktop.md#worktrees): the main repository's git folder, which its
+   * A worktree session's project (docs/product/code.md#worktrees): the main repository's git folder, which its
    * git (index, objects, refs) writes to. Commands may write there too, as they may in the main project's own `.git`.
    */
   gitCommonDir?: string;
   /**
-   * true: the user turned the sandbox on for this project (docs/product/desktop.md#turning-the-sandbox-on-or-off). Off by
+   * true: the user turned the sandbox on for this project (docs/product/code.md#turning-the-sandbox-on-or-off). Off by
    * default (owner, 2026-11-26): commands, git, hooks, formatter and terminal run as you, and the page asks before
    * every command.
    */
@@ -65,7 +65,7 @@ export interface Project {
 
 /** Whether this project's commands run in the sandbox: only when the user turned it on, where the platform has one. */
 export const sandboxed = (p: Project): boolean => {
-  // A managed policy can require the sandbox (docs/product/desktop.md#managed-policy): then every project's commands use
+  // A managed policy can require the sandbox (docs/product/code.md#managed-policy): then every project's commands use
   // it, and where there is none they don't run at all rather than run as the user.
   const required = managedPolicy()?.sandbox === "required";
   if (sandboxAvailable()) return required || p.sandbox === true;
@@ -445,7 +445,7 @@ export const sandboxAvailable = () => findSandbox() !== null;
 
 /**
  * Whether sandboxed commands can run with the network off. On Windows that needs the sandbox account and its firewall
- * rule, which an administrator sets up once (`setUpNetworkOff`; docs/product/desktop.md#the-sandbox-on-windows); the
+ * rule, which an administrator sets up once (`setUpNetworkOff`; docs/product/code.md#the-sandbox-on-windows); the
  * other sandboxes always can.
  */
 export function networkOffReady(): boolean {
@@ -616,7 +616,7 @@ const IN_PROGRESS: [file: string, what: string, finish: string, abort: string | 
 ];
 
 /**
- * What git_status adds after git's short status (docs/product/desktop.md#merge-conflicts): the operation that stopped
+ * What git_status adds after git's short status (docs/product/code.md#merge-conflicts): the operation that stopped
  * halfway, the files with conflicts, and how to go on, so a model that only knows "status" isn't left guessing.
  * `inProgress`: the names in IN_PROGRESS that exist in the git folder.
  */
@@ -674,7 +674,7 @@ export async function gitCommit(p: Project, message: string): Promise<ToolResult
   return { output: clip((r.stdout + "\n" + r.stderr).trim()), exitCode: r.code ?? -1 };
 }
 
-/** Your own instructions for one project, kept out of the repo (docs/product/desktop.md#the-neuralgtr-folder). */
+/** Your own instructions for one project, kept out of the repo (docs/product/code.md#the-neuralgtr-folder). */
 export const LOCAL_INSTRUCTIONS = ".neuralgtr/AGENTS.local.md";
 
 /**
@@ -689,7 +689,7 @@ export async function projectInstructions(p: Project): Promise<string | null> {
       .then((t) => t.trim())
       .catch(() => "");
   const [shared, local, ...others] = await Promise.all([read("AGENTS.md"), read(LOCAL_INSTRUCTIONS), ...(p.folders ?? []).map((f) => read(path.join(f, "AGENTS.md")))]);
-  // Each other folder's own AGENTS.md, for the files there (docs/product/desktop.md#projects-with-several-folders).
+  // Each other folder's own AGENTS.md, for the files there (docs/product/code.md#projects-with-several-folders).
   const theirs = (p.folders ?? []).flatMap((f, i) => (others[i] ? [`## ${path.join(f, "AGENTS.md")} (for files in ${f})\n\n${clip(others[i], 20_000)}`] : []));
   if (!local && !theirs.length) return shared ? clip(shared, 40_000) : null;
   const mine = local ? [`## The user's own instructions for this project (${LOCAL_INSTRUCTIONS}, not in the repo; they win where they differ)\n\n${clip(local, 10_000)}`] : [];
@@ -697,7 +697,7 @@ export async function projectInstructions(p: Project): Promise<string | null> {
 }
 
 /**
- * The project's own test, lint, format and build commands for the prompt (docs/product/desktop.md#project-checks),
+ * The project's own test, lint, format and build commands for the prompt (docs/product/code.md#project-checks),
  * from its config files at the main folder's root (lib/agent/project-checks.ts). Links aren't followed and big files
  * are skipped, like everything read into the prompt.
  */
@@ -716,7 +716,7 @@ export async function projectChecks(p: Project): Promise<string | null> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// More file and git tools (docs/product/desktop.md#tools)
+// More file and git tools (docs/product/code.md#tools)
 
 /** Several exact replacements in one file, all or none (one bad edit leaves the file unchanged). */
 export async function multiEdit(p: Project, a: { path: string; edits: { old_string: string; new_string: string; replace_all?: boolean }[] }): Promise<ToolResult> {
@@ -738,7 +738,7 @@ export async function multiEdit(p: Project, a: { path: string; edits: { old_stri
 }
 
 /**
- * apply_patch (docs/product/desktop.md#apply-patch): several files added, changed, moved or deleted in one call, all or
+ * apply_patch (docs/product/code.md#apply-patch): several files added, changed, moved or deleted in one call, all or
  * none. Every file is read and every hunk placed before anything is written, so a hunk that doesn't fit, a path outside
  * the project or a file in the way leaves the project as it was. `edits` lists each file's before and after (for the
  * diff, checkpoints' changed-file list and the formatter); `edit` is the first of them.

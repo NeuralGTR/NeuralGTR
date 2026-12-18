@@ -1,7 +1,7 @@
 /**
- * `@` mentions in a NeuralGTR Code message (docs/product/desktop.md#mentions), shared by the desktop app's composer and
+ * `@` mentions in a NeuralGTR Code message (docs/product/code.md#mentions), shared by the desktop app's composer and
  * `ngtr`: `@path` for a file or folder in the project, with an optional line range (`@src/a.ts#20-45`,
- * `@src/a.ts#L37-42`, `@src/a.ts#L12`), and `@name` for a reference (docs/product/desktop.md#references). Pure: what
+ * `@src/a.ts#L37-42`, `@src/a.ts#L12`), and `@name` for a reference (docs/product/code.md#references). Pure: what
  * a mention attaches is read where the files are (the agent host, desktop/cli/attach.ts).
  */
 

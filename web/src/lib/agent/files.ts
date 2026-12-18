@@ -1,5 +1,5 @@
 /**
- * Where a NeuralGTR Code project's files are, for the UI (docs/product/desktop.md#where-your-files-are): the
+ * Where a NeuralGTR Code project's files are, for the UI (docs/product/code.md#where-your-files-are): the
  * folder as the user knows it (`~/NeuralGTR Code/Untitled 1`), the files a turn created or changed, and which
  * files the app may open in their default app (the desktop's `canPreview` decides; this only hides the button).
  */

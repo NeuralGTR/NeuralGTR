@@ -49,7 +49,7 @@ describe("Linux packages", () => {
   });
 });
 
-// docs/product/desktop.md#the-bundled-llama-server: every package the make scripts build carries llama-server, so
+// docs/product/local-models.md#the-bundled-llama-server: every package the make scripts build carries llama-server, so
 // each system and processor has an archive pinned to one release build and a SHA-256.
 describe("the bundled llama-server", () => {
   const pin = JSON.parse(read("llama-server.json")) as { build: string; archives: Record<string, { file: string; sha256: string }> };

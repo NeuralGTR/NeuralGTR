@@ -1,5 +1,5 @@
 /**
- * `ngtr --standalone` (docs/product/desktop.md#without-a-neuralgtr-server): no NeuralGTR server. The app's own paths
+ * `ngtr --standalone` (docs/product/code.md#without-a-neuralgtr-server): no NeuralGTR server. The app's own paths
  * the agent host calls (`/api/models`, `/api/chat`, `/api/tools`) are answered in this process, with the web app's
  * provider code (lib/server/providers: OpenAI-compatible providers and Anthropic) and the keys from the environment
  * (env-keys.ts). That is what lets it run in CI with the user's own key. Anything else a server would answer says

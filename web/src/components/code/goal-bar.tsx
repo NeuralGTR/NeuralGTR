@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { goalLine, type GoalState } from "@/lib/agent/goal";
 
-/** Goal mode's objective and where it stands, above the box (docs/product/desktop.md#goal-mode). Stop ends it too. */
+/** Goal mode's objective and where it stands, above the box (docs/product/code.md#goal-mode). Stop ends it too. */
 export function GoalBar({ goal }: { goal: GoalState }) {
   const t = useTranslations("code.goalBar");
   const line = goalLine(goal);

@@ -1,6 +1,6 @@
 /**
- * The QuickJS engine for Code mode's `run_script` (docs/product/desktop.md#code-mode) and plugins' hooks
- * (docs/product/desktop.md#plugins). Only the agent host's Node
+ * The QuickJS engine for Code mode's `run_script` (docs/product/code.md#code-mode) and plugins' hooks
+ * (docs/product/code.md#plugins). Only the agent host's Node
  * process loads it, never the page: the single-file build reaches for `fs` and can't go into the web app's bundle.
  */
 

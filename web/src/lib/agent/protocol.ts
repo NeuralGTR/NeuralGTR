@@ -35,29 +35,29 @@ export interface CodeSession {
   model?: string;
   /** The model variant it runs with (agents.ts MODEL_VARIANTS: fast, deep); unset: the model's own settings. */
   variant?: string;
-  /** The custom agent it runs as (docs/product/desktop.md#custom-agents); unset: the default agent. */
+  /** The custom agent it runs as (docs/product/code.md#custom-agents); unset: the default agent. */
   agent?: string;
   /**
    * The project the session's tools work in, when it isn't `projectId`: its own git worktree
-   * (docs/product/desktop.md#worktrees). The session is still listed under `projectId`.
+   * (docs/product/code.md#worktrees). The session is still listed under `projectId`.
    */
   workProjectId?: string;
   /** The worktree's branch, shown in the session's header. */
   branch?: string;
   /**
-   * A helper session: the lead session that started it for one part of a task (docs/product/desktop.md#helper-sessions).
+   * A helper session: the lead session that started it for one part of a task (docs/product/code.md#helper-sessions).
    * It works in its own worktree (`workProjectId`), and the lead merges its branch.
    */
   lead?: string;
-  /** Computer access: terminal commands and files outside the project, each asked about in the app (docs/product/desktop.md#computer-access). */
+  /** Computer access: terminal commands and files outside the project, each asked about in the app (docs/product/code.md#computer-access). */
   computer?: boolean;
   /**
-   * Only on this computer (docs/product/desktop.md#sessions-kept-to-this-computer): left out of sync and of what paired
+   * Only on this computer (docs/product/code.md#sessions-kept-to-this-computer): left out of sync and of what paired
    * phones and browsers see, and no remote command reaches it. Changed only at the computer (lib/pairing/remote-guard.ts).
    */
   local?: boolean;
   /**
-   * The automation that started this session (docs/product/desktop.md#automations). No one is there to answer: only
+   * The automation that started this session (docs/product/code.md#automations). No one is there to answer: only
    * saved rules apply, and a call that would need asking is denied.
    */
   automation?: string;
@@ -65,21 +65,21 @@ export interface CodeSession {
   goal?: GoalState;
   /** A turn ended that you haven't looked at: a dot in the sidebar until you open the session. */
   unread?: boolean;
-  /** Out of the sidebar's list (still found by search; docs/product/desktop.md#finding-past-work). */
+  /** Out of the sidebar's list (still found by search; docs/product/code.md#finding-past-work). */
   archived?: boolean;
   /** What plugins' `sessionStart` hooks gave when the session's first turn started: added to its instructions each turn. */
   pluginContext?: string;
   /** The instructions its system prompt is built from and what the model was told since (lib/agent/instruction-updates.ts). */
   instructionBaseline?: InstructionBaseline;
   /**
-   * The project map in its system prompt (docs/product/desktop.md#project-map), made at its first turn and again after
+   * The project map in its system prompt (docs/product/code.md#project-map), made at its first turn and again after
    * a compaction (`compaction` is the latest one then), so the prompt stays the same between and the cache keeps matching.
    */
   projectMap?: { text: string | null; compaction: string | null };
-  /** The project's own checks in its system prompt (docs/product/desktop.md#project-checks), kept the same way as the map. */
+  /** The project's own checks in its system prompt (docs/product/code.md#project-checks), kept the same way as the map. */
   projectChecks?: { text: string | null; compaction: string | null };
   /**
-   * A turn is running (docs/product/desktop.md#after-a-crash): written to disk as soon as it starts and cleared when it
+   * A turn is running (docs/product/code.md#after-a-crash): written to disk as soon as it starts and cleared when it
    * ends, so one found on load means the app stopped mid-turn. `attempts` counts turns already started to recover it.
    */
   claim?: { ctx: RunContext; attempts: number };
@@ -88,7 +88,7 @@ export interface CodeSession {
 export type Approval = "once" | "always" | "deny";
 
 /**
- * What a rewind puts back (docs/product/desktop.md#rewind): files and conversation together, the conversation only
+ * What a rewind puts back (docs/product/code.md#rewind): files and conversation together, the conversation only
  * (files stay as they are; works without a checkpoint), or the files only (the conversation stays, with a note).
  */
 export type RewindRestore = "all" | "conversation" | "files";
@@ -115,12 +115,12 @@ export interface RunContext {
 export interface RunView {
   /** The tool call waiting for the user's answer. */
   pending: { toolId: string } | null;
-  /** Messages sent while the turn runs, not yet taken by it (docs/product/desktop.md#steering). */
+  /** Messages sent while the turn runs, not yet taken by it (docs/product/code.md#steering). */
   queue: AgentItem[];
 }
 
 /**
- * A custom command's front matter for the turn it sends (docs/product/desktop.md#custom-commands): the agent it runs
+ * A custom command's front matter for the turn it sends (docs/product/code.md#custom-commands): the agent it runs
  * as, its model (`id#variant` allowed), or with `subagent` a background helper that reports back (then `agent` names
  * the subagent and `model` is the helper's).
  */
@@ -137,7 +137,7 @@ export type HostCommand =
   | { type: "session.create"; session: CodeSession }
   | { type: "session.delete"; id: string }
   | { type: "session.set"; id: string; set: SessionSettings }
-  /** `goal`: `text` is an objective to work toward across turns (docs/product/desktop.md#goal-mode). */
+  /** `goal`: `text` is an objective to work toward across turns (docs/product/code.md#goal-mode). */
   | { type: "session.send"; id: string; text: string; ctx: RunContext; attachments?: Attachment[]; command?: string; goal?: boolean; run?: CommandRun }
   /** `queue`: keep it for when the turn ends (the next message) instead of adding it before the next step. */
   | { type: "session.steer"; id: string; text: string; queue?: boolean }

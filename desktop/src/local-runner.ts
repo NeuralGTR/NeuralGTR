@@ -1,5 +1,5 @@
 /**
- * Loads and unloads local models, and passes requests to them (docs/product/desktop.md#loading-and-unloading). The
+ * Loads and unloads local models, and passes requests to them (docs/product/local-models.md#loading-and-unloading). The
  * driver of local-run-machine.ts: it owns the engines' processes, the idle timer and the gateway, one loopback address
  * for every local model. A request there that names a model which isn't loaded loads it first, so chats, Code,
  * automations and a paired phone all work the same, and none of them has to start anything.

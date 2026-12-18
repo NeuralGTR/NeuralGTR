@@ -6,7 +6,7 @@ import { CollapseIcon, ExpandIcon, MonitorIcon } from "@/components/ui/icons";
 import { useAppLive } from "@/hooks/use-app-live";
 
 /**
- * While a reply uses an app in the background, that app's window live (docs/product/desktop.md#the-live-view): the
+ * While a reply uses an app in the background, that app's window live (docs/product/code.md#the-live-view): the
  * one tool display that shows open while it runs (web/AGENTS.md, owner 2026-12-07), since watching the model work is
  * the point. The app's name sits top left, Show window and the collapse button top right, and a pointer marks where the
  * model last clicked. It goes when the reply ends; the calls stay as their quiet line.

@@ -1,5 +1,5 @@
 /**
- * The local API for other apps (docs/product/desktop.md#a-local-api-for-other-apps): off by default; turned on, the
+ * The local API for other apps (docs/product/local-models.md#a-local-api-for-other-apps): off by default; turned on, the
  * local models answer OpenAI-compatible and Anthropic-style requests at 127.0.0.1:<port> with a key the app shows, so
  * editors and other coding tools can use them. A request that names a model loads it, as a chat's does.
  *

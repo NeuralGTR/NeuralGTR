@@ -11,7 +11,7 @@ import { Modal } from "@/components/ui/modal";
 const primaryBtn = "rounded-full bg-foreground px-4 py-2 text-sm font-medium whitespace-nowrap text-background disabled:opacity-50";
 
 /**
- * An MCP server's input form (elicitation, docs/product/desktop.md#input-forms-from-mcp-servers), in the desktop app:
+ * An MCP server's input form (elicitation, docs/product/code.md#input-forms-from-mcp-servers), in the desktop app:
  * a server asks for something while one of its tools runs, and the answer goes back to it. Mounted once in the app.
  */
 export function McpFormDialog() {

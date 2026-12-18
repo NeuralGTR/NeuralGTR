@@ -21,7 +21,7 @@ its share of ``n`` with unique rows; ``SCENARIOS`` holds the shares.
 
 ``take_screenshot`` is offered as the app offers it but never called: its result is an image, and
 the export is text only. For the same reason the screen-control tools (``screen_*``,
-docs/product/desktop.md#screen-control) are trained only where no picture comes back: offered and
+docs/product/code.md#screen-control) are trained only where no picture comes back: offered and
 left alone when another tool does the job (a command goes to ``run_terminal``), and a first
 ``screen_screenshot`` that the user declines or that a password manager in front stops, answered from
 the app's exact refusal (desktop/src/code/screen-rules.ts, screen.ts).
@@ -616,7 +616,7 @@ def notify_done(rng: random.Random) -> Conversation:
 
 
 # --------------------------------------------------------------------------
-# Screen control (docs/product/desktop.md#screen-control): only rows where no picture comes back.
+# Screen control (docs/product/code.md#screen-control): only rows where no picture comes back.
 # --------------------------------------------------------------------------
 
 SCREEN_OFF = "The user didn't allow screen control this time. Ask them what to do instead."

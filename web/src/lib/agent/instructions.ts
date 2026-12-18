@@ -1,5 +1,5 @@
 /**
- * AGENTS.md files in subfolders (docs/product/desktop.md#project-instructions-agentsmd-first): the first time a tool touches a file below
+ * AGENTS.md files in subfolders (docs/product/code.md#project-instructions-agentsmd-first): the first time a tool touches a file below
  * one, its text is added to that tool's result, so every model sees the folder's own rules right when it
  * works there, without having to look for them. Each file is added once per session.
  */

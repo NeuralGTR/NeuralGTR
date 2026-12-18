@@ -334,7 +334,7 @@ describe("commands", () => {
     expect(r.output).toContain("timed out after 1 s");
     expect(r.exitCode).toBe(-1);
   });
-  // The project's sandbox setting (docs/product/desktop.md#turning-the-sandbox-on-or-off): off unless turned on.
+  // The project's sandbox setting (docs/product/code.md#turning-the-sandbox-on-or-off): off unless turned on.
   it.runIf(process.platform === "darwin").each<[string, boolean | undefined, boolean]>([
     ["off by default", undefined, true],
     ["turned on", true, false],
@@ -446,7 +446,7 @@ describe.runIf(sandboxAvailable())("commands in the sandbox", () => {
     const net = await runCommand(sp, { command: "exec 3<>/dev/tcp/1.1.1.1/80 && echo connected", timeout_ms: 5000 });
     expect(net.output).not.toContain("connected");
   });
-  it("may write the project's other folders too (docs/product/desktop.md#projects-with-several-folders)", async () => {
+  it("may write the project's other folders too (docs/product/code.md#projects-with-several-folders)", async () => {
     // Outside the temp folders, which commands may always write.
     const other = path.join(os.homedir(), `ngtr-other-${process.pid}`);
     mkdirSync(other, { recursive: true });

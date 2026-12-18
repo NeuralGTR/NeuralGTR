@@ -1,5 +1,5 @@
 /**
- * The app's side of the terminal service (`ngtr-terminal`, desktop/native/terminal; docs/product/desktop.md#terminal):
+ * The app's side of the terminal service (`ngtr-terminal`, desktop/native/terminal; docs/product/code.md#terminal):
  * finds the running service through its file, or starts it, and speaks its JSON lines over the local socket. The
  * service owns the real terminals, so they keep running while the app quits and restarts.
  *

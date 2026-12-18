@@ -1,5 +1,5 @@
 /**
- * An MCP server's input form (elicitation, docs/product/desktop.md#input-forms-from-mcp-servers), as the desktop app's
+ * An MCP server's input form (elicitation, docs/product/code.md#input-forms-from-mcp-servers), as the desktop app's
  * window shows it. The main process sends each form (`mcp:form`) and checks the answer again against the form the server
  * sent (desktop/src/code/mcp.ts `checkFormAnswer`); this is the page's side: a queue of forms, the one shown, and
  * sending the answer. Pure, so it is tested.

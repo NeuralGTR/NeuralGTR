@@ -1,5 +1,5 @@
 /**
- * Rules for models in MLX's format (docs/product/desktop.md#the-mlx-engine), unit tested in local-rules.test.ts: which
+ * Rules for models in MLX's format (docs/product/local-models.md#the-mlx-engine), unit tested in local-rules.test.ts: which
  * of a repository's files are downloaded, what a model's config says about the memory its context takes, and the
  * arguments and environment of MLX's server.
  */

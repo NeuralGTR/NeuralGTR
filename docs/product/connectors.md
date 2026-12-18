@@ -40,11 +40,11 @@ ngtr mcp add notion                                      # a connector by its id
 ngtr mcp add github --header "Authorization: Bearer ..." # a token connector takes its header
 ```
 
-See [MCP servers in ngtr](desktop.md#mcp-servers-in-ngtr).
+See [MCP servers in ngtr](code.md#mcp-servers-in-ngtr).
 
 ## How they run and what is asked
 
-Connectors are MCP servers like any other ([MCP servers in chats](desktop.md#mcp-servers-in-chats)): the desktop
+Connectors are MCP servers like any other ([MCP servers in chats](code.md#mcp-servers-in-chats)): the desktop
 app's main process talks to them, a tool the server marks as only reading runs without asking, and any other is
 asked about in a native dialog. Calls go from your computer straight to the app's server; NeuralGTR's servers
 don't see them. Connectors aren't offered in shared chats.

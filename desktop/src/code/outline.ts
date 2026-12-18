@@ -1,5 +1,5 @@
 /**
- * `outline` (docs/product/desktop.md#tools): a file's declarations with their line numbers, so the agent can read just
+ * `outline` (docs/product/code.md#tools): a file's declarations with their line numbers, so the agent can read just
  * the part it needs (read_file with offset/limit) instead of the whole file. Line patterns per language, not a parser:
  * quick, no dependencies, and good enough to point at the right lines. Pure, so it is tested as a table.
  */

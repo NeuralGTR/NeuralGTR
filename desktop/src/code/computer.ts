@@ -1,5 +1,5 @@
 /**
- * Computer access (docs/product/desktop.md#computer-access): a command in the terminal, or a file or folder
+ * Computer access (docs/product/code.md#computer-access): a command in the terminal, or a file or folder
  * anywhere on the computer, for a Code session or a chat that turned it on. host.ts asks the user in a native
  * dialog before each call runs; this file only does the work, within computerPath / isPrivatePath (secrets are
  * never read or written) and, for commands on macOS and Linux, computerPolicy (secrets stay blocked unless the user

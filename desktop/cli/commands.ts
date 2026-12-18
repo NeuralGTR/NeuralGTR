@@ -1,5 +1,5 @@
 /**
- * The pure parts of ngtr's session commands (docs/product/desktop.md#the-full-screen-interface): what `/undo` takes
+ * The pure parts of ngtr's session commands (docs/product/code.md#the-full-screen-interface): what `/undo` takes
  * back, the `/sessions` list and the Ctrl+P palette's filter. tui-app.ts runs them against the host.
  */
 

@@ -28,7 +28,7 @@ npm run scoreboard -- --models qwen4-35b-a3b --baseline ../reports/scoreboard/<e
 | `--timeout <minutes>` | `10` | Per Code case; a case past it fails as timed out. |
 | `--out <file>` | `reports/scoreboard/<time>.json` | The report: every outcome and the summary rows, with a Markdown table beside it (`.md`). `reports/` isn't committed. |
 | `--baseline <file>` | none | An earlier report: the run exits 1 when a model's pass rate in a suite fell significantly. |
-| `--no-sandbox` | off | Run the agent's commands without the [sandbox](desktop.md#turning-the-sandbox-on-or-off). |
+| `--no-sandbox` | off | Run the agent's commands without the [sandbox](code.md#turning-the-sandbox-on-or-off). |
 
 Code cases run in full auto in a fresh temporary copy of the case's project, with the sandbox on (no network for the
 agent's commands), and the copy is deleted afterwards. Each case's check then runs the code the model wrote, outside
@@ -60,7 +60,7 @@ A run that `ngtr` reports as failed (a provider error, a turn that broke off, a 
 | --- | --- |
 | `fix-pagination` | Two bugs described the way a user would, in Python; the project's tests must pass. |
 | `fix-duration` | A wrong minute count in JavaScript; the tests must pass. |
-| `find-the-rule` | A 15-file shop where the gold discount, gold shipping and the tax are all `0.1`: only the discount may change. Tests finding the right place in a project ([project map](desktop.md#project-map)). |
+| `find-the-rule` | A 15-file shop where the gold discount, gold shipping and the tax are all `0.1`: only the discount may change. Tests finding the right place in a project ([project map](code.md#project-map)). |
 | `build-word-count` | Write a small `wc`-like script from a description; a hidden check runs it on a file. |
 | `add-tests` | Write tests for a function; they must pass, number at least three, and fail on a planted broken version. |
 | `plan-only` | Plan mode on a feature request: must call `propose_plan` and change nothing. |
@@ -110,7 +110,7 @@ idea as the archived models' release gate ([evals.md](../models/evals.md)).
 
 ### Local models
 
-The models the desktop app recommends ([desktop.md](desktop.md#local-models)) show their result here in Settings and the
+The models the desktop app recommends ([desktop.md](local-models.md)) show their result here in Settings and the
 picker, from `desktop/local-scores.json` (by repository: the date, and passed of total for each suite). Only measured
 models are in it, each at the size and on a computer people would really run it with; the others show no score rather
 than one from somewhere else. So far that is Qwen3.5 4B: the larger ones need more memory than the computer it ran on.
@@ -123,4 +123,4 @@ cases change, the scores are measured again or removed: totals from different se
 
 `desktop/scoreboard/run.ts` runs the cases (`node scoreboard/run.ts`, which Node runs as TypeScript directly) and
 `desktop/scoreboard/score.ts` scores them: pure, tested with the JSON lines `ngtr -p --output-format stream-json`
-prints ([ngtr for scripts](desktop.md#ngtr-for-scripts)).
+prints ([ngtr for scripts](code.md#ngtr-for-scripts)).

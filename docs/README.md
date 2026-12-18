@@ -39,7 +39,9 @@ Everything a person using NeuralGTR sees: the chat, search, memory, accounts and
 | [Code on your phone](product/phone.md) | Pairing a phone with the desktop app, the encrypted channel, the relay and what it sees |
 | [Remote control of Code](product/remote.md) | The full Code workspace in any browser: access levels, how it connects, what the computer checks |
 | [Browser extension](product/browser-extension.md) | NeuralGTR for Chrome: chats, Code and `ngtr` use your own browser, with your OK per site |
-| [NeuralGTR Desktop](product/desktop.md) | The desktop app: Electron shell, NeuralGTR Code (the coding agent), local models, updates, what is left |
+| [NeuralGTR Desktop](product/desktop.md) | The desktop app: Electron shell, startup, updates, signing in, security, builds, what is left |
+| [NeuralGTR Code](product/code.md) | The coding agent in the desktop app and `ngtr`: tools, permissions, the sandbox, sessions, skills, MCP, automations |
+| [Local models](product/local-models.md) | Models on your own computer: finding and downloading them, llama-server and MLX, loading, the speed check, the local API |
 | [VS Code extension](product/vscode.md) | Opens `ngtr` beside your editor with the open file or selection |
 | [App scoreboard](product/scoreboard.md) | Fixed coding and chat tasks run through the real app on each model, pass rates and regressions |
 | [Internationalization](product/i18n.md) | UI strings in message catalogs: keys, ICU plurals, `Intl` formatting, locales, checks, adding a language |

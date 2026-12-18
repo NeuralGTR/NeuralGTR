@@ -1,5 +1,5 @@
 /**
- * The Code folders dialog (docs/product/desktop.md#projects-with-several-folders): folders gathered one pick or drop at a
+ * The Code folders dialog (docs/product/code.md#projects-with-several-folders): folders gathered one pick or drop at a
  * time, the first one the main folder, then opened as a project or added to one. The paths stay in the main process;
  * the page holds only the ids it gave (lib/desktop/desktop-bridge.ts `PickedFolder`).
  */

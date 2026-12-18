@@ -33,7 +33,7 @@ export type LinkParams = ({ port: string; client?: "cli" } | { extension: string
 
 /**
  * The page's query, as far as the page can tell: the desktop app's `port` (with `client=cli`, ngtr's, which signs in
- * for chats and Code only: docs/product/desktop.md#ngtr-and-your-account), or the browser extension's id as
+ * for chats and Code only: docs/product/code.md#ngtr-and-your-account), or the browser extension's id as
  * `extension` (docs/product/browser-extension.md#signing-in). The server checks it properly when the person decides.
  */
 export function linkParams(q: URLSearchParams): LinkParams | null {

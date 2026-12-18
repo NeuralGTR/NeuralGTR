@@ -1,5 +1,5 @@
 /**
- * The agent's browser (docs/product/desktop.md#the-agent-browser), the pure part: which pages it may open and the
+ * The agent's browser (docs/product/code.md#the-agent-browser), the pure part: which pages it may open and the
  * scripts it runs in a page to read it and find what to click. browser.ts drives the window.
  *
  * It is for the user's own work: a dev server on this computer (`localhost`, `127.0.0.1`, `[::1]`, `*.localhost`,

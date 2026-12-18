@@ -7,7 +7,7 @@ import { applyLogEvent, readLog } from "@/lib/agent/node/session-log";
 import type { CodeSession } from "@/lib/agent/protocol";
 
 /**
- * `ngtr log` (docs/product/desktop.md#ngtr): a saved session replayed from a given message, then, with `--follow`, its
+ * `ngtr log` (docs/product/code.md#ngtr): a saved session replayed from a given message, then, with `--follow`, its
  * new messages, replies and tool calls as they are saved, from whichever ngtr is running it. It reads the session
  * files only, so it never changes a session or gets in the way of the one working on it.
  */

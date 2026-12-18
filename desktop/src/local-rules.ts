@@ -1,5 +1,5 @@
 /**
- * Pure rules for local models (local-models.ts), unit tested in local-rules.test.ts. docs/product/desktop.md#local-models
+ * Pure rules for local models (local-models.ts), unit tested in local-rules.test.ts. docs/product/local-models.md
  *
  * - which Hugging Face addresses, repositories and files the app downloads;
  * - how much memory a model needs with its context, and whether this computer has it (`fitOf`): recommended, tight or too
@@ -77,7 +77,7 @@ export function modelIdFromName(file: string, taken: string[]): string {
  * f16 at no measurable cost). How many layers go on the GPU is left to llama.cpp (`--fit`, on by default), which fills
  * the GPU's free memory and keeps the rest, a mixture of experts' experts first, on the CPU.
  *
- * `fast` turns on speculative decoding (docs/product/desktop.md#faster-replies): text that repeats what is in the
+ * `fast` turns on speculative decoding (docs/product/local-models.md#faster-replies): text that repeats what is in the
  * context is drafted from it (`ngram-mod`, which costs nothing when there is no match), and a model with its own
  * prediction layers, in the file (`mtp`) or beside it (`draft`), drafts the rest.
  */

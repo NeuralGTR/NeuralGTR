@@ -418,7 +418,7 @@ declaration the context too (`url#id@262144`); without it the web app assumes 32
 ### Context windows
 
 Chats and Code use different windows on our hosted models. **Code** gets the model's whole `CTX`: a task reads
-many files and compacts near the end ([desktop.md](../product/desktop.md#compaction)). **Chats** fit their history into
+many files and compacts near the end ([desktop.md](../product/code.md#compaction)). **Chats** fit their history into
 `NEURALGTR_CHAT_CONTEXT` tokens (default 65,536; `0` = the whole window), reported to the page as
 `chat_context` by `/api/models` (models on the user's own keys keep their full window). A chat rarely needs more:
 past it, older turns are summarized as they are at any window ([web.md](../product/web.md#context)). The cap keeps each

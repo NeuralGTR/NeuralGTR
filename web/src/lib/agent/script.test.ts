@@ -8,7 +8,7 @@ import { SCRIPT_LIMITS, type ScriptCall } from "./script";
 import { splitForScript } from "./mcp-script";
 import { needsApproval, toolsFor, type McpToolInfo } from "./tools";
 
-// Code mode's script runner (docs/product/desktop.md#code-mode): the script reaches only tools.*, console.log and its
+// Code mode's script runner (docs/product/code.md#code-mode): the script reaches only tools.*, console.log and its
 // return value; each tool call goes back to the caller one at a time, and a failing call throws inside the script.
 
 const files: Record<string, string> = { "a.ts": "export const a = 1;\n", "b.ts": "export const b = 2;\n" };

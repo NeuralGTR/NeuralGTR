@@ -5,7 +5,7 @@
  * taken from the computer instead, so a device can't name a folder that isn't a project, claim the sandbox is on to
  * skip the command approvals, or turn on computer access. Anything it can't match is refused.
  *
- * Sessions kept to this computer (`local`, docs/product/desktop.md#sessions-kept-to-this-computer) are out of every
+ * Sessions kept to this computer (`local`, docs/product/code.md#sessions-kept-to-this-computer) are out of every
  * paired device's reach, whatever its access: `keepLocal` refuses commands for them, and `RemoteSessions` leaves them out
  * of what a device is sent.
  */

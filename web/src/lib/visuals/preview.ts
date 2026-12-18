@@ -1,6 +1,6 @@
 /**
  * Live preview of code GTR wrote (HTML, SVG, Mermaid) and of artifacts Code shared (also Markdown and pictures,
- * docs/product/desktop.md#artifacts): a tiny store the code blocks and artifact cards write to and the preview panel
+ * docs/product/code.md#artifacts): a tiny store the code blocks and artifact cards write to and the preview panel
  * reads, plus the sandboxed document the panel renders.
  */
 import { cdnUrl } from "@/lib/cdn";

@@ -1,5 +1,5 @@
 /**
- * Computer access (docs/product/desktop.md#computer-access): tools that run a terminal command or read, list
+ * Computer access (docs/product/code.md#computer-access): tools that run a terminal command or read, list
  * and write files anywhere on the computer, offered to the model in a Code session or a chat that turned it on
  * (desktop app only). The desktop's main process asks the user in a native dialog before every call
  * (desktop/src/code/host.ts), so the page never decides on its own; keys and credentials stay out of reach.

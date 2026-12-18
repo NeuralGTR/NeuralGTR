@@ -1,5 +1,5 @@
 /**
- * The page side of the Code terminal (docs/product/desktop.md#terminal): one sandboxed shell per project, run by
+ * The page side of the Code terminal (docs/product/code.md#terminal): one sandboxed shell per project, run by
  * the desktop app (desktop/src/code/terminal.ts), in the terminal service when it has one (a real terminal that
  * outlives the app). The user types into it in the Inspector's Terminal tab; the agent reads it with `read_terminal`.
  */

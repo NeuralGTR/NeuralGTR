@@ -13,7 +13,7 @@ const OPTIONS: { restore: RewindRestore; files: boolean }[] = [
 ];
 
 /**
- * **Rewind** under a message and in the Inspector (docs/product/desktop.md#rewind): what to put back, picked in a small
+ * **Rewind** under a message and in the Inspector (docs/product/code.md#rewind): what to put back, picked in a small
  * menu. `hasCheckpoint`: the message has a checkpoint, so its files can go back (without one only the conversation can).
  */
 export function RewindMenu(props: {

@@ -1,5 +1,5 @@
 /**
- * Code mode (docs/product/desktop.md#code-mode): the agent's `run_script` tool runs a short JavaScript program that
+ * Code mode (docs/product/code.md#code-mode): the agent's `run_script` tool runs a short JavaScript program that
  * calls several tools in one step. The program runs in QuickJS compiled to WebAssembly, a separate JavaScript engine
  * with no file system, network, process or timers of its own: the only things it can reach are `tools.<name>(args)`,
  * `console.log` and its return value. Every `tools.*` call goes back to the agent loop as one tool call of its own
@@ -74,7 +74,7 @@ function closesAtEnd(s: string, open: number): boolean {
 
 /**
  * Runs `source` (the body of an async function) with `tools.<name>` for each of `tools`, and for each of `mcp`
- * (docs/product/desktop.md#mcp-tools-in-code-mode) `mcp.<server>.<tool>` plus `describeTool("server.tool")`.
+ * (docs/product/code.md#mcp-tools-in-code-mode) `mcp.<server>.<tool>` plus `describeTool("server.tool")`.
  */
 export async function runScript(
   source: string,

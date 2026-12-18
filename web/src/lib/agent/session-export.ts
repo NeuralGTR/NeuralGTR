@@ -1,5 +1,5 @@
 /**
- * Code session export and import (docs/product/desktop.md#exporting-and-importing-a-session): a session as one JSON
+ * Code session export and import (docs/product/code.md#exporting-and-importing-a-session): a session as one JSON
  * file, to keep, move to another computer or share. `strip` makes a copy fit to share: secrets redacted, file contents
  * (tool outputs, written text, attachments, edits) removed and paths replaced. Pure, so it is tested.
  */

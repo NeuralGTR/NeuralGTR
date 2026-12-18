@@ -1,4 +1,4 @@
-//! ngtr-sandbox: NeuralGTR Code's command sandbox on Windows (docs/product/desktop.md#the-sandbox-on-windows).
+//! ngtr-sandbox: NeuralGTR Code's command sandbox on Windows (docs/product/code.md#the-sandbox-on-windows).
 //!
 //! The desktop app runs a sandboxed command as `ngtr-sandbox [--write DIR]... [--read DIR]... [--read-file FILE]...
 //! -- PROGRAM ARGS...`, the way it runs bubblewrap on Linux. The command runs with a restricted, low-integrity copy of

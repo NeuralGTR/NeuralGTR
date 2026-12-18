@@ -1,5 +1,5 @@
 /**
- * OAuth sign-ins to remote MCP servers (docs/product/desktop.md#signing-in-to-mcp-servers): the requests, the browser
+ * OAuth sign-ins to remote MCP servers (docs/product/code.md#signing-in-to-mcp-servers): the requests, the browser
  * and the stored tokens. The flow itself is in mcp-oauth.ts (shared with ngtr), the rules in mcp-auth-rules.ts.
  *
  * Signing in is something the user starts (Sign in next to the server in Settings or the Inspector), never a page or

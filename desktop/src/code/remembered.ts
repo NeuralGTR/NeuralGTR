@@ -1,5 +1,5 @@
 /**
- * Questions the user asked not to be asked again (docs/product/desktop.md#remembered-approvals): folders computer
+ * Questions the user asked not to be asked again (docs/product/code.md#remembered-approvals): folders computer
  * access may read, exact commands and files it may run and write, the desktop extras (open a link, the clipboard, a
  * screenshot) and MCP tools in chats. Kept in the
  * main process, in the app's own data (never a project's `.neuralgtr/`), and listed in Settings → Chat → Allowed

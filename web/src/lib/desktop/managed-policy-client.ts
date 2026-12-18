@@ -7,7 +7,7 @@ import { readPolicy, type ManagedPolicy } from "@/lib/managed-policy";
 import { desktopBridge, desktopCall } from "./desktop-bridge";
 
 /**
- * The team's managed policy in the page (docs/product/desktop.md#managed-policy), asked of the desktop app once per
+ * The team's managed policy in the page (docs/product/code.md#managed-policy), asked of the desktop app once per
  * window: shown in Settings and Code, and used to leave out what it turns off. The main process enforces it either
  * way, so a page that hasn't loaded it yet only shows a control that will be refused.
  */

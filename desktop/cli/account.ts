@@ -1,5 +1,5 @@
 /**
- * ngtr's account and its own models (docs/product/desktop.md#ngtr-and-your-account).
+ * ngtr's account and its own models (docs/product/code.md#ngtr-and-your-account).
  *
  * `ngtr login` signs ngtr in to a NeuralGTR service the way the desktop app does (src/account.ts): a loopback port on
  * this computer, the service's /link page in the browser with a PKCE challenge, then the code and verifier traded for a

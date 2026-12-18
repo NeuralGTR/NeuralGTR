@@ -1,5 +1,5 @@
 /**
- * `ngtr`'s upkeep (docs/product/desktop.md#ngtr-for-scripts): how it was installed and how to upgrade or remove it,
+ * `ngtr`'s upkeep (docs/product/code.md#ngtr-for-scripts): how it was installed and how to upgrade or remove it,
  * where it keeps things, and the control files that let `ngtr reload` and `ngtr debug heap-dump` reach a running
  * `ngtr` (each full-screen or plain `ngtr` registers itself in `<state>/run/<pid>.json` and watches `<pid>.cmd`).
  */

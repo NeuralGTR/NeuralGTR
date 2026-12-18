@@ -3,7 +3,7 @@
  * and MCP servers (.neuralgtr/mcp.json, .mcp.json); and of every plugin, yours or a project's (plugins.ts), keyed by
  * where it lives and its folder; and of a project's custom command that runs commands (its !`…` blocks), per command. The user approves the exact file in a native dialog, here in the main process;
  * the approval is stored as the file's hash per project, so any change is asked about again. "Don't run" holds
- * for that file until the app quits. docs/product/desktop.md#hooks, #mcp-servers
+ * for that file until the app quits. docs/product/code.md#hooks, #mcp-servers
  */
 
 import { readFileSync, writeFileSync } from "node:fs";

@@ -1,5 +1,5 @@
 /**
- * The speed check for local models (docs/product/desktop.md#speed-check): how fast a model reads a prompt and writes
+ * The speed check for local models (docs/product/local-models.md#speed-check): how fast a model reads a prompt and writes
  * its answer on this computer, in tokens a second. The pure parts are here; local-models.ts sends the request through
  * the gateway once the model is loaded, so loading time never counts.
  */

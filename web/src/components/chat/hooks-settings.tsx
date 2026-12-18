@@ -32,7 +32,7 @@ const toHook = (r: Row): CodeHook => {
 };
 
 /**
- * Your hooks in Settings → Code (docs/product/desktop.md#hooks): saved to ~/.neuralgtr/hooks.json, used in every
+ * Your hooks in Settings → Code (docs/product/code.md#hooks): saved to ~/.neuralgtr/hooks.json, used in every
  * project. The desktop app checks the list when it is saved. A project's own hooks are in its .neuralgtr/hooks.json.
  */
 export function HooksEditor() {

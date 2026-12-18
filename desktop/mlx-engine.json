@@ -1,5 +1,5 @@
 {
-  "$comment": "The MLX engine the app installs on request on Apple silicon (docs/product/desktop.md#the-mlx-engine). Written by scripts/pin-mlx.mjs; bump with the weekly update check.",
+  "$comment": "The MLX engine the app installs on request on Apple silicon (docs/product/local-models.md#the-mlx-engine). Written by scripts/pin-mlx.mjs; bump with the weekly update check.",
   "mlxLm": "0.32.2",
   "python": "3.13.18",
   "uv": {

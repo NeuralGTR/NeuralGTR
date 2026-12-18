@@ -1,6 +1,6 @@
 /**
  * The structured checkpoint a long chat's summary (lib/chat/context.ts) and a Code session's compaction
- * (lib/agent/compaction.ts) both keep (docs/product/web.md#context, docs/product/desktop.md#compaction): what the
+ * (lib/agent/compaction.ts) both keep (docs/product/web.md#context, docs/product/code.md#compaction): what the
  * user wants, their requirements, what was decided, the files and sources that matter, what is done and what is
  * open. One format and one prompt for both, so a model learns it once.
  *

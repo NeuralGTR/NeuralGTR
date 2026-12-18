@@ -6,7 +6,7 @@
 
 /// What the command may do: write only `write` (each folder gets its own SID), and read `read` and `read_files`
 /// besides what every user may read. With `offline` it runs as the sandbox account, whose network a firewall rule
-/// blocks (set up once by an administrator, `--setup`; docs/product/desktop.md#the-sandbox-on-windows).
+/// blocks (set up once by an administrator, `--setup`; docs/product/code.md#the-sandbox-on-windows).
 #[derive(Debug, Default, PartialEq)]
 pub struct Policy {
     pub write: Vec<String>,

@@ -1,5 +1,5 @@
 /**
- * Slash commands and skills in NeuralGTR Code (docs/product/desktop.md#skills-and-slash-commands).
+ * Slash commands and skills in NeuralGTR Code (docs/product/code.md#skills-and-slash-commands).
  *
  * - **Skills** are instructions for a kind of task. The app ships some (`BUILT_IN_SKILLS`: init, review,
  *   test, ...); projects and users add their own as `SKILL.md` folders, read by the desktop app. They are all
@@ -150,7 +150,7 @@ export type CommandAction =
   | { kind: "skill"; name: string; args: string }
   /** A custom command: its prompt comes from the desktop app first. */
   | { kind: "custom"; name: string; args: string }
-  /** A side question (docs/product/desktop.md#side-questions-in-code): answered in a panel, not added to the session. */
+  /** A side question (docs/product/code.md#side-questions-in-code): answered in a panel, not added to the session. */
   | { kind: "side"; question: string };
 
 export interface SlashCommand {

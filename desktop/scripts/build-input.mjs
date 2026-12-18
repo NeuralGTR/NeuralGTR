@@ -1,4 +1,4 @@
-// Builds screen control's input helper (desktop/native/input, docs/product/desktop.md#screen-control) with cargo:
+// Builds screen control's input helper (desktop/native/input, docs/product/code.md#screen-control) with cargo:
 // build/bin/<arch>/ngtr-input[.exe] for each processor given (default: this one), and build/bin/ngtr-input[.exe]
 // for this computer, which `npm start` uses. forge.config.js puts the matching one in each package.
 // `node scripts/build-input.mjs x64 arm64`; each target needs `rustup target add <triple>`, and on Linux the

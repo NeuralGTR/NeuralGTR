@@ -1,6 +1,6 @@
 /**
  * Skills in chats (docs/product/web.md#skills): the same idea as NeuralGTR Code's skills
- * (docs/product/desktop.md#skills-and-slash-commands), instructions for a kind of task that the model loads
+ * (docs/product/code.md#skills-and-slash-commands), instructions for a kind of task that the model loads
  * when a request fits, or that the user runs with `/name`. A chat gets:
  *
  * - the built-in chat skills below (summarize, translate, ...);

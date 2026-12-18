@@ -1,5 +1,5 @@
 /**
- * Computer access's desktop extras (docs/product/desktop.md#computer-access): open a page in the browser,
+ * Computer access's desktop extras (docs/product/code.md#computer-access): open a page in the browser,
  * read or write the clipboard, take a screenshot, show a notification. host.ts asks the user in the native
  * dialog first (all but `notify`, which only shows text the user can dismiss); this file does the work.
  */

@@ -1,6 +1,6 @@
 /**
  * What a Code session is doing right now, in a few words, for the sidebar and the session list
- * (docs/product/desktop.md#using-it): "Running npm test", "Editing lib/posts.ts",
+ * (docs/product/code.md#using-it): "Running npm test", "Editing lib/posts.ts",
  * "Waiting for your OK". Pure, so it is tested without the app.
  */
 

@@ -8,7 +8,7 @@ import { Row, secondaryBtn } from "./settings-controls";
 
 
 /**
- * Settings → Code → Plugins (docs/product/desktop.md#plugins): your plugins (~/.neuralgtr/plugins), whether each is
+ * Settings → Code → Plugins (docs/product/code.md#plugins): your plugins (~/.neuralgtr/plugins), whether each is
  * on, and the buttons to turn new ones on (asked in the app's own dialog) or one off again. A project's plugins are
  * asked about when a session in that project starts, and listed in its Inspector.
  */

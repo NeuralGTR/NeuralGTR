@@ -204,7 +204,7 @@ export async function installAgentHost(server: { origin: string; token: string }
     keepAwake(anywhereWorking > 0 || (anywhere.awake && sharing()));
   };
 
-  // Attention (docs/product/desktop.md#attention): a session that needs an answer or finished, while no window of the
+  // Attention (docs/product/code.md#attention): a session that needs an answer or finished, while no window of the
   // app is in front, gets a system notification and a sound, each as Settings → Code says (sent with the page's config;
   // both on until it is).
   let attention = { sound: true, notify: true };

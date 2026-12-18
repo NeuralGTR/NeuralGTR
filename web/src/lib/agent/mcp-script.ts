@@ -1,5 +1,5 @@
 /**
- * MCP tools through Code mode (docs/product/desktop.md#mcp-tools-in-code-mode). A server can bring dozens of tools,
+ * MCP tools through Code mode (docs/product/code.md#mcp-tools-in-code-mode). A server can bring dozens of tools,
  * and every definition would go with every request. With Code mode on, an MCP server's tools aren't sent as tools:
  * the agent reaches them from `run_script` as `mcp.<server>.<tool>({ ... })`, from a short catalog in that tool's
  * description, and reads a tool's full description and arguments with `describeTool("server.tool")` when it needs

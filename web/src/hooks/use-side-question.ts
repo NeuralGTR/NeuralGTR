@@ -28,7 +28,7 @@ export function chatSideRequest(settings: ChatSettings, models: readonly ModelIn
   };
 }
 
-/** A Code session's side questions (docs/product/desktop.md#side-questions-in-code): the session's model, no tools. */
+/** A Code session's side questions (docs/product/code.md#side-questions-in-code): the session's model, no tools. */
 export function codeSideRequest(model: ModelInfo | string, history: SideHistory): SideRequest {
   return (quote, question, handlers, signal) => {
     const id = typeof model === "string" ? model : model.id;

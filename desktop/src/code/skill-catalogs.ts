@@ -1,5 +1,5 @@
 /**
- * Skill catalogs (docs/product/desktop.md#skill-catalogs): a URL to a versioned `index.json` listing skills as zips,
+ * Skill catalogs (docs/product/code.md#skill-catalogs): a URL to a versioned `index.json` listing skills as zips,
  * each with its SHA-256. The skills are downloaded into your own skills folder (~/.neuralgtr/skills) and refreshed
  * when the catalog's version changes. Nothing is installed or updated without your approval of that exact index
  * (catalog address, version, every skill's name and hash) in a native dialog; an update found in the background

@@ -77,8 +77,8 @@ host runs in the desktop app's utility process, in `ngtr`, and in tests.
 | --- | --- | --- |
 | `session.create` | the new session (id, project id, mode, computer access) | none |
 | `session.delete` | session id | none |
-| `session.set` | session id, any of title, model, model variant, [agent](desktop.md#custom-agents) (`""` for the default), mode, computer access | none |
-| `session.send` | session id, text, run context (project, model, window size, sandbox), attachments, command; the model may name a [variant](desktop.md#model-variants) (`id#deep`) for this turn; `run` (a [custom command](desktop.md#custom-commands)'s `agent`, `model`, `subagent`) | when the turn ends |
+| `session.set` | session id, any of title, model, model variant, [agent](code.md#custom-agents) (`""` for the default), mode, computer access | none |
+| `session.send` | session id, text, run context (project, model, window size, sandbox), attachments, command; the model may name a [variant](code.md#model-variants) (`id#deep`) for this turn; `run` (a [custom command](code.md#custom-commands)'s `agent`, `model`, `subagent`) | when the turn ends |
 | `session.steer` | session id, text (added before the next step, as today) | false when nothing is running |
 | `session.stop` | session id | none |
 | `session.answer` | session id, decision (allow once, always, deny) | none |
@@ -142,7 +142,7 @@ await client.command({ type: "session.send", id, text: "Fix the failing test", c
 
 `client.call(channel, arg)` sends a `call` message (experimental). `connect(t)` again after a dropped connection catches up from the client's last `seq`. Events that arrive while it
 catches up are applied on top. A host that speaks another protocol version rejects the waiting calls with
-`ProtocolError`. `ngtr host` is the host end on stdio ([desktop.md](desktop.md#ngtr)).
+`ProtocolError`. `ngtr host` is the host end on stdio ([desktop.md](code.md#ngtr)).
 
 ## Model calls and keys
 
@@ -169,7 +169,7 @@ With the background host, each session is one JSON file in `code-sessions/` in t
 host (`web/src/lib/agent/node/file-store.ts`): written to a temporary file and renamed into place, so a crash leaves the
 previous version, and only files named by a session id are read. A running turn's **claim** is written at once rather
 than after the usual 600 ms save delay, so the desktop app can continue a turn a crash cut off
-([After a crash](desktop.md#after-a-crash)). Nothing is written to the project's `.neuralgtr/`,
+([After a crash](code.md#after-a-crash)). Nothing is written to the project's `.neuralgtr/`,
 because a repo must not be able to grant itself anything. The window's IndexedDB sessions (from before the host) are
 copied over once (`sessions.import`). Automations are kept the same way in `code-automations.json`. Big tool outputs (`keepWhole`, for `read_output`) stay in the host's memory for now, so they last until the
 app quits rather than 7 days.
@@ -191,7 +191,7 @@ then appends only what changed:
 
 - **Replay:** loading a session plays its lines in order. A crash mid-append leaves at most a half-written last line,
   which is skipped, and the next save starts the log over with a snapshot instead of appending to it.
-- **Follow:** `ngtr log --follow` reads only the bytes each save appends ([ngtr](desktop.md#ngtr)).
+- **Follow:** `ngtr log --follow` reads only the bytes each save appends ([ngtr](code.md#ngtr)).
 - **Size:** a log that grows past 256 KB and four times its session's size starts over with a new snapshot, replaced
   in one rename, so a long session's file stays near its real size.
 - **Moving over:** a session still in `<id>.json` is read as before and moves to the log on its next save; the JSON file
@@ -248,8 +248,8 @@ Code).
    turn that waits for an answer with no window shows a notification. A reopened window takes a snapshot.
 5. **`ngtr`** (done, 2026-11-26): a Node CLI that runs the host in its own process with the desktop app's tool code
    (`desktop/src/code/local-calls.ts`, sharing `run-tool.ts` with the main process), and speaks the protocol over
-   stdio with `ngtr host` ([desktop.md](desktop.md#ngtr)).
-6. **Automations** (done, 2026-11-26, [desktop.md](desktop.md#automations)), **the wire and the SDK** (done,
+   stdio with `ngtr host` ([desktop.md](code.md#ngtr)).
+6. **Automations** (done, 2026-11-26, [desktop.md](code.md#automations)), **the wire and the SDK** (done,
    [The wire](#the-wire), [SDK](#sdk)). **The paired phone** (done, 2026-11-26, [phone.md](phone.md)): a
    relay on a NeuralGTR server passes end-to-end encrypted frames between the host and a phone page, which gets
    only the phone's commands.

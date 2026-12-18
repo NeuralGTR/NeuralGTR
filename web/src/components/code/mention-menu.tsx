@@ -8,7 +8,7 @@ import type { MentionOption } from "@/lib/agent/mentions";
 export const mentionKey = (o: MentionOption) => (o.kind === "reference" ? `ref:${o.name}` : o.path);
 
 /**
- * The menu above the composer while an `@` mention is being typed (docs/product/desktop.md#mentions): references,
+ * The menu above the composer while an `@` mention is being typed (docs/product/code.md#mentions): references,
  * folders and files. The composer keeps the focus and handles the keys (arrows, Tab or Enter to pick, Escape to close).
  * With nothing to offer it says why (`empty`: the project has no files yet, or none match), so an `@` never goes unanswered.
  */

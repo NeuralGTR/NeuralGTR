@@ -79,7 +79,7 @@ interface SettingsPageProps {
   onChange: (settings: ChatSettings) => void;
   theme: Theme;
   onThemeChange: (theme: Theme) => void;
-  /** A plugin's theme in use, and picking one (docs/product/desktop.md#plugins). */
+  /** A plugin's theme in use, and picking one (docs/product/code.md#plugins). */
   customTheme: CustomTheme | null;
   onCustomTheme: (theme: CustomTheme | null) => void;
   serverError: string | null;
@@ -135,7 +135,7 @@ const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 /**
- * Themes from your turned-on plugins (desktop app, docs/product/desktop.md#plugins), under the built-in ones. A saved
+ * Themes from your turned-on plugins (desktop app, docs/product/code.md#plugins), under the built-in ones. A saved
  * theme whose plugin was turned off or changed it is dropped or updated once the list has loaded.
  */
 function PluginThemes({ current, onPick }: { current: CustomTheme | null; onPick: (t: CustomTheme | null) => void }) {
@@ -931,7 +931,7 @@ function SyncRow({ sync }: { sync: AccountSync }) {
   );
 }
 
-/** Shown when a team's managed policy is in force (desktop app, docs/product/desktop.md#managed-policy): what it fixes. */
+/** Shown when a team's managed policy is in force (desktop app, docs/product/code.md#managed-policy): what it fixes. */
 function ManagedPolicyRow() {
   const t = useTranslations("settings.page");
   const { policy, path } = useManagedPolicy();
@@ -951,7 +951,7 @@ function ManagedPolicyRow() {
           t("policy.endpoints", { list: policy.providers.endpoints.length ? format.list(policy.providers.endpoints, { type: "unit" }) : t("policy.none") }),
         policy.rules.length > 0 && t("policy.rules", { list: policy.rules.join("; ") }),
       ].filter((l): l is string => !!l);
-  // Team settings from a URL (docs/product/desktop.md#team-settings-from-a-url): where they come from and how fresh.
+  // Team settings from a URL (docs/product/code.md#team-settings-from-a-url): where they come from and how fresh.
   const remote = policy.remote;
   if (remote)
     lines.push(

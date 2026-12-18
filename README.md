@@ -30,9 +30,9 @@ OpenAI-compatible server, or a hosted model. It's free, private by default and n
 
 | | |
 | --- | --- |
-| **Any model** | Local models with llama.cpp, and MLX on Macs (any GGUF from Hugging Face, sized to fit your computer, or the ones Ollama and LM Studio already have; loaded when you use them, and open to your editor through a local API), your own keys (OpenAI, Anthropic, Gemini, OpenRouter and 40 more) or any OpenAI-compatible server. → [Providers](docs/product/providers.md) |
+| **Any model** | Local models with llama.cpp, and MLX on Macs (any GGUF from Hugging Face, sized to fit your computer, or the ones Ollama and LM Studio already have; loaded when you use them, and open to your editor through a local API), your own keys (OpenAI, Anthropic, Gemini, OpenRouter and 40 more) or any OpenAI-compatible server. → [Local models](docs/product/local-models.md) · [Providers](docs/product/providers.md) |
 | **Chat** | Web search with citations, attached files and folders, projects with their own files, instructions and memory (linked to Code folders), knowledge bases of your own documents, model presets, memory across chats, charts and tables in replies, voice mode, skills. → [Web app](docs/product/web.md) · [Search](docs/product/search.md) · [Memory](docs/product/memory.md) |
-| **NeuralGTR Code** | A coding agent in a folder on your computer: a map of the project and its own test and build commands from the start, sandboxed commands, diffs and git (blame, conflicts, `gh` for pull requests and CI; history rewrites always asked), plan mode, subagents, MCP, a real terminal, `@` mentions of files; also `ngtr` in a terminal. → [Desktop](docs/product/desktop.md) |
+| **NeuralGTR Code** | A coding agent in a folder on your computer: a map of the project and its own test and build commands from the start, sandboxed commands, diffs and git (blame, conflicts, `gh` for pull requests and CI; history rewrites always asked), plan mode, subagents, MCP, a real terminal, `@` mentions of files; also `ngtr` in a terminal. → [Code](docs/product/code.md) |
 | **Connectors** | Notion, Linear, GitHub, Sentry and 40 more apps in one click, or any MCP server; and NeuralGTR as an MCP server for Claude and other AI apps (`ngtr mcp serve`). → [Connectors](docs/product/connectors.md) |
 | **Desktop app** | macOS, Windows and Linux, with local models, computer access and screen control (one app in the background, or the whole screen). → [Download](https://neuralgtr.com/download) · [Desktop](docs/product/desktop.md) |
 | **Everywhere else** | Installable web app, a Chrome extension, VS Code, and your phone paired to the desktop: follow Code, or chat with your computer's local models (Local Anywhere), and invite friends or a team to them with a daily limit. → [Extension](docs/product/browser-extension.md) · [VS Code](docs/product/vscode.md) · [Phone](docs/product/phone.md) · [Local Anywhere](docs/product/local-anywhere.md) |
@@ -52,7 +52,7 @@ cd web && npm install && npm run dev   # the app at http://localhost:3000/app
 ```
 
 `ngtr`, NeuralGTR Code and chats in a terminal (`ngtr login` for your account, `ngtr models add` for your own models), installs from npm or Homebrew
-([ngtr](docs/product/desktop.md#ngtr)):
+([ngtr](docs/product/code.md#ngtr)):
 
 ```bash
 npm install -g @neuralgtr/ngtr

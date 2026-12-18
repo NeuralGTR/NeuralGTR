@@ -156,7 +156,7 @@ export interface CodeShell {
 }
 
 /**
- * NeuralGTR Code inside the desktop app (docs/product/desktop.md#the-coding-agent), shown in the same shell as
+ * NeuralGTR Code inside the desktop app (docs/product/code.md), shown in the same shell as
  * chats (same sidebar, width, account, Donate and Settings): projects (folders the user opened) and their
  * sessions in the sidebar, the session in the main column. Sessions keep running in the background while
  * another one is open, and while chats are open.
@@ -181,9 +181,9 @@ export function CodeWorkspace({
   });
   const [projects, setProjects] = useState<CodeProject[]>([]);
   const [projectId, setProjectId] = useState<string | null>(null);
-  // The folders dialog: `null` opens a new project, a project adds folders to it (docs/product/desktop.md#projects-with-several-folders).
+  // The folders dialog: `null` opens a new project, a project adds folders to it (docs/product/code.md#projects-with-several-folders).
   const [foldersFor, setFoldersFor] = useState<{ project: CodeProject | null } | null>(null);
-  // The editors installed on this computer, for "Open in …" (docs/product/desktop.md#opening-in-your-editor).
+  // The editors installed on this computer, for "Open in …" (docs/product/code.md#opening-in-your-editor).
   const [editors, setEditors] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
     if (!isRemoteCode()) codeCall<{ id: string; name: string }[]>("code:editors").then(setEditors, () => undefined);
@@ -193,7 +193,7 @@ export function CodeWorkspace({
   const [lastModel, setModelState] = useState("");
   const [modelError, setModelError] = useState<string | null>(null);
   // The chosen local model is loaded when the window opens; deleted, Code picks its default
-  // (docs/product/desktop.md#local-models).
+  // (docs/product/local-models.md).
   useLocalModels(lastModel, () => setModelState(chooseModel(listed, "", false, "code")));
   const sidebar = shell.sidebarOpen;
   const setSidebar = (open: boolean) => (open ? shell.openSidebar() : shell.closeOnPhone());
@@ -250,7 +250,7 @@ export function CodeWorkspace({
   // The open session: the one picked if it belongs to this project, else the project's latest.
   const picked = sessionId ? code.sessions[sessionId] : undefined;
   const session = (picked?.projectId === projectId ? picked : sessions.find((s) => s.projectId === projectId)) ?? null;
-  // A worktree session works in its own checkout (docs/product/desktop.md#worktrees); null once that was removed.
+  // A worktree session works in its own checkout (docs/product/code.md#worktrees); null once that was removed.
   const workProject = session?.workProjectId ? (projects.find((p) => p.id === session.workProjectId) ?? null) : project;
   // A session uses the model it last ran with (or was picked in), when that model is still offered; a new one the last pick.
   const model = session?.model && models.some((m) => m.id === session.model) ? session.model : lastModel;
@@ -315,7 +315,7 @@ export function CodeWorkspace({
     }
   };
 
-  // A project's other folders (docs/product/desktop.md#projects-with-several-folders), kept with the project for every
+  // A project's other folders (docs/product/code.md#projects-with-several-folders), kept with the project for every
   // session in it: added in the folders dialog, taken out from the project's menu.
   const removeFolder = async (p: CodeProject, folder: string) => {
     try {
@@ -364,7 +364,7 @@ export function CodeWorkspace({
   };
 
   // Both settings apply to the project and its worktree sessions, so the whole list is read again.
-  // On Windows the first time off sets it up, asked in the desktop app's own dialog (docs/product/desktop.md#the-sandbox-on-windows).
+  // On Windows the first time off sets it up, asked in the desktop app's own dialog (docs/product/code.md#the-sandbox-on-windows).
   const setNetwork = async (p: CodeProject, network: boolean) => {
     try {
       await codeCall<CodeProject>("code:set-network", { project: p.id, network });
@@ -373,7 +373,7 @@ export function CodeWorkspace({
     }
     setProjects(await codeCall<CodeProject[]>("code:projects"));
   };
-  // Off by default; turning it off again is confirmed in the desktop app's own dialog (docs/product/desktop.md#turning-the-sandbox-on-or-off).
+  // Off by default; turning it off again is confirmed in the desktop app's own dialog (docs/product/code.md#turning-the-sandbox-on-or-off).
   const setSandbox = async (p: CodeProject, sandbox: boolean) => {
     try {
       await codeCall<CodeProject>("code:set-sandbox", { project: p.id, sandbox });
@@ -665,7 +665,7 @@ function ProjectGroup(props: {
   onNew: () => void;
   onDelete: (session: CodeSession) => void;
   onArchive: (session: CodeSession, archived: boolean) => void;
-  /** A session read from an exported file (docs/product/desktop.md#exporting-and-importing-a-session). */
+  /** A session read from an exported file (docs/product/code.md#exporting-and-importing-a-session). */
   onImport: (session: CodeSession) => void;
   onNewWorktree: () => void;
   onReveal: () => void;
@@ -1041,7 +1041,7 @@ function SessionView(props: {
   onSandbox: (on: boolean) => void;
   onNetwork: (on: boolean) => void;
   onDeleted: () => void;
-  /** A helper session's lead, and how many helpers this session leads (docs/product/desktop.md#helper-sessions). */
+  /** A helper session's lead, and how many helpers this session leads (docs/product/code.md#helper-sessions). */
   lead?: CodeSession;
   helpers: number;
   onOpenSession: (id: string) => void;
@@ -1054,7 +1054,7 @@ function SessionView(props: {
   const modeText = useModeText();
   const { policy } = useManagedPolicy();
   const { session, project } = props;
-  // Composer buttons from turned-on plugins (docs/product/desktop.md#plugins): each fills in its prompt.
+  // Composer buttons from turned-on plugins (docs/product/code.md#plugins): each fills in its prompt.
   const { plugins } = usePlugins(project.id);
   const pluginPrompts = (plugins ?? []).flatMap((p) => (p.slots ?? []).flatMap((sl) => (sl.slot === "composer" ? [{ key: `${p.id}/${sl.label}`, label: sl.label, prompt: sl.prompt, plugin: p.name }] : [])));
   const [draft, setDraft] = useState("");
@@ -1065,7 +1065,7 @@ function SessionView(props: {
   // The Inspector: each session opens on Overview, docked on wide windows; a drawer on narrow ones, opened from the header.
   const [inspector, setInspector] = useState<InspectorTab | null>(() => (wide() ? "overview" : null));
   // When the agent opens a page, its browser shows in the Inspector, so you see what it checks
-  // (docs/product/desktop.md#the-agent-browser). Wide windows only: on narrow ones it would cover the chat.
+  // (docs/product/code.md#the-agent-browser). Wide windows only: on narrow ones it would cover the chat.
   useEffect(
     () =>
       onDesktopEvent("code:browser-state", (d) => {
@@ -1074,7 +1074,7 @@ function SessionView(props: {
       }),
     [project.id],
   );
-  // ⌃` opens and closes the terminal (docs/product/desktop.md#terminal).
+  // ⌃` opens and closes the terminal (docs/product/code.md#terminal).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === "`") {
@@ -1134,7 +1134,7 @@ function SessionView(props: {
     if (slashOpen) void loadCustom(project.id).then(setCustom);
   }, [slashOpen, project.id]);
   useEffect(() => void loadCustom(project.id).then(setCustom), [project.id]);
-  // Custom agents a session can run as (docs/product/desktop.md#custom-agents), read with the project.
+  // Custom agents a session can run as (docs/product/code.md#custom-agents), read with the project.
   const [agentFiles, setAgentFiles] = useState<AgentFile[]>([]);
   useEffect(() => void loadAgentFiles(project.id).then(setAgentFiles), [project.id]);
   const sessionAgents = useMemo(() => mainAgents(resolveAgents(agentFiles).agents), [agentFiles]);
@@ -1144,7 +1144,7 @@ function SessionView(props: {
     input.current?.focus();
   };
 
-  // `@` mentions (docs/product/desktop.md#mentions): the project's files and references, read again each time the menu opens.
+  // `@` mentions (docs/product/code.md#mentions): the project's files and references, read again each time the menu opens.
   const [caret, setCaret] = useState(0);
   const [mentionable, setMentionable] = useState<{ project: string; files: string[]; references: { name: string; source: string }[] } | null>(null);
   const at = matches.length || menuClosed ? null : mentionAt(draft, caret);
@@ -1181,7 +1181,7 @@ function SessionView(props: {
     });
   };
 
-  // Commenting on code, asking about part of a reply, and side questions (docs/product/desktop.md#commenting-on-code).
+  // Commenting on code, asking about part of a reply, and side questions (docs/product/code.md#commenting-on-code).
   const toComposer = (text: string) => {
     setDraft((d) => (d.trim() ? `${d.trimEnd()}\n\n${text}` : text));
     requestAnimationFrame(() => {
@@ -1203,7 +1203,7 @@ function SessionView(props: {
       return side.askNew(action.question);
     }
     // While the agent works, a plain message is added to its turn before the next step, or (`queue`) sent when the turn
-    // ends (docs/product/desktop.md#steering).
+    // ends (docs/product/code.md#steering).
     if (props.running) {
       if (!text) return;
       if (attachments.length || text.startsWith("/")) return setAttachError(tr("steerLater"));
@@ -1264,7 +1264,7 @@ function SessionView(props: {
     }
   }, [draft, attachments, reading, props, session.id, custom, project.id, side, setInspector, tr]);
 
-  // What goes back is picked in the Rewind menu (docs/product/desktop.md#rewind), which is the confirmation.
+  // What goes back is picked in the Rewind menu (docs/product/code.md#rewind), which is the confirmation.
   const doRewind = async (itemId: string, restore: RewindRestore) => {
     try {
       const text = await rewind(session.id, itemId, project, restore);
@@ -1481,7 +1481,7 @@ function SessionView(props: {
                   </div>
                 ),
             )}
-            {/* The app the agent is using in the background, live while the turn runs (docs/product/desktop.md#the-live-view). */}
+            {/* The app the agent is using in the background, live while the turn runs (docs/product/code.md#the-live-view). */}
             <AppLiveView active={!!props.running} />
             {props.running && !props.pendingTool && items.at(-1)?.kind !== "assistant" && <p className="animate-pulse text-sm text-muted">{tr("working")}</p>}
           </div>
@@ -1930,7 +1930,7 @@ function Item(props: {
         </div>
       );
     case "assistant": {
-      // Every retry the step needed, kept in the transcript (docs/product/desktop.md#retries).
+      // Every retry the step needed, kept in the transcript (docs/product/code.md#retries).
       const retried = !it.streaming && it.retries?.length ? (
         <details className="text-xs text-muted">
           <summary className="cursor-default">{it.retries.length === 1 ? t("retriedOnce") : t("retriedTimes", { length: it.retries.length })}</summary>
@@ -1997,7 +1997,7 @@ function Item(props: {
   }
 }
 
-/** Says when a usage cap is close (docs/product/desktop.md#usage-limits), before the turn is stopped by it. */
+/** Says when a usage cap is close (docs/product/code.md#usage-limits), before the turn is stopped by it. */
 function LimitLine({ items }: { items: readonly AgentItem[] }) {
   const t = useTranslations("code.codeWorkspace");
   const limits = useSyncExternalStore(onCodeSettings, () => JSON.stringify(codeSettings().limits), () => "{}");

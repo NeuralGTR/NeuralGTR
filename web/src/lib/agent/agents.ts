@@ -1,5 +1,5 @@
 /**
- * Custom agents for NeuralGTR Code (docs/product/desktop.md#custom-agents): Markdown files in `.neuralgtr/agents/` (the
+ * Custom agents for NeuralGTR Code (docs/product/code.md#custom-agents): Markdown files in `.neuralgtr/agents/` (the
  * project's) and `~/.neuralgtr/agents/` (yours), each an agent with its own instructions, model, permission rules, step
  * limit and mode: a main agent you pick for a session, a subagent the main agent starts with `task`, or both. The
  * built-ins (`explore`, `edit`, `plan`) work as before and a file of the same name changes them. Pure, so it is tested;

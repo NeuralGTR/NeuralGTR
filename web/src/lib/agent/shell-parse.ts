@@ -1,5 +1,5 @@
 /**
- * The shell parser behind command permission rules (docs/product/desktop.md#permission-rules). It splits a command
+ * The shell parser behind command permission rules (docs/product/code.md#permission-rules). It splits a command
  * line into the simple commands that will run (through `;`, `&&`, `||`, pipes, subshells, `$(…)`, backticks, process
  * substitution, heredocs, `bash -c '…'`, `find -exec`, wrappers such as `sudo` and `env`) for Bash, Zsh and sh
  * ("posix"), cmd.exe ("cmd", what agent commands run in on Windows) and PowerShell, and judges the line against a

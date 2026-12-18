@@ -76,7 +76,7 @@ const TOOLS: Record<string, (p: ProjectWithId, a: Args, signal: AbortSignal) => 
   read_terminal: (p, a) => readTerminalTool(p, a as { lines?: number }),
   show_artifact: (p, a) => showArtifact(p, a as { path: string; title?: string }),
   write_media: (p, a) => writeMedia(p, a as { path: string; data: string }),
-  // Read-only, outside the project (docs/product/desktop.md#references); a project's list counts once it is approved.
+  // Read-only, outside the project (docs/product/code.md#references); a project's list counts once it is approved.
   reference: async (p, a, signal) => referenceTool((await listReferences(p)).references, a, signal),
 };
 
@@ -98,7 +98,7 @@ export interface AfterEdit {
 export async function runTool(p: ProjectWithId, hooks: Hook[], name: string, args: Args, signal: AbortSignal, after: AfterEdit): Promise<ToolResult> {
   const tool = TOOLS[name];
   if (!tool) throw new ToolError(`Unknown tool ${name}.`);
-  // Your organization's managed policy (docs/product/desktop.md#managed-policy), checked here where the call runs, so
+  // Your organization's managed policy (docs/product/code.md#managed-policy), checked here where the call runs, so
   // neither the page nor the agent host can skip it.
   const refused = policyRefusal(managedPolicy(), name, args);
   if (refused) throw new ToolError(refused);

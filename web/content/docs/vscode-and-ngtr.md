@@ -4,7 +4,7 @@ description: Chat and code in a terminal with ngtr, sign in to your account, add
 section: apps
 order: 30
 reviewed: 2026-12-07
-sources: docs/product/desktop.md#ngtr, docs/product/vscode.md
+sources: docs/product/code.md#ngtr, docs/product/vscode.md
 ---
 
 `ngtr` is [NeuralGTR Code](/code) in a terminal: the same agent, tools and safety rules as in the desktop app, in the folder you start it in. It also does plain chats with `ngtr chat`. The VS Code extension opens it beside your editor.

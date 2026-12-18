@@ -90,7 +90,7 @@ export interface HostEnv {
   settings: () => CodeSettings;
   /** Skills turned off in Settings → Skills. */
   skillsOff: () => Set<string>;
-  /** Each project's permission rules, "allow …" / "deny …" in order (docs/product/desktop.md#permission-rules). */
+  /** Each project's permission rules, "allow …" / "deny …" in order (docs/product/code.md#permission-rules). */
   rules: { read: (projectId: string) => string[]; write: (projectId: string, rules: readonly string[]) => void };
   store: {
     loadAll: () => Promise<CodeSession[]>;
@@ -101,19 +101,19 @@ export interface HostEnv {
   };
   /**
    * Continue turns the app stopped in the middle of (a crash or quit) when the sessions load
-   * (docs/product/desktop.md#after-a-crash). Only for a host that is the one owner of its store: several `ngtr`
+   * (docs/product/code.md#after-a-crash). Only for a host that is the one owner of its store: several `ngtr`
    * processes share theirs, and one must not take over another's running turn.
    */
   recover?: boolean;
   /**
-   * Code mode's runner (docs/product/desktop.md#code-mode). Only the desktop agent host's Node process has the QuickJS
+   * Code mode's runner (docs/product/code.md#code-mode). Only the desktop agent host's Node process has the QuickJS
    * engine (lib/agent/node/script-engine.ts), so the web app never offers `run_script`.
    */
   runScript?: RunScript;
-  /** The engine plugins' hooks run in (docs/product/desktop.md#plugins); without it plugins' hooks don't run. */
+  /** The engine plugins' hooks run in (docs/product/code.md#plugins); without it plugins' hooks don't run. */
   pluginEngine?: ScriptEngine;
   /**
-   * Where automations are kept (docs/product/desktop.md#automations). Only a host that keeps running without a window
+   * Where automations are kept (docs/product/code.md#automations). Only a host that keeps running without a window
    * (the desktop app's background process) has them; without it the automation commands fail.
    */
   automations?: { load: () => Promise<Automation[]>; save: (list: Automation[]) => Promise<void> };
@@ -178,11 +178,11 @@ interface SendOptions {
   from?: { id: string; title: string };
   /** Turns already started to recover this one (`CodeSession.claim`). */
   attempts?: number;
-  /** A custom command's front matter (docs/product/desktop.md#custom-commands): the agent and model this turn runs with, or a background helper. */
+  /** A custom command's front matter (docs/product/code.md#custom-commands): the agent and model this turn runs with, or a background helper. */
   run?: CommandRun;
 }
 
-/** Turns started to recover one that the app stopped in the middle of, before giving up (docs/product/desktop.md#after-a-crash). */
+/** Turns started to recover one that the app stopped in the middle of, before giving up (docs/product/code.md#after-a-crash). */
 export const MAX_RECOVERY_ATTEMPTS = 2;
 
 /** What the agent is told when its turn continues after the app stopped in the middle of it. */
@@ -217,7 +217,7 @@ function unfinishedStopped(items: AgentItem[]): AgentItem[] {
   );
 }
 
-/** Background subagents running at once in one session (docs/product/desktop.md#subagents-in-the-background). */
+/** Background subagents running at once in one session (docs/product/code.md#subagents-in-the-background). */
 export const MAX_BACKGROUND_SUBAGENTS = 4;
 /** How much of a background subagent's report the note to the agent carries. */
 const BACKGROUND_REPORT_CHARS = 20_000;
@@ -237,9 +237,9 @@ export function createHost(env: HostEnv): AgentHost {
   const listeners = new Set<(ev: HostEvent) => void>();
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const mcpErrorsShown = new Map<string, string>();
-  // Problems with a project's references.json, shown once each (docs/product/desktop.md#references).
+  // Problems with a project's references.json, shown once each (docs/product/code.md#references).
   const referenceNotesShown = new Set<string>();
-  /** Keep-alives for providers' prompt caches between turns (docs/product/desktop.md#cache-warming). */
+  /** Keep-alives for providers' prompt caches between turns (docs/product/code.md#cache-warming). */
   const warmer = cacheWarmer();
   let seq = 0;
   let loading: Promise<void> | null = null;
@@ -406,7 +406,7 @@ export function createHost(env: HostEnv): AgentHost {
     save(id);
     let left: AgentItem[] = [];
     let end: "done" | "stopped" | "failed" | "waiting" = "failed";
-    // Whether this turn used the screen tools: when it ends, screen control ends with it (docs/product/desktop.md#screen-control).
+    // Whether this turn used the screen tools: when it ends, screen control ends with it (docs/product/code.md#screen-control).
     let usedScreen = false;
     try {
       const items: AgentItem[] = [...s0.items];
@@ -425,7 +425,7 @@ export function createHost(env: HostEnv): AgentHost {
             text: `No checkpoint for this turn (${e instanceof Error ? e.message : String(e)}). Rewind won't be available for it.`,
           });
         }
-      // References outside the project (docs/product/desktop.md#references), read fresh each turn; `@name` attaches one.
+      // References outside the project (docs/product/code.md#references), read fresh each turn; `@name` attaches one.
       type Refs = { references: { name: string; source: string; use: string }[]; notes: string[] };
       const refs: Refs = await env.call<Refs | null>("code:references", { project: ctx.project.id }).then(
         (r) => (Array.isArray(r?.references) && Array.isArray(r.notes) ? r : { references: [], notes: [] }),
@@ -438,7 +438,7 @@ export function createHost(env: HostEnv): AgentHost {
         }
       const mentioned = referenceMentions(text, refs.references).filter((m) => !attachments.some((a) => a.name === m.name));
       attachments = [...attachments, ...mentioned.map((m): Attachment => ({ id: newId(), name: m.name, size: m.text.length, kind: "text", text: m.text, truncated: false }))];
-      // `@path` mentions (docs/product/desktop.md#mentions): the file's lines or folder's entries, read now so the agent
+      // `@path` mentions (docs/product/code.md#mentions): the file's lines or folder's entries, read now so the agent
       // starts with them instead of spending a tool round reading.
       const files = await mentionedFiles(
         text,
@@ -479,17 +479,17 @@ export function createHost(env: HostEnv): AgentHost {
         loadCustom(ctx.project.id),
         env.call<AgentFile[]>("code:agents", { project: ctx.project.id }).catch(() => [] as AgentFile[]),
       ]);
-      // Screen control (docs/product/desktop.md#screen-control): only where the desktop app says it is on (ngtr has no such call).
+      // Screen control (docs/product/code.md#screen-control): only where the desktop app says it is on (ngtr has no such call).
       const screenOn = await env.call<{ enabled?: boolean }>("screen:status").then((r) => r?.enabled === true, () => false);
       const off = env.skillsOff();
       const skills = allSkills(custom, off);
       // Subfolder AGENTS.md files already shown in this session; each is added to a tool result once.
       const shown = shownInstructions(items);
-      // A team's managed policy (desktop app only, docs/product/desktop.md#managed-policy): read each turn. It clamps the
+      // A team's managed policy (desktop app only, docs/product/code.md#managed-policy): read each turn. It clamps the
       // mode, adds its command rules and hides the tools it turns off; the main process enforces it again on each call.
       const policy = readPolicy(await env.call<{ policy: unknown }>("code:managed-policy").then((r) => r?.policy, () => null));
       const mode = () => allowedMode(policy, sessions.get(id)?.mode ?? "ask");
-      // Approved plugins' hooks (docs/product/desktop.md#plugins). A session the user started asks about new ones; an
+      // Approved plugins' hooks (docs/product/code.md#plugins). A session the user started asks about new ones; an
       // automation run, with no one there, uses only those already approved.
       const plugins = pluginHooks(
         env.pluginEngine ? ((await env.call<{ plugins: PluginInfo[] }>("code:plugins", { project: ctx.project.id, ask: !s0.automation }).catch(() => null))?.plugins ?? []) : [],
@@ -512,7 +512,7 @@ export function createHost(env: HostEnv): AgentHost {
         ...pluginSystem.flatMap((o) => ("value" in o ? [`From the plugin ${o.plugin}:\n${typeof o.value === "string" ? o.value : o.value.text}`] : [])),
       ];
       // Permission rules (lib/agent/policy.ts): the project's, then the user's own, then the team's; the last match decides.
-      // Custom agents (agents.ts, docs/product/desktop.md#custom-agents), read fresh each turn like skills. A broken file is
+      // Custom agents (agents.ts, docs/product/code.md#custom-agents), read fresh each turn like skills. A broken file is
       // reported once, until it changes; the others still work.
       const { agents, errors: agentErrors } = resolveAgents(Array.isArray(agentFiles) ? agentFiles : []);
       const freshAgentErrors = agentErrors.filter((e) => !mcpErrorsShown.has(`${ctx.project.id}:agent:${e}`));
@@ -565,11 +565,11 @@ export function createHost(env: HostEnv): AgentHost {
         }
         return out;
       };
-      // MCP servers (docs/product/desktop.md#mcp-servers): started or reused by the desktop app; one that fails is
+      // MCP servers (docs/product/code.md#mcp-servers): started or reused by the desktop app; one that fails is
       // reported once (until its error changes), the others still work.
       // Team tools (lib/agent/team.ts): not in an automation run, which has no one to approve a helper or a merge.
       const team = prefs.team && !s0.automation ? (s0.lead ? ("helper" as const) : ("full" as const)) : undefined;
-      // Session and worktree tools (docs/product/desktop.md#session-and-worktree-tools): not in an automation run, and a
+      // Session and worktree tools (docs/product/code.md#session-and-worktree-tools): not in an automation run, and a
       // helper (which has its own worktree from its lead) only renames. A move changes where the rest of the turn works.
       const sessionTools = s0.automation ? undefined : env.worktrees && !s0.lead ? ("worktrees" as const) : ("rename" as const);
       let here = ctx.project;
@@ -628,7 +628,7 @@ export function createHost(env: HostEnv): AgentHost {
         patch(id, { items });
       }
       // Instructions are fixed in the system prompt for the session; a later change reaches the model as a dated note
-      // before this message (lib/agent/instruction-updates.ts, docs/product/desktop.md#instruction-updates).
+      // before this message (lib/agent/instruction-updates.ts, docs/product/code.md#instruction-updates).
       const settled = settleInstructions(
         sessions.get(id)?.instructionBaseline,
         { agents: instructions ?? "", user: [prefs.instructions, workspaceInstructions(ctx.workspace)].filter((x) => x.trim()).join("\n\n"), skills: skills.map((k) => ({ name: k.name, description: k.description })), mcp: mcp.servers, plugins: pluginInstructions.join("\n\n") },
@@ -640,7 +640,7 @@ export function createHost(env: HostEnv): AgentHost {
         items.splice(at < 0 ? items.length : at, 0, { kind: "user", id: newId(), text: settled.note, at: Date.now(), auto: "instructions" });
       }
       patch(id, { items, instructionBaseline: settled.baseline });
-      // The project map (docs/product/desktop.md#project-map): made once and kept until a compaction rewrites the
+      // The project map (docs/product/code.md#project-map): made once and kept until a compaction rewrites the
       // history anyway, like the instructions, so the system prompt doesn't change under the provider's cache.
       const lastCompaction = items.findLast((it) => it.kind === "compaction" && it.status === "done")?.id ?? null;
       let projectMap = prefs.projectMap ? sessions.get(id)?.projectMap : undefined;
@@ -648,13 +648,13 @@ export function createHost(env: HostEnv): AgentHost {
         projectMap = { text: await env.call<string | null>("code:project-map", { project: ctx.project.id }).catch(() => null), compaction: lastCompaction };
         patch(id, { projectMap });
       }
-      // The project's own test, lint and build commands (docs/product/desktop.md#project-checks), kept like the map.
+      // The project's own test, lint and build commands (docs/product/code.md#project-checks), kept like the map.
       let projectChecks = sessions.get(id)?.projectChecks;
       if (!projectChecks || projectChecks.compaction !== lastCompaction) {
         projectChecks = { text: await env.call<string | null>("code:project-checks", { project: ctx.project.id }).catch(() => null), compaction: lastCompaction };
         patch(id, { projectChecks });
       }
-      // Screen control is for a model that sees the screenshots (docs/product/desktop.md#screen-control).
+      // Screen control is for a model that sees the screenshots (docs/product/code.md#screen-control).
       const seesScreen = screenOn && sameModel && ctx.modelInfo?.vision === true;
       const options: RunOptions = {
         items,
@@ -692,7 +692,7 @@ export function createHost(env: HostEnv): AgentHost {
               agents,
               // A command's helper runs on the command's model, if it names one.
               configure: o.run?.subagent && o.run.model ? (a) => configureSubagent({ ...a, model: o.run!.model }) : configureSubagent,
-              // Subagents that edit (docs/product/desktop.md#subagents-that-edit): a worktree each, ended into a branch.
+              // Subagents that edit (docs/product/code.md#subagents-that-edit): a worktree each, ended into a branch.
               worktree: {
                 open: (branch) => env.call<{ project: string; branch: string }>("code:task-worktree", { project: ctx.project.id, ...(branch ? { branch } : {}) }),
                 done: (project, message) => env.call<{ branch: string; baseBranch: string; files: string[] }>("code:task-worktree-done", { project, message }),
@@ -730,7 +730,7 @@ export function createHost(env: HostEnv): AgentHost {
         contextTokens: ctx.contextTokens,
         extra: { ...(sameModel ? ctx.extra : {}), ...fields },
         pricing: sameModel ? ctx.modelInfo?.pricing : undefined,
-        // Usage caps (Settings → Code, docs/product/desktop.md#usage-limits), over the whole session as it is now.
+        // Usage caps (Settings → Code, docs/product/code.md#usage-limits), over the whole session as it is now.
         limit: () => limitState(sessions.get(id)?.items ?? [], prefs.limits).over,
         // Long sessions fold their work into a checkpoint near the window (lib/agent/compaction.ts).
         compact: true,
@@ -825,7 +825,7 @@ export function createHost(env: HostEnv): AgentHost {
             const conflict = heldConflict(touchedPaths(name, args), holders(id, project));
             if (conflict) throw new Error(heldRefusal(conflict));
           }
-          // Pictures and videos (docs/product/desktop.md#pictures-and-videos): made through our server with the user's
+          // Pictures and videos (docs/product/code.md#pictures-and-videos): made through our server with the user's
           // own key (the session model's provider first), then saved into the project like any written file.
           if (isMediaTool(name)) {
             const made = await generateMedia(name, args, { connection: parseExternalId(ctx.model)?.connectionId ?? null, signal: abort.signal });
@@ -873,7 +873,7 @@ export function createHost(env: HostEnv): AgentHost {
         signal: abort.signal,
       };
       const requestErrors = new Map<string, string>();
-      // Plugins' permission (before you are asked) and modelRequest (each model call) points (docs/product/desktop.md#plugins).
+      // Plugins' permission (before you are asked) and modelRequest (each model call) points (docs/product/code.md#plugins).
       if (plugins.any) {
         options.permission = async (name, args) => {
           const said = await plugins.run("permission", { tool: name, args, mode: mode() }, abort.signal);
@@ -889,7 +889,7 @@ export function createHost(env: HostEnv): AgentHost {
           return Object.assign({}, ...said.flatMap((o) => ("value" in o ? [o.value] : [])));
         };
       }
-      // Plugins' beforeTool and afterTool around every tool call, after its approval (docs/product/desktop.md#plugins).
+      // Plugins' beforeTool and afterTool around every tool call, after its approval (docs/product/code.md#plugins).
       if (plugins.any) {
         const exec = options.exec;
         options.exec = async (name, args, callId, project) => {
@@ -914,9 +914,9 @@ export function createHost(env: HostEnv): AgentHost {
         run = { ...run, items: [...run.items, ...[...requestErrors].map(([plugin, error]): AgentItem => ({ kind: "error", id: newId(), text: `Plugin ${plugin}: ${error}` }))] };
         patch(id, { items: run.items });
       }
-      // turn_end hooks (docs/product/desktop.md#hooks): one that exits 2 sends its output back and the agent goes on,
+      // turn_end hooks (docs/product/code.md#hooks): one that exits 2 sends its output back and the agent goes on,
       // at most TURN_END_ROUNDS times per message so a hook that always fails can't keep it running.
-      // Plugins' turnEnd answers the same way (docs/product/desktop.md#plugins).
+      // Plugins' turnEnd answers the same way (docs/product/code.md#plugins).
       for (let round = 0; (prefs.hooks || plugins.any) && run.end === "done" && !abort.signal.aborted && round <= TURN_END_ROUNDS; round++) {
         const last = [...run.items].reverse().find((it) => it.kind === "assistant");
         const reply = last?.kind === "assistant" ? last.text : "";
@@ -1034,7 +1034,7 @@ export function createHost(env: HostEnv): AgentHost {
   }
 
   /**
-   * Turns the app stopped in the middle of (docs/product/desktop.md#after-a-crash), found by their claim on load: each
+   * Turns the app stopped in the middle of (docs/product/code.md#after-a-crash), found by their claim on load: each
    * continues with a note to the agent, at most MAX_RECOVERY_ATTEMPTS times in a row. An automation run isn't continued
    * (no one is there, and its schedule runs it again); a host that doesn't own its store leaves claims alone.
    */
@@ -1225,7 +1225,7 @@ export function createHost(env: HostEnv): AgentHost {
   }
 
   /**
-   * One automation run in session `id`. In its own worktree (docs/product/desktop.md#automations-in-a-worktree), the
+   * One automation run in session `id`. In its own worktree (docs/product/code.md#automations-in-a-worktree), the
    * turn works in a fresh checkout on a new branch; when it ends its work is committed there, the checkout is removed
    * (the branch stays, or goes when nothing changed) and the session is archived.
    */

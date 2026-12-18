@@ -4,7 +4,7 @@ description: Download an open model and run it locally in the NeuralGTR desktop 
 section: models
 order: 0
 reviewed: 2026-12-11
-sources: docs/product/desktop.md#local-models, docs/product/desktop.md#a-local-api-for-other-apps, docs/product/providers.md
+sources: docs/product/local-models.md, docs/product/local-models.md#a-local-api-for-other-apps, docs/product/providers.md
 ---
 
 With a local model, NeuralGTR answers on your own computer: your chats never leave it, and it works offline. The [desktop app](/desktop-app) downloads and runs models for you with llama.cpp.

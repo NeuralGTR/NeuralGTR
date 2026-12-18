@@ -169,7 +169,7 @@ function SessionView({
     ? session.items.find((i): i is Extract<AgentItem, { kind: "tool" }> => i.kind === "tool" && i.id === running.pending?.toolId)
     : undefined;
   const answer = (approval: Approval) => void act({ type: "session.answer", id: session.id, approval });
-  /** Steers the running turn, or with `queue` sends the message when it ends (docs/product/desktop.md#steering). */
+  /** Steers the running turn, or with `queue` sends the message when it ends (docs/product/code.md#steering). */
   const steer = (queue: boolean) => {
     const t = text.trim();
     if (t) void act({ type: "session.steer", id: session.id, text: t, ...(queue ? { queue: true } : {}) }).then((ok) => ok && setText(""));

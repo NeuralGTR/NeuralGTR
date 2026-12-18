@@ -8,7 +8,7 @@ import { MAX_BACKGROUND_SUBAGENTS, createHost, type HostEnv } from "./host";
 import type { AgentItem } from "./loop";
 import { applyEvent, emptyView, type CodeSession, type HostView, type RunContext } from "./protocol";
 
-// Subagents in the background (docs/product/desktop.md#subagents-in-the-background): the `task` call returns at once,
+// Subagents in the background (docs/product/code.md#subagents-in-the-background): the `task` call returns at once,
 // the subagent outlives the turn, and its report reaches the agent like a background command's ending.
 
 const project: CodeProject = { id: "p1", name: "proj", root: "/proj", network: true, addedAt: 0 };

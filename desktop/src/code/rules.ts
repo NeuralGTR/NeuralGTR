@@ -1,5 +1,5 @@
 /**
- * Pure rules for the coding agent's tools (docs/product/desktop.md#the-coding-agent), kept free of Electron and
+ * Pure rules for the coding agent's tools (docs/product/code.md), kept free of Electron and
  * file-system calls so they can be unit tested: which paths a tool may touch, the macOS sandbox profile
  * commands run under, the environment they get, and how long outputs are cut.
  */
@@ -41,7 +41,7 @@ export function canPreview(rel: string): boolean {
 }
 
 /**
- * What a file shows as when the agent shares it as an artifact (`show_artifact`, docs/product/desktop.md#artifacts):
+ * What a file shows as when the agent shares it as an artifact (`show_artifact`, docs/product/code.md#artifacts):
  * a page, a picture, a document or a diagram, by its extension. Null: not something the preview can show.
  */
 export type ArtifactLang = "html" | "svg" | "markdown" | "mermaid" | "image";
@@ -69,7 +69,7 @@ export function projectFolderAllowed(dir: string, home: string): boolean {
 }
 
 /**
- * A project's other folders after the user picks more (docs/product/desktop.md#projects-with-several-folders): each
+ * A project's other folders after the user picks more (docs/product/code.md#projects-with-several-folders): each
  * must be a folder a project may use, and none may hold or sit inside another of the project's folders (the file
  * tools would then not know which folder a path belongs to, and the folder would be counted twice). Picking a folder
  * the project already has is no change.
@@ -91,7 +91,7 @@ export function addFolders(root: string, folders: readonly string[], picked: rea
 /** The desktop app's list of Code projects, in its data folder; `ngtr` reads it to find the project for its folder. */
 export const CODE_PROJECTS_FILE = "code-projects.json";
 
-/** Where projects started without a folder live (docs/product/desktop.md#starting-without-a-folder). */
+/** Where projects started without a folder live (docs/product/code.md#starting-without-a-folder). */
 export const SCRATCH_DIR = "NeuralGTR Code";
 
 /** The next free name for a project started without a folder: "Untitled 1", "Untitled 2", ... */
@@ -149,7 +149,7 @@ export const PRIVATE_HOME_PATHS = [
 const lit = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
 /**
- * What a sandboxed process may do, for every sandbox (docs/product/desktop.md#the-sandbox-on-linux): Seatbelt on
+ * What a sandboxed process may do, for every sandbox (docs/product/code.md#the-sandbox-on-linux): Seatbelt on
  * macOS (`seatbeltProfile`), bubblewrap on Linux (`bwrapArgs`), a restricted token on Windows (`windowsSandboxArgs`). It may write only the `write` folders (or
  * anywhere, for computer access), never read or change PRIVATE_HOME_PATHS under `home`, and reach other machines only
  * when `network` is on (on Windows that needs a one-time setup by an administrator, `networkOffReady`).
@@ -162,7 +162,7 @@ export interface SandboxPolicy {
 
 /**
  * A project's commands: writes only inside the project and the temp folders, no network unless `network` is on.
- * `write` adds folders a worktree session's git needs (docs/product/desktop.md#worktrees): the main repository's git
+ * `write` adds folders a worktree session's git needs (docs/product/code.md#worktrees): the main repository's git
  * folder, which holds the worktree's index, objects and refs, and, while one is made or removed, its folder.
  */
 export const projectPolicy = (o: { root: string; home: string; tmp: string[]; network: boolean; write?: readonly string[] }): SandboxPolicy => ({
@@ -185,7 +185,7 @@ export const MCP_CACHE_PATHS = [
 ];
 
 /**
- * A local MCP server (docs/product/desktop.md#mcp-servers): like a command, but with the network (most servers call
+ * A local MCP server (docs/product/code.md#mcp-servers): like a command, but with the network (most servers call
  * an API) and its package caches writable.
  */
 export const mcpPolicy = (o: { root: string; home: string; tmp: string[] }): SandboxPolicy => ({
@@ -243,7 +243,7 @@ const TOOL_BIN = new Set(["bin", "cmd", "scripts", "sbin"]);
 
 /**
  * The Windows sandbox's arguments for a policy, up to the `--` before the command (`ngtr-sandbox`,
- * desktop/native/sandbox-win; docs/product/desktop.md#the-sandbox-on-windows). The command reads only what every user
+ * desktop/native/sandbox-win; docs/product/code.md#the-sandbox-on-windows). The command reads only what every user
  * may read (the system, Program Files) and what is granted to it, so instead of hiding the secrets it is
  * given the tools on PATH (`pathEnv`, the folder above a `bin`/`cmd`/`Scripts` one) and `~/.gitconfig`, never a
  * folder that is or holds the home folder, a drive, the system folder or a secret. Windows can't confine a command
@@ -303,7 +303,7 @@ export function flatpakSpawnArgs(cmd: string, args: readonly string[], cwd: stri
 
 /**
  * The environment of an agent command: the user's PATH and locale, never the app's secrets (no
- * `NEURALGTR_*`, no provider keys). docs/product/desktop.md#safety-from-repo-content
+ * `NEURALGTR_*`, no provider keys). docs/product/code.md#safety-from-repo-content
  */
 export function commandEnv(inherited: Record<string, string | undefined>, root: string): Record<string, string> {
   const win = process.platform === "win32";
@@ -343,7 +343,7 @@ const NETWORK_COMMAND =
 /**
  * Whether a failed command most likely failed because the sandbox blocks the network: its output names a
  * network error, or it is a download/install that failed or hung. The tool result then says so, since a
- * model can't tell from "exit=6" or a timeout and tends to retry the same command (docs/product/desktop.md#tools).
+ * model can't tell from "exit=6" or a timeout and tends to retry the same command (docs/product/code.md#tools).
  */
 export function networkBlocked(command: string, output: string, failed: boolean): boolean {
   if (!failed) return false;
@@ -483,7 +483,7 @@ function closestLines(text: string, oldStr: string): string {
 }
 
 /*
- * Computer access (docs/product/desktop.md#computer-access): commands and files anywhere on the computer, for
+ * Computer access (docs/product/code.md#computer-access): commands and files anywhere on the computer, for
  * Code sessions and chats that turned it on. The main process asks the user in a native dialog before each
  * action (host.ts), so these rules only decide which paths are reachable at all and how commands are confined.
  */
@@ -530,7 +530,7 @@ export function approvalText(name: string, a: Record<string, unknown>, where: st
   }
 }
 
-/** Computer-access tools that act on no path: the desktop extras (docs/product/desktop.md#computer-access). */
+/** Computer-access tools that act on no path: the desktop extras (docs/product/code.md#computer-access). */
 export const EXTRA_TOOLS = new Set(["open_url", "read_clipboard", "write_clipboard", "take_screenshot", "notify"]);
 
 /** A URL `open_url` may open: http(s) only, no credentials in it. */

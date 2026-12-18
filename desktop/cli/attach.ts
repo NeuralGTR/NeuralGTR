@@ -1,5 +1,5 @@
 /**
- * Files in a message (docs/product/desktop.md#ngtr): `--file <path>`, `@path` mentions (parsed by lib/agent/mentions.ts,
+ * Files in a message (docs/product/code.md#ngtr): `--file <path>`, `@path` mentions (parsed by lib/agent/mentions.ts,
  * shared with the desktop app's composer), and pasted images. Each becomes an attachment the agent
  * loop sends with the message (lib/chat/attachment-content.ts): text for files, a data URL for images, scaled down
  * like the app's.
@@ -153,7 +153,7 @@ export async function clipboardImage(): Promise<string | null> {
 // ---------- ! shell mode ----------
 
 /**
- * A command run with `!` (docs/product/desktop.md#ngtr): its output, as the attachment that goes with the next message,
+ * A command run with `!` (docs/product/code.md#ngtr): its output, as the attachment that goes with the next message,
  * so it stays in the session and the agent sees what you saw.
  */
 export function shellAttachment(command: string, output: string, exitCode?: number): Attachment {

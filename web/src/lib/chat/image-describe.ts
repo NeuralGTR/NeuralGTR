@@ -23,7 +23,7 @@ export function imageDescriber(models: ModelInfo[], model: string): ModelInfo | 
 }
 
 /**
- * The model to control the screen with (docs/product/desktop.md#screen-control): it has to see, since a description of
+ * The model to control the screen with (docs/product/code.md#screen-control): it has to see, since a description of
  * a screenshot can't say where to click. The chosen model when it reads images, else the vision model of ours a chat
  * switches to (same rule as describing: never another provider), else null (the screen tools aren't offered).
  */

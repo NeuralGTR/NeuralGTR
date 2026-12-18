@@ -1,5 +1,5 @@
 /**
- * MCP servers in NeuralGTR Code (docs/product/desktop.md#mcp-servers), on the main-process side: which servers
+ * MCP servers in NeuralGTR Code (docs/product/code.md#mcp-servers), on the main-process side: which servers
  * a project gets, starting and connecting them, and the IPC calls the page uses to list and call their tools.
  *
  * - Yours: saved in the app's data folder (`mcp-servers.json`), made in Settings → Code. Values of `env` and
@@ -327,7 +327,7 @@ async function startServers(p: McpProject, servers: { name: string; scope: Scope
 }
 
 /**
- * Signs in to one remote server by its name (docs/product/desktop.md#signing-in-to-mcp-servers): yours, or one of the
+ * Signs in to one remote server by its name (docs/product/code.md#signing-in-to-mcp-servers): yours, or one of the
  * project's once its files are approved. The address comes from the saved settings here, never from the page. Its
  * connection is closed so the next message connects with the new token.
  */
@@ -350,7 +350,7 @@ export async function signInServer(p: McpProject | null, name: string, out = fal
     }
 }
 
-// ---------- chats (docs/product/desktop.md#mcp-servers-in-chats) ----------
+// ---------- chats (docs/product/code.md#mcp-servers-in-chats) ----------
 
 /**
  * Chats have no project, so they get only your servers (never a repo's files), run from an empty folder of their

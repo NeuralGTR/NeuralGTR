@@ -19,9 +19,9 @@ export interface ProductsContext {
   browser?: boolean;
   /** The extension is signed in to the user's account, in this browser or another one (lib/browser/client.ts). */
   extensionOnAccount?: boolean;
-  /** Computer access is on: the computer tools are offered (docs/product/desktop.md#computer-access). */
+  /** Computer access is on: the computer tools are offered (docs/product/code.md#computer-access). */
   computer?: boolean;
-  /** Screen control is on: the app_* and screen_* tools are offered (docs/product/desktop.md#screen-control). */
+  /** Screen control is on: the app_* and screen_* tools are offered (docs/product/code.md#screen-control). */
   screen?: boolean;
   /** This chat can hand its task to a new Code session: continue_in_code is offered (lib/agent/handoff.ts). */
   handoff?: boolean;

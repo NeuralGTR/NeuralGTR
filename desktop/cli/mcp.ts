@@ -1,5 +1,5 @@
 /**
- * MCP servers in `ngtr` (docs/product/desktop.md#mcp-servers-in-ngtr): the agent host's `code:mcp-tools` and
+ * MCP servers in `ngtr` (docs/product/code.md#mcp-servers-in-ngtr): the agent host's `code:mcp-tools` and
  * `code:mcp-call` answered in ngtr's own process, with the app's MCP client (src/code/mcp.ts) and its OAuth sign-in
  * flow (src/code/mcp-oauth.ts).
  *

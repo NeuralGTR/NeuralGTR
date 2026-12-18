@@ -1,7 +1,7 @@
 """NeuralGTR Code agent rows: file tools, commands and plans, as the desktop app runs them (v8).
 
 gtr-1-9b-ft-chat was trained on ``run_python`` only, so in NeuralGTR Code it answers with code in
-the reply and never calls ``write_file`` (docs/product/desktop.md#when-a-model-answers-with-code).
+the reply and never calls ``write_file`` (docs/product/code.md#when-a-model-answers-with-code).
 These rows teach the agent loop with the app's real pieces:
 
 - the system prompt is ``agentSystemPrompt`` (web/src/lib/agent/prompt.ts) and the tool schemas are
@@ -2705,7 +2705,7 @@ def recent_log(rng: random.Random) -> tuple[Setup, Session] | None:
 
 
 # --------------------------------------------------------------------------
-# Sessions that work together (docs/product/desktop.md#sessions-that-work-together)
+# Sessions that work together (docs/product/code.md#sessions-that-work-together)
 # --------------------------------------------------------------------------
 
 # What the agent host (HOST_TS, teamTool) answers; tests/synthetic/test_codeagent.py checks each
@@ -3107,7 +3107,7 @@ def sb_files(sb: Sandbox) -> list[str]:
 # --------------------------------------------------------------------------
 
 # --------------------------------------------------------------------------
-# Artifacts and pictures (docs/product/desktop.md#artifacts, #pictures-and-videos)
+# Artifacts and pictures (docs/product/code.md#artifacts, #pictures-and-videos)
 # --------------------------------------------------------------------------
 
 # (provider label, image model, $ per image, video model or None, $ per video second): lib/media/media.ts

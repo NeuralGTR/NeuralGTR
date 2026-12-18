@@ -1,5 +1,5 @@
 /**
- * The agent's browser (docs/product/desktop.md#the-agent-browser): a page the agent drives to check the user's own
+ * The agent's browser (docs/product/code.md#the-agent-browser): a page the agent drives to check the user's own
  * dev server or a page in the project (open, read, click, type, screenshot, console). One per project, docked in the
  * Code Inspector's **Browser** panel so the user sees what it does, in a session of its own (no cookies or storage
  * shared with the app or the user's browser, nothing kept on disk), with every permission refused, no downloads, no

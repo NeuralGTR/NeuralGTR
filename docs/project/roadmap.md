@@ -81,7 +81,7 @@ without an account, and the app is free.
 - [x] Local models that fit the computer: its memory and GPU read in the desktop app, recommended models at the right
       size, a Hugging Face GGUF search with the size picked automatically, downloads with progress and cancel, a
       warning (never a block) when a model won't fit, and the running models in the header with Stop
-      ([desktop.md](../product/desktop.md#local-models))
+      ([desktop.md](../product/local-models.md))
 - [x] Settings reorganized: grouped menu, titled cards with the most used settings first, Models in three tabs, provider
       and maker logos in their brand colours
 - [ ] Each product's own UI (web app, desktop, extension, phone page) reworked for privacy-minded users and teams ([#16](https://github.com/NeuralGTR/NeuralGTR/issues/16))
@@ -126,41 +126,41 @@ without an account, and the app is free.
   - [x] Pairing with `ngtr` through the account: **Continue on …** from its synced sessions, asked about in the terminal
         (2026-12-12, [remote.md](../product/remote.md#from-ngtr))
   - [x] `/share` in `ngtr`: the session it is working in as a read-only link, `/share off` ends it (2026-12-12,
-        [desktop.md](../product/desktop.md#ngtr))
+        [desktop.md](../product/code.md#ngtr))
 - [x] Owner: a signed and notarized macOS build (2026-12-07): Developer ID signing, notarized with `APPLE_KEYCHAIN_PROFILE`
       (or an App Store Connect API key), so the download opens without warnings ([desktop.md](../product/desktop.md#builds)) ([#3](https://github.com/NeuralGTR/NeuralGTR/issues/3))
 - [ ] ~~Owner: GitHub Sponsors once the repository is public; then add `.github/FUNDING.yml` so the repo shows **Sponsor**~~ dropped (2026-12-11): payouts need a Stripe account, which needs a registered business; the Donate dialog stays the way to give ([decisions.md](decisions.md#2026-12-11-no-github-sponsors)) ([#6](https://github.com/NeuralGTR/NeuralGTR/issues/6))
 - [x] **Bundle llama-server** in the desktop app on every platform (2026-12-07): llama.cpp's own release build (Metal on
       macOS, Vulkan with a CPU fallback on Windows and Linux), pinned by SHA-256, so local models need nothing installed
-      ([desktop.md](../product/desktop.md#the-bundled-llama-server)) ([#7](https://github.com/NeuralGTR/NeuralGTR/issues/7))
+      ([desktop.md](../product/local-models.md#the-bundled-llama-server)) ([#7](https://github.com/NeuralGTR/NeuralGTR/issues/7))
 - [x] **First run sets up a local model** (2026-12-07): **On this computer** in the first-run question gets the best
       model that fits this computer and starts it in one click, with its progress, then opens the chat with it; no account,
       no settings ([desktop.md](../product/desktop.md#first-run)) ([#8](https://github.com/NeuralGTR/NeuralGTR/issues/8))
 - [x] **Local models load when asked for and unload when idle** (2026-12-10): a chat or Code session that picks a
       downloaded model starts it, an idle model stops after a time the user sets, and several can run at once, an older
       one stopping when memory runs short; **Start** and **Stop** stay for doing it by hand
-      ([desktop.md](../product/desktop.md#loading-and-unloading)) ([#9](https://github.com/NeuralGTR/NeuralGTR/issues/9))
+      ([desktop.md](../product/local-models.md#loading-and-unloading)) ([#9](https://github.com/NeuralGTR/NeuralGTR/issues/9))
 - [x] **MLX on Apple silicon** (2026-12-10): a second engine for local models on Macs, with MLX models in the Hugging
       Face search; installed when the first one is downloaded and updated with the app. The user picks it: measured, GGUF
-      with speculative decoding is as fast or faster ([desktop.md](../product/desktop.md#the-mlx-engine)) ([#10](https://github.com/NeuralGTR/NeuralGTR/issues/10))
+      with speculative decoding is as fast or faster ([desktop.md](../product/local-models.md#the-mlx-engine)) ([#10](https://github.com/NeuralGTR/NeuralGTR/issues/10))
 - [x] **Speculative decoding for local models** (2026-12-10): a small draft model, or the model's own MTP layers
       (as `scripts/serve/gguf.sh` already does), picked automatically where it helps and switchable per model
-      ([desktop.md](../product/desktop.md#faster-replies)) ([#11](https://github.com/NeuralGTR/NeuralGTR/issues/11))
+      ([desktop.md](../product/local-models.md#faster-replies)) ([#11](https://github.com/NeuralGTR/NeuralGTR/issues/11))
 - [x] **Newer recommended models, sized right** (2026-12-10): Qwen3.5 to Qwen4, Gemma 4 and gpt-oss, each with the memory
       it needs; the context and GPU layers follow the computer's memory instead of one fixed size
-      ([desktop.md](../product/desktop.md#context-and-memory))
+      ([desktop.md](../product/local-models.md#context-and-memory))
   - [ ] Score the recommended models larger than 4B on the app scoreboard, on computers that can run them
         ([scoreboard.md](../product/scoreboard.md#local-models))
 - [x] **Models Ollama and LM Studio already have** (2026-12-10), used in place with no second download
-      ([desktop.md](../product/desktop.md#models-you-already-have))
+      ([desktop.md](../product/local-models.md#models-you-already-have))
 - [x] **A local API for other apps** (2026-12-11): off by default; turned on, the local models answer OpenAI-compatible
       (`/v1/chat/completions`, `/v1/completions`, `/v1/responses`) and Anthropic-style (`/v1/messages`) requests on
       127.0.0.1 with a key the app shows, kept in the keychain; a model loads when a request names it, and the section
       gives the two blocks to paste into a tool. Loopback host only, web pages only when listed
-      ([desktop.md](../product/desktop.md#a-local-api-for-other-apps)) ([#12](https://github.com/NeuralGTR/NeuralGTR/issues/12))
+      ([desktop.md](../product/local-models.md#a-local-api-for-other-apps)) ([#12](https://github.com/NeuralGTR/NeuralGTR/issues/12))
   - [x] Embeddings and Anthropic-style requests for MLX models (2026-12-11): `/v1/embeddings` from embedding models
         (llama-server with `--embeddings`, kept out of the chat picker), and `/v1/messages` for MLX models translated in
-        the gateway ([desktop.md](../product/desktop.md#a-local-api-for-other-apps)) ([#83](https://github.com/NeuralGTR/NeuralGTR/issues/83))
+        the gateway ([desktop.md](../product/local-models.md#a-local-api-for-other-apps)) ([#83](https://github.com/NeuralGTR/NeuralGTR/issues/83))
   - [ ] Speech: transcription and speech output, once the app has a local engine for them on every system
         ([#85](https://github.com/NeuralGTR/NeuralGTR/issues/85))
 - [x] **The account is part of Settings** (2026-12-10): one place instead of a page of its own; `/account` opens it there
@@ -184,7 +184,7 @@ without an account, and the app is free.
   - [ ] Try it with real accounts, then remove the flag ([#89](https://github.com/NeuralGTR/NeuralGTR/issues/89))
 - [x] **Speed check for local models** (2026-12-11): how fast a model reads the prompt and writes on this computer
       (tokens per second), from **Your models**, to compare sizes and settings
-      ([desktop.md](../product/desktop.md#speed-check)) ([#14](https://github.com/NeuralGTR/NeuralGTR/issues/14))
+      ([desktop.md](../product/local-models.md#speed-check)) ([#14](https://github.com/NeuralGTR/NeuralGTR/issues/14))
 - [x] Scan the whole git history for secrets and personal details, and move the repository to its own organization,
       `github.com/NeuralGTR/NeuralGTR` (2026-12-06, [decisions.md](decisions.md#2026-12-06-the-repository-moves-to-the-neuralgtr-organization))
 - [x] Owner: make the repository public (2026-12-07), then in the same sitting:
@@ -278,7 +278,7 @@ build it once in `web/src/lib/` and use it in both.
 - [x] **Steer search and deep research:** a message sent while the server searches or writes a report goes into
       that run (`POST /api/chat/replies/[id]`, the reply's inbox in `lib/server/replies.ts`, 2026-11-26)
 - [x] **Prompts per model family** for the chat system prompt and Code's, around one shared core (2026-11-26,
-      [web.md](../product/web.md#model-identity), [desktop.md](../product/desktop.md#prompts-per-model-family)).
+      [web.md](../product/web.md#model-identity), [desktop.md](../product/code.md#prompts-per-model-family)).
       gpt-oss, Gemma, Qwen and Mistral probed in chats and in Code: two family notes (gpt-oss opens replies with its
       name and answers questions about itself with tools; Mistral, in Code only, mixes up tool arguments and commits
       unasked), the rest fixed in the shared wording (identity first in Code, a direct answer for questions about
@@ -289,9 +289,9 @@ build it once in `web/src/lib/` and use it in both.
       temperature 1.0. DRY off and temperature 0.7 in `deploy/modal/gtr_gpu.py`, redeployed: identity 7/8 (the
       miss named itself right but left out the id), secret word and reply language 8/8, up from 0/8, 6/8 and 8/8 (2026-11-26, [decisions](decisions.md#2026-11-26-dry-off-on-the-modal-servers))
 - [x] **MCP servers in chats** (desktop app first, the user's own servers): Settings → Tools → **MCP servers in
-      chats**, changing calls asked in a native dialog ([desktop.md](../product/desktop.md#mcp-servers-in-chats), 2026-11-26)
+      chats**, changing calls asked in a native dialog ([desktop.md](../product/code.md#mcp-servers-in-chats), 2026-11-26)
 - [x] **MCP OAuth sign-ins and input forms** (elicitation), in Code and chats (2026-11-26,
-      [desktop.md](../product/desktop.md#signing-in-to-mcp-servers))
+      [desktop.md](../product/code.md#signing-in-to-mcp-servers))
 - [x] **Video input** on the hosted models that can watch (Qwen3.8 27B, Gemma 4 26B): a **Video** tag in the picker,
       clips up to 2 minutes, refused on other models with a pointer to the tag (2026-11-26, [web.md](../product/web.md#video))
 - [ ] **Video input with the user's own providers** that take video (each has its own format) ([#25](https://github.com/NeuralGTR/NeuralGTR/issues/25))
@@ -499,7 +499,7 @@ and privacy policy first.
 - [ ] **A code runner on a server:** run Python with any package (a Jupyter kernel or a sandboxed container the user
       or their team runs) where the in-browser runner can't; the in-browser one stays the default ([#39](https://github.com/NeuralGTR/NeuralGTR/issues/39))
 - [ ] **Plugins for chats on the server:** a team's own filters and actions around a reply (before the request,
-      after the reply, a button on a message), sandboxed like Code's [plugins](../product/desktop.md#plugins);
+      after the reply, a button on a message), sandboxed like Code's [plugins](../product/code.md#plugins);
       security review first ([#40](https://github.com/NeuralGTR/NeuralGTR/issues/40))
 - [ ] **Teams:** user groups, with which models, tools, knowledge and presets each group may use, held on the server
       ([accounts.md](../product/accounts.md#staff-roles) has staff roles only) ([#41](https://github.com/NeuralGTR/NeuralGTR/issues/41))
@@ -521,16 +521,16 @@ and privacy policy first.
 - [x] Owner's decision: let tool-capable models decide when to search (the `web_search` tool, as other assistants do) instead of searching before every reply in auto mode; keep pre-search for **Always** and models without tools (2026-11-26, [search.md](../product/search.md#when-the-search-runs-before-the-reply)). GTR v8 grounded rows use the pre-search format
 - [x] Coding agent in a folder: sandboxed commands, diffs, checkpoints, plan mode, read-only subagents, Inspector
 - [x] **`@` mentions in the Code composer** (owner, 2026-12-06): files, folders, line ranges and references from a menu
-      as you type, attached when sent, with `ngtr`'s syntax ([desktop.md](../product/desktop.md#mentions))
+      as you type, attached when sent, with `ngtr`'s syntax ([desktop.md](../product/code.md#mentions))
 - [x] **Faster tool use** (owner, 2026-12-06): a reply's reads run at the same time, and `read_files`, `outline` and
-      `list_dir` with `depth` cut the steps a task takes ([desktop.md](../product/desktop.md#tools))
+      `list_dir` with `depth` cut the steps a task takes ([desktop.md](../product/code.md#tools))
 - [x] **Project map** (2026-12-09): the project's most-used files and their main declarations in Code's prompt, ranked
       by which files use which and tilted toward uncommitted changes, made once per session
-      ([desktop.md](../product/desktop.md#project-map))
-- [x] **Projects with several folders** (owner, 2026-12-01): pick several folders at once or add them later; kept with the project for every later session, with checkpoints, instructions and the sandbox covering them all ([desktop.md](../product/desktop.md#projects-with-several-folders)); `ngtr` extra folders still open
-- [x] Computer access: terminal and files outside the project, asked in a native dialog every time ([desktop.md](../product/desktop.md#computer-access))
+      ([desktop.md](../product/code.md#project-map))
+- [x] **Projects with several folders** (owner, 2026-12-01): pick several folders at once or add them later; kept with the project for every later session, with checkpoints, instructions and the sandbox covering them all ([desktop.md](../product/code.md#projects-with-several-folders)); `ngtr` extra folders still open
+- [x] Computer access: terminal and files outside the project, asked in a native dialog every time ([desktop.md](../product/code.md#computer-access))
 - [x] Computer access on by default in the desktop app (owner, 2026-11-25): no button to click first, the native dialog is the ask; Settings and Inspector switches turn it off
-- [x] **Screen control** (owner, 2026-11-28; [desktop.md](../product/desktop.md#screen-control)): chats and Code in
+- [x] **Screen control** (owner, 2026-11-28; [desktop.md](../product/code.md#screen-control)): chats and Code in
       the desktop app can see and use the computer's apps: screenshots, then clicks, typing, scrolling and keys, on
       macOS, Windows and Linux (X11 and Wayland's portal), through the `ngtr-input` helper. The screen's edges glow and
       a cursor glides to each click, with a bar to pause or stop (Esc too); per-app questions in the main process's
@@ -538,25 +538,25 @@ and privacy policy first.
       read-only; standard tools for any model
 - [x] Screen control on by default (owner, 2026-11-30): `NEURALGTR_SCREEN_CONTROL` removed; the first use asks once in a
       native dialog and keeps the answer, a no turns it off until **Settings → Tools → Screen control** turns it on
-- [x] Background app control (2026-12-07; [desktop.md](../product/desktop.md#background-app-control)): the `app_*` tools use one
+- [x] Background app control (2026-12-07; [desktop.md](../product/code.md#background-app-control)): the `app_*` tools use one
       named app's window without the user's pointer or keyboard, on macOS, Windows and X11; the model prefers them to the
       whole screen, starts an installed app with `app_open` instead of a command, and the chat shows the window live
 - [ ] Use screen control by hand on Windows and Linux (X11 and Wayland), background app control included, not only in CI ([#47](https://github.com/NeuralGTR/NeuralGTR/issues/47))
 - [ ] ~~GTR image rows for screen control~~ dropped (GTR archived, 2026-11-30): screenshots with the right point to click, once the SFT export carries
       images (text rows are in v9's mix, [model-versions.md](../models/model-versions.md#needed-changes))
-- [x] Several Code sessions on the same project at once, each shown with what it is doing (owner, 2026-11-25; [desktop.md](../product/desktop.md#several-sessions-and-worktrees))
+- [x] Several Code sessions on the same project at once, each shown with what it is doing (owner, 2026-11-25; [desktop.md](../product/code.md#several-sessions-and-worktrees))
 - [x] Sessions that coordinate: a project board (`team_board`) of what each session is doing and which files it
       holds, messages between sessions (`message_session`), waiting for one another (`wait_for_sessions`), and a
       file a working session edited held until its turn ends, so two sessions never edit the same file at once
-      (2026-11-26, [desktop.md](../product/desktop.md#sessions-that-work-together))
+      (2026-11-26, [desktop.md](../product/code.md#sessions-that-work-together))
 - [x] A lead session that splits a task, starts helper sessions for the parts (each a full session in its own
       worktree) and merges their branches (`start_helper`, `merge_helper`; 2026-11-26,
-      [desktop.md](../product/desktop.md#helper-sessions))
+      [desktop.md](../product/code.md#helper-sessions))
 - [x] GTR training rows for the team tools (board, messages, helpers, merges), so GTR leads a team well (v9; the
       tools work with any capable model without them): `team_lead`, `held_file` and `helper` scenarios in
       `neuralgtr/synthetic/codeagent.py`, every row offering the team tools as the app does (2026-11-28)
-- [x] Sandbox on or off per project, off by default, turning it off confirmed in a native dialog; the permission modes work the same either way (owner, 2026-11-26; [desktop.md](../product/desktop.md#turning-the-sandbox-on-or-off))
-- [x] Per-session worktrees (opt-in) so parallel sessions can work on separate branches and be merged after review ([desktop.md](../product/desktop.md#worktrees))
+- [x] Sandbox on or off per project, off by default, turning it off confirmed in a native dialog; the permission modes work the same either way (owner, 2026-11-26; [desktop.md](../product/code.md#turning-the-sandbox-on-or-off))
+- [x] Per-session worktrees (opt-in) so parallel sessions can work on separate branches and be merged after review ([desktop.md](../product/code.md#worktrees))
 - [x] **Accounts and sync in the desktop app** (2026-11-26): sign in to the hosted NeuralGTR service from the app
       by approving it once in the browser (guest mode stays); chats, projects, memories, settings and scheduled chats
       sync the way the web app's do. Code sessions and automations run only on their computer; a short copy of each
@@ -568,25 +568,25 @@ and privacy policy first.
   - [x] Intel and arm builds: Mac apps for Apple silicon and Intel, Windows x64 and arm64, Linux x64 and arm64 (`npm run make:mac|win|linux`,
         the **Desktop builds** workflow; [desktop.md](../product/desktop.md#builds))
   - [x] Installers and the main Linux formats: the Windows Squirrel installer, `.deb`, `.rpm` and AppImage
-  - [x] The command sandbox on Linux: bubblewrap with the same policy as macOS ([desktop.md](../product/desktop.md#the-sandbox-on-linux))
+  - [x] The command sandbox on Linux: bubblewrap with the same policy as macOS ([desktop.md](../product/code.md#the-sandbox-on-linux))
   - [x] Flatpak, Snap and AUR packages: a Flatpak whose Code commands run on the computer through `flatpak-spawn --host`
         (with its bubblewrap), a classic Snap and the `neuralgtr-bin` PKGBUILD ([desktop.md](../product/desktop.md#flatpak));
         publishing them waits on the owner's Flathub, Snap Store and AUR accounts
   - [x] A command sandbox on Windows: a restricted, low-integrity token started by a Rust helper, with the same
-        policy for writes and reads ([desktop.md](../product/desktop.md#the-sandbox-on-windows))
+        policy for writes and reads ([desktop.md](../product/code.md#the-sandbox-on-windows))
   - [x] Network off for sandboxed commands on Windows: a hidden sandbox account and a firewall rule, set up once by an
-        administrator ([desktop.md](../product/desktop.md#network-off-on-windows))
+        administrator ([desktop.md](../product/code.md#network-off-on-windows))
   - [x] The Code terminal on Windows: PowerShell in ConPTY, through the terminal service below (2026-11-27,
-        [desktop.md](../product/desktop.md#terminal))
+        [desktop.md](../product/code.md#terminal))
 - [x] A terminal version of NeuralGTR Code: the same agent, tools and sandbox run from a command, for SSH sessions,
       scripts and CI, with a headless mode (`-p`, `--no-input`). Named **NeuralGTR Code** like the app's, run as
-      `ngtr` (owner, 2026-11-25; built 2026-11-26, [desktop.md](../product/desktop.md#ngtr))
+      `ngtr` (owner, 2026-11-25; built 2026-11-26, [desktop.md](../product/code.md#ngtr))
   - [x] A full-screen text interface for it, and an npm package to install it from (`npm run cli:pack`; publishing waits on the licence)
   - [x] **A redesign of the full-screen interface** (2026-11-26): our own block-letter start screen, the prompt as
         a raised panel with a bar in the mode's colour, `folder:branch` footer, message panels, quiet tool rows with
         icons, command and diff panels with line numbers, a warning panel for questions, the / menu as a floating
         panel; 24-bit or 256 colours, dark or light from the terminal's background (`NGTR_THEME` overrides)
-        ([desktop.md](../product/desktop.md#the-full-screen-interface)). Designed with opencode's TUI as a reference
+        ([desktop.md](../product/code.md#the-full-screen-interface)). Designed with opencode's TUI as a reference
         only, nothing copied.
     - [ ] Check it by hand in real terminals (iTerm2, Terminal.app light and dark, 80 and 50 columns); so far checked
           in a rendered preview and the tests ([#48](https://github.com/NeuralGTR/NeuralGTR/issues/48))
@@ -611,9 +611,9 @@ the cost. Each item works with any model, not only GTR.
 - [x] **Compaction** so a session can run for hours: a structured checkpoint (objective, requirements,
       decisions, files, done, open with the next move; the chat summary's format) that later passes update
       rather than rewrite; 15% of the window (at least 16K tokens) kept free; detail given up in steps
-      (clip outputs, drop outputs, messages only) (2026-11-25, [desktop.md](../product/desktop.md#compaction))
+      (clip outputs, drop outputs, messages only) (2026-11-25, [desktop.md](../product/code.md#compaction))
 - [x] Compaction written in the background before the limit (from 80% of it), so a step waits only when the
-      limit comes first (2026-11-26, [desktop.md](../product/desktop.md#compaction))
+      limit comes first (2026-11-26, [desktop.md](../product/code.md#compaction))
 - [x] **Long commands go to the background** when they pass their timeout instead of being killed, and the
       agent is told when a background command ends instead of polling `read_background` (2026-11-26)
 - [x] **Retries for model calls:** exponential backoff, `Retry-After` honoured up to 15 minutes, a separate
@@ -630,38 +630,38 @@ the cost. Each item works with any model, not only GTR.
       computer access, which keeps asking every time
 - [x] **Formatters after edits** found and run on their own (prettier, ruff, gofmt, rustfmt, ...), not only as a hook
 - [x] **Prompts per model family** around one shared harness section, for families that work better with
-      their own wording (2026-11-26, [desktop.md](../product/desktop.md#prompts-per-model-family))
+      their own wording (2026-11-26, [desktop.md](../product/code.md#prompts-per-model-family))
 - [x] **An `apply_patch` tool** (multi-file patches) next to `edit_file`, for models trained on it (2026-11-26,
-      [desktop.md](../product/desktop.md#apply-patch))
+      [desktop.md](../product/code.md#apply-patch))
 - [x] **Goal mode:** `/goal <objective>` keeps working across turns until a check says done or blocked, with a
-      round limit and a stop after repeated stalls (2026-11-26, [desktop.md](../product/desktop.md#goal-mode))
+      round limit and a stop after repeated stalls (2026-11-26, [desktop.md](../product/code.md#goal-mode))
 - [x] **Subagents that edit,** each in its own worktree, ending in a branch to merge; always asked, no subagents
-      of their own (2026-11-26, [desktop.md](../product/desktop.md#subagents-that-edit))
+      of their own (2026-11-26, [desktop.md](../product/code.md#subagents-that-edit))
 - [x] **Subagents in the background:** an editing subagent that keeps running while the main turn goes on, and
-      the agent is told when it ends (2026-11-26, [desktop.md](../product/desktop.md#subagents-in-the-background))
+      the agent is told when it ends (2026-11-26, [desktop.md](../product/code.md#subagents-in-the-background))
 - [x] **Rewind to a message:** files, conversation or both go back, and the Inspector jumps to an earlier
-      prompt (2026-11-26, [desktop.md](../product/desktop.md#rewind))
+      prompt (2026-11-26, [desktop.md](../product/code.md#rewind))
 - [x] **Find past work:** search across sessions (also the agent's `search_sessions` tool), unread marks,
-      archiving finished sessions (2026-11-26, [desktop.md](../product/desktop.md#finding-past-work))
+      archiving finished sessions (2026-11-26, [desktop.md](../product/code.md#finding-past-work))
 - [x] **Changed files by turn** in a session's history: every turn keeps its card, earlier ones folded (`filesByTurn`,
-      2026-11-26, [desktop.md](../product/desktop.md#where-your-files-are))
+      2026-11-26, [desktop.md](../product/code.md#where-your-files-are))
 - [x] **Automations:** agent runs on a schedule in a project, unattended, with caps on runs (2026-11-26,
-      [desktop.md](../product/desktop.md#automations))
+      [desktop.md](../product/code.md#automations))
   - [x] In their own worktree, archived when done, the work left on a branch (2026-11-26,
-        [desktop.md](../product/desktop.md#automations-in-a-worktree))
+        [desktop.md](../product/code.md#automations-in-a-worktree))
 - [x] **MCP:** OAuth sign-ins that stay signed in, connections shared between sessions, input forms
-      (elicitation), and reading MCP resources (2026-11-26, [desktop.md](../product/desktop.md#signing-in-to-mcp-servers))
+      (elicitation), and reading MCP resources (2026-11-26, [desktop.md](../product/code.md#signing-in-to-mcp-servers))
 - [x] **The agent loop on the server side** (the desktop app's background process) so a turn keeps
       running when the window closes or reloads; needed for the terminal version, automations and phones.
       [agent-host.md](../product/agent-host.md), steps 1–5 done 2026-11-26: the protocol, the host in a background
       process, sessions on disk, turns that survive the window (tray, notifications), `ngtr`
 - [x] **A browser the agent can drive** for the user's dev server (open, click, screenshot), and terminals
-      that survive an app restart (2026-11-26, [desktop.md](../product/desktop.md#the-agent-browser),
-      [terminal](../product/desktop.md#terminal)); docked in the Inspector's **Browser** tab, with back, forward,
+      that survive an app restart (2026-11-26, [desktop.md](../product/code.md#the-agent-browser),
+      [terminal](../product/code.md#terminal)); docked in the Inspector's **Browser** tab, with back, forward,
       reload and an address field for you (2026-11-26)
 - [x] A diff docked beside the chat: the Inspector's Changes view, docked on wide windows
 - [x] **Smaller UI pieces:** comment on selected code, quieter transcripts, and in Code the long-message fold
-      and side questions that chats already have (2026-11-26, [desktop.md](../product/desktop.md#commenting-on-code))
+      and side questions that chats already have (2026-11-26, [desktop.md](../product/code.md#commenting-on-code))
 - [x] **A protocol and SDK for the agent:** one documented API that the desktop app, the terminal version and
       scripts all drive, so a session started in one can be watched and steered from another (2026-11-26,
       experimental: [agent-host.md](../product/agent-host.md#the-wire))
@@ -687,7 +687,7 @@ the cost. Each item works with any model, not only GTR.
   - [x] Synced Code sessions (2026-12-07, [sync.md](../product/sync.md#code-sessions)): a signed-in browser's `/app/code`
     lists every computer's sessions instead of the page about Code; **Continue on …** pairs with the session's computer
     when it's on. Listing the computer in the account is on by default
-  - [x] Sessions kept to their computer (2026-12-07, [desktop.md](../product/desktop.md#sessions-kept-to-this-computer)):
+  - [x] Sessions kept to their computer (2026-12-07, [desktop.md](../product/code.md#sessions-kept-to-this-computer)):
     per session, not synced and out of every paired device's reach
   - [x] A large workspace no longer stays on **Waiting for your computer**: the browser waits for the computer's
     answer instead of asking again every 4 seconds (2026-12-07)
@@ -700,9 +700,9 @@ the cost. Each item works with any model, not only GTR.
 - [x] **Installable web app** (PWA) for the chats and Code (3aaaa9e, 2026-11-27)
 - [x] **Plugins:** typed hook points in the loop (system prompt, before and after a tool, turn end) run in QuickJS,
       and UI plugins with themes and slots, approval-gated like hooks and MCP files are today
-      ([desktop.md](../product/desktop.md#plugins), 2026-11-26)
+      ([desktop.md](../product/code.md#plugins), 2026-11-26)
   - [x] More hook points (`permission`, `modelRequest`, `sessionStart`) and plugins in `ngtr` (`ngtr plugins`,
-    `--no-plugins`), 2026-11-26 ([desktop.md](../product/desktop.md#plugins))
+    `--no-plugins`), 2026-11-26 ([desktop.md](../product/code.md#plugins))
 - [x] **A browser extension** (NeuralGTR for Chrome, `extension/`): chats, Code and `ngtr` use your own browser,
       signed in, in a NeuralGTR tab group, asked per site in the extension's own window; `/browser` and plain asking
       (2026-11-26, [browser-extension.md](../product/browser-extension.md))
@@ -726,18 +726,18 @@ the cost. Each item works with any model, not only GTR.
         [Checking the connection](../product/browser-extension.md#checking-the-connection))
 - [x] **Code mode:** the model writes a short script that calls several tools at once, run in QuickJS in the
       desktop app's agent host, instead of one tool call per step. Each call inside is still checked and approved
-      on its own; off by default in Settings → Code ([desktop.md](../product/desktop.md#code-mode), 2026-11-26)
+      on its own; off by default in Settings → Code ([desktop.md](../product/code.md#code-mode), 2026-11-26)
 - [x] **Image and video generation tools** the agent and chats can call, with any provider that offers them
       (cost note and cap per AGENTS.md; 2026-11-27, [web.md](../product/web.md#image-and-video-generation),
-      [desktop.md](../product/desktop.md#pictures-and-videos))
+      [desktop.md](../product/code.md#pictures-and-videos))
 - [x] **A stronger review command:** `/review` takes a commit, branch or pull request as well as the working
       tree, and reads each changed file in full before judging (2026-11-26,
-      [desktop.md](../product/desktop.md#skills-and-slash-commands))
+      [desktop.md](../product/code.md#skills-and-slash-commands))
 - [x] **Usage limits per session:** a cap on tokens and cost for a turn or a session, shown before it is reached
-      (2026-11-27, [desktop.md](../product/desktop.md#usage-limits))
+      (2026-11-27, [desktop.md](../product/code.md#usage-limits))
 - [x] **Managed policy** for teams: an admin-set file that fixes permission rules, providers and tools on
-      every machine, which users can't loosen ([desktop.md](../product/desktop.md#managed-policy), 2026-11-26)
-- [x] **Language-server diagnostics after edits** ([desktop.md](../product/desktop.md#diagnostics-after-edits), 2026-11-26)
+      every machine, which users can't loosen ([desktop.md](../product/code.md#managed-policy), 2026-11-26)
+- [x] **Language-server diagnostics after edits** ([desktop.md](../product/code.md#diagnostics-after-edits), 2026-11-26)
 - [ ] **Deeper tests** of the agent loop and tools: a test for every rule the loop and the tools must keep
       (started 2026-11-28: whole turns against providers' streams, cuts, stops, parallel calls and refused keys in
       `provider-replay.test.ts`, [agent-host.md](../product/agent-host.md#tests); the tools' own rules are next) ([#52](https://github.com/NeuralGTR/NeuralGTR/issues/52))
@@ -758,24 +758,24 @@ client attaches to, and reach into editors. In rough order; each works with any 
       behind `NEURALGTR_SESSION_LOG=1` until it is the default, [agent-host.md](../product/agent-host.md#session-logs))
   - [x] Crash recovery: a turn interrupted by a crash or quit resumes on the next start, tool calls left running are
         marked stopped (never run twice), at most twice in a row; desktop app only (2026-11-26,
-        [desktop.md](../product/desktop.md#after-a-crash))
+        [desktop.md](../product/code.md#after-a-crash))
   - [x] Replay and follow: a client reads a session's events after a given point, then follows live ones
     - [x] `ngtr log`: a saved session from a given message, then `--follow` for what it does live, from any `ngtr`
-          (2026-11-27, [desktop.md](../product/desktop.md#ngtr)); the host's own replay from a `seq` already existed
+          (2026-11-27, [desktop.md](../product/code.md#ngtr)); the host's own replay from a `seq` already existed
     - [x] The same per session from the append-only event log: `ngtr log --follow` reads only the appended bytes (2026-11-27)
   - [x] Full-text search over sessions from an index kept beside the session files (SQLite FTS5 via `node:sqlite`), used
-        by `search_sessions` in the desktop app and `ngtr` (2026-11-27, [desktop.md](../product/desktop.md#finding-past-work))
-- [x] **Clear retry rules in the agent loop** ([desktop.md](../product/desktop.md#retries), 2026-11-27): jittered backoff with a fixed budget; a retry before any output keeps
+        by `search_sessions` in the desktop app and `ngtr` (2026-11-27, [desktop.md](../product/code.md#finding-past-work))
+- [x] **Clear retry rules in the agent loop** ([desktop.md](../product/code.md#retries), 2026-11-27): jittered backoff with a fixed budget; a retry before any output keeps
       the same step, a stream cut after output keeps the partial reply and continues it, a context overflow
       compacts once and retries the step; every retry shown in the transcript
   - [x] Context overflow: checkpoint once and send the step again, fitted tighter (2026-11-26,
-        [desktop.md](../product/desktop.md#tools))
+        [desktop.md](../product/code.md#tools))
   - [x] Jitter in `api-client.ts`'s backoff, and continuing a cut-off chat reply from where it stopped (followed on the
         server by byte offset) instead of sending it again (2026-11-27, [web.md](../product/web.md#retries)); Code's
         steps (no reply id) still send the step again
 - [x] **Steer and queue:** a message sent during a turn either joins at the next safe point between tool rounds
       (steer, Enter) or waits until the turn ends (queue, Alt+Enter or the clock button), chosen per message (2026-11-26,
-      [desktop.md](../product/desktop.md#steering))
+      [desktop.md](../product/code.md#steering))
   - [x] Queue from `ngtr` (Alt+Enter) and the phone page (the clock button) (2026-11-27)
 **What's left (updated 2026-11-29):**
 
@@ -854,10 +854,10 @@ client attaches to, and reach into editors. In rough order; each works with any 
         or selection as `@path#L37-42` (e0d495e, 2026-11-28, [vscode.md](../product/vscode.md))
 - [x] **One policy vocabulary:** managed policy, permission rules and saved approvals as one list of allow/deny
       statements (provider, tool, MCP server, skill, plugin, web search backend), last match wins, in the order
-      project → user → team policy (2026-11-27, [desktop.md](../product/desktop.md#permission-rules))
+      project → user → team policy (2026-11-27, [desktop.md](../product/code.md#permission-rules))
 - [x] **Instruction updates as deltas:** when AGENTS.md, a skill or an MCP server's instructions change during a
       session, the model gets a dated note of what changed instead of a silently different system prompt (2026-11-27,
-      [desktop.md](../product/desktop.md#instruction-updates))
+      [desktop.md](../product/code.md#instruction-updates))
 - [x] **More web search backends** with the user's own key (Exa, Tavily, Firecrawl, Parallel) next to SearXNG, in
       Settings → Tools → **Search with**, key kept in the browser (2026-11-27,
       [search.md](../product/search.md#search-backends))
@@ -870,18 +870,18 @@ client attaches to, and reach into editors. In rough order; each works with any 
   - [x] Web search that works in the desktop app with no setup, through the service's SearXNG, with a notice of where the
         search words go (2026-12-10, [search.md](../product/search.md#in-the-desktop-app)) ([#56](https://github.com/NeuralGTR/NeuralGTR/issues/56))
 - [x] **An artifact tool** in Code: the agent publishes a file or page the user can open from the session
-      (`show_artifact`, 2026-11-27, [desktop.md](../product/desktop.md#artifacts))
+      (`show_artifact`, 2026-11-27, [desktop.md](../product/code.md#artifacts))
 - [x] **A persistent terminal service:** terminals owned by a small native service that keeps real terminal state
       and survives app restarts (also closes the Windows terminal gap above): `ngtr-terminal` in Rust, a pseudo-terminal
       per project with its screen, so full-screen programs work in the panel (2026-11-27,
-      [desktop.md](../product/desktop.md#terminal))
+      [desktop.md](../product/code.md#terminal))
 - [x] **`ngtr` for scripts and upkeep:**
   - [x] `--output-format json` / `stream-json` for `-p`, and `ngtr stats` (sessions, tool calls, the providers' own
-        token counts kept on each reply, also in the Inspector) ([desktop.md](../product/desktop.md#ngtr), 2026-11-26)
+        token counts kept on each reply, also in the Inspector) ([desktop.md](../product/code.md#ngtr), 2026-11-26)
   - [x] Cost in `ngtr stats`, from the catalog prices on the server's model list (2026-11-27)
   - [x] `ngtr upgrade` and `ngtr uninstall` (42c8b2a, `desktop/cli/upkeep.ts`, 2026-11-28)
 - [x] **Attention:** a sound and a system notification when a session needs an answer or finishes, in the app and
-      in `ngtr`, each switchable (2026-11-27, [desktop.md](../product/desktop.md#attention))
+      in `ngtr`, each switchable (2026-11-27, [desktop.md](../product/code.md#attention))
 - [x] **Test infrastructure:** provider traffic replayed in tests through the real adapters (OpenAI-compatible,
       Anthropic, OpenRouter, llama-server; no network in CI) and full-flow simulations of the agent host with a
       client on the wire (2026-11-28, [agent-host.md](../product/agent-host.md#tests))
@@ -937,7 +937,7 @@ listed above are left out). Roughly in order of value for the effort.
 - [x] **References** (2026-11-28): named folders and git repositories outside the project (`docs: ../product-docs`,
       `effect: Effect-TS/effect`), cloned and refreshed once a day in the app's data folder, read-only, listed to the
       agent with a line on when to use each, and attachable in the composer by name (`@docs`;
-      [desktop.md](../product/desktop.md#references), a41eb02). What's left is under "Still open" above
+      [desktop.md](../product/code.md#references), a41eb02). What's left is under "Still open" above
       (code-extensions)
 - [x] **Session and worktree tools for the agent** (0c86618, 2026-11-28): rename its session, make, list and remove a worktree (removing
       one asked like an edit), move the session into one
@@ -963,18 +963,18 @@ listed above are left out). Roughly in order of value for the effort.
         (`desktop/cli/sessions.test.ts`)
 - [x] **`ngtr` composer:** `@file` with line ranges (`@src/a.ts#20-45`) and completion, `!` shell mode (output
       stays in the session), editing the prompt in `$VISUAL` / `$EDITOR`, pasted images (42c8b2a, 9a94ce2,
-      2026-11-28, [desktop.md](../product/desktop.md#the-full-screen-interface))
+      2026-11-28, [desktop.md](../product/code.md#the-full-screen-interface))
 - [x] **`ngtr` commands:** `/undo` and `/redo` (the host's rewind), `/btw`, `/sessions` (pick and switch), a
-      command palette (Ctrl+P) (34a9336, 2026-11-28, [desktop.md](../product/desktop.md#the-full-screen-interface))
+      command palette (Ctrl+P) (34a9336, 2026-11-28, [desktop.md](../product/code.md#the-full-screen-interface))
 - [x] **`ngtr` display:** tabs for several sessions, keybinds of your own with a leader key, themes, a diff
       viewer with a file tree, Mermaid diagrams and LaTeX drawn as text, Markdown that stays well-formed while it
       streams, and what's new shown once after an update (f0abc4e, e42aa2f, 8c36096, 2026-11-28,
-      [desktop.md](../product/desktop.md#themes-and-keybinds))
+      [desktop.md](../product/code.md#themes-and-keybinds))
 - [x] **`ngtr` for scripts, more:** `--file` (attach files), `--session <id>`, `--agent`, `--archived` (kept out of
       lists) for `-p`; `ngtr session list|delete|export|import`, `ngtr mcp add|auth|logout`, `ngtr models`,
       `ngtr reload` and `ngtr debug config|paths|heap-dump` (42c8b2a, 5bd113a; `--agent` 2026-12-12)
 - [x] **`ngtr` without a NeuralGTR server:** provider keys from the environment (`--standalone`), so it runs in CI
-      with the user's own key (42c8b2a, 2026-11-28, [desktop.md](../product/desktop.md#without-a-neuralgtr-server))
+      with the user's own key (42c8b2a, 2026-11-28, [desktop.md](../product/code.md#without-a-neuralgtr-server))
 - [ ] **Coding agent in GitHub and GitLab:** `/ngtr fix this` in an issue or pull request comment runs `ngtr` on
       the repository's own Actions runner with the user's key, on a new branch, and opens a pull request; set up
       with `ngtr github install` (a workflow file and secrets). Needs no sandbox provider, unlike
@@ -996,11 +996,11 @@ listed above are left out). Roughly in order of value for the effort.
       docs/operations/corporate-networks.md)
 - [x] **Troubleshooting:** a doc and commands for logs, the agent host's state, heap and CPU profiles, and what to
       attach to a bug report (nothing private by default) (8286d2c, [troubleshooting.md](../operations/troubleshooting.md), 2026-11-28)
-- [x] **Git and developer tools** (2026-12-12, [desktop.md](../product/desktop.md#git)): `git_blame`; `git_commit` with
+- [x] **Git and developer tools** (2026-12-12, [desktop.md](../product/code.md#git)): `git_blame`; `git_commit` with
       paths commits only those files and says what to do when a commit hook fails; `git_status` names a merge's or
       rebase's conflicts and how to finish it; force pushes, `reset --hard`, rebases, `--amend`, `--no-verify` and other
-      history rewrites asked every time in every mode ([always asked](../product/desktop.md#git-commands-that-are-always-asked));
-      the project's own test, lint and build commands in the prompt ([project checks](../product/desktop.md#project-checks));
+      history rewrites asked every time in every mode ([always asked](../product/code.md#git-commands-that-are-always-asked));
+      the project's own test, lint and build commands in the prompt ([project checks](../product/code.md#project-checks));
       `glob` and the fallback `grep` respect `.gitignore`; `/fix-ci` and `/resolve-conflicts`
   - [ ] Stage, unstage and commit single files or hunks from the Changes view and `ngtr`'s `/diff` ([#86](https://github.com/NeuralGTR/NeuralGTR/issues/86))
   - [ ] Open `path:line` from replies and diffs in your editor, also from `ngtr` in VS Code ([#87](https://github.com/NeuralGTR/NeuralGTR/issues/87))

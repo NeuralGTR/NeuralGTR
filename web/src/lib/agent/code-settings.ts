@@ -1,5 +1,5 @@
 /**
- * NeuralGTR Code's settings (Settings → Code, docs/product/desktop.md#settings): defaults for new sessions and
+ * NeuralGTR Code's settings (Settings → Code, docs/product/code.md#settings): defaults for new sessions and
  * how the agent works. Kept in this app's storage, like the turned-off skills (lib/agent/skill-settings.ts), and
  * synced with the account except what decides what runs without asking (lib/sync/preferences.ts). Read fresh when a session starts or a message is sent, so changes apply to the
  * next message. Nothing here can loosen the sandbox or the computer-access question: those stay in the desktop app.
@@ -21,44 +21,44 @@ export interface CodeSettings {
   /** The `task` tool: read-only subagents that explore in parallel. */
   subagents: boolean;
   /**
-   * Sessions that work together (docs/product/desktop.md#sessions-that-work-together): the project board, messages
+   * Sessions that work together (docs/product/code.md#sessions-that-work-together): the project board, messages
    * between sessions, and helper sessions a lead starts.
    */
   team: boolean;
   /** web_search and fetch_url in Code. */
   web: boolean;
-  /** The agent's browser for the user's dev server (docs/product/desktop.md#the-agent-browser), in the desktop app. */
+  /** The agent's browser for the user's dev server (docs/product/code.md#the-agent-browser), in the desktop app. */
   browser: boolean;
   /** A checkpoint of the project before each message, so it can be rewound. */
   checkpoints: boolean;
   /** Add a subfolder's AGENTS.md to tool results the first time the agent works below it. */
   nestedInstructions: boolean;
-  /** The project map in the prompt (docs/product/desktop.md#project-map): the main files and their declarations. */
+  /** The project map in the prompt (docs/product/code.md#project-map): the main files and their declarations. */
   projectMap: boolean;
-  /** Run hooks (docs/product/desktop.md#hooks): yours, and a project's once you approved them. */
+  /** Run hooks (docs/product/code.md#hooks): yours, and a project's once you approved them. */
   hooks: boolean;
   /** Run the project's formatter (Prettier, Ruff, gofmt, rustfmt) on files the agent writes, where the project uses one. */
   format: boolean;
-  /** After an edit, the project's language server checks the file and its errors go into the tool result (docs/product/desktop.md#diagnostics-after-edits). */
+  /** After an edit, the project's language server checks the file and its errors go into the tool result (docs/product/code.md#diagnostics-after-edits). */
   diagnostics: boolean;
-  /** Offer tools from MCP servers (docs/product/desktop.md#mcp-servers): yours, and a project's once you approved them. */
+  /** Offer tools from MCP servers (docs/product/code.md#mcp-servers): yours, and a project's once you approved them. */
   mcp: boolean;
-  /** With Code mode on, the MCP servers whose tools are still sent as tools; the others are reached from run_script (docs/product/desktop.md#mcp-tools-in-code-mode). */
+  /** With Code mode on, the MCP servers whose tools are still sent as tools; the others are reached from run_script (docs/product/code.md#mcp-tools-in-code-mode). */
   mcpDirect: string[];
-  /** Code mode (docs/product/desktop.md#code-mode): the run_script tool, a short script that calls several tools in one step. Off by default. */
+  /** Code mode (docs/product/code.md#code-mode): the run_script tool, a short script that calls several tools in one step. Off by default. */
   codeMode: boolean;
   /**
-   * Cache warming (docs/product/desktop.md#cache-warming): a keep-alive request just before the provider's prompt cache
+   * Cache warming (docs/product/code.md#cache-warming): a keep-alive request just before the provider's prompt cache
    * runs out, for up to 30 minutes after the last request. It costs a cache read each time; off by default.
    */
   cacheWarming: boolean;
   /** Your instructions for every project, sent after the project's AGENTS.md. */
   instructions: string;
-  /** Caps on tokens per turn and tokens and dollars per session (docs/product/desktop.md#usage-limits); 0 is no cap. */
+  /** Caps on tokens per turn and tokens and dollars per session (docs/product/code.md#usage-limits); 0 is no cap. */
   limits: UsageLimits;
-  /** Your own permission rules for every project ("allow …" / "deny …"), between the project's and the team's (docs/product/desktop.md#permission-rules). */
+  /** Your own permission rules for every project ("allow …" / "deny …"), between the project's and the team's (docs/product/code.md#permission-rules). */
   rules: string[];
-  /** A sound and a system notification when a session needs your answer or finishes, while you look elsewhere (docs/product/desktop.md#attention). */
+  /** A sound and a system notification when a session needs your answer or finishes, while you look elsewhere (docs/product/code.md#attention). */
   attention: AttentionSettings;
 }
 

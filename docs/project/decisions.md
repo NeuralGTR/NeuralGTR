@@ -131,7 +131,7 @@ requires. The question is a native dialog shown by the main process (`computer:t
 `desktop/src/code/host.ts`), not a card in the page, because the page is where prompt injection lands: a
 repo file, a web page or a reply could otherwise get an approval clicked or skipped. So no mode, rule or
 "always" covers these calls; reading alone can be allowed per folder, to keep long reads bearable (kept until removed in
-Settings since 2026-12-10, docs/product/desktop.md#remembered-approvals). Keys and credentials (`PRIVATE_HOME_PATHS`) stay blocked for the file tools always, and
+Settings since 2026-12-10, docs/product/code.md#remembered-approvals). Keys and credentials (`PRIVATE_HOME_PATHS`) stay blocked for the file tools always, and
 for commands by a macOS sandbox profile (`computerProfile`: writes and network allowed, secrets denied)
 unless the user ticks "use my credentials" for that one command, since `git push` over SSH and `docker`
 need them. Shared chats never get the tools, and shares never carry their output.
@@ -1452,7 +1452,7 @@ rule is to read and follow it before anything else (owner, 2026-11-25).
 ## 2026-11-25: NeuralGTR Code subagents start read-only
 
 The `task` tool runs subagents in the page, on the session's model, with their own context
-(docs/product/desktop.md#subagents).
+(docs/product/code.md#subagents).
 
 - **Read-only first.** Several writers in one folder would overwrite each other's edits, and keeping
   them apart needs a worktree per subagent, which isn't built yet. Research and review already gain
@@ -1631,7 +1631,7 @@ The `task` tool runs subagents in the page, on the session's model, with their o
 
 - **What:** everything NeuralGTR Code reads from a project apart from `AGENTS.md` lives in `.neuralgtr/`
   (`skills/`, `commands/`, `hooks.json`, and now `mcp.json` and `AGENTS.local.md`), mirrored by `~/.neuralgtr/`
-  for your own (docs/product/desktop.md#the-neuralgtr-folder). `.neuralgtr/mcp.json` is merged with the root
+  for your own (docs/product/code.md#the-neuralgtr-folder). `.neuralgtr/mcp.json` is merged with the root
   `.mcp.json` and wins on a name; `AGENTS.local.md` holds your own instructions for one project, sent after
   `AGENTS.md`.
 - **Why:** coding tools keep their project files in one dot folder (`.vscode/`, `.github/`), so a team can
@@ -1794,7 +1794,7 @@ environment like the web server.
 ## 2026-11-26: Per-session worktrees, and one extra write folder in the sandbox
 
 - **What:** a Code session can work in its own git worktree (opt-in, **New session in a worktree**;
-  `desktop/src/code/worktrees.ts`, docs/product/desktop.md#worktrees), on a branch `ngtr/session-…`, merged back
+  `desktop/src/code/worktrees.ts`, docs/product/code.md#worktrees), on a branch `ngtr/session-…`, merged back
   from the session's header. Worktrees live in `~/NeuralGTR Code/.worktrees/`, not in the app's data folder:
   `Library/Application Support/NeuralGTR` is in `PRIVATE_HOME_PATHS`, so sandboxed commands couldn't read them there.
 - **Sandbox, the written reason:** `seatbeltProfile` takes `write`, extra folders a command may write. A worktree's
@@ -1946,7 +1946,7 @@ environment like the web server.
 ## 2026-11-26: Sessions that work together
 
 Code sessions in one project can now see each other, send each other messages and split a task: a lead starts
-helper sessions and merges their branches ([desktop.md](../product/desktop.md#sessions-that-work-together)).
+helper sessions and merges their branches ([desktop.md](../product/code.md#sessions-that-work-together)).
 
 - **Helpers are whole sessions, not subagents.** You can open, steer, stop or answer a helper like any session, and
   it keeps its transcript. A `task` subagent stays the light option for research and small parallel edits.
@@ -2017,7 +2017,7 @@ helper sessions and merges their branches ([desktop.md](../product/desktop.md#se
   folder and denying the secrets would rewrite the permissions of every file in it.
 - **No Windows sandbox for computer access:** its policy writes anywhere, which would mean labelling every folder on
   every drive. Those commands run as the user after the native dialog, as on Linux without bubblewrap; listed in
-  docs/product/desktop.md#the-sandbox-on-windows.
+  docs/product/code.md#the-sandbox-on-windows.
 - **Flatpak runs Code's programs on the host:** a coding agent needs the computer's compilers, package managers and
   git, which a Flatpak can't see, and bubblewrap can't start inside Flatpak's own sandbox. So the Flatpak has
   `--filesystem=host` and `--talk-name=org.freedesktop.Flatpak`, and every program the agent runs goes through
@@ -2381,7 +2381,7 @@ enforced in the main process, so someone who wants nothing of a kind to go throu
 
 ## 2026-11-28: Screen control: Electron for the screen, a Rust helper for input
 
-Screen control ([desktop.md](../product/desktop.md#screen-control)) lets chats and Code use the computer's apps.
+Screen control ([desktop.md](../product/code.md#screen-control)) lets chats and Code use the computer's apps.
 
 - **Screenshots, the glow, the cursor and the bar stay in Electron:** `desktopCapturer` (as `take_screenshot`
   already does) and two small windows that are transparent, ignore the mouse (the glow) or only catch their own links
@@ -2887,7 +2887,7 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
 
 - **What:** every desktop package carries llama.cpp's `llama-server` from its GitHub release (MIT), pinned with a
   SHA-256 per archive in `desktop/llama-server.json` and fetched by `desktop/scripts/fetch-llama.mjs`
-  (docs/product/desktop.md#the-bundled-llama-server). First-run setup gets and starts a model in one click
+  (docs/product/local-models.md#the-bundled-llama-server). First-run setup gets and starts a model in one click
   (docs/product/desktop.md#first-run).
 - **Why:** a local model is the default (docs/product/direction.md), and needing `brew install llama.cpp` (and having no
   way at all on Windows) stopped most people before their first chat. llama.cpp's own builds are what LM Studio-style
@@ -3044,7 +3044,7 @@ two items side by side.
 
 ## 2026-12-09: The project map from outline patterns
 
-NeuralGTR Code's system prompt now carries a **project map** (docs/product/desktop.md#project-map): the project's
+NeuralGTR Code's system prompt now carries a **project map** (docs/product/code.md#project-map): the project's
 most-used files and their main declarations, ranked the way leading coding agents rank a repo map (a PageRank over
 "this file uses a name that file declares").
 
@@ -3098,7 +3098,7 @@ GPUs' addresses from `web/.env.local`: it goes through the local dev server, the
 
 ## 2026-12-10: Speculative decoding by default, MLX by choice
 
-Measured on an M4 with 16 GB (docs/product/desktop.md#faster-replies), llama.cpp with both kinds of speculative decoding
+Measured on an M4 with 16 GB (docs/product/local-models.md#faster-replies), llama.cpp with both kinds of speculative decoding
 was as fast as MLX at prose and 2.6 times as fast at edits.
 
 - So **GGUF stays the recommendation on Macs** and MLX isn't picked automatically anywhere. The plan was to choose it
@@ -3142,7 +3142,7 @@ goes through the service's SearXNG unless an engine was chosen or one runs on th
   account replace each other when the list is full, so it never fills with ones the browsers lost.
 - **Remembered approvals:** reading a folder, opening a link, the clipboard, a screenshot and an MCP tool in a chat can
   be allowed without asking, kept until removed in Settings → Chat → Allowed without asking
-  (docs/product/desktop.md#remembered-approvals).
+  (docs/product/code.md#remembered-approvals).
 - **Commands and writes, per command** (owner's choice, same day): computer access's question gets **Always run this
   command** and **Always allow writing this file**. They cover only that exact command text in that exact folder (with
   the keys tick as it was that time) or that exact file, so a prompt injection can't ride on an approval with a
@@ -3226,7 +3226,7 @@ goes through the service's SearXNG unless an engine was chosen or one runs on th
 ## 2026-12-11: A local API for other apps
 
 - **Why:** the desktop app is the main product and local models are the default; editors and coding tools on the same
-  computer should be able to use those models without a second model server (docs/product/desktop.md#a-local-api-for-other-apps).
+  computer should be able to use those models without a second model server (docs/product/local-models.md#a-local-api-for-other-apps).
 - **A second listener in front of the gateway, not the gateway itself.** The gateway's secret changes each launch and
   belongs to the app's window; the API has its own key, made once, kept in the keychain and replaceable, and passes
   requests on with the gateway's secret. Turning the API off closes its socket; the app's own models never depend on it.

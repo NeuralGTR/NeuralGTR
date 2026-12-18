@@ -24,7 +24,7 @@ type Status = { status: "idle" } | { status: "working"; url: string } | { status
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (Tool)?Error: /, "");
 
 /**
- * Settings → Skills → **Skill catalogs** in NeuralGTR Desktop (docs/product/desktop.md#skill-catalogs): add a
+ * Settings → Skills → **Skill catalogs** in NeuralGTR Desktop (docs/product/code.md#skill-catalogs): add a
  * catalog's index.json address, see each one's version and skills, refresh or remove it. Installing and updating
  * are approved in the app's own dialog; an update found in the background shows here as waiting.
  */

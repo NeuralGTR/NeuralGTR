@@ -58,7 +58,7 @@ const TABS: { id: InspectorTab }[] = [{ id: "overview" }, { id: "files" }, { id:
 type Checkpoint = Extract<AgentItem, { kind: "checkpoint" }>;
 
 /**
- * The right-hand Inspector of a Code session (docs/product/desktop.md#inspector): an overview of the session
+ * The right-hand Inspector of a Code session (docs/product/code.md#inspector): an overview of the session
  * (status, model and where it sends the code, mode, project folder, sandbox and network, numbers, task list,
  * checkpoints, allowed commands), the project's files, the session's changes, the terminal and the agent's browser.
  * Docked on wide windows (wider on the Browser tab, so pages get room), a drawer on narrow ones.
@@ -308,7 +308,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
             <Switch on={session.computer !== false} onChange={(on) => setComputerAccess(session.id, on)} label={tr("computerAccess")} />
           </span>
         </Row>
-        {/* Changed only at the computer: a paired browser never sees a session that has it on (docs/product/desktop.md#sessions-kept-to-this-computer). */}
+        {/* Changed only at the computer: a paired browser never sees a session that has it on (docs/product/code.md#sessions-kept-to-this-computer). */}
         {!remote && (
           <Row label={tr("otherDevices")}>
             <span className="flex items-center gap-3">
@@ -477,7 +477,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
 }
 
 /**
- * Plugins (docs/product/desktop.md#plugins): the panels turned-on plugins add here, and this project's own plugins
+ * Plugins (docs/product/code.md#plugins): the panels turned-on plugins add here, and this project's own plugins
  * with whether each is on. Yours are managed in Settings → Code.
  */
 function PluginSections({ projectId }: { projectId: string }) {
@@ -523,7 +523,7 @@ function PluginSections({ projectId }: { projectId: string }) {
   );
 }
 
-/** MCP servers (docs/product/desktop.md#mcp-servers): yours, and the project's with whether you approved them. */
+/** MCP servers (docs/product/code.md#mcp-servers): yours, and the project's with whether you approved them. */
 function McpSummary({
   list,
   projectId,

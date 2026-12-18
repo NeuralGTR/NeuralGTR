@@ -37,13 +37,13 @@ Code: `web/src/lib/server/sync/store.ts` (encrypted store), `web/src/app/api/syn
 | Shared and group chats | no | they are already on the server ([sharing.md](sharing.md)) |
 | Empty chats | no | a "New chat" with no messages |
 | Code sessions | a short copy, from the desktop app | what was asked, the replies and a count of tool calls, to see them in a browser ([Code sessions](#code-sessions)); they still run on their computer |
-| Code sessions kept to their computer | never | [desktop.md](desktop.md#sessions-kept-to-this-computer) |
+| Code sessions kept to their computer | never | [desktop.md](code.md#sessions-kept-to-this-computer) |
 | Knowledge bases | those with **Keep in my account** on | [Knowledge bases](#knowledge-bases) |
 | Automations | no | they run on the computer they belong to |
 
 ## Code sessions
 
-NeuralGTR Desktop, signed in with sync on, and [`ngtr`](desktop.md#ngtr-and-your-account), signed in, copy their Code
+NeuralGTR Desktop, signed in with sync on, and [`ngtr`](code.md#ngtr-and-your-account), signed in, copy their Code
 sessions into the account so `/app/code` in a browser lists every session from every computer and shows what happened
 in each, even while that computer is off.
 
@@ -62,7 +62,7 @@ in each, even while that computer is off.
   `code-session` items, never one another computer wrote, and reads nothing back, so `ngtr`'s token still can't read
   your chats. `"syncSessions": false` in `~/.neuralgtr/ngtr.json` turns it off; `--standalone` never sends.
 - **Kept to the computer.** A session with **Other devices** off in its Inspector isn't synced; turning it off removes
-  the copy ([desktop.md](desktop.md#sessions-kept-to-this-computer)).
+  the copy ([desktop.md](code.md#sessions-kept-to-this-computer)).
 - **Only for clients that ask.** `GET /api/sync` leaves `code-session` items out unless the request has `code=1`, so
   apps from before them never read one as something else.
 - **Sending a message** goes to the computer, not through sync: with that computer on and listed in the account, the

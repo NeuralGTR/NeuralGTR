@@ -1,5 +1,5 @@
 /**
- * The terminal in NeuralGTR Code (docs/product/desktop.md#terminal): one shell per project that the user types
+ * The terminal in NeuralGTR Code (docs/product/code.md#terminal): one shell per project that the user types
  * into and the agent can read (its `read_terminal` tool). It runs in the same sandbox as the agent's commands
  * (`seatbeltProfile`, `bwrapArgs`, the Windows helper; `commandEnv`), so it writes only inside the project and temp
  * folders and reaches the network only when the project allows it.

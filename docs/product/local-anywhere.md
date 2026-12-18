@@ -60,7 +60,7 @@ model work with these ([providers.md](providers.md)).
 | Keep this computer awake | off | Stays awake while Local Anywhere is on and a device is connected. Off, it stays awake only while it answers |
 
 With it on, closing the last window keeps the app in the tray, which says **Local Anywhere is on**
-([desktop.md](desktop.md#running-without-a-window)).
+([desktop.md](code.md#running-without-a-window)).
 
 A pairing made here is for models only. It can't be turned into a Code pairing, and the computer refuses everything that
 isn't on the list in `web/src/lib/pairing/anywhere-protocol.ts`:
@@ -82,7 +82,7 @@ differ only in where they keep the pairing and which relay they can reach:
 | --- | --- | --- | --- |
 | Browser app | Scan the code, paste its link, or **Connect** a computer in the account | IndexedDB, key not extractable | The site's own (a link must be for that site) |
 | Desktop app | Paste the link, or **Connect** a computer in the account | IndexedDB, key not extractable | The account service's, forwarded by the main process (below) |
-| `ngtr` | `ngtr models connect '<link>'` ([desktop.md](desktop.md#ngtr-and-your-account)) | `computers.json` in `ngtr`'s folder (0600) | The link's own site, reached directly |
+| `ngtr` | `ngtr models connect '<link>'` ([desktop.md](code.md#ngtr-and-your-account)) | `computers.json` in `ngtr`'s folder (0600) | The link's own site, reached directly |
 | Browser extension | Paste the link in its **Settings → Your computers** ([browser-extension.md](browser-extension.md#the-side-panel-chat)) | The extension's IndexedDB, key not extractable | The server it's set to, or the link's own site once Chrome lets the extension reach it (asked when you paste) |
 
 In the desktop app the window may only call its own address, so the main process forwards its relay requests to the

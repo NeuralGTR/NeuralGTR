@@ -1,5 +1,5 @@
 /**
- * The main-process side of NeuralGTR Code (docs/product/desktop.md#the-coding-agent): the project list, the
+ * The main-process side of NeuralGTR Code (docs/product/code.md): the project list, the
  * agent's tools, checkpoints and commits, offered to the app window over IPC. The agent loop itself runs
  * in the page (web/src/lib/agent), which already talks to every model; this side does what a web page
  * can't: touch files and run commands, inside the chosen folder and the sandbox only.
@@ -70,13 +70,13 @@ export interface StoredProject extends Project {
   addedAt: number;
   /** Made by "Start without a folder", in ~/NeuralGTR Code. */
   scratch?: boolean;
-  /** A session's own git worktree of this project id (docs/product/desktop.md#worktrees); hidden from the project list. */
+  /** A session's own git worktree of this project id (docs/product/code.md#worktrees); hidden from the project list. */
   worktreeOf?: string;
   branch?: string;
   baseBranch?: string;
   /** Made for an editing subagent (code:task-worktree), not a session; removed when it ends. */
   task?: boolean;
-  /** Made for a helper session a lead started (code:helper-worktree, docs/product/desktop.md#helper-sessions). */
+  /** Made for a helper session a lead started (code:helper-worktree, docs/product/code.md#helper-sessions). */
   helper?: boolean;
 }
 
@@ -109,7 +109,7 @@ function project(id: unknown): StoredProject {
 
 type Args = Record<string, unknown>;
 
-/** What the user asked not to be asked about again (docs/product/desktop.md#remembered-approvals), read on first use. */
+/** What the user asked not to be asked about again (docs/product/code.md#remembered-approvals), read on first use. */
 let rememberedList: Remembered | null = null;
 const remembered = () => (rememberedList ??= loadRemembered());
 const setRemembered = (r: Remembered) => {
@@ -149,15 +149,15 @@ const windowOf = (e: IpcMainInvokeEvent | null) => (e ? BrowserWindow.fromWebCon
  */
 const HOST_CHANNELS = new Set([
   "code:tool",
-  // The managed policy, read each turn for the modes and rules it fixes (docs/product/desktop.md#managed-policy).
+  // The managed policy, read each turn for the modes and rules it fixes (docs/product/code.md#managed-policy).
   "code:managed-policy",
-  // Approved plugins' hooks for each turn (docs/product/desktop.md#plugins); unapproved ones are asked about here.
+  // Approved plugins' hooks for each turn (docs/product/code.md#plugins); unapproved ones are asked about here.
   "code:plugins",
   "code:mcp-tools",
   "code:mcp-call",
   "code:browser",
   "computer:tool",
-  // Whether screen control is on (docs/product/desktop.md#screen-control): the host offers the screen tools only then.
+  // Whether screen control is on (docs/product/code.md#screen-control): the host offers the screen tools only then.
   "screen:status",
   // A turn that used the screen ended: screen control ends with it and the window comes back.
   "screen:done",
@@ -169,24 +169,24 @@ const HOST_CHANNELS = new Set([
   "code:agents",
   "code:command-run",
   "code:instructions",
-  // The project map in the prompt (docs/product/desktop.md#project-map): declaration lines of the project's own files.
+  // The project map in the prompt (docs/product/code.md#project-map): declaration lines of the project's own files.
   "code:project-map",
-  // The project's own test, lint and build commands in the prompt (docs/product/desktop.md#project-checks).
+  // The project's own test, lint and build commands in the prompt (docs/product/code.md#project-checks).
   "code:project-checks",
-  // The references the prompt lists (docs/product/desktop.md#references); a project's file is asked about first.
+  // The references the prompt lists (docs/product/code.md#references); a project's file is asked about first.
   "code:references",
   "code:nested-instructions",
   "code:hooks-turn-end",
-  // An editing subagent's own worktree (docs/product/desktop.md#subagents-that-edit): the user approves each `task`
+  // An editing subagent's own worktree (docs/product/code.md#subagents-that-edit): the user approves each `task`
   // call that asks for one, in the page, before the host makes it. Only worktrees made this way can be ended here.
   "code:task-worktree",
   "code:task-worktree-done",
-  // A helper session's worktree, and merging it into the lead's folder (docs/product/desktop.md#helper-sessions): the
+  // A helper session's worktree, and merging it into the lead's folder (docs/product/code.md#helper-sessions): the
   // host asks the user about each start_helper call (unless the session is in full auto) and each merge_helper call.
   // Only worktrees made this way can be merged here; a worktree session's merge stays a click in the window.
   "code:helper-worktree",
   "code:helper-merge",
-  // The agent's own session worktrees (docs/product/desktop.md#session-and-worktree-tools): made, moved into and removed
+  // The agent's own session worktrees (docs/product/code.md#session-and-worktree-tools): made, moved into and removed
   // only after the user's OK in the page, like an edit; removing never forces and keeps an unmerged branch.
   "code:agent-worktree-create",
   "code:agent-worktree-list",
@@ -209,7 +209,7 @@ export function callFromRemote(channel: string, arg: unknown): Promise<{ ok: tru
   return guarded(() => fn(null, (arg && typeof arg === "object" ? arg : {}) as Args));
 }
 
-/** Throws when the managed policy refuses this call (docs/product/desktop.md#managed-policy). */
+/** Throws when the managed policy refuses this call (docs/product/code.md#managed-policy). */
 function checkPolicy(name: string, args: Args): void {
   const refused = policyRefusal(managedPolicy(), name, args);
   if (refused) throw new ToolError(refused);
@@ -244,7 +244,7 @@ async function activeHooks(e: IpcMainInvokeEvent | null, p: StoredProject): Prom
 const pluginKey = (pl: Plugin, p: StoredProject | null) => `${pl.scope === "user" ? "user" : (p!.worktreeOf ?? p!.id)}/${pl.id}`;
 
 /**
- * Plugins for the page and the agent host (docs/product/desktop.md#plugins). Only approved ones carry their hooks,
+ * Plugins for the page and the agent host (docs/product/code.md#plugins). Only approved ones carry their hooks,
  * themes and slots; with `ask`, each one not approved yet is asked about in a native dialog (once per change of its
  * files; "Don't run" holds until the app quits).
  */
@@ -288,7 +288,7 @@ export function installCodeHost(): void {
 
   // `computer`: what this computer's synced Code sessions carry (docs/product/sync.md#code-sessions).
   handle("code:info", async () => ({ sandbox: sandboxAvailable(), platform: process.platform, computer: { id: computerId(), name: computerName(), platform: process.platform } }));
-  // The managed policy in force (docs/product/desktop.md#managed-policy), so the page can show what is locked. Enforced
+  // The managed policy in force (docs/product/code.md#managed-policy), so the page can show what is locked. Enforced
   // here in the main process either way.
   handle("code:managed-policy", async () => ({ policy: managedPolicy(), path: policyPath() }));
   handle("code:projects", async () => load());
@@ -310,7 +310,7 @@ export function installCodeHost(): void {
     return picked.canceled ? [] : picked.filePaths.map((f) => path.resolve(f));
   };
 
-  // The folders dialog (docs/product/desktop.md#projects-with-several-folders) gathers folders one pick or drop at a
+  // The folders dialog (docs/product/code.md#projects-with-several-folders) gathers folders one pick or drop at a
   // time before the project opens. The main process keeps each under a random id for the window that picked it, and
   // the page sends back only those ids, never a path: a folder still comes only from the native dialog or a real drop.
   const staged = new Map<number | undefined, Map<string, string>>();
@@ -345,7 +345,7 @@ export function installCodeHost(): void {
     return stage(e, paths.map((x) => path.resolve(x)));
   });
 
-  // A project with one folder, or several (docs/product/desktop.md#projects-with-several-folders): the first is the
+  // A project with one folder, or several (docs/product/code.md#projects-with-several-folders): the first is the
   // main folder, the rest are kept with the project, so every later session in it has them all. `folders` are ids
   // from the folders dialog; without them the native dialog asks.
   handle("code:add-project", async (e, a) => {
@@ -367,7 +367,7 @@ export function installCodeHost(): void {
     return p;
   });
 
-  // More folders for a project, or one taken out of it (docs/product/desktop.md#projects-with-several-folders). Window
+  // More folders for a project, or one taken out of it (docs/product/code.md#projects-with-several-folders). Window
   // only (not HOST_CHANNELS): only the user changes which folders the agent may work in. A worktree session of the
   // project gets the same folders.
   const setFolders = (id: unknown, change: (p: StoredProject) => string[]): StoredProject => {
@@ -420,7 +420,7 @@ export function installCodeHost(): void {
     return true;
   });
 
-  // Per-session worktrees (docs/product/desktop.md#worktrees). Window only (not HOST_CHANNELS): the user asks for
+  // Per-session worktrees (docs/product/code.md#worktrees). Window only (not HOST_CHANNELS): the user asks for
   // each in the app. The page names the project by id; the folder is chosen here, under ~/NeuralGTR Code/.worktrees.
   const worktreeOf = (id: unknown) => {
     const wt = project(id);
@@ -451,7 +451,7 @@ export function installCodeHost(): void {
     return p;
   };
   handle("code:worktree-create", async (_e, a) => sessionWorktree(project(a.project)));
-  // The agent's worktree tools (docs/product/desktop.md#session-and-worktree-tools); the host asks the user about making,
+  // The agent's worktree tools (docs/product/code.md#session-and-worktree-tools); the host asks the user about making,
   // moving into and removing one like an edit. Only session worktrees (ngtr/session-…) of the session's project are
   // removed here, never one a session works in, never with uncommitted changes, and the branch only when it is merged.
   const SESSION_BRANCH = /^ngtr\/session-[a-z0-9-]{1,40}$/;
@@ -565,7 +565,7 @@ export function installCodeHost(): void {
     return true;
   });
 
-  // Network for commands (docs/product/desktop.md#turning-the-sandbox-on-or-off). On Windows, off needs the sandbox account
+  // Network for commands (docs/product/code.md#turning-the-sandbox-on-or-off). On Windows, off needs the sandbox account
   // and its firewall rule: the first time, asked here in a native dialog, then set up by an administrator (Windows asks).
   handle("code:set-network", async (e, a) => {
     const list = load();
@@ -593,7 +593,7 @@ export function installCodeHost(): void {
     return p;
   });
 
-  // The sandbox for a project's commands (docs/product/desktop.md#turning-the-sandbox-on-or-off), off until turned on.
+  // The sandbox for a project's commands (docs/product/code.md#turning-the-sandbox-on-or-off), off until turned on.
   // Turning it off again is asked here in a native dialog, so only the user at this window can do it, never the page
   // or the agent on its own.
   // Its worktree sessions follow it; the terminal restarts with the new setting.
@@ -634,7 +634,7 @@ export function installCodeHost(): void {
     return abs;
   };
 
-  // The user's editors (docs/product/desktop.md#opening-in-your-editor): which are installed, and opening the project or
+  // The user's editors (docs/product/code.md#opening-in-your-editor): which are installed, and opening the project or
   // one of its files in one. Window only: the agent opens nothing in an editor.
   handle("code:editors", async () => installedEditors());
   handle("code:open-editor", async (_e, a) => {
@@ -672,16 +672,16 @@ export function installCodeHost(): void {
     });
   });
   handle("code:references", async (_e, a) => referencesForPrompt(project(a.project)));
-  // The project's files for the composer's `@` menu (docs/product/desktop.md#mentions).
+  // The project's files for the composer's `@` menu (docs/product/code.md#mentions).
   handle("code:files", async (_e, a) => projectFiles(project(a.project).root));
-  // Skills and custom slash commands (docs/product/desktop.md#skills-and-slash-commands), read fresh each time.
+  // Skills and custom slash commands (docs/product/code.md#skills-and-slash-commands), read fresh each time.
   // Without a project (chats, Settings → Skills) only your own skills count: ~/.neuralgtr/skills and ~/.agents/skills.
   const skillHost = (a: Args): Project => (a.project ? project(a.project) : { root: path.join(app.getPath("userData"), "no-project"), network: false });
   handle("code:custom", async (_e, a) => listCustom(skillHost(a)));
   handle("code:agents", async (_e, a) => listAgents(skillHost(a)));
   handle("code:skill-load", async (_e, a) => skillTool(skillHost(a), { name: String(a.name ?? ""), file: typeof a.file === "string" ? a.file : undefined }));
   handle("code:command", async (_e, a) => commandText(project(a.project), String(a.name ?? "")));
-  // A command run with its arguments (docs/product/desktop.md#custom-commands): its !`…` blocks run like the agent's
+  // A command run with its arguments (docs/product/code.md#custom-commands): its !`…` blocks run like the agent's
   // commands (in the sandbox when it is on), a project's only once its file is approved here, per command and text.
   handle("code:command-run", async (e, a) => {
     const p = project(a.project);
@@ -737,7 +737,7 @@ export function installCodeHost(): void {
     shell.showItemInFolder(r.filePath);
     return r.filePath;
   });
-  // Skill catalogs (docs/product/desktop.md#skill-catalogs): only the window adds, refreshes or removes one, never
+  // Skill catalogs (docs/product/code.md#skill-catalogs): only the window adds, refreshes or removes one, never
   // the agent host. Installing or updating asks here, in a native dialog, for the exact index.
   const catalogPaths = { state: path.join(app.getPath("userData"), "skill-catalogs.json"), skills: path.join(os.homedir(), ".neuralgtr", "skills") };
   const askCatalog = (e: IpcMainInvokeEvent | null) => async (t: { message: string; detail: string; allow: string }) => {
@@ -768,7 +768,7 @@ export function installCodeHost(): void {
     running.set(callId, ctl);
     const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
     try {
-      // Hooks (docs/product/desktop.md#hooks), unless turned off in Settings → Code.
+      // Hooks (docs/product/code.md#hooks), unless turned off in Settings → Code.
       const hooks = a.hooks === false ? [] : await activeHooks(e, p);
       return await runTool(p, hooks, name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false });
     } finally {
@@ -804,7 +804,7 @@ export function installCodeHost(): void {
     return true;
   });
 
-  // MCP servers (docs/product/desktop.md#mcp-servers): tools from yours and the project's approved .neuralgtr/mcp.json and .mcp.json.
+  // MCP servers (docs/product/code.md#mcp-servers): tools from yours and the project's approved .neuralgtr/mcp.json and .mcp.json.
   handle("code:mcp-tools", async (e, a) => projectTools(e, project(a.project)));
   handle("code:mcp-call", async (e, a) => {
     const p = project(a.project);
@@ -831,7 +831,7 @@ export function installCodeHost(): void {
       running.delete(callId);
     }
   });
-  // Your MCP servers in chats (docs/product/desktop.md#mcp-servers-in-chats): no project, no hooks. A tool the server
+  // Your MCP servers in chats (docs/product/code.md#mcp-servers-in-chats): no project, no hooks. A tool the server
   // doesn't mark read-only is asked about in a native dialog on every call; the page can't skip it.
   handle("chat:mcp-tools", async () => chatTools());
   handle("chat:mcp-call", async (e, a) => {
@@ -866,7 +866,7 @@ export function installCodeHost(): void {
     }
   });
   handle("code:mcp-servers", async (_e, a) => listServers(a.project ? project(a.project) : null));
-  // OAuth sign-ins (docs/product/desktop.md#signing-in-to-mcp-servers): window only, the user clicks Sign in. The
+  // OAuth sign-ins (docs/product/code.md#signing-in-to-mcp-servers): window only, the user clicks Sign in. The
   // server is named, its address read from the saved settings.
   handle("code:mcp-sign-in", async (_e, a) => {
     await signInServer(a.project ? project(a.project) : null, String(a.name ?? ""), a.signOut === true);
@@ -893,7 +893,7 @@ export function installCodeHost(): void {
     return true;
   });
 
-  // The agent's browser (docs/product/desktop.md#the-agent-browser): this computer's servers and the project's files only.
+  // The agent's browser (docs/product/code.md#the-agent-browser): this computer's servers and the project's files only.
   handle("code:browser", async (_e, a) => {
     const p = project(a.project);
     const args = (a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {}) as Args;
@@ -912,7 +912,7 @@ export function installCodeHost(): void {
     return browserView(project(a.project), win, op);
   });
 
-  // The terminal (docs/product/desktop.md#terminal): one sandboxed shell per project; output goes to every app window.
+  // The terminal (docs/product/code.md#terminal): one sandboxed shell per project; output goes to every app window.
   const emitTerminal = (project: string, added: string, s: TerminalState) => {
     const ev = { project, added, busy: s.busy, alive: s.alive, cwd: s.cwd, code: s.code, screen: s.screen ?? null };
     for (const w of BrowserWindow.getAllWindows()) if (isAppUrl(w.webContents.getURL())) w.webContents.send("code:terminal", ev);
@@ -949,7 +949,7 @@ export function installCodeHost(): void {
     return true;
   });
 
-  // Settings -> Chat -> Allowed without asking (docs/product/desktop.md#remembered-approvals): the list, and removing one
+  // Settings -> Chat -> Allowed without asking (docs/product/code.md#remembered-approvals): the list, and removing one
   // so it is asked again.
   handle("approvals:list", async () => remembered());
   handle("approvals:forget", async (_e, a) => {
@@ -964,14 +964,14 @@ export function installCodeHost(): void {
     return setRemembered({ ...r, [kind]: r[kind].filter((x) => x !== a.value) });
   });
 
-  // Computer access (docs/product/desktop.md#computer-access): the user answers a native dialog for every call,
+  // Computer access (docs/product/code.md#computer-access): the user answers a native dialog for every call,
   // here in the main process, so nothing in the page (a prompt injection, a bad reply) can skip the question.
   // Reading a folder, the extras, an exact command in a folder and an exact file to write may be remembered
   // (Settings -> Chat -> Allowed without asking); anything else is asked every time.
   handle("computer:tool", async (e, a) => {
     const name = String(a.name);
     const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
-    // Screen control (docs/product/desktop.md#screen-control) decides in screen.ts: the setup, refused apps, and the
+    // Screen control (docs/product/code.md#screen-control) decides in screen.ts: the setup, refused apps, and the
     // native questions when the user turned them on.
     if (SCREEN_TOOLS.has(name)) {
       checkPolicy(name, args);
@@ -1054,12 +1054,12 @@ export function installCodeHost(): void {
   });
 
   handle("screen:status", async () => screenStatus());
-  // A reply or turn that used the screen tools ended (docs/product/desktop.md#screen-control). It only ever ends control.
+  // A reply or turn that used the screen tools ended (docs/product/code.md#screen-control). It only ever ends control.
   handle("screen:done", async () => {
     screenTurnEnded();
     return true;
   });
-  // The window's screen control setup and settings (docs/product/desktop.md#screen-control). Not for the agent host.
+  // The window's screen control setup and settings (docs/product/code.md#screen-control). Not for the agent host.
   handle("screen:permissions", async () => screenPermissions());
   handle("screen:open-settings", async (_e, a) => {
     if (a.pane !== "accessibility" && a.pane !== "screen-recording") throw new ToolError("Unknown settings pane.");
@@ -1079,7 +1079,7 @@ export function installCodeHost(): void {
     setTimeout(restartForScreenControl, 100);
     return true;
   });
-  // The live view's Show window (docs/product/desktop.md#the-live-view): only the window the view shows now.
+  // The live view's Show window (docs/product/code.md#the-live-view): only the window the view shows now.
   handle("screen:show-app", async () => {
     await showLiveApp();
     return true;
@@ -1128,7 +1128,7 @@ function askForm(server: string, form: FormRequest, signal: AbortSignal): Promis
 export function stopAllCommands(): void {
   for (const c of running.values()) c.abort();
   stopAllBackground();
-  // Terminals keep running for the next launch (docs/product/desktop.md#terminal).
+  // Terminals keep running for the next launch (docs/product/code.md#terminal).
   detachAllTerminals();
   closeBrowser();
   closeConnections();

@@ -26,7 +26,7 @@ function withTimeout<T>(p: Promise<T>): Promise<T> {
 }
 
 /**
- * The branch of a session that works in its own worktree (docs/product/desktop.md#worktrees), in the session's header:
+ * The branch of a session that works in its own worktree (docs/product/code.md#worktrees), in the session's header:
  * its status, **Merge into <base>** and **Remove worktree**. `running`: the session's turn is running, so merging
  * and removing wait.
  */

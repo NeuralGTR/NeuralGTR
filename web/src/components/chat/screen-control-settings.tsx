@@ -10,7 +10,7 @@ import { readPermissions, type ScreenPermissions } from "@/lib/desktop/screen-se
 import { Row, Switch, secondaryBtn } from "./settings-controls";
 
 /**
- * Settings → screen control (docs/product/desktop.md#screen-control), in the desktop app where it is installed: whether
+ * Settings → screen control (docs/product/code.md#screen-control), in the desktop app where it is installed: whether
  * it is on (off only once the user said no, to the first-use question or here), whether macOS has given the permissions
  * (with the setup a click away), and whether to be asked before each app. The main process keeps the settings and
  * applies them.

@@ -1,6 +1,6 @@
 /**
  * Anthropic-style requests for engines that speak only OpenAI's format (MLX's server), translated in the gateway
- * (local-runner.ts; docs/product/desktop.md#a-local-api-for-other-apps). Pure, so it is tested as tables: a Messages
+ * (local-runner.ts; docs/product/local-models.md#a-local-api-for-other-apps). Pure, so it is tested as tables: a Messages
  * request becomes a chat completion request, and the engine's answer, whole or streamed, becomes a message or the
  * Messages stream's events. Fields the engine has no use for (cache control, metadata, thinking budgets) are dropped.
  */

@@ -19,7 +19,7 @@ interface SidePanelProps {
   onClose: () => void;
   /** Puts the question (and its quote) into the message box, to ask it in the chat instead. */
   onAskInChat: (text: string) => void;
-  /** What it is asked about: a chat, or a Code session (docs/product/desktop.md#side-questions-in-code). */
+  /** What it is asked about: a chat, or a Code session (docs/product/code.md#side-questions-in-code). */
   subject?: "chat" | "session";
 }
 

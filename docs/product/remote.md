@@ -69,7 +69,7 @@ one computer at a time: continuing a session on another computer pairs with that
 
 ## From ngtr
 
-[`ngtr`](desktop.md#ngtr), NeuralGTR Code in a terminal, pairs phones and browsers too, through the relay on the server it
+[`ngtr`](code.md#ngtr), NeuralGTR Code in a terminal, pairs phones and browsers too, through the relay on the server it
 uses (`desktop/cli/phones.ts`, the same links as the desktop app: `web/src/lib/agent/node/phones.ts`).
 
 - **`/phone`** shows a QR code in the terminal and the link under it, for **Answer and steer**; `/phone watch` and
@@ -92,7 +92,7 @@ uses (`desktop/cli/phones.ts`, the same links as the desktop app: `web/src/lib/a
   selection starts on **Don't allow**; Esc is a no). There is no "don't ask again": every new browser is asked. The
   browser's name is shown without control or invisible formatting characters. `ngtr` asks for no local models, and
   takes itself off the list as it ends; `"connectThroughAccount": false` in `ngtr.json` keeps it off
-  ([Themes and keybinds](desktop.md#themes-and-keybinds)). The plain interface (`--plain`, a pipe) isn't listed: there is no question box
+  ([Themes and keybinds](code.md#themes-and-keybinds)). The plain interface (`--plain`, a pipe) isn't listed: there is no question box
   to ask in.
 - **Not here yet:** `--standalone` (there is no server to relay through).
 
@@ -208,7 +208,7 @@ A remote device is not trusted with anything it sends. Everything is checked on 
 
 ## What stays on the computer
 
-A session with **Other devices** off in its Inspector ([desktop.md](desktop.md#sessions-kept-to-this-computer)) is out of
+A session with **Other devices** off in its Inspector ([desktop.md](code.md#sessions-kept-to-this-computer)) is out of
 reach of every paired device, whatever its access: the host leaves it out of the view and events a device is sent
 (`RemoteSessions` in `web/src/lib/pairing/remote-guard.ts`), refuses every command for it (`keepLocal`), sends no phone
 notification about it, and refuses a device's attempt to change the switch. It isn't synced either.

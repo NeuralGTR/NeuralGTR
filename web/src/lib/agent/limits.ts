@@ -1,5 +1,5 @@
 /**
- * Usage limits for NeuralGTR Code (docs/product/desktop.md#usage-limits): a cap on the tokens a turn may use, and on
+ * Usage limits for NeuralGTR Code (docs/product/code.md#usage-limits): a cap on the tokens a turn may use, and on
  * the tokens and dollars a session may use, set in Settings → Code. Counted from the providers' own token counts on
  * each step (subagents' steps included) and the price kept on each step; a step without a count isn't guessed. The
  * loop checks before every model call, so a turn stops between steps, never in the middle of a tool call; past 80% the

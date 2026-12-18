@@ -144,7 +144,7 @@ contextBridge.exposeInMainWorld(
     /** Calls the main process; resolves to { ok: true, value } or { ok: false, error }. */
     call: (channel: string, arg?: unknown) => (CALLS.has(channel) ? ipcRenderer.invoke(channel, arg) : Promise.resolve({ ok: false, error: "Unknown call." })),
     /**
-     * Folders the user dropped on the Code folders dialog, kept by the main process (docs/product/desktop.md#projects-with-several-folders).
+     * Folders the user dropped on the Code folders dialog, kept by the main process (docs/product/code.md#projects-with-several-folders).
      * Takes only File objects: Electron gives the path of a real dropped file, so the page can't name a path itself.
      */
     dropFolders: (files: unknown) => {

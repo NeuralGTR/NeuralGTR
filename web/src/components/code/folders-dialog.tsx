@@ -12,7 +12,7 @@ import { Modal } from "@/components/ui/modal";
 const primaryBtn = "min-h-10 rounded-full bg-foreground px-4 text-sm font-medium whitespace-nowrap text-background disabled:opacity-50";
 
 /**
- * Open a project with one or more folders, or add folders to one (docs/product/desktop.md#projects-with-several-folders):
+ * Open a project with one or more folders, or add folders to one (docs/product/code.md#projects-with-several-folders):
  * folders are added one at a time with **Add a folder…** or dropped from Finder or Explorer, no ⌘-click needed. The first
  * is the main folder. `project` null opens a new project.
  */

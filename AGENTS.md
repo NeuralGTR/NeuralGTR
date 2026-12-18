@@ -302,7 +302,7 @@ cd desktop && npm run make:linux                     # packages for one system, 
 cd desktop && npm run make:flatpak && npm run make:snap   # after make:linux: the Flatpak (flatpak-builder) and the Snap (snapcraft, Ubuntu 24.04)
 cd desktop && npm run sandbox                        # Windows only: build the command sandbox (cargo) into build/bin/
 cd desktop && npm run terminal                       # the terminal service (cargo) into build/bin/, for npm start and the tests
-cd desktop && npm run input                          # screen control's input helper (cargo) into build/bin/ (docs/product/desktop.md#screen-control)
+cd desktop && npm run input                          # screen control's input helper (cargo) into build/bin/ (docs/product/code.md#screen-control)
 cd desktop && npm run llama                          # the bundled llama-server (llama.cpp's release, checked by SHA-256) into build/llama/<arch>/ for npm start
 cd desktop/native/terminal && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   # the terminal service
 cd desktop/native/input && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   # screen control's input helper
@@ -478,8 +478,8 @@ consistent:
   `docs/project/decisions.md`): Python packages (`uv lock --upgrade`), web packages (`cd web && npm outdated`,
   then `npm install <pkg>@latest`), Python and Node versions, the Docker images in `deploy/` and
   `deploy/searxng/`, GitHub Action versions, tools in `scripts/`, and the bundled llama.cpp (`desktop/llama-server.json`:
-  the newest stable release's build and its archives' SHA-256, docs/product/desktop.md#the-bundled-llama-server), and the MLX engine
-  (`node desktop/scripts/pin-mlx.mjs`, docs/product/desktop.md#the-mlx-engine). Then run every check (pytest, ruff,
+  the newest stable release's build and its archives' SHA-256, docs/product/local-models.md#the-bundled-llama-server), and the MLX engine
+  (`node desktop/scripts/pin-mlx.mjs`, docs/product/local-models.md#the-mlx-engine). Then run every check (pytest, ruff,
   web lint/test/build, `npm audit`, `pip-audit`) and fix what breaks.
   - In the same run, go through the same list against the code as it is now, even if nothing changed,
     and fix what's stale: `README.md` (every feature listed still works as it says, every shipped one
@@ -688,15 +688,15 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
 - NeuralGTR Code's commands (and git calls on a project) always get `commandEnv`, and run in the sandbox
   (`seatbeltProfile`, `bwrapArgs`, `windowsSandboxArgs`: one `SandboxPolicy` for all three) when the project has it on; never widen its read or write rules without a written reason. The
   sandbox is off by default (owner, 2026-11-26) and turned on per project (`sandboxed(p)` in tools.ts, `code:set-sandbox`;
-  docs/product/desktop.md#turning-the-sandbox-on-or-off); turning it off again is confirmed in a native dialog and nothing
+  docs/product/code.md#turning-the-sandbox-on-or-off); turning it off again is confirmed in a native dialog and nothing
   else may do it. Without it the permission mode decides what is asked, and automations never run commands.
-- Computer access (terminal and files outside the project, docs/product/desktop.md#computer-access) is asked about in
+- Computer access (terminal and files outside the project, docs/product/code.md#computer-access) is asked about in
   the main process's native dialog for every call (`computer:tool`); never move that question into the page, or let it
   reach `PRIVATE_HOME_PATHS` without the per-command credentials tick. Its **Always** answers (owner, 2026-12-10;
-  docs/product/desktop.md#remembered-approvals) cover only that exact command in that folder or that exact file, kept
+  docs/product/code.md#remembered-approvals) cover only that exact command in that folder or that exact file, kept
   in the app's own data and removable in Settings; never widen one to a prefix, a pattern, a folder of writes or a
   permission rule, and never let the page, the agent host or a paired device add one.
-- Screen control (docs/product/desktop.md#screen-control) is on by default and decided in the main process (owner, 2026-11-30):
+- Screen control (docs/product/code.md#screen-control) is on by default and decided in the main process (owner, 2026-11-30):
   the first use ever asks once in a native dialog and keeps the answer in `screen-control.json` (a no turns the tools off until
   Settings turns them on; a model's question in the chat never counts as the yes), then the user's request is the go-ahead
   (owner, 2026-11-28), with native questions to start and per app only when they turn on "Ask before using each app", and
@@ -709,7 +709,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   first. Then your own `.neuralgtr/AGENTS.local.md` for that project, if there is one. Subfolder `AGENTS.md` files are added to tool
   results when the agent touches files below them (`lib/agent/instructions.ts`).
 - A project's Code files live in its `.neuralgtr/` folder (skills/, commands/, hooks.json, mcp.json, AGENTS.local.md; your own in
-  `~/.neuralgtr/`; docs/product/desktop.md#the-neuralgtr-folder). Never write the app's own state there (approvals, permissions,
+  `~/.neuralgtr/`; docs/product/code.md#the-neuralgtr-folder). Never write the app's own state there (approvals, permissions,
   sessions): a repo must not be able to grant itself anything. Files that make the app run something stay approval-gated (trust.ts).
 
 ### Licensing

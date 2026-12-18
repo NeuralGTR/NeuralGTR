@@ -1,5 +1,5 @@
 /**
- * The project's own checks (docs/product/desktop.md#project-checks): the commands that test, lint, type-check, format
+ * The project's own checks (docs/product/code.md#project-checks): the commands that test, lint, type-check, format
  * and build it, read from its config files, so the agent runs the project's real commands instead of guessing
  * (`npm test` in a pnpm project, `pytest` without `uv run`). Put in Code's system prompt beside the project map.
  *

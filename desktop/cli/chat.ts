@@ -1,5 +1,5 @@
 /**
- * `ngtr chat` (docs/product/desktop.md#chats-in-ngtr): a plain conversation with a model in the terminal, without the
+ * `ngtr chat` (docs/product/code.md#chats-in-ngtr): a plain conversation with a model in the terminal, without the
  * coding agent's project tools. The same server, models and keys as the rest of ngtr; the system prompt is the app's
  * chat prompt (who the model is, NeuralGTR's products, the user's date and place); web search runs on the server
  * (`web_search: "auto"` searches when a message needs it, as a chat with Auto search does). `@path` in a message
@@ -106,7 +106,7 @@ export interface ChatOptions {
 
 /**
  * The exit code of `ngtr -p` and `ngtr chat -p` when a usage limit stopped them (sysexits' EX_TEMPFAIL: try again
- * later), so a script tells it apart from a failure (docs/product/desktop.md#ngtr-for-scripts).
+ * later), so a script tells it apart from a failure (docs/product/code.md#ngtr-for-scripts).
  */
 export const EXIT_LIMITED = 75;
 

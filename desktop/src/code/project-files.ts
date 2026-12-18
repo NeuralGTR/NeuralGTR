@@ -1,5 +1,5 @@
 /**
- * The project's files for `@` mentions (docs/product/desktop.md#mentions), in the desktop app's composer (`code:files`)
+ * The project's files for `@` mentions (docs/product/code.md#mentions), in the desktop app's composer (`code:files`)
  * and in `ngtr`.
  */
 

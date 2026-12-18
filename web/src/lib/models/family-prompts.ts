@@ -6,7 +6,7 @@ export type PromptPlace = "chat" | "code";
 
 /**
  * Notes for one model family, added after the shared prompt of chats and of Code (docs/product/web.md#model-identity,
- * docs/product/desktop.md#prompts-per-model-family). The shared prompts are written for every model; a family gets a
+ * docs/product/code.md#prompts-per-model-family). The shared prompts are written for every model; a family gets a
  * note here only when a probe shows a slip that family alone makes and the shared wording can't fix. Each note says
  * which probe found it, and `where` limits it to the chat or Code when the slip shows only there. Matched on the
  * model's name, so a family's note also reaches it through the user's own provider.

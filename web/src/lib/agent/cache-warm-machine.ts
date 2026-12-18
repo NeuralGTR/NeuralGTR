@@ -1,5 +1,5 @@
 /**
- * Cache warming (docs/product/desktop.md#cache-warming), off by default in Settings → Code: while a session waits for
+ * Cache warming (docs/product/code.md#cache-warming), off by default in Settings → Code: while a session waits for
  * your next message, a keep-alive request goes to the provider just before its prompt cache runs out (at 90% of the
  * cache's lifetime), so the next real request reads the cached prompt instead of paying to write it again.
  *

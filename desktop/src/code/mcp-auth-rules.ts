@@ -1,5 +1,5 @@
 /**
- * Signing in to a remote MCP server with OAuth (docs/product/desktop.md#signing-in-to-mcp-servers), the pure part:
+ * Signing in to a remote MCP server with OAuth (docs/product/code.md#signing-in-to-mcp-servers), the pure part:
  * where the server's metadata is, which addresses are allowed, the authorization request and reading the token
  * answer. The flow is the one the MCP spec (2025-06-18) asks of clients: protected resource metadata (RFC 9728), the
  * authorization server's metadata (RFC 8414, or OpenID discovery), dynamic client registration (RFC 7591), and the

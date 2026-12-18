@@ -1,5 +1,5 @@
 /**
- * The patch format of the `apply_patch` tool (docs/product/desktop.md#apply-patch): several files added, changed,
+ * The patch format of the `apply_patch` tool (docs/product/code.md#apply-patch): several files added, changed,
  * moved or deleted in one call, for models trained on that format. Pure text in, plan out: reading and writing the
  * files (and every path rule) is tools.ts `applyPatch`. Forgiving where the meaning is still clear: a code fence or a
  * heredoc around the patch, a missing Begin/End line, blank context lines without their leading space, whitespace

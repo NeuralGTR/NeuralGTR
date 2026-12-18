@@ -1,5 +1,5 @@
 /**
- * `ngtr session …` and `ngtr models` as text (docs/product/desktop.md#ngtr-for-scripts): the saved sessions as a
+ * `ngtr session …` and `ngtr models` as text (docs/product/code.md#ngtr-for-scripts): the saved sessions as a
  * table, picking one by an id or its start, `--model` with its variant, and session files written and read back.
  */
 
@@ -87,7 +87,7 @@ export function readSessionFile(text: string, projectId: string, now: number): C
 
 /**
  * `--model` as typed: an id as listed, or a provider's own model name (`ext:<connection>:<name>` is matched by its end),
- * with an optional `#variant` (`gpt-x#deep`, docs/product/desktop.md#model-variants) split off the way the agent host
+ * with an optional `#variant` (`gpt-x#deep`, docs/product/code.md#model-variants) split off the way the agent host
  * splits it. An id listed with a `#` in it is taken whole. An unknown variant is an error, not ignored.
  */
 export function pickModel(models: readonly ModelInfo[], asked: string): { model: string; variant?: string } | { error: string } {
@@ -99,7 +99,7 @@ export function pickModel(models: readonly ModelInfo[], asked: string): { model:
 }
 
 /**
- * `--agent <name>` (docs/product/desktop.md#custom-agents): one of the main agents in this project's
+ * `--agent <name>` (docs/product/code.md#custom-agents): one of the main agents in this project's
  * `.neuralgtr/agents/` or yours, read as the agent host reads them. An unknown name is an error before anything runs,
  * where the host would run the turn as the default agent with a note.
  */

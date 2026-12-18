@@ -1,5 +1,5 @@
 /**
- * Screen control (docs/product/desktop.md#screen-control): tools that look at the computer's screen and click, type,
+ * Screen control (docs/product/code.md#screen-control): tools that look at the computer's screen and click, type,
  * scroll and press keys in its apps, for chats and Code in the desktop app with computer access on. Standard OpenAI
  * function specs, so any capable model can use them. The desktop's main process runs every call (`computer:tool`):
  * the first use ever asks the user in a native dialog and keeps the answer, then the user's request is the go-ahead
@@ -7,7 +7,7 @@
  * password managers are off limits. On macOS the first use opens the permission setup (screen-setup-machine.ts).
  * Offered while the desktop app reports it on: installed, and the user hasn't said no.
  *
- * The app_* tools use one named app in the background instead (docs/product/desktop.md#background-app-control): a
+ * The app_* tools use one named app in the background instead (docs/product/code.md#background-app-control): a
  * picture of its window alone, and clicks, typing and keys delivered to that window without moving the user's pointer
  * or taking their keyboard, so the user keeps working while the model does. The model is told to prefer them.
  */
@@ -41,7 +41,7 @@ export const markScreenUsed = () => void (usedScreen = true);
 
 /**
  * When the replies that used the screen have ended, screen control ends with them: the glow, the bar and the Esc key go,
- * and the NeuralGTR window comes back in front (`screen:done`, docs/product/desktop.md#screen-control). Code turns do the
+ * and the NeuralGTR window comes back in front (`screen:done`, docs/product/code.md#screen-control). Code turns do the
  * same in the agent host.
  */
 export function screenUseEnded(): void {
@@ -248,7 +248,7 @@ export const SCREEN_PROMPT =
  * Whether a message plainly asks to use the screen ("control my desktop", "take a screenshot", "what's on my
  * screen"). A text-only model often answers such a message with "I can't" instead of calling a screen tool, so a
  * chat switches to a model that sees before replying when this is sure, and leaves every other message to the model
- * (docs/product/desktop.md#screen-control). Only sure phrasings: a miss just leaves it to the model.
+ * (docs/product/code.md#screen-control). Only sure phrasings: a miss just leaves it to the model.
  */
 export function asksForScreen(text: string): boolean {
   const t = text.toLowerCase();

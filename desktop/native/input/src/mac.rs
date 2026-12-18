@@ -1,7 +1,7 @@
 //! macOS: Quartz events (CGEvent) for input, the Accessibility API's hit test for which app is at a point, and
 //! NSWorkspace for which app has the keyboard. Posting events and the hit test need the Accessibility permission.
 //!
-//! Background control of one app (docs/product/desktop.md#background-app-control) never touches the pointer or the
+//! Background control of one app (docs/product/code.md#background-app-control) never touches the pointer or the
 //! app in front: the window list comes from CGWindowListCopyWindowInfo, a click presses or focuses the element under
 //! the point through that app's own Accessibility tree (its windows only, even where another window covers them),
 //! and what that can't do (and every key and scroll) goes as events posted to the app's process.

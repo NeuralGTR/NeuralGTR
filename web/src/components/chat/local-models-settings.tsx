@@ -226,7 +226,7 @@ export function ModelSearchResults({ query, engine = "llama", compact = false, o
 }
 
 /**
- * Settings → Models → On this computer, in NeuralGTR Desktop only (docs/product/desktop.md#local-models): what this
+ * Settings → Models → On this computer, in NeuralGTR Desktop only (docs/product/local-models.md): what this
  * computer has, your models (start, stop, faster replies, remove) and when an unused one is unloaded, models Ollama or
  * LM Studio already have here, models recommended for it, a Hugging Face search that downloads the right size in one
  * click (any model, with a warning when it may not fit), a GGUF file or a link.

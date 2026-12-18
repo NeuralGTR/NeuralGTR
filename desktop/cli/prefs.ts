@@ -1,5 +1,5 @@
 /**
- * Your own settings for ngtr's full-screen interface (docs/product/desktop.md#themes-and-keybinds): `~/.neuralgtr/ngtr.json`
+ * Your own settings for ngtr's full-screen interface (docs/product/code.md#themes-and-keybinds): `~/.neuralgtr/ngtr.json`
  * with the theme, a leader key and key bindings, and `~/.neuralgtr/themes/<name>.json` for themes of your own. Read and
  * checked here, at the door; what is wrong in them is said once and left out, never fatal.
  */

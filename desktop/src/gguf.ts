@@ -1,5 +1,5 @@
 /**
- * What a GGUF file's header says about running it (docs/product/desktop.md#context-and-memory): the context it was
+ * What a GGUF file's header says about running it (docs/product/local-models.md#context-and-memory): the context it was
  * trained for and how much memory each token of context takes, read from the metadata and the list of tensors.
  * Only the header is read, never the weights. A file that isn't GGUF, or is cut short, gives null: the rules in
  * local-rules.ts then fall back to an estimate from the file's size.

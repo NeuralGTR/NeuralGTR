@@ -124,7 +124,7 @@ async function reply(request: Request, parsed: ChatBody, { user, release, charge
   // Attached documents come first in the message, then what the user typed (lib/chat/attachment-text.ts).
   const { files, typed } = splitMessage(last ? textOf(last.content) : "");
   // A team's managed policy that turns web_search off stops the server's own searching too (desktop app,
-  // docs/product/desktop.md#managed-policy).
+  // docs/product/code.md#managed-policy).
   const searchOff = toolOff(readPolicy(process.env.NEURALGTR_MANAGED_POLICY), "web_search");
   const asked: SearchMode | null = searchOff
     ? null

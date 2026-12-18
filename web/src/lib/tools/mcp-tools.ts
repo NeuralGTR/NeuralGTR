@@ -1,5 +1,5 @@
 /**
- * Your MCP servers in chats (docs/product/desktop.md#mcp-servers-in-chats), NeuralGTR Desktop only: the servers you
+ * Your MCP servers in chats (docs/product/code.md#mcp-servers-in-chats), NeuralGTR Desktop only: the servers you
  * added in Settings → Code, offered to any model as standard tools (`mcp__<server>__<tool>`). The desktop's main
  * process starts them, runs each call and asks in a native dialog before any tool the server doesn't mark as only
  * reading (desktop/src/code/host.ts, `chat:mcp-call`), so the page never decides that on its own.

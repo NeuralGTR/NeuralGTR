@@ -1,5 +1,5 @@
 /**
- * Screen control's setup on macOS (docs/product/desktop.md#screen-control): the two permissions it needs, as the app
+ * Screen control's setup on macOS (docs/product/code.md#screen-control): the two permissions it needs, as the app
  * window shows them. The main process opens it (`screen:setup`, when a screen tool finds one missing) and answers
  * `screen:permissions`; this is the page's side, pure so it is tested. Elsewhere nothing needs setting up.
  */

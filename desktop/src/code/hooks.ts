@@ -1,5 +1,5 @@
 /**
- * Hooks for NeuralGTR Code (docs/product/desktop.md#hooks): commands that run before a tool call, after one, or
+ * Hooks for NeuralGTR Code (docs/product/code.md#hooks): commands that run before a tool call, after one, or
  * when the agent ends its turn, e.g. format or lint after every edit, block some commands, run the tests before
  * the agent says it is done.
  *

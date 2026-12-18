@@ -50,7 +50,7 @@ description: Run a model on your own computer, with no account and nothing sent 
 section: models
 order: 0
 reviewed: 2026-11-30
-sources: docs/product/desktop.md#local-models, docs/product/web.md
+sources: docs/product/local-models.md, docs/product/web.md
 ---
 
 What the page helps with, in a sentence or two.

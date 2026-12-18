@@ -2,13 +2,13 @@
 
 Status: built (2026-11-28). Installed from a `.vsix` for now; not yet in the Visual Studio Marketplace or Open VSX.
 
-**NeuralGTR for VS Code** (`vscode/`) opens [`ngtr`](desktop.md#ngtr), NeuralGTR Code in a terminal, beside your
+**NeuralGTR for VS Code** (`vscode/`) opens [`ngtr`](code.md#ngtr), NeuralGTR Code in a terminal, beside your
 editor. One key opens it in the folder you're working in, with the open file or the lines you selected already in the
 message box. This page covers installing it, using it, its settings, and how it works.
 
 ## Installing it
 
-The extension needs `ngtr` on your computer ([Installing ngtr from npm](desktop.md#installing-ngtr-from-npm)):
+The extension needs `ngtr` on your computer ([Installing ngtr from npm](code.md#installing-ngtr-from-npm)):
 
 ```bash
 npm install -g @neuralgtr/ngtr
@@ -35,7 +35,7 @@ Command Palette, or pick it from the editor's right-click menu.
 - **The file or selection** goes in `ngtr`'s message box as a mention: `@src/a.ts` for the file, `@src/a.ts#L12` for
   one line, `@src/a.ts#L37-42` for several. A selection that ends at the start of a line doesn't take that line. Type
   your question after it and press Enter; `ngtr` attaches those lines to the message
-  ([The full-screen interface](desktop.md#the-full-screen-interface)). Nothing is sent until you press Enter.
+  ([The full-screen interface](code.md#the-full-screen-interface)). Nothing is sent until you press Enter.
 - **Pressed again,** it adds the new mention to the `ngtr` already open for that folder and brings it to the front,
   so you can collect several places before you ask. Each workspace folder gets its own `ngtr`.
 - A file outside the folder `ngtr` runs in isn't added, since `ngtr` only reads files in its project; a note says so.
@@ -48,10 +48,10 @@ To use another key, change it in **Keyboard Shortcuts** (the command is `neuralg
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `neuralgtr.ngtr.path` | `ngtr` | The `ngtr` command: a name on your `PATH` or a full path. |
-| `neuralgtr.ngtr.args` | `[]` | Extra arguments, such as `["--mode", "auto-edit"]`, `["--standalone"]` or `["--server", "https://…"]` ([ngtr](desktop.md#ngtr)). |
+| `neuralgtr.ngtr.args` | `[]` | Extra arguments, such as `["--mode", "auto-edit"]`, `["--standalone"]` or `["--server", "https://…"]` ([ngtr](code.md#ngtr)). |
 
 `ngtr` reads its own settings as always: the server, your sign-in, `~/.neuralgtr/ngtr.json` for
-[themes and keys](desktop.md#themes-and-keybinds).
+[themes and keys](code.md#themes-and-keybinds).
 
 ## How it works
 
@@ -65,6 +65,6 @@ To use another key, change it in **Keyboard Shortcuts** (the command is `neuralg
   for keys.
 - **An open `ngtr`** gets the mention typed into its terminal, with a space before and after and no Enter.
 - The extension sends nothing over the network and has no settings of its own beyond the two above. What `ngtr` sends,
-  and where, is as described in [ngtr](desktop.md#ngtr).
+  and where, is as described in [ngtr](code.md#ngtr).
 - CI runs `npm run lint` (eslint and the TypeScript typecheck), `npm test` and `npm run build` in `vscode/`
   (`.github/workflows/ci.yml`, the **VS Code extension** job).

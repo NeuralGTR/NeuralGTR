@@ -130,7 +130,7 @@ export function workspaceStore(file: string): NonNullable<HostEnv["workspaces"]>
   };
 }
 
-/** Automations (docs/product/desktop.md#automations): one JSON file in the app's data folder, written the same safe way. */
+/** Automations (docs/product/code.md#automations): one JSON file in the app's data folder, written the same safe way. */
 export function automationStore(file: string): NonNullable<HostEnv["automations"]> {
   let writes = 0;
   return {

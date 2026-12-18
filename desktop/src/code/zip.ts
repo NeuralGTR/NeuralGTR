@@ -1,5 +1,5 @@
 /**
- * A small zip writer and reader for skill import and export (docs/product/desktop.md#skills-and-slash-commands),
+ * A small zip writer and reader for skill import and export (docs/product/code.md#skills-and-slash-commands),
  * on Node's zlib so the main process needs no dependency. Deflate or stored entries, no zip64, no encryption:
  * enough for a skill folder. The reader returns entry names as written; callers check them (no absolute paths,
  * no `..`) before writing anything.

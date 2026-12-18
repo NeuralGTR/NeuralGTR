@@ -1,5 +1,5 @@
 /**
- * Cache warming's driver (docs/product/desktop.md#cache-warming): turns the machine's effects (cache-warm-machine.ts)
+ * Cache warming's driver (docs/product/code.md#cache-warming): turns the machine's effects (cache-warm-machine.ts)
  * into timers and keep-alive requests, one per agent host.
  */
 

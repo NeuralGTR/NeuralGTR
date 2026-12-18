@@ -1,5 +1,5 @@
 /**
- * A local model's download (docs/product/desktop.md#local-models), as a state machine (desktop/AGENTS.md#lifecycles):
+ * A local model's download (docs/product/local-models.md), as a state machine (desktop/AGENTS.md#lifecycles):
  * one at a time, with progress, cancel and the error kept until the next one or a dismiss. local-models.ts is the
  * driver (the fetches, the files, the AbortController); the page only shows the state it is sent.
  */

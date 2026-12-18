@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return sitePageMetadata("/local-models", (await getLocale()) as Locale);
 }
 
-/** /local-models: running open models on your own computer with the desktop app (docs/product/desktop.md#local-models). */
+/** /local-models: running open models on your own computer with the desktop app (docs/product/local-models.md). */
 export default function LocalModelsPage() {
   const { ENGINES, product } = siteContent(useLocale());
   const t = useTranslations("site.localModelsPage");

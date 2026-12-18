@@ -1,5 +1,5 @@
 /**
- * Sessions that work together (docs/product/desktop.md#sessions-that-work-together): the project board, messages
+ * Sessions that work together (docs/product/code.md#sessions-that-work-together): the project board, messages
  * between sessions, and a lead session's helper sessions. The agent host (host.ts) owns the state and the turns; the
  * pure parts are here so they are tested on their own: which files a running session holds, how a session is named in
  * a tool call, the board's text, and the notes one session's agent gets about another.

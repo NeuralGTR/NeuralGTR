@@ -1,6 +1,6 @@
 /**
  * Skills, custom slash commands and AGENTS.md files below the project root, for NeuralGTR Code
- * (docs/product/desktop.md#skills-and-slash-commands).
+ * (docs/product/code.md#skills-and-slash-commands).
  *
  * - A skill is a folder with a `SKILL.md` (front matter `name` and `description`, then the instructions) and
  *   any files it needs. The agent sees each skill's name and description and loads one with the `skill` tool.
@@ -119,7 +119,7 @@ export async function listCustom(p: Project, home?: string): Promise<{ skills: S
 }
 
 /**
- * Custom agents' files (docs/product/desktop.md#custom-agents): every `<name>.md` in the project's `.neuralgtr/agents/`
+ * Custom agents' files (docs/product/code.md#custom-agents): every `<name>.md` in the project's `.neuralgtr/agents/`
  * and in `~/.neuralgtr/agents/`, as text. The page reads them (web/src/lib/agent/agents.ts), so one broken file is
  * reported there instead of hiding the rest.
  */
@@ -167,7 +167,7 @@ const PLACEHOLDER = /\$(ARGUMENTS|[1-9]\d*)/g;
 export const MAX_COMMAND_BLOCKS = 10;
 
 /**
- * A command's body with what the user typed (docs/product/desktop.md#custom-commands): `$ARGUMENTS` is all of it, `$1`,
+ * A command's body with what the user typed (docs/product/code.md#custom-commands): `$ARGUMENTS` is all of it, `$1`,
  * `$2`… its words, and the highest one used takes the rest. With no placeholder the arguments go after the body. Inside
  * `` !`…` `` blocks each value is one quoted shell word. The blocks' commands come back in order, with a `\0N\0` mark
  * where each one's output goes.

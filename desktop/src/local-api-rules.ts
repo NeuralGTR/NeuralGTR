@@ -1,5 +1,5 @@
 /**
- * The local API's rules (docs/product/desktop.md#a-local-api-for-other-apps), pure so they can be tested as tables:
+ * The local API's rules (docs/product/local-models.md#a-local-api-for-other-apps), pure so they can be tested as tables:
  * its settings as read from disk or sent by the page, which requests it answers, and its lifecycle as a state machine
  * (web/AGENTS.md#lifecycles-are-state-machines). local-api.ts is the driver.
  *

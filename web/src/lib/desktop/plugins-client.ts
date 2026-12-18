@@ -7,7 +7,7 @@ import type { PluginInfo } from "@/lib/agent/plugins";
 import { desktopBridge, desktopCall } from "./desktop-bridge";
 
 /**
- * Plugins as the desktop app lists them (docs/product/desktop.md#plugins): yours, plus a project's when one is given.
+ * Plugins as the desktop app lists them (docs/product/code.md#plugins): yours, plus a project's when one is given.
  * Only approved ones carry their themes and slots. `approve` asks, in the app's native dialog, about each one not
  * approved yet; `forget` turns one off until it is approved again. Outside the desktop app there are none.
  */

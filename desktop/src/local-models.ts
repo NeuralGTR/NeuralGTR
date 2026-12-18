@@ -1,5 +1,5 @@
 /**
- * Local models (docs/product/desktop.md#local-models): GGUF files run by llama-server and, on Apple silicon, MLX models
+ * Local models (docs/product/local-models.md): GGUF files run by llama-server and, on Apple silicon, MLX models
  * run by MLX's server. The page offers each one in the picker as a local provider connection to the app's own gateway
  * (local-runner.ts), which loads a model when a request names it; nothing leaves the machine.
  *
@@ -336,7 +336,7 @@ function onPath(name: string): string | null {
 }
 
 /**
- * llama-server: the one bundled with the app (resources/llama, docs/product/desktop.md#the-bundled-llama-server; from
+ * llama-server: the one bundled with the app (resources/llama, docs/product/local-models.md#the-bundled-llama-server; from
  * source, build/llama/<arch> after `npm run llama`), else the user's own (Homebrew, winget, a package).
  */
 export function llamaServer(): string | null {

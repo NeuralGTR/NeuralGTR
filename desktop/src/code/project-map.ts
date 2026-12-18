@@ -1,5 +1,5 @@
 /**
- * The project map (docs/product/desktop.md#project-map): the project's most-used files and their main declarations,
+ * The project map (docs/product/code.md#project-map): the project's most-used files and their main declarations,
  * put in Code's system prompt so the agent knows where things live before it searches. Built the way the leading
  * coding agents build a repo map: every declaration (`outline`'s line patterns, outline.ts) and every name a file uses
  * make a graph of which files use which; a PageRank over it, tilted toward the files with uncommitted changes, ranks

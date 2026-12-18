@@ -337,12 +337,12 @@ export interface ChatSettings {
   codeTool: boolean;
   /**
    * NeuralGTR Desktop only: let the model run terminal commands and read, list and write files on this computer
-   * (docs/product/desktop.md#computer-access). On by default; the app asks before every call. Never in shared chats.
+   * (docs/product/code.md#computer-access). On by default; the app asks before every call. Never in shared chats.
    */
   computerAccess: boolean;
   /**
    * NeuralGTR Desktop only: offer the tools of your MCP servers (Settings → Code) in chats
-   * (docs/product/desktop.md#mcp-servers-in-chats). Off by default; a tool that may change something is asked about
+   * (docs/product/code.md#mcp-servers-in-chats). Off by default; a tool that may change something is asked about
    * on every call unless the user ticked "Don't ask again" for it. Never in shared chats.
    */
   mcpInChats: boolean;

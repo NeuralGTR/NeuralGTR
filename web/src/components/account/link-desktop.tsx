@@ -26,7 +26,7 @@ export function LinkDesktop() {
   const here = `/link?${query.toString()}`;
   const [state, dispatch] = useReducer(transition, undefined, startLink);
   const extension = !!params && "extension" in params;
-  // ngtr signs in through the desktop app's loopback flow (docs/product/desktop.md#ngtr-and-your-account).
+  // ngtr signs in through the desktop app's loopback flow (docs/product/code.md#ngtr-and-your-account).
   const cli = !!params && "client" in params && params.client === "cli";
 
   useEffect(() => {

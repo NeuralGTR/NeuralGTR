@@ -7,10 +7,10 @@ import { isLocalLabel, LOCAL_PREFIX, localConnectionId, localLabel } from "@/lib
 import { MAX_LOCAL_CONNECTIONS, normalizeConnection, parseExternalId, type DeviceConnection } from "@/lib/models/providers";
 
 /**
- * Local models in NeuralGTR Desktop (docs/product/desktop.md#local-models): models that run on this computer behind the
+ * Local models in NeuralGTR Desktop (docs/product/local-models.md): models that run on this computer behind the
  * app's own gateway on loopback. Each one is one of this device's own connections ("This Mac: name"), so chats and Code
  * use it like any other provider and nothing leaves the computer; asking it something loads it
- * (docs/product/desktop.md#loading-and-unloading).
+ * (docs/product/local-models.md#loading-and-unloading).
  */
 
 /** Whether a model fits this computer (desktop/src/local-rules.ts `fitOf`). Too big is a warning; any model may be downloaded. */
@@ -51,12 +51,12 @@ export interface LocalModel {
   offered: boolean;
   /** An embedding model: it answers `/v1/embeddings` in the local API for other apps, and can't chat. */
   embed: boolean;
-  /** How it writes ahead (docs/product/desktop.md#faster-replies); null when its engine can't. */
+  /** How it writes ahead (docs/product/local-models.md#faster-replies); null when its engine can't. */
   drafts: "predicts" | "repeats" | null;
   /** The user turned that off. */
   slow?: boolean;
   running: { ready: boolean } | null;
-  /** The last speed check here, tokens a second (docs/product/desktop.md#speed-check), and when it ran. */
+  /** The last speed check here, tokens a second (docs/product/local-models.md#speed-check), and when it ran. */
   speed?: { read: number; write: number; at: string };
 }
 

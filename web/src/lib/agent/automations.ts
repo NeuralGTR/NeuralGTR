@@ -1,5 +1,5 @@
 /**
- * Code automations (docs/product/desktop.md#automations): a prompt that the agent host runs in a project on a
+ * Code automations (docs/product/code.md#automations): a prompt that the agent host runs in a project on a
  * schedule, with no one at the machine. This module is the pure part: the schedule, when the next run is, the caps,
  * and checking what a client sends. The host (host.ts) keeps the list, runs them and saves them.
  *
@@ -39,7 +39,7 @@ export interface Automation {
   schedule: Schedule;
   enabled: boolean;
   /**
-   * Each run works in a git worktree of its own (docs/product/desktop.md#automations-in-a-worktree): the project folder
+   * Each run works in a git worktree of its own (docs/product/code.md#automations-in-a-worktree): the project folder
    * isn't touched, the work ends as a commit on its own branch, and the run's session is archived when it ends.
    */
   worktree?: boolean;

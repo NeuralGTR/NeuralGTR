@@ -1,5 +1,5 @@
 /**
- * `ngtr`'s full-screen interface (docs/product/desktop.md#the-full-screen-interface), the driver: it reads keys in raw
+ * `ngtr`'s full-screen interface (docs/product/code.md#the-full-screen-interface), the driver: it reads keys in raw
  * mode, keeps the editor, menu, panel and scroll state, answers approvals and plugin questions, runs slash commands,
  * and draws `frame` (tui.ts) on the terminal's alternate screen whenever something changes. The terminal is put back
  * as it was however ngtr ends.
@@ -93,7 +93,7 @@ export interface TuiOptions {
   setPickAsker: (ask: ((title: string, text: string, choices: string[]) => Promise<number | null>) | null) => void;
   /** Called on `ngtr reload` from another terminal. */
   onReload: (f: () => void) => void;
-  /** The bell and the terminal's notification when a session needs you or finishes (docs/product/desktop.md#attention). */
+  /** The bell and the terminal's notification when a session needs you or finishes (docs/product/code.md#attention). */
   attention: AttentionSettings;
   /** `/phone` (cli/phones.ts): what to show for its arguments. */
   phone: (args: string) => Promise<Line[]>;
@@ -353,7 +353,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       note = null;
       if (extra.mode && extra.mode !== mode) setMode(extra.mode);
       if (running()) {
-        // Sent mid-turn: added to the running turn, or with `queue` sent when it ends (docs/product/desktop.md#steering).
+        // Sent mid-turn: added to the running turn, or with `queue` sent when it ends (docs/product/code.md#steering).
         void o.host.handle({ type: "session.steer", id: sessionId, text, ...(extra.queue ? { queue: true } : {}) });
         return;
       }

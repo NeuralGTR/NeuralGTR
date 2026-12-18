@@ -1,4 +1,4 @@
-// Pins the MLX engine the app installs on request on Apple silicon (docs/product/desktop.md#the-mlx-engine) into
+// Pins the MLX engine the app installs on request on Apple silicon (docs/product/local-models.md#the-mlx-engine) into
 // mlx-engine.json: uv's release for macOS with its SHA-256, the Python version, and mlx-lm with every package it needs,
 // each at one version with its files' SHA-256. Run it with the weekly update check (needs uv): `node scripts/pin-mlx.mjs`.
 import { execFileSync } from "node:child_process";
@@ -34,7 +34,7 @@ try {
   // One line per package: `name==version --hash=sha256:… --hash=…`.
   const requirements = readFileSync(path.join(tmp, "out.txt"), "utf8").replace(/\s*\\\n\s*/g, " ").split("\n").filter((l) => /^[a-z0-9]/i.test(l));
   const pin = {
-    $comment: "The MLX engine the app installs on request on Apple silicon (docs/product/desktop.md#the-mlx-engine). Written by scripts/pin-mlx.mjs; bump with the weekly update check.",
+    $comment: "The MLX engine the app installs on request on Apple silicon (docs/product/local-models.md#the-mlx-engine). Written by scripts/pin-mlx.mjs; bump with the weekly update check.",
     mlxLm: version,
     python: patch,
     uv: { version: release.tag_name, file: ARCHIVE, sha256: digest },

@@ -1,5 +1,5 @@
 /**
- * A small MCP client for NeuralGTR Code (docs/product/desktop.md#mcp-servers): the parts of the Model Context
+ * A small MCP client for NeuralGTR Code (docs/product/code.md#mcp-servers): the parts of the Model Context
  * Protocol a coding agent needs (initialize, list and call tools, list and read resources, answer a server's input
  * form) over the two standard transports, stdio (a local program) and Streamable HTTP (a remote server, with an
  * OAuth token from mcp-auth.ts when it asks for a sign-in). Our own code rather than the SDK, which brings a web
@@ -77,7 +77,7 @@ export function parseMcpConfig(text: string, file = ".mcp.json"): Record<string,
 
 /**
  * A project's MCP files, relative to its root, in the order they win on a name clash: the `.neuralgtr` folder
- * (docs/product/desktop.md#the-neuralgtr-folder), then the common `.mcp.json` at the root.
+ * (docs/product/code.md#the-neuralgtr-folder), then the common `.mcp.json` at the root.
  */
 export const PROJECT_MCP_FILES = [".neuralgtr/mcp.json", ".mcp.json"] as const;
 
@@ -125,7 +125,7 @@ export function mcpToolName(server: string, tool: string): string {
 }
 
 /**
- * The native dialog's text before a chat's MCP call that may change something (docs/product/desktop.md#mcp-servers-in-chats):
+ * The native dialog's text before a chat's MCP call that may change something (docs/product/code.md#mcp-servers-in-chats):
  * which server and tool, and the arguments as the model wrote them, so the user sees what it will send.
  */
 export function chatCallQuestion(name: string, args: Record<string, unknown>): { message: string; detail: string } {
@@ -635,7 +635,7 @@ export class McpClient {
 
   /**
    * `session`: the Code session making the call, sent in `_meta` (`neuralgtr/sessionId`) so the server's own logs can
-   * group a session's calls (docs/product/desktop.md#mcp-tools-in-code-mode). A random id, nothing about the user.
+   * group a session's calls (docs/product/code.md#mcp-tools-in-code-mode). A random id, nothing about the user.
    */
   async callTool(name: string, args: Record<string, unknown>, signal: AbortSignal, session?: string): Promise<{ output: string; image?: string }> {
     return toolResult(await this.call("tools/call", { name, arguments: args, ...(session ? { _meta: { "neuralgtr/sessionId": session } } : {}) }, signal));

@@ -32,7 +32,7 @@ export async function requestConnections(request: Request, user: Pick<UserRow, "
   const device = decodeDeviceConnections(request.headers.get(PROVIDERS_HEADER))
     .filter((c) => !ids.has(c.id))
     .map((c) => ({ ...c, headers: c.headers ?? {}, where: "device" as const }));
-  // A team's managed policy (desktop app only, docs/product/desktop.md#managed-policy): connections it doesn't allow
+  // A team's managed policy (desktop app only, docs/product/code.md#managed-policy): connections it doesn't allow
   // are left out here, so no request reaches them whatever the page sends.
   const policy = readPolicy(process.env.NEURALGTR_MANAGED_POLICY);
   return [...account, ...device].filter((c) => !providerRefusal(policy, c));

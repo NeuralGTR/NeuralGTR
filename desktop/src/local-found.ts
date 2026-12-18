@@ -1,5 +1,5 @@
 /**
- * Models other apps have already downloaded (docs/product/desktop.md#models-you-already-have): Ollama's and LM
+ * Models other apps have already downloaded (docs/product/local-models.md#models-you-already-have): Ollama's and LM
  * Studio's, so trying NeuralGTR doesn't mean a second copy of a large file. They are only read, and used where they
  * are: nothing is copied, changed or deleted.
  */

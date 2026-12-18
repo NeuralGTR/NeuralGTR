@@ -21,20 +21,20 @@ export interface PromptContext {
   products?: string;
   projectName: string;
   root: string;
-  /** The project's other folders, by full path (docs/product/desktop.md#projects-with-several-folders). */
+  /** The project's other folders, by full path (docs/product/code.md#projects-with-several-folders). */
   folders?: string[];
   platform: string;
   sandbox: boolean;
   network: boolean;
   mode: Mode;
   instructions: string | null;
-  /** The project map (docs/product/desktop.md#project-map): main files and their declaration lines, made at the session's start. */
+  /** The project map (docs/product/code.md#project-map): main files and their declaration lines, made at the session's start. */
   projectMap?: string | null;
   /** The project's own test, lint, format and build commands, from its config files (lib/agent/project-checks.ts). */
   checks?: string | null;
-  /** Computer access on: the computer tools are offered too (docs/product/desktop.md#computer-access). */
+  /** Computer access on: the computer tools are offered too (docs/product/code.md#computer-access). */
   computer?: boolean;
-  /** Screen control on (docs/product/desktop.md#screen-control): the app_* and screen_* tools are offered too. */
+  /** Screen control on (docs/product/code.md#screen-control): the app_* and screen_* tools are offered too. */
   screen?: boolean;
   /** The user's own browser is paired through the extension: the user_browser_* tools are offered (docs/product/browser-extension.md). */
   userBrowser?: boolean;
@@ -42,7 +42,7 @@ export interface PromptContext {
   skills?: Pick<SkillInfo, "name" | "description">[];
   /** The user's own instructions for every project (Settings → Code), after the project's. */
   userInstructions?: string;
-  /** Folders and repositories outside the project the reference tool reads (docs/product/desktop.md#references). */
+  /** Folders and repositories outside the project the reference tool reads (docs/product/code.md#references). */
   references?: { name: string; source: string; use: string }[];
   /** The task tool is offered (Settings → Code → Subagents). */
   subagents?: boolean;
@@ -50,12 +50,12 @@ export interface PromptContext {
   agents?: Pick<AgentDef, "name" | "description" | "edit">[];
   /** The custom agent this session runs as (agents.ts): its instructions come after the project's. */
   agent?: Pick<AgentDef, "name" | "prompt">;
-  /** Code mode: the run_script tool is offered (docs/product/desktop.md#code-mode). */
+  /** Code mode: the run_script tool is offered (docs/product/code.md#code-mode). */
   codeMode?: boolean;
-  /** Names of the MCP servers whose tools are offered (docs/product/desktop.md#mcp-servers). */
+  /** Names of the MCP servers whose tools are offered (docs/product/code.md#mcp-servers). */
   mcpServers?: string[];
   /**
-   * The team tools are offered (docs/product/desktop.md#sessions-that-work-together): as a session that may lead
+   * The team tools are offered (docs/product/code.md#sessions-that-work-together): as a session that may lead
    * helpers, or as a helper of the lead named here, on its worktree's branch.
    */
   team?: { role: "lead" } | { role: "helper"; lead: string; branch?: string };
@@ -86,7 +86,7 @@ function teamLines(team: PromptContext["team"]): string[] {
 }
 
 /**
- * A project with more than one folder (docs/product/desktop.md#projects-with-several-folders): where the other
+ * A project with more than one folder (docs/product/code.md#projects-with-several-folders): where the other
  * folders are and how the tools reach them (full paths; commands and git start in the main folder).
  */
 function foldersLines(folders: string[] | undefined): string[] {
@@ -188,7 +188,7 @@ export function agentSystemPrompt(o: PromptContext): string {
  * project's AGENTS.md comes along so it knows the layout and conventions.
  */
 /**
- * `@name` in a message for each listed reference (docs/product/desktop.md#references): the attachment that points the
+ * `@name` in a message for each listed reference (docs/product/code.md#references): the attachment that points the
  * agent at it. An e-mail address isn't a mention.
  */
 export function referenceMentions(text: string, refs: readonly { name: string; source: string; use: string }[]): { name: string; text: string }[] {

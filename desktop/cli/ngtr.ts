@@ -1,5 +1,5 @@
 /**
- * `ngtr`: NeuralGTR Code in a terminal (docs/product/desktop.md#ngtr). It runs the same agent host as the app
+ * `ngtr`: NeuralGTR Code in a terminal (docs/product/code.md#ngtr). It runs the same agent host as the app
  * (web/src/lib/agent/host.ts) in this process, with the same tools and sandbox (src/code/local-calls.ts), in the
  * folder it was started in. Model requests go to a NeuralGTR server (`--server`, by default the local dev server).
  *
@@ -141,9 +141,9 @@ interface Options {
   /** `ngtr log`: the first message shown, and whether to keep following. */
   from: number;
   follow: boolean;
-  /** Usage caps (docs/product/desktop.md#usage-limits); 0 is no cap. */
+  /** Usage caps (docs/product/code.md#usage-limits); 0 is no cap. */
   limits: UsageLimits;
-  /** Permission rules from --allow / --deny, as the user layer (docs/product/desktop.md#permission-rules). */
+  /** Permission rules from --allow / --deny, as the user layer (docs/product/code.md#permission-rules). */
   rules: string[];
   attention: AttentionSettings;
 }
@@ -352,7 +352,7 @@ function stateDir(): string {
 
 async function main(): Promise<void> {
   const started = Date.now();
-  // On Windows the command sandbox is ngtr-sandbox.exe beside this script (docs/product/desktop.md#the-sandbox-on-windows).
+  // On Windows the command sandbox is ngtr-sandbox.exe beside this script (docs/product/code.md#the-sandbox-on-windows).
   const here = path.dirname(process.argv[1] ?? ".");
   useSandboxHelper([path.join(here, "ngtr-sandbox.exe"), path.join(here, "..", "bin", "ngtr-sandbox.exe")].find((f) => existsSync(f)) ?? path.join(here, "ngtr-sandbox.exe"));
   const o = parseArgs(process.argv.slice(2));
@@ -655,7 +655,7 @@ async function main(): Promise<void> {
   } catch (e) {
     return fail(local ? say("couldnTListYourProviders", { value: e instanceof Error ? e.message : String(e) }) : say("couldnTReachStartThe", { origin, value: e instanceof Error ? e.message : String(e) }));
   }
-  // --agent: one of the project's (or your) custom agents, checked before anything runs (docs/product/desktop.md#custom-agents).
+  // --agent: one of the project's (or your) custom agents, checked before anything runs (docs/product/code.md#custom-agents).
   const agent = o.agent ? pickAgent((await localCall<AgentFile[]>("code:agents").catch(() => [])) ?? [], o.agent) : null;
   if (agent && "error" in agent) fail(agent.error);
   // --model takes the id as listed or a provider's own model name, with an optional #variant (pickModel). Without one,
@@ -900,7 +900,7 @@ async function main(): Promise<void> {
       process.stderr.write(`${lines.map((l) => l.map((seg) => seg.text).join("")).join("\n")}\n`);
       continue;
     }
-    // `!command`: run in the project; its output goes with the next message (docs/product/desktop.md#ngtr).
+    // `!command`: run in the project; its output goes with the next message (docs/product/code.md#ngtr).
     if (text.trim().startsWith("!")) {
       const command = text.trim().slice(1).trim();
       const r = command
@@ -1191,7 +1191,7 @@ function jsonPrinter(old: ReadonlySet<string>, emit: (event: Record<string, unkn
 
 void main();
 
-/** `ngtr mcp list|connectors|add|remove|auth|logout` (docs/product/desktop.md#mcp-servers-in-ngtr); `serve` is in main. */
+/** `ngtr mcp list|connectors|add|remove|auth|logout` (docs/product/code.md#mcp-servers-in-ngtr); `serve` is in main. */
 /** `ngtr models add|remove|keys` (account.ts): models of ngtr's own, kept in its folder. */
 async function modelsCommand(o: Options, dir: string): Promise<void> {
   const [sub, what, ...more] = o.args;

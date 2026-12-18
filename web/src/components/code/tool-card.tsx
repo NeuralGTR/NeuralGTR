@@ -110,7 +110,7 @@ export function ToolCard({
   return <ToolCardInner item={item} onAnswer={onAnswer} changes={changes} />;
 }
 
-/** show_artifact (docs/product/desktop.md#artifacts): the file it shared, opened in the preview beside the session. */
+/** show_artifact (docs/product/code.md#artifacts): the file it shared, opened in the preview beside the session. */
 function ArtifactCard({ artifact }: { artifact: NonNullable<ToolItem["artifact"]> }) {
   const t = useTranslations("code.toolCard");
   const open = () => openPreview({ lang: artifact.lang, code: artifact.content, title: artifact.title });
@@ -251,7 +251,7 @@ function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?:
         </div>
       )}
       {item.status === "waiting" && item.notice && (
-        // What a plugin's permission hook said about this call (docs/product/desktop.md#plugins).
+        // What a plugin's permission hook said about this call (docs/product/code.md#plugins).
         <p className="border-t border-border px-3 py-2 text-sm whitespace-pre-wrap text-muted">{item.notice}</p>
       )}
       {item.status === "waiting" && onAnswer && (

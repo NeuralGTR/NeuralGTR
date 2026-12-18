@@ -1,5 +1,5 @@
 /**
- * NeuralGTR Code's agent loop (docs/product/desktop.md#the-coding-agent): send the session to the model
+ * NeuralGTR Code's agent loop (docs/product/code.md): send the session to the model
  * with the tools, stream its reply, run the tools it calls (asking the user first where the mode says
  * so), send the results back, and repeat until it answers without calling a tool. It runs in the page,
  * which already reaches every model (GTR, the user's providers, local models); the tools run in the
@@ -33,7 +33,7 @@ export type ToolStatus = "waiting" | "running" | "done" | "error" | "denied" | "
 export type AgentItem =
   /** `auto`: sent by the app, not typed by the user, and which note it is: shown as a line, never as their message. */
   /** `attachments`: files and images the user attached to the task (sent like a chat message's). */
-  /** `steer`: typed while the agent was working and added to that turn (docs/product/desktop.md#steering). */
+  /** `steer`: typed while the agent was working and added to that turn (docs/product/code.md#steering). */
   /** `queued`: typed while the agent was working, to be sent as the next message when the turn ends instead. */
   /** `auto: "team"`: from another session of the project (a lead's brief, a helper's end, a message; lib/agent/team.ts); `from` names it. */
   | {
@@ -251,7 +251,7 @@ export const FILE_NUDGE =
 /**
  * True when the model's last reply shows a sizeable code block but nothing was written since the user's
  * last message: models not trained for agent tools often answer as in a chat. The loop then asks once,
- * per user message, to use the file tools (docs/product/desktop.md#when-a-model-answers-with-code).
+ * per user message, to use the file tools (docs/product/code.md#when-a-model-answers-with-code).
  */
 export function wantsFileNudge(text: string, items: readonly AgentItem[]): boolean {
   const block = /```[^\n]*\n([\s\S]*?)```/g;
@@ -301,7 +301,7 @@ export interface RunOptions {
   maxSteps?: number;
   /**
    * Tool calls made for the user before any model step, shown as a step with no text; the turn ends after them. A
-   * custom command with `subagent: true` starts its background helper this way (docs/product/desktop.md#custom-commands).
+   * custom command with `subagent: true` starts its background helper this way (docs/product/code.md#custom-commands).
    */
   start?: AgentToolCall[];
   /** Extra request fields (the model's own options). */
@@ -321,17 +321,17 @@ export interface RunOptions {
   complete: (body: Record<string, unknown>, handlers: StreamHandlers, signal: AbortSignal) => Promise<void>;
   update: (items: AgentItem[]) => void;
   signal: AbortSignal;
-  /** Read at each step: computer access on (docs/product/desktop.md#computer-access) adds the computer tools. */
+  /** Read at each step: computer access on (docs/product/code.md#computer-access) adds the computer tools. */
   computer?: () => boolean;
   /** Read at each step: screen control on in the desktop app adds the screen tools, with computer access on. */
   screen?: () => boolean;
-  /** The project has skills: the skill tool is offered (docs/product/desktop.md#skills-and-slash-commands). */
+  /** The project has skills: the skill tool is offered (docs/product/code.md#skills-and-slash-commands). */
   skills?: boolean;
-  /** The project has references: the reference tool is offered, to subagents too (docs/product/desktop.md#references). */
+  /** The project has references: the reference tool is offered, to subagents too (docs/product/code.md#references). */
   references?: boolean;
   /** web_search and fetch_url offered (default on; Settings → Code). */
   web?: boolean;
-  /** Tools from the user's MCP servers (docs/product/desktop.md#mcp-servers); plan mode gets the read-only ones. */
+  /** Tools from the user's MCP servers (docs/product/code.md#mcp-servers); plan mode gets the read-only ones. */
   mcp?: readonly McpToolInfo[];
   /** With Code mode on, the MCP servers whose tools are still sent as tools; the others are reached from run_script (lib/agent/mcp-script.ts). */
   mcpDirect?: readonly string[];
@@ -341,7 +341,7 @@ export interface RunOptions {
   hidden?: (name: string) => boolean;
   /**
    * Lets `task` calls run subagents (`runSubagent`): read-only with `system`; with `edit`, in a worktree of their own
-   * that `worktree` makes and ends (docs/product/desktop.md#subagents-that-edit). Without `worktree` they only read.
+   * that `worktree` makes and ends (docs/product/code.md#subagents-that-edit). Without `worktree` they only read.
    */
   subagent?: {
     system: string;
@@ -362,33 +362,33 @@ export interface RunOptions {
   };
   /** Fold the work into a checkpoint when the context nears the window (lib/agent/compaction.ts). */
   compact?: boolean;
-  /** Messages the user sent while this turn runs, taken (and cleared) before each step (docs/product/desktop.md#steering). */
+  /** Messages the user sent while this turn runs, taken (and cleared) before each step (docs/product/code.md#steering). */
   inbox?: () => AgentItem[];
   /** Background commands that ended since the last call, one line each (desktop code:background-ended). */
   notices?: () => Promise<string[]>;
-  /** Why a call may not run at all (a deny rule, docs/product/desktop.md#permission-rules), or null. Checked before asking. */
+  /** Why a call may not run at all (a deny rule, docs/product/code.md#permission-rules), or null. Checked before asking. */
   blocked?: (name: string, args: Record<string, unknown>) => string | null;
   /**
-   * Starts a `task` call with background: true apart from this turn (docs/product/desktop.md#subagents-in-the-background):
+   * Starts a `task` call with background: true apart from this turn (docs/product/code.md#subagents-in-the-background):
    * the agent host keeps it running after the turn and reports its end through `notices`. Returns why it can't start, or null.
    */
   background?: (job: BackgroundJob) => string | null;
-  /** Code mode (Settings → Code, docs/product/desktop.md#code-mode): runs a script of tool calls. Only the agent host has the engine. */
+  /** Code mode (Settings → Code, docs/product/code.md#code-mode): runs a script of tool calls. Only the agent host has the engine. */
   runScript?: RunScript;
-  /** The agent's browser tools (docs/product/desktop.md#the-agent-browser): only where the desktop app runs them. */
+  /** The agent's browser tools (docs/product/code.md#the-agent-browser): only where the desktop app runs them. */
   browser?: boolean;
   /** Read at each step: the user's own browser is paired (the extension, docs/product/browser-extension.md), so its tools are offered. */
   userBrowser?: () => boolean;
-  /** The team tools (docs/product/desktop.md#sessions-that-work-together): a session's full set, or a helper's. */
+  /** The team tools (docs/product/code.md#sessions-that-work-together): a session's full set, or a helper's. */
   team?: "full" | "helper";
-  /** The session tools (rename, and the worktree tools where the desktop app keeps worktrees; docs/product/desktop.md#session-and-worktree-tools). */
+  /** The session tools (rename, and the worktree tools where the desktop app keeps worktrees; docs/product/code.md#session-and-worktree-tools). */
   session?: "rename" | "worktrees";
-  /** What the user's providers can make: offers generate_image / generate_video (docs/product/desktop.md#pictures-and-videos). */
+  /** What the user's providers can make: offers generate_image / generate_video (docs/product/code.md#pictures-and-videos). */
   media?: readonly MediaKind[];
   /** The model's list price, for each step's `cost` (usage limits and stats). */
   pricing?: ModelPricing;
   /**
-   * Checked before every model call (docs/product/desktop.md#usage-limits): why the turn must stop now (a usage cap is
+   * Checked before every model call (docs/product/code.md#usage-limits): why the turn must stop now (a usage cap is
    * reached), or null. Subagents share it, so their steps count against the session too.
    */
   limit?: () => string | null;
@@ -596,7 +596,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       const cutWhile = drafting;
       patch(reply.id, { streaming: false, drafting: undefined, retry: undefined });
       if (o.signal.aborted) return { end: "stopped" };
-      // Cut off after it started (docs/product/desktop.md#retries): text so far is kept and the model continues it; a
+      // Cut off after it started (docs/product/code.md#retries): text so far is kept and the model continues it; a
       // tool call half written (its JSON can't be continued) or only reasoning means the step is sent again.
       if (e instanceof StreamCut && tries < MAX_STEP_RETRIES) {
         if (text.trim() && !cutWhile) {
@@ -744,7 +744,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
   };
 
   /**
-   * Code mode (docs/product/desktop.md#code-mode): runs the script, each tools.* call a call of its own under the
+   * Code mode (docs/product/code.md#code-mode): runs the script, each tools.* call a call of its own under the
    * run_script item, through callTool (so deny rules and approvals apply per call).
    */
   const runScriptCall = async (tool: ToolItem, offered: ToolSpec[], mcp: readonly ScriptMcpTool[]): Promise<void> => {
@@ -800,7 +800,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         if (compacting && chars() > compactAtChars(o.contextTokens)) await compacting;
         if (o.signal.aborted) return "stopped";
       }
-      // A usage cap reached (docs/product/desktop.md#usage-limits): stop between steps, saying which and what to do.
+      // A usage cap reached (docs/product/code.md#usage-limits): stop between steps, saying which and what to do.
       const over = o.limit?.();
       if (over) {
         set([...items, { kind: "error", id: newId(), text: over }]);
@@ -835,7 +835,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
 
       // Subagents run alongside the other calls of the reply; the next model call waits for all of them.
       const subagents: Promise<void>[] = [];
-      // Reads that need no OK run at the same time (docs/product/desktop.md#tools); any other call waits for them first,
+      // Reads that need no OK run at the same time (docs/product/code.md#tools); any other call waits for them first,
       // so an edit or command always sees the reads before it in the reply done, in order.
       const reads: Promise<unknown>[] = [];
       for (const call of calls) {

@@ -1,5 +1,5 @@
 /**
- * A project's permission rules (docs/product/desktop.md#permission-rules): one ordered list of "allow …" / "deny …"
+ * A project's permission rules (docs/product/code.md#permission-rules): one ordered list of "allow …" / "deny …"
  * rules (lib/agent/policy.ts), the first part of the list a call is checked against (then your own rules, then the
  * team's). Kept in this app's own storage on this device, never in the project's `.neuralgtr/` folder, so a repository
  * can't grant itself anything.

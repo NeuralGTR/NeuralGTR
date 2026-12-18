@@ -1,5 +1,5 @@
 /**
- * Screen control's rules (docs/product/desktop.md#screen-control), pure so they can be tested as tables: which apps it
+ * Screen control's rules (docs/product/code.md#screen-control), pure so they can be tested as tables: which apps it
  * may use, the session's lifecycle, the tools' arguments, and how a point in a screenshot becomes a point on the screen.
  * screen.ts drives it; host.ts routes the calls to it from `computer:tool`.
  */
@@ -9,7 +9,7 @@ import { translator } from "../i18n.js";
 
 const say = translator("desktop.screen");
 
-/** Background app control's tools: one named app, without the user's pointer or keyboard (docs/product/desktop.md#background-app-control). */
+/** Background app control's tools: one named app, without the user's pointer or keyboard (docs/product/code.md#background-app-control). */
 export const APP_TOOLS = new Set(["app_list", "app_open", "app_screenshot", "app_click", "app_scroll", "app_type", "app_key"]);
 export const SCREEN_TOOLS = new Set(["screen_screenshot", "screen_click", "screen_scroll", "screen_type", "screen_key", ...APP_TOOLS]);
 

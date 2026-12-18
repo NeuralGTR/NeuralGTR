@@ -1,5 +1,5 @@
 /**
- * `ngtr`'s full-screen interface (docs/product/desktop.md#the-full-screen-interface), the pure part: the line
+ * `ngtr`'s full-screen interface (docs/product/code.md#the-full-screen-interface), the pure part: the line
  * editor (a state and a `transition` over key events), and `frame`, which draws a whole screen from the session's
  * items, the editor and what is open over it (a question, the / menu, a panel). tui-app.ts reads the keys and writes
  * the frame; nothing here touches the terminal.
@@ -257,7 +257,7 @@ export function themeColors(depth: Depth, env: Record<string, string | undefined
 /** A line's background: a raised panel, a second step for panels on panels and code, a diff's added or removed line, the menu's selection. */
 export type Bg = "panel" | "panel2" | "add" | "del" | "sel";
 type Ink = "muted" | "faint" | "accent" | "ok" | "error" | "warn" | "code" | "onColor" | Mode;
-/** The colours a theme file may set (docs/product/desktop.md#themes-and-keybinds). */
+/** The colours a theme file may set (docs/product/code.md#themes-and-keybinds). */
 export type PaletteKey = Ink | Bg;
 export const PALETTE_KEYS: readonly PaletteKey[] = ["muted", "faint", "accent", "ok", "error", "warn", "code", "onColor", "ask", "auto-edit", "full-auto", "plan", "panel", "panel2", "add", "del", "sel"];
 
@@ -914,7 +914,7 @@ export function transcript(items: readonly AgentItem[], width: number, tick = 0)
 export type Question =
   /** A tool call that needs your answer; `choices` are labels, `selected` the one Enter picks. */
   | { kind: "tool"; tool: ToolItem | undefined; choices: string[]; selected: number }
-  /** Turning a plugin on (docs/product/desktop.md#plugins). */
+  /** Turning a plugin on (docs/product/code.md#plugins). */
   | { kind: "plugin"; name: string; scope: "user" | "project"; summary: string; dir: string; selected: number }
   /** A yes or no about something else ngtr would start: a project's MCP servers. */
   | { kind: "confirm"; title: string; text: string; selected: number }

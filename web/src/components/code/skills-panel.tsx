@@ -17,7 +17,7 @@ const GROUPS: SkillInfo["source"][] = ["project", "user", "built-in"];
 const offKey = () => [...skillsOff()].sort().join("\n");
 
 /**
- * The Inspector's Skills tab (docs/product/desktop.md#skills-and-slash-commands): every skill the agent can use,
+ * The Inspector's Skills tab (docs/product/code.md#skills-and-slash-commands): every skill the agent can use,
  * built-in, the project's and yours, each with an on/off switch; create, edit, delete, import and export.
  * Editing a built-in saves a copy that replaces it.
  */

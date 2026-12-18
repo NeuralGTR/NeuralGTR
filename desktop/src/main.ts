@@ -59,7 +59,7 @@ import { systemLocale, translator } from "./i18n.js";
 
 const t = translator("desktop.app", () => systemLocale(app.getPreferredSystemLanguages()));
 
-/** The managed policy for the bundled server (docs/product/desktop.md#managed-policy): read at its start. */
+/** The managed policy for the bundled server (docs/product/code.md#managed-policy): read at its start. */
 const currentPolicyJson = () => {
   const p = managedPolicy();
   return p ? JSON.stringify(p) : "";
@@ -345,7 +345,7 @@ async function start(): Promise<void> {
   const firstWindow = createWindow(origin, new Promise<void>((resolve) => (markReady = resolve)));
   // Corporate networks (docs/operations/corporate-networks.md): before anything goes out.
   await useNetwork({ ...envFileSettings(), ...process.env });
-  // Team settings from a URL (docs/product/desktop.md#team-settings-from-a-url): fetched before the server starts, which
+  // Team settings from a URL (docs/product/code.md#team-settings-from-a-url): fetched before the server starts, which
   // reads the policy once; waited on for a few seconds at most, then checked hourly.
   await Promise.race([syncRemotePolicy(), new Promise((r) => setTimeout(r, 5_000))]);
   setInterval(() => void syncRemotePolicy(), 60 * 60 * 1000).unref();
@@ -354,12 +354,12 @@ async function start(): Promise<void> {
   await waitForServer(serverOrigin, token);
   serveApp(serverOrigin, token);
   installAppMenu();
-  // The Windows command sandbox (docs/product/desktop.md#the-sandbox-on-windows), shipped in the app's resources.
+  // The Windows command sandbox (docs/product/code.md#the-sandbox-on-windows), shipped in the app's resources.
   useSandboxHelper(app.isPackaged ? path.join(process.resourcesPath, "bin", "ngtr-sandbox.exe") : path.join(here, "..", "build", "bin", "ngtr-sandbox.exe"));
-  // The terminal service (desktop/native/terminal, docs/product/desktop.md#terminal), built by scripts/build-terminal.mjs.
+  // The terminal service (desktop/native/terminal, docs/product/code.md#terminal), built by scripts/build-terminal.mjs.
   const terminalExe = process.platform === "win32" ? "ngtr-terminal.exe" : "ngtr-terminal";
   useTerminalService(app.isPackaged ? path.join(process.resourcesPath, "bin", terminalExe) : path.join(here, "..", "build", "bin", terminalExe));
-  // Screen control (docs/product/desktop.md#screen-control); its input helper (desktop/native/input) is built by
+  // Screen control (docs/product/code.md#screen-control); its input helper (desktop/native/input) is built by
   // scripts/build-input.mjs.
   const inputExe = process.platform === "win32" ? "ngtr-input.exe" : "ngtr-input";
   useScreenControl(app.isPackaged ? path.join(process.resourcesPath, "bin", inputExe) : path.join(here, "..", "build", "bin", inputExe));

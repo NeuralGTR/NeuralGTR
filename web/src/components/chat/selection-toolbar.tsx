@@ -53,7 +53,7 @@ function readSelection(code: boolean): Spot | null {
 /**
  * Select part of a reply and this appears beside it (docs/product/web.md#ask-about-part-of-a-reply):
  * **Ask about this** quotes it into the message box, **Side question** asks about it in a panel
- * without adding to the chat. With `onComment` (Code, docs/product/desktop.md#commenting-on-code), selected lines
+ * without adding to the chat. With `onComment` (Code, docs/product/code.md#commenting-on-code), selected lines
  * of a diff get **Comment**, which puts the file, lines and code into the message box.
  */
 export function SelectionToolbar({

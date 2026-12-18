@@ -1,4 +1,4 @@
-// The npm package for `ngtr` (docs/product/desktop.md#installing-ngtr-from-npm): builds build/cli/ngtr.cjs, puts it in
+// The npm package for `ngtr` (docs/product/code.md#installing-ngtr-from-npm): builds build/cli/ngtr.cjs, puts it in
 // build/ngtr-package/ with its own package.json and README, and packs it with `npm pack` into
 // build/neuralgtr-ngtr-<version>.tgz. The bundle is one file with no dependencies, so the package has none either.
 // Publishing it (`npm publish --access public ./build/neuralgtr-ngtr-<version>.tgz`) is the owner's step.
@@ -17,7 +17,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 copyFileSync(path.join(root, "build", "cli", "ngtr.cjs"), path.join(out, "ngtr.cjs"));
 // Packed on Windows, the package carries the command sandbox for this processor (`npm run sandbox` first;
-// docs/product/desktop.md#the-sandbox-on-windows), which ngtr looks for beside itself.
+// docs/product/code.md#the-sandbox-on-windows), which ngtr looks for beside itself.
 const helper = path.join(root, "build", "bin", "ngtr-sandbox.exe");
 const withHelper = existsSync(helper);
 if (withHelper) copyFileSync(helper, path.join(out, "ngtr-sandbox.exe"));

@@ -20,7 +20,7 @@ const draftOf = (a: Automation): Draft => ({ id: a.id, name: a.name, prompt: a.p
 
 
 /**
- * A project's automations (docs/product/desktop.md#automations): prompts the agent runs on a schedule, on this
+ * A project's automations (docs/product/code.md#automations): prompts the agent runs on a schedule, on this
  * computer, while no one watches. `ctx` is the project with the model picked now; a new or edited automation keeps it.
  */
 export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open: boolean; onClose: () => void; ctx: RunContext | null; onOpenSession: (id: string) => void }) {

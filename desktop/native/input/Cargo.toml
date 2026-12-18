@@ -2,7 +2,7 @@
 name = "ngtr-input"
 version = "0.1.0"
 edition = "2024"
-description = "NeuralGTR's screen control input: clicks, typing, scrolling and keys, and which app is where (docs/product/desktop.md#screen-control)"
+description = "NeuralGTR's screen control input: clicks, typing, scrolling and keys, and which app is where (docs/product/code.md#screen-control)"
 license = "AGPL-3.0-only"
 publish = false
 

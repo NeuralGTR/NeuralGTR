@@ -4,7 +4,7 @@ description: What NeuralGTR Code may do without asking, permission rules, and th
 section: code
 order: 10
 reviewed: 2026-11-30
-sources: docs/product/desktop.md#permissions, docs/product/desktop.md#turning-the-sandbox-on-or-off, docs/product/desktop.md#permission-rules
+sources: docs/product/code.md#permissions, docs/product/code.md#turning-the-sandbox-on-or-off, docs/product/code.md#permission-rules
 ---
 
 NeuralGTR Code runs on your computer, so you decide what it may do. Three things work together: the session's mode, your permission rules, and the sandbox.

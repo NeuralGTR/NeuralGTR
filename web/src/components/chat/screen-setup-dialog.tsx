@@ -14,7 +14,7 @@ const primaryBtn = "rounded-full bg-foreground px-4 py-2 text-sm font-medium whi
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (Tool)?Error: /, "");
 
 /**
- * Screen control's setup on macOS (docs/product/desktop.md#screen-control): Accessibility and Screen Recording, each
+ * Screen control's setup on macOS (docs/product/code.md#screen-control): Accessibility and Screen Recording, each
  * with its state and a button to the right System Settings pane, then a clean restart when macOS needs one (instead of
  * its own Quit & Reopen). Opened by the main process when a screen tool finds a permission missing, or from Settings.
  * Mounted once in the app.

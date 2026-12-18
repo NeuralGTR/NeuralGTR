@@ -1,9 +1,9 @@
 /**
- * Managed policy for teams (docs/product/desktop.md#managed-policy): a JSON file an admin puts at a system path, which
+ * Managed policy for teams (docs/product/code.md#managed-policy): a JSON file an admin puts at a system path, which
  * fixes command rules, permission modes, the sandbox, tools and providers on every machine. Users can't loosen it:
  * it lives where only an admin can write, the app never writes it, and its rules come last in the one allow/deny
  * list (project, then the user's own, then the team's; the last rule that matches a call decides,
- * docs/product/desktop.md#permission-rules). An allowed mode list hides the rest.
+ * docs/product/code.md#permission-rules). An allowed mode list hides the rest.
  *
  * Read here, in plain Node (the main process and `ngtr` both use it), and enforced where the work happens: project
  * tool calls (run-tool.ts), MCP and computer-access calls and the sandbox switch (code/host.ts). The parsed policy is
@@ -13,7 +13,7 @@
  * A file that exists but can't be read or parsed fails closed: every tool and every external provider is refused
  * until the admin fixes it, and the app says so.
  *
- * Team settings from a URL (docs/product/desktop.md#team-settings-from-a-url): the file can name the organization
+ * Team settings from a URL (docs/product/code.md#team-settings-from-a-url): the file can name the organization
  * (`"organization": "example.com"`, its `.well-known` address) or a `"url"`. The main process fetches that policy and
  * keeps the last good copy, which is merged in here; the file's own rules decide last, so the copy (which may sit in
  * the user's folder) can only add to them. Until a first copy is fetched, the policy is the locked one.
@@ -313,7 +313,7 @@ export function managedPolicy(): ManagedPolicy | null {
 }
 
 /*
- * Permission rules (docs/product/desktop.md#permission-rules): the team's rules judged by the same code as in the
+ * Permission rules (docs/product/code.md#permission-rules): the team's rules judged by the same code as in the
  * agent host (web/src/lib/agent/policy.ts, with its shell parser), so a rule means the same everywhere.
  */
 

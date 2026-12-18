@@ -1,5 +1,5 @@
 /**
- * References (docs/product/desktop.md#references): named folders and git repositories outside the project that the
+ * References (docs/product/code.md#references): named folders and git repositories outside the project that the
  * agent may read, such as a product's docs or a library's source. Listed in `.neuralgtr/references.json` (the
  * project's, approved in a native dialog like its hooks and MCP servers) and `~/.neuralgtr/references.json` (yours):
  *

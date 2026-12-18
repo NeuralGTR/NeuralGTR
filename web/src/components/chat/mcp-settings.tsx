@@ -57,7 +57,7 @@ const EXAMPLES: { id: "local" | "remote"; row: Row }[] = [
 type SignIn = { status: "idle" } | { status: "waiting" } | { status: "failed"; error: string };
 
 /**
- * Sign in or out of a remote server (docs/product/desktop.md#signing-in-to-mcp-servers): the browser opens the
+ * Sign in or out of a remote server (docs/product/code.md#signing-in-to-mcp-servers): the browser opens the
  * server's own sign-in page, and the desktop app keeps the token. `onDone` reloads the list.
  */
 export function McpSignIn({ server, projectId, onDone, className = "" }: { server: McpServerView; projectId?: string; onDone: () => void; className?: string }) {
@@ -101,7 +101,7 @@ export function McpSignIn({ server, projectId, onDone, className = "" }: { serve
 }
 
 /**
- * Your MCP servers in Settings → Code (docs/product/desktop.md#mcp-servers): used in every project. The desktop
+ * Your MCP servers in Settings → Code (docs/product/code.md#mcp-servers): used in every project. The desktop
  * app keeps them in its data folder with env and header values encrypted, and starts local ones in the sandbox.
  */
 export function McpEditor() {

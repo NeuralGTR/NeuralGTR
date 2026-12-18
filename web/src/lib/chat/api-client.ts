@@ -135,7 +135,7 @@ export function chatTools(
     code: !!settings.codeHandoff,
   });
   const all = [...(settings.codeTool ? [RUN_PYTHON_TOOL] : []), ...chatToolSpecs(set), ...(settings.outputTool ? [READ_OUTPUT_TOOL] : [])];
-  // Tools a team's managed policy turns off are never offered (docs/product/desktop.md#managed-policy).
+  // Tools a team's managed policy turns off are never offered (docs/product/code.md#managed-policy).
   const policy = settings.managedPolicy;
   return policy ? all.filter((t) => !toolOff(policy, (t as { function: { name: string } }).function.name)) : all;
 }
@@ -189,7 +189,7 @@ export async function streamCompletion(body: Record<string, unknown>, handlers: 
 /**
  * A request turned away by a usage limit (429: our allowance or limiter, or a provider's quota) for longer than the app
  * waits, or after it has tried enough times. Scripts tell it apart from a failure: `ngtr` reports it as `limited`
- * (docs/product/desktop.md#ngtr-for-scripts).
+ * (docs/product/code.md#ngtr-for-scripts).
  */
 export class LimitReached extends Error {
   /** When the limit said to come back, in ms; null when it didn't say. */

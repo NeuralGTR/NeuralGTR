@@ -1,6 +1,6 @@
 //! Linux on Wayland: the RemoteDesktop portal (org.freedesktop.portal.RemoteDesktop) over D-Bus. Wayland gives no
 //! program the list of other apps' windows, so this backend can't say which app is where: the main process asks the
-//! user about every action instead (docs/product/desktop.md#screen-control-on-linux). The portal itself asks the user
+//! user about every action instead (docs/product/code.md#screen-control-on-linux). The portal itself asks the user
 //! once when screen control starts, and the pointer is placed within the screen they picked there.
 
 use std::collections::HashMap;

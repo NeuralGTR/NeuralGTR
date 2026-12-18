@@ -1,5 +1,5 @@
 /**
- * A team's managed policy (docs/product/desktop.md#managed-policy), as the web app's code sees it. The desktop app's
+ * A team's managed policy (docs/product/code.md#managed-policy), as the web app's code sees it. The desktop app's
  * main process reads and checks the admin's file (desktop/src/managed-policy.ts, the format's one parser) and
  * enforces it on every tool call; it hands the parsed policy to the agent host (the `code:managed-policy` call), the
  * bundled server (`NEURALGTR_MANAGED_POLICY`) and the page. Here it hides what the policy turns off, clamps the

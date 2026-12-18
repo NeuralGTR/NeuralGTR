@@ -1,4 +1,4 @@
-//! `ngtr-input`: the input half of NeuralGTR's screen control (docs/product/desktop.md#screen-control). The app's main
+//! `ngtr-input`: the input half of NeuralGTR's screen control (docs/product/code.md#screen-control). The app's main
 //! process starts it while screen control runs and sends it one JSON request per line on stdin; it answers one JSON
 //! line each on stdout. It clicks, types, scrolls and presses keys with the system's own input APIs (Quartz events on
 //! macOS, SendInput on Windows, XTest on X11, the RemoteDesktop portal on Wayland), and says which app owns the window
@@ -9,7 +9,7 @@
 //! looks again right before posting. If another app is there now, or the window is NeuralGTR's own (its approval
 //! dialogs), nothing is posted.
 //!
-//! It also controls one app in the background (docs/product/desktop.md#background-app-control): it lists the apps'
+//! It also controls one app in the background (docs/product/code.md#background-app-control): it lists the apps'
 //! windows, and clicks, scrolls, types and presses keys in one named window without moving the user's pointer or
 //! taking their keyboard (the Accessibility API and events posted to the process on macOS, window messages on Windows,
 //! events sent to the window on X11). Each of those names the window and its process, and the helper checks both

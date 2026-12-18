@@ -1,5 +1,5 @@
 /**
- * Plugins in the agent loop and the page (docs/product/desktop.md#plugins). The desktop main process finds them,
+ * Plugins in the agent loop and the page (docs/product/code.md#plugins). The desktop main process finds them,
  * checks their plugin.json and asks before any is turned on (desktop/src/code/plugins.ts); only approved plugins reach
  * here, through the `code:plugins` call.
  *

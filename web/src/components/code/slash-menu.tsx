@@ -8,7 +8,7 @@ import type { SlashCommand } from "@/lib/agent/commands";
 const tag = (c: SlashCommand) => (c.kind === "command" ? "Command" : c.kind === "skill" && c.source !== "built-in" ? "Skill" : "");
 
 /**
- * The menu above the composer while a slash command is being typed (docs/product/desktop.md#skills-and-slash-commands).
+ * The menu above the composer while a slash command is being typed (docs/product/code.md#skills-and-slash-commands).
  * The composer keeps the focus and handles the keys (arrows, Tab or Enter to pick, Escape to close).
  */
 export function SlashMenu({ items, active, onPick, onHover }: { items: SlashCommand[]; active: number; onPick: (c: SlashCommand) => void; onHover: (i: number) => void }) {

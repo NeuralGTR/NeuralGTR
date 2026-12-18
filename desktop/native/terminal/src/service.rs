@@ -1,5 +1,5 @@
 //! The service's state: one real terminal (a PTY, ConPTY on Windows) per project, each with a screen parser and the
-//! tail of its output, and the clients that follow them. Clients speak JSON lines (docs/product/desktop.md#terminal):
+//! tail of its output, and the clients that follow them. Clients speak JSON lines (docs/product/code.md#terminal):
 //! a request carries `seq` and gets one reply with the same `seq`; output and state changes of the terminals a client
 //! attached to arrive as events (`ev`).
 

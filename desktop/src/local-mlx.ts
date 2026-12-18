@@ -1,5 +1,5 @@
 /**
- * The MLX engine on Apple silicon (docs/product/desktop.md#the-mlx-engine): MLX's own server, `mlx_lm.server`, in a
+ * The MLX engine on Apple silicon (docs/product/local-models.md#the-mlx-engine): MLX's own server, `mlx_lm.server`, in a
  * Python of its own under `<userData>/mlx`. It isn't in the app's package (about 400 MB that most people don't need):
  * it is installed when the user asks for it, every file checked against the SHA-256 pinned in mlx-engine.json (uv's
  * archive and the packages here, Python's by uv), and nothing is built or run from a package's source.

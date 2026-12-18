@@ -1,4 +1,4 @@
-// Builds the Windows command sandbox (desktop/native/sandbox-win, docs/product/desktop.md#the-sandbox-on-windows) with
+// Builds the Windows command sandbox (desktop/native/sandbox-win, docs/product/code.md#the-sandbox-on-windows) with
 // cargo: build/bin/<arch>/ngtr-sandbox.exe for each processor given (default: this one), and build/bin/ngtr-sandbox.exe
 // for this computer, which `npm start` and ngtr use. forge.config.js puts the matching one in each Windows package.
 // Only on Windows (elsewhere the sandbox is the system's own); `node scripts/build-sandbox.mjs x64 arm64`.

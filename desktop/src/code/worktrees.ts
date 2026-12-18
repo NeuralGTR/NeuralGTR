@@ -1,5 +1,5 @@
 /**
- * Per-session git worktrees (docs/product/desktop.md#worktrees): a Code session can work in its own checkout of
+ * Per-session git worktrees (docs/product/code.md#worktrees): a Code session can work in its own checkout of
  * the project, on its own branch, so sessions running at once don't edit the same files. The branch is merged
  * back into the project when you're happy with it, or thrown away.
  *
@@ -156,7 +156,7 @@ export interface TaskResult {
 }
 
 /**
- * Ends a subagent's worktree (docs/product/desktop.md#subagents-that-edit): its changes are committed on its own
+ * Ends a subagent's worktree (docs/product/code.md#subagents-that-edit): its changes are committed on its own
  * branch (the user approved that with the `task` call), the folder is removed, and the branch stays for the main
  * agent or the user to review and merge. A subagent that changed nothing leaves no branch behind.
  */
@@ -177,7 +177,7 @@ async function commitAll(wt: Project & { branch: string; root: string }, message
 }
 
 /**
- * Ends a subagent's worktree (docs/product/desktop.md#subagents-that-edit): its changes are committed on its own
+ * Ends a subagent's worktree (docs/product/code.md#subagents-that-edit): its changes are committed on its own
  * branch (the user approved that with the `task` call), the folder is removed, and the branch stays for the main
  * agent or the user to review and merge. A subagent that changed nothing leaves no branch behind.
  */
@@ -190,7 +190,7 @@ export async function finishTaskWorktree(main: Project, wt: Project & { branch: 
 }
 
 /**
- * Merges a helper session's work into the lead's folder (docs/product/desktop.md#helper-sessions): what the helper left
+ * Merges a helper session's work into the lead's folder (docs/product/code.md#helper-sessions): what the helper left
  * uncommitted is committed on its branch first (the user approved the merge_helper call, which covers that commit), then
  * the branch is merged like a worktree session's. The worktree stays, so the helper can go on if asked.
  */

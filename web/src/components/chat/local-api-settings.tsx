@@ -46,7 +46,7 @@ function Copyable({ value, shown, label }: { value: string; shown?: string; labe
 }
 
 /**
- * Settings → Models → For other apps, in NeuralGTR Desktop (docs/product/desktop.md#a-local-api-for-other-apps): the
+ * Settings → Models → For other apps, in NeuralGTR Desktop (docs/product/local-models.md#a-local-api-for-other-apps): the
  * local API that lets editors and coding tools on this computer use the local models. Off until turned on; the main
  * process keeps the key and checks every request.
  */

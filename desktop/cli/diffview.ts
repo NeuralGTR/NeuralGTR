@@ -1,5 +1,5 @@
 /**
- * The `/diff` viewer's data (docs/product/desktop.md#the-full-screen-interface): git's unified diff read into files and
+ * The `/diff` viewer's data (docs/product/code.md#the-full-screen-interface): git's unified diff read into files and
  * rows, and the changed files as a tree. Pure; tui-app.ts runs git and tui.ts draws it.
  */
 

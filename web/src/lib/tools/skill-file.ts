@@ -1,5 +1,5 @@
 /**
- * The `SKILL.md` format (docs/product/web.md#skills, docs/product/desktop.md#skills-and-slash-commands): front matter
+ * The `SKILL.md` format (docs/product/web.md#skills, docs/product/code.md#skills-and-slash-commands): front matter
  * with a name and a description, then the instructions. One reader and writer for every place skills live: this
  * browser's store (skill-store.ts), the AI skill writer, and the `.neuralgtr/skills` folders the desktop app and ngtr
  * read (desktop/src/code/skills.ts, which also reads custom commands' front matter with it). Pure, no storage.

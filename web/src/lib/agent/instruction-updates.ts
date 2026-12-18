@@ -1,5 +1,5 @@
 /**
- * Instruction updates as dated notes (docs/product/desktop.md#instruction-updates). The instructions in a Code session's
+ * Instruction updates as dated notes (docs/product/code.md#instruction-updates). The instructions in a Code session's
  * system prompt (the project's AGENTS.md, your own instructions, the skills, the MCP servers and plugins' text) are
  * fixed when the session starts. When one changes later, the system prompt stays as it was and the model gets a note,
  * dated, that says what changed. The model then knows the rules moved and when, instead of finding a silently

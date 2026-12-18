@@ -34,7 +34,7 @@ uses the same pairing, channel and relay, with its own page and its own, separat
 4. Scan it with the phone's camera. The phone page opens, joins, and the phone appears in the list named after the device ("iPhone",
    "Android phone"); the name can be changed.
 
-From [`ngtr`](desktop.md#ngtr), `/phone` shows the same QR code and link in the terminal ([remote.md](remote.md#from-ngtr)).
+From [`ngtr`](code.md#ngtr), `/phone` shows the same QR code and link in the terminal ([remote.md](remote.md#from-ngtr)).
 
 A browser signed in to your account can skip the code: with **Connect through your account** on (the default), it lists
 your synced sessions and **Continue on …** pairs with the session's computer; the computer asks in a native dialog
@@ -59,7 +59,7 @@ certificate; the relay works the same at home, on mobile data and behind any rou
 - **A session:** the transcript (Markdown, tool calls as one line each), live as the turn runs.
 - **Approvals:** when the agent asks to run something, **Allow**, **Always** or **Deny**.
 - **Steer and stop:** a box that sends a message into the running turn, the clock button that keeps it until the turn
-  ends instead ([steering](desktop.md#steering)), and **Stop**. Messages waiting to be taken show under the transcript.
+  ends instead ([steering](code.md#steering)), and **Stop**. Messages waiting to be taken show under the transcript.
 - **Notifications:** a switch that has the computer tell this phone when a session waits for an answer or finishes
   ([Notifications](#notifications)).
 - **Unpair this phone** forgets the pairing on the phone.
@@ -72,7 +72,7 @@ it. Over plain HTTP the page can't use Web Crypto and says it needs HTTPS.
 ## Notifications
 
 A paired phone can get a notification when a Code session waits for your answer or finishes while nobody is looking at
-the computer (the same moments as [Attention](desktop.md#attention), whatever the computer's own sound and notification
+the computer (the same moments as [Attention](code.md#attention), whatever the computer's own sound and notification
 settings). Turn it on with the **Notifications** switch on the phone page.
 
 It is standard Web Push (RFC 8030, 8291, 8292), so it needs no account with Google, Apple, Mozilla or Microsoft and

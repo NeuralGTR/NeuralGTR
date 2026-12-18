@@ -1,5 +1,5 @@
 /**
- * Compaction for long Code sessions (docs/product/desktop.md#compaction): when what the next model call would
+ * Compaction for long Code sessions (docs/product/code.md#compaction): when what the next model call would
  * send nears the model's window, the work so far is folded into a structured checkpoint (objective,
  * requirements, decisions, files, done, open; the same format and prompt as a long chat's summary,
  * lib/chat/checkpoint.ts). The checkpoint, the user's own messages and the latest step go to the model instead

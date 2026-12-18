@@ -100,4 +100,4 @@ Private by default:
   through Node's inspector, a heap snapshot through `v8.writeHeapSnapshot`, and the report.
 - **`ngtr`** writes `ngtr.log` with the same rules. Each running `ngtr` watches a control file
   (`desktop/cli/upkeep.ts`); `state` and `cpu-profile` are asked through it, and the answer comes back in an answer
-  file, like `reload` and `heap-dump` ([desktop.md](../product/desktop.md#ngtr)).
+  file, like `reload` and `heap-dump` ([desktop.md](../product/code.md#ngtr)).

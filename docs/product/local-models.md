@@ -1,0 +1,276 @@
+# Local models
+
+Status (2026-12-18): **released** in the desktop app ([desktop.md](desktop.md)).
+
+Models that run on the user's own computer in the desktop app: finding and downloading them, the bundled llama-server
+and the MLX engine, loading and unloading, the speed check, and the local API for other apps.
+
+## Contents
+
+- [Overview](#overview)
+- [Context and memory](#context-and-memory)
+- [Loading and unloading](#loading-and-unloading)
+- [Faster replies](#faster-replies)
+- [Speed check](#speed-check)
+- [Models you already have](#models-you-already-have)
+- [A local API for other apps](#a-local-api-for-other-apps)
+- [The MLX engine](#the-mlx-engine)
+- [The bundled llama-server](#the-bundled-llama-server)
+
+## Overview
+
+**Settings → Models → On this computer** (desktop only; the tab the desktop app opens Models on;
+`web/src/components/chat/local-models-settings.tsx`, `desktop/src/local-models.ts`, rules in `desktop/src/local-rules.ts`).
+From top to bottom:
+
+- **This computer:** its memory, GPU (Apple silicon's shared memory, or an NVIDIA GPU from `nvidia-smi`) and free disk
+  space, read in the main process (`local-models:status`). Every size on the page is judged against it.
+- **Your models:** downloaded and added models, each with the maker's logo, its size, quantization and context, whether
+  it is running, **Start** and **Stop**, **Faster replies** ([Faster replies](#faster-replies)), **Check speed**
+  ([Speed check](#speed-check)) and remove.
+- **Unload unused models:** after 5, 15, 30 (the default) or 60 minutes, or never.
+- **Local Anywhere** and **Local API for other apps:** these models from your other devices
+  ([Local Anywhere](local-anywhere.md)) and from other programs on this computer
+  ([A local API for other apps](#a-local-api-for-other-apps)), both off until turned on.
+- **Already on this computer:** models Ollama or LM Studio have here, with **Use**
+  ([Models you already have](#models-you-already-have)).
+- **Recommended for this Mac / computer:** Qwen3.5 2B, 4B and 9B, Gemma 4 12B, gpt-oss 20B, Qwen3.8 27B, Qwen3.6 35B A3B
+  and Qwen4 35B A3B (Apache-2.0, `CURATED`), each shown at the size this computer would get, with the memory it needs
+  and, where we have run it, its result on our scoreboard ([scoreboard.md](scoreboard.md#local-models)). Ones that fit
+  are marked **Recommended**. **Get** downloads it and starts it.
+- **Find a model:** a Hugging Face search for GGUF chat models, most downloaded first (`local-models:search`), and on
+  Apple silicon for MLX ones ([The MLX engine](#the-mlx-engine)). Any model in these formats can be found and run,
+  community fine-tunes included. NeuralGTR doesn't host or change them, and the page says to check each model's license.
+  **Get** picks the size, and **Sizes** lists every quantization (`local-models:files`). Gated models say they need
+  their terms accepted on Hugging Face.
+- **Add from a file or a link:** pick a `.gguf` on disk (it stays where it is), or paste a Hugging Face link to one.
+
+**Hugging Face mirrors:** when the app is started with `HF_ENDPOINT` set to an `https://` origin (for example a Hugging
+Face mirror behind a firewall), the search, the file lists and the downloads use it instead of `https://huggingface.co`,
+and pasted links on the mirror are accepted too (`hfOrigin`). A value with a path, query, fragment or credentials is
+ignored.
+
+Choosing the size (`pickQuant`): Q4_K_M, or Q5_K_M / Q6_K / Q8_0 when that needs at most half the room that fits.
+Otherwise the best quantization that fits, otherwise the smallest. Full-precision files are used only when there is
+nothing else. Split files download as one model. A repository's image add-on and imatrix files (`mmproj` or
+`imatrix` anywhere in the name, `notAModel`) are never offered as a size, and a file or link to one is refused: llama-server
+can't run them on their own. Such files an older build saved in `<userData>/models` as if they were models are deleted
+when the app next reads its models (`removeLeftovers`).
+
+Downloads run in the main process (`desktop/src/local-download-machine.ts`), one at a time, only from
+`https://huggingface.co` / `hf.co`. The page names a repository and a file, never a path. A download is saved in
+`<userData>/models` and shows its progress, with **Cancel**. When a download fails, the reason is said in plain words
+(gated, not found, rate limited, disk full).
+
+## Context and memory
+
+The app reads a GGUF file's header (`desktop/src/gguf.ts`; an MLX model's `config.json`) for the context the model was
+trained for and what each token of context costs in memory, layer by layer, so sliding-window and hybrid models aren't
+counted as if every layer kept everything. With that (`needFor` in `desktop/src/local-rules.ts`):
+
+- **What a model needs** is its weights, its context cache and 0.8 GB of working buffers. Before a download, when there
+  is no header to read, it is the file's size × 1.1 + 1.5 GB.
+- **What it may take** (`memoryBudget`) is 60% of memory on Apple silicon (70% above 36 GB), 90% of a separate GPU's
+  memory, or 60% of memory on the CPU.
+- **Whether it fits** (`fitOf`) is judged with 16K of context. Past the budget it is **tight** while it still runs (85%
+  of memory on Apple silicon, spilling from a GPU into memory, 80% on the CPU). Too little disk space is called out too.
+  A model that won't fit is never blocked: it shows **May be slow** or **May not fit**, with how much it needs. Before
+  downloading one that **May not fit** (from any **Get** button or a pasted link), the app asks in a native dialog
+  (**Download Anyway** or **Cancel**), since it would most likely fail to load.
+- **The context it runs with** (`contextFor`) is the largest that fits the budget, up to 64K (128K with more than 24 GB to
+  spend) and never more than the model was trained for; 8K at the least. When the header can't be read it is 32K.
+- **The GPU** gets as many layers as its free memory holds and the rest run on the CPU, decided by llama.cpp at each
+  start (its `--fit`, on by default). A model larger than the GPU is slower instead of failing.
+- The context cache is kept at `q8_0`, about half the memory of the default with no measurable loss.
+
+## Loading and unloading
+
+Picking a local model is all it takes. Every downloaded model that should run here is in the picker as one of this
+device's connections, **This Mac: name**, whether or not it is loaded, and a message to it loads it first (the chat says
+so while it waits). Chats, Code, automations and a paired phone all work the same way, because the loading happens below
+them, in one loopback address for every local model: the gateway (`desktop/src/local-runner.ts`, its lifecycle the pure
+machine in `local-run-machine.ts`).
+
+- **The chat's model loads when the window opens**, if it is a local one and nothing else is loaded, so the first message
+  doesn't wait for it.
+- **Several at once.** Models stay loaded side by side while they fit the memory budget together. When one more doesn't,
+  those not answering are unloaded, the longest unused first, and only as many as it takes. If everything in the way is
+  answering, the request says so instead of cutting a reply off.
+- **Idle models are unloaded** after the time set in Settings (`<userData>/local-settings.json`); the next message loads
+  them again.
+- **Start** and **Stop** do it by hand. A model that may not fit is only loaded that way, and joins the picker then.
+  A model you start or **Get** becomes the picked one once it runs (`startLocalModel`, `takeStartedModel` in
+  `web/src/lib/models/local-models.ts`).
+- **Who may use the gateway.** It listens on 127.0.0.1 and answers only with a secret made at each launch, which goes to
+  the app's own window as the connection's key. A web page or another program on the computer can't load a model through
+  it or read its answers. llama-server gets the same secret. A request body is capped, and the model's name in a
+  request is looked up in the app's list, never used as a path.
+
+Local models come first in the picker and the first of them is the default for new chats; Code keeps its own default,
+and a model the user picked still wins. The picker also offers models that aren't set up yet
+([Model picker](web.md#model-picker)).
+
+**Running models in the header:** while a local model runs or downloads, the chat header shows **N models running**
+(`web/src/components/chat/running-models.tsx`). Its menu lists them with **Stop** and **Stop all**, the download's
+progress, and **Manage local models**, which opens this tab. Models stop when the app quits.
+
+**From your phone or another browser:** [Local Anywhere](local-anywhere.md), off by default, lets browsers you connect use
+these models. The desktop app shares its own models but can't use another computer's yet; the browser app can.
+
+## Faster replies
+
+**Speculative decoding** guesses several tokens at a time and lets the model check them in one step: the answers are the
+same, the wait is shorter where guesses are right. It is on for every GGUF model and has a switch per model, **Faster
+replies** (`llamaArgs`):
+
+- **Text that repeats** what is already in the chat is guessed from it (`ngram-mod`). It needs no extra model and costs
+  almost nothing when there is nothing to repeat; edits and code gain most.
+- **The model's own prediction layers (MTP)**, when it has them in its file or as a file beside it in the repository
+  (downloaded with the model). Used only with a GPU and where they fit the memory beside the model; without either, only
+  the first kind runs.
+
+Measured on a Mac with an M4 and 16 GB, Qwen3.5 4B at 4 bits, tokens per second (2026-12-10, one run each, so a
+difference of a token or two means nothing):
+
+| | Prose | Editing a text it was given | After a long prompt |
+| --- | --- | --- | --- |
+| llama.cpp, off | 25.5 | 25.2 | 25.1 |
+| Repeats only | 26.1 | 50.9 | 24.9 |
+| MTP only | 30.2 | 45.9 | 24.2 |
+| **Both (what the app uses)** | **31.4** | **72.8** | 21.8 |
+| MLX | 30.4 | 27.6 | 26.6 |
+
+Editing is almost three times as fast; prose gains about a fifth; right after a long prompt the guesses cost a little
+more than they save.
+
+## Speed check
+
+**Check speed** under a model in **Your models** measures it on this computer, in tokens a second
+(`local-models:speed`; `desktop/src/local-speed.ts`): **Reads** for the prompt and **writes** for the answer, shown under
+the model with the day it ran. Use it to compare sizes, engines or **Faster replies** on and off.
+
+- The model is loaded first, so loading time isn't counted. Then a request goes through the gateway like a chat's: a
+  prompt of about 850 tokens that starts with something new each time (no prompt cache answers it; `cache_prompt: false`
+  for llama-server too), then 128 tokens written.
+- llama-server's own timings are used when it sends them; otherwise (MLX) reading is the time to the first token and
+  writing the time after it, from the token counts at the end of the stream. On llama-server the two agree within 1%.
+- The result is kept with the model (`speed` in `<userData>/local-models.json`) and dropped when **Faster replies** is
+  switched, since it measured the other way of writing. A check that hasn't finished after 3 minutes ends with a message.
+- Measured on a Mac with an M4 and 16 GB, Qwen3.5 2B at 8 bits (2026-12-11): about 1,000 tokens a second reading, 50 to
+  80 writing.
+
+## Models you already have
+
+**Already on this computer** lists what Ollama and LM Studio have downloaded (`desktop/src/local-found.ts`), and **Use**
+adds one to your models. The file is used where it is: nothing is copied, changed or deleted, and removing the model here
+only takes it off the list.
+
+- **Ollama:** `OLLAMA_MODELS` when set, `~/.ollama/models`, and the Linux service's `/usr/share/ollama/.ollama/models` when
+  it is readable. Models whose weights aren't one GGUF file are left out. Some are packed for Ollama's own engine and
+  llama.cpp can't read them; starting one says so.
+- **LM Studio:** the folder set in its settings, `~/.lmstudio/models` and `~/.cache/lm-studio/models`, GGUF and MLX.
+- The page gets an id for each, never its path.
+- The first run and the picker offer them before a download.
+
+## A local API for other apps
+
+**Settings → Models → On this computer → Local API for other apps** (`desktop/src/local-api.ts`, rules in
+`local-api-rules.ts`, `web/src/components/chat/local-api-settings.tsx`) lets editors and coding tools on this computer use
+your local models. It is off until turned on. Then it answers at `http://127.0.0.1:11800/v1` (the port can be changed) in
+two formats, and a request that names a model loads it, as a chat's does
+([Loading and unloading](#loading-and-unloading)):
+
+| Path | Format |
+| --- | --- |
+| `GET /v1/models` | OpenAI's list, or Anthropic's when the request has `anthropic-version` |
+| `POST /v1/chat/completions`, `/v1/completions`, `/v1/responses` | OpenAI-compatible |
+| `POST /v1/messages`, `/v1/messages/count_tokens` | Anthropic-style |
+| `POST /v1/embeddings` | OpenAI-compatible, from an embedding model |
+
+The model name is a model's id from **Your models**. Every path goes to the model's engine through the gateway
+(`refusal` in `desktop/src/local-runner.ts` says which model answers which path, in words when it can't):
+
+- **llama-server** answers them all for chat models.
+- **MLX models** answer everything but `/v1/responses`. MLX's server speaks only OpenAI's chat format, so the gateway
+  translates Anthropic-style requests for it (`desktop/src/local-anthropic.ts`): the system prompt, images, tools and
+  tool results, and the stream's events (text, thinking, tool calls, the usage at the end). `count_tokens` asks the
+  engine for one token and reads how long the prompt was. MLX runs no embedding models.
+- **Embedding models** answer `/v1/embeddings` only. A GGUF whose header says how its vectors are pooled, or whose
+  architecture can only encode (BERT and its kind), is one (`embed` in `desktop/src/gguf.ts`): llama-server runs it with
+  `--embeddings`, reading each input in one batch, with no more context than it was trained for. Such models show
+  **Embeddings** in **Your models**, have no speed check, and are never in the chat picker. Get one with Ollama
+  (`ollama pull nomic-embed-text`) or LM Studio and add it under **Already on this computer**
+  ([Models you already have](#models-you-already-have)); **Find a model** searches chat models only.
+- **Speech isn't offered yet** (`/v1/audio/transcriptions`, `/v1/audio/speech`): the app has no local engine for it.
+  llama.cpp's release has no Whisper server, whisper.cpp doesn't publish server builds for every system, and models that
+  read audio through llama-server need an audio projector the app doesn't download
+  ([#85](https://github.com/NeuralGTR/NeuralGTR/issues/85)).
+
+**Pointing a tool at it** is one copy: the section shows the address and the key, and two blocks to paste,
+`OPENAI_BASE_URL` / `OPENAI_API_KEY` for OpenAI-compatible tools (embeddings too) and `ANTHROPIC_BASE_URL` /
+`ANTHROPIC_API_KEY` for Anthropic-style ones, with a line on which models answer what.
+
+**Who may call it** (checked on every request, in this order, `check` in `local-api-rules.ts`; everything else is refused):
+
+- **This computer only.** It listens on 127.0.0.1, never on the network.
+- **No web page, unless you list it.** A request whose `Host` isn't `127.0.0.1`, `localhost` or `[::1]` with the port is
+  refused, so a page can't reach it through DNS rebinding. A request a browser sends from a page carries an `Origin`; only
+  pages listed under **Web pages that may call it** (exact origins, no wildcards, none by default) are answered and told
+  they may read the answer (CORS). Programs send no `Origin`.
+- **Only with the key.** `Authorization: Bearer <key>` or `x-api-key: <key>`, compared in constant time. The key
+  (`ngtr-local-` and 32 random bytes) is made the first time the API is turned on and kept, with the other settings, in
+  `<userData>/local-api.json` encrypted with the system keychain; without a keychain it can't be turned on. **New key**
+  makes another, and the old one stops working at once. Anyone with the key can use your local models from this
+  computer, as the section says.
+- **The caller's key never reaches the engine.** The API passes the body to the gateway with the gateway's own secret
+  ([Loading and unloading](#loading-and-unloading)); headers other than the content type stay behind. Bodies are capped
+  as the gateway's are.
+- A port already in use says so in the section and nothing listens elsewhere; changing the port moves it.
+
+## The MLX engine
+
+On Apple silicon with macOS 14 or newer, models in MLX's format run too, on MLX's own server (`mlx_lm.server`;
+`desktop/src/local-mlx.ts`, rules in `local-mlx-rules.ts`). **Find a model** has a switch between GGUF and MLX, and an MLX
+model loads, unloads and answers like any other.
+
+- **Installed on request, about 450 MB.** The first MLX model you get installs it, into `<userData>/mlx`: a Python of its
+  own and the packages pinned in `desktop/mlx-engine.json`, each checked against its SHA-256, none built from source.
+  **Remove** takes it away again and leaves the models.
+- **Updated with the app.** A new app version can pin a newer engine; the page then offers the update.
+  `desktop/scripts/pin-mlx.mjs` writes the pins, in the weekly update check (AGENTS.md).
+- **What it may do.** The server runs offline (it can't look a model up on the network), on loopback behind the gateway.
+  It has no key of its own, unlike llama-server, so another program on the computer that finds its port could use it; web
+  pages can't read its answers (`--allowed-origins`).
+  Python files in a model's repository are never downloaded, and the server is never told to trust one.
+- **Which to pick.** GGUF stays the recommendation: with **Faster replies** it is as fast at prose and much faster at
+  edits (table above), and the same on every system. MLX is there for models that come only in its format, and for
+  anyone who finds theirs faster with it. It has no speculative decoding here.
+- **Only on Macs.** MLX is Apple's framework for its own chips; there is no such engine for Windows or Linux to offer, so
+  this is the one part of local models that differs by system.
+
+## The bundled llama-server
+
+Every package carries llama.cpp's `llama-server` and the libraries it loads in `resources/llama` (`llamaServer()` in
+`desktop/src/local-models.ts`), so local models run with nothing else installed. It is llama.cpp's own release build
+(MIT, its `LICENSE` beside it), pinned in `desktop/llama-server.json`: a stable release (`release`), its build tag, and
+for each system and processor one archive with its SHA-256. `desktop/scripts/fetch-llama.mjs` (`npm run llama`, and
+every `make*` script) downloads each archive from llama.cpp's GitHub release, refuses one whose SHA-256 differs, keeps
+only `llama-server`, its libraries and the licenses, and on this computer's processor runs `llama-server --version` so a
+missing library shows at build time. `forge.config.js` copies the folder into each package; a package without it is not
+made.
+
+| System | Build | GPU |
+| --- | --- | --- |
+| macOS arm64, x64 | `macos-arm64`, `macos-x64` | Metal on Apple silicon; CPU on Intel |
+| Windows x64, arm64 | `win-vulkan-x64`, `win-vulkan-arm64` | Vulkan (NVIDIA, AMD, Intel, Qualcomm drivers); CPU when there is none |
+| Linux x64, arm64 (every package) | `ubuntu-vulkan-x64`, `ubuntu-vulkan-arm64` | Vulkan; CPU when there is no Vulkan driver |
+
+Vulkan rather than CUDA or ROCm: one build reaches every vendor's GPU in about 40 MB, where CUDA's is about 400 MB and
+needs NVIDIA's runtime. The Vulkan and CPU code are separate libraries that llama.cpp loads only when the computer has
+them, so the same build runs without a GPU. The Intel Mac build has no Metal library. Signing covers these files like
+the rest of the app ([Builds](desktop.md#builds)).
+
+**Updates:** the version moves with the app. The weekly update check (AGENTS.md) bumps `llama-server.json` to the
+newest stable release (its build tag is the release's `nightly-tag.txt`) with the new archives' SHA-256, as GitHub
+lists them. A build from source without `npm run llama` falls back to the user's own llama-server (Homebrew's, or one in
+`/usr/local/bin`, `/usr/bin` or on `PATH`), and the page says how to get one when there is none.

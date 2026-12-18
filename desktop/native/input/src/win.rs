@@ -3,7 +3,7 @@
 //! pixels; the main process converts from its own (screen.dipToScreenPoint). Windows of apps running as administrator
 //! don't take input from it (UIPI), which is the system failing closed.
 //!
-//! Background control of one app (docs/product/desktop.md#background-app-control) posts window messages to that
+//! Background control of one app (docs/product/code.md#background-app-control) posts window messages to that
 //! window (the child control under the point, or the one with the app's focus) instead of SendInput, so the user's
 //! pointer and keyboard stay theirs. Apps that read the keyboard's state directly (some games, some shortcut handlers)
 //! may not see posted modifier keys; the screen tools remain for those.

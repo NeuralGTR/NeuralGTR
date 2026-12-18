@@ -1,5 +1,5 @@
 /**
- * Language-server diagnostics after the agent's edits (docs/product/desktop.md#diagnostics-after-edits): when a file
+ * Language-server diagnostics after the agent's edits (docs/product/code.md#diagnostics-after-edits): when a file
  * tool writes a file, the project's language server for it checks the file and its errors and warnings are added to
  * the tool result, so the agent sees a type error right away instead of at the next build. Like the formatters
  * (format.ts), a server only runs where it is installed (the project's own first), in the same sandbox as the agent's

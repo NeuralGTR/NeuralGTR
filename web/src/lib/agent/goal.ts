@@ -1,5 +1,5 @@
 /**
- * Goal mode (`/goal <objective>`, docs/product/desktop.md#goal-mode): the agent keeps working on one objective across
+ * Goal mode (`/goal <objective>`, docs/product/code.md#goal-mode): the agent keeps working on one objective across
  * turns. After each turn a short check (the same model, its own prompt) says whether the goal is met, blocked or not
  * yet; not yet sends the agent back with what's left. It ends when the goal is met or blocked, after `GOAL_ROUNDS`
  * turns, after two turns in a row that changed nothing (a stall), or when the user stops it or must answer.

@@ -442,11 +442,11 @@ Projects live in `localStorage` and sync with an account ([sync.md](sync.md)).
 - **Linked to Code:** in the desktop app the **Code** tab links the project to one Code project (a folder) on each
   computer. Turns of Code sessions in that folder get the project's instructions and memories after your own
   instructions (`RunContext.workspace`; a change reaches a running session as a dated note,
-  [desktop.md](desktop.md#instruction-updates)); the project's chats get the titles and last replies of the five
+  [desktop.md](code.md#instruction-updates)); the project's chats get the titles and last replies of the five
   latest synced Code sessions there ([sync.md](sync.md#code-sessions)); the tab lists those sessions and opens or
   starts one (`lib/chat/projects.ts`). The window hands the agent host the linked projects' context whenever it changes
-  (`workspaces.set`, kept in `code-workspaces.json` in the app's data folder), so [automations](desktop.md#automations)
-  run with the project's instructions and memories as they are at the run, and [`ngtr`](desktop.md#ngtr) started in
+  (`workspaces.set`, kept in `code-workspaces.json` in the app's data folder), so [automations](code.md#automations)
+  run with the project's instructions and memories as they are at the run, and [`ngtr`](code.md#ngtr) started in
   the folder reads the same file (`desktop/cli/workspace.ts`; the app's Flatpak and Snap keep their data elsewhere, so
   `ngtr` doesn't find it there). Only the window sends it: no paired phone or browser can.
 - **Shared projects:** shared with other accounts, everyone in it edits its name, description, instructions and
@@ -501,7 +501,7 @@ What the model knows besides the chat itself (`lib/chat/context.ts`):
 - **The summary is a checkpoint:** sections for the **Objective**, **Requirements** (preferences,
   constraints, exact names and numbers), **Decisions**, **Files and sources**, **Done** and **Open**
   (questions and next steps), at most about 300 words (`lib/chat/checkpoint.ts`, shared with
-  [Code's compaction](desktop.md#compaction)). Each update is given the checkpoint so far and keeps
+  [Code's compaction](code.md#compaction)). Each update is given the checkpoint so far and keeps
   what still holds instead of starting over. Any model can write it: `## Objective`, `**Goal:**` or
   `Objective:` all count, and a reply with no sections is kept as free-form notes, as before.
 - **Context length:** the model's context comes from its server (`/v1/models`), or can be declared
@@ -537,7 +537,7 @@ order, each a short label:
 
 - **On this computer** (private, offline): models running locally in the desktop app (`isLocalModel` in
   `lib/models/model-choice.ts`, the `local…` connections labelled "This Mac: …" or "This computer: …",
-  [desktop.md](desktop.md#local-models)). Below them, in the desktop app (`components/chat/local-model-offer.tsx`):
+  [desktop.md](local-models.md)). Below them, in the desktop app (`components/chat/local-model-offer.tsx`):
   - a download in progress;
   - downloaded models that may not fit here, with **Start** (the others are in the list itself and load when used);
   - with none downloaded, models Ollama or LM Studio already have here, with **Use**, or else two recommended for this
@@ -606,7 +606,7 @@ Settings → Models on the matching tab. While an external model is picked, a li
 chat says where it goes and that the provider's data policy applies.
 
 Settings → **Models** has four tabs (on phones they show their names without icons, so all of them fit):
-- **On this computer** (desktop app, [Local models](desktop.md#local-models));
+- **On this computer** (desktop app, [Local models](local-models.md));
 - **API keys**, which adds and tests providers on this device or in the account, each with its logo;
 - **Presets**, the user's [model presets](#model-presets);
 - **Preferences**, which picks the helper model for titles, memory and summaries and sets spending limits, sets
@@ -657,7 +657,7 @@ The prompt is the same for every model. A model family gets a short note of its 
 matched on the model's name, so it also reaches the family through the user's own provider) only when a probe
 shows a slip that family alone makes and the shared wording can't fix; each note says which probe found it, and a
 note can be limited to chats or to Code when the slip shows only there
-([Prompts per model family](desktop.md#prompts-per-model-family)).
+([Prompts per model family](code.md#prompts-per-model-family)).
 Slips many models make are fixed in the shared wording or forgiven by the parsers instead (a quiz written as a
 question block, a callout with its marker repeated).
 
@@ -689,10 +689,10 @@ How to connect the extension stays in one place (`BROWSER_CONNECT_HOW`, `lib/bro
 
 ## Continue in Code
 
-A chat's task can move into a new [NeuralGTR Code](desktop.md#the-coding-agent) session with its context, so work
+A chat's task can move into a new [NeuralGTR Code](code.md) session with its context, so work
 that started as a question ("how would I add dark mode to my site?") carries on where the files are. In the desktop app
 the session starts in the app; in a browser signed in to the account, and in the [extension's side
-panel](browser-extension.md#continue-in-code), it starts in [`ngtr`](desktop.md#ngtr) in your terminal.
+panel](browser-extension.md#continue-in-code), it starts in [`ngtr`](code.md#ngtr) in your terminal.
 
 - **From the chat's menu:** **Continue in Code** in a chat's **⋯** menu in the sidebar (not in shared chats).
 - **From the model:** the `continue_in_code` tool, offered in chats that aren't private or shared (a private chat isn't
@@ -1012,10 +1012,10 @@ results back, up to 12 rounds per message (Settings → Tools → **Tool rounds 
 | `web_search`, `fetch_url` | Search is on (**Search** or search-when-needed), not during deep research | Our server, `api/tools` (SearXNG and the SSRF-guarded page reader, `lib/server/web-search.ts`) |
 | `remember`, `forget`, `recall` | Memory is on, and the chat isn't private or shared | This browser's memory list ([Memory tools](memory.md#memory-tools)) |
 | `skill` | Skills in chats is on and there are skills ([Skills](#skills)) | This page (built-in and browser skills), or the desktop app (your `~/.neuralgtr/skills`) |
-| `run_terminal`, `read_computer_file`, `list_computer_dir`, `write_computer_file`, `open_url`, `read_clipboard`, `write_clipboard`, `take_screenshot`, `notify` | NeuralGTR Desktop with computer access on, not in shared chats | The desktop app, asked in a native dialog ([Computer access](desktop.md#computer-access)) |
+| `run_terminal`, `read_computer_file`, `list_computer_dir`, `write_computer_file`, `open_url`, `read_clipboard`, `write_clipboard`, `take_screenshot`, `notify` | NeuralGTR Desktop with computer access on, not in shared chats | The desktop app, asked in a native dialog ([Computer access](code.md#computer-access)) |
 | `user_browser_*` (tabs, navigate, snapshot, find, read, click, type, fill, select, press, scroll, hover, screenshot, wait, console, network) | The NeuralGTR browser extension is connected to this page (or, in NeuralGTR Desktop, paired with the app), not in shared chats | Your own Chrome, in its **NeuralGTR** tab group; it acts there without asking unless you turn a question on in the extension's settings ([Browser extension](browser-extension.md)) |
 | `generate_image`, `generate_video` | One of your providers makes pictures or videos (OpenAI, xAI, Google Gemini), not in private or shared chats | Your provider, through our server's `api/media` ([Image and video generation](#image-and-video-generation)) |
-| `mcp__<server>__<tool>` | NeuralGTR Desktop with **Use connectors in chats** on (Settings → Connectors), not in shared chats | Your MCP servers and [connectors](connectors.md), run by the desktop app; a tool that may change something is asked about in a native dialog ([MCP servers in chats](desktop.md#mcp-servers-in-chats)) |
+| `mcp__<server>__<tool>` | NeuralGTR Desktop with **Use connectors in chats** on (Settings → Connectors), not in shared chats | Your MCP servers and [connectors](connectors.md), run by the desktop app; a tool that may change something is asked about in a native dialog ([MCP servers in chats](code.md#mcp-servers-in-chats)) |
 | `continue_in_code` | NeuralGTR Desktop, not in private or shared chats | The app's **Continue in Code** dialog: the user picks the project and starts the session ([Continue in Code](#continue-in-code)) |
 
 The calls stay out of the way of the answer, and the parts of one reply (words before a search, the search line, the
@@ -1024,7 +1024,7 @@ answer) sit close together as one turn, with the reply's actions only under its 
 every part, and the ‹ 1/2 › versions of a regenerated turn show there too, not under its first part. A run of calls (Python included) folds into one quiet line that
 says what they did ("Searched the web twice, read 3 pages", a lone call's own line such as "Recalled: …", or
 what the running one does now, with **· 1 failed** after it when one failed), as in Code's transcript
-([desktop.md](desktop.md#a-quieter-transcript)). It opens to a line per call with its one-line summary
+([desktop.md](code.md#a-quieter-transcript)). It opens to a line per call with its one-line summary
 ("Searched the web: …", "Remembered: …", "Ran in Terminal: …"), each closed until clicked, failed ones too
 (their line says **Failed**), then opening to its output (`web/src/lib/chat/tool-runs.ts`). A picture or video the
 model made keeps its own card, open. A screenshot is shown in its card and sent to the model as an image
@@ -1036,7 +1036,7 @@ shared as they are, while memory, computer and MCP calls keep only their summary
 In Auto search mode the web tools are how a model that can call tools searches: it decides when, and the
 chat runs no search before its reply unless the rules are sure the message needs the web. **Always** and
 **Research** still search first, and so does Auto for a model without tools ([search.md](search.md#when-the-search-runs-before-the-reply)). NeuralGTR Code offers the same two web tools
-([desktop.md](desktop.md#tools)).
+([desktop.md](code.md#tools)).
 
 ### Tool-call repair
 
@@ -1051,7 +1051,7 @@ unknown fields are dropped only when the schema closes the object. Anything else
 as the model sent it, so the tool's own error tells the model what to change. A call that isn't
 JSON at all, or names no offered tool, comes back with that message instead of running. The
 repaired call is what goes back in the history, so the next request is valid too. NeuralGTR Code
-uses the same module ([desktop.md](desktop.md#tools)).
+uses the same module ([desktop.md](code.md#tools)).
 
 ### Long tool results
 
@@ -1130,7 +1130,7 @@ characters; and at most 50 pictures and 10 videos per account a day (per network
 server before the provider is called and given back when the provider refuses (`MEDIA_LIMITS`,
 `claimMedia` in `lib/server/media.ts`). The worst day at list prices is about $10.65. The count lives in the
 server's memory, so a restart forgets it: it guards against a looping model, it isn't an allowance. A team's
-managed policy can turn either tool off ([Managed policy](desktop.md#managed-policy)).
+managed policy can turn either tool off ([Managed policy](code.md#managed-policy)).
 
 **How it runs.** The page (or the agent host) posts the ask to `api/media`, which calls the provider through
 the SSRF guard with the key from your connection. A picture comes back whole. A video starts as a job that
@@ -1141,12 +1141,12 @@ provider's own host, up to 60 MB. Nothing asked or made is stored on the server.
 **Where it ends up.** In a chat, the file is kept in this browser (IndexedDB, `lib/chat/file-store.ts`) and
 shown under its card with a **Download** link; the saved chat holds only its id, so another device or a
 shared link shows a note instead. In NeuralGTR Code it is saved in the project (`media/<words>-<id>.png`
-unless the model gives a path) and shown as an artifact ([desktop.md](desktop.md#pictures-and-videos)).
+unless the model gives a path) and shown as an artifact ([desktop.md](code.md#pictures-and-videos)).
 
 ## Skills
 
 Skills are instructions for a kind of task, the same idea as in NeuralGTR Code
-([Skills and slash commands](desktop.md#skills-and-slash-commands)). The system prompt names each skill with
+([Skills and slash commands](code.md#skills-and-slash-commands)). The system prompt names each skill with
 its description; when a request fits one, the model loads it with the `skill` tool and follows it. Typing
 **/** in the message box opens a menu of skills (arrows, **Tab** or **Enter** to pick, **Esc** to close);
 a message that starts with `/name` runs that skill, its instructions going in that request's system prompt
@@ -1196,7 +1196,7 @@ characters, newest first) and a short system line saying it's a side question; i
 and up to 1,500 tokens. After two minutes without an end it gives up with a message. **Ask in chat** puts the
 question (and its quote) in the message box instead, and **Ask another** keeps the quote for a new question. A side
 question isn't kept: closing the panel, or switching chats, ends it. Code has side questions too, about a session
-([desktop.md](desktop.md#side-questions-in-code)).
+([desktop.md](code.md#side-questions-in-code)).
 
 ## Long messages
 
@@ -1560,7 +1560,7 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   - **Sections:** each starts with its name and a one-line intro. Its options sit in titled cards, the ones people change most at
     the top, and risky actions (reset, delete) in a red card last (`Group` in `components/chat/settings-controls.tsx`).
   - **General:** a team's managed policy first (desktop), then **Look and feel** (theme: system / light / dark, each drawn as a small preview of the app, plus
-    themes from approved [plugins](desktop.md#plugins) in the desktop app; tips; keyboard shortcuts), **About you**
+    themes from approved [plugins](code.md#plugins) in the desktop app; tips; keyboard shortcuts), **About you**
     (location), **Connection** (reconnect to the model server), and **Reset**.
   - **Models:** see [Model picker](#model-picker).
   - **Responses:** **Instructions** (system prompt), then **Replies**: **Send with** (Enter, or ⌘/Ctrl+Enter, also in
@@ -1573,7 +1573,7 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
     to a project, forget, search, export).
   - **Voice:** natural voice, realtime voice, speech language.
   - **Skills:** skills in chats, your skills, the built-ins ([Skills](#skills)).
-  - **Code** (desktop only): Code's defaults ([Settings](desktop.md#settings)).
+  - **Code** (desktop only): Code's defaults ([Settings](code.md#settings)).
   - **Profile**, **Security**, **Devices**, **Usage** (signed in): the account ([accounts.md](accounts.md#in-settings)).
   - **Your data:** **Account** (what goes through it, sync), **Backups** (**export all chats** to a JSON backup;
     **import** a backup, adding only chats not already present; the account's own export), and delete all chats or the
@@ -1670,7 +1670,7 @@ six short feature rows; the chat list stays in the sidebar. Where the site offer
 failing tests), captured from a desktop app with its own data folder so no one's own projects show.
 Inside NeuralGTR Desktop it is the coding agent itself (`src/components/code/code-workspace.tsx`), whose
 projects take the chat list's place in the sidebar, with **← Chats** above **Code** to go back
-([desktop.md](desktop.md#the-coding-agent)). There the sidebar has no **New chat** or **Search chats** rows, and
+([desktop.md](code.md)). There the sidebar has no **New chat** or **Search chats** rows, and
 their shortcuts act on Code: ⌘O (and File → New Chat) starts a new session in the open project (or one without a
 folder), and ⌘K opens a **Search sessions** box at the top of the project list that filters sessions and projects by
 name (Esc closes it). Where the site runs the relay (`NEURALGTR_PHONE_RELAY=on`, `/api/remote`), a browser paired

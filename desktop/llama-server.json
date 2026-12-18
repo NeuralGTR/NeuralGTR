@@ -1,5 +1,5 @@
 {
-  "$comment": "The llama.cpp build bundled with the app (scripts/fetch-llama.mjs, docs/product/desktop.md#the-bundled-llama-server): a stable release's build, one archive per system and processor, each checked against its SHA-256. Bump with the weekly update check.",
+  "$comment": "The llama.cpp build bundled with the app (scripts/fetch-llama.mjs, docs/product/local-models.md#the-bundled-llama-server): a stable release's build, one archive per system and processor, each checked against its SHA-256. Bump with the weekly update check.",
   "release": "v1.1.1",
   "build": "b12977",
   "archives": {

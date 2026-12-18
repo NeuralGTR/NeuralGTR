@@ -1,5 +1,5 @@
 /**
- * The agent browser's developer tools (docs/product/desktop.md#developer-tools-in-the-agent-browser), the pure part:
+ * The agent browser's developer tools (docs/product/code.md#developer-tools-in-the-agent-browser), the pure part:
  * the network log, CPU profile and heap snapshot summaries, and the page audit's checks and scores. browser.ts collects
  * the raw data through the Chrome DevTools Protocol (`webContents.debugger`) and in the page; this file turns it into
  * the short text the model reads.

@@ -1,5 +1,5 @@
 /**
- * Plugins (docs/product/desktop.md#plugins): a folder with a `plugin.json` that adds to NeuralGTR Code and the app's
+ * Plugins (docs/product/code.md#plugins): a folder with a `plugin.json` that adds to NeuralGTR Code and the app's
  * look, in two parts:
  *
  * - **Hook points** in the agent loop: a `hooks.js` with functions named after typed points (`sessionStart`,

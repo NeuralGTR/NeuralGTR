@@ -1,6 +1,6 @@
 /**
  * Connectors (docs/product/connectors.md): apps the model can use in chats and Code, each a remote MCP server its
- * maker runs. Connecting one adds it to your MCP servers (docs/product/desktop.md#mcp-servers), so it signs in, runs
+ * maker runs. Connecting one adds it to your MCP servers (docs/product/code.md#mcp-servers), so it signs in, runs
  * and asks before changes exactly like a server you typed in yourself. Shared by the desktop app's Settings →
  * Connectors and `ngtr mcp add <id>`.
  *
