@@ -40,7 +40,7 @@ export const KEYS = [
 
 /**
  * The comparison (/compare). Only features each product has publicly, kept conservative: a cell that needs a
- * qualifier says it in words instead of a tick. Columns follow RIVALS; every cell was checked 2026-12-07 on the
+ * qualifier says it in words instead of a tick. Columns follow RIVALS; every cell was checked 2026-12-07 (the local-model rows 2026-12-18) on the
  * products' own pages (chatgpt.com, claude.com and code.claude.com, opencode.ai, lmstudio.ai, ollama.com,
  * openinterpreter.com and its GitHub). LM Studio's agent is Bionic, a separate app, so cells that only Bionic earns
  * say so. Check every cell against the products' own pages when you change it, and update COMPARED_AS_OF. Names and
@@ -283,6 +283,17 @@ export function siteContent(locale: Locale = DEFAULT_LOCALE) {
         false,
       ],
     },
+    // Local models beyond the app (checked 2026-12-18 on docs.ollama.com and lmstudio.ai/docs). Ours landed after
+    // 0.3.0: `ngtr models serve` with a Docker image, `ngtr launch`, `ngtr models import`; say "next release" until a
+    // release ships them. Ollama: its Docker image, `ollama launch`, `ollama create -q` from Safetensors. LM Studio:
+    // llmster runs headless (no Docker image documented), its coding-tool pages are manual steps, and `lms import`
+    // takes GGUF files only. The others run no models of their own.
+    { feature: t("content.compare.serverWithoutApp.feature"), marks: [t("content.compare.inTheNextRelease"), false, false, false, true, true, false] },
+    {
+      feature: t("content.compare.setUpCodingTools.feature"),
+      marks: [t("content.compare.inTheNextRelease"), false, false, false, t("content.compare.setUpCodingTools.marks.manualSteps"), true, false],
+    },
+    { feature: t("content.compare.importAndQuantize.feature"), marks: [t("content.compare.inTheNextRelease"), false, false, false, false, true, false] },
     // Ollama's OpenAI and Anthropic APIs point those SDKs at Ollama, not the other way round.
     { feature: t("content.compare.modelsFromAny.feature"), marks: [true, false, false, true, false, false, true] },
     { feature: t("content.compare.useItWithout.feature"), marks: [true, t("content.compare.useItWithout.marks.limited"), false, true, true, true, true] },

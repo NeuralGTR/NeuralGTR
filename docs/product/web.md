@@ -123,14 +123,17 @@ from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-ar
   links there too. Under them, beside the copyright line, the contact email as text (`CONTACT_EMAIL`, so people and AI assistants find it on every page), small icons for the social accounts (`SOCIAL_LINKS` in `lib/site.ts`, `components/site/social.tsx`: X, Instagram, TikTok, YouTube; the same list is the Organization structured data's `sameAs`) and a **System / Light / Dark** switch
   (`components/site/theme-switch.tsx`) saves the same choice as Settings in the app (`lib/theme.ts`).
 - **The comparison** (`/compare`) puts NeuralGTR next to ChatGPT, Claude, opencode, LM Studio, Ollama and Open
-  Interpreter: local models, any provider with your own keys, no account, chat with documents, web search, voice, a
+  Interpreter: local models (also on a server without the app, setting up other coding tools on them in one command, and
+  turning Safetensors weights into a quantized model), any provider with your own keys, no account, chat with documents, web search, voice, a
   coding agent, using your apps (computer use), steering coding sessions from your phone, whether that remote link is end-to-end encrypted, a desktop app on all three
   systems, free, and (only once `SOURCE_URL` is set) open-source code. A plain tick means yes and a short dash no;
   NeuralGTR's column is a soft tinted band. Each product shows its own mark (`components/site/rival-mark.tsx`, same
   icon set; initials where the set has none). LM Studio's agent is Bionic, a separate app, and cells only Bionic earns
   say so. Cells are conservative: where a product has a feature with a catch, the cell says it in words (**Limited**,
   **Separate app**, **In its Bionic app**, **Through a local server**, **With an account**, **macOS and Windows**,
-  **Voice input only**, **In transit only (TLS)**, **Not stated**, **Launches other tools**). `COMPARED_AS_OF` in `content.ts` is
+  **Voice input only**, **In transit only (TLS)**, **Not stated**, **Launches other tools**, **Manual steps per tool**). A
+  NeuralGTR feature that is on `main` but not in a release yet says **In the next release**; the release that ships it
+  turns the cell into a tick. `COMPARED_AS_OF` in `content.ts` is
   the date it was checked; check every cell against the products' own pages and bump it when you change it. On
   phones each feature is a card, NeuralGTR first.
 - **Only real features.** Every product and feature named exists today; a limit or setting is described as it

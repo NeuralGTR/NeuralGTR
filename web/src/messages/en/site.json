@@ -678,6 +678,19 @@
       "openSourceCode": {
         "feature": "Open-source code"
       },
+      "inTheNextRelease": "In the next release",
+      "serverWithoutApp": {
+        "feature": "Runs local models on a server, without the app"
+      },
+      "setUpCodingTools": {
+        "feature": "Sets up other coding tools on your local models in one command",
+        "marks": {
+          "manualSteps": "Manual steps per tool"
+        }
+      },
+      "importAndQuantize": {
+        "feature": "Turns Safetensors weights into a quantized model"
+      },
       "localFromPhone": {
         "feature": "Chat with your computer's models from your phone",
         "marks": {
