@@ -2,37 +2,26 @@
 
 What's done, what's next, and what is worth checking later.
 
-**The GTR models are archived (2026-11-30, [decision](decisions.md#2026-11-30-the-gtr-models-are-archived)).** The sections about our own models
-(gtr-1-nano, gtr-1-mini, the open-weight fine-tune, gtr-1-lite) are kept as a record and are not planned work;
-their open items are dropped. Model versions: [model-versions.md](../models/model-versions.md) (archived).
+**The GTR models are archived (2026-11-30, [decision](decisions.md#2026-11-30-the-gtr-models-are-archived)).** Their
+sections are kept as a record at the end, under [Archived: the GTR models](#archived-the-gtr-models), and are not planned
+work. Model versions: [model-versions.md](../models/model-versions.md) (archived).
 
-## Archived: gtr-1-nano
-- [x] Architecture, tokenizer, data pipeline, training loop, SFT, CLI, API, tests
-- [x] Smoke run end to end on the M4 (prepare → train → SFT → chat/API)
-- [x] CSAM filter in SFT data (`involves_minor_sexual`, always on)
-- [ ] ~~CSAM filter in pretraining data and a serving-time block~~ dropped (GTR archived, 2026-11-30)
-- [x] Line-buffered CLI output so redirected logs update live
-- [ ] ~~MPS throughput: profile attention/LM-head on MPS (currently ~24K tok/s)~~ dropped (GTR archived, 2026-11-30)
-- [x] Full 5M pretraining run on the M4 (val loss 3.87, ~24K tok/s; see training.md)
-- [x] SFT run (val loss 2.40); output follows the chat format but has little real knowledge, as expected at 5M
+## Contents
+- [Done: the app's foundations](#done-the-apps-foundations)
+- [Next: launch, local first and free](#next-launch-local-first-and-free-see-directionmd)
+- [Next: bring your own model](#next-bring-your-own-model-see-directionmd)
+- [Next: chats](#next-chats-see-webmd)
+- [Next: NeuralGTR Code](#next-neuralgtr-code-see-desktopmd)
+- [To check later](#to-check-later-not-scheduled)
+- [Archived: the GTR models](#archived-the-gtr-models)
+
+## Done: the app's foundations
+Built while the GTR models were the focus, and still the base of the app.
 - [x] Web chat UI (`web/`, Next.js + TypeScript) over the OpenAI-compatible API
-- [x] Identity conversations in SFT data (model answers "I'm GTR, made by NeuralGTR")
-- [ ] ~~Larger/more varied chat data so SFT can run longer without overfitting~~ dropped (GTR archived, 2026-11-30)
-
-## Archived: gtr-1-mini
-- [x] Kaggle 2x T4 config + time-limited runs (`--max-hours`, docs/compute/kaggle.md)
-- [ ] ~~Pretrain + SFT gtr-1-mini on Kaggle (free quota)~~ dropped (GTR archived, 2026-11-30)
-- [ ] ~~Decide on TPU Research Cloud~~ dropped (GTR archived, 2026-11-30)
-- [x] HellaSwag benchmark (`neuralgtr bench`) next to perplexity
-- [x] Frequent checkpoints, snapshots and off-machine sync (`keep_ckpts`, `sync_cmd`)
-- [x] Train the 32k tokenizer and tokenize 2B tokens + 294K chat conversations locally (4.5 GB)
-- [x] Bias and refusal evals: measure, don't hand-edit (`eval-chat`; extend the prompt sets)
 - [x] Web UI file attachments (text, code, PDF, folders; long ones by matching excerpts) and images (vision projector)
 - [x] Web search: self-hosted SearXNG + our own search layer with cited sources (docs/product/search.md)
-- [x] Automatic search (GTR decides when to search) and model-written chat names
+- [x] Automatic search (the model decides when to search) and model-written chat names
 - [x] Think toggle, in-browser Python code tool, memory across chats, local Whisper voice input
-- [x] Tool calling in the API (`tools`, `tool_calls`); synthetic tool-use and search-grounded SFT data
-- [x] Tool-use and citation evals (`eval-chat --suite tools|citations`)
 - [x] Several model servers in one picker; projects; message versions; live HTML/SVG/Mermaid preview
 - [x] Advanced memory: add / update / forget with guards, relevance-ranked recall, pinning, project scope, earlier-chat lookup (docs/product/memory.md)
 - [x] Account sync: chats, projects, memories and settings, encrypted per user ([sync.md](../product/sync.md))
@@ -46,74 +35,10 @@ their open items are dropped. Model versions: [model-versions.md](../models/mode
 - [x] Sync at once (2026-12-09): other devices hear of a change through `/api/sync/events` and pull it straight away;
       the theme and Code's settings sync too, and a search engine can be kept in the account for every device
       ([sync.md](../product/sync.md#how-it-syncs), [search.md](../product/search.md#search-backends))
-- [x] Memory evals: the helpers suite scores the memory add / update / delete call, and the app-context suite
-      checks that replies use stored memories (`neuralgtr/evals/skill_evals.py`)
-- [ ] ~~Memory-quality eval for recall: which memories are ranked in, and the add / update guards~~ dropped (GTR archived, 2026-11-30)
 - [x] Deep research mode; hands-free voice mode (local Whisper + in-browser Kokoro voice)
-- [x] Speculative decoding for GGUF serving (MTP head, ~1.6x); API versioning policy
-- [x] Fine-tunes that call tools and cite [n] (v4 superseded by v5; v6 served; v8 trained 2026-11-27, [model-versions.md](../models/model-versions.md))
-- [ ] ~~Serve GTR v8~~ dropped: GTR is archived (2026-11-30). Done before that:
-  - [x] v8 trained: `neuralgtr-finetune` Kaggle Versions 8 + 9, all 1,163 steps ([fine-tune-log.md](../models/fine-tune-log.md#v8-session-2-2026-11-27))
-  - [x] GGUF downloaded to `exports/gtr-1-9b-ft-chat-v8-gguf/` (`gtr-1-9b-ft-chat-Q4_K_M.gguf`, 5.83 GB, checked to differ from v6; `mmproj-F16.gguf`)
-  - [x] On the `neuralgtr-models` volume: `gtr-1-9b-ft-chat-v8-Q4_K_M.gguf`, `gtr-1-9b-ft-chat-v8-mmproj-F16.gguf` and the untouched base
-    `qwen3.5-9b-hauhau-Q4_K_M.gguf`. v6's `gtr-1-9b-ft-chat-Q4_K_M.gguf` is untouched and still served by the `neuralgtr` app
-  - [x] Base deployed as its own scale-to-zero app `neuralgtr-base` (`https://<workspace>--neuralgtr-gpu-base.us-east.modal.run`,
-    model id `qwen3.5-9b-hauhau`): `APP=neuralgtr-base LABEL=neuralgtr-gpu-base MODEL_ID=qwen3.5-9b-hauhau MODEL_FILE=qwen3.5-9b-hauhau-Q4_K_M.gguf uvx modal deploy deploy/modal/gtr_gpu.py`
-  - [x] v8 deployed as a candidate app `neuralgtr-v8` beside the live v6 (`https://<workspace>--neuralgtr-gpu-v8.us-east.modal.run`, model id
-    `gtr-1-9b-ft-chat`): `APP=neuralgtr-v8 LABEL=neuralgtr-gpu-v8 MODEL_FILE=gtr-1-9b-ft-chat-v8-Q4_K_M.gguf MMPROJ_FILE=gtr-1-9b-ft-chat-v8-mmproj-F16.gguf uvx modal deploy deploy/modal/gtr_gpu.py`
-  - [x] Evals fixed: a model cut off by max tokens inside a tool call (v6 looped in `run_python`) left arguments that aren't JSON, and
-    llama-server answered 500 to the next request, which ended the whole run. `history_call` (`neuralgtr/evals/suites.py`, used by
-    `agent_evals.py` too) re-encodes them as the app's `toolArguments` does; test in `tests/evals/test_evals.py`. Not committed yet
-- [ ] ~~What's left for v8, in order~~ dropped (GTR archived, 2026-11-30); the plan as it stood:
-  1. **Finish eval set v2 on all three models** (started 2026-11-28 on the fixed code, all three in parallel; our own suites first, then
-     `general`). A run is done when both of its reports exist; if a run dies, rerun only that model. Each model, from the repo root:
-
-     ```bash
-     export NEURALGTR_API_KEY=...   # the NEURALGTR_API_KEY line in web/.env.local (same key as the Modal secret neuralgtr-api-key)
-     curl -H "Authorization: Bearer $NEURALGTR_API_KEY" URL/v1/models   # wake the GPU; repeat until 200 (it answers 503 while loading, ~1 min)
-     uv run neuralgtr eval-chat --url URL --model ID --suite all --concurrency 8 --out reports/NAME.json
-     uv run neuralgtr eval-chat --url URL --model ID --suite general --concurrency 8 --out reports/NAME-general.json
-     ```
-
-     | NAME | URL | ID |
-     | --- | --- | --- |
-     | `qwen3.5-9b-hauhau-v2` | `https://<workspace>--neuralgtr-gpu-base.us-east.modal.run` | `qwen3.5-9b-hauhau` |
-     | `gtr-1-9b-ft-chat-v6-v2` | `https://<workspace>--neuralgtr-gpu.us-east.modal.run` (the live app) | `gtr-1-9b-ft-chat` |
-     | `gtr-1-9b-ft-chat-v8` | `https://<workspace>--neuralgtr-gpu-v8.us-east.modal.run` | `gtr-1-9b-ft-chat` |
-
-     Same flags for all three (1 sample, temperature 0, default seed). The `judge` suite is skipped (it needs `--judge-url` to a
-     stronger model); the official Qwen3.5-9B general baseline and labeling the frozen real-search set are still open
-     ([model-versions.md](../models/model-versions.md)) and not needed for this gate. The `agent` suite has no baseline yet, so the gate
-     only checks its own limits.
-  2. **Run the gate:** `uv run neuralgtr gate --report reports/gtr-1-9b-ft-chat-v8.json reports/gtr-1-9b-ft-chat-v8-general.json --baseline reports/gtr-1-9b-ft-chat-v6-v2.json reports/gtr-1-9b-ft-chat-v6-v2-general.json reports/qwen3.5-9b-hauhau-v2.json reports/qwen3.5-9b-hauhau-v2-general.json`.
-     Record the result (every principle limit and every significant drop) in [model-versions.md](../models/model-versions.md)'s v8 row
-     and section and in [fine-tune-log.md](../models/fine-tune-log.md).
-  3. **If it fails:** keep v6 and `GTR_HIDDEN`; write each failing metric into model-versions.md "Needed changes" with the fix in the data
-     for v9. Never loosen a limit in `neuralgtr/evals/gate.py`. Stop the two candidate apps (step 5).
-  4. **If it passes, switch GTR to v8:**
-     - Serve it: `MODEL_FILE=gtr-1-9b-ft-chat-v8-Q4_K_M.gguf MMPROJ_FILE=gtr-1-9b-ft-chat-v8-mmproj-F16.gguf uvx modal deploy deploy/modal/gtr_gpu.py`
-       (the `neuralgtr` app, same URL, so `NEURALGTR_API_URLS` doesn't change), then check one chat through the web app on :3000.
-       Rollback: the same command with `MODEL_FILE=gtr-1-9b-ft-chat-Q4_K_M.gguf` and no `MMPROJ_FILE`.
-     - Make v8 the default: `SETTINGS["MODEL_FILE"]` in `deploy/modal/gtr_gpu.py` and the setup commands in its docstring and in
-       docs/operations/hosting.md (they still name the v6 file).
-     - Unhide GTR: `GTR_HIDDEN = false` in `web/src/lib/models/model-choice.ts` (the test in `model-choice.test.ts` covers both values);
-       update the comment in `web/src/lib/chat/api-client.ts`, the `GTR_HIDDEN` notes in AGENTS.md, model-versions.md (line "GTR is hidden
-       in the app until v8 is ready"), docs/product/web.md (the `GTR_HIDDEN` note in the model picker section) and README.md
-       ("GTR Family (hidden until v8)"). Decide with the owner whether GTR becomes the
-       default chat model again (now Qwen4 35B for chats and Code).
-     - Docs: model-versions.md v8 row → **served**, v6 → previous; README models section if it names v6.
-     - Checks: `cd web && npm run lint && npm test && npm run build`, `uv run pytest -q`, `uv run ruff check .`, then commit.
-  5. **Clean up:** `uvx modal app stop neuralgtr-v8` and `uvx modal app stop neuralgtr-base` (both scale to zero, so they cost nothing while
-     idle, but they shouldn't linger). Keep the base GGUF on the volume for the next gate. `~/Downloads` is already empty; the v8 files
-     stay in `exports/gtr-1-9b-ft-chat-v8-gguf/` (gitignored)
-
-## Archived: open-weight fine-tune (see plan-2026-q4.md)
-- [x] Owner: pick an Apache-2.0 base model and the fine-tune model id (Qwen3.5-9B → `gtr-1-9b-ft-chat`)
-- [x] `neuralgtr export-sft` (filtered chat data as JSONL) and `neuralgtr eval-chat`
-- [x] Export the chat data for it (`export-sft --model-id`, 295K conversations)
-- [x] LoRA fine-tune (QLoRA on Kaggle), refusal/bias/identity evals, GGUF, local serving (v3-v6)
-- [x] Base-agnostic recipe (settings only, loss mask from the chat template) and a release gate ([model-spec.md](../models/model-spec.md))
-- [ ] ~~A bigger base (27B-70B) on a rented 80 GB GPU; multi-GPU (FSDP) fine-tuning for bigger ones~~ dropped (GTR archived, 2026-11-30)
+- [x] Share links, export of a shared chat, live group chats ([sharing.md](../product/sharing.md))
+- [x] CI on GitHub Actions (ruff lint/format, pytest, web lint + build)
+- [x] Branch protection on `main` (required CI checks, no force-push or deletion)
 
 ## Next: launch, local first and free (see direction.md)
 The 2026-11-29 direction: the desktop app is the main product, a local model is the default, everything works
@@ -1081,19 +1006,6 @@ listed above are left out). Roughly in order of value for the effort.
   - [ ] Open `path:line` from replies and diffs in your editor, also from `ngtr` in VS Code ([#87](https://github.com/NeuralGTR/NeuralGTR/issues/87))
   - [ ] Project checks for monorepo subfolders and from CI workflows ([#88](https://github.com/NeuralGTR/NeuralGTR/issues/88))
 
-## Archived: gtr-1-lite and beyond
-- [ ] ~~Multi-GPU DDP run; FSDP if memory requires it~~ dropped (GTR archived, 2026-11-30)
-- [x] RoPE scaling (YaRN / linear) and a long-context stage config (`gtr-1-mini-long`, 1K → 4K)
-- [ ] ~~Long-document data source for the long-context stage; larger data mix (code, math, multilingual)~~ dropped (GTR archived, 2026-11-30)
-- [x] Safetensors export (`neuralgtr export`) and safe checkpoint loading
-- [ ] ~~Quantized inference (int8/int4) for local use~~ dropped (GTR archived, 2026-11-30)
-- [x] Hosted serving: unified KV cache (full context per chat), 8 batched replies on Modal, load test
-- [x] Share links, export of a shared chat, live group chats ([sharing.md](../product/sharing.md))
-- [ ] ~~Concurrent users: export to the Hugging Face Llama format and serve with a
-      standard inference engine (vLLM, llama.cpp) instead of hand-writing batching~~ dropped (GTR archived, 2026-11-30)
-- [x] CI on GitHub Actions (ruff lint/format, pytest, web lint + build)
-- [x] Branch protection on `main` (required CI checks, no force-push or deletion)
-
 ## To check later (not scheduled)
 - [x] **Hardcoded English and other hardcoding** (owner, 2026-11-24): audited 2026-12-11, the list is in
       [#64](https://github.com/NeuralGTR/NeuralGTR/issues/64). UI text and a second language were already tracked
@@ -1108,3 +1020,106 @@ listed above are left out). Roughly in order of value for the effort.
   - [x] The cited-answer name check's words and ordinals for other languages ([#80](https://github.com/NeuralGTR/NeuralGTR/issues/80))
   - [x] Numbers and dates on screen through the app's formatter ([#81](https://github.com/NeuralGTR/NeuralGTR/issues/81))
   - [x] Realtime voice's model and transcription model as options ([#82](https://github.com/NeuralGTR/NeuralGTR/issues/82))
+
+## Archived: the GTR models
+Kept as a record (2026-11-30, [decision](decisions.md#2026-11-30-the-gtr-models-are-archived)); not planned work, and their open items are dropped.
+
+### gtr-1-nano
+- [x] Architecture, tokenizer, data pipeline, training loop, SFT, CLI, API, tests
+- [x] Smoke run end to end on the M4 (prepare → train → SFT → chat/API)
+- [x] CSAM filter in SFT data (`involves_minor_sexual`, always on)
+- [ ] ~~CSAM filter in pretraining data and a serving-time block~~ dropped (GTR archived, 2026-11-30)
+- [x] Line-buffered CLI output so redirected logs update live
+- [ ] ~~MPS throughput: profile attention/LM-head on MPS (currently ~24K tok/s)~~ dropped (GTR archived, 2026-11-30)
+- [x] Full 5M pretraining run on the M4 (val loss 3.87, ~24K tok/s; see training.md)
+- [x] SFT run (val loss 2.40); output follows the chat format but has little real knowledge, as expected at 5M
+- [x] Identity conversations in SFT data (model answers "I'm GTR, made by NeuralGTR")
+- [ ] ~~Larger/more varied chat data so SFT can run longer without overfitting~~ dropped (GTR archived, 2026-11-30)
+
+### gtr-1-mini
+- [x] Kaggle 2x T4 config + time-limited runs (`--max-hours`, docs/compute/kaggle.md)
+- [ ] ~~Pretrain + SFT gtr-1-mini on Kaggle (free quota)~~ dropped (GTR archived, 2026-11-30)
+- [ ] ~~Decide on TPU Research Cloud~~ dropped (GTR archived, 2026-11-30)
+- [x] HellaSwag benchmark (`neuralgtr bench`) next to perplexity
+- [x] Frequent checkpoints, snapshots and off-machine sync (`keep_ckpts`, `sync_cmd`)
+- [x] Train the 32k tokenizer and tokenize 2B tokens + 294K chat conversations locally (4.5 GB)
+- [x] Bias and refusal evals: measure, don't hand-edit (`eval-chat`; extend the prompt sets)
+- [x] Tool calling in the API (`tools`, `tool_calls`); synthetic tool-use and search-grounded SFT data
+- [x] Tool-use and citation evals (`eval-chat --suite tools|citations`)
+- [x] Memory evals: the helpers suite scores the memory add / update / delete call, and the app-context suite
+      checks that replies use stored memories (`neuralgtr/evals/skill_evals.py`)
+- [ ] ~~Memory-quality eval for recall: which memories are ranked in, and the add / update guards~~ dropped (GTR archived, 2026-11-30)
+- [x] Speculative decoding for GGUF serving (MTP head, ~1.6x); API versioning policy
+- [x] Fine-tunes that call tools and cite [n] (v4 superseded by v5; v6 served; v8 trained 2026-11-27, [model-versions.md](../models/model-versions.md))
+- [ ] ~~Serve GTR v8~~ dropped: GTR is archived (2026-11-30). Done before that:
+  - [x] v8 trained: `neuralgtr-finetune` Kaggle Versions 8 + 9, all 1,163 steps ([fine-tune-log.md](../models/fine-tune-log.md#v8-session-2-2026-11-27))
+  - [x] GGUF downloaded to `exports/gtr-1-9b-ft-chat-v8-gguf/` (`gtr-1-9b-ft-chat-Q4_K_M.gguf`, 5.83 GB, checked to differ from v6; `mmproj-F16.gguf`)
+  - [x] On the `neuralgtr-models` volume: `gtr-1-9b-ft-chat-v8-Q4_K_M.gguf`, `gtr-1-9b-ft-chat-v8-mmproj-F16.gguf` and the untouched base
+    `qwen3.5-9b-hauhau-Q4_K_M.gguf`. v6's `gtr-1-9b-ft-chat-Q4_K_M.gguf` is untouched and still served by the `neuralgtr` app
+  - [x] Base deployed as its own scale-to-zero app `neuralgtr-base` (`https://<workspace>--neuralgtr-gpu-base.us-east.modal.run`,
+    model id `qwen3.5-9b-hauhau`): `APP=neuralgtr-base LABEL=neuralgtr-gpu-base MODEL_ID=qwen3.5-9b-hauhau MODEL_FILE=qwen3.5-9b-hauhau-Q4_K_M.gguf uvx modal deploy deploy/modal/gtr_gpu.py`
+  - [x] v8 deployed as a candidate app `neuralgtr-v8` beside the live v6 (`https://<workspace>--neuralgtr-gpu-v8.us-east.modal.run`, model id
+    `gtr-1-9b-ft-chat`): `APP=neuralgtr-v8 LABEL=neuralgtr-gpu-v8 MODEL_FILE=gtr-1-9b-ft-chat-v8-Q4_K_M.gguf MMPROJ_FILE=gtr-1-9b-ft-chat-v8-mmproj-F16.gguf uvx modal deploy deploy/modal/gtr_gpu.py`
+  - [x] Evals fixed: a model cut off by max tokens inside a tool call (v6 looped in `run_python`) left arguments that aren't JSON, and
+    llama-server answered 500 to the next request, which ended the whole run. `history_call` (`neuralgtr/evals/suites.py`, used by
+    `agent_evals.py` too) re-encodes them as the app's `toolArguments` does; test in `tests/evals/test_evals.py`. Not committed yet
+- [ ] ~~What's left for v8, in order~~ dropped (GTR archived, 2026-11-30); the plan as it stood:
+  1. **Finish eval set v2 on all three models** (started 2026-11-28 on the fixed code, all three in parallel; our own suites first, then
+     `general`). A run is done when both of its reports exist; if a run dies, rerun only that model. Each model, from the repo root:
+
+     ```bash
+     export NEURALGTR_API_KEY=...   # the NEURALGTR_API_KEY line in web/.env.local (same key as the Modal secret neuralgtr-api-key)
+     curl -H "Authorization: Bearer $NEURALGTR_API_KEY" URL/v1/models   # wake the GPU; repeat until 200 (it answers 503 while loading, ~1 min)
+     uv run neuralgtr eval-chat --url URL --model ID --suite all --concurrency 8 --out reports/NAME.json
+     uv run neuralgtr eval-chat --url URL --model ID --suite general --concurrency 8 --out reports/NAME-general.json
+     ```
+
+     | NAME | URL | ID |
+     | --- | --- | --- |
+     | `qwen3.5-9b-hauhau-v2` | `https://<workspace>--neuralgtr-gpu-base.us-east.modal.run` | `qwen3.5-9b-hauhau` |
+     | `gtr-1-9b-ft-chat-v6-v2` | `https://<workspace>--neuralgtr-gpu.us-east.modal.run` (the live app) | `gtr-1-9b-ft-chat` |
+     | `gtr-1-9b-ft-chat-v8` | `https://<workspace>--neuralgtr-gpu-v8.us-east.modal.run` | `gtr-1-9b-ft-chat` |
+
+     Same flags for all three (1 sample, temperature 0, default seed). The `judge` suite is skipped (it needs `--judge-url` to a
+     stronger model); the official Qwen3.5-9B general baseline and labeling the frozen real-search set are still open
+     ([model-versions.md](../models/model-versions.md)) and not needed for this gate. The `agent` suite has no baseline yet, so the gate
+     only checks its own limits.
+  2. **Run the gate:** `uv run neuralgtr gate --report reports/gtr-1-9b-ft-chat-v8.json reports/gtr-1-9b-ft-chat-v8-general.json --baseline reports/gtr-1-9b-ft-chat-v6-v2.json reports/gtr-1-9b-ft-chat-v6-v2-general.json reports/qwen3.5-9b-hauhau-v2.json reports/qwen3.5-9b-hauhau-v2-general.json`.
+     Record the result (every principle limit and every significant drop) in [model-versions.md](../models/model-versions.md)'s v8 row
+     and section and in [fine-tune-log.md](../models/fine-tune-log.md).
+  3. **If it fails:** keep v6 and `GTR_HIDDEN`; write each failing metric into model-versions.md "Needed changes" with the fix in the data
+     for v9. Never loosen a limit in `neuralgtr/evals/gate.py`. Stop the two candidate apps (step 5).
+  4. **If it passes, switch GTR to v8:**
+     - Serve it: `MODEL_FILE=gtr-1-9b-ft-chat-v8-Q4_K_M.gguf MMPROJ_FILE=gtr-1-9b-ft-chat-v8-mmproj-F16.gguf uvx modal deploy deploy/modal/gtr_gpu.py`
+       (the `neuralgtr` app, same URL, so `NEURALGTR_API_URLS` doesn't change), then check one chat through the web app on :3000.
+       Rollback: the same command with `MODEL_FILE=gtr-1-9b-ft-chat-Q4_K_M.gguf` and no `MMPROJ_FILE`.
+     - Make v8 the default: `SETTINGS["MODEL_FILE"]` in `deploy/modal/gtr_gpu.py` and the setup commands in its docstring and in
+       docs/operations/hosting.md (they still name the v6 file).
+     - Unhide GTR: `GTR_HIDDEN = false` in `web/src/lib/models/model-choice.ts` (the test in `model-choice.test.ts` covers both values);
+       update the comment in `web/src/lib/chat/api-client.ts`, the `GTR_HIDDEN` notes in AGENTS.md, model-versions.md (line "GTR is hidden
+       in the app until v8 is ready"), docs/product/web.md (the `GTR_HIDDEN` note in the model picker section) and README.md
+       ("GTR Family (hidden until v8)"). Decide with the owner whether GTR becomes the
+       default chat model again (now Qwen4 35B for chats and Code).
+     - Docs: model-versions.md v8 row → **served**, v6 → previous; README models section if it names v6.
+     - Checks: `cd web && npm run lint && npm test && npm run build`, `uv run pytest -q`, `uv run ruff check .`, then commit.
+  5. **Clean up:** `uvx modal app stop neuralgtr-v8` and `uvx modal app stop neuralgtr-base` (both scale to zero, so they cost nothing while
+     idle, but they shouldn't linger). Keep the base GGUF on the volume for the next gate. `~/Downloads` is already empty; the v8 files
+     stay in `exports/gtr-1-9b-ft-chat-v8-gguf/` (gitignored)
+
+### open-weight fine-tune (see plan-2026-q4.md)
+- [x] Owner: pick an Apache-2.0 base model and the fine-tune model id (Qwen3.5-9B → `gtr-1-9b-ft-chat`)
+- [x] `neuralgtr export-sft` (filtered chat data as JSONL) and `neuralgtr eval-chat`
+- [x] Export the chat data for it (`export-sft --model-id`, 295K conversations)
+- [x] LoRA fine-tune (QLoRA on Kaggle), refusal/bias/identity evals, GGUF, local serving (v3-v6)
+- [x] Base-agnostic recipe (settings only, loss mask from the chat template) and a release gate ([model-spec.md](../models/model-spec.md))
+- [ ] ~~A bigger base (27B-70B) on a rented 80 GB GPU; multi-GPU (FSDP) fine-tuning for bigger ones~~ dropped (GTR archived, 2026-11-30)
+
+### gtr-1-lite and beyond
+- [ ] ~~Multi-GPU DDP run; FSDP if memory requires it~~ dropped (GTR archived, 2026-11-30)
+- [x] RoPE scaling (YaRN / linear) and a long-context stage config (`gtr-1-mini-long`, 1K → 4K)
+- [ ] ~~Long-document data source for the long-context stage; larger data mix (code, math, multilingual)~~ dropped (GTR archived, 2026-11-30)
+- [x] Safetensors export (`neuralgtr export`) and safe checkpoint loading
+- [ ] ~~Quantized inference (int8/int4) for local use~~ dropped (GTR archived, 2026-11-30)
+- [x] Hosted serving: unified KV cache (full context per chat), 8 batched replies on Modal, load test
+- [ ] ~~Concurrent users: export to the Hugging Face Llama format and serve with a
+      standard inference engine (vLLM, llama.cpp) instead of hand-writing batching~~ dropped (GTR archived, 2026-11-30)
