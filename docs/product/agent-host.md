@@ -205,6 +205,7 @@ Code's tests run at three depths, all in `npm test` (no network, no keys):
 | Depth | Files | What is real |
 | --- | --- | --- |
 | Loop and tools | `web/src/lib/agent/agent.test.ts`, `host.test.ts` | the loop and the host, with a scripted model that hands over finished replies |
+| Tool rules | `web/src/lib/agent/tool-rules.test.ts` | the permission rules as one table: every tool in every mode, what is asked, what plan mode offers, what an allow rule may skip |
 | Provider replay | `web/src/lib/agent/provider-replay.test.ts` | everything from a provider's bytes to the loop |
 | Host flows | `web/src/lib/agent/host-flow.test.ts` | a client on the wire, the host, the loop and a provider's bytes |
 

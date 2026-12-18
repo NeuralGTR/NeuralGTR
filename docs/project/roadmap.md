@@ -740,7 +740,8 @@ the cost. Each item works with any model, not only GTR.
 - [x] **Language-server diagnostics after edits** ([desktop.md](../product/code.md#diagnostics-after-edits), 2026-11-26)
 - [ ] **Deeper tests** of the agent loop and tools: a test for every rule the loop and the tools must keep
       (started 2026-11-28: whole turns against providers' streams, cuts, stops, parallel calls and refused keys in
-      `provider-replay.test.ts`, [agent-host.md](../product/agent-host.md#tests); the tools' own rules are next) ([#52](https://github.com/NeuralGTR/NeuralGTR/issues/52))
+      `provider-replay.test.ts`, [agent-host.md](../product/agent-host.md#tests); the permission rules of every tool in every
+      mode as one table in `tool-rules.test.ts`, 2026-12-18; compaction, subagents and plan and goal mode in replayed turns are next) ([#52](https://github.com/NeuralGTR/NeuralGTR/issues/52))
 
 ### Durable agent core and editor clients (2026-11-26)
 The next layer for NeuralGTR Code: sessions that survive crashes, lower cost per turn, one local service every
