@@ -3352,3 +3352,30 @@ The weekly check, run with the owner's go-ahead.
   Existing pairings keep their key. Drop v1 joining once desktop versions before v2 are no longer in use.
 - **Unchanged:** Web Push keeps P-256 (RFC 8291 and RFC 8292 require it), and passkeys keep accepting ES256, which
   nearly every authenticator uses.
+
+## 2026-12-18: OpenAI's Responses API, translated in one place
+
+- **What:** with `NEURALGTR_OPENAI_RESPONSES=1`, the OpenAI preset's chats go through `/v1/responses` instead of
+  `/v1/chat/completions` ([providers.md](../product/providers.md#openai-responses-api), [#22](https://github.com/NeuralGTR/NeuralGTR/issues/22)).
+  Every other provider keeps Chat Completions.
+- **Why:** OpenAI recommends the Responses API for new work and keeps Chat Completions supported; its reasoning
+  models can only carry their reasoning between tool calls there, some models are served only there, and its newer
+  models call tools on Chat Completions only without reasoning (OpenAI's migration and reasoning guides, read
+  2026-12-18).
+- **Why translate on the server, not change the app's format:** the page, the agent loop, `ngtr`, the extension and
+  the desktop relay all read Chat Completions chunks, as they do for Anthropic (`anthropic.ts`). One file
+  (`lib/server/providers/responses.ts`) turns the request into Responses items and the event stream back into chunks,
+  and every caller already reaches it through `providerChat`.
+- **Why stateless (`store: false`) and no `previous_response_id`:** OpenAI would otherwise keep the conversation for
+  30 days, which Chat Completions doesn't, and a stored response ties the next request to one key and one model. The
+  full conversation goes each time, with the same `prompt_cache_key` keeping its prefix cached.
+- **Why the reasoning is kept in memory, briefly:** the encrypted reasoning items are what lets a reasoning model go
+  on from its own thinking after a tool call. Keeping them in the server for 30 minutes, keyed by a hash of the
+  connection and the call ids, needs no change to how chats are stored, and they are opaque to us (only OpenAI can
+  read them). Carrying them across turns of a saved chat would mean storing them with the chat; that is left for
+  later.
+- **Why behind a setting:** the fixtures are written from OpenAI's published format, not recorded from the live API,
+  and every OpenAI user would take the new route at once. Turn it on after a check with a live key, then remove the
+  setting.
+- **Why fall back to Chat Completions:** an endpoint without `/responses` or a model the Responses API doesn't serve
+  should keep working as before rather than fail.

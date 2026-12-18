@@ -14,6 +14,7 @@ model list and headers. The model picker's "Connect your own API key" opens it.
 - [Where keys are kept](#where-keys-are-kept)
 - [What changes for a chat with an external model](#what-changes-for-a-chat-with-an-external-model)
 - [Anthropic adapter](#anthropic-adapter)
+- [OpenAI Responses API](#openai-responses-api)
 - [Prompt caching](#prompt-caching)
 - [Model catalog](#model-catalog)
 - [Flexible setup](#flexible-setup)
@@ -136,6 +137,57 @@ one OpenAI-style stream:
 - `max_tokens` has a floor of 1024 (models that always think spend part of it thinking); helper
   calls with any external model get at least 2048.
 
+## OpenAI Responses API
+
+Status: built, off by default (`NEURALGTR_OPENAI_RESPONSES=1` turns it on) until it is checked against the live API.
+
+OpenAI's newer models do their best work through `/v1/responses`: a reasoning model there can go on from its own
+reasoning between tool rounds, and some models are served only there. With the setting on, an **OpenAI** connection
+(the preset, `kind: "openai"`) sends its chats through the Responses API. Every other provider, and any OpenAI-compatible
+endpoint, keeps Chat Completions.
+
+**For the user nothing changes:** the same picker, keys, tools, Code, usage and cost. `lib/server/providers/responses.ts`
+is the one place that translates, both ways, and every caller goes through it (the web app's chat route, the desktop
+app's relay and bundled server, and `ngtr` on its own), so the page, the agent loop and the stream reader still see
+Chat Completions chunks.
+
+| Chat Completions (what the app sends) | Responses API (what OpenAI gets) |
+| --- | --- |
+| leading `system` messages | `instructions`; a later system message stays in place as a `developer` message |
+| user text and `image_url` parts | `input_text` and `input_image` parts (a `file` part becomes `input_file`) |
+| assistant `tool_calls` | `function_call` items, by `call_id` |
+| `tool` messages | `function_call_output` items, by `call_id` |
+| `tools` | flat `function` tools with `strict: false` (our schemas aren't written for strict mode) |
+| `tool_choice`, `parallel_tool_calls` | the same, a named function as `{ type: "function", name }` |
+| `max_tokens` | `max_output_tokens` (at least 16) |
+| `response_format` | `text.format` |
+| **Think** or a reasoning effort | `reasoning: { effort, summary: "auto" }` |
+| `stop` | not sent: the Responses API has none |
+
+Back from the stream: `response.output_text.delta` → `content`, `response.reasoning_summary_text.delta` →
+`reasoning_content` (summary parts separated by a blank line), `function_call` items and
+`response.function_call_arguments.delta` → `tool_calls`, `response.completed` / `response.incomplete` → the finish
+reason and usage (`input_tokens_details.cached_tokens` → cached prompt tokens, reasoning tokens kept), and
+`response.failed` / `error` → the provider's error in words. A stream that ends without its last event is a cut, which
+the agent loop continues from, as with Chat Completions.
+
+- **Nothing is kept on OpenAI's side:** every request is `store: false`, as with Chat Completions. The conversation
+  goes in full each time, and the same `prompt_cache_key` keeps its prefix cached.
+- **Reasoning between tool rounds.** A reasoning model's reasoning comes back encrypted (`encrypted_content`, readable
+  only by OpenAI). When a reply ends in tool calls, its reasoning items are kept in the server's memory for 30 minutes,
+  keyed by a hash of the connection and the calls' ids, and put back right before those calls in the next request.
+  They are never written to disk or sent anywhere else. A restart or an unknown id just sends no reasoning.
+- **Fallbacks.** An endpoint without `/responses` (a 404 that isn't about the model) and a model the Responses API
+  doesn't serve go through Chat Completions instead. A model that refuses an optional feature (sampling, a reasoning
+  setting, kept reasoning) gets the request again without it. A missing model, a rejected key and every other refusal
+  are the provider's answer, said in words as before.
+- **Not yet:** OpenAI's own compaction for Code and its WebSocket mode
+  ([#22](https://github.com/NeuralGTR/NeuralGTR/issues/22)), and reasoning carried across turns of a saved chat (it
+  would have to be stored with the chat).
+- **Tests** replay streams through `src/test/provider-replay.ts` (`openai-responses-*` fixtures: reasoning summaries, a
+  call in pieces, the kept reasoning in the next request, a cut, a failed response, a rejected key). The fixtures are
+  written by hand from OpenAI's published event format, not recorded from the live API yet.
+
 ## Prompt caching
 
 A long prompt that starts the same way as the last one (the same tools, system prompt and earlier
@@ -145,7 +197,7 @@ reply sooner. Each tool round of a Code turn or a chat reply resends the whole p
 | Provider | What NeuralGTR does |
 | --- | --- |
 | Anthropic | `cache_control` breakpoints on the last tool, the system prompt and the newest message (`anthropic.ts`). The API finds the earlier cached prefix from the newest breakpoint. Prompts shorter than the model's minimum aren't cached |
-| OpenAI | caches long prefixes by itself; `openai.ts` adds a `prompt_cache_key` (a hash of the model, the tool names and the first user message) so a whole conversation's requests go to the same cache |
+| OpenAI | caches long prefixes by itself; `openai.ts` (and `responses.ts` on the Responses API) adds a `prompt_cache_key` (a hash of the model, the tool names and the first user message) so a whole conversation's requests go to the same cache |
 | OpenRouter | Claude models (`anthropic/…`) get a top-level `cache_control`, which OpenRouter turns into a breakpoint on the newest block that moves forward as the conversation grows (`openai.ts`). Other models there cache by themselves or not at all |
 | Others | whatever the provider does by itself (DeepSeek, Gemini and xAI cache automatically) |
 

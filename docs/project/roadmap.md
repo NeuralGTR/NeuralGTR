@@ -248,9 +248,13 @@ without an account, and the app is free.
         adapter that signs in with a service account and renews the token (security review) ([#18](https://github.com/NeuralGTR/NeuralGTR/issues/18))
   - [ ] GitHub Copilot, if GitHub's terms allow a third-party app to use it ([#97](https://github.com/NeuralGTR/NeuralGTR/issues/97))
   - [ ] Sign in with a provider's plan instead of a key, for each provider whose terms allow it ([#98](https://github.com/NeuralGTR/NeuralGTR/issues/98))
-- [ ] **OpenAI Responses API** next to `/chat/completions` for OpenAI models: reasoning carried between turns,
-      the provider's own compaction for Code (an encrypted checkpoint that only works with the same model, so a
-      model switch goes on from the full conversation), and its WebSocket mode ([#22](https://github.com/NeuralGTR/NeuralGTR/issues/22))
+- [ ] **OpenAI Responses API** next to `/chat/completions` for OpenAI models ([providers.md](../product/providers.md#openai-responses-api))
+  - [x] The route for the OpenAI preset, translated in one place with Chat Completions as the fallback: streaming text,
+        reasoning summaries, tool calls, images, usage and errors, and reasoning carried between tool rounds (2026-12-18;
+        behind `NEURALGTR_OPENAI_RESPONSES` until checked with a live key)
+  - [ ] Reasoning carried across turns of a saved chat, the provider's own compaction for Code (an encrypted
+        checkpoint that only works with the same model, so a model switch goes on from the full conversation), and its
+        WebSocket mode ([#22](https://github.com/NeuralGTR/NeuralGTR/issues/22))
 - [ ] ~~Later: one-command self-hosting of GTR~~ dropped (GTR archived, 2026-11-30) (GGUF exports published under a license the owner picks, `ollama run` / LM Studio steps, a one-line installer); needs the license decision first
 - [ ] Store builds: report button on replies, age rating, `no-explicit` for the hosted models ([#23](https://github.com/NeuralGTR/NeuralGTR/issues/23))
 - [ ] Owner: end-to-end encryption, explicit content on the web (age checks, payment processor); a paid plan only if

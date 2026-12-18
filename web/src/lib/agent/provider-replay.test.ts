@@ -100,6 +100,67 @@ describe("a Code turn against recorded provider streams", () => {
   });
 });
 
+describe("a Code turn against OpenAI's Responses API (NEURALGTR_OPENAI_RESPONSES)", () => {
+  type Input = { type?: string; role?: string; call_id?: string; encrypted_content?: string; output?: string }[];
+
+  it("reasoning summaries, a tool call in pieces and usage come through; the next round sends the call, its output and the kept reasoning", async () => {
+    const r = replay("openai-responses-tool-call", "openai");
+    vi.stubEnv("NEURALGTR_OPENAI_RESPONSES", "1");
+    const t = turn();
+    const out = await t.run();
+    expect(out.end).toBe("done");
+    expect(t.ran).toEqual([{ name: "read_file", args: { path: "src/a.ts" } }]);
+    const [first, last] = replies(out.items);
+    expect(first.reasoning).toBe("I should read the file.\n\nThen answer.");
+    expect(last.text).toBe("src/a.ts exports one function, `add`.");
+    expect(sessionStats(out.items).usage).toEqual({ input: 812 + 870, output: 30, cached: 768 });
+    expect(r.requests.map((x) => x.url)).toEqual(["https://provider.test/v1/responses", "https://provider.test/v1/responses"]);
+    expect(r.requests[0].headers.authorization).toBe(`Bearer ${TEST_KEY}`);
+    // Stateless, the system prompt as instructions, tools in the Responses shape.
+    expect(r.requests[0].body).toMatchObject({ store: false, stream: true, instructions: expect.stringContaining("sys"), model: "test-model" });
+    expect((r.requests[0].body.tools as { type: string; name: string }[]).find((x) => x.name === "read_file")).toMatchObject({ type: "function", strict: false });
+    // The second round: the encrypted reasoning right before the call it led to, then the call's output by its id.
+    const input = r.requests[1].body.input as Input;
+    const at = input.findIndex((i) => i.type === "function_call");
+    expect(input[at - 1]).toMatchObject({ type: "reasoning", encrypted_content: "gAAAA-test-encrypted-reasoning" });
+    expect(input[at]).toMatchObject({ call_id: "call_r1" });
+    expect(input.find((i) => i.type === "function_call_output")).toMatchObject({ call_id: "call_r1", output: expect.stringContaining("contents of src/a.ts") });
+    expect(r.left()).toEqual([]);
+  });
+
+  it("cut off mid-text: keeps what came and asks the model to go on, as with Chat Completions", async () => {
+    replay("openai-responses-cut-text", "openai");
+    vi.stubEnv("NEURALGTR_OPENAI_RESPONSES", "1");
+    const out = await turn().run();
+    expect(out.end).toBe("done");
+    expect(replies(out.items).map((x) => x.text)).toEqual(["Plan:\n1. Read the config.\n2. Fix it."]);
+  });
+
+  it("a response that fails mid-stream ends the turn with the provider's words, and isn't sent again", async () => {
+    const r = replay("openai-responses-failed", "openai");
+    vi.stubEnv("NEURALGTR_OPENAI_RESPONSES", "1");
+    const out = await turn().run();
+    expect(out.end).toBe("error");
+    expect(out.items.at(-1)).toMatchObject({ kind: "error", text: expect.stringContaining("The server had an error") });
+    expect(r.requests).toHaveLength(1);
+  });
+
+  it("a rejected API key is said at once in words", async () => {
+    const r = replay("openai-responses-bad-key", "openai");
+    vi.stubEnv("NEURALGTR_OPENAI_RESPONSES", "1");
+    const out = await turn().run();
+    expect(out.items.at(-1)).toMatchObject({ kind: "error", text: expect.stringContaining("Test provider didn't accept the API key") });
+    expect(r.requests).toHaveLength(1);
+  });
+
+  it("other providers keep Chat Completions with the setting on", async () => {
+    const r = replay("openrouter-reasoning", "openrouter");
+    vi.stubEnv("NEURALGTR_OPENAI_RESPONSES", "1");
+    await turn().run();
+    expect(r.requests[0].url).toMatch(/\/chat\/completions$/);
+  });
+});
+
 describe("a Code turn when the stream breaks", () => {
   // Every provider kind the same way: Anthropic's adapter used to turn the broken stream into an error event, which
   // ended the turn instead of continuing it.

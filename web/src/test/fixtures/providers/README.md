@@ -12,7 +12,7 @@ them.
 | `<n>.<status>.json` | an error answer with that HTTP status |
 
 The current fixtures were written by hand to each provider's documented stream format (OpenAI Chat Completions
-chunks, the Anthropic Messages API events, OpenRouter's `reasoning` field, llama-server's `reasoning_content`), with
+chunks, OpenAI Responses API events (`openai-responses-*`), OpenRouter's `reasoning` field, llama-server's `reasoning_content`), with
 the details that break parsers: tool-call arguments split mid-string, interleaved parallel calls, usage-only chunks,
 `ping` events, thinking blocks with signatures. To add a real recording, run `scripts/record-provider.mts` with your
 own key and prompts written for the purpose (it saves only the answer body), read the file, then add the test.

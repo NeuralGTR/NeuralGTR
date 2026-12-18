@@ -234,7 +234,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       relay.ts (the phone relay: rooms in memory, caps; docs/product/phone.md#the-relay);
                       sync/ (account sync: chats, projects, memories, settings encrypted per user; events.ts tells the account's other devices at once (api/sync/events); NEURALGTR_SYNC_*; api/sync,
                       hooks/use-account-sync.ts; docs/product/sync.md); providers/ (context.ts AsyncLocalStorage, store.ts encrypted
-                      account keys, search-store.ts the account's search engine, openai.ts, anthropic.ts, endpoint.ts SSRF guard + NEURALGTR_LOCAL_PROVIDERS; api/providers,
+                      account keys, search-store.ts the account's search engine, openai.ts, responses.ts (OpenAI's Responses API, translated to and from Chat Completions), anthropic.ts, endpoint.ts SSRF guard + NEURALGTR_LOCAL_PROVIDERS; api/providers,
                       components/chat/models-settings.tsx)
                       Shared UI worth knowing: components/chat/action-menu.tsx (the + and phone More menus),
                       components/ui/provider-logos.tsx (provider and app logos, MIT, LobeHub Icons; `BrandTile` draws them in their brand colours)

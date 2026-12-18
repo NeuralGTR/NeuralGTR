@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import type { ResolvedConnection } from "@/lib/models/providers";
 
 import { guardedFetch } from "./endpoint";
+import { NOT_HERE, responsesChat } from "./responses";
 import { mergeOptions, providerError, takesVideo, type ChatBody, type ListedModel } from "./shared";
 
 /**
@@ -104,7 +105,17 @@ const headers = (conn: ResolvedConnection): Record<string, string> => ({
 /** Sampling fields some models refuse (OpenAI's reasoning models take only the defaults). */
 const SAMPLING = ["temperature", "top_p", "frequency_penalty", "presence_penalty"];
 
+/**
+ * OpenAI's own endpoint goes through the Responses API (responses.ts) while `NEURALGTR_OPENAI_RESPONSES=1`, and back
+ * to Chat Completions when that API isn't there for the model. Every other provider keeps Chat Completions.
+ */
+export const usesResponses = (conn: Pick<ResolvedConnection, "kind">) => conn.kind === "openai" && process.env.NEURALGTR_OPENAI_RESPONSES === "1";
+
 export async function openaiChat(conn: ResolvedConnection, model: string, body: ChatBody, signal: AbortSignal): Promise<Response> {
+  if (usesResponses(conn)) {
+    const res = await responsesChat(conn, model, body, signal, { cacheKey: cacheKey(model, body) });
+    if (res !== NOT_HERE) return res;
+  }
   let payload = openaiPayload(conn, model, body);
   const send = () => guardedFetch(`${conn.baseUrl}/chat/completions`, { method: "POST", headers: headers(conn), body: JSON.stringify(payload), signal });
   let res = await send();
