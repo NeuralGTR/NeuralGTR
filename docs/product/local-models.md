@@ -406,7 +406,7 @@ ngtr models import ./my-fine-tune --quant Q6_K --out ~/models   # a folder on di
   (a mirror) is used as for downloads.
 - **The converter** is `convert_hf_to_gguf.py` from the source of the llama.cpp build the app bundles, pinned in
   `desktop/llama-convert.json` with the archive's SHA-256. It is downloaded once (about 40 MB) and checked before
-  anything in it is used, and only the converter's own files are unpacked, into ngtr's folder (`convert/`).
+  anything in it is used, and only the converter's own files are unpacked, into the data folder (`<data>/convert/`).
 - **It runs with `uv`** (`uv run --with-requirements` on the release's requirements file, in a Python 3.12 `uv`
   manages): the first import installs the converter's packages, PyTorch among them (about 1 GB, kept in `uv`'s cache).
   `uv` isn't installed by NeuralGTR; when it is missing the import says where to get it.
@@ -414,8 +414,9 @@ ngtr models import ./my-fine-tune --quant Q6_K --out ~/models   # a folder on di
   else one on `PATH` (llama.cpp's own builds, `brew install llama.cpp`). F16 needs none.
 - **Progress** is shown per step: getting the converter, downloading, converting, quantizing. Ctrl+C stops it.
   Everything is made in a folder of its own, deleted at the end whether it finished, failed or was stopped; only the
-  finished `.gguf` moves to `--out` (the current folder by default), under the model's name and size, never replacing
-  a file. Add it in the desktop app with **Add from a file**, or run it with llama-server.
+  finished `.gguf` moves to `--out` (by default `<data>/models`, beside the models `ngtr models pull` gets), under the
+  model's name and size, never replacing a file, and is added to the local models `ngtr models serve` runs (`--data`
+  and `NEURALGTR_DATA` as for the other `ngtr models` commands). In the desktop app, add it with **Add from a file**.
 - **Checked** (2026-12-18): `HuggingFaceTB/SmolLM2-135M-Instruct` imported on a Mac at Q4_K_M with the pinned
   converter and the bundled llama-quantize, and the result answered through the bundled llama-server. The size shown
   first is an estimate: small models come out larger, since their embeddings stay at higher precision. The steps, refusals and clean-up are tested with stand-ins for both

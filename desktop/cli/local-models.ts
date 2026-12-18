@@ -17,13 +17,14 @@ import { envLocale, translator } from "../src/i18n.js";
 import { LocalApi } from "../src/local-api.js";
 import { DEFAULT_PORT, keyOk, serverSettings } from "../src/local-api-rules.js";
 import { createLocalCore, findLlamaServer, type LocalCore } from "../src/local-core.js";
+import { importCommand } from "./convert.js";
 import { enginesIn } from "../src/local-engines.js";
 import type { DownloadState } from "../src/local-download-machine.js";
 
 const say = translator("ngtr.serve", envLocale);
 
 /** The words after `ngtr models` this file answers; the others are ngtr.ts's. */
-export const LOCAL_SUBCOMMANDS = new Set(["serve", "pull", "search", "local", "engine"]);
+export const LOCAL_SUBCOMMANDS = new Set(["serve", "pull", "search", "local", "engine", "import"]);
 
 interface Flags {
   words: string[];
@@ -301,10 +302,22 @@ async function engine(f: Flags): Promise<void> {
   }
 }
 
-/** `ngtr models <serve|pull|search|local|engine> ...`; exits 2 with the reason in words when something is refused. */
+/** `ngtr models <serve|pull|search|local|engine|import> ...`; exits 2 with the reason in words when something is refused. */
 export async function localModelsCommand(argv: string[]): Promise<void> {
   try {
     const [sub, ...rest] = argv;
+    // Safetensors weights to a GGUF (cli/convert.ts), with options of its own. llama-quantize is found beside the
+    // llama-server in use: NEURALGTR_LLAMA_SERVER, a checkout's build/llama/<arch> (npm run llama), or one installed.
+    if (sub === "import") {
+      applyNetwork(loadNetworkSettings());
+      const bundled = path.join(path.dirname(process.argv[1] ?? "."), "..", "llama", process.arch, process.platform === "win32" ? "llama-server.exe" : "llama-server");
+      process.exitCode = await importCommand(rest, {
+        data: parseFlags([], process.env).data,
+        llamaServer: findLlamaServer(process.env.NEURALGTR_LLAMA_SERVER || null) ?? findLlamaServer(bundled),
+        add: (data, file) => core(parseFlags(["--data", data], process.env)).addFile(file),
+      });
+      return;
+    }
     const f = parseFlags(rest, process.env);
     if (f.help) return void process.stdout.write(say("help"));
     // Corporate networks: the proxy and certificates for Hugging Face (docs/operations/corporate-networks.md).

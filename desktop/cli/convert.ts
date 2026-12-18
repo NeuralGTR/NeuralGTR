@@ -1,8 +1,9 @@
 /**
- * `ngtr models import <hf-repo | folder> [--quant Q4_K_M] [--out <folder>]`
+ * `ngtr models import <hf-repo | folder> [--quant Q4_K_M] [--out <folder>] [--data <folder>]`
  * (docs/product/local-models.md#importing-safetensors-weights): Safetensors weights to a GGUF, with the same code the
  * desktop app runs (src/local-convert.ts) and its lifecycle (src/local-convert-machine.ts). The sizes and the fit are
- * shown before it starts; too little disk refuses it; Ctrl+C stops it and deletes what it made.
+ * shown before it starts; too little disk refuses it; Ctrl+C stops it and deletes what it made. The finished GGUF is
+ * added to the local models `ngtr models serve` runs (cli/local-models.ts dispatches here).
  */
 
 import { existsSync, statSync } from "node:fs";
@@ -28,9 +29,9 @@ export function sourceOf(raw: string, origin: string): Source | null {
   return repoIdOk(repo) ? { source: repo, remote: true } : null;
 }
 
-export function parseImport(argv: string[]): { source: string; quant: ImportQuant; out: string } | string {
+export function parseImport(argv: string[], data: string): { source: string; quant: ImportQuant; out: string; data: string } | string {
   let quant: ImportQuant = DEFAULT_QUANT;
-  let out = process.cwd();
+  let out: string | null = null;
   const rest: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -42,11 +43,16 @@ export function parseImport(argv: string[]): { source: string; quant: ImportQuan
       const o = argv[++i];
       if (!o) return say("outNeedsAFolder");
       out = path.resolve(o);
+    } else if (a === "--data") {
+      const d = argv[++i];
+      if (!d) return say("outNeedsAFolder");
+      data = path.resolve(d);
     } else if (a.startsWith("-")) return say("unknownOption", { a });
     else rest.push(a);
   }
   if (rest.length !== 1) return say("usage");
-  return { source: rest[0], quant, out };
+  // By default beside the models `ngtr models pull` downloads.
+  return { source: rest[0], quant, out: out ?? path.join(data, "models"), data };
 }
 
 const words = (e: ImportError, detail: string): string =>
@@ -64,9 +70,9 @@ const words = (e: ImportError, detail: string): string =>
     gated: say("errors.gated"),
   })[e];
 
-/** `ngtr models import`; resolves to the exit code. */
-export async function importCommand(argv: string[], stateDir: string, llamaServer: string | null): Promise<number> {
-  const args = parseImport(argv);
+/** `ngtr models import`; `add` puts the finished file in the local models list. Resolves to the exit code. */
+export async function importCommand(argv: string[], o: { data: string; llamaServer: string | null; add: (data: string, file: string) => string }): Promise<number> {
+  const args = parseImport(argv, o.data);
   if (typeof args === "string") {
     process.stderr.write(`ngtr: ${args}\n`);
     return 2;
@@ -121,11 +127,12 @@ export async function importCommand(argv: string[], stateDir: string, llamaServe
     if (p.diskShort) throw new ImportFailure("disk");
     dispatch({ type: "start", attempt: 1 });
     if (s.status !== "working") throw new ImportFailure("disk");
-    const quantize = findQuantize(llamaServer);
-    const done = await runImport({ attempt: 1, source, quant: args.quant, files: read.files, work: path.join(stateDir, "convert"), outDir: args.out, uv: findUv(), quantize, origin, token, signal: stop.signal, emit: dispatch });
+    const quantize = findQuantize(o.llamaServer);
+    const done = await runImport({ attempt: 1, source, quant: args.quant, files: read.files, work: path.join(args.data, "convert"), outDir: args.out, uv: findUv(), quantize, origin, token, signal: stop.signal, emit: dispatch });
     dispatch({ type: "done", attempt: 1, ...done });
     if (tty) process.stderr.write("\r\x1b[2K");
-    process.stdout.write(say("done", { file: done.file, size: gb(done.size) }));
+    const id = o.add(args.data, done.file);
+    process.stdout.write(say("done", { file: done.file, size: gb(done.size), id }));
     return 0;
   } catch (e) {
     if (tty && shown) process.stderr.write("\r\x1b[2K");
