@@ -9,7 +9,6 @@ import {
   planConnectionOn,
   planErrorKey,
   planModels,
-  planSignInOn,
   readPlanCallback,
   readTokens,
   startPlan,
@@ -24,14 +23,6 @@ import {
 const tokens = (over: Partial<PlanTokens> = {}): PlanTokens => ({ accessToken: "a1", refreshToken: "r1", idToken: "i1", expiresAt: 10_000, scopes: ["openid", PLAN_SCOPE], ...over });
 const account = { clientId: "oaiapp_1", sub: "user-1", email: "person@example.com" };
 const signedIn: PlanState = { status: "signed-in", attempt: 1, account, tokens: tokens() };
-
-describe("the setting", () => {
-  it.each([
-    [{ NEURALGTR_PLAN_SIGNIN: "1" }, true],
-    [{ NEURALGTR_PLAN_SIGNIN: "true" }, false],
-    [{}, false],
-  ])("%j → %s", (env, on) => expect(planSignInOn(env)).toBe(on));
-});
 
 describe("the sign-in page's address", () => {
   const params = (clientId: string | null) => new URL(authorizeUrl({ clientId, hostId: "urn:uuid:h", port: 4321, state: "s", nonce: "n", challenge: "c" })).searchParams;
@@ -149,10 +140,9 @@ describe("the lifecycle", () => {
   });
 
   it("offers the plan only while it is on, signed in and allowed to use the plan; the view never has a token", () => {
-    expect(planConnectionOn(signedIn, true)).toBe(true);
-    expect(planConnectionOn(signedIn, false)).toBe(false);
-    expect(planConnectionOn({ ...signedIn, tokens: tokens({ scopes: ["openid"] }) }, true)).toBe(false);
-    const v = viewOf(signedIn, true, false);
+    expect(planConnectionOn(signedIn)).toBe(true);
+    expect(planConnectionOn({ ...signedIn, tokens: tokens({ scopes: ["openid"] }) })).toBe(false);
+    const v = viewOf(signedIn, false);
     expect(v).toMatchObject({ status: "signed-in", email: "person@example.com", planUsage: true, welcomed: false });
     expect(JSON.stringify(v)).not.toMatch(/a1|r1|i1/);
   });

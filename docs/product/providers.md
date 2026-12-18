@@ -140,10 +140,11 @@ one OpenAI-style stream:
 
 ## OpenAI Responses API
 
-Status: built, off by default (`NEURALGTR_OPENAI_RESPONSES=1` turns it on) until it is checked against the live API.
+Status: on for every OpenAI connection (2026-12-18). Its replies are tested against OpenAI's published event format;
+a check against the live API is still to come.
 
 OpenAI's newer models do their best work through `/v1/responses`: a reasoning model there can go on from its own
-reasoning between tool rounds, and some models are served only there. With the setting on, an **OpenAI** connection
+reasoning between tool rounds, and some models are served only there. An **OpenAI** connection
 (the preset, `kind: "openai"`) sends its chats through the Responses API. Every other provider, and any OpenAI-compatible
 endpoint, keeps Chat Completions.
 
@@ -191,8 +192,7 @@ the agent loop continues from, as with Chat Completions.
 
 ## ChatGPT plan
 
-Status: built in the desktop app, off by default (`NEURALGTR_PLAN_SIGNIN=1` in the app's environment or `neuralgtr.env`
-turns it on) until it is checked with a real ChatGPT plan.
+Status: on in the desktop app (2026-12-18); a check with a real ChatGPT plan is still to come.
 
 People who pay for a ChatGPT plan can use the models it includes instead of an OpenAI API key: **Settings → Models →
 Providers → Continue with ChatGPT**. OpenAI allows this for open-source, locally run apps ("Sign in with ChatGPT" plan

@@ -3519,3 +3519,17 @@ What each provider says about a third-party app signing in with a consumer plan 
 - **Why Settings comes later:** the desktop's local models module was being split for `ngtr models serve` at the same
   time; the import's code is in plain Node (`src/local-convert.ts`) so the app's IPC and page can drive the same
   machine next.
+
+## 2026-12-18: The Responses API and ChatGPT plan sign-in on before a live check
+
+- **What:** the owner turned both on for everyone without waiting for a test with a real OpenAI key or ChatGPT plan:
+  every OpenAI connection now goes through the [Responses API](../product/providers.md#openai-responses-api), and the
+  desktop app always offers **Continue with ChatGPT** ([ChatGPT plan](../product/providers.md#chatgpt-plan)).
+  `NEURALGTR_OPENAI_RESPONSES` and `NEURALGTR_PLAN_SIGNIN` are gone.
+- **Why it is safe enough:** the Responses route falls back to Chat Completions when the API isn't there for a model,
+  and its translation is tested against OpenAI's published event format. The plan sign-in only does anything for someone
+  who presses **Continue with ChatGPT**, and API keys work as before beside it.
+- **Legal:** the Privacy Policy and Terms now say that a ChatGPT plan's chats go from the computer to OpenAI under its
+  policy, that the sign-in stays in the computer's keychain, and that a plan's use counts toward its limits
+  (`LEGAL_VERSION` 2026-12-18).
+- **Still to do:** one real check of each; a problem found then is fixed in the next release.

@@ -60,7 +60,7 @@ describe("/api/providers/relay (the account service)", () => {
 
   it("makes the request with the account's key, which never comes back", async () => {
     const { user, cookie } = await signedIn("a@example.com");
-    const conn = await saveConnection(user.id, { kind: "openai", key: "sk-supersecret-9876" });
+    const conn = await saveConnection(user.id, { kind: "openrouter", key: "sk-supersecret-9876" });
     const seen = hosts(() => Response.json({ choices: [{ message: { role: "assistant", content: "hi there" } }] }));
     const res = await relay(cookie, { op: "chat", id: conn.id, model: "gpt-x", body: { messages: [{ role: "user", content: "hi" }], stream: false } });
     expect(res.status).toBe(200);
@@ -68,7 +68,7 @@ describe("/api/providers/relay (the account service)", () => {
     expect(text).toContain("hi there");
     expect(text).not.toContain("supersecret");
     expect(seen).toHaveLength(1);
-    expect(seen[0]).toMatchObject({ url: "https://api.openai.com/v1/chat/completions", headers: { authorization: "Bearer sk-supersecret-9876" } });
+    expect(seen[0]).toMatchObject({ url: "https://openrouter.ai/api/v1/chat/completions", headers: { authorization: "Bearer sk-supersecret-9876" } });
   });
 
   it("refuses without a session, another account's connection, and malformed asks", async () => {

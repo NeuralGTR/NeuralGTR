@@ -43,8 +43,8 @@ function turn(over: Partial<RunOptions> = {}) {
 }
 
 describe("a Code turn against recorded provider streams", () => {
-  it("OpenAI: a tool call in pieces runs once with whole arguments, its result goes back by id, usage and cache are kept", async () => {
-    const r = replay("openai-tool-call", "openai");
+  it("Chat Completions (an OpenAI-compatible endpoint): a tool call in pieces runs once with whole arguments, its result goes back by id, usage and cache are kept", async () => {
+    const r = replay("openai-tool-call", "custom");
     const t = turn();
     const out = await t.run();
     expect(out.end).toBe("done");
@@ -100,12 +100,11 @@ describe("a Code turn against recorded provider streams", () => {
   });
 });
 
-describe("a Code turn against OpenAI's Responses API (NEURALGTR_OPENAI_RESPONSES)", () => {
+describe("a Code turn against OpenAI's Responses API", () => {
   type Input = { type?: string; role?: string; call_id?: string; encrypted_content?: string; output?: string }[];
 
   it("reasoning summaries, a tool call in pieces and usage come through; the next round sends the call, its output and the kept reasoning", async () => {
     const r = replay("openai-responses-tool-call", "openai");
-    vi.stubEnv("NEURALGTR_OPENAI_RESPONSES", "1");
     const t = turn();
     const out = await t.run();
     expect(out.end).toBe("done");
@@ -130,7 +129,6 @@ describe("a Code turn against OpenAI's Responses API (NEURALGTR_OPENAI_RESPONSES
 
   it("cut off mid-text: keeps what came and asks the model to go on, as with Chat Completions", async () => {
     replay("openai-responses-cut-text", "openai");
-    vi.stubEnv("NEURALGTR_OPENAI_RESPONSES", "1");
     const out = await turn().run();
     expect(out.end).toBe("done");
     expect(replies(out.items).map((x) => x.text)).toEqual(["Plan:\n1. Read the config.\n2. Fix it."]);
@@ -138,7 +136,6 @@ describe("a Code turn against OpenAI's Responses API (NEURALGTR_OPENAI_RESPONSES
 
   it("a response that fails mid-stream ends the turn with the provider's words, and isn't sent again", async () => {
     const r = replay("openai-responses-failed", "openai");
-    vi.stubEnv("NEURALGTR_OPENAI_RESPONSES", "1");
     const out = await turn().run();
     expect(out.end).toBe("error");
     expect(out.items.at(-1)).toMatchObject({ kind: "error", text: expect.stringContaining("The server had an error") });
@@ -147,15 +144,13 @@ describe("a Code turn against OpenAI's Responses API (NEURALGTR_OPENAI_RESPONSES
 
   it("a rejected API key is said at once in words", async () => {
     const r = replay("openai-responses-bad-key", "openai");
-    vi.stubEnv("NEURALGTR_OPENAI_RESPONSES", "1");
     const out = await turn().run();
     expect(out.items.at(-1)).toMatchObject({ kind: "error", text: expect.stringContaining("Test provider didn't accept the API key") });
     expect(r.requests).toHaveLength(1);
   });
 
-  it("other providers keep Chat Completions with the setting on", async () => {
+  it("other providers keep Chat Completions", async () => {
     const r = replay("openrouter-reasoning", "openrouter");
-    vi.stubEnv("NEURALGTR_OPENAI_RESPONSES", "1");
     await turn().run();
     expect(r.requests[0].url).toMatch(/\/chat\/completions$/);
   });
@@ -165,7 +160,7 @@ describe("a Code turn when the stream breaks", () => {
   // Every provider kind the same way: Anthropic's adapter used to turn the broken stream into an error event, which
   // ended the turn instead of continuing it.
   it.each([
-    ["openai-cut-text", "openai"],
+    ["openai-cut-text", "custom"],
     ["anthropic-cut-text", "anthropic"],
   ] as const)("cut off mid-text (%s): keeps what came, asks the model to go on, and joins the two into one reply", async (fixture, kind) => {
     const r = replay(fixture, kind);
@@ -183,7 +178,7 @@ describe("a Code turn when the stream breaks", () => {
   });
 
   it("cut off while writing a tool call: nothing half-written runs, the step is sent again, the call runs once", async () => {
-    replay("openai-cut-tool", "openai");
+    replay("openai-cut-tool", "custom");
     const t = turn();
     const out = await t.run();
     expect(out.end).toBe("done");
@@ -193,7 +188,7 @@ describe("a Code turn when the stream breaks", () => {
   });
 
   it("stopped while the provider is mid-reply: the turn ends stopped with the partial reply kept, not streaming", async () => {
-    replay("openai-hang", "openai");
+    replay("openai-hang", "custom");
     const stop = new AbortController();
     const t = turn({
       signal: stop.signal,
@@ -207,7 +202,7 @@ describe("a Code turn when the stream breaks", () => {
   });
 
   it("a rejected API key is said at once in words, and the provider is asked only once", async () => {
-    const r = replay("openai-bad-key", "openai");
+    const r = replay("openai-bad-key", "custom");
     const out = await turn().run();
     expect(out.end).toBe("error");
     expect(out.items.at(-1)).toMatchObject({ kind: "error", text: expect.stringContaining("Test provider didn't accept the API key") });

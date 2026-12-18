@@ -8,7 +8,6 @@ import { desktopBridge, desktopCall, onDesktopEvent } from "@/lib/desktop/deskto
 
 /** What the desktop app says about the ChatGPT plan sign-in (desktop/src/chatgpt-plan-rules.ts `PlanView`); no token. */
 interface PlanView {
-  available: boolean;
   status: "signed-out" | "waiting" | "signed-in";
   email: string;
   planUsage: boolean;
@@ -23,7 +22,7 @@ const button = "rounded-full border border-border px-3.5 py-1.5 text-sm font-med
 
 /**
  * Settings → Models → Providers in the desktop app: signing in with a ChatGPT plan instead of an API key
- * (docs/product/providers.md#chatgpt-plan). Shown only while the app has it on (`NEURALGTR_PLAN_SIGNIN`). The words
+ * (docs/product/providers.md#chatgpt-plan). The words
  * OpenAI asks apps to use ("Continue with ChatGPT", "Using ChatGPT plan", Manage usage, the one-time notice) are here.
  */
 export function ChatGptPlanSettings({ onModelsChanged }: { onModelsChanged?: () => void }) {
@@ -65,7 +64,7 @@ export function ChatGptPlanSettings({ onModelsChanged }: { onModelsChanged?: () 
     }
   };
 
-  if (!plan?.available) return null;
+  if (!plan) return null;
   const errors: Record<string, () => string> = {
     planDeclined: () => t("errors.planDeclined"),
     planStateMismatch: () => t("errors.planStateMismatch"),

@@ -9,7 +9,6 @@
  * (docs/project/decisions.md, "Sign in with a provider plan").
  */
 
-export const PLAN_FLAG = "NEURALGTR_PLAN_SIGNIN";
 export const AUTH_ORIGIN = "https://auth.openai.com";
 export const AUTHORIZE_URL = `${AUTH_ORIGIN}/api/accounts/authorize`;
 export const TOKEN_URL = `${AUTH_ORIGIN}/api/accounts/oauth/token`;
@@ -28,8 +27,6 @@ export const SCOPES = `openid profile email offline_access resource.invoke ${PLA
 export const PLAN_CONNECTION = { id: "chatgptplan", kind: "openai", label: "ChatGPT plan", baseUrl: PLAN_API, models: [] as string[] } as const;
 /** Refresh this long before the access token runs out. */
 export const REFRESH_EARLY_MS = 60_000;
-
-export const planSignInOn = (env: Record<string, string | undefined>): boolean => env[PLAN_FLAG] === "1";
 
 export interface PlanTokens {
   accessToken: string;
@@ -210,7 +207,6 @@ export function transition(s: PlanState, e: PlanEvent): { state: PlanState; effe
 
 /** What the page sees: never a token. */
 export interface PlanView {
-  available: boolean;
   status: PlanState["status"];
   email: string;
   /** Signed in, and the token may use the plan (the plan-usage scope was granted). */
@@ -221,9 +217,8 @@ export interface PlanView {
   usageUrl: string;
 }
 
-export function viewOf(s: PlanState, available: boolean, welcomed: boolean): PlanView {
+export function viewOf(s: PlanState, welcomed: boolean): PlanView {
   return {
-    available,
     status: s.status,
     email: s.status === "signed-in" ? s.account.email : "",
     planUsage: s.status === "signed-in" && usesPlan(s.tokens),
@@ -234,4 +229,4 @@ export function viewOf(s: PlanState, available: boolean, welcomed: boolean): Pla
 }
 
 /** The plan's connection is offered to the bundled server only while it can be used. */
-export const planConnectionOn = (s: PlanState, available: boolean): boolean => available && s.status === "signed-in" && usesPlan(s.tokens);
+export const planConnectionOn = (s: PlanState): boolean => s.status === "signed-in" && usesPlan(s.tokens);

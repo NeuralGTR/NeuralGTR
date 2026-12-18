@@ -106,10 +106,10 @@ const headers = (conn: ResolvedConnection): Record<string, string> => ({
 const SAMPLING = ["temperature", "top_p", "frequency_penalty", "presence_penalty"];
 
 /**
- * OpenAI's own endpoint goes through the Responses API (responses.ts) while `NEURALGTR_OPENAI_RESPONSES=1`, and back
- * to Chat Completions when that API isn't there for the model. Every other provider keeps Chat Completions.
+ * OpenAI's own endpoint goes through the Responses API (responses.ts), and back to Chat Completions when that API isn't
+ * there for the model. Every other provider keeps Chat Completions.
  */
-export const usesResponses = (conn: Pick<ResolvedConnection, "kind">) => conn.kind === "openai" && process.env.NEURALGTR_OPENAI_RESPONSES === "1";
+export const usesResponses = (conn: Pick<ResolvedConnection, "kind">) => conn.kind === "openai";
 
 export async function openaiChat(conn: ResolvedConnection, model: string, body: ChatBody, signal: AbortSignal): Promise<Response> {
   if (usesResponses(conn)) {

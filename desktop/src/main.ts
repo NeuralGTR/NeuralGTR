@@ -367,7 +367,7 @@ async function start(): Promise<void> {
   installCodeHost();
   await startKeychain();
   await installAccount();
-  await installPlan({ ...envFileSettings(), ...process.env });
+  await installPlan();
   showWindow = () => {
     const win = BrowserWindow.getAllWindows()[0];
     if (!win) return void createWindow(origin);

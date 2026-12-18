@@ -122,14 +122,13 @@ describe("which route a request takes", () => {
   }
   const text = async (res: Response) => ((await res.json()) as typeof completion).choices[0].message.content;
 
-  it("keeps Chat Completions while the setting is off", async () => {
+  it("keeps Chat Completions for every provider but OpenAI", async () => {
     const sent = provider([[200, completion]]);
-    expect(await text(await openaiChat(conn, "gpt-x", body, new AbortController().signal))).toBe("from chat");
+    expect(await text(await openaiChat({ ...conn, kind: "custom" }, "gpt-x", body, new AbortController().signal))).toBe("from chat");
     expect(sent.map((s) => s.url)).toEqual(["https://provider.test/v1/chat/completions"]);
   });
 
-  it("uses the Responses API for OpenAI with the setting on, and Chat Completions for an endpoint without it", async () => {
-    vi.stubEnv("NEURALGTR_OPENAI_RESPONSES", "1");
+  it("uses the Responses API for OpenAI, and Chat Completions for an endpoint without it", async () => {
     let sent = provider([[200, response]]);
     expect(await text(await openaiChat(conn, "gpt-x", body, new AbortController().signal))).toBe("from responses");
     expect(sent.map((s) => s.url)).toEqual(["https://provider.test/v1/responses"]);
@@ -139,7 +138,6 @@ describe("which route a request takes", () => {
   });
 
   it("sends a request again without reasoning when the model refuses it, and says a missing model as the provider's answer", async () => {
-    vi.stubEnv("NEURALGTR_OPENAI_RESPONSES", "1");
     let sent = provider([[400, { error: { message: "Unsupported parameter: 'reasoning.effort' is not supported with this model." } }], [200, response]]);
     expect(await text(await openaiChat(conn, "gpt-x", body, new AbortController().signal))).toBe("from responses");
     expect(sent[1].body).not.toHaveProperty("reasoning");
@@ -172,7 +170,6 @@ describe("which route a request takes", () => {
   });
 
   it("gives up on a 400 it can't fix, after one request", async () => {
-    vi.stubEnv("NEURALGTR_OPENAI_RESPONSES", "1");
     const sent = provider([[400, { error: { message: "Invalid 'input[0].content': too long." } }]]);
     const res = await openaiChat(conn, "gpt-x", { messages: [{ role: "user", content: "hi" }] }, new AbortController().signal);
     expect(res.status).toBe(400);

@@ -255,11 +255,11 @@ without an account, and the app is free.
   - [ ] Google Vertex AI: its OpenAI-compatible endpoint takes only short-lived Google access tokens, so it needs an
         adapter that signs in with a service account and renews the token (security review) ([#18](https://github.com/NeuralGTR/NeuralGTR/issues/18))
   - [ ] GitHub Copilot, if GitHub's terms allow a third-party app to use it: no model API for third-party apps, only the Copilot SDK's agent runtime; the owner's call (decisions.md, 2026-12-18) ([#97](https://github.com/NeuralGTR/NeuralGTR/issues/97))
-  - [ ] Sign in with a provider's plan instead of a key, for each provider whose terms allow it: only ChatGPT plans qualify (Anthropic and Google forbid it; decisions.md, 2026-12-18), built in the desktop app behind `NEURALGTR_PLAN_SIGNIN` (2026-12-18, [providers.md](../product/providers.md#chatgpt-plan)); still to check with a real plan and turn on ([#98](https://github.com/NeuralGTR/NeuralGTR/issues/98))
+  - [ ] Sign in with a provider's plan instead of a key, for each provider whose terms allow it: only ChatGPT plans qualify (Anthropic and Google forbid it; decisions.md, 2026-12-18), in the desktop app (2026-12-18, [providers.md](../product/providers.md#chatgpt-plan)); still to check with a real plan ([#98](https://github.com/NeuralGTR/NeuralGTR/issues/98))
 - [ ] **OpenAI Responses API** next to `/chat/completions` for OpenAI models ([providers.md](../product/providers.md#openai-responses-api))
   - [x] The route for the OpenAI preset, translated in one place with Chat Completions as the fallback: streaming text,
-        reasoning summaries, tool calls, images, usage and errors, and reasoning carried between tool rounds (2026-12-18;
-        behind `NEURALGTR_OPENAI_RESPONSES` until checked with a live key)
+        reasoning summaries, tool calls, images, usage and errors, and reasoning carried between tool rounds (2026-12-18,
+        on for every OpenAI connection)
   - [ ] Reasoning carried across turns of a saved chat, the provider's own compaction for Code (an encrypted
         checkpoint that only works with the same model, so a model switch goes on from the full conversation), and its
         WebSocket mode ([#22](https://github.com/NeuralGTR/NeuralGTR/issues/22))

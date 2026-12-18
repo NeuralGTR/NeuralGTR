@@ -1,6 +1,6 @@
 /**
  * Signing in with a ChatGPT plan (docs/product/providers.md#chatgpt-plan): the driver of the machine in
- * src/chatgpt-plan-rules.ts, behind `NEURALGTR_PLAN_SIGNIN`.
+ * src/chatgpt-plan-rules.ts.
  *
  * Like the account sign-in (src/account.ts): a loopback listener on 127.0.0.1 and a port the system picks, OpenAI's
  * sign-in page in the person's browser with PKCE, a state and a nonce, and the code traded here for tokens. The ID
@@ -33,7 +33,6 @@ import {
   planConnectionOn,
   planErrorKey,
   planModels,
-  planSignInOn,
   readPlanCallback,
   readTokens,
   redirectUri,
@@ -68,7 +67,6 @@ interface HostInfo {
   welcomed: boolean;
 }
 
-let available = false;
 let state: PlanState = startPlan(null);
 let host: HostInfo = { hostId: "", clientId: null, welcomed: false };
 
@@ -93,7 +91,7 @@ function saveHost(): void {
   }
 }
 
-const view = () => viewOf(state, available, host.welcomed);
+const view = () => viewOf(state, host.welcomed);
 
 function broadcast(): void {
   for (const w of BrowserWindow.getAllWindows()) if (isAppUrl(w.webContents.getURL())) w.webContents.send("plan:changed", view());
@@ -307,8 +305,6 @@ function words(key: string): string {
       return t("notEligible");
     case "unavailable":
       return t("unavailable");
-    case "off":
-      return t("off");
     case "notAvailable":
       return t("notAvailable");
     default:
@@ -327,12 +323,11 @@ function refusal(status: number, body: string): Response | null {
 const connection = (token: string): ResolvedConnection => ({ ...PLAN_CONNECTION, models: [], key: token, headers: {}, where: "device" });
 
 /** The plan's connection for the bundled server's list (no token), or null while it can't be used. */
-export const planConnection = () => (planConnectionOn(state, available) ? { ...PLAN_CONNECTION, label: t("label") } : null);
+export const planConnection = () => (planConnectionOn(state) ? { ...PLAN_CONNECTION, label: t("label") } : null);
 export const isPlanConnection = (id: unknown) => id === PLAN_CONNECTION.id;
 
 /** One relay request for the plan's connection (src/account.ts relayRequest): the models, or a chat. */
 export async function planRelay(req: { op?: unknown; model?: unknown; body?: unknown }, signal: AbortSignal): Promise<Response> {
-  if (!available) return fail("off", 404);
   let token = await accessToken();
   if (!token) return fail("signInAgain", 400);
   if (req.op === "models") {
@@ -356,16 +351,13 @@ export async function planRelay(req: { op?: unknown; model?: unknown; body?: unk
 
 type Result = { ok: true; value: unknown } | { ok: false; error: string };
 
-export async function installPlan(env: Record<string, string | undefined>): Promise<void> {
-  available = planSignInOn(env);
+export async function installPlan(): Promise<void> {
   host = readHost();
-  if (available) {
-    const text = await readSealed(planFile());
-    try {
-      state = startPlan(text ? (JSON.parse(text) as SavedPlan) : null);
-    } catch {
-      state = startPlan(null);
-    }
+  const text = await readSealed(planFile());
+  try {
+    state = startPlan(text ? (JSON.parse(text) as SavedPlan) : null);
+  } catch {
+    state = startPlan(null);
   }
   const handle = (channel: string, fn: () => Result) =>
     ipcMain.handle(channel, (e) => {
@@ -375,7 +367,6 @@ export async function installPlan(env: Record<string, string | undefined>): Prom
   const ok = (): Result => ({ ok: true, value: { ...view(), keychain: keychainAvailable() } });
   handle("plan:status", ok);
   handle("plan:sign-in", () => {
-    if (!available) return { ok: false, error: words("off") };
     dispatch({ type: "start" });
     return ok();
   });
