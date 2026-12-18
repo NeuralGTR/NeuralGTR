@@ -171,7 +171,9 @@
     "pages": "Web pages that may call it",
     "pagesHint": "One address per line, like https://example.com. Leave it empty unless a web app you use needs it: other pages are always refused.",
     "save": "Save",
-    "pagesPlaceholder": "https://example.com"
+    "pagesPlaceholder": "https://example.com",
+    "launch": "Start a coding tool on a local model",
+    "launchHint": "In a terminal, ngtr starts Claude Code, Codex, opencode, Aider or Qwen Code with this address, the key and one of your local models, without changing the tool's own settings; --list shows them. Don't have ngtr yet? Install it with npm install -g @neuralgtr/ngtr."
   },
   "engine": {
     "bundled": "Models run on the built-in engine (Vulkan, or Metal on a Mac).",

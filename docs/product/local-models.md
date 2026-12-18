@@ -330,7 +330,8 @@ it (`.github/workflows/ci.yml`, **Local models image**); it isn't published to a
 
 ## Starting a coding tool on your local models
 
-`ngtr launch <tool>` starts another coding tool on this computer with its address, key and model set to one of your
+In the desktop app, **Settings → Models → On this computer → Local API for other apps** shows the command to copy
+once the API is on. `ngtr launch <tool>` starts another coding tool on this computer with its address, key and model set to one of your
 local models, through [the local API](#a-local-api-for-other-apps) (`desktop/cli/launch.ts`; what each tool is started
 with is `desktop/cli/launch-tools.ts`, tested as one table). Nothing is written to the tool's own settings files:
 everything is in the environment and the arguments of that one run, so your setup of the tool is never changed and

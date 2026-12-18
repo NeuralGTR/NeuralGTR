@@ -20,6 +20,9 @@ interface ApiStatus {
   keychain: boolean;
 }
 
+/** Commands, not words: the same in every language. */
+const LAUNCH_COMMANDS = ["ngtr launch claude", "ngtr launch --list"];
+
 /** A value with a Copy button that says it copied. */
 function Copyable({ value, shown, label }: { value: string; shown?: string; label: string }) {
   const t = useTranslations("localModels.api");
@@ -129,6 +132,12 @@ export function LocalApiSettings() {
             <p className="text-xs text-muted">{t("anthropic")}</p>
             <Copyable value={`ANTHROPIC_BASE_URL=${base}\nANTHROPIC_API_KEY=${api.key}`} shown={`ANTHROPIC_BASE_URL=${base}\nANTHROPIC_API_KEY=${showKey ? api.key : masked}`} label={t("anthropic")} />
             <p className="text-xs leading-4 text-muted">{t("setupModels")}</p>
+          </Row>
+          <Row title={t("launch")} hint={t("launchHint")} stack>
+            {/* The tools are listed by ngtr itself (desktop/cli/launch-tools.ts); one is shown as the example. */}
+            {LAUNCH_COMMANDS.map((c) => (
+              <Copyable key={c} value={c} label={c} />
+            ))}
           </Row>
           <Row title={t("port")} hint={t("portHint")}>
             <div className="flex items-center gap-2">
