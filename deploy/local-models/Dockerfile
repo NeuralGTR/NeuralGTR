@@ -35,8 +35,9 @@ FROM node:26-trixie-slim AS node
 
 FROM ubuntu:26.04
 # ca-certificates for Hugging Face; the Vulkan loader and Mesa's drivers so a GPU passed in with --device /dev/dri
-# is used (llama.cpp runs on the CPU without one); OpenMP for its CPU code.
+# is used (llama.cpp runs on the CPU without one); OpenMP for its CPU code; libatomic and libstdc++ for Node's binary.
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libvulkan1 mesa-vulkan-drivers libgomp1 \
+      libatomic1 libstdc++6 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=build /out/ngtr /usr/local/bin/ngtr
