@@ -66,6 +66,7 @@ const CATALOG_PROVIDER: Partial<Record<ProviderKind, string>> = {
   meta: "meta",
   vercel: "vercel",
   azure: "azure",
+  bedrock: "amazon-bedrock",
 };
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);

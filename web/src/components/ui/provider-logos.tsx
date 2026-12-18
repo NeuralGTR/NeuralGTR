@@ -120,6 +120,7 @@ const PROVIDER_BRANDS: Record<ProviderKind, Brand | undefined> = {
   meta: { bg: "#0866ff", fg: WHITE },
   vercel: { bg: "#0d0d0d", fg: WHITE },
   azure: { bg: "#0078d4", fg: WHITE },
+  bedrock: { bg: "#232f3e", fg: WHITE },
   litellm: undefined,
   vllm: undefined,
   llamacpp: undefined,

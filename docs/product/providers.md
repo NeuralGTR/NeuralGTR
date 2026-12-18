@@ -49,7 +49,8 @@ model list and headers. The model picker's "Connect your own API key" opens it.
 | Venice | `https://api.venice.ai/api/v1` (fixed) | private open models; standard fields |
 | Upstage (Solar), AI21 Labs, Meta Llama API | each one's OpenAI-compatible address (fixed) | standard fields |
 | Vercel AI Gateway | `https://ai-gateway.vercel.sh/v1` (fixed) | one key for many providers' models; standard fields |
-| Azure AI Foundry | your resource's address (editable, required) | your deployment's OpenAI-compatible `/openai/v1` address; standard fields |
+| Azure AI Foundry | your resource's address (editable, required) | your resource's OpenAI-compatible `/openai/v1` address (Azure's v1 API: no `api-version`, the key as a bearer token, the deployment name as the model); standard fields |
+| Amazon Bedrock | `https://bedrock-mantle.us-east-1.api.aws/v1` (editable, for the region) | Bedrock's OpenAI-compatible "mantle" endpoint with a Bedrock API key; it lists models, which `bedrock-runtime`'s `/openai/v1` doesn't. Standard fields. Not yet checked with a live key |
 | LiteLLM, vLLM, llama.cpp server, Jan | `http://127.0.0.1:<port>/v1` (editable) | local or self-hosted servers; the key is optional; local addresses need `NEURALGTR_LOCAL_PROVIDERS=1` outside the desktop app |
 | Custom | any OpenAI-compatible server | vLLM, llama-server, a gateway. Gets the request as the app sends it. The key is optional |
 

@@ -44,6 +44,7 @@ export type ProviderKind =
   | "meta"
   | "vercel"
   | "azure"
+  | "bedrock"
   | "litellm"
   | "ollama"
   | "lmstudio"
@@ -98,9 +99,12 @@ export const PROVIDERS: Record<ProviderKind, ProviderPreset> = {
   ai21: { label: "AI21 Labs", baseUrl: "https://api.ai21.com/studio/v1", keysUrl: "https://studio.ai21.com", editableUrl: false, keyOptional: false },
   scaleway: { label: "Scaleway", baseUrl: "https://api.scaleway.ai/v1", keysUrl: "https://console.scaleway.com", editableUrl: false, keyOptional: false },
   meta: { label: "Meta Llama API", baseUrl: "https://api.llama.com/compat/v1", keysUrl: "https://llama.developer.meta.com", editableUrl: false, keyOptional: false },
-  // Gateways in front of many providers: the address is the user's own (an Azure resource, a LiteLLM proxy).
+  // Gateways in front of many providers: the address is the user's own (an Azure resource, a Bedrock region, a LiteLLM proxy).
   vercel: { label: "Vercel AI Gateway", baseUrl: "https://ai-gateway.vercel.sh/v1", keysUrl: "https://vercel.com/ai-gateway", editableUrl: false, keyOptional: false },
   azure: { label: "Azure AI Foundry", baseUrl: "", keysUrl: "https://ai.azure.com", editableUrl: true, keyOptional: false },
+  // Bedrock's "mantle" endpoint: the OpenAI-compatible one that also lists models (bedrock-runtime's /openai/v1 has no
+  // GET /models). A Bedrock API key as the bearer token; the region is in the address, so it can change.
+  bedrock: { label: "Amazon Bedrock", baseUrl: "https://bedrock-mantle.us-east-1.api.aws/v1", keysUrl: "https://console.aws.amazon.com/bedrock/", editableUrl: true, keyOptional: false },
   litellm: { label: "LiteLLM", baseUrl: "http://127.0.0.1:4000/v1", editableUrl: true, keyOptional: true },
   ollama: { label: "Ollama", baseUrl: "http://127.0.0.1:11434/v1", editableUrl: true, keyOptional: true },
   lmstudio: { label: "LM Studio", baseUrl: "http://127.0.0.1:1234/v1", editableUrl: true, keyOptional: true },

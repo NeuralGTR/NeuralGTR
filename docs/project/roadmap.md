@@ -232,8 +232,14 @@ without an account, and the app is free.
 - [x] **App scoreboard** (2026-12-09): fixed Code and chat tasks run through the real app (`ngtr`) on each model, each
       checked by a test or a rule, with pass rates, 95% intervals and a regression check against an earlier report
       ([scoreboard.md](../product/scoreboard.md))
-- [ ] More provider adapters (Bedrock, Vertex, Azure); sign-ins with a provider subscription only where that
-      provider's terms allow it. Prompt caching is under [Durable agent core](#durable-agent-core-and-editor-clients-2026-11-26) ([#17](https://github.com/NeuralGTR/NeuralGTR/issues/17), [#18](https://github.com/NeuralGTR/NeuralGTR/issues/18), [#19](https://github.com/NeuralGTR/NeuralGTR/issues/19))
+- [ ] More provider adapters; sign-ins with a provider subscription only where that provider's terms allow it.
+      Prompt caching is under [Durable agent core](#durable-agent-core-and-editor-clients-2026-11-26)
+  - [x] Azure: its v1 API is OpenAI-compatible (no `api-version`, the key as a bearer token), which the **Azure AI
+        Foundry** preset already uses ([providers.md](../product/providers.md)) ([#19](https://github.com/NeuralGTR/NeuralGTR/issues/19))
+  - [x] Amazon Bedrock as a preset on its OpenAI-compatible endpoint with a Bedrock API key (2026-12-18); still to
+        check with a live key ([#17](https://github.com/NeuralGTR/NeuralGTR/issues/17))
+  - [ ] Google Vertex AI: its OpenAI-compatible endpoint takes only short-lived Google access tokens, so it needs an
+        adapter that signs in with a service account and renews the token (security review) ([#18](https://github.com/NeuralGTR/NeuralGTR/issues/18))
 - [ ] **OpenAI Responses API** next to `/chat/completions` for OpenAI models: reasoning carried between turns,
       the provider's own compaction for Code (an encrypted checkpoint that only works with the same model, so a
       model switch goes on from the full conversation), and its WebSocket mode ([#22](https://github.com/NeuralGTR/NeuralGTR/issues/22))
