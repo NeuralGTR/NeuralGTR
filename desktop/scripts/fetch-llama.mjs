@@ -1,6 +1,7 @@
 // Fetches the llama-server the app bundles (docs/product/local-models.md#the-bundled-llama-server): llama.cpp's own
 // release build for each processor given (default: this one), pinned with its SHA-256 in llama-server.json, into
-// build/llama/<arch>/. Only llama-server, the libraries it loads and the licenses are kept.
+// build/llama/<arch>/. Only llama-server, llama-quantize (for imported Safetensors models, src/local-convert.ts), the
+// libraries they load and the licenses are kept.
 // forge.config.js puts the matching folder in each package as resources/llama; `npm start` uses build/llama/<arch>.
 // `node scripts/fetch-llama.mjs x64 arm64`. Archives are kept in build/cache/ and checked again on every run.
 import { execFileSync } from "node:child_process";
@@ -14,12 +15,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 const pin = JSON.parse(readFileSync(path.join(root, "llama-server.json"), "utf8"));
 const exe = process.platform === "win32" ? "llama-server.exe" : "llama-server";
+const quantize = process.platform === "win32" ? "llama-quantize.exe" : "llama-quantize";
 
 const LIB = /\.(dll|dylib)$|\.so(\.\d+)*$/;
 /** A library's loader name: libx.so.1 or libx.1.dylib (one version number). */
 const SONAME = /\.so\.\d+$|\.\d+\.dylib$/;
-/** The other tools' code (llama-cli-impl, llama-bench-impl, ...): only the server's is needed. */
-const OTHER_TOOL = /^(lib)?llama-(?!server-impl)[a-z0-9-]+-impl\./;
+/** The other tools' code (llama-cli-impl, llama-bench-impl, ...): only the server's and llama-quantize's are needed. */
+const OTHER_TOOL = /^(lib)?llama-(?!server-impl|quantize-impl)[a-z0-9-]+-impl\./;
 
 const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 
@@ -47,14 +49,14 @@ function pick(dir, out) {
   for (const n of names) {
     const p = path.join(dir, n);
     const link = lstatSync(p).isSymbolicLink();
-    let keep = n === exe || /^LICENSE/.test(n);
+    let keep = n === exe || n === quantize || /^LICENSE/.test(n);
     if (LIB.test(n) && !OTHER_TOOL.test(n)) {
       // A link is kept only under the name the loader asks for; a fully versioned file only when no link reaches it.
       keep = link ? SONAME.test(n) : !linked.has(realpathSync(p));
     }
     if (keep) copyFileSync(realpathSync(p), path.join(out, n));
   }
-  if (!existsSync(path.join(out, exe))) throw new Error(`fetch-llama: no ${exe} in the archive`);
+  for (const tool of [exe, quantize]) if (!existsSync(path.join(out, tool))) throw new Error(`fetch-llama: no ${tool} in the archive`);
 }
 
 async function fetchArch(arch) {
@@ -73,7 +75,15 @@ async function fetchArch(arch) {
     mkdirSync(out, { recursive: true });
     pick(dir, out);
     // A build for this computer must start: a missing library shows here, not on a user's machine.
-    if (arch === process.arch) execFileSync(path.join(out, exe), ["--version"], { stdio: "ignore", timeout: 30_000 });
+    if (arch === process.arch) {
+      execFileSync(path.join(out, exe), ["--version"], { stdio: "ignore", timeout: 30_000 });
+      // llama-quantize has no --version; --help prints its usage and exits 1, while a missing library fails to load.
+      try {
+        execFileSync(path.join(out, quantize), ["--help"], { stdio: "pipe", timeout: 30_000 });
+      } catch (e) {
+        if (!/usage/i.test(String(e.stdout) + String(e.stderr))) throw new Error(`fetch-llama: ${quantize} doesn't start: ${e.stderr || e.message}`, { cause: e });
+      }
+    }
     console.log(`llama-server ${pin.release} (${entry.file}) -> build/llama/${arch}/`);
   } finally {
     rmSync(tmp, { recursive: true, force: true });

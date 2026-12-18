@@ -52,6 +52,7 @@ import { fileAttachment, mentionAttachments, resolvePath, shellAttachment } from
 import { addProvider, login, logout, providerConnections, providersText, readAccount, readProviders, removeProvider, serviceOrigin } from "./account.js";
 import { EXIT_LIMITED, lastChat, runChat } from "./chat.js";
 import { launchCommand } from "./launch.js";
+import { importCommand } from "./convert.js";
 import { keepComputersIn } from "./computers.js";
 import { LOCAL_SUBCOMMANDS, localModelsCommand } from "./local-models.js";
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
@@ -386,6 +387,19 @@ async function main(): Promise<void> {
   // On Windows the command sandbox is ngtr-sandbox.exe beside this script (docs/product/code.md#the-sandbox-on-windows).
   const here = path.dirname(process.argv[1] ?? ".");
   useSandboxHelper([path.join(here, "ngtr-sandbox.exe"), path.join(here, "..", "bin", "ngtr-sandbox.exe")].find((f) => existsSync(f)) ?? path.join(here, "ngtr-sandbox.exe"));
+  // Safetensors weights to a GGUF (cli/convert.ts), with options of its own; llama-quantize beside a checkout's
+  // llama-server (build/llama/<arch>, npm run llama) or on PATH.
+  if (process.argv[2] === "models" && process.argv[3] === "import") {
+    try {
+      applyNetwork(loadNetworkSettings());
+    } catch (e) {
+      return fail(e instanceof Error ? e.message : String(e));
+    }
+    const dir = stateDir();
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    process.exitCode = await importCommand(process.argv.slice(4), dir, path.join(here, "..", "llama", process.arch, process.platform === "win32" ? "llama-server.exe" : "llama-server"));
+    return;
+  }
   // Local models without the desktop app (cli/local-models.ts), with options of their own.
   const argv = process.argv.slice(2);
   if (argv[0] === "models" && LOCAL_SUBCOMMANDS.has(argv[1] ?? "")) return localModelsCommand(argv.slice(1));

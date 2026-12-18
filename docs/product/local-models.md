@@ -17,6 +17,7 @@ a server without the app.
 - [A local API for other apps](#a-local-api-for-other-apps)
 - [Running on a server](#running-on-a-server)
 - [Starting a coding tool on your local models](#starting-a-coding-tool-on-your-local-models)
+- [Importing Safetensors weights](#importing-safetensors-weights)
 - [The MLX engine](#the-mlx-engine)
 - [The bundled llama-server](#the-bundled-llama-server)
 - [Faster GPU engines](#faster-gpu-engines)
@@ -378,6 +379,48 @@ ngtr launch --list                      # the tools, whether each is installed, 
   (the key, the model, a 32K context). The other tools follow their documentation and are covered by the table tests;
   they weren't installed on the computer where this was written.
 
+## Importing Safetensors weights
+
+Status: `ngtr models import` works; the same import in **Settings → Models → On this computer** is still to come
+([#93](https://github.com/NeuralGTR/NeuralGTR/issues/93)).
+
+A model published only as Safetensors weights (a new release, a fine-tune) is made into a GGUF on this computer with
+llama.cpp's own tools: its converter makes a 16-bit GGUF, and `llama-quantize` reduces it to the size you pick
+(`desktop/src/local-convert.ts`, rules in `local-convert-rules.ts`, the lifecycle in `local-convert-machine.ts`).
+
+```bash
+ngtr models import Qwen/Qwen3.5-4B                       # a Hugging Face repository, at Q4_K_M
+ngtr models import ./my-fine-tune --quant Q6_K --out ~/models   # a folder on disk, another size and folder
+```
+
+- **Sizes:** Q4_K_M (the default), Q5_K_M, Q6_K, Q8_0, Q3_K_M, or F16 (the conversion itself, not quantized).
+- **Before it starts** it says how many weights the model has, how much it downloads, how large the result will be,
+  the free disk it needs at most (the download, the 16-bit conversion and the result side by side, with 1 GB to spare)
+  and whether the result fits this computer ([Context and memory](#context-and-memory)). Too little disk refuses it; a
+  model that may not fit is only said to be so.
+- **Only data files are taken** from a repository, at its top level: `.safetensors` weights, `config.json` and the
+  tokenizer's files. Python files and pickled weights (`.bin`, `.pt`), which can run code when loaded, are never
+  downloaded, so a model only in those formats is refused. The converter runs with Hugging Face offline
+  (`HF_HUB_OFFLINE`), so the code a repository names can't be fetched either. A folder of your own is read as it is.
+- **Gated models:** set `HF_TOKEN` to a token of yours after accepting the model's terms on its page. `HF_ENDPOINT`
+  (a mirror) is used as for downloads.
+- **The converter** is `convert_hf_to_gguf.py` from the source of the llama.cpp build the app bundles, pinned in
+  `desktop/llama-convert.json` with the archive's SHA-256. It is downloaded once (about 40 MB) and checked before
+  anything in it is used, and only the converter's own files are unpacked, into ngtr's folder (`convert/`).
+- **It runs with `uv`** (`uv run --with-requirements` on the release's requirements file, in a Python 3.12 `uv`
+  manages): the first import installs the converter's packages, PyTorch among them (about 1 GB, kept in `uv`'s cache).
+  `uv` isn't installed by NeuralGTR; when it is missing the import says where to get it.
+- **`llama-quantize`** is the bundled one beside llama-server ([The bundled llama-server](#the-bundled-llama-server)),
+  else one on `PATH` (llama.cpp's own builds, `brew install llama.cpp`). F16 needs none.
+- **Progress** is shown per step: getting the converter, downloading, converting, quantizing. Ctrl+C stops it.
+  Everything is made in a folder of its own, deleted at the end whether it finished, failed or was stopped; only the
+  finished `.gguf` moves to `--out` (the current folder by default), under the model's name and size, never replacing
+  a file. Add it in the desktop app with **Add from a file**, or run it with llama-server.
+- **Checked** (2026-12-18): `HuggingFaceTB/SmolLM2-135M-Instruct` imported on a Mac at Q4_K_M with the pinned
+  converter and the bundled llama-quantize, and the result answered through the bundled llama-server. The size shown
+  first is an estimate: small models come out larger, since their embeddings stay at higher precision. The steps, refusals and clean-up are tested with stand-ins for both
+  (`desktop/src/local-convert.test.ts`).
+
 ## The MLX engine
 
 On Apple silicon with macOS 14 or newer, models in MLX's format run too, on MLX's own server (`mlx_lm.server`;
@@ -406,8 +449,8 @@ Every package carries llama.cpp's `llama-server` and the libraries it loads in `
 (MIT, its `LICENSE` beside it), pinned in `desktop/llama-server.json`: a stable release (`release`), its build tag, and
 for each system and processor one archive with its SHA-256. `desktop/scripts/fetch-llama.mjs` (`npm run llama`, and
 every `make*` script) downloads each archive from llama.cpp's GitHub release, refuses one whose SHA-256 differs, keeps
-only `llama-server`, its libraries and the licenses, and on this computer's processor runs `llama-server --version` so a
-missing library shows at build time. `forge.config.js` copies the folder into each package; a package without it is not
+only `llama-server`, `llama-quantize` ([Importing Safetensors weights](#importing-safetensors-weights)), their libraries
+and the licenses, and on this computer's processor starts both so a missing library shows at build time. `forge.config.js` copies the folder into each package; a package without it is not
 made.
 
 | System | Build | GPU |

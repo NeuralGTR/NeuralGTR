@@ -167,7 +167,8 @@ without an account, and the app is free.
   - [x] Other coding tools set up to use a local model in one step (2026-12-18): `ngtr launch <tool>` starts Claude Code,
         Codex, opencode, Aider, Qwen Code or any command on a local model through the local API, without touching their
         settings ([local-models.md](../product/local-models.md#starting-a-coding-tool-on-your-local-models)) ([#92](https://github.com/NeuralGTR/NeuralGTR/issues/92))
-  - [ ] Import Safetensors weights and quantize them to GGUF on this computer ([#93](https://github.com/NeuralGTR/NeuralGTR/issues/93))
+  - [ ] Import Safetensors weights and quantize them to GGUF on this computer: `ngtr models import` done (2026-12-18,
+        [local-models.md](../product/local-models.md#importing-safetensors-weights)); the same in Settings still to come ([#93](https://github.com/NeuralGTR/NeuralGTR/issues/93))
   - [ ] Your own model: a base, a system prompt, settings and a LoRA adapter, listed by its own name ([#94](https://github.com/NeuralGTR/NeuralGTR/issues/94))
   - [x] Local models on a server without the desktop app (2026-12-18): `ngtr models serve`, a systemd unit and a Docker
         image, the app's own code behind them; loopback unless told otherwise, always the key

@@ -1286,6 +1286,7 @@ ngtr chat                          # a plain chat with a model, no project tools
 ngtr login                         # sign in to your account in the browser
 ngtr models add anthropic          # your own provider (asks for the key, unseen), or an OpenAI-compatible address
 ngtr launch claude                 # another coding tool on this computer's local models (local-models.md)
+ngtr models import Qwen/Qwen3.5-4B # Safetensors weights to a GGUF (local-models.md#importing-safetensors-weights)
 ngtr -p "fix the failing test"     # one task: the reply on stdout, tool lines on stderr, exit 1 if it failed
 ngtr -p "..." --output-format json # the same, with one JSON result on stdout at the end (for scripts and CI)
 ngtr stats                         # sessions, tool calls, tokens and cost in this folder (--all: every folder)

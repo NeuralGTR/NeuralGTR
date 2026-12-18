@@ -3497,3 +3497,25 @@ What each provider says about a third-party app signing in with a consumer plan 
 - **No paid provider and no Privacy Policy change yet.** The flag stays off until the owner chooses a provider, names
   it in the Privacy Policy and Terms (with `LEGAL_VERSION`) and runs the manual test (#71). The `fake` and `local`
   providers are refused in production.
+
+## 2026-12-18: Importing Safetensors weights with llama.cpp's converter, run by uv
+
+- **What:** `ngtr models import` makes a GGUF from a Hugging Face repository or a folder of Safetensors weights with
+  llama.cpp's `convert_hf_to_gguf.py` and `llama-quantize` ([local-models.md](../product/local-models.md#importing-safetensors-weights),
+  [#93](https://github.com/NeuralGTR/NeuralGTR/issues/93)).
+- **Why llama.cpp's own converter:** it is what makes the GGUF files everyone uses, it knows hundreds of architectures,
+  and a model it converts runs on the llama-server we bundle from the same build. Writing our own would lag it.
+- **Why pinned to the source archive of the bundled build, by SHA-256:** the converter and llama-server must agree on
+  the format, and the script must be exactly the one we checked. GitHub's tag archives have given the same bytes for
+  years; if one ever changes, the import refuses it rather than running something else.
+- **Why `uv`, and not a bundled Python:** the converter needs PyTorch and transformers, about 1 GB, which most people
+  never use; bundling them would triple the app. `uv` installs them on first use from the release's own requirements,
+  in its cache, and is already how Python is run in this project. Its packages come from PyPI and PyTorch's index over
+  HTTPS, without per-file hashes: hashing every PyTorch wheel per system, as the MLX engine's few packages are, isn't
+  practical. The script that runs them is the pinned one.
+- **Why only data files from a repository:** the converter loads tokenizers trusting a repository's code; never
+  downloading `.py` files, refusing pickled weights, and running it with Hugging Face offline keeps a repository from
+  running code on the computer.
+- **Why Settings comes later:** the desktop's local models module was being split for `ngtr models serve` at the same
+  time; the import's code is in plain Node (`src/local-convert.ts`) so the app's IPC and page can drive the same
+  machine next.
