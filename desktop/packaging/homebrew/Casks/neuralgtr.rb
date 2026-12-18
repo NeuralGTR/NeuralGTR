@@ -4,7 +4,7 @@
 cask "neuralgtr" do
   arch arm: "arm64", intel: "x64"
 
-  version "0.4.0"
+  version "0.4.1"
   sha256 arm:   "a2a94970b324a469c27f80d0e0c597d2dbff5c998c2e8d901afd821c9da4890f",
          intel: "0c5509e34f9a6c2e3b3e933791a01c1d37a34c11bd4e73a7141b6715deb3cd25"
 
