@@ -290,7 +290,32 @@
       "cancel": "Cancel",
       "save": "Save"
     },
-    "searchProviders": "Search providers"
+    "searchProviders": "Search providers",
+    "chatgptPlan": {
+      "title": "ChatGPT plan",
+      "intro": "Use the models your ChatGPT plan includes, without an API key. Chats go to OpenAI and count toward your plan's usage.",
+      "continue": "Continue with ChatGPT",
+      "waiting": "Finish signing in in your browser.",
+      "openAgain": "Open the page again",
+      "cancel": "Cancel",
+      "using": "Using ChatGPT plan",
+      "signedInAs": "Signed in as {email}",
+      "noPlanUsage": "Signed in, but plan usage wasn't allowed. Sign in again and allow it to use your plan here.",
+      "manageUsage": "Manage usage",
+      "signOut": "Sign out",
+      "noKeychain": "This computer's keychain isn't available, so you'll need to sign in again after the app restarts.",
+      "welcomeTitle": "You're using your ChatGPT plan",
+      "welcomeText": "Chats with the ChatGPT plan's models count toward your plan's usage limits, shared with your other apps.",
+      "gotIt": "Got it",
+      "errors": {
+        "planDeclined": "Signing in was cancelled in the browser.",
+        "planStateMismatch": "That sign-in didn't come from this app. Try again.",
+        "planTimedOut": "Signing in took too long. Try again.",
+        "planUnreachable": "OpenAI's sign-in didn't answer. Check your connection and try again.",
+        "planExpired": "Your ChatGPT sign-in ended. Sign in again.",
+        "planFailed": "Signing in didn't work. Try again."
+      }
+    }
   },
   "phones": {
     "phonesAndBrowsers": "Phones and browsers",

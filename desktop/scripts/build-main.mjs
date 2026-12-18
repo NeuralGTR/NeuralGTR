@@ -15,7 +15,9 @@ const common = {
   platform: "node",
   target: "node22",
   external: ["electron"],
-  alias: { "@": path.join(web, "src") },
+  // `server-only` is an empty module here, as for ngtr: the ChatGPT plan's requests run the web app's Responses
+  // translation in the main process (src/chatgpt-plan.ts).
+  alias: { "@": path.join(web, "src"), "server-only": path.join(web, "node_modules", "server-only", "empty.js") },
   define: { "process.env.NODE_ENV": '"production"' },
   sourcemap: true,
   logLevel: "warning",

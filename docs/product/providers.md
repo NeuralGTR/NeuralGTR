@@ -15,6 +15,7 @@ model list and headers. The model picker's "Connect your own API key" opens it.
 - [What changes for a chat with an external model](#what-changes-for-a-chat-with-an-external-model)
 - [Anthropic adapter](#anthropic-adapter)
 - [OpenAI Responses API](#openai-responses-api)
+- [ChatGPT plan](#chatgpt-plan)
 - [Prompt caching](#prompt-caching)
 - [Model catalog](#model-catalog)
 - [Flexible setup](#flexible-setup)
@@ -187,6 +188,38 @@ the agent loop continues from, as with Chat Completions.
 - **Tests** replay streams through `src/test/provider-replay.ts` (`openai-responses-*` fixtures: reasoning summaries, a
   call in pieces, the kept reasoning in the next request, a cut, a failed response, a rejected key). The fixtures are
   written by hand from OpenAI's published event format, not recorded from the live API yet.
+
+## ChatGPT plan
+
+Status: built in the desktop app, off by default (`NEURALGTR_PLAN_SIGNIN=1` in the app's environment or `neuralgtr.env`
+turns it on) until it is checked with a real ChatGPT plan.
+
+People who pay for a ChatGPT plan can use the models it includes instead of an OpenAI API key: **Settings → Models →
+Providers → Continue with ChatGPT**. OpenAI allows this for open-source, locally run apps ("Sign in with ChatGPT" plan
+usage); Anthropic and Google forbid it for their plans, so they have no such button
+([decisions](../project/decisions.md#2026-12-18-sign-in-with-a-provider-plan-where-its-terms-allow-it)). API keys work
+exactly as before, next to it.
+
+- **Signing in** (`desktop/src/chatgpt-plan.ts`, rules in `chatgpt-plan-rules.ts`): the app listens on `127.0.0.1` on a
+  port the system picks and opens OpenAI's sign-in page in the browser with PKCE (S256), a state and a nonce. The first
+  sign-in registers the app with OpenAI (`dynamic_agent_client`, named NeuralGTR); the client id OpenAI issues and an
+  opaque id for this computer (`ext_agent_host_id`, a random `urn:uuid:`) are kept for later sign-ins. The code is
+  traded for tokens in the main process, and the ID token's signature, issuer, audience, expiry and nonce are checked
+  against OpenAI's published keys.
+- **The tokens** are sealed with the system keychain (`chatgpt-plan.bin`, like the account session), refreshed in the
+  main process before they run out (one refresh at a time, since the refresh token rotates), and never reach the window,
+  the bundled server or a log. Without a keychain the sign-in lasts until the app quits. **Sign out** revokes the refresh
+  token with OpenAI and deletes them; ChatGPT's own settings can disconnect the app too.
+- **Using it:** the plan shows in the picker as its own provider, **ChatGPT plan**, with the models OpenAI lists for it.
+  The bundled server reaches it through the main process's loopback relay (the same one as the account's providers),
+  which adds the token and sends the chat through the [Responses API](#openai-responses-api) the way the plan route asks:
+  `store: false`, always streamed, no sampling fields or output limit. A sign-in that wasn't allowed to use the plan
+  offers no models.
+- **Words OpenAI asks for:** **Continue with ChatGPT**, **Using ChatGPT plan** with a **Manage usage** link
+  (`https://chatgpt.com/settings/usage`), and a one-time notice that chats count toward the plan's limits. A usage-limit
+  error says so with that link; the app never switches to a key or another way of paying by itself.
+- **Not covered:** the hosted web app and `ngtr` on its own (OpenAI's flow is for local apps; a hosted one needs OpenAI's
+  approval), Code's background automations on the plan, and image or video generation.
 
 ## Prompt caching
 

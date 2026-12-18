@@ -47,6 +47,7 @@ import {
   type AccountState,
   type AccountUser,
 } from "./account-rules.js";
+import { isPlanConnection, planConnection, planRelay } from "./chatgpt-plan.js";
 import { fromApp } from "./code/host.js";
 import { computerId } from "./code/this-computer.js";
 import { isAppUrl } from "./policy.js";
@@ -406,7 +407,20 @@ export async function relayForward(req: Request, url: URL): Promise<Response | n
 let providerList: { token: string; at: number; body: string } | null = null;
 const LIST_TTL = 60_000;
 
+/** The account's list with the ChatGPT plan's connection added while it is signed in (src/chatgpt-plan.ts). */
 async function relayList(): Promise<string> {
+  const body = await accountList();
+  const plan = planConnection();
+  if (!plan) return body;
+  try {
+    const list = JSON.parse(body) as { connections?: unknown[] };
+    return JSON.stringify({ ...list, connections: [...(Array.isArray(list.connections) ? list.connections : []), plan] });
+  } catch {
+    return JSON.stringify({ connections: [plan] });
+  }
+}
+
+async function accountList(): Promise<string> {
   const none = JSON.stringify({ connections: [] });
   if (state.status !== "signed-in" || !features.providers) return none;
   const { server, token } = state;
@@ -432,24 +446,39 @@ async function relayRequest(req: IncomingMessage, res: ServerResponse): Promise<
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify({ error }));
   };
+  const abort = new AbortController();
+  res.on("close", () => abort.abort());
+  // Read whole: a request for the ChatGPT plan's connection is answered here, with the plan's token
+  // (src/chatgpt-plan.ts); the rest goes to the service.
+  const chunks: Buffer[] = [];
+  for await (const c of req) chunks.push(c as Buffer);
+  const raw = Buffer.concat(chunks);
+  let parsed: { id?: unknown; op?: unknown; model?: unknown; body?: unknown } | null = null;
+  try {
+    parsed = JSON.parse(raw.toString("utf8")) as { id?: unknown; op?: unknown; model?: unknown; body?: unknown };
+  } catch {
+    // not JSON: the service says so
+  }
+  if (parsed && isPlanConnection(parsed.id)) return pipeOut(res, await planRelay(parsed, abort.signal).catch(() => Response.json({ error: "The ChatGPT plan request failed." }, { status: 502 })));
   if (state.status !== "signed-in") return fail(401, "Sign in to use your account's providers in this app.");
   if (!features.providers) return fail(403, featureOffMessage("providers"));
   const { server, token } = state;
-  const abort = new AbortController();
-  res.on("close", () => abort.abort());
   let up: Response;
   try {
     up = await net.fetch(`${server}/api/providers/relay`, {
       method: "POST",
       headers: { "content-type": "application/json", "user-agent": userAgent(), cookie: `ngtr_session=${token}` },
-      body: Readable.toWeb(req) as ReadableStream,
-      duplex: "half",
+      body: raw,
       signal: abort.signal,
     } as RequestInit);
   } catch {
     return abort.signal.aborted ? undefined : fail(502, unreachable(server));
   }
   if (up.status === 401 && state.status === "signed-in" && state.token === token) dispatch({ type: "ended" });
+  pipeOut(res, up);
+}
+
+function pipeOut(res: ServerResponse, up: Response): void {
   res.writeHead(up.status, { "content-type": up.headers.get("content-type") ?? "application/json", "cache-control": "no-store" });
   if (!up.body) return void res.end();
   Readable.fromWeb(up.body as import("node:stream/web").ReadableStream).on("error", () => res.destroy()).pipe(res);

@@ -26,6 +26,8 @@ import { BrandTile } from "@/components/ui/provider-logos";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { downloadFile } from "@/lib/chat/chat-export";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
+
+import { ChatGptPlanSettings } from "./chatgpt-plan-settings";
 import {
   deviceConnections,
   setDeviceConnections,
@@ -491,6 +493,7 @@ export function ModelsSettings({
       {tab === "shared" && sharedModels && <SharedModelsSettings connections={account} onModelsChanged={onModelsChanged} />}
       {tab === "providers" && (
         <div className="flex flex-col gap-4">
+          {desktop && <ChatGptPlanSettings onModelsChanged={onModelsChanged} />}
           <p className="text-sm leading-5 text-muted">{t("useYourOwnApi")}</p>
           <p className="flex gap-2.5 rounded-2xl bg-surface px-4 py-3 text-sm leading-5 text-muted">
             <AlertIcon size={16} className="mt-0.5 shrink-0 text-foreground" />

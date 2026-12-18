@@ -230,5 +230,20 @@
     "noKeychain": "The local API keeps its key in the system keychain, which isn't available here.",
     "badPort": "Pick a port from 1024 to 65535.",
     "badOrigin": "\"{value}\" isn't a web address like https://example.com (no path, no wildcard)."
+  },
+  "chatgptPlan": {
+    "label": "ChatGPT plan",
+    "pageSignedIn": "You're signed in",
+    "pageNotSignedIn": "Not signed in",
+    "pageNotPart": "This page isn't part of signing in.",
+    "pageClose": "You can close this tab.",
+    "pageTryAgain": "Try again from the app.",
+    "pageDone": "You can close this tab and go back to NeuralGTR.",
+    "off": "Signing in with a ChatGPT plan isn't turned on in this app.",
+    "signInAgain": "ChatGPT didn't accept the sign-in. Sign in with your ChatGPT plan again in Settings → Models.",
+    "usageLimit": "Your ChatGPT plan's usage limit is reached. Manage usage: {url}",
+    "notEligible": "Your ChatGPT plan can't be used in other apps. Use an OpenAI API key instead, in Settings → Models.",
+    "unavailable": "ChatGPT plan usage isn't available right now. Try again in a minute.",
+    "notAvailable": "That isn't available with a ChatGPT plan."
   }
 }

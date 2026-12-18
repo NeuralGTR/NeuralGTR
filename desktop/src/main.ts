@@ -38,6 +38,7 @@ import {
 import { DESKTOP_HEADER } from "@/lib/surface";
 
 import { accountForward, installAccount, relayForward, startRelay } from "./account.js";
+import { installPlan } from "./chatgpt-plan.js";
 import { installAgentHost } from "./code/agent-host.js";
 import { startKeychain } from "./keychain.js";
 import { installCodeHost, stopAllCommands } from "./code/host.js";
@@ -366,6 +367,7 @@ async function start(): Promise<void> {
   installCodeHost();
   await startKeychain();
   await installAccount();
+  await installPlan({ ...envFileSettings(), ...process.env });
   showWindow = () => {
     const win = BrowserWindow.getAllWindows()[0];
     if (!win) return void createWindow(origin);

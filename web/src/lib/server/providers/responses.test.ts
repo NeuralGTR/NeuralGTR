@@ -72,6 +72,12 @@ describe("Responses requests", () => {
     expect(out).not.toHaveProperty("max_output_tokens");
   });
 
+  it("keeps fields the ChatGPT plan route refuses out, whatever the model's raw options say, and always streams", () => {
+    const out = responsesPayload("m", { ...conversation, stream: false, provider_options: { top_p: 0.5, metadata: { a: "b" }, service_tier: "flex" } }, { plan: true });
+    expect(out).toMatchObject({ stream: true, service_tier: "flex" });
+    for (const k of ["top_p", "metadata", "max_output_tokens", "temperature"]) expect(out).not.toHaveProperty(k);
+  });
+
   it("puts kept reasoning right before the calls it led to", () => {
     const kept = [{ type: "reasoning", id: "rs_1", summary: [], encrypted_content: "enc" }];
     const input = responsesPayload("m", conversation, { reasoningFor: (id) => (id === "call_1" ? kept : []) }).input as { type?: string }[];
@@ -141,6 +147,27 @@ describe("which route a request takes", () => {
     const res = await openaiChat(conn, "gpt-nope", body, new AbortController().signal);
     expect(res.status).toBe(404);
     expect(((await res.json()) as { error: string }).error).toMatch(/OpenAI: The model `gpt-nope` does not exist/);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("gathers a whole answer from the stream on the plan route, and lets the plan read its own refusals", async () => {
+    const { responsesChat } = await import("./responses");
+    const events = [
+      { type: "response.output_text.delta", delta: "Hel" },
+      { type: "response.output_text.delta", delta: "lo" },
+      { type: "response.completed", response: { status: "completed", usage: { input_tokens: 3, output_tokens: 2 } } },
+    ];
+    let sent = provider([[200, events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join("")]]);
+    const res = await responsesChat(conn, "gpt-x", { messages: [{ role: "user", content: "hi" }] }, new AbortController().signal, { plan: true });
+    expect(res).toBeInstanceOf(Response);
+    expect(await (res as Response).json()).toMatchObject({ choices: [{ message: { content: "Hello" }, finish_reason: "stop" }], usage: { prompt_tokens: 3, completion_tokens: 2 } });
+    expect(sent[0].body.stream).toBe(true);
+    sent = provider([[429, { error: { code: "subscription_sharing_usage_limit_exceeded", message: "limit" } }]]);
+    const limited = await responsesChat(conn, "gpt-x", { messages: [{ role: "user", content: "hi" }] }, new AbortController().signal, {
+      plan: true,
+      refusal: (status, body) => (body.includes("usage_limit") ? Response.json({ error: "Manage usage" }, { status }) : null),
+    });
+    expect(await (limited as Response).json()).toEqual({ error: "Manage usage" });
     expect(sent).toHaveLength(1);
   });
 

@@ -3453,7 +3453,12 @@ What each provider says about a third-party app signing in with a consumer plan 
   the client registered on first sign-in, tokens sealed with the system keychain, refresh and revocation on sign-out,
   the ID token checked against OpenAI's keys, requests through the Responses API (`store: false`, streamed, no sampling
   or output limit), and OpenAI's required words ("Continue with ChatGPT", "Using ChatGPT plan", **Manage usage**).
-  Not built yet; the owner decides whether to go ahead.
+  Built that way ([providers.md](../product/providers.md#chatgpt-plan)); the owner decides when to turn it on.
+- **Why the main process and the relay:** the tokens stay in the one process that already holds the account session and
+  the keychain, and the bundled server's request path doesn't change: it sees one more connection, as it does for the
+  account's providers. The Responses translation is the web app's (`responses.ts`), bundled into the main process.
+- **Before turning it on by default:** check it with a real plan, and add OpenAI as a processor of plan chats to the
+  Privacy Policy if its wording about connected providers doesn't already cover a sign-in (bumping `LEGAL_VERSION`).
 
 ## 2026-12-18: Cloud coding starts as a tools-only worker behind a broker
 

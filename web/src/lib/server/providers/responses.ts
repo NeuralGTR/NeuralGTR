@@ -134,11 +134,14 @@ export interface ResponsesOptions {
   /** The prompt cache key (openai.ts), the same one Chat Completions gets. */
   cacheKey?: string;
   reasoningFor?: (callId: string) => Item[];
+  /** The plan route's own reading of a refused request (its error codes); null leaves it to `providerError`. */
+  refusal?: (status: number, body: string) => Response | null;
 }
 
 export function responsesPayload(model: string, body: ChatBody, opts: ResponsesOptions = {}): Record<string, unknown> {
   const { instructions, input } = toResponsesInput(body.messages, opts.reasoningFor);
-  const out: Record<string, unknown> = { model, input, store: false, stream: !!body.stream };
+  // The plan route takes only streamed requests: a whole answer is gathered from the stream (responsesChat).
+  const out: Record<string, unknown> = { model, input, store: false, stream: !!body.stream || !!opts.plan };
   if (instructions) out.instructions = instructions;
   if (body.tools?.length) {
     out.tools = body.tools.map((t) => ({
@@ -165,8 +168,14 @@ export function responsesPayload(model: string, body: ChatBody, opts: ResponsesO
     out.include = ["reasoning.encrypted_content"];
   }
   if (opts.cacheKey) out.prompt_cache_key = opts.cacheKey;
-  return mergeOptions(out, body.provider_options);
+  const merged = mergeOptions(out, body.provider_options);
+  // Fields the plan route refuses stay out whatever the model's raw options say.
+  if (opts.plan) for (const k of PLAN_REFUSES) delete merged[k];
+  return merged;
 }
+
+/** What OpenAI's plan route doesn't take (developers.openai.com/siwc, models and inference). */
+const PLAN_REFUSES = ["background", "conversation", "max_output_tokens", "max_tool_calls", "metadata", "moderation", "prompt", "prompt_cache_retention", "safety_identifier", "temperature", "top_logprobs", "top_p", "truncation", "user", "previous_response_id"];
 
 // --- Response -------------------------------------------------------------------------------------------------------
 
@@ -343,6 +352,32 @@ export async function* responsesChunks(
 /** An error the provider sent in the stream: its answer, shown to the user (not a broken connection). */
 export class ProviderStreamError extends Error {}
 
+/** Chat Completions chunks gathered into one answer, for a caller that asked for a whole one. */
+async function gather(chunks: AsyncIterable<Record<string, unknown>>, model: string) {
+  let text = "";
+  let reasoning = "";
+  let finish = "stop";
+  let usage: unknown;
+  const calls: { id: string; type: "function"; function: { name: string; arguments: string } }[] = [];
+  for await (const c of chunks) {
+    if (c.usage) usage = c.usage;
+    const choice = (c.choices as { delta: Record<string, unknown>; finish_reason: string | null }[])[0];
+    if (!choice) continue;
+    const d = choice.delta as { content?: string; reasoning_content?: string; tool_calls?: { index: number; id?: string; function: { name?: string; arguments?: string } }[] };
+    if (d.content) text += d.content;
+    if (d.reasoning_content) reasoning += d.reasoning_content;
+    for (const t of d.tool_calls ?? []) {
+      const call = (calls[t.index] ??= { id: "", type: "function", function: { name: "", arguments: "" } });
+      if (t.id) call.id = t.id;
+      if (t.function.name) call.function.name = t.function.name;
+      if (t.function.arguments) call.function.arguments += t.function.arguments;
+    }
+    if (choice.finish_reason) finish = choice.finish_reason;
+  }
+  const message = { role: "assistant", content: text, ...(reasoning ? { reasoning_content: reasoning } : {}), ...(calls.length ? { tool_calls: calls } : {}) };
+  return { id: `chatcmpl-${Date.now().toString(36)}`, object: "chat.completion", model, choices: [{ index: 0, message, finish_reason: finish }], usage };
+}
+
 // --- Sending --------------------------------------------------------------------------------------------------------
 
 const headers = (conn: ResolvedConnection): Record<string, string> => ({
@@ -389,6 +424,7 @@ export async function responsesChat(
   signal: AbortSignal,
   opts: Omit<ResponsesOptions, "reasoningFor"> = {},
 ): Promise<Response | typeof NOT_HERE> {
+  const refused = async (status: number, text: string) => opts.refusal?.(status, text) ?? providerError(conn, status, text);
   let payload = responsesPayload(model, body, { ...opts, reasoningFor: (callId) => keptFor(conn, callId) });
   const send = () => guardedFetch(`${conn.baseUrl}/responses`, { method: "POST", headers: headers(conn), body: JSON.stringify(payload), signal });
   let res = await send();
@@ -397,7 +433,7 @@ export async function responsesChat(
     // A model this API doesn't serve (an older one) goes through Chat Completions instead.
     if (!opts.plan && /not supported (?:with|in|by|on) (?:the )?responses|only supported (?:in|by|on) (?:the )?chat/i.test(text)) return NOT_HERE;
     const fix = DROPPABLE.find((d) => d.test.test(text) && d.drop(payload));
-    if (!fix) return providerError(conn, 400, text);
+    if (!fix) return refused(400, text);
     payload = fix.drop(payload)!;
     res = await send();
   }
@@ -407,9 +443,17 @@ export async function responsesChat(
     if (!/model/i.test(text)) return NOT_HERE;
     return providerError(conn, 404, text);
   }
-  if (!res.ok || !res.body) return providerError(conn, res.status, await res.text());
-  if (!body.stream) return Response.json(toChatCompletion((await res.json()) as ResponseObject, model));
+  if (!res.ok || !res.body) return refused(res.status, await res.text());
+  if (!body.stream && !payload.stream) return Response.json(toChatCompletion((await res.json()) as ResponseObject, model));
   const events = sseEvents(res.body);
+  if (!body.stream) {
+    try {
+      return Response.json(await gather(responsesChunks(events, model, (ids, items) => keep(conn, ids, items)), model));
+    } catch (e) {
+      if (e instanceof ProviderStreamError) return Response.json({ error: `${conn.label}: ${e.message}` }, { status: 502 });
+      throw e;
+    }
+  }
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
