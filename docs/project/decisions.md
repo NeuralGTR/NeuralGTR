@@ -2673,7 +2673,9 @@ the web app, docs-only commits included. Now, as large repositories do:
   unchecked.
 - **A daily full run** (and any run by hand) catches what the area rules miss.
 - **One required check, CI passed**: a skipped job reports as passed but a skipped matrix job reports under no name, so
-  requiring each job would block pull requests; the summary job fails only when a job failed or was cancelled.
+  requiring each job would block pull requests; the summary job passes only when every job passed or was skipped.
+  (Until 2026-12-18 it failed only on failed or cancelled jobs, so a macOS job that never got a runner, reported as
+  `abandoned`, let a run through.)
 - **Deploy skips** a push that changed nothing under `web/` or `heroku.yml` since the commit live on Heroku (read with
   `git ls-remote`), so it stays correct across skipped and combined pushes.
 

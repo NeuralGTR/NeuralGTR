@@ -117,7 +117,7 @@ jobs:
         run: uv run pytest -q
 
   web:
-    name: Web (lint, typecheck, build)
+    name: Web (lint, tests, typecheck, build)
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
@@ -296,6 +296,8 @@ jobs:
         run: cargo test --locked
 
   # The one required check: passes when every job above passed or was skipped because its area didn't change.
+  # Anything else fails it, including results other than failure and cancelled (a job that never got a runner
+  # comes back "abandoned").
   ci-passed:
     name: CI passed
     if: always()
@@ -307,4 +309,9 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "Results: $RESULTS"
-          case " $RESULTS " in *" failure "*|*" cancelled "*) echo "::error::A CI job failed or was cancelled"; exit 1 ;; esac
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) echo "::error::A CI job ended as '$result', not success or skipped"; exit 1 ;;
+            esac
+          done
