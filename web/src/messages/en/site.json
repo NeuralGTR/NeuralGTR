@@ -678,7 +678,6 @@
       "openSourceCode": {
         "feature": "Open-source code"
       },
-      "inTheNextRelease": "In the next release",
       "serverWithoutApp": {
         "feature": "Runs local models on a server, without the app"
       },

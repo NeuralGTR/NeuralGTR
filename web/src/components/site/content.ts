@@ -283,17 +283,16 @@ export function siteContent(locale: Locale = DEFAULT_LOCALE) {
         false,
       ],
     },
-    // Local models beyond the app (checked 2026-12-18 on docs.ollama.com and lmstudio.ai/docs). Ours landed after
-    // 0.3.0: `ngtr models serve` with a Docker image, `ngtr launch`, `ngtr models import`; say "next release" until a
-    // release ships them. Ollama: its Docker image, `ollama launch`, `ollama create -q` from Safetensors. LM Studio:
+    // Local models beyond the app (checked 2026-12-18 on docs.ollama.com and lmstudio.ai/docs). Ours shipped in 0.4.0:
+    // `ngtr models serve` with a Docker image, `ngtr launch`, `ngtr models import`. Ollama: its Docker image, `ollama launch`, `ollama create -q` from Safetensors. LM Studio:
     // llmster runs headless (no Docker image documented), its coding-tool pages are manual steps, and `lms import`
     // takes GGUF files only. The others run no models of their own.
-    { feature: t("content.compare.serverWithoutApp.feature"), marks: [t("content.compare.inTheNextRelease"), false, false, false, true, true, false] },
+    { feature: t("content.compare.serverWithoutApp.feature"), marks: [true, false, false, false, true, true, false] },
     {
       feature: t("content.compare.setUpCodingTools.feature"),
-      marks: [t("content.compare.inTheNextRelease"), false, false, false, t("content.compare.setUpCodingTools.marks.manualSteps"), true, false],
+      marks: [true, false, false, false, t("content.compare.setUpCodingTools.marks.manualSteps"), true, false],
     },
-    { feature: t("content.compare.importAndQuantize.feature"), marks: [t("content.compare.inTheNextRelease"), false, false, false, false, true, false] },
+    { feature: t("content.compare.importAndQuantize.feature"), marks: [true, false, false, false, false, true, false] },
     // Ollama's OpenAI and Anthropic APIs point those SDKs at Ollama, not the other way round.
     { feature: t("content.compare.modelsFromAny.feature"), marks: [true, false, false, true, false, false, true] },
     { feature: t("content.compare.useItWithout.feature"), marks: [true, t("content.compare.useItWithout.marks.limited"), false, true, true, true, true] },
