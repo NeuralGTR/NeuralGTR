@@ -192,8 +192,8 @@ each time, so a large workspace could stay on **Waiting for your computer** for 
 A remote device is not trusted with anything it sends. Everything is checked on the computer, twice for calls:
 
 - **Commands** go through `serveHost`'s allowlist for the device's level (`commandsFor`).
-- **Context is rebuilt.** A full-control device's `session.send`, `session.approve-plan`, `session.rewind` and
-  `session.create` pass through `guardCommand` (`web/src/lib/pairing/remote-guard.ts`) with facts from the desktop:
+- **Context is rebuilt.** A full-control device's `session.send`, `session.approve-plan`, `session.rewind`,
+  `session.redo` and `session.create` pass through `guardCommand` (`web/src/lib/pairing/remote-guard.ts`) with facts from the desktop:
   the project is looked up by id, the sandbox flag comes from the computer's own setting for that project, the
   platform is the computer's, and extra instructions the device sent are dropped. A project that isn't on the computer
   is refused, and computer access is forced off on create and refused on `session.set`.

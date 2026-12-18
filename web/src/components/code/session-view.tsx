@@ -19,6 +19,7 @@ import {
   loadAgentFiles,
   loadCustom,
   rewind,
+  redo,
   queuedMessages,
   runCommandFile,
   send,
@@ -73,7 +74,7 @@ import { MentionMenu } from "./mention-menu";
 import { SlashMenu } from "./slash-menu";
 import { Lookups, ToolCard } from "./tool-card";
 import { GoalBar } from "./goal-bar";
-import { RewindMenu } from "./rewind-menu";
+import { RedoLine, RewindMenu } from "./rewind-menu";
 import { WorktreeMenu } from "./worktree-menu";
 
 const iconBtn = "flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground";
@@ -155,6 +156,8 @@ export function SessionView(props: {
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const input = useRef<HTMLTextAreaElement>(null);
+  /** The message the last rewind put in the box: Redo takes it out again when it is still there unchanged. */
+  const lastRewoundText = useRef("");
   const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -335,8 +338,20 @@ export function SessionView(props: {
   const doRewind = async (itemId: string, restore: RewindRestore) => {
     try {
       const text = await rewind(session.id, itemId, project, restore);
+      lastRewoundText.current = text;
       if (text) setDraft(text);
       input.current?.focus();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : String(e));
+    }
+  };
+  // Redo puts back what the last rewind took (the host keeps it until something new happens in the session).
+  const doRedo = async () => {
+    try {
+      const files = await redo(session.id, project);
+      // The message a rewind put in the box is back in the transcript, so it leaves the box.
+      setDraft((d) => (d === lastRewoundText.current ? "" : d));
+      if (!files) window.alert(tr("redoFilesNotBack"));
     } catch (e) {
       window.alert(e instanceof Error ? e.message : String(e));
     }
@@ -556,6 +571,7 @@ export function SessionView(props: {
 
         <div className="mx-auto w-full max-w-3xl px-4 pb-4 sm:px-6">
           {session.goal && <GoalBar goal={session.goal} />}
+          {!!session.redo && <RedoLine count={session.redo} disabled={props.running} onRedo={() => void doRedo()} />}
           <LimitLine items={items} />
           {session.todos.length > 0 && (
             <ul className="mb-2 rounded-xl border border-border px-3 py-2 text-sm" aria-label={tr("taskList")}>

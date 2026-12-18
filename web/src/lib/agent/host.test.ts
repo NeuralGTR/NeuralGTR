@@ -611,6 +611,72 @@ describe("agent host", () => {
     expect(t.calls.filter((c) => c.channel === "code:restore")).toHaveLength(1);
   });
 
+  it("redoes a rewind: the messages and the folder as they were, until something new happens", async () => {
+    const t = setup([{ text: "One." }, { text: "Two." }, { text: "Three." }]);
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.send", id: "s1", text: "first", ctx });
+    await t.host.handle({ type: "session.send", id: "s1", text: "second", ctx });
+    const all = t.view().sessions.s1.items;
+    const second = all.find((it) => it.kind === "user" && it.text === "second")!;
+    expect(t.view().sessions.s1.redo).toBeUndefined();
+    await expect(t.host.handle({ type: "session.redo", id: "s1", project })).rejects.toThrow(/nothing to redo/);
+
+    expect(await t.host.handle({ type: "session.rewind", id: "s1", itemId: second.id, project })).toBe("second");
+    expect(t.view().sessions.s1.redo).toBe(1);
+    // The folder was saved just before the rewind restored the older checkpoint.
+    const saved = t.calls.filter((c) => c.channel === "code:checkpoint").at(-1)!;
+    expect(saved.arg).toMatchObject({ project: "p1", label: "Before a rewind" });
+
+    expect(await t.host.handle({ type: "session.redo", id: "s1", project })).toBe(true);
+    expect(t.view().sessions.s1.items).toEqual(all);
+    expect(t.view().sessions.s1.redo).toBeUndefined();
+    const restored = t.calls.filter((c) => c.channel === "code:restore").at(-1)!;
+    const savedId = t.calls.indexOf(saved);
+    expect(restored.arg).toEqual({ project: "p1", id: `snap${savedId + 1}` });
+
+    // Two rewinds come back one at a time; a new message ends what's left.
+    const first = all.find((it) => it.kind === "user" && it.text === "first")!;
+    await t.host.handle({ type: "session.rewind", id: "s1", itemId: second.id, project });
+    await t.host.handle({ type: "session.rewind", id: "s1", itemId: first.id, project, restore: "conversation" });
+    expect(t.view().sessions.s1.redo).toBe(2);
+    expect(await t.host.handle({ type: "session.redo", id: "s1", project })).toBe(true);
+    expect(t.view().sessions.s1.redo).toBe(1);
+    await t.host.handle({ type: "session.send", id: "s1", text: "third", ctx });
+    expect(t.view().sessions.s1.redo).toBeUndefined();
+    await expect(t.host.handle({ type: "session.redo", id: "s1", project })).rejects.toThrow(/nothing to redo/);
+  });
+
+  it("redoes the conversation and says so when no checkpoint of the folder could be taken", async () => {
+    let failing = false;
+    const t = setup([{ text: "One." }], {
+      call: async <T,>(channel: string) => {
+        if (channel === "code:checkpoint") {
+          if (failing) throw new Error("disk full");
+          return "snap" as T;
+        }
+        if (channel === "code:custom") return { skills: [], commands: [] } as T;
+        if (channel === "code:restore") return [] as T;
+        if (channel === "code:hooks-turn-end") return { feedback: null, notes: [] } as T;
+        return null as T;
+      },
+    });
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.send", id: "s1", text: "first", ctx });
+    const items = t.view().sessions.s1.items;
+    failing = true;
+    expect(await t.host.handle({ type: "session.rewind", id: "s1", itemId: items[0].id, project })).toBe("first");
+    expect(t.view().sessions.s1.redo).toBe(1);
+    expect(await t.host.handle({ type: "session.redo", id: "s1", project })).toBe(false);
+    expect(t.view().sessions.s1.items).toEqual(items);
+  });
+
+  it("starts with nothing to redo: a count from a client or the store isn't trusted", async () => {
+    const t = setup([]);
+    await t.host.handle({ type: "session.create", session: session({ redo: 3 }) });
+    expect(t.view().sessions.s1.redo).toBeUndefined();
+    await expect(t.host.handle({ type: "session.redo", id: "s1", project })).rejects.toThrow(/nothing to redo/);
+  });
+
   it("rewinds the conversation only: files stay, also for a message without a checkpoint", async () => {
     const t = setup([{ text: "One." }, { text: "Two." }], { settings: () => ({ ...DEFAULT_CODE_SETTINGS, mcp: false, hooks: false, checkpoints: false }) });
     await t.host.handle({ type: "session.create", session: session() });

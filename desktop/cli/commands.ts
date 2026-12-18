@@ -12,21 +12,6 @@ export function lastUndoable(items: readonly AgentItem[]): Extract<AgentItem, { 
   return it?.kind === "user" ? it : null;
 }
 
-/** What `/redo` puts back: the session as it was before the undo, and the folder's checkpoint taken then (if any). */
-export interface RedoEntry {
-  session: CodeSession;
-  snapshot: string | null;
-}
-
-/**
- * The redo stack after a change to the session: kept while the session is still exactly what the last undo left
- * (its items end where they did), emptied once anything new happens, as in an editor.
- */
-export function keepRedo(stack: readonly RedoEntry[], session: CodeSession | undefined, after: { id: string; count: number; lastId?: string } | null): RedoEntry[] {
-  if (!stack.length || !session || !after || after.id !== session.id) return [];
-  return session.items.length === after.count && session.items.at(-1)?.id === after.lastId ? [...stack] : [];
-}
-
 /** This folder's sessions for `/sessions`, newest first, the archived ones left out. */
 export function sessionChoices(all: Record<string, CodeSession>, projectId: string): CodeSession[] {
   return Object.values(all)

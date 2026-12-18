@@ -84,6 +84,7 @@ host runs in the desktop app's utility process, in `ngtr`, and in tests.
 | `session.answer` | session id, decision (allow once, always, deny) | none |
 | `session.approve-plan` | session id, run context | when the turn ends |
 | `session.rewind` | session id, checkpoint item id, project | the rewound message's text |
+| `session.redo` | session id, project | true, or false when the conversation came back but the files couldn't |
 | `sessions.import` | sessions saved elsewhere (the page's IndexedDB) | how many were added |
 | `automation.save` | an automation (name, prompt, run context, mode, schedule, on or off; id to change one) | the saved automation |
 | `automation.delete` | automation id | none |

@@ -344,7 +344,6 @@
     "stopTheRunningTurnFirst": "Stop the running turn first (Esc), then /redo.",
     "tookBackTheConversationOnly": "{value} Took back the conversation only; files are as they were.",
     "tookBackTheLastMessage": "Took back the last message and its file changes. /redo puts them back.",
-    "beforeUndo": "before /undo",
     "thereIsNothingToUndo": "There is nothing to undo in this session.",
     "stopTheRunningTurnFirst2": "Stop the running turn first (Esc), then /undo.",
     "sessionSavedGoOnWith": "Session saved. Go on with: ngtr -c\n",

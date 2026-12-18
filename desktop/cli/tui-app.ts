@@ -35,7 +35,7 @@ import { completeMention, matchFiles, mentionAt } from "@/lib/agent/mentions";
 import { projectFiles } from "../src/code/project-files.js";
 import { cleanPaste, clipboardImage, fileAttachment, mentionAttachments, pastedImagePath, resolvePath, shellAttachment } from "./attach.js";
 
-import { filterPalette, keepRedo, lastUndoable, sessionChoices, type RedoEntry } from "./commands.js";
+import { filterPalette, lastUndoable, sessionChoices } from "./commands.js";
 import { parseUnifiedDiff, untrackedFile, type DiffView } from "./diffview.js";
 import { ACTIONS, bindingFor, keyLabel, loadPrefs, loadThemes, matches, savePrefs, type Target } from "./prefs.js";
 import { whatsNew } from "./whats-new.js";
@@ -130,9 +130,6 @@ export function runTui(o: TuiOptions): Promise<void> {
   let menu: (Menu & { pick: (i: number) => void; kind: "slash" | "pick" | "mention" | "palette" }) | null = null;
   /** What is typed into the Ctrl+P palette. */
   let paletteQuery = "";
-  /** What /redo puts back, newest last, and where the session stood after the last /undo (anything new empties it). */
-  let redoStack: RedoEntry[] = [];
-  let undoneAt: { id: string; count: number; lastId?: string } | null = null;
   /** The side question being answered (/btw), stopped when its panel closes. */
   let side: AbortController | null = null;
   /** The project's files for @ completion, read once (and again on reload). */
@@ -393,22 +390,12 @@ export function runTui(o: TuiOptions): Promise<void> {
       redraw();
     };
 
-    /** Where the session stands now, to tell later whether anything happened since an /undo. */
-    const markUndone = () => {
-      const s = session();
-      undoneAt = s ? { id: s.id, count: s.items.length, lastId: s.items.at(-1)?.id } : null;
-    };
-
     /** /undo: the host's rewind to before the last message you typed; the message comes back into the box. */
     const undo = async () => {
       const s = session();
       if (running()) return void (note = say("stopTheRunningTurnFirst2"));
       const msg = s && lastUndoable(s.items);
       if (!s || !msg) return void (note = say("thereIsNothingToUndo"));
-      redoStack = keepRedo(redoStack, s, undoneAt);
-      const before = structuredClone(s);
-      // The folder as it is now, so /redo can put the files back too.
-      const snapshot = await o.call<string>("code:checkpoint", { project: ctx.project.id, label: say("beforeUndo") }).catch(() => null);
       let text: string;
       try {
         text = await o.host.handle({ type: "session.rewind", id: sessionId, itemId: msg.id, project: ctx.project });
@@ -418,31 +405,24 @@ export function runTui(o: TuiOptions): Promise<void> {
         text = await o.host.handle({ type: "session.rewind", id: sessionId, itemId: msg.id, project: ctx.project, restore: "conversation" });
         note = say("tookBackTheConversationOnly", { value: e instanceof Error ? e.message : String(e) });
       }
-      redoStack.push({ session: before, snapshot });
-      markUndone();
       if (text && !editor.text) editor = setText(editor, text);
     };
 
-    /** /redo: the session as it was before the last /undo, and the folder as it was then. */
+    /** /redo: the host puts back what the last /undo (or rewind) took, the files too (lib/agent/host.ts redo). */
     const redo = async () => {
       if (running()) return void (note = say("stopTheRunningTurnFirst"));
-      redoStack = keepRedo(redoStack, session(), undoneAt);
-      const e = redoStack.pop();
-      if (!e) return void (note = say("nothingToRedoRedoPuts"));
+      const s = session();
+      if (!s?.redo) return void (note = say("nothingToRedoRedoPuts"));
+      const back = s.items;
+      let files: boolean;
       try {
-        if (e.snapshot) await o.call("code:restore", { project: ctx.project.id, id: e.snapshot });
+        files = await o.host.handle({ type: "session.redo", id: sessionId, project: ctx.project });
       } catch (err) {
-        redoStack.push(e);
         return void (note = say("couldnTPutTheFiles", { value: err instanceof Error ? err.message : String(err) }));
       }
-      // The host has no command to set a session's items, so it is put back whole under the same id.
-      await o.host.handle({ type: "session.delete", id: e.session.id });
-      await o.host.handle({ type: "sessions.import", sessions: [e.session] });
-      const back = lastUndoable(e.session.items);
-      if (back && editor.text === (back.command ?? back.text)) editor = emptyEditor(editor.history);
-      if (redoStack.length) markUndone();
-      else undoneAt = null;
-      note = e.snapshot ? say("putBackTheMessageAnd") : say("putBackTheMessageThe");
+      const msg = lastUndoable(session()?.items ?? back);
+      if (msg && editor.text === (msg.command ?? msg.text)) editor = emptyEditor(editor.history);
+      note = files ? say("putBackTheMessageAnd") : say("putBackTheMessageThe");
     };
 
     /** /sessions: this folder's sessions, newest first; picking one switches to it (a running one keeps running). */
@@ -490,8 +470,6 @@ export function runTui(o: TuiOptions): Promise<void> {
       }
       editor = emptyEditor(s.items.flatMap((it) => (it.kind === "user" && !it.auto ? [it.command ?? it.text] : [])).slice(-200));
       scroll = 0;
-      redoStack = [];
-      undoneAt = null;
       note = say("session", { title: s.title });
       askPending();
     };

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { UndoIcon } from "@/components/ui/icons";
+import { RedoIcon, UndoIcon } from "@/components/ui/icons";
 import type { RewindRestore } from "@/lib/agent/protocol";
 
 const OPTIONS: { restore: RewindRestore; files: boolean }[] = [
@@ -11,6 +11,27 @@ const OPTIONS: { restore: RewindRestore; files: boolean }[] = [
   { restore: "conversation", files: false },
   { restore: "files", files: true },
 ];
+
+/**
+ * The line above the box after a rewind (docs/product/code.md#rewind): **Redo** puts back what it took, until something
+ * new happens in the session. `count`: how many rewinds can come back, one per click.
+ */
+export function RedoLine(props: { count: number; disabled?: boolean; onRedo: () => void }) {
+  const t = useTranslations("code.rewindMenu");
+  return (
+    <div className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2 text-sm">
+      <span className="text-muted">{t("redoLine", { count: props.count })}</span>
+      <button
+        type="button"
+        disabled={props.disabled}
+        onClick={props.onRedo}
+        className="flex h-8 shrink-0 items-center gap-1 rounded-full px-3 font-medium hover:bg-hover disabled:opacity-40 max-sm:h-10"
+      >
+        <RedoIcon size={13} /> {t("redo")}
+      </button>
+    </div>
+  );
+}
 
 /**
  * **Rewind** under a message and in the Inspector (docs/product/code.md#rewind): what to put back, picked in a small

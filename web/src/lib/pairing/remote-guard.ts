@@ -57,6 +57,7 @@ export function guardCommand(raw: HostCommand, facts: DesktopFacts, isLocal: (id
     case "session.approve-plan":
       return { ...cmd, ctx: context(cmd.ctx, facts) };
     case "session.rewind":
+    case "session.redo":
       return { ...cmd, project: projectOf(cmd.project?.id, facts) };
     case "session.create": {
       projectOf(cmd.session.projectId, facts);

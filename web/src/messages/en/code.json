@@ -86,6 +86,7 @@
     }
   },
   "codeWorkspace": {
+    "redoFilesNotBack": "The conversation is back, but its files couldn't be: no checkpoint of the folder could be saved before the rewind.",
     "handoffProjectGone": "The project picked for the chat's task isn't open in Code any more. Open the folder and try Continue in Code again.",
     "openFolder": "Open folders…",
     "openFoldersHint": "Open a project with one folder or several. Add more later from the project's menu.",
@@ -385,6 +386,8 @@
     "goBackToBefore": "Go back to before this message",
     "closeMenu": "Close menu",
     "noCheckpointWasSaved": "No checkpoint was saved for this message, so its files can't be put back.",
+    "redo": "Redo",
+    "redoLine": "{count, plural, one {You rewound this session. Redo puts back what was taken, until you send something new.} other {You rewound this session # times. Redo puts back the last one, until you send something new.}}",
     "options": {
       "all": "Files and conversation",
       "allDetail": "Files go back to before this message, and the conversation from here on is removed.",

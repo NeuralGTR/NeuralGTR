@@ -315,6 +315,12 @@ export const approvePlan = (id: string, ctx: RunContext) => link.handle({ type: 
 export const rewind = (id: string, itemId: string, project: CodeProject, restore?: RewindRestore) =>
   link.handle({ type: "session.rewind", id, itemId, project, ...(restore ? { restore } : {}) });
 
+/**
+ * Puts back what the last rewind took: the messages, and the folder as it was before it (docs/product/code.md#rewind).
+ * Offered while the session's `redo` is set. False when the files couldn't come back too.
+ */
+export const redo = (id: string, project: CodeProject) => link.handle({ type: "session.redo", id, project });
+
 // ---- automations (docs/product/code.md#automations) ----
 
 /** Adds or changes an automation; throws the host's plain message when something is wrong with it. */

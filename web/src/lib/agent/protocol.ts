@@ -65,6 +65,11 @@ export interface CodeSession {
   goal?: GoalState;
   /** A turn ended that you haven't looked at: a dot in the sidebar until you open the session. */
   unread?: boolean;
+  /**
+   * How many rewinds Redo can put back (docs/product/code.md#rewind): set by the host while nothing new happened in the
+   * session since the last one, gone after anything new or a restart of the host. Clients only read it.
+   */
+  redo?: number;
   /** Out of the sidebar's list (still found by search; docs/product/code.md#finding-past-work). */
   archived?: boolean;
   /** What plugins' `sessionStart` hooks gave when the session's first turn started: added to its instructions each turn. */
@@ -146,6 +151,8 @@ export type HostCommand =
   | { type: "session.approve-plan"; id: string; ctx: RunContext }
   /** `itemId`: a checkpoint, or a user message (the checkpoint before it, if any, is used). `restore`: default "all". */
   | { type: "session.rewind"; id: string; itemId: string; project: CodeProject; restore?: RewindRestore }
+  /** Puts back what the last rewind took (the messages, and the folder as it was), while `redo` says there is one. */
+  | { type: "session.redo"; id: string; project: CodeProject }
   /** Sessions saved somewhere else (the page's IndexedDB, before the host kept them): added unless the host has them. */
   | { type: "sessions.import"; sessions: CodeSession[] }
   /** Adds an automation, or changes the one with this id. */
@@ -177,6 +184,7 @@ export const COMMAND_TYPES: ReadonlySet<HostCommand["type"]> = new Set([
   "session.answer",
   "session.approve-plan",
   "session.rewind",
+  "session.redo",
   "sessions.import",
   "automation.save",
   "automation.delete",
@@ -197,6 +205,11 @@ export interface HostResults {
   "session.approve-plan": void;
   /** The text of the message rewound to, for the composer. */
   "session.rewind": string;
+  /**
+   * False when the conversation came back but the files couldn't: the rewind changed them and no checkpoint of the
+   * folder could be taken before it.
+   */
+  "session.redo": boolean;
   /** How many sessions were added. */
   "sessions.import": number;
   /** The saved automation (with its id and next run). */

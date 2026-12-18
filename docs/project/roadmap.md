@@ -1022,7 +1022,7 @@ listed above are left out). Roughly in order of value for the effort.
   - [ ] Stage, unstage and commit single files or hunks from the Changes view and `ngtr`'s `/diff` ([#86](https://github.com/NeuralGTR/NeuralGTR/issues/86))
   - [ ] Open `path:line` from replies and diffs in your editor, also from `ngtr` in VS Code ([#87](https://github.com/NeuralGTR/NeuralGTR/issues/87))
   - [ ] Project checks for monorepo subfolders and from CI workflows ([#88](https://github.com/NeuralGTR/NeuralGTR/issues/88))
-  - [ ] Redo after a rewind or `/undo` ([#91](https://github.com/NeuralGTR/NeuralGTR/issues/91))
+  - [x] Redo after a rewind in the desktop app, shared with `ngtr`'s `/redo` (one host command; docs/product/code.md#rewind; [#91](https://github.com/NeuralGTR/NeuralGTR/issues/91))
   - [ ] Plugins installed from a Git URL at a pinned commit, updated and removed on request ([#99](https://github.com/NeuralGTR/NeuralGTR/issues/99))
   - [ ] Publish an artifact to your own host (S3, Cloudflare, Vercel) through a plugin, asked every time ([#102](https://github.com/NeuralGTR/NeuralGTR/issues/102))
   - [ ] OpenTelemetry export of sessions to your own collector, off by default ([#100](https://github.com/NeuralGTR/NeuralGTR/issues/100))

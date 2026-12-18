@@ -292,9 +292,25 @@ export function createHost(env: HostEnv): AgentHost {
     });
   };
 
+  /**
+   * What Redo puts back for each session, the latest rewind last: the session as it was before it, and a checkpoint of
+   * the folder taken just before its files changed (null when the files didn't change, or no checkpoint could be taken).
+   * Kept in memory only; `redo` on the session says how many there are.
+   */
+  const redoStacks = new Map<string, { session: CodeSession; snapshot: string | null; files: boolean }[]>();
+
+  const pushRedo = (id: string, entry: { session: CodeSession; snapshot: string | null; files: boolean }) => {
+    const stack = redoStacks.get(id) ?? [];
+    stack.push(entry);
+    redoStacks.set(id, stack);
+    return stack.length;
+  };
+
   const patch = (id: string, change: Partial<CodeSession>) => {
     const s = sessions.get(id);
     if (!s) return;
+    // Anything new in the conversation ends what Redo can put back, as in an editor; a rewind or redo says its own count.
+    if (change.items && !("redo" in change) && redoStacks.delete(id)) change = { ...change, redo: undefined };
     if (change.items) change = { ...change, items: overlay(id, change.items) };
     const { items, ...rest } = change;
     const next = { ...s, ...change, updatedAt: Date.now() };
@@ -1174,19 +1190,41 @@ export function createHost(env: HostEnv): AgentHost {
     const cp = cpAt >= 0 ? (s.items[cpAt] as Extract<AgentItem, { kind: "checkpoint" }>) : null;
     const msg = s.items[item.kind === "checkpoint" ? picked + 1 : picked];
     const text = msg?.kind === "user" ? (msg.command ?? msg.text) : "";
+    const before = structuredClone(s);
+    let snapshot: string | null = null;
     if (restore !== "conversation") {
       if (!cp) throw new Error("There is no checkpoint before this message (checkpoints were off), so its files can't be put back.");
       // A checkpoint is the whole folder: restoring it while another session works there would undo that work too.
       const busy = othersRunning(id, projectId);
       if (busy.length) throw new Error(`“${busy[0].title}” is working in this folder. Stop it before rewinding, so its edits aren't undone too.`);
+      // The folder as it is now, so Redo can put the files back too. Without one the rewind still goes ahead.
+      snapshot = await env.call<string>("code:checkpoint", { project: projectId, label: "Before a rewind" }).catch(() => null);
       await env.call<string[]>("code:restore", { project: projectId, id: cp.snapshot });
     }
+    const redo = pushRedo(id, { session: before, snapshot, files: restore !== "conversation" });
     if (restore === "files") {
-      patch(id, { items: [...s.items, { kind: "user", id: newId(), text: filesRestoredNote(text), at: Date.now(), auto: "files-restored" }] });
+      patch(id, { items: [...s.items, { kind: "user", id: newId(), text: filesRestoredNote(text), at: Date.now(), auto: "files-restored" }], redo });
       return "";
     }
-    patch(id, { items: s.items.slice(0, cp ? cpAt : picked), todos: [] });
+    patch(id, { items: s.items.slice(0, cp ? cpAt : picked), todos: [], redo });
     return text;
+  }
+
+  /** Puts back what the last rewind took (docs/product/code.md#rewind). False when its files couldn't come back. */
+  async function redo(id: string, projectId: string): Promise<boolean> {
+    const stack = redoStacks.get(id);
+    const last = stack?.at(-1);
+    if (!stack || !last || !sessions.has(id)) throw new Error("There is nothing to redo: something new happened since the rewind.");
+    if (runs.has(id)) throw new Error("Stop the session's turn before redoing.");
+    if (last.snapshot) {
+      const busy = othersRunning(id, projectId);
+      if (busy.length) throw new Error(`“${busy[0].title}” is working in this folder. Stop it before redoing, so its edits aren't undone.`);
+      await env.call<string[]>("code:restore", { project: projectId, id: last.snapshot });
+    }
+    stack.pop();
+    if (!stack.length) redoStacks.delete(id);
+    patch(id, { items: last.session.items, todos: last.session.todos, redo: stack.length || undefined });
+    return !last.files || last.snapshot !== null;
   }
 
   // ---- automations ----
@@ -1303,9 +1341,10 @@ export function createHost(env: HostEnv): AgentHost {
       case "session.create": {
         // Only start_helper makes a helper: a client can't tie a session to a lead. A claim is the host's own record of a
         // turn it started: one from a client would be continued on the next start with a run context no guard checked.
-        const { lead: _lead, claim: _claim, ...made } = cmd.session;
+        const { lead: _lead, claim: _claim, redo: _redo, ...made } = cmd.session;
         void _lead;
         void _claim;
+        void _redo;
         const s = { ...made, updatedAt: Date.now() };
         sessions.set(s.id, s);
         emit({ type: "session.put", session: s });
@@ -1314,6 +1353,7 @@ export function createHost(env: HostEnv): AgentHost {
       }
       case "session.delete":
         stop(cmd.id);
+        redoStacks.delete(cmd.id);
         warmer.forget(cmd.id);
         background.delete(cmd.id);
         endings.delete(cmd.id);
@@ -1379,6 +1419,8 @@ export function createHost(env: HostEnv): AgentHost {
       }
       case "session.rewind":
         return rewind(cmd.id, cmd.itemId, cmd.project.id, cmd.restore);
+      case "session.redo":
+        return redo(cmd.id, cmd.project.id);
       case "automation.save": {
         if (!env.automations) throw new Error("Automations run only in the desktop app.");
         const input = checkInput(cmd.automation);
@@ -1415,7 +1457,7 @@ export function createHost(env: HostEnv): AgentHost {
         let added = 0;
         for (const raw of cmd.sessions) {
           if (sessions.has(raw.id)) continue;
-          const s = { ...raw, items: unfinishedStopped(raw.items) };
+          const s = { ...raw, items: unfinishedStopped(raw.items), redo: undefined };
           sessions.set(s.id, s);
           emit({ type: "session.put", session: s });
           await env.store.put(s).catch(() => undefined);
@@ -1449,7 +1491,7 @@ export function createHost(env: HostEnv): AgentHost {
     load() {
       loading ??= (async () => {
         const all = await env.store.loadAll().catch(() => []);
-        for (const s of all) if (!sessions.has(s.id)) sessions.set(s.id, { ...s, items: unfinishedStopped(s.items) });
+        for (const s of all) if (!sessions.has(s.id)) sessions.set(s.id, { ...s, items: unfinishedStopped(s.items), redo: undefined });
         loaded = true;
         emit({ type: "sessions.loaded", sessions: [...sessions.values()] });
         recoverTurns();

@@ -144,6 +144,14 @@ another session works in the same folder. Clicking a checkpoint's label in the I
 message. The host does it (`session.rewind` with `restore`, `rewind` in `web/src/lib/agent/host.ts`;
 menu in `components/code/rewind-menu.tsx`), so a phone or `ngtr` gets the same three choices.
 
+After a rewind a line above the box offers **Redo**: it puts back the messages the rewind removed and, when the
+rewind changed files, the folder as it was just before it (the host saves a checkpoint of the folder first). Several
+rewinds come back one per click, newest first. Redo is offered until something new happens in the session (a message,
+a reply) and is kept in the host's memory only, so it is gone after the app restarts. If no checkpoint could be saved
+before the rewind, Redo brings back the conversation and says the files stayed as they are. Like a rewind it is
+refused while the session or another one in the same folder is working (`session.redo`, `redo` in `host.ts`; the
+session's `redo` count says how many are left). `ngtr`'s `/redo` is the same command.
+
 ## Steering
 
 A message sent while the agent works doesn't wait for the turn to end: it shows in the transcript at
@@ -1566,7 +1574,7 @@ holds only the shell from before `ngtr` started. To select text with the mouse w
 | `/goal <goal>` | [Goal mode](#goal-mode). |
 | `/new`, `/clear` | A new session. |
 | `/sessions` | This folder's sessions, newest first; pick one to switch to it (a running one keeps running). |
-| `/undo`, `/redo` | `/undo` takes back the last message you typed with the host's [rewind](#rewind): the conversation and its file changes (the conversation only, with a note, when there was no checkpoint), and puts the message back in the box. `/redo` puts back what `/undo` took, files as they were at `/undo`, until something new happens in the session. |
+| `/undo`, `/redo` | `/undo` takes back the last message you typed with the host's [rewind](#rewind): the conversation and its file changes (the conversation only, with a note, when there was no checkpoint), and puts the message back in the box. `/redo` is the host's [Redo](#rewind): it puts back what `/undo` (or a rewind in the app) took, files as they were then, until something new happens in the session. |
 | `/diff` | The [diff viewer](#the-full-screen-interface): changed files as a tree and each file's diff. |
 | `/theme` | Pick a theme: `auto` (follow the terminal), the built-ins or yours; saved in `~/.neuralgtr/ngtr.json`. |
 | `/keys` | The leader key and every binding, yours over the defaults, and what was wrong in `ngtr.json`. |
