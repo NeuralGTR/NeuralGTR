@@ -21,6 +21,12 @@ export const CPU_LIMIT = 1;
 export const MEMORY_LIMIT_MIB = 1024;
 
 /**
+ * What each sandbox asks for and may grow to. Modal refuses a limit without a request; the worker mostly waits on the
+ * relay, so it asks for little and is billed on what it uses, never above the limits.
+ */
+export const RESOURCES = { cpu: 0.25, cpuLimit: CPU_LIMIT, memoryMiB: 512, memoryLimitMiB: MEMORY_LIMIT_MIB } as const;
+
+/**
  * Modal's Sandbox prices in millionths of a dollar (`modal billing rates`, 2026-12-19): $0.1419 per core-hour and
  * $0.024 per GiB-hour, billed on the larger of the request and what is used, so a sandbox at its limits costs at most
  * this an hour.
@@ -96,8 +102,7 @@ export class ModalProvider implements SandboxProvider {
       command: plan.command,
       secrets: [secret],
       timeoutMs: plan.timeoutMs,
-      cpuLimit: CPU_LIMIT,
-      memoryLimitMiB: MEMORY_LIMIT_MIB,
+      ...RESOURCES,
       outboundPolicy: new OutboundPolicy({ routes: [OutboundRoute.tls({ domains: plan.hosts }), OutboundRoute.any().block()] }),
     });
   }

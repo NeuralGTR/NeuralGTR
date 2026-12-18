@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { encodeInvitation, RUN_MS } from "@/lib/cloud/protocol";
 import { ProviderError, type SandboxSpec } from "@/lib/cloud/provider";
 
-import { HOUR_MICROS, ModalProvider, START_SCRIPT, sandboxPlan } from "./modal-provider";
+import { HOUR_MICROS, ModalProvider, RESOURCES, START_SCRIPT, sandboxPlan } from "./modal-provider";
 
 // What a Modal sandbox is made with (docs/product/cloud-coding.md#modal): no call reaches Modal here.
 
@@ -53,6 +53,14 @@ describe("the Modal sandbox's plan", () => {
     ["a run that expires within a minute", spec(), NOW + RUN_MS - 30_000],
   ])("refuses %s", (_, s, now) => {
     expect(() => sandboxPlan(s, now)).toThrow(ProviderError);
+  });
+
+  // Modal refuses a limit with no request, or a request above its limit, so every sandbox would fail to start.
+  it("asks for CPU and memory with each limit, never above it", () => {
+    expect(RESOURCES.cpu).toBeGreaterThan(0);
+    expect(RESOURCES.cpu).toBeLessThanOrEqual(RESOURCES.cpuLimit);
+    expect(RESOURCES.memoryMiB).toBeGreaterThan(0);
+    expect(RESOURCES.memoryMiB).toBeLessThanOrEqual(RESOURCES.memoryLimitMiB);
   });
 
   it("quotes at the sandbox's hard limits, rounding up", () => {

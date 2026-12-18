@@ -145,7 +145,8 @@ Enforced on the server, in the broker, not in the page:
 | Everything at Modal per month (with the hosted models' GPUs) | $23 | `NEURALGTR_HOSTING_BUDGET_USD` ([hosting.md](../operations/hosting.md#the-hosting-budget)) |
 
 **Cost.** The price is the provider's, set in the adapter from its pricing. With [Modal](#modal) a sandbox is
-limited to 1 core and 1 GiB, at most $0.1659 an hour (Modal's Sandbox prices, $0.1419 per core-hour and $0.024 per
+asks for a quarter of a core and 512 MiB and is limited to 1 core and 1 GiB (Modal refuses a limit without a
+request, `RESOURCES` in `modal-provider.ts`), at most $0.1659 an hour (Modal's Sandbox prices, $0.1419 per core-hour and $0.024 per
 GiB-hour, `modal billing rates`, 2026-12-19), so a 30-minute run reserves about 8.3 cents and is charged for the time
 it ran; an idle worker uses far less than its limits. The defaults above cap an account at 3 full runs a month and the
 server at $2. The relay's traffic is the web container's, under its own caps
