@@ -250,12 +250,12 @@ without an account, and the app is free.
       Prompt caching is under [Durable agent core](#durable-agent-core-and-editor-clients-2026-11-26)
   - [x] Azure: its v1 API is OpenAI-compatible (no `api-version`, the key as a bearer token), which the **Azure AI
         Foundry** preset already uses ([providers.md](../product/providers.md)) ([#19](https://github.com/NeuralGTR/NeuralGTR/issues/19))
-  - [x] Amazon Bedrock as a preset on its OpenAI-compatible endpoint with a Bedrock API key (2026-12-18); still to
-        check with a live key ([#17](https://github.com/NeuralGTR/NeuralGTR/issues/17))
+  - [x] Amazon Bedrock as a preset on its OpenAI-compatible endpoint with a Bedrock API key (2026-12-18)
+        ([#17](https://github.com/NeuralGTR/NeuralGTR/issues/17))
   - [ ] Google Vertex AI: its OpenAI-compatible endpoint takes only short-lived Google access tokens, so it needs an
         adapter that signs in with a service account and renews the token (security review) ([#18](https://github.com/NeuralGTR/NeuralGTR/issues/18))
-  - [ ] GitHub Copilot, if GitHub's terms allow a third-party app to use it: no model API for third-party apps, only the Copilot SDK's agent runtime; the owner's call (decisions.md, 2026-12-18) ([#97](https://github.com/NeuralGTR/NeuralGTR/issues/97))
-  - [ ] Sign in with a provider's plan instead of a key, for each provider whose terms allow it: only ChatGPT plans qualify (Anthropic and Google forbid it; decisions.md, 2026-12-18), in the desktop app (2026-12-18, [providers.md](../product/providers.md#chatgpt-plan)); still to check with a real plan ([#98](https://github.com/NeuralGTR/NeuralGTR/issues/98))
+  - ~~GitHub Copilot~~: dropped for now, since GitHub has no model API for third-party apps, only the Copilot SDK's own agent runtime (decisions.md, 2026-12-18) ([#97](https://github.com/NeuralGTR/NeuralGTR/issues/97))
+  - [x] Sign in with a provider's plan instead of a key, for each provider whose terms allow it: only ChatGPT plans qualify (Anthropic and Google forbid it; decisions.md, 2026-12-18), in the desktop app (2026-12-18, [providers.md](../product/providers.md#chatgpt-plan)) ([#98](https://github.com/NeuralGTR/NeuralGTR/issues/98))
 - [ ] **OpenAI Responses API** next to `/chat/completions` for OpenAI models ([providers.md](../product/providers.md#openai-responses-api))
   - [x] The route for the OpenAI preset, translated in one place with Chat Completions as the fallback: streaming text,
         reasoning summaries, tool calls, images, usage and errors, and reasoning carried between tool rounds (2026-12-18,

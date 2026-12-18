@@ -3434,6 +3434,9 @@ The weekly check, run with the owner's go-ahead.
 - **Decision:** no Copilot preset and no workaround (reusing an editor's client id or calling the Copilot API directly).
   Fitting the SDK in as a provider means running its runtime and turning its sessions into our chat stream with our own
   tools; that is a design for the owner on [#97](https://github.com/NeuralGTR/NeuralGTR/issues/97).
+- **Owner's call (2026-12-18): not now.** The SDK is a second agent with its own planning and tools, so NeuralGTR's
+  tools, permissions, rewind and Code features wouldn't apply to its turns, and every feature would need a Copilot
+  special case. #97 is closed as not planned; it comes back if GitHub offers a model API that third-party apps may use.
 
 ## 2026-12-18: Sign in with a provider plan, where its terms allow it
 
