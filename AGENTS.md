@@ -192,209 +192,18 @@ platform terms win for that distribution channel; flag the conflict to the owner
 
 ## Layout
 
+Every app folder's own `AGENTS.md` has its full file map under **Layout**: read it before working there, and keep it
+current in the same change when you add, move or remove a file it names.
+
 ```
 neuralgtr/            Python package: the archived GTR models (2026-11-30), kept passing; tests/ mirrors its subpackages
-  config.py           dataclasses + YAML loading; ALL hyperparameters live here
-  cli.py              `neuralgtr <command>` entry point
-  modeling/           the model itself
-    transformer.py    RMSNorm, RoPE, GQA attention, SwiGLU, KV cache
-    tokenizer.py      byte-level BPE training + ChatML chat template
-    generate.py       sampling (temperature, top-k, top-p, repetition penalty)
-    runtime.py        device/dtype selection, checkpoint I/O
-    checkpointing.py  checkpoint snapshots + background off-machine sync
-  training/           pretraining and SFT
-    train.py          training loop (pretrain + SFT), DDP, checkpoints
-    data.py           dataset streaming, tokenization, SFT filters, batcher
-    dedup.py          exact + MinHash LSH near-duplicate removal (pretraining and SFT data)
-    decontam.py       train/test overlap: 13-gram + short-prompt index of every eval (export-sft, prepare, `neuralgtr overlap`)
-    gguf_base.py      rebuild safetensors from a GGUF derivative (fine-tune base, docs/models/fine-tuning.md)
-  synthetic/          generated SFT and preference data
-    identity.py       synthetic identity conversations mixed into SFT data
-    tooluse.py        synthetic run_python tool-use conversations for SFT
-    grounded.py       synthetic search-grounded conversations (answers cite [n])
-    grounded_hard.py  harder grounded conversations, 17 scenarios (similar names, missing facts, conflicts, tables, fiscal vs calendar year, filtered lists, ...)
-    grounded_long.py  long noisy sources with decoys, asked-period, deep research and linked-page rows (v8 B)
-    visuals.py        synthetic quiz / flashcard / table / chart / diagram conversations in the web chat's formats
-    choices.py        questions with clickable answers (```choices blocks) and the answer after the pick
-    coding.py         execution-verified coding rows (write, fix, tests, refactor, explain, SQL, JS; v8 A1)
-    code_bank.py      more Python coding tasks (everyday record work, larger programs; v8 A1)
-    code_langs.py     C, C++, Rust, shell, TypeScript coding rows, built and run with the real toolchain (v8 A1)
-    mathgen.py        worked math problems, every answer checked a second way (v8 A3)
-    agentic.py        multi-step run_python: analysis, recovering from errors, testing code (v8 A5)
-    codeagent.py      NeuralGTR Code sessions: the app's agent prompt + tools (incl. git, multi_edit, background, ask_user, web, team tools, show_artifact, generate_image), every call run in a sandboxed temp project (v8 A9)
-    apptools.py       chat rows for the app's tools: web_search/fetch_url, remember/forget/recall, computer access (v8), generate_image/video and screen control (v9)
-    structured.py     JSON/YAML/CSV to a schema, tables, checked regexes, exact formats; long-document questions (v8 A6, A7)
-    app_prompts.py    calls the web app's own prompt builders from Python (scripts/app-prompts/bridge.mjs; needs Node + web/node_modules)
-    appctx.py         rows with the app's real system prompt: date, memory, canvas, project, group, summary (v8 C)
-    helpers.py        the app's helper calls as rows: titles, summaries, memory ops, search plans, edits (v8 D)
-    behaviour.py      lists that end, about-GTR, balanced answers, other languages, long chats (v8 E1, F, G)
-    traces.py         checked reasoning traces for Think mode: prompts, generate, check (`neuralgtr traces`, v8 A4)
-    preference.py     DPO preference pairs + GRPO rewards (`export-preference`, docs/models/fine-tuning.md#preference-stage)
-  evals/              evals and the release gate
-    suites.py         refusal / bias / identity, tool-use, citation and visual-answer evals (`neuralgtr eval-chat --suite`)
-    evalgen.py        generated eval cases (eval set v2, 200+ per suite; own names and wording, apart from training templates)
-    stats.py          per-case scores, confidence intervals, merging samples, the gate's one-sided drop test
-    gate.py           release gate: principle limits + no significant regressions vs baselines (`neuralgtr gate`, docs/models/model-spec.md)
-    skill_evals.py    v8 skill evals: code, math, long-source, helpers, app-context, language, thinking, lists (docs/models/model-versions.md#k-evals)
-    agent_evals.py    NeuralGTR Code agent eval: writes files vs pastes, valid tool args, fixes pass tests, plan mode only reads, ask_user, chat tools
-    general_evals.py  public benchmarks: MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, judge (`--suite general`, docs/models/evals.md)
-    ifeval.py         IFEval instruction checkers (our own)
-    real_search.py    frozen real-search test set: freeze SearXNG results once, label by hand (`freeze-search-set`)
-    benchmarks.py     HellaSwag multiple-choice benchmark (`neuralgtr bench`)
-  serving/            the HTTP API
-    server.py         OpenAI-compatible API (FastAPI)
-    tools.py          tool (function) calling: Hermes-format rendering and parsing
-web/                  browser chat UI (Next.js + TypeScript); see docs/product/web.md; area rules in web/AGENTS.md
-  src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/product/web.md#interface);
-                      login/ and admin/ pages, account/ (opens Settings on the account) and api/auth|account|admin (docs/product/accounts.md); link/ + api/auth/device/approve|token (desktop sign-in, docs/product/desktop.md#signing-in);
-                      (site)/ the website's pages (/, /how-it-works, /local-models, /products/<id>, /features, /compare, /privacy, /teams, /faq, /contact, /download, /terms, /privacy-policy) around one layout;
-                      sitemap.ts /sitemap.xml from components/site/site-map.ts (every public page: sitemap, breadcrumbs.tsx, navigation JSON-LD; docs/product/web.md#sitemap-and-sitelinks);
-                      components/site/: content.ts builds the pages' copy from the `site` catalog per locale (siteContent(locale)), shell.tsx header and footer, parts.tsx line icons and shared pieces,
-                      scenes.tsx the animated scenes drawn in code, people.tsx + people-data.ts the hand-drawn people (after Open Peeps, CC0, restyled),
-                      social.tsx the social accounts' marks (SOCIAL_LINKS and CONTACT_EMAIL in lib/site.ts),
-                      legal.tsx the terms and privacy policy pages (docs/product/web.md#terms-and-privacy-policy), site.css the site's look, theme-switch.tsx; links in lib/site.ts;
-                      seo.ts what search engines and AI crawlers read (robots.ts, llms.txt, llms-full.txt, page metadata, JSON-LD via json-ld.tsx;
-                      docs/product/web.md#search-engines-and-ai-crawlers);
-                      (site)/changelog/ the public changelog: the repository's GitHub Releases, fetched and cached by lib/server/changelog.ts
-                      (NEURALGTR_GITHUB_TOKEN while the repo is private), lib/changelog/changelog.ts the reply's checks, summaries, RSS/Atom feeds
-                      and sitemap entries, json-ld.ts; each release at /changelog/<tag> with its own og.png (docs/product/web.md#changelog);
-                      docs/product/web.md#website;
-                      docs/ the public docs site (docs.neuralgtr.com, docs/product/docs-site.md): pages from content/docs/ (+ the console's
-                      docs_pages rows), its own robots.txt, sitemap.xml, llms.txt, llms-full.txt, search.json; logic in lib/docs/ (pages.ts
-                      format + staleness, search.ts, site-files.ts, url.ts the docs host) and lib/server/docs/ (store.ts repository + database,
-                      live.ts the cached published pages), UI in components/docs/, the console's section components/admin/sections/docs.tsx;
-                      app/ the app itself: app/page.tsx the chat, app/code/ (ChatApp in its Code view: same shell as chats,
-                      docs/product/web.md#code-page); old /code redirects there, and the desktop app's / goes to /app (docs/product/web.md#addresses);
-                      share/[token] (read-only link page) and api/shared|share|reports (docs/product/sharing.md); api/summary, api/geo;
-                      api/tools (web_search / fetch_url for the model, SSRF-guarded);
-                      api/hosted/v1 (the hosted models as a model server for the desktop app's bundled server, held to the allowance, and its web search; docs/product/desktop.md#hosted-models);
-                      pair/ (the phone page) and api/relay/[room] (the phone relay, NEURALGTR_PHONE_RELAY; docs/product/phone.md)
-  content/docs/       the docs site's pages, one Markdown file each with front matter (docs/product/docs-site.md#content)
-  src/proxy.ts        keeps each host to its routes (NEURALGTR_SURFACE: product vs admin console vs docs, lib/surface.ts; the docs and admin hosts by name, NEURALGTR_DOCS_URL,
-                      NEURALGTR_ADMIN_URL, passed on in the x-neuralgtr-surface header that lib/server/request-surface.ts reads; docs/operations/services.md#one-process-several-hosts), redirects /account, /admin (and /app when accounts are required) to /login, and old /code to /app/code
-  public/brand/       NeuralGTR lockups (light/dark); public/site/ screenshots on the website and the Code page
-  src/components/     React components by feature (chat/ (project-home.tsx a project's page), share/ (share-panel.tsx the pieces every share dialog is built from, code-share-dialog.tsx a Code session's **Share link…**, shared-session-view.tsx its link's page), account/ (sign-in, and account-settings.tsx the account's sections of Settings), admin/, share/, pairing/ the phone page), shared pieces in ui/;
-                      admin/ is the console (docs/product/admin.md): admin-app.tsx shell, console.css its chart colours (docs/product/admin.md#look), shared.tsx the pieces every section is built from, sections/ one file per section (overview.tsx how many people use the app, column-chart.tsx the one chart), command-palette.tsx (Cmd+K);
-                      analytics/analytics-beacon.tsx counts pages, time, vitals and download clicks in the website, docs and app layouts; site/analytics-choice.tsx the footer's off switch
-  src/hooks/          use-*.ts React hooks; use-chat.ts (conversations and replies) builds on use-memories.ts and use-models.ts; use-mode-text.ts the Code permission modes' words; use-linked-workspaces.ts hands the agent host the linked projects' context
-  src/lib/            logic by feature; small shared helpers at the top (surface.ts host rules, site-pages.ts the website's paths (shared with the extension), site-url.ts the site's address (NEURALGTR_SITE_URL), text-languages.ts the quick word rules' phrase tables per language (docs/product/web.md#rules-in-other-languages), secure-context.ts uuid() and
-                      copyText() for plain-HTTP pages (web/AGENTS.md), content-policy.ts hosted-channel
-                      setting, theme.ts, csv.ts exports, admin-routes.ts console addresses, health.ts, usage-meter.ts, donate.ts Donate
-                      dialog addresses, app-version.ts build id + update card (api/version, docs/product/web.md#updates),
-                      feature-tips.ts first-run tips (docs/product/web.md#tips))
-    chat/             conversation-store.ts, projects.ts (what belongs to a project, its context for Code and chats; docs/product/web.md#projects), branches.ts (message versions), chat-title.ts, chat-export.ts, api-client.ts, sse.ts (the reply stream reader, shared with the extension), thinking.ts (thinking a model wrote into its reply moved to the reasoning, run by sse.ts; docs/product/web.md#thinking-in-the-reply), api-errors.ts;
-                      context.ts (date/time/location block, history fitting, summaries written ahead; docs/product/web.md#context),
-                      steer.ts (queued messages that join a running reply between tool rounds),
-                      side-question.ts + side-question-machine.ts (quotes from a reply, side questions, the long-message fold; also in Code, components/chat/long-text.tsx),
-                      checkpoint.ts (the structured summary format + prompt, shared with Code compaction),
-                      context-usage.ts (context meter count; components/chat/context-meter.tsx), chat-usage.ts (tokens and cost per reply and chat), loop-guard.ts (ends looping replies), tool-runs.ts (a run of tool calls as one quiet line, like Code's),
-                      wait-status.ts (what a slow reply start says); attachments.ts + attachment-content.ts (messages as model content, no PDF code: the agent loop and ngtr use it), image-describe.ts (our vision model describes images for our text-only models), attachment-text.ts (attached files vs typed text:
-                      links and queries only from the typed part), file-store.ts (whole text of big attachments in IndexedDB, searched
-                      in full), retrieval.ts (hybrid BM25 + embedding document search); canvas.ts (side editor the model edits);
-                      code-tool.ts + python-runner.ts (in-browser Python); memory.ts (add/update/forget ops, retrieval, earlier-chat
-                      lookup; docs/product/memory.md); location.ts (ask for the place when a message needs it), geo.ts (NEURALGTR_GEOCODER_URL)
-    models/           identity.ts (who the model is and where it runs, first in every system prompt) + products.ts (NeuralGTR's products, what is connected here, when to recommend one; right after it) + family-prompts.ts (a note per model family, only where a probe showed one), local-label.ts (the "This Mac: …" label of local models), model-choice.ts (default model per place, archived GTR models kept hidden (GTR_HIDDEN); research and external models never auto-picked;
-                      NEURALGTR_RESEARCH_MODELS, docs/product/web.md#research-models),
-                      catalog.ts (models.dev catalog: windows, prices, vision of external models; server side lib/server/catalog.ts,
-                      NEURALGTR_MODEL_CATALOG_URL, docs/product/providers.md#model-catalog),
-                      model-tags.ts (picker families + tags), model-strengths.ts (picker names, blurbs and "Best for chat/coding/vision" ranks,
-                      docs/product/web.md#best-for), model-servers.ts (routing rules for NEURALGTR_API_URLS);
-                      bring your own model (docs/product/providers.md): providers.ts (types, presets incl. DeepSeek/Gemini/xAI, validation),
-                      device-providers.ts (keys kept in the browser), model-options.ts (per-model options, helper model), provider-api.ts,
-                      workspace-config.ts (model setup file), local-models.ts (running local models as device connections), local-search-machine.ts (the Hugging Face search as you type; hooks/use-local-models.ts, components/chat/local-models-settings.tsx, local-model-offer.tsx in the picker, running-models.tsx in the header)
-    voice/            voice mode (docs/product/web.md#voice-mode): voice.ts (endpointer, echo gate, sentence stream, Whisper
-                      prompt/filter), tts.ts (Kokoro in OPFS, streaming speaker), whisper-web.ts (Whisper in a worker when there is no server or recognizer), mic.ts (16 kHz AudioWorklet mic), vad.ts (Silero VAD
-                      in a worker), transcribe.ts, wav.ts; api/models/wake starts the GPU
-    knowledge/        knowledge bases (docs/product/web.md#knowledge-bases): knowledge.ts (limits, what a chat searches, the prompt block, export/import), store.ts (texts and vectors
-                      in IndexedDB), search.ts (BM25 + embeddings over them), sync.ts (texts kept in the account); hooks/use-knowledge.ts, components/chat/knowledge-settings.tsx, knowledge-picker.tsx
-    visuals/          visual answers (docs/product/web.md#visual-answers; components in components/chat/visuals/): chart.ts, quiz.ts,
-                      visuals.ts (charts, tables, quizzes, flashcards); choices.ts (```choices questions with clickable answers,
-                      docs/product/web.md#questions; also used server-side); preview.ts (HTML/SVG/Mermaid)
-    desktop/          desktop-bridge.ts (calls to the desktop main process), device-keys.ts (This-device provider and search keys: browser storage, or the system keychain through the main process in the desktop app; docs/product/providers.md#where-keys-are-kept), desktop-app.ts (native menu commands), plugins-client.ts (approved plugins' themes and slots; components/chat/plugins-settings.tsx), managed-policy-client.ts (the team policy, shown read-only), update-status.ts (the desktop app's updates as Settings → About shows them; components/chat/about-settings.tsx, hooks/use-desktop-updates.ts),
-                      computer.ts (computer-access tools for Code and chats, docs/product/desktop.md#computer-access), screen.ts (screen-control tools, offered while the desktop app reports `screen:status` on, docs/product/desktop.md#screen-control), live-view.ts (the picture of the app a reply is using in the background, docs/product/desktop.md#the-live-view; hooks/use-app-live.ts, components/chat/app-live-view.tsx)
-    browser/          the user's own browser through the extension (docs/product/browser-extension.md): tools.ts the user_browser_* tools,
-                      prompt and messages (shared with extension/), link.ts the app↔extension handshake, client.ts chats' side (the page
-                      bridge, or the agent host in the desktop app); the Node link server is lib/agent/node/browser-link.ts
-    tools/            tools any model can call (docs/product/web.md#tools): chat-tools.ts (which sets a chat gets + prompt lines),
-                      web-tools.ts (web_search, fetch_url via api/tools), memory-tools.ts (remember, forget, recall),
-                      repair.ts (a model's tool call fixed against the tool's schema, shared with Code) + tool-output.ts
-                      (long results cut for the model and kept whole for read_output),
-                      mcp-tools.ts (your MCP servers' tools in chats, desktop only, chat:mcp-* in desktop host.ts; docs/product/desktop.md#mcp-servers-in-chats), mcp-form-machine.ts (an MCP server's input form in the app window, components/chat/mcp-form-dialog.tsx),
-                      skill-tools.ts (skills in chats: built-ins, the skill tool, /name; docs/product/web.md#skills) + skill-store.ts (browser skills) + skill-writer.ts (AI writes a skill, api/skill-draft)
-    agent/            NeuralGTR Code's agent loop, run in the page: loop.ts (+ read-only subagents, the task tool, tool-call repair, long outputs, one last turn at the step limit), compaction.ts (checkpoint near the window, written in the background, docs/product/desktop.md#compaction), tools.ts schemas + permissions (allow/deny rule matching), git-safety.ts (git commands asked every time: force pushes, reset --hard, rebases, --no-verify; docs/product/desktop.md#git-commands-that-are-always-asked), project-checks.ts (the project's own test, lint and build commands for the prompt, read by desktop/src/code/tools.ts; docs/product/desktop.md#project-checks), plugins.ts (approved plugins' hooks run in QuickJS, docs/product/desktop.md#plugins), project-rules.ts (a project's saved permission rules) + policy.ts (the one rule vocabulary for project, your own and team rules, docs/product/desktop.md#permission-rules; components/code/rules-editor.tsx), limits.ts (token and dollar caps per turn and session, docs/product/desktop.md#usage-limits), instruction-updates.ts (changed AGENTS.md, skills or MCP text as dated notes, docs/product/desktop.md#instruction-updates), attention.ts + attention-client.ts (a sound and a notification when a session needs you or finishes, docs/product/desktop.md#attention), prompt.ts (AGENTS.md
-                      first), mentions.ts (`@` mentions in a message: parsing, the composer's menu, what they attach; shared with ngtr, docs/product/desktop.md#mentions), instructions.ts (subfolder AGENTS.md added to tool results), commands.ts (slash commands + built-in skills; docs/product/desktop.md#skills-and-slash-commands), skill-settings.ts (turned-off skills), code-settings.ts (Settings → Code, docs/product/desktop.md#settings), protocol.ts (agent-protocol/v1 commands and events, applyEvent; docs/product/agent-host.md), host.ts (the agent host: runs sessions' turns, background subagents and automations behind the protocol, everything outside it injected), script.ts (Code mode's `run_script`: a QuickJS program whose `tools.*` calls go back through the loop, docs/product/desktop.md#code-mode), automations.ts (schedules and caps, docs/product/desktop.md#automations), wire.ts (the protocol as JSON lines/frames: serveHost) + sdk.ts (createClient, docs/product/agent-host.md#sdk), node/ (the host in the desktop app's background process: host-main.ts entry, host-process.ts messages with the main process, file-store.ts sessions and automations on disk (session-log.ts each session as an append-only log, docs/product/agent-host.md#session-logs), search-index.ts their FTS5 index (node:sqlite), diagnostics.ts the host's state, profiles and private bug reports (docs/operations/troubleshooting.md), phones.ts one encrypted relay connection per paired phone, script-engine.ts the QuickJS engine Code mode runs in, Node only), sessions.ts (the page's client of the host + IndexedDB store), session-export.ts (a session as a file, Export to share's stripping) + session-share.ts (the stripped copy a Code session link shows, and the server's check of it), diff.ts, files.ts (project path, files a turn saved), goal.ts (goal mode `/goal`: the lifecycle and the check, docs/product/desktop.md#goal-mode), handoff.ts + handoff-machine.ts (a chat's task continued in a new Code session: the first message, the continue_in_code tool, the dialog's lifecycle; hooks/use-code-handoff.ts, components/chat/handoff-dialog.tsx) + terminal-handoff-machine.ts (outside the desktop app: the hand-off left in the account for `ngtr --from-chat`, lib/server/handoffs.ts + api/handoffs; hooks/use-terminal-handoff.ts, components/chat/terminal-handoff-dialog.tsx, the extension's side panel; docs/product/web.md#continue-in-code), team.ts (sessions that work together: the board, held files, messages, helper sessions; docs/product/desktop.md#sessions-that-work-together), session-search.ts (search across sessions + the search_sessions tool), transcript.ts (lookups folded into one line, the session as messages for `/btw` side questions; docs/product/desktop.md#a-quieter-transcript), code-comment.ts (Comment on lines selected in a diff, docs/product/desktop.md#commenting-on-code), worktree-machine.ts (a worktree session's branch menu; components/code/worktree-menu.tsx), folders-machine.ts (the folders dialog that opens a project with several folders; components/code/folders-dialog.tsx, docs/product/desktop.md#projects-with-several-folders), stats.ts (Inspector numbers), cache-warm.ts + cache-warm-machine.ts (keeps the provider's prompt cache warm, docs/product/desktop.md#cache-warming), terminal.ts (the Code terminal's page side, docs/product/desktop.md#terminal); UI in components/code/
-                      (workspace, mention-menu.tsx the composer's `@` menu, tool cards, rewind-menu.tsx, goal-bar.tsx, inspector.tsx with changes-view, files-panel, terminal-panel and skills-panel: docs/product/desktop.md#inspector);
-                      Settings → Skills and Code in components/chat/skills-settings.tsx, code-settings.tsx, hooks-settings.tsx, mcp-settings.tsx
-    connectors/       connectors (docs/product/connectors.md): directory.ts the remote MCP servers app makers publish, connect-machine.ts connecting one; components/chat/connectors-settings.tsx (Settings → Connectors)
-    mcp/              neuralgtr-server.ts NeuralGTR as an MCP server (the protocol and tools; run over stdio by desktop/cli/mcp-serve.ts, `ngtr mcp serve`)
-    search/           web search layer (docs/product/search.md): hits.ts freshness + hit ranking; verify.ts reply figures and names
-                      vs cited sources, repeated list items; backends.ts + device-search.ts the user's own search API key (Exa, Tavily,
-                      Firecrawl, Parallel, Brave, Serper, Jina, Linkup, Perplexity, Kagi) or own SearXNG address (kept in the browser, docs/product/search.md#search-backends), sent to lib/server/search-backends.ts
-    pairing/          Code on your phone and remote control (docs/product/phone.md, docs/product/remote.md): channel.ts (hybrid X25519 + ML-KEM-768 pairing, AES-GCM frames), relay-client.ts,
-                      pairing.ts (PhonePairing, access levels, command and call allowlists), push-machine.ts + hooks/use-phone-push.ts + public/pair-sw.js (phone notifications), phone-machine.ts + phone-store.ts (phone page), pair-machine.ts (desktop dialog),
-                      remote-guard.ts (a full-control device's commands rebuilt from the computer's facts; sessions kept to the computer out of every device's reach),
-                      computers.ts (whether a synced session's computer can be reached), remote-bridge.ts + remote-machine.ts
-                      (the Code workspace over the relay; components/code/remote-code.tsx, api/remote);
-                      pairing through the account: components/code/your-computers.tsx (Code → Your computers), api/account/computers +
-                      lib/server/accounts/computers.ts (the listed offers), node/phones.ts `lobby` (the computer's standing offer);
-                      hooks/use-phone.ts, components/chat/phones-settings.tsx (Settings → Code → Phones and browsers), pair-dialog.tsx;
-                      Local Anywhere (the computer's local models from another browser, docs/product/local-anywhere.md): anywhere-protocol.ts (what may be asked, the computer's allowlist), anywhere-machine.ts +
-                      anywhere-link.ts (the browser's link), anywhere-client.ts, anywhere-store.ts, anywhere-join-machine.ts + join.ts, guests.ts (other people invited to the computer's models: daily limit, end date, docs/product/local-anywhere.md#sharing-with-other-people; components/chat/anywhere-guests.tsx); models/anywhere.ts (model ids), chat/model-fetch.ts (which way a model request goes), node/anywhere.ts (the computer's side),
-                      desktop/src/code/local-anywhere.ts (its settings, native question, staying awake); hooks/use-anywhere.ts, components/chat/anywhere-settings.tsx + anywhere-computers.tsx, pair/models
-    schedules/        scheduled chats (docs/product/web.md#scheduled-chats): schedules.ts types + next run, client.ts, merge.ts
-                      (runs into chats), schedules-machine.ts; hooks/use-schedules.ts, components/chat/schedules-dialog.tsx
-    analytics/        first-party usage statistics (docs/product/analytics.md): events.ts the beacon format, closed event lists, path cleaning; client.ts sending + the off
-                      switch; consent.ts cookies; choice-machine.ts; report.ts the console's query and report types; installs.ts counting installed desktop copies without ids (shared with desktop/src/install-count.ts,
-                      received by app/updates/desktop/[target]/count/, docs/product/analytics.md#app-installs); server side in lib/server/analytics/ (installs.ts, store.ts visits,
-                      reports, retention; settings.ts NEURALGTR_ANALYTICS), routes api/analytics (+ /choice) and api/admin/analytics
-    accounts/, sharing/, sync/   shared types and browser clients (accounts/settings-link.ts: addresses that open Settings on an account section; sharing/projects.ts: shared projects' client and merge (hooks/use-shared-projects.ts); sharing/code-share-machine.ts: the Share link dialog's lifecycle; sharing/model-shares.ts + model-invite-machine.ts: shared models' types and the invite page's lifecycle (components/share/model-invite-page.tsx, components/chat/shared-models-settings.tsx); sync/preferences.ts: the theme and Code's settings as one synced item; sync/code-sessions.ts: Code sessions' synced copies,
-                      written in the desktop app by lib/agent/session-sync.ts, listed in a browser by components/code/synced-code.tsx;
-                      docs/product/sync.md#code-sessions); staff roles in accounts/permissions.ts (checked by adminHandler); accounts/avatar.ts every account's picture, worked out from its id (docs/product/accounts.md#profile-pictures)
-    server/           server-only code: models.ts routes each model id to its servers with fallback (NEURALGTR_API_URLS);
-                      mail/ account email through Resend (mail.ts `sendMail`, the daily cap and `mailEnabled`; templates.ts every email; docs/product/mail.md);
-                      media.ts image and video generation on the user's provider (api/media, caps; types and tools in lib/media/, docs/product/web.md#image-and-video-generation); replies.ts background replies (run on without the browser, followable by id; api/chat/replies/[id],
-                      docs/product/web.md#background-replies); keep-alive.ts (pings in quiet reply streams so Heroku and Cloudflare keep them open, docs/operations/hosting.md#cloudflare) + model-reply.ts (a model's reply passed on behind that idle limit, for api/chat and api/hosted); health.ts (calls to our model/search/embedding servers counted per
-                      minute into the database for the System page; docs/product/admin.md#system-health);
-                      accounts/ (Postgres: store.ts one import for core, users, auth (sign-in, sessions, TOTP), invites, usage and user-admin; db.ts plain SQL via pg, PGlite locally and in tests, schema.ts migrations; accounts,
-                      sessions (30 d idle, 90 d absolute, rotated on sign-in and security changes, `__Host-` cookies on HTTPS), TOTP,
-                      passkeys.ts WebAuthn via @simplewebauthn, device-links.ts desktop sign-in links, breach.ts breached-password check (NEURALGTR_BREACH_CHECK), bot-check.ts the Turnstile bot check on sign-up and Forgot password (NEURALGTR_TURNSTILE_*, docs/product/accounts.md#bot-check), usage,
-                      allowance.ts the usage allowance in model time (spend table; the arithmetic in lib/accounts/allowance.ts, docs/product/accounts.md#usage-allowance),
-                      address.ts visitor address from the proxy's X-Forwarded-For entry + IPv6 /64 (NEURALGTR_PROXY_HOPS),
-                      client-version.ts 426 for too-old desktop/ngtr (NEURALGTR_MIN_CLIENT), admin; NEURALGTR_ACCOUNTS, NEURALGTR_ADMIN_EMAILS, NEURALGTR_DATABASE_URL, NEURALGTR_DB);
-                      sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY; projects.ts shared projects, NEURALGTR_SHARED_PROJECTS; code-sessions.ts Code session links, docs/product/sharing.md#code-session-links; model-shares.ts shared models (a connection shared with other accounts, NEURALGTR_SHARED_MODELS, api/model-shares, join/models, docs/product/sharing.md#shared-models); docs/product/sharing.md);
-                      schedules/ (scheduled chats: store.ts encrypted schedules + runs and every limit, runner.ts the minute
-                      ticker; api/schedules, api/schedules/tick for a cron; NEURALGTR_SCHEDULED_CHATS, docs/product/web.md#scheduled-chats);
-                      relay.ts (the phone relay: rooms in memory, caps; docs/product/phone.md#the-relay);
-                      sync/ (account sync: chats, projects, memories, settings encrypted per user; events.ts tells the account's other devices at once (api/sync/events); NEURALGTR_SYNC_*; api/sync,
-                      hooks/use-account-sync.ts; docs/product/sync.md); providers/ (context.ts AsyncLocalStorage, store.ts encrypted
-                      account keys, search-store.ts the account's search engine, openai.ts, anthropic.ts, endpoint.ts SSRF guard + NEURALGTR_LOCAL_PROVIDERS; api/providers,
-                      components/chat/models-settings.tsx)
-                      Shared UI worth knowing: components/chat/action-menu.tsx (the + and phone More menus),
-                      components/ui/provider-logos.tsx (provider and app logos, MIT, LobeHub Icons; `BrandTile` draws them in their brand colours)
-    network/          corporate.ts (proxy, extra certificate authorities, client certificate for every Node process; docs/operations/corporate-networks.md)
-  src/messages/       UI strings: <locale>/<namespace>.json ICU catalogs (English only) + index.ts the registry and `Messages` type;
-                      read through next-intl (lib/i18n/request.ts, components/i18n/i18n-provider.tsx + app-i18n-provider.tsx; the website gets only
-                      lib/i18n/website-messages.ts, docs/product/i18n.md#what-each-page-loads), lib/i18n/core.ts outside React,
-                      lib/i18n/locale.ts locale choice, formats.ts named Intl formats, types/i18n.d.ts typed keys; docs/product/i18n.md
-  eslint/             no-ui-literals.mjs: the lint rule against hard-coded UI text in migrated files (I18N_FILES in eslint.config.mjs)
-  src/types/          shared types
-  src/test/           provider-replay.ts (recorded provider traffic replayed in tests, fixtures/providers/; docs/product/agent-host.md#tests)
-  scripts/            sqlite-to-postgres.mts (one-time copy of an old SQLite accounts file into Postgres); record-provider.mts (records a provider fixture);
-                      docs-sources.mjs (before dev and build: each docs page source's last commit day, docs/product/docs-site.md#stale-pages)
-desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/desktop.md): src/main.ts starts the web app's standalone
-                      server (build/web, `npm run web`) in a utility process on loopback and opens a locked-down window (the main process is one esbuild bundle importing web/src by `@/`, scripts/build-main.mjs, docs/product/desktop.md#shared-code);
-                      src/policy.ts (window, link and permission rules, server env, update feed URL; tested); src/preload.cts
-                      (allowlisted bridge: window.neuralgtrDesktop.call/on); src/lifecycle.ts (when the app keeps running without a window: tray, Dock badge); src/keychain.ts (the system keychain through safeStorage's async API: every secret the main process writes down, writes to one file kept in order); src/account.ts + account-rules.ts (signing in to the account service by approving in the browser (loopback + PKCE), account requests forwarded with the session, the relay the bundled server reaches the account's providers and the hosted models through (docs/product/desktop.md#hosted-models); page side web/src/hooks/use-desktop-account.ts, components/account/desktop-sign-in.tsx; docs/product/desktop.md#signing-in); src/code/ (NeuralGTR Code's tools: agent-host.ts starts the agent host's utility process (bundled by scripts/build-agent.mjs, docs/product/agent-host.md) with the app and answers its calls through host.ts's allowlist, and keeps the window's This-device keys encrypted with the keychain (device-keys.ts their file format); this-computer.ts the computer's id and name in the account; run-tool.ts the tool table + hooks around a call, shared with local-calls.ts (ngtr's calls, answered in its own process); rules.ts paths,
-                      sandbox policies (Seatbelt profile on macOS, bubblewrap arguments on Linux, the Windows helper's arguments), command env; host-command.ts (inside the Flatpak, programs run on the computer through flatpak-spawn); tools.ts files (read_file, read_files, list_dir with depth), outline (outline.ts, a file's declarations by line patterns; project-map.ts the project map in the prompt, docs/product/desktop.md#project-map), grep, sandboxed commands (past their timeout they move to the background) and git; patch.ts the apply_patch format (parse + match hunks); format.ts the project's formatter after edits; lsp.ts the project's language server after edits (docs/product/desktop.md#diagnostics-after-edits); plugins.ts plugin folders and plugin.json checks (approved in host.ts); snapshots.ts checkpoints; project-files.ts the project's files for `@` mentions (`code:files`, and ngtr); worktrees.ts per-session git worktrees (make, status, merge, remove; docs/product/desktop.md#worktrees) and editing subagents' task worktrees, ended into a branch;
-                      host.ts IPC handlers, every call checks the sender; computer.ts computer-access tools, asked per call in a native dialog; skills.ts skills (list, load, save, delete, import, export), custom commands, subfolder AGENTS.md; hooks.ts hooks (before/after tool, turn end; project hooks approved per file in host.ts); trust.ts approvals of a project's hooks and MCP files; mcp.ts our MCP client (stdio, Streamable HTTP; tools, resources, input forms) + mcp-host.ts (which servers: yours, the project's .neuralgtr/mcp.json + .mcp.json; sandboxed with mcpPolicy, secrets encrypted with safeStorage; your remote ones shared) + mcp-auth.ts / mcp-auth-rules.ts (OAuth sign-ins, tokens in the keychain); terminal.ts the project's terminal (in the terminal service when there is one, else bash over FIFOs; read by the agent's read_terminal) + terminal-service.ts (finds or starts `ngtr-terminal` and speaks its JSON lines; replaces another build's idle service; on macOS started as its own background-only helper app; the service is desktop/native/terminal, Rust: a pseudo-terminal or ConPTY per project with its screen, outlives the app; built by scripts/build-terminal.mjs into build/bin/<arch>/, docs/product/desktop.md#terminal); browser.ts + browser-rules.ts the agent's browser (a view docked in the Inspector's Browser tab, components/code/browser-panel.tsx; its own session, this computer's servers and project files only); zip.ts zip read/write for skills; extras.ts open_url, clipboard, screenshot, notify; screen.ts screen control (screenshots, the glow, cursor and Pause/Stop bar, the first-use and per-app questions; background app control's app_* tools, one window without the pointer, app_open starting installed apps, docs/product/desktop.md#background-app-control) + screen-rules.ts (which apps, the lifecycle, the tools' arguments, screenshot points, finding the named app or installed one; tested as tables), input through `ngtr-input` (desktop/native/input, Rust: CGEvent, SendInput, XTest, the Wayland portal; built by scripts/build-input.mjs into build/bin/<arch>/, docs/product/desktop.md#screen-control)); src/local-models.ts + local-rules.ts (local models: the list, hardware and fit, the size to download, Hugging Face search, the context each gets) + gguf.ts (a GGUF file's header) + local-runner.ts + local-run-machine.ts (the gateway that loads a model when a request names it and unloads idle ones, docs/product/desktop.md#loading-and-unloading) + local-api.ts + local-api-rules.ts (the local API for other apps in front of it: loopback host, listed origins, the key in the keychain; docs/product/desktop.md#a-local-api-for-other-apps) + local-anthropic.ts (Anthropic-style requests translated for MLX's server) + local-speed.ts (the speed check, docs/product/desktop.md#speed-check) + local-found.ts (models Ollama and LM Studio have) + local-mlx.ts + local-mlx-rules.ts (the MLX engine on Apple silicon, pinned in mlx-engine.json by scripts/pin-mlx.mjs) + local-scores.json (measured scoreboard results of recommended models) + local-download-machine.ts (one download at a time; docs/product/desktop.md#local-models); llama-server.json + scripts/fetch-llama.mjs the llama.cpp build every package bundles in resources/llama (pinned by SHA-256, docs/product/desktop.md#the-bundled-llama-server); src/network.ts + network-electron.ts (corporate networks in the main process); src/log-file.ts + troubleshooting.ts (Help → Troubleshooting, docs/operations/troubleshooting.md); src/i18n.ts the main process's words from web/src/messages (`desktop` namespace, through lib/i18n/core.ts, docs/product/i18n.md#outside-react); src/updates.ts (autoUpdater, the AppImage swapping itself, the staged rollout; its lifecycle and rules in update-machine.ts; feed fixed at build time by
-                      scripts/build-info.mjs, served by the website from the latest release: web/src/app/updates/desktop/ + lib/changelog/update-feed.ts; scripts/release-assets.mjs gathers a release's files, scripts/linux-repo.mjs signs the Linux repositories' metadata (served by web/src/app/linux/ + lib/changelog/linux-repo.ts), scripts/homebrew.mjs writes the tap's files; docs/product/desktop.md#publishing-a-release); forge.config.js (packaging,
-                      signing, notarization, fuses; zip, Squirrel, deb, rpm, AppImage; docs/product/desktop.md#builds); packaging/ the packages made from
-                      the packaged Linux app by their own tools (linux/ the .deb's and .rpm's scripts that add our package repository and its public key, flatpak/ manifest, snap/snapcraft.yaml, aur/PKGBUILD + .SRCINFO, homebrew/ the tap's ngtr formula and Mac app cask; checked by
-                      src/packaging.test.ts); assets/ app icon (scripts/make_icon.py); Rust parts in desktop/native/: terminal/ the terminal service `ngtr-terminal` (above); input/ screen control's input helper `ngtr-input` (above); sandbox-win/ the Windows
-                      command sandbox `ngtr-sandbox.exe` (a restricted low-integrity token per command; with the network off, as a hidden sandbox account behind a firewall rule set up once, account.rs; built by scripts/build-sandbox.mjs into build/bin/<arch>/,
-                      tests/sandbox.rs runs it on Windows in CI; docs/product/desktop.md#the-sandbox-on-windows); src/managed-policy.ts the team policy file (docs/product/desktop.md#managed-policy), web side web/src/lib/managed-policy.ts;
-                      scoreboard/ the app scoreboard (run.ts runs evals/app's cases through ngtr, score.ts scores them; docs/product/scoreboard.md);
-                      cli/ngtr.ts the `ngtr` command (docs/product/desktop.md#ngtr; chat.ts `ngtr chat`; session-sync.ts its sessions copied to the account (api/code-sessions, docs/product/sync.md#code-sessions); phones.ts phones and browsers paired with `/phone` (the desktop's phone links, pairings in phones.json, docs/product/remote.md#from-ngtr); account.ts `ngtr login` and `ngtr models add`; computers.ts `ngtr models connect` (another computer's models, Local Anywhere); workspace.ts the NeuralGTR project linked to its folder in the desktop app; tui.ts + tui-app.ts its full-screen interface, prefs.ts its themes and keys, diffview.ts `/diff`, whats-new.ts the panel after an update; stats.ts `ngtr stats`; log.ts `ngtr log`; bundled by scripts/build-cli.mjs, packed for npm by scripts/pack-cli.mjs, typechecked with tsconfig.cli.json)
+                      (its files: neuralgtr/AGENTS.md#layout)
+web/                  Next.js: the website, the browser app (/app, /app/code), the docs site, the API routes, and the shared
+                      code every other app imports by `@/` (src/lib, src/components, src/messages); area rules and its
+                      files: web/AGENTS.md#layout
+desktop/              NeuralGTR Desktop (Electron + TypeScript): the main process (src/), NeuralGTR Code's tools (src/code/),
+                      `ngtr` (cli/), the Rust helpers (native/), packaging/ and the scoreboard; area rules and its files:
+                      desktop/AGENTS.md#layout
 extension/            NeuralGTR for Chrome (MV3 + TypeScript, esbuild; docs/product/browser-extension.md): src/background.ts the service worker
                       (CDP through chrome.debugger, the NeuralGTR tab group, per-site approvals in public/approve.html, links to the
                       desktop app and ngtr, the side panel's port, the page bridge); src/bridge.ts content script for paired NeuralGTR
@@ -549,8 +358,8 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
 
 ### Documentation is part of every change
 - **Keep this `AGENTS.md` up to date every time.** When you change the layout,
-  commands, configs, rules, dependencies, or workflow, update this file in the
-  same change so the next agent starts from accurate instructions.
+  commands, configs, rules, dependencies, or workflow, update this file (and the folder's own `AGENTS.md`, which
+  holds its file map) in the same change so the next agent starts from accurate instructions.
 - **Always keep `README.md` and `docs/` up to date, in the same change as the code.**
   No change is done until the docs match it. If you add a flag, config key, endpoint,
   command, feature, model version or service, document it. If you change behavior, update
@@ -828,7 +637,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   (`[tool.ruff]` in `pyproject.toml`).
 
 ### Web (`web/`)
-- **More rules for this folder are in `web/AGENTS.md`** (lifecycles as state machines, tool calls that never flood the chat, plain-HTTP pages);
+- **More rules for this folder are in `web/AGENTS.md`** (its file map, lifecycles as state machines, tool calls that never flood the chat, plain-HTTP pages);
   read it before changing `web/`.
 - TypeScript only, strict mode. Next.js App Router conventions; read the
   version-specific docs in `web/node_modules/next/dist/docs/` before using Next APIs.
@@ -853,7 +662,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   browser: no overflow, no clipped menus, nothing the user needs hidden.
 
 ### Desktop (`desktop/`, docs/product/desktop.md)
-- **More rules for this folder are in `desktop/AGENTS.md`** (main-process lifecycles, IPC tests); read it
+- **More rules for this folder are in `desktop/AGENTS.md`** (its file map, main-process lifecycles, IPC tests); read it
   before changing `desktop/`.
 - Electron with a TypeScript core; Rust only for CPU-heavy, OS-level or security-boundary parts (docs/project/decisions.md).
 - The window stays locked down: sandboxed renderer, context isolation, no Node in pages, no `<webview>`, links to
