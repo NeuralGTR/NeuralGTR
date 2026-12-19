@@ -180,7 +180,9 @@ once the channel is live it checks access with one `code:info` call (15 s timeou
 doesn't have full access, and the page links back to `/pair`. When the relay stream drops, the workspace stays open
 as it was (the open session, drafts) with **Reconnecting to your computer…** on top, still attached to the same
 client; when that connection is back it carries on, with the SDK catching up from its last event, and nothing is
-checked again. Only a new connection or losing the pairing takes the workspace down.
+checked again. Only a new connection or losing the pairing takes the workspace down. Being attached follows the
+machine's state (`attachedTo`), so switching to a chat and back to Code attaches again: every message runs on the
+computer, never in the page.
 
 The channel is live once the computer answers the browser's `subscribe` with its view, which can take a while through
 the relay (every session, sent in 256 KB parts). The browser waits up to 90 seconds for that answer before asking again

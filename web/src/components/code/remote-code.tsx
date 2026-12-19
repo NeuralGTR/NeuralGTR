@@ -8,6 +8,7 @@ import { attachRemoteHost } from "@/lib/agent/sessions";
 import { setRemoteBridge } from "@/lib/desktop/desktop-bridge";
 import { remoteBridge } from "@/lib/pairing/remote-bridge";
 import {
+  attachedTo,
   startRemote,
   transition,
   type RemoteEffect,
@@ -79,7 +80,6 @@ export function RemoteCode({
     state: startRemote(),
     effects: [],
   });
-  const detach = useRef<(() => void) | null>(null);
   const done = useRef(new Set<RemoteEffect>());
 
   // The connection's phases as the machine's events: a drop keeps the workspace, a lost pairing ends it.
@@ -128,29 +128,27 @@ export function RemoteCode({
           },
         );
       }
-      if (e.type === "attach") {
-        const client = phone.client();
-        if (!client) continue;
-        setRemoteBridge(remoteBridge(client, e.platform));
-        detach.current = attachRemoteHost(client);
-      }
-      if (e.type === "detach") {
-        detach.current?.();
-        detach.current = null;
-        setRemoteBridge(null);
-      }
     }
   }, [m.effects, phone, t]);
 
-  // Leaving the Code view: back to this page's own host.
-  useEffect(
-    () => () => {
-      detach.current?.();
-      detach.current = null;
+  // The workspace works through the computer for as long as the machine says it's attached. Leaving the Code view
+  // (unmounted, or hidden by its <Activity>) goes back to this page's own host, and showing it again attaches again:
+  // a one-time attach left a shown workspace whose turns ran in the page, where every tool failed.
+  const on = attachedTo(m.state);
+  const onLink = on?.link ?? null;
+  const onPlatform = on?.platform ?? null;
+  const clientOf = phone.client;
+  useEffect(() => {
+    if (onLink === null || onPlatform === null) return;
+    const client = clientOf();
+    if (!client) return;
+    setRemoteBridge(remoteBridge(client, onPlatform));
+    const detach = attachRemoteHost(client);
+    return () => {
+      detach();
       setRemoteBridge(null);
-    },
-    [],
-  );
+    };
+  }, [onLink, onPlatform, clientOf]);
 
   const s = m.state;
   if (s.status === "ready") return <>{workspace}</>;
