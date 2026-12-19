@@ -321,8 +321,8 @@ Worth remembering: name, age, location, languages, job or studies, family and pe
 
 Example: known memories "1. The user lives in Madrid."; message "We moved to Lisbon. My daughter Ana is 6. Any restaurant tips?" -> {"changes": [{"op": "update", "n": 1, "category": "identity", "fact": "The user lives in Lisbon."}, {"op": "add", "n": 0, "category": "relationship", "fact": "The user has a 6-year-old daughter named Ana."}]}
 
-Each change: "op" is "add" (a new fact; n is 0), "update" (known memory "n" changed or got more detail: write the whole new fact) or "delete" (only if the user asks to forget memory "n" or says it is no longer true; fact is that memory). "category" is identity, preference, work, project, relationship or other. Facts are short, third person ("The user ..."), in the user's language.${today ? ` Today is ${today}: write times as dates, not relative to today ("moved to Lisbon last month" -> "The user moved to Lisbon in ${monthBefore(today)}.").` : ""} Nothing to change: {"changes": []}.
-
+Each change: "op" is "add" (a new fact; n is 0), "update" (known memory "n" changed or got more detail: write the whole new fact) or "delete" (only if the user asks to forget memory "n" or says it is no longer true; fact is that memory). "category" is identity, preference, work, project, relationship or other. Facts are short, third person ("The user ..."), in the user's language. Nothing to change: {"changes": []}.
+${today ? `Today is ${today}: write times as dates, not relative to today ("moved to Lisbon last month" -> "The user moved to Lisbon in ${monthBefore(today)}.").\n` : ""}
 Known memories:
 ${known.length ? known.map((k, i) => `${i + 1}. ${k}`).join("\n") : "(none)"}
 ${reply ? `\nYour reply to the message (context only; never remember your own words): """${reply.slice(0, 600)}"""\n` : ""}
