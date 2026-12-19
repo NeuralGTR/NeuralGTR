@@ -12,6 +12,7 @@ Code: `web/src/lib/server/sync/store.ts` (encrypted store), `web/src/app/api/syn
 ## Contents
 
 - [What syncs](#what-syncs)
+- [Memories](#memories)
 - [Code sessions](#code-sessions)
 - [Knowledge bases](#knowledge-bases)
 - [Encryption at rest](#encryption-at-rest)
@@ -27,7 +28,7 @@ Code: `web/src/lib/server/sync/store.ts` (encrypted store), `web/src/app/api/syn
 | --- | --- | --- |
 | Saved chats | yes | with attachments, branches, canvas and memory notes, as stored |
 | Projects | yes | |
-| Memories | yes, except their use counts | how often and when each was last used stay per device, so using a memory never undoes an edit or a forget made on another device ([memory.md](memory.md#reading-the-memories-that-matter-within-a-budget)) |
+| Memories | yes, unless **Keep memories** is **Only on each device**; never their use counts | how often and when each was last used stay per device, so using a memory never undoes an edit or a forget made on another device ([memory.md](memory.md#reading-the-memories-that-matter-within-a-budget)) |
 | Settings | yes, except the location | the location stays per device (it is where that device is) |
 | Preferences | yes | the theme, NeuralGTR Code's settings and its turned-off skills (`web/src/lib/sync/preferences.ts`), except what decides what runs on a computer without asking: your own permission rules, computer access and the default permission mode stay on each computer |
 | Model options, helper model | yes (part of settings) | display names, per-model options and raw request fields |
@@ -40,6 +41,21 @@ Code: `web/src/lib/server/sync/store.ts` (encrypted store), `web/src/app/api/syn
 | Code sessions kept to their computer | never | [desktop.md](code.md#sessions-kept-to-this-computer) |
 | Knowledge bases | those with **Keep in my account** on | [Knowledge bases](#knowledge-bases) |
 | Automations | no | they run on the computer they belong to |
+
+## Memories
+
+Memories sync by default. **Settings → Memory → Keep memories** (shown while signed in, on the web and in the desktop
+app) chooses where they are kept:
+
+| Choice | What happens |
+| --- | --- |
+| **In my account** (default) | encrypted in the account and the same on every device; each device sends its own when this is chosen again, so none is lost |
+| **Only on each device** | each device keeps its own and none are in the account: choosing it deletes the account's copies, never a device's |
+
+The choice is `memorySync` in the synced settings, so it is the account's: choose it on one device and the others
+follow. A device that keeps memories to itself ignores the account's memory items, including the deletes another device
+sends when it makes that choice, and the settings in the same pull count first (`mergeRemote` in
+`web/src/lib/sync/client.ts`), so switching never empties a device. Signed out, memories are on the device either way.
 
 ## Code sessions
 

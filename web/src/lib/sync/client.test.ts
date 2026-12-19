@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
+import type { SyncItem } from "@/lib/sync/types";
 import type { Conversation } from "@/types/chat";
 
-import { clearSyncedLocalData, detectChanges, emptyState, markPushed, mergeRemote, pushBatches, saveSyncState, type LocalData } from "./client";
+import { clearSyncedLocalData, detectChanges, emptyState, markPushed, mergeRemote, pushBatches, saveSyncState, type LocalData, type SyncState } from "./client";
 
 const conv = (id: string, text = "hi", extra: Partial<Conversation> = {}): Conversation => ({
   id,
@@ -91,6 +92,50 @@ describe("account sync client", () => {
     // Another device edited it: the edit comes in, and this device's counters stay.
     r = mergeRemote(data([], [used]), s, [{ kind: "memory", id: "m1", stamp: 60, data: { ...tea, text: "The user likes green tea.", uses: 9 } }]);
     expect(r.data.memories).toEqual([{ ...tea, text: "The user likes green tea.", uses: 3, lastUsedAt: 100 }]);
+  });
+
+  it("keeps memories on each device when chosen, without losing any, and back in the account when chosen again", () => {
+    // Two devices and the server's latest item per key, exchanged the way use-account-sync does: push, then pull.
+    const server = new Map<string, SyncItem>();
+    type Device = { d: LocalData; s: SyncState };
+    const sync = (dev: Device, now: number): Device => {
+      let s = detectChanges(dev.s, dev.d, now);
+      const pushed = pushBatches(s, dev.d).batches.flat();
+      for (const c of pushed) server.set(`${c.kind}:${c.id}`, c);
+      s = markPushed(s, pushed);
+      const r = mergeRemote(dev.d, s, [...server.values()]);
+      return { d: r.data, s: r.state };
+    };
+    const tea = { id: "m1", text: "The user likes tea.", createdAt: 1 };
+    const cat = { id: "m2", text: "The user has a cat.", createdAt: 2 };
+    let a: Device = { d: data([], [tea]), s: emptyState("u1") };
+    let b: Device = { d: data([], [cat]), s: emptyState("u1") };
+    a = sync(a, 10);
+    b = sync(b, 11);
+    a = sync(a, 12);
+    expect(a.d.memories.map((m) => m.id).sort()).toEqual(["m1", "m2"]);
+
+    // Device A chooses "Only on this device": the account's copies go, each device keeps the ones it has.
+    a = { ...a, d: { ...a.d, settings: { ...a.d.settings, memorySync: "device" } } };
+    a = sync(a, 20);
+    b = sync(b, 21);
+    expect([...server.values()].filter((i) => i.kind === "memory" && !i.deleted)).toEqual([]);
+    expect(b.d.settings.memorySync).toBe("device");
+    expect(b.d.memories.map((m) => m.id).sort()).toEqual(["m1", "m2"]);
+    expect(a.d.memories.map((m) => m.id).sort()).toEqual(["m1", "m2"]);
+
+    // Kept apart now: a memory saved on B stays on B.
+    const bike = { id: "m3", text: "The user rides a bike.", createdAt: 3 };
+    b = sync({ ...b, d: { ...b.d, memories: [bike, ...b.d.memories] } }, 30);
+    a = sync(a, 31);
+    expect(a.d.memories.map((m) => m.id)).not.toContain("m3");
+    expect([...server.values()].filter((i) => i.kind === "memory" && !i.deleted)).toEqual([]);
+
+    // Back to "In my account": B's memories go up again and reach A.
+    b = sync({ ...b, d: { ...b.d, settings: { ...b.d.settings, memorySync: "account" } } }, 40);
+    a = sync(a, 41);
+    expect(a.d.settings.memorySync).toBe("account");
+    expect(a.d.memories.map((m) => m.id).sort()).toEqual(["m1", "m2", "m3"]);
   });
 
   it("splits big pushes and skips items over the size limit", () => {

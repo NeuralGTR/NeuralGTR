@@ -612,6 +612,7 @@ function SettingsBody(props: SettingsPageProps) {
                   onUpdate={props.onUpdateMemory}
                   onDelete={props.onDeleteMemory}
                   onClear={props.onClearMemories}
+                  signedIn={!!props.accountSync && props.accountSync.status !== "off"}
                 />
               </Group>
             )}

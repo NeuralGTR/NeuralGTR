@@ -136,7 +136,12 @@
   },
   "memory": {
     "rememberThingsAboutMe": "Remember things about me",
-    "theAssistantSavesLasting": "The assistant saves lasting facts you tell it (your name, work, preferences, projects), updates them when they change, and uses the ones that matter in each chat. When you are signed in, it also knows your account's name. Stored in this browser, and in your account (encrypted) when you are signed in; private and shared chats never use it.",
+    "theAssistantSavesLasting": "The assistant saves lasting facts you tell it (your name, work, preferences, projects), updates them when they change, and uses the ones that matter in each chat. When you are signed in, it also knows your account's name. Stored on this device, and in your account (encrypted) when you are signed in and keep them there; private and shared chats never use it.",
+    "keepMemories": "Keep memories",
+    "inMyAccount": "In my account",
+    "onlyOnEachDevice": "Only on each device",
+    "keepMemoriesAccountHint": "Encrypted in your account, the same on every device you sign in on.",
+    "keepMemoriesDeviceHint": "Each device keeps its own and none are in your account. Choosing this removes the account's copy; every device keeps the memories it has.",
     "referenceEarlierChats": "Reference earlier chats",
     "whenYouMentionAn": "When you mention an earlier conversation (\"like we discussed last time\"), the assistant looks it up in your saved chats.",
     "whatTheAssistantRemembers": "What the assistant remembers",

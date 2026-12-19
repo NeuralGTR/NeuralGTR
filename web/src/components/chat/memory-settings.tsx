@@ -21,6 +21,8 @@ interface MemorySettingsProps {
   onUpdate: (id: string, patch: MemoryPatch) => void;
   onDelete: (id: string) => void;
   onClear: () => void;
+  /** Signed in with account sync: where memories are kept can be chosen. */
+  signedIn?: boolean;
 }
 
 const select = "rounded-lg border border-border bg-background px-2.5 py-2 text-sm outline-none focus:border-muted";
@@ -61,6 +63,19 @@ export function MemorySettings(props: MemorySettingsProps) {
       >
         <Switch checked={settings.memory} onChange={(v) => set("memory", v)} label={t("rememberThingsAboutMe")} />
       </Row>
+      {props.signedIn && (
+        <Row title={t("keepMemories")} hint={settings.memorySync === "device" ? t("keepMemoriesDeviceHint") : t("keepMemoriesAccountHint")}>
+          <select
+            className={select}
+            value={settings.memorySync ?? "account"}
+            onChange={(e) => set("memorySync", e.target.value === "device" ? "device" : "account")}
+            aria-label={t("keepMemories")}
+          >
+            <option value="account">{t("inMyAccount")}</option>
+            <option value="device">{t("onlyOnEachDevice")}</option>
+          </select>
+        </Row>
+      )}
       <Row
         title={t("referenceEarlierChats")}
         hint={t("whenYouMentionAn")}

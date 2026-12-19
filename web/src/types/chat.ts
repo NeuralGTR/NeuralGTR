@@ -384,6 +384,11 @@ export interface ChatSettings {
   visuals: boolean;
   /** Remember facts about the user across chats. */
   memory: boolean;
+  /**
+   * Where memories are kept when signed in: "account" (the default) syncs them, encrypted; "device" keeps each device's
+   * own and takes them out of the account. Synced itself, so the choice is the account's (docs/product/sync.md#memories).
+   */
+  memorySync?: "account" | "device";
   /** When a message refers to an earlier chat ("like we discussed"), find it in the history and give GTR the relevant part. */
   chatRecall: boolean;
   /** Deep research: several rounds of searching and a long, cited report (the composer's Research button). */

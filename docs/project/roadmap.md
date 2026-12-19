@@ -24,7 +24,8 @@ Built while the GTR models were the focus, and still the base of the app.
 - [x] Think toggle, in-browser Python code tool, memory across chats, local Whisper voice input
 - [x] Several model servers in one picker; projects; message versions; live HTML/SVG/Mermaid preview
 - [x] Advanced memory: add / update / forget with guards, relevance-ranked recall, pinning, project scope, earlier-chat lookup (docs/product/memory.md)
-- [x] Account sync: chats, projects, memories and settings, encrypted per user ([sync.md](../product/sync.md))
+- [x] Account sync: chats, projects, memories and settings, encrypted per user ([sync.md](../product/sync.md));
+      memories in the account or only on each device, as chosen (2026-12-19, [sync.md](../product/sync.md#memories))
 - [x] Projects as workspaces (2026-12-11): a page per project (chats, files, instructions, project memory), linked to a
       Code folder on each computer so Code turns get the project's instructions and memories and its chats see recent
       Code work; a redesigned share dialog ([web.md](../product/web.md#projects))

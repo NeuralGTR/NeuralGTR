@@ -3,7 +3,8 @@
 The model remembers lasting facts about the user across chats, keeps them current, and uses the ones
 that matter in each reply. It can also look up an earlier chat when the user refers to one. It
 lives in the browser (`localStorage`, key `neuralgtr.memory.v1`), like chats and settings; for a
-signed-in person it also syncs to their account, encrypted ([sync.md](sync.md)). Code: `web/src/lib/chat/memory.ts`, `web/src/app/api/memory/route.ts`,
+signed-in person it also syncs to their account, encrypted, unless they choose **Settings → Memory → Keep memories →
+Only on each device** ([sync.md](sync.md#memories)). Code: `web/src/lib/chat/memory.ts`, `web/src/app/api/memory/route.ts`,
 `web/src/hooks/use-chat.ts`, Settings UI in `web/src/components/chat/memory-settings.tsx`.
 
 Private chats and shared (group) chats neither use memory nor add to it: memory is one person's,
@@ -97,7 +98,7 @@ characters). When every memory that applies fits, all of them go. Otherwise `sel
    with embedding similarity when the embedding server runs (`scripts/serve/embed.sh`, the same
    one document search uses); an embedding-only match needs a cosine of at least 0.45.
 
-When someone is signed in, the block starts with their account's name ("The user's name is Cemal (the name on their
+When someone is signed in, the block starts with their account's name ("The user's name is Samira (the name on their
 account; if a memory below says what they like to be called, use that)."), so the model knows it without a saved
 memory. It is worded like a memory on purpose: phrased as account data, a model said it had no record of the name, or
 saved it again. It goes under the same **Remember things about me** switch, and never into private or shared chats.

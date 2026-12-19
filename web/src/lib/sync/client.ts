@@ -101,13 +101,17 @@ export function syncedMemory(m: Memory): Memory {
   return rest;
 }
 
+/** Whether memories are kept in the account (the default) or only on each device (`memorySync`). */
+export const memoriesInAccount = (settings: Partial<ChatSettings>) => settings.memorySync !== "device";
+
 /** Every item that should be on the server, by key, with its JSON. */
 export function localItems(data: LocalData): Map<string, { kind: SyncKind; id: string; value: unknown; json: string }> {
   const out = new Map<string, { kind: SyncKind; id: string; value: unknown; json: string }>();
   const add = (kind: SyncKind, id: string, value: unknown) => out.set(itemKey(kind, id), { kind, id, value, json: JSON.stringify(value) });
   for (const c of data.conversations) if (syncable(c)) add("conversation", c.id, c);
   for (const p of data.projects) if (ID_PATTERN.test(p.id)) add("project", p.id, p);
-  for (const m of data.memories) if (ID_PATTERN.test(m.id)) add("memory", m.id, syncedMemory(m));
+  // Kept on each device: none go up, and the account's copies are deleted (detectChanges), never this device's.
+  if (memoriesInAccount(data.settings)) for (const m of data.memories) if (ID_PATTERN.test(m.id)) add("memory", m.id, syncedMemory(m));
   add("settings", "settings", syncedSettings(data.settings));
   for (const c of data.codeSessions) if (ID_PATTERN.test(c.id)) add("code-session", c.id, c);
   if (data.preferences) add("preferences", "preferences", data.preferences);
@@ -187,6 +191,10 @@ export function mergeRemote(data: LocalData, state: SyncState, remote: SyncItem[
   const pending = { ...state.pending };
   let { conversations, projects, memories, settings, codeSessions, preferences, knowledge } = data;
   let changed = false;
+  // Memories kept on each device ignore the account's memory items: the deletes another device sends when it turns that
+  // on must not empty this one. The choice is a setting, so one in this batch counts (it is pushed before those deletes).
+  const lastSettings = remote.findLast((r) => r.kind === "settings" && !r.deleted && (pending[itemKey(r.kind, r.id)]?.stamp ?? 0) <= r.stamp);
+  const memoriesHere = !memoriesInAccount((lastSettings?.data as Partial<ChatSettings> | undefined) ?? settings);
   for (const r of remote) {
     const k = itemKey(r.kind, r.id);
     const mine = pending[k];
@@ -206,7 +214,9 @@ export function mergeRemote(data: LocalData, state: SyncState, remote: SyncItem[
     const before = { conversations, projects, memories, settings, codeSessions, preferences, knowledge };
     if (r.kind === "conversation") conversations = r.deleted ? drop(conversations) : upsert(conversations, r.data as Conversation);
     else if (r.kind === "project") projects = r.deleted ? drop(projects) : upsert(projects, r.data as Project);
-    else if (r.kind === "memory") {
+    else if (r.kind === "memory" && memoriesHere) {
+      // Only recorded (above): if memories go back to the account, this device then sends whichever of its own differ.
+    } else if (r.kind === "memory") {
       // This device's use counters stay (syncedMemory); an item from before they were left out brings none of its own.
       if (r.deleted) memories = drop(memories);
       else {
