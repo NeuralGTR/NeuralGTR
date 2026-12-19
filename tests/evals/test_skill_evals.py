@@ -132,10 +132,13 @@ def _ts(name: str) -> str:
 
 
 def _in_ts(text: str, ts: str) -> list[str]:
-    """Fixed segments (25+ characters between interpolated values) of ``text`` missing from ``ts``."""
+    """Fixed segments (25+ characters between interpolated values) of ``text`` missing from ``ts``.
+
+    Split at sentence ends too: the app adds optional sentences inside a line (memoryPrompt's date).
+    """
     missing = []
     for line in text.splitlines():
-        for seg in re.split(r"\d+|XQX|\(none\)", line):
+        for seg in re.split(r"\d+|XQX|\(none\)|(?<=\.) ", line):
             seg = seg.strip(" .:\"'")
             if len(seg) >= 25 and seg not in ts:
                 missing.append(seg)
@@ -146,7 +149,7 @@ def _in_ts(text: str, ts: str) -> list[str]:
     "text,ts_file",
     [
         (se.title_prompt("XQX", "XQX"), "chat/chat-title.ts"),
-        (se.memory_prompt("XQX", ["XQX"]), "chat/memory.ts"),
+        (se.memory_prompt("XQX", ["XQX"], "2026-12-19"), "chat/memory.ts"),
         (se.plan_prompt("XQX", "XQX"), "search/decide.ts"),
         (se.query_prompt("XQX", "XQX"), "search/prompt.ts"),
         (se.answer_key_prompt([("XQX", ["XQX", "XQX"])]), "visuals/quiz.ts"),

@@ -449,8 +449,16 @@ def summary_prompt(previous: str, turns: list[tuple[str, str]]) -> str:  # web/s
     )
 
 
-def memory_prompt(message: str, known: list[str]) -> str:  # web/src/lib/chat/memory.ts memoryPrompt
+def memory_prompt(message: str, known: list[str], today: str = "") -> str:  # web/src/lib/chat/memory.ts memoryPrompt
     listed = "\n".join(f"{i}. {k}" for i, k in enumerate(known, 1)) if known else "(none)"
+    dated = ""
+    if today:
+        y, m = int(today[:4]), int(today[5:7])
+        before = f"{y}-{m - 1:02d}" if m > 1 else f"{y - 1}-12"
+        dated = (
+            f"Today is {today}: write times as dates, not relative to today"
+            f' ("moved to Lisbon last month" -> "The user moved to Lisbon in {before}.").\n'
+        )
     return f"""You keep a memory of lasting facts about a user for future conversations. Given the known memories and the user's latest message, list the changes to make.
 
 Worth remembering: name, age, location, languages, job or studies, family and pets, preferences (including how they want answers), ongoing projects and goals, and anything they ask you to remember. Not worth remembering: questions, one-off requests, passing moods, facts about other things, anything already known, and anything the user did not say.
@@ -458,7 +466,7 @@ Worth remembering: name, age, location, languages, job or studies, family and pe
 Example: known memories "1. The user lives in Madrid."; message "We moved to Lisbon. My daughter Ana is 6. Any restaurant tips?" -> {{"changes": [{{"op": "update", "n": 1, "category": "identity", "fact": "The user lives in Lisbon."}}, {{"op": "add", "n": 0, "category": "relationship", "fact": "The user has a 6-year-old daughter named Ana."}}]}}
 
 Each change: "op" is "add" (a new fact; n is 0), "update" (known memory "n" changed or got more detail: write the whole new fact) or "delete" (only if the user asks to forget memory "n" or says it is no longer true; fact is that memory). "category" is identity, preference, work, project, relationship or other. Facts are short, third person ("The user ..."), in the user's language. Nothing to change: {{"changes": []}}.
-
+{dated}
 Known memories:
 {listed}
 
