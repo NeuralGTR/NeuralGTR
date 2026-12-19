@@ -336,6 +336,7 @@ describe("calls from a paired device with full access", () => {
     ["code:catalog-refresh", { url: "https://x.example/index.json" }, false],
     ["code:hooks-save-user", { hooks: [] }, false],
     ["code:mcp-save-user", { servers: [] }, false],
+    ["code:mcp-place", { name: "github", place: "account-signin" }, false],
     ["computer:tool", { name: "run_command" }, false],
     ["code:abort", { callId: "x" }, false],
     ["account:sign-out", {}, false],

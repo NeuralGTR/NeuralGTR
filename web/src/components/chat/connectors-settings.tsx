@@ -5,7 +5,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { ConnectorTile } from "@/components/ui/brand-tile";
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
-import { loadMcpServers, saveMcpServers, signInMcp, type McpServerList, type McpServerView } from "@/lib/agent/sessions";
+import { featureOff, useDesktopAccount } from "@/hooks/use-desktop-account";
+import { loadMcpServers, placeMcp, saveMcpServers, signInMcp, type McpServerList, type McpServerView } from "@/lib/agent/sessions";
+import type { ConnectorPlace } from "@/lib/connectors/account";
 import { IDLE, busyName, keepInput, transition, withTarget, type ConnectEffect, type ConnectEvent, type ConnectState, type Target } from "@/lib/connectors/connect-machine";
 import { CONNECTOR_CATEGORIES, CONNECTORS, connectorFor, findConnectors, type Connector, type ConnectorCategory } from "@/lib/connectors/directory";
 import { DOWNLOAD_URL } from "@/lib/site";
@@ -94,6 +96,23 @@ function DesktopConnectors({ filters, shown, inChats, setInChats }: { filters: R
   const targetRef = useRef<Target | null>(null);
   const viewsRef = useRef<McpServerView[]>([]);
   const live = useRef(true);
+  const { account } = useDesktopAccount();
+  // Kept in the account needs it signed in with sync on (Settings → Your data); the main process checks it too.
+  const accountReady = account?.status === "signed-in" && !featureOff(account, "sync");
+  const [placing, setPlacing] = useState<string | null>(null);
+  const [placeError, setPlaceError] = useState<string | null>(null);
+  const place = async (name: string, to: ConnectorPlace) => {
+    setPlacing(name);
+    setPlaceError(null);
+    try {
+      await placeMcp(name, to);
+    } catch (e) {
+      setPlaceError(cleanError(e));
+    }
+    await reload();
+    setPlacing(null);
+  };
+  const placeLabel = (p: ConnectorPlace) => ({ device: t("places.device"), account: t("places.account"), "account-signin": t("places.accountSignin") })[p];
 
   const show = useCallback((l: McpServerList) => {
     viewsRef.current = l.user;
@@ -182,8 +201,13 @@ function DesktopConnectors({ filters, shown, inChats, setInChats }: { filters: R
         <Row title={t("useInChats")} hint={t("useInChatsHint")}>
           <Switch checked={inChats} onChange={setInChats} label={t("useInChats")} />
         </Row>
-        <Row title={t("yours")} hint={remote.length ? t("yoursHint") : t("noneYet")} stack>
+        <Row title={t("yours")} hint={remote.length ? (accountReady ? t("yoursHintAccount") : t("yoursHint")) : t("noneYet")} stack>
           {loadError && <p className="text-sm text-danger">{t("fileError", { error: loadError })}</p>}
+          {placeError && (
+            <p role="alert" className="text-sm text-danger">
+              {placeError}
+            </p>
+          )}
           {remote.length > 0 && (
             <ul className="flex flex-col divide-y divide-border">
               {remote.map((v) => (
@@ -208,6 +232,25 @@ function DesktopConnectors({ filters, shown, inChats, setInChats }: { filters: R
                       </button>
                     )}
                   </div>
+                  {accountReady && (
+                    <label className="flex flex-wrap items-center gap-2 pl-11 text-xs text-muted">
+                      {t("keptIn")}
+                      <select
+                        value={v.place ?? "device"}
+                        disabled={working || placing !== null}
+                        onChange={(e) => void place(v.name, e.target.value as ConnectorPlace)}
+                        aria-label={t("keptInFor", { name: connectorFor(v.url)?.name ?? v.name })}
+                        className="min-h-9 rounded-lg border border-border bg-background px-2 text-xs text-foreground outline-none focus:border-muted disabled:opacity-50"
+                      >
+                        {(["device", "account", "account-signin"] as const).map((p) => (
+                          <option key={p} value={p}>
+                            {placeLabel(p)}
+                          </option>
+                        ))}
+                      </select>
+                      {placing === v.name && <span>{t("saving")}</span>}
+                    </label>
+                  )}
                   {/* A token or public connector has nothing to sign in to; a custom one might use OAuth. */}
                   {(connectorFor(v.url)?.auth ?? "oauth") === "oauth" && <McpSignIn server={v} onDone={() => void reload()} />}
                 </li>

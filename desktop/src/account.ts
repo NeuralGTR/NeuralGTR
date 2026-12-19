@@ -152,6 +152,31 @@ export async function accountRequest(method: "PUT" | "DELETE", pathname: string,
   }
 }
 
+/** The id of the account the app is signed in to, or null. */
+export const signedInUserId = (): string | null => (state.status === "signed-in" ? state.user.id : null);
+
+/** Whether one of the account features is on for this app (Settings → Your data); false when signed out. */
+export const accountFeatureOn = (f: AccountFeature): boolean => state.status === "signed-in" && features[f];
+
+/**
+ * One GET of the main process's own to the service, with the app's session: the JSON it answers, or null when signed
+ * out, unreachable or refused. A 401 signs the app out, as for the window's requests.
+ */
+export async function accountGet(pathname: string): Promise<unknown> {
+  if (state.status !== "signed-in") return null;
+  const { server, token } = state;
+  try {
+    const res = await net.fetch(`${server}${pathname}`, {
+      headers: { "user-agent": userAgent(), cookie: `ngtr_session=${token}` },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+    });
+    if (res.status === 401 && state.status === "signed-in" && state.token === token) dispatch({ type: "ended" });
+    return res.ok ? ((await res.json()) as unknown) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The account's browser-link key (web/src/app/api/browser-link), for the agent host's link to the extension: a browser
  * signed in to the same account pairs with no code (docs/product/browser-extension.md#through-your-account). Null when

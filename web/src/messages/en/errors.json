@@ -60,6 +60,12 @@
     "thisSession": "That is this session. Use Sign out instead.",
     "youAreOnlyAdmin": "You are the only admin. Make someone else an admin first."
   },
+  "connectors": {
+    "desktopOnly": "Only the NeuralGTR desktop app can keep connectors in the account.",
+    "invalid": "That connector needs a name (letters, numbers, - and _) and an http or https address.",
+    "tooMany": "Your account can keep up to {max, number} connectors.",
+    "unreadable": "Your account's connectors can't be read right now. Save one again from the desktop app."
+  },
   "codeSessions": {
     "invalid": "Those aren't Code sessions this app can keep in the account.",
     "notThisClient": "This app can't do that."

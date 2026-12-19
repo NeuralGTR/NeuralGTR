@@ -49,7 +49,7 @@ import { approveFile, forget, isTrusted } from "./trust.js";
 import { blocks, hookNote, hooksHash, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
 import { browserTool, browserView, closeBrowser, setBrowserEmitter } from "./browser.js";
 import { parseViewOp } from "./browser-rules.js";
-import { callChatTool, callTool as callMcpTool, chatToolReadOnly, chatTools, closeConnections, listServers, projectTools, saveUserServers, setFormAsker, signInServer, untrustProject } from "./mcp-host.js";
+import { callChatTool, callTool as callMcpTool, chatToolReadOnly, chatTools, closeConnections, listServers, projectTools, saveUserServers, setFormAsker, setServerPlace, signInServer, untrustProject, watchServersInAccount } from "./mcp-host.js";
 import { chatCallQuestion, checkFormAnswer, type FormAnswer, type FormRequest } from "./mcp.js";
 import { isTool, runHooks, runTool, turnEndHooks } from "./run-tool.js";
 import { stopLanguageServers } from "./lsp.js";
@@ -872,6 +872,10 @@ export function installCodeHost(): void {
     await signInServer(a.project ? project(a.project) : null, String(a.name ?? ""), a.signOut === true);
     return true;
   });
+  // Where one of your remote servers is kept: here, in the account, or there with its sign-in
+  // (docs/product/connectors.md#where-a-connector-is-kept). The page names it; the sign-in never passes through it.
+  handle("code:mcp-place", async (_e, a) => setServerPlace(String(a.name ?? ""), a.place));
+  watchServersInAccount();
   // A server's input form (elicitation), shown in the app window; the first window to answer wins.
   setFormAsker(askForm);
   handle("mcp:form-answer", async (_e, a) => {

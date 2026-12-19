@@ -9,6 +9,7 @@
  */
 
 import type { Attachment } from "@/types/chat";
+import type { ConnectorPlace } from "@/lib/connectors/account";
 import { useSyncExternalStore } from "react";
 
 import { track } from "@/lib/analytics/client";
@@ -412,6 +413,8 @@ export interface McpServerView {
   /** A remote server: the app holds an OAuth sign-in for it / it last asked for one (docs/product/code.md#signing-in-to-mcp-servers). */
   signedIn?: boolean;
   needsSignIn?: boolean;
+  /** One of your remote servers: where it's kept (docs/product/connectors.md#where-a-connector-is-kept). */
+  place?: ConnectorPlace;
 }
 export interface McpServerList {
   user: McpServerView[];
@@ -430,5 +433,7 @@ export const saveMcpServers = (servers: McpServerInput[]) => desktopCall<McpServ
 export const untrustMcp = (projectId: string) => desktopCall<boolean>("code:mcp-untrust", { project: projectId });
 /** Signs in to a remote server in the browser (or signs out), by name; the desktop app reads its address itself. */
 export const signInMcp = (name: string, projectId?: string, signOut = false) => desktopCall<boolean>("code:mcp-sign-in", { name, project: projectId, signOut });
+/** Where one of your remote servers is kept: this computer, the account, or the account with its sign-in. */
+export const placeMcp = (name: string, place: ConnectorPlace) => desktopCall<McpServerView[]>("code:mcp-place", { name, place });
 /** Stops the servers (one project's, or all); they start again on the next message. */
 export const restartMcp = (projectId?: string) => desktopCall<boolean>("code:mcp-restart", { project: projectId });

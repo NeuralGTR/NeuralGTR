@@ -3592,3 +3592,17 @@ What each provider says about a third-party app signing in with a consumer plan 
 - **Loading:** the marks are about 35 KB compressed, so `brand-tile.tsx` loads them with `import()` the first time a
   tile shows; the website imports only `provider-logos.tsx`, which stays small.
 - **Trademarks:** as in "Provider logos" above: used only to name the service a key or connector reaches, unaltered.
+
+## 2026-12-19: Connectors kept in the account, with or without their sign-ins
+
+- **Owner's request:** choose per connector between keeping it in the NeuralGTR account and keeping it on this
+  computer only, with no account needed. Asked which of two designs, the owner chose to offer both: the account keeps
+  only the connector's name and address (each computer signs in itself), or those and its sign-in.
+- **Why sign-ins reach only the desktop app:** provider keys saved in the account never come back out, because the
+  server uses them itself. A connector runs in the desktop app, which needs the token, so `/api/connectors` answers
+  only a desktop session (held by the main process) and the window can't reach it. The Privacy Policy says so.
+- **Why the list is tied to the account it was kept in:** the app removes a kept connector when the account's list
+  no longer has it (removed on another computer). Signed in to another account, that list would remove everything,
+  so kept connectors count as kept only on this computer there.
+- **Known limit:** a connector removed while signed out or offline comes back on the next sync, since the account's
+  copy still has it. Moving it to **Only on this computer** first takes it out of the account.

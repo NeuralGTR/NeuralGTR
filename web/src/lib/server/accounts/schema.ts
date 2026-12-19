@@ -598,6 +598,15 @@ export const MIGRATIONS: string[] = [
   CREATE UNIQUE INDEX cloud_runs_one_open ON cloud_runs(user_id) WHERE cleaned_at IS NULL;
   CREATE INDEX cloud_runs_created ON cloud_runs(created_at);
   `,
+  // Connectors kept in the account (docs/product/connectors.md#where-a-connector-is-kept): the whole list, names and
+  // addresses included, encrypted with the user's key as one item; the sign-ins only of those kept with them.
+  `
+  CREATE TABLE account_connectors (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    data TEXT NOT NULL,                 -- encrypted JSON list (lib/connectors/account.ts AccountConnector)
+    updated_at BIGINT NOT NULL
+  );
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */
@@ -640,6 +649,7 @@ export const TABLES = [
   "model_share_members",
   "model_share_usage",
   "cloud_runs",
+  "account_connectors",
 ] as const;
 
 /** What `migrate` needs from a connection: parameterized queries and multi-statement scripts. */

@@ -150,6 +150,10 @@ describe("requests sent to the service once signed in", () => {
     ["GET", "/api/admin/users", null],
     // The account's browser-link key is the main process's own request (account.ts browserLinkKey), never the page's.
     ["GET", "/api/browser-link", null],
+    // The account's connectors carry sign-ins: only the main process reads and writes them (code/mcp-host.ts).
+    ["GET", "/api/connectors", null],
+    ["PUT", "/api/connectors", null],
+    ["DELETE", "/api/connectors", null],
   ])("%s %s -> %s", (method, path, want) => {
     expect(accountRoute(method, path)).toBe(want);
   });

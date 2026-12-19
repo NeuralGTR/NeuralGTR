@@ -26,10 +26,12 @@ import path from "node:path";
 
 import { app, type IpcMainInvokeEvent } from "electron";
 
+import { accountFeatureOn, accountGet, accountRequest, signedInUserId, watchAccount } from "../account.js";
 import { keychainAvailable, seal as sealText, unseal as unsealText } from "../keychain.js";
+import { placeOf, readAccountConnectors, type ConnectorPlace } from "@/lib/connectors/account";
 
 import { approveFile, forget, isTrusted } from "./trust.js";
-import { signIn, signOut, signedIn, tokenSource } from "./mcp-auth.js";
+import { adoptSignIn, signIn, signInCopy, signOut, signedIn, tokenSource, watchSignIns } from "./mcp-auth.js";
 import {
   HttpTransport,
   McpAuthRequired,
@@ -74,6 +76,8 @@ export interface ServerView {
   /** A remote server: whether the app holds an OAuth sign-in for it, and whether it last asked for one. */
   signedIn?: boolean;
   needsSignIn?: boolean;
+  /** One of your remote servers: where it's kept (docs/product/connectors.md#where-a-connector-is-kept). */
+  place?: ConnectorPlace;
 }
 
 const view = async (name: string, s: McpServer): Promise<ServerView> =>
@@ -134,14 +138,157 @@ export async function saveUserServers(list: unknown): Promise<ServerView[]> {
     };
     out[name] = parseServer(name, { ...o, env: keep("env"), headers: keep("headers") });
   }
+  await writeUser(out);
+  closeConnections();
+  void keepInAccount(out);
+  return userViews(out);
+}
+
+async function writeUser(out: Stored): Promise<void> {
   const secret = Object.values(out).some((s) => Object.keys(s.type === "stdio" ? s.env : s.headers).length);
   if (secret && !keychainAvailable()) throw new ToolError("The system keychain isn't available, so tokens and env values can't be stored safely.");
   const sealed: Record<string, unknown> = {};
   for (const [n, s] of Object.entries(out)) sealed[n] = s.type === "stdio" ? { ...s, env: await mapValues(s.env, seal) } : { ...s, headers: await mapValues(s.headers, seal) };
   writeFileSync(userFile(), `${JSON.stringify({ mcpServers: sealed }, null, 2)}\n`, { mode: 0o600 });
-  closeConnections();
-  return views(out);
 }
+
+// ---------- your remote servers kept in the account (docs/product/connectors.md#where-a-connector-is-kept) ----------
+
+/**
+ * Which of your remote servers are kept in the account, and whether the account has the latest copy (`pushed`), in
+ * the app's data folder: never in a project, so a repo can't move a server or its sign-in to the account. A server
+ * not named here is kept only on this computer. Only this process talks to the account's copy (the window never
+ * reaches /api/connectors), under Settings → Your data's sync switch. The file names the account they were kept in:
+ * signed in to another one, they count as kept only here, so that account's list can't remove them.
+ */
+type Kept = { place: Exclude<ConnectorPlace, "device">; pushed: boolean };
+const placesFile = () => path.join(app.getPath("userData"), "mcp-account.json");
+
+function readPlaces(): Record<string, Kept> {
+  try {
+    const v = JSON.parse(readFileSync(placesFile(), "utf8")) as { account?: unknown; servers?: Record<string, Kept> };
+    if (!v || v.account !== signedInUserId() || !v.servers || typeof v.servers !== "object") return {};
+    const out: Record<string, Kept> = {};
+    for (const [n, k] of Object.entries(v.servers))
+      if (k && (k.place === "account" || k.place === "account-signin")) out[n] = { place: k.place, pushed: k.pushed === true };
+    return out;
+  } catch {
+    return {};
+  }
+}
+const writePlaces = (servers: Record<string, Kept>) => {
+  const account = signedInUserId();
+  if (account) writeFileSync(placesFile(), `${JSON.stringify({ account, servers }, null, 2)}\n`, { mode: 0o600 });
+};
+
+const accountOn = () => accountFeatureOn("sync");
+
+/** Sends one server to the account: its name and address, and its sign-in only when it's kept with it. */
+async function pushServer(name: string, s: McpServer, place: Kept["place"]): Promise<boolean> {
+  if (s.type !== "http" || !accountOn()) return false;
+  const withSignIn = place === "account-signin";
+  return accountRequest("PUT", "/api/connectors", { name, url: s.url, signIn: withSignIn, ...(withSignIn ? { headers: s.headers, oauth: await signInCopy(s.url) } : {}) });
+}
+const dropServer = (name: string) => (accountOn() ? accountRequest("DELETE", `/api/connectors?name=${encodeURIComponent(name)}`) : Promise.resolve(false));
+
+/** After your servers changed: the account gets the kept ones again, and loses the ones you removed. */
+async function keepInAccount(out: Stored): Promise<void> {
+  const places = readPlaces();
+  for (const [name, k] of Object.entries(places)) {
+    const s = out[name];
+    if (!s || s.type !== "http") {
+      delete places[name];
+      void dropServer(name);
+    } else k.pushed = await pushServer(name, s, k.place);
+  }
+  writePlaces(places);
+}
+
+/**
+ * Where one of your remote servers is kept: only here, in the account, or in the account with its sign-in. Moving it
+ * back to this computer takes it out of the account (and its sign-in with it); the copy here stays.
+ */
+export async function setServerPlace(name: string, place: unknown): Promise<ServerView[]> {
+  if (place !== "device" && place !== "account" && place !== "account-signin") throw new ToolError("Choose where to keep the connector.");
+  const { servers } = await readUser();
+  const s = servers[name];
+  if (!s || s.type !== "http") throw new ToolError(`There is no remote MCP server named ${name}.`);
+  if (place !== "device" && !accountOn()) throw new ToolError("Sign in to your NeuralGTR account, with sync on in Settings → Your data, to keep connectors there.");
+  const places = readPlaces();
+  if (place === "device") {
+    delete places[name];
+    writePlaces(places);
+    if (!(await dropServer(name)) && accountOn()) throw new ToolError(`Couldn't take ${name} out of your account. Check your connection and try again.`);
+  } else {
+    const pushed = await pushServer(name, s, place);
+    places[name] = { place, pushed };
+    writePlaces(places);
+    if (!pushed) throw new ToolError(`Couldn't save ${name} to your account. Check your connection and try again.`);
+  }
+  return userViews(servers);
+}
+
+let lastPull = 0;
+/**
+ * Brings this computer's servers in line with the account's copy, at most once a minute unless `force`: a connector
+ * kept there that isn't here is added (with its sign-in when it's kept with one and this computer has none), and one
+ * removed there on another device is removed here. A server whose last save didn't reach the account is sent again.
+ */
+async function pullFromAccount(force = false): Promise<void> {
+  if (!accountOn() || (!force && Date.now() - lastPull < 60_000)) return;
+  lastPull = Date.now();
+  const got = (await accountGet("/api/connectors")) as { connectors?: unknown } | null;
+  if (!got) return;
+  const remote = readAccountConnectors(got.connectors);
+  const { servers, error } = await readUser();
+  if (error) return;
+  const places = readPlaces();
+  let changed = false;
+  for (const c of remote) {
+    const here = servers[c.name];
+    if (!here) {
+      servers[c.name] = { type: "http", url: c.url, headers: c.headers };
+      changed = true;
+    } else if (here.type !== "http" || here.url !== c.url) continue;
+    places[c.name] = { place: placeOf(c), pushed: true };
+    if (c.signIn && c.oauth) await adoptSignIn(c.url, c.oauth);
+  }
+  for (const [name, k] of Object.entries(places)) {
+    if (remote.some((c) => c.name === name)) continue;
+    if (k.pushed) {
+      // Removed from the account on another device.
+      delete servers[name];
+      delete places[name];
+      changed = true;
+    } else if (servers[name]) k.pushed = await pushServer(name, servers[name], k.place);
+  }
+  if (changed) {
+    await writeUser(servers);
+    closeConnections();
+  }
+  writePlaces(places);
+}
+
+/** Starts keeping the account's copy current: on signing in, and whenever a kept server's sign-in changes. */
+export function watchServersInAccount(): void {
+  watchAccount(() => void pullFromAccount(true).catch(() => undefined));
+  watchSignIns((url) => {
+    void (async () => {
+      const places = readPlaces();
+      const { servers } = await readUser();
+      for (const [name, k] of Object.entries(places)) {
+        const s = servers[name];
+        if (k.place === "account-signin" && s?.type === "http" && s.url === url) k.pushed = await pushServer(name, s, k.place);
+      }
+      writePlaces(places);
+    })().catch(() => undefined);
+  });
+}
+
+const userViews = async (servers: Stored) => {
+  const places = readPlaces();
+  return (await views(servers)).map((v) => (v.type === "http" ? { ...v, place: places[v.name]?.place ?? ("device" as const) } : v));
+};
 
 // ---------- the project's MCP files ----------
 
@@ -156,10 +303,11 @@ async function readProject(root: string): Promise<ProjectMcp | null> {
 
 /** For Settings and the Inspector: your servers and the project's, without secret values. */
 export async function listServers(p: McpProject | null) {
+  await pullFromAccount().catch(() => undefined);
   const user = await readUser();
   const proj = p ? await readProject(p.root) : null;
   return {
-    user: await views(user.servers),
+    user: await userViews(user.servers),
     userError: user.error ?? null,
     project: proj
       ? { servers: await views(proj.servers), error: proj.error ?? null, trusted: !!p && !!proj.hash && isTrusted("mcp", p.id, proj.hash) }

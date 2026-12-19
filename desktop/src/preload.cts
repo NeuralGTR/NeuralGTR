@@ -70,6 +70,7 @@ const CALLS = new Set([
   "code:mcp-untrust",
   "code:mcp-restart",
   "code:mcp-sign-in",
+  "code:mcp-place",
   "mcp:form-answer",
   "chat:mcp-tools",
   "chat:mcp-call",

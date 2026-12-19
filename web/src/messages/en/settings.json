@@ -750,6 +750,15 @@
     "useInChatsHint": "Offer your connectors' tools in chats, to any model. The app asks you before every call that may change something. Not in shared chats. NeuralGTR Code uses them while Settings → Code → MCP servers is on.",
     "yours": "Your connectors",
     "yoursHint": "Remote MCP servers you added, here or in Settings → Code.",
+    "yoursHintAccount": "Remote MCP servers you added, here or in Settings → Code. Keep one in your account to have it in every NeuralGTR desktop app you sign in to; with its sign-in, it works there without signing in again.",
+    "keptIn": "Kept",
+    "keptInFor": "Where {name} is kept",
+    "saving": "Saving…",
+    "places": {
+      "device": "Only on this computer",
+      "account": "In your account",
+      "accountSignin": "In your account, with its sign-in"
+    },
     "noneYet": "None yet. Add one below.",
     "fileError": "Your MCP servers file: {error} Adding a connector replaces it.",
     "remove": "Remove {name}",

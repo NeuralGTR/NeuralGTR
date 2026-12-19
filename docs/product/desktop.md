@@ -583,7 +583,8 @@ so nothing of that kind leaves the computer: **Your account's model providers**,
 **Shared chats** (shared chats and projects, and Code session links). All are on after signing in. The main process keeps the choice (`account-features.json` in the
 app's data folder) and enforces it: a request for a feature that's off gets a 403 saying so, whatever the page sends,
 and the relay lists no providers. With **Shared chats** off, the **Share** buttons are hidden and **Share link…** says it's off; with **Sync** off,
-nothing syncs, as when signed out.
+nothing syncs, as when signed out, and connectors can't be kept in the account
+([Where a connector is kept](connectors.md#where-a-connector-is-kept)).
 
 ## Security
 

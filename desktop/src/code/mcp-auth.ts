@@ -49,4 +49,35 @@ async function save(key: string, entry: Entry | null): Promise<void> {
   writeFileSync(file(), `${JSON.stringify(all, null, 2)}\n`, { mode: 0o600 });
 }
 
-export const { signIn, signOut, signedIn, tokenSource } = oauth({ load, save, open: (url) => shell.openExternal(url), app: "NeuralGTR" });
+/** Hears every change of a server's stored sign-in (signed in, refreshed, signed out), by its address. */
+const watchers = new Set<(key: string) => void>();
+export const watchSignIns = (fn: (key: string) => void) => void watchers.add(fn);
+
+async function saveAndTell(key: string, entry: Entry | null): Promise<void> {
+  await save(key, entry);
+  for (const fn of watchers) fn(key);
+}
+
+/**
+ * A server's sign-in as JSON, for keeping it in the account (mcp-host.ts, a connector kept with its sign-in); null when
+ * there is none. Only the main process calls it, and it goes only to the account service.
+ */
+export async function signInCopy(key: string): Promise<string | null> {
+  const e = await load(key);
+  return e ? JSON.stringify(e) : null;
+}
+
+/** Takes a sign-in from the account, when this computer has none for that address; the one here always wins. */
+export async function adoptSignIn(key: string, json: string): Promise<void> {
+  if (await load(key)) return;
+  let e: Entry;
+  try {
+    e = JSON.parse(json) as Entry;
+  } catch {
+    return;
+  }
+  if (!e || typeof e !== "object" || typeof e.clientId !== "string" || typeof e.tokenEndpoint !== "string" || !e.tokens) return;
+  await save(key, e);
+}
+
+export const { signIn, signOut, signedIn, tokenSource } = oauth({ load, save: saveAndTell, open: (url) => shell.openExternal(url), app: "NeuralGTR" });
