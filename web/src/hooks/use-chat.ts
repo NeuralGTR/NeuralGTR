@@ -680,7 +680,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
         const offered = toolsOf(settings, conv, models, mcpTools, mediaKinds(models));
         const system = [
           // Which model this is and where it runs (lib/models/identity.ts); the user's own prompts below can override it.
-          identityBlock(models.find((m) => m.id === settings.model) ?? settings.model, "chat", { desktop: !!desktopBridge() }),
+          identityBlock(models.find((m) => m.id === settings.model) ?? settings.model, "chat", desktopBridge() ? "desktop" : "web"),
           // The other NeuralGTR products, and which are connected here (lib/models/products.ts).
           productsBlock({ here: desktopBridge() ? "desktop" : "web", browser: offered.browser, extensionOnAccount: accountHasExtension(), computer: offered.computer, screen: offered.screen, handoff: offered.code }),
           settings.systemPrompt.trim(),

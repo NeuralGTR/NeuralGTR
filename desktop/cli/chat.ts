@@ -44,7 +44,7 @@ export interface SavedChat {
 export function chatSystem(model: ModelInfo | string, now: Date): string {
   const o = Intl.DateTimeFormat().resolvedOptions();
   return [
-    identityBlock(model, "chat"),
+    identityBlock(model, "chat", "ngtr"),
     productsBlock({ here: "ngtr" }),
     localityBlock({ now, timeZone: o.timeZone || "UTC", locale: process.env.LANG?.split(".")[0]?.replace("_", "-") || o.locale || "en-US", location: "" }),
     "This chat is in a terminal (ngtr chat): Markdown shows as plain text, so keep formatting light (short lists, code in fenced blocks, no tables wider than a terminal), and nothing here can draw charts or run Python.",

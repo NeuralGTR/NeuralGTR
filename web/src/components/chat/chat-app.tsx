@@ -578,7 +578,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
     language: chat.settings.voiceLanguage || "auto",
     instructions: () =>
       [
-        voiceModel?.provider ? identityBlock({ id: externalModelId(voiceModel.provider.id, chat.settings.realtimeModel || REALTIME_MODEL), provider: voiceModel.provider }, "chat") : "",
+        voiceModel?.provider ? identityBlock({ id: externalModelId(voiceModel.provider.id, chat.settings.realtimeModel || REALTIME_MODEL), provider: voiceModel.provider }, "chat", desktopBridge() ? "desktop" : "web") : "",
         "The user is talking to you by voice and hears your replies spoken: answer the way you'd talk, briefly, with no Markdown, lists or links read out.",
         chat.settings.systemPrompt.trim() ? `The user's own instructions:\n${chat.settings.systemPrompt.trim()}` : "",
         activeMessages?.length

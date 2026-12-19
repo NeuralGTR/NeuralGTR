@@ -10,15 +10,18 @@
  */
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline/promises";
+
+import type { ResolvedConnection } from "@/lib/models/providers";
 
 import { onPath } from "../src/code/editors.js";
 import { envLocale, translator } from "../src/i18n.js";
 import { DEFAULT_PORT, keyOk } from "../src/local-api-rules.js";
 import { TOOLS, childEnv, describe, localOrigin, modelsFrom, pickModel, plan, toolOf, usable, windowsLaunch, type LaunchModel, type Tool } from "./launch-tools.js";
+import { defaultDataDir, keyFile } from "./local-models.js";
 
 const say = translator("ngtr.launch", envLocale);
 
@@ -53,6 +56,32 @@ function readSaved(dir: string): Saved {
   } catch {
     return {};
   }
+}
+
+/**
+ * This computer's local models as one of ngtr's own connections, so its chats and Code use them too
+ * (docs/product/code.md#local-models-in-ngtr): the local API of the desktop app or of `ngtr models serve`, where
+ * `ngtr launch` finds it (NGTR_LOCAL_API_URL, loopback only; the address ngtr kept; else 127.0.0.1:11800), with a key
+ * ngtr already has: NGTR_LOCAL_API_KEY, the one `ngtr launch` kept, or `ngtr models serve`'s own (`<data>/api-key`, only
+ * while it is private to this user). Null without a key: ngtr never asks for one here. While nothing answers there,
+ * its models are just not listed (standalone.ts lists each connection on its own).
+ */
+export function localApiConnection(dir: string, env: NodeJS.ProcessEnv): ResolvedConnection | null {
+  const saved = readSaved(dir);
+  const origin = localOrigin(env.NGTR_LOCAL_API_URL ?? saved.origin ?? `http://127.0.0.1:${DEFAULT_PORT}`);
+  if (!origin) return null;
+  const serverKey = () => {
+    try {
+      const file = keyFile(defaultDataDir(env));
+      if (process.platform !== "win32" && (statSync(file).mode & 0o077) !== 0) return "";
+      return readFileSync(file, "utf8").trim();
+    } catch {
+      return "";
+    }
+  };
+  const key = [env.NGTR_LOCAL_API_KEY?.trim(), saved.key, serverKey()].find((k) => keyOk(k));
+  if (!key) return null;
+  return { id: "ngtrlocal", kind: "custom", label: say("thisComputer"), baseUrl: `${origin}/v1`, models: [], key, headers: {}, where: "device" };
 }
 
 const writeSaved = (dir: string, s: Saved) => writeFileSync(savedPath(dir), `${JSON.stringify(s, null, 2)}\n`, { mode: 0o600 });

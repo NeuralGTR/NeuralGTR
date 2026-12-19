@@ -139,7 +139,7 @@ async function drainTools() {
 function systemPrompt(model: ModelInfo | string): string {
   const now = new Date();
   return [
-    identityBlock(model, "chat", { extension: true }),
+    identityBlock(model, "chat", "extension"),
     // The browser tools go to every model that takes tools (request below).
     productsBlock({ here: "extension", browser: modelInfo()?.tools !== false }),
     `Today is ${now.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })} where the user is.`,

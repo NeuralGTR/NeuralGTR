@@ -122,8 +122,11 @@ export interface HostEnv {
    * and for `ngtr`, which reads the same file. Only the desktop app's background process has it.
    */
   workspaces?: { load: () => Promise<Record<string, WorkspaceContext> | null>; save: (map: Record<string, WorkspaceContext>) => Promise<void> };
-  /** Which app this host runs in, for what the model is told about it (lib/models/products.ts); the desktop app when unset. */
-  app?: "desktop" | "ngtr";
+  /**
+   * Which app this host runs in, for what the model is told about where it runs (lib/models/products.ts `runsIn`): the
+   * desktop app's background process, ngtr, or the browser app's page; the desktop app when unset.
+   */
+  app?: "desktop" | "ngtr" | "web";
   /** The desktop app runs the agent's browser (`code:browser`); `ngtr` has none. */
   browser?: boolean;
   /** The desktop app keeps the projects' worktrees, so the agent gets its worktree tools (`code:agent-worktree-*`); `ngtr` doesn't. */
@@ -675,8 +678,8 @@ export function createHost(env: HostEnv): AgentHost {
       const options: RunOptions = {
         items,
         system: agentSystemPrompt({
-          identity: identityBlock(sameModel ? (ctx.modelInfo ?? ctx.model) : picked.model, "code"),
-          products: productsBlock({ here: env.app === "ngtr" ? "ngtr" : "code", browser: userBrowserPaired(), computer: sessions.get(id)?.computer !== false, screen: seesScreen && sessions.get(id)?.computer !== false }),
+          identity: identityBlock(sameModel ? (ctx.modelInfo ?? ctx.model) : picked.model, "code", env.app ?? "desktop"),
+          products: productsBlock({ here: env.app ?? "desktop", place: "code", browser: userBrowserPaired(), computer: sessions.get(id)?.computer !== false, screen: seesScreen && sessions.get(id)?.computer !== false }),
           projectName: ctx.project.name,
           root: ctx.project.root,
           folders: ctx.project.folders,

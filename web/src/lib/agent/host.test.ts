@@ -228,6 +228,21 @@ describe("agent host", () => {
     expect(mapCalls).toBe(1);
   });
 
+  it("tells the model which app the host runs in: the desktop app unless it is ngtr or the browser app", async () => {
+    const runsIn = async (app: HostEnv["app"]) => {
+      const t = setup([], { app, settings: () => ({ ...DEFAULT_CODE_SETTINGS, mcp: false, hooks: false }) });
+      await t.host.handle({ type: "session.create", session: session() });
+      await t.host.handle({ type: "session.send", id: "s1", text: "Are you the ngtr CLI?", ctx });
+      return String((t.bodies[0].messages as { content: unknown }[])[0].content);
+    };
+    // ngtr's agent once answered that it wasn't ngtr but the desktop app: the identity said so for every Code host.
+    const ngtr = await runsIn("ngtr");
+    expect(ngtr).toContain("running in ngtr, NeuralGTR's command-line app");
+    expect(ngtr).not.toContain("in its desktop app");
+    expect(await runsIn("web")).toContain("NeuralGTR Code, the coding agent of NeuralGTR (a private AI workspace), in its browser app.");
+    expect(await runsIn(undefined)).toContain("NeuralGTR Code, the coding agent of NeuralGTR (a private AI workspace), in its desktop app.");
+  });
+
   it("asks the desktop app for the project's checks once per session and puts them in the prompt", async () => {
     let checksCalls = 0;
     const t = setup([], {

@@ -14,6 +14,10 @@ describe("ngtr chat", () => {
     expect(system).toContain("qwen4-35b-a3b");
     // NeuralGTR's products, told from ngtr.
     expect(system).toMatch(/ngtr .*\(You are here\.\)/);
+    // Asked whether it is ngtr, it is: the chat of ngtr, which does code too, not the desktop app.
+    expect(system).toContain("running in ngtr, NeuralGTR's command-line app");
+    expect(system).toContain("ngtr does both chats and coding.");
+    expect(system).not.toContain("in its desktop app");
     expect(system).toContain("2026-12-07");
     expect(system).toContain("terminal");
 

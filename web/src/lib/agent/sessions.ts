@@ -84,6 +84,7 @@ const setView = (next: HostView) => {
 /** The host in this page (turns stop when the window closes). Sessions in IndexedDB. */
 function pageLink(): Link {
   const host = createHost({
+    app: "web",
     call: desktopCall,
     browser: true,
     complete: streamCompletion,

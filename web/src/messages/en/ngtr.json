@@ -552,6 +552,7 @@
     "starting": "Starting {tool} on {model}, through the local API at {origin}.\n",
     "couldNotStart": "couldn't start {tool}: {detail}",
     "forgot": "ngtr forgot the local API's key and the models it picked.\n",
+    "thisComputer": "This computer",
     "installed": "installed",
     "notInstalled": "not installed",
     "noModelFits": "(no model fits)",

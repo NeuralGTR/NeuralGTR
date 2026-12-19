@@ -47,11 +47,14 @@ const refuse = (text: string): never => {
   throw new Refused(text);
 };
 
+/** The data folder of `ngtr models serve` when no --data names one: NEURALGTR_DATA, else `~/.neuralgtr/local`. */
+export const defaultDataDir = (env: NodeJS.ProcessEnv) => env.NEURALGTR_DATA || path.join(os.homedir(), ".neuralgtr", "local");
+
 /** Options, each with its environment variable for a service or a container; a flag wins. */
 export function parseFlags(argv: string[], env: NodeJS.ProcessEnv): Flags {
   const f: Flags = {
     words: [],
-    data: env.NEURALGTR_DATA || path.join(os.homedir(), ".neuralgtr", "local"),
+    data: defaultDataDir(env),
     host: env.NEURALGTR_HOST || "127.0.0.1",
     port: env.NEURALGTR_PORT || String(DEFAULT_PORT),
     allowNetwork: env.NEURALGTR_ALLOW_NETWORK === "1",
@@ -88,7 +91,7 @@ export function parseFlags(argv: string[], env: NodeJS.ProcessEnv): Flags {
   return f;
 }
 
-const keyFile = (data: string) => path.join(data, "api-key");
+export const keyFile = (data: string) => path.join(data, "api-key");
 /** The optional GPU engines: NEURALGTR_ENGINES (a Docker image keeps them outside the data volume), else `<data>/engines`. */
 const enginesDir = (f: Flags) => process.env.NEURALGTR_ENGINES || path.join(f.data, "engines");
 

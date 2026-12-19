@@ -24,7 +24,7 @@ import { pickModel } from "./sessions.js";
 export function servedSystem(model: ModelInfo | string, extra: string, now: Date): string {
   const o = Intl.DateTimeFormat().resolvedOptions();
   return [
-    identityBlock(model, "chat"),
+    identityBlock(model, "chat", "ngtr"),
     productsBlock({ here: "ngtr" }),
     localityBlock({ now, timeZone: o.timeZone || "UTC", locale: process.env.LANG?.split(".")[0]?.replace("_", "-") || o.locale || "en-US", location: "" }),
     "This message comes through NeuralGTR's MCP server: another AI app the user works in sent it for them and passes your reply on. Answer with the result itself, complete, in Markdown; there is no follow-up in this conversation.",

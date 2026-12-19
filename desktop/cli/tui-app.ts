@@ -601,7 +601,7 @@ export function runTui(o: TuiOptions): Promise<void> {
         redraw();
       };
       show(" · answering");
-      const messages = sideQuestionMessages(identityBlock(ctx.modelInfo ?? ctx.model, "code"), sessionAsMessages(session()?.items ?? []), "", question);
+      const messages = sideQuestionMessages(identityBlock(ctx.modelInfo ?? ctx.model, "code", "ngtr"), sessionAsMessages(session()?.items ?? []), "", question);
       void streamCompletion(
         { model: ctx.model, messages, max_tokens: SIDE_MAX_TOKENS, chat_template_kwargs: { enable_thinking: false } },
         {

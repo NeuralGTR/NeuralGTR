@@ -644,9 +644,14 @@ waits for teams ([#41](https://github.com/NeuralGTR/NeuralGTR/issues/41)).
 Models don't reliably know their own name, and none know they run inside NeuralGTR. So, like other agent apps,
 every chat and Code session's system prompt starts with who the model is and where it runs
 (`identityBlock` in `lib/models/identity.ts`): its real name, id and maker when we know them from `KNOWN` in
-`lib/models/model-strengths.ts` (else its id alone, never a guessed maker), the app (the chat, the chat in the
-desktop app, or NeuralGTR Code), and who serves it (NeuralGTR's servers, or the user's own connection by its
-label). Asked "which model are you?", a model answers with this instead of guessing, quoting the name and id
+`lib/models/model-strengths.ts` (else its id alone, never a guessed maker), where it runs, and who serves it
+(NeuralGTR's servers, or the user's own connection by its label). Where it runs is two things the caller passes: a
+chat or a Code session, and the product (`ProductSurface`: the browser app, the desktop app, the extension's side
+panel or `ngtr`). `runsIn` in `lib/models/products.ts` words it, and the [products list](#neuralgtr-products) marks the
+same product, so the two never disagree: `ngtr` says it is `ngtr` in the user's terminal, for chats and coding alike
+(its agent once answered that it was the desktop app, when every Code session was told so), and a Code session run by
+the browser app's own agent host says the browser app. The agent host learns where it runs from its `app` setting
+(`desktop`, `ngtr` or `web`). Asked "which model are you?", a model answers with this instead of guessing, quoting the name and id
 as given and adding nothing it doesn't say (no parameter count, website or "running on its maker's servers", which
 models otherwise fill in from training). No fine-tuning is needed,
 so it works with any model. It is placed before the user's own instructions, which can override it. An external
@@ -681,6 +686,8 @@ access and screen control in a desktop chat, the extension signed in to the acco
 - **Long tasks go where they keep running:** Code sessions run with the window closed, `/goal` works until the
   objective is done, automations repeat on a schedule, a paired phone follows and approves, `ngtr -p` runs one task
   to its end in scripts and CI, and a chat's [reply runs on](#background-replies) when the tab closes.
+- **Where it runs is marked once:** the product line, or the Code line in a Code session outside `ngtr`. The `ngtr`
+  line says it does chats and Code, with the user's own keys, local models and web search.
 - **Only real links.** A download is offered only once it exists: `DOWNLOAD_URL` and `EXTENSION_URL` in
   `lib/site.ts`; while they are unset the model says the product isn't out yet and where the site says when. Someone
   already in the desktop app, Code or `ngtr` has the desktop app, so it isn't offered to them.

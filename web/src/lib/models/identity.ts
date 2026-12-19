@@ -1,7 +1,8 @@
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { isAnywhereModel } from "@/lib/models/anywhere";
-import { familyNotes } from "@/lib/models/family-prompts";
+import { familyNotes, type PromptPlace } from "@/lib/models/family-prompts";
 import { modelCard } from "@/lib/models/model-strengths";
+import { runsIn, type ProductSurface } from "@/lib/models/products";
 import { modelName } from "@/lib/models/providers";
 
 /**
@@ -9,9 +10,10 @@ import { modelName } from "@/lib/models/providers";
  * (docs/product/web.md#model-identity). Models don't reliably know their own name, and none of them
  * know they run inside NeuralGTR, so like other agent apps we say it: the model's real name and id,
  * the app, and who serves the request. Only facts the app knows: a model we have no card for is named
- * by its id alone, with no guessed maker. An external model is told its own name, never that it is GTR.
+ * by its id alone, with no guessed maker. An external model is told its own name, never that it is GTR. `where` is a
+ * chat or a Code session and `here` the product it runs in (`runsIn`, shared with the products list).
  */
-export function identityBlock(model: ModelInfo | string, where: "chat" | "code", opts: { desktop?: boolean; extension?: boolean } = {}): string {
+export function identityBlock(model: ModelInfo | string, where: PromptPlace, here: ProductSurface): string {
   const m: ModelInfo = typeof model === "string" ? { id: model } : model;
   const id = modelName(m.id);
   const card = modelCard(m);
@@ -19,10 +21,7 @@ export function identityBlock(model: ModelInfo | string, where: "chat" | "code",
   const who = card
     ? `${card.title} (model id ${id}), ${own ? "NeuralGTR's own model" : `made by ${card.maker}`}`
     : `the model ${id}`;
-  const app =
-    where === "code"
-      ? "NeuralGTR Code, the coding agent of NeuralGTR (a private AI workspace), in its desktop app"
-      : `the chat of NeuralGTR, a private AI workspace${opts.extension ? ", in its browser extension's side panel" : opts.desktop ? ", in its desktop app" : ""}`;
+  const app = runsIn(here, where);
   const served = isAnywhereModel(m) ? `the user's own computer "${m.provider?.label ?? ""}", where you run; they reach you from another device (Local Anywhere)` : m.provider ? `the user's own ${m.provider.label} connection` : "NeuralGTR's servers";
   return [
     `About you: you are ${who}, running in ${app}. This conversation is served by ${served}.`,

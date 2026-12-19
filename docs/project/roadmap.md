@@ -115,6 +115,13 @@ without an account, and the app is free.
       (2026-12-07, [web.md](../product/web.md#neuralgtr-products))
 - [x] A desktop chat's task continues in a new Code session with its context: the chat's menu or the model's
       `continue_in_code` (2026-12-07, [web.md](../product/web.md#continue-in-code))
+- [ ] Every chat feature in `ngtr` too (one workspace across every product, owner 2026-12-07; [code.md](../product/code.md#what-ngtr-has))
+  - [x] The model knows it runs in `ngtr`, for chats and Code alike, from one description of each product (2026-12-19,
+        [web.md](../product/web.md#model-identity))
+  - [x] This computer's local models in `ngtr`'s own chats and Code, without `ngtr models add` (2026-12-19,
+        [code.md](../product/code.md#local-models-in-ngtr))
+  - [ ] The account's memory, synced chats and chat settings in `ngtr chat` ([#104](https://github.com/NeuralGTR/NeuralGTR/issues/104))
+  - [ ] Connectors, MCP servers and skills in `ngtr chat` ([#105](https://github.com/NeuralGTR/NeuralGTR/issues/105))
 - [x] Hand a task between `ngtr` and the other products with its context (owner, 2026-12-11: `ngtr` and the browser
       app, the extension and the phone, not the desktop app) ([#15](https://github.com/NeuralGTR/NeuralGTR/issues/15))
   - [x] A browser chat or the extension's side-panel chat continued in `ngtr`: **Continue in Code** gives

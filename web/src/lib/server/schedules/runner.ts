@@ -55,7 +55,7 @@ async function reply(s: DueSchedule, user: UserRow, signal: AbortSignal): Promis
       }
     : s.model;
   const system = [
-    identityBlock(model, "chat"),
+    identityBlock(model, "chat", "web"),
     nowLine(s.tz, Date.now()),
     `This message comes from a schedule the user set up (${describeCadence(s.cadence).toLowerCase()}), so the user isn't waiting to reply: answer it fully in one go, as it stands today.`,
   ].join("\n\n");

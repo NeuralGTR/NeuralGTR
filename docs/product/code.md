@@ -1363,6 +1363,28 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
   Support/NeuralGTR/ngtr` on macOS, `$XDG_STATE_HOME/neuralgtr` (or `~/.local/state/neuralgtr`) on Linux and
   `%APPDATA%\NeuralGTR\ngtr` on Windows, or `NGTR_HOME`. Never in the project.
 - **Ctrl+C** stops the running turn; a second one quits. `/exit` or Ctrl+D ends the session.
+- **Who it says it is:** the model is told it runs in `ngtr`, in the user's terminal, and that `ngtr` does chats as
+  well as coding, in its chats and its Code sessions alike ([Model identity](web.md#model-identity)).
+
+### What ngtr has
+
+`ngtr` is one of the [products](web.md#neuralgtr-products) of one workspace, so it carries the app's features where a
+terminal can. As of 2026-12-19:
+
+| Feature | In `ngtr` | Where |
+| --- | --- | --- |
+| Code (the agent, tools, checkpoints, sandbox, plugins, MCP servers, subagents) | yes | [above](#ngtr) |
+| Chats with web search and attached files | yes | [Chats in ngtr](#chats-in-ngtr) |
+| Your account: sign-in, its providers, models and allowance | yes | [ngtr and your account](#ngtr-and-your-account) |
+| Code sessions synced to the account, followed from a phone or browser | yes | [sync.md](sync.md#code-sessions), [remote.md](remote.md#from-ngtr) |
+| Your own provider keys and OpenAI-compatible servers | yes | `ngtr models add`, or [the environment](#without-a-neuralgtr-server) |
+| Local models: pull, serve, and use them in chats and Code | yes | [Local models in ngtr](#local-models-in-ngtr) |
+| Another computer's local models (Local Anywhere) | yes | `ngtr models connect` |
+| The user's own browser through the extension | yes | [browser-extension.md](browser-extension.md) |
+| Memory, synced chats and the account's chat settings in `ngtr chat` | not yet | [#104](https://github.com/NeuralGTR/NeuralGTR/issues/104) |
+| Connectors, MCP servers and skills in `ngtr chat` | not yet | [#105](https://github.com/NeuralGTR/NeuralGTR/issues/105) |
+| Computer access, screen control, the agent's browser, worktrees and helper sessions | no: they need the app's native dialogs and window | [above](#ngtr) |
+| Charts, Python and visual answers | no: a terminal can't show them | |
 
 ### ngtr for scripts
 
@@ -1440,7 +1462,9 @@ git diff | ngtr chat "review this"         # piped input goes after the message,
 ```
 
 Chats are kept in `ngtr`'s folder (`chats/`, private to you), each as its messages and the names of attached files
-(not their contents). Memory, charts, Python and the other chat tools are the browser and desktop apps'.
+(not their contents). Memory, synced chats and connectors in `ngtr chat` are planned
+([#104](https://github.com/NeuralGTR/NeuralGTR/issues/104), [#105](https://github.com/NeuralGTR/NeuralGTR/issues/105));
+charts, Python and visual answers stay the browser and desktop apps' ([What ngtr has](#what-ngtr-has)).
 
 ### ngtr and your account
 
@@ -1482,6 +1506,18 @@ ngtr models disconnect 'Studio Mac'
 
 Their models are listed in `ngtr models` beside the others. The pairing's key is kept in `ngtr`'s folder
 (`computers.json`, private to you), like its account session.
+
+### Local models in ngtr
+
+This computer's local models, the desktop app's or the ones `ngtr models pull` downloaded and `ngtr models serve` runs
+([local-models.md](local-models.md#running-on-a-server)), are listed in `ngtr models` as **This computer** and used by
+`ngtr chat` and Code like your other models, with no `ngtr models add`. `ngtr` reaches them through the local API where
+`ngtr launch` finds it (`NGTR_LOCAL_API_URL`, only an address on this computer; the one `ngtr launch` kept; else
+`http://127.0.0.1:11800`), with a key it already has: `NGTR_LOCAL_API_KEY`, the one `ngtr launch` kept, or
+`ngtr models serve`'s own (`~/.neuralgtr/local/api-key`, or `NEURALGTR_DATA`, only while the file is private to you).
+It never asks for one here: for the desktop app's local API, set the variable, or let `ngtr launch <tool>` ask for the key once and keep it.
+While nothing answers there its models are just not listed (`localApiConnection` in `desktop/cli/launch.ts`). They are
+called from your computer, like `ngtr models add`'s, never through the server.
 
 ### Without a NeuralGTR server
 

@@ -51,7 +51,7 @@ import { sandboxAvailable, useSandboxHelper } from "../src/code/tools.js";
 import { fileAttachment, mentionAttachments, resolvePath, shellAttachment } from "./attach.js";
 import { addProvider, login, logout, providerConnections, providersText, readAccount, readProviders, removeProvider, serviceOrigin } from "./account.js";
 import { EXIT_LIMITED, lastChat, runChat } from "./chat.js";
-import { launchCommand } from "./launch.js";
+import { launchCommand, localApiConnection } from "./launch.js";
 import { keepComputersIn } from "./computers.js";
 import { LOCAL_SUBCOMMANDS, localModelsCommand } from "./local-models.js";
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
@@ -471,7 +471,9 @@ async function main(): Promise<void> {
   keepComputersIn(dir, o.server);
   // Models added with `ngtr models add` (account.ts): kept in ngtr's folder, sent with every request.
   if (o.command === "models" && o.args.length) return modelsCommand(o, dir);
-  const saved = providerConnections(readProviders(dir));
+  // ...and this computer's local models (the desktop app's or ngtr models serve's), when ngtr has their key.
+  const thisComputer = localApiConnection(dir, process.env);
+  const saved = [...providerConnections(readProviders(dir)), ...(thisComputer ? [thisComputer] : [])];
   // The keys in the environment (env-keys.ts): what --standalone runs on, or what --env-keys sends to the server.
   const envConns = o.standalone || o.envKeys ? envConnections(process.env) : [];
   const envSearch = o.standalone || o.envKeys ? envSearchBackend(process.env) : null;

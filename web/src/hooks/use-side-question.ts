@@ -6,6 +6,7 @@ import { useCallback, useEffect, useReducer, useRef } from "react";
 import { streamCompletion, type StreamHandlers } from "@/lib/chat/api-client";
 import { SIDE_MAX_TOKENS, sideQuestionMessages, type SideHistory } from "@/lib/chat/side-question";
 import { closedSide, sideTransition, type SideQuestion } from "@/lib/chat/side-question-machine";
+import { desktopBridge } from "@/lib/desktop/desktop-bridge";
 import { identityBlock } from "@/lib/models/identity";
 import type { ModelInfo } from "@/lib/chat/api-client";
 
@@ -19,7 +20,7 @@ export type SideRequest = (quote: string, question: string, handlers: StreamHand
 export function codeSideRequest(model: ModelInfo | string, history: SideHistory): SideRequest {
   return (quote, question, handlers, signal) => {
     const id = typeof model === "string" ? model : model.id;
-    const messages = sideQuestionMessages(identityBlock(model, "code"), history, quote, question);
+    const messages = sideQuestionMessages(identityBlock(model, "code", desktopBridge() ? "desktop" : "web"), history, quote, question);
     return streamCompletion({ model: id, messages, max_tokens: SIDE_MAX_TOKENS, chat_template_kwargs: { enable_thinking: false } }, handlers, signal);
   };
 }

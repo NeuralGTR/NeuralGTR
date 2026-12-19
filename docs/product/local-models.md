@@ -266,6 +266,8 @@ ngtr models serve                              # http://127.0.0.1:11800/v1, ever
 | `ngtr models local key [--new]` | Shows the key; `--new` makes another and the old one stops working once the server restarts. |
 
 A pull while the server runs is picked up by its next request: the list is read from disk each time.
+`ngtr`'s own chats and Code on the same computer use these models too, as **This computer**, with the server's key
+([Local models in ngtr](code.md#local-models-in-ngtr)).
 
 **Where things are:** the data folder (`--data`, else `NEURALGTR_DATA`, else `~/.neuralgtr/local`) holds `models/`, the
 list (`local-models.json`), the settings (`local-settings.json`) and the key (`api-key`). The engine is llama-server:
