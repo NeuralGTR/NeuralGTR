@@ -178,11 +178,24 @@ async function redeem(code: string, clientId: string, verifier: string, port: nu
   try {
     const res = await postForm(TOKEN_URL, { grant_type: "authorization_code", client_id: clientId, code, code_verifier: verifier, redirect_uri: redirectUri(port), resource: PLAN_API });
     const tokens = readTokens(await res.json().catch(() => null), Date.now());
-    if ("error" in tokens) return { error: "planFailed" };
+    // Which step failed goes to the log (Help → Troubleshooting), never a code or token: the page can only say "try again".
+    if ("error" in tokens) {
+      console.warn(`ChatGPT plan sign-in: the token exchange answered ${res.status} (${tokens.error})`);
+      return { error: "planFailed" };
+    }
     const claims = await verifiedClaims(tokens.idToken);
-    if (!claims || checkClaims(claims, { clientId, nonce, now: Date.now() })) return { error: "planFailed" };
+    if (!claims) {
+      console.warn("ChatGPT plan sign-in: the ID token's signature didn't check out");
+      return { error: "planFailed" };
+    }
+    const wrong = checkClaims(claims, { clientId, nonce, now: Date.now() });
+    if (wrong) {
+      console.warn(`ChatGPT plan sign-in: the ID token's ${wrong} didn't match`);
+      return { error: "planFailed" };
+    }
     return { account: { clientId, sub: String(claims.sub), email: typeof claims.email === "string" ? claims.email : "" }, tokens };
-  } catch {
+  } catch (e) {
+    console.warn(`ChatGPT plan sign-in: OpenAI didn't answer (${e instanceof Error ? e.name : "error"})`);
     return { error: "planUnreachable" };
   }
 }
