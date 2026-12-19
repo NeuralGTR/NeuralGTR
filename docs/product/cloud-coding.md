@@ -41,7 +41,8 @@ computer too, which is a later step ([What's left](#whats-left)).
 ## What you see
 
 In a browser signed in to your account, **Code** shows **New cloud computer** when the server has it on (`cloudCoding` in
-`/api/auth/session`). It opens a dialog; closing the dialog keeps the run and its link.
+`/api/auth/session`): in the list of synced sessions, and beside **Open folder** while the browser works in your
+computer's Code. It opens a dialog; closing the dialog keeps the run and its link.
 
 1. **Before anything is copied** the screen shows: the provider by name, the public repository and the exact commit
    (a full 40-character commit id) it will copy, that the provider can see that copy, the 30-minute limit, and that

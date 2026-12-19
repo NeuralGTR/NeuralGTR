@@ -32,6 +32,7 @@ import type { HandoffStart } from "@/hooks/use-code-handoff";
 import type { WorkspaceContext } from "@/lib/chat/projects";
 import type { SessionComputer } from "@/lib/sync/code-sessions";
 import { CodeIcon, FolderIcon, PlusIcon, SidebarIcon } from "@/components/ui/icons";
+import { CloudEntry } from "./cloud-entry";
 import { CODE_NEW_EVENT, CODE_SEARCH_EVENT } from "./code-events";
 import { AutomationsDialog } from "./automations-dialog";
 
@@ -64,6 +65,8 @@ export interface CodeOpen {
 export interface CodeShell {
   /** The sidebar's middle part, where the projects list is rendered (a portal). */
   navSlot: HTMLElement | null;
+  /** Offer **New cloud computer** beside Open folder (a browser signed in where the server has it on). */
+  cloud?: boolean;
   sidebarOpen: boolean;
   openSidebar: () => void;
   /** Closes the sidebar on phones after picking something. */
@@ -423,6 +426,7 @@ export function CodeWorkspace({
             {t("startWithoutAFolder")}
           </button>
         )}
+        {shell.cloud && <CloudEntry row />}
       </div>
       {query !== null && (
         <div className="px-3 pb-2">

@@ -2,18 +2,15 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 
 import { Markdown } from "@/components/chat/markdown";
-import { Modal } from "@/components/ui/modal";
 import { ArrowLeftIcon, CodeIcon, MonitorIcon, TerminalIcon } from "@/components/ui/icons";
 import { computerReach, openAfterConnect, type ComputerList, type ComputerReach, type ListedComputer } from "@/lib/pairing/computers";
 import { DOWNLOAD_URL } from "@/lib/site";
 import { useSyncedCodeSessions, type SyncedCodeSession } from "@/lib/sync/code-sessions";
 
-// The cloud computer's screen loads only when it's opened (docs/product/web.md#loading-speed).
-const CloudComputer = dynamic(() => import("./cloud-computer").then((m) => m.CloudComputer), { ssr: false });
+import { CloudEntry } from "./cloud-entry";
 
 /** How often the list of computers is read again while the page is visible, to see one come on or go off. */
 const POLL_MS = 60_000;
@@ -214,37 +211,6 @@ function Empty({ onPairByLink, cloud }: { onPairByLink?: () => void; cloud?: Rea
         {cloud}
       </div>
     </div>
-  );
-}
-
-/**
- * **New cloud computer** and its dialog. The dialog stays mounted once opened, so closing it keeps the run's link;
- * the screen says so.
- */
-function CloudEntry() {
-  const t = useTranslations("code.cloudComputer");
-  const [open, setOpen] = useState(false);
-  const [opened, setOpened] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          setOpened(true);
-          setOpen(true);
-        }}
-        className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-border px-5 text-sm hover:bg-hover sm:w-auto"
-      >
-        {t("open")}
-      </button>
-      {opened && (
-        <Modal open={open} onClose={() => setOpen(false)} title={t("title")} className="w-[min(36rem,calc(100vw-2rem))]">
-          <div className="overflow-y-auto px-6 pt-2 pb-6 text-left">
-            <CloudComputer />
-          </div>
-        </Modal>
-      )}
-    </>
   );
 }
 

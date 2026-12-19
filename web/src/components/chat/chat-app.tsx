@@ -407,6 +407,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
       open={codeOpen}
       shell={{
         navSlot: codeSlot,
+        // In a browser only: the desktop app can't reach the cloud computer's link yet (docs/product/cloud-coding.md#whats-left).
+        cloud: !bridge && account.info?.cloudCoding === true,
         sidebarOpen: sidebarVisible,
         openSidebar: () => (isDesktop ? toggleDesktop(true) : setMobileOpen(true)),
         closeOnPhone: () => setMobileOpen(false),
