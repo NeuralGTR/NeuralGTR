@@ -51,6 +51,7 @@ import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, shouldAskLocation } from "@/lib/ch
 import { closePreview, usePreview } from "@/lib/visuals/preview";
 import { useAccount } from "@/hooks/use-account";
 import { featureOff, useDesktopAccount } from "@/hooks/use-desktop-account";
+import { useWhatsNew } from "@/hooks/use-whats-new";
 import { useChat } from "@/hooks/use-chat";
 import { useIsClient } from "@/hooks/use-is-client";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -103,6 +104,7 @@ const SchedulesDialog = dynamic(() => import("./schedules-dialog").then((m) => m
 const VoiceMode = dynamic(() => import("./voice-mode").then((m) => m.VoiceMode), { ssr: false });
 const HandoffDialog = dynamic(() => import("./handoff-dialog").then((m) => m.HandoffDialog), { ssr: false });
 const TerminalHandoffDialog = dynamic(() => import("./terminal-handoff-dialog").then((m) => m.TerminalHandoffDialog), { ssr: false });
+const WhatsNewDialog = dynamic(() => import("./whats-new-dialog").then((m) => m.WhatsNewDialog), { ssr: false });
 const CanvasPanel = dynamic(() => import("./canvas-panel").then((m) => m.CanvasPanel), { ssr: false });
 const codeLoading = () => <div className="flex-1 bg-background" />;
 const CodePage = dynamic(() => import("@/components/code/code-page").then((m) => m.CodePage), { ssr: false, loading: codeLoading });
@@ -507,6 +509,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
 
   // The desktop app's native menus (File -> New Chat, View -> Toggle Sidebar, ...; lib/desktop/desktop-app.ts).
   const isDesktopApp = useIsDesktopApp();
+  const whatsNew = useWhatsNew();
   useLinkedWorkspaces(chat.projects, chat.memories, isDesktopApp);
   useLocalModels(
     chat.settings.model,
@@ -1153,7 +1156,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
         chats={savedChats}
         vision={!!chat.models.find((m) => m.id === chat.settings.model)?.vision}
         streaming={chat.isStreaming}
-        paused={voice.status !== "off" || welcomeOpen}
+        paused={voice.status !== "off" || welcomeOpen || whatsNew.notes !== null}
       />
       <WelcomeDialog
         open={welcomeOpen}
@@ -1173,6 +1176,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
       {handoff.state.status !== "idle" && <HandoffDialog state={handoff.state} dispatch={handoff.dispatch} onStart={handoff.start} onCancel={handoff.cancel} />}
       {terminalHandoff.state.status !== "idle" && <TerminalHandoffDialog state={terminalHandoff.state} dispatch={terminalHandoff.dispatch} onMake={terminalHandoff.make} onClose={terminalHandoff.close} />}
       {isDesktopApp && <ScreenSetupDialog />}
+      {whatsNew.notes && !welcomeOpen && <WhatsNewDialog notes={whatsNew.notes} onClose={whatsNew.close} />}
       <ProjectDialog
         project={projectOpen}
         onPeople={sharedProjectsOn && me ? setShareProject : undefined}

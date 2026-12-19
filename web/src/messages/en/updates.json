@@ -1,3 +1,13 @@
 {
-  "updated": "NeuralGTR was updated."
+  "updated": "NeuralGTR was updated.",
+  "whatsNew": {
+    "title": "What's new",
+    "heading": "NeuralGTR {version}",
+    "subtitleOne": "You're up to date. Here's what changed in this version.",
+    "subtitleMany": "You're up to date. Here's what changed in the {count, plural, one {# version} other {# versions}} since you last opened the app.",
+    "current": "This version",
+    "noNotes": "No notes were written for this version.",
+    "changelog": "Full changelog",
+    "done": "Got it"
+  }
 }

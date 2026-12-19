@@ -1,4 +1,6 @@
 import { ROLLOUT_DEFAULT_DAYS, rolloutDays } from "@/lib/desktop/rollout";
+import type { WhatsNew } from "@/lib/desktop/whats-new";
+import { newer } from "@/lib/semver";
 
 /**
  * The update check's lifecycle and rules (docs/product/desktop.md#updates), pure so they are tested as tables; the
@@ -108,6 +110,25 @@ export function sumFor(text: string, file: string): string | null {
     if (m && m[2] === file) return m[1];
   }
   return null;
+}
+
+/**
+ * What's new after an update (docs/product/desktop.md#whats-new-after-an-update): which notes the dialog asks for, from
+ * the version last seen (whats-new.json, written when the dialog closes) and the running one. `{ since }` asks for the
+ * releases after it; `{ since: null }`, only the running version's: a copy with no record that was used before (its
+ * rollout group exists), i.e. one updated from a version without the dialog. null: nothing to show, a fresh install
+ * included.
+ */
+export function whatsNewSince(raw: unknown, usedBefore: boolean, running: string): { since: string | null } | null {
+  const seen = (raw as { seen?: unknown } | null)?.seen;
+  if (typeof seen === "string" && /^\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(seen)) return newer(running, seen) ? { since: seen.replace(/-.*$/, "") } : null;
+  return usedBefore ? { since: null } : null;
+}
+
+/** The feed's notes cut to what the dialog shows: the releases after `since`, or only the running version's when null. */
+export function pickWhatsNew(notes: WhatsNew, since: string | null): WhatsNew | null {
+  const releases = notes.releases.filter((r) => (since ? newer(r.version, since) : r.version === notes.version));
+  return releases.length ? { version: notes.version, releases } : null;
 }
 
 /** The repository files a `.deb` or `.rpm` writes when it adds our repository (packaging/linux/). */

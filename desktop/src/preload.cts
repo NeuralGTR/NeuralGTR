@@ -117,6 +117,8 @@ const CALLS = new Set([
   "updates:status",
   "updates:check",
   "updates:restart",
+  "updates:whats-new",
+  "updates:whats-new-seen",
   "phone:list",
   "phone:pair",
   "phone:cancel",

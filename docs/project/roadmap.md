@@ -102,6 +102,8 @@ without an account, and the app is free.
 - [x] **Version and updates in Settings** (2026-12-15): **Settings → About** shows the version, whether the desktop
       app is up to date, a download in progress, **Check now** and **Restart to update**; **Help → About NeuralGTR** on
       Windows and Linux opens it ([desktop.md](../product/desktop.md#updates))
+- [x] **What's new after an update** (2026-12-19): the first launch on a new version shows the notes of every release
+      since the one that ran before, once, in a dialog ([desktop.md](../product/desktop.md#whats-new-after-an-update))
   - [x] Add `WINGET_TOKEN` (2026-12-10)
   - [ ] Sign the Windows packages with Azure Artifact Signing once it is affordable (desktop.md#signing-on-windows)
 - [x] The download page shows how to install `ngtr` (npm, Homebrew), what it needs and how to update it, and the

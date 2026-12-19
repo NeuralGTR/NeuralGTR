@@ -144,7 +144,12 @@ export function parseEnvFile(text: string): Record<string, string> {
  * carry only the platform and the version, nothing about the user. `count` is where a copy says once a day that it was
  * used (install-count.ts); null for a system the server doesn't know.
  */
-export function updateFeedUrl(feed: string | null | undefined, platform: string, arch: string, version: string): { latest: string; squirrel: string | null; count: string | null } | null {
+export function updateFeedUrl(
+  feed: string | null | undefined,
+  platform: string,
+  arch: string,
+  version: string,
+): { latest: string; squirrel: string | null; count: string | null; notes: string } | null {
   if (!feed) return null;
   let base: URL;
   try {
@@ -156,7 +161,12 @@ export function updateFeedUrl(feed: string | null | undefined, platform: string,
   const root = base.toString().replace(/\/+$/, "");
   const dir = `${root}/${encodeURIComponent(platform)}-${encodeURIComponent(arch)}`;
   const squirrel = platform === "darwin" ? `${dir}/RELEASES.json?v=${encodeURIComponent(version)}` : platform === "win32" ? dir : null;
-  return { latest: `${dir}/latest.json`, squirrel, count: INSTALL_TARGET.test(`${platform}-${arch}`) ? `${dir}/count` : null };
+  return {
+    latest: `${dir}/latest.json`,
+    squirrel,
+    count: INSTALL_TARGET.test(`${platform}-${arch}`) ? `${dir}/count` : null,
+    notes: `${dir}/notes.json?v=${encodeURIComponent(version)}`,
+  };
 }
 
 /**

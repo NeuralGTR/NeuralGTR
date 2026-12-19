@@ -13,11 +13,16 @@
  *   published, and how many days the staged rollout lasts (`rolloutDays`, set in the admin console, lib/desktop/rollout.ts;
  *   left out when the server has no settings, so a copy waits its default week); on Linux also the AppImage for that
  *   processor and the release's SHA256SUMS.txt, which an AppImage downloads to replace itself (desktop/src/updates.ts).
+ * - Every system: `<platform>-<arch>/notes.json?v=<running>`, the notes of the newest stable releases up to the running
+ *   version, newest first, for the dialog after an update (lib/desktop/whats-new.ts). The app picks the ones since the
+ *   version it ran before on its own, so that version never leaves the computer.
  *
  * Only the latest stable release is ever offered. Every address handed out is a file of that release on github.com.
  */
 
 import { feedRolloutDays } from "@/lib/desktop/rollout";
+import { WHATS_NEW_MAX_NOTES, WHATS_NEW_MAX_RELEASES, type WhatsNew } from "@/lib/desktop/whats-new";
+import { newer } from "@/lib/semver";
 
 import { latestRelease, plainText, type Release } from "./changelog";
 
@@ -32,8 +37,8 @@ const TARGET = /^(darwin|win32|linux)-(x64|arm64)$/;
 const VERSION = /^v?(\d+\.\d+\.\d+)$/;
 
 /**
- * What the feed answers for one request. `current` is the version the app says it runs (macOS sends it); `rollout`, the
- * admin console's rollout settings, when the server has them.
+ * What the feed answers for one request. `current` is the version the app says it runs (macOS sends it, and every
+ * system for `notes.json`); `rollout`, the admin console's rollout settings, when the server has them.
  */
 export function feedAnswer(
   releases: Release[],
@@ -69,6 +74,22 @@ export function feedAnswer(
   if (kind) {
     const pkg = asset(`NeuralGTR-${version}-${arch}-${kind}.nupkg`);
     return pkg ? { kind: "redirect", url: pkg } : { kind: "not-found" };
+  }
+
+  if (file === "notes.json") {
+    const running = current && VERSION.exec(current)?.[1];
+    if (!running) return { kind: "not-found" };
+    const picked = releases
+      .filter((r) => !r.prerelease)
+      .map((r) => ({ r, v: VERSION.exec(r.tag)?.[1] }))
+      .filter((x): x is { r: Release; v: string } => !!x.v && !newer(x.v, running))
+      .sort((a, b) => (newer(a.v, b.v) ? -1 : newer(b.v, a.v) ? 1 : 0))
+      .slice(0, WHATS_NEW_MAX_RELEASES);
+    const body: WhatsNew = {
+      version: running,
+      releases: picked.map(({ r, v }) => ({ version: v, name: r.title, date: r.date, url: r.url, notes: r.notes.slice(0, WHATS_NEW_MAX_NOTES) })),
+    };
+    return { kind: "json", body };
   }
 
   if (file === "latest.json") {

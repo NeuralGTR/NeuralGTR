@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -15,6 +15,8 @@ const electron = vi.hoisted(() => ({
   userData: "",
   feed: null as string | null,
   latest: null as unknown,
+  notes: null as unknown,
+  fetched: [] as string[],
   fetchFails: false,
   dialogs: [] as string[],
   sent: [] as { channel: string; data: unknown }[],
@@ -47,9 +49,10 @@ vi.mock("electron", () => ({
   },
   ipcMain: { handle: (channel: string, fn: (e: unknown, arg?: unknown) => unknown) => electron.handlers.set(channel, fn) },
   net: {
-    fetch: async () => {
+    fetch: async (url: string) => {
+      electron.fetched.push(url);
       if (electron.fetchFails) throw new Error("offline");
-      return new Response(JSON.stringify(electron.latest), { status: 200 });
+      return new Response(JSON.stringify(url.includes("/notes.json") ? electron.notes : electron.latest), { status: 200 });
     },
   },
   shell: { openExternal: async () => {} },
@@ -79,6 +82,8 @@ beforeEach(() => {
   electron.handlers.clear();
   electron.latest = RELEASE;
   electron.fetchFails = false;
+  electron.notes = null;
+  electron.fetched = [];
   electron.dialogs = [];
   electron.sent = [];
 });
@@ -130,5 +135,54 @@ describe("Settings → About's update calls", () => {
     updates.checkForUpdatesNow();
     await vi.waitFor(() => expect(electron.dialogs).toEqual(["NeuralGTR is up to date."]));
     expect(invoke("updates:status")).toMatchObject({ value: { status: "idle", newer: null } });
+  });
+});
+
+describe("what's new after an update", () => {
+  const FEED = "https://neuralgtr.com/updates/desktop";
+  const rel = (version: string) => ({ version, name: `NeuralGTR ${version}`, date: "2026-12-01", url: `https://github.com/o/r/releases/tag/v${version}`, notes: "- New" });
+  const FEED_NOTES = { version: "0.3.0", releases: [rel("0.3.0"), rel("0.2.2"), rel("0.2.1"), rel("0.2.0")] };
+  const ask = (from = PAGE) => electron.handlers.get("updates:whats-new")!({ senderFrame: { url: from } }) as Promise<unknown>;
+  const seen = () => JSON.parse(readFileSync(path.join(electron.userData, "whats-new.json"), "utf8"));
+
+  it("a fresh install records its version and shows nothing", async () => {
+    await start(FEED);
+    expect(seen()).toEqual({ seen: "0.3.0" });
+    expect(await ask()).toEqual({ ok: true, value: null });
+    expect(electron.fetched).toEqual([]);
+  });
+
+  it("after an update: the notes since the version seen, until the dialog is closed", async () => {
+    writeFileSync(path.join(electron.userData, "whats-new.json"), JSON.stringify({ seen: "0.2.1" }));
+    electron.notes = FEED_NOTES;
+    await start(FEED);
+    expect(await ask()).toEqual({ ok: true, value: { version: "0.3.0", releases: [rel("0.3.0"), rel("0.2.2")] } });
+    // Only the running version is sent; the one seen before stays on the computer.
+    expect(electron.fetched).toEqual([`${FEED}/linux-${process.arch}/notes.json?v=0.3.0`]);
+    expect(invoke("updates:whats-new-seen")).toEqual({ ok: true, value: null });
+    expect(seen()).toEqual({ seen: "0.3.0" });
+    expect(await ask()).toEqual({ ok: true, value: null });
+  });
+
+  it("a copy updated from a version without the dialog gets this version's notes", async () => {
+    writeFileSync(path.join(electron.userData, "update-group.json"), JSON.stringify({ group: 2 }));
+    electron.notes = FEED_NOTES;
+    await start(FEED);
+    expect(await ask()).toEqual({ ok: true, value: { version: "0.3.0", releases: [rel("0.3.0")] } });
+    expect(electron.fetched).toEqual([`${FEED}/linux-${process.arch}/notes.json?v=0.3.0`]);
+  });
+
+  it("offline: nothing now, asked again next launch", async () => {
+    writeFileSync(path.join(electron.userData, "whats-new.json"), JSON.stringify({ seen: "0.2.1" }));
+    electron.fetchFails = true;
+    await start(FEED);
+    expect(await ask()).toEqual({ ok: true, value: null });
+    expect(seen()).toEqual({ seen: "0.2.1" });
+  });
+
+  it("refuses every other page", async () => {
+    await start(FEED);
+    await expect(ask("https://example.com/")).rejects.toThrow();
+    expect(() => invoke("updates:whats-new-seen", "https://example.com/")).toThrow();
   });
 });

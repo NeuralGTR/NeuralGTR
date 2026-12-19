@@ -98,3 +98,25 @@ describe("feedAnswer", () => {
     expect(feedAnswer(betas, "win32-x64", "RELEASES")).toEqual({ kind: "not-found" });
   });
 });
+
+describe("notes.json: the notes the app picks what changed from", () => {
+  const notes = (current: string | null) => feedAnswer(RELEASES, "darwin-arm64", "notes.json", current);
+  const versions = (a: ReturnType<typeof feedAnswer>) => (a.kind === "json" ? (a.body as { releases: { version: string }[] }).releases.map((r) => r.version) : a.kind);
+
+  it.each([
+    // (v0.1.1 links outside GitHub, so parseReleases dropped it; v0.3.0-beta.1 is a pre-release and v0.3.0 a draft)
+    ["every stable release up to the running one, newest first", "0.2.0", ["0.2.0", "0.1.0"]],
+    ["never a release newer than the running one", "0.1.0", ["0.1.0"]],
+    ["no pre-release or draft", "0.3.0", ["0.2.0", "0.1.0"]],
+    ["no running version, no answer", null, "not-found"],
+    ["a bad one neither", "../x", "not-found"],
+  ])("%s", (_, current, want) => {
+    expect(versions(notes(current))).toEqual(want);
+  });
+
+  it("gives each release's title, day, page and notes as written", () => {
+    const a = notes("0.2.0") as { body: { version: string; releases: unknown[] } };
+    expect(a.body.version).toBe("0.2.0");
+    expect(a.body.releases[0]).toEqual({ version: "0.2.0", name: "Local models", date: "2026-02-01", url: "https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.2.0", notes: expect.stringContaining("your own computer") });
+  });
+});

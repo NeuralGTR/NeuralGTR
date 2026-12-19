@@ -414,6 +414,7 @@ How it works (`desktop/src/updates.ts`):
   | System | The app asks for | The feed answers |
   | --- | --- | --- |
   | every system | `<platform>-<arch>/latest.json` | the newest version, its name, its release page and the day it was published; on Linux also the AppImage and `SHA256SUMS.txt` |
+  | every system | `<platform>-<arch>/notes.json?v=<version>` | the notes of the newest stable releases up to that version, newest first ([What's new after an update](#whats-new-after-an-update)) |
   | macOS | `darwin-<arch>/RELEASES.json?v=<version>` | Squirrel.Mac's JSON, pointing at the release's `NeuralGTR-darwin-<arch>-<version>.zip` (the universal zip for releases that only have one) |
   | Windows | `win32-<arch>/RELEASES`, then the package it names | the release's `RELEASES-<arch>`, then a redirect to `NeuralGTR-<version>-<arch>-delta.nupkg` (only the changes) or `-full.nupkg` |
 
@@ -461,6 +462,27 @@ How it works (`desktop/src/updates.ts`):
   (`desktop/src/install-count.ts`, [App installs](analytics.md#app-installs)), which **Settings → Your data → Share usage
   statistics** turns off; the main process keeps that choice. The privacy policy describes both.
 
+### What's new after an update
+
+The first time the app opens on a new version, it shows what changed in a **What's new** dialog: every release since
+the version that ran before, newest first, each with its title, day and notes as written on GitHub (they are the
+[changelog](web.md#changelog)), with **Full changelog** and **Got it**. It shows once per version.
+
+- **Which notes:** the main process keeps the version last seen in `whats-new.json` in the app's data folder
+  (`whatsNewSince` in `desktop/src/update-machine.ts`, tested). A fresh install records its version at once and shows
+  nothing; a copy updated from a version without the dialog (it has a rollout group but no record) shows only the new
+  version's notes. Up to 10 releases are listed; the rest are in the changelog.
+- **Where they come from:** the feed's `notes.json`, asked with only the running version like every other check; the
+  app keeps the releases since the version it had before (`pickWhatsNew`), so that version never leaves the computer.
+  Offline or a failed answer shows nothing and asks again at the next launch; an answer with no release to show is
+  recorded as seen.
+- **In the page:** it asks `updates:whats-new` when the window opens (`web/src/hooks/use-whats-new.ts`, the answer
+  checked by `parseWhatsNew` in `web/src/lib/desktop/whats-new.ts`, which the main process uses for the feed's reply
+  too), shows `components/chat/whats-new-dialog.tsx` (loaded only when there is something to show, notes drawn like a
+  reply), and closing it sends `updates:whats-new-seen`, which records the running version. It waits while the first-run
+  dialog is open, and feature tips wait for it.
+- Builds without a feed and runs from source never show it.
+
 ### Publishing a release
 
 Releases are built, signed and gathered by CI, as large apps do; the owner writes the notes and presses **Publish**.
@@ -475,7 +497,7 @@ Releases are built, signed and gathered by CI, as large apps do; the owner write
    names every file the way the feed reads it, with `SHA256SUMS.txt`, and a **draft** release holds them all with
    GitHub's generated notes. A tag that doesn't match `desktop/package.json`, or Mac signing secrets that are missing,
    stop it before anything is published.
-3. Rewrite the draft's notes for users (they are the public changelog) and **Publish** it. From then on the feed offers
+3. Rewrite the draft's notes for users (they are the public changelog and the app's **What's new** dialog) and **Publish** it. From then on the feed offers
    it, in stages over a week ([Updates](#updates)), and the download links and Linux repositories serve it.
 4. Publishing starts **Release channels** (`.github/workflows/release-channels.yml`): ngtr's `.tgz` from the release
    goes to npm through trusted publishing (with provenance), the Homebrew tap gets the new formula and cask
