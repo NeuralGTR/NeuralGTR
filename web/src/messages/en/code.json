@@ -101,7 +101,6 @@
     "newSessionIn": "New session in {name}",
     "newSession": "New session",
     "options": "{name} options",
-    "closeMenu": "Close menu",
     "newSessionInA": "New session in a worktree",
     "theSessionGetsIts": "The session gets its own git worktree and branch, to merge back when you're done",
     "importASession": "Import a session…",
@@ -384,7 +383,6 @@
   "rewindMenu": {
     "rewind": "Rewind",
     "goBackToBefore": "Go back to before this message",
-    "closeMenu": "Close menu",
     "noCheckpointWasSaved": "No checkpoint was saved for this message, so its files can't be put back.",
     "redo": "Redo",
     "redoLine": "{count, plural, one {You rewound this session. Redo puts back what was taken, until you send something new.} other {You rewound this session # times. Redo puts back the last one, until you send something new.}}",
@@ -533,7 +531,6 @@
   },
   "worktreeMenu": {
     "thisSessionWorksIn": "This session works in its own worktree, on {branch}",
-    "closeMenu": "Close menu",
     "worktree": "Worktree",
     "itsOwnCheckoutOn": "Its own checkout on",
     "from": ", from",

@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl";
 import { useReducer, useRef, useState } from "react";
 
+import { useDismiss } from "@/hooks/use-dismiss";
+
 import { BranchIcon, RefreshIcon } from "@/components/ui/icons";
 import {
   worktreeBusy,
@@ -33,6 +35,8 @@ function withTimeout<T>(p: Promise<T>): Promise<T> {
 export function WorktreeMenu({ worktree, running, onRemoved }: { worktree: CodeProject; running: boolean; onRemoved: () => void }) {
   const t = useTranslations("code.worktreeMenu");
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useDismiss(open, () => setOpen(false), box);
   const [state, dispatch] = useReducer(worktreeTransition, { status: "idle" });
   const attempt = useRef(0);
 
@@ -78,7 +82,7 @@ export function WorktreeMenu({ worktree, running, onRemoved }: { worktree: CodeP
   const btn = "flex min-h-10 w-full items-center justify-center rounded-full px-4 text-sm font-medium disabled:opacity-40";
 
   return (
-    <div className="relative min-w-0">
+    <div ref={box} className="relative min-w-0">
       <button
         type="button"
         onClick={toggle}
@@ -91,7 +95,6 @@ export function WorktreeMenu({ worktree, running, onRemoved }: { worktree: CodeP
       </button>
       {open && (
         <>
-          <button type="button" aria-label={t("closeMenu")} className="fixed inset-0 z-10 cursor-default" onClick={() => setOpen(false)} />
           <div
             role="dialog"
             aria-label={t("worktree")}

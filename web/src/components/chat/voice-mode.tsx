@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { CloseIcon, WaveIcon } from "@/components/ui/icons";
+import { useDismiss } from "@/hooks/use-dismiss";
 import type { VoiceStatus } from "@/hooks/use-voice-mode";
 import { onVoiceLoad, voiceLoad, type VoiceLoad } from "@/lib/voice/tts";
 import { modelWarm, waitStage } from "@/lib/chat/wait-status";
@@ -54,6 +55,9 @@ function useNow(on: boolean): number {
 /** Full-screen overlay for hands-free voice mode (docs/product/web.md#voice-mode). */
 export function VoiceMode({ status, detail, error, heard, since, provider, searching, answering, naturalVoice, talkOver, onLevel, onInterrupt, onEnd }: VoiceModeProps) {
   const t = useTranslations("chat.voiceMode");
+  // Escape ends voice mode, as its End button does.
+  const screen = useRef<HTMLDivElement>(null);
+  useDismiss(true, onEnd, screen);
   const LABEL: Record<VoiceStatus, string> = {
     off: t("status.off"),
     starting: t("status.starting"),
@@ -87,6 +91,7 @@ export function VoiceMode({ status, detail, error, heard, since, provider, searc
         : null;
   return (
     <div
+      ref={screen}
       role="dialog"
       aria-modal
       aria-label={t("voiceMode")}

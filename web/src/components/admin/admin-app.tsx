@@ -1,10 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Avatar } from "@/components/account/ui";
 import { ArrowUpRightIcon, LogoLockup, SearchIcon, SidebarIcon, SignOutIcon } from "@/components/ui/icons";
+import { useDismiss } from "@/hooks/use-dismiss";
 import { api } from "@/lib/accounts/client";
 import type { PublicUser, SessionInfo } from "@/lib/accounts/types";
 import { SECTION_GROUPS, SECTION_PERMISSION, consolePath, routeOfPathname, type ConsoleRoute, type SectionId } from "@/lib/admin-routes";
@@ -43,6 +44,8 @@ export function AdminApp({ base, initial }: { base: string; initial: ConsoleRout
   const [route, setRoute] = useState<ConsoleRoute>(initial);
   const [palette, setPalette] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const drawerBox = useRef<HTMLElement>(null);
+  useDismiss(drawer, () => setDrawer(false), drawerBox);
 
   useEffect(() => {
     api<SessionInfo>("/api/auth/session")
@@ -141,7 +144,7 @@ export function AdminApp({ base, initial }: { base: string; initial: ConsoleRout
         {drawer && (
           <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label={t("adminSections")}>
             <button type="button" aria-label={t("closeMenu")} className="absolute inset-0 bg-black/50" onClick={() => setDrawer(false)} />
-            <aside className="relative flex h-full w-[min(18rem,85vw)] flex-col bg-background shadow-2xl">{sidebar}</aside>
+            <aside ref={drawerBox} className="relative flex h-full w-[min(18rem,85vw)] flex-col bg-background shadow-2xl">{sidebar}</aside>
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col">

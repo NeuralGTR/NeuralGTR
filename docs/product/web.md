@@ -1468,6 +1468,10 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
 - **Shape:** pill buttons and a rounded composer, small radii for rows, menus, cards and
   dialogs, hairline borders. Shadows only where something floats: a faint `shadow-soft` on the
   composer, `shadow-pop` for menus and dialogs.
+- **Closing what pops up:** every menu, popover and dialog closes the standard way: a press anywhere outside it, or
+  Escape. Dialogs are native `<dialog>`s (`components/ui/modal.tsx`, which closes on its backdrop); menus use
+  `useDismiss` (`hooks/use-dismiss.ts`), never an invisible button behind the menu. Escape closes the menu first, so
+  it doesn't also stop a reply. Voice mode ends on Escape.
 - **Type:** Geist for everything, Geist Mono for code. `.label` is small quiet text (group
   headings, counts).
 - **Emphasis by weight, not colour:** the send button is the black (white in dark) fill; modes

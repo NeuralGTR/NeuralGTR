@@ -3,6 +3,9 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRef, useState } from "react";
+
+import { useDismiss } from "@/hooks/use-dismiss";
 
 import type { Product } from "./content";
 import { PRODUCT_LOOK, SiteIcon } from "./parts";
@@ -15,8 +18,13 @@ export function PhoneMenu({ pages: PAGES, products: PRODUCTS }: { pages: { href:
   const t = useTranslations("site.phoneMenu");
   // Keyed by the page, so the menu closes after a link in it is followed (the layout stays mounted).
   const pathname = usePathname();
+  // Escape or a press outside closes it, like any menu.
+  const ref = useRef<HTMLDetailsElement>(null);
+  // Open on this page only: following a link mounts the menu again, closed.
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  useDismiss(openOn === pathname, () => ref.current?.removeAttribute("open"), ref);
   return (
-    <details key={pathname} className="group relative lg:hidden">
+    <details key={pathname} ref={ref} onToggle={(e) => setOpenOn(e.currentTarget.open ? pathname : null)} className="group relative lg:hidden">
       <summary aria-label={t("menu")} className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full hover:bg-[var(--site-fill)] [&::-webkit-details-marker]:hidden">
         <SiteIcon name="menu" size={3} />
       </summary>

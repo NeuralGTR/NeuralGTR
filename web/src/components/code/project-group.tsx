@@ -2,6 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+
+import { useDismiss } from "@/hooks/use-dismiss";
 import { useRemoteCode, type CodeProject } from "@/lib/desktop/desktop-bridge";
 import { type CodeSession } from "@/lib/agent/sessions";
 import { sessionActivity } from "@/lib/agent/activity";
@@ -56,6 +58,8 @@ export function ProjectGroup(props: {
 }) {
   const t = useTranslations("code.codeWorkspace");
   const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useDismiss(menu, () => setMenu(false), menuRef);
   const [showArchived, setShowArchived] = useState(false);
   const importInput = useRef<HTMLInputElement>(null);
   const remote = useRemoteCode();
@@ -107,7 +111,7 @@ export function ProjectGroup(props: {
         >
           <PlusIcon size={15} />
         </button>
-        <div className="relative">
+        <div ref={menuRef} className="relative">
           <button
             type="button"
             onClick={() => setMenu(!menu)}
@@ -119,7 +123,6 @@ export function ProjectGroup(props: {
           </button>
           {menu && (
             <>
-              <button type="button" aria-label={t("closeMenu")} className="fixed inset-0 z-10 cursor-default" onClick={() => setMenu(false)} />
               <div role="menu" className="absolute right-0 z-20 mt-1 w-60 rounded-xl border border-border bg-background p-1 text-sm shadow-[var(--shadow-pop)]">
                 <button
                   type="button"

@@ -1,7 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
+
+import { useDismiss } from "@/hooks/use-dismiss";
 
 import { RedoIcon, UndoIcon } from "@/components/ui/icons";
 import type { RewindRestore } from "@/lib/agent/protocol";
@@ -51,9 +53,11 @@ export function RewindMenu(props: {
     files: { label: t("options.files"), detail: t("options.filesDetail") },
   };
   const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useDismiss(open, () => setOpen(false), ref);
   const options = OPTIONS.filter((o) => props.hasCheckpoint || !o.files);
   return (
-    <div className="relative">
+    <div ref={ref} className="relative">
       <button
         type="button"
         disabled={props.disabled}
@@ -68,7 +72,6 @@ export function RewindMenu(props: {
       </button>
       {open && (
         <>
-          <button type="button" aria-label={t("closeMenu")} className="fixed inset-0 z-10 cursor-default" onClick={() => setOpen(false)} />
           <div
             role="menu"
             aria-label={t("rewind")}
