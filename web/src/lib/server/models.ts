@@ -259,15 +259,27 @@ export async function askModel(
     // The chat itself sends the user's Think toggle (lib/chat/api-client.ts).
     chat_template_kwargs: { enable_thinking: false },
   };
-  let res = await chatCompletions(opts.responseFormat ? { ...body, response_format: opts.responseFormat } : body, signal);
-  // A server without structured output may reject `response_format`: ask again without it.
-  if (opts.responseFormat && !res.ok && res.status < 500) {
-    await res.body?.cancel();
-    res = await chatCompletions(body, signal);
-  }
-  if (!res.ok) throw new Error(`model call failed: ${res.status}`);
-  const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  return json.choices?.[0]?.message?.content ?? "";
+  const ask = async (b: Record<string, unknown>) => {
+    let res = await chatCompletions(opts.responseFormat ? { ...b, response_format: opts.responseFormat } : b, signal);
+    // A server without structured output may reject `response_format`: ask again without it.
+    if (opts.responseFormat && !res.ok && res.status < 500) {
+      await res.body?.cancel();
+      res = await chatCompletions(b, signal);
+    }
+    if (!res.ok) throw new Error(`model call failed: ${res.status}`);
+    const json = (await res.json()) as { choices?: { message?: { content?: string | null }; finish_reason?: string }[] };
+    return { text: json.choices?.[0]?.message?.content ?? "", cut: json.choices?.[0]?.finish_reason === "length" };
+  };
+  const first = await ask(body);
+  if (first.text.trim() || !first.cut) return first.text;
+  // Some reasoning models think whatever `enable_thinking` says (gpt-oss) and spend the whole small budget
+  // before answering, leaving nothing. Once more, with room to think and at the model's lowest effort where
+  // its template takes one (sent without `enable_thinking`, which Qwen's templates refuse alongside an effort).
+  const [lowest] = isExternalModel(model) ? [] : effortLevels({ id: model });
+  const { chat_template_kwargs: _kwargs, ...plain } = body;
+  void _kwargs;
+  const again = await ask({ ...(lowest ? { ...plain, reasoning_effort: lowest } : body), max_tokens: body.max_tokens + 2048 });
+  return again.text;
 }
 
 /**

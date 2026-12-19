@@ -32,6 +32,26 @@ describe("memory tools", () => {
     expect(runMemoryTool("forget", { fact: "quantum chromodynamics" }, list, opts).memories).toBeUndefined();
   });
 
+  it("replaces the memory a changed fact makes untrue, never a pinned one", () => {
+    const list = [mem("The user's name is Sam.", { category: "identity" }), mem("The user lives in Lisbon.", { category: "identity" })];
+    const r = runMemoryTool("remember", { fact: "The user lives in Porto.", category: "identity", replaces: "lives in Lisbon" }, list, opts);
+    expect(r.memories?.map((m) => m.text)).toEqual(["The user's name is Sam.", "The user lives in Porto."]);
+    expect(r.output).toContain('"The user lives in Lisbon." is now "The user lives in Porto."');
+    const pinned = [mem("The user lives in Lisbon.", { category: "identity", pinned: true })];
+    const kept = runMemoryTool("remember", { fact: "The user lives in Porto.", category: "identity", replaces: "Lisbon" }, pinned, opts);
+    expect(kept.memories?.map((m) => m.text)).toEqual(["The user lives in Lisbon.", "The user lives in Porto."]);
+    expect(kept.output).toContain("is pinned");
+  });
+
+  it("shows what else is saved about a new fact, so a model that didn't say what it replaces can forget it", () => {
+    // Seen with Qwen4 35B: "I quit nursing ... we moved to Porto" saved as a new fact beside "lives in Lisbon".
+    const list = [mem("The user lives in Lisbon.", { category: "identity" }), mem("The user has a cat named Miso.", { category: "relationship" })];
+    const r = runMemoryTool("remember", { fact: "The user lives in Porto.", category: "identity" }, list, opts);
+    expect(r.memories).toHaveLength(3);
+    expect(r.output).toContain("forget any that this makes untrue):\n- The user lives in Lisbon.");
+    expect(r.output).not.toContain("Miso");
+  });
+
   it("recalls matching facts without changing anything", () => {
     const list = [mem("Has a dog called Rex"), mem("Works as a nurse")];
     const r = runMemoryTool("recall", { query: "dog" }, list, opts);

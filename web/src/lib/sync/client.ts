@@ -89,13 +89,25 @@ export function syncedSettings(settings: ChatSettings): Partial<ChatSettings> {
   return rest;
 }
 
+/**
+ * A memory as it syncs: without how often and when this device last gave it to a model (`markUsed` after every
+ * reply). Those are this device's own counters: syncing them would re-send every memory a reply used, and such a
+ * write, stamped later, would undo an edit or a forget made meanwhile on another device.
+ */
+export function syncedMemory(m: Memory): Memory {
+  const { uses: _uses, lastUsedAt: _lastUsedAt, ...rest } = m;
+  void _uses;
+  void _lastUsedAt;
+  return rest;
+}
+
 /** Every item that should be on the server, by key, with its JSON. */
 export function localItems(data: LocalData): Map<string, { kind: SyncKind; id: string; value: unknown; json: string }> {
   const out = new Map<string, { kind: SyncKind; id: string; value: unknown; json: string }>();
   const add = (kind: SyncKind, id: string, value: unknown) => out.set(itemKey(kind, id), { kind, id, value, json: JSON.stringify(value) });
   for (const c of data.conversations) if (syncable(c)) add("conversation", c.id, c);
   for (const p of data.projects) if (ID_PATTERN.test(p.id)) add("project", p.id, p);
-  for (const m of data.memories) if (ID_PATTERN.test(m.id)) add("memory", m.id, m);
+  for (const m of data.memories) if (ID_PATTERN.test(m.id)) add("memory", m.id, syncedMemory(m));
   add("settings", "settings", syncedSettings(data.settings));
   for (const c of data.codeSessions) if (ID_PATTERN.test(c.id)) add("code-session", c.id, c);
   if (data.preferences) add("preferences", "preferences", data.preferences);
@@ -194,7 +206,15 @@ export function mergeRemote(data: LocalData, state: SyncState, remote: SyncItem[
     const before = { conversations, projects, memories, settings, codeSessions, preferences, knowledge };
     if (r.kind === "conversation") conversations = r.deleted ? drop(conversations) : upsert(conversations, r.data as Conversation);
     else if (r.kind === "project") projects = r.deleted ? drop(projects) : upsert(projects, r.data as Project);
-    else if (r.kind === "memory") memories = r.deleted ? drop(memories) : upsert(memories, r.data as Memory);
+    else if (r.kind === "memory") {
+      // This device's use counters stay (syncedMemory); an item from before they were left out brings none of its own.
+      if (r.deleted) memories = drop(memories);
+      else {
+        const local = memories.find((m) => m.id === r.id);
+        const value = syncedMemory(r.data as Memory);
+        memories = upsert(memories, local?.uses || local?.lastUsedAt ? { ...value, uses: local.uses, lastUsedAt: local.lastUsedAt } : value);
+      }
+    }
     else if (r.kind === "code-session") codeSessions = r.deleted ? drop(codeSessions) : upsert(codeSessions, r.data as SyncedCodeSession);
     else if (r.kind === "knowledge") {
       // Turning a base's sync off deletes the account's copy, not the one kept on this device.

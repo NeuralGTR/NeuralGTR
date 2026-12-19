@@ -10,6 +10,7 @@ import {
   markUsed,
   MEMORY_HINT,
   memoryBlock,
+  memoryPrompt,
   memoriesFor,
   normalizeMemories,
   parseMemoryOps,
@@ -126,6 +127,18 @@ describe("writing", () => {
       { op: "delete", n: 2, text: "The user works as a nurse." },
     ]);
     expect(parseMemoryOps('{"changes": []}', 2)).toEqual([]);
+  });
+  it("keeps a time the user gave relative to today as a date, so it doesn't go stale", () => {
+    expect(memoryPrompt("I moved to Lisbon last month", [], "", "2026-01-15")).toContain('"The user moved to Lisbon in 2025-12."');
+    expect(memoryPrompt("I moved to Lisbon last month", [])).not.toContain("Today is");
+    // The worked-out date isn't in the message, but the fact still comes from it.
+    const said = "I moved to Lisbon last month";
+    expect(apply(said, [{ op: "add", text: "The user moved to Lisbon in 2025-12.", category: "identity" }], []).changes).toEqual([
+      { kind: "added", text: "The user moved to Lisbon in 2025-12." },
+    ]);
+    expect(apply(said, [{ op: "add", text: "The user moved to Lisbon in December 2025.", category: "identity" }], []).changes).toHaveLength(1);
+    // Numbers that aren't a date still have to come from the message.
+    expect(apply("My daughter is turning six", [{ op: "add", text: "The user's daughter is 7 years old.", category: "relationship" }], []).changes).toEqual([]);
   });
   it("parses line output from servers without structured output", () => {
     const out = "<think>hmm</think>\nADD identity: The user's name is Sam.\nUPDATE 2: The user lives in Berlin.\nDELETE 1\nDELETE 9\nNONE\nsome chatter";

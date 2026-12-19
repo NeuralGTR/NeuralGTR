@@ -207,6 +207,18 @@ function MemoryRow({
           <textarea
             value={editing}
             onChange={(e) => setEditing(e.target.value)}
+            // A memory is one line (line breaks are dropped when it's saved): Enter saves, Escape cancels.
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              } else if (e.key === "Escape") {
+                // Only the edit closes, not Settings around it.
+                e.preventDefault();
+                e.stopPropagation();
+                setEditing(null);
+              }
+            }}
             maxLength={300}
             rows={2}
             aria-label={t("editMemory")}

@@ -25,7 +25,7 @@ async function handle(request: Request) {
   if (!model || !message.trim()) return Response.json({ ops: [] });
   try {
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]);
-    const out = await askModel(model, memoryPrompt(message, known, reply), signal, {
+    const out = await askModel(model, memoryPrompt(message, known, reply, new Date().toISOString().slice(0, 10)), signal, {
       maxTokens: 300,
       // Structured output (a grammar on llama-server); servers that ignore it get the same prompt.
       responseFormat: { type: "json_schema", json_schema: { name: "memory_changes", schema: MEMORY_SCHEMA } },

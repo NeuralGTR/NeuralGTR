@@ -23,6 +23,39 @@ describe("askModel", () => {
     expect(await askModel("m", "Label the chat", new AbortController().signal)).toBe("A title");
     expect(bodies[0].chat_template_kwargs).toEqual({ enable_thinking: false });
   });
+
+  it("asks again with room to think when a reasoning model spent the whole budget thinking", async () => {
+    // gpt-oss thinks whatever enable_thinking says; its first answer is all reasoning, cut at max_tokens.
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (String(url).endsWith("/v1/models")) return Response.json({ data: [] });
+        const body = JSON.parse(String(init?.body));
+        bodies.push(body);
+        return Response.json({
+          choices: [
+            body.reasoning_effort
+              ? { message: { content: '{"changes": []}' }, finish_reason: "stop" }
+              : { message: { content: "", reasoning_content: "We need to..." }, finish_reason: "length" },
+          ],
+        });
+      }),
+    );
+    expect(await askModel("gpt-oss-20b", "Memory changes?", new AbortController().signal, { maxTokens: 300 })).toBe('{"changes": []}');
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]).toMatchObject({ reasoning_effort: "low", max_tokens: 2348 });
+    expect(bodies[1]).not.toHaveProperty("chat_template_kwargs");
+  });
+
+  it("doesn't ask again for an answer that is empty on purpose", async () => {
+    const fetch = vi.fn(async (url: string) =>
+      String(url).endsWith("/v1/models") ? Response.json({ data: [] }) : Response.json({ choices: [{ message: { content: "" }, finish_reason: "stop" }] }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    expect(await askModel("gpt-oss-20b", "Anything?", new AbortController().signal)).toBe("");
+    expect(fetch.mock.calls.filter(([u]) => !String(u).endsWith("/v1/models"))).toHaveLength(1);
+  });
 });
 
 describe("chatCompletions", () => {

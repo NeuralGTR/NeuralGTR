@@ -27,7 +27,7 @@ Code: `web/src/lib/server/sync/store.ts` (encrypted store), `web/src/app/api/syn
 | --- | --- | --- |
 | Saved chats | yes | with attachments, branches, canvas and memory notes, as stored |
 | Projects | yes | |
-| Memories | yes | [memory.md](memory.md) |
+| Memories | yes, except their use counts | how often and when each was last used stay per device, so using a memory never undoes an edit or a forget made on another device ([memory.md](memory.md#reading-the-memories-that-matter-within-a-budget)) |
 | Settings | yes, except the location | the location stays per device (it is where that device is) |
 | Preferences | yes | the theme, NeuralGTR Code's settings and its turned-off skills (`web/src/lib/sync/preferences.ts`), except what decides what runs on a computer without asking: your own permission rules, computer access and the default permission mode stay on each computer |
 | Model options, helper model | yes (part of settings) | display names, per-model options and raw request fields |

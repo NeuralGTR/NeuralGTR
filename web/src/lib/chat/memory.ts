@@ -1,16 +1,16 @@
 /**
- * Memory across chats (docs/product/memory.md): facts about the user, kept in this browser and given to GTR.
+ * Memory across chats (docs/product/memory.md): facts about the user, kept in this browser and given to the model.
  *
  * The lifecycle, as in current assistant products:
  *  - **Write.** After a reply, a message that looks like it says something lasting (`MEMORY_HINT`)
- *    goes to `/api/memory` with the memories most related to it. GTR answers with operations
+ *    goes to `/api/memory` with the memories most related to it. The model answers with operations
  *    (`ADD`, `UPDATE n`, `DELETE n`), so a new fact can replace an old one ("I moved to Berlin")
  *    instead of piling up next to it. `applyMemoryOps` applies them with guards: pinned memories
  *    are never touched, forgetting needs the user to have asked, near-duplicates merge.
  *  - **Read.** Each reply gets the pinned and identity memories plus the ones that match the
  *    conversation (BM25, fused with embeddings when the embedding server runs), within a budget.
  *    Everything goes when it all fits.
- *  - **Forget.** Over `MAX_MEMORIES`, the least valuable unpinned memory goes: GTR's own before
+ *  - **Forget.** Over `MAX_MEMORIES`, the least valuable unpinned memory goes: the model's own before
  *    yours, then the least used and longest unused.
  *  - **Recall chats.** A message that refers to an earlier chat (`CHAT_RECALL_HINT`) gets the most
  *    relevant passages from the saved history (`recallChats`).
@@ -21,7 +21,7 @@ import { anyPhrase } from "@/lib/text-languages";
 import type { Conversation, Memory, MemoryCategory, MemoryChange } from "@/types/chat";
 
 export const MAX_MEMORIES = 200;
-/** Memories GTR sees when deciding what to change (the ones most related to the message). */
+/** Memories the model sees when deciding what to change (the ones most related to the message). */
 export const KNOWN_FOR_WRITE = 30;
 const MAX_TEXT = 300;
 
@@ -42,7 +42,7 @@ export const MEMORY_HINT = anyPhrase({
   it: "ricorda(ti)?|non dimenticare|dimentica|mi chiamo|il mio nome|chiamami|ho \\d+ anni|non più|d'ora in poi|da ora in poi|sono di|vivo a|abito a|lavoro (a|come|in)|sono (vegan[oa]|vegetarian[oa]|allergic[oa]|sposat[oa]|single)|preferisco|mi piace|adoro|odio|non mi piace|mia (moglie|ragazza|figlia|madre|sorella|azienda)|mio (marito|ragazzo|figlio|padre|fratello|cane|gatto|lavoro|capo|compleanno|progetto)|i miei figli",
 });
 
-/** The user asked GTR to forget, or said something is no longer true: only then may GTR delete a memory. */
+/** The user asked the model to forget, or said something is no longer true: only then may the model delete a memory. */
 export const FORGET_HINT = anyPhrase({
   en: "forget|delete|remove|erase|don't remember|stop remembering|no longer|not anymore|(?:not|never|\\w+n't)\\b.{0,40}\\bany ?more|isn't true|is wrong|was wrong|that's wrong|not true|never mind|scratch that|i quit|i left|we broke up|divorced|passed away|died",
   es: "olvida(lo)?|borra|elimina|ya no|no es verdad|no es cierto|está mal|eso está mal|no importa|déjalo|me divorcié|falleció|murió|lo dejé|renuncié",
@@ -78,7 +78,7 @@ export function normalizeMemories(list: unknown): Memory[] {
     }));
 }
 
-/** A rough category when GTR didn't give one (and for memories from before categories). */
+/** A rough category when the model didn't give one (and for memories from before categories). */
 // What each category's facts mention, in each language the rules cover (lib/text-languages.ts); checked in this order.
 const CATEGORY_WORDS: [MemoryCategory, RegExp][] = [
   [
@@ -155,7 +155,7 @@ export function similarity(a: string, b: string): number {
 }
 export const DUPLICATE = 0.75;
 
-/** How much a memory is worth keeping when there are too many: yours over GTR's, used and recent over idle. */
+/** How much a memory is worth keeping when there are too many: yours over the model's, used and recent over idle. */
 export function retention(m: Memory, now: number): number {
   const idleDays = (now - (m.lastUsedAt ?? m.updatedAt ?? m.createdAt)) / 86_400_000;
   return (
@@ -181,7 +181,7 @@ export function pruneMemories(list: Memory[], max = MAX_MEMORIES, now = Date.now
   return list.filter((m) => keep.has(m.id));
 }
 
-/** Notes that these memories were given to GTR for a reply (feeds `retention`). */
+/** Notes that these memories were given to the model for a reply (feeds `retention`). */
 export function markUsed(list: Memory[], ids: Set<string>, now = Date.now()): Memory[] {
   if (!ids.size) return list;
   return list.map((m) => (ids.has(m.id) ? { ...m, lastUsedAt: now, uses: (m.uses ?? 0) + 1 } : m));
@@ -220,7 +220,7 @@ export const memoriesFor = (list: Memory[], projectId?: string) => list.filter((
 const DENSE_MATCH = 0.45;
 
 /**
- * The memories to give GTR for this reply, within `budget` characters: pinned and identity
+ * The memories to give the model for this reply, within `budget` characters: pinned and identity
  * memories first, then the best matches for `query` (BM25, plus `dense` similarity when given,
  * one score per memory of `list`, fused by reciprocal rank). When everything fits, everything goes.
  */
@@ -259,22 +259,22 @@ export function selectMemories(list: Memory[], query: string, budget: number, de
   return list.filter((m) => chosen.has(m.id));
 }
 
-/** The system-prompt block that gives GTR its memories. */
+/** The system-prompt block that gives the model its memories. */
 export function memoryBlock(memories: Memory[]): string {
   if (!memories.length) return "";
   return `What you know about the user from earlier conversations (use it when relevant, don't list it unprompted, and if the user says something that contradicts it, believe the user):\n${memories.map((m) => `- ${m.text}`).join("\n")}`;
 }
 
 // ---------------------------------------------------------------------------------------------
-// Writing: GTR proposes operations, the app applies them
+// Writing: the model proposes operations, the app applies them
 
 export type MemoryOp =
   | { op: "add"; text: string; category: MemoryCategory }
   | { op: "update"; n: number; text: string; category?: MemoryCategory }
-  /** `text`: the memory GTR meant to delete, used to find it when `n` points at the wrong one. */
+  /** `text`: the memory the model meant to delete, used to find it when `n` points at the wrong one. */
   | { op: "delete"; n: number; text?: string };
 
-/** The memories GTR is shown when deciding what to change: the ones most related to the message. */
+/** The memories the model is shown when deciding what to change: the ones most related to the message. */
 export function knownForWrite(list: Memory[], message: string, max = KNOWN_FOR_WRITE): Memory[] {
   if (list.length <= max) return list;
   const scores = bm25(
@@ -313,14 +313,15 @@ export const MEMORY_SCHEMA = {
   required: ["changes"],
 } as const;
 
-export function memoryPrompt(message: string, known: string[], reply = ""): string {
+/** `today` (YYYY-MM-DD) lets the model turn "last month" into a date, so the fact doesn't go stale. */
+export function memoryPrompt(message: string, known: string[], reply = "", today = ""): string {
   return `You keep a memory of lasting facts about a user for future conversations. Given the known memories and the user's latest message, list the changes to make.
 
 Worth remembering: name, age, location, languages, job or studies, family and pets, preferences (including how they want answers), ongoing projects and goals, and anything they ask you to remember. Not worth remembering: questions, one-off requests, passing moods, facts about other things, anything already known, and anything the user did not say.
 
 Example: known memories "1. The user lives in Madrid."; message "We moved to Lisbon. My daughter Ana is 6. Any restaurant tips?" -> {"changes": [{"op": "update", "n": 1, "category": "identity", "fact": "The user lives in Lisbon."}, {"op": "add", "n": 0, "category": "relationship", "fact": "The user has a 6-year-old daughter named Ana."}]}
 
-Each change: "op" is "add" (a new fact; n is 0), "update" (known memory "n" changed or got more detail: write the whole new fact) or "delete" (only if the user asks to forget memory "n" or says it is no longer true; fact is that memory). "category" is identity, preference, work, project, relationship or other. Facts are short, third person ("The user ..."), in the user's language. Nothing to change: {"changes": []}.
+Each change: "op" is "add" (a new fact; n is 0), "update" (known memory "n" changed or got more detail: write the whole new fact) or "delete" (only if the user asks to forget memory "n" or says it is no longer true; fact is that memory). "category" is identity, preference, work, project, relationship or other. Facts are short, third person ("The user ..."), in the user's language.${today ? ` Today is ${today}: write times as dates, not relative to today ("moved to Lisbon last month" -> "The user moved to Lisbon in ${monthBefore(today)}.").` : ""} Nothing to change: {"changes": []}.
 
 Known memories:
 ${known.length ? known.map((k, i) => `${i + 1}. ${k}`).join("\n") : "(none)"}
@@ -330,11 +331,17 @@ User's message: """${message.slice(0, 2000)}"""
 Answer with the JSON only.`;
 }
 
+/** The month before a YYYY-MM-DD date, as YYYY-MM (the prompt's example). */
+function monthBefore(day: string): string {
+  const [y, m] = day.split("-").map(Number);
+  return m > 1 ? `${y}-${String(m - 1).padStart(2, "0")}` : `${y - 1}-12`;
+}
+
 const asCategory = (c: unknown, fact: string): MemoryCategory =>
   typeof c === "string" && CATEGORY_IDS.has(c.toLowerCase()) ? (c.toLowerCase() as MemoryCategory) : guessCategory(fact);
 
 /**
- * Operations from GTR's answer: the JSON of `MEMORY_SCHEMA`, or (servers without structured
+ * Operations from the model's answer: the JSON of `MEMORY_SCHEMA`, or (servers without structured
  * output) lines like `ADD work: ...`, `UPDATE 2: ...`, `DELETE 3`, or bare "- The user ..." facts.
  */
 export function parseMemoryOps(output: string, knownCount: number): MemoryOp[] {
@@ -434,13 +441,13 @@ export function support(fact: string, source: string): number {
 const related = (a: string, b: string) => support(a, b) > 0 && contentWords(a).length > 0;
 
 /**
- * Applies GTR's operations to the memory list. `known` is the numbered list GTR saw and `said`
+ * Applies the model's operations to the memory list. `known` is the numbered list the model saw and `said`
  * the user's message. The guards keep a weak or confused model from damaging the memory:
  *  - a new or updated fact must come from what the user said: more than half of its content words
  *    appear in the message (or, for an update, in the memory it replaces);
  *  - an update aimed at an unrelated memory goes to the related one, or becomes an addition;
  *  - forgetting needs `allowForget` (the user asked, or said something stopped being true) and a
- *    message that mentions the memory; a delete GTR names by text goes to the memory that text
+ *    message that mentions the memory; a delete the model names by text goes to the memory that text
  *    matches; a refused delete paired with a related addition is an update ("moved to Berlin");
  *  - pinned memories are never changed; an addition that nearly repeats a memory merges into it;
  *  - a project fact said in a project chat is kept for that project only.
@@ -455,7 +462,10 @@ export function applyMemoryOps(
   let out = [...list];
   const changes: MemoryChange[] = [];
   const touched = new Set<string>();
-  const grounded = (fact: string, extra = "") => support(fact, `${opts.said}\n${extra}`) > 0.5;
+  // A date the model worked out from "last month" (memoryPrompt: 2026-11, or "November 2026") isn't in the message,
+  // and isn't made up: its numbers don't count against the fact.
+  const grounded = (fact: string, extra = "") =>
+    support(fact.replace(/\b(?:\d{4}-\d{2}(?:-\d{2})?|(?:19|20)\d{2})\b/g, " "), `${opts.said}\n${extra}`) > 0.5;
   const replace = (id: string, raw: string, category?: MemoryCategory) => {
     const text = respell(raw, opts.said);
     const old = out.find((m) => m.id === id);

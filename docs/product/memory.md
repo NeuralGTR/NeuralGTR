@@ -50,7 +50,9 @@ The fields after `createdAt` are optional, so memories saved before they existed
    to the message** (BM25), numbered. Most messages match nothing and cost no extra model call.
 2. The model answers with JSON changes. The request carries a JSON schema (`MEMORY_SCHEMA`, OpenAI
    `response_format`), which llama-server enforces as a grammar, so the answer always parses and
-   has at most four changes, even from a model that otherwise drifts into long lists:
+   has at most four changes, even from a model that otherwise drifts into long lists. The prompt gives
+   today's date, so a time said relative to today is kept as a date ("moved to Lisbon last month" →
+   "The user moved to Lisbon in 2026-11.") and doesn't go stale:
 
    ```json
    {"changes": [
@@ -60,12 +62,16 @@ The fields after `createdAt` are optional, so memories saved before they existed
    ```
 
    A server that rejects `response_format` is asked again without it; `parseMemoryOps` also reads
-   line answers (`ADD work: ...`, `UPDATE 2: ...`, `DELETE 3`, bare "- The user ..." facts).
+   line answers (`ADD work: ...`, `UPDATE 2: ...`, `DELETE 3`, bare "- The user ..." facts). A reasoning
+   model that thinks anyway (gpt-oss ignores `enable_thinking: false`) and spends the whole budget before
+   answering is asked once more, with room to think and at its lowest reasoning effort (`askModel`), so
+   its changes aren't lost.
 3. `applyMemoryOps` applies them with guards, because a model will sometimes invent a fact or point
-   at the wrong memory (every case below happened with gtr-1-9b-ft-chat v6 and is a unit test):
+   at the wrong memory (every case below happened with a real model and is a unit test):
    - **Only what the user said.** More than half of a fact's content words must appear in the
      message (or, for an update, in the memory it replaces), allowing word endings and one-letter
-     typos. "The user is a nurse." from "My name is Sam and I'm learning Japanese" is dropped.
+     typos; a date the model worked out from "last month" doesn't count against it. "The user is a
+     nurse." from "My name is Sam and I'm learning Japanese" is dropped.
    - **Updates instead of duplicates.** A changed fact replaces the old one ("lives in Paris" →
      "lives in Berlin"). An update aimed at an unrelated memory goes to the related one or becomes
      an addition; an addition that nearly repeats a memory (word overlap >= 0.75) merges into it.
@@ -91,7 +97,9 @@ characters). When every memory that applies fits, all of them go. Otherwise `sel
    with embedding similarity when the embedding server runs (`scripts/serve/embed.sh`, the same
    one document search uses); an embedding-only match needs a cosine of at least 0.45.
 
-The chosen memories get `uses` and `lastUsedAt` updated. The block tells the model to use them only when
+The chosen memories get `uses` and `lastUsedAt` updated. Those two stay on the device: account sync
+leaves them out ([sync.md](sync.md#what-syncs)), so a reply that uses a memory doesn't send it again, and
+can't undo an edit or a forget made meanwhile on another device. The block tells the model to use them only when
 relevant, not to recite them, and to believe the user over a memory that contradicts what they say.
 
 ## Forgetting when full
@@ -124,7 +132,7 @@ tool calling:
 
 | Tool | What it does |
 | --- | --- |
-| `remember` `{fact, category}` | Saves a fact (category guessed when missing). A near copy of an existing memory (the same similarity test as the operations) updates it only when the new text says more; a pinned memory is never changed. The list is pruned as usual when full. |
+| `remember` `{fact, category, replaces}` | Saves a fact (category guessed when missing). With `replaces` (the memory it makes untrue, in a few words: "lives in Lisbon"), that memory gets the new text instead of a second, contradicting one beside it. A near copy of an existing memory (the same similarity test as the operations) updates it only when the new text says more; a pinned memory is never changed. A new fact's result lists the other memories of its category, so a model that didn't say what it replaces can still `forget` the one that's no longer true. The list is pruned as usual when full. |
 | `forget` `{fact}` | Removes the best match (BM25 plus word similarity). A pinned memory is refused: only you can change it, in Settings. |
 | `recall` `{query}` | Returns up to 8 matching memories; changes nothing. |
 
@@ -140,8 +148,6 @@ encrypted for people who sign in.
 
 ## Not yet
 
-- Memory-operation rows in the fine-tune data. v6 follows the schema but misses some facts (it
-  skipped "My name is Sam" and "keep answers short") and sometimes invents or mis-numbers them;
-  the guards stop the damage, but only training fixes recall.
-- An eval suite that measures memory quality (facts captured, contradictions handled, no false
-  deletes) on a fixed set of conversations.
+- Memory in `ngtr chat` (the account's memories in the terminal;
+  [#104](https://github.com/NeuralGTR/NeuralGTR/issues/104)). Code turns already get the memories of the project their
+  folder is linked to ([web.md](web.md#projects)).

@@ -77,6 +77,22 @@ describe("account sync client", () => {
     expect(r.data.conversations).toEqual([]);
   });
 
+  it("keeps a memory's use counters on the device, so using it never undoes a forget made elsewhere", () => {
+    const tea = { id: "m1", text: "The user likes tea.", createdAt: 1 };
+    let s = detectChanges(emptyState("u1"), data([], [tea]), 5);
+    s = markPushed(s, pushBatches(s, data([], [tea])).batches.flat());
+    // A reply here uses the memory (markUsed): nothing to send.
+    const used = { ...tea, uses: 3, lastUsedAt: 100 };
+    s = detectChanges(s, data([], [used]), 100);
+    expect(s.pending).toEqual({});
+    // Another device forgot it earlier: the forget applies here instead of being overwritten.
+    let r = mergeRemote(data([], [used]), s, [{ kind: "memory", id: "m1", stamp: 50, deleted: true }]);
+    expect(r.data.memories).toEqual([]);
+    // Another device edited it: the edit comes in, and this device's counters stay.
+    r = mergeRemote(data([], [used]), s, [{ kind: "memory", id: "m1", stamp: 60, data: { ...tea, text: "The user likes green tea.", uses: 9 } }]);
+    expect(r.data.memories).toEqual([{ ...tea, text: "The user likes green tea.", uses: 3, lastUsedAt: 100 }]);
+  });
+
   it("splits big pushes and skips items over the size limit", () => {
     const d = data([conv("a", "x".repeat(300)), conv("b", "y".repeat(300)), conv("c", "z".repeat(3000))]);
     const s = detectChanges(emptyState("u1"), d, 1);
