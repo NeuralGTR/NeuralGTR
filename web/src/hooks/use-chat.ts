@@ -267,6 +267,8 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
     for (const convId of searching.current.keys()) void steerSearch(convId);
   }, [queue, steerSearch]);
   const meName = me?.name || "Me";
+  // The signed-in account's name goes with the memories, so the model knows it without a saved one (docs/product/memory.md).
+  const accountName = me?.name ?? "";
   const toggleId = (set: ReadonlySet<string>, id: string, on: boolean) => {
     const next = new Set(set);
     if (on) next.add(id);
@@ -654,6 +656,8 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
         // turns, about 8% of the context; everything when it all fits. Private and shared chats
         // neither use nor add to memory (it is one person's, and others would see it).
         let memoryText = "";
+        // Every memory went into the prompt: no recall tool to look them up again.
+        let allMemoriesShown = false;
         let recalled = "";
         if (!conv?.private && !shared) {
           const recentText = history
@@ -667,7 +671,8 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
             const fits = pool.reduce((n, m) => n + m.text.length + 3, 0) <= memBudget;
             const dense = fits || !byMeaning ? null : await denseScores(pool.map((m) => m.text), question).catch(() => null);
             const chosen = selectMemories(pool, `${question}\n${recentText}`, memBudget, dense);
-            memoryText = memoryBlock(chosen);
+            allMemoriesShown = chosen.length === pool.length;
+            memoryText = memoryBlock(chosen, accountName);
             const ids = new Set(chosen.map((m) => m.id));
             if (ids.size && !opts.resume && docScale === 1) setMemories((list) => markUsed(list, ids));
           }
@@ -784,6 +789,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
           managedPolicy: currentPolicy(),
           mcpTools: toolsOf(settings, conv, models, mcpTools).mcp as McpToolInfo[],
           memoryTools: toolsOf(settings, conv, models).memory,
+          memoryRecall: !allMemoriesShown,
           screenTools: toolsOf(settings, conv, models).screen,
           codeHandoff: toolsOf(settings, conv, models).code,
           mediaTools: [...toolsOf(settings, conv, models, [], mediaKinds(models)).media],
@@ -956,7 +962,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
       const final: ChatMessage = { ...target, content: reply, ...(toolCalls.length ? { toolCalls } : {}) };
       return { reply, history: [...base, ...joined, final], aborted: controller.signal.aborted, toolCalls };
     },
-    [replySettings, memories, setMemories, models, setServerError, projects, codeSessions, knowledge.bases, conversations, updateConversation, refreshModels, meName, helper, beginStream, endStream, steerSearch],
+    [replySettings, memories, setMemories, models, setServerError, projects, codeSessions, knowledge.bases, conversations, updateConversation, refreshModels, meName, accountName, helper, beginStream, endStream, steerSearch],
   );
 
   /**

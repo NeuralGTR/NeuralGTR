@@ -26,6 +26,8 @@ export interface ChatToolSet {
   browser: boolean;
   web: boolean;
   memory: boolean;
+  /** `recall` with the memory tools: only when some memories weren't given to the model (use-chat). */
+  recall: boolean;
   /** The skill tool (lib/tools/skill-tools.ts); use-chat lists the skills in the prompt. */
   skills: boolean;
   /** Your MCP servers' tools (lib/tools/mcp-tools.ts); empty when MCP in chats is off. */
@@ -44,6 +46,8 @@ export function chatToolSet(o: {
   autoSearch: boolean;
   research: boolean;
   memory: boolean;
+  /** Some memories were left out of the prompt, so `recall` has something to find (default: offered). */
+  memoryRecall?: boolean;
   skills?: boolean;
   mcp?: readonly McpToolInfo[];
   media?: readonly MediaKind[];
@@ -59,6 +63,7 @@ export function chatToolSet(o: {
     browser: !!o.browser,
     web: (o.webSearch || o.autoSearch) && !o.research,
     memory: o.memory && !o.privateOrShared,
+    recall: o.memory && !o.privateOrShared && o.memoryRecall !== false,
     skills: !!o.skills,
     mcp: o.mcp ?? [],
     // Not in shared chats (the others would spend the owner's provider) or private ones (the file would stay in this browser).
@@ -69,7 +74,7 @@ export function chatToolSet(o: {
 }
 
 export function chatToolSpecs(set: ChatToolSet): unknown[] {
-  return [...(set.web ? WEB_TOOLS : []), ...(set.memory ? MEMORY_TOOLS : []), ...(set.computer ? computerTools(set.screen) : []), ...(set.screen ? SCREEN_TOOLS : []), ...(set.browser ? USER_BROWSER_TOOLS : []), ...(set.skills ? [SKILL_TOOL] : []), ...mcpToolSpecs(set.mcp), ...mediaToolSpecs(set.media), ...(set.code ? [HANDOFF_TOOL] : [])];
+  return [...(set.web ? WEB_TOOLS : []), ...(set.memory ? MEMORY_TOOLS.filter((t) => set.recall || t.function.name !== "recall") : []), ...(set.computer ? computerTools(set.screen) : []), ...(set.screen ? SCREEN_TOOLS : []), ...(set.browser ? USER_BROWSER_TOOLS : []), ...(set.skills ? [SKILL_TOOL] : []), ...mcpToolSpecs(set.mcp), ...mediaToolSpecs(set.media), ...(set.code ? [HANDOFF_TOOL] : [])];
 }
 
 /** The system-prompt lines for the offered sets. */

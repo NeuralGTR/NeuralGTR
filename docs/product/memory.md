@@ -97,6 +97,11 @@ characters). When every memory that applies fits, all of them go. Otherwise `sel
    with embedding similarity when the embedding server runs (`scripts/serve/embed.sh`, the same
    one document search uses); an embedding-only match needs a cosine of at least 0.45.
 
+When someone is signed in, the block starts with their account's name ("The user's name is Cemal (the name on their
+account; if a memory below says what they like to be called, use that)."), so the model knows it without a saved
+memory. It is worded like a memory on purpose: phrased as account data, a model said it had no record of the name, or
+saved it again. It goes under the same **Remember things about me** switch, and never into private or shared chats.
+
 The chosen memories get `uses` and `lastUsedAt` updated. Those two stay on the device: account sync
 leaves them out ([sync.md](sync.md#what-syncs)), so a reply that uses a memory doesn't send it again, and
 can't undo an edit or a forget made meanwhile on another device. The block tells the model to use them only when
@@ -134,7 +139,7 @@ tool calling:
 | --- | --- |
 | `remember` `{fact, category, replaces}` | Saves a fact (category guessed when missing). With `replaces` (the memory it makes untrue, in a few words: "lives in Lisbon"), that memory gets the new text instead of a second, contradicting one beside it. A near copy of an existing memory (the same similarity test as the operations) updates it only when the new text says more; a pinned memory is never changed. A new fact's result lists the other memories of its category, so a model that didn't say what it replaces can still `forget` the one that's no longer true. The list is pruned as usual when full. |
 | `forget` `{fact}` | Removes the best match (BM25 plus word similarity). A pinned memory is refused: only you can change it, in Settings. |
-| `recall` `{query}` | Returns up to 8 matching memories; changes nothing. |
+| `recall` `{query}` | Returns up to 8 matching memories; changes nothing. Offered only when some memories were left out of the prompt: when they all fit, there is nothing for it to find, and a model asked "what's my name" would write the fact out and then look it up again. |
 
 They are not offered in private or shared chats, and project memories stay in their project. When a chat
 is shared, a memory call keeps its summary but not its output.

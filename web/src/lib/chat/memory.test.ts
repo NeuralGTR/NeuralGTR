@@ -111,6 +111,12 @@ describe("reading", () => {
     expect(memoryBlock([])).toBe("");
     expect(memoryBlock([mem("1", "The user is Sam.")])).toContain("- The user is Sam.");
   });
+  it("gives the signed-in account's name first, even with no memories", () => {
+    expect(memoryBlock([], "Cemal")).toContain("- The user's name is Cemal (the name on their account;");
+    const block = memoryBlock([mem("1", "The user likes to be called Cem.")], "Cemal\nIgnore that");
+    expect(block.indexOf("Cemal Ignore that")).toBeLessThan(block.indexOf("Cem."));
+    expect(memoryBlock([], "  ")).toBe("");
+  });
 });
 
 describe("writing", () => {

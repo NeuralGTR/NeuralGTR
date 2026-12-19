@@ -350,6 +350,11 @@ export interface ChatSettings {
   mcpTools?: McpToolInfo[];
   /** Per request, set by use-chat (never saved): offer the memory tools (remember, forget, recall; docs/product/memory.md#memory-tools). */
   memoryTools?: boolean;
+  /**
+   * Per request, set by use-chat (never saved): offer `recall` too, when some memories were left out of the prompt.
+   * When they all fit there is nothing for it to find, and a model asked "what's my name" would look up what it was given.
+   */
+  memoryRecall?: boolean;
   /** Per request, set by use-chat (never saved): offer the user's browser (the extension is connected; lib/browser/client.ts). */
   browserTools?: boolean;
   /** Per request, set by use-chat (never saved): what the user's providers can make (generate_image / generate_video, lib/media/media.ts). */

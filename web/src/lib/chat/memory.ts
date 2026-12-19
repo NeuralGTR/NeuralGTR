@@ -259,10 +259,20 @@ export function selectMemories(list: Memory[], query: string, budget: number, de
   return list.filter((m) => chosen.has(m.id));
 }
 
-/** The system-prompt block that gives the model its memories. */
-export function memoryBlock(memories: Memory[]): string {
-  if (!memories.length) return "";
-  return `What you know about the user from earlier conversations (use it when relevant, don't list it unprompted, and if the user says something that contradicts it, believe the user):\n${memories.map((m) => `- ${m.text}`).join("\n")}`;
+/**
+ * The system-prompt block that gives the model its memories, and `name`, the signed-in account's name, first (a
+ * memory of the name they want to be called wins over it).
+ */
+export function memoryBlock(memories: Memory[], name = ""): string {
+  const own = name.replace(/\s+/g, " ").trim().slice(0, 80);
+  const lines = [
+    // Worded like a memory: "The name on their NeuralGTR account is ..." read as not from a conversation, and
+    // Qwen4 then said it had no record of the name, or saved it again with remember.
+    ...(own ? [`- The user's name is ${own} (the name on their account; if a memory below says what they like to be called, use that).`] : []),
+    ...memories.map((m) => `- ${m.text}`),
+  ];
+  if (!lines.length) return "";
+  return `What you know about the user from earlier conversations (use it when relevant, don't list it unprompted, and if the user says something that contradicts it, believe the user):\n${lines.join("\n")}`;
 }
 
 // ---------------------------------------------------------------------------------------------
