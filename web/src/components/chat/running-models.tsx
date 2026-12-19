@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
-import { BrandTile } from "@/components/ui/provider-logos";
+import { BrandTile } from "@/components/ui/brand-tile";
 import { useLocalStatus } from "@/hooks/use-local-models";
 import { desktopCall } from "@/lib/desktop/desktop-bridge";
 import { downloadBusy, downloadShare } from "@/lib/models/local-models";

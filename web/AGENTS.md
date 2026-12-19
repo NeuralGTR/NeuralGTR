@@ -241,7 +241,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       account keys, search-store.ts the account's search engine, openai.ts, responses.ts (OpenAI's Responses API, translated to and from Chat Completions), anthropic.ts, endpoint.ts SSRF guard + NEURALGTR_LOCAL_PROVIDERS; api/providers,
                       components/chat/models-settings.tsx)
                       Shared UI worth knowing: components/chat/action-menu.tsx (the + and phone More menus),
-                      components/ui/provider-logos.tsx (provider and app logos, MIT, LobeHub Icons; `BrandTile` draws them in their brand colours)
+                      components/ui/provider-logos.tsx (provider and app logos for the website and the app, MIT, LobeHub Icons) + brand-tile.tsx (`BrandTile` and `ConnectorTile`: a mark on its brand colour, the rest of the marks loaded from brand-marks.ts on first use; LobeHub Icons and Simple Icons, CC0)
     network/          corporate.ts (proxy, extra certificate authorities, client certificate for every Node process; docs/operations/corporate-networks.md)
   src/messages/       UI strings: <locale>/<namespace>.json ICU catalogs (English only) + index.ts the registry and `Messages` type;
                       read through next-intl (lib/i18n/request.ts, components/i18n/i18n-provider.tsx + app-i18n-provider.tsx; the website gets only

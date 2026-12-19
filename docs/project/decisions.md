@@ -3577,3 +3577,18 @@ What each provider says about a third-party app signing in with a consumer plan 
 - **How:** each copy still decides on its own computer from its random group, so the feed learns nothing about it; only
   the length moved to the server. A feed without the field (no accounts, or an older server) means 7 days, and copies
   on 0.4.0 or older ignore the field, so nothing changes for them.
+
+## 2026-12-19: Real marks for every provider and connector, or none
+
+- **Owner's request:** Settings → Models showed many providers with a letter on a coloured tile, which looked like a
+  made-up logo, and Settings → Connectors had no logos. Every one gets its real mark, or no logo at all.
+- **Sources and licences:** providers and model makers from LobeHub Icons (`@lobehub/icons-static-svg` 1.107.0, MIT);
+  connectors from Simple Icons (`simple-icons` 16.41.0, CC0-1.0, with each brand's colour) or LobeHub Icons where Simple
+  Icons has none. Only the SVG paths are copied, by a script, into `web/src/components/ui/brand-marks.ts`; no package
+  is added.
+- **No mark, no logo:** a service neither set has (Scaleway, LiteLLM, llama.cpp, Jan; monday.com, Close, Semgrep, Jam,
+  Context7, DeepWiki, Amplitude, Canva, Apify, Kiwi.com) shows a plain server symbol on a quiet tile, never a letter or
+  a mark drawn by us. Custom servers keep `</>`.
+- **Loading:** the marks are about 35 KB compressed, so `brand-tile.tsx` loads them with `import()` the first time a
+  tile shows; the website imports only `provider-logos.tsx`, which stays small.
+- **Trademarks:** as in "Provider logos" above: used only to name the service a key or connector reaches, unaltered.

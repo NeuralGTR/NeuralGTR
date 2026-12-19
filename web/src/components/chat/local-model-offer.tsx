@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { DownloadIcon } from "@/components/ui/icons";
-import { BrandTile } from "@/components/ui/provider-logos";
+import { BrandTile } from "@/components/ui/brand-tile";
 import { useLocalStatus } from "@/hooks/use-local-models";
 import { downloadBusy, downloadShare, getAndStart, startLocalModel, addFoundModel as addFound } from "@/lib/models/local-models";
 import { makerFromName } from "@/lib/models/model-strengths";

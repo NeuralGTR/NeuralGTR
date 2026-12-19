@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
 import { CheckIcon, ChevronDownIcon, ChipIcon, DownloadIcon, FolderIcon, LinkIcon, SearchIcon, TrashIcon } from "@/components/ui/icons";
-import { BrandTile } from "@/components/ui/provider-logos";
+import { BrandTile } from "@/components/ui/brand-tile";
 import { useLocalStatus, useModelSearch } from "@/hooks/use-local-models";
 import { desktopBridge, desktopCall } from "@/lib/desktop/desktop-bridge";
 import { downloadBusy, downloadShare, getAndStart, startLocalModel, addFoundModel as addFound, type DownloadState, type Engine, type EnginesStatus, type Fit, type Hardware, type LocalModel, type LocalStatus, type Suggestion } from "@/lib/models/local-models";

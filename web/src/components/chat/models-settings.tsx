@@ -21,7 +21,7 @@ import {
   TrashIcon,
   UsersIcon,
 } from "@/components/ui/icons";
-import { BrandTile } from "@/components/ui/provider-logos";
+import { BrandTile } from "@/components/ui/brand-tile";
 
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { downloadFile } from "@/lib/chat/chat-export";

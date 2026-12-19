@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { ConnectorTile } from "@/components/ui/brand-tile";
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { loadMcpServers, saveMcpServers, signInMcp, type McpServerList, type McpServerView } from "@/lib/agent/sessions";
 import { IDLE, busyName, keepInput, transition, withTarget, type ConnectEffect, type ConnectEvent, type ConnectState, type Target } from "@/lib/connectors/connect-machine";
@@ -67,7 +68,10 @@ export function ConnectorsSettings({ desktop, inChats, setInChats }: { desktop: 
           <ul className="flex flex-col divide-y divide-border">
             {shown.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                <span className="text-sm">{c.name}</span>
+                <span className="flex items-center gap-3 text-sm">
+                  <ConnectorTile id={c.id} size={28} />
+                  {c.name}
+                </span>
                 <code className="text-xs text-muted">{t("ngtrCommand", { id: c.id })}</code>
               </li>
             ))}
@@ -185,7 +189,8 @@ function DesktopConnectors({ filters, shown, inChats, setInChats }: { filters: R
               {remote.map((v) => (
                 <li key={v.name} className="flex flex-col gap-1 py-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
+                    <ConnectorTile id={connectorFor(v.url)?.id ?? ""} size={32} />
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{connectorFor(v.url)?.name ?? v.name}</p>
                       <p className="truncate text-xs text-muted">{hostOf(v.url)}</p>
                     </div>
@@ -229,7 +234,8 @@ function DesktopConnectors({ filters, shown, inChats, setInChats }: { filters: R
             {shown.map((c) => (
               <li key={c.id} className="flex flex-col gap-2 py-2.5">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
+                  <ConnectorTile id={c.id} size={32} />
+                  <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{c.name}</p>
                     <p className="text-xs text-muted">{authLabel(c)}</p>
                   </div>
