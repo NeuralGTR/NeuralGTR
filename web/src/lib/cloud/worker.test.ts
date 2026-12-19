@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createChannel, joinPairing, startPairing } from "@/lib/pairing/channel";
-import { RelayPostError, type RelayLink, type RelayOptions } from "@/lib/pairing/relay-client";
-import { deliver, listen, RelayError } from "@/lib/server/relay";
+import { deliver } from "@/lib/server/relay";
+import { memoryRelay } from "@/test/memory-relay";
 
 import { openCloudLink, type CloudLink, type LinkState } from "./link";
-import { MAX_OUTPUT, type Invitation, type WorkerTool } from "./protocol";
+import { MAX_OUTPUT, type Invitation } from "./protocol";
+import type { WorkerTool } from "./worker-tools";
 import { fenceNetwork, startWorker, type Worker } from "./worker";
 
 // The cloud computer's link end to end (docs/product/cloud-coding.md#tests): the page's side, the real relay code
@@ -14,35 +15,6 @@ import { fenceNetwork, startWorker, type Worker } from "./worker";
 const ORIGIN = "https://neuralgtr.test";
 const COMMIT = "c".repeat(40);
 const RUN = "run_abcdefghijklmnop";
-
-/** The relay as the routes run it (lib/server/relay.ts), without HTTP. `drop` takes a side off until `back`. */
-function memoryRelay() {
-  const sides = new Map<string, { o: RelayOptions; stop: () => void }>();
-  const join = (o: RelayOptions) => {
-    const stop = listen(o.room, o.as, { send: (f) => queueMicrotask(() => o.onFrame(f)), close: () => {} });
-    sides.set(`${o.room}|${o.as}`, { o, stop });
-    queueMicrotask(() => o.onOnline());
-  };
-  const connect = (o: RelayOptions): RelayLink => {
-    join(o);
-    return {
-      async post(f) {
-        try {
-          deliver(o.room, o.as, f);
-        } catch (e) {
-          if (e instanceof RelayError) throw new RelayPostError(e.message, e.status);
-          throw e;
-        }
-      },
-      close: () => sides.get(`${o.room}|${o.as}`)?.stop(),
-    };
-  };
-  return {
-    connect,
-    drop: (room: string, as: "desktop" | "phone") => sides.get(`${room}|${as}`)?.stop(),
-    back: (room: string, as: "desktop" | "phone") => join(sides.get(`${room}|${as}`)!.o),
-  };
-}
 
 const until = async (ok: () => boolean, ms = 3_000) => {
   const end = Date.now() + ms;
@@ -236,8 +208,56 @@ describe("the worker's refusals", () => {
   it("refuses every tool off the allowlist", async () => {
     const r = await rawPage(memoryRelay());
     let id = 0;
-    for (const name of ["run_command", "write_file", "edit_file", "git_commit", "web_search", "read_files", "grep"])
+    // Commits, pushes and branches, this computer's tools, the browsers, MCP and the loop's own are never the worker's.
+    for (const name of ["git_commit", "git_branch", "web_search", "run_terminal", "read_computer_file", "browser_open", "user_browser_read", "mcp__x__y", "task", "skill", "write_media"])
       expect(await r.send({ id: ++id, name })).toMatchObject({ ok: false, error: expect.stringContaining("doesn't run") });
+    expect(r.calls).toEqual([]);
+  });
+
+  it("runs edits and commands with their arguments, and nothing more", async () => {
+    const r = await rawPage(memoryRelay());
+    let id = 0;
+    const ok: [string, Record<string, unknown>][] = [
+      ["write_file", { path: "src/new.ts", content: "x" }],
+      ["edit_file", { path: "a.ts", old_string: "a", new_string: "b", replace_all: true }],
+      ["multi_edit", { path: "a.ts", edits: [{ old_string: "a", new_string: "b" }] }],
+      ["apply_patch", { patch: "*** Begin Patch" }],
+      ["move_file", { from: "a.ts", to: "b.ts" }],
+      ["delete_file", { path: "b.ts" }],
+      ["run_command", { command: "npm test", timeout_ms: 60_000 }],
+      ["read_files", { files: [{ path: "a.ts", offset: 1, limit: 20 }] }],
+      ["grep", { pattern: "foo", path: "src", ignore_case: true }],
+      ["git_diff", { staged: true }],
+    ];
+    for (const [name, args] of ok) expect(await r.send({ id: ++id, name, args })).toMatchObject({ ok: true });
+    expect(r.calls).toEqual(ok);
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ["a key the tool doesn't take", { path: "a.ts", content: "x", mode: "0777" }],
+    ["a missing content", { path: "a.ts" }],
+    ["content that isn't text", { path: "a.ts", content: 5 }],
+    ["content over the cap", { path: "a.ts", content: "x".repeat(1_000_001) }],
+    ["an absolute path", { path: "/root/.ssh/authorized_keys", content: "x" }],
+    ["a path out of the checkout", { path: "../../etc/cron.d/x", content: "x" }],
+  ])("refuses write_file with %s", async (_why, args) => {
+    const r = await rawPage(memoryRelay());
+    expect(await r.send({ id: 1, name: "write_file", args })).toMatchObject({ ok: false, error: expect.stringContaining("arguments") });
+    expect(r.calls).toEqual([]);
+  });
+
+  it.each<[string, string, Record<string, unknown>]>([
+    ["move_file out of the checkout", "move_file", { from: "a.ts", to: "../a.ts" }],
+    ["read_files with a path out of it", "read_files", { files: [{ path: "/etc/passwd" }] }],
+    ["read_files with an extra key", "read_files", { files: [{ path: "a.ts", follow: true }] }],
+    ["read_files with no files", "read_files", { files: [] }],
+    ["multi_edit with an edit that isn't one", "multi_edit", { path: "a.ts", edits: [{ old_string: "a" }] }],
+    ["run_command without a command", "run_command", { timeout_ms: 5 }],
+    ["run_command with a negative timeout", "run_command", { command: "ls", timeout_ms: -1 }],
+    ["grep with a NUL in its pattern", "grep", { pattern: "a\0b" }],
+  ])("refuses %s", async (_why, name, args) => {
+    const r = await rawPage(memoryRelay());
+    expect(await r.send({ id: 1, name, args })).toMatchObject({ ok: false, error: expect.stringContaining("arguments") });
     expect(r.calls).toEqual([]);
   });
 

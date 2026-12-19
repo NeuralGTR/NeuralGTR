@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { encodeInvitation, RUN_MS } from "@/lib/cloud/protocol";
+import { encodeInvitation } from "@/lib/cloud/protocol";
+import { RUN_MS } from "@/lib/cloud/worker-tools";
 import { ProviderError, type SandboxSpec } from "@/lib/cloud/provider";
 
 import { HOUR_MICROS, ModalProvider, RESOURCES, START_SCRIPT, sandboxPlan } from "./modal-provider";

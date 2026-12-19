@@ -487,3 +487,53 @@ describe("code:command-run (a custom command's !`…` blocks)", () => {
     expect(ipc.asked).toEqual([]);
   });
 });
+
+describe("cloud sessions (code:cloud-*; docs/product/cloud-coding.md#sessions-on-the-cloud-computer)", () => {
+  const start = { session: "s1", repo: "https://github.com/o/r", commit: "a".repeat(40) };
+  const CHANNELS = ["code:cloud-status", "code:cloud-source", "code:cloud-start", "code:cloud-stop", "code:cloud-tool"];
+
+  it.each(CHANNELS)("refuses %s from another site's page", async (channel) => {
+    await expect(invoke(channel, start, "https://evil.example/")).rejects.toThrow("Not allowed.");
+  });
+
+  it.each(["code:cloud-status", "code:cloud-source", "code:cloud-start", "code:cloud-stop"])("never lets the agent host call %s: only the window starts, stops or reads runs", async (channel) => {
+    vi.stubEnv("NEURALGTR_CLOUD_SESSIONS", "on");
+    expect(await callFromHost(channel, start)).toEqual({ ok: false, error: "Not allowed." });
+  });
+
+  it.each(CHANNELS)("never lets a paired device call %s", async (channel) => {
+    expect((await callFromRemote(channel, start)).ok).toBe(false);
+  });
+
+  it.each<[string, Record<string, string>, string]>([
+    ["the setting is off", {}, "off in this app"],
+    ["the app isn't signed in", { NEURALGTR_CLOUD_SESSIONS: "on" }, "Sign in"],
+  ])("refuses to start a run when %s", async (_why, env, error) => {
+    for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+    const r = await invoke("code:cloud-start", start);
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toContain(error);
+  });
+
+  it("offers nothing while the setting is off", async () => {
+    expect(await value(invoke("code:cloud-status", {}))).toEqual({ offered: false });
+  });
+
+  it.each<[string, Record<string, unknown>, string]>([
+    ["a session with no cloud computer", { session: "s1", name: "write_file", args: { path: "made.txt", content: "x" } }, "Nothing runs on the user's computer instead"],
+    ["a call that isn't one", { name: "write_file", args: { path: "made.txt", content: "x" } }, "isn't a tool call"],
+  ])("refuses the agent host's tool call for %s, and runs nothing here", async (_why, arg, error) => {
+    const { root } = await addProject("cloudless");
+    const r = await callFromHost("code:cloud-tool", arg);
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toContain(error);
+    expect(existsSync(path.join(root, "made.txt"))).toBe(false);
+  });
+
+  it("reads the copy a project's cloud computer would make: its origin as https and its commit", async () => {
+    const { id, root } = await addProject("withremote");
+    git(root, "remote", "add", "origin", "git@github.com:owner/withremote.git");
+    const head = git(root, "rev-parse", "HEAD").trim();
+    expect(await value(invoke("code:cloud-source", { project: id }))).toEqual({ repo: "https://github.com/owner/withremote", commit: head, pushed: false });
+  });
+});

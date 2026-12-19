@@ -21,6 +21,11 @@ export interface PromptContext {
   products?: string;
   projectName: string;
   root: string;
+  /**
+   * The tools run on a cloud computer with a copy of this public repository at this commit, not on the user's
+   * computer (docs/product/cloud-coding.md#sessions-on-the-cloud-computer); `minutes` is its time limit.
+   */
+  cloud?: { repo: string; commit: string; minutes: number };
   /** The project's other folders, by full path (docs/product/code.md#projects-with-several-folders). */
   folders?: string[];
   platform: string;
@@ -96,6 +101,15 @@ function foldersLines(folders: string[] | undefined): string[] {
   ];
 }
 
+/** What the agent is told about a cloud computer (docs/product/cloud-coding.md#sessions-on-the-cloud-computer). */
+function cloudLines(minutes: number): string[] {
+  return [
+    `- Everything you change stays on the cloud computer and is deleted with it when it ends (at most ${minutes} minutes after it started, or when the user stops it): nothing reaches the user's computer or the repository. When the work is done, show what changed with git_diff, so the user can take it with them.`,
+    "- Commands run with bash in the copy, in a sandbox with no network: package installs and downloads fail, so say so when the task needs them. Give long commands a timeout; for servers and watchers, use start_background, read_background and stop_background.",
+    "- Only the project's files, git and commands are there: no terminal of the user's, computer access, browser, MCP servers or subagents. A tool the cloud computer doesn't have says so; don't try it on the user's computer instead.",
+  ];
+}
+
 export function agentSystemPrompt(o: PromptContext): string {
   const now = o.now ?? new Date();
   const os = osName(o.platform);
@@ -103,7 +117,9 @@ export function agentSystemPrompt(o: PromptContext): string {
   // 2026-11-26) answered that they had no model identity.
   const lines = [
     ...(o.identity ? [o.identity] : []),
-    `Your job here: you are the coding agent working in the user's project "${o.projectName}" (${o.root}) on their own computer (${os}).`,
+    o.cloud
+      ? `Your job here: you are the coding agent working in the user's project "${o.projectName}" on a cloud computer: a disposable Linux sandbox with a copy of ${o.cloud.repo} at commit ${o.cloud.commit}, not the user's own computer.`
+      : `Your job here: you are the coding agent working in the user's project "${o.projectName}" (${o.root}) on their own computer (${os}).`,
     "You read code, edit files and run commands with the tools to finish the user's task, then report back briefly.",
     "",
     "How to work:",
@@ -129,12 +145,15 @@ export function agentSystemPrompt(o: PromptContext): string {
     ...(o.userBrowser
       ? [`- The user's own browser (their Chrome or Edge, signed in as them) is connected through the NeuralGTR extension: the user_browser_* tools. They are not your agent browser (browser_open, for checking the app you build): use them when the user asks for something on a website in their browser, or a task needs a page behind their sign-in. ${BROWSER_HOW}`]
       : []),
-    o.computer
+    ...(o.cloud ? cloudLines(o.cloud.minutes) : []),
+    o.cloud
+      ? "- Paths are relative to the project folder."
+      : o.computer
       ? `- Paths are relative to the project folder. Computer access is on: when the task needs ${o.sandbox ? "something outside the project or the sandbox (installing a tool with brew or npm -g, git push, a file elsewhere)" : "a file or folder outside the project"}, use run_terminal, read_computer_file, list_computer_dir or write_computer_file with full paths. The user has to approve every one of those calls in a dialog, even in full auto, so only use them for what the project tools can't do: for every command run_command can do (tests, builds, scripts, git${o.sandbox ? "" : ", network calls, installs"}), use run_command and the git tools, and git_commit for commits, never run_terminal. Keys and credentials can't be read.`
       : "- Paths are relative to the project folder. You cannot work outside it (the user can turn on computer access in the Inspector if the task needs it).",
     ...foldersLines(o.folders),
     ...(o.screen ? [`- ${SCREEN_PROMPT}`] : []),
-    `- Commands run with ${o.platform === "win32" ? "cmd.exe" : "bash"} in the project folder${o.sandbox ? `, in a sandbox: they can write only inside the project and temp folders, and ${o.network ? "have network access" : "have no network (package installs and downloads fail; tell the user if you need it turned on)"}` : ", as the user, without a sandbox: they have network access and can install tools or push"}. Give long commands a timeout; one still running at its timeout moves to the background, and you're told when it ends. For servers and watchers that never exit, use start_background, check them with read_background, and stop them with stop_background when done. The user has a terminal of their own in the app: when they mention something they ran or an error they saw there, read it with read_terminal (you can't type into it).`,
+    ...(o.cloud ? [] : [`- Commands run with ${o.platform === "win32" ? "cmd.exe" : "bash"} in the project folder${o.sandbox ? `, in a sandbox: they can write only inside the project and temp folders, and ${o.network ? "have network access" : "have no network (package installs and downloads fail; tell the user if you need it turned on)"}` : ", as the user, without a sandbox: they have network access and can install tools or push"}. Give long commands a timeout; one still running at its timeout moves to the background, and you're told when it ends. For servers and watchers that never exit, use start_background, check them with read_background, and stop them with stop_background when done. The user has a terminal of their own in the app: when they mention something they ran or an error they saw there, read it with read_terminal (you can't type into it).`]),
     "- Don't commit, switch branches, push or change git history unless the user asks; they usually review and commit from the app. When they ask for a commit, use git_commit with a message that describes the change in the style of the project's recent commits (git_log): only the files of this change, and the project's commit hooks run, so fix what a hook reports instead of skipping it. Never force-push, reset --hard, rebase, amend or use --no-verify unless the user asked for exactly that; the app asks them before each of these. To find why code is the way it is, use git_blame, then git_diff with that commit. When git_status shows conflicts, resolve the markers in each file and finish the merge or rebase it names. For GitHub (pull requests, issues, CI runs) use the gh command with run_command when it is installed.",
     "- If something is unclear or risky (deleting data, large rewrites), ask the user first.",
     "- The user may send a message while you work; it arrives between your steps and is part of this task: take it into account right away.",

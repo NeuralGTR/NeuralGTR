@@ -76,6 +76,8 @@ import { Lookups, ToolCard } from "./tool-card";
 import { GoalBar } from "./goal-bar";
 import { RedoLine, RewindMenu } from "./rewind-menu";
 import { WorktreeMenu } from "./worktree-menu";
+import { CloudBanner, CloudChoice } from "./cloud-session";
+import { useCloudSessions } from "@/hooks/use-cloud-sessions";
 
 const iconBtn = "flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground";
 
@@ -124,6 +126,9 @@ export function SessionView(props: {
   const { session, project } = props;
   // Composer buttons from turned-on plugins (docs/product/code.md#plugins): each fills in its prompt.
   const { plugins } = usePlugins(project.id);
+  // Cloud sessions (docs/product/cloud-coding.md#sessions-on-the-cloud-computer): this computer's own, never a paired one's.
+  const cloud = useCloudSessions();
+  const remoteCode = isRemoteCode();
   const pluginPrompts = (plugins ?? []).flatMap((p) => (p.slots ?? []).flatMap((sl) => (sl.slot === "composer" ? [{ key: `${p.id}/${sl.label}`, label: sl.label, prompt: sl.prompt, plugin: p.name }] : [])));
   const [draft, setDraft] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -588,6 +593,7 @@ export function SessionView(props: {
               ))}
             </ul>
           )}
+          {!remoteCode && <CloudBanner session={session} projectId={project.id} status={cloud.status} />}
           {/* A positioned form: the model menu opens against it, as in the chat composer (model-picker.tsx). */}
           <form
             onSubmit={(e) => {
@@ -744,6 +750,7 @@ export function SessionView(props: {
                   </option>
                 ))}
               </select>
+              {!remoteCode && cloud.status.offered && <CloudChoice session={session} projectId={project.id} status={cloud.status} />}
               {(sessionAgents.length > 0 || session.agent) && (
                 <select
                   value={session.agent ?? ""}

@@ -6,18 +6,10 @@
 
 import { b64u, fromB64u, isOfferKey, isRoom } from "@/lib/pairing/channel";
 
-/** How long a run lives: the provider's hard expiry, the broker's reservation, what the screen says. */
-export const RUN_MS = 30 * 60_000;
+import type { WorkerTool } from "./worker-tools";
+
 /** The most output one tool call sends back; the rest is cut. */
 export const MAX_OUTPUT = 64 * 1024;
-/**
- * The tools the worker runs (version 1): read-only, and `git_status` is the one command. Anything else is refused.
- * Each takes only the arguments `cleanArgs` lets through.
- */
-export const WORKER_TOOLS = ["git_status", "list_dir", "read_file"] as const;
-export type WorkerTool = (typeof WORKER_TOOLS)[number];
-export const isWorkerTool = (s: unknown): s is WorkerTool => typeof s === "string" && (WORKER_TOOLS as readonly string[]).includes(s);
-
 /** A run's or a session's id: random, url-safe. */
 const ID = /^[A-Za-z0-9_-]{16,64}$/;
 export const isRunId = (s: unknown): s is string => typeof s === "string" && ID.test(s);
@@ -123,22 +115,101 @@ export function readWorkerMessage(text: string): WorkerMessage | null {
   return null;
 }
 
+/** The most text one argument may carry (a file's content, a patch); the relay's frames are smaller anyway. */
+const MAX_TEXT = 1_000_000;
+
+type Field = "path" | "path?" | "text" | "text?" | "short" | "short?" | "int?" | "bool?" | "files" | "edits";
+/** Each tool's arguments and their kinds; `?` marks an optional one. Nothing else passes. */
+const FIELDS: Record<WorkerTool, Record<string, Field>> = {
+  git_status: {},
+  list_dir: { path: "path?", depth: "int?" },
+  read_file: { path: "path", offset: "int?", limit: "int?" },
+  read_files: { files: "files" },
+  outline: { path: "path" },
+  glob: { pattern: "short", path: "path?" },
+  grep: { pattern: "short", path: "path?", glob: "short?", ignore_case: "bool?" },
+  git_diff: { staged: "bool?", path: "path?", ref: "short?", stat: "bool?" },
+  git_log: { count: "int?", path: "path?" },
+  edit_file: { path: "path", old_string: "text", new_string: "text", replace_all: "bool?" },
+  multi_edit: { path: "path", edits: "edits" },
+  write_file: { path: "path", content: "text" },
+  apply_patch: { patch: "text" },
+  move_file: { from: "path", to: "path" },
+  delete_file: { path: "path" },
+  run_command: { command: "text", timeout_ms: "int?" },
+  start_background: { command: "text" },
+  read_background: { id: "short" },
+  stop_background: { id: "short" },
+};
+
+/** A path inside the checkout: relative, without `..` parts or a NUL (the tools also keep every path inside it). */
+const relPath = (p: unknown): p is string =>
+  typeof p === "string" && p.length <= 1024 && !p.startsWith("/") && !p.startsWith("\\") && !/^[A-Za-z]:/.test(p) && !p.split(/[\\/]/).includes("..") && !p.includes("\0");
+
+function fieldOk(kind: Field, v: unknown): boolean {
+  switch (kind.replace("?", "")) {
+    case "path":
+      return relPath(v);
+    case "text":
+      return typeof v === "string" && v.length <= MAX_TEXT;
+    case "short":
+      return typeof v === "string" && v.length <= 1024 && !v.includes("\0");
+    case "int":
+      return Number.isSafeInteger(v) && (v as number) >= 0;
+    case "bool":
+      return typeof v === "boolean";
+    case "files":
+      return (
+        Array.isArray(v) &&
+        v.length >= 1 &&
+        v.length <= 20 &&
+        v.every((f) => f && typeof f === "object" && Object.keys(f).every((k) => ["path", "offset", "limit"].includes(k)) && relPath(f.path) && ["offset", "limit"].every((k) => f[k] === undefined || (Number.isSafeInteger(f[k]) && f[k] >= 0)))
+      );
+    case "edits":
+      return (
+        Array.isArray(v) &&
+        v.length >= 1 &&
+        v.length <= 100 &&
+        v.every(
+          (e) =>
+            e &&
+            typeof e === "object" &&
+            Object.keys(e).every((k) => ["old_string", "new_string", "replace_all"].includes(k)) &&
+            typeof e.old_string === "string" &&
+            typeof e.new_string === "string" &&
+            e.old_string.length + e.new_string.length <= MAX_TEXT &&
+            (e.replace_all === undefined || typeof e.replace_all === "boolean"),
+        )
+      );
+  }
+  return false;
+}
+
 /**
- * A tool's arguments, checked where they enter the worker: a relative path without `..` parts (the tools also keep
- * every path inside the checkout), a depth of 1 to 5. Null when they can't be used.
+ * A tool's arguments, checked where they enter the worker against the tool's fields: every path relative and inside
+ * the checkout, text within its size, numbers whole, nothing the tool doesn't take. Missing optional ones are left out
+ * (`list_dir` gets its path and depth, 1 to 5). Null when they can't be used.
  */
 export function cleanArgs(name: WorkerTool, args: Record<string, unknown>): Record<string, unknown> | null {
-  const rel = (p: unknown) =>
-    typeof p === "string" && p.length <= 1024 && !p.startsWith("/") && !p.startsWith("\\") && !/^[A-Za-z]:/.test(p) && !p.split(/[\\/]/).includes("..") && !p.includes("\0");
-  if (name === "git_status") return {};
-  if (name === "list_dir") {
-    if (args.path !== undefined && !rel(args.path)) return null;
-    const depth = args.depth === undefined ? 1 : Number(args.depth);
-    if (!Number.isInteger(depth) || depth < 1 || depth > 5) return null;
-    return { path: (args.path as string | undefined) || ".", depth };
+  const fields = FIELDS[name];
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(args)) if (!(key in fields) && args[key] !== undefined && args[key] !== null) return null;
+  for (const [key, kind] of Object.entries(fields)) {
+    const v = args[key];
+    if (v === undefined || v === null) {
+      if (!kind.endsWith("?")) return null;
+      continue;
+    }
+    if (!fieldOk(kind, v)) return null;
+    out[key] = v;
   }
-  if (!rel(args.path) || !(args.path as string)) return null;
-  return { path: args.path };
+  if (name === "list_dir") {
+    const depth = out.depth === undefined ? 1 : (out.depth as number);
+    if (depth < 1 || depth > 5) return null;
+    return { path: (out.path as string | undefined) || ".", depth };
+  }
+  if ((name === "read_file" || name === "outline" || name === "delete_file") && !out.path) return null;
+  return out;
 }
 
 /** Output cut to MAX_OUTPUT characters' worth of UTF-8 bytes. */

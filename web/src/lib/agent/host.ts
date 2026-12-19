@@ -23,6 +23,7 @@ import { MAX_AUTOMATIONS, MAX_AUTOMATION_STEPS, blockedReason, checkInput, count
 import { MODEL_VARIANTS, agentStatements, commandRun, mainAgents, resolveAgents, splitModel, subagents as subagentsOf, taskAllowed, variantFields, type AgentDef, type AgentFile } from "./agents";
 import { allSkills, builtInSkill, type CustomList } from "./commands";
 import type { CodeSettings } from "./code-settings";
+import { RUN_MS } from "@/lib/cloud/worker-tools";
 import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
 import { filesRestoredNote, newId, runAgent, type AgentItem, type BackgroundJob, type RunOptions, type RunScript } from "./loop";
 import { sessionTranscript } from "./compaction";
@@ -72,7 +73,7 @@ import type { BrowserLink } from "./node/browser-link";
 import type { ScriptEngine } from "./script";
 import { cacheWarmer } from "./cache-warm";
 import { cacheLifetime } from "./cache-warm-machine";
-import { COMMAND_TOOLS, SESSION_TOOLS, TEAM_TOOLS, commandRule, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
+import { CLOUD_SESSION_TOOLS, COMMAND_TOOLS, SESSION_TOOLS, TEAM_TOOLS, commandRule, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
 
 /** A picture made in Code is also kept on its card up to this size, like a shared artifact (desktop/src/code/tools.ts). */
 const ARTIFACT_IMAGE_BYTES = 4_000_000;
@@ -150,6 +151,24 @@ export interface AgentHost {
    * are older than the host keeps: then the client takes a `snapshot` instead.
    */
   since(seq: number): HostEvent[] | null;
+}
+
+/**
+ * The AGENTS.md of a cloud computer's copy, read there (docs/product/cloud-coding.md#sessions-on-the-cloud-computer):
+ * the file's text without read_file's line numbers, or null when it has none or the computer can't be reached.
+ */
+async function cloudInstructions(call: (name: string, args: Record<string, unknown>) => Promise<ToolRunResult>): Promise<string | null> {
+  try {
+    const r = await call("read_file", { path: "AGENTS.md", limit: 2000 });
+    const text = r.output
+      .split("\n")
+      .filter((l) => !/^\[\d+ more lines; read on with offset \d+\]$/.test(l))
+      .map((l) => l.replace(/^\s*\d+\t/, ""))
+      .join("\n");
+    return text.trim() && text !== "(empty file)" ? text : null;
+  } catch {
+    return null;
+  }
 }
 
 /** How many recent events the host keeps for clients that reconnect. */
@@ -429,7 +448,31 @@ export function createHost(env: HostEnv): AgentHost {
     let usedScreen = false;
     try {
       const items: AgentItem[] = [...s0.items];
-      const prefs = env.settings();
+      // A session on a cloud computer (docs/product/cloud-coding.md#sessions-on-the-cloud-computer): every tool that
+      // touches files or runs a command goes to its worker through the main process (`code:cloud-tool`), which refuses
+      // when the session has no live cloud computer. Nothing of the turn reads or runs on this computer instead: no
+      // checkpoints, hooks, plugins, MCP servers, project map, references, subagents, team or browser here.
+      const cloud = s0.cloud;
+      const cloudTool = (name: string, args: Record<string, unknown>) => env.call<ToolRunResult>("code:cloud-tool", { session: id, name, args });
+      // Computer access and the user's own browser are this computer's: never offered to a session on a cloud computer.
+      const computerOn = () => !cloud && sessions.get(id)?.computer !== false;
+      const browserPaired = () => !cloud && userBrowserPaired();
+      const prefs: CodeSettings = cloud
+        ? {
+            ...env.settings(),
+            checkpoints: false,
+            hooks: false,
+            mcp: false,
+            projectMap: false,
+            nestedInstructions: false,
+            format: false,
+            diagnostics: false,
+            subagents: false,
+            team: false,
+            browser: false,
+            codeMode: false,
+          }
+        : env.settings();
       // Code mode needs the engine, which only the desktop agent host's Node process has.
       const codeMode = prefs.codeMode && !!env.runScript;
       // A checkpoint of the folder before this message (rewind goes back to it), unless turned off in Settings → Code.
@@ -446,7 +489,9 @@ export function createHost(env: HostEnv): AgentHost {
         }
       // References outside the project (docs/product/code.md#references), read fresh each turn; `@name` attaches one.
       type Refs = { references: { name: string; source: string; use: string }[]; notes: string[] };
-      const refs: Refs = await env.call<Refs | null>("code:references", { project: ctx.project.id }).then(
+      const refs: Refs = cloud
+        ? { references: [], notes: [] }
+        : await env.call<Refs | null>("code:references", { project: ctx.project.id }).then(
         (r) => (Array.isArray(r?.references) && Array.isArray(r.notes) ? r : { references: [], notes: [] }),
         () => ({ references: [], notes: [] }),
       );
@@ -462,7 +507,7 @@ export function createHost(env: HostEnv): AgentHost {
       const files = await mentionedFiles(
         text,
         refs.references.map((r) => r.name),
-        (tool, args) => env.call<ToolRunResult>("code:tool", { project: ctx.project.id, name: tool, args, hooks: false, format: false, diagnostics: false }),
+        (tool, args) => (cloud ? cloudTool(tool, args) : env.call<ToolRunResult>("code:tool", { project: ctx.project.id, name: tool, args, hooks: false, format: false, diagnostics: false })),
       );
       for (const error of files.errors) items.push({ kind: "error", id: newId(), text: error });
       attachments = [
@@ -493,13 +538,17 @@ export function createHost(env: HostEnv): AgentHost {
       // Saved command rules belong to the project: a worktree session uses its project's.
       const rulesId = ctx.project.worktreeOf ?? ctx.project.id;
       // Read fresh every turn, so edits to AGENTS.md and new skills apply right away.
-      const [instructions, custom, agentFiles] = await Promise.all([
-        env.call<string | null>("code:instructions", { project: ctx.project.id }).catch(() => null),
-        loadCustom(ctx.project.id),
-        env.call<AgentFile[]>("code:agents", { project: ctx.project.id }).catch(() => [] as AgentFile[]),
-      ]);
+      // On a cloud computer: the copy's own AGENTS.md, read there; the project's skills, commands and agents on this
+      // computer are left out (only the built-in skills).
+      const [instructions, custom, agentFiles] = cloud
+        ? [await cloudInstructions(cloudTool), { skills: [], commands: [] } as CustomList, [] as AgentFile[]]
+        : await Promise.all([
+            env.call<string | null>("code:instructions", { project: ctx.project.id }).catch(() => null),
+            loadCustom(ctx.project.id),
+            env.call<AgentFile[]>("code:agents", { project: ctx.project.id }).catch(() => [] as AgentFile[]),
+          ]);
       // Screen control (docs/product/code.md#screen-control): only where the desktop app says it is on (ngtr has no such call).
-      const screenOn = await env.call<{ enabled?: boolean }>("screen:status").then((r) => r?.enabled === true, () => false);
+      const screenOn = !cloud && (await env.call<{ enabled?: boolean }>("screen:status").then((r) => r?.enabled === true, () => false));
       const off = env.skillsOff();
       const skills = allSkills(custom, off);
       // Subfolder AGENTS.md files already shown in this session; each is added to a tool result once.
@@ -511,7 +560,7 @@ export function createHost(env: HostEnv): AgentHost {
       // Approved plugins' hooks (docs/product/code.md#plugins). A session the user started asks about new ones; an
       // automation run, with no one there, uses only those already approved.
       const plugins = pluginHooks(
-        env.pluginEngine ? ((await env.call<{ plugins: PluginInfo[] }>("code:plugins", { project: ctx.project.id, ask: !s0.automation }).catch(() => null))?.plugins ?? []) : [],
+        env.pluginEngine && !cloud ? ((await env.call<{ plugins: PluginInfo[] }>("code:plugins", { project: ctx.project.id, ask: !s0.automation }).catch(() => null))?.plugins ?? []) : [],
         env.pluginEngine,
       );
       const pluginNotes = (outcomes: { plugin: string; error?: string }[]) =>
@@ -590,7 +639,7 @@ export function createHost(env: HostEnv): AgentHost {
       const team = prefs.team && !s0.automation ? (s0.lead ? ("helper" as const) : ("full" as const)) : undefined;
       // Session and worktree tools (docs/product/code.md#session-and-worktree-tools): not in an automation run, and a
       // helper (which has its own worktree from its lead) only renames. A move changes where the rest of the turn works.
-      const sessionTools = s0.automation ? undefined : env.worktrees && !s0.lead ? ("worktrees" as const) : ("rename" as const);
+      const sessionTools = s0.automation ? undefined : env.worktrees && !s0.lead && !cloud ? ("worktrees" as const) : ("rename" as const);
       let here = ctx.project;
       const mainId = ctx.project.worktreeOf ?? ctx.project.id;
       const sessionTool = async (name: string, args: Record<string, unknown>): Promise<string> => {
@@ -669,7 +718,8 @@ export function createHost(env: HostEnv): AgentHost {
       }
       // The project's own test, lint and build commands (docs/product/code.md#project-checks), kept like the map.
       let projectChecks = sessions.get(id)?.projectChecks;
-      if (!projectChecks || projectChecks.compaction !== lastCompaction) {
+      if (cloud) projectChecks = { text: null, compaction: lastCompaction };
+      else if (!projectChecks || projectChecks.compaction !== lastCompaction) {
         projectChecks = { text: await env.call<string | null>("code:project-checks", { project: ctx.project.id }).catch(() => null), compaction: lastCompaction };
         patch(id, { projectChecks });
       }
@@ -679,20 +729,21 @@ export function createHost(env: HostEnv): AgentHost {
         items,
         system: agentSystemPrompt({
           identity: identityBlock(sameModel ? (ctx.modelInfo ?? ctx.model) : picked.model, "code", env.app ?? "desktop"),
-          products: productsBlock({ here: env.app ?? "desktop", place: "code", browser: userBrowserPaired(), computer: sessions.get(id)?.computer !== false, screen: seesScreen && sessions.get(id)?.computer !== false }),
+          products: productsBlock({ here: env.app ?? "desktop", place: "code", browser: browserPaired(), computer: computerOn(), screen: seesScreen && computerOn() }),
           projectName: ctx.project.name,
           root: ctx.project.root,
-          folders: ctx.project.folders,
-          platform: ctx.platform,
-          sandbox: ctx.sandbox,
-          network: ctx.project.network,
+          ...(cloud ? { cloud: { ...cloud, minutes: RUN_MS / 60_000 } } : {}),
+          folders: cloud ? undefined : ctx.project.folders,
+          platform: cloud ? "linux" : ctx.platform,
+          sandbox: cloud ? true : ctx.sandbox,
+          network: cloud ? false : ctx.project.network,
           mode: mode(),
           instructions: settled.prompt.agents,
           projectMap: projectMap?.text,
           checks: projectChecks.text,
-          computer: sessions.get(id)?.computer !== false,
-          screen: seesScreen && sessions.get(id)?.computer !== false,
-          userBrowser: userBrowserPaired(),
+          computer: computerOn(),
+          screen: seesScreen && computerOn(),
+          userBrowser: browserPaired(),
           skills: settled.prompt.skills,
           references: refs.references,
           userInstructions: settled.prompt.user,
@@ -732,18 +783,18 @@ export function createHost(env: HostEnv): AgentHost {
         web: prefs.web,
         runScript: codeMode ? env.runScript : undefined,
         browser: prefs.browser && !!env.browser,
-        userBrowser: userBrowserPaired,
+        userBrowser: browserPaired,
         team,
         session: sessionTools,
         // Paid, so never in an automation, where no one chose to spend.
-        media: s0.automation ? [] : ctx.media,
+        media: s0.automation || cloud ? [] : ctx.media,
         mcp: mcp.tools,
         mcpDirect: prefs.mcpDirect,
         model: picked.model,
         vision: sameModel ? ctx.modelInfo?.vision : undefined,
         mode,
-        computer: () => sessions.get(id)?.computer !== false,
-        screen: () => seesScreen && sessions.get(id)?.computer !== false,
+        computer: computerOn,
+        screen: () => seesScreen && computerOn(),
         skills: skills.length > 0,
         references: refs.references.length > 0,
         contextTokens: ctx.contextTokens,
@@ -755,7 +806,7 @@ export function createHost(env: HostEnv): AgentHost {
         compact: true,
         needsApproval: (name, args) => needsApproval(name, args, mode(), { allowed: ruleAllows(name, args), mcp: mcp.tools }),
         // A broken policy file turns every tool off; otherwise a deny on a tool's name hides it.
-        hidden: (name) => !!policy?.error || !!hiddenBy(rulesList(), name),
+        hidden: (name) => !!policy?.error || !!hiddenBy(rulesList(), name) || (!!cloud && !CLOUD_SESSION_TOOLS.has(name)),
         // A deny rule that decides a call refuses it, whatever the mode.
         // An automation run has no one to ask: a call that would need asking is refused, and the agent is told why.
         // Nor does it run commands outside the sandbox, whatever its mode: no one is watching what they do.
@@ -777,7 +828,7 @@ export function createHost(env: HostEnv): AgentHost {
         },
         // Background commands that ended, so the agent is told instead of polling read_background.
         notices: async () => {
-          const commands = await env.call<string[]>("code:background-ended", { project: ctx.project.id }).catch(() => [] as string[]);
+          const commands = cloud ? [] : await env.call<string[]>("code:background-ended", { project: ctx.project.id }).catch(() => [] as string[]);
           const ended = endings.get(id) ?? [];
           endings.delete(id);
           const notes = (mail.get(id) ?? []).map((m) => m.line);
@@ -838,6 +889,8 @@ export function createHost(env: HostEnv): AgentHost {
             return { output: sessionSearchReport(hits.slice(0, 8), query) };
           }
           if (team && TEAM_TOOLS.has(name)) return { output: await teamTool(id, ctx, name, args, abort.signal) };
+          // Everything else runs on the cloud computer, or is refused there: never on this computer instead.
+          if (cloud) return cloudTool(name, args);
           // Two sessions never edit the same file in one folder at once: a file another working session there edited
           // in its turn waits until that turn ends (lib/agent/team.ts).
           if (prefs.team && toolKind(name) === "edit") {
@@ -1368,6 +1421,16 @@ export function createHost(env: HostEnv): AgentHost {
         emit({ type: "session.deleted", id: cmd.id });
         await env.store.delete(cmd.id).catch(() => undefined);
         return;
+      case "session.cloud": {
+        // Once, on a session that has never run and never had one: a session's tools never move between this computer
+        // and a cloud computer (a turn that started here never continues there, and a cloud session never comes back).
+        const s = sessions.get(cmd.id);
+        const c = cmd.cloud;
+        if (!s || s.cloud || runs.has(cmd.id) || s.items.some((it) => it.kind === "user")) return;
+        if (!c || typeof c.repo !== "string" || typeof c.commit !== "string" || !/^[0-9a-f]{40}$/.test(c.commit) || c.repo.length > 300) return;
+        patch(cmd.id, { cloud: { repo: c.repo, commit: c.commit }, computer: false });
+        return;
+      }
       case "session.set": {
         const s = sessions.get(cmd.id);
         if (!s) return;

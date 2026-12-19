@@ -9,7 +9,8 @@ import { createChannel, startPairing, type Channel, type PairingOffer } from "@/
 import { RelayPostError, type RelayLink, type RelayOptions } from "@/lib/pairing/relay-client";
 import { uuid } from "@/lib/secure-context";
 
-import { readWorkerMessage, type Ready, type WorkerTool } from "./protocol";
+import { readWorkerMessage, type Ready } from "./protocol";
+import type { WorkerTool } from "./worker-tools";
 
 /** waiting: no worker yet; connected: it joined and is the run's; away: it was, and isn't reachable now; refused: it wasn't the run's. */
 export type LinkState = "waiting" | "connected" | "away" | "refused";

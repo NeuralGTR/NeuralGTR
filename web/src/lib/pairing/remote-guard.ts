@@ -62,8 +62,9 @@ export function guardCommand(raw: HostCommand, facts: DesktopFacts, isLocal: (id
     case "session.create": {
       projectOf(cmd.session.projectId, facts);
       if (cmd.session.workProjectId) projectOf(cmd.session.workProjectId, facts);
-      // Computer access (files and commands outside the project) is only turned on at the computer.
-      return { ...cmd, session: { ...cmd.session, computer: false } };
+      // Computer access (files and commands outside the project) is only turned on at the computer, and so is a cloud
+      // computer (it costs a run, and is started from the computer's own main process).
+      return { ...cmd, session: { ...cmd.session, computer: false, cloud: undefined } };
     }
     case "session.set": {
       if (cmd.set.computer) throw new Error("Computer access can only be turned on at the computer.");

@@ -22,6 +22,7 @@ import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
 import { installedEditors, openInEditor } from "./editors.js";
 import { runExtraTool } from "./extras.js";
 import { SCREEN_TOOLS } from "./screen-rules.js";
+import { cloudSource, cloudStart, cloudStatus, cloudStop, cloudTool } from "./cloud.js";
 import { SCREEN_ACCESS, openScreenSettings, restartForScreenControl, screenPermissions, screenSettings, screenStatus, screenTool, screenTurnEnded, setScreenSettings, stopAppControl, showLiveApp, stopScreenControl } from "./screen.js";
 import { CODE_PROJECTS_FILE, EXTRA_TOOLS, SCRATCH_DIR, ToolError, addFolders, approvalText, computerPolicy, canPreview, isInside, nextScratchName, projectFolderAllowed, remoteCallAllowed } from "./rules.js";
 import {
@@ -149,6 +150,8 @@ const windowOf = (e: IpcMainInvokeEvent | null) => (e ? BrowserWindow.fromWebCon
  */
 const HOST_CHANNELS = new Set([
   "code:tool",
+  // A cloud session's tool calls, to its own cloud computer (cloud.ts); never starting, stopping or paying for one.
+  "code:cloud-tool",
   // The managed policy, read each turn for the modes and rules it fixes (docs/product/code.md#managed-policy).
   "code:managed-policy",
   // Approved plugins' hooks for each turn (docs/product/code.md#plugins); unapproved ones are asked about here.
@@ -758,6 +761,15 @@ export function installCodeHost(): void {
   setInterval(() => void refreshDue(catalogPaths), 60 * 60 * 1000).unref();
   // AGENTS.md files in the folders between the root and a path the agent touched.
   handle("code:nested-instructions", async (_e, a) => nestedInstructions(project(a.project), String(a.path ?? "")));
+
+  // Code sessions on a cloud computer (docs/product/cloud-coding.md#sessions-on-the-cloud-computer; cloud.ts). Starting
+  // and stopping are the window's only: a run costs money and starts after the notice. The agent host only sends a
+  // session's tool calls (HOST_CHANNELS), which reach that session's cloud computer or are refused.
+  handle("code:cloud-status", async () => cloudStatus());
+  handle("code:cloud-source", async (_e, a) => cloudSource(project(a.project)));
+  handle("code:cloud-start", async (_e, a) => cloudStart(a));
+  handle("code:cloud-stop", async (_e, a) => cloudStop(a));
+  handle("code:cloud-tool", async (_e, a) => cloudTool(a));
 
   handle("code:tool", async (e, a) => {
     const p = project(a.project);

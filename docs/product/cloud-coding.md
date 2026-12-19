@@ -4,6 +4,9 @@ Status (2026-12-19): built behind `NEURALGTR_CLOUD_CODING` (off by default). The
 for tests, a local development provider, the [Modal](#modal) provider, the tools-only worker, the broker with its caps
 and the **New cloud computer** screen are in, and the Privacy Policy and Terms name Modal. What's left before anyone
 uses it: an `ngtr` release with the worker, the Modal settings, and one manual test run ([What's left](#whats-left)).
+Code sessions whose tools run on the cloud computer, chosen with **Local** / **Cloud** in the desktop app's message box,
+are built behind a second setting, `NEURALGTR_CLOUD_SESSIONS` in the desktop app
+([Sessions on the cloud computer](#sessions-on-the-cloud-computer)).
 
 This page covers running NeuralGTR Code's tools in a disposable sandbox at a hosting provider instead of on your
 computer: what you see, what runs where, how the repository and the credentials get there, what each party can see,
@@ -14,6 +17,7 @@ the caps and the cost, and how it's tested. The design was agreed in
 
 - [What it is for](#what-it-is-for)
 - [What you see](#what-you-see)
+- [Sessions on the cloud computer](#sessions-on-the-cloud-computer)
 - [What runs where](#what-runs-where)
 - [The invitation](#the-invitation)
 - [The worker](#the-worker)
@@ -59,11 +63,49 @@ Closing or reloading the page doesn't stop the sandbox: the page forgets its sid
 can't be used again, and the screen offers **Stop and delete** for it when it opens again. The sandbox ends at its
 30 minutes whatever happens.
 
+## Sessions on the cloud computer
+
+In the desktop app, signed in to an account with cloud coding on, a new Code session's message box has a **Local** /
+**Cloud** choice next to the permission mode. **Local**, the default, is the session on this computer as always.
+**Cloud** runs the session's tools on a cloud computer:
+
+1. **Before anything is copied** the same notice as **New cloud computer** shows: the provider, the project's
+   `origin` remote as a public `https` address and the commit checked out now (both can be changed, and it warns when
+   that commit isn't on a pushed branch, since the sandbox can only clone what's public), what the provider sees, the
+   30-minute limit, that the changes stay in the sandbox and are deleted with it, and **Stop and delete**.
+2. **Start** starts the run as above and marks the session as a cloud session, for good: its tools never run on this
+   computer, even after the run ends. A banner over the message box says it runs in the cloud, the repository and
+   commit, the link's state and how many minutes are left, with **Stop and delete** (and **Start again** once it has
+   ended, before the first message).
+3. **The agent loop and every model call stay on this computer**, as in every session. Its file, git and command tools
+   go to the worker; everything that would touch this computer is left out of the session: the terminal, computer
+   access, screen control, the browser, MCP servers, hooks, plugins, checkpoints, subagents and team sessions, worktrees,
+   media. Web search, `ask_user`, the to-do list, plans and skills still work. The project's `AGENTS.md` is read from
+   the cloud copy. The model is told it works on a disposable Linux copy, and that its changes are lost when the run
+   ends unless the user copies them out (it shows `git_diff` when it's done).
+4. **The session's permission mode still decides** which edits and commands are asked about, in the app, before the
+   call is sent. On the worker, edits stay inside the checkout (symlinks included) and every command runs in the
+   [command sandbox](code.md#the-sandbox-on-linux) with the network off; where the sandbox can't run, commands are refused, never
+   run without it.
+
+What changes for whom:
+
+| Part | Does |
+| --- | --- |
+| The window | shows the choice and the notice, starts and stops the session's run (`code:cloud-start`, `code:cloud-stop`), lists the runs (`code:cloud-status`) and reads the project's remote and commit (`code:cloud-source`) |
+| The main process | holds each session's link (`desktop/src/code/cloud.ts`, `lib/cloud/cloud-sessions.ts`): the pairing's private key, the run, its expiry timer; calls the broker through the account (`accountJson`) |
+| The agent host | sends a cloud session's tool calls to the main process (`code:cloud-tool`), the one cloud call it may make |
+| The broker, relay, worker | as above; the worker now has edits and sandboxed commands |
+
+Only the window can start or stop a run: the agent host can't (a model or a page it reads can't spend money or start a
+sandbox), and a paired phone or browser can't make a session a cloud session or reach any `code:cloud-*` call. A tool
+call for a session with no live run is refused with a plain message, and nothing runs on this computer instead.
+
 ## What runs where
 
 | Part | Where | Has |
 | --- | --- | --- |
-| The page (the user's side) | your browser | the pairing's private key, the run's session id; the agent loop and model calls in later versions |
+| The page (the user's side) | your browser, or the desktop app's main process for a [session](#sessions-on-the-cloud-computer) | the pairing's private key, the run's session id; for a session, the agent loop and model calls (in the desktop app's agent host) |
 | Broker | our web server (`lib/server/cloud/broker.ts`) | the run's id, times, charge and cleanup status; the provider's credential |
 | Relay | our web server (`/api/relay`, [phone.md](phone.md#the-relay)) | sealed frames only |
 | Sandbox | the provider | the public checkout, the worker, its invitation |
@@ -106,9 +148,10 @@ What it checks, failing closed:
 | It's used once: one join, then the file is gone | a second join is ignored by the page |
 | Network only to its room on the relay (`relayOnlyFetch`): no other path, host or room, no cookies or credentials | the request throws before it leaves; `/api/chat` and every model route are unreachable |
 | A tool request names the run's session | refused with an error, nothing runs |
-| The tool is on the allowlist (`WORKER_TOOLS`: `git_status`, `list_dir`, `read_file`) | refused with an error |
+| The tool is on the allowlist (`WORKER_TOOLS` in `lib/cloud/worker-tools.ts`: reading, searching, git status, diff and log, edits, moves and deletes, commands and background commands) | refused with an error |
+| Commands run only in the command sandbox, network off (bubblewrap, in the image) | refused when the sandbox can't run (`NO_COMMAND_SANDBOX`) |
 | Request ids only go up | a repeated or older id is refused |
-| Arguments are checked at the boundary (a relative path, a depth of 1 to 5) | refused with an error |
+| Arguments are checked at the boundary per tool (`cleanArgs`: known fields only, relative paths, a depth of 1 to 5, text at most 1 MB) | refused with an error |
 | Output at most 64 KB (`MAX_OUTPUT`) | cut before it's sent, and marked as cut |
 | The invitation's expiry | the worker closes its link and exits, whatever the user's side does |
 
@@ -192,7 +235,7 @@ so the broker can ask about it or delete it by that id alone.
 | Deletion it can confirm | `terminate`, then a lookup by name that finds no running sandbox |
 | Prices | Modal's Sandbox rates, at the sandbox's hard limits (1 core, 1 GiB) |
 
-The image is `node:24-slim` with git and `@neuralgtr/ngtr` at `NEURALGTR_CLOUD_WORKER_VERSION`, a release that has
+The image is `node:24-slim` with git, bubblewrap (the command sandbox) and `@neuralgtr/ngtr` at `NEURALGTR_CLOUD_WORKER_VERSION`, a release that has
 `ngtr cloud-worker` (the first is the release after 0.3.0). The repository and commit are passed to the start script
 as arguments, never written into it.
 
@@ -206,10 +249,12 @@ as arguments, never written into it.
 | Someone who knows the room | take a side's place on the relay (a denial of service) | read or send anything |
 | A page of another site | nothing: the routes check the origin and the session | start or stop runs |
 | A second tab or a direct request | nothing more than the page: the caps are in the database | start a second run, or a run over a cap |
+| The model, or a page or file it reads (prompt injection) | the session's tools on the cloud computer, under its permission mode | start or stop a run, reach a tool on this computer, or move a session off the cloud |
 
 The invitation passes through our server and the provider, so, as with [pairing through your
-account](remote.md#pairing-through-your-account), they're trusted not to use it. The run's tools are read-only and the
-code is public, so the most such a party learns is which files you look at.
+account](remote.md#pairing-through-your-account), they're trusted not to use it. The code is public, so the most such
+a party learns is which files you look at and the edits and commands you send; a party that answers wrongly can mislead
+the agent, but can't reach your computer, since nothing it sends runs there.
 
 ## Turning it on
 
@@ -227,6 +272,10 @@ it isn't offered. For the `local` provider, also `NEURALGTR_CLOUD_LOCAL_WORKER`:
 path of a built `ngtr` (`cd desktop && npm run cli`, then `desktop/build/cli/ngtr.cjs`). The routes answer 404 while
 the flag is off.
 
+[Sessions](#sessions-on-the-cloud-computer) also need `NEURALGTR_CLOUD_SESSIONS=on` in the desktop app's own
+environment (off by default; the main process reads it), and the app signed in to an account the server offers cloud
+coding to.
+
 ## Tests
 
 Offline, in CI, with the fake provider and the real relay code in memory:
@@ -239,7 +288,17 @@ Offline, in CI, with the fake provider and the real relay code in memory:
   pending, every cap, a crashed client and a crashed broker still ending in a confirmed deletion, a sweep after a
   restart that runs twice, another account's run, the flag off.
 - `lib/cloud/cloud-machine.test.ts`: the screen's lifecycle, stale results and every exit.
-- `desktop/cli/cloud-worker.test.ts`: the worker program's tools on a real git checkout.
+- `desktop/cli/cloud-worker.test.ts`: the worker program's tools on a real git checkout: reads, edits (and writes
+  through a symlink refused), commands in the sandbox or refused without it.
+- `lib/cloud/cloud-sessions.test.ts`: sessions' links end to end (main-process driver, relay, real worker): calls,
+  one run per session, refusals with no run, after **Stop and delete**, for another session, for a tool the worker
+  doesn't have, a broker refusal, a worker at the wrong commit; `session-machine.test.ts` and
+  `cloud-choice-machine.test.ts` the two lifecycles.
+- `lib/agent/host.test.ts`: a cloud session's tools all go to `code:cloud-tool` and nothing to this computer, the tools
+  it's offered, `session.cloud` only before the first message and never cleared, never from a paired device.
+- `desktop/src/code/host.test.ts` and `cloud-rules.test.ts`: every `code:cloud-*` call refused from another site, from
+  the agent host (all but `code:cloud-tool`) and from a paired device; starting with the setting off or signed out; the
+  remote and start arguments.
 
 By hand, once a provider is chosen: one public commit, one command, then access lost and the deletion confirmed after
 **Stop and delete** and after the expiry, with the actual charge recorded in #71.
@@ -249,10 +308,11 @@ By hand, once a provider is chosen: one public commit, one command, then access 
 - **A release with the worker** (the first `ngtr` after 0.3.0), then the Modal settings above, and checking the hard
   expiry and the deletion for real on Modal.
 - **The manual test run** (#71).
-- **Later versions:** agent sessions whose tools run on the cloud computer (the host's tool calls sent to the worker),
-  writes and more commands under the session's permission mode, private repositories through a GitHub App, the
-  desktop app's own screen (the routes go through the account, `accountRoute`), and a loop that runs without your
-  computer.
+- **Sessions on the cloud computer, for real:** one run on Modal with an `ngtr` that has the new tools, checking that
+  bubblewrap runs inside Modal's sandbox (if it can't, commands are refused and the worker needs another sandbox),
+  then `NEURALGTR_CLOUD_SESSIONS` removed.
+- **Later versions:** private repositories through a GitHub App, a way to bring the cloud copy's changes back (a patch
+  or a pushed branch), and a loop that runs without your computer.
 
 ## Code
 
@@ -265,3 +325,8 @@ By hand, once a provider is chosen: one public commit, one command, then access 
 | The screen | `web/src/lib/cloud/cloud-machine.ts`, `web/src/components/code/cloud-computer.tsx` |
 | Broker, routes, providers | `web/src/lib/server/cloud/broker.ts`, `providers.ts`, `modal-provider.ts`, `local-provider.ts`, `web/src/app/api/cloud/runs/route.ts` |
 | The worker program | `desktop/cli/cloud-worker.ts` (`ngtr cloud-worker`) |
+| The worker's tools and run length | `web/src/lib/cloud/worker-tools.ts` (kept apart so the agent host doesn't load the pairing code) |
+| Sessions: links, lifecycles | `web/src/lib/cloud/cloud-sessions.ts`, `session-machine.ts`, `cloud-choice-machine.ts` |
+| Sessions: the agent host | `web/src/lib/agent/host.ts` (`session.cloud`, `code:cloud-tool`), `tools.ts` (`CLOUD_SESSION_TOOLS`), `prompt.ts` |
+| Sessions: the window | `web/src/components/code/cloud-session.tsx`, `web/src/hooks/use-cloud-sessions.ts` |
+| Sessions: the main process | `desktop/src/code/cloud.ts`, `cloud-rules.ts`, `desktop/src/account.ts` (`accountJson`) |

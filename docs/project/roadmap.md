@@ -736,6 +736,10 @@ the cost. Each item works with any model, not only GTR.
     Terms (2026-12-19, [cloud-coding.md](../product/cloud-coding.md#modal))
   - [ ] An opt-in **New cloud computer** screen in Code, behind a flag: built (2026-12-18, `NEURALGTR_CLOUD_CODING`); left:
     an `ngtr` release with the worker, the Modal settings, and the manual test run ([#71](https://github.com/NeuralGTR/NeuralGTR/issues/71))
+  - [ ] Code sessions whose tools run on the cloud computer: **Local** / **Cloud** in the desktop app's message box,
+    edits and sandboxed commands on the worker: built (2026-12-19, `NEURALGTR_CLOUD_SESSIONS`,
+    [cloud-coding.md](../product/cloud-coding.md#sessions-on-the-cloud-computer)); left: an `ngtr` release with the new
+    tools, a real run on Modal, and bubblewrap checked there ([#106](https://github.com/NeuralGTR/NeuralGTR/issues/106))
 - [x] **Installable web app** (PWA) for the chats and Code (3aaaa9e, 2026-11-27)
 - [x] **Plugins:** typed hook points in the loop (system prompt, before and after a tool, turn end) run in QuickJS,
       and UI plugins with themes and slots, approval-gated like hooks and MCP files are today

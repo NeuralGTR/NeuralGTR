@@ -5,7 +5,8 @@ import { useEffect, useReducer, useRef, useState } from "react";
 
 import { canCall, canStop, deletionConfirmed, transition, type CloudEffect, type CloudEvent, type CloudState, type RunInfo } from "@/lib/cloud/cloud-machine";
 import { CloudCallError, openCloudLink, type CloudLink } from "@/lib/cloud/link";
-import { COMMIT, type WorkerTool } from "@/lib/cloud/protocol";
+import { COMMIT } from "@/lib/cloud/protocol";
+import type { WorkerTool } from "@/lib/cloud/worker-tools";
 import { connectRelay } from "@/lib/pairing/relay-client";
 
 type Reduced = { state: CloudState; effects: CloudEffect[] };

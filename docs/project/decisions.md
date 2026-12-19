@@ -3606,3 +3606,31 @@ What each provider says about a third-party app signing in with a consumer plan 
   so kept connectors count as kept only on this computer there.
 - **Known limit:** a connector removed while signed out or offline comes back on the next sync, since the account's
   copy still has it. Moving it to **Only on this computer** first takes it out of the account.
+
+## 2026-12-19: Cloud sessions: the main process holds the link, only the window starts a run
+
+Code sessions whose tools run on the cloud computer ([cloud-coding.md](../product/cloud-coding.md#sessions-on-the-cloud-computer),
+[#106](https://github.com/NeuralGTR/NeuralGTR/issues/106)), behind `NEURALGTR_CLOUD_SESSIONS` in the desktop app.
+
+- **The main process holds each session's link**, not the window and not the agent host. The window never joins the
+  relay as a computer (`relayPath` still refuses it), and `/api/cloud/runs` was not added to `accountRoute`: the main
+  process calls the broker with the app's account sign-in (`accountJson`), so the page never holds the account token or
+  the pairing's private key, and a run's link outlives a reload of the window.
+- **Only the window may start, stop or list runs** (`code:cloud-start`, `-stop`, `-status`, `-source`, each checking the
+  sender with `isAppUrl`). The agent host may only send a cloud session's tool calls (`code:cloud-tool`), so a model, or
+  a page or file it reads, can't spend the account's allowance or start a sandbox. Paired phones and browsers reach none
+  of these calls, can't send `session.cloud`, and have `cloud` stripped from a `session.create`.
+- **A cloud session never falls back to this computer.** `cloud` is stored on the session once, before its first
+  message, and never cleared. Every tool of such a session goes to `code:cloud-tool`, which refuses a session without a
+  live run with a plain message; the tools that would touch this computer are hidden, and the host's own local calls
+  (checkpoints, hooks, MCP, the project map, instructions) are skipped.
+- **Commands on the worker run only in bubblewrap with the network off**, refused when it can't run, instead of running
+  unsandboxed in the provider's container. The provider's own sandbox and outbound policy still apply around it.
+- **Arguments are checked once, at the worker**, per tool (`cleanArgs`: known fields, relative paths, size limits), since
+  the worker can't trust the link's other side more than the tool's schema.
+- **No Settings → Your data switch:** the notice before every run is the consent, as on the **New cloud computer**
+  screen, and the run shows in the session until it's stopped.
+- **The relay's origin for a request without `Origin`**: the main process sends none, so the route builds the
+  invitation's origin from the forwarded host and protocol, the same address the page would have sent.
+- **Limits kept from version 1**: public repositories at one commit, 30 minutes, the broker's caps. Nothing needed to
+  change for sessions; one run per account at once still holds.

@@ -67,6 +67,7 @@ automations and everything else Code does. The desktop app around it (the shell,
 - [Permission rules](#permission-rules)
 - [Managed policy](#managed-policy)
 - [Sessions kept to this computer](#sessions-kept-to-this-computer)
+- [Sessions on a cloud computer](#sessions-on-a-cloud-computer)
 - [Computer access](#computer-access)
 - [Remembered approvals](#remembered-approvals)
 - [Screen control](#screen-control)
@@ -2447,6 +2448,17 @@ paired phones and browsers neither see it nor reach it, whatever their access: n
 notification ([remote.md](remote.md#what-stays-on-the-computer)). Only the computer changes it: the switch is hidden in a
 paired browser's workspace, and the host refuses a device's `session.set` with `local` (`keepLocal` in
 `web/src/lib/pairing/remote-guard.ts`). The session keeps working as before on the computer.
+
+## Sessions on a cloud computer
+
+Built behind `NEURALGTR_CLOUD_SESSIONS` in the desktop app (off by default). In a new session, **Local** / **Cloud** in
+the message box picks where its tools run. **Cloud**, offered when the app is signed in to an account with cloud
+coding, copies the project's public repository at one commit into a disposable sandbox for up to 30 minutes, after a
+notice that says what the provider sees. The agent loop and the model stay on this computer; the file, git and command
+tools run in the sandbox (commands in its own command sandbox, network off), under the session's permission mode, and
+nothing that would touch this computer is offered. A banner shows the time left and **Stop and delete**; the changes
+are deleted with the sandbox. Details and the threat model:
+[cloud-coding.md](cloud-coding.md#sessions-on-the-cloud-computer).
 
 ## Computer access
 

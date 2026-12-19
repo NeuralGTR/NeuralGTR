@@ -731,8 +731,11 @@ is remembered and the app doesn't ask again.
    installer, `.deb`, `.rpm`, AppImage, Flatpak, Snap and the AUR package, the command sandbox on Linux (bubblewrap)
    and Windows (restricted token; network off after a one-time administrator setup), and the Code terminal on Windows
    (the terminal service), and updates on both ([Updates](#updates)). Left: Windows code signing (certificate).
-5. **Cloud coding:** version 1 built behind `NEURALGTR_CLOUD_CODING` ([cloud-coding.md](cloud-coding.md)); a paid sandbox
-   provider and, for private repositories, a GitHub App are the owner's.
+5. **Cloud coding:** version 1 built behind `NEURALGTR_CLOUD_CODING` ([cloud-coding.md](cloud-coding.md)), and Code
+   sessions whose tools run on the cloud computer behind `NEURALGTR_CLOUD_SESSIONS` in the app's environment
+   ([cloud-coding.md](cloud-coding.md#sessions-on-the-cloud-computer)): the main process holds each session's
+   encrypted link, and only the window can start or stop a run. A paid sandbox provider and, for private repositories,
+   a GitHub App are the owner's.
 
 ## What is left
 

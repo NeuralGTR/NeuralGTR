@@ -269,6 +269,8 @@ export const setSessionModel = (id: string, model: string) => void link.handle({
 export const setSessionAgent = (id: string, set: { agent?: string; variant?: string }) => void link.handle({ type: "session.set", id, set });
 /** Turns computer access on or off for a session; it applies from the next step. */
 export const setComputerAccess = (id: string, on: boolean) => void link.handle({ type: "session.set", id, set: { computer: on } });
+/** Makes a new session one whose tools run on its cloud computer (docs/product/cloud-coding.md#sessions-on-the-cloud-computer). */
+export const setSessionCloud = (id: string, cloud: { repo: string; commit: string }) => void link.handle({ type: "session.cloud", id, cloud });
 /** Keeps a session to this computer, or not (docs/product/code.md#sessions-kept-to-this-computer). */
 export const setSessionLocal = (id: string, local: boolean) => void link.handle({ type: "session.set", id, set: { local } });
 /** Switching to plan mode remembers the mode to go back to when the plan is approved. */

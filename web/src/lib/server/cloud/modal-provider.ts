@@ -7,7 +7,7 @@ import { ProviderError, type SandboxProvider, type SandboxSpec, type SandboxStat
 
 /**
  * The `modal` provider (docs/product/cloud-coding.md#modal): each run is a Modal Sandbox named by its run id in the
- * app `neuralgtr-cloud`. The image is Node with git and the pinned `@neuralgtr/ngtr` (NEURALGTR_CLOUD_WORKER_VERSION,
+ * app `neuralgtr-cloud`. The image is Node with git, bubblewrap (the worker's command sandbox) and the pinned `@neuralgtr/ngtr` (NEURALGTR_CLOUD_WORKER_VERSION,
  * a release that has `ngtr cloud-worker`). The invitation reaches it as a Modal Secret made for that run alone, which
  * the start script writes to a private file and drops from its environment before the worker starts. Modal ends the
  * sandbox at the run's expiry itself (`timeoutMs`), whatever this server does, and its network reaches only the
@@ -84,7 +84,7 @@ export class ModalProvider implements SandboxProvider {
     return (this.image ??= this.modal()
       .images.fromRegistry("node:24-slim")
       .dockerfileCommands([
-        "RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*",
+        "RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates bubblewrap && rm -rf /var/lib/apt/lists/*",
         `RUN npm install --global --no-fund --no-audit @neuralgtr/ngtr@${this.version}`,
       ]));
   }

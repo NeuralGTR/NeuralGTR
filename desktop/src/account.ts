@@ -152,6 +152,25 @@ export async function accountRequest(method: "PUT" | "DELETE", pathname: string,
   }
 }
 
+/**
+ * One JSON request of the main process's own to the service, with the app's session: its status and body. For the
+ * cloud computers of Code sessions (src/code/cloud.ts, the broker at /api/cloud/runs). Throws when signed out or the
+ * service can't be reached; a 401 signs the app out, as for the window's requests.
+ */
+export async function accountJson(method: "GET" | "POST" | "DELETE", pathname: string, body?: unknown): Promise<{ status: number; body: unknown }> {
+  if (state.status !== "signed-in") throw new Error("Sign in to use cloud computers.");
+  const { server, token } = state;
+  const res = await net.fetch(`${server}${pathname}`, {
+    method,
+    headers: { "content-type": "application/json", "user-agent": userAgent(), cookie: `ngtr_session=${token}` },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    // A start waits for the provider to make the sandbox (the broker gives it 60 seconds).
+    signal: AbortSignal.timeout(method === "POST" ? 90_000 : REQUEST_TIMEOUT),
+  });
+  if (res.status === 401 && state.status === "signed-in" && state.token === token) dispatch({ type: "ended" });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+
 /** The id of the account the app is signed in to, or null. */
 export const signedInUserId = (): string | null => (state.status === "signed-in" ? state.user.id : null);
 

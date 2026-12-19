@@ -5,7 +5,7 @@
  */
 
 import type { LinkState } from "./link";
-import type { WorkerTool } from "./protocol";
+import type { WorkerTool } from "./worker-tools";
 
 /** A run as the broker reports it (lib/server/cloud/broker.ts `CloudRun`). */
 export interface RunInfo {

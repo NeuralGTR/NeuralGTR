@@ -72,6 +72,12 @@ export interface CodeSession {
   redo?: number;
   /** Out of the sidebar's list (still found by search; docs/product/code.md#finding-past-work). */
   archived?: boolean;
+  /**
+   * Its tools run on a cloud computer with a copy of this public repository at this commit, not on this computer
+   * (docs/product/cloud-coding.md#sessions-on-the-cloud-computer). Set once, before the first message, and never
+   * cleared: when the cloud computer ends, the tools are refused rather than run here.
+   */
+  cloud?: { repo: string; commit: string };
   /** What plugins' `sessionStart` hooks gave when the session's first turn started: added to its instructions each turn. */
   pluginContext?: string;
   /** The instructions its system prompt is built from and what the model was told since (lib/agent/instruction-updates.ts). */
@@ -142,6 +148,8 @@ export type HostCommand =
   | { type: "session.create"; session: CodeSession }
   | { type: "session.delete"; id: string }
   | { type: "session.set"; id: string; set: SessionSettings }
+  /** Makes a new session one whose tools run on a cloud computer (`CodeSession.cloud`); only before its first message. */
+  | { type: "session.cloud"; id: string; cloud: { repo: string; commit: string } }
   /** `goal`: `text` is an objective to work toward across turns (docs/product/code.md#goal-mode). */
   | { type: "session.send"; id: string; text: string; ctx: RunContext; attachments?: Attachment[]; command?: string; goal?: boolean; run?: CommandRun }
   /** `queue`: keep it for when the turn ends (the next message) instead of adding it before the next step. */
@@ -178,6 +186,7 @@ export const COMMAND_TYPES: ReadonlySet<HostCommand["type"]> = new Set([
   "session.create",
   "session.delete",
   "session.set",
+  "session.cloud",
   "session.send",
   "session.steer",
   "session.stop",
@@ -197,6 +206,7 @@ export interface HostResults {
   "session.create": void;
   "session.delete": void;
   "session.set": void;
+  "session.cloud": void;
   "session.send": void;
   /** False when nothing is running: send the message instead. */
   "session.steer": boolean;

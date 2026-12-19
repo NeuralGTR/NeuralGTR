@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -7,7 +7,9 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { encodeInvitation } from "@/lib/cloud/protocol";
 
-import { checkoutHead, takeInvitation, workerTools } from "./cloud-worker";
+import { sandboxAvailable } from "../src/code/tools";
+
+import { NO_COMMAND_SANDBOX, checkoutHead, takeInvitation, workerTools } from "./cloud-worker";
 
 // The worker program's own parts (docs/product/cloud-coding.md#the-worker), on a real git checkout.
 
@@ -67,5 +69,44 @@ describe("ngtr cloud-worker", () => {
     writeFileSync(path.join(outside, "secret"), "s");
     symlinkSync(outside, path.join(dir, "link"));
     await expect(workerTools(dir)("read_file", { path: "link/secret" })).rejects.toThrow();
+  });
+
+  it("edits files in the checkout, and git sees the changes", async () => {
+    const { dir } = checkout();
+    const run = workerTools(dir);
+    await run("edit_file", { path: "src/app.ts", old_string: "a = 1", new_string: "a = 2" });
+    await run("write_file", { path: "src/b.ts", content: "export const b = 1;\n" });
+    expect(readFileSync(path.join(dir, "src", "app.ts"), "utf8")).toBe("export const a = 2;\n");
+    expect(await run("git_diff", {})).toContain("+export const a = 2;");
+    await run("delete_file", { path: "src/b.ts" });
+    expect(existsSync(path.join(dir, "src", "b.ts"))).toBe(false);
+  });
+
+  it("keeps writes inside the checkout, through symlinks too", async () => {
+    const { dir } = checkout();
+    const outside = temp();
+    symlinkSync(outside, path.join(dir, "link"));
+    await expect(workerTools(dir)("write_file", { path: "link/planted", content: "x" })).rejects.toThrow();
+    expect(existsSync(path.join(outside, "planted"))).toBe(false);
+  });
+
+  // Commands run only in the command sandbox with the network off; where there is none, they are refused.
+  it("runs a command in the sandbox, or refuses it where there is none", async () => {
+    const { dir } = checkout();
+    const run = workerTools(dir);
+    if (!sandboxAvailable()) {
+      await expect(run("run_command", { command: "echo hi" })).rejects.toThrow(NO_COMMAND_SANDBOX);
+      await expect(run("start_background", { command: "sleep 1" })).rejects.toThrow(NO_COMMAND_SANDBOX);
+      return;
+    }
+    expect(await run("run_command", { command: "echo hi > made.txt && cat made.txt" })).toContain("hi");
+    // Outside the checkout (and temp folders) it can't write: the home folder here.
+    const planted = path.join(os.homedir(), `.ngtr-cloud-test-${process.pid}`);
+    try {
+      expect(await run("run_command", { command: `echo x > ${JSON.stringify(planted)}` })).not.toContain("[exit code 0]");
+      expect(existsSync(planted)).toBe(false);
+    } finally {
+      rmSync(planted, { force: true });
+    }
   });
 });

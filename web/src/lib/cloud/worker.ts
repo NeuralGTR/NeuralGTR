@@ -8,7 +8,8 @@
 import { createChannel, joinPairing, type Channel } from "@/lib/pairing/channel";
 import type { RelayLink, RelayOptions } from "@/lib/pairing/relay-client";
 
-import { capOutput, cleanArgs, isWorkerTool, readRequest, type Invitation, type ToolResult, type WorkerTool } from "./protocol";
+import { capOutput, cleanArgs, readRequest, type Invitation, type ToolResult } from "./protocol";
+import { isWorkerTool, type WorkerTool } from "./worker-tools";
 
 export type WorkerEnd = "expired" | "closed" | "wrong-commit";
 

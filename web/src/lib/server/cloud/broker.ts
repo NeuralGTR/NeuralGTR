@@ -2,7 +2,8 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 
-import { COMMIT, encodeInvitation, isRunId, relayAddress, RUN_MS } from "@/lib/cloud/protocol";
+import { COMMIT, encodeInvitation, isRunId, relayAddress } from "@/lib/cloud/protocol";
+import { RUN_MS } from "@/lib/cloud/worker-tools";
 import type { SandboxProvider } from "@/lib/cloud/provider";
 import { isOfferKey, isRoom } from "@/lib/pairing/channel";
 import { translator } from "@/lib/i18n/core";

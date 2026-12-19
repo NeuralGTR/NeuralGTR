@@ -1307,3 +1307,84 @@ describe("session and worktree tools", () => {
     expect(names(n.bodies[0])).not.toContain("create_worktree");
   });
 });
+
+describe("a session on a cloud computer (docs/product/cloud-coding.md#sessions-on-the-cloud-computer)", () => {
+  const cloud = { repo: "https://github.com/o/r", commit: "c".repeat(40) };
+  /** The channels this computer's tools and context come from: a cloud session's turn never calls any of them. */
+  const LOCAL = ["code:tool", "code:checkpoint", "code:instructions", "code:custom", "code:agents", "code:references", "code:project-map", "code:project-checks", "code:mcp-tools", "code:background-ended", "code:nested-instructions", "code:hooks-turn-end", "computer:tool", "code:browser", "code:mcp-call", "screen:status"];
+
+  it("sends every file and command tool to the cloud computer, and nothing to this computer", async () => {
+    const t = setup(
+      [
+        {
+          calls: [
+            { name: "read_file", args: { path: "a.ts" } },
+            { name: "write_file", args: { path: "b.ts", content: "x" } },
+            { name: "run_command", args: { command: "npm test" } },
+          ],
+        },
+        { text: "Done." },
+      ],
+      { settings: () => ({ ...DEFAULT_CODE_SETTINGS, defaultMode: "full-auto", hooks: true, mcp: true, checkpoints: true, projectMap: true }) },
+    );
+    await t.host.handle({ type: "session.create", session: session({ mode: "full-auto" }) });
+    await t.host.handle({ type: "session.cloud", id: "s1", cloud });
+    await t.host.handle({ type: "session.send", id: "s1", text: "fix it", ctx });
+    expect(t.calls.filter((c) => LOCAL.includes(c.channel))).toEqual([]);
+    const cloudCalls = t.calls.filter((c) => c.channel === "code:cloud-tool").map((c) => (c.arg as { name: string }).name);
+    // AGENTS.md is read there first, then the agent's own calls.
+    expect(cloudCalls).toEqual(["read_file", "read_file", "write_file", "run_command"]);
+    expect(t.calls.every((c) => c.channel !== "code:cloud-tool" || (c.arg as { session: string }).session === "s1")).toBe(true);
+  });
+
+  it("offers only the cloud computer's tools, and tells the model where it works", async () => {
+    const t = setup([{ text: "ok" }]);
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.cloud", id: "s1", cloud });
+    await t.host.handle({ type: "session.send", id: "s1", text: "hi", ctx });
+    const tools = (t.bodies[0].tools as { function: { name: string } }[]).map((x) => x.function.name);
+    for (const name of ["read_file", "edit_file", "run_command", "git_diff"]) expect(tools).toContain(name);
+    for (const name of ["read_terminal", "git_commit", "browser_open", "run_terminal", "task", "create_worktree", "generate_image"]) expect(tools).not.toContain(name);
+    const system = JSON.stringify(t.bodies[0].messages);
+    expect(system).toContain(`a copy of ${cloud.repo} at commit ${cloud.commit}`);
+    expect(system).not.toContain("on their own computer");
+  });
+
+  it("is set only before the first message and never cleared", async () => {
+    const t = setup([{ text: "ok" }]);
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.send", id: "s1", text: "hi", ctx });
+    await t.host.handle({ type: "session.cloud", id: "s1", cloud });
+    expect(t.view().sessions.s1.cloud).toBeUndefined();
+    await t.host.handle({ type: "session.create", session: session({ id: "s2" }) });
+    await t.host.handle({ type: "session.cloud", id: "s2", cloud });
+    await t.host.handle({ type: "session.cloud", id: "s2", cloud: { ...cloud, repo: "https://github.com/o/other" } });
+    expect(t.view().sessions.s2.cloud).toEqual(cloud);
+    // No session setting takes it away.
+    await t.host.handle({ type: "session.set", id: "s2", set: { computer: true } });
+    expect(t.view().sessions.s2.cloud).toEqual(cloud);
+  });
+
+  it("is never made by a paired device, which can't send it or create a session with it", () => {
+    expect(FULL_COMMANDS.has("session.cloud")).toBe(false);
+    const facts = { projects: [project], sandbox: true, platform: "darwin" };
+    const made = guardCommand({ type: "session.create", session: session({ cloud }) }, facts as never, () => false);
+    expect(made.type === "session.create" && made.session.cloud).toBeUndefined();
+  });
+
+  it("reports a refused cloud call to the model, and runs nothing here instead", async () => {
+    const t = setup([{ calls: [{ name: "read_file", args: { path: "a.ts" } }] }, { text: "It ended." }], {
+      call: async <T,>(channel: string) => {
+        if (channel === "code:cloud-tool") throw new Error("This session's cloud computer was stopped and deleted with its changes.");
+        if (channel === "code:tool") throw new Error("ran locally");
+        return null as T;
+      },
+    });
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.cloud", id: "s1", cloud });
+    await t.host.handle({ type: "session.send", id: "s1", text: "read a.ts", ctx });
+    const tool = t.view().sessions.s1.items.find((it) => it.kind === "tool");
+    expect(JSON.stringify(tool)).toContain("stopped and deleted");
+    expect(JSON.stringify(tool)).not.toContain("ran locally");
+  });
+});

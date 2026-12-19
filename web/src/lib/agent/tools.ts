@@ -12,6 +12,7 @@ import { describeBrowserCall, isUserBrowserTool, READING_USER_BROWSER_TOOLS, USE
 import { ACTING_COMPUTER_TOOLS, computerTools, describeComputerCall, isComputerTool } from "@/lib/desktop/computer";
 import { READING_SCREEN_TOOLS, SCREEN_TOOLS, isScreenTool } from "@/lib/desktop/screen";
 import { WEB_TOOLS, describeWebCall, isWebTool } from "@/lib/tools/web-tools";
+import { WORKER_TOOLS } from "@/lib/cloud/worker-tools";
 import { riskyGit } from "./git-safety";
 
 export type Mode = "ask" | "auto-edit" | "full-auto" | "plan";
@@ -720,6 +721,22 @@ export function cleanRule(text: string): string | null {
 
 /** Tools that run a shell command from `args.command` in the project. */
 export const COMMAND_TOOLS = new Set(["run_command", "start_background"]);
+
+/**
+ * What a session on a cloud computer is offered (docs/product/cloud-coding.md#sessions-on-the-cloud-computer): the
+ * worker's tools (lib/cloud/protocol.ts), which run there, and the loop's own that touch nothing on this computer. The
+ * rest (computer access, the browsers, MCP servers, the terminal, worktrees, subagents, pictures) is hidden.
+ */
+export const CLOUD_SESSION_TOOLS: ReadonlySet<string> = new Set([
+  ...WORKER_TOOLS,
+  ...WEB,
+  "ask_user",
+  "update_todos",
+  "propose_plan",
+  "rename_session",
+  "search_sessions",
+  "skill",
+]);
 
 /**
  * Whether a tool call needs the user's OK first. Reads never do. Edits do in "ask" mode. Commands do in

@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { DELETE, GET, POST } from "@/app/api/cloud/runs/route";
 import { FakeProvider } from "@/lib/cloud/fake-provider";
-import { decodeInvitation, RUN_MS } from "@/lib/cloud/protocol";
+import { decodeInvitation } from "@/lib/cloud/protocol";
+import { RUN_MS } from "@/lib/cloud/worker-tools";
 
 import { get, resetDatabaseForTests, run } from "../accounts/db";
 import { resetRateLimitsForTests } from "../accounts/http";

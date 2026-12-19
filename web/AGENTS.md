@@ -206,8 +206,10 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       lib/server/accounts/computers.ts (the listed offers), node/phones.ts `lobby` (the computer's standing offer);
                       hooks/use-phone.ts, components/chat/phones-settings.tsx (Settings → Code → Phones and browsers), pair-dialog.tsx;
                       cloud coding (docs/product/cloud-coding.md, NEURALGTR_CLOUD_CODING): lib/cloud/ provider.ts (the sandbox provider interface) + fake-provider.ts, protocol.ts (the invitation,
-                      messages, WORKER_TOOLS, output cap), worker.ts (the tools-only worker's logic, fenceNetwork), link.ts (the user's side), cloud-machine.ts (the screen's lifecycle;
-                      components/code/cloud-computer.tsx, opened by cloud-entry.tsx from synced-code.tsx and the workspace); lib/server/cloud/ broker.ts (runs, caps, sweep; cloud_runs table) + providers.ts + modal-provider.ts (Modal Sandboxes) + local-provider.ts (development only), api/cloud/runs;
+                      messages, each worker tool's argument check, output cap), worker-tools.ts (WORKER_TOOLS and the run length, free of the pairing code), worker.ts (the worker's logic, fenceNetwork), link.ts (the user's side), cloud-machine.ts (the screen's lifecycle;
+                      components/code/cloud-computer.tsx, opened by cloud-entry.tsx from synced-code.tsx and the workspace);
+                      Code sessions on the cloud computer (NEURALGTR_CLOUD_SESSIONS, docs/product/cloud-coding.md#sessions-on-the-cloud-computer): cloud-sessions.ts (each session's link, run by the desktop main process) + session-machine.ts,
+                      cloud-choice-machine.ts (the composer's Local/Cloud notice; components/code/cloud-session.tsx, hooks/use-cloud-sessions.ts); lib/server/cloud/ broker.ts (runs, caps, sweep; cloud_runs table) + providers.ts + modal-provider.ts (Modal Sandboxes) + local-provider.ts (development only), api/cloud/runs;
                       Local Anywhere (the computer's local models from another browser, docs/product/local-anywhere.md): anywhere-protocol.ts (what may be asked, the computer's allowlist), anywhere-machine.ts +
                       anywhere-link.ts (the browser's link), anywhere-client.ts, anywhere-store.ts, anywhere-join-machine.ts + join.ts, guests.ts (other people invited to the computer's models: daily limit, end date, docs/product/local-anywhere.md#sharing-with-other-people; components/chat/anywhere-guests.tsx); models/anywhere.ts (model ids), chat/model-fetch.ts (which way a model request goes), node/anywhere.ts (the computer's side),
                       desktop/src/code/local-anywhere.ts (its settings, native question, staying awake); hooks/use-anywhere.ts, components/chat/anywhere-settings.tsx + anywhere-computers.tsx, pair/models
@@ -249,7 +251,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       lib/i18n/locale.ts locale choice, formats.ts named Intl formats, types/i18n.d.ts typed keys; docs/product/i18n.md
   eslint/             no-ui-literals.mjs: the lint rule against hard-coded UI text in migrated files (I18N_FILES in eslint.config.mjs)
   src/types/          shared types
-  src/test/           provider-replay.ts (recorded provider traffic replayed in tests, fixtures/providers/; docs/product/agent-host.md#tests)
+  src/test/           provider-replay.ts (recorded provider traffic replayed in tests, fixtures/providers/; docs/product/agent-host.md#tests; memory-relay.ts the phone relay's code in memory, for the cloud link's tests)
   scripts/            sqlite-to-postgres.mts (one-time copy of an old SQLite accounts file into Postgres); record-provider.mts (records a provider fixture);
                       docs-sources.mjs (before dev and build: each docs page source's last commit day, docs/product/docs-site.md#stale-pages)
 ```
