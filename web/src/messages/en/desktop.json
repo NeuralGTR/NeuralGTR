@@ -250,6 +250,7 @@
     "pageNotPart": "This page isn't part of signing in.",
     "pageClose": "You can close this tab.",
     "pageTryAgain": "Try again from the app.",
+    "pageRefused": "OpenAI didn't allow this sign-in: your ChatGPT plan can't be used in other apps. You can close this tab.",
     "pageDone": "You can close this tab and go back to NeuralGTR.",
     "signInAgain": "ChatGPT didn't accept the sign-in. Sign in with your ChatGPT plan again in Settings → Models.",
     "usageLimit": "Your ChatGPT plan's usage limit is reached. Manage usage: {url}",

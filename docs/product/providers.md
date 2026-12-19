@@ -205,7 +205,11 @@ exactly as before, next to it.
   sign-in registers the app with OpenAI (`dynamic_agent_client`, named NeuralGTR); the client id OpenAI issues and an
   opaque id for this computer (`ext_agent_host_id`, a random `urn:uuid:`) are kept for later sign-ins. The code is
   traded for tokens in the main process, and the ID token's signature, issuer, audience, expiry and nonce are checked
-  against OpenAI's published keys.
+  against OpenAI's published keys. The issued client id is kept as soon as the callback brings it, even if the
+  exchange then fails, since OpenAI's recovery from a refused code is a new sign-in with that id.
+- **Plans OpenAI refuses:** ChatGPT Free (and any plan or workspace without the permission) shows **Upgrade** instead of
+  **Continue** on OpenAI's page, or its code is refused (`invalid_grant`). The app then says the plan can't be used in
+  other apps and points to an OpenAI API key, instead of asking to try again.
 - **The tokens** are sealed with the system keychain (`chatgpt-plan.bin`, like the account session), refreshed in the
   main process before they run out (one refresh at a time, since the refresh token rotates), and never reach the window,
   the bundled server or a log. Without a keychain the sign-in lasts until the app quits. **Sign out** revokes the refresh

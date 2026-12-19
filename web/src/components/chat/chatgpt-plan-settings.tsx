@@ -71,6 +71,7 @@ export function ChatGptPlanSettings({ onModelsChanged }: { onModelsChanged?: () 
     planTimedOut: () => t("errors.planTimedOut"),
     planUnreachable: () => t("errors.planUnreachable"),
     planExpired: () => t("errors.planExpired"),
+    planRefused: () => t("errors.planRefused"),
     planFailed: () => t("errors.planFailed"),
   };
   const failed = plan.error ? (errors[plan.error] ?? errors.planFailed)() : null;

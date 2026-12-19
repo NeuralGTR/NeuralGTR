@@ -313,6 +313,7 @@
         "planTimedOut": "Signing in took too long. Try again.",
         "planUnreachable": "OpenAI's sign-in didn't answer. Check your connection and try again.",
         "planExpired": "Your ChatGPT sign-in ended. Sign in again.",
+        "planRefused": "OpenAI didn't allow this sign-in: your ChatGPT plan or workspace can't be used in other apps (ChatGPT Free can't). Use an OpenAI API key in Settings → Models instead.",
         "planFailed": "Signing in didn't work. Try again."
       }
     }

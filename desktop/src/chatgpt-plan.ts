@@ -181,7 +181,8 @@ async function redeem(code: string, clientId: string, verifier: string, port: nu
     // Which step failed goes to the log (Help → Troubleshooting), never a code or token: the page can only say "try again".
     if ("error" in tokens) {
       console.warn(`ChatGPT plan sign-in: the token exchange answered ${res.status} (${tokens.error})`);
-      return { error: "planFailed" };
+      // OpenAI refuses the code of an account whose plan or workspace can't be used in other apps (ChatGPT Free).
+      return { error: tokens.error === "invalid_grant" ? "planRefused" : "planFailed" };
     }
     const claims = await verifiedClaims(tokens.idToken);
     if (!claims) {
@@ -220,14 +221,17 @@ function listen(attempt: number): void {
       return dispatch({ type: "failed", attempt, error: got.error });
     }
     const port = (http.address() as { port: number }).port;
-    void redeem(got.code, got.clientId, verifier, port, nonce).then((r) => {
-      if ("error" in r) {
-        reply(200, donePage(false, t("pageTryAgain")));
-        return dispatch({ type: "failed", attempt, error: r.error });
-      }
-      // The client OpenAI registered for the app is kept for every later sign-in and refresh.
+    // The client OpenAI registered for the app is kept as soon as it arrives, for every later sign-in and refresh,
+    // even when this exchange fails: OpenAI's recovery from a refused code is a new sign-in with the issued id.
+    if (host.clientId !== got.clientId) {
       host = { ...host, clientId: got.clientId };
       saveHost();
+    }
+    void redeem(got.code, got.clientId, verifier, port, nonce).then((r) => {
+      if ("error" in r) {
+        reply(200, donePage(false, r.error === "planRefused" ? t("pageRefused") : t("pageTryAgain")));
+        return dispatch({ type: "failed", attempt, error: r.error });
+      }
       reply(200, donePage(true, t("pageDone")));
       dispatch({ type: "approved", attempt, account: r.account, tokens: r.tokens });
     });
