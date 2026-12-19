@@ -60,6 +60,7 @@ def app_tools(
         "screen": computer and screen,
         "web": web,
         "memory": memory,
+        "recall": memory,
         "skills": False,
         "mcp": [],
         "media": list(media),
