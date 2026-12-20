@@ -10,6 +10,8 @@
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
 </p>
 
+<p align="center"><a href="README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ja.md">日本語</a> · <a href="README.zh-Hans.md">简体中文</a></p>
+
 <p align="center">
   <a href="https://neuralgtr.com/download">Download</a> ·
   <a href="#features">Features</a> ·
@@ -87,6 +89,14 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Bug fixes and issues labelled [`help wan
 are the most welcome (start with [`good first issue`](https://github.com/NeuralGTR/NeuralGTR/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22));
 talk over other larger work first. Contributors sign the [Contributor License Agreement](CLA.md) once,
 on their first pull request. Report security problems privately: [SECURITY.md](SECURITY.md).
+
+### Contributors
+
+Thank you to everyone who has made NeuralGTR better. → [All contributors](https://neuralgtr.com/contributors)
+
+<a href="https://github.com/NeuralGTR/NeuralGTR/graphs/contributors">
+  <img alt="The people who have contributed to NeuralGTR" src="https://contrib.rocks/image?repo=NeuralGTR/NeuralGTR&max=100&columns=12">
+</a>
 
 ## License
 

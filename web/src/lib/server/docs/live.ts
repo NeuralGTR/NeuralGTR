@@ -4,6 +4,7 @@ import { cacheLife, cacheTag } from "next/cache";
 
 import type { DocSection } from "@/lib/docs/pages";
 import { translator } from "@/lib/i18n/core";
+import { DEFAULT_LOCALE, type Locale } from "@/messages/locales";
 
 import { livePages } from "./store";
 
@@ -21,9 +22,9 @@ export async function publishedDocs() {
   return livePages();
 }
 
-/** The sidebar groups' names (`docs.sections.*`), for the pages, llms.txt and the search results. */
-export function sectionLabels(): Record<DocSection, string> {
-  const t = translator("docs");
+/** The sidebar groups' names (`docs.sections.*`) in a UI language, for the pages, llms.txt and the search results. */
+export function sectionLabels(locale: Locale = DEFAULT_LOCALE): Record<DocSection, string> {
+  const t = translator("docs", locale);
   return {
     start: t("sections.start"),
     apps: t("sections.apps"),

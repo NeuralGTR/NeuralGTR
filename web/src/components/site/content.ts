@@ -390,6 +390,7 @@ export function siteContent(locale: Locale = DEFAULT_LOCALE) {
     { href: "/teams", label: t("content.pages.teams.label") },
     { href: "/faq", label: t("content.pages.faq.label") },
     { href: "/changelog", label: t("content.pages.changelog.label") },
+    { href: "/contributors", label: t("content.pages.contributors.label") },
     { href: "/contact", label: t("content.pages.contact.label") },
     { href: "/download", label: t("content.pages.download.label") },
     { href: "/terms", label: t("content.pages.terms.label") },

@@ -1,0 +1,47 @@
+{
+  "closeSidebar": "Seitenleiste schließen",
+  "newChat": "Neuer Chat",
+  "newChatTitle": "Neuer Chat ({shortcut})",
+  "searchChats": "Chats durchsuchen",
+  "scheduled": "Geplant",
+  "chats": "Chats",
+  "code": "Code",
+  "history": "Chatverlauf",
+  "projects": {
+    "heading": "Projekte",
+    "new": "+ Neu",
+    "newTitle": "Neues Projekt",
+    "empty": "Ein Ordner mit Chats, die Anweisungen und Dateien teilen.",
+    "edit": "Projekt {project} bearbeiten",
+    "dropNew": "Hier ablegen für ein neues Projekt",
+    "toggle": "Chats in {project} ein- oder ausblenden"
+  },
+  "empty": "Deine Chats erscheinen hier.",
+  "groups": {
+    "pinned": "Angeheftet",
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "week": "Letzte 7 Tage",
+    "month": "Letzte 30 Tage",
+    "older": "Älter"
+  },
+  "donate": "Spenden",
+  "settings": "Einstellungen",
+  "chatName": "Chatname",
+  "chat": {
+    "shared": "Geteilt · {members, plural, one {# Person} other {# Personen}}",
+    "sharedLabel": "Geteilter Chat",
+    "options": "Optionen für {title}",
+    "pin": "{pinned, select, true {Lösen} other {Anheften}}",
+    "share": "{shared, select, true {Wird geteilt…} other {Teilen…}}",
+    "moveToProject": "In Projekt verschieben",
+    "noProjects": "Noch keine Projekte.",
+    "removeFromProject": "Aus Projekt entfernen",
+    "newProject": "Neues Projekt…",
+    "export": "Als Markdown exportieren",
+    "continueInCode": "In Code fortsetzen",
+    "confirmDelete": "{role, select, owner {Für alle löschen} member {Verlassen und löschen} other {Diesen Chat löschen}}"
+  },
+  "dropToPin": "Hier ablegen zum Anheften",
+  "dropToChats": "Hier ablegen, um es aus „Angeheftet“ und Projekten zu nehmen"
+}

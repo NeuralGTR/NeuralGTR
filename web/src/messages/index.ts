@@ -1,10 +1,13 @@
 /**
  * The UI's message catalogs (docs/product/i18n.md): one JSON file per namespace and locale, ICU MessageFormat.
- * English is the source language and the only locale so far; its files are the type every other locale must match.
+ * English is the source language: its files are the type every other locale must match, and it is always loaded. The
+ * other locales (locales.ts) load on first use with `loadLocale`, so a page or process carries only its own language.
  *
  * Plain, framework-free TypeScript (JSON imports with attributes) so the desktop app, the browser extension,
  * VS Code and ngtr can import the same catalogs; React code reads them through next-intl (lib/i18n/).
  */
+
+import type { Locale } from "./locales";
 
 import account from "./en/account.json" with { type: "json" };
 import admin from "./en/admin.json" with { type: "json" };
@@ -38,16 +41,49 @@ const en = { account, admin, anywhere, changelog, chat, code, common, composer, 
 export type Messages = typeof en;
 export type Namespace = keyof Messages;
 
-/** Locales the app has catalogs for; the first is the default and the fallback. */
-export const LOCALES = ["en"] as const;
-export type Locale = (typeof LOCALES)[number];
-export const DEFAULT_LOCALE: Locale = "en";
+/**
+ * What a translated locale's catalogs must match: English's shape with any text. English's own type has each message
+ * as its literal text (the generated `.d.json.ts` files, which type the ICU arguments), which no translation is.
+ */
+type AnyText<T> = T extends string ? string : { [K in keyof T]: AnyText<T[K]> };
+export type Catalog = AnyText<Messages>;
+
+export { DEFAULT_LOCALE, LOCALE_NAMES, LOCALES, type Locale } from "./locales";
 
 export const NAMESPACES = Object.keys(en) as Namespace[];
 
-const CATALOGS: Record<Locale, Messages> = { en };
+/** Each translated locale's catalogs, one chunk per language (`<locale>/index.ts`). */
+const LOADERS: Record<Exclude<Locale, "en">, () => Promise<{ default: Catalog }>> = {
+  de: () => import("./de/index"),
+  fr: () => import("./fr/index"),
+  es: () => import("./es/index"),
+  "pt-BR": () => import("./pt-BR/index"),
+  ja: () => import("./ja/index"),
+  "zh-Hans": () => import("./zh-Hans/index"),
+};
 
-/** All of a locale's messages (a locale without a catalog gets the default's). */
+const CATALOGS: Partial<Record<Locale, Messages>> = { en };
+const LOADING = new Map<Locale, Promise<Messages>>([["en", Promise.resolve(en)]]);
+
+/**
+ * Loads a locale's catalogs once and returns the same promise every time (React's `use` needs that); after it
+ * resolves, `messagesFor` and `translator()` return that language. Call it where a locale is chosen: the request
+ * config, the app's provider, the desktop main process, ngtr, the extensions.
+ */
+export function loadLocale(locale: Locale): Promise<Messages> {
+  let pending = LOADING.get(locale);
+  if (!pending) {
+    // Same keys and arguments as English (catalog.test.ts); only the text differs from English's literal types.
+    pending = LOADERS[locale as Exclude<Locale, "en">]().then((m) => (CATALOGS[locale] = m.default as unknown as Messages));
+    LOADING.set(locale, pending);
+  }
+  return pending;
+}
+
+/** A locale's messages once `loadLocale` has loaded them, else undefined. */
+export const loadedMessages = (locale: Locale): Messages | undefined => CATALOGS[locale];
+
+/** A locale's messages if they are loaded (`loadLocale`), else English's: a missing language never shows blank. */
 export function messagesFor(locale: string): Messages {
-  return CATALOGS[(LOCALES as readonly string[]).includes(locale) ? (locale as Locale) : DEFAULT_LOCALE];
+  return CATALOGS[locale as Locale] ?? en;
 }

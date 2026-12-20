@@ -1,0 +1,11 @@
+{
+  "copyButton": {
+    "copied": "Copiado"
+  },
+  "icons": {
+    "neuralgtr": "NeuralGTR"
+  },
+  "modal": {
+    "close": "Fechar {value}"
+  }
+}

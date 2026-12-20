@@ -69,6 +69,8 @@ import { runTui } from "./tui-app.js";
 import { loadPrefs } from "./prefs.js";
 import { ngtrPhones, pairedText, phoneCommand } from "./phones.js";
 import { ngtrComputer, syncSessions } from "./session-sync.js";
+import { startLocale } from "@/lib/i18n/core";
+
 import { envLocale, translator } from "../src/i18n.js";
 
 const say = translator("ngtr.cli", envLocale);
@@ -81,7 +83,7 @@ declare const __NGTR_SERVER__: string | undefined;
  */
 const DEFAULT_SERVER = typeof __NGTR_SERVER__ === "string" && __NGTR_SERVER__ ? __NGTR_SERVER__ : "http://127.0.0.1:3000";
 
-const HELP = say("ngtrNeuralgtrInYourTerminal", { DEFAULTSERVER: DEFAULT_SERVER });
+const help = () => say("ngtrNeuralgtrInYourTerminal", { DEFAULTSERVER: DEFAULT_SERVER });
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
 
@@ -234,7 +236,7 @@ function parseArgs(argv: string[]): Options {
       break;
     }
     if (a === "-h" || a === "--help") {
-      process.stdout.write(`${HELP}\n`);
+      process.stdout.write(`${help()}\n`);
       process.exit(0);
     } else if (a === "-v" || a === "--version") {
       process.stdout.write(`ngtr ${VERSION}\n`);
@@ -379,6 +381,8 @@ function stateDir(): string {
 }
 
 async function main(): Promise<void> {
+  // The terminal's language, loaded before anything prints (docs/product/i18n.md#choosing-the-language).
+  await startLocale(envLocale());
   // A cloud sandbox's tools-only worker (docs/product/cloud-coding.md#the-worker): its own flags, and none of ngtr's
   // account, settings or models.
   if (process.argv[2] === "cloud-worker") process.exit(await cloudWorker(process.argv.slice(3)));

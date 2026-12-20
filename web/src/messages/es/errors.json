@@ -1,0 +1,243 @@
+{
+  "accounts": {
+    "acceptTerms": "Para crear una cuenta, confirma que tienes 18 años o más y que aceptas los Términos del servicio y la Política de privacidad.",
+    "adminLinkUsed": "Este enlace caducó o ya se usó. Pide uno nuevo a un administrador.",
+    "botCheckDown": "La comprobación de que no eres un bot no funciona ahora mismo. Vuelve a intentarlo en un minuto.",
+    "botCheckFailed": "No se superó la comprobación de que no eres un bot. Vuelve a intentarlo.",
+    "botCheckMissing": "Completa la comprobación de que no eres un bot y vuelve a intentarlo.",
+    "codesLockedOut": "Demasiados códigos incorrectos para esta cuenta. Vuelve a intentarlo en 15 minutos.",
+    "confirmLinkUsed": "Este enlace caducó o ya se usó. Envía uno nuevo desde Ajustes → Perfil.",
+    "deviceLinkEnded": "Este inicio de sesión terminó. Vuelve a iniciar sesión desde la app.",
+    "deviceLinkForeign": "Este enlace de inicio de sesión no viene de una app de NeuralGTR.",
+    "deviceSignedOut": "Ese dispositivo ya cerró la sesión.",
+    "emailTaken": "Ya existe una cuenta con ese correo.",
+    "enterName": "Escribe tu nombre.",
+    "extensionSignInEnded": "Tu sesión terminó. Vuelve a iniciar sesión desde la extensión.",
+    "googleReauth": "Primero confirma que eres tú con Google y luego vuelve a intentarlo.",
+    "inviteNeeded": "Para registrarte necesitas un código de invitación válido.",
+    "linkRecent": "Se envió un enlace hace menos de 10 minutos. Revisa tu bandeja de entrada y la carpeta de spam, o vuelve a intentarlo más tarde.",
+    "lockedOut": "Demasiados intentos. Vuelve a intentarlo en 15 minutos.",
+    "noMail": "Este servidor no envía correos.",
+    "noMailReset": "Este servidor no envía correos. Pide a un administrador un enlace para establecer la contraseña.",
+    "noSuchAccount": "No existe esa cuenta.",
+    "off": "Las cuentas están desactivadas en este servidor.",
+    "resetLinkUsed": "Este enlace caducó o ya se usó. Pide uno nuevo.",
+    "signInExpired": "Ese inicio de sesión caducó. Empieza de nuevo.",
+    "signInFirst": "Primero inicia sesión.",
+    "signInRequired": "Inicia sesión para usar NeuralGTR.",
+    "signupClosed": "El registro está cerrado. Pide una cuenta a un administrador.",
+    "tooManyAttempts": "Demasiados intentos. Vuelve a intentarlo en {minutes, plural, one {# minuto} other {# minutos}}.",
+    "tooManyCodes": "Demasiados códigos incorrectos. Empieza de nuevo.",
+    "tooManyComputers": "Una cuenta admite hasta {max, number} equipos. Cierra primero la sesión en uno.",
+    "totpOff": "Primero activa la verificación en dos pasos.",
+    "totpOn": "La verificación en dos pasos ya está activada.",
+    "totpRestart": "Vuelve a empezar la configuración.",
+    "totpWrongCode": "Ese código no es correcto. Comprueba la hora de tu teléfono y vuelve a intentarlo.",
+    "validEmail": "Escribe una dirección de correo válida.",
+    "wrongCode": "Ese código no es correcto.",
+    "wrongLogin": "Correo o contraseña incorrectos.",
+    "wrongPassword": "Esa contraseña no es correcta."
+  },
+  "admin": {
+    "adminSignInOnly": "Este inicio de sesión es solo para administradores.",
+    "allowances": "Las cuotas son de 0 a 100000 minutos de tiempo de modelo (0 = desactivado).",
+    "dailyLimit": "Un límite diario es un número entero de solicitudes, o vacío para no tener límite.",
+    "deleteOwn": "Elimina tu propia cuenta en Ajustes → Tus datos.",
+    "inviteExpiry": "La caducidad debe ser de 1 a 3650 días, o estar vacía.",
+    "inviteUses": "Los usos deben ser de 1 a 10000.",
+    "noSuchInvite": "No existe esa invitación.",
+    "noSuchSession": "No existe esa sesión.",
+    "nothingToChange": "No hay nada que cambiar.",
+    "onlyAdmin": "Es el único administrador activo.",
+    "onlyAdminDemote": "Es el único administrador activo. Haz primero administrador a otra persona.",
+    "ownRole": "Pide a otro administrador que cambie tu propio rol o estado.",
+    "promptInterval": "El intervalo del aviso de registro debe ser de 0 a 1000 mensajes.",
+    "rateLimits": "Los límites de frecuencia deben ser de 0 a 10000 (0 = sin límite).",
+    "siteCap": "El tope mensual del sitio es un número de horas mayor que 0, o vacío para no tener tope.",
+    "rolloutDays": "El despliegue es un número entero de días de 0 a {max, number}.",
+    "releaseVersion": "Esa no es una versión publicada.",
+    "staffOnly": "Solo para el equipo.",
+    "thisSession": "Es esta sesión. Usa Cerrar sesión.",
+    "youAreOnlyAdmin": "Eres el único administrador. Haz primero administrador a otra persona."
+  },
+  "connectors": {
+    "desktopOnly": "Solo la app de escritorio de NeuralGTR puede guardar conectores en la cuenta.",
+    "invalid": "Ese conector necesita un nombre (letras, números, - y _) y una dirección http o https.",
+    "tooMany": "Tu cuenta puede guardar hasta {max, number} conectores.",
+    "unreadable": "Los conectores de tu cuenta no se pueden leer ahora mismo. Vuelve a guardar uno desde la app de escritorio."
+  },
+  "codeSessions": {
+    "invalid": "Esas no son sesiones de Code que esta app pueda guardar en la cuenta.",
+    "notThisClient": "Esta app no puede hacer eso."
+  },
+  "docs": {
+    "noSuchPage": "No existe esa página.",
+    "nothingToDiscard": "No hay nada que descartar: esta es la página del repositorio.",
+    "onlyEdits": "Solo una edición de una página del repositorio puede marcarse como comprobada con ella.",
+    "slugTaken": "Ya hay una página con esa dirección."
+  },
+  "geo": {
+    "busy": "Ocupado, vuelve a intentarlo en unos segundos.",
+    "noName": "No se pudo poner nombre a ese lugar.",
+    "off": "La detección de ubicación está desactivada en este servidor.",
+    "unreachable": "No se pudo conectar con el servicio de ubicación."
+  },
+  "handoff": {
+    "invalid": "Ese no es un chat que se pueda continuar en Code.",
+    "tooBig": "Los mensajes y archivos de este chat son demasiado grandes para enviarlos a ngtr. Omite los mensajes del chat o adjunta menos archivos.",
+    "busy": "Hay demasiados chats esperando a continuarse ahora mismo. Vuelve a intentarlo en unos minutos.",
+    "notFound": "Ese código ya no es válido: ya se usó, caducó (los códigos duran 10 minutos) o es de otra cuenta. Crea uno nuevo con Continuar en Code.",
+    "notThisClient": "Esta app no puede hacer eso."
+  },
+  "limits": {
+    "allowance": "Has usado la cuota {which, select, week {de esta semana} session {de este periodo de 5 horas} other {de invitado}} de tiempo de modelo en los modelos alojados de NeuralGTR. Vuelve a estar disponible {until}. {who, select, account {Los modelos con tus propias claves de proveedores siguen funcionando.} other {Si inicias sesión, tendrás una cuota mayor.}}",
+    "dailyRequests": "Has usado las {limit, number} solicitudes de hoy. El límite se restablece a medianoche UTC.",
+    "searchDay": "Has usado las búsquedas web de hoy a través de NeuralGTR. Elige otro buscador en Ajustes → Herramientas → Buscar con, o vuelve a intentarlo mañana.",
+    "searchMinute": "Demasiadas búsquedas web en un minuto. Espera un momento.",
+    "siteCapacity": "Los modelos alojados de NeuralGTR han agotado la capacidad de este mes. Vuelven {until} (el día 1, UTC); los modelos con tus propias claves de proveedores siguen funcionando.",
+    "siteCapacityGuest": "Los chats de invitado en los modelos alojados de NeuralGTR están en pausa el resto del mes. Inicia sesión para seguir chateando.",
+    "slowDown": "Demasiadas solicitudes. Ve más despacio.",
+    "toolSteps": "Demasiados pasos de herramientas. Ve más despacio."
+  },
+  "media": {
+    "describe": "Describe qué quieres crear.",
+    "promptLength": "La descripción está vacía o supera los {max, number} caracteres.",
+    "stopped": "Detenido.",
+    "videoTooLarge": "El video es más grande de lo que el servidor deja pasar."
+  },
+  "models": {
+    "noVideo": "Este modelo no puede ver videos. Elige un modelo marcado como Video en el selector de modelos.",
+    "unreachable": "No se pudo conectar con el modelo. Vuelve a intentarlo en un momento."
+  },
+  "passkeys": {
+    "exists": "Esa llave de acceso ya está añadida.",
+    "expired": "La solicitud de llave de acceso caducó. Vuelve a intentarlo.",
+    "lockedOut": "Demasiados inicios de sesión fallidos con llave de acceso para esta cuenta. Vuelve a intentarlo en 15 minutos.",
+    "name": "Ponle un nombre a la llave de acceso.",
+    "noSuch": "No existe esa llave de acceso.",
+    "removed": "Esa llave de acceso ya se quitó.",
+    "tooMany": "Puedes tener hasta {max, number} llaves de acceso. Quita una primero.",
+    "unverified": "No se pudo comprobar esa llave de acceso. Vuelve a intentarlo."
+  },
+  "providers": {
+    "accountUnavailable": "Los proveedores de tu cuenta no están disponibles aquí.",
+    "chooseSearch": "Elige un buscador e indica su clave, o la dirección de tu SearXNG.",
+    "hostNotFound": "No se encontró {host}.",
+    "modelGone": "El proveedor de este modelo ya no está conectado. Elige otro modelo o vuelve a añadirlo en Ajustes → Modelos.",
+    "noSearchEngine": "Tu cuenta ya no tiene ningún buscador.",
+    "noSuch": "No existe ese proveedor.",
+    "notConnected": "Ese proveedor ya no está conectado.",
+    "notInAccount": "Este proveedor ya no está en tu cuenta.",
+    "pasteKey": "Pega tu clave de API de {provider}.",
+    "redirect": "El proveedor respondió con una redirección, que no se sigue. Comprueba su dirección.",
+    "serviceUnreachable": "No se puede acceder al servicio desde aquí.",
+    "tooMany": "Puedes conectar hasta {max, number} proveedores."
+  },
+  "relay": {
+    "dailyLimit": "Esta vinculación superó su límite de hoy. Vuelve a funcionar mañana.",
+    "full": "El relé está lleno ahora mismo. Vuelve a intentarlo en unos minutos.",
+    "tooMany": "Demasiados mensajes. Espera un minuto."
+  },
+  "replies": {
+    "gone": "Esta respuesta ya no está disponible.",
+    "tooLong": "Esta respuesta es demasiado larga para seguirla."
+  },
+  "schedules": {
+    "deviceKey": "La clave de este modelo se guarda solo en este navegador. Guarda la conexión en tu cuenta para programarlo.",
+    "emptyReply": "El modelo envió una respuesta vacía.",
+    "modelNotServed": "Ese modelo no se ofrece aquí.",
+    "noAnswer": "{detail, select, none {El modelo no respondió ({status}).} other {El modelo no respondió ({status}: {detail}).}}",
+    "noSuch": "No existe esa programación.",
+    "off": "Los chats programados no están disponibles en este servidor.",
+    "resumeFirst": "Primero reanuda la programación.",
+    "tooMany": "Puedes tener hasta {max, number} chats programados."
+  },
+  "search": {
+    "hostedDown": "La búsqueda web de NeuralGTR no responde. Vuelve a intentarlo en un momento."
+  },
+  "server": {
+    "unexpected": "Algo salió mal en el servidor."
+  },
+  "sharing": {
+    "alreadyMember": "Ya está en este chat.",
+    "cantReport": "Ese chat no se puede denunciar desde aquí.",
+    "chatGone": "Ese chat ya no existe.",
+    "chatTooLong": "Ese chat es demasiado largo para compartirlo.",
+    "confirmEmail": "Confirma tu dirección de correo antes de compartir un chat. Abre el enlace que te enviamos por correo o envía uno nuevo desde Ajustes → Perfil.",
+    "enterEmail": "Escribe el correo de su cuenta de NeuralGTR.",
+    "full": "Este chat compartido está lleno. Empieza uno nuevo.",
+    "linkGone": "Este enlace ya no funciona. Pide uno nuevo a quien lo compartió.",
+    "messageTooLarge": "Ese mensaje es demasiado grande para compartirlo (adjuntos incluidos).",
+    "noAccount": "Ninguna cuenta activa usa ese correo. Primero tiene que registrarse.",
+    "noSuchChat": "No existe ese chat.",
+    "noSuchMessage": "No existe ese mensaje.",
+    "noSuchReport": "No existe esa denuncia.",
+    "notFound": "Este chat compartido no existe o ya no estás en él.",
+    "notMember": "No está en este chat.",
+    "ownMessagesOnly": "Solo puedes cambiar tus propios mensajes.",
+    "ownerCantLeave": "El propietario no puede salir. En su lugar, deja de compartir el chat.",
+    "ownerOnly": "Solo la persona que compartió este chat puede hacer eso.",
+    "pickReason": "Elige un motivo.",
+    "removeMessageDenied": "Solo el autor o el propietario del chat pueden quitar un mensaje.",
+    "removePeopleDenied": "Solo la persona que compartió este chat puede quitar personas.",
+    "removed": "{reason, select, none {Un administrador quitó este chat.} other {Un administrador quitó este chat: {reason}}}",
+    "reportClosed": "Esa denuncia ya está cerrada.",
+    "reportWholeChat": "Esta denuncia trata sobre un chat entero, no un mensaje.",
+    "sessionGone": "Esa sesión compartida ya no existe.",
+    "sessionNotFound": "Esta sesión compartida no existe o no es tuya.",
+    "sessionRemoved": "{reason, select, none {Un administrador quitó el enlace de esta sesión.} other {Un administrador quitó el enlace de esta sesión: {reason}}}",
+    "sessionTooLarge": "Esta sesión es demasiado grande para compartirla como enlace. Expórtala para compartirla.",
+    "tooManyChats": "Puedes compartir hasta {max, number} chats. Deja de compartir algunos primero.",
+    "tooManyMembers": "Un chat compartido puede tener hasta {max, number} personas.",
+    "tooManySessions": "Puedes compartir hasta {max, number} sesiones de Code. Elimina algunos enlaces primero."
+  },
+  "skills": {
+    "describe": "Di qué debe hacer la habilidad.",
+    "unusable": "El modelo no escribió una habilidad utilizable. Vuelve a intentarlo o descríbela de otra forma."
+  },
+  "sync": {
+    "itemTooLarge": "Un elemento ocupa más de {mb, number} MB.",
+    "quota": "Tus datos sincronizados superarían los {mb, number} MB. Elimina algunos chats, adjuntos o conocimiento."
+  },
+  "voice": {
+    "realtimeNeedsOpenai": "La voz en tiempo real funciona con una conexión de OpenAI. Elige uno de sus modelos o desactiva la voz en tiempo real en Ajustes → Voz.",
+    "recordingTooLong": "La grabación es demasiado larga."
+  },
+  "sharedProjects": {
+    "notFound": "Este proyecto compartido no existe o ya no estás en él.",
+    "tooLarge": "Este proyecto es demasiado grande para compartirlo. Quita algunos archivos primero.",
+    "tooMany": "Puedes compartir hasta {max, number} proyectos. Deja de compartir algunos primero.",
+    "ownerOnly": "Solo la persona que compartió este proyecto puede hacer eso.",
+    "alreadyMember": "Ya está en este proyecto.",
+    "tooManyMembers": "Un proyecto compartido puede tener hasta {max, number} personas.",
+    "ownerCantLeave": "El propietario no puede salir. En su lugar, elimina el proyecto para todos.",
+    "notMember": "No está en este proyecto."
+  },
+  "modelShares": {
+    "notFound": "Este modelo compartido no existe o ya no estás en él.",
+    "needName": "Ponle un nombre a lo que compartes.",
+    "needModels": "Elige al menos un modelo para compartir.",
+    "noConnection": "Esa conexión no está en tu cuenta. Añádela primero en Ajustes → Modelos.",
+    "tooMany": "Puedes compartir hasta {max, number} conexiones. Deja de compartir una primero.",
+    "notMember": "No forma parte de este uso compartido.",
+    "badLink": "Este enlace de invitación ya no funciona. Pide uno nuevo a la persona que lo envió.",
+    "ownShare": "Esto lo compartes tú.",
+    "full": "Este uso compartido está lleno. Pide a la persona que envió el enlace que haga sitio.",
+    "limit": "Has usado las {perDay, number} solicitudes de hoy en este modelo compartido. Se renuevan mañana (UTC).",
+    "noMedia": "Los modelos compartidos son para chats: las imágenes, los videos y las llamadas de voz usan tu propio proveedor.",
+    "notListed": "Ese modelo no es uno de los que comparte el propietario."
+  },
+  "cloud": {
+    "off": "Aquí no se ofrecen equipos en la nube.",
+    "noProvider": "No hay ningún proveedor de nube configurado en este servidor.",
+    "needsRelay": "Los equipos en la nube necesitan el relé de este servidor, y está desactivado.",
+    "badRequest": "Eso no es un repositorio público y un commit que un equipo en la nube pueda copiar.",
+    "oneAtATime": "Ya tienes un equipo en la nube, o el último todavía se está eliminando. Detenlo primero o vuelve a intentarlo en un minuto.",
+    "dailyRuns": "Hoy has iniciado {max, plural, one {# equipo en la nube} other {# equipos en la nube}}, el máximo para un día. Vuelve a intentarlo mañana.",
+    "accountCap": "Otro equipo en la nube superaría tu límite mensual. Se restablece a principios del mes que viene.",
+    "serverCap": "Los equipos en la nube alcanzaron el límite mensual de este servidor. Vuelve a intentarlo el mes que viene.",
+    "serverFull": "Todos los equipos en la nube de este servidor están en uso. Vuelve a intentarlo en unos minutos.",
+    "createFailed": "El proveedor no pudo iniciar el equipo en la nube. No quedó nada en ejecución. Vuelve a intentarlo más tarde.",
+    "notFound": "Ese equipo en la nube no es tuyo o no existe."
+  }
+}

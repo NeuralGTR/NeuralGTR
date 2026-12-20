@@ -53,6 +53,7 @@ import { CodeSettingsSection } from "./code-settings";
 import { ConnectorsSettings } from "./connectors-settings";
 import { KnowledgeSettings } from "./knowledge-settings";
 import { KeepAwakeRow } from "./keep-awake-row";
+import { LanguageRow } from "./language-row";
 import { MemorySettings, type MemoryPatch } from "./memory-settings";
 import { SkillsSettings } from "./skills-settings";
 import { ModelsSettings, type ModelsTab } from "./models-settings";
@@ -434,6 +435,7 @@ function SettingsBody(props: SettingsPageProps) {
                     </div>
                     <PluginThemes current={props.customTheme} onPick={props.onCustomTheme} />
                   </Row>
+                  <LanguageRow />
                   <Row title={tr("showTips")} hint={tr("smallHintsNextTo")}>
                     <Switch
                       checked={settings.tips !== false}

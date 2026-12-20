@@ -48,11 +48,12 @@ import {
   type SavedPlan,
 } from "./chatgpt-plan-rules.js";
 import { fromApp } from "./code/host.js";
-import { systemLocale, translator } from "./i18n.js";
+import { appLocale } from "./app-locale.js";
+import { translator } from "./i18n.js";
 import { keychainAvailable, readSealed, writeSealed } from "./keychain.js";
 import { isAppUrl } from "./policy.js";
 
-const t = translator("desktop.chatgptPlan", () => systemLocale(app.getPreferredSystemLanguages()));
+const t = translator("desktop.chatgptPlan", appLocale);
 
 const WAIT_MS = 10 * 60_000;
 const REQUEST_TIMEOUT = 15_000;

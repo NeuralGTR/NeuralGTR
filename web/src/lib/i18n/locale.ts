@@ -4,9 +4,9 @@
  * Pure, so the server, the desktop app and tests share it.
  */
 
-import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/messages";
+import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/messages/locales";
 
-/** The cookie a future language setting writes (`en`, `pt-BR`, ...). */
+/** The cookie the language setting writes (`en`, `pt-BR`, ...): the app's pages follow it (lib/i18n/routing.ts). */
 export const LOCALE_COOKIE = "neuralgtr-locale";
 
 export function isLocale(value: unknown): value is Locale {

@@ -1,0 +1,74 @@
+{
+  "placeholder": {
+    "default": "Pergunte qualquer coisa",
+    "dropping": "Solte os arquivos para anexar",
+    "listening": "Ouvindo…",
+    "transcribing": "Transcrevendo…",
+    "busy": "Escreva a próxima mensagem; ela é enviada quando a resposta terminar"
+  },
+  "message": "Mensagem",
+  "tools": {
+    "search": "Pesquisar na web",
+    "searchHint": "Sempre pesquisar primeiro",
+    "research": "Pesquisa aprofundada",
+    "researchHint": "Um relatório longo, com fontes",
+    "think": "Pensar",
+    "thinkHint": "Mais lento, para perguntas difíceis",
+    "canvas": "Canvas",
+    "canvasHint": "Um documento para editar juntos",
+    "knowledge": "Conhecimento",
+    "knowledgeHint": "Pesquisar nos seus próprios documentos"
+  },
+  "attach": {
+    "label": "Anexar arquivos",
+    "hint": "{media, select, imagesVideos {Imagens, vídeos, texto, código, PDF ou zip} images {Imagens, texto, código, PDF ou zip} videos {Vídeos, texto, código, PDF ou zip} other {Texto, código, PDF ou zip}}",
+    "dragFolder": "Ou arraste uma pasta para a caixa",
+    "menu": "Anexos e ferramentas",
+    "menuTitle": "{images, select, true {Anexar imagens, arquivos ou uma pasta; Pesquisar, Pesquisa, Pensar, Canvas} other {Anexar arquivos ou uma pasta; Pesquisar, Pesquisa, Pensar, Canvas}}",
+    "reading": "Lendo o arquivo…",
+    "emptyFolder": "Não há arquivos de texto, código, PDF ou zip nessa pasta.",
+    "folderCapped": "Foram lidos os primeiros {count, number} arquivos da pasta."
+  },
+  "queue": {
+    "label": "Mensagens na fila",
+    "files": "{count, plural, one {# arquivo} other {# arquivos}}",
+    "next": "Próxima",
+    "position": "#{position, number}",
+    "sendNow": "Enviar agora",
+    "sendNowTitle": "{streaming, select, true {Parar a resposta atual e enviar isto agora} other {Enviar isto agora}}",
+    "remove": "Remover da fila",
+    "removeTitle": "Remover da fila (volta para a caixa para editar)",
+    "queue": "Fila",
+    "queueLabel": "Colocar mensagem na fila",
+    "queueTitle": "Fila: enviada quando a resposta terminar (Enter)"
+  },
+  "chips": {
+    "search": "Pesquisar",
+    "searchTitle": "{on, select, true {Sempre pesquisando na web (clique para automático)} other {Sempre pesquisar na web antes de responder}}",
+    "research": "Pesquisa",
+    "researchTitle": "{on, select, true {A pesquisa aprofundada está ativada (várias pesquisas, um relatório longo com fontes)} other {Pesquisa aprofundada: várias pesquisas e um relatório longo, com fontes}}",
+    "think": "Pensar",
+    "thinkLabel": "Pensar antes de responder",
+    "thinkTitle": "{on, select, true {Pensando antes de responder (mais lento, melhor para perguntas difíceis)} other {Pensar antes de responder}}",
+    "knowledge": "{count, plural, one {# coleção} other {# coleções}}",
+    "knowledgeLabel": "Conhecimento: {names}"
+  },
+  "voice": {
+    "input": "Entrada de voz",
+    "stop": "Parar a entrada de voz",
+    "inputTitle": "{engine, select, server {Entrada de voz (Whisper local)} device {Entrada de voz (neste dispositivo)} other {Entrada de voz}}",
+    "mode": "Modo de voz",
+    "modeTitle": "Modo de voz: converse sem usar as mãos"
+  },
+  "stop": "Parar de gerar",
+  "stopTitle": "Parar",
+  "send": "Enviar mensagem",
+  "sendTitle": "Enviar",
+  "tooLong": "Os anexos têm cerca de {tokens, number} tokens, mais do que este modelo lê de uma vez ({context, number}), então o modelo lê as partes que correspondem a cada pergunta.",
+  "errors": {
+    "speechServiceDown": "O serviço de fala deste navegador não pode ser alcançado, então a entrada de voz agora roda neste dispositivo. Toque no microfone de novo (na primeira vez, o modelo de fala é carregado).",
+    "micBlocked": "O acesso ao microfone foi bloqueado.",
+    "voiceInputError": "Erro na entrada de voz: {error}"
+  },
+  "skillHint": "{name, select, summarize {texto, link ou arquivo} translate {o texto, e para qual idioma} proofread {o texto} explainSimply {o assunto} brainstorm {para quê} browser {o que fazer, em qual site} other {a tarefa}}"
+}

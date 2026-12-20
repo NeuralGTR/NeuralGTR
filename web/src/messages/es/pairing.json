@@ -1,0 +1,50 @@
+{
+  "phoneApp": {
+    "allSessions": "Todas las sesiones",
+    "onYourComputerOpen": "En tu equipo, abre NeuralGTR → Ajustes → Code → <b>Teléfonos</b> → <b>Vincular un teléfono</b> y escanea el código con la cámara de este teléfono.",
+    "waitingForYourAnswer": "Esperando tu respuesta",
+    "working": "Trabajando…",
+    "noCodeSessionsOn": "Aún no hay sesiones de Code en tu equipo.",
+    "unpairThisPhone": "Desvincular este teléfono",
+    "notifications": "Notificaciones",
+    "whenASessionWaits": "Cuando una sesión espera tu respuesta o termina",
+    "sentWhenThisTurn": "Se envía cuando termine este turno",
+    "addedBeforeTheNext": "Se añade antes del siguiente paso",
+    "theAgentAsksTo": "El agente pide",
+    "allow": "Permitir",
+    "always": "Siempre",
+    "deny": "Denegar",
+    "steerTellTheAgent": "Dirigir: dile algo al agente",
+    "steerTheRunningTurn": "Dirigir el turno en curso",
+    "send": "Enviar",
+    "sendWhenThisTurn": "Enviar cuando termine este turno",
+    "stop": "Detener",
+    "notRunningStartNew": "No se está ejecutando. Empieza un trabajo nuevo desde tu equipo.",
+    "watchOnly": "Este teléfono solo puede observar. Para responder y dirigir desde él, elige «Responder y dirigir» para este teléfono en NeuralGTR en tu equipo: Ajustes → Code → Teléfonos y navegadores."
+  },
+  "phone": {
+    "linkIncomplete": "Este enlace de vinculación no está completo. Vuelve a escanear el código.",
+    "codeGone": "Tu equipo ya no muestra el código. Crea uno nuevo y escanéalo.",
+    "notPaired": "Este teléfono ya no está vinculado. Escanea el código en tu equipo.",
+    "notificationsDenied": "No se permitieron las notificaciones.",
+    "status": {
+      "starting": "Iniciando…",
+      "insecure": "Esta página necesita una conexión segura (HTTPS) para vincularse con tu equipo.",
+      "unpaired": "Aún no está vinculado con un equipo.",
+      "joining": "Vinculando con tu equipo…",
+      "relayOff": "Este servidor ya no ejecuta el relé para teléfonos.",
+      "relayOffline": "No se puede conectar con el relé. Reintentando…",
+      "waiting": "Esperando a tu equipo. Mantén NeuralGTR abierto en él (puede ejecutarse en segundo plano).",
+      "live": "Conectado a tu equipo",
+      "allow": "Permite este navegador en tu equipo. Su cuadro de diálogo de NeuralGTR muestra el código {code}."
+    }
+  },
+  "push": {
+    "install": "Para recibir notificaciones en un iPhone o iPad, añade esta página a tu pantalla de inicio (Compartir → Añadir a pantalla de inicio) y ábrela desde ahí.",
+    "insecure": "Las notificaciones necesitan esta página por HTTPS.",
+    "unsupported": "Este navegador no puede mostrar notificaciones de una página.",
+    "denied": "Las notificaciones están bloqueadas para este sitio. Permítelas en los ajustes del sitio del navegador y luego recarga.",
+    "turningOn": "Activando…",
+    "turningOff": "Desactivando…"
+  }
+}

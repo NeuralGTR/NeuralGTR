@@ -1,0 +1,47 @@
+{
+  "site": {
+    "docs": "Documentação",
+    "documentation": "Documentação do NeuralGTR",
+    "metaTitle": "Documentação do NeuralGTR: guias para o espaço de trabalho de IA privado",
+    "metaDescription": "Como usar o NeuralGTR: rode modelos de IA no seu próprio computador, use suas próprias chaves de provedor, o app para desktop, o Code, privacidade e respostas para perguntas comuns.",
+    "heroLead": "Guias do NeuralGTR, o espaço de trabalho de IA gratuito e de código aberto para todos os modelos: modelos no seu próprio computador, suas próprias chaves de provedor ou os modelos abertos que hospedamos.",
+    "home": "Início da documentação",
+    "mainSite": "Site",
+    "openTheApp": "Abrir o app",
+    "onThisPage": "Nesta página",
+    "previous": "Anterior",
+    "next": "Próxima",
+    "reviewed": "Conferido com o app em {date, date, long}",
+    "linkToSection": "Link para esta seção",
+    "pagesIn": "{count, plural, one {# página} other {# páginas}}",
+    "skipToContent": "Pular para a página",
+    "docsNav": "Páginas da documentação",
+    "breadcrumb": "Trilha de navegação",
+    "pageNav": "Página anterior e próxima",
+    "menu": "Menu",
+    "closeMenu": "Fechar o menu",
+    "startHere": "Comece aqui",
+    "allSections": "Navegue por tema",
+    "editHelp": "Algo errado ou faltando nesta página?",
+    "contact": "Conte para nós"
+  },
+  "search": {
+    "label": "Pesquisar na documentação",
+    "placeholder": "Pesquisar na documentação",
+    "shortcut": "Pressione / para pesquisar",
+    "loading": "Carregando a pesquisa…",
+    "failed": "Não foi possível carregar a pesquisa. Verifique sua conexão e tente de novo.",
+    "retry": "Tentar de novo",
+    "noResults": "Nada corresponde a “{query}”.",
+    "results": "{count, plural, one {# resultado} other {# resultados}}"
+  },
+  "sections": {
+    "start": "Primeiros passos",
+    "apps": "Apps",
+    "models": "Modelos",
+    "features": "Recursos",
+    "code": "Code",
+    "privacy": "Privacidade e contas",
+    "help": "Ajuda"
+  }
+}

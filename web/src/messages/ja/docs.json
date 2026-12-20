@@ -1,0 +1,47 @@
+{
+  "site": {
+    "docs": "ドキュメント",
+    "documentation": "NeuralGTR ドキュメント",
+    "metaTitle": "NeuralGTR ドキュメント：プライベートな AI ワークスペースのガイド",
+    "metaDescription": "NeuralGTR の使い方：自分のコンピューターで AI モデルを動かす、自分のプロバイダーキーを使う、デスクトップアプリ、Code、プライバシー、よくある質問への回答。",
+    "heroLead": "あらゆるモデルのための無料でオープンソースの AI ワークスペース、NeuralGTR のガイドです：自分のコンピューター上のモデル、自分のプロバイダーキー、または私たちがホストするオープンモデル。",
+    "home": "ドキュメントのホーム",
+    "mainSite": "ウェブサイト",
+    "openTheApp": "アプリを開く",
+    "onThisPage": "このページの内容",
+    "previous": "前へ",
+    "next": "次へ",
+    "reviewed": "{date, date, long} にアプリと照合済み",
+    "linkToSection": "このセクションへのリンク",
+    "pagesIn": "{count, plural, other {# ページ}}",
+    "skipToContent": "本文へスキップ",
+    "docsNav": "ドキュメントのページ",
+    "breadcrumb": "パンくずリスト",
+    "pageNav": "前のページと次のページ",
+    "menu": "メニュー",
+    "closeMenu": "メニューを閉じる",
+    "startHere": "はじめに",
+    "allSections": "トピックから探す",
+    "editHelp": "このページに誤りや不足がありますか？",
+    "contact": "お知らせください"
+  },
+  "search": {
+    "label": "ドキュメントを検索",
+    "placeholder": "ドキュメントを検索",
+    "shortcut": "/ を押して検索",
+    "loading": "検索を読み込んでいます…",
+    "failed": "検索を読み込めませんでした。接続を確認して、もう一度お試しください。",
+    "retry": "もう一度試す",
+    "noResults": "「{query}」に一致するものはありません。",
+    "results": "{count, plural, other {# 件の結果}}"
+  },
+  "sections": {
+    "start": "はじめに",
+    "apps": "アプリ",
+    "models": "モデル",
+    "features": "機能",
+    "code": "Code",
+    "privacy": "プライバシーとアカウント",
+    "help": "ヘルプ"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "closeSidebar": "サイドバーを閉じる",
+  "newChat": "新しいチャット",
+  "newChatTitle": "新しいチャット（{shortcut}）",
+  "searchChats": "チャットを検索",
+  "scheduled": "スケジュール",
+  "chats": "チャット",
+  "code": "Code",
+  "history": "チャット履歴",
+  "projects": {
+    "heading": "プロジェクト",
+    "new": "+ 新規",
+    "newTitle": "新しいプロジェクト",
+    "empty": "指示とファイルを共有するチャットのフォルダーです。",
+    "edit": "プロジェクト {project} を編集",
+    "dropNew": "ここにドロップして新しいプロジェクトを作成",
+    "toggle": "{project} のチャットを表示・非表示"
+  },
+  "empty": "チャットはここに表示されます。",
+  "groups": {
+    "pinned": "ピン留め",
+    "today": "今日",
+    "yesterday": "昨日",
+    "week": "過去 7 日間",
+    "month": "過去 30 日間",
+    "older": "それ以前"
+  },
+  "donate": "寄付",
+  "settings": "設定",
+  "chatName": "チャット名",
+  "chat": {
+    "shared": "共有 · {members, plural, other {# 人}}",
+    "sharedLabel": "共有チャット",
+    "options": "{title} のオプション",
+    "pin": "{pinned, select, true {ピン留めを解除} other {ピン留め}}",
+    "share": "{shared, select, true {共有中…} other {共有…}}",
+    "moveToProject": "プロジェクトに移動",
+    "noProjects": "プロジェクトはまだありません。",
+    "removeFromProject": "プロジェクトから外す",
+    "newProject": "新しいプロジェクト…",
+    "export": "Markdown としてエクスポート",
+    "continueInCode": "Code で続ける",
+    "confirmDelete": "{role, select, owner {全員に対して削除} member {退出して削除} other {このチャットを削除}}"
+  },
+  "dropToPin": "ここにドロップしてピン留め",
+  "dropToChats": "ここにドロップしてピン留めとプロジェクトから外す"
+}

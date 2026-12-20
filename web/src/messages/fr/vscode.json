@@ -1,0 +1,11 @@
+{
+  "package": {
+    "description": "Ouvrir ngtr, NeuralGTR Code dans un terminal, à côté de votre éditeur, avec le fichier ouvert ou la sélection",
+    "command": "Ouvrir ngtr avec ce fichier",
+    "pathSetting": "La commande ngtr : un nom présent dans votre PATH ou un chemin complet.",
+    "argsSetting": "Arguments supplémentaires pour ngtr, comme [\"--mode\", \"auto-edit\"] ou [\"--standalone\"]."
+  },
+  "notStarted": "ngtr n’a pas démarré. Installez-le avec `npm install -g @neuralgtr/ngtr`, ou indiquez son emplacement dans NeuralGTR › Ngtr: Path.",
+  "openSettings": "Ouvrir les paramètres",
+  "outsideFolder": "Ce fichier se trouve hors du dossier où ngtr s’exécute, il n’a donc pas été ajouté."
+}

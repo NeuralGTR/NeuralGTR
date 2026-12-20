@@ -1,0 +1,74 @@
+{
+  "placeholder": {
+    "default": "何でも聞いてください",
+    "dropping": "ファイルをドロップして添付",
+    "listening": "聞き取っています…",
+    "transcribing": "文字起こししています…",
+    "busy": "次のメッセージを書いてください。回答が終わると送信されます"
+  },
+  "message": "メッセージ",
+  "tools": {
+    "search": "ウェブ検索",
+    "searchHint": "常に先に検索する",
+    "research": "ディープリサーチ",
+    "researchHint": "出典付きの長いレポート",
+    "think": "思考",
+    "thinkHint": "時間はかかりますが、難しい質問向け",
+    "canvas": "キャンバス",
+    "canvasHint": "一緒に編集するドキュメント",
+    "knowledge": "ナレッジ",
+    "knowledgeHint": "自分のドキュメントを検索"
+  },
+  "attach": {
+    "label": "ファイルを添付",
+    "hint": "{media, select, imagesVideos {画像、動画、テキスト、コード、PDF、zip} images {画像、テキスト、コード、PDF、zip} videos {動画、テキスト、コード、PDF、zip} other {テキスト、コード、PDF、zip}}",
+    "dragFolder": "またはフォルダーをボックスにドラッグ",
+    "menu": "添付とツール",
+    "menuTitle": "{images, select, true {画像、ファイル、フォルダーを添付。検索、リサーチ、思考、キャンバス} other {ファイルやフォルダーを添付。検索、リサーチ、思考、キャンバス}}",
+    "reading": "ファイルを読み込んでいます…",
+    "emptyFolder": "そのフォルダーにはテキスト、コード、PDF、zip ファイルがありません。",
+    "folderCapped": "フォルダーの最初の {count, number} 個のファイルを読み込みました。"
+  },
+  "queue": {
+    "label": "キュー内のメッセージ",
+    "files": "{count, plural, other {# 個のファイル}}",
+    "next": "次",
+    "position": "#{position, number}",
+    "sendNow": "今すぐ送信",
+    "sendNowTitle": "{streaming, select, true {現在の回答を停止して今すぐ送信} other {今すぐ送信}}",
+    "remove": "キューから削除",
+    "removeTitle": "キューから削除（編集できるようボックスに戻します）",
+    "queue": "キュー",
+    "queueLabel": "メッセージをキューに追加",
+    "queueTitle": "キュー：回答が終わると送信（Enter）"
+  },
+  "chips": {
+    "search": "検索",
+    "searchTitle": "{on, select, true {常にウェブを検索しています（クリックで自動）} other {回答前に常にウェブを検索}}",
+    "research": "リサーチ",
+    "researchTitle": "{on, select, true {ディープリサーチがオンです（複数回の検索、出典付きの長いレポート）} other {ディープリサーチ：複数回の検索と、出典付きの長いレポート}}",
+    "think": "思考",
+    "thinkLabel": "回答前に考える",
+    "thinkTitle": "{on, select, true {回答前に考えています（時間はかかりますが、難しい質問に向いています）} other {回答前に考える}}",
+    "knowledge": "{count, plural, other {# 個のコレクション}}",
+    "knowledgeLabel": "ナレッジ：{names}"
+  },
+  "voice": {
+    "input": "音声入力",
+    "stop": "音声入力を停止",
+    "inputTitle": "{engine, select, server {音声入力（ローカルの Whisper）} device {音声入力（このデバイス上）} other {音声入力}}",
+    "mode": "音声モード",
+    "modeTitle": "音声モード：ハンズフリーで会話"
+  },
+  "stop": "生成を停止",
+  "stopTitle": "停止",
+  "send": "メッセージを送信",
+  "sendTitle": "送信",
+  "tooLong": "添付ファイルは約 {tokens, number} トークンで、このモデルが一度に読める量（{context, number}）を超えているため、モデルは質問ごとに一致する部分を読みます。",
+  "errors": {
+    "speechServiceDown": "このブラウザの音声サービスに接続できないため、音声入力はこのデバイス上で実行されるようになりました。もう一度マイクをタップしてください（初回は音声モデルを読み込みます）。",
+    "micBlocked": "マイクへのアクセスがブロックされました。",
+    "voiceInputError": "音声入力のエラー：{error}"
+  },
+  "skillHint": "{name, select, summarize {テキスト、リンク、またはファイル} translate {テキストと翻訳先の言語} proofread {テキスト} explainSimply {トピック} brainstorm {何のためか} browser {どのサイトで何をするか} other {タスク}}"
+}

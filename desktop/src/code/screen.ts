@@ -69,9 +69,10 @@ import {
   type Shot,
 } from "./screen-rules.js";
 import type { ToolResult } from "./tools.js";
-import { systemLocale, translator } from "../i18n.js";
+import { appLocale } from "../app-locale.js";
+import { translator } from "../i18n.js";
 
-const say = translator("desktop.dialogs", () => systemLocale(app.getPreferredSystemLanguages()));
+const say = translator("desktop.dialogs", appLocale);
 
 /** How long the cursor glides to a point before the click, so the user can follow it (the extension's GLIDE_MS). */
 const GLIDE_MS = 420;

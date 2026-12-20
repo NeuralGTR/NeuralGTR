@@ -14,7 +14,7 @@ import { pickMessages, WEBSITE_CLIENT_MESSAGES } from "./website-messages";
  */
 
 const SRC = path.resolve(import.meta.dirname, "../..");
-const ENTRIES = ["app/(site)", "app/docs", "app/layout.tsx"].map((p) => path.join(SRC, p));
+const ENTRIES = ["app/[locale]/(site)", "app/[locale]/docs", "app/[locale]/layout.tsx"].map((p) => path.join(SRC, p));
 
 function files(dir: string): string[] {
   if (!statSync(dir).isDirectory()) return [dir];
@@ -70,7 +70,8 @@ describe("website messages", () => {
   it("picks each path with its messages, in the catalog's shape", () => {
     const all = messagesFor("en");
     const picked = pickMessages(all, WEBSITE_CLIENT_MESSAGES);
-    expect(Object.keys(picked).sort()).toEqual(["docs", "site", "ui"]);
+    expect(Object.keys(picked).sort()).toEqual(["common", "docs", "site", "ui"]);
+    expect(picked.common).toEqual({ languageMenu: all.common.languageMenu });
     expect(picked.site).toEqual({ phoneMenu: all.site.phoneMenu, themeSwitch: all.site.themeSwitch, analyticsChoice: all.site.analyticsChoice, scenes: all.site.scenes, siteMap: all.site.siteMap });
     for (const p of WEBSITE_CLIENT_MESSAGES) expect(p.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], picked)).toBeDefined();
   });

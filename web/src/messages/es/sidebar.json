@@ -1,0 +1,47 @@
+{
+  "closeSidebar": "Cerrar la barra lateral",
+  "newChat": "Nuevo chat",
+  "newChatTitle": "Nuevo chat ({shortcut})",
+  "searchChats": "Buscar chats",
+  "scheduled": "Programados",
+  "chats": "Chats",
+  "code": "Code",
+  "history": "Historial de chats",
+  "projects": {
+    "heading": "Proyectos",
+    "new": "+ Nuevo",
+    "newTitle": "Nuevo proyecto",
+    "empty": "Una carpeta de chats que comparten instrucciones y archivos.",
+    "edit": "Editar el proyecto {project}",
+    "dropNew": "Suelta aquí para crear un proyecto",
+    "toggle": "Mostrar u ocultar los chats de {project}"
+  },
+  "empty": "Tus chats aparecerán aquí.",
+  "groups": {
+    "pinned": "Fijados",
+    "today": "Hoy",
+    "yesterday": "Ayer",
+    "week": "Últimos 7 días",
+    "month": "Últimos 30 días",
+    "older": "Anteriores"
+  },
+  "donate": "Donar",
+  "settings": "Ajustes",
+  "chatName": "Nombre del chat",
+  "chat": {
+    "shared": "Compartido · {members, plural, one {# persona} other {# personas}}",
+    "sharedLabel": "Chat compartido",
+    "options": "Opciones de {title}",
+    "pin": "{pinned, select, true {Dejar de fijar} other {Fijar}}",
+    "share": "{shared, select, true {Compartiendo…} other {Compartir…}}",
+    "moveToProject": "Mover a un proyecto",
+    "noProjects": "Aún no hay proyectos.",
+    "removeFromProject": "Quitar del proyecto",
+    "newProject": "Nuevo proyecto…",
+    "export": "Exportar como Markdown",
+    "continueInCode": "Continuar en Code",
+    "confirmDelete": "{role, select, owner {Eliminar para todos} member {Salir y eliminar} other {Eliminar este chat}}"
+  },
+  "dropToPin": "Suelta aquí para fijar",
+  "dropToChats": "Suelta aquí para sacarlo de Fijados y de los proyectos"
+}

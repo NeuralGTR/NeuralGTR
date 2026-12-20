@@ -6,7 +6,7 @@ import remarkGfm from "remark-gfm";
 import { SOCIAL_MARK_GITHUB } from "@/components/site/social";
 import type { Release } from "@/lib/changelog/changelog";
 
-/** Pieces of the changelog pages (app/(site)/changelog/, docs/product/web.md#changelog). */
+/** Pieces of the changelog pages (app/[locale]/(site)/changelog/, docs/product/web.md#changelog). */
 
 /**
  * A release date in a `<time>` element. Shown at noon UTC so the day is the same in every time zone; `datetime`

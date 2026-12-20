@@ -1,0 +1,28 @@
+{
+  "admin": {
+    "metaTitle": "管理 · NeuralGTR"
+  },
+  "appCode": {
+    "metaTitle": "Code · NeuralGTR",
+    "metaDescription": "NeuralGTR Code：NeuralGTR Desktop で、あなた自身のコンピューター上で動くコーディングエージェント。"
+  },
+  "layout": {},
+  "link": {
+    "metaTitle": "NeuralGTR Desktop にサインイン"
+  },
+  "login": {
+    "metaTitle": "サインイン · NeuralGTR"
+  },
+  "pairModels": {
+    "metaTitle": "Local Anywhere"
+  },
+  "pair": {
+    "metaTitle": "スマートフォンで NeuralGTR"
+  },
+  "share": {
+    "metaTitle": "NeuralGTR で共有"
+  },
+  "joinModels": {
+    "metaTitle": "共有モデルに参加"
+  }
+}

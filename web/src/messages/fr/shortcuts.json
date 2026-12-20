@@ -1,0 +1,18 @@
+{
+  "title": "Raccourcis clavier",
+  "keys": {
+    "shift": "Shift",
+    "enter": "Enter",
+    "esc": "Esc"
+  },
+  "items": {
+    "newChat": "Nouvelle conversation",
+    "privateChat": "Activer ou désactiver la conversation privée",
+    "searchChats": "Rechercher dans les conversations",
+    "sidebar": "Afficher ou masquer la barre latérale",
+    "shortcuts": "Raccourcis clavier",
+    "send": "Envoyer le message",
+    "newLine": "Nouvelle ligne",
+    "stop": "Arrêter la réponse ou fermer une boîte de dialogue"
+  }
+}

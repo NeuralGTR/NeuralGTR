@@ -1,0 +1,11 @@
+{
+  "package": {
+    "description": "エディターの横のターミナルで、開いているファイルや選択範囲とともに ngtr（ターミナル版 NeuralGTR Code）を開きます",
+    "command": "このファイルで ngtr を開く",
+    "pathSetting": "ngtr コマンド：PATH 上の名前、またはフルパス。",
+    "argsSetting": "ngtr に渡す追加の引数。例：[\"--mode\", \"auto-edit\"] や [\"--standalone\"]。"
+  },
+  "notStarted": "ngtr が起動しませんでした。`npm install -g @neuralgtr/ngtr` でインストールするか、NeuralGTR › Ngtr: Path にその場所を設定してください。",
+  "openSettings": "設定を開く",
+  "outsideFolder": "このファイルは ngtr が実行されているフォルダーの外にあるため、追加されませんでした。"
+}

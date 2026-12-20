@@ -1,0 +1,47 @@
+{
+  "site": {
+    "docs": "Documentación",
+    "documentation": "Documentación de NeuralGTR",
+    "metaTitle": "Documentación de NeuralGTR: guías del espacio de trabajo de IA privado",
+    "metaDescription": "Cómo usar NeuralGTR: ejecuta modelos de IA en tu propio equipo, usa tus propias claves de proveedores, la app de escritorio, Code, la privacidad y respuestas a preguntas frecuentes.",
+    "heroLead": "Guías de NeuralGTR, el espacio de trabajo de IA gratuito y de código abierto para cualquier modelo: modelos en tu propio equipo, tus propias claves de proveedores o los modelos abiertos que alojamos.",
+    "home": "Inicio de la documentación",
+    "mainSite": "Sitio web",
+    "openTheApp": "Abrir la app",
+    "onThisPage": "En esta página",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "reviewed": "Comprobado con la app el {date, date, long}",
+    "linkToSection": "Enlace a esta sección",
+    "pagesIn": "{count, plural, one {# página} other {# páginas}}",
+    "skipToContent": "Ir a la página",
+    "docsNav": "Páginas de la documentación",
+    "breadcrumb": "Ruta de navegación",
+    "pageNav": "Página anterior y siguiente",
+    "menu": "Menú",
+    "closeMenu": "Cerrar el menú",
+    "startHere": "Empieza aquí",
+    "allSections": "Explorar por tema",
+    "editHelp": "¿Hay algo incorrecto o falta algo en esta página?",
+    "contact": "Avísanos"
+  },
+  "search": {
+    "label": "Buscar en la documentación",
+    "placeholder": "Buscar en la documentación",
+    "shortcut": "Pulsa / para buscar",
+    "loading": "Cargando la búsqueda…",
+    "failed": "No se pudo cargar la búsqueda. Comprueba tu conexión y vuelve a intentarlo.",
+    "retry": "Reintentar",
+    "noResults": "Nada coincide con «{query}».",
+    "results": "{count, plural, one {# resultado} other {# resultados}}"
+  },
+  "sections": {
+    "start": "Primeros pasos",
+    "apps": "Apps",
+    "models": "Modelos",
+    "features": "Funciones",
+    "code": "Code",
+    "privacy": "Privacidad y cuentas",
+    "help": "Ayuda"
+  }
+}

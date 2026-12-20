@@ -1,0 +1,28 @@
+{
+  "admin": {
+    "metaTitle": "Admin · NeuralGTR"
+  },
+  "appCode": {
+    "metaTitle": "Code · NeuralGTR",
+    "metaDescription": "NeuralGTR Code: um agente de programação que trabalha no seu próprio computador, no NeuralGTR Desktop."
+  },
+  "layout": {},
+  "link": {
+    "metaTitle": "Entrar no NeuralGTR Desktop"
+  },
+  "login": {
+    "metaTitle": "Entrar · NeuralGTR"
+  },
+  "pairModels": {
+    "metaTitle": "Local Anywhere"
+  },
+  "pair": {
+    "metaTitle": "NeuralGTR no seu celular"
+  },
+  "share": {
+    "metaTitle": "Compartilhado no NeuralGTR"
+  },
+  "joinModels": {
+    "metaTitle": "Entrar em um modelo compartilhado"
+  }
+}

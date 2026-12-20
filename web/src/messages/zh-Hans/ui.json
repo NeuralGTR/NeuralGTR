@@ -1,0 +1,11 @@
+{
+  "copyButton": {
+    "copied": "已复制"
+  },
+  "icons": {
+    "neuralgtr": "NeuralGTR"
+  },
+  "modal": {
+    "close": "关闭{value}"
+  }
+}

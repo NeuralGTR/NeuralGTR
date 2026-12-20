@@ -1,0 +1,18 @@
+{
+  "title": "Tastenkürzel",
+  "keys": {
+    "shift": "Umschalt",
+    "enter": "Enter",
+    "esc": "Esc"
+  },
+  "items": {
+    "newChat": "Neuer Chat",
+    "privateChat": "Privaten Chat ein- oder ausschalten",
+    "searchChats": "Chats durchsuchen",
+    "sidebar": "Seitenleiste ein- oder ausblenden",
+    "shortcuts": "Tastenkürzel",
+    "send": "Nachricht senden",
+    "newLine": "Neue Zeile",
+    "stop": "Antwort stoppen oder Dialog schließen"
+  }
+}

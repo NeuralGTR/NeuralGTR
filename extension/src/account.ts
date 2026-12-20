@@ -12,9 +12,8 @@
  * The pure parts (addresses, the callback check) are tested in account.test.ts; the chrome.* calls are in functions.
  */
 import { translator } from "@/lib/i18n/core";
-import { browserLocale } from "@/lib/i18n/locale";
 
-const say = translator("extension", browserLocale());
+const say = translator("extension");
 
 declare const __NEURALGTR_SERVER__: string | undefined;
 

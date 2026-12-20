@@ -10,11 +10,14 @@ import { forgetComputer, joinComputer, readLink } from "@/lib/pairing/anywhere-c
 import { keptComputers } from "@/lib/pairing/anywhere-store";
 import { fillText } from "./text";
 import { fillIcons, setIcon } from "./icons";
-import { translator } from "@/lib/i18n/core";
+import { startLocale, translator } from "@/lib/i18n/core";
 import { browserLocale } from "@/lib/i18n/locale";
 
-const say = translator("extension", browserLocale());
-const sayAnywhere = translator("anywhere", browserLocale());
+// The browser's language, loaded before the page shows any words.
+await startLocale(browserLocale());
+
+const say = translator("extension");
+const sayAnywhere = translator("anywhere");
 
 useComputersHere();
 

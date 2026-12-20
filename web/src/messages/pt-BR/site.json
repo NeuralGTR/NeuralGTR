@@ -1,0 +1,1052 @@
+{
+  "compare": {
+    "yes": "Sim",
+    "no": "Não",
+    "neuralgtrNextToThe": "O NeuralGTR ao lado dos apps que você talvez use hoje. Cada célula foi conferida nas páginas do próprio produto; onde algo precisa de ressalva, ela está escrita.",
+    "localAndCloudModels": "Modelos locais e na nuvem, em um app gratuito.",
+    "neuralgtrComparedWith": "O NeuralGTR comparado com {join}",
+    "asOf": "Em {comparedAsOf}",
+    "comparedAsOfFrom": "Comparação feita em {comparedAsOf}, a partir das páginas públicas de cada produto; produtos mudam, então confira as deles também. ChatGPT, Claude, opencode, LM Studio, Ollama e Open Interpreter são marcas de seus donos, mostradas só para comparar. “App separado” significa que a empresa oferece um agente de programação como outro produto; o Bionic é o app de agente separado do LM Studio.",
+    "comingFromAnotherApp": "Vindo de outro app?",
+    "from": "Vindo do {from}",
+    "metaTitle": "Comparar",
+    "metaDescription": "Como o NeuralGTR se compara com ChatGPT, Claude, opencode, LM Studio, Ollama e Open Interpreter: modelos locais, suas próprias chaves, controle do desktop, programação remota criptografada, sem conta, gratuito."
+  },
+  "faq": {
+    "questionsAnswered": "Perguntas respondidas.",
+    "metaTitle": "Perguntas",
+    "metaDescription": "Respostas sobre o NeuralGTR: quanto custa, do que você precisa para rodar modelos no seu computador, o que sai da sua máquina e como usá-lo no trabalho."
+  },
+  "features": {
+    "everyFeatureWorksWith": "Todos os recursos funcionam com modelos locais, suas próprias chaves e os nossos, no app desktop e no navegador.",
+    "everythingYouDExpect": "Tudo o que você espera, com qualquer modelo.",
+    "andMore": "E mais",
+    "metaTitle": "Recursos",
+    "metaDescription": "Pesquisa na web com fontes, documentos longos, gráficos, voz, uma memória que você controla e Python, com qualquer modelo."
+  },
+  "howItWorks": {
+    "neuralgtrIsTheApp2": "O NeuralGTR é o app em que você conversa e programa. O modelo que responde pode rodar em um de três lugares; troque em qualquer chat, e o app sempre mostra qual você está usando.",
+    "oneAppYouChoose": "Um app, e você escolhe onde a IA roda.",
+    "whereYourMessagesGo": "Para onde vão suas mensagens",
+    "everyChatNamesIts": "Cada chat mostra o modelo e onde ele roda, no seletor ao lado da caixa de mensagem. Mude, e a próxima mensagem vai para o novo lugar, e só para lá.",
+    "thePickerShowsWhere": "O seletor mostra para onde vai cada chat.",
+    "aModelOnYour": "Um modelo no seu computador em um clique.",
+    "addAKeyOnce": "Adicione uma chave uma vez; ela é criptografada e nunca volta para o navegador. Qualquer servidor compatível com a OpenAI também funciona, inclusive o da sua empresa.",
+    "bringTheModelsYou": "Traga os modelos que você já paga.",
+    "whereYouUseIt": "Onde você usa.",
+    "allProducts": "Todos os produtos",
+    "metaTitle": "Como funciona",
+    "metaDescription": "O NeuralGTR é o app em que você conversa e programa. O modelo que responde roda no seu computador, em um provedor que você escolhe ou nos nossos servidores.",
+    "desktopApp": "App desktop",
+    "desktopAppBody": "O app completo para macOS, Windows e Linux, e o que roda modelos no seu computador.",
+    "browserApp": "App no navegador",
+    "browserAppBody": "O mesmo app em qualquer navegador, com suas próprias chaves ou nossos modelos hospedados. Nada para instalar.",
+    "terminalAndChrome": "Terminal e Chrome",
+    "terminalAndChromeBody": "Outras formas de entrar: o ngtr e a extensão do Chrome se conectam ao app desktop no seu computador ou à sua conta."
+  },
+  "home": {
+    "worksWith": "Funciona com",
+    "worksWithTheModels": "Funciona com os modelos e servidores que você já usa",
+    "modelsThatRunOn": "Modelos que rodam na sua máquina.",
+    "pickARecommendedModel": "Escolha um modelo recomendado e o app desktop o baixa e o inicia. Seus chats nunca saem do computador, e ele funciona offline.",
+    "anyGgufFromHugging": "Qualquer GGUF do Hugging Face também roda, ou conecte o servidor Ollama ou LM Studio que você já tem.",
+    "anyProviderWithYour": "Qualquer provedor, com sua própria chave.",
+    "addAKeyFor": "Adicione uma chave da OpenAI, Anthropic, Gemini, OpenRouter ou de qualquer servidor compatível com a OpenAI, ao lado dos modelos do seu computador e dos hospedados gratuitos.",
+    "switchForAnyChat": "Troque em qualquer chat. O app sempre mostra qual modelo você está usando e para onde vão suas mensagens.",
+    "theSameModelsChats": "Os mesmos modelos, chats e configurações em cada um.",
+    "oneWorkspaceWhereverYou": "Um espaço de trabalho, onde quer que você trabalhe.",
+    "yourChatsAreYours": "Seus chats são seus. Estas são promessas que o app cumpre hoje.",
+    "privateByDefault": "Privado por padrão.",
+    "howWeHandleYour": "Como tratamos seus dados",
+    "howNeuralgtrStandsNext": "Como o NeuralGTR se compara aos apps que você talvez use hoje, conferido nas páginas deles.",
+    "localAndCloudModels": "Modelos locais e na nuvem, em um app gratuito.",
+    "seeTheComparison": "Ver a comparação",
+    "vs": "vs {name}",
+    "metaTitle": "NeuralGTR · Seu espaço de trabalho de IA privado, para todos os modelos",
+    "more": {
+      "desktop": "O app desktop",
+      "howItWorks": "Como funciona",
+      "code": "NeuralGTR Code",
+      "screen": "Controle do desktop",
+      "phone": "Code no seu celular",
+      "features": "Todos os recursos",
+      "anywhere": "Local Anywhere"
+    },
+    "metaDescription": "Um espaço de trabalho de IA gratuito e de código aberto para todos os modelos: rode modelos abertos no seu computador, use suas próprias chaves de API ou nossos modelos hospedados. Privado por padrão, sem precisar de conta.",
+    "oneInterfaceForEvery": "Uma interface para todos os modelos de IA.",
+    "runOpenModelsOn": "Rode modelos abertos no seu computador, traga suas próprias chaves ou use os nossos. <span>Depois coloque-os para trabalhar: um agente nos seus projetos, o controle dos apps do seu desktop e todas as sessões no seu celular.</span>",
+    "notAnotherChatbot": "Não é mais um chatbot.",
+    "aWorkspaceForYour": "Um espaço de trabalho para os seus modelos.",
+    "anAgentInYour": "Um agente nos seus projetos.",
+    "itReadsEditsTests": "Ele lê, edita e testa seu código, mostra cada alteração como um diff e salva checkpoints para os quais você pode voltar. Você decide o que ele pode fazer sem perguntar.",
+    "runSeveralSessionsAt": "Rode várias sessões ao mesmo tempo, cada uma na própria worktree do git, ou deixe que dividam uma tarefa entre elas. O modo meta continua até os testes mostrarem que está pronto.",
+    "yourWholeDesktopNot": "Seu desktop inteiro, não só uma caixa de chat.",
+    "askAndTheModel": "Peça, e o modelo tira uma captura de tela e depois clica, digita e rola nos seus apps no macOS, Windows e Linux. As bordas da tela brilham enquanto ele trabalha, e Esc o para.",
+    "itNeverTouchesPassword": "Ele nunca mexe em gerenciadores de senhas nem em telas de login, e só lê terminais e configurações do sistema. Qualquer modelo que chama ferramentas pode usá-lo.",
+    "codeOnYourComputer": "Programe no seu computador, de qualquer lugar.",
+    "pairYourPhoneOr": "Pareie seu celular ou qualquer navegador e acompanhe suas sessões ao vivo: permita um comando, responda ao agente, direcione ou pare um turno, ou comece um trabalho novo com controle total.",
+    "noAppToInstall": "Nenhum app para instalar, e criptografado de ponta a ponta: o relay no meio repassa as mensagens, mas não consegue lê-las.",
+    "whatAChatApp": "O que um app de chat não faz por você.",
+    "localRunnersCodingAgents": "Executores de modelos locais, agentes de programação e apps de chat fazem cada um uma parte disso. O NeuralGTR faz tudo em um app gratuito.",
+    "standout": {
+      "quick": {
+        "title": "Abre em cerca de um segundo",
+        "body": "A janela aparece cerca de 0,35 s depois do clique e o chat um segundo depois, em um Mac com Apple silicon."
+      },
+      "encrypted": {
+        "title": "Acesso remoto criptografado de ponta a ponta",
+        "body": "Um celular ou navegador fala com seu computador por um relay que não consegue ler suas sessões."
+      },
+      "anyBrowser": {
+        "title": "Programe de qualquer navegador",
+        "body": "Pareie um celular ou um notebook e escolha o que ele pode fazer: acompanhar, responder e direcionar, ou controle total."
+      },
+      "desktop": {
+        "title": "Controle da tela em todo sistema",
+        "body": "Clica e digita nos seus apps no macOS, Windows e Linux, inclusive no Wayland."
+      },
+      "sandbox": {
+        "title": "Um sandbox em todo sistema",
+        "body": "Ative por projeto: os comandos do agente rodam isolados no macOS, Linux e Windows."
+      },
+      "together": {
+        "title": "Sessões que trabalham juntas",
+        "body": "As sessões de um projeto dividem uma tarefa, reservam os arquivos que editam e trocam mensagens."
+      },
+      "away": {
+        "title": "Trabalha enquanto você está fora",
+        "body": "Automações rodam um prompt de forma agendada, e uma notificação avisa quando uma sessão precisa de você."
+      },
+      "anyModel": {
+        "title": "Todos os modelos, em um lugar",
+        "body": "Um modelo no seu computador, qualquer provedor com sua chave ou os nossos hospedados. Troque em qualquer chat."
+      }
+    },
+    "yourModelsOnYourPhone": "Os modelos do seu computador, no seu bolso.",
+    "localAnywhereChat": "O Local Anywhere permite que seu celular, ou qualquer navegador, converse com os modelos do seu computador. O modelo grande que você roda em casa responde no trem.",
+    "localAnywhereEncrypted": "As mensagens entre eles são criptografadas de ponta a ponta, e um celular conectado acessa seus modelos e nada mais no computador."
+  },
+  "privacy": {
+    "yourChatsAreYours": "Seus chats são seus. Estas são promessas que o app cumpre hoje, e a escolha que mais importa é sua: onde roda o modelo que responde.",
+    "privateByDefault": "Privado por padrão.",
+    "itDependsOnThe": "Depende do modelo que você escolhe, e o app mostra isso.",
+    "seeForYourself": "Veja você mesmo.",
+    "readThePolicy": "Leia a política de privacidade completa.",
+    "metaTitle": "Privacidade",
+    "metaDescription": "Sem precisar de conta, sem treinar com seus chats, sem anúncios, e você escolhe para onde vai cada chat."
+  },
+  "productsCode": {
+    "codeInTheDesktop": "O Code no app desktop: a sessão à esquerda, as alterações que ela fez à direita.",
+    "everyChangeAsA": "Cada alteração, como um diff que você pode desfazer.",
+    "neuralgtrCodeShowingA": "O NeuralGTR Code mostrando uma sessão e o diff dos arquivos que ela alterou"
+  },
+  "productsDesktop": {
+    "withALocalModel": "Com um modelo local, seu chat vai para o modelo no seu próprio computador e para nenhum outro lugar. Documentos, gráficos e memória funcionam sem rede; só o que você pede online, como a pesquisa na web, sai.",
+    "turnTheWiFi": "Desligue o Wi-Fi. Ele continua respondendo."
+  },
+  "products": {
+    "theSameModelsChats": "Os mesmos modelos, chats e configurações em cada um. Comece no navegador hoje; o app desktop roda modelos no seu próprio computador.",
+    "oneWorkspaceWhereverYou": "Um espaço de trabalho, onde quer que você trabalhe.",
+    "moreAbout": "Mais sobre {name}",
+    "products": "Produtos",
+    "metaTitle": "Produtos",
+    "metaDescription": "O NeuralGTR para desktop, navegador, terminal e Chrome, com um agente de programação: os mesmos modelos, chats e configurações em cada um."
+  },
+  "productsWeb": {
+    "theSameChatSettings": "O mesmo chat, configurações e recursos do app desktop.",
+    "theWholeAppIn": "O app inteiro, em uma aba do navegador.",
+    "theNeuralgtrChatIn": "O chat do NeuralGTR em um navegador"
+  },
+  "teams": {
+    "runItOnYour": "Use do seu jeito.",
+    "withTheDesktopApp": "Com o app desktop e um modelo local, um chat vai para o modelo via loopback e funciona com a rede desligada.",
+    "localModelsKeepCompany": "Modelos locais mantêm os dados da empresa nas máquinas da empresa.",
+    "tryItBeforeYou": "Teste antes de implantar.",
+    "metaTitle": "Equipes",
+    "metaDescription": "Hospede o NeuralGTR você mesmo, mantenha os modelos nos notebooks da equipe e gerencie tudo com uma política de equipe e um console de administração.",
+    "talkToUs": "Fale conosco sobre sua equipe"
+  },
+  "phoneMenu": {
+    "menu": "Menu",
+    "products": "Produtos",
+    "learn": "Saiba mais"
+  },
+  "productPage": {
+    "whatItDoes": "O que ele faz",
+    "alsoInNeuralgtr": "Também no NeuralGTR"
+  },
+  "scenes": {
+    "pauseTheAnimation": "Pausar a animação",
+    "playTheAnimation": "Reproduzir a animação",
+    "neuralgtrOffline": "NeuralGTR <span>· offline</span>",
+    "aChatInThe": "Um chat no app desktop com o Wi-Fi desligado: uma pergunta sobre um contrato de 38 páginas, respondida com citações de página pelo {name}, rodando no computador.",
+    "neuralgtr": "NeuralGTR",
+    "newChat": "+ Novo chat",
+    "code": "Code",
+    "today": "Hoje",
+    "supplierContract": "Contrato com fornecedor",
+    "q3ByRegion": "3º tri por região",
+    "csvImporter": "Importador de CSV",
+    "supplierAgreementPdf38": "contrato-fornecedor.pdf · 38 páginas",
+    "readingSupplierAgreementPdf": "Lendo contrato-fornecedor.pdf",
+    "readSupplierAgreementPdf": "contrato-fornecedor.pdf lido",
+    "askAnything": "Pergunte qualquer coisa",
+    "thisComputer": "Este computador",
+    "modelPicker": "Seletor de modelos",
+    "theModelPickerSwitches": "O seletor de modelos alterna entre um modelo neste computador, um provedor com sua própria chave e os modelos hospedados do NeuralGTR; em cada caso, a mensagem vai só para o lugar que o seletor mostra.",
+    "summarizeThisContractIn": "Resuma este contrato em cinco pontos.",
+    "model": "Modelo",
+    "sending": "Enviando…",
+    "codeCsvImporter": "Code <span>· csv-importer</span>",
+    "neuralgtrCodeFixesA": "O NeuralGTR Code corrige um bug: lê dois arquivos, edita um com um diff de três linhas, pergunta antes de executar npm test, os 12 testes passam e um checkpoint é salvo para voltar.",
+    "files": "ARQUIVOS",
+    "src": "src/",
+    "importTs": "import.ts",
+    "csvTs": "csv.ts",
+    "tests": "tests/",
+    "importTestTs": "import.test.ts",
+    "packageJson": "package.json",
+    "theImporterDropsRows": "O importador descarta linhas com vírgulas entre aspas. Corrija e execute os testes.",
+    "readSrcImportTs": "src/import.ts lido",
+    "readTestsImportTest": "tests/import.test.ts lido",
+    "editSrcImportTs": "src/import.ts editado",
+    "runNpmTest": "Executar <code>npm test</code>?",
+    "allow": "Permitir",
+    "deny": "Negar",
+    "ranNpmTest": "npm test executado",
+    "checkpoint3": "Checkpoint 3",
+    "rewindToUndoEvery": "Volte para desfazer todas as alterações",
+    "parserNgtr": "~/parser · ngtr",
+    "theNgtrCommandIn": "O comando ngtr em um terminal: perguntado por que parse() falha em linhas vazias, ele lê o arquivo, pesquisa no projeto, edita, pergunta antes de executar os testes e explica a correção.",
+    "parser": "~/parser $",
+    "readSrcParseTs": "<span>●</span> src/parse.ts lido",
+    "searchParse6Matches": "<span>●</span> Pesquisa “parse(” <span>· 6 resultados</span>",
+    "editSrcParseTs": "<span>●</span> src/parse.ts editado <span>+2</span>",
+    "runNpmTestY": "<span>?</span> Executar npm test <span>[y/N]</span>",
+    "y": "y",
+    "n31TestsPass": "✓ 31 testes passam",
+    "plansExample": "plans.example",
+    "theChromeExtensionS": "O painel lateral da extensão do Chrome: perguntado qual plano dá mais armazenamento por real, ela pede para ler o site, lê os três planos da página e responde.",
+    "pickAPlan": "Escolha um plano",
+    "sidePanel": "Painel lateral",
+    "letNeuralgtrReadPlans": "Deixar o NeuralGTR ler plans.example?",
+    "allowOnce": "Permitir uma vez",
+    "no": "Não",
+    "readingThePage": "Lendo a página",
+    "readThePage": "Página lida",
+    "settingsLocalModels": "Configurações → Modelos locais",
+    "theDesktopAppS": "Os modelos locais do app desktop: ao tocar em Baixar no {name}, ele é baixado, iniciado e fica pronto para usar offline.",
+    "recommended": "Recomendado",
+    "get": "Baixar",
+    "starting": "Iniciando",
+    "running": "Rodando",
+    "readyWorksWithThe": "Pronto. Funciona com a rede desligada.",
+    "downloadsFromHuggingFace": "Baixado do Hugging Face, roda neste computador.",
+    "webSearch": "Pesquisa na web",
+    "aQuestionAnsweredWith": "Uma pergunta respondida com pesquisa na web: três fontes aparecem, e a resposta as cita com números.",
+    "whenIsTheEclipse": "Quando é o eclipse na Espanha?",
+    "searchedTheWeb": "Pesquisou na web",
+    "charts": "Gráficos",
+    "aReplyDrawnAs": "Uma resposta desenhada como gráfico de barras das vendas por região, com as barras crescendo.",
+    "q3SalesByRegion": "Vendas do 3º tri por região, em gráfico",
+    "voice": "Voz",
+    "voiceModeTheMicrophone": "Modo de voz: o nível do microfone se move enquanto você fala, e suas palavras aparecem como texto.",
+    "listening": "Ouvindo",
+    "tapToTalk": "Toque para falar",
+    "answering": "Respondendo",
+    "settingsMemory": "Configurações → Memória",
+    "theMemoryListA": "A lista de memórias: uma nova memória é adicionada, e cada uma pode ser editada ou excluída.",
+    "editDelete": "Editar · Excluir",
+    "offInPrivateChats": "Desativada em chats privados. Para você ver e alterar.",
+    "documents": "Documentos",
+    "a212PagePdf": "Um PDF de 212 páginas é pesquisado por inteiro: uma barra de progresso enche página por página, e depois os trechos encontrados são listados com o número da página.",
+    "annualReportPdf212": "relatorio-anual.pdf · 212 páginas",
+    "searchingPageOf212": "Pesquisando a página {max, number} de 212",
+    "searchedAll212Pages": "Todas as 212 páginas pesquisadas",
+    "p": "p. {value, number}",
+    "python": "Python",
+    "pythonRunningInThe": "Python rodando no navegador: três linhas de pandas são escritas, executadas e imprimem os totais por região.",
+    "ranPython": "Python executado",
+    "routeOnThisComputer": "Este computador · {name}",
+    "routeYourKey": "Sua chave · OpenAI",
+    "routeHosted": "Hospedado · grátis",
+    "staysOnThisComputer": "Fica neste computador.",
+    "goesToOpenai": "Vai para a OpenAI, com sua própria chave.",
+    "goesToOurServers": "Vai para nossos servidores. Sem treino, sem registro.",
+    "destYourComputer": "Seu computador",
+    "destAProviderYouPick": "Um provedor que você escolhe",
+    "destWithYourOwnApiKey": "Com sua própria chave de API",
+    "destNeuralgtrHosted": "Hospedado pelo NeuralGTR",
+    "destOpenModelsFree": "Modelos abertos, grátis",
+    "phoneTitle": "Code · no seu celular",
+    "phoneLabel": "O Code em um celular pareado com o app desktop: a sessão csv-importer aguarda uma resposta; ao abri-la, ela pede para executar npm test, Permitir é tocado e os 12 testes passam.",
+    "phoneSessions": "Sessões",
+    "phoneWaiting": "Aguardando sua resposta",
+    "phoneFinished": "Concluída",
+    "phonePassed": "12 passaram",
+    "phoneSteer": "Direcionar o agente…",
+    "screenTitle": "NeuralGTR <span>· controle da tela</span>",
+    "screenLabel": "Controle da tela no app desktop: pedido para preencher os totais do mês passado em uma planilha de orçamento, o modelo tira uma captura de tela, clica em uma célula e digita os totais enquanto as bordas da tela brilham, com Pausar e Parar no topo.",
+    "screenAsk": "Coloque os totais do mês passado na planilha de orçamento.",
+    "screenShot": "Tirou uma captura de tela",
+    "screenClick": "Clicou na célula B4 em Orçamento",
+    "screenType": "Digitou 4 totais",
+    "screenDone": "Pronto: aluguel, alimentação, viagens e contas estão preenchidos para novembro.",
+    "screenPause": "Pausar",
+    "screenStop": "Parar",
+    "screenApp": "Orçamento · Planilhas",
+    "screenRent": "Aluguel",
+    "screenFood": "Alimentação",
+    "screenTravel": "Viagens",
+    "screenBills": "Contas",
+    "phoneTime": "9:41",
+    "anywhereTitle": "Local Anywhere",
+    "anywhereLabel": "Um celular conversa com um modelo em um computador em casa: a pergunta sai criptografada, o computador escreve a resposta e ela aparece no celular.",
+    "anywhereComputer": "Seu computador",
+    "anywhereModel": "Qwen3.5 9B",
+    "anywhereWriting": "Escrevendo…",
+    "anywhereReady": "Pronto",
+    "anywhereLink": "Criptografado",
+    "anywhereAsk": "Planeje uma viagem de 3 dias ao Porto na primavera",
+    "anywhereAnswer": "Dia 1: o centro histórico e o rio. Dia 2: a costa de bonde, e depois a Foz ao pôr do sol. Dia 3: o vale do Douro de trem.",
+    "anywhereOn": "no seu computador"
+  },
+  "shell": {
+    "openInYourBrowser": "Abrir no navegador",
+    "downloadForFree": "Baixar grátis",
+    "desktopAppComingSoon": "App desktop em breve",
+    "soon": "Em breve",
+    "neuralgtrHome": "Início do NeuralGTR",
+    "site": "Site",
+    "aFreeAiWorkspace": "Um espaço de trabalho de IA gratuito para modelos no seu próprio computador e qualquer outro modelo que você escolher. Privado por padrão, sem precisar de conta.",
+    "footer": "Rodapé",
+    "n2026NeuralgtrFreeWith": "© 2026 NeuralGTR. Gratuito, sem anúncios, e não treinamos com seus chats.",
+    "freeWithNoAccount": "Gratuito, sem conta. Baixe o app desktop para rodar modelos no seu próprio computador.",
+    "noAccountNoDownload": "Sem conta, sem download. O app desktop com modelos locais vem assim que for lançado.",
+    "products": "Produtos",
+    "openTheApp": "Abrir o app",
+    "learn": "Saiba mais",
+    "getStarted": "Começar",
+    "openCode": "Abrir o Code",
+    "download": "Baixar",
+    "docs": "Documentação",
+    "signIn": "Entrar",
+    "createAnAccount": "Criar uma conta",
+    "sourceCode": "Código-fonte",
+    "licenseAgpl30": "Licença: AGPL-3.0",
+    "tryItInYourBrowser": "Experimente agora no seu navegador.",
+    "followUs": "O NeuralGTR nas redes sociais",
+    "resources": "Recursos",
+    "company": "Empresa"
+  },
+  "themeSwitch": {
+    "theme": "Tema",
+    "system": "Sistema",
+    "light": "Claro",
+    "dark": "Escuro"
+  },
+  "content": {
+    "products": {
+      "desktop": {
+        "name": "App desktop",
+        "line": "O app principal: roda modelos no seu computador",
+        "title": "O espaço de trabalho inteiro, no seu próprio computador",
+        "lead": "O NeuralGTR Desktop é o app completo para macOS, Windows e Linux, e o que roda modelos abertos na sua própria máquina. Escolha um modelo recomendado, ele é baixado e iniciado, e seus chats nunca saem do computador.",
+        "status": "Download gratuito",
+        "statusSoon": "Em breve",
+        "points": {
+          "runsOpenModels": "Roda modelos abertos com o llama.cpp: um recomendado em um clique, ou qualquer GGUF do Hugging Face",
+          "connectsToOllama": "Conecta-se ao Ollama, ao LM Studio ou a qualquer servidor compatível com a OpenAI que você já roda",
+          "everythingInThe": "Tudo o que o app no navegador tem, mais conectores (seus apps e servidores MCP) nos chats",
+          "computerAccessWhen": "Acesso ao computador quando você pede: o modelo pode executar um comando, abrir um arquivo ou tirar uma captura de tela, e pergunta antes de cada passo",
+          "worksWithoutAn": "Funciona sem conta; entre só se quiser sincronizar",
+          "macosWindowsAnd": "macOS, Windows e Linux: deb, rpm, AppImage, Flatpak, Snap e AUR"
+        }
+      },
+      "code": {
+        "name": "NeuralGTR Code",
+        "line": "Um agente de programação que trabalha nos seus projetos",
+        "title": "Um agente de programação que fica na sua máquina",
+        "lead": "O Code lê seu projeto, edita arquivos, executa seus comandos e testes e mostra cada alteração como um diff que você pode desfazer. Ele funciona com qualquer modelo, inclusive um rodando no seu computador.",
+        "status": "No app desktop",
+        "statusSoon": "Em breve, com o app desktop",
+        "points": {
+          "readsYourProject": "Lê seu projeto, edita arquivos, executa seus comandos e testes",
+          "asksBeforeCommands": "Pergunta antes de comandos; diffs, checkpoints e volta para cada alteração",
+          "optionalSandboxPer": "Sandbox opcional por projeto no macOS, Linux e Windows",
+          "parallelSessionsOn": "Sessões em paralelo nos próprios branches do git, modo de planejamento, MCP, skills e hooks",
+          "tokenAndDollar": "Limites de tokens e de dólares por turno e por sessão"
+        }
+      },
+      "cli": {
+        "name": "ngtr para o terminal",
+        "line": "Chat e Code em um terminal, para SSH e scripts",
+        "title": "Chat e Code no seu terminal",
+        "lead": "O ngtr leva o Code e os chats do app desktop para o terminal: o mesmo agente de programação em uma interface de tela cheia ou em execuções únicas para scripts e CI, e chats simples com ngtr chat. Uma extensão do VS Code o abre ao lado do seu editor com o arquivo em que você está.",
+        "status": "Com o app desktop, ou pelo npm e pelo Homebrew",
+        "statusSoon": "Em breve, com o app desktop",
+        "points": {
+          "theSameAgent": "O mesmo agente, ferramentas e permissões do Code no app desktop",
+          "worksOverSsh": "Funciona via SSH, em scripts e em CI",
+          "aVsCode": "Uma extensão do VS Code o abre ao lado do seu editor",
+          "sessionsCheckpointsAnd": "Sessões, checkpoints e aprovações guardados no seu computador",
+          "accountAndModels": "Chats simples com pesquisa na web, sua conta com ngtr login e seus próprios modelos com ngtr models add"
+        }
+      },
+      "extension": {
+        "name": "Extensão do Chrome",
+        "line": "Um chat no painel lateral, e um agente para sites",
+        "title": "O NeuralGTR no seu próprio navegador",
+        "lead": "Um chat no painel lateral ao lado da página em que você está, e um agente que pode usar sites por você no seu próprio Chrome. Ele pergunta antes de mexer em um site novo, e você pode pausá-lo a qualquer momento.",
+        "status": "Em breve na Chrome Web Store",
+        "points": {
+          "aChatIn": "Um chat no painel lateral do Chrome, com qualquer modelo",
+          "anAgentThat": "Um agente que clica, digita e lê páginas em um grupo de abas próprio",
+          "asksBeforeEach": "Pergunta antes de cada site novo; pause ou pare a qualquer momento",
+          "linksToThe": "Conecta-se ao app desktop ou à sua conta"
+        }
+      },
+      "web": {
+        "name": "App no navegador",
+        "line": "Nada para instalar, sem conta",
+        "title": "O app em qualquer navegador",
+        "lead": "Converse em qualquer navegador com nossos modelos abertos hospedados ou com suas próprias chaves de API. Como convidado, seu histórico fica naquele navegador; entre só se quiser tê-lo em outros dispositivos também.",
+        "status": "Disponível agora",
+        "points": {
+          "noSignUp": "Sem cadastro: converse como convidado, com o histórico guardado neste navegador",
+          "ourHostedOpen": "Nossos modelos abertos hospedados, gratuitos, ou suas próprias chaves de API",
+          "documentsWebSearch": "Documentos, pesquisa na web, voz, memória, gráficos e Python",
+          "installItAs": "Instale como app no seu computador ou celular"
+        }
+      },
+      "phone": {
+        "name": "Code no seu celular",
+        "line": "Acompanhe e direcione o Code pelo celular",
+        "title": "Suas sessões de programação, no seu celular",
+        "lead": "Pareie seu celular com o app desktop para acompanhar as sessões do Code enquanto rodam, responder ao agente, permitir ou negar um comando e direcionar ou parar um turno. Não há app para instalar: o celular abre uma página, e o que ele diz ao seu computador é criptografado de ponta a ponta.",
+        "status": "No app desktop",
+        "statusSoon": "Em breve, com o app desktop",
+        "points": {
+          "followEverySession": "Acompanhe ao vivo cada sessão do Code no seu computador, a partir de uma página no celular",
+          "allowOrDeny": "Permita ou negue um comando, responda às perguntas do agente, direcione ou pare um turno",
+          "notifications": "Uma notificação quando uma sessão precisa de você ou termina",
+          "accessPerDevice": "Escolha o que cada celular pode fazer: só acompanhar, responder e direcionar, ou controle total",
+          "endToEnd": "Criptografado de ponta a ponta: o relay repassa as mensagens, mas não consegue lê-las",
+          "noAppToInstall": "Nenhum app para instalar: escaneie um QR code no app desktop"
+        }
+      },
+      "localAnywhere": {
+        "name": "Local Anywhere",
+        "line": "Os modelos do seu computador, no seu celular",
+        "title": "Sua própria IA, onde você estiver",
+        "lead": "Converse com os modelos do seu computador pelo celular ou por qualquer navegador. Seu computador faz o trabalho, então o modelo pode ser tão grande quanto o computador aguenta, e o que você escreve viaja criptografado de ponta a ponta entre os dois.",
+        "status": "No app desktop e no app no navegador",
+        "statusSoon": "Chega na próxima versão do app desktop",
+        "points": {
+          "anyBrowser": "Funciona em qualquer navegador, em qualquer celular, tablet ou notebook, sem app para instalar lá",
+          "endToEnd": "Criptografado de ponta a ponta: nosso relay repassa as mensagens, mas não consegue lê-las",
+          "modelsOnly": "Um navegador conectado recebe seus modelos locais e nada mais: nenhum arquivo, nenhuma sessão do Code, nenhuma chave de API",
+          "keepsWriting": "Bloqueie o celular no meio de uma resposta: seu computador a termina, e você continua lendo de onde parou",
+          "twoWays": "Conecte escaneando um código, ou a partir de um navegador conectado à sua conta depois que você permitir no computador",
+          "offUntil": "Desativado até você ativar, e qualquer dispositivo pode ser removido de novo com um clique"
+        }
+      }
+    },
+    "routes": {
+      "onYourComputer": {
+        "title": "No seu computador",
+        "where": "App desktop",
+        "body": "O app desktop baixa um modelo aberto gratuito e o roda na sua própria máquina. Funciona offline.",
+        "data": "Ficam no seu computador."
+      },
+      "yourOwnApi": {
+        "title": "Sua própria chave de API",
+        "where": "Desktop ou navegador",
+        "body": "Conecte OpenAI, Anthropic, Gemini, OpenRouter ou qualquer servidor compatível com a OpenAI, inclusive o da sua empresa.",
+        "data": "Para o provedor que você escolheu, nos termos dele."
+      },
+      "ourHostedModels": {
+        "title": "Nossos modelos hospedados",
+        "where": "Desktop ou navegador",
+        "body": "Modelos abertos que rodamos para você, gratuitos e sem conta. O jeito mais rápido de experimentar o NeuralGTR.",
+        "data": "Para nossos servidores, para serem respondidas. Não treinamos com elas nem registramos o texto."
+      }
+    },
+    "engines": {
+      "anyGgufOn": {
+        "name": "Qualquer GGUF do Hugging Face"
+      },
+      "llamaCpp": {},
+      "ollama": {},
+      "lmStudio": {},
+      "vllm": {},
+      "anyOpenaiCompatible": {
+        "name": "Qualquer servidor compatível com a OpenAI"
+      }
+    },
+    "features": {
+      "webSearchWith": {
+        "title": "Pesquisa na web com fontes",
+        "body": "Citações numeradas em que você pode clicar; hospede a pesquisa você mesmo também."
+      },
+      "longDocuments": {
+        "title": "Documentos longos",
+        "body": "PDFs, Word, planilhas. Arquivos grandes são pesquisados por inteiro, não cortados."
+      },
+      "chartsAndTables": {
+        "title": "Gráficos e tabelas",
+        "body": "Respostas como gráficos, tabelas, diagramas, quizzes e flashcards, com exportação em CSV."
+      },
+      "voice": {
+        "title": "Voz",
+        "body": "Fale em vez de digitar. O reconhecimento de fala e a voz podem rodar no seu dispositivo."
+      },
+      "memoryYouControl": {
+        "title": "Memória que você controla",
+        "body": "Veja, edite, fixe ou exclua tudo o que ele lembra. Desativada em chats privados."
+      },
+      "pythonBuiltIn": {
+        "title": "Python integrado",
+        "body": "Analisa dados em um ambiente Python dentro do seu navegador, não em um servidor."
+      }
+    },
+    "more": {
+      "projects": {
+        "title": "Projetos",
+        "body": "Pastas de chats que compartilham instruções e arquivos."
+      },
+      "privateChats": {
+        "title": "Chats privados",
+        "body": "Não são salvos, sem memória, nunca sincronizados."
+      },
+      "skills": {
+        "title": "Skills",
+        "body": "Instruções reutilizáveis, chamadas com /nome."
+      },
+      "mcpServers": {
+        "title": "Servidores MCP",
+        "body": "Suas ferramentas e fontes de dados, nos chats e no Code."
+      },
+      "canvas": {
+        "title": "Canvas",
+        "body": "Um editor lateral para rascunhos e código que o modelo edita com você."
+      },
+      "usageLimits": {
+        "title": "Limites de uso",
+        "body": "Limites de tokens e de dólares por turno e por sessão no Code."
+      },
+      "sharing": {
+        "title": "Compartilhamento",
+        "body": "Links somente leitura, ou um chat ao vivo com sua equipe."
+      },
+      "installAsAn": {
+        "title": "Instale como app",
+        "body": "Pelo navegador, no computador e no celular."
+      }
+    },
+    "promises": {
+      "noAccountNeeded": {
+        "title": "Sem precisar de conta",
+        "body": "No app desktop ou no navegador. O histórico de um convidado fica naquele navegador."
+      },
+      "weDonT": {
+        "title": "Não treinamos com seus chats",
+        "body": "Nenhum processo os usa. Não mostramos anúncios e não vendemos dados."
+      },
+      "noMessageText": {
+        "title": "Nenhum texto de mensagem nos nossos logs",
+        "body": "Nossos servidores não gravam nos logs o que você envia."
+      },
+      "syncedDataIs": {
+        "title": "Os dados sincronizados são criptografados",
+        "body": "Se você entrar e sincronizar, seus dados são criptografados em repouso com uma chave por usuário."
+      },
+      "privateChatsStay": {
+        "title": "Chats privados continuam privados",
+        "body": "Nunca são sincronizados, salvos ou lembrados."
+      },
+      "yourKeysStay": {
+        "title": "Suas chaves continuam secretas",
+        "body": "As chaves de provedores são criptografadas e nunca voltam para o navegador."
+      }
+    },
+    "teams": {
+      "selfHostEverything": {
+        "title": "Hospede tudo você mesmo",
+        "body": "O app e a pesquisa na web a partir de uma imagem de contêiner, apontados para seus próprios servidores de modelos."
+      },
+      "localByDefault": {
+        "title": "Local por padrão",
+        "body": "A equipe roda modelos nos próprios notebooks; nada sai do dispositivo."
+      },
+      "teamPolicy": {
+        "title": "Política de equipe",
+        "body": "Um arquivo de política gerenciado define o que o app desktop e o agente dele podem fazer."
+      },
+      "adminConsole": {
+        "title": "Console de administração",
+        "body": "Contas, funções da equipe, passkeys, login em duas etapas e um log de auditoria."
+      },
+      "spendingCaps": {
+        "title": "Limites de gastos",
+        "body": "Limites de tokens e de dólares por turno e por sessão para o agente de programação."
+      },
+      "sandboxedAgent": {
+        "title": "Agente no sandbox",
+        "body": "Os comandos do Code rodam no sandbox do sistema, e o acesso ao computador é perguntado toda vez."
+      }
+    },
+    "compare": {
+      "runsModelsOn": {
+        "feature": "Roda modelos no seu próprio computador",
+        "marks": {
+          "throughALocal": "Por um servidor local",
+          "ollamaInCodex": "Pelo Ollama, só no Codex",
+          "ollamaOnMacos": "Pelo Ollama, no macOS"
+        }
+      },
+      "modelsFromAny": {
+        "feature": "Modelos de qualquer provedor, com suas próprias chaves"
+      },
+      "useItWithout": {
+        "feature": "Use sem conta",
+        "marks": {
+          "limited": "Limitado"
+        }
+      },
+      "chatWithYour": {
+        "feature": "Converse com seus documentos"
+      },
+      "webSearch": {
+        "feature": "Pesquisa na web",
+        "marks": {
+          "inBionic": "No app Bionic",
+          "withAnAccount": "Com uma conta"
+        }
+      },
+      "voiceConversations": {
+        "feature": "Conversas por voz",
+        "marks": {
+          "inItsPhoneApps": "Nos apps para celular",
+          "voiceInputOnly": "Só entrada por voz"
+        }
+      },
+      "codingAgentThat": {
+        "feature": "Agente de programação que edita seu projeto",
+        "marks": {
+          "separateApp": "App separado",
+          "inBionic": "No app Bionic",
+          "launchesOtherTools": "Inicia outras ferramentas"
+        }
+      },
+      "usesYourApps": {
+        "feature": "Usa os apps do seu computador (uso do computador)",
+        "marks": {
+          "browserOnly": "Só o próprio navegador",
+          "macosAndWindows": "macOS e Windows",
+          "claimedForBionic": "Anunciado para o Bionic, sem descrição"
+        }
+      },
+      "steerFromYourPhone": {
+        "feature": "Direcione sessões de programação pelo celular",
+        "marks": {
+          "fromAnotherComputer": "De outro computador, no Bionic"
+        }
+      },
+      "endToEnd": {
+        "feature": "Conexão remota criptografada de ponta a ponta",
+        "marks": {
+          "notStated": "Não informado",
+          "inTransitOnly": "Só em trânsito (TLS)",
+          "inBionic": "No app Bionic"
+        }
+      },
+      "desktopOnAll": {
+        "feature": "App desktop para macOS, Windows e Linux",
+        "marks": {
+          "linuxInBeta": "Linux em beta",
+          "commandLineOnLinux": "Só linha de comando no Linux"
+        }
+      },
+      "freeToUse": {
+        "feature": "Gratuito",
+        "marks": {
+          "freeTier": "Plano gratuito",
+          "appPriceNotStated": "Preço do app desktop não informado"
+        }
+      },
+      "openSourceCode": {
+        "feature": "Código aberto"
+      },
+      "serverWithoutApp": {
+        "feature": "Roda modelos locais em um servidor, sem o app"
+      },
+      "setUpCodingTools": {
+        "feature": "Configura outras ferramentas de programação com seus modelos locais em um comando",
+        "marks": {
+          "manualSteps": "Passos manuais por ferramenta"
+        }
+      },
+      "importAndQuantize": {
+        "feature": "Transforma pesos Safetensors em um modelo quantizado"
+      },
+      "localFromPhone": {
+        "feature": "Converse com os modelos do seu computador pelo celular",
+        "marks": {
+          "nextRelease": "Na próxima versão",
+          "codingSessions": "Só em sessões de programação",
+          "iphoneAndIpad": "iPhone e iPad"
+        }
+      }
+    },
+    "switching": {
+      "chatgptOrClaude": {
+        "from": "ChatGPT ou Claude",
+        "body": "Continue usando os modelos deles com sua própria chave, ao lado de modelos locais gratuitos, em um app que mostra para onde vai cada chat."
+      },
+      "opencode": {
+        "from": "opencode",
+        "body": "A mesma ideia de um agente de programação para qualquer modelo, mais um app de chat completo com documentos, pesquisa na web, voz e memória."
+      },
+      "lmStudio": {
+        "from": "LM Studio",
+        "body": "Mantenha seus modelos locais e adicione pesquisa na web, voz, memória, modelos na nuvem quando precisar e um agente de programação."
+      },
+      "ollama": {
+        "from": "Ollama",
+        "body": "Mantenha seus modelos do Ollama: o NeuralGTR se conecta a ele e adiciona pesquisa na web, voz, memória, modelos na nuvem quando precisar e um agente de programação."
+      }
+    },
+    "faq": {
+      "isNeuralgtrA": {
+        "q": "O NeuralGTR é um serviço hospedado?",
+        "a": "Só se você quiser. O app roda no seu computador (o app desktop) ou no seu navegador, e seus chats ficam lá, a menos que você entre para sincronizar. O modelo que responde roda onde você escolher: no seu computador, em um provedor que você conecta ou nos nossos servidores. Cada chat mostra qual."
+      },
+      "whatDoI": {
+        "q": "Do que eu preciso para rodar um modelo localmente?",
+        "a": "Do app desktop e de um computador com memória suficiente para o modelo que você escolher: um modelo pequeno roda na maioria dos notebooks dos últimos anos, os maiores pedem de 16 a 32 GB. Baixe um modelo recomendado ou qualquer GGUF do Hugging Face no app, ou aponte para um servidor que você já roda, como o Ollama ou o LM Studio. O app traz o próprio llama.cpp, então não há mais nada para instalar."
+      },
+      "doesAnythingLeave": {
+        "q": "Algo sai do meu computador com um modelo local?",
+        "a": "Seu chat, não. Ele vai para o modelo via loopback na sua própria máquina e funciona com a rede desligada. Só os recursos que você pede e que precisam da internet, como a pesquisa na web, saem, e o app mostra quando isso acontece."
+      },
+      "doINeed": {
+        "q": "Preciso de uma conta?",
+        "a": "Não, o app desktop funciona sem conta, e o app no navegador permite conversar como convidado, com o histórico guardado naquele navegador. A conta é opcional: ela sincroniza entre dispositivos, com criptografia, e permite compartilhar chats."
+      },
+      "isItQuick": {
+        "q": "Ele é rápido?",
+        "a": "A interface é. As páginas do site são geradas com antecedência, e o app carrega o chat primeiro: o Code, as configurações, a matemática e o destaque de código vêm depois ou quando você os usa. A velocidade de uma resposta depende do modelo: um local, na velocidade do seu computador; um hospedado, na do provedor dele."
+      },
+      "isItReally": {
+        "q": "É gratuito?",
+        "a": "Sim, sem plano pago e sem anúncios. Modelos locais e suas próprias chaves não têm limites da nossa parte; os modelos hospedados têm uma cota de uso justo para continuarem gratuitos para todos."
+      },
+      "canMyCompany": {
+        "q": "Minha empresa pode rodá-lo nos próprios servidores?",
+        "a": "Sim, o app e o mecanismo de pesquisa dele podem ser hospedados a partir de uma imagem de contêiner, apontada para seus próprios servidores de modelos, com contas, passkeys e um console de administração. O app desktop lê um arquivo de política de equipe que sua TI pode gerenciar."
+      },
+      "whatHappensWhen": {
+        "q": "O que acontece quando uso o modelo de um provedor na nuvem?",
+        "a": "Seu chat vai para o provedor que você escolheu, com sua própria chave, nos termos do seu acordo com ele. O app sempre mostra para qual provedor um chat vai, e não acrescentamos nada a ele."
+      },
+      "localOnMyPhone": {
+        "q": "Posso usar os modelos do meu computador pelo celular?",
+        "a": "Sim, com o Local Anywhere. Ative-o no app desktop (Configurações → Modelos → Neste computador), escaneie o código com o celular, e os modelos do seu computador aparecem no menu de modelos do celular. O computador precisa estar ligado com o NeuralGTR aberto. As mensagens passam pelo nosso relay criptografadas de ponta a ponta, então ele não consegue lê-las."
+      }
+    },
+    "pages": {
+      "howItWorks": {
+        "label": "Como funciona"
+      },
+      "localModels": {
+        "label": "Modelos locais"
+      },
+      "products": {
+        "label": "Produtos"
+      },
+      "features": {
+        "label": "Recursos"
+      },
+      "compare": {
+        "label": "Comparar"
+      },
+      "privacy": {
+        "label": "Privacidade"
+      },
+      "teams": {
+        "label": "Equipes"
+      },
+      "faq": {
+        "label": "Perguntas frequentes"
+      },
+      "changelog": {
+        "label": "Novidades"
+      },
+      "download": {
+        "label": "Baixar"
+      },
+      "contributors": {
+        "label": "Colaboradores"
+      },
+      "contact": {
+        "label": "Contato"
+      },
+      "terms": {
+        "label": "Termos"
+      },
+      "privacyPolicy": {
+        "label": "Política de Privacidade"
+      }
+    }
+  },
+  "siteMap": {
+    "home": "Início",
+    "breadcrumb": "Trilha de navegação"
+  },
+  "localModelsPage": {
+    "metaTitle": "Modelos de IA locais no seu próprio computador",
+    "metaDescription": "Rode modelos de IA abertos no seu próprio computador com o NeuralGTR Desktop: escolha um do tamanho da sua máquina, ele é baixado do Hugging Face e roda com o llama.cpp, offline e com privacidade. Ou conecte o Ollama, o LM Studio ou qualquer servidor compatível com a OpenAI.",
+    "title": "Rode IA no seu próprio computador.",
+    "lead": "Seus chats vão para um modelo na sua máquina e para nenhum outro lugar. O NeuralGTR Desktop escolhe um que cabe no seu computador, baixa e inicia, e ele continua funcionando com o Wi-Fi desligado.",
+    "stepsTitle": "Três passos, sem terminal.",
+    "pickTitle": "Escolha um modelo",
+    "pickBody": "Modelos abertos recomendados, cada um no tamanho que seu computador consegue rodar. Ou pesquise no Hugging Face qualquer modelo GGUF, inclusive fine-tunes da comunidade.",
+    "downloadTitle": "Ele é baixado",
+    "downloadBody": "Do Hugging Face, um de cada vez, com o progresso e um botão Cancelar. O tamanho é escolhido para sua memória e GPU.",
+    "runTitle": "Ele roda na sua máquina",
+    "runBody": "O llama.cpp o serve só no seu computador, e ele entra no seletor de modelos como qualquer outro. Chats, documentos, memória e o Code usam todos ele.",
+    "fitTitle": "Do tamanho da memória que você tem.",
+    "fitBody": "O app lê sua memória, sua GPU e o espaço livre em disco e avalia cada modelo com base nisso: a memória compartilhada do Apple silicon, uma GPU NVIDIA ou só o processador. Nada é bloqueado; um modelo que pode ficar lento ou não caber diz de quanto precisa antes de você começar.",
+    "serversTitle": "Use o servidor que você tem.",
+    "serversBody": "Conecte o Ollama, o LM Studio, o vLLM ou qualquer servidor compatível com a OpenAI que você já roda, e os modelos dele aparecem no mesmo seletor.",
+    "privateTitle": "Nada sai do computador.",
+    "platforms": "Rodar modelos funciona hoje no macOS e no Linux. No Windows você já pode encontrá-los e baixá-los; rodá-los lá está a caminho.",
+    "moreDesktop": "Mais sobre o app desktop",
+    "moreHowItWorks": "Como o NeuralGTR funciona",
+    "endTitle": "Experimente no navegador enquanto espera.",
+    "endBody": "Nossos modelos abertos hospedados respondem sem conta e sem download. Os modelos locais vêm com o app desktop.",
+    "anywhereTitle": "Leve-os com você.",
+    "anywhereBody": "Com o Local Anywhere, seu celular ou qualquer navegador usa os modelos deste computador, com criptografia de ponta a ponta, sem nada para instalar no outro dispositivo.",
+    "moreAnywhere": "Local Anywhere"
+  },
+  "download": {
+    "metaTitle": "Baixar para macOS, Windows e Linux",
+    "metaDescription": "O NeuralGTR Desktop é gratuito para macOS (Apple silicon e Intel), Windows e Linux (deb, rpm, AppImage, Flatpak, Snap e AUR). Rode modelos de IA no seu próprio computador, sem conta.",
+    "title": "Baixar o NeuralGTR",
+    "lead": "O app desktop gratuito para macOS, Windows e Linux. Rode modelos no seu próprio computador, use suas próprias chaves e trabalhe em projetos com o Code, sem conta.",
+    "comingSoon": "O app desktop ainda não foi lançado. Use o NeuralGTR no navegador hoje; os downloads estarão aqui na primeira versão.",
+    "forThisMac": "Baixar para Mac (Apple silicon)",
+    "forThisMacIntel": "Baixar para Mac (Intel)",
+    "forThisWindows": "Baixar para Windows",
+    "forThisWindowsArm": "Baixar para Windows on Arm",
+    "forThisLinux": "Baixar para Linux",
+    "macos": "Mac",
+    "windows": "Windows",
+    "linux": "Linux",
+    "download": "Baixar",
+    "deb": ".deb (Ubuntu, Debian)",
+    "rpm": ".rpm (Fedora, openSUSE)",
+    "appimage": "AppImage",
+    "appleSilicon": "Apple silicon",
+    "intel": "Intel",
+    "macosSteps": "macOS 13 ou mais recente. Não sabe qual? Menu Apple → Sobre Este Mac: uma linha Chip significa Apple silicon, uma linha Processador significa Intel. Abra o arquivo e arraste o NeuralGTR para Aplicativos, ou instale com o Homebrew: brew install --cask neuralgtr/tap/neuralgtr.",
+    "windowsSteps": "Abra o instalador, e o NeuralGTR inicia quando ele terminar. Se o Windows avisar sobre um app novo, escolha Mais informações e depois Executar assim mesmo.",
+    "linuxSteps": "Abra o .deb ou o .rpm na sua central de software, ou permita que o AppImage seja executado como programa.",
+    "armVersion": "Baixar para Arm",
+    "armFiles": "Para Arm: <deb>.deb</deb>, <rpm>.rpm</rpm> ou <appimage>AppImage</appimage>.",
+    "terminal": "Terminal",
+    "terminalSteps": "O <code>ngtr</code> é o NeuralGTR Code no seu terminal, no macOS, Windows e Linux, e roda modelos locais em um servidor sem o app (<code>ngtr models serve</code>). Ele precisa do Node.js 22 ou mais recente; o app desktop o inclui. Atualize com <code>npm update -g @neuralgtr/ngtr</code> ou <code>brew upgrade ngtr</code>. <docs>Como usar o ngtr</docs>",
+    "keepsUpToDate": "O app se mantém atualizado sozinho.",
+    "allFiles": "Todos os arquivos e checksums, além de Flatpak e Snap"
+  },
+  "contributors": {
+    "metaTitle": "Colaboradores",
+    "metaDescription": "As pessoas que constroem o NeuralGTR, o espaço de trabalho de IA gratuito e de código aberto para todos os modelos, e como se juntar a elas: uma primeira issue, uma correção de bug ou uma ideia.",
+    "title": "Feito em público, por pessoas como você.",
+    "lead": "O NeuralGTR é gratuito e de código aberto. Todas as pessoas cujo trabalho está nele aparecem aqui, das que têm mais commits para as que têm menos.",
+    "contribute": "Começar a contribuir",
+    "onGithub": "O NeuralGTR no GitHub",
+    "count": "{count, plural, =0 {Nenhum colaborador ainda} one {# colaborador} other {# colaboradores}}",
+    "commits": "{count, plural, one {# commit} other {# commits}}",
+    "unavailable": "Não foi possível acessar o GitHub agora, então a lista não pode ser mostrada.",
+    "unavailableLink": "Ver no GitHub",
+    "joinTitle": "Seu nome pode ser o próximo.",
+    "joinLead": "Você não precisa conhecer o app inteiro para ajudar. Escolha algo pequeno, avise na issue que vai pegá-la e abra um pull request.",
+    "ways": {
+      "firstIssue": {
+        "title": "Pegue uma primeira issue",
+        "body": "Tarefas pequenas e bem descritas, escolhidas para quem é novo no código.",
+        "link": "Good first issues"
+      },
+      "helpWanted": {
+        "title": "Corrija algo que importa",
+        "body": "Bugs e recursos em que mais gostaríamos de ajuda, do app aos auxiliares do desktop.",
+        "link": "Help wanted"
+      },
+      "idea": {
+        "title": "Compartilhe uma ideia",
+        "body": "Uma mudança maior começa como uma conversa, para combinar com a direção do app.",
+        "link": "Abrir Discussions"
+      }
+    }
+  },
+  "contact": {
+    "metaTitle": "Contato",
+    "metaDescription": "Fale com o NeuralGTR: dúvidas sobre o app, equipes e empresas, imprensa e parcerias. Envie um e-mail para neuralgtr@gmail.com ou acompanhe no X, Instagram, TikTok e YouTube.",
+    "title": "Fale conosco.",
+    "lead": "Envie um e-mail para {email}. Uma pessoa lê cada mensagem.",
+    "emailUs": "Enviar e-mail",
+    "people": {
+      "title": "Usando o NeuralGTR",
+      "body": "Dúvidas, ajuda com um provedor ou um modelo local, ou feedback sobre o app.",
+      "subject": "Dúvida sobre o NeuralGTR"
+    },
+    "companies": {
+      "title": "Para empresas",
+      "body": "Usar o NeuralGTR no trabalho, hospedar você mesmo, um piloto para sua equipe, imprensa ou parcerias.",
+      "subject": "NeuralGTR para nossa empresa"
+    },
+    "security": "Encontrou um problema de segurança?",
+    "securityLink": "Relate de forma privada no GitHub",
+    "bugs": "Encontrou um bug?",
+    "bugsLink": "Abra uma issue no GitHub",
+    "questions": "Tem uma dúvida ou uma ideia?",
+    "questionsLink": "Pergunte em Discussions no GitHub",
+    "follow": "Siga o NeuralGTR"
+  },
+  "legal": {
+    "updated": "Última atualização em {date}",
+    "contents": "Nesta página",
+    "questions": "Dúvidas sobre esta página? Escreva para <email></email>.",
+    "readPrivacyPolicy": "Política de Privacidade",
+    "readTerms": "Termos de Serviço",
+    "terms": {
+      "metaTitle": "Termos de Serviço",
+      "metaDescription": "As regras para usar o site, o app web e os modelos hospedados do NeuralGTR.",
+      "title": "Termos de Serviço",
+      "intro": "Estes termos são o acordo entre você e o NeuralGTR, mantido por Cemal Shabinas, para o uso do NeuralGTR: o site, o app web, o app desktop, as contas e os modelos que hospedamos. Leia-os antes de usar o NeuralGTR.",
+      "s1": {
+        "title": "Uso do NeuralGTR",
+        "body": "Ao usar o serviço, você concorda com estes termos. Se não concordar, não o use. O NeuralGTR é gratuito. Você pode conversar sem conta; uma conta adiciona sincronização, compartilhamento, chats agendados e chaves guardadas no nosso servidor."
+      },
+      "s2": {
+        "title": "Sua conta",
+        "body": "Informe um endereço de e-mail real e não compartilhe sua senha, suas passkeys e seus códigos de duas etapas. Você também pode entrar com uma conta do Google, o que é uma relação entre você e o Google, nos termos do próprio Google; guardamos só o vínculo com ela. Você é responsável pelo que acontece na sua conta. Você precisa ter 18 anos ou mais para criar ou usar uma conta, e pelo menos 13, ou mais onde a lei do seu país exigir, para usar o NeuralGTR sem conta."
+      },
+      "s3": {
+        "title": "Seu conteúdo",
+        "body": "O que você escreve e as respostas que recebe são seus, na medida em que a lei permitir. Você nos dá só a permissão de que precisamos para operar o serviço para você: guardar seus dados, enviar suas mensagens ao modelo que você escolheu e mostrá-las de volta a você e às pessoas com quem você as compartilha. Não usamos seus chats para treinar modelos."
+      },
+      "s4": {
+        "title": "Respostas de IA podem estar erradas",
+        "body": "Os modelos cometem erros e podem parecer seguros quando estão errados. Confira qualquer coisa importante antes de confiar nela. As respostas não são aconselhamento médico, jurídico, financeiro ou profissional de outro tipo."
+      },
+      "s5": {
+        "title": "O que você não pode fazer",
+        "body": "Não use o NeuralGTR para violar a lei, prejudicar ou assediar outras pessoas, nem para criar ou compartilhar conteúdo sexual envolvendo menores, o que nunca é permitido. Não ataque nem sobrecarregue o serviço, não contorne os limites ou o login dele e não acesse dados de outras pessoas. Ao conectar o modelo de um provedor, siga também os termos desse provedor."
+      },
+      "s6": {
+        "title": "Modelos de outros provedores",
+        "body": "Quando você adiciona sua própria chave ou endpoint, ou entra com um plano do ChatGPT, suas mensagens vão para esse provedor nos termos e na política de privacidade dele, e o uso de um plano conta para os limites desse plano. Não somos responsáveis pelo que outro provedor faz com elas nem pela disponibilidade dele. Se você compartilhar um dos seus modelos com outras pessoas, pelo Local Anywhere ou por uma conexão na sua conta, as mensagens delas vão para o seu computador ou para o seu provedor, você é responsável por esse modelo e pelos custos dele e precisa seguir os termos do seu provedor. Se você usar um modelo que alguém compartilha com você, o dono dele escolheu o provedor e pode limitar ou encerrar seu uso a qualquer momento; o computador ou o provedor desse dono, e o próprio dono, podem conseguir ver o que você envia."
+      },
+      "s7": {
+        "title": "Limites e mudanças no serviço",
+        "body": "Os modelos hospedados e os computadores na nuvem têm uma cota de uso gratuita para que o serviço caiba no orçamento mensal, e ela pode mudar. Quando o orçamento do mês acaba, eles ficam pausados até o dia 1º (UTC); suas próprias chaves e seus modelos locais continuam funcionando. Podemos mudar, pausar ou encerrar recursos, e podemos limitar ou suspender usos que prejudiquem o serviço ou outras pessoas."
+      },
+      "s8": {
+        "title": "O app desktop e o Code",
+        "body": "No seu computador, o NeuralGTR Code pode ler e alterar arquivos e executar comandos nas pastas que você der a ele, e outras ferramentas agem no seu computador quando você permite. Você decide o que ele pode fazer e é responsável pelo que aprova. Mantenha backups do trabalho que importa."
+      },
+      "s9": {
+        "title": "Encerramento da sua conta",
+        "body": "Você pode excluir sua conta a qualquer momento em Configurações → Seus dados. Podemos suspender ou encerrar uma conta que viole estes termos, e diremos o motivo quando possível."
+      },
+      "s10": {
+        "title": "Sem garantia",
+        "body": "O serviço é fornecido no estado em que se encontra e conforme disponível, sem garantias de qualquer tipo, na medida em que a lei permitir. Não prometemos que ele será ininterrupto, livre de erros ou adequado a uma finalidade específica."
+      },
+      "s11": {
+        "title": "Limites de responsabilidade",
+        "body": "Na medida em que a lei permitir, não somos responsáveis por perdas indiretas ou consequenciais, perda de dados ou lucros cessantes decorrentes do uso do serviço. Nada nestes termos limita a responsabilidade que a lei não permite limitar, nem direitos que você tem como consumidor."
+      },
+      "s12": {
+        "title": "Uso dos nossos apps",
+        "body": "Você pode usar o site, o app web e o app desktop do NeuralGTR para uso pessoal ou profissional, gratuitamente, conforme estes termos permitem. As atualizações dos apps podem adicionar, mudar ou remover recursos. O nome e o logotipo do NeuralGTR pertencem a nós."
+      },
+      "s13": {
+        "title": "Mudanças nestes termos",
+        "body": "Quando mudarmos estes termos, atualizaremos esta página e a data dela. Para mudanças importantes, também avisaremos no app antes que entrem em vigor. Continuar usando o serviço depois disso significa que você aceita os novos termos."
+      }
+    },
+    "privacyPolicy": {
+      "metaTitle": "Política de Privacidade",
+      "metaDescription": "O que o NeuralGTR coleta, por quê, para onde vai e como exportar ou excluir.",
+      "title": "Política de Privacidade",
+      "intro": "Esta política explica quais dados o serviço NeuralGTR trata, por quê, e as escolhas que você tem. O NeuralGTR é mantido por Cemal Shabinas, responsável pelos seus dados aqui. Para a versão curta, veja nossas promessas de privacidade.",
+      "s1": {
+        "title": "Sem conta",
+        "body": "Os chats, as memórias e as configurações de convidados ficam no próprio navegador deles. O app desktop os guarda no seu computador. Para se manter atualizado, ele pergunta ao nosso site, a cada poucas horas, se há uma nova versão, enviando só a versão e o sistema dele; a atualização em si é baixada do GitHub. No Linux, o .deb e o .rpm também adicionam nosso repositório de pacotes, então as atualizações de software do seu sistema também perguntam ao nosso site por novas versões, como fazem com qualquer repositório. Alguns recursos baixam o que precisam na primeira vez que você os usa, de onde está publicado: Python, diagramas e voz no navegador carregam o código pelo jsDelivr e os modelos de voz pelo Hugging Face, e o app desktop baixa do Hugging Face os modelos locais que você escolher. Esses sites veem seu endereço de internet, como em qualquer download, mas nada dos seus chats. Fora as estatísticas de uso abaixo, que você pode desativar, não criamos um perfil seu."
+      },
+      "s2": {
+        "title": "Suas mensagens",
+        "body": "Cada mensagem vai para o modelo que você escolhe, e o app sempre mostra qual. Com um modelo local no app desktop, ela nunca sai do seu computador. Se você usar o Local Anywhere para conversar com os modelos do seu computador a partir de outro navegador, as mensagens entre os dois passam pelo nosso relay criptografadas de ponta a ponta: não conseguimos lê-las, e vemos só os dois endereços de internet, quando estão conectados e quanto é enviado. Com um modelo que hospedamos, nosso servidor a repassa a uma GPU que alugamos e devolve a resposta; não gravamos o texto das mensagens nos nossos logs. Com um provedor que você adicionou, ela vai para esse provedor, nos termos da política de privacidade dele. Se você entrar com um plano do ChatGPT no app desktop, suas mensagens vão do seu computador para a OpenAI, nos termos da política de privacidade dela; o login fica guardado no chaveiro do seu computador e nunca chega até nós. Se alguém compartilhar com você os modelos do computador dessa pessoa, suas mensagens vão para o computador dela pelo mesmo relay criptografado, e essa pessoa pode vê-las. Se alguém compartilhar com você uma conexão da conta dessa pessoa, nosso servidor envia suas mensagens ao provedor dela com a chave dela, como faz para a dona, sem guardar o texto; esse provedor, e a dona da conexão, podem conseguir vê-las. Se você iniciar um computador na nuvem pelo Code, um sandbox na Modal copia o repositório público e o commit que você escolheu e responde a solicitações sobre os arquivos dele e, em uma sessão do Code que você roda lá, faz as edições e executa os comandos que a sessão envia, sem rede; as solicitações e as respostas passam pelo nosso relay criptografadas de ponta a ponta, e a Modal pode ver a cópia, as solicitações que responde e as respostas. O agente e o modelo ficam do seu lado: nenhuma chave de modelo, token de conta ou conversa é enviado ao sandbox. O sandbox é excluído quando você o para ou após 30 minutos, e guardamos só quando ele rodou e quanto custou."
+      },
+      "s3": {
+        "title": "Com uma conta",
+        "body": "Guardamos seu e-mail e quando você o confirmou, seu nome, um hash da sua senha (nunca a senha em si), as chaves públicas das suas passkeys e o segredo do seu login em duas etapas. Se você entrar com o Google ou conectá-lo à sua conta, guardamos o id do Google dessa conta e o endereço de e-mail dela, para reconhecê-la da próxima vez; não guardamos os tokens de acesso ou de atualização do Google. Para cada dispositivo conectado, guardamos o endereço IP, o nome do navegador ou do app e quando foi usado pela última vez, para que você possa ver e encerrar suas sessões. Registramos eventos de segurança, como logins e trocas de senha, com o endereço IP, e contamos suas solicitações e tokens por dia e por modelo para aplicar a cota de uso. Só enviamos e-mails sobre sua conta: um link para confirmar seu endereço de e-mail quando você cria uma conta com senha ou troca o endereço, um link para definir uma nova senha quando você pede, e um alerta quando alguém entra a partir de um novo dispositivo ou quando a senha, o e-mail ou o login em duas etapas mudam. Até seu endereço ser confirmado, não enviamos alertas para ele e você não pode compartilhar chats. Nunca enviamos anúncios ou newsletters. Se você compartilhar um modelo da sua conta, guardamos quem entrou e quantas solicitações cada pessoa fez por dia, por 30 dias, para que o limite diário funcione; você vê os nomes e os endereços de e-mail das pessoas que entraram, e elas veem seu nome."
+      },
+      "s4": {
+        "title": "Dados sincronizados e compartilhados",
+        "body": "Os chats, projetos, memórias e configurações que você sincroniza (inclusive seu tema e as configurações do NeuralGTR Code) são criptografados no nosso servidor com uma chave da sua conta. O mesmo vale para a cópia resumida das suas sessões do NeuralGTR Code que o app desktop sincroniza, e o ngtr enquanto estiver conectado (você pode desativar isso), para que você as veja em um navegador: o que você pediu, as respostas e quantas ferramentas rodaram, nunca seus arquivos ou a saída de comandos. Uma sessão que você mantém no computador dela nunca é sincronizada. Quando você continua um chat no ngtr a partir de um navegador, a tarefa e as mensagens e arquivos mais recentes do chat esperam no nosso servidor, só na memória, até o seu ngtr buscá-los, por no máximo 10 minutos. Um computador que você conecta pela sua conta é listado com o nome dele, quando esteve ligado pela última vez e se ele compartilha os modelos com seus navegadores. A criptografia é feita no servidor, então o servidor pode lê-los quando os entrega a você. Chats compartilhados, projetos compartilhados, chats agendados e as chaves de provedores e de pesquisa que você salva são criptografados da mesma forma; as chaves salvas nunca voltam para o seu navegador. Os conectores que você escolhe guardar na sua conta também são criptografados da mesma forma: os nomes e endereços deles, e os logins deles só se você também escolher guardá-los, que são enviados apenas aos apps desktop do NeuralGTR conectados à sua conta, nunca a um navegador. As pessoas com quem você compartilha um chat podem vê-lo. Uma sessão do NeuralGTR Code que você compartilha como link é copiada para lá sem a saída de comandos, sem o conteúdo de arquivos, sem o conteúdo dos anexos e sem as pastas do seu computador, e sem as linhas que ela alterou, a menos que você escolha incluí-las; qualquer pessoa com o link pode lê-la até você excluir o link. As pessoas com quem você compartilha um projeto podem ver e alterar o nome, a descrição, as instruções e os arquivos dele, e ler os chats que alguém compartilha com ele; suas memórias, bases de conhecimento e outros chats continuam sendo só seus."
+      },
+      "s5": {
+        "title": "Pesquisa na web",
+        "body": "Quando um chat pesquisa na web, as palavras da pesquisa vão para o nosso próprio servidor de pesquisa, que consulta mecanismos de pesquisa públicos por você, ou para o serviço de pesquisa cuja chave você adicionou. Isso inclui chats com um modelo no seu próprio computador: só as palavras da pesquisa são enviadas, não o chat, e você pode desativar a pesquisa. As páginas que o modelo abre são buscadas pelo nosso servidor, ou pelo seu próprio computador no app desktop."
+      },
+      "stats": {
+        "title": "Estatísticas de uso",
+        "body": "Para ver como o NeuralGTR é usado e onde ele é lento, contamos as visitas ao site, à documentação e ao app web: as páginas que você abre (com os ids nos links ocultos), o site de onde você veio e qualquer tag de campanha no link, seu país, região e cidade conforme nosso provedor de rede, a Cloudflare, os informa a partir do seu endereço IP, o tipo de dispositivo, o navegador, o sistema, o idioma e o tamanho da tela, a velocidade de carregamento das páginas e quais recursos você inicia, como um novo chat, o modo de voz ou uma pesquisa na web, com o tipo de provedor, mas nunca o modelo ou o que você digitou. Quando você abre o app, também anotamos se você está conectado: sim ou não, nunca qual conta. Para distinguir as visitas, definimos um cookie com um id aleatório, que guardamos só como hash com chave; não guardamos seu endereço IP com essas contagens, e elas nunca são vinculadas à sua conta, aos seus chats ou ao seu nome. Elas ficam nos nossos próprios servidores, nenhuma empresa de análise as recebe, e só nossa equipe as vê, como totais. Não contamos visitas do app desktop. Em vez disso, uma vez por dia, um app desktop que foi usado nos informa a versão dele, seu sistema, quantos dias se passaram desde o último aviso e, após uma atualização, a versão que tinha antes, para sabermos quantas cópias estão em uso e em qual versão. Ele não envia nenhum id, e guardamos só totais diários que não podem ser associados a uma cópia ou a uma pessoa. Em um navegador, paramos de contar quando ele envia um sinal Global Privacy Control. Você pode desativar isso a qualquer momento em Opções de análise, no rodapé de cada página, ou em Configurações → Seus dados; desativar exclui o que foi contado para aquele navegador. No app desktop, a mesma opção em Configurações → Seus dados interrompe a contagem diária; os totais já somados não identificam ninguém, então ficam até serem excluídos."
+      },
+      "s6": {
+        "title": "O que não fazemos",
+        "body": "Não treinamos modelos com seus chats; se isso mudar um dia, será só com seu consentimento explícito. Não mostramos anúncios e não vendemos nem alugamos seus dados."
+      },
+      "s7": {
+        "title": "Quem trata dados para nós",
+        "body": "Usamos estes provedores para operar o serviço: Heroku para o app web e o banco de dados dele, Cloudflare para a rede na frente dele (ela também nos informa o país e a cidade de uma visita para as estatísticas de uso e, quando você cria uma conta ou pede um link para definir uma nova senha, a verificação Turnstile dela usa seu endereço IP e dados do navegador para distinguir pessoas de bots), Google Cloud para o servidor de pesquisa e, quando você escolhe entrar com o Google, o Google para esse login, Modal para as GPUs que rodam os modelos hospedados e para os computadores na nuvem, Resend para entregar os e-mails da conta (seu endereço e o próprio e-mail) e o Nominatim do OpenStreetMap para transformar sua localização no nome de uma cidade quando você permite que um chat a use (nosso servidor envia a posição arredondada para cerca de um quilômetro e o idioma do seu navegador, nunca seus chats). Eles tratam os dados só para nos prestar o serviço deles."
+      },
+      "s8": {
+        "title": "Cookies e armazenamento do navegador",
+        "body": "Usamos os cookies de que o serviço precisa: o que mantém você conectado e alguns de curta duração durante o login. Para as estatísticas de uso, também definimos um cookie com um id de visitante aleatório, guardado por 13 meses e nunca prorrogado, e, se você as desativar, um cookie que lembra essa escolha. Suas preferências e os chats de convidado ficam no armazenamento do seu navegador. Não usamos cookies de publicidade ou de terceiros."
+      },
+      "s9": {
+        "title": "Por quanto tempo guardamos",
+        "body": "Guardamos os dados da sua conta até você excluí-la. As estatísticas de uso são excluídas após 13 meses ou, para um navegador, assim que você as desativa. A sessão de um dispositivo termina após 30 dias sem uso e, no máximo, 90 dias após o login. Excluir sua conta a remove junto com os dados vinculados a ela; as cópias nos backups do provedor de hospedagem desaparecem quando esses backups expiram."
+      },
+      "s10": {
+        "title": "Suas escolhas e direitos",
+        "body": "Em Configurações, você pode exportar seus dados como arquivo, alterar seu nome, e-mail e senha, encerrar sessões em outros dispositivos e excluir sua conta. Você pode desativar as estatísticas de uso a qualquer momento em Configurações → Seus dados ou em Opções de análise, no rodapé de cada página. Dependendo de onde você mora, também pode ter o direito de saber o que guardamos sobre você, pedir a correção ou a exclusão, se opor ao uso ou reclamar à sua autoridade de proteção de dados. Escreva para nós e responderemos."
+      },
+      "s11": {
+        "title": "Crianças",
+        "body": "As contas são só para pessoas com 18 anos ou mais, e o NeuralGTR não é para crianças com menos de 13 anos, ou abaixo da idade definida pela lei do seu país. Se soubermos que uma conta pertence a alguém com menos de 18 anos, nós a encerramos e excluímos os dados dela. Se você acha que uma criança nos forneceu dados, escreva para nós e os excluiremos."
+      },
+      "s12": {
+        "title": "Mudanças nesta política",
+        "body": "Quando mudarmos esta política, atualizaremos esta página e a data dela. Para mudanças importantes, também avisaremos no app antes que entrem em vigor."
+      }
+    }
+  },
+  "analyticsChoice": {
+    "link": "Opções de análise",
+    "title": "Análise",
+    "what": "Contamos as visitas para melhorar o NeuralGTR: as páginas que você abre, de onde veio, seu país, dispositivo e navegador, a velocidade de carregamento das páginas, quais recursos do app são usados e se você está conectado. Nunca registramos o que você digita nem qual conta você usa, e não compartilhamos isso com ninguém.",
+    "count": "Contar minhas visitas",
+    "offNote": "Desativado para este navegador. O que foi contado para ele foi excluído.",
+    "gpc": "Seu navegador envia o Global Privacy Control, então este navegador nunca é contado.",
+    "failed": "Não foi salvo. Verifique sua conexão e tente de novo.",
+    "policy": "Política de Privacidade",
+    "done": "Concluído"
+  }
+}

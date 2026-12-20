@@ -20,8 +20,10 @@ describe("parseAcceptLanguage", () => {
 
 describe("negotiateLocale", () => {
   it("matches a regional tag to its language", () => {
-    expect(negotiateLocale({ acceptLanguage: "fr-FR, en-GB;q=0.8" })).toBe("en");
+    expect(negotiateLocale({ acceptLanguage: "fr-FR, en-GB;q=0.8" })).toBe("fr");
     expect(negotiateLocale({ acceptLanguage: "EN-us" })).toBe("en");
+    expect(negotiateLocale({ acceptLanguage: "pt-PT" })).toBe("pt-BR");
+    expect(negotiateLocale({ acceptLanguage: "zh-CN" })).toBe("zh-Hans");
   });
 
   it("uses the saved cookie when it names a locale we have", () => {
@@ -29,7 +31,7 @@ describe("negotiateLocale", () => {
   });
 
   it("ignores a cookie for a locale we don't have and falls back to the default", () => {
-    expect(negotiateLocale({ cookie: "xx", acceptLanguage: "ja, ko;q=0.5" })).toBe(DEFAULT_LOCALE);
+    expect(negotiateLocale({ cookie: "xx", acceptLanguage: "ko, sv;q=0.5" })).toBe(DEFAULT_LOCALE);
     expect(negotiateLocale({})).toBe(DEFAULT_LOCALE);
   });
 });

@@ -14,9 +14,8 @@ import type { ContentPart } from "@/lib/chat/attachment-content";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { type WaitStage, waitStage } from "@/lib/chat/wait-status";
 import { translator } from "@/lib/i18n/core";
-import { browserLocale } from "@/lib/i18n/locale";
 
-const say = translator("extension", browserLocale());
+const say = translator("extension");
 
 /** Browser actions in one turn at most, so a looping model can't go on for ever. */
 export const MAX_STEPS = 40;

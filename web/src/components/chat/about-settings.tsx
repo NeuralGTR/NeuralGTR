@@ -34,7 +34,7 @@ export function AboutSettings({ desktop, devices, onDevices }: { desktop: boolea
 
   const links: { href: string; label: string }[] = [
     { href: absoluteUrl("/changelog"), label: t("changelog") },
-    ...(SOURCE_URL ? [{ href: SOURCE_URL, label: t("sourceCode") }] : []),
+    ...(SOURCE_URL ? [{ href: SOURCE_URL, label: t("sourceCode") }, { href: absoluteUrl("/contributors"), label: t("contributors") }] : []),
     { href: absoluteUrl("/privacy-policy"), label: t("privacyPolicy") },
     { href: absoluteUrl("/terms"), label: t("terms") },
   ];

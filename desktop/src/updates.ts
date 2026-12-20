@@ -33,7 +33,8 @@ import type { UpdateHow, UpdateView } from "@/lib/desktop/update-status";
 import { parseWhatsNew, type WhatsNew } from "@/lib/desktop/whats-new";
 import { newer } from "@/lib/semver";
 
-import { systemLocale, translator } from "./i18n.js";
+import { appLocale } from "./app-locale.js";
+import { translator } from "./i18n.js";
 import { installCounting } from "./install-count.js";
 import { isAppUrl, updateFeedUrl } from "./policy.js";
 import {
@@ -58,7 +59,7 @@ import {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FOUR_HOURS = 4 * 60 * 60 * 1000;
-const t = translator("desktop.updates", () => systemLocale(app.getPreferredSystemLanguages()));
+const t = translator("desktop.updates", appLocale);
 
 let state: UpdateState = { status: "off" };
 /** The feed's newest release as last read, and when the update server last answered: what Settings → About shows. */

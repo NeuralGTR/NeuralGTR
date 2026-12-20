@@ -1,0 +1,243 @@
+{
+  "accounts": {
+    "acceptTerms": "请确认你已年满 18 岁并同意服务条款和隐私政策，才能创建账号。",
+    "adminLinkUsed": "此链接已过期或已被使用。请向管理员索取新的链接。",
+    "botCheckDown": "人机验证暂时无法使用。请一分钟后重试。",
+    "botCheckFailed": "人机验证没有通过。请再试一次。",
+    "botCheckMissing": "请完成人机验证，然后重试。",
+    "codesLockedOut": "此账号输错代码的次数过多。请 15 分钟后重试。",
+    "confirmLinkUsed": "此链接已过期或已被使用。请在设置 → 个人资料中重新发送。",
+    "deviceLinkEnded": "此次登录已结束。请从应用重新登录。",
+    "deviceLinkForeign": "此登录链接不是来自 NeuralGTR 应用。",
+    "deviceSignedOut": "该设备已经退出登录。",
+    "emailTaken": "使用该邮箱的账号已存在。",
+    "enterName": "请输入你的名字。",
+    "extensionSignInEnded": "你的登录已结束。请从扩展重新登录。",
+    "googleReauth": "请先通过 Google 确认是你本人，然后重试。",
+    "inviteNeeded": "注册需要有效的邀请码。",
+    "linkRecent": "不到 10 分钟前已发送过链接。请检查你的收件箱和垃圾邮件文件夹，或稍后重试。",
+    "lockedOut": "尝试次数过多。请 15 分钟后重试。",
+    "noMail": "此服务器不发送邮件。",
+    "noMailReset": "此服务器不发送邮件。请向管理员索取设置密码的链接。",
+    "noSuchAccount": "没有这个账号。",
+    "off": "此服务器已关闭账号功能。",
+    "resetLinkUsed": "此链接已过期或已被使用。请重新申请。",
+    "signInExpired": "该登录已过期。请重新开始。",
+    "signInFirst": "请先登录。",
+    "signInRequired": "请登录以使用 NeuralGTR。",
+    "signupClosed": "注册已关闭。请向管理员申请账号。",
+    "tooManyAttempts": "尝试次数过多。请 {minutes, plural, other {# 分钟}}后重试。",
+    "tooManyCodes": "输错代码的次数过多。请重新开始。",
+    "tooManyComputers": "一个账号最多列出 {max, number} 台电脑。请先让其中一台退出登录。",
+    "totpOff": "请先开启两步验证。",
+    "totpOn": "两步验证已经开启。",
+    "totpRestart": "请重新开始设置。",
+    "totpWrongCode": "该代码不正确。请检查手机上的时间后重试。",
+    "validEmail": "请输入有效的邮箱地址。",
+    "wrongCode": "该代码不正确。",
+    "wrongLogin": "邮箱或密码错误。",
+    "wrongPassword": "该密码不正确。"
+  },
+  "admin": {
+    "adminSignInOnly": "此登录仅限管理员使用。",
+    "allowances": "额度为 0 到 100000 分钟的模型时间（0 = 关闭）。",
+    "dailyLimit": "每日限额为请求次数的整数，留空表示不限。",
+    "deleteOwn": "请在设置 → 你的数据中删除你自己的账号。",
+    "inviteExpiry": "有效期必须为 1 到 3650 天，或留空。",
+    "inviteUses": "使用次数必须为 1 到 10000。",
+    "noSuchInvite": "没有这个邀请。",
+    "noSuchSession": "没有这个会话。",
+    "nothingToChange": "没有需要更改的内容。",
+    "onlyAdmin": "这是唯一一个活跃的管理员。",
+    "onlyAdminDemote": "这是唯一一个活跃的管理员。请先将其他人设为管理员。",
+    "ownRole": "请让另一位管理员更改你自己的角色或状态。",
+    "promptInterval": "注册提示间隔必须为 0 到 1000 条消息。",
+    "rateLimits": "速率限制必须为 0 到 10000（0 = 不限）。",
+    "siteCap": "网站的每月上限为大于 0 的小时数，留空表示不设上限。",
+    "rolloutDays": "发布期为 0 到 {max, number} 之间的整数天数。",
+    "releaseVersion": "这不是一个发布版本号。",
+    "staffOnly": "仅限工作人员。",
+    "thisSession": "这是当前会话。请改用“退出登录”。",
+    "youAreOnlyAdmin": "你是唯一的管理员。请先将其他人设为管理员。"
+  },
+  "connectors": {
+    "desktopOnly": "只有 NeuralGTR 桌面应用可以在账号中保存连接器。",
+    "invalid": "该连接器需要一个名称（字母、数字、- 和 _）以及一个 http 或 https 地址。",
+    "tooMany": "你的账号最多可以保存 {max, number} 个连接器。",
+    "unreadable": "暂时无法读取你账号的连接器。请从桌面应用重新保存一个。"
+  },
+  "codeSessions": {
+    "invalid": "这些不是此应用可以保存在账号中的 Code 会话。",
+    "notThisClient": "此应用无法执行该操作。"
+  },
+  "docs": {
+    "noSuchPage": "没有这个页面。",
+    "nothingToDiscard": "没有可丢弃的内容：这是仓库中的页面。",
+    "onlyEdits": "只有对仓库页面的编辑才能标记为已对照其核实。",
+    "slugTaken": "已有页面使用该地址。"
+  },
+  "geo": {
+    "busy": "繁忙，请几秒后重试。",
+    "noName": "无法确定该地点的名称。",
+    "off": "此服务器已关闭位置检测。",
+    "unreachable": "无法连接位置服务。"
+  },
+  "handoff": {
+    "invalid": "这不是可以在 Code 中继续的对话。",
+    "tooBig": "此对话的消息和文件太大，无法发送到 ngtr。请不包含对话的消息，或少附加一些文件。",
+    "busy": "目前有太多对话在等待继续。请几分钟后重试。",
+    "notFound": "该代码已失效：它已被使用、已过期（代码有效期 10 分钟），或来自另一个账号。请用“在 Code 中继续”生成一个新的。",
+    "notThisClient": "此应用无法执行该操作。"
+  },
+  "limits": {
+    "allowance": "你已用完 NeuralGTR 托管模型的{which, select, week {本周} session {这 5 小时的} other {访客}}模型时间额度。它将于 {until} 恢复。{who, select, account {使用你自己提供商密钥的模型仍可使用。} other {登录后可获得更多额度。}}",
+    "dailyRequests": "你已用完今天的 {limit, number} 次请求。限额在 UTC 午夜重置。",
+    "searchDay": "你已用完今天通过 NeuralGTR 进行的网页搜索。请在设置 → 工具 → 搜索方式中选择另一个搜索引擎，或明天再试。",
+    "searchMinute": "一分钟内网页搜索次数过多。请稍等片刻。",
+    "siteCapacity": "NeuralGTR 的托管模型已用完本月的容量。它们将于 {until}（UTC 每月 1 日）恢复；使用你自己提供商密钥的模型仍可使用。",
+    "siteCapacityGuest": "本月剩余时间内，NeuralGTR 托管模型上的访客对话已暂停。请登录以继续对话。",
+    "slowDown": "请求过多。请放慢速度。",
+    "toolSteps": "工具步骤过多。请放慢速度。"
+  },
+  "media": {
+    "describe": "请描述要生成的内容。",
+    "promptLength": "描述为空或超过 {max, number} 个字符。",
+    "stopped": "已停止。",
+    "videoTooLarge": "视频大于服务器可转发的大小。"
+  },
+  "models": {
+    "noVideo": "此模型无法观看视频。请在模型选择器中选择标有“视频”的模型。",
+    "unreachable": "无法连接模型。请稍后重试。"
+  },
+  "passkeys": {
+    "exists": "该通行密钥已添加。",
+    "expired": "该通行密钥请求已过期。请重试。",
+    "lockedOut": "此账号的通行密钥登录失败次数过多。请 15 分钟后重试。",
+    "name": "请为通行密钥命名。",
+    "noSuch": "没有这个通行密钥。",
+    "removed": "该通行密钥已被移除。",
+    "tooMany": "你最多可以保存 {max, number} 个通行密钥。请先移除一个。",
+    "unverified": "无法验证该通行密钥。请重试。"
+  },
+  "providers": {
+    "accountUnavailable": "你账号中的提供商在这里不可用。",
+    "chooseSearch": "请选择一个搜索引擎并提供其密钥，或提供你的 SearXNG 地址。",
+    "hostNotFound": "找不到 {host}。",
+    "modelGone": "此模型的提供商已不再连接。请选择另一个模型，或在设置 → 模型中重新添加。",
+    "noSearchEngine": "你的账号已不再有搜索引擎。",
+    "noSuch": "没有这个提供商。",
+    "notConnected": "该提供商已不再连接。",
+    "notInAccount": "此提供商已不在你的账号中。",
+    "pasteKey": "请粘贴你的 {provider} API 密钥。",
+    "redirect": "提供商返回了重定向，而重定向不会被跟随。请检查其地址。",
+    "serviceUnreachable": "从这里无法访问该服务。",
+    "tooMany": "你最多可以连接 {max, number} 个提供商。"
+  },
+  "relay": {
+    "dailyLimit": "此配对已超过今天的限额。明天会恢复。",
+    "full": "中继目前已满。请几分钟后重试。",
+    "tooMany": "消息过多。请等一分钟。"
+  },
+  "replies": {
+    "gone": "此回复已不再可用。",
+    "tooLong": "此回复太长，无法跟随。"
+  },
+  "schedules": {
+    "deviceKey": "此模型的密钥只保存在此浏览器中。请将连接保存到你的账号后再设置定时任务。",
+    "emptyReply": "模型返回了空回复。",
+    "modelNotServed": "此处不提供该模型。",
+    "noAnswer": "{detail, select, none {模型没有回答（{status}）。} other {模型没有回答（{status}：{detail}）。}}",
+    "noSuch": "没有这个定时任务。",
+    "off": "此服务器不提供定时对话。",
+    "resumeFirst": "请先恢复该定时任务。",
+    "tooMany": "你最多可以有 {max, number} 个定时对话。"
+  },
+  "search": {
+    "hostedDown": "NeuralGTR 的网页搜索没有响应。请稍后重试。"
+  },
+  "server": {
+    "unexpected": "服务器出了点问题。"
+  },
+  "sharing": {
+    "alreadyMember": "对方已在此对话中。",
+    "cantReport": "无法从这里举报该对话。",
+    "chatGone": "该对话已不存在。",
+    "chatTooLong": "该对话太长，无法分享。",
+    "confirmEmail": "分享对话前请先确认你的邮箱地址。打开我们发给你的邮件中的链接，或在设置 → 个人资料中重新发送。",
+    "enterEmail": "请输入对方 NeuralGTR 账号的邮箱。",
+    "full": "此已分享的对话已满。请开始一个新的。",
+    "linkGone": "此链接已失效。请向分享者索取新的链接。",
+    "messageTooLarge": "该消息太大，无法分享（包括附件）。",
+    "noAccount": "没有使用该邮箱的活跃账号。对方需要先注册。",
+    "noSuchChat": "没有这个对话。",
+    "noSuchMessage": "没有这条消息。",
+    "noSuchReport": "没有这个举报。",
+    "notFound": "此已分享的对话不存在，或你已不在其中。",
+    "notMember": "对方不在此对话中。",
+    "ownMessagesOnly": "你只能更改自己的消息。",
+    "ownerCantLeave": "所有者无法退出。请改为停止分享该对话。",
+    "ownerOnly": "只有分享此对话的人才能执行该操作。",
+    "pickReason": "请选择一个原因。",
+    "removeMessageDenied": "只有作者或对话的所有者可以移除消息。",
+    "removePeopleDenied": "只有分享此对话的人才能移除成员。",
+    "removed": "{reason, select, none {管理员已移除此对话。} other {管理员已移除此对话：{reason}}}",
+    "reportClosed": "该举报已经关闭。",
+    "reportWholeChat": "此举报针对的是整个对话，而不是一条消息。",
+    "sessionGone": "该已分享的会话已不存在。",
+    "sessionNotFound": "此已分享的会话不存在，或不属于你。",
+    "sessionRemoved": "{reason, select, none {管理员已移除此会话的链接。} other {管理员已移除此会话的链接：{reason}}}",
+    "sessionTooLarge": "此会话太大，无法以链接形式分享。请改为导出后分享。",
+    "tooManyChats": "你最多可以分享 {max, number} 个对话。请先停止分享一些。",
+    "tooManyMembers": "一个已分享的对话最多可以有 {max, number} 人。",
+    "tooManySessions": "你最多可以分享 {max, number} 个 Code 会话。请先删除一些链接。"
+  },
+  "skills": {
+    "describe": "请说明该技能应该做什么。",
+    "unusable": "模型没有写出可用的技能。请重试，或换一种方式描述。"
+  },
+  "sync": {
+    "itemTooLarge": "有一项大于 {mb, number} MB。",
+    "quota": "你同步的数据将超过 {mb, number} MB。请删除一些对话、附件或知识库内容。"
+  },
+  "voice": {
+    "realtimeNeedsOpenai": "实时语音需要 OpenAI 连接。请选择它的一个模型，或在设置 → 语音中关闭实时语音。",
+    "recordingTooLong": "录音太长。"
+  },
+  "sharedProjects": {
+    "notFound": "此共享项目不存在，或你已不在其中。",
+    "tooLarge": "此项目太大，无法分享。请先移除一些文件。",
+    "tooMany": "你最多可以分享 {max, number} 个项目。请先停止分享一些。",
+    "ownerOnly": "只有分享此项目的人才能执行该操作。",
+    "alreadyMember": "对方已在此项目中。",
+    "tooManyMembers": "一个共享项目最多可以有 {max, number} 人。",
+    "ownerCantLeave": "所有者无法退出。请改为为所有人删除该项目。",
+    "notMember": "对方不在此项目中。"
+  },
+  "modelShares": {
+    "notFound": "此共享模型不存在，或你已不在其中。",
+    "needName": "请为此共享命名。",
+    "needModels": "请至少选择一个要共享的模型。",
+    "noConnection": "该连接不在你的账号中。请先在设置 → 模型中添加。",
+    "tooMany": "你最多可以共享 {max, number} 个连接。请先停止共享一个。",
+    "notMember": "对方不在此共享中。",
+    "badLink": "此邀请链接已失效。请向发送者索取新的链接。",
+    "ownShare": "这是你自己的共享。",
+    "full": "此共享已满。请让发送链接的人腾出名额。",
+    "limit": "你已用完今天在此共享模型上的 {perDay, number} 次请求。明天（UTC）会重新开始。",
+    "noMedia": "共享模型仅用于对话：图片、视频和语音通话使用你自己的提供商。",
+    "notListed": "该模型不在所有者共享的范围内。"
+  },
+  "cloud": {
+    "off": "此处不提供云电脑。",
+    "noProvider": "此服务器没有设置云提供商。",
+    "needsRelay": "云电脑需要此服务器的中继，但中继已关闭。",
+    "badRequest": "这不是云电脑可以复制的公开仓库和提交。",
+    "oneAtATime": "你已经有一台云电脑，或者上一台仍在删除中。请先停止它，或一分钟后重试。",
+    "dailyRuns": "你今天已启动 {max, plural, other {# 台云电脑}}，已达每天上限。请明天再试。",
+    "accountCap": "再启动一台云电脑将超过你的每月限额。限额在下个月初重置。",
+    "serverCap": "云电脑已达到此服务器的每月限额。请下个月再试。",
+    "serverFull": "此服务器上的所有云电脑都在使用中。请几分钟后重试。",
+    "createFailed": "提供商无法启动云电脑。没有留下任何正在运行的内容。请稍后重试。",
+    "notFound": "该云电脑不属于你或不存在。"
+  }
+}

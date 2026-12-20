@@ -1,0 +1,74 @@
+{
+  "placeholder": {
+    "default": "Posez votre question",
+    "dropping": "Déposez des fichiers à joindre",
+    "listening": "Écoute…",
+    "transcribing": "Transcription…",
+    "busy": "Écrivez le message suivant ; il sera envoyé à la fin de la réponse"
+  },
+  "message": "Message",
+  "tools": {
+    "search": "Rechercher sur le Web",
+    "searchHint": "Toujours rechercher d’abord",
+    "research": "Recherche approfondie",
+    "researchHint": "Un long rapport avec sources",
+    "think": "Réfléchir",
+    "thinkHint": "Plus lent, pour les questions difficiles",
+    "canvas": "Canvas",
+    "canvasHint": "Un document à modifier ensemble",
+    "knowledge": "Connaissances",
+    "knowledgeHint": "Rechercher dans vos propres documents"
+  },
+  "attach": {
+    "label": "Joindre des fichiers",
+    "hint": "{media, select, imagesVideos {Images, vidéos, texte, code, PDF ou zip} images {Images, texte, code, PDF ou zip} videos {Vidéos, texte, code, PDF ou zip} other {Texte, code, PDF ou zip}}",
+    "dragFolder": "Ou faites glisser un dossier dans la zone",
+    "menu": "Pièces jointes et outils",
+    "menuTitle": "{images, select, true {Joindre des images, des fichiers ou un dossier ; Recherche, Approfondir, Réfléchir, Canvas} other {Joindre des fichiers ou un dossier ; Recherche, Approfondir, Réfléchir, Canvas}}",
+    "reading": "Lecture du fichier…",
+    "emptyFolder": "Aucun fichier texte, code, PDF ou zip dans ce dossier.",
+    "folderCapped": "Les {count, number} premiers fichiers du dossier ont été lus."
+  },
+  "queue": {
+    "label": "Messages en file d’attente",
+    "files": "{count, plural, one {# fichier} other {# fichiers}}",
+    "next": "Suivant",
+    "position": "n° {position, number}",
+    "sendNow": "Envoyer maintenant",
+    "sendNowTitle": "{streaming, select, true {Arrêter la réponse en cours et envoyer ceci maintenant} other {Envoyer ceci maintenant}}",
+    "remove": "Retirer de la file",
+    "removeTitle": "Retirer de la file (revient dans la zone de saisie pour être modifié)",
+    "queue": "Mettre en file",
+    "queueLabel": "Mettre le message en file d’attente",
+    "queueTitle": "Mettre en file : envoyé à la fin de la réponse (Enter)"
+  },
+  "chips": {
+    "search": "Recherche",
+    "searchTitle": "{on, select, true {Recherche toujours sur le Web (cliquer pour le mode automatique)} other {Toujours rechercher sur le Web avant de répondre}}",
+    "research": "Approfondir",
+    "researchTitle": "{on, select, true {La recherche approfondie est activée (plusieurs recherches, un long rapport avec sources)} other {Recherche approfondie : plusieurs recherches et un long rapport avec sources}}",
+    "think": "Réfléchir",
+    "thinkLabel": "Réfléchir avant de répondre",
+    "thinkTitle": "{on, select, true {Réflexion avant de répondre (plus lent, meilleur pour les questions difficiles)} other {Réfléchir avant de répondre}}",
+    "knowledge": "{count, plural, one {# collection} other {# collections}}",
+    "knowledgeLabel": "Connaissances : {names}"
+  },
+  "voice": {
+    "input": "Saisie vocale",
+    "stop": "Arrêter la saisie vocale",
+    "inputTitle": "{engine, select, server {Saisie vocale (Whisper en local)} device {Saisie vocale (sur cet appareil)} other {Saisie vocale}}",
+    "mode": "Mode vocal",
+    "modeTitle": "Mode vocal : parler en mains libres"
+  },
+  "stop": "Arrêter la génération",
+  "stopTitle": "Arrêter",
+  "send": "Envoyer le message",
+  "sendTitle": "Envoyer",
+  "tooLong": "Les pièces jointes font environ {tokens, number} tokens, plus que ce que ce modèle lit en une fois ({context, number}) ; le modèle lit donc les parties qui correspondent à chaque question.",
+  "errors": {
+    "speechServiceDown": "Le service vocal de ce navigateur est injoignable, la saisie vocale fonctionne donc maintenant sur cet appareil. Touchez de nouveau le micro (la première fois, le modèle vocal se charge).",
+    "micBlocked": "L’accès au micro a été bloqué.",
+    "voiceInputError": "Erreur de saisie vocale : {error}"
+  },
+  "skillHint": "{name, select, summarize {texte, lien ou fichier} translate {le texte, et dans quelle langue} proofread {le texte} explainSimply {le sujet} brainstorm {dans quel but} browser {quoi faire, sur quel site} other {la tâche}}"
+}

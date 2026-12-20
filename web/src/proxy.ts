@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { isDocsHost } from "@/lib/docs/url";
+import { LOCALE_COOKIE, negotiateLocale } from "@/lib/i18n/locale";
+import { isAppPage, isPagePath, localePath, splitLocale } from "@/lib/i18n/routing";
+import { DEFAULT_LOCALE } from "@/messages/locales";
 import { DESKTOP_HEADER, SURFACE_HEADER, adminHeaders, desktopRequestAllowed, hostSurface, isAsset, routeFor, surface } from "@/lib/surface";
 
 /**
@@ -16,6 +19,8 @@ import { DESKTOP_HEADER, SURFACE_HEADER, adminHeaders, desktopRequestAllowed, ho
  *    session valid, is this an admin) run in every route handler.
  *    - /account and /admin (the admin host's /) without a session cookie go to /login.
  *    - With `NEURALGTR_ACCOUNTS=required`, so does the app itself (/app and below). The website at / stays open.
+ * 3. Picks each page's language (lib/i18n/routing.ts) and rewrites it to that locale's prerendered copy under
+ *    `app/[locale]/`: the website and docs from the address (`/de/features`), the app's pages from the saved choice.
  */
 const DOCS_PAGE_CACHE = "public, max-age=0, s-maxage=600, stale-while-revalidate=86400";
 
@@ -25,7 +30,11 @@ export function proxy(request: NextRequest) {
   const upstream = new Headers(request.headers);
   upstream.set(SURFACE_HEADER, s);
   const forward = { request: { headers: upstream } };
-  const { pathname, search } = request.nextUrl;
+  const { search } = request.nextUrl;
+  // A language prefix comes off first: the surface rules below know each page by its English address.
+  const split = splitLocale(request.nextUrl.pathname);
+  const urlLocale = isPagePath(split.rest) ? split.locale : null;
+  const pathname = urlLocale ? split.rest : request.nextUrl.pathname;
   // Public files (icons, brand images) need no secret: Next's image optimizer fetches them without the header.
   if (s === "desktop" && !isAsset(pathname) && !desktopRequestAllowed(request.headers.get("host"), request.headers.get(DESKTOP_HEADER))) {
     return new NextResponse("Forbidden", { status: 403, headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
@@ -37,10 +46,20 @@ export function proxy(request: NextRequest) {
   if (route.action === "redirect") {
     if (/^https?:\/\//.test(route.to)) return NextResponse.redirect(`${route.to}${search}`, 308);
     const url = request.nextUrl.clone();
-    url.pathname = route.to;
+    url.pathname = urlLocale && !isAppPage(route.to) ? localePath(urlLocale, route.to) : route.to;
     return NextResponse.redirect(url, 308);
   }
   const page = route.action === "rewrite" ? route.to : pathname;
+  // The app's pages (and every page of the desktop app and the admin console) keep one address in every language.
+  const appLike = s === "desktop" || s === "admin" || isAppPage(page);
+  if (urlLocale && (urlLocale === DEFAULT_LOCALE || appLike)) {
+    // English has no prefix, and the app has none at all: /en/features → /features, /de/app → /app in German.
+    const url = request.nextUrl.clone();
+    url.pathname = appLike ? pathname : localePath(urlLocale, pathname);
+    const res = NextResponse.redirect(url, 308);
+    if (appLike) res.cookies.set(LOCALE_COOKIE, urlLocale, { path: "/", maxAge: 60 * 60 * 24 * 400, sameSite: "lax" });
+    return res;
+  }
   const withHeaders = (res: NextResponse) => {
     if (s === "admin" && !pathname.startsWith("/_next/")) for (const [k, v] of Object.entries(adminHeaders())) res.headers.set(k, v);
     // The docs host's pages are the same for everyone, like the website's (next.config.ts lists those by path, which
@@ -62,6 +81,14 @@ export function proxy(request: NextRequest) {
     // After signing in, safeNext's default is the chat already.
     url.search = pathname === "/app" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
     return withHeaders(NextResponse.redirect(url));
+  }
+  if (isPagePath(page)) {
+    const locale = appLike
+      ? negotiateLocale({ cookie: request.cookies.get(LOCALE_COOKIE)?.value, acceptLanguage: request.headers.get("accept-language") })
+      : (urlLocale ?? DEFAULT_LOCALE);
+    const url = request.nextUrl.clone();
+    url.pathname = page === "/" ? `/${locale}` : `/${locale}${page}`;
+    return withHeaders(NextResponse.rewrite(url, forward));
   }
   if (route.action === "rewrite") {
     const url = request.nextUrl.clone();

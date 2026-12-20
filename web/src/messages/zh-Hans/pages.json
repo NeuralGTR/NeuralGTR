@@ -1,0 +1,28 @@
+{
+  "admin": {
+    "metaTitle": "管理 · NeuralGTR"
+  },
+  "appCode": {
+    "metaTitle": "Code · NeuralGTR",
+    "metaDescription": "NeuralGTR Code：在你自己的电脑上、在 NeuralGTR Desktop 中工作的编程智能体。"
+  },
+  "layout": {},
+  "link": {
+    "metaTitle": "登录 NeuralGTR Desktop"
+  },
+  "login": {
+    "metaTitle": "登录 · NeuralGTR"
+  },
+  "pairModels": {
+    "metaTitle": "Local Anywhere"
+  },
+  "pair": {
+    "metaTitle": "手机上的 NeuralGTR"
+  },
+  "share": {
+    "metaTitle": "分享自 NeuralGTR"
+  },
+  "joinModels": {
+    "metaTitle": "加入共享模型"
+  }
+}

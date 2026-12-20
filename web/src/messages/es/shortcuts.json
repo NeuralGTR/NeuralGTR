@@ -1,0 +1,18 @@
+{
+  "title": "Atajos de teclado",
+  "keys": {
+    "shift": "Shift",
+    "enter": "Enter",
+    "esc": "Esc"
+  },
+  "items": {
+    "newChat": "Nuevo chat",
+    "privateChat": "Activar o desactivar el chat privado",
+    "searchChats": "Buscar chats",
+    "sidebar": "Mostrar u ocultar la barra lateral",
+    "shortcuts": "Atajos de teclado",
+    "send": "Enviar mensaje",
+    "newLine": "Nueva línea",
+    "stop": "Detener la respuesta o cerrar un cuadro de diálogo"
+  }
+}

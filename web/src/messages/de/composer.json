@@ -1,0 +1,74 @@
+{
+  "placeholder": {
+    "default": "Frag irgendwas",
+    "dropping": "Dateien zum Anhängen ablegen",
+    "listening": "Hört zu…",
+    "transcribing": "Wird transkribiert…",
+    "busy": "Schreib die nächste Nachricht; sie wird gesendet, wenn die Antwort fertig ist"
+  },
+  "message": "Nachricht",
+  "tools": {
+    "search": "Im Web suchen",
+    "searchHint": "Immer zuerst suchen",
+    "research": "Tiefenrecherche",
+    "researchHint": "Ein langer Bericht mit Quellen",
+    "think": "Nachdenken",
+    "thinkHint": "Langsamer, für schwierige Fragen",
+    "canvas": "Canvas",
+    "canvasHint": "Ein Dokument, das ihr gemeinsam bearbeitet",
+    "knowledge": "Wissen",
+    "knowledgeHint": "Deine eigenen Dokumente durchsuchen"
+  },
+  "attach": {
+    "label": "Dateien anhängen",
+    "hint": "{media, select, imagesVideos {Bilder, Videos, Text, Code, PDF oder ZIP} images {Bilder, Text, Code, PDF oder ZIP} videos {Videos, Text, Code, PDF oder ZIP} other {Text, Code, PDF oder ZIP}}",
+    "dragFolder": "Oder zieh einen Ordner in das Feld",
+    "menu": "Anhängen und Werkzeuge",
+    "menuTitle": "{images, select, true {Bilder, Dateien oder einen Ordner anhängen; Suche, Recherche, Nachdenken, Canvas} other {Dateien oder einen Ordner anhängen; Suche, Recherche, Nachdenken, Canvas}}",
+    "reading": "Datei wird gelesen…",
+    "emptyFolder": "Keine Text-, Code-, PDF- oder ZIP-Dateien in diesem Ordner.",
+    "folderCapped": "Die ersten {count, number} Dateien des Ordners wurden gelesen."
+  },
+  "queue": {
+    "label": "Nachrichten in der Warteschlange",
+    "files": "{count, plural, one {# Datei} other {# Dateien}}",
+    "next": "Als Nächstes",
+    "position": "#{position, number}",
+    "sendNow": "Jetzt senden",
+    "sendNowTitle": "{streaming, select, true {Aktuelle Antwort stoppen und das jetzt senden} other {Das jetzt senden}}",
+    "remove": "Aus der Warteschlange entfernen",
+    "removeTitle": "Aus der Warteschlange entfernen (zurück ins Feld zum Bearbeiten)",
+    "queue": "Einreihen",
+    "queueLabel": "Nachricht einreihen",
+    "queueTitle": "Einreihen: wird gesendet, wenn die Antwort fertig ist (Enter)"
+  },
+  "chips": {
+    "search": "Suche",
+    "searchTitle": "{on, select, true {Sucht immer im Web (klicken für automatisch)} other {Vor dem Antworten immer im Web suchen}}",
+    "research": "Recherche",
+    "researchTitle": "{on, select, true {Tiefenrecherche ist an (mehrere Suchen, ein langer Bericht mit Quellen)} other {Tiefenrecherche: mehrere Suchen und ein langer Bericht mit Quellen}}",
+    "think": "Nachdenken",
+    "thinkLabel": "Vor dem Antworten nachdenken",
+    "thinkTitle": "{on, select, true {Denkt vor dem Antworten nach (langsamer, besser für schwierige Fragen)} other {Vor dem Antworten nachdenken}}",
+    "knowledge": "{count, plural, other {# Sammlungen}}",
+    "knowledgeLabel": "Wissen: {names}"
+  },
+  "voice": {
+    "input": "Spracheingabe",
+    "stop": "Spracheingabe stoppen",
+    "inputTitle": "{engine, select, server {Spracheingabe (lokales Whisper)} device {Spracheingabe (auf diesem Gerät)} other {Spracheingabe}}",
+    "mode": "Sprachmodus",
+    "modeTitle": "Sprachmodus: freihändig sprechen"
+  },
+  "stop": "Generierung stoppen",
+  "stopTitle": "Stoppen",
+  "send": "Nachricht senden",
+  "sendTitle": "Senden",
+  "tooLong": "Die Anhänge haben etwa {tokens, number} Tokens, mehr als dieses Modell auf einmal liest ({context, number}), daher liest das Modell die Teile, die zur jeweiligen Frage passen.",
+  "errors": {
+    "speechServiceDown": "Der Sprachdienst dieses Browsers ist nicht erreichbar, daher läuft die Spracheingabe jetzt auf diesem Gerät. Tippe noch mal aufs Mikrofon (beim ersten Mal wird das Sprachmodell geladen).",
+    "micBlocked": "Der Mikrofonzugriff wurde blockiert.",
+    "voiceInputError": "Fehler bei der Spracheingabe: {error}"
+  },
+  "skillHint": "{name, select, summarize {Text, Link oder Datei} translate {Text, und in welche Sprache} proofread {den Text} explainSimply {das Thema} brainstorm {wofür} browser {was zu tun ist, auf welcher Website} other {die Aufgabe}}"
+}

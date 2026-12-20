@@ -21,10 +21,12 @@ import { GLIDE_MS, type OverlayCommand, overlayExpression } from "./overlay";
 import { needsAsk, refusal, siteOf, type SiteAnswer, type Use } from "./policy";
 import { shotClip, type Viewport } from "./shot";
 import { type AXNode, findNodes, formatTree, Refs } from "./snapshot";
-import { translator } from "@/lib/i18n/core";
+import { startLocale, translator } from "@/lib/i18n/core";
 import { browserLocale } from "@/lib/i18n/locale";
 
-const say = translator("extension", browserLocale());
+const say = translator("extension");
+// The browser's language; words asked for before its catalogs load are English (docs/product/i18n.md#the-browser-extension).
+void startLocale(browserLocale());
 
 const VERSION = chrome.runtime.getManifest().version;
 const GROUP_TITLE = "NeuralGTR";
@@ -288,7 +290,7 @@ function connect(port: number, pair?: string): Promise<string | null> {
       if (ping) clearInterval(ping);
       if (sockets.get(port) === ws) sockets.delete(port);
       callers.delete(`link:${port}`);
-      finish(opened ? say("background.theAppClosedTheLink") : NOT_LISTENING);
+      finish(opened ? say("background.theAppClosedTheLink") : notListening());
       void badge();
     };
     ws.onerror = () => undefined;
@@ -296,7 +298,7 @@ function connect(port: number, pair?: string): Promise<string | null> {
 }
 
 /** What connect() says when nothing listens on the port (the app isn't running). */
-const NOT_LISTENING = say("background.couldnTConnectIsThe");
+const notListening = () => say("background.couldnTConnectIsThe");
 const misses: Misses = new Map();
 
 /**
@@ -309,7 +311,7 @@ async function scan(fresh = false) {
   const account = accountLink && !!(await loadAccount()).token;
   if (paused) return;
   const ports = portsToTry({ links, account, open: new Set(sockets.keys()), misses, now: Date.now() });
-  await Promise.all(ports.map(async (p) => noteTry(misses, p, (await connect(p)) !== NOT_LISTENING, Date.now())));
+  await Promise.all(ports.map(async (p) => noteTry(misses, p, (await connect(p)) !== notListening(), Date.now())));
 }
 chrome.alarms.create("scan", { periodInMinutes: 0.5 });
 chrome.alarms.onAlarm.addListener((a) => a.name === "scan" && void scan());

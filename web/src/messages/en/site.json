@@ -786,6 +786,9 @@
       "download": {
         "label": "Download"
       },
+      "contributors": {
+        "label": "Contributors"
+      },
       "contact": {
         "label": "Contact"
       },
@@ -856,6 +859,37 @@
     "terminalSteps": "<code>ngtr</code> is NeuralGTR Code in your terminal, on macOS, Windows and Linux, and runs local models on a server without the app (<code>ngtr models serve</code>). It needs Node.js 22 or later; the desktop app includes it. Update it with <code>npm update -g @neuralgtr/ngtr</code> or <code>brew upgrade ngtr</code>. <docs>How to use ngtr</docs>",
     "keepsUpToDate": "The app keeps itself up to date.",
     "allFiles": "All files and checksums, plus Flatpak and Snap"
+  },
+  "contributors": {
+    "metaTitle": "Contributors",
+    "metaDescription": "The people who build NeuralGTR, the free and open-source AI workspace for every model, and how to join them: a first issue, a bug fix or an idea.",
+    "title": "Built in the open, by people like you.",
+    "lead": "NeuralGTR is free and open source. Everyone whose work is in it is here, most commits first.",
+    "contribute": "Start contributing",
+    "onGithub": "NeuralGTR on GitHub",
+    "count": "{count, plural, =0 {No contributors yet} one {# contributor} other {# contributors}}",
+    "commits": "{count, plural, one {# commit} other {# commits}}",
+    "unavailable": "GitHub couldn't be reached just now, so the list can't be shown.",
+    "unavailableLink": "See it on GitHub",
+    "joinTitle": "Your name could be next.",
+    "joinLead": "You don't need to know the whole app to help. Pick something small, say on the issue that you're taking it, and open a pull request.",
+    "ways": {
+      "firstIssue": {
+        "title": "Take a first issue",
+        "body": "Small, well-described tasks picked out for someone new to the code.",
+        "link": "Good first issues"
+      },
+      "helpWanted": {
+        "title": "Fix something that matters",
+        "body": "Bugs and features we'd most like a hand with, from the app to the desktop helpers.",
+        "link": "Help wanted"
+      },
+      "idea": {
+        "title": "Share an idea",
+        "body": "A bigger change starts as a conversation, so it fits where the app is going.",
+        "link": "Open Discussions"
+      }
+    }
   },
   "contact": {
     "metaTitle": "Contact",

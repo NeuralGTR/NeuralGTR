@@ -1,0 +1,1052 @@
+{
+  "compare": {
+    "yes": "はい",
+    "no": "いいえ",
+    "neuralgtrNextToThe": "いま使っているかもしれないアプリと NeuralGTR を並べました。各セルはその製品自身のページで確認しています。補足が必要な点は、言葉で書いています。",
+    "localAndCloudModels": "ローカルとクラウドのモデルを、1 つの無料アプリで。",
+    "neuralgtrComparedWith": "NeuralGTR と {join} の比較",
+    "asOf": "{comparedAsOf} 時点",
+    "comparedAsOfFrom": "{comparedAsOf} 時点で、各製品の公開ページをもとに比較しています。製品は変わるので、各製品のページも確認してください。ChatGPT、Claude、opencode、LM Studio、Ollama、Open Interpreter は各所有者の商標で、比較のためだけに表示しています。「別アプリ」は、その会社がコーディングエージェントを別の製品として提供していることを意味します。Bionic は LM Studio の別のエージェントアプリです。",
+    "comingFromAnotherApp": "ほかのアプリから移りますか？",
+    "from": "{from} から",
+    "metaTitle": "比較",
+    "metaDescription": "NeuralGTR と ChatGPT、Claude、opencode、LM Studio、Ollama、Open Interpreter の比較：ローカルモデル、自分のキー、デスクトップ操作、暗号化されたリモートコーディング、アカウント不要、無料。"
+  },
+  "faq": {
+    "questionsAnswered": "よくある質問にお答えします。",
+    "metaTitle": "よくある質問",
+    "metaDescription": "NeuralGTR についての回答：料金、自分のコンピューターでモデルを動かすのに必要なもの、マシンの外に出るもの、職場での利用。"
+  },
+  "features": {
+    "everyFeatureWorksWith": "すべての機能が、ローカルモデル、自分のキー、私たちのモデルで、デスクトップアプリでもブラウザでも使えます。",
+    "everythingYouDExpect": "期待する機能はすべて、どのモデルでも。",
+    "andMore": "その他の機能",
+    "metaTitle": "機能",
+    "metaDescription": "出典付きのウェブ検索、長いドキュメント、グラフ、音声、自分で管理できるメモリー、Python を、どのモデルでも。"
+  },
+  "howItWorks": {
+    "neuralgtrIsTheApp2": "NeuralGTR は、チャットやコーディングに使うアプリです。回答するモデルは 3 つの場所のどれかで動きます。チャットごとに切り替えられ、どれを使っているかはアプリに常に表示されます。",
+    "oneAppYouChoose": "アプリは 1 つ。AI がどこで動くかはあなたが選びます。",
+    "whereYourMessagesGo": "メッセージの送り先",
+    "everyChatNamesIts": "どのチャットも、メッセージ欄の横のピッカーにモデルと実行場所が表示されます。変更すると、次のメッセージは新しい場所に送られ、そこにだけ届きます。",
+    "thePickerShowsWhere": "ピッカーに、各チャットの送り先が表示されます。",
+    "aModelOnYour": "ワンクリックで、自分のコンピューターにモデルを。",
+    "addAKeyOnce": "キーは一度追加するだけ。暗号化され、ブラウザに送り返されることはありません。OpenAI 互換のサーバーなら、会社独自のものも含めて使えます。",
+    "bringTheModelsYou": "すでに料金を払っているモデルをそのまま使えます。",
+    "whereYouUseIt": "使える場所。",
+    "allProducts": "すべての製品",
+    "metaTitle": "しくみ",
+    "metaDescription": "NeuralGTR は、チャットやコーディングに使うアプリです。回答するモデルは、自分のコンピューター、選んだプロバイダー、または私たちのサーバーで動きます。",
+    "desktopApp": "デスクトップアプリ",
+    "desktopAppBody": "macOS、Windows、Linux 向けのフル機能のアプリで、自分のコンピューターでモデルを動かせるのはこちらです。",
+    "browserApp": "ブラウザアプリ",
+    "browserAppBody": "同じアプリをどのブラウザでも。自分のキーか、私たちのホスト型モデルで使えます。インストールは不要です。",
+    "terminalAndChrome": "ターミナルと Chrome",
+    "terminalAndChromeBody": "ほかの使い方：ngtr と Chrome 拡張機能は、自分のコンピューターのデスクトップアプリ、またはアカウントに接続します。"
+  },
+  "home": {
+    "worksWith": "対応",
+    "worksWithTheModels": "すでに使っているモデルやサーバーで使えます",
+    "modelsThatRunOn": "自分のマシンで動くモデル。",
+    "pickARecommendedModel": "おすすめのモデルを選ぶと、デスクトップアプリがダウンロードして起動します。チャットがコンピューターの外に出ることはなく、オフラインでも使えます。",
+    "anyGgufFromHugging": "Hugging Face のどの GGUF も動きます。すでにある Ollama や LM Studio のサーバーにも接続できます。",
+    "anyProviderWithYour": "どのプロバイダーも、自分のキーで。",
+    "addAKeyFor": "OpenAI、Anthropic、Gemini、OpenRouter、または OpenAI 互換のサーバーのキーを追加すれば、自分のコンピューターのモデルや無料のホスト型モデルと並べて使えます。",
+    "switchForAnyChat": "チャットごとに切り替えられます。どのモデルを使っていて、メッセージがどこに送られるかは、アプリに常に表示されます。",
+    "theSameModelsChats": "どこでも同じモデル、チャット、設定。",
+    "oneWorkspaceWhereverYou": "どこで作業しても、ワークスペースは 1 つ。",
+    "yourChatsAreYours": "チャットはあなたのものです。これらは、アプリがいま守っている約束です。",
+    "privateByDefault": "最初からプライベート。",
+    "howWeHandleYour": "データの取り扱い",
+    "howNeuralgtrStandsNext": "いま使っているかもしれないアプリと NeuralGTR の比較。各アプリ自身のページで確認しています。",
+    "localAndCloudModels": "ローカルとクラウドのモデルを、1 つの無料アプリで。",
+    "seeTheComparison": "比較を見る",
+    "vs": "{name} との比較",
+    "metaTitle": "NeuralGTR · あらゆるモデルのための、プライベートな AI ワークスペース",
+    "more": {
+      "desktop": "デスクトップアプリ",
+      "howItWorks": "しくみ",
+      "code": "NeuralGTR Code",
+      "screen": "デスクトップ操作",
+      "phone": "スマートフォンで Code",
+      "features": "すべての機能",
+      "anywhere": "Local Anywhere"
+    },
+    "metaDescription": "あらゆるモデルのための、無料でオープンソースの AI ワークスペース：オープンモデルを自分のコンピューターで動かすことも、自分の APIキーを使うことも、私たちのホスト型モデルを使うこともできます。最初からプライベートで、アカウントは不要です。",
+    "oneInterfaceForEvery": "あらゆる AI モデルを、1 つのインターフェースで。",
+    "runOpenModelsOn": "オープンモデルを自分のコンピューターで動かすことも、自分のキーを使うことも、私たちのモデルを使うこともできます。<span>そして仕事を任せましょう：プロジェクトで働くエージェント、デスクトップのアプリの操作、そしてすべてのセッションをスマートフォンで。</span>",
+    "notAnotherChatbot": "ただのチャットボットではありません。",
+    "aWorkspaceForYour": "あなたのモデルのためのワークスペース。",
+    "anAgentInYour": "プロジェクトで働くエージェント。",
+    "itReadsEditsTests": "コードを読み、編集し、テストします。すべての変更を差分で表示し、巻き戻せるチェックポイントを保存します。確認なしで何をしてよいかは、あなたが決めます。",
+    "runSeveralSessionsAt": "複数のセッションを同時に、それぞれ専用の git ワークツリーで実行したり、1 つのタスクを分担させたりできます。ゴールモードは、テストで完了が確認できるまで作業を続けます。",
+    "yourWholeDesktopNot": "チャット欄だけでなく、デスクトップ全体を。",
+    "askAndTheModel": "頼むと、モデルがスクリーンショットを撮り、macOS、Windows、Linux のアプリでクリック、入力、スクロールを行います。作業中は画面の端が光り、Esc で止められます。",
+    "itNeverTouchesPassword": "パスワードマネージャーやサインインの画面には決して触れず、ターミナルとシステム設定は読むだけです。ツールを呼び出せるモデルなら、どれでも使えます。",
+    "codeOnYourComputer": "自分のコンピューターでコーディングを、どこからでも。",
+    "pairYourPhoneOr": "スマートフォンやどのブラウザでもペアリングすれば、セッションをリアルタイムで追えます：コマンドを許可し、エージェントに答え、ターンを誘導したり止めたりでき、フル操作で新しい作業も始められます。",
+    "noAppToInstall": "インストールするアプリはなく、エンドツーエンドで暗号化されています：間にあるリレーはメッセージを中継しますが、読むことはできません。",
+    "whatAChatApp": "チャットアプリにはできないこと。",
+    "localRunnersCodingAgents": "ローカルモデルの実行ツール、コーディングエージェント、チャットアプリは、それぞれこの一部をこなします。NeuralGTR は、それを 1 つの無料アプリで行います。",
+    "standout": {
+      "quick": {
+        "title": "約 1 秒で起動",
+        "body": "Apple シリコンの Mac では、クリックから約 0.35 秒でウィンドウが表示され、その 1 秒後にチャットが表示されます。"
+      },
+      "encrypted": {
+        "title": "エンドツーエンドで暗号化されたリモート",
+        "body": "スマートフォンやブラウザは、セッションを読めないリレーを通して、あなたのコンピューターとやり取りします。"
+      },
+      "anyBrowser": {
+        "title": "どのブラウザからでもコーディング",
+        "body": "スマートフォンやノートパソコンをペアリングし、できることを選べます：見るだけ、回答と誘導、またはフル操作。"
+      },
+      "desktop": {
+        "title": "どこでも画面操作",
+        "body": "macOS、Windows、Linux（Wayland を含む）のアプリでクリックや入力を行います。"
+      },
+      "sandbox": {
+        "title": "どのシステムにもサンドボックス",
+        "body": "プロジェクトごとにオンにできます：エージェントのコマンドは、macOS、Linux、Windows で隔離して実行されます。"
+      },
+      "together": {
+        "title": "協力して動くセッション",
+        "body": "プロジェクト内のセッションは、タスクを分担し、編集中のファイルを確保し、互いにメッセージを送り合います。"
+      },
+      "away": {
+        "title": "離れている間も作業",
+        "body": "オートメーションはスケジュールに沿ってプロンプトを実行し、セッションがあなたを必要とすると通知でお知らせします。"
+      },
+      "anyModel": {
+        "title": "すべてのモデルを、1 か所で",
+        "body": "自分のコンピューターのモデル、自分のキーでどのプロバイダーも、または私たちのホスト型モデル。チャットごとに切り替えられます。"
+      }
+    },
+    "yourModelsOnYourPhone": "コンピューターのモデルを、ポケットに。",
+    "localAnywhereChat": "Local Anywhere を使うと、スマートフォンやどのブラウザからでも、自分のコンピューターのモデルとチャットできます。自宅で動かしている大きなモデルが、電車の中でも答えてくれます。",
+    "localAnywhereEncrypted": "その間のメッセージはエンドツーエンドで暗号化され、接続したスマートフォンが届くのはモデルだけで、コンピューターのほかのものには届きません。"
+  },
+  "privacy": {
+    "yourChatsAreYours": "チャットはあなたのものです。これらは、アプリがいま守っている約束です。そして最も大切な選択はあなたのものです：回答するモデルがどこで動くか。",
+    "privateByDefault": "最初からプライベート。",
+    "itDependsOnThe": "選んだモデルによって変わり、それはアプリに表示されます。",
+    "seeForYourself": "ご自身で確かめてください。",
+    "readThePolicy": "プライバシーポリシーの全文を読む。",
+    "metaTitle": "プライバシー",
+    "metaDescription": "アカウント不要、チャットで学習しない、広告なし。どのチャットの送り先も、あなたが選びます。"
+  },
+  "productsCode": {
+    "codeInTheDesktop": "デスクトップアプリの Code：左にセッション、右にその変更内容。",
+    "everyChangeAsA": "すべての変更を、巻き戻せる差分で。",
+    "neuralgtrCodeShowingA": "セッションと、変更したファイルの差分を表示している NeuralGTR Code"
+  },
+  "productsDesktop": {
+    "withALocalModel": "ローカルモデルなら、チャットは自分のコンピューターのモデルにだけ送られ、ほかには送られません。ドキュメント、グラフ、メモリーはすべてネットワークなしで動きます。外に出るのは、ウェブ検索のようにオンラインで頼んだものだけです。",
+    "turnTheWiFi": "Wi-Fi をオフにしても、答えてくれます。"
+  },
+  "products": {
+    "theSameModelsChats": "どこでも同じモデル、チャット、設定。今日からブラウザで始められ、デスクトップアプリなら自分のコンピューターでモデルを動かせます。",
+    "oneWorkspaceWhereverYou": "どこで作業しても、ワークスペースは 1 つ。",
+    "moreAbout": "{name} について詳しく",
+    "products": "製品",
+    "metaTitle": "製品",
+    "metaDescription": "デスクトップ、ブラウザ、ターミナル、Chrome 向けの NeuralGTR とコーディングエージェント：どこでも同じモデル、チャット、設定。"
+  },
+  "productsWeb": {
+    "theSameChatSettings": "デスクトップアプリと同じチャット、設定、機能。",
+    "theWholeAppIn": "アプリのすべてを、ブラウザのタブで。",
+    "theNeuralgtrChatIn": "ブラウザで表示した NeuralGTR のチャット"
+  },
+  "teams": {
+    "runItOnYour": "自分たちのやり方で運用できます。",
+    "withTheDesktopApp": "デスクトップアプリとローカルモデルなら、チャットはループバック上のモデルに送られ、ネットワークがオフでも動きます。",
+    "localModelsKeepCompany": "ローカルモデルなら、会社のデータを会社のマシンに留められます。",
+    "tryItBeforeYou": "導入する前に試せます。",
+    "metaTitle": "チーム",
+    "metaDescription": "NeuralGTR をセルフホストし、モデルを社員のノートパソコンに置き、チームポリシーと管理コンソールで管理できます。",
+    "talkToUs": "チームでの利用について相談する"
+  },
+  "phoneMenu": {
+    "menu": "メニュー",
+    "products": "製品",
+    "learn": "詳しく知る"
+  },
+  "productPage": {
+    "whatItDoes": "できること",
+    "alsoInNeuralgtr": "NeuralGTR のほかの機能"
+  },
+  "scenes": {
+    "pauseTheAnimation": "アニメーションを一時停止",
+    "playTheAnimation": "アニメーションを再生",
+    "neuralgtrOffline": "NeuralGTR <span>· オフライン</span>",
+    "aChatInThe": "Wi-Fi をオフにしたデスクトップアプリでのチャット：38 ページの契約書についての質問に、コンピューター上で動く {name} がページを引用して答えています。",
+    "neuralgtr": "NeuralGTR",
+    "newChat": "+ 新しいチャット",
+    "code": "Code",
+    "today": "今日",
+    "supplierContract": "仕入先との契約",
+    "q3ByRegion": "第 3 四半期の地域別",
+    "csvImporter": "CSV インポーター",
+    "supplierAgreementPdf38": "supplier-agreement.pdf · 38 ページ",
+    "readingSupplierAgreementPdf": "supplier-agreement.pdf を読んでいます",
+    "readSupplierAgreementPdf": "supplier-agreement.pdf を読みました",
+    "askAnything": "何でも聞いてください",
+    "thisComputer": "このコンピューター",
+    "modelPicker": "モデルピッカー",
+    "theModelPickerSwitches": "モデルピッカーで、このコンピューターのモデル、自分のキーで使うプロバイダー、NeuralGTR のホスト型モデルを切り替えます。メッセージは毎回、ピッカーに表示された場所にだけ送られます。",
+    "summarizeThisContractIn": "この契約書を 5 つのポイントに要約して。",
+    "model": "モデル",
+    "sending": "送信しています…",
+    "codeCsvImporter": "Code <span>· csv-importer</span>",
+    "neuralgtrCodeFixesA": "NeuralGTR Code がバグを修正：2 つのファイルを読み、1 つを 3 行の差分で編集し、npm test を実行する前に確認し、12 件のテストが通り、巻き戻せるチェックポイントが保存されます。",
+    "files": "ファイル",
+    "src": "src/",
+    "importTs": "import.ts",
+    "csvTs": "csv.ts",
+    "tests": "tests/",
+    "importTestTs": "import.test.ts",
+    "packageJson": "package.json",
+    "theImporterDropsRows": "インポーターが、引用符で囲まれたカンマを含む行を落としています。修正してテストを実行して。",
+    "readSrcImportTs": "src/import.ts を読みました",
+    "readTestsImportTest": "tests/import.test.ts を読みました",
+    "editSrcImportTs": "src/import.ts を編集しました",
+    "runNpmTest": "<code>npm test</code> を実行しますか？",
+    "allow": "許可",
+    "deny": "拒否",
+    "ranNpmTest": "npm test を実行しました",
+    "checkpoint3": "チェックポイント 3",
+    "rewindToUndoEvery": "巻き戻してすべての変更を元に戻す",
+    "parserNgtr": "~/parser · ngtr",
+    "theNgtrCommandIn": "ターミナルでの ngtr コマンド：parse() が空行で失敗する理由を聞かれ、ファイルを読み、プロジェクトを検索し、編集し、テストを実行する前に確認して、修正内容を説明します。",
+    "parser": "~/parser $",
+    "readSrcParseTs": "<span>●</span> src/parse.ts を読みました",
+    "searchParse6Matches": "<span>●</span> “parse(” を検索 <span>· 6 件一致</span>",
+    "editSrcParseTs": "<span>●</span> src/parse.ts を編集 <span>+2</span>",
+    "runNpmTestY": "<span>?</span> npm test を実行しますか <span>[y/N]</span>",
+    "y": "y",
+    "n31TestsPass": "✓ 31 件のテストに合格",
+    "plansExample": "plans.example",
+    "theChromeExtensionS": "Chrome 拡張機能のサイドパネル：1 ドルあたりのストレージが最も多いプランを聞かれ、サイトを読む許可を求め、ページ上の 3 つのプランを読んで答えます。",
+    "pickAPlan": "プランを選ぶ",
+    "sidePanel": "サイドパネル",
+    "letNeuralgtrReadPlans": "NeuralGTR に plans.example を読ませますか？",
+    "allowOnce": "1 回だけ許可",
+    "no": "いいえ",
+    "readingThePage": "ページを読んでいます",
+    "readThePage": "ページを読みました",
+    "settingsLocalModels": "設定 → ローカルモデル",
+    "theDesktopAppS": "デスクトップアプリのローカルモデル：{name} の「入手」を押すとダウンロードして起動し、オフラインで使えるようになります。",
+    "recommended": "おすすめ",
+    "get": "入手",
+    "starting": "起動中",
+    "running": "実行中",
+    "readyWorksWithThe": "準備完了。ネットワークがオフでも使えます。",
+    "downloadsFromHuggingFace": "Hugging Face からダウンロードし、このコンピューターで動きます。",
+    "webSearch": "ウェブ検索",
+    "aQuestionAnsweredWith": "ウェブ検索を使った回答：3 つの出典が表示され、回答は番号でそれらを引用します。",
+    "whenIsTheEclipse": "スペインで日食が見られるのはいつ？",
+    "searchedTheWeb": "ウェブを検索しました",
+    "charts": "グラフ",
+    "aReplyDrawnAs": "地域別売上の棒グラフとして描かれた回答。棒が伸びていきます。",
+    "q3SalesByRegion": "第 3 四半期の地域別売上をグラフで",
+    "voice": "音声",
+    "voiceModeTheMicrophone": "音声モード：話している間はマイクのレベルが動き、話した言葉がテキストで表示されます。",
+    "listening": "聞いています",
+    "tapToTalk": "タップして話す",
+    "answering": "回答しています",
+    "settingsMemory": "設定 → メモリー",
+    "theMemoryListA": "メモリーの一覧：新しいメモリーが追加され、それぞれ編集や削除ができます。",
+    "editDelete": "編集 · 削除",
+    "offInPrivateChats": "プライベートチャットではオフ。いつでも確認、変更できます。",
+    "documents": "ドキュメント",
+    "a212PagePdf": "212 ページの PDF を全体検索：進行状況バーが 1 ページずつ進み、一致した箇所がページ番号付きで一覧表示されます。",
+    "annualReportPdf212": "annual-report.pdf · 212 ページ",
+    "searchingPageOf212": "212 ページ中 {max, number} ページ目を検索しています",
+    "searchedAll212Pages": "212 ページすべてを検索しました",
+    "p": "{value, number} ページ",
+    "python": "Python",
+    "pythonRunningInThe": "ブラウザで動く Python：pandas の 3 行を書いて実行し、地域ごとの合計を表示します。",
+    "ranPython": "Python を実行しました",
+    "routeOnThisComputer": "このコンピューター · {name}",
+    "routeYourKey": "自分のキー · OpenAI",
+    "routeHosted": "ホスト型 · 無料",
+    "staysOnThisComputer": "このコンピューターの外には出ません。",
+    "goesToOpenai": "自分のキーで、OpenAI に送られます。",
+    "goesToOurServers": "私たちのサーバーに送られます。学習には使わず、記録もしません。",
+    "destYourComputer": "自分のコンピューター",
+    "destAProviderYouPick": "選んだプロバイダー",
+    "destWithYourOwnApiKey": "自分の APIキーで",
+    "destNeuralgtrHosted": "NeuralGTR のホスト型",
+    "destOpenModelsFree": "オープンモデル、無料",
+    "phoneTitle": "Code · スマートフォンで",
+    "phoneLabel": "デスクトップアプリとペアリングしたスマートフォンの Code：csv-importer のセッションが回答を待っています。開くと npm test の実行を求められ、「許可」をタップすると 12 件のテストが通ります。",
+    "phoneSessions": "セッション",
+    "phoneWaiting": "あなたの回答を待っています",
+    "phoneFinished": "完了",
+    "phonePassed": "12 件合格",
+    "phoneSteer": "エージェントに指示…",
+    "screenTitle": "NeuralGTR <span>· 画面操作</span>",
+    "screenLabel": "デスクトップアプリの画面操作：予算のスプレッドシートに先月の合計を入力するよう頼まれ、モデルはスクリーンショットを撮り、セルをクリックして合計を入力します。その間、画面の端が光り、上部に「一時停止」と「停止」が表示されます。",
+    "screenAsk": "先月の合計を予算シートに入れて。",
+    "screenShot": "スクリーンショットを撮りました",
+    "screenClick": "Budget のセル B4 をクリックしました",
+    "screenType": "4 つの合計を入力しました",
+    "screenDone": "完了：11 月の家賃、食費、交通費、光熱費を入力しました。",
+    "screenPause": "一時停止",
+    "screenStop": "停止",
+    "screenApp": "Budget · Sheets",
+    "screenRent": "家賃",
+    "screenFood": "食費",
+    "screenTravel": "交通費",
+    "screenBills": "光熱費",
+    "phoneTime": "9:41",
+    "anywhereTitle": "Local Anywhere",
+    "anywhereLabel": "スマートフォンが自宅のコンピューターのモデルとチャット：質問は暗号化されて送られ、コンピューターが回答を書き、それがスマートフォンに表示されます。",
+    "anywhereComputer": "自分のコンピューター",
+    "anywhereModel": "Qwen3.5 9B",
+    "anywhereWriting": "書いています…",
+    "anywhereReady": "準備完了",
+    "anywhereLink": "暗号化済み",
+    "anywhereAsk": "春のポルトで 3 日間の旅行を計画して",
+    "anywhereAnswer": "1 日目：旧市街と川沿い。2 日目：路面電車で海岸へ、夕暮れはフォスで。3 日目：電車でドウロ渓谷へ。",
+    "anywhereOn": "自分のコンピューターで"
+  },
+  "shell": {
+    "openInYourBrowser": "ブラウザで開く",
+    "downloadForFree": "無料でダウンロード",
+    "desktopAppComingSoon": "デスクトップアプリは近日公開",
+    "soon": "近日公開",
+    "neuralgtrHome": "NeuralGTR ホーム",
+    "site": "サイト",
+    "aFreeAiWorkspace": "自分のコンピューターのモデルと、選んだほかのどのモデルでも使える無料の AI ワークスペース。最初からプライベートで、アカウントは不要です。",
+    "footer": "フッター",
+    "n2026NeuralgtrFreeWith": "© 2026 NeuralGTR。無料で広告なし、チャットで学習することもありません。",
+    "freeWithNoAccount": "無料で、アカウントも不要です。デスクトップアプリをダウンロードすれば、自分のコンピューターでモデルを動かせます。",
+    "noAccountNoDownload": "アカウントもダウンロードも不要です。ローカルモデルを使えるデスクトップアプリも、公開されしだい続きます。",
+    "products": "製品",
+    "openTheApp": "アプリを開く",
+    "learn": "詳しく知る",
+    "getStarted": "始める",
+    "openCode": "Code を開く",
+    "download": "ダウンロード",
+    "docs": "ドキュメント",
+    "signIn": "サインイン",
+    "createAnAccount": "アカウントを作成",
+    "sourceCode": "ソースコード",
+    "licenseAgpl30": "ライセンス：AGPL-3.0",
+    "tryItInYourBrowser": "今すぐブラウザで試せます。",
+    "followUs": "ソーシャルメディアの NeuralGTR",
+    "resources": "リソース",
+    "company": "会社"
+  },
+  "themeSwitch": {
+    "theme": "テーマ",
+    "system": "システム",
+    "light": "ライト",
+    "dark": "ダーク"
+  },
+  "content": {
+    "products": {
+      "desktop": {
+        "name": "デスクトップアプリ",
+        "line": "メインのアプリ：自分のコンピューターでモデルを動かします",
+        "title": "ワークスペースのすべてを、自分のコンピューターで",
+        "lead": "NeuralGTR Desktop は、macOS、Windows、Linux 向けのフル機能のアプリで、オープンモデルを自分のマシンで動かせるのはこちらです。おすすめのモデルを選ぶとダウンロードして起動し、チャットがコンピューターの外に出ることはありません。",
+        "status": "無料ダウンロード",
+        "statusSoon": "近日公開",
+        "points": {
+          "runsOpenModels": "llama.cpp でオープンモデルを動かします：おすすめのモデルをワンクリックで、または Hugging Face のどの GGUF でも",
+          "connectsToOllama": "すでに動かしている Ollama、LM Studio、または OpenAI 互換のサーバーに接続",
+          "everythingInThe": "ブラウザアプリのすべての機能に加え、チャットでコネクター（自分のアプリや MCP サーバー）も使えます",
+          "computerAccessWhen": "頼んだときのコンピューターアクセス：モデルはコマンドの実行、ファイルを開く、スクリーンショットを撮ることができ、各ステップの前に確認します",
+          "worksWithoutAn": "アカウントなしで使えます。同期したい場合だけサインイン",
+          "macosWindowsAnd": "macOS、Windows、Linux：deb、rpm、AppImage、Flatpak、Snap、AUR"
+        }
+      },
+      "code": {
+        "name": "NeuralGTR Code",
+        "line": "プロジェクトで働くコーディングエージェント",
+        "title": "自分のマシンから出ないコーディングエージェント",
+        "lead": "Code はプロジェクトを読み、ファイルを編集し、コマンドやテストを実行し、すべての変更を巻き戻せる差分で表示します。自分のコンピューターで動くモデルを含め、どのモデルでも使えます。",
+        "status": "デスクトップアプリに搭載",
+        "statusSoon": "デスクトップアプリとともに近日公開",
+        "points": {
+          "readsYourProject": "プロジェクトを読み、ファイルを編集し、コマンドやテストを実行",
+          "asksBeforeCommands": "コマンドの前に確認。すべての変更に差分、チェックポイント、巻き戻し",
+          "optionalSandboxPer": "macOS、Linux、Windows で、プロジェクトごとに選べるサンドボックス",
+          "parallelSessionsOn": "それぞれ専用の git ブランチで動く並列セッション、プランモード、MCP、スキル、フック",
+          "tokenAndDollar": "ターンとセッションごとのトークンと金額の上限"
+        }
+      },
+      "cli": {
+        "name": "ターミナル向けの ngtr",
+        "line": "ターミナルでチャットと Code を。SSH やスクリプトにも",
+        "title": "ターミナルでチャットと Code を",
+        "lead": "ngtr は、デスクトップアプリの Code とチャットをターミナルで使えるようにします：同じコーディングエージェントを全画面のインターフェースで、またはスクリプトや CI 向けの単発実行で使え、ngtr chat で普通のチャットもできます。VS Code 拡張機能を使うと、開いているファイルとともにエディターの横で開けます。",
+        "status": "デスクトップアプリに同梱、または npm と Homebrew から",
+        "statusSoon": "デスクトップアプリとともに近日公開",
+        "points": {
+          "theSameAgent": "デスクトップアプリの Code と同じエージェント、ツール、権限",
+          "worksOverSsh": "SSH 経由でも、スクリプトや CI の中でも動きます",
+          "aVsCode": "VS Code 拡張機能で、エディターの横に開けます",
+          "sessionsCheckpointsAnd": "セッション、チェックポイント、承認は自分のコンピューターに保存",
+          "accountAndModels": "ウェブ検索付きの普通のチャット、ngtr login で自分のアカウント、ngtr models add で自分のモデル"
+        }
+      },
+      "extension": {
+        "name": "Chrome 拡張機能",
+        "line": "サイドパネルのチャットと、サイトを操作するエージェント",
+        "title": "自分のブラウザで NeuralGTR を",
+        "lead": "開いているページの横に表示されるサイドパネルのチャットと、自分の Chrome でサイトを代わりに使ってくれるエージェント。新しいサイトに触れる前に確認し、いつでも一時停止できます。",
+        "status": "Chrome ウェブストアで近日公開",
+        "points": {
+          "aChatIn": "Chrome のサイドパネルでチャット、どのモデルでも",
+          "anAgentThat": "専用のタブグループで、クリック、入力、ページの読み取りを行うエージェント",
+          "asksBeforeEach": "新しいサイトごとに確認。いつでも一時停止や停止ができます",
+          "linksToThe": "デスクトップアプリまたは自分のアカウントにリンク"
+        }
+      },
+      "web": {
+        "name": "ブラウザアプリ",
+        "line": "インストールもアカウントも不要",
+        "title": "どのブラウザでもアプリを",
+        "lead": "私たちのホスト型オープンモデルか自分の APIキーで、どのブラウザでもチャットできます。ゲストの場合、履歴はそのブラウザに残ります。ほかのデバイスでも使いたい場合だけサインインしてください。",
+        "status": "公開中",
+        "points": {
+          "noSignUp": "登録不要：ゲストとしてチャットでき、履歴はこのブラウザに保存されます",
+          "ourHostedOpen": "私たちのホスト型オープンモデルを無料で、または自分の APIキーで",
+          "documentsWebSearch": "ドキュメント、ウェブ検索、音声、メモリー、グラフ、Python",
+          "installItAs": "コンピューターやスマートフォンにアプリとしてインストール"
+        }
+      },
+      "phone": {
+        "name": "スマートフォンで Code",
+        "line": "スマートフォンから Code を追い、誘導します",
+        "title": "コーディングセッションを、スマートフォンから",
+        "lead": "スマートフォンをデスクトップアプリとペアリングすると、実行中の Code セッションを追い、エージェントに答え、コマンドを許可または拒否し、ターンを誘導したり止めたりできます。インストールするアプリはありません：スマートフォンでページを開くだけで、コンピューターとのやり取りはエンドツーエンドで暗号化されます。",
+        "status": "デスクトップアプリに搭載",
+        "statusSoon": "デスクトップアプリとともに近日公開",
+        "points": {
+          "followEverySession": "コンピューター上のすべての Code セッションを、スマートフォンのページからリアルタイムで追えます",
+          "allowOrDeny": "コマンドの許可や拒否、エージェントの質問への回答、ターンの誘導や停止",
+          "notifications": "セッションがあなたを必要としたときや完了したときに通知",
+          "accessPerDevice": "スマートフォンごとにできることを選べます：見るだけ、回答と誘導、またはフル操作",
+          "endToEnd": "エンドツーエンドで暗号化：リレーはメッセージを中継しますが、読むことはできません",
+          "noAppToInstall": "インストールするアプリなし：デスクトップアプリの QR コードを読み取るだけ"
+        }
+      },
+      "localAnywhere": {
+        "name": "Local Anywhere",
+        "line": "コンピューターのモデルを、スマートフォンで",
+        "title": "自分だけの AI を、どこにいても",
+        "lead": "スマートフォンやどのブラウザからでも、自分のコンピューターのモデルとチャットできます。処理はコンピューターが行うので、モデルはコンピューターで動かせる大きさまで使え、書いた内容は両者の間をエンドツーエンドで暗号化されて届きます。",
+        "status": "デスクトップアプリとブラウザアプリに搭載",
+        "statusSoon": "次のデスクトップ版リリースで公開",
+        "points": {
+          "anyBrowser": "どのスマートフォン、タブレット、ノートパソコンのブラウザでも使え、そちらに入れるアプリはありません",
+          "endToEnd": "エンドツーエンドで暗号化：私たちのリレーはメッセージを中継しますが、読むことはできません",
+          "modelsOnly": "接続したブラウザが使えるのはローカルモデルだけ：ファイル、Code セッション、APIキーには届きません",
+          "keepsWriting": "回答の途中でスマートフォンをロックしても、コンピューターが最後まで書き、続きから読めます",
+          "twoWays": "コードを読み取って接続するか、コンピューターで許可すれば、アカウントにサインインしたブラウザから接続できます",
+          "offUntil": "オンにするまではオフ。どのデバイスもワンクリックで再び削除できます"
+        }
+      }
+    },
+    "routes": {
+      "onYourComputer": {
+        "title": "自分のコンピューターで",
+        "where": "デスクトップアプリ",
+        "body": "デスクトップアプリが無料のオープンモデルをダウンロードし、自分のマシンで動かします。オフラインでも使えます。",
+        "data": "自分のコンピューターの外には出ません。"
+      },
+      "yourOwnApi": {
+        "title": "自分の APIキー",
+        "where": "デスクトップまたはブラウザ",
+        "body": "OpenAI、Anthropic、Gemini、OpenRouter、または会社独自のものを含む OpenAI 互換のサーバーに接続します。",
+        "data": "選んだプロバイダーに、その規約のもとで送られます。"
+      },
+      "ourHostedModels": {
+        "title": "私たちのホスト型モデル",
+        "where": "デスクトップまたはブラウザ",
+        "body": "私たちが動かしているオープンモデルを、無料かつアカウントなしで。NeuralGTR を試すいちばん手軽な方法です。",
+        "data": "回答のために私たちのサーバーに送られます。学習には使わず、本文を記録することもありません。"
+      }
+    },
+    "engines": {
+      "anyGgufOn": {
+        "name": "Hugging Face のどの GGUF でも"
+      },
+      "llamaCpp": {},
+      "ollama": {},
+      "lmStudio": {},
+      "vllm": {},
+      "anyOpenaiCompatible": {
+        "name": "どの OpenAI 互換サーバーでも"
+      }
+    },
+    "features": {
+      "webSearchWith": {
+        "title": "出典付きのウェブ検索",
+        "body": "クリックできる番号付きの引用。検索もセルフホストできます。"
+      },
+      "longDocuments": {
+        "title": "長いドキュメント",
+        "body": "PDF、Word、スプレッドシート。大きなファイルも切り詰めずに全体を検索します。"
+      },
+      "chartsAndTables": {
+        "title": "グラフと表",
+        "body": "回答をグラフ、表、図、クイズ、フラッシュカードで。CSV で書き出せます。"
+      },
+      "voice": {
+        "title": "音声",
+        "body": "入力する代わりに話せます。音声認識と読み上げはデバイス上で動かせます。"
+      },
+      "memoryYouControl": {
+        "title": "自分で管理できるメモリー",
+        "body": "覚えていることはすべて、確認、編集、固定、削除できます。プライベートチャットではオフ。"
+      },
+      "pythonBuiltIn": {
+        "title": "Python を内蔵",
+        "body": "サーバーではなく、ブラウザ内の Python 実行環境でデータを分析します。"
+      }
+    },
+    "more": {
+      "projects": {
+        "title": "プロジェクト",
+        "body": "指示とファイルを共有するチャットのフォルダー。"
+      },
+      "privateChats": {
+        "title": "プライベートチャット",
+        "body": "保存されず、メモリーも使わず、同期もされません。"
+      },
+      "skills": {
+        "title": "スキル",
+        "body": "/名前 で呼び出せる、繰り返し使える指示。"
+      },
+      "mcpServers": {
+        "title": "MCP サーバー",
+        "body": "自分のツールやデータソースを、チャットと Code で。"
+      },
+      "canvas": {
+        "title": "キャンバス",
+        "body": "モデルと一緒に下書きやコードを編集する、横に開くエディター。"
+      },
+      "usageLimits": {
+        "title": "使用量の上限",
+        "body": "Code で、ターンとセッションごとのトークンと金額の上限。"
+      },
+      "sharing": {
+        "title": "共有",
+        "body": "閲覧専用のリンク、またはチームとのライブチャット。"
+      },
+      "installAsAn": {
+        "title": "アプリとしてインストール",
+        "body": "デスクトップでもスマートフォンでも、ブラウザから。"
+      }
+    },
+    "promises": {
+      "noAccountNeeded": {
+        "title": "アカウント不要",
+        "body": "デスクトップアプリでもブラウザでも。ゲストの履歴はそのブラウザに残ります。"
+      },
+      "weDonT": {
+        "title": "チャットで学習しません",
+        "body": "チャットを使う処理はありません。広告は表示せず、データも売りません。"
+      },
+      "noMessageText": {
+        "title": "ログにメッセージの本文は残りません",
+        "body": "私たちのサーバーは、送られた内容をログに書きません。"
+      },
+      "syncedDataIs": {
+        "title": "同期したデータは暗号化",
+        "body": "サインインして同期すると、データはユーザーごとのキーで暗号化して保存されます。"
+      },
+      "privateChatsStay": {
+        "title": "プライベートチャットはプライベートのまま",
+        "body": "同期も保存もされず、記憶もされません。"
+      },
+      "yourKeysStay": {
+        "title": "キーは秘密のまま",
+        "body": "プロバイダーのキーは暗号化され、ブラウザに送り返されることはありません。"
+      }
+    },
+    "teams": {
+      "selfHostEverything": {
+        "title": "すべてをセルフホスト",
+        "body": "アプリとウェブ検索を 1 つのコンテナイメージで。自社のモデルサーバーに向けて使えます。"
+      },
+      "localByDefault": {
+        "title": "最初からローカル",
+        "body": "社員は自分のノートパソコンでモデルを動かし、デバイスの外には何も出ません。"
+      },
+      "teamPolicy": {
+        "title": "チームポリシー",
+        "body": "管理されたポリシーファイルで、デスクトップアプリとそのエージェントにできることを設定します。"
+      },
+      "adminConsole": {
+        "title": "管理コンソール",
+        "body": "アカウント、スタッフの役割、パスキー、2 段階認証、監査ログ。"
+      },
+      "spendingCaps": {
+        "title": "支出の上限",
+        "body": "コーディングエージェントの、ターンとセッションごとのトークンと金額の上限。"
+      },
+      "sandboxedAgent": {
+        "title": "サンドボックス内のエージェント",
+        "body": "Code のコマンドは OS のサンドボックスで実行され、コンピューターアクセスは毎回確認されます。"
+      }
+    },
+    "compare": {
+      "runsModelsOn": {
+        "feature": "自分のコンピューターでモデルを動かせる",
+        "marks": {
+          "throughALocal": "ローカルサーバー経由",
+          "ollamaInCodex": "Ollama 経由、Codex のみ",
+          "ollamaOnMacos": "Ollama 経由、macOS のみ"
+        }
+      },
+      "modelsFromAny": {
+        "feature": "自分のキーで、どのプロバイダーのモデルも使える"
+      },
+      "useItWithout": {
+        "feature": "アカウントなしで使える",
+        "marks": {
+          "limited": "制限あり"
+        }
+      },
+      "chatWithYour": {
+        "feature": "ドキュメントについてチャット"
+      },
+      "webSearch": {
+        "feature": "ウェブ検索",
+        "marks": {
+          "inBionic": "Bionic アプリで",
+          "withAnAccount": "アカウントが必要"
+        }
+      },
+      "voiceConversations": {
+        "feature": "音声での会話",
+        "marks": {
+          "inItsPhoneApps": "スマートフォンアプリで",
+          "voiceInputOnly": "音声入力のみ"
+        }
+      },
+      "codingAgentThat": {
+        "feature": "プロジェクトを編集するコーディングエージェント",
+        "marks": {
+          "separateApp": "別アプリ",
+          "inBionic": "Bionic アプリで",
+          "launchesOtherTools": "ほかのツールを起動"
+        }
+      },
+      "usesYourApps": {
+        "feature": "コンピューターのアプリを操作（コンピューター操作）",
+        "marks": {
+          "browserOnly": "自社のブラウザのみ",
+          "macosAndWindows": "macOS と Windows",
+          "claimedForBionic": "Bionic で対応とされるが説明なし"
+        }
+      },
+      "steerFromYourPhone": {
+        "feature": "スマートフォンからコーディングセッションを誘導",
+        "marks": {
+          "fromAnotherComputer": "Bionic で、別のコンピューターから"
+        }
+      },
+      "endToEnd": {
+        "feature": "リモート接続のエンドツーエンド暗号化",
+        "marks": {
+          "notStated": "記載なし",
+          "inTransitOnly": "通信中のみ（TLS）",
+          "inBionic": "Bionic アプリで"
+        }
+      },
+      "desktopOnAll": {
+        "feature": "macOS、Windows、Linux 向けのデスクトップアプリ",
+        "marks": {
+          "linuxInBeta": "Linux はベータ版",
+          "commandLineOnLinux": "Linux はコマンドラインのみ"
+        }
+      },
+      "freeToUse": {
+        "feature": "無料で使える",
+        "marks": {
+          "freeTier": "無料プランあり",
+          "appPriceNotStated": "デスクトップアプリの価格は記載なし"
+        }
+      },
+      "openSourceCode": {
+        "feature": "オープンソースのコード"
+      },
+      "serverWithoutApp": {
+        "feature": "アプリなしで、サーバー上でローカルモデルを動かせる"
+      },
+      "setUpCodingTools": {
+        "feature": "1 つのコマンドで、ほかのコーディングツールをローカルモデルで使えるよう設定",
+        "marks": {
+          "manualSteps": "ツールごとに手作業"
+        }
+      },
+      "importAndQuantize": {
+        "feature": "Safetensors の重みを量子化モデルに変換"
+      },
+      "localFromPhone": {
+        "feature": "スマートフォンからコンピューターのモデルとチャット",
+        "marks": {
+          "nextRelease": "次のリリースで対応",
+          "codingSessions": "コーディングセッションのみ",
+          "iphoneAndIpad": "iPhone と iPad"
+        }
+      }
+    },
+    "switching": {
+      "chatgptOrClaude": {
+        "from": "ChatGPT または Claude",
+        "body": "自分のキーで同じモデルを使い続けながら、無料のローカルモデルも並べて使えます。各チャットの送り先が表示される 1 つのアプリで。"
+      },
+      "opencode": {
+        "from": "opencode",
+        "body": "どのモデルでも使えるコーディングエージェントという同じ考え方に加え、ドキュメント、ウェブ検索、音声、メモリーを備えたフル機能のチャットアプリ。"
+      },
+      "lmStudio": {
+        "from": "LM Studio",
+        "body": "ローカルモデルはそのままに、ウェブ検索、音声、メモリー、必要なときのクラウドモデル、そしてコーディングエージェントを追加できます。"
+      },
+      "ollama": {
+        "from": "Ollama",
+        "body": "Ollama のモデルはそのまま：NeuralGTR が接続し、ウェブ検索、音声、メモリー、必要なときのクラウドモデル、そしてコーディングエージェントを追加します。"
+      }
+    },
+    "faq": {
+      "isNeuralgtrA": {
+        "q": "NeuralGTR はホスト型のサービスですか？",
+        "a": "そうしたい場合だけです。アプリは自分のコンピューター（デスクトップアプリ）かブラウザで動き、サインインして同期しない限り、チャットはそこに保存されます。回答するモデルは選んだ場所で動きます：自分のコンピューター、接続したプロバイダー、または私たちのサーバー。どのチャットにもそれが表示されます。"
+      },
+      "whatDoI": {
+        "q": "ローカルでモデルを動かすには何が必要ですか？",
+        "a": "デスクトップアプリと、選んだモデルに足りるメモリーを持つコンピューターです：小さなモデルならここ数年のほとんどのノートパソコンで動き、大きなモデルには 16〜32 GB が必要です。アプリでおすすめのモデルや Hugging Face のどの GGUF でもダウンロードするか、Ollama や LM Studio のようにすでに動かしているサーバーを指定してください。アプリには llama.cpp が含まれているので、ほかにインストールするものはありません。"
+      },
+      "doesAnythingLeave": {
+        "q": "ローカルモデルを使うと、何かがコンピューターの外に出ますか？",
+        "a": "チャットは出ません。自分のマシンのループバック上のモデルに送られ、ネットワークがオフでも動きます。外に出るのは、ウェブ検索のようにインターネットが必要な機能を頼んだときだけで、そのときはアプリに表示されます。"
+      },
+      "doINeed": {
+        "q": "アカウントは必要ですか？",
+        "a": "いいえ。デスクトップアプリはアカウントなしで使え、ブラウザアプリではゲストとしてチャットでき、履歴はそのブラウザに保存されます。アカウントは任意です：デバイス間で暗号化して同期でき、チャットを共有できます。"
+      },
+      "isItQuick": {
+        "q": "動作は速いですか？",
+        "a": "インターフェースは速いです。ウェブサイトのページは事前に作られており、アプリはまずチャットを読み込みます：Code、設定、数式やコードのハイライトは、その後か使うときに読み込まれます。回答の速さはモデルによります：ローカルモデルならコンピューターの速さ、ホスト型モデルならそのプロバイダーの速さです。"
+      },
+      "isItReally": {
+        "q": "無料ですか？",
+        "a": "はい。有料プランも広告もありません。ローカルモデルと自分のキーには、私たちからの制限はありません。ホスト型モデルには、みんなが無料で使い続けられるよう、公正な利用の範囲があります。"
+      },
+      "canMyCompany": {
+        "q": "会社のサーバーで運用できますか？",
+        "a": "はい。アプリとその検索エンジンは 1 つのコンテナイメージでセルフホストでき、自社のモデルサーバーに向けて、アカウント、パスキー、管理コンソールとともに使えます。デスクトップアプリは、IT 部門が管理できるチームポリシーファイルを読み込みます。"
+      },
+      "whatHappensWhen": {
+        "q": "クラウドプロバイダーのモデルを使うとどうなりますか？",
+        "a": "チャットは、自分のキーで、選んだプロバイダーに、そのプロバイダーとの契約のもとで送られます。どのチャットがどのプロバイダーに送られるかはアプリに常に表示され、私たちは何も付け加えません。"
+      },
+      "localOnMyPhone": {
+        "q": "スマートフォンからコンピューターのモデルを使えますか？",
+        "a": "はい、Local Anywhere で使えます。デスクトップアプリでオンにし（設定 → モデル → このコンピューター）、スマートフォンでコードを読み取ると、コンピューターのモデルがスマートフォンのモデルメニューに表示されます。コンピューターはスリープせず、NeuralGTR を開いておく必要があります。メッセージはエンドツーエンドで暗号化されて私たちのリレーを通るので、リレーが読むことはできません。"
+      }
+    },
+    "pages": {
+      "howItWorks": {
+        "label": "しくみ"
+      },
+      "localModels": {
+        "label": "ローカルモデル"
+      },
+      "products": {
+        "label": "製品"
+      },
+      "features": {
+        "label": "機能"
+      },
+      "compare": {
+        "label": "比較"
+      },
+      "privacy": {
+        "label": "プライバシー"
+      },
+      "teams": {
+        "label": "チーム"
+      },
+      "faq": {
+        "label": "よくある質問"
+      },
+      "changelog": {
+        "label": "変更履歴"
+      },
+      "download": {
+        "label": "ダウンロード"
+      },
+      "contributors": {
+        "label": "コントリビューター"
+      },
+      "contact": {
+        "label": "お問い合わせ"
+      },
+      "terms": {
+        "label": "利用規約"
+      },
+      "privacyPolicy": {
+        "label": "プライバシーポリシー"
+      }
+    }
+  },
+  "siteMap": {
+    "home": "ホーム",
+    "breadcrumb": "パンくずリスト"
+  },
+  "localModelsPage": {
+    "metaTitle": "自分のコンピューターで動くローカル AI モデル",
+    "metaDescription": "NeuralGTR Desktop で、オープンな AI モデルを自分のコンピューターで動かせます：マシンに合ったサイズのモデルを選ぶと、Hugging Face からダウンロードし、llama.cpp でオフラインかつプライベートに動きます。Ollama、LM Studio、OpenAI 互換のサーバーにも接続できます。",
+    "title": "AI を自分のコンピューターで動かす。",
+    "lead": "チャットは自分のマシンのモデルにだけ送られ、ほかには送られません。NeuralGTR Desktop がコンピューターに合うモデルを選び、ダウンロードして起動します。Wi-Fi をオフにしても動き続けます。",
+    "stepsTitle": "3 ステップ、ターミナル不要。",
+    "pickTitle": "モデルを選ぶ",
+    "pickBody": "おすすめのオープンモデルが、コンピューターで動かせるサイズで表示されます。コミュニティのファインチューンを含め、Hugging Face のどの GGUF モデルも検索できます。",
+    "downloadTitle": "ダウンロード",
+    "downloadBody": "Hugging Face から 1 つずつ、進行状況と「キャンセル」ボタン付きでダウンロードします。サイズはメモリーと GPU に合わせて選ばれます。",
+    "runTitle": "自分のマシンで動く",
+    "runBody": "llama.cpp が自分のコンピューターの中だけでモデルを提供し、ほかのモデルと同じようにモデルピッカーに加わります。チャット、ドキュメント、メモリー、Code のすべてで使えます。",
+    "fitTitle": "手持ちのメモリーに合ったサイズで。",
+    "fitBody": "アプリはメモリー、GPU、ディスクの空き容量を読み取り、それに照らしてすべてのモデルを判定します：Apple シリコンの共有メモリー、NVIDIA の GPU、またはプロセッサーだけ。何も禁止はしません。遅くなりそうなモデルや収まらないかもしれないモデルは、始める前に必要な量を表示します。",
+    "serversTitle": "手持ちのサーバーを使う。",
+    "serversBody": "すでに動かしている Ollama、LM Studio、vLLM、または OpenAI 互換のサーバーに接続すると、そのモデルが同じピッカーに表示されます。",
+    "privateTitle": "コンピューターの外には何も出ません。",
+    "platforms": "モデルの実行は、現在 macOS と Linux で使えます。Windows ではすでにモデルを探してダウンロードでき、実行も対応予定です。",
+    "moreDesktop": "デスクトップアプリについて詳しく",
+    "moreHowItWorks": "NeuralGTR のしくみ",
+    "endTitle": "待つ間に、ブラウザで試せます。",
+    "endBody": "私たちのホスト型オープンモデルなら、アカウントもダウンロードも不要で答えます。ローカルモデルはデスクトップアプリで使えます。",
+    "anywhereTitle": "モデルを持ち歩く。",
+    "anywhereBody": "Local Anywhere を使うと、スマートフォンやどのブラウザからでも、このコンピューターのモデルをエンドツーエンドで暗号化して使えます。相手のデバイスには何もインストールしません。",
+    "moreAnywhere": "Local Anywhere"
+  },
+  "download": {
+    "metaTitle": "macOS、Windows、Linux 向けダウンロード",
+    "metaDescription": "NeuralGTR Desktop は、macOS（Apple シリコンと Intel）、Windows、Linux（deb、rpm、AppImage、Flatpak、Snap、AUR）向けに無料で使えます。AI モデルを自分のコンピューターで、アカウントなしで動かせます。",
+    "title": "NeuralGTR をダウンロード",
+    "lead": "macOS、Windows、Linux 向けの無料デスクトップアプリ。モデルを自分のコンピューターで動かし、自分のキーを使い、Code でプロジェクトに取り組めます。アカウントは不要です。",
+    "comingSoon": "デスクトップアプリはまだ公開されていません。今日からブラウザで NeuralGTR を使えます。ダウンロードは最初のリリースとともにここに置かれます。",
+    "forThisMac": "Mac 版をダウンロード（Apple シリコン）",
+    "forThisMacIntel": "Mac 版をダウンロード（Intel）",
+    "forThisWindows": "Windows 版をダウンロード",
+    "forThisWindowsArm": "Windows on Arm 版をダウンロード",
+    "forThisLinux": "Linux 版をダウンロード",
+    "macos": "Mac",
+    "windows": "Windows",
+    "linux": "Linux",
+    "download": "ダウンロード",
+    "deb": ".deb（Ubuntu、Debian）",
+    "rpm": ".rpm（Fedora、openSUSE）",
+    "appimage": "AppImage",
+    "appleSilicon": "Apple シリコン",
+    "intel": "Intel",
+    "macosSteps": "macOS 13 以降。どちらかわからない場合は、Apple メニュー →「この Mac について」を開きます：「チップ」の行があれば Apple シリコン、「プロセッサ」の行があれば Intel です。ファイルを開いて NeuralGTR を「アプリケーション」にドラッグするか、Homebrew でインストールします：brew install --cask neuralgtr/tap/neuralgtr。",
+    "windowsSteps": "インストーラーを開くと、完了後に NeuralGTR が起動します。Windows が新しいアプリについて警告した場合は、「詳細情報」を選び、「実行」を選んでください。",
+    "linuxSteps": ".deb または .rpm をソフトウェアセンターで開くか、AppImage をプログラムとして実行できるよう許可してください。",
+    "armVersion": "Arm 版をダウンロード",
+    "armFiles": "Arm 向け：<deb>.deb</deb>、<rpm>.rpm</rpm>、または <appimage>AppImage</appimage>。",
+    "terminal": "ターミナル",
+    "terminalSteps": "<code>ngtr</code> は、ターミナルで使う NeuralGTR Code です。macOS、Windows、Linux で使え、アプリなしでサーバー上でローカルモデルを動かすこともできます（<code>ngtr models serve</code>）。Node.js 22 以降が必要で、デスクトップアプリには含まれています。更新は <code>npm update -g @neuralgtr/ngtr</code> または <code>brew upgrade ngtr</code> で行います。<docs>ngtr の使い方</docs>",
+    "keepsUpToDate": "アプリは自動で最新の状態に保たれます。",
+    "allFiles": "すべてのファイルとチェックサム、Flatpak と Snap"
+  },
+  "contributors": {
+    "metaTitle": "コントリビューター",
+    "metaDescription": "あらゆるモデルのための無料でオープンソースの AI ワークスペース、NeuralGTR を作っている人たちと、参加する方法：最初の issue、バグ修正、アイデア。",
+    "title": "オープンに、あなたのような人たちが作っています。",
+    "lead": "NeuralGTR は無料でオープンソースです。作業が含まれている人全員を、コミット数の多い順に載せています。",
+    "contribute": "コントリビュートを始める",
+    "onGithub": "GitHub の NeuralGTR",
+    "count": "{count, plural, =0 {コントリビューターはまだいません} one {# 人のコントリビューター} other {# 人のコントリビューター}}",
+    "commits": "{count, plural, one {# コミット} other {# コミット}}",
+    "unavailable": "現在 GitHub に接続できないため、一覧を表示できません。",
+    "unavailableLink": "GitHub で見る",
+    "joinTitle": "次はあなたの名前かもしれません。",
+    "joinLead": "手伝うのに、アプリ全体を知っている必要はありません。小さなものを選び、issue で担当することを伝えて、プルリクエストを開いてください。",
+    "ways": {
+      "firstIssue": {
+        "title": "最初の issue に取り組む",
+        "body": "コードに初めて触れる人向けに選んだ、小さくて説明の整ったタスクです。",
+        "link": "Good first issues"
+      },
+      "helpWanted": {
+        "title": "大事なものを直す",
+        "body": "アプリからデスクトップのヘルパーまで、特に手を借りたいバグや機能です。",
+        "link": "Help wanted"
+      },
+      "idea": {
+        "title": "アイデアを共有する",
+        "body": "大きな変更は、アプリの方向性に合うように、まず話し合いから始まります。",
+        "link": "Discussions を開く"
+      }
+    }
+  },
+  "contact": {
+    "metaTitle": "お問い合わせ",
+    "metaDescription": "NeuralGTR へのお問い合わせ：アプリについての質問、チームや企業での利用、報道やパートナーシップ。neuralgtr@gmail.com までメールするか、X、Instagram、TikTok、YouTube でフォローしてください。",
+    "title": "お問い合わせ。",
+    "lead": "{email} までメールしてください。すべてのメッセージを人が読みます。",
+    "emailUs": "メールする",
+    "people": {
+      "title": "NeuralGTR の利用について",
+      "body": "質問、プロバイダーやローカルモデルについてのサポート、アプリへのフィードバック。",
+      "subject": "NeuralGTR についての質問"
+    },
+    "companies": {
+      "title": "企業の方へ",
+      "body": "職場での NeuralGTR の運用、セルフホスト、チームでの試験導入、報道やパートナーシップ。",
+      "subject": "当社での NeuralGTR の利用について"
+    },
+    "security": "セキュリティの問題を見つけましたか？",
+    "securityLink": "GitHub で非公開で報告する",
+    "bugs": "バグを見つけましたか？",
+    "bugsLink": "GitHub で issue を開く",
+    "questions": "質問やアイデアがありますか？",
+    "questionsLink": "GitHub の Discussions で聞く",
+    "follow": "NeuralGTR をフォロー"
+  },
+  "legal": {
+    "updated": "最終更新日：{date}",
+    "contents": "このページの内容",
+    "questions": "このページについての質問は <email></email> までお送りください。",
+    "readPrivacyPolicy": "プライバシーポリシー",
+    "readTerms": "利用規約",
+    "terms": {
+      "metaTitle": "利用規約",
+      "metaDescription": "NeuralGTR のウェブサイト、ウェブアプリ、ホスト型モデルを使うためのルール。",
+      "title": "利用規約",
+      "intro": "この規約は、NeuralGTR（ウェブサイト、ウェブアプリ、デスクトップアプリ、アカウント、私たちがホストするモデル）の利用について、あなたと、Cemal Shabinas が運営する NeuralGTR との間で交わされる合意です。NeuralGTR を使う前にお読みください。",
+      "s1": {
+        "title": "NeuralGTR の利用",
+        "body": "サービスを使うことで、この規約に同意したことになります。同意しない場合は使わないでください。NeuralGTR は無料です。アカウントなしでチャットでき、アカウントがあれば同期、共有、予約チャット、サーバーに保存するキーが使えます。"
+      },
+      "s2": {
+        "title": "あなたのアカウント",
+        "body": "実在するメールアドレスを登録し、パスワード、パスキー、2 段階認証のコードは自分だけのものにしてください。Google アカウントでサインインすることもでき、その場合は Google 自身の規約のもとで、あなたと Google との間の関係になります。私たちが保存するのは、そのアカウントとのつながりだけです。アカウントで起きることには、あなたが責任を負います。アカウントを作成または使用するには 18 歳以上である必要があり、アカウントなしで NeuralGTR を使うには 13 歳以上（お住まいの国の法律がより高い年齢を定める場合はその年齢以上）である必要があります。"
+      },
+      "s3": {
+        "title": "あなたのコンテンツ",
+        "body": "あなたが書いたものと受け取った回答は、法律が認める範囲であなたのものです。私たちが受け取るのは、あなたのためにサービスを運営するのに必要な許可だけです：データを保存し、メッセージを選んだモデルに送り、それをあなたと、あなたが共有した相手に表示すること。チャットをモデルの学習に使うことはありません。"
+      },
+      "s4": {
+        "title": "AI の回答は間違うことがあります",
+        "body": "モデルは間違えることがあり、間違っていても自信があるように聞こえることがあります。重要なことは、頼る前に確認してください。回答は、医療、法律、金融、その他の専門的な助言ではありません。"
+      },
+      "s5": {
+        "title": "禁止事項",
+        "body": "NeuralGTR を、法律に違反するため、他人を傷つけたり嫌がらせをしたりするため、または未成年者が関わる性的コンテンツを作成・共有するために使わないでください。後者は決して許されません。サービスを攻撃したり過負荷をかけたり、その制限やサインインを回避したり、他人のデータにアクセスしたりしないでください。プロバイダーのモデルに接続する場合は、そのプロバイダーの規約にも従ってください。"
+      },
+      "s6": {
+        "title": "ほかのプロバイダーのモデル",
+        "body": "自分のキーやエンドポイントを追加した場合、または ChatGPT のプランでサインインした場合、メッセージはそのプロバイダー自身の規約とプライバシーポリシーのもとでそのプロバイダーに送られ、プランの利用分はそのプランの上限に数えられます。ほかのプロバイダーがメッセージをどう扱うか、またその可用性について、私たちは責任を負いません。Local Anywhere やアカウントの接続を通じて自分のモデルをほかの人と共有する場合、その人たちのメッセージはあなたのコンピューターまたはプロバイダーに送られ、そのモデルとその費用にはあなたが責任を負い、プロバイダーの規約に従う必要があります。ほかの人が共有したモデルを使う場合、プロバイダーを選んだのはその所有者であり、所有者はいつでもあなたの利用を制限または終了できます。所有者のコンピューターやプロバイダー、そして所有者自身が、あなたの送った内容を見られる場合があります。"
+      },
+      "s7": {
+        "title": "サービスの制限と変更",
+        "body": "ホスト型モデルとクラウドコンピューターには、サービスが毎月の予算内に収まるよう無料の利用枠があり、変わることがあります。その月の予算を使い切ると、1 日（UTC）まで一時停止します。自分のキーとローカルモデルは引き続き使えます。私たちは機能を変更、一時停止、終了することがあり、サービスやほかの人に害を与える利用を制限または停止することがあります。"
+      },
+      "s8": {
+        "title": "デスクトップアプリと Code",
+        "body": "あなたのコンピューター上で、NeuralGTR Code は渡されたフォルダー内のファイルを読み書きし、コマンドを実行できます。ほかのツールも、あなたが許可したときにコンピューター上で動作します。何をしてよいかはあなたが決め、あなたが承認したことにはあなたが責任を負います。大切な作業はバックアップを取っておいてください。"
+      },
+      "s9": {
+        "title": "アカウントの終了",
+        "body": "アカウントは、設定 → あなたのデータ でいつでも削除できます。この規約に違反したアカウントは停止または閉鎖することがあり、可能な場合はその理由をお伝えします。"
+      },
+      "s10": {
+        "title": "無保証",
+        "body": "サービスは、法律が認める範囲で、いかなる種類の保証もなく、現状のまま、利用可能な範囲で提供されます。中断がないこと、エラーがないこと、特定の目的に適していることは約束しません。"
+      },
+      "s11": {
+        "title": "責任の制限",
+        "body": "法律が認める範囲で、サービスの利用による間接的または派生的な損失、データの喪失、利益の喪失について、私たちは責任を負いません。この規約のいかなる内容も、法律が制限を認めていない責任や、消費者としてのあなたの権利を制限するものではありません。"
+      },
+      "s12": {
+        "title": "アプリの利用",
+        "body": "NeuralGTR のウェブサイト、ウェブアプリ、デスクトップアプリは、この規約が認める範囲で、個人または仕事の目的に無料で使えます。アプリの更新により、機能が追加、変更、削除されることがあります。NeuralGTR の名前とロゴは私たちのものです。"
+      },
+      "s13": {
+        "title": "この規約の変更",
+        "body": "この規約を変更するときは、このページとその日付を更新します。重要な変更は、適用される前にアプリ内でもお知らせします。その後もサービスを使い続けることで、新しい規約に同意したことになります。"
+      }
+    },
+    "privacyPolicy": {
+      "metaTitle": "プライバシーポリシー",
+      "metaDescription": "NeuralGTR が何を、なぜ収集し、どこに送るのか、そしてそれを書き出したり削除したりする方法。",
+      "title": "プライバシーポリシー",
+      "intro": "このポリシーでは、NeuralGTR のサービスがどのデータを扱い、なぜ扱うのか、そしてあなたが選べることを説明します。NeuralGTR は Cemal Shabinas が運営しており、ここでのあなたのデータに責任を負います。要点だけ知りたい場合は、私たちのプライバシーの約束をご覧ください。",
+      "s1": {
+        "title": "アカウントなしの場合",
+        "body": "ゲストのチャット、メモリー、設定は、そのゲスト自身のブラウザに残ります。デスクトップアプリは、それらをあなたのコンピューターに保存します。最新の状態を保つため、デスクトップアプリは数時間ごとに私たちのウェブサイトに新しいバージョンがあるかを問い合わせ（送るのはバージョンとシステムだけです）、1 日に 1 回おすすめのローカルモデルの一覧を取得します（あなたやコンピューターについては何も送りません）。更新そのものは GitHub からダウンロードされます。Linux では、.deb と .rpm が私たちのパッケージリポジトリも追加するため、ほかのリポジトリと同じように、システムのソフトウェア更新も私たちのウェブサイトに新しいバージョンを問い合わせます。一部の機能は、初めて使うときに必要なものを公開元からダウンロードします：ブラウザでの Python、図、音声はコードを jsDelivr から、音声モデルを Hugging Face から読み込み、デスクトップアプリは選んだローカルモデルを Hugging Face からダウンロードします。これらのサイトには、ほかのダウンロードと同じようにあなたのインターネットアドレスが見えますが、チャットの内容は何も届きません。下記の利用統計（オフにできます）を除き、私たちがあなたのプロフィールを作ることはありません。"
+      },
+      "s2": {
+        "title": "あなたのメッセージ",
+        "body": "各メッセージは選んだモデルに送られ、どのモデルかはアプリに常に表示されます。デスクトップアプリでローカルモデルを使う場合、メッセージがコンピューターの外に出ることはありません。Local Anywhere を使って別のブラウザから自分のコンピューターのモデルとチャットする場合、両者の間のメッセージはエンドツーエンドで暗号化されて私たちのリレーを通ります：私たちはそれを読めず、見えるのは 2 つのインターネットアドレス、接続している時間、送られた量だけです。私たちがホストするモデルの場合、サーバーはメッセージを借りている GPU に渡して回答を返します。メッセージの本文をログに書くことはありません。あなたが追加したプロバイダーの場合、メッセージはそのプロバイダー自身のプライバシーポリシーのもとでそのプロバイダーに送られます。デスクトップアプリで ChatGPT のプランでサインインした場合、メッセージは OpenAI のプライバシーポリシーのもとで、あなたのコンピューターから OpenAI に送られます。サインイン情報はコンピューターのキーチェーンに保存され、私たちに届くことはありません。誰かが自分のコンピューターのモデルをあなたと共有している場合、あなたのメッセージは同じ暗号化されたリレーを通ってその人のコンピューターに送られ、その人はメッセージを見ることができます。誰かが自分のアカウントの接続をあなたと共有している場合、私たちのサーバーは、所有者の場合と同じように、その人のキーを使ってあなたのメッセージをその人のプロバイダーに送り、本文は保存しません。そのプロバイダーと所有者は、メッセージを見られる場合があります。Code からクラウドコンピューターを起動すると、Modal のサンドボックスが選んだ公開リポジトリとコミットをコピーし、そのファイルについての要求に答えます。そこで実行する Code セッションでは、セッションが送る編集を行いコマンドを実行しますが、ネットワークは使えません。要求と回答はエンドツーエンドで暗号化されて私たちのリレーを通り、Modal はそのコピー、答える要求、回答を見ることができます。エージェントとモデルはあなたの側に残ります：モデルのキー、アカウントのトークン、会話がサンドボックスに送られることはありません。サンドボックスは、停止したときか 30 分後に削除され、私たちが残すのは実行した時間と費用だけです。"
+      },
+      "s3": {
+        "title": "アカウントがある場合",
+        "body": "メールアドレスとその確認日時、名前、パスワードのハッシュ（パスワードそのものは保存しません）、パスキーの公開鍵、2 段階認証のシークレットを保存します。Google でサインインした場合、または Google をアカウントに接続した場合は、次回それを認識できるよう、そのアカウントの Google の ID とメールアドレスを保存します。Google のアクセストークンやリフレッシュトークンは保存しません。サインインしている各デバイスについて、セッションを確認して終了できるよう、IP アドレス、ブラウザまたはアプリの名前、最後に使った日時を保存します。サインインやパスワードの変更などのセキュリティイベントを IP アドレスとともに記録し、利用枠を適用するため、1 日ごと・モデルごとにリクエスト数とトークン数を数えます。メールを送るのはアカウントについてだけです：パスワードでアカウントを作成したときやアドレスを変更したときのメールアドレス確認用リンク、新しいパスワードを求められたときの設定用リンク、新しいデバイスからサインインされたときや、パスワード、メールアドレス、2 段階認証が変更されたときの通知です。アドレスが確認されるまでは、通知は送らず、チャットの共有もできません。広告やニュースレターを送ることはありません。アカウントからモデルを共有する場合、1 日の上限が機能するよう、誰が参加したかと、それぞれの 1 日のリクエスト数を 30 日間保存します。あなたには参加した人の名前とメールアドレスが見え、相手にはあなたの名前が見えます。"
+      },
+      "s4": {
+        "title": "同期データと共有データ",
+        "body": "同期するチャット、プロジェクト、メモリー、設定（テーマや NeuralGTR Code の設定を含む）は、あなたのアカウント用のキーで私たちのサーバー上で暗号化されます。デスクトップアプリ、およびサインイン中の ngtr が同期する NeuralGTR Code セッションの短いコピー（オフにできます）も同様で、ブラウザで見られるようにするためのものです：内容は質問、回答、実行したツールの数で、ファイルやコマンドの出力は含みません。そのコンピューターだけに残すセッションは同期されません。ブラウザから ngtr でチャットを続けるとき、タスクとチャットの最新のメッセージとファイルは、ngtr が受け取るまで、最大 10 分間、私たちのサーバーのメモリー上だけで待機します。アカウントを通じて接続したコンピューターは、その名前、最後にオンラインだった日時、ブラウザとモデルを共有しているかどうかとともに一覧に表示されます。暗号化はサーバー上で行われるため、サーバーはデータをあなたに届けるときにそれを読むことができます。共有チャット、共有プロジェクト、予約チャット、保存したプロバイダーと検索のキーも同じように暗号化され、保存したキーがブラウザに送り返されることはありません。アカウントに保存することを選んだコネクターも同じように暗号化されます：その名前とアドレス、そして保存を選んだ場合はそのサインイン情報で、これらはアカウントにサインインしている NeuralGTR デスクトップアプリにだけ送られ、ブラウザには決して送られません。チャットを共有した相手は、そのチャットを見ることができます。リンクとして共有した NeuralGTR Code セッションは、コマンドの出力、ファイルの内容、添付ファイルの内容、コンピューターのフォルダーを除いてそこにコピーされ、変更した行も含めることを選ばない限り含まれません。リンクを削除するまで、リンクを知っている人は誰でも読めます。プロジェクトを共有した相手は、その名前、説明、指示、ファイルを見て変更でき、誰かがそのプロジェクトに共有したチャットを読めます。あなたのメモリー、ナレッジベース、ほかのチャットはあなたのものとして残ります。"
+      },
+      "s5": {
+        "title": "ウェブ検索",
+        "body": "チャットがウェブを検索するとき、検索語は私たち自身の検索サーバー（あなたの代わりに公開の検索エンジンに問い合わせます）か、キーを追加した検索サービスに送られます。これは自分のコンピューターのモデルとのチャットでも同じです：送られるのは検索語だけでチャットは送られず、検索はオフにできます。モデルが開くページは、私たちのサーバー、またはデスクトップアプリではあなた自身のコンピューターが取得します。"
+      },
+      "stats": {
+        "title": "利用統計",
+        "body": "NeuralGTR がどう使われ、どこが遅いかを知るため、ウェブサイト、ドキュメント、ウェブアプリへの訪問を数えています：開いたページ（リンク内の ID は隠します）、来訪元のサイトとリンク内のキャンペーンタグ、ネットワークプロバイダーの Cloudflare が IP アドレスから判定した国、地域、都市、デバイスの種類、ブラウザ、システム、言語、画面サイズ、ページの読み込み速度、そして新しいチャット、音声モード、ウェブ検索など、始めた機能（プロバイダーの種類は含みますが、モデルや入力内容は含みません）。アプリを開いたときには、サインインしているかどうかも記録します：はいかいいえだけで、どのアカウントかは記録しません。訪問を区別するため、ランダムな ID を持つ Cookie を設定し、それは鍵付きハッシュとしてのみ保存します。これらの集計と一緒に IP アドレスを保存することはなく、アカウント、チャット、名前と結び付けることもありません。データは私たち自身のサーバーに留まり、アクセス解析会社が受け取ることはなく、合計としてスタッフだけが見ます。デスクトップアプリからの訪問は数えません。代わりに、使われたデスクトップアプリは 1 日に 1 回、そのバージョン、システム、前回の報告から経過した日数、そして更新後には以前のバージョンを知らせます。これにより、何台で使われていて、どのバージョンかがわかります。ID は送られず、保存するのは、特定のコピーや人をたどれない 1 日ごとの合計だけです。ブラウザでは、ブラウザが Global Privacy Control の信号を送ると数えるのをやめます。すべてのページの下部にある「アクセス解析の設定」、または 設定 → あなたのデータ で、いつでもオフにできます。オフにすると、そのブラウザについて数えた記録は削除されます。デスクトップアプリでは、設定 → あなたのデータ の同じスイッチで 1 日ごとの報告が止まります。すでに加算された合計は誰も特定しないため、削除されるまで残ります。"
+      },
+      "s6": {
+        "title": "私たちがしないこと",
+        "body": "チャットでモデルを学習させることはありません。これが変わることがあっても、オプトインのみとなります。広告は表示せず、データを販売したり貸し出したりすることもありません。"
+      },
+      "s7": {
+        "title": "データを処理する事業者",
+        "body": "サービスの運営に次の事業者を利用しています：ウェブアプリとそのデータベースに Heroku、その前段のネットワークに Cloudflare（利用統計のために訪問の国と都市も知らせ、アカウントを作成したときや新しいパスワードを設定するリンクを求めたときには、その Turnstile のチェックが IP アドレスとブラウザの情報を使って人とボットを見分けます）、検索サーバーに Google Cloud、Google でサインインすることを選んだ場合はそのサインインに Google、ホスト型モデルを動かす GPU とクラウドコンピューターに Modal、アカウントのメールの配信に Resend（あなたのアドレスとメールそのもの）、そしてチャットに位置情報の使用を許可したときに位置を町や都市の名前に変換するために OpenStreetMap の Nominatim（私たちのサーバーが送るのは約 1 キロメートル単位に丸めた位置とブラウザの言語だけで、チャットは送りません）。これらの事業者は、私たちにサービスを提供するためだけにデータを処理します。"
+      },
+      "s8": {
+        "title": "Cookie とブラウザのストレージ",
+        "body": "サービスに必要な Cookie を使っています：サインイン状態を保つためのものと、サインイン中だけ使う短期間のものです。利用統計のために、ランダムな訪問者 ID を持つ Cookie も設定します。保存期間は 13 か月で、延長されることはありません。利用統計をオフにした場合は、その選択を記憶する Cookie を設定します。設定とゲストのチャットは、ブラウザのストレージに保存されます。広告用の Cookie やサードパーティの Cookie は使いません。"
+      },
+      "s9": {
+        "title": "保存期間",
+        "body": "アカウントのデータは、アカウントを削除するまで保存します。利用統計は 13 か月後に削除され、ブラウザについてはオフにした時点ですぐに削除されます。デバイスのセッションは、30 日間使われないと終了し、遅くともサインインから 90 日後に終了します。アカウントを削除すると、アカウントとそれに結び付いたデータが削除されます。ホスティング事業者のバックアップにあるコピーは、そのバックアップの期限が切れた時点でなくなります。"
+      },
+      "s10": {
+        "title": "あなたの選択と権利",
+        "body": "設定では、データをファイルとして書き出し、名前、メールアドレス、パスワードを変更し、ほかのデバイスのセッションを終了し、アカウントを削除できます。利用統計は、設定 → あなたのデータ、またはすべてのページの下部にある「アクセス解析の設定」で、いつでもオフにできます。お住まいの地域によっては、私たちが保有するあなたの情報の開示、訂正や消去の請求、利用への異議申し立て、データ保護当局への苦情申し立ての権利がある場合もあります。ご連絡いただければお答えします。"
+      },
+      "s11": {
+        "title": "子ども",
+        "body": "アカウントは 18 歳以上の人だけが対象で、NeuralGTR は 13 歳未満（またはお住まいの国の法律が定める年齢未満）の子ども向けではありません。アカウントが 18 歳未満の人のものだとわかった場合は、そのアカウントを閉鎖し、データを削除します。子どもが私たちにデータを提供したと思われる場合は、ご連絡ください。削除します。"
+      },
+      "s12": {
+        "title": "このポリシーの変更",
+        "body": "このポリシーを変更するときは、このページとその日付を更新します。重要な変更は、適用される前にアプリ内でもお知らせします。"
+      }
+    }
+  },
+  "analyticsChoice": {
+    "link": "アクセス解析の設定",
+    "title": "アクセス解析",
+    "what": "NeuralGTR を改善するために訪問を数えています：開いたページ、どこから来たか、国、デバイスとブラウザ、ページの読み込み速度、使われたアプリの機能、サインインしているかどうか。入力した内容や使っているアカウントは記録せず、誰とも共有しません。",
+    "count": "自分の訪問を数える",
+    "offNote": "このブラウザではオフです。このブラウザについて数えた記録は削除しました。",
+    "gpc": "このブラウザは Global Privacy Control を送信しているため、数えられることはありません。",
+    "failed": "保存できませんでした。接続を確認して、もう一度お試しください。",
+    "policy": "プライバシーポリシー",
+    "done": "完了"
+  }
+}

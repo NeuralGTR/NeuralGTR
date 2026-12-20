@@ -1,7 +1,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { getLocale } from "next-intl/server";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/site/site-link";
 import type { ReactNode } from "react";
 
 import type { Locale } from "@/messages";
@@ -12,11 +12,11 @@ import { PageHero, PRODUCT_LOOK, SiteIcon, Section, Tick, wrap } from "./parts";
 import { productJsonLd, productPageMetadata } from "./seo";
 import { Actions, EndCta, Status } from "./shell";
 
-/** The page for one product (app/(site)/products/<id>/page.tsx): what it is, a scene of it at work, what it does. */
+/** The page for one product (app/[locale]/(site)/products/<id>/page.tsx): what it is, a scene of it at work, what it does. */
 
 export async function productMetadata(id: ProductId): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
-  return productPageMetadata(siteContent(locale).product(id));
+  return productPageMetadata(siteContent(locale).product(id), locale);
 }
 
 /** A real screenshot in the app's matching theme (globals.css shows .brand-light or .brand-dark). */

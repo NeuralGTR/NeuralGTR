@@ -8,9 +8,10 @@ import { app, dialog, session } from "electron";
 import { NetworkError, applyNetwork, loadNetworkSettings, networkEnv, parseNetworkSettings, type NetworkSettings } from "@/lib/network/corporate";
 
 import { chromiumProxy, proxyFromResolved } from "./network.js";
-import { systemLocale, translator } from "./i18n.js";
+import { appLocale } from "./app-locale.js";
+import { translator } from "./i18n.js";
 
-const t = translator("desktop.network", () => systemLocale(app.getPreferredSystemLanguages()));
+const t = translator("desktop.network", appLocale);
 
 let childEnv: Record<string, string> = {};
 

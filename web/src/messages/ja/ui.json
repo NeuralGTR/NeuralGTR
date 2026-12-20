@@ -1,0 +1,11 @@
+{
+  "copyButton": {
+    "copied": "コピーしました"
+  },
+  "icons": {
+    "neuralgtr": "NeuralGTR"
+  },
+  "modal": {
+    "close": "{value}を閉じる"
+  }
+}

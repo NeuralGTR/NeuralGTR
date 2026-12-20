@@ -17,9 +17,9 @@ import { SITE_UPDATED, siteMap, siteNavigationJsonLd } from "./site-map";
 vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {} }));
 const RELEASES = parseReleases(RELEASES_REPLY);
 
-const SITE_DIR = join(__dirname, "../../app/(site)");
+const SITE_DIR = join(__dirname, "../../app/[locale]/(site)");
 
-/** Every fixed page under app/(site)/ as its address (dynamic segments like [slug] list their own entries). */
+/** Every fixed page under app/[locale]/(site)/ as its address (dynamic segments like [slug] list their own entries). */
 function pageFiles(dir = SITE_DIR, base = ""): string[] {
   const out: string[] = [];
   for (const name of readdirSync(dir)) {

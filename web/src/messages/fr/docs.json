@@ -1,0 +1,47 @@
+{
+  "site": {
+    "docs": "Docs",
+    "documentation": "Documentation de NeuralGTR",
+    "metaTitle": "Documentation de NeuralGTR : guides de l’espace de travail IA privé",
+    "metaDescription": "Comment utiliser NeuralGTR : exécuter des modèles d’IA sur votre propre ordinateur, utiliser vos propres clés de fournisseur, l’application de bureau, Code, la confidentialité et les réponses aux questions fréquentes.",
+    "heroLead": "Les guides de NeuralGTR, l’espace de travail IA gratuit et open source pour tous les modèles : des modèles sur votre propre ordinateur, vos propres clés de fournisseur, ou les modèles ouverts que nous hébergeons.",
+    "home": "Accueil des docs",
+    "mainSite": "Site Web",
+    "openTheApp": "Ouvrir l’application",
+    "onThisPage": "Sur cette page",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "reviewed": "Vérifié avec l’application le {date, date, long}",
+    "linkToSection": "Lien vers cette section",
+    "pagesIn": "{count, plural, one {# page} other {# pages}}",
+    "skipToContent": "Aller à la page",
+    "docsNav": "Pages des docs",
+    "breadcrumb": "Fil d’Ariane",
+    "pageNav": "Page précédente et suivante",
+    "menu": "Menu",
+    "closeMenu": "Fermer le menu",
+    "startHere": "Commencer ici",
+    "allSections": "Parcourir par sujet",
+    "editHelp": "Quelque chose d’erroné ou de manquant sur cette page ?",
+    "contact": "Dites-le-nous"
+  },
+  "search": {
+    "label": "Rechercher dans les docs",
+    "placeholder": "Rechercher dans les docs",
+    "shortcut": "Appuyez sur / pour rechercher",
+    "loading": "Chargement de la recherche…",
+    "failed": "La recherche n’a pas pu se charger. Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer",
+    "noResults": "Aucun résultat pour « {query} ».",
+    "results": "{count, plural, one {# résultat} other {# résultats}}"
+  },
+  "sections": {
+    "start": "Premiers pas",
+    "apps": "Applications",
+    "models": "Modèles",
+    "features": "Fonctionnalités",
+    "code": "Code",
+    "privacy": "Confidentialité et comptes",
+    "help": "Aide"
+  }
+}

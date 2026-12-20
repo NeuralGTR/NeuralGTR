@@ -12,7 +12,8 @@ import { app, dialog, powerSaveBlocker } from "electron";
 
 import type { ModelsTrust } from "@/lib/pairing/pairing";
 
-import { systemLocale, translator } from "../i18n.js";
+import { appLocale } from "../app-locale.js";
+import { translator } from "../i18n.js";
 
 export interface AnywhereSettings {
   on: boolean;
@@ -22,7 +23,7 @@ export interface AnywhereSettings {
 }
 
 const OFF: AnywhereSettings = { on: false, awake: false, trust: "ask" };
-const t = translator("desktop.anywhere", () => systemLocale(app.getPreferredSystemLanguages()));
+const t = translator("desktop.anywhere", appLocale);
 const file = () => path.join(app.getPath("userData"), "local-anywhere.json");
 
 /** Stored or sent settings, checked: anything that isn't plainly a yes is a no. */

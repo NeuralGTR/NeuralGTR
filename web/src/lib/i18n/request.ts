@@ -1,22 +1,25 @@
 import "server-only";
 
-import { cookies, headers } from "next/headers";
+import { locale as rootLocale } from "next/root-params";
 import { getRequestConfig } from "next-intl/server";
 
-import { DEFAULT_LOCALE, LOCALES, messagesFor } from "@/messages";
+import { DEFAULT_LOCALE, loadLocale } from "@/messages";
 
 import { formats } from "./formats";
-import { LOCALE_COOKIE, negotiateLocale } from "./locale";
+import { isLocale } from "./locale";
 
 /**
- * next-intl's per-request setup (next.config.ts points here). With one locale the request isn't read at all, so
- * every page can still be prerendered (`cacheComponents`); a second locale turns on the negotiation
- * (docs/product/i18n.md#adding-a-language).
+ * next-intl's per-request setup (next.config.ts points here). Every page sits under `app/[locale]/`, prerendered per
+ * locale, and the proxy picks which one a request gets (lib/i18n/routing.ts), so the locale is the root parameter.
+ * Code outside `[locale]` (route handlers, app/manifest.ts) has no root parameter and gets English.
  */
 export default getRequestConfig(async () => {
-  const locale =
-    LOCALES.length === 1
-      ? DEFAULT_LOCALE
-      : negotiateLocale({ cookie: (await cookies()).get(LOCALE_COOKIE)?.value, acceptLanguage: (await headers()).get("accept-language") });
-  return { locale, messages: messagesFor(locale), formats };
+  let param: string | undefined;
+  try {
+    param = await rootLocale();
+  } catch {
+    // Not inside a page (a route handler or a metadata route).
+  }
+  const locale = isLocale(param) ? param : DEFAULT_LOCALE;
+  return { locale, messages: await loadLocale(locale), formats };
 });

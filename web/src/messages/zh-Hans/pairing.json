@@ -1,0 +1,50 @@
+{
+  "phoneApp": {
+    "allSessions": "所有会话",
+    "onYourComputerOpen": "在你的电脑上打开 NeuralGTR → 设置 → Code → <b>手机</b> → <b>配对手机</b>，然后用这部手机的相机扫描二维码。",
+    "waitingForYourAnswer": "等待你的回答",
+    "working": "正在工作…",
+    "noCodeSessionsOn": "你的电脑上还没有 Code 会话。",
+    "unpairThisPhone": "取消配对这部手机",
+    "notifications": "通知",
+    "whenASessionWaits": "当会话等待你的回答或完成时",
+    "sentWhenThisTurn": "在本轮结束时发送",
+    "addedBeforeTheNext": "在下一步之前加入",
+    "theAgentAsksTo": "智能体请求",
+    "allow": "允许",
+    "always": "始终允许",
+    "deny": "拒绝",
+    "steerTellTheAgent": "引导：告诉智能体一些事",
+    "steerTheRunningTurn": "引导正在进行的这一轮",
+    "send": "发送",
+    "sendWhenThisTurn": "在本轮结束时发送",
+    "stop": "停止",
+    "notRunningStartNew": "未在运行。请在你的电脑上开始新的工作。",
+    "watchOnly": "这部手机只能查看。要从它回答和引导，请在你电脑上的 NeuralGTR 中为它选择“回答并引导”：设置 → Code → 手机和浏览器。"
+  },
+  "phone": {
+    "linkIncomplete": "此配对链接不完整。请重新扫描二维码。",
+    "codeGone": "你的电脑已不再显示该二维码。请生成一个新的并扫描。",
+    "notPaired": "这部手机已不再配对。请扫描你电脑上的二维码。",
+    "notificationsDenied": "未允许通知。",
+    "status": {
+      "starting": "正在启动…",
+      "insecure": "此页面需要安全连接（HTTPS）才能与你的电脑配对。",
+      "unpaired": "尚未与电脑配对。",
+      "joining": "正在与你的电脑配对…",
+      "relayOff": "此服务器已不再运行手机中继。",
+      "relayOffline": "无法连接中继。正在重试…",
+      "waiting": "正在等待你的电脑。请在电脑上保持 NeuralGTR 打开（它可以在后台运行）。",
+      "live": "已连接到你的电脑",
+      "allow": "请在你的电脑上允许此浏览器。电脑上的 NeuralGTR 对话框会显示代码 {code}。"
+    }
+  },
+  "push": {
+    "install": "要在 iPhone 或 iPad 上接收通知，请将此页面添加到主屏幕（分享 → 添加到主屏幕），然后从那里打开。",
+    "insecure": "通知需要通过 HTTPS 打开此页面。",
+    "unsupported": "此浏览器无法显示来自网页的通知。",
+    "denied": "此网站的通知已被阻止。请在浏览器的网站设置中允许通知，然后重新加载。",
+    "turningOn": "正在开启…",
+    "turningOff": "正在关闭…"
+  }
+}

@@ -10,9 +10,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { BrowserWindow, app, dialog, type IpcMainInvokeEvent } from "electron";
-import { systemLocale, translator } from "../i18n.js";
+import { appLocale } from "../app-locale.js";
+import { translator } from "../i18n.js";
 
-const say = translator("desktop.dialogs", () => systemLocale(app.getPreferredSystemLanguages()));
+const say = translator("desktop.dialogs", appLocale);
 
 export type TrustKind = "hooks" | "mcp" | "plugin" | "command" | "references";
 

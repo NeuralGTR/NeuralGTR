@@ -57,9 +57,10 @@ import { offerMoveToApplications } from "./install-place.js";
 import { installUpdates } from "./updates.js";
 
 import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv, squirrelEvent, WEB_ENV_SKIPPED } from "./policy.js";
-import { systemLocale, translator } from "./i18n.js";
+import { appLocale, followLanguage } from "./app-locale.js";
+import { translator } from "./i18n.js";
 
-const t = translator("desktop.app", () => systemLocale(app.getPreferredSystemLanguages()));
+const t = translator("desktop.app", appLocale);
 
 /** The managed policy for the bundled server (docs/product/code.md#managed-policy): read at its start. */
 const currentPolicyJson = () => {
@@ -80,6 +81,8 @@ app.setName("NeuralGTR");
 let server: UtilityProcess | null = null;
 let agentHost: { stop: () => void } | null = null;
 let quitting = false;
+/** Once the app menu is up, a language change rebuilds it (src/app-locale.ts). */
+let menuInstalled = false;
 
 // Whether the app keeps running with no window (src/lifecycle.ts): this is its driver.
 let life: Life = startLife(process.platform === "darwin");
@@ -343,6 +346,10 @@ async function start(): Promise<void> {
   const origin = APP_ORIGIN;
   // The window opens now and shows the chat once everything below is ready (docs/product/desktop.md#startup).
   lockDown(origin);
+  // The Language setting (src/app-locale.ts): read before anything shows words; the menu is rebuilt when it changes.
+  await followLanguage(() => {
+    if (menuInstalled) installAppMenu();
+  });
   let markReady: () => void = () => undefined;
   const firstWindow = createWindow(origin, new Promise<void>((resolve) => (markReady = resolve)));
   // Corporate networks (docs/operations/corporate-networks.md): before anything goes out.
@@ -356,6 +363,7 @@ async function start(): Promise<void> {
   await waitForServer(serverOrigin, token);
   serveApp(serverOrigin, token);
   installAppMenu();
+  menuInstalled = true;
   // The Windows command sandbox (docs/product/code.md#the-sandbox-on-windows), shipped in the app's resources.
   useSandboxHelper(app.isPackaged ? path.join(process.resourcesPath, "bin", "ngtr-sandbox.exe") : path.join(here, "..", "build", "bin", "ngtr-sandbox.exe"));
   // The terminal service (desktop/native/terminal, docs/product/code.md#terminal), built by scripts/build-terminal.mjs.

@@ -1,0 +1,50 @@
+{
+  "phoneApp": {
+    "allSessions": "Toutes les sessions",
+    "onYourComputerOpen": "Sur votre ordinateur, ouvrez NeuralGTR → Paramètres → Code → <b>Téléphones</b> → <b>Associer un téléphone</b>, puis scannez le code avec l’appareil photo de ce téléphone.",
+    "waitingForYourAnswer": "En attente de votre réponse",
+    "working": "En cours…",
+    "noCodeSessionsOn": "Aucune session Code sur votre ordinateur pour l’instant.",
+    "unpairThisPhone": "Dissocier ce téléphone",
+    "notifications": "Notifications",
+    "whenASessionWaits": "Quand une session attend votre réponse ou se termine",
+    "sentWhenThisTurn": "Envoyé à la fin de ce tour",
+    "addedBeforeTheNext": "Ajouté avant la prochaine étape",
+    "theAgentAsksTo": "L’agent demande à",
+    "allow": "Autoriser",
+    "always": "Toujours",
+    "deny": "Refuser",
+    "steerTellTheAgent": "Orienter : dites quelque chose à l’agent",
+    "steerTheRunningTurn": "Orienter le tour en cours",
+    "send": "Envoyer",
+    "sendWhenThisTurn": "Envoyer à la fin de ce tour",
+    "stop": "Arrêter",
+    "notRunningStartNew": "Rien en cours. Lancez un nouveau travail depuis votre ordinateur.",
+    "watchOnly": "Ce téléphone peut seulement suivre. Pour répondre et orienter depuis celui-ci, choisissez « Répondre et orienter » pour lui dans NeuralGTR sur votre ordinateur : Paramètres → Code → Téléphones et navigateurs."
+  },
+  "phone": {
+    "linkIncomplete": "Ce lien d’association est incomplet. Scannez de nouveau le code.",
+    "codeGone": "Votre ordinateur n’affiche plus le code. Créez-en un nouveau et scannez-le.",
+    "notPaired": "Ce téléphone n’est plus associé. Scannez le code sur votre ordinateur.",
+    "notificationsDenied": "Les notifications n’ont pas été autorisées.",
+    "status": {
+      "starting": "Démarrage…",
+      "insecure": "Cette page a besoin d’une connexion sécurisée (HTTPS) pour s’associer à votre ordinateur.",
+      "unpaired": "Pas encore associé à un ordinateur.",
+      "joining": "Association avec votre ordinateur…",
+      "relayOff": "Ce serveur ne fait plus fonctionner le relais pour téléphones.",
+      "relayOffline": "Impossible de joindre le relais. Nouvelle tentative…",
+      "waiting": "En attente de votre ordinateur. Laissez NeuralGTR ouvert dessus (il peut tourner en arrière-plan).",
+      "live": "Connecté à votre ordinateur",
+      "allow": "Autorisez ce navigateur sur votre ordinateur. Sa boîte de dialogue NeuralGTR affiche le code {code}."
+    }
+  },
+  "push": {
+    "install": "Pour recevoir des notifications sur un iPhone ou un iPad, ajoutez cette page à votre écran d’accueil (Partager → Sur l’écran d’accueil) et ouvrez-la depuis là.",
+    "insecure": "Les notifications nécessitent que cette page soit en HTTPS.",
+    "unsupported": "Ce navigateur ne peut pas afficher les notifications d’une page.",
+    "denied": "Les notifications sont bloquées pour ce site. Autorisez-les dans les paramètres du site de votre navigateur, puis rechargez la page.",
+    "turningOn": "Activation…",
+    "turningOff": "Désactivation…"
+  }
+}

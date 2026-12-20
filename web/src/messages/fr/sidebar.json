@@ -1,0 +1,47 @@
+{
+  "closeSidebar": "Fermer la barre latérale",
+  "newChat": "Nouvelle conversation",
+  "newChatTitle": "Nouvelle conversation ({shortcut})",
+  "searchChats": "Rechercher dans les conversations",
+  "scheduled": "Planifiées",
+  "chats": "Conversations",
+  "code": "Code",
+  "history": "Historique des conversations",
+  "projects": {
+    "heading": "Projets",
+    "new": "+ Nouveau",
+    "newTitle": "Nouveau projet",
+    "empty": "Un dossier de conversations qui partagent des instructions et des fichiers.",
+    "edit": "Modifier le projet {project}",
+    "dropNew": "Déposer ici pour un nouveau projet",
+    "toggle": "Afficher ou masquer les conversations de {project}"
+  },
+  "empty": "Vos conversations apparaîtront ici.",
+  "groups": {
+    "pinned": "Épinglées",
+    "today": "Aujourd’hui",
+    "yesterday": "Hier",
+    "week": "7 derniers jours",
+    "month": "30 derniers jours",
+    "older": "Plus anciennes"
+  },
+  "donate": "Faire un don",
+  "settings": "Paramètres",
+  "chatName": "Nom de la conversation",
+  "chat": {
+    "shared": "Partagée · {members, plural, one {# personne} other {# personnes}}",
+    "sharedLabel": "Conversation partagée",
+    "options": "Options pour {title}",
+    "pin": "{pinned, select, true {Désépingler} other {Épingler}}",
+    "share": "{shared, select, true {Partage…} other {Partager…}}",
+    "moveToProject": "Déplacer vers un projet",
+    "noProjects": "Aucun projet pour l’instant.",
+    "removeFromProject": "Retirer du projet",
+    "newProject": "Nouveau projet…",
+    "export": "Exporter en Markdown",
+    "continueInCode": "Continuer dans Code",
+    "confirmDelete": "{role, select, owner {Supprimer pour tout le monde} member {Quitter et supprimer} other {Supprimer cette conversation}}"
+  },
+  "dropToPin": "Déposer ici pour épingler",
+  "dropToChats": "Déposer ici pour la retirer des épinglées et des projets"
+}

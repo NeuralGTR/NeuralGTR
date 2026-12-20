@@ -1,0 +1,13 @@
+{
+  "updated": "NeuralGTR a été mis à jour.",
+  "whatsNew": {
+    "title": "Nouveautés",
+    "heading": "NeuralGTR {version}",
+    "subtitleOne": "Vous êtes à jour. Voici ce qui a changé dans cette version.",
+    "subtitleMany": "Vous êtes à jour. Voici ce qui a changé dans {count, plural, one {la # version} other {les # versions}} depuis la dernière ouverture de l’application.",
+    "current": "Cette version",
+    "noNotes": "Aucune note n’a été rédigée pour cette version.",
+    "changelog": "Journal des modifications complet",
+    "done": "J’ai compris"
+  }
+}

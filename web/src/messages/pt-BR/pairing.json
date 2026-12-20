@@ -1,0 +1,50 @@
+{
+  "phoneApp": {
+    "allSessions": "Todas as sessões",
+    "onYourComputerOpen": "No seu computador, abra NeuralGTR → Configurações → Code → <b>Celulares</b> → <b>Parear um celular</b> e escaneie o código com a câmera deste celular.",
+    "waitingForYourAnswer": "Aguardando sua resposta",
+    "working": "Trabalhando…",
+    "noCodeSessionsOn": "Ainda não há sessões do Code no seu computador.",
+    "unpairThisPhone": "Desparear este celular",
+    "notifications": "Notificações",
+    "whenASessionWaits": "Quando uma sessão aguarda sua resposta ou termina",
+    "sentWhenThisTurn": "Enviada quando este turno terminar",
+    "addedBeforeTheNext": "Adicionada antes da próxima etapa",
+    "theAgentAsksTo": "O agente pede para",
+    "allow": "Permitir",
+    "always": "Sempre",
+    "deny": "Negar",
+    "steerTellTheAgent": "Direcionar: diga algo ao agente",
+    "steerTheRunningTurn": "Direcionar o turno em andamento",
+    "send": "Enviar",
+    "sendWhenThisTurn": "Enviar quando este turno terminar",
+    "stop": "Parar",
+    "notRunningStartNew": "Não está em execução. Comece um novo trabalho pelo seu computador.",
+    "watchOnly": "Este celular só pode acompanhar. Para responder e direcionar por ele, escolha “Responder e direcionar” para ele no NeuralGTR do seu computador: Configurações → Code → Celulares e navegadores."
+  },
+  "phone": {
+    "linkIncomplete": "Este link de pareamento não está completo. Escaneie o código de novo.",
+    "codeGone": "Seu computador não está mais mostrando o código. Gere um novo e escaneie.",
+    "notPaired": "Este celular não está mais pareado. Escaneie o código no seu computador.",
+    "notificationsDenied": "As notificações não foram permitidas.",
+    "status": {
+      "starting": "Iniciando…",
+      "insecure": "Esta página precisa de uma conexão segura (HTTPS) para parear com seu computador.",
+      "unpaired": "Ainda não pareado com um computador.",
+      "joining": "Pareando com seu computador…",
+      "relayOff": "Este servidor não executa mais o relay para celulares.",
+      "relayOffline": "Não foi possível alcançar o relay. Tentando de novo…",
+      "waiting": "Aguardando seu computador. Mantenha o NeuralGTR aberto nele (ele pode rodar em segundo plano).",
+      "live": "Conectado ao seu computador",
+      "allow": "Permita este navegador no seu computador. A caixa de diálogo do NeuralGTR nele mostra o código {code}."
+    }
+  },
+  "push": {
+    "install": "Para receber notificações em um iPhone ou iPad, adicione esta página à Tela de Início (Compartilhar → Adicionar à Tela de Início) e abra-a por lá.",
+    "insecure": "As notificações precisam que esta página use HTTPS.",
+    "unsupported": "Este navegador não consegue mostrar notificações de uma página.",
+    "denied": "As notificações estão bloqueadas para este site. Permita-as nas configurações do site no navegador e recarregue.",
+    "turningOn": "Ativando…",
+    "turningOff": "Desativando…"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "actions": {
+    "delete": "削除",
+    "notNow": "後で",
+    "options": "オプション",
+    "reload": "再読み込み",
+    "rename": "名前を変更"
+  },
+  "meta": {
+    "description": "あらゆるモデルのための無料の AI ワークスペース：自分のコンピューターで動かすことも、自分の APIキーを使うことも、ホスト型モデルを使うこともできます。最初からプライベートで、アカウントは不要です。",
+    "shortDescription": "あらゆるモデルのための無料の AI ワークスペース。最初からプライベートで、アカウントは不要です。",
+    "newChat": "新しいチャット",
+    "code": "Code"
+  },
+  "ago": {
+    "never": "なし",
+    "justNow": "たった今",
+    "minutes": "{count, number} 分前",
+    "hours": "{count, number} 時間前",
+    "days": "{count, number} 日前"
+  },
+  "device": {
+    "unknownBrowser": "不明なブラウザ",
+    "on": "{os} 上の {browser}"
+  },
+  "languageMenu": {
+    "label": "言語",
+    "hint": "NeuralGTR のメニュー、設定、ページの言語です。チャットで使う言語は変わりません。",
+    "automatic": "自動",
+    "site": "このサイトの言語"
+  }
+}

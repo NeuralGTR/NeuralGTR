@@ -369,7 +369,7 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   No change is done until the docs match it. If you add a flag, config key, endpoint,
   command, feature, model version or service, document it. If you change behavior, update
   the doc that describes it. Stale docs are treated as bugs.
-- `README.md` is the front page: what NeuralGTR is, the app's main features,
+- `README.md` is the front page (translated into every UI language, `README.<locale>.md`, kept in step): what NeuralGTR is, the app's main features,
   how to run it, and the commands. When a change adds or removes something a newcomer would
   look for there (a feature, a model, a command, a way to run or host it), update the
   README too, not only `docs/`. If you find it out of date, fix it.
@@ -656,7 +656,11 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
 - **UI text comes from the message catalogs (docs/product/i18n.md).** New or changed words a user sees go in
   `web/src/messages/en/<namespace>.json` as ICU messages and are read with `useTranslations` / `getTranslations` /
   `translator()`, keys written out in full; dates, numbers and lists go through the formatter. Don't add another
-  language without the owner. Model prompts and tool descriptions are not UI text and stay where they are.
+  language without the owner.
+- **Every language stays in step (docs/product/i18n.md#translations).** The UI catalogs and the README are translated
+  (`web/src/messages/<locale>/`, `README.<locale>.md`): every change to English UI text or to the README is made in
+  every language in the same change, keeping ICU arguments and plurals. The docs (`docs/`, `web/content/docs/`) and
+  the maintainer files (AGENTS.md, CONTRIBUTING.md, ...) stay in English only. Model prompts and tool descriptions are not UI text and stay where they are.
 - Manage packages with `npm` in `web/` (latest stable versions, same rule as above).
 - **Keep the first load small (docs/product/web.md#loading-speed).** A dialog, panel or mode that isn't on screen
   when the page opens, or a large library few replies need, loads with `next/dynamic` or `import()`. Website and

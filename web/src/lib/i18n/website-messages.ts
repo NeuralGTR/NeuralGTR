@@ -3,10 +3,11 @@ import type { AbstractIntlMessages } from "next-intl";
 /**
  * The messages the website's and docs site's Client Components read (docs/product/i18n.md#what-each-page-loads). Those
  * pages get only these in the page, not every catalog: the rest of their words are rendered on the server. A client
- * component under app/(site)/ or app/docs/ that reads anything else fails website-messages.test.ts; add it here.
+ * component under app/[locale]/(site)/ or app/[locale]/docs/ that reads anything else fails website-messages.test.ts; add it here.
  */
 export const WEBSITE_CLIENT_MESSAGES = [
   "ui.icons",
+  "common.languageMenu",
   "site.phoneMenu",
   "site.themeSwitch",
   "site.analyticsChoice",

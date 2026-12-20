@@ -3,6 +3,8 @@ import { readdirSync } from "node:fs";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
+import { DEFAULT_LOCALE, LOCALES } from "./src/messages/locales";
+
 // UI strings (docs/product/i18n.md): next-intl reads the request's locale and catalog from src/lib/i18n/request.ts,
 // and writes a `.d.json.ts` beside each English catalog so a message's ICU arguments are typed (gitignored).
 const withNextIntl = createNextIntlPlugin({
@@ -27,7 +29,11 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: { "/*": ["./content/docs/**/*"] },
   // The desktop app's build (desktop/scripts/build-web.mjs) serves images as they are: its server is on this computer,
   // and leaving out sharp (a native module for one processor) lets one build serve every processor's app.
-  images: { unoptimized: process.env.NEXT_IMAGES_UNOPTIMIZED === "1" },
+  // GitHub pictures on /contributors go through this server's image optimizer, so a visitor's browser never calls GitHub.
+  images: {
+    unoptimized: process.env.NEXT_IMAGES_UNOPTIMIZED === "1",
+    remotePatterns: [{ protocol: "https", hostname: "avatars.githubusercontent.com", pathname: "/u/**" }],
+  },
   cacheComponents: true,
   partialPrefetching: true,
   // No "X-Powered-By: Next.js": don't advertise the framework and version to scanners.
@@ -69,12 +75,12 @@ const nextConfig: NextConfig = {
     const file = [{ key: "Cache-Control", value: "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" }];
     const never = [{ key: "Cache-Control", value: "private, no-store" }];
     const cached = (paths: string[], headers: typeof page) => paths.map((source) => ({ source, headers }));
+    // The website's and docs' pages, in English and under each other language's prefix (lib/i18n/routing.ts).
+    const SITE_PAGES = ["/", "/how-it-works", "/products", "/products/:id", "/features", "/compare", "/privacy", "/teams", "/faq", "/local-models", "/download", "/contact", "/changelog/:path*", "/docs", "/docs/:path*"];
+    const TRANSLATED = LOCALES.filter((l) => l !== DEFAULT_LOCALE).join("|");
     return [
       { source: "/:path*", headers: security },
-      ...cached(
-        ["/", "/how-it-works", "/products", "/products/:id", "/features", "/compare", "/privacy", "/teams", "/faq", "/local-models", "/download", "/contact", "/changelog/:path*", "/docs", "/docs/:path*", "/robots.txt", "/sitemap.xml"],
-        page,
-      ),
+      ...cached([...SITE_PAGES, ...SITE_PAGES.map((p) => `/:locale(${TRANSLATED})${p === "/" ? "" : p}`), "/robots.txt", "/sitemap.xml"], page),
       ...cached(
         ["/brand/:path*", "/site/:path*", "/icons/:path*", "/opengraph-image.png", "/twitter-image.png", "/icon.png", "/apple-icon.png", "/favicon.ico", "/manifest.webmanifest"],
         file,

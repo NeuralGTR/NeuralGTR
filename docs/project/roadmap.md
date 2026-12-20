@@ -510,8 +510,9 @@ build it once in `web/src/lib/` and use it in both.
       ([accounts.md](../product/accounts.md#bot-check), 2026-12-09)
 - [x] **UI strings onto the catalogs, the rest:** errors from `app/api/`, the desktop's other dialogs and menus, `ngtr`
       and the extensions ([i18n.md](../product/i18n.md#migrated-areas), 2026-12-11) ([#29](https://github.com/NeuralGTR/NeuralGTR/issues/29), [#30](https://github.com/NeuralGTR/NeuralGTR/issues/30), [#31](https://github.com/NeuralGTR/NeuralGTR/issues/31), [#32](https://github.com/NeuralGTR/NeuralGTR/issues/32))
-- [ ] **A second language,** when the owner picks one: its catalogs, per-locale rendering and a language setting
-      ([i18n.md](../product/i18n.md#adding-a-language)) ([#33](https://github.com/NeuralGTR/NeuralGTR/issues/33))
+- [x] **More languages:** German, French, Spanish, Portuguese (Brazil), Japanese and Simplified Chinese for the UI and
+      the README, addresses per language for the website and docs, and a language setting
+      ([i18n.md](../product/i18n.md#translations), 2026-12-20) ([#33](https://github.com/NeuralGTR/NeuralGTR/issues/33))
 
 ### Workspace and teams (2026-12-06)
 Gaps found when comparing NeuralGTR with other open-source AI workspaces and local-model apps. Every item keeps the

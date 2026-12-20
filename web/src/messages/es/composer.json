@@ -1,0 +1,74 @@
+{
+  "placeholder": {
+    "default": "Pregunta lo que quieras",
+    "dropping": "Suelta archivos para adjuntarlos",
+    "listening": "Escuchando…",
+    "transcribing": "Transcribiendo…",
+    "busy": "Escribe el siguiente mensaje; se envía cuando termine la respuesta"
+  },
+  "message": "Mensaje",
+  "tools": {
+    "search": "Buscar en la web",
+    "searchHint": "Buscar siempre primero",
+    "research": "Investigación a fondo",
+    "researchHint": "Un informe largo, con fuentes citadas",
+    "think": "Pensar",
+    "thinkHint": "Más lento, para preguntas difíciles",
+    "canvas": "Lienzo",
+    "canvasHint": "Un documento para editar juntos",
+    "knowledge": "Conocimiento",
+    "knowledgeHint": "Busca en tus propios documentos"
+  },
+  "attach": {
+    "label": "Adjuntar archivos",
+    "hint": "{media, select, imagesVideos {Imágenes, videos, texto, código, PDF o zip} images {Imágenes, texto, código, PDF o zip} videos {Videos, texto, código, PDF o zip} other {Texto, código, PDF o zip}}",
+    "dragFolder": "O arrastra una carpeta al cuadro",
+    "menu": "Adjuntar y herramientas",
+    "menuTitle": "{images, select, true {Adjunta imágenes, archivos o una carpeta; Buscar, Investigar, Pensar, Lienzo} other {Adjunta archivos o una carpeta; Buscar, Investigar, Pensar, Lienzo}}",
+    "reading": "Leyendo el archivo…",
+    "emptyFolder": "No hay archivos de texto, código, PDF ni zip en esa carpeta.",
+    "folderCapped": "Se leyeron los primeros {count, number} archivos de la carpeta."
+  },
+  "queue": {
+    "label": "Mensajes en cola",
+    "files": "{count, plural, one {# archivo} other {# archivos}}",
+    "next": "Siguiente",
+    "position": "#{position, number}",
+    "sendNow": "Enviar ahora",
+    "sendNowTitle": "{streaming, select, true {Detener la respuesta actual y enviar esto ahora} other {Enviar esto ahora}}",
+    "remove": "Quitar de la cola",
+    "removeTitle": "Quitar de la cola (vuelve al cuadro para editarlo)",
+    "queue": "Poner en cola",
+    "queueLabel": "Poner el mensaje en cola",
+    "queueTitle": "Poner en cola: se envía cuando termine la respuesta (Enter)"
+  },
+  "chips": {
+    "search": "Buscar",
+    "searchTitle": "{on, select, true {Buscando siempre en la web (haz clic para modo automático)} other {Buscar siempre en la web antes de responder}}",
+    "research": "Investigar",
+    "researchTitle": "{on, select, true {La investigación a fondo está activada (varias búsquedas, un informe largo con fuentes citadas)} other {Investigación a fondo: varias búsquedas y un informe largo, con fuentes citadas}}",
+    "think": "Pensar",
+    "thinkLabel": "Pensar antes de responder",
+    "thinkTitle": "{on, select, true {Pensando antes de responder (más lento, mejor para preguntas difíciles)} other {Pensar antes de responder}}",
+    "knowledge": "{count, plural, one {# colección} other {# colecciones}}",
+    "knowledgeLabel": "Conocimiento: {names}"
+  },
+  "voice": {
+    "input": "Entrada de voz",
+    "stop": "Detener la entrada de voz",
+    "inputTitle": "{engine, select, server {Entrada de voz (Whisper local)} device {Entrada de voz (en este dispositivo)} other {Entrada de voz}}",
+    "mode": "Modo de voz",
+    "modeTitle": "Modo de voz: habla sin usar las manos"
+  },
+  "stop": "Dejar de generar",
+  "stopTitle": "Detener",
+  "send": "Enviar mensaje",
+  "sendTitle": "Enviar",
+  "tooLong": "Los adjuntos ocupan unos {tokens, number} tokens, más de lo que este modelo lee de una vez ({context, number}), así que el modelo lee las partes que corresponden a cada pregunta.",
+  "errors": {
+    "speechServiceDown": "No se puede acceder al servicio de voz de este navegador, así que la entrada de voz ahora se ejecuta en este dispositivo. Vuelve a tocar el micrófono (la primera vez se carga el modelo de voz).",
+    "micBlocked": "Se bloqueó el acceso al micrófono.",
+    "voiceInputError": "Error de entrada de voz: {error}"
+  },
+  "skillHint": "{name, select, summarize {texto, enlace o archivo} translate {el texto, y a qué idioma} proofread {el texto} explainSimply {el tema} brainstorm {para qué} browser {qué hacer y en qué sitio} other {la tarea}}"
+}

@@ -22,5 +22,11 @@
   "device": {
     "unknownBrowser": "Unknown browser",
     "on": "{browser} on {os}"
+  },
+  "languageMenu": {
+    "label": "Language",
+    "hint": "The language of NeuralGTR's menus, settings and pages. It doesn't change the language you chat in.",
+    "automatic": "Automatic",
+    "site": "Language of this site"
   }
 }

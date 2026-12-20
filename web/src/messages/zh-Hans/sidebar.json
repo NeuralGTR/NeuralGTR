@@ -1,0 +1,47 @@
+{
+  "closeSidebar": "关闭侧边栏",
+  "newChat": "新对话",
+  "newChatTitle": "新对话（{shortcut}）",
+  "searchChats": "搜索对话",
+  "scheduled": "定时",
+  "chats": "对话",
+  "code": "Code",
+  "history": "对话历史",
+  "projects": {
+    "heading": "项目",
+    "new": "+ 新建",
+    "newTitle": "新建项目",
+    "empty": "一个对话文件夹，其中的对话共享指令和文件。",
+    "edit": "编辑项目 {project}",
+    "dropNew": "拖放到此处以新建项目",
+    "toggle": "显示或隐藏 {project} 中的对话"
+  },
+  "empty": "你的对话会显示在这里。",
+  "groups": {
+    "pinned": "已置顶",
+    "today": "今天",
+    "yesterday": "昨天",
+    "week": "过去 7 天",
+    "month": "过去 30 天",
+    "older": "更早"
+  },
+  "donate": "捐助",
+  "settings": "设置",
+  "chatName": "对话名称",
+  "chat": {
+    "shared": "已分享 · {members, plural, other {# 人}}",
+    "sharedLabel": "已分享的对话",
+    "options": "{title} 的选项",
+    "pin": "{pinned, select, true {取消置顶} other {置顶}}",
+    "share": "{shared, select, true {分享中…} other {分享…}}",
+    "moveToProject": "移到项目",
+    "noProjects": "还没有项目。",
+    "removeFromProject": "从项目中移除",
+    "newProject": "新建项目…",
+    "export": "导出为 Markdown",
+    "continueInCode": "在 Code 中继续",
+    "confirmDelete": "{role, select, owner {为所有人删除} member {退出并删除} other {删除此对话}}"
+  },
+  "dropToPin": "拖放到此处以置顶",
+  "dropToChats": "拖放到此处以将其移出“已置顶”和项目"
+}

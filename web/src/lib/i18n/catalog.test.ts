@@ -5,7 +5,7 @@ import { IntlMessageFormat } from "intl-messageformat";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_LOCALE, LOCALES, NAMESPACES, messagesFor } from "@/messages";
+import { DEFAULT_LOCALE, LOCALES, NAMESPACES, loadLocale, messagesFor } from "@/messages";
 
 /**
  * Contracts of the message catalogs (docs/product/i18n.md#checks):
@@ -139,7 +139,9 @@ describe("message catalogs", () => {
     expect([...NAMESPACES].sort()).toEqual(files.sort());
   });
 
-  it("has only valid ICU messages, and the same keys and arguments in every locale", () => {
+  it("has only valid ICU messages, and the same keys and arguments in every locale", async () => {
+    // Loaded first: an unloaded locale reads as English and would pass without being checked.
+    await Promise.all(LOCALES.map((l) => loadLocale(l)));
     const args = (message: string, locale: string) => {
       // Throws on a syntax error; the parsed form lists the arguments.
       const ast = new IntlMessageFormat(message, locale).getAst();
@@ -154,6 +156,7 @@ describe("message catalogs", () => {
       return [...names].sort();
     };
     for (const locale of LOCALES) {
+      expect(locale === DEFAULT_LOCALE || messagesFor(locale) !== messagesFor(DEFAULT_LOCALE), locale).toBe(true);
       const catalog = leaves(messagesFor(locale) as unknown as Tree);
       expect([...catalog.keys()].sort(), locale).toEqual([...english.keys()].sort());
       for (const [key, message] of catalog) expect(args(message, locale), `${locale} ${key}`).toEqual(args(english.get(key)!, DEFAULT_LOCALE));

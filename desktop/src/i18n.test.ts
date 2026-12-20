@@ -4,8 +4,14 @@ import { systemLocale, translator } from "./i18n";
 
 // Contract: the main process formats the web app's catalogs (web/src/messages) with ICU, in the closest locale it has.
 describe("systemLocale", () => {
-  it.each([[["en-GB", "de"]], [["ja"]], [[]]])("%j → a locale with a catalog (only English so far)", (preferred) => {
-    expect(systemLocale(preferred)).toBe("en");
+  it.each([
+    [["en-GB", "de"], "en"],
+    [["ja-JP"], "ja"],
+    [["pt-PT", "en"], "pt-BR"],
+    [["ko", "sv"], "en"],
+    [[], "en"],
+  ])("%j → %s, the closest locale with a catalog", (preferred, locale) => {
+    expect(systemLocale(preferred)).toBe(locale);
   });
 });
 

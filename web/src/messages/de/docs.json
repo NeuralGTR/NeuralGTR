@@ -1,0 +1,47 @@
+{
+  "site": {
+    "docs": "Doku",
+    "documentation": "NeuralGTR-Dokumentation",
+    "metaTitle": "NeuralGTR-Dokumentation: Anleitungen für den privaten KI-Arbeitsbereich",
+    "metaDescription": "So nutzt du NeuralGTR: KI-Modelle auf deinem eigenen Computer ausführen, eigene Anbieter-Schlüssel verwenden, die Desktop-App, Code, Datenschutz und Antworten auf häufige Fragen.",
+    "heroLead": "Anleitungen für NeuralGTR, den kostenlosen Open-Source-KI-Arbeitsbereich für jedes Modell: Modelle auf deinem eigenen Computer, deine eigenen Anbieter-Schlüssel oder die offenen Modelle, die wir hosten.",
+    "home": "Doku-Startseite",
+    "mainSite": "Website",
+    "openTheApp": "App öffnen",
+    "onThisPage": "Auf dieser Seite",
+    "previous": "Zurück",
+    "next": "Weiter",
+    "reviewed": "Am {date, date, long} mit der App abgeglichen",
+    "linkToSection": "Link zu diesem Abschnitt",
+    "pagesIn": "{count, plural, one {# Seite} other {# Seiten}}",
+    "skipToContent": "Zur Seite springen",
+    "docsNav": "Doku-Seiten",
+    "breadcrumb": "Brotkrumennavigation",
+    "pageNav": "Vorherige und nächste Seite",
+    "menu": "Menü",
+    "closeMenu": "Menü schließen",
+    "startHere": "Hier starten",
+    "allSections": "Nach Thema stöbern",
+    "editHelp": "Fehlt etwas auf dieser Seite oder stimmt etwas nicht?",
+    "contact": "Sag es uns"
+  },
+  "search": {
+    "label": "Doku durchsuchen",
+    "placeholder": "Doku durchsuchen",
+    "shortcut": "Drücke / zum Suchen",
+    "loading": "Suche wird geladen…",
+    "failed": "Die Suche konnte nicht geladen werden. Prüfe deine Verbindung und versuch es noch mal.",
+    "retry": "Noch mal versuchen",
+    "noResults": "Nichts passt zu „{query}“.",
+    "results": "{count, plural, one {# Ergebnis} other {# Ergebnisse}}"
+  },
+  "sections": {
+    "start": "Erste Schritte",
+    "apps": "Apps",
+    "models": "Modelle",
+    "features": "Funktionen",
+    "code": "Code",
+    "privacy": "Datenschutz und Konten",
+    "help": "Hilfe"
+  }
+}

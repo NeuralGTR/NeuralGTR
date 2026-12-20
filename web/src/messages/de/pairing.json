@@ -1,0 +1,50 @@
+{
+  "phoneApp": {
+    "allSessions": "Alle Sitzungen",
+    "onYourComputerOpen": "Öffne auf deinem Computer NeuralGTR → Einstellungen → Code → <b>Handys</b> → <b>Handy koppeln</b> und scanne den Code mit der Kamera dieses Handys.",
+    "waitingForYourAnswer": "Wartet auf deine Antwort",
+    "working": "Arbeitet…",
+    "noCodeSessionsOn": "Noch keine Code-Sitzungen auf deinem Computer.",
+    "unpairThisPhone": "Dieses Handy entkoppeln",
+    "notifications": "Benachrichtigungen",
+    "whenASessionWaits": "Wenn eine Sitzung auf deine Antwort wartet oder fertig ist",
+    "sentWhenThisTurn": "Wird gesendet, wenn dieser Durchgang endet",
+    "addedBeforeTheNext": "Wird vor dem nächsten Schritt hinzugefügt",
+    "theAgentAsksTo": "Der Agent möchte",
+    "allow": "Erlauben",
+    "always": "Immer",
+    "deny": "Ablehnen",
+    "steerTellTheAgent": "Steuern: Sag dem Agenten etwas",
+    "steerTheRunningTurn": "Den laufenden Durchgang steuern",
+    "send": "Senden",
+    "sendWhenThisTurn": "Senden, wenn dieser Durchgang endet",
+    "stop": "Stoppen",
+    "notRunningStartNew": "Läuft nicht. Starte neue Arbeit auf deinem Computer.",
+    "watchOnly": "Dieses Handy kann nur zusehen. Um von hier aus zu antworten und zu steuern, wähle in NeuralGTR auf deinem Computer „Antworten und steuern“ dafür: Einstellungen → Code → Handys und Browser."
+  },
+  "phone": {
+    "linkIncomplete": "Dieser Kopplungslink ist unvollständig. Scanne den Code noch mal.",
+    "codeGone": "Dein Computer zeigt den Code nicht mehr an. Erstelle einen neuen und scanne ihn.",
+    "notPaired": "Dieses Handy ist nicht mehr gekoppelt. Scanne den Code auf deinem Computer.",
+    "notificationsDenied": "Benachrichtigungen wurden nicht erlaubt.",
+    "status": {
+      "starting": "Wird gestartet…",
+      "insecure": "Diese Seite braucht eine sichere Verbindung (HTTPS), um sich mit deinem Computer zu koppeln.",
+      "unpaired": "Noch mit keinem Computer gekoppelt.",
+      "joining": "Wird mit deinem Computer gekoppelt…",
+      "relayOff": "Dieser Server betreibt das Handy-Relay nicht mehr.",
+      "relayOffline": "Das Relay ist nicht erreichbar. Neuer Versuch…",
+      "waiting": "Warte auf deinen Computer. Lass NeuralGTR dort geöffnet (es kann im Hintergrund laufen).",
+      "live": "Mit deinem Computer verbunden",
+      "allow": "Erlaube diesen Browser auf deinem Computer. Der NeuralGTR-Dialog dort zeigt den Code {code}."
+    }
+  },
+  "push": {
+    "install": "Um auf einem iPhone oder iPad Benachrichtigungen zu bekommen, füge diese Seite zu deinem Home-Bildschirm hinzu (Teilen → Zum Home-Bildschirm) und öffne sie von dort.",
+    "insecure": "Benachrichtigungen brauchen diese Seite über HTTPS.",
+    "unsupported": "Dieser Browser kann keine Benachrichtigungen von einer Seite anzeigen.",
+    "denied": "Benachrichtigungen sind für diese Website blockiert. Erlaube sie in den Website-Einstellungen des Browsers und lade dann neu.",
+    "turningOn": "Wird eingeschaltet…",
+    "turningOff": "Wird ausgeschaltet…"
+  }
+}

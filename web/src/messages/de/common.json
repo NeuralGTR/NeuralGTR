@@ -1,0 +1,32 @@
+{
+  "actions": {
+    "delete": "Löschen",
+    "notNow": "Nicht jetzt",
+    "options": "Optionen",
+    "reload": "Neu laden",
+    "rename": "Umbenennen"
+  },
+  "meta": {
+    "description": "Ein kostenloser KI-Arbeitsbereich für jedes Modell: Führe eins auf deinem Computer aus, nutze deinen eigenen Schlüssel oder ein gehostetes Modell. Standardmäßig privat, kein Konto nötig.",
+    "shortDescription": "Ein kostenloser KI-Arbeitsbereich für jedes Modell. Standardmäßig privat, kein Konto nötig.",
+    "newChat": "Neuer Chat",
+    "code": "Code"
+  },
+  "ago": {
+    "never": "nie",
+    "justNow": "gerade eben",
+    "minutes": "vor {count, number} Min.",
+    "hours": "vor {count, number} Std.",
+    "days": "vor {count, number} T."
+  },
+  "device": {
+    "unknownBrowser": "Unbekannter Browser",
+    "on": "{browser} auf {os}"
+  },
+  "languageMenu": {
+    "label": "Sprache",
+    "hint": "Die Sprache der Menüs, Einstellungen und Seiten von NeuralGTR. Sie ändert nicht die Sprache, in der du chattest.",
+    "automatic": "Automatisch",
+    "site": "Sprache dieser Website"
+  }
+}

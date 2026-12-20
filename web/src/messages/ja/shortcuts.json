@@ -1,0 +1,18 @@
+{
+  "title": "キーボードショートカット",
+  "keys": {
+    "shift": "Shift",
+    "enter": "Enter",
+    "esc": "Esc"
+  },
+  "items": {
+    "newChat": "新しいチャット",
+    "privateChat": "プライベートチャットのオン・オフ",
+    "searchChats": "チャットを検索",
+    "sidebar": "サイドバーの表示・非表示",
+    "shortcuts": "キーボードショートカット",
+    "send": "メッセージを送信",
+    "newLine": "改行",
+    "stop": "回答を停止、またはダイアログを閉じる"
+  }
+}

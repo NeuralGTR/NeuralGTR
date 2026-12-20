@@ -3,10 +3,13 @@
 import type { SiteAnswer } from "../policy";
 import { fillText } from "./text";
 import { fillIcons } from "./icons";
-import { translator } from "@/lib/i18n/core";
+import { startLocale, translator } from "@/lib/i18n/core";
 import { browserLocale } from "@/lib/i18n/locale";
 
-const say = translator("extension", browserLocale());
+// The browser's language, loaded before the page shows any words.
+await startLocale(browserLocale());
+
+const say = translator("extension");
 
 const id = location.hash.slice(1);
 const $ = (s: string) => document.getElementById(s)!;

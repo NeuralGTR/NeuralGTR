@@ -3634,3 +3634,21 @@ Code sessions whose tools run on the cloud computer ([cloud-coding.md](../produc
   invitation's origin from the forwarded host and protocol, the same address the page would have sent.
 - **Limits kept from version 1**: public repositories at one commit, 30 minutes, the broker's caps. Nothing needed to
   change for sessions; one run per account at once still holds.
+
+## 2026-12-20: Six more UI languages, addresses per language, and docs in English
+
+- **What:** the UI is translated into German, French, Spanish, Portuguese (Brazil), Japanese and Simplified Chinese
+  (owner's choice), with a language setting in the app, the desktop app and the website's footer. Every page is
+  prerendered once per language under `app/[locale]/`; the proxy picks one per request: the website and the docs site
+  by the address (`/de/features`), the app's pages by the saved choice or the browser's languages
+  ([i18n](../product/i18n.md#addresses)).
+- **Why per-language addresses for public pages:** they stay static and cacheable by a CDN, search engines can index
+  each language (`hreflang`, the sitemap), and a shared link opens in the language it was shared in. The app's pages
+  are never cached, so they follow the setting and keep one address.
+- **What is translated:** the UI catalogs and the README, as large open-source apps do (owner, 2026-12-20). The docs,
+  `AGENTS.md`, `CONTRIBUTING.md` and the other maintainer files stay in English: translated docs go stale fast and
+  most contributors work in English. Every change to English UI text or the README is made in every language in the
+  same change.
+- **One current language outside React:** `translator()` without a locale reads the current one at each call, set by
+  `startLocale` where a page or process runs in one language (ngtr, the extensions, the desktop main process). The
+  server never sets it; route handlers answer in English for now.

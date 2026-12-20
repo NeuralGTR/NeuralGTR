@@ -62,8 +62,9 @@ skills, in chats and in Code) are steps and never flood the conversation.
 ## UI text lives in the catalogs
 
 Words the user sees come from `src/messages/en/<namespace>.json` (ICU MessageFormat), never from inline strings;
-the full guide is [docs/product/i18n.md](../docs/product/i18n.md). English is the only language until the owner
-adds one.
+the full guide is [docs/product/i18n.md](../docs/product/i18n.md). English is the source; every other locale in
+`src/messages/locales.ts` has the same files, and a change to English UI text is made in every language in the same
+change (docs/product/i18n.md#translations).
 
 - **Read them with next-intl:** `useTranslations("ns")` in Client Components, `await getTranslations("ns")` in
   Server Components, `translator("ns")` from `@/lib/i18n/core` in `lib/` code. Write keys out in full
@@ -114,7 +115,8 @@ Paths from the repository root. The repository's map is in [AGENTS.md](../AGENTS
 web/                  browser chat UI (Next.js + TypeScript); see docs/product/web.md; area rules in web/AGENTS.md
   src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/product/web.md#interface);
                       login/ and admin/ pages, account/ (opens Settings on the account) and api/auth|account|admin (docs/product/accounts.md); link/ + api/auth/device/approve|token (desktop sign-in, docs/product/desktop.md#signing-in);
-                      (site)/ the website's pages (/, /how-it-works, /local-models, /products/<id>, /features, /compare, /privacy, /teams, /faq, /contact, /download, /terms, /privacy-policy) around one layout;
+                      [locale]/ every page, prerendered per language (lib/i18n/routing.ts picks one per request, docs/product/i18n.md#addresses);
+                      [locale]/(site)/ the website's pages (/, /how-it-works, /local-models, /products/<id>, /features, /compare, /privacy, /teams, /faq, /contributors, /contact, /download, /terms, /privacy-policy) around one layout;
                       sitemap.ts /sitemap.xml from components/site/site-map.ts (every public page: sitemap, breadcrumbs.tsx, navigation JSON-LD; docs/product/web.md#sitemap-and-sitelinks);
                       components/site/: content.ts builds the pages' copy from the `site` catalog per locale (siteContent(locale)), shell.tsx header and footer, parts.tsx line icons and shared pieces,
                       scenes.tsx the animated scenes drawn in code, people.tsx + people-data.ts the hand-drawn people (after Open Peeps, CC0, restyled),
@@ -122,6 +124,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       legal.tsx the terms and privacy policy pages (docs/product/web.md#terms-and-privacy-policy), site.css the site's look, theme-switch.tsx; links in lib/site.ts;
                       seo.ts what search engines and AI crawlers read (robots.ts, llms.txt, llms-full.txt, page metadata, JSON-LD via json-ld.tsx;
                       docs/product/web.md#search-engines-and-ai-crawlers);
+                      (site)/contributors/ everyone whose commits are in the repository, from GitHub (lib/contributors.ts checks the reply,
+                      lib/server/contributors.ts fetches and caches it; docs/product/web.md#contributors);
                       (site)/changelog/ the public changelog: the repository's GitHub Releases, fetched and cached by lib/server/changelog.ts
                       (NEURALGTR_GITHUB_TOKEN while the repo is private), lib/changelog/changelog.ts the reply's checks, summaries, RSS/Atom feeds
                       and sitemap entries, json-ld.ts; each release at /changelog/<tag> with its own og.png (docs/product/web.md#changelog);
@@ -245,7 +249,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       Shared UI worth knowing: components/chat/action-menu.tsx (the + and phone More menus),
                       components/ui/provider-logos.tsx (provider and app logos for the website and the app, MIT, LobeHub Icons) + brand-tile.tsx (`BrandTile` and `ConnectorTile`: a mark on its brand colour, the rest of the marks loaded from brand-marks.ts on first use; LobeHub Icons and Simple Icons, CC0)
     network/          corporate.ts (proxy, extra certificate authorities, client certificate for every Node process; docs/operations/corporate-networks.md)
-  src/messages/       UI strings: <locale>/<namespace>.json ICU catalogs (English only) + index.ts the registry and `Messages` type;
+  src/messages/       UI strings: <locale>/<namespace>.json ICU catalogs (locales.ts lists the languages; each one's index.ts) + index.ts the registry and `Messages` type;
                       read through next-intl (lib/i18n/request.ts, components/i18n/i18n-provider.tsx + app-i18n-provider.tsx; the website gets only
                       lib/i18n/website-messages.ts, docs/product/i18n.md#what-each-page-loads), lib/i18n/core.ts outside React,
                       lib/i18n/locale.ts locale choice, formats.ts named Intl formats, types/i18n.d.ts typed keys; docs/product/i18n.md

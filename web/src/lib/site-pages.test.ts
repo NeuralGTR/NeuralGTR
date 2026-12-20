@@ -5,9 +5,9 @@ import { describe, expect, it } from "vitest";
 
 import { isSitePage } from "./site-pages";
 
-const SITE_DIR = join(__dirname, "../app/(site)");
+const SITE_DIR = join(__dirname, "../app/[locale]/(site)");
 
-/** Every page under app/(site)/ as its address. */
+/** Every page under app/[locale]/(site)/ as its address. */
 function sitePages(dir = SITE_DIR, base = ""): string[] {
   const out: string[] = [];
   for (const name of readdirSync(dir)) {

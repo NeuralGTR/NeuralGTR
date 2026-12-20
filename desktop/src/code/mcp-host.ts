@@ -53,9 +53,10 @@ import {
 import { ToolError, commandEnv, mcpPolicy } from "./rules.js";
 import { sandboxArgv, sandboxAvailable, tempDirs, type Project } from "./tools.js";
 import { formatter } from "@/lib/i18n/core";
-import { systemLocale, translator } from "../i18n.js";
+import { appLocale } from "../app-locale.js";
+import { translator } from "../i18n.js";
 
-const say = translator("desktop.dialogs", () => systemLocale(app.getPreferredSystemLanguages()));
+const say = translator("desktop.dialogs", appLocale);
 
 export interface McpProject extends Project {
   id: string;

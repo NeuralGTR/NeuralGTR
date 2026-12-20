@@ -1,0 +1,33 @@
+{
+  "footer": "Este e-mail é sobre sua conta do NeuralGTR. Ele foi enviado por causa de algo que aconteceu na conta; o NeuralGTR nunca envia anúncios.",
+  "notYou": "Se não foi você, defina uma nova senha agora e desconecte todos os dispositivos em Configurações:",
+  "passwordReset": {
+    "subject": "Defina uma nova senha do NeuralGTR",
+    "body": "Alguém pediu para definir uma nova senha para a conta do NeuralGTR {email}. O link funciona uma vez, por {hours, plural, one {# hora} other {# horas}}.",
+    "button": "Definir uma nova senha",
+    "ignore": "Se você não pediu isso, ignore este e-mail: sua senha continua como está."
+  },
+  "confirmEmail": {
+    "subject": "Confirme seu endereço de e-mail do NeuralGTR",
+    "body": "Confirme que {email} é o endereço de e-mail da sua conta do NeuralGTR. O link funciona por {hours, plural, one {# hora} other {# horas}}.",
+    "button": "Confirmar endereço de e-mail",
+    "ignore": "Se você não criou uma conta do NeuralGTR, ignore este e-mail: até o endereço ser confirmado, ele não recebe nenhum outro e-mail sobre a conta, exceto um link de redefinição de senha que alguém pedir."
+  },
+  "newDevice": {
+    "subject": "Novo login na sua conta do NeuralGTR",
+    "body": "Alguém entrou na sua conta do NeuralGTR {email} a partir de um novo dispositivo: {device}, às {time} (UTC), de {ip}."
+  },
+  "passwordChanged": {
+    "subject": "Sua senha do NeuralGTR foi alterada",
+    "body": "A senha da sua conta do NeuralGTR {email} foi alterada às {time} (UTC). Todos os outros dispositivos foram desconectados."
+  },
+  "emailChanged": {
+    "subject": "Seu endereço de e-mail do NeuralGTR foi alterado",
+    "body": "O endereço de e-mail da sua conta do NeuralGTR foi alterado de {email} para {next} às {time} (UTC). Os e-mails sobre a conta agora vão para o novo endereço."
+  },
+  "twoStepOff": {
+    "subject": "O login em duas etapas foi desativado",
+    "body": "O login em duas etapas foi desativado para sua conta do NeuralGTR {email} às {time} (UTC)."
+  },
+  "accountLink": "Sua conta em Configurações"
+}

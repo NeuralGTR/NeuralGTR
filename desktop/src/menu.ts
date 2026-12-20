@@ -8,9 +8,10 @@ import { BrowserWindow, Menu, app, clipboard, shell, type MenuItemConstructorOpt
 
 import { troubleshootingItems } from "./troubleshooting.js";
 import { checkForUpdatesNow } from "./updates.js";
-import { systemLocale, translator } from "./i18n.js";
+import { appLocale } from "./app-locale.js";
+import { translator } from "./i18n.js";
 
-const t = translator("desktop.menu", () => systemLocale(app.getPreferredSystemLanguages()));
+const t = translator("desktop.menu", appLocale);
 
 const send = (command: string) => () => BrowserWindow.getFocusedWindow()?.webContents.send("command", command);
 

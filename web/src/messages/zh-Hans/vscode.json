@@ -1,0 +1,11 @@
+{
+  "package": {
+    "description": "在编辑器旁的终端中打开 ngtr（终端中的 NeuralGTR Code），并带上当前打开的文件或选中内容",
+    "command": "用此文件打开 ngtr",
+    "pathSetting": "ngtr 命令：PATH 中的名称或完整路径。",
+    "argsSetting": "传给 ngtr 的额外参数，例如 [\"--mode\", \"auto-edit\"] 或 [\"--standalone\"]。"
+  },
+  "notStarted": "ngtr 没有启动。请用 `npm install -g @neuralgtr/ngtr` 安装，或将 NeuralGTR › Ngtr: Path 设为它所在的位置。",
+  "openSettings": "打开设置",
+  "outsideFolder": "此文件不在 ngtr 运行的文件夹内，因此没有添加。"
+}

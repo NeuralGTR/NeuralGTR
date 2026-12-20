@@ -1,0 +1,32 @@
+{
+  "actions": {
+    "delete": "Excluir",
+    "notNow": "Agora não",
+    "options": "Opções",
+    "reload": "Recarregar",
+    "rename": "Renomear"
+  },
+  "meta": {
+    "description": "Um espaço de trabalho de IA gratuito para todos os modelos: rode um no seu computador, use sua própria chave ou use um hospedado. Privado por padrão, sem precisar de conta.",
+    "shortDescription": "Um espaço de trabalho de IA gratuito para todos os modelos. Privado por padrão, sem precisar de conta.",
+    "newChat": "Novo chat",
+    "code": "Code"
+  },
+  "ago": {
+    "never": "nunca",
+    "justNow": "agora mesmo",
+    "minutes": "há {count, number} min",
+    "hours": "há {count, number} h",
+    "days": "há {count, number} d"
+  },
+  "device": {
+    "unknownBrowser": "Navegador desconhecido",
+    "on": "{browser} no {os}"
+  },
+  "languageMenu": {
+    "label": "Idioma",
+    "hint": "O idioma dos menus, das configurações e das páginas do NeuralGTR. Não muda o idioma em que você conversa.",
+    "automatic": "Automático",
+    "site": "Idioma deste site"
+  }
+}

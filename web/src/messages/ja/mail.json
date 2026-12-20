@@ -1,0 +1,33 @@
+{
+  "footer": "このメールはあなたの NeuralGTR アカウントに関するものです。アカウントで何かが起きたために送信されました。NeuralGTR が広告を送ることはありません。",
+  "notYou": "心当たりがない場合は、今すぐ新しいパスワードを設定し、設定ですべてのデバイスからサインアウトしてください：",
+  "passwordReset": {
+    "subject": "NeuralGTR の新しいパスワードを設定",
+    "body": "NeuralGTR アカウント {email} の新しいパスワードを設定するリクエストがありました。このリンクは {hours, plural, other {# 時間}}、1 回だけ使えます。",
+    "button": "新しいパスワードを設定",
+    "ignore": "このリクエストに心当たりがない場合は、このメールを無視してください。パスワードはそのままです。"
+  },
+  "confirmEmail": {
+    "subject": "NeuralGTR のメールアドレスを確認",
+    "body": "{email} があなたの NeuralGTR アカウントのメールアドレスであることを確認してください。このリンクは {hours, plural, other {# 時間}}有効です。",
+    "button": "メールアドレスを確認",
+    "ignore": "NeuralGTR アカウントを作成していない場合は、このメールを無視してください。アドレスが確認されるまで、誰かがリクエストしたパスワードリセットのリンクを除き、このアカウントに関するメールは届きません。"
+  },
+  "newDevice": {
+    "subject": "NeuralGTR アカウントへの新しいサインイン",
+    "body": "あなたの NeuralGTR アカウント {email} に新しいデバイスからサインインがありました：{device}、{time}（UTC）、{ip} から。"
+  },
+  "passwordChanged": {
+    "subject": "NeuralGTR のパスワードが変更されました",
+    "body": "NeuralGTR アカウント {email} のパスワードが {time}（UTC）に変更されました。ほかのすべてのデバイスはサインアウトされました。"
+  },
+  "emailChanged": {
+    "subject": "NeuralGTR のメールアドレスが変更されました",
+    "body": "NeuralGTR アカウントのメールアドレスが {time}（UTC）に {email} から {next} に変更されました。アカウントに関するメールは今後、新しいアドレスに届きます。"
+  },
+  "twoStepOff": {
+    "subject": "2段階サインインがオフになりました",
+    "body": "NeuralGTR アカウント {email} の2段階サインインが {time}（UTC）にオフになりました。"
+  },
+  "accountLink": "設定のあなたのアカウント"
+}

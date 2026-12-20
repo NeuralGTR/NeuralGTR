@@ -1,6 +1,7 @@
 import type { Metadata, MetadataRoute } from "next";
 
 import { translator } from "@/lib/i18n/core";
+import { languageAlternates, localePath } from "@/lib/i18n/routing";
 import { CONTACT_EMAIL, DOWNLOAD_URL, SOCIAL_LINKS, SOURCE_URL } from "@/lib/site";
 import { absoluteUrl, SITE_URL } from "@/lib/site-url";
 import type { Surface } from "@/lib/surface";
@@ -70,7 +71,7 @@ export function robotsFor(surface: Surface): MetadataRoute.Robots {
 }
 
 /** The website's pages besides the product pages (/products/<id>). */
-export const SITE_PATHS = ["/", "/how-it-works", "/local-models", "/products", "/features", "/compare", "/privacy", "/teams", "/faq", "/contact", "/download", "/terms", "/privacy-policy"] as const;
+export const SITE_PATHS = ["/", "/how-it-works", "/local-models", "/products", "/features", "/compare", "/privacy", "/teams", "/faq", "/contributors", "/contact", "/download", "/terms", "/privacy-policy"] as const;
 export type SitePath = (typeof SITE_PATHS)[number];
 
 /** The share banner (app/opengraph-image.png, twitter-image.png). Named here because a page's own openGraph replaces the layout's. */
@@ -105,6 +106,8 @@ function metaOf(path: SitePath, locale: Locale): { title: string; description: s
       return { title: t("teams.metaTitle"), description: t("teams.metaDescription") };
     case "/faq":
       return { title: t("faq.metaTitle"), description: t("faq.metaDescription") };
+    case "/contributors":
+      return { title: t("contributors.metaTitle"), description: t("contributors.metaDescription") };
     case "/contact":
       return { title: t("contact.metaTitle"), description: t("contact.metaDescription") };
     case "/terms":
@@ -116,26 +119,28 @@ function metaOf(path: SitePath, locale: Locale): { title: string; description: s
 
 /**
  * A page's metadata: its own title (the site layout adds " · NeuralGTR"; the home page's title is whole), description,
- * canonical address and share cards.
+ * canonical address in its language, the other languages' addresses and share cards.
  */
-export function pageMetadata(path: string, title: string, description: string, absolute = false): Metadata {
+export function pageMetadata(path: string, title: string, description: string, absolute = false, locale: Locale = DEFAULT_LOCALE): Metadata {
   const full = absolute ? title : `${title} · ${BRAND}`;
+  const here = localePath(locale, path);
   return {
     title: absolute ? { absolute: title } : title,
     description,
-    alternates: { canonical: path },
-    openGraph: { type: "website", siteName: BRAND, url: path, title: full, description, images: SHARE_IMAGES.openGraph },
+    // Each language's copy is its own page, and names the others (lib/i18n/routing.ts).
+    alternates: { canonical: here, languages: languageAlternates(path) },
+    openGraph: { type: "website", siteName: BRAND, url: here, locale: locale.replace("-", "_"), title: full, description, images: SHARE_IMAGES.openGraph },
     twitter: { card: "summary_large_image", title: full, description, images: SHARE_IMAGES.twitter },
   };
 }
 
 export function sitePageMetadata(path: SitePath, locale: Locale = DEFAULT_LOCALE): Metadata {
   const { title, description } = metaOf(path, locale);
-  return pageMetadata(path, title, description, path === "/");
+  return pageMetadata(path, title, description, path === "/", locale);
 }
 
-export function productPageMetadata(p: Product): Metadata {
-  return pageMetadata(`/products/${p.id}`, p.name, p.lead);
+export function productPageMetadata(p: Product, locale: Locale = DEFAULT_LOCALE): Metadata {
+  return pageMetadata(`/products/${p.id}`, p.name, p.lead, false, locale);
 }
 
 /**

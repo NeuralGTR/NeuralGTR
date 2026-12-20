@@ -1,5 +1,5 @@
 import { useLocale, useTranslations } from "next-intl";
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/site/site-link";
 import type { ReactNode } from "react";
 
 import { LogoLockup } from "@/components/ui/icons";
@@ -8,6 +8,7 @@ import { docsUrl } from "@/lib/docs/url";
 import { CONTACT_EMAIL, contactHref, DOWNLOAD_URL, SOURCE_URL } from "@/lib/site";
 
 import { AnalyticsChoice } from "./analytics-choice";
+import { LanguageSwitch } from "./language-switch";
 import { type Product, siteContent } from "./content";
 import { Person } from "./people";
 import type { PersonName } from "./people-data";
@@ -18,7 +19,7 @@ import { SocialLinks } from "./social";
 import { ThemeSwitch } from "./theme-switch";
 
 /**
- * The website's header and footer (app/(site)/layout.tsx). The header's Products menu opens on hover or keyboard
+ * The website's header and footer (app/[locale]/(site)/layout.tsx). The header's Products menu opens on hover or keyboard
  * focus (site.css) and closes once a link in it is followed (menu-trigger.tsx); on phones every page is in one menu.
  */
 
@@ -140,7 +141,7 @@ export function SiteFooter() {
   const t = useTranslations("site.shell");
   const { PAGES, PRODUCTS } = siteContent(useLocale());
   const page = (href: string): FooterLink => ({ label: PAGES.find((p) => p.href === href)!.label, href });
-  const resources = ["/faq", "/changelog"];
+  const resources = ["/faq", "/changelog", "/contributors"];
   const company = ["/teams", "/contact", "/terms", "/privacy-policy"];
   // Learn takes every page not placed elsewhere, so a page added to PAGES is never missing from the footer.
   const placed = new Set(["/products", "/download", ...resources, ...company]);
@@ -209,6 +210,7 @@ export function SiteFooter() {
             </a>
             <SocialLinks label={t("followUs")} />
             <AnalyticsChoice className="hover:text-[var(--site-text)]" />
+            <LanguageSwitch />
             <ThemeSwitch />
           </div>
         </div>

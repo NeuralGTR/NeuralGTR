@@ -6,9 +6,8 @@
 
 import type { ServerMode } from "./panel-machine";
 import { translator } from "@/lib/i18n/core";
-import { browserLocale } from "@/lib/i18n/locale";
 
-const say = translator("extension", browserLocale());
+const say = translator("extension");
 
 /** At most this many servers are offered from open tabs. */
 const MAX_FOUND = 3;

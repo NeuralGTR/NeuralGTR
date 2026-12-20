@@ -6,7 +6,7 @@
 
 import { translator as catalogTranslator } from "@/lib/i18n/core";
 import { negotiateLocale } from "@/lib/i18n/locale";
-import { DEFAULT_LOCALE, type Locale, type Namespace } from "@/messages";
+import { DEFAULT_LOCALE, messagesFor, type Locale, type Messages, type Namespace } from "@/messages";
 
 /** The locale with a catalog closest to the system's languages (`app.getPreferredSystemLanguages()`), else English. */
 export const systemLocale = (preferred: readonly string[]): Locale => negotiateLocale({ acceptLanguage: preferred.join(",") });
@@ -26,13 +26,17 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
 /**
  * `t(key, values)` over one namespace (a dotted path, `"desktop.updates"`). A missing key returns the key's full path,
  * so a dialog never shows blank; web/src/lib/i18n/catalog.test.ts checks every key used here exists.
- * `locale` may be a function, called on first use (the system's languages are known once the app is ready).
+ * `locale` may be a function, asked at each use: the main process passes `appLocale` (src/app-locale.ts).
  */
 export function translator(namespace: string, locale: Locale | (() => Locale) = DEFAULT_LOCALE): Translate {
-  let t: Translate | null = null;
+  let made: { locale: Locale; messages: Messages; t: Translate } | null = null;
   return (key, values) => {
+    // Asked each time, so words follow a language changed while the app runs (src/app-locale.ts) and catalogs that
+    // finish loading after the first use (ngtr loads its language as it starts).
+    const now = typeof locale === "function" ? locale() : locale;
+    const messages = messagesFor(now);
     // Keys here are checked by the catalog test, not by the web app's typed keys.
-    t ??= catalogTranslator(namespace as Namespace, typeof locale === "function" ? locale() : locale) as unknown as Translate;
-    return t(key, values);
+    if (made?.locale !== now || made.messages !== messages) made = { locale: now, messages, t: catalogTranslator(namespace as Namespace, now) as unknown as Translate };
+    return made.t(key, values);
   };
 }

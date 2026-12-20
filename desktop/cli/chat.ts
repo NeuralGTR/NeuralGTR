@@ -110,7 +110,7 @@ export interface ChatOptions {
  */
 export const EXIT_LIMITED = 75;
 
-const HELP = say("newStartsOverModelId");
+const help = () => say("newStartsOverModelId");
 
 /** Runs the chat; resolves to the exit code. */
 export async function runChat(o: ChatOptions): Promise<number> {
@@ -182,7 +182,7 @@ export async function runChat(o: ChatOptions): Promise<number> {
     return (await send(o.first, stop.signal)) ? 0 : limited ? EXIT_LIMITED : 1;
   }
 
-  o.err.write(`${dim(`ngtr chat · ${model}${o.resume ? ` · going on with "${chat.title}"` : ""} · ${HELP}`)}\n`);
+  o.err.write(`${dim(`ngtr chat · ${model}${o.resume ? ` · going on with "${chat.title}"` : ""} · ${help()}`)}\n`);
   const rl = readline.createInterface({ input: process.stdin, output: o.err, terminal: !!process.stdin.isTTY });
   let replying: AbortController | null = null;
   // Ctrl+C stops a reply; at the prompt it ends the chat.
@@ -197,7 +197,7 @@ export async function runChat(o: ChatOptions): Promise<number> {
       if (!text) continue;
       if (text === "/exit" || text === "/quit") break;
       if (text === "/help") {
-        o.err.write(`${dim(HELP)}\n`);
+        o.err.write(`${dim(help())}\n`);
         continue;
       }
       if (text === "/new") {

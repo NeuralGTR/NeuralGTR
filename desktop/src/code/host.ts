@@ -61,9 +61,10 @@ import { computerId, computerName } from "./this-computer.js";
 import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalKeys, terminalResize, terminalState, type TerminalState } from "./terminal.js";
 import { backgroundEnded, gitCommit, locate, networkOffReady, projectChecks, projectInstructions, projectRoots, sandboxAvailable, sandboxCovers, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
 import { createWorktree, finishTaskWorktree, mergeHelper, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
-import { systemLocale, translator } from "../i18n.js";
+import { appLocale } from "../app-locale.js";
+import { translator } from "../i18n.js";
 
-const say = translator("desktop.dialogs", () => systemLocale(app.getPreferredSystemLanguages()));
+const say = translator("desktop.dialogs", appLocale);
 
 export interface StoredProject extends Project {
   id: string;

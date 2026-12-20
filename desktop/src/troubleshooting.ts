@@ -14,9 +14,10 @@ import type { Diagnose } from "@/lib/agent/node/diagnostics";
 
 import { tailLog } from "./log-file.js";
 import { updatesEnabled } from "./updates.js";
-import { systemLocale, translator } from "./i18n.js";
+import { appLocale } from "./app-locale.js";
+import { translator } from "./i18n.js";
 
-const t = translator("desktop.troubleshooting", () => systemLocale(app.getPreferredSystemLanguages()));
+const t = translator("desktop.troubleshooting", appLocale);
 
 export const mainLogFile = () => path.join(app.getPath("logs"), "main.log");
 

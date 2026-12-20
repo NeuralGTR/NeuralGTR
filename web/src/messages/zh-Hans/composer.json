@@ -1,0 +1,74 @@
+{
+  "placeholder": {
+    "default": "有问题，尽管问",
+    "dropping": "拖放文件以添加附件",
+    "listening": "正在聆听…",
+    "transcribing": "正在转写…",
+    "busy": "写下一条消息；它会在回复结束后发送"
+  },
+  "message": "消息",
+  "tools": {
+    "search": "网页搜索",
+    "searchHint": "总是先搜索",
+    "research": "深度研究",
+    "researchHint": "一份带引用的长报告",
+    "think": "思考",
+    "thinkHint": "较慢，适合难题",
+    "canvas": "画布",
+    "canvasHint": "一起编辑的文档",
+    "knowledge": "知识库",
+    "knowledgeHint": "搜索你自己的文档"
+  },
+  "attach": {
+    "label": "添加文件",
+    "hint": "{media, select, imagesVideos {图片、视频、文本、代码、PDF 或 zip} images {图片、文本、代码、PDF 或 zip} videos {视频、文本、代码、PDF 或 zip} other {文本、代码、PDF 或 zip}}",
+    "dragFolder": "或将文件夹拖入输入框",
+    "menu": "附件和工具",
+    "menuTitle": "{images, select, true {添加图片、文件或文件夹；搜索、研究、思考、画布} other {添加文件或文件夹；搜索、研究、思考、画布}}",
+    "reading": "正在读取文件…",
+    "emptyFolder": "该文件夹中没有文本、代码、PDF 或 zip 文件。",
+    "folderCapped": "已读取该文件夹中的前 {count, number} 个文件。"
+  },
+  "queue": {
+    "label": "排队中的消息",
+    "files": "{count, plural, other {# 个文件}}",
+    "next": "下一条",
+    "position": "#{position, number}",
+    "sendNow": "立即发送",
+    "sendNowTitle": "{streaming, select, true {停止当前回复并立即发送这条} other {立即发送这条}}",
+    "remove": "移出队列",
+    "removeTitle": "移出队列（放回输入框以便编辑）",
+    "queue": "排队",
+    "queueLabel": "将消息加入队列",
+    "queueTitle": "排队：回复结束后发送（Enter）"
+  },
+  "chips": {
+    "search": "搜索",
+    "searchTitle": "{on, select, true {总是搜索网页（点击改为自动）} other {回答前总是搜索网页}}",
+    "research": "研究",
+    "researchTitle": "{on, select, true {深度研究已开启（多次搜索，一份带引用的长报告）} other {深度研究：多次搜索并生成一份带引用的长报告}}",
+    "think": "思考",
+    "thinkLabel": "回答前先思考",
+    "thinkTitle": "{on, select, true {回答前先思考（较慢，更适合难题）} other {回答前先思考}}",
+    "knowledge": "{count, plural, other {# 个合集}}",
+    "knowledgeLabel": "知识库：{names}"
+  },
+  "voice": {
+    "input": "语音输入",
+    "stop": "停止语音输入",
+    "inputTitle": "{engine, select, server {语音输入（本地 Whisper）} device {语音输入（在此设备上）} other {语音输入}}",
+    "mode": "语音模式",
+    "modeTitle": "语音模式：免提对话"
+  },
+  "stop": "停止生成",
+  "stopTitle": "停止",
+  "send": "发送消息",
+  "sendTitle": "发送",
+  "tooLong": "附件约有 {tokens, number} 个 token，超过了此模型一次能读取的量（{context, number}），因此模型会读取与每个问题相关的部分。",
+  "errors": {
+    "speechServiceDown": "无法连接此浏览器的语音服务，因此语音输入现在改为在此设备上运行。请再点一次麦克风（第一次会加载语音模型）。",
+    "micBlocked": "麦克风访问被阻止。",
+    "voiceInputError": "语音输入出错：{error}"
+  },
+  "skillHint": "{name, select, summarize {文本、链接或文件} translate {文本，以及要翻译成什么语言} proofread {要校对的文本} explainSimply {主题} brainstorm {用途} browser {要做什么，在哪个网站} other {任务}}"
+}

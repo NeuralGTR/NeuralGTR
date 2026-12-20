@@ -45,9 +45,10 @@ import { mainLogFile, useDiagnostics } from "../troubleshooting.js";
 import { computerId, computerName } from "./this-computer.js";
 import { anywhereFrom, approveModels, awakeKeeper, connectedNotice, loadAnywhere, saveAnywhere } from "./local-anywhere.js";
 import { callFromHost, callFromRemote, fromApp } from "./host.js";
-import { systemLocale, translator } from "../i18n.js";
+import { appLocale } from "../app-locale.js";
+import { translator } from "../i18n.js";
 
-const say = translator("desktop.dialogs", () => systemLocale(app.getPreferredSystemLanguages()));
+const say = translator("desktop.dialogs", appLocale);
 
 type Result = { ok: true; value: unknown } | { ok: false; error: string };
 type FromHost =

@@ -1,0 +1,1052 @@
+{
+  "compare": {
+    "yes": "是",
+    "no": "否",
+    "neuralgtrNextToThe": "NeuralGTR 与你目前可能在用的应用对比。每一格都对照了该产品自己的页面核实；需要附加说明的地方，会用文字写明。",
+    "localAndCloudModels": "本地和云端模型，尽在一个免费应用中。",
+    "neuralgtrComparedWith": "NeuralGTR 与 {join} 对比",
+    "asOf": "截至 {comparedAsOf}",
+    "comparedAsOfFrom": "对比截至 {comparedAsOf}，依据各产品的公开页面；产品会变化，请同时查看它们的页面。ChatGPT、Claude、opencode、LM Studio、Ollama 和 Open Interpreter 是其各自所有者的商标，此处仅用于对比。“独立应用”表示该公司将编程智能体作为另一款产品提供；Bionic 是 LM Studio 的独立智能体应用。",
+    "comingFromAnotherApp": "从其他应用转过来？",
+    "from": "从 {from} 迁移",
+    "metaTitle": "对比",
+    "metaDescription": "NeuralGTR 与 ChatGPT、Claude、opencode、LM Studio、Ollama 和 Open Interpreter 的对比：本地模型、自己的密钥、桌面控制、加密的远程编程、无需账号、免费。"
+  },
+  "faq": {
+    "questionsAnswered": "常见问题解答。",
+    "metaTitle": "常见问题",
+    "metaDescription": "关于 NeuralGTR 的解答：费用多少、在电脑上运行模型需要什么、哪些数据会离开你的设备，以及在工作中使用它。"
+  },
+  "features": {
+    "everyFeatureWorksWith": "每项功能都适用于本地模型、你自己的密钥和我们的模型，无论在桌面应用还是浏览器中。",
+    "everythingYouDExpect": "你期望的一切，适用于任何模型。",
+    "andMore": "还有更多",
+    "metaTitle": "功能",
+    "metaDescription": "带来源的网页搜索、长文档、图表、语音、由你掌控的记忆和 Python，适用于任何模型。"
+  },
+  "howItWorks": {
+    "neuralgtrIsTheApp2": "NeuralGTR 是你对话和编程的应用。回答你的模型可以在三个地方之一运行；每个对话都可以切换，应用始终显示你正在使用哪一个。",
+    "oneAppYouChoose": "一个应用，由你选择 AI 在哪里运行。",
+    "whereYourMessagesGo": "你的消息去往哪里",
+    "everyChatNamesIts": "每个对话都会在消息框旁的选择器中标明它的模型及运行位置。更改后，下一条消息会发送到新的位置，并且只发送到那里。",
+    "thePickerShowsWhere": "选择器显示每个对话去往哪里。",
+    "aModelOnYour": "一键在你的电脑上运行模型。",
+    "addAKeyOnce": "密钥只需添加一次；它会被加密，且永远不会发回浏览器。任何 OpenAI 兼容服务器也可以使用，包括你公司自己的服务器。",
+    "bringTheModelsYou": "使用你已经付费的模型。",
+    "whereYouUseIt": "在哪里使用。",
+    "allProducts": "所有产品",
+    "metaTitle": "工作原理",
+    "metaDescription": "NeuralGTR 是你对话和编程的应用。回答你的模型运行在你的电脑上、你选择的提供商处，或我们的服务器上。",
+    "desktopApp": "桌面应用",
+    "desktopAppBody": "适用于 macOS、Windows 和 Linux 的完整应用，也是在你电脑上运行模型的那一个。",
+    "browserApp": "浏览器应用",
+    "browserAppBody": "在任何浏览器中使用同一个应用，配合你自己的密钥或我们托管的模型。无需安装。",
+    "terminalAndChrome": "终端和 Chrome",
+    "terminalAndChromeBody": "更多使用方式：ngtr 和 Chrome 扩展可以连接到你电脑上的桌面应用，或连接到你的账号。"
+  },
+  "home": {
+    "worksWith": "适用于",
+    "worksWithTheModels": "适用于你已经在用的模型和服务器",
+    "modelsThatRunOn": "在你的设备上运行的模型。",
+    "pickARecommendedModel": "选择一个推荐的模型，桌面应用会下载并启动它。你的对话永远不会离开电脑，并且可以离线使用。",
+    "anyGgufFromHugging": "Hugging Face 上的任何 GGUF 模型也能运行，或者连接你已有的 Ollama 或 LM Studio 服务器。",
+    "anyProviderWithYour": "任何提供商，用你自己的密钥。",
+    "addAKeyFor": "为 OpenAI、Anthropic、Gemini、OpenRouter 或任何 OpenAI 兼容服务器添加密钥，与你电脑上的模型和免费的托管模型放在一起。",
+    "switchForAnyChat": "每个对话都可以切换。应用始终显示你正在使用哪个模型，以及你的消息去往哪里。",
+    "theSameModelsChats": "每个产品中都是相同的模型、对话和设置。",
+    "oneWorkspaceWhereverYou": "一个工作空间，无论你在哪里工作。",
+    "yourChatsAreYours": "你的对话属于你。以下是应用如今就在兑现的承诺。",
+    "privateByDefault": "默认私密。",
+    "howWeHandleYour": "我们如何处理你的数据",
+    "howNeuralgtrStandsNext": "NeuralGTR 与你目前可能在用的应用对比，已对照它们自己的页面核实。",
+    "localAndCloudModels": "本地和云端模型，尽在一个免费应用中。",
+    "seeTheComparison": "查看对比",
+    "vs": "对比 {name}",
+    "metaTitle": "NeuralGTR · 你的私密 AI 工作空间，适用于所有模型",
+    "more": {
+      "desktop": "桌面应用",
+      "howItWorks": "工作原理",
+      "code": "NeuralGTR Code",
+      "screen": "桌面控制",
+      "phone": "手机上的 Code",
+      "features": "全部功能",
+      "anywhere": "Local Anywhere"
+    },
+    "metaDescription": "适用于所有模型的免费开源 AI 工作空间：在你自己的电脑上运行开放模型、使用你自己的 API 密钥，或使用我们托管的模型。默认私密，无需账号。",
+    "oneInterfaceForEvery": "一个界面，适用于所有 AI 模型。",
+    "runOpenModelsOn": "在你的电脑上运行开放模型、自带密钥，或使用我们的模型。<span>然后让它们干活：在你的项目中工作的智能体、控制你桌面上的应用，以及在手机上查看每个会话。</span>",
+    "notAnotherChatbot": "不只是又一个聊天机器人。",
+    "aWorkspaceForYour": "为你的模型打造的工作空间。",
+    "anAgentInYour": "在你项目中工作的智能体。",
+    "itReadsEditsTests": "它读取、编辑和测试你的代码，以 diff 显示每一处改动，并保存可以回退的检查点。由你决定它可以不经询问做什么。",
+    "runSeveralSessionsAt": "同时运行多个会话，每个都在自己的 git worktree 上，或者让它们分担同一个任务。Goal 模式会一直工作，直到测试表明任务完成。",
+    "yourWholeDesktopNot": "你的整个桌面，而不只是一个聊天框。",
+    "askAndTheModel": "提出要求，模型就会截图，然后在 macOS、Windows 和 Linux 上的应用中点击、输入和滚动。它工作时屏幕边缘会发光，按 Esc 即可停止。",
+    "itNeverTouchesPassword": "它从不触碰密码管理器或登录提示，对终端和系统设置只读不写。任何能调用工具的模型都可以使用它。",
+    "codeOnYourComputer": "随时随地，在你的电脑上编程。",
+    "pairYourPhoneOr": "配对你的手机或任何浏览器，实时关注你的会话：允许命令、回答智能体、引导或停止一轮，或以完全控制开始新的工作。",
+    "noAppToInstall": "无需安装应用，并且端到端加密：中间的中继只负责传递消息，无法读取它们。",
+    "whatAChatApp": "聊天应用做不到的事。",
+    "localRunnersCodingAgents": "本地模型运行器、编程智能体和聊天应用各自只做了其中一部分。NeuralGTR 在一个免费应用中全部做到。",
+    "standout": {
+      "quick": {
+        "title": "约一秒打开",
+        "body": "在 Apple 芯片的 Mac 上，点击后约 0.35 秒显示窗口，再过一秒显示对话。"
+      },
+      "encrypted": {
+        "title": "端到端加密的远程访问",
+        "body": "手机或浏览器通过一个无法读取你会话的中继与你的电脑通信。"
+      },
+      "anyBrowser": {
+        "title": "在任何浏览器中编程",
+        "body": "配对手机或笔记本电脑，并选择它能做什么：查看、回答和引导，或完全控制。"
+      },
+      "desktop": {
+        "title": "全平台屏幕控制",
+        "body": "在 macOS、Windows 和 Linux（包括 Wayland）上的应用中点击和输入。"
+      },
+      "sandbox": {
+        "title": "每个系统都有沙盒",
+        "body": "按项目开启：智能体的命令在 macOS、Linux 和 Windows 上隔离运行。"
+      },
+      "together": {
+        "title": "协同工作的会话",
+        "body": "同一项目中的会话可以分担任务、锁定各自编辑的文件，并互相发送消息。"
+      },
+      "away": {
+        "title": "你不在时也能工作",
+        "body": "自动化按计划运行提示，会话需要你时会通过通知告诉你。"
+      },
+      "anyModel": {
+        "title": "所有模型，一处使用",
+        "body": "你电脑上的模型、用你的密钥接入的任何提供商，或我们托管的模型。每个对话都可以切换。"
+      }
+    },
+    "yourModelsOnYourPhone": "把你电脑上的模型装进口袋。",
+    "localAnywhereChat": "Local Anywhere 让你的手机或任何浏览器与你电脑上的模型对话。你在家里运行的大模型，在火车上也能回答你。",
+    "localAnywhereEncrypted": "它们之间的消息经过端到端加密，已连接的手机只能访问你的模型，无法访问电脑上的其他任何内容。"
+  },
+  "privacy": {
+    "yourChatsAreYours": "你的对话属于你。以下是应用如今就在兑现的承诺，而最重要的选择由你决定：回答你的模型在哪里运行。",
+    "privateByDefault": "默认私密。",
+    "itDependsOnThe": "这取决于你选择的模型，而应用会显示出来。",
+    "seeForYourself": "亲自看看。",
+    "readThePolicy": "阅读完整的隐私政策。",
+    "metaTitle": "隐私",
+    "metaDescription": "无需账号，不用你的对话训练，没有广告，每个对话去往哪里由你选择。"
+  },
+  "productsCode": {
+    "codeInTheDesktop": "桌面应用中的 Code：左侧是会话，右侧是它做出的改动。",
+    "everyChangeAsA": "每一处改动，都是可以回退的 diff。",
+    "neuralgtrCodeShowingA": "NeuralGTR Code 显示一个会话及其改动文件的 diff"
+  },
+  "productsDesktop": {
+    "withALocalModel": "使用本地模型时，你的对话只会发送到你自己电脑上的模型，不会去往别处。文档、图表和记忆都无需网络即可使用；只有你要求联网的内容（如网页搜索）才会发出。",
+    "turnTheWiFi": "关掉 Wi-Fi，它照样回答。"
+  },
+  "products": {
+    "theSameModelsChats": "每个产品中都是相同的模型、对话和设置。今天就可以在浏览器中开始；桌面应用可以在你自己的电脑上运行模型。",
+    "oneWorkspaceWhereverYou": "一个工作空间，无论你在哪里工作。",
+    "moreAbout": "了解更多关于 {name}",
+    "products": "产品",
+    "metaTitle": "产品",
+    "metaDescription": "适用于桌面、浏览器、终端和 Chrome 的 NeuralGTR，配有编程智能体：每个产品中都是相同的模型、对话和设置。"
+  },
+  "productsWeb": {
+    "theSameChatSettings": "与桌面应用相同的对话、设置和功能。",
+    "theWholeAppIn": "完整的应用，就在浏览器标签页中。",
+    "theNeuralgtrChatIn": "浏览器中的 NeuralGTR 对话"
+  },
+  "teams": {
+    "runItOnYour": "按你自己的方式运行。",
+    "withTheDesktopApp": "使用桌面应用和本地模型时，对话会发送到回环地址上的模型，断网也能使用。",
+    "localModelsKeepCompany": "本地模型让公司数据留在公司的设备上。",
+    "tryItBeforeYou": "推广之前先试用。",
+    "metaTitle": "团队",
+    "metaDescription": "自行托管 NeuralGTR，让模型留在员工的笔记本电脑上，并通过团队策略和管理控制台进行管理。",
+    "talkToUs": "联系我们，聊聊你的团队"
+  },
+  "phoneMenu": {
+    "menu": "菜单",
+    "products": "产品",
+    "learn": "了解"
+  },
+  "productPage": {
+    "whatItDoes": "它能做什么",
+    "alsoInNeuralgtr": "NeuralGTR 中的其他产品"
+  },
+  "scenes": {
+    "pauseTheAnimation": "暂停动画",
+    "playTheAnimation": "播放动画",
+    "neuralgtrOffline": "NeuralGTR <span>· 离线</span>",
+    "aChatInThe": "桌面应用中关闭 Wi-Fi 后的对话：关于一份 38 页合同的问题，由在电脑上运行的 {name} 回答，并附有页码引用。",
+    "neuralgtr": "NeuralGTR",
+    "newChat": "+ 新对话",
+    "code": "Code",
+    "today": "今天",
+    "supplierContract": "供应商合同",
+    "q3ByRegion": "第三季度分地区数据",
+    "csvImporter": "CSV 导入器",
+    "supplierAgreementPdf38": "supplier-agreement.pdf · 38 页",
+    "readingSupplierAgreementPdf": "正在读取 supplier-agreement.pdf",
+    "readSupplierAgreementPdf": "已读取 supplier-agreement.pdf",
+    "askAnything": "随便问",
+    "thisComputer": "这台电脑",
+    "modelPicker": "模型选择器",
+    "theModelPickerSwitches": "模型选择器可以在这台电脑上的模型、用你自己密钥接入的提供商，以及 NeuralGTR 托管的模型之间切换；每次消息都只会发送到选择器显示的地方。",
+    "summarizeThisContractIn": "用五点总结这份合同。",
+    "model": "模型",
+    "sending": "正在发送…",
+    "codeCsvImporter": "Code <span>· csv-importer</span>",
+    "neuralgtrCodeFixesA": "NeuralGTR Code 修复一个错误：它读取两个文件，用三行 diff 编辑其中一个，在运行 npm test 前先询问，12 个测试通过，并保存一个可回退的检查点。",
+    "files": "文件",
+    "src": "src/",
+    "importTs": "import.ts",
+    "csvTs": "csv.ts",
+    "tests": "tests/",
+    "importTestTs": "import.test.ts",
+    "packageJson": "package.json",
+    "theImporterDropsRows": "导入器会丢掉带引号逗号的行。修复它并运行测试。",
+    "readSrcImportTs": "已读取 src/import.ts",
+    "readTestsImportTest": "已读取 tests/import.test.ts",
+    "editSrcImportTs": "已编辑 src/import.ts",
+    "runNpmTest": "运行 <code>npm test</code>？",
+    "allow": "允许",
+    "deny": "拒绝",
+    "ranNpmTest": "已运行 npm test",
+    "checkpoint3": "检查点 3",
+    "rewindToUndoEvery": "回退以撤销所有改动",
+    "parserNgtr": "~/parser · ngtr",
+    "theNgtrCommandIn": "终端中的 ngtr 命令：被问到 parse() 为什么在空行上失败时，它读取文件、搜索项目、编辑文件，在运行测试前先询问，并解释修复方法。",
+    "parser": "~/parser $",
+    "readSrcParseTs": "<span>●</span> 已读取 src/parse.ts",
+    "searchParse6Matches": "<span>●</span> 搜索 “parse(” <span>· 6 处匹配</span>",
+    "editSrcParseTs": "<span>●</span> 已编辑 src/parse.ts <span>+2</span>",
+    "runNpmTestY": "<span>?</span> 运行 npm test <span>[y/N]</span>",
+    "y": "y",
+    "n31TestsPass": "✓ 31 个测试通过",
+    "plansExample": "plans.example",
+    "theChromeExtensionS": "Chrome 扩展的侧边面板：被问到哪个套餐每美元的存储空间最多时，它先请求读取该网站，读取页面上的三个套餐，然后回答。",
+    "pickAPlan": "选择套餐",
+    "sidePanel": "侧边面板",
+    "letNeuralgtrReadPlans": "允许 NeuralGTR 读取 plans.example？",
+    "allowOnce": "允许一次",
+    "no": "否",
+    "readingThePage": "正在读取页面",
+    "readThePage": "已读取页面",
+    "settingsLocalModels": "设置 → 本地模型",
+    "theDesktopAppS": "桌面应用的本地模型：在 {name} 上点击“获取”会下载并启动它，之后即可离线使用。",
+    "recommended": "推荐",
+    "get": "获取",
+    "starting": "正在启动",
+    "running": "运行中",
+    "readyWorksWithThe": "已就绪。断网也能使用。",
+    "downloadsFromHuggingFace": "从 Hugging Face 下载，在这台电脑上运行。",
+    "webSearch": "网页搜索",
+    "aQuestionAnsweredWith": "用网页搜索回答的问题：出现三个来源，回答用编号引用它们。",
+    "whenIsTheEclipse": "西班牙的日食是什么时候？",
+    "searchedTheWeb": "已搜索网页",
+    "charts": "图表",
+    "aReplyDrawnAs": "以柱状图呈现的回复，显示各地区的销售额，柱子逐渐升起。",
+    "q3SalesByRegion": "第三季度各地区销售额图表",
+    "voice": "语音",
+    "voiceModeTheMicrophone": "语音模式：你说话时麦克风音量指示会跳动，你的话会显示为文字。",
+    "listening": "正在聆听",
+    "tapToTalk": "点按说话",
+    "answering": "正在回答",
+    "settingsMemory": "设置 → 记忆",
+    "theMemoryListA": "记忆列表：添加了一条新记忆，每一条都可以编辑或删除。",
+    "editDelete": "编辑 · 删除",
+    "offInPrivateChats": "在私密对话中关闭。由你查看和修改。",
+    "documents": "文档",
+    "a212PagePdf": "完整搜索一份 212 页的 PDF：进度条逐页填满，然后列出匹配的段落及其页码。",
+    "annualReportPdf212": "annual-report.pdf · 212 页",
+    "searchingPageOf212": "正在搜索第 {max, number} 页，共 212 页",
+    "searchedAll212Pages": "已搜索全部 212 页",
+    "p": "第 {value, number} 页",
+    "python": "Python",
+    "pythonRunningInThe": "在浏览器中运行 Python：写出三行 pandas 代码并运行，输出各地区的合计。",
+    "ranPython": "已运行 Python",
+    "routeOnThisComputer": "这台电脑 · {name}",
+    "routeYourKey": "你的密钥 · OpenAI",
+    "routeHosted": "托管 · 免费",
+    "staysOnThisComputer": "留在这台电脑上。",
+    "goesToOpenai": "用你自己的密钥发送到 OpenAI。",
+    "goesToOurServers": "发送到我们的服务器。不用于训练，不记录日志。",
+    "destYourComputer": "你的电脑",
+    "destAProviderYouPick": "你选择的提供商",
+    "destWithYourOwnApiKey": "用你自己的 API 密钥",
+    "destNeuralgtrHosted": "NeuralGTR 托管",
+    "destOpenModelsFree": "开放模型，免费",
+    "phoneTitle": "Code · 在手机上",
+    "phoneLabel": "与桌面应用配对的手机上的 Code：csv-importer 会话正在等待回答；打开后它请求运行 npm test，点按“允许”后 12 个测试通过。",
+    "phoneSessions": "会话",
+    "phoneWaiting": "等待你的回答",
+    "phoneFinished": "已完成",
+    "phonePassed": "12 个通过",
+    "phoneSteer": "引导智能体…",
+    "screenTitle": "NeuralGTR <span>· 屏幕控制</span>",
+    "screenLabel": "桌面应用中的屏幕控制：被要求在预算表中填入上个月的合计时，模型截图、点击单元格并输入合计，同时屏幕边缘发光，顶部有“暂停”和“停止”。",
+    "screenAsk": "把上个月的合计填进预算表。",
+    "screenShot": "已截图",
+    "screenClick": "已点击 Budget 中的单元格 B4",
+    "screenType": "已输入 4 个合计",
+    "screenDone": "完成：11 月的房租、餐饮、出行和账单都已填好。",
+    "screenPause": "暂停",
+    "screenStop": "停止",
+    "screenApp": "Budget · Sheets",
+    "screenRent": "房租",
+    "screenFood": "餐饮",
+    "screenTravel": "出行",
+    "screenBills": "账单",
+    "phoneTime": "9:41",
+    "anywhereTitle": "Local Anywhere",
+    "anywhereLabel": "手机与家中电脑上的模型对话：问题加密发出，电脑写出回答，回答显示在手机上。",
+    "anywhereComputer": "你的电脑",
+    "anywhereModel": "Qwen3.5 9B",
+    "anywhereWriting": "正在撰写…",
+    "anywhereReady": "已就绪",
+    "anywhereLink": "已加密",
+    "anywhereAsk": "规划一次春季波尔图三日游",
+    "anywhereAnswer": "第 1 天：老城区和河畔。第 2 天：乘电车去海边，傍晚在 Foz 看日落。第 3 天：乘火车游杜罗河谷。",
+    "anywhereOn": "在你的电脑上"
+  },
+  "shell": {
+    "openInYourBrowser": "在浏览器中打开",
+    "downloadForFree": "免费下载",
+    "desktopAppComingSoon": "桌面应用即将推出",
+    "soon": "即将推出",
+    "neuralgtrHome": "NeuralGTR 首页",
+    "site": "网站",
+    "aFreeAiWorkspace": "免费的 AI 工作空间，适用于你自己电脑上的模型以及你选择的任何其他模型。默认私密，无需账号。",
+    "footer": "页脚",
+    "n2026NeuralgtrFreeWith": "© 2026 NeuralGTR。免费、无广告，我们不用你的对话进行训练。",
+    "freeWithNoAccount": "免费，无需账号。下载桌面应用，在你自己的电脑上运行模型。",
+    "noAccountNoDownload": "无需账号，无需下载。支持本地模型的桌面应用一经发布就会推出。",
+    "products": "产品",
+    "openTheApp": "打开应用",
+    "learn": "了解",
+    "getStarted": "开始使用",
+    "openCode": "打开 Code",
+    "download": "下载",
+    "docs": "文档",
+    "signIn": "登录",
+    "createAnAccount": "创建账号",
+    "sourceCode": "源代码",
+    "licenseAgpl30": "许可证：AGPL-3.0",
+    "tryItInYourBrowser": "现在就在浏览器中试试。",
+    "followUs": "NeuralGTR 的社交媒体",
+    "resources": "资源",
+    "company": "公司"
+  },
+  "themeSwitch": {
+    "theme": "主题",
+    "system": "跟随系统",
+    "light": "浅色",
+    "dark": "深色"
+  },
+  "content": {
+    "products": {
+      "desktop": {
+        "name": "桌面应用",
+        "line": "主应用：在你的电脑上运行模型",
+        "title": "完整的工作空间，就在你自己的电脑上",
+        "lead": "NeuralGTR Desktop 是适用于 macOS、Windows 和 Linux 的完整应用，也是在你自己设备上运行开放模型的那一个。选择一个推荐的模型，它会下载并启动，你的对话永远不会离开电脑。",
+        "status": "免费下载",
+        "statusSoon": "即将推出",
+        "points": {
+          "runsOpenModels": "用 llama.cpp 运行开放模型：一键运行推荐模型，或运行 Hugging Face 上的任何 GGUF",
+          "connectsToOllama": "连接你已在运行的 Ollama、LM Studio 或任何 OpenAI 兼容服务器",
+          "everythingInThe": "浏览器应用的全部功能，外加对话中的连接器（你的应用和 MCP 服务器）",
+          "computerAccessWhen": "按你的要求访问电脑：模型可以运行命令、打开文件或截图，每一步之前都会询问",
+          "worksWithoutAn": "无需账号即可使用；只有想同步时才需要登录",
+          "macosWindowsAnd": "macOS、Windows 和 Linux：deb、rpm、AppImage、Flatpak、Snap 和 AUR"
+        }
+      },
+      "code": {
+        "name": "NeuralGTR Code",
+        "line": "在你的项目中工作的编程智能体",
+        "title": "留在你设备上的编程智能体",
+        "lead": "Code 读取你的项目、编辑文件、运行你的命令和测试，并以可回退的 diff 显示每一处改动。它适用于任何模型，包括在你电脑上运行的模型。",
+        "status": "在桌面应用中",
+        "statusSoon": "即将随桌面应用推出",
+        "points": {
+          "readsYourProject": "读取你的项目、编辑文件、运行你的命令和测试",
+          "asksBeforeCommands": "运行命令前先询问；每处改动都有 diff、检查点和回退",
+          "optionalSandboxPer": "在 macOS、Linux 和 Windows 上可按项目开启沙盒",
+          "parallelSessionsOn": "在各自 git 分支上并行运行的会话、计划模式、MCP、技能和钩子",
+          "tokenAndDollar": "按轮次和会话设置 token 和金额上限"
+        }
+      },
+      "cli": {
+        "name": "终端版 ngtr",
+        "line": "在终端中对话和使用 Code，适合 SSH 和脚本",
+        "title": "在你的终端中对话和使用 Code",
+        "lead": "ngtr 把桌面应用的 Code 和对话带到终端：同一个编程智能体，可以在全屏界面中使用，也可以一次性运行于脚本和 CI；还可以用 ngtr chat 进行普通对话。VS Code 扩展会在编辑器旁打开它，并带上你当前的文件。",
+        "status": "随桌面应用提供，或从 npm 和 Homebrew 获取",
+        "statusSoon": "即将随桌面应用推出",
+        "points": {
+          "theSameAgent": "与桌面应用中的 Code 相同的智能体、工具和权限",
+          "worksOverSsh": "可通过 SSH、在脚本和 CI 中使用",
+          "aVsCode": "VS Code 扩展会在你的编辑器旁打开它",
+          "sessionsCheckpointsAnd": "会话、检查点和批准都保存在你的电脑上",
+          "accountAndModels": "带网页搜索的普通对话，用 ngtr login 使用你的账号，用 ngtr models add 使用你自己的模型"
+        }
+      },
+      "extension": {
+        "name": "Chrome 扩展",
+        "line": "侧边面板对话，以及操作网站的智能体",
+        "title": "在你自己的浏览器中使用 NeuralGTR",
+        "lead": "在你所在页面旁的侧边面板中对话，还有一个可以在你自己的 Chrome 中替你使用网站的智能体。它在接触新网站前会先询问，你可以随时暂停它。",
+        "status": "即将登陆 Chrome 网上应用店",
+        "points": {
+          "aChatIn": "在 Chrome 侧边面板中对话，适用于任何模型",
+          "anAgentThat": "在自己的标签页组中点击、输入和读取页面的智能体",
+          "asksBeforeEach": "访问每个新网站前先询问；可以随时暂停或停止",
+          "linksToThe": "连接到桌面应用或你的账号"
+        }
+      },
+      "web": {
+        "name": "浏览器应用",
+        "line": "无需安装，无需账号",
+        "title": "在任何浏览器中使用应用",
+        "lead": "在任何浏览器中，使用我们托管的开放模型或你自己的 API 密钥对话。作为访客，你的历史记录保存在该浏览器中；只有想在其他设备上使用时才需要登录。",
+        "status": "现已推出",
+        "points": {
+          "noSignUp": "无需注册：以访客身份对话，历史记录保存在此浏览器中",
+          "ourHostedOpen": "我们免费托管的开放模型，或你自己的 API 密钥",
+          "documentsWebSearch": "文档、网页搜索、语音、记忆、图表和 Python",
+          "installItAs": "在电脑或手机上安装为应用"
+        }
+      },
+      "phone": {
+        "name": "手机上的 Code",
+        "line": "在手机上关注和引导 Code",
+        "title": "在手机上查看你的编程会话",
+        "lead": "将手机与桌面应用配对，即可实时关注 Code 会话、回答智能体、允许或拒绝命令，以及引导或停止一轮。无需安装应用：手机打开一个页面，它与你电脑之间的通信经过端到端加密。",
+        "status": "在桌面应用中",
+        "statusSoon": "即将随桌面应用推出",
+        "points": {
+          "followEverySession": "在手机的页面上实时关注你电脑上的每个 Code 会话",
+          "allowOrDeny": "允许或拒绝命令、回答智能体的问题、引导或停止一轮",
+          "notifications": "会话需要你或完成时发送通知",
+          "accessPerDevice": "选择每部手机能做什么：仅查看、回答和引导，或完全控制",
+          "endToEnd": "端到端加密：中继只负责传递消息，无法读取它们",
+          "noAppToInstall": "无需安装应用：扫描桌面应用中的二维码即可"
+        }
+      },
+      "localAnywhere": {
+        "name": "Local Anywhere",
+        "line": "你电脑上的模型，在你的手机上",
+        "title": "你自己的 AI，无论身在何处",
+        "lead": "在手机或任何浏览器上与你电脑上的模型对话。工作由你的电脑完成，所以模型可以大到你的电脑能运行的程度，你写的内容在两者之间端到端加密传输。",
+        "status": "在桌面应用和浏览器应用中",
+        "statusSoon": "将随下一个桌面版本推出",
+        "points": {
+          "anyBrowser": "适用于任何手机、平板或笔记本电脑上的任何浏览器，那边无需安装应用",
+          "endToEnd": "端到端加密：我们的中继只负责传递消息，无法读取它们",
+          "modelsOnly": "已连接的浏览器只能使用你的本地模型：不能访问文件、Code 会话或 API 密钥",
+          "keepsWriting": "回复到一半时锁上手机：你的电脑会把它写完，你可以从中断的地方接着读",
+          "twoWays": "扫描二维码连接，或者在电脑上允许后，从登录了你账号的浏览器连接",
+          "offUntil": "在你开启之前一直关闭，任何设备都可以一键移除"
+        }
+      }
+    },
+    "routes": {
+      "onYourComputer": {
+        "title": "在你的电脑上",
+        "where": "桌面应用",
+        "body": "桌面应用会下载一个免费的开放模型，并在你自己的设备上运行。可离线使用。",
+        "data": "它们留在你的电脑上。"
+      },
+      "yourOwnApi": {
+        "title": "你自己的 API 密钥",
+        "where": "桌面或浏览器",
+        "body": "连接 OpenAI、Anthropic、Gemini、OpenRouter 或任何 OpenAI 兼容服务器，包括你公司自己的服务器。",
+        "data": "发送到你选择的提供商，适用其条款。"
+      },
+      "ourHostedModels": {
+        "title": "我们托管的模型",
+        "where": "桌面或浏览器",
+        "body": "我们为你运行的开放模型，免费且无需账号。体验 NeuralGTR 最快的方式。",
+        "data": "发送到我们的服务器以获得回答。我们不用它们训练，也不记录其文本。"
+      }
+    },
+    "engines": {
+      "anyGgufOn": {
+        "name": "Hugging Face 上的任何 GGUF"
+      },
+      "llamaCpp": {},
+      "ollama": {},
+      "lmStudio": {},
+      "vllm": {},
+      "anyOpenaiCompatible": {
+        "name": "任何 OpenAI 兼容服务器"
+      }
+    },
+    "features": {
+      "webSearchWith": {
+        "title": "带来源的网页搜索",
+        "body": "可点击的编号引用；搜索也可以自行托管。"
+      },
+      "longDocuments": {
+        "title": "长文档",
+        "body": "PDF、Word、电子表格。大文件会被完整搜索，而不是被截断。"
+      },
+      "chartsAndTables": {
+        "title": "图表和表格",
+        "body": "以图表、表格、示意图、测验和抽认卡形式回答，并支持导出 CSV。"
+      },
+      "voice": {
+        "title": "语音",
+        "body": "用说代替打字。语音识别和语音合成可以在你的设备上运行。"
+      },
+      "memoryYouControl": {
+        "title": "由你掌控的记忆",
+        "body": "查看、编辑、置顶或删除它记住的一切。私密对话中关闭。"
+      },
+      "pythonBuiltIn": {
+        "title": "内置 Python",
+        "body": "在浏览器内的 Python 运行时中分析数据，而不是在服务器上。"
+      }
+    },
+    "more": {
+      "projects": {
+        "title": "项目",
+        "body": "共享说明和文件的对话文件夹。"
+      },
+      "privateChats": {
+        "title": "私密对话",
+        "body": "不保存、无记忆、从不同步。"
+      },
+      "skills": {
+        "title": "技能",
+        "body": "可复用的说明，用 /名称 调用。"
+      },
+      "mcpServers": {
+        "title": "MCP 服务器",
+        "body": "你的工具和数据源，可用于对话和 Code。"
+      },
+      "canvas": {
+        "title": "画布",
+        "body": "侧边编辑器，模型与你一起编辑草稿和代码。"
+      },
+      "usageLimits": {
+        "title": "用量上限",
+        "body": "在 Code 中按轮次和会话设置 token 和金额上限。"
+      },
+      "sharing": {
+        "title": "分享",
+        "body": "只读链接，或与团队实时对话。"
+      },
+      "installAsAn": {
+        "title": "安装为应用",
+        "body": "在桌面和手机上从浏览器安装。"
+      }
+    },
+    "promises": {
+      "noAccountNeeded": {
+        "title": "无需账号",
+        "body": "在桌面应用或浏览器中均可。访客的历史记录保存在该浏览器中。"
+      },
+      "weDonT": {
+        "title": "我们不用你的对话训练",
+        "body": "没有任何流程使用它们。我们不展示广告，也不出售数据。"
+      },
+      "noMessageText": {
+        "title": "我们的日志中没有消息文本",
+        "body": "我们的服务器不会把你发送的内容写入日志。"
+      },
+      "syncedDataIs": {
+        "title": "同步的数据经过加密",
+        "body": "如果你登录并同步，你的数据会以每位用户一个密钥的方式进行静态加密。"
+      },
+      "privateChatsStay": {
+        "title": "私密对话保持私密",
+        "body": "从不同步、保存或记住。"
+      },
+      "yourKeysStay": {
+        "title": "你的密钥保持机密",
+        "body": "提供商密钥经过加密，永远不会发回浏览器。"
+      }
+    },
+    "teams": {
+      "selfHostEverything": {
+        "title": "全部自行托管",
+        "body": "应用和网页搜索来自同一个容器镜像，指向你自己的模型服务器。"
+      },
+      "localByDefault": {
+        "title": "默认本地",
+        "body": "员工在自己的笔记本电脑上运行模型；任何内容都不会离开设备。"
+      },
+      "teamPolicy": {
+        "title": "团队策略",
+        "body": "由托管的策略文件设定桌面应用及其智能体可以做什么。"
+      },
+      "adminConsole": {
+        "title": "管理控制台",
+        "body": "账号、员工角色、通行密钥、两步登录和审计日志。"
+      },
+      "spendingCaps": {
+        "title": "支出上限",
+        "body": "为编程智能体按轮次和会话设置 token 和金额上限。"
+      },
+      "sandboxedAgent": {
+        "title": "沙盒中的智能体",
+        "body": "Code 的命令在操作系统沙盒中运行，每次访问电脑都会询问。"
+      }
+    },
+    "compare": {
+      "runsModelsOn": {
+        "feature": "在你自己的电脑上运行模型",
+        "marks": {
+          "throughALocal": "通过本地服务器",
+          "ollamaInCodex": "通过 Ollama，仅限 Codex",
+          "ollamaOnMacos": "通过 Ollama，仅限 macOS"
+        }
+      },
+      "modelsFromAny": {
+        "feature": "用你自己的密钥使用任何提供商的模型"
+      },
+      "useItWithout": {
+        "feature": "无需账号即可使用",
+        "marks": {
+          "limited": "有限制"
+        }
+      },
+      "chatWithYour": {
+        "feature": "与你的文档对话"
+      },
+      "webSearch": {
+        "feature": "网页搜索",
+        "marks": {
+          "inBionic": "在其 Bionic 应用中",
+          "withAnAccount": "需要账号"
+        }
+      },
+      "voiceConversations": {
+        "feature": "语音对话",
+        "marks": {
+          "inItsPhoneApps": "在其手机应用中",
+          "voiceInputOnly": "仅语音输入"
+        }
+      },
+      "codingAgentThat": {
+        "feature": "编辑你项目的编程智能体",
+        "marks": {
+          "separateApp": "独立应用",
+          "inBionic": "在其 Bionic 应用中",
+          "launchesOtherTools": "启动其他工具"
+        }
+      },
+      "usesYourApps": {
+        "feature": "使用你电脑上的应用（电脑操控）",
+        "marks": {
+          "browserOnly": "仅限其浏览器",
+          "macosAndWindows": "macOS 和 Windows",
+          "claimedForBionic": "声称 Bionic 支持，但未说明"
+        }
+      },
+      "steerFromYourPhone": {
+        "feature": "在手机上引导编程会话",
+        "marks": {
+          "fromAnotherComputer": "从另一台电脑，在 Bionic 中"
+        }
+      },
+      "endToEnd": {
+        "feature": "远程连接端到端加密",
+        "marks": {
+          "notStated": "未说明",
+          "inTransitOnly": "仅传输加密（TLS）",
+          "inBionic": "在其 Bionic 应用中"
+        }
+      },
+      "desktopOnAll": {
+        "feature": "适用于 macOS、Windows 和 Linux 的桌面应用",
+        "marks": {
+          "linuxInBeta": "Linux 版为测试版",
+          "commandLineOnLinux": "Linux 上仅有命令行"
+        }
+      },
+      "freeToUse": {
+        "feature": "免费使用",
+        "marks": {
+          "freeTier": "免费版",
+          "appPriceNotStated": "桌面应用的价格未说明"
+        }
+      },
+      "openSourceCode": {
+        "feature": "开源代码"
+      },
+      "serverWithoutApp": {
+        "feature": "不用应用即可在服务器上运行本地模型"
+      },
+      "setUpCodingTools": {
+        "feature": "一条命令让其他编程工具使用你的本地模型",
+        "marks": {
+          "manualSteps": "每个工具需手动设置"
+        }
+      },
+      "importAndQuantize": {
+        "feature": "将 Safetensors 权重转为量化模型"
+      },
+      "localFromPhone": {
+        "feature": "在手机上与你电脑上的模型对话",
+        "marks": {
+          "nextRelease": "下一个版本推出",
+          "codingSessions": "仅限编程会话",
+          "iphoneAndIpad": "iPhone 和 iPad"
+        }
+      }
+    },
+    "switching": {
+      "chatgptOrClaude": {
+        "from": "ChatGPT 或 Claude",
+        "body": "用你自己的密钥继续使用它们的模型，与免费的本地模型放在一起，在一个显示每个对话去往哪里的应用中。"
+      },
+      "opencode": {
+        "from": "opencode",
+        "body": "同样是适用于任何模型的编程智能体，此外还有完整的对话应用，支持文档、网页搜索、语音和记忆。"
+      },
+      "lmStudio": {
+        "from": "LM Studio",
+        "body": "保留你的本地模型，并加上网页搜索、语音、记忆、需要时使用的云端模型，以及编程智能体。"
+      },
+      "ollama": {
+        "from": "Ollama",
+        "body": "保留你的 Ollama 模型：NeuralGTR 会连接它，并加上网页搜索、语音、记忆、需要时使用的云端模型，以及编程智能体。"
+      }
+    },
+    "faq": {
+      "isNeuralgtrA": {
+        "q": "NeuralGTR 是托管服务吗？",
+        "a": "只有你想要时才是。应用运行在你的电脑上（桌面应用）或浏览器中，除非你登录同步，否则对话都保存在那里。回答你的模型在你选择的地方运行：你的电脑上、你连接的提供商处，或我们的服务器上。每个对话都会显示是哪一个。"
+      },
+      "whatDoI": {
+        "q": "在本地运行模型需要什么？",
+        "a": "桌面应用，以及一台内存足以运行你所选模型的电脑：小模型可以在近几年的大多数笔记本电脑上运行，更大的模型需要 16–32 GB。在应用中下载推荐的模型或 Hugging Face 上的任何 GGUF，或者让它连接你已在运行的服务器，如 Ollama 或 LM Studio。应用自带 llama.cpp，无需另外安装任何东西。"
+      },
+      "doesAnythingLeave": {
+        "q": "使用本地模型时，有什么会离开我的电脑吗？",
+        "a": "你的对话不会。它会发送到你自己设备上回环地址的模型，断网也能使用。只有你要求的、需要联网的功能（如网页搜索）才会发出，应用会在发出时显示出来。"
+      },
+      "doINeed": {
+        "q": "我需要账号吗？",
+        "a": "不需要。桌面应用无需账号即可使用，浏览器应用允许你以访客身份对话，历史记录保存在该浏览器中。账号是可选的：它可以在设备之间加密同步，还可以分享对话。"
+      },
+      "isItQuick": {
+        "q": "它快吗？",
+        "a": "界面很快。网站页面是预先构建的，应用会先加载对话：Code、设置、数学公式和代码高亮随后加载，或在你使用时加载。回答的速度取决于模型：本地模型取决于你电脑的速度，托管模型取决于其提供商。"
+      },
+      "isItReally": {
+        "q": "它免费吗？",
+        "a": "是的，没有付费套餐，也没有广告。本地模型和你自己的密钥不受我们的任何限制；托管模型有合理使用额度，以便对所有人保持免费。"
+      },
+      "canMyCompany": {
+        "q": "我的公司可以在自己的服务器上运行它吗？",
+        "a": "可以。应用及其搜索引擎可以从同一个容器镜像自行托管，指向你自己的模型服务器，并支持账号、通行密钥和管理控制台。桌面应用会读取由你的 IT 部门管理的团队策略文件。"
+      },
+      "whatHappensWhen": {
+        "q": "使用云端提供商的模型时会发生什么？",
+        "a": "你的对话会用你自己的密钥发送到你选择的提供商，适用你与他们之间的协议。应用始终显示对话去往哪个提供商，我们不会往里添加任何内容。"
+      },
+      "localOnMyPhone": {
+        "q": "我可以在手机上使用电脑上的模型吗？",
+        "a": "可以，使用 Local Anywhere。在桌面应用中开启它（设置 → 模型 → 在这台电脑上），用手机扫描二维码，你电脑上的模型就会出现在手机的模型菜单中。电脑需要保持唤醒并打开 NeuralGTR。消息经过我们的中继端到端加密传输，中继无法读取它们。"
+      }
+    },
+    "pages": {
+      "howItWorks": {
+        "label": "工作原理"
+      },
+      "localModels": {
+        "label": "本地模型"
+      },
+      "products": {
+        "label": "产品"
+      },
+      "features": {
+        "label": "功能"
+      },
+      "compare": {
+        "label": "对比"
+      },
+      "privacy": {
+        "label": "隐私"
+      },
+      "teams": {
+        "label": "团队"
+      },
+      "faq": {
+        "label": "常见问题"
+      },
+      "changelog": {
+        "label": "更新日志"
+      },
+      "download": {
+        "label": "下载"
+      },
+      "contributors": {
+        "label": "贡献者"
+      },
+      "contact": {
+        "label": "联系我们"
+      },
+      "terms": {
+        "label": "条款"
+      },
+      "privacyPolicy": {
+        "label": "隐私政策"
+      }
+    }
+  },
+  "siteMap": {
+    "home": "首页",
+    "breadcrumb": "面包屑导航"
+  },
+  "localModelsPage": {
+    "metaTitle": "在你自己电脑上运行的本地 AI 模型",
+    "metaDescription": "用 NeuralGTR Desktop 在你自己的电脑上运行开放 AI 模型：选择一个适合你设备大小的模型，它会从 Hugging Face 下载并用 llama.cpp 运行，离线且私密。也可以连接 Ollama、LM Studio 或任何 OpenAI 兼容服务器。",
+    "title": "在你自己的电脑上运行 AI。",
+    "lead": "你的对话只会发送到你设备上的模型，不会去往别处。NeuralGTR Desktop 会挑选适合你电脑的模型，下载并启动它，关掉 Wi-Fi 也能继续工作。",
+    "stepsTitle": "三步完成，无需终端。",
+    "pickTitle": "选择模型",
+    "pickBody": "推荐的开放模型，每个都按你的电脑能运行的大小显示。也可以在 Hugging Face 上搜索任何 GGUF 模型，包括社区微调模型。",
+    "downloadTitle": "自动下载",
+    "downloadBody": "从 Hugging Face 逐个下载，显示进度并提供“取消”按钮。大小会根据你的内存和 GPU 选择。",
+    "runTitle": "在你的设备上运行",
+    "runBody": "llama.cpp 只在你的电脑上提供服务，它会像其他模型一样出现在模型选择器中。对话、文档、记忆和 Code 都可以使用它。",
+    "fitTitle": "按你拥有的内存挑选大小。",
+    "fitBody": "应用会读取你的内存、GPU 和可用磁盘空间，并据此评估每个模型：Apple 芯片的统一内存、NVIDIA GPU，或仅靠处理器。不会阻止任何模型；可能较慢或可能装不下的模型，会在你开始前说明它需要多少资源。",
+    "serversTitle": "使用你已有的服务器。",
+    "serversBody": "连接你已在运行的 Ollama、LM Studio、vLLM 或任何 OpenAI 兼容服务器，它的模型会出现在同一个选择器中。",
+    "privateTitle": "没有任何内容离开电脑。",
+    "platforms": "目前可以在 macOS 和 Linux 上运行模型。在 Windows 上已经可以查找和下载模型；运行功能即将推出。",
+    "moreDesktop": "了解更多关于桌面应用",
+    "moreHowItWorks": "NeuralGTR 的工作原理",
+    "endTitle": "等待期间，先在浏览器中试试。",
+    "endBody": "我们托管的开放模型无需账号、无需下载即可回答。本地模型随桌面应用提供。",
+    "anywhereTitle": "随身带走。",
+    "anywhereBody": "借助 Local Anywhere，你的手机或任何浏览器都能使用这台电脑上的模型，端到端加密，另一台设备上无需安装任何东西。",
+    "moreAnywhere": "Local Anywhere"
+  },
+  "download": {
+    "metaTitle": "下载 macOS、Windows 和 Linux 版",
+    "metaDescription": "NeuralGTR Desktop 免费提供 macOS（Apple 芯片和 Intel）、Windows 和 Linux（deb、rpm、AppImage、Flatpak、Snap 和 AUR）版本。在你自己的电脑上运行 AI 模型，无需账号。",
+    "title": "下载 NeuralGTR",
+    "lead": "适用于 macOS、Windows 和 Linux 的免费桌面应用。在你自己的电脑上运行模型、使用你自己的密钥，并用 Code 处理项目，无需账号。",
+    "comingSoon": "桌面应用尚未发布。今天就可以在浏览器中使用 NeuralGTR；首个版本发布后，下载会出现在这里。",
+    "forThisMac": "下载 Mac 版（Apple 芯片）",
+    "forThisMacIntel": "下载 Mac 版（Intel）",
+    "forThisWindows": "下载 Windows 版",
+    "forThisWindowsArm": "下载 Windows on Arm 版",
+    "forThisLinux": "下载 Linux 版",
+    "macos": "Mac",
+    "windows": "Windows",
+    "linux": "Linux",
+    "download": "下载",
+    "deb": ".deb（Ubuntu、Debian）",
+    "rpm": ".rpm（Fedora、openSUSE）",
+    "appimage": "AppImage",
+    "appleSilicon": "Apple 芯片",
+    "intel": "Intel",
+    "macosSteps": "需要 macOS 13 或更高版本。不确定是哪种？打开 Apple 菜单 → 关于本机：显示“芯片”表示 Apple 芯片，显示“处理器”表示 Intel。打开文件，把 NeuralGTR 拖到“应用程序”中，或用 Homebrew 安装：brew install --cask neuralgtr/tap/neuralgtr。",
+    "windowsSteps": "打开安装程序，安装完成后 NeuralGTR 会自动启动。如果 Windows 提示这是新应用，请选择“更多信息”，然后选择“仍要运行”。",
+    "linuxSteps": "用软件中心打开 .deb 或 .rpm，或允许 AppImage 作为程序运行。",
+    "armVersion": "下载 Arm 版",
+    "armFiles": "Arm 版：<deb>.deb</deb>、<rpm>.rpm</rpm> 或 <appimage>AppImage</appimage>。",
+    "terminal": "终端",
+    "terminalSteps": "<code>ngtr</code> 是终端里的 NeuralGTR Code，支持 macOS、Windows 和 Linux，还能不用应用在服务器上运行本地模型（<code>ngtr models serve</code>）。它需要 Node.js 22 或更高版本；桌面应用已包含它。用 <code>npm update -g @neuralgtr/ngtr</code> 或 <code>brew upgrade ngtr</code> 更新。<docs>如何使用 ngtr</docs>",
+    "keepsUpToDate": "应用会自动保持最新。",
+    "allFiles": "所有文件和校验和，以及 Flatpak 和 Snap"
+  },
+  "contributors": {
+    "metaTitle": "贡献者",
+    "metaDescription": "构建 NeuralGTR（适用于所有模型的免费开源 AI 工作空间）的人，以及如何加入他们：一个入门 issue、一个错误修复或一个想法。",
+    "title": "公开构建，由像你一样的人完成。",
+    "lead": "NeuralGTR 免费且开源。所有在其中留下作品的人都在这里，按提交数从多到少排列。",
+    "contribute": "开始贡献",
+    "onGithub": "GitHub 上的 NeuralGTR",
+    "count": "{count, plural, =0 {还没有贡献者} one {# 位贡献者} other {# 位贡献者}}",
+    "commits": "{count, plural, one {# 次提交} other {# 次提交}}",
+    "unavailable": "暂时无法连接 GitHub，因此无法显示列表。",
+    "unavailableLink": "在 GitHub 上查看",
+    "joinTitle": "下一个可能就是你。",
+    "joinLead": "参与帮忙不需要了解整个应用。挑一件小事，在 issue 上说明你来处理，然后提交 pull request。",
+    "ways": {
+      "firstIssue": {
+        "title": "认领一个入门 issue",
+        "body": "专门为刚接触代码的新人挑选的、描述清晰的小任务。",
+        "link": "Good first issues"
+      },
+      "helpWanted": {
+        "title": "修复重要的问题",
+        "body": "我们最希望有人帮忙的错误和功能，从应用到桌面辅助程序都有。",
+        "link": "Help wanted"
+      },
+      "idea": {
+        "title": "分享一个想法",
+        "body": "较大的改动从讨论开始，以便与应用的发展方向保持一致。",
+        "link": "打开 Discussions"
+      }
+    }
+  },
+  "contact": {
+    "metaTitle": "联系我们",
+    "metaDescription": "联系 NeuralGTR：关于应用的问题、团队和企业、媒体和合作。发送邮件至 neuralgtr@gmail.com，或在 X、Instagram、TikTok 和 YouTube 上关注我们。",
+    "title": "联系我们。",
+    "lead": "发送邮件至 {email}。每封邮件都有人阅读。",
+    "emailUs": "给我们发邮件",
+    "people": {
+      "title": "使用 NeuralGTR",
+      "body": "问题、提供商或本地模型方面的帮助，或对应用的反馈。",
+      "subject": "关于 NeuralGTR 的问题"
+    },
+    "companies": {
+      "title": "企业",
+      "body": "在工作中运行 NeuralGTR、自行托管、为你的团队试点、媒体或合作。",
+      "subject": "为我们公司使用 NeuralGTR"
+    },
+    "security": "发现了安全问题？",
+    "securityLink": "在 GitHub 上私下报告",
+    "bugs": "发现了错误？",
+    "bugsLink": "在 GitHub 上提交 issue",
+    "questions": "有问题或想法？",
+    "questionsLink": "在 GitHub Discussions 中提问",
+    "follow": "关注 NeuralGTR"
+  },
+  "legal": {
+    "updated": "最后更新于 {date}",
+    "contents": "本页内容",
+    "questions": "对本页有疑问？请写信至 <email></email>。",
+    "readPrivacyPolicy": "隐私政策",
+    "readTerms": "服务条款",
+    "terms": {
+      "metaTitle": "服务条款",
+      "metaDescription": "使用 NeuralGTR 网站、Web 应用和托管模型的规则。",
+      "title": "服务条款",
+      "intro": "本条款是你与 NeuralGTR（由 Cemal Shabinas 运营）之间关于使用 NeuralGTR 的协议，涵盖网站、Web 应用、桌面应用、账号以及我们托管的模型。使用 NeuralGTR 之前请阅读本条款。",
+      "s1": {
+        "title": "使用 NeuralGTR",
+        "body": "使用本服务即表示你同意本条款。如果你不同意，请不要使用。NeuralGTR 是免费的。你可以不注册账号直接对话；账号额外提供同步、分享、定时对话以及在我们服务器上保存密钥的功能。"
+      },
+      "s2": {
+        "title": "你的账号",
+        "body": "请提供真实的电子邮箱地址，并妥善保管你的密码、通行密钥和两步验证码。你也可以用 Google 账号登录，这属于你与 Google 之间的关系，适用 Google 自己的条款；我们只保留与它的关联。你需要对你账号中发生的事情负责。你必须年满 18 岁才能创建或使用账号；不使用账号时，必须年满 13 岁，或达到你所在国家法律要求的更高年龄，才能使用 NeuralGTR。"
+      },
+      "s3": {
+        "title": "你的内容",
+        "body": "在法律允许的范围内，你写的内容和你得到的回答都归你所有。你只授予我们为你运行服务所需的权限：存储你的数据、将你的消息发送到你选择的模型，以及向你和你分享的人显示这些消息。我们不使用你的对话训练模型。"
+      },
+      "s4": {
+        "title": "AI 的回答可能有误",
+        "body": "模型会犯错，而且在出错时也可能听起来很确定。依赖任何重要内容之前请先核实。回答不构成医疗、法律、财务或其他专业建议。"
+      },
+      "s5": {
+        "title": "你不得做的事",
+        "body": "不得使用 NeuralGTR 违反法律、伤害或骚扰他人，或制作或分享涉及未成年人的性内容，这在任何情况下都不被允许。不得攻击服务或使其过载、绕过其限制或登录，或访问他人的数据。当你连接某个提供商的模型时，也要遵守该提供商的条款。"
+      },
+      "s6": {
+        "title": "其他提供商的模型",
+        "body": "当你添加自己的密钥或端点，或用 ChatGPT 套餐登录时，你的消息会发送到该提供商，适用其自己的条款和隐私政策，套餐的使用量计入该套餐的限额。我们不对其他提供商如何处理这些消息或其可用性负责。如果你通过 Local Anywhere 或账号中的连接与他人分享你的模型，他们的消息会发送到你的电脑或你的提供商，你需要对该模型及其费用负责，并且必须遵守你的提供商的条款。如果你使用他人与你分享的模型，提供商由其所有者选择，所有者可以随时限制或终止你的使用；该所有者的电脑或提供商，以及所有者本人，可能可以看到你发送的内容。"
+      },
+      "s7": {
+        "title": "服务的限制和变更",
+        "body": "托管模型和云电脑设有免费使用额度，以使服务保持在每月预算之内，额度可能会变化。当月预算用完后，它们会暂停到下个月 1 日（UTC）；你自己的密钥和本地模型可以继续使用。我们可能会更改、暂停或终止功能，也可能限制或暂停损害服务或他人的使用。"
+      },
+      "s8": {
+        "title": "桌面应用和 Code",
+        "body": "在你的电脑上，NeuralGTR Code 可以读取和更改你交给它的文件夹中的文件并运行命令，其他工具在你允许时也会在你的电脑上操作。它可以做什么由你决定，你需要对你批准的操作负责。请备份重要的工作。"
+      },
+      "s9": {
+        "title": "终止你的账号",
+        "body": "你可以随时在 设置 → 你的数据 中删除你的账号。对于违反本条款的账号，我们可能会暂停或关闭，并在可能时告诉你原因。"
+      },
+      "s10": {
+        "title": "无担保",
+        "body": "在法律允许的范围内，本服务按“现状”和“现有”提供，不附带任何形式的担保。我们不承诺服务不会中断、没有错误或适合特定用途。"
+      },
+      "s11": {
+        "title": "责任限制",
+        "body": "在法律允许的范围内，我们不对因使用本服务而产生的间接或后果性损失、数据丢失或利润损失承担责任。本条款中的任何内容都不限制法律不允许限制的责任，也不限制你作为消费者享有的权利。"
+      },
+      "s12": {
+        "title": "使用我们的应用",
+        "body": "在本条款允许的范围内，你可以免费将 NeuralGTR 网站、Web 应用和桌面应用用于个人或工作用途。应用的更新可能会增加、更改或移除功能。NeuralGTR 名称和标志归我们所有。"
+      },
+      "s13": {
+        "title": "本条款的变更",
+        "body": "当我们更改本条款时，会更新本页及其日期。对于重要变更，我们还会在生效前在应用中告知。此后继续使用本服务即表示你接受新的条款。"
+      }
+    },
+    "privacyPolicy": {
+      "metaTitle": "隐私政策",
+      "metaDescription": "NeuralGTR 收集什么、为什么收集、数据去往哪里，以及如何导出或删除。",
+      "title": "隐私政策",
+      "intro": "本政策说明 NeuralGTR 服务处理哪些数据、为什么处理，以及你有哪些选择。NeuralGTR 由 Cemal Shabinas 运营，Cemal Shabinas 对你在这里的数据负责。如需简短版本，请参阅我们的隐私承诺。",
+      "s1": {
+        "title": "不使用账号时",
+        "body": "访客的对话、记忆和设置保存在他们自己的浏览器中。桌面应用会将它们保存在你的电脑上。为了保持最新，桌面应用每隔几个小时会向我们的网站询问是否有新版本，只发送它的版本和系统；更新本身从 GitHub 下载。在 Linux 上，.deb 和 .rpm 还会添加我们的软件包仓库，因此你系统的软件更新也会像对待任何仓库一样向我们的网站查询新版本。某些功能在你首次使用时会从其发布位置下载所需内容：浏览器中的 Python、图表和语音从 jsDelivr 加载代码，从 Hugging Face 加载语音模型；桌面应用从 Hugging Face 下载你选择的本地模型。和任何下载一样，这些网站会看到你的 IP 地址，但看不到你对话中的任何内容。除了下文所述、你可以关闭的使用统计之外，我们不会为你建立档案。"
+      },
+      "s2": {
+        "title": "你的消息",
+        "body": "每条消息都会发送到你选择的模型，应用始终显示是哪一个。在桌面应用中使用本地模型时，消息永远不会离开你的电脑。如果你使用 Local Anywhere 从另一个浏览器与你电脑上的模型对话，两者之间的消息会经过我们的中继端到端加密传输：我们无法读取，只能看到两个 IP 地址、它们何时连接以及发送了多少数据。使用我们托管的模型时，我们的服务器会将消息传给我们租用的 GPU 并返回回答；我们不会将消息文本写入日志。使用你添加的提供商时，消息会发送到该提供商，适用其自己的隐私政策。如果你在桌面应用中用 ChatGPT 套餐登录，你的消息会从你的电脑发送到 OpenAI，适用其隐私政策；登录信息保存在你电脑的钥匙串中，永远不会到达我们这里。如果有人与你分享他们电脑上的模型，你的消息会通过同样的加密中继发送到他们的电脑，对方可以看到这些消息。如果有人与你分享其账号中的连接，我们的服务器会像对待其所有者一样，用对方的密钥将你的消息发送到对方的提供商，且不保留文本；该提供商及其所有者可能可以看到这些消息。如果你从 Code 启动云电脑，Modal 上的沙盒会复制你选择的公开仓库和提交，并回应关于其文件的请求；在你于其中运行的 Code 会话中，它还会执行会话发来的编辑和命令，且没有网络；请求和回答经过我们的中继端到端加密传输，Modal 可以看到副本、它回应的请求以及回答。智能体和模型留在你这一侧：不会向沙盒发送任何模型密钥、账号令牌或对话。沙盒会在你停止它时或 30 分钟后被删除，我们只保留它的运行时间和费用。"
+      },
+      "s3": {
+        "title": "使用账号时",
+        "body": "我们保存你的电子邮箱及其确认时间、你的名字、你密码的哈希值（绝不保存密码本身）、你的通行密钥的公钥以及你的两步登录密钥。如果你用 Google 登录或将其关联到你的账号，我们会保存该账号的 Google ID 及其电子邮箱地址，以便下次识别；我们不保存 Google 的访问令牌或刷新令牌。对于每台已登录的设备，我们保存其 IP 地址、浏览器或应用名称以及上次使用时间，以便你查看和结束会话。我们会记录安全事件（如登录和密码更改）及其 IP 地址，并按天和模型统计你的请求数和 token 数，以执行使用额度。我们只会就你的账号向你发送邮件：在你用密码创建账号或更改地址时发送确认邮箱地址的链接，在你请求时发送设置新密码的链接，以及在账号从新设备登录或其密码、邮箱或两步登录发生更改时发送提醒。在你的地址确认之前，我们不会向它发送提醒，你也无法分享对话。我们从不发送广告或新闻通讯。如果你从账号中分享模型，我们会保存谁加入了以及他们每人每天发出了多少请求，保留 30 天，以便执行每日限额；你可以看到加入者的名字和电子邮箱地址，他们可以看到你的名字。"
+      },
+      "s4": {
+        "title": "同步和分享的数据",
+        "body": "你同步的对话、项目、记忆和设置（包括你的主题和 NeuralGTR Code 设置）在我们的服务器上用你账号的密钥加密。桌面应用以及登录状态下的 ngtr 同步的 NeuralGTR Code 会话简短副本也是如此（你可以关闭），这样你可以在浏览器中查看它们：你问了什么、回复以及运行了多少个工具，绝不包括你的文件或命令输出。保留在其电脑上的会话永远不会同步。当你从浏览器在 ngtr 中继续对话时，任务以及对话的最新消息和文件会仅在内存中暂存在我们的服务器上，直到你的 ngtr 取走它们，最多 10 分钟。你通过账号连接的电脑会以其名称、上次在线时间以及是否与你的浏览器分享模型列出。加密在服务器端进行，因此服务器在向你提供这些数据时可以读取它们。分享的对话、分享的项目、定时对话以及你保存的提供商和搜索密钥也以同样方式加密；保存的密钥永远不会发回你的浏览器。你选择保存在账号中的连接器也以同样方式加密：包括它们的名称和地址，以及只有在你也选择保存时才保存的登录信息，这些登录信息只会发送到登录了你账号的 NeuralGTR 桌面应用，绝不会发送到浏览器。你分享对话的对象可以看到该对话。你以链接形式分享的 NeuralGTR Code 会话在复制时不包含命令输出、文件内容、附件内容或你电脑上的文件夹，除非你选择包含，否则也不包含它改动的行；在你删除链接之前，任何拥有链接的人都可以阅读。你分享项目的对象可以查看和更改其名称、描述、说明和文件，并阅读有人分享到其中的对话；你的记忆、知识库和其他对话仍归你所有。"
+      },
+      "s5": {
+        "title": "网页搜索",
+        "body": "当对话搜索网页时，搜索词会发送到我们自己的搜索服务器，由它替你向公共搜索引擎查询，或发送到你添加了密钥的搜索服务。这也包括与你自己电脑上的模型进行的对话：只发送搜索词，不发送对话，你也可以关闭搜索。模型打开的页面由我们的服务器获取，在桌面应用中则由你自己的电脑获取。"
+      },
+      "stats": {
+        "title": "使用统计",
+        "body": "为了了解 NeuralGTR 的使用情况以及哪里较慢，我们会统计网站、文档和 Web 应用的访问：你打开的页面（链接中的 ID 已隐藏）、你来自的网站以及链接中的任何推广标记、我们的网络提供商 Cloudflare 根据你的 IP 地址报告的国家、地区和城市、你的设备类型、浏览器、系统、语言和屏幕尺寸、页面加载速度，以及你启动了哪些功能（如新对话、语音模式或网页搜索），包括提供商类型，但绝不包括模型或你输入的内容。当你打开应用时，我们还会记录你是否已登录：只是“是”或“否”，绝不记录是哪个账号。为了区分不同的访问，我们会设置一个带随机 ID 的 Cookie，并且只以带密钥的哈希值形式存储它；我们不会将你的 IP 地址与这些统计一起存储，它们也永远不会与你的账号、你的对话或你的名字关联。它们保存在我们自己的服务器上，没有任何分析公司接收它们，只有我们的工作人员能看到汇总数据。我们不统计来自桌面应用的访问。取而代之的是，被使用过的桌面应用每天一次告诉我们它的版本、你的系统、距离上次报告过了多少天，以及在更新后报告之前的版本，以便我们了解有多少副本在使用以及各自的版本。它不发送任何 ID，我们只保留无法追溯到某个副本或某个人的每日汇总。在浏览器中，当你的浏览器发送全球隐私控制（Global Privacy Control）信号时，我们会停止统计。你可以随时通过每个页面底部的“统计选项”或在 设置 → 你的数据 中关闭统计；关闭后会删除为该浏览器统计的数据。在桌面应用中，设置 → 你的数据 中的同一开关会停止每日统计；已加入的汇总不指向任何人，因此会保留到被删除为止。"
+      },
+      "s6": {
+        "title": "我们不做的事",
+        "body": "我们不用你的对话训练模型；如果这一点将来有所改变，也只会采用自愿加入的方式。我们不展示广告，也不出售或出租你的数据。"
+      },
+      "s7": {
+        "title": "谁为我们处理数据",
+        "body": "我们使用以下提供商来运行服务：Heroku 用于 Web 应用及其数据库；Cloudflare 用于其前端网络（它还为使用统计告诉我们访问来自的国家和城市；当你创建账号或请求设置新密码的链接时，它的 Turnstile 检查会使用你的 IP 地址和浏览器信息来区分真人与机器人）；Google Cloud 用于搜索服务器，当你选择用 Google 登录时，Google 负责该登录；Modal 用于运行托管模型的 GPU 和云电脑；Resend 用于发送账号邮件（你的地址和邮件本身）；OpenStreetMap 的 Nominatim 用于在你允许对话使用你的位置时，将位置转换为城镇或城市名称（我们的服务器发送精确到约一公里的位置和你浏览器的语言，绝不发送你的对话）。它们只为向我们提供服务而处理数据。"
+      },
+      "s8": {
+        "title": "Cookie 和浏览器存储",
+        "body": "我们使用服务所需的 Cookie：让你保持登录状态的 Cookie，以及登录过程中的短期 Cookie。对于使用统计，我们还会设置一个带随机访客 ID 的 Cookie，保留 13 个月且不会延长；如果你关闭统计，还会设置一个记住该选择的 Cookie。你的偏好设置和访客对话保存在浏览器的存储中。我们不使用广告 Cookie 或第三方 Cookie。"
+      },
+      "s9": {
+        "title": "我们保留多久",
+        "body": "我们会保留你的账号数据，直到你删除账号。使用统计会在 13 个月后删除；对于某个浏览器，在你关闭统计后会立即删除。设备的会话在 30 天未使用后结束，最迟在登录 90 天后结束。删除账号会移除账号及与其关联的数据；托管提供商备份中的副本会在这些备份过期后消失。"
+      },
+      "s10": {
+        "title": "你的选择和权利",
+        "body": "在设置中，你可以将数据导出为文件、更改你的名字、邮箱和密码、结束其他设备上的会话以及删除你的账号。你可以随时在 设置 → 你的数据 中或通过每个页面底部的“统计选项”关闭使用统计。根据你所在的地区，你可能还有权询问我们持有你的哪些数据、要求更正或删除、反对其使用，或向你的数据保护机构投诉。请写信给我们，我们会回复。"
+      },
+      "s11": {
+        "title": "儿童",
+        "body": "账号仅供年满 18 岁的人使用，NeuralGTR 不面向 13 岁以下或你所在国家法律规定年龄以下的儿童。如果我们得知某个账号属于未满 18 岁的人，我们会关闭该账号并删除其数据。如果你认为有儿童向我们提供了数据，请写信给我们，我们会将其删除。"
+      },
+      "s12": {
+        "title": "本政策的变更",
+        "body": "当我们更改本政策时，会更新本页及其日期。对于重要变更，我们还会在生效前在应用中告知。"
+      }
+    }
+  },
+  "analyticsChoice": {
+    "link": "统计选项",
+    "title": "统计",
+    "what": "我们统计访问量来改进 NeuralGTR：你打开的页面、你从哪里来、你所在的国家、设备和浏览器、页面加载速度、使用了哪些应用功能，以及你是否已登录。我们从不记录你输入的内容或你使用的账号，也不会与任何人分享这些数据。",
+    "count": "统计我的访问",
+    "offNote": "此浏览器已关闭统计。之前为它统计的数据已删除。",
+    "gpc": "你的浏览器发送了全球隐私控制（Global Privacy Control）信号，因此此浏览器永远不会被统计。",
+    "failed": "没有保存成功。请检查网络连接后重试。",
+    "policy": "隐私政策",
+    "done": "完成"
+  }
+}

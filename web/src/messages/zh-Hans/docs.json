@@ -1,0 +1,47 @@
+{
+  "site": {
+    "docs": "文档",
+    "documentation": "NeuralGTR 文档",
+    "metaTitle": "NeuralGTR 文档：私密 AI 工作空间使用指南",
+    "metaDescription": "如何使用 NeuralGTR：在你自己的电脑上运行 AI 模型、自带提供商密钥、桌面应用、Code、隐私以及常见问题解答。",
+    "heroLead": "NeuralGTR 使用指南。NeuralGTR 是免费、开源、适用于所有模型的 AI 工作空间：你电脑上的模型、你自己的提供商密钥，或我们托管的开放模型。",
+    "home": "文档首页",
+    "mainSite": "网站",
+    "openTheApp": "打开应用",
+    "onThisPage": "本页内容",
+    "previous": "上一页",
+    "next": "下一页",
+    "reviewed": "已于 {date, date, long} 对照应用核实",
+    "linkToSection": "链接到此部分",
+    "pagesIn": "{count, plural, other {# 页}}",
+    "skipToContent": "跳到正文",
+    "docsNav": "文档页面",
+    "breadcrumb": "面包屑导航",
+    "pageNav": "上一页和下一页",
+    "menu": "菜单",
+    "closeMenu": "关闭菜单",
+    "startHere": "从这里开始",
+    "allSections": "按主题浏览",
+    "editHelp": "本页有错误或缺少内容？",
+    "contact": "告诉我们"
+  },
+  "search": {
+    "label": "搜索文档",
+    "placeholder": "搜索文档",
+    "shortcut": "按 / 搜索",
+    "loading": "正在加载搜索…",
+    "failed": "搜索无法加载。请检查网络连接后重试。",
+    "retry": "重试",
+    "noResults": "没有与“{query}”匹配的内容。",
+    "results": "{count, plural, other {# 个结果}}"
+  },
+  "sections": {
+    "start": "入门",
+    "apps": "应用",
+    "models": "模型",
+    "features": "功能",
+    "code": "Code",
+    "privacy": "隐私与账号",
+    "help": "帮助"
+  }
+}

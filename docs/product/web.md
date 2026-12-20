@@ -74,6 +74,7 @@ header and footer (`(site)/layout.tsx`, `components/site/shell.tsx`):
 | `/contact` | How to reach us: two choices, people using the app and companies, each an **Email us** link to `CONTACT_EMAIL` (`neuralgtr@gmail.com` for now) with its own subject; security reports, bugs, and questions and ideas (Discussions) on GitHub; then the social accounts. Plain `mailto:` links, no form, so nothing is stored on our side |
 | `/download` | One screen: the file for the visitor's computer, then one line per system with its packages, and `ngtr` for the terminal (npm, Homebrew) |
 | `/changelog` and `/changelog/<slug>` | Every release, newest first, and each release on its own page ([Changelog](#changelog)) |
+| `/contributors` | Everyone whose commits are in the repository, then three ways to join them ([Contributors](#contributors)) |
 
 Everything the pages say comes from the `site` message catalog (`messages/en/site.json`) through
 `siteContent(locale)` in `components/site/content.ts`, so the pages, the menu and the footer agree; page titles come
@@ -190,6 +191,21 @@ linked, shared and found. Nothing on the page is written by hand: publishing a r
 - **Feeds:** RSS 2.0 at `/changelog/rss.xml` and Atom at `/changelog/atom.xml` (`rssFeed()`, `atomFeed()`): each
   release's title, summary and a link to its page, with absolute links. Check them with `xmllint --noout` or the W3C
   Feed Validation Service on the live site.
+
+### Contributors
+
+`/contributors` thanks the people who build NeuralGTR: a card for everyone whose commits are in the main branch (their
+GitHub picture, username and number of commits, linking to their profile), most commits first, then three ways to join
+them (good first issues, help wanted, Discussions). The footer links it under **Resources**, the app links it from
+**Settings → About**, and the README shows the same people as a picture.
+
+- **Where the list comes from:** GitHub's contributors list for `SOURCE_URL`, fetched by `lib/server/contributors.ts`
+  and cached like the changelog (an hour, a failure for five minutes; `NEURALGTR_GITHUB_TOKEN` only while the repository
+  is private). `parseContributors` (`lib/contributors.ts`) checks each entry where it enters: bots are left out, and
+  addresses are built from the checked username and id, never taken from the reply.
+- **No call to GitHub from the visitor's browser:** pictures go through the site's own image server (`next/image`,
+  `images.remotePatterns` in `web/next.config.ts`), so visiting the page tells GitHub nothing.
+- **When GitHub can't be reached** the page says so and links the list on GitHub, instead of showing nobody.
 
 ### Terms and privacy policy
 

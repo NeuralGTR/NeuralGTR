@@ -7,18 +7,19 @@ import path from "node:path";
 
 import * as vscode from "vscode";
 
-import { translator } from "@/lib/i18n/core";
+import { startLocale, translator } from "@/lib/i18n/core";
 import { negotiateLocale } from "@/lib/i18n/locale";
 
 import { mention, projectPath, selectedLines } from "./mention.js";
 
-/** VS Code's display language, matched to a catalog. */
-const say = translator("vscode", negotiateLocale({ acceptLanguage: vscode.env.language }));
+const say = translator("vscode");
 
 /** The ngtr terminal opened for each folder. */
 const open = new Map<string, vscode.Terminal>();
 
-export function activate(context: vscode.ExtensionContext): void {
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  // VS Code's display language, matched to a catalog and loaded before any words are shown.
+  await startLocale(negotiateLocale({ acceptLanguage: vscode.env.language }));
   context.subscriptions.push(
     vscode.commands.registerCommand("neuralgtr.ngtr", () => openNgtr()),
     vscode.window.onDidCloseTerminal((t) => {

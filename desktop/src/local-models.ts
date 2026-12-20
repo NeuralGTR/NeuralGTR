@@ -17,7 +17,8 @@ import { keychainAvailable, readSealed, writeSealed } from "./keychain.js";
 import { localConnectionId } from "@/lib/models/local-label";
 import { decodeDeviceConnections, encodeDeviceConnections } from "@/lib/models/providers";
 
-import { systemLocale, translator } from "./i18n.js";
+import { appLocale } from "./app-locale.js";
+import { translator } from "./i18n.js";
 import { isAppUrl } from "./policy.js";
 import { createLocalCore, findLlamaServer } from "./local-core.js";
 import { enginesIn } from "./local-engines.js";
@@ -31,7 +32,7 @@ import { ImportFailure, findQuantize, findUv, readSource, runImport } from "./lo
 import { IDLE as IMPORT_IDLE, busy as importBusy, transition as importTransition, view as importView, type ImportEvent, type ImportState, type Source } from "./local-convert-machine.js";
 import { DEFAULT_QUANT, quantOk, repoFromLink, type ImportQuant, type SourceFile } from "./local-convert-rules.js";
 
-const locale = () => systemLocale(app.getPreferredSystemLanguages());
+const locale = appLocale;
 const t = translator("desktop.localModels", locale);
 
 const send = (channel: string, data?: unknown) => {

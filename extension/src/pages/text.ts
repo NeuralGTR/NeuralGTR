@@ -5,12 +5,11 @@
  */
 
 import { messageLookup } from "@/lib/i18n/core";
-import { browserLocale } from "@/lib/i18n/locale";
 
 const ATTRIBUTES = ["title", "placeholder", "aria-label"];
 
 export function fillText(root: ParentNode = document) {
-  const text = messageLookup("extension", browserLocale());
+  const text = messageLookup("extension");
   for (const el of root.querySelectorAll<HTMLElement>("[data-i18n]")) el.textContent = text(el.dataset.i18n!);
   for (const name of ATTRIBUTES) {
     for (const el of root.querySelectorAll(`[data-i18n-${name}]`)) el.setAttribute(name, text(el.getAttribute(`data-i18n-${name}`)!));

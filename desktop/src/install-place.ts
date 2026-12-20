@@ -9,9 +9,10 @@ import path from "node:path";
 
 import { app, dialog } from "electron";
 
-import { systemLocale, translator } from "./i18n.js";
+import { appLocale } from "./app-locale.js";
+import { translator } from "./i18n.js";
 
-const t = translator("desktop.install", () => systemLocale(app.getPreferredSystemLanguages()));
+const t = translator("desktop.install", appLocale);
 
 /** True when the app is moving (it quits and opens again from Applications): start nothing else. */
 export async function offerMoveToApplications(): Promise<boolean> {

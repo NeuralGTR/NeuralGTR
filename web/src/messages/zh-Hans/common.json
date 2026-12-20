@@ -1,0 +1,32 @@
+{
+  "actions": {
+    "delete": "删除",
+    "notNow": "暂不",
+    "options": "选项",
+    "reload": "重新加载",
+    "rename": "重命名"
+  },
+  "meta": {
+    "description": "适用于所有模型的免费 AI 工作空间：在你的电脑上运行模型，自带密钥，或使用托管模型。默认私密，无需账号。",
+    "shortDescription": "适用于所有模型的免费 AI 工作空间。默认私密，无需账号。",
+    "newChat": "新对话",
+    "code": "Code"
+  },
+  "ago": {
+    "never": "从未",
+    "justNow": "刚刚",
+    "minutes": "{count, number} 分钟前",
+    "hours": "{count, number} 小时前",
+    "days": "{count, number} 天前"
+  },
+  "device": {
+    "unknownBrowser": "未知浏览器",
+    "on": "{os} 上的 {browser}"
+  },
+  "languageMenu": {
+    "label": "语言",
+    "hint": "NeuralGTR 的菜单、设置和页面所用的语言。它不会改变你聊天时使用的语言。",
+    "automatic": "自动",
+    "site": "本网站的语言"
+  }
+}
