@@ -9,7 +9,7 @@
  * - Hugging Face's search and file-list answers, checked where they enter.
  */
 
-import scores from "../local-scores.json";
+import { BUNDLED_CATALOG, repoIdOk, type Catalog, type Score } from "@/lib/models/local-catalog";
 import type { CacheLayer, GgufInfo } from "./gguf.js";
 
 const GB = 1e9;
@@ -45,9 +45,7 @@ export function hfOrigin(raw: unknown): string | null {
 }
 
 /** A Hugging Face repository id, `owner/name`. */
-export function repoIdOk(repo: unknown): repo is string {
-  return typeof repo === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}\/[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(repo) && !repo.includes("..");
-}
+export { repoIdOk };
 
 /** A file inside a repository: a relative .gguf path, no `..`, nothing absolute. */
 export function repoPathOk(p: unknown): p is string {
@@ -216,6 +214,19 @@ export function contextFor(w: Weight, hw: Hardware): number {
   const most = budget > 24 * GB ? 131_072 : 65_536;
   const size = CONTEXTS.find((c) => c <= most && c <= trained && needFor(w, c) <= budget);
   return size ?? Math.min(trained, fitOf(w, hw).level === "too-big" ? MIN_CONTEXT : JUDGED_CONTEXT);
+}
+
+/** The context sizes Settings offers instead of the automatic one (docs/product/local-models.md#context-and-memory); 0 is automatic. */
+export const CONTEXT_CHOICES = [0, 8192, 16_384, 32_768, 65_536, 131_072, 262_144];
+
+/**
+ * The context a model runs with when the user chose one in Settings: that size, never more than the model was trained
+ * for (past that its positions mean nothing). It may need more memory than the automatic one; the gateway counts what it
+ * needs when it makes room, and a model too big for it says so when it loads. 0 is the automatic choice (`contextFor`).
+ */
+export function chosenContext(w: Weight, hw: Hardware, chosen: number): number {
+  if (!chosen) return contextFor(w, hw);
+  return Math.min(chosen, w.info?.trained ?? chosen);
 }
 
 // ---- Quantizations ----
@@ -435,33 +446,8 @@ export function httpProblem(status: number): "gated" | "missing" | "limited" | "
 
 // ---- Recommended models ----
 
-/**
- * Open models to recommend, small to large (all Apache-2.0; repositories and sizes checked 2026-12-10). `sizes` are the
- * files the repository has, in GB. Each shows with the quantization `pickQuant` would choose here and is marked
- * recommended when it fits; the fitting one with the highest `rank` is the top pick (the picker offers it in one click).
- */
-export const CURATED: { repo: string; name: string; rank: number; sizes: Record<string, number> }[] = [
-  { repo: "unsloth/Qwen3.5-2B-GGUF", name: "Qwen3.5 2B", rank: 1, sizes: { Q4_K_M: 1.28, Q8_0: 2.01 } },
-  { repo: "ggml-org/Qwen3.5-4B-GGUF", name: "Qwen3.5 4B", rank: 2, sizes: { Q4_K_M: 3.03, Q8_0: 4.48 } },
-  { repo: "unsloth/Qwen3.5-9B-GGUF", name: "Qwen3.5 9B", rank: 4, sizes: { Q4_K_M: 5.68, Q8_0: 9.53 } },
-  { repo: "ggml-org/gemma-4-12B-it-GGUF", name: "Gemma 4 12B", rank: 3, sizes: { Q4_0: 7.22, Q8_0: 12.67 } },
-  { repo: "ggml-org/gpt-oss-20b-GGUF", name: "gpt-oss 20B", rank: 5, sizes: { MXFP4: 12.11 } },
-  { repo: "unsloth/Qwen3.8-27B-GGUF", name: "Qwen3.8 27B", rank: 6, sizes: { Q4_K_M: 16.56, Q8_0: 29.05 } },
-  { repo: "ggml-org/Qwen3.6-35B-A3B-GGUF", name: "Qwen3.6 35B A3B", rank: 7, sizes: { Q4_K_M: 20.54, Q8_0: 36.9 } },
-  { repo: "ggml-org/Qwen4-35B-A3B-GGUF", name: "Qwen4 35B A3B", rank: 8, sizes: { Q4_K_M: 32.9, Q8_0: 49 } },
-];
-
-/**
- * What a model got on the app scoreboard (docs/product/scoreboard.md#local-models), run on a computer with the size this
- * list gives it. Only measured ones are in local-scores.json; the others show no score.
- */
-export interface Score {
-  date: string;
-  code: { passed: number; of: number };
-  chat: { passed: number; of: number };
-}
-const SCORES: Record<string, Score | undefined> = scores;
-export const scoreOf = (repo: string | null | undefined): Score | null => (repo && SCORES[repo]) || null;
+/** What a recommended model got on the app scoreboard (docs/product/scoreboard.md#local-models). */
+export type { Score } from "@/lib/models/local-catalog";
 
 export interface Suggestion {
   repo: string;
@@ -474,16 +460,23 @@ export interface Suggestion {
   score: Score | null;
   /** The best model for this computer: the highest ranked that fits. */
   top: boolean;
+  rank: number;
+  /** The day it joined the list (`CatalogModel.added`). */
+  added: string;
 }
 
-/** The curated models for this computer (no network needed). */
-export function suggestions(hw: Hardware): Suggestion[] {
-  const list = CURATED.map((c) => {
+/**
+ * The recommended models for this computer (web/src/lib/models/local-catalog.ts, the bundled list or a newer one the app
+ * fetched; no network needed here), each at the size `pickQuant` would choose. Ones that fit are recommended, and the
+ * highest ranked of them is the top pick.
+ */
+export function suggestions(hw: Hardware, catalog: Catalog = BUNDLED_CATALOG): Suggestion[] {
+  const list = catalog.models.map((c) => {
     const sizes = Object.entries(c.sizes).map(([quant, gb]) => ({ quant, files: [], size: gb * GB }));
     const q = pickQuant(sizes, hw)!;
     const fit = fitOf(q, hw);
-    return { repo: c.repo, name: c.name, quant: q.quant, size: q.size, fit, recommended: fit.level === "fits", score: scoreOf(c.repo), top: false, rank: c.rank };
+    return { repo: c.repo, name: c.name, quant: q.quant, size: q.size, fit, recommended: fit.level === "fits", score: c.score ?? null, top: false, rank: c.rank, added: c.added };
   });
   const best = Math.max(...list.filter((s) => s.recommended).map((s) => s.rank));
-  return list.map(({ rank, ...s }) => ({ ...s, top: rank === best }));
+  return list.map((s) => ({ ...s, top: s.rank === best }));
 }

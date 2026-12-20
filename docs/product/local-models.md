@@ -9,6 +9,7 @@ a server without the app.
 ## Contents
 
 - [Overview](#overview)
+- [Best setup for this computer](#best-setup-for-this-computer)
 - [Context and memory](#context-and-memory)
 - [Loading and unloading](#loading-and-unloading)
 - [Faster replies](#faster-replies)
@@ -34,16 +35,20 @@ From top to bottom:
 - **Your models:** downloaded and added models, each with the maker's logo, its size, quantization and context, whether
   it is running, **Start** and **Stop**, **Faster replies** ([Faster replies](#faster-replies)), **Check speed**
   ([Speed check](#speed-check)) and remove.
+- **Best setup for this computer** or **A better model for this computer:** one card with the model to get, its size
+  and the faster engine when there is one, and **Set it up** ([Best setup for this computer](#best-setup-for-this-computer)).
 - **Unload unused models:** after 5, 15, 30 (the default) or 60 minutes, or never.
+- **Context length:** **Automatic** (the default) or 8K to 256K tokens for every local model
+  ([Context and memory](#context-and-memory)).
 - **Local Anywhere** and **Local API for other apps:** these models from your other devices
   ([Local Anywhere](local-anywhere.md)) and from other programs on this computer
   ([A local API for other apps](#a-local-api-for-other-apps)), both off until turned on.
 - **Already on this computer:** models Ollama or LM Studio have here, with **Use**
   ([Models you already have](#models-you-already-have)).
-- **Recommended for this Mac / computer:** Qwen3.5 2B, 4B and 9B, Gemma 4 12B, gpt-oss 20B, Qwen3.8 27B, Qwen3.6 35B A3B
-  and Qwen4 35B A3B (Apache-2.0, `CURATED`), each shown at the size this computer would get, with the memory it needs
-  and, where we have run it, its result on our scoreboard ([scoreboard.md](scoreboard.md#local-models)). Ones that fit
-  are marked **Recommended**. **Get** downloads it and starts it.
+- **Recommended for this Mac / computer:** the recommended list ([The recommended list](#the-recommended-list)), each
+  shown at the size this computer would get, with the memory it needs and, where we have run it, its result on our
+  scoreboard ([scoreboard.md](scoreboard.md#local-models)). Ones that fit are marked **Recommended**. **Get** downloads
+  it and starts it.
 - **Find a model:** a Hugging Face search for GGUF chat models, most downloaded first (`local-models:search`), and on
   Apple silicon for MLX ones ([The MLX engine](#the-mlx-engine)). Any model in these formats can be found and run,
   community fine-tunes included. NeuralGTR doesn't host or change them, and the page says to check each model's license.
@@ -70,6 +75,39 @@ Downloads run in the main process (`desktop/src/local-download-machine.ts`), one
 `<userData>/models` and shows its progress, with **Cancel**. When a download fails, the reason is said in plain words
 (gated, not found, rate limited, disk full).
 
+## Best setup for this computer
+
+Picking a model, its size and the engine to run it with is the hard part for most people, so the page does it for them
+(`setupPlan` in `web/src/lib/models/local-setup-machine.ts`, the card in `web/src/components/chat/local-setup-card.tsx`):
+
+- **With no model to chat with yet**, the card shows the top recommendation for this computer: the highest-ranked model
+  on the list that fits its memory and GPU, at the size `pickQuant` chooses.
+- **With models already here**, it shows a model only when the list has one ranked above every recommended model the
+  user has, that fits and isn't downloaded (`betterPick` in `web/src/lib/models/local-catalog.ts`). Models that aren't on
+  the list (found on Hugging Face, added from a file) never make it suggest anything. **Not now** hides that model for
+  good on this computer; a later, better one shows again.
+- **Set it up** does every step in order and shows which one runs: the faster GPU engine when this computer would get
+  one and it isn't installed or is out of date ([Faster GPU engines](#faster-gpu-engines); if it fails the setup goes on
+  with the bundled build), the download, starting the model, and a [speed check](#speed-check). It ends with the
+  model's measured speed here, or says which step stopped and why, with **Try again**. Cancelling the download from the
+  download panel ends it too.
+
+### The recommended list
+
+The recommended models are a list the website serves at `/updates/desktop/local-models.json`
+(`web/src/app/updates/desktop/local-models.json/route.ts`), next to the update feed, so new models can be recommended
+without a new release. The list (`BUNDLED_CATALOG` in `web/src/lib/models/local-catalog.ts`) has, for each model: its
+Hugging Face repository, name, rank (higher is better), the sizes it comes in, the day it was added and, where measured,
+its scoreboard result. Today it holds Qwen3.5 2B, 4B and 9B, Gemma 4 12B, gpt-oss 20B, Qwen3.8 27B, Qwen3.6 35B A3B and
+Qwen4 35B A3B (all Apache-2.0). To recommend a new model, add its row with a higher rank and bump `updated`.
+
+The app keeps a copy built in and checks for a newer one 30 seconds after it starts and then at most once a day
+(`desktop/src/local-catalog.ts`). The request is a plain GET with nothing about the computer or the user in it; which
+models fit is worked out on the computer. A list that fails the checks (`catalogFrom`: dates, repository ids, names,
+quantizations and sizes, at most 40 rows) is ignored, and so is one older than the copy it has. It is kept in
+`<userData>/local-catalog.json`. When a new list makes a better model fit for this computer, the app says so once in a
+system notification; clicking it opens **Settings → Models → On this computer**.
+
 ## Context and memory
 
 The app reads a GGUF file's header (`desktop/src/gguf.ts`; an MLX model's `config.json`) for the context the model was
@@ -87,6 +125,9 @@ counted as if every layer kept everything. With that (`needFor` in `desktop/src/
   (**Download Anyway** or **Cancel**), since it would most likely fail to load.
 - **The context it runs with** (`contextFor`) is the largest that fits the budget, up to 64K (128K with more than 24 GB to
   spend) and never more than the model was trained for; 8K at the least. When the header can't be read it is 32K.
+  **Context length** in Settings overrides it for every model with 8K, 16K, 32K, 64K, 128K or 256K (`chosenContext`),
+  still never more than a model was trained for; a larger one needs more memory and may not fit. Changing it stops
+  models that aren't answering, so they start again with the new length.
 - **The GPU** gets as many layers as its free memory holds and the rest run on the CPU, decided by llama.cpp at each
   start (its `--fit`, on by default). A model larger than the GPU is slower instead of failing.
 - The context cache is kept at `q8_0`, about half the memory of the default with no measurable loss.

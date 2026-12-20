@@ -188,6 +188,15 @@ without an account, and the app is free.
   - [x] Optional CUDA and ROCm engines for faster NVIDIA and AMD GPUs, Vulkan staying the default (2026-12-18): pinned
         builds offered when they would help, checked with `--list-devices`, falling back to Vulkan; still to be tried on
         a real NVIDIA and AMD GPU ([local-models.md](../product/local-models.md#faster-gpu-engines)) ([#96](https://github.com/NeuralGTR/NeuralGTR/issues/96))
+  - [x] The best setup for this computer in one click (2026-12-20): **Set it up** gets the faster GPU engine, the model
+        at the right size, starts it and checks its speed; the recommended list is served by the website and checked
+        daily, and a better model that fits is offered once, in a notification and on the page
+        ([local-models.md](../product/local-models.md#best-setup-for-this-computer))
+  - [x] A context length for every local model, Automatic by default (2026-12-20)
+        ([local-models.md](../product/local-models.md#context-and-memory))
+- [x] **Keep the computer awake while NeuralGTR works** (2026-12-20): a Code task or a local model loading, answering or
+      downloading keeps the system (or the screen too) awake, by choice in Settings → General
+      ([desktop.md](../product/desktop.md#keeping-the-computer-awake))
 - [x] **The account is part of Settings** (2026-12-10): one place instead of a page of its own; `/account` opens it there
       ([accounts.md](../product/accounts.md#in-settings))
 - [x] **Local models from your other devices: Local Anywhere** (2026-12-10): a phone or any browser uses the models on the

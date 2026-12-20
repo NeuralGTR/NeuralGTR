@@ -110,13 +110,13 @@ idea as the archived models' release gate ([evals.md](../models/evals.md)).
 
 ### Local models
 
-The models the desktop app recommends ([desktop.md](local-models.md)) show their result here in Settings and the
-picker, from `desktop/local-scores.json` (by repository: the date, and passed of total for each suite). Only measured
+The models the desktop app recommends ([local-models.md](local-models.md)) show their result here in Settings and the
+picker, from the `score` of each model in the recommended list (`web/src/lib/models/local-catalog.ts`, [local-models.md](local-models.md#the-recommended-list): the date, and passed of total for each suite). Only measured
 models are in it, each at the size and on a computer people would really run it with; the others show no score rather
 than one from somewhere else. So far that is Qwen3.5 4B: the larger ones need more memory than the computer it ran on.
 
 To measure one: start the desktop app, load the model, add the app's local address to `ngtr` with `ngtr models add`, run
-the scoreboard with `--concurrency 1` and nothing else running, then put the totals in the file and a row above. When the
+the scoreboard with `--concurrency 1` and nothing else running, then put the totals in the list and a row above. When the
 cases change, the scores are measured again or removed: totals from different sets can't be compared.
 
 ## Internals

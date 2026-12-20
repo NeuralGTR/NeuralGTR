@@ -523,6 +523,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
       search: () => (inCode ? window.dispatchEvent(new Event(CODE_SEARCH_EVENT)) : setSearchOpen(true)),
       settings: () => openSettings(),
       about: () => openSettings("about"),
+      // A notification about a better local model (desktop/src/local-catalog.ts).
+      "local-models": () => openSettings("models", "local"),
       shortcuts: () => setShortcutsOpen(true),
       code: () => goView("code"),
       "toggle-sidebar": () => (isDesktop ? toggleDesktop(!desktopOpen) : setMobileOpen((v) => !v)),

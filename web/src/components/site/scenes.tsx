@@ -184,7 +184,7 @@ const Cite = ({ children }: { children: ReactNode }) => <span className="ml-1 ro
 
 // --- The scenes. ---
 
-/** The desktop app's recommended local models as the scene shows them (Settings → Models, desktop/src/local-rules.ts CURATED). */
+/** The desktop app's recommended local models as the scene shows them (Settings → Models, web/src/lib/models/local-catalog.ts). */
 const DEMO_MODELS = [
   { name: "Qwen3.5 4B", size: 3_030_000_000 },
   { name: "Qwen3.5 9B", size: 5_680_000_000 },

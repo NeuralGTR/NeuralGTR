@@ -13,6 +13,7 @@ import { makerFromName } from "@/lib/models/model-strengths";
 import { AnywhereSettings } from "./anywhere-settings";
 import { LocalImport } from "./local-import";
 import { LocalApiSettings } from "./local-api-settings";
+import { LocalSetupCard } from "./local-setup-card";
 
 /** File sizes as Hugging Face shows them (GB of 10^9 bytes), one decimal under 10. */
 export const gbOf = (n: number) => (n >= 1e10 ? Math.round(n / 1e9) : Math.round(n / 1e8) / 10);
@@ -318,6 +319,7 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
             {t("server.missing")} {platform === "darwin" ? t.rich("server.mac", { code }) : platform === "win32" ? t.rich("server.windows", { code }) : t.rich("server.linux", { code })}
           </p>
         )}
+        {status && <LocalSetupCard status={status} disabled={!!busy || downloading} />}
         {status && <DownloadPanel download={status.download} />}
         {error && <p className="text-sm text-danger">{error}</p>}
       </div>
@@ -416,6 +418,26 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
               {[5, 15, 30, 60, 0].map((n) => (
                 <option key={n} value={n}>
                   {t("installed.idleAfter", { minutes: n })}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {!!status?.models.length && (
+          <label className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm">
+            <span className="flex min-w-0 flex-col">
+              {t("installed.contextSetting")}
+              <span className="text-xs leading-4 text-muted">{t("installed.contextSettingHint")}</span>
+            </span>
+            <select
+              value={status.settings.context}
+              disabled={!!busy}
+              onChange={(e) => void act("settings", "local-models:settings", { context: Number(e.target.value) })}
+              className="min-h-9 rounded-full border border-border bg-background px-3 text-sm"
+            >
+              {[0, 8192, 16_384, 32_768, 65_536, 131_072, 262_144].map((n) => (
+                <option key={n} value={n}>
+                  {t("installed.contextChoice", { tokens: n / 1024 })}
                 </option>
               ))}
             </select>

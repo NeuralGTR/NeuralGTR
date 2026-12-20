@@ -838,5 +838,13 @@
       "store": "It installs with your other apps' updates from the store you got NeuralGTR from.",
       "download": "This copy can't update itself. Download the new version and install it over this one: your chats and settings stay."
     }
+  },
+  "keepAwake": {
+    "title": "Keep this computer awake",
+    "hint": "While a Code task runs or a local model loads, answers or downloads, the computer doesn't go to sleep on its own. Closing a laptop's lid still does.",
+    "working": "While NeuralGTR works",
+    "display": "While it works, screen on too",
+    "off": "Off",
+    "couldntSave": "Couldn't save the setting."
   }
 }

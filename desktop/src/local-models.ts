@@ -21,6 +21,8 @@ import { systemLocale, translator } from "./i18n.js";
 import { isAppUrl } from "./policy.js";
 import { createLocalCore, findLlamaServer } from "./local-core.js";
 import { enginesIn } from "./local-engines.js";
+import { currentCatalog, watchCatalog } from "./local-catalog.js";
+import { setWorking } from "./keep-awake.js";
 import { installMlx, mlxAvailable, mlxOutdated, mlxPython, removeMlx } from "./local-mlx.js";
 import { LocalApi } from "./local-api.js";
 import { changeFrom, settingsFrom, type ApiSettings } from "./local-api-rules.js";
@@ -77,6 +79,8 @@ const core = createLocalCore({
   changed: broadcast,
   progress: (d) => send("local-models:progress", d),
   askTooBig,
+  catalog: currentCatalog,
+  working: (on) => setWorking("local-models", on),
 });
 const runner = core.runner;
 
@@ -203,8 +207,19 @@ export function stopLocalModels(): void {
   core.close();
 }
 
-/** Answers the page's calls, and opens the gateway the local models' connections point at. */
-export async function installLocalModels(): Promise<void> {
+/**
+ * Answers the page's calls, opens the gateway the local models' connections point at, and keeps the recommended models
+ * current (local-catalog.ts); `showWindow` brings the window forward when the user clicks a notification about them.
+ */
+export async function installLocalModels(showWindow: () => void): Promise<void> {
+  watchCatalog({
+    changed: broadcast,
+    better: async () => (await core.status()).better,
+    open: () => {
+      showWindow();
+      send("command", "local-models");
+    },
+  });
   const handle = (channel: string, fn: (e: IpcMainInvokeEvent, a: Record<string, unknown>) => Promise<unknown>) =>
     ipcMain.handle(channel, async (e, arg: unknown) => {
       if (!isAppUrl(e.senderFrame?.url ?? "")) throw new Error("Not allowed.");
@@ -264,7 +279,7 @@ export async function installLocalModels(): Promise<void> {
   });
 
   handle("local-models:settings", async (_e, a) => {
-    core.setIdleMinutes(a.idleMinutes);
+    await core.setSettings({ idleMinutes: a.idleMinutes, context: a.context });
     return status();
   });
 

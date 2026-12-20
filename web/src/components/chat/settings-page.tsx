@@ -52,6 +52,7 @@ import { AboutSettings } from "./about-settings";
 import { CodeSettingsSection } from "./code-settings";
 import { ConnectorsSettings } from "./connectors-settings";
 import { KnowledgeSettings } from "./knowledge-settings";
+import { KeepAwakeRow } from "./keep-awake-row";
 import { MemorySettings, type MemoryPatch } from "./memory-settings";
 import { SkillsSettings } from "./skills-settings";
 import { ModelsSettings, type ModelsTab } from "./models-settings";
@@ -446,6 +447,11 @@ function SettingsBody(props: SettingsPageProps) {
                     </button>
                   </Row>
                 </Group>
+                {desktop && (
+                  <Group title={tr("groups.computer")}>
+                    <KeepAwakeRow />
+                  </Group>
+                )}
                 <Group title={tr("groups.context")}>
                   <LocationRow value={settings.location} onChange={(v) => set("location", v)} />
                 </Group>

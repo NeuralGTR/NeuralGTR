@@ -96,7 +96,7 @@ describe("a started local model becomes the model", () => {
 
 describe("the first run's one click", () => {
   const fit = (level: "fits" | "tight" | "too-big") => ({ level, need: 2, memory: 16, gpu: true, diskShort: false });
-  const sug = (repo: string, top: boolean): Suggestion => ({ repo, name: repo, quant: "Q4_K_M", size: 5e9, fit: fit("fits"), recommended: true, score: null, top });
+  const sug = (repo: string, top: boolean): Suggestion => ({ repo, name: repo, quant: "Q4_K_M", size: 5e9, fit: fit("fits"), recommended: true, score: null, top, rank: top ? 2 : 1, added: "2026-12-10" });
   const status = (over: Partial<LocalStatus>): LocalStatus => ({
     server: "/app/llama/llama-server",
     hardware: { platform: "darwin", arch: "arm64", memory: 16e9, cpus: 8, gpu: null, freeDisk: null },
@@ -105,8 +105,10 @@ describe("the first run's one click", () => {
     found: [],
     mlx: { available: true, installed: false, outdated: false },
     engines: null,
-    settings: { idleMinutes: 30 },
+    settings: { idleMinutes: 30, context: 0 },
     suggestions: [sug("small", false), sug("best", true)],
+    better: null,
+    catalogUpdated: "2026-12-20",
     download: { status: "idle" },
     ...over,
   });

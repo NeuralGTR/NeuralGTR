@@ -47,6 +47,7 @@ import { useTerminalService } from "./code/terminal-service.js";
 import { useSandboxHelper } from "./code/tools.js";
 import { dockBadge, startLife, trayLabel, transition, type Life, type LifeEvent } from "./lifecycle.js";
 import { installLocalModels, stopLocalModels } from "./local-models.js";
+import { installKeepAwake, setWorking } from "./keep-awake.js";
 import { managedPolicy, syncRemotePolicy } from "./managed-policy.js";
 import { logConsole } from "./log-file.js";
 import { installAppMenu, installContextMenu } from "./menu.js";
@@ -376,8 +377,16 @@ async function start(): Promise<void> {
     win.focus();
   };
   // Before the agent host, which gets the local models' address with its first message.
-  await installLocalModels();
-  agentHost = await installAgentHost({ origin: serverOrigin, token }, (w) => lifeEvent({ type: "work", ...w }), () => showWindow());
+  installKeepAwake();
+  await installLocalModels(() => showWindow());
+  agentHost = await installAgentHost(
+    { origin: serverOrigin, token },
+    (w) => {
+      setWorking("code", w.running > 0);
+      lifeEvent({ type: "work", ...w });
+    },
+    () => showWindow(),
+  );
   installUpdates();
   markReady();
   await firstWindow;

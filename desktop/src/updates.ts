@@ -98,7 +98,8 @@ let install: () => void = () => {};
 /** The version Linux was last told about, so the notice comes once per version unless asked for. */
 let told: string | null = null;
 
-function buildFeed(): string | null {
+/** The update feed's address this build was made with (build-info.json), or null. */
+export function buildFeed(): string | null {
   try {
     const info = JSON.parse(readFileSync(path.join(here, "build-info.json"), "utf8")) as { updateFeed?: string | null };
     return info.updateFeed ?? null;

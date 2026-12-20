@@ -376,9 +376,28 @@ The app should feel like a Mac app, not a web page in a frame:
   no text selection on buttons, menus and the sidebar.
 - **Window state** (size, position, maximized) remembered in `<userData>/window-state.json`.
 - **Wording:** "stays on this computer" instead of "in this browser" (`useIsDesktopApp`).
+- **Keeping the computer awake:** see [below](#keeping-the-computer-awake).
 
 The page learns it is in the app from `window.neuralgtrDesktop` (the preload, `desktop/src/preload.cts`),
 which `DESKTOP_SCRIPT` turns into `<html data-desktop="<platform>">` before first paint.
+
+### Keeping the computer awake
+
+**Settings → General → This computer → Keep this computer awake** (desktop only; `web/src/components/chat/keep-awake-row.tsx`,
+`desktop/src/keep-awake.ts`, rules in `desktop/src/keep-awake-rules.ts`): a long Code task or a model download shouldn't
+stop because the computer went to sleep.
+
+| Choice | While NeuralGTR works | Otherwise |
+| --- | --- | --- |
+| **While NeuralGTR works** (default) | the system stays awake; the screen may turn off | sleeps as usual |
+| **While it works, screen on too** | the system and the screen stay on | sleeps as usual |
+| **Off** | sleeps as usual | sleeps as usual |
+
+"Working" is a Code turn running (in any session, automations included) or a local model loading, answering or
+downloading. Each part tells the main process by name (`setWorking`), and Electron's `powerSaveBlocker` is held only
+while at least one is working, so an idle app never keeps the computer up. Closing a laptop's lid still puts it to
+sleep: no app can stop that. The choice is kept in `<userData>/keep-awake.json`. [Local Anywhere](local-anywhere.md)
+has its own **Keep this computer awake** switch, for waiting while other devices are connected and nothing is working yet.
 
 ## Startup
 

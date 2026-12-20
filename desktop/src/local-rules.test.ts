@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { IDLE, busy, transition, type DownloadEvent, type DownloadState } from "./local-download-machine";
 import { mlxArgs, mlxFileOk, mlxFiles, mlxInfo, mlxSupported } from "./local-mlx-rules";
 import {
+  CONTEXT_CHOICES,
   cacheSize,
+  chosenContext,
   contextFor,
   draftFile,
   fitOf,
@@ -27,6 +29,8 @@ import {
   type Hardware,
 } from "./local-rules";
 import { updateFeedUrl } from "./policy";
+import { working } from "./local-run-machine";
+import { BUNDLED_CATALOG } from "@/lib/models/local-catalog";
 
 const GB = 1e9;
 const GiB = 1024 ** 3;
@@ -322,6 +326,25 @@ describe("suggestions", () => {
     expect(suggestions(mac64).find((x) => x.top)?.name).toBe("Qwen4 35B A3B");
     expect(suggestions({ ...pc8, memory: 1 * GiB }).some((x) => x.top)).toBe(false);
   });
+
+  it("judges a served list the same way, so a newer model tops it where it fits", () => {
+    const served = { updated: "2027-01-05", models: [...BUNDLED_CATALOG.models, { repo: "acme/Next-10B-GGUF", name: "Next 10B", rank: 9, sizes: { Q4_K_M: 6.1 }, added: "2027-01-05" }] };
+    expect(suggestions(mac16, served).find((x) => x.top)?.name).toBe("Next 10B");
+    expect(suggestions(pc8, served).find((x) => x.name === "Next 10B")?.recommended).toBe(false);
+  });
+});
+
+describe("chosen context", () => {
+  const w = (trained: number) => ({ size: 5 * GB, info: { arch: "qwen3", trained, mtp: false, cache: Array.from({ length: 32 }, () => ({ values: 2048, window: null })) } });
+  it.each([
+    [0, 262_144, "automatic: whatever contextFor picks"],
+    [8192, 262_144, 8192],
+    [131_072, 262_144, 131_072],
+    [262_144, 32_768, 32_768],
+  ] as const)("chosen %i with a model trained for %i", (chosen, trained, want) => {
+    expect(chosenContext(w(trained), mac16, chosen)).toBe(want === "automatic: whatever contextFor picks" ? contextFor(w(trained), mac16) : want);
+  });
+  it("offers automatic first", () => expect(CONTEXT_CHOICES[0]).toBe(0));
 });
 
 describe("download machine", () => {
@@ -365,11 +388,23 @@ describe("updates", () => {
       squirrel: "https://u.example.com/desktop/darwin-arm64/RELEASES.json?v=0.2.0",
       count: "https://u.example.com/desktop/darwin-arm64/count",
       notes: "https://u.example.com/desktop/darwin-arm64/notes.json?v=0.2.0",
+      catalog: "https://u.example.com/desktop/local-models.json",
     });
-    expect(updateFeedUrl("https://u.example.com/d", "win32", "x64", "1")).toEqual({ latest: "https://u.example.com/d/win32-x64/latest.json", squirrel: "https://u.example.com/d/win32-x64", count: "https://u.example.com/d/win32-x64/count", notes: "https://u.example.com/d/win32-x64/notes.json?v=1" });
-    expect(updateFeedUrl("https://u.example.com/d", "linux", "arm64", "1")).toEqual({ latest: "https://u.example.com/d/linux-arm64/latest.json", squirrel: null, count: "https://u.example.com/d/linux-arm64/count", notes: "https://u.example.com/d/linux-arm64/notes.json?v=1" });
+    expect(updateFeedUrl("https://u.example.com/d", "win32", "x64", "1")).toEqual({ latest: "https://u.example.com/d/win32-x64/latest.json", squirrel: "https://u.example.com/d/win32-x64", count: "https://u.example.com/d/win32-x64/count", notes: "https://u.example.com/d/win32-x64/notes.json?v=1", catalog: "https://u.example.com/d/local-models.json" });
+    expect(updateFeedUrl("https://u.example.com/d", "linux", "arm64", "1")).toEqual({ latest: "https://u.example.com/d/linux-arm64/latest.json", squirrel: null, count: "https://u.example.com/d/linux-arm64/count", notes: "https://u.example.com/d/linux-arm64/notes.json?v=1", catalog: "https://u.example.com/d/local-models.json" });
     expect(updateFeedUrl("http://u.example.com/d", "darwin", "arm64", "1")).toBeNull();
     expect(updateFeedUrl(null, "darwin", "arm64", "1")).toBeNull();
     expect(updateFeedUrl("not a url", "darwin", "arm64", "1")).toBeNull();
   });
+});
+
+describe("a model working, for keeping the computer awake", () => {
+  const ready = (active: number) => ({ status: "ready" as const, attempt: 1, need: 1, active, usedAt: 0 });
+  it.each([
+    ["nothing loaded", {}, false],
+    ["a model loading", { a: { status: "loading" as const, attempt: 1, need: 1, active: 0, usedAt: 0 } }, true],
+    ["a model answering", { a: ready(1) }, true],
+    ["a loaded model doing nothing", { a: ready(0) }, false],
+    ["a model stopping", { a: { status: "stopping" as const, attempt: 1, need: 1 } }, false],
+  ])("%s", (_name, runs, want) => expect(working(runs)).toBe(want));
 });

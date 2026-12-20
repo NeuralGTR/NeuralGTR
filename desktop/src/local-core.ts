@@ -28,8 +28,11 @@ import { translator } from "./i18n.js";
 import { IDLE, busy, transition, type DownloadEvent, type DownloadState } from "./local-download-machine.js";
 import { findModels, type FoundModel } from "./local-found.js";
 import { MLX_BYTES, MLX_ENV, mlxArgs, mlxFiles, mlxFolder, mlxFolderName } from "./local-mlx-rules.js";
+import { BUNDLED_CATALOG, betterPick, type Catalog } from "@/lib/models/local-catalog";
+
 import {
-  contextFor,
+  CONTEXT_CHOICES,
+  chosenContext,
   defaultGpu,
   draftFile,
   estimateSize,
@@ -96,6 +99,8 @@ export interface LocalModel {
 export interface LocalSettings {
   /** Unload a model nobody asked for this many minutes; 0 keeps it loaded. */
   idleMinutes: number;
+  /** The context every model runs with, tokens (`CONTEXT_CHOICES`); 0 picks the largest that fits, per model. */
+  context: number;
 }
 /** The choices Settings offers. */
 export const IDLE_MINUTES = [5, 15, 30, 60, 0];
@@ -126,6 +131,10 @@ export interface CoreOptions {
   askTooBig: (q: { name: string; size: number; fit: Fit }) => Promise<boolean>;
   /** Overrides the saved idle setting (the server's `--idle-minutes`). */
   idleMinutes?: number;
+  /** The recommended models (web/src/lib/models/local-catalog.ts): a newer list the app fetched, else the bundled one. */
+  catalog?: () => Catalog;
+  /** Whether a model is loading or answering, or a download is running: the app keeps the computer awake for it. */
+  working?: (on: boolean) => void;
 }
 
 /** Where every Hugging Face URL points: the validated HF_ENDPOINT mirror when set, otherwise huggingface.co. Read once. */
@@ -209,11 +218,17 @@ export function createLocalCore(o: CoreOptions) {
   let downloadAbort: AbortController | null = null;
   let nextDownload = 1;
 
+  // Whether anything here is working (a model loading or answering, a download), for the app to keep the computer awake.
+  let modelsWorking = false;
+  const reportWorking = () => o.working?.(modelsWorking || busy(download));
+
   function dispatch(e: DownloadEvent): DownloadState {
     const next = transition(download, e);
     if (next !== download) {
+      const was = busy(download);
       download = next;
       o.progress(download);
+      if (busy(next) !== was) reportWorking();
     }
     return download;
   }
@@ -235,13 +250,15 @@ export function createLocalCore(o: CoreOptions) {
   };
 
   function settings(): LocalSettings {
+    const out: LocalSettings = { idleMinutes: 30, context: 0 };
     try {
       const s = JSON.parse(readFileSync(settingsFile(), "utf8")) as Partial<LocalSettings>;
-      if (IDLE_MINUTES.includes(s.idleMinutes!)) return { idleMinutes: s.idleMinutes! };
+      if (IDLE_MINUTES.includes(s.idleMinutes!)) out.idleMinutes = s.idleMinutes!;
+      if (CONTEXT_CHOICES.includes(s.context!)) out.context = s.context!;
     } catch {
       // not set yet
     }
-    return { idleMinutes: 30 };
+    return out;
   }
 
   /** Headers already read, by path and size: the list is read on every change, a header only once. */
@@ -260,15 +277,15 @@ export function createLocalCore(o: CoreOptions) {
     const info = infoOf(m);
     if (m.engine === "mlx") {
       const weight = { size: m.size, info, bytesPerValue: MLX_BYTES };
-      return { weight, ctx: contextFor(weight, hw), fast: false, draft: null, mtp: false };
+      return { weight, ctx: chosenContext(weight, hw, settings().context), fast: false, draft: null, mtp: false };
     }
     const alone: Weight = { size: m.size, info };
     const fast = !m.slow;
     if (fast && hw.gpu && m.draft && existsSync(m.draft.path)) {
       const weight = { size: m.size + m.draft.size, info };
-      if (fitOf(weight, hw).level === "fits") return { weight, ctx: contextFor(weight, hw), fast, draft: m.draft.path, mtp: false };
+      if (fitOf(weight, hw).level === "fits") return { weight, ctx: chosenContext(weight, hw, settings().context), fast, draft: m.draft.path, mtp: false };
     }
-    return { weight: alone, ctx: contextFor(alone, hw), fast, draft: null, mtp: !!info?.mtp && !!hw.gpu };
+    return { weight: alone, ctx: chosenContext(alone, hw, settings().context), fast, draft: null, mtp: !!info?.mtp && !!hw.gpu };
   }
 
   async function launch(id: string): Promise<Launch> {
@@ -345,6 +362,10 @@ export function createLocalCore(o: CoreOptions) {
     },
     idleMs: () => (o.idleMinutes ?? settings().idleMinutes) * 60_000,
     changed: () => o.changed(),
+    working: (on) => {
+      modelsWorking = on;
+      reportWorking();
+    },
     words: {
       busy: (ids) => t("memoryBusy", { names: load().filter((m) => ids.includes(m.id)).map((m) => m.name).join(", ") }),
       stopped: (log) => t("stopped", { log }),
@@ -377,6 +398,8 @@ export function createLocalCore(o: CoreOptions) {
     removeLeftovers();
     const hw = await hardware();
     const list = load();
+    const catalog = o.catalog?.() ?? BUNDLED_CATALOG;
+    const recommended = suggestions(hw, catalog).filter((s) => !list.some((m) => m.repo === s.repo));
     return {
       server: o.llamaServer(),
       hardware: hw,
@@ -403,8 +426,10 @@ export function createLocalCore(o: CoreOptions) {
       mlx: { available: mlxOn(), installed: !!o.mlx?.python(), outdated: mlxOn() && !!o.mlx?.outdated() },
       engines: o.engines ? await o.engines.status() : null,
       settings: settings(),
-      // Curated models, minus the ones already downloaded.
-      suggestions: suggestions(hw).filter((s) => !list.some((m) => m.repo === s.repo)),
+      // Recommended models, minus the ones already downloaded, and the one that would beat every model here, if any.
+      suggestions: recommended,
+      better: betterPick(list.map((m) => m.repo), catalog, recommended),
+      catalogUpdated: catalog.updated,
       download,
     };
   }
@@ -677,9 +702,20 @@ export function createLocalCore(o: CoreOptions) {
     o.changed();
   }
 
-  function setIdleMinutes(minutes: unknown): void {
-    if (!IDLE_MINUTES.includes(minutes as number)) throw new Error("Invalid setting.");
-    writeFileSync(settingsFile(), JSON.stringify({ idleMinutes: minutes }));
+  /** Saves the settings Settings sends; a changed context applies to each model the next time it loads (at once when it is quiet). */
+  async function setSettings(a: { idleMinutes?: unknown; context?: unknown }): Promise<void> {
+    const next = settings();
+    if (a.idleMinutes !== undefined) {
+      if (!IDLE_MINUTES.includes(a.idleMinutes as number)) throw new Error("Invalid setting.");
+      next.idleMinutes = a.idleMinutes as number;
+    }
+    const contextChanged = a.context !== undefined && a.context !== next.context;
+    if (a.context !== undefined) {
+      if (!CONTEXT_CHOICES.includes(a.context as number)) throw new Error("Invalid setting.");
+      next.context = a.context as number;
+    }
+    writeFileSync(settingsFile(), JSON.stringify(next));
+    if (contextChanged) await Promise.all(load().map((m) => runner.stopIfQuiet(m.id)));
     o.changed();
   }
 
@@ -801,7 +837,7 @@ export function createLocalCore(o: CoreOptions) {
     useFound,
     installMlx,
     removeMlx,
-    setIdleMinutes,
+    setSettings,
     setFast,
     start,
     speed,

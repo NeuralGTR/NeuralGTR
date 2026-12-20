@@ -72,3 +72,6 @@ export function makeRoom(s: Runs, need: number, budget: number): { stop: string[
 
 export const loaded = (s: Runs, id: string): boolean => s[id]?.status === "ready";
 export const loading = (s: Runs, id: string): boolean => s[id]?.status === "loading";
+
+/** A model is loading or answering: the app keeps the computer awake for it (desktop/src/keep-awake.ts). */
+export const working = (s: Runs): boolean => Object.values(s).some((r) => r.status === "loading" || (r.status === "ready" && r.active > 0));

@@ -19,6 +19,9 @@ const ipc = vi.hoisted(() => ({
   /** The button the native "too big" question is answered with (0 Download Anyway, 1 Cancel), and what it was asked. */
   answer: 1,
   asked: [] as string[],
+  /** The power blockers held now (keep-awake.ts), by id. */
+  awake: new Map<number, string>(),
+  nextBlocker: 1,
 }));
 
 vi.mock("electron", () => ({
@@ -37,6 +40,11 @@ vi.mock("electron", () => ({
     encryptStringAsync: async (v: string) => Buffer.from(v).reverse(),
     decryptStringAsync: async (b: Buffer) => ({ result: Buffer.from(b).reverse().toString(), shouldReEncrypt: false }),
   },
+  powerSaveBlocker: {
+    start: (type: string) => (ipc.awake.set(ipc.nextBlocker, type), ipc.nextBlocker++),
+    stop: (id: number) => void ipc.awake.delete(id),
+  },
+  Notification: { isSupported: () => false },
   BrowserWindow: {
     fromWebContents: () => null,
     getAllWindows: () => [{ webContents: { send: (channel: string, data: unknown) => ipc.sent.push({ channel, data }) } }],
@@ -117,7 +125,7 @@ function fakeFetch(input: string | URL, init?: RequestInit): Promise<Response> {
 
 beforeAll(async () => {
   await startKeychain();
-  await installLocalModels();
+  await installLocalModels(() => {});
 });
 beforeEach(() => {
   ipc.userData = mkdtempSync(path.join(os.tmpdir(), "ngtr-local-"));
@@ -323,19 +331,22 @@ describe("local models over IPC", () => {
     ["local-models:use-found", { id: "/etc/passwd" }],
     ["local-models:settings", { idleMinutes: 7 }],
     ["local-models:settings", { idleMinutes: "5" }],
+    ["local-models:settings", { context: 12_345 }],
     ["local-models:set-fast", { id: "nope", on: true }],
     ["local-models:start", { id: "../../model" }],
     ["local-models:speed", { id: "nope" }],
   ])("refuses %s with %o", async (channel, arg) => {
     expect((await invoke(channel, arg)).ok).toBe(false);
-    expect((await value<Found>(invoke("local-models:status", {}))).settings).toEqual({ idleMinutes: 30 });
+    expect((await value<Found>(invoke("local-models:status", {}))).settings).toEqual({ idleMinutes: 30, context: 0 });
   });
 
-  it("keeps the idle time and a model's Faster replies switch", async () => {
+  it("keeps the idle time, the context length and a model's Faster replies switch", async () => {
     ollama("1b", ggufFile({ "general.architecture": "llama" }, {}));
     const [f] = (await value<Found>(invoke("local-models:status", {}))).found;
     const { id } = await value<{ id: string }>(invoke("local-models:use-found", { id: f.id }));
     await value(invoke("local-models:settings", { idleMinutes: 0 }));
+    // The context length applies to every model, and the idle time set before stays.
+    expect(await value(invoke("local-models:settings", { context: 8192 }))).toMatchObject({ settings: { idleMinutes: 0, context: 8192 }, models: [{ id, context: 8192 }] });
     await value(invoke("local-models:set-fast", { id, on: false }));
     expect(await value(invoke("local-models:status", {}))).toMatchObject({ settings: { idleMinutes: 0 }, models: [{ id, slow: true }] });
     expect(await value(invoke("local-models:set-fast", { id, on: true }))).toMatchObject({ models: [{ id, slow: false }] });

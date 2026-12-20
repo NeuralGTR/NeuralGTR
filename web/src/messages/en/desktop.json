@@ -68,7 +68,9 @@
     "importNotChecked": "Choose the weights to import first.",
     "importNotARepo": "That isn't a Hugging Face model. Paste its name (owner/name) or its link.",
     "importTitle": "Import Safetensors weights",
-    "importButton": "Import this folder"
+    "importButton": "Import this folder",
+    "betterTitle": "A better local model is out",
+    "betterBody": "{name} fits this computer and ranks above the models you have. Open Settings to set it up."
   },
   "install": {
     "moveTitle": "Move NeuralGTR to your Applications folder?",

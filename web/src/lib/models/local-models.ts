@@ -77,12 +77,8 @@ export interface FoundModel {
   fit: Fit;
 }
 
-/** Tasks a model passed on NeuralGTR's own scoreboard (docs/product/scoreboard.md#local-models). */
-export interface Score {
-  date: string;
-  code: { passed: number; of: number };
-  chat: { passed: number; of: number };
-}
+import type { Score } from "./local-catalog";
+export type { Score };
 
 /** A curated model for this computer, with the size `pickQuant` chose (desktop/src/local-rules.ts `suggestions`). */
 export interface Suggestion {
@@ -94,6 +90,10 @@ export interface Suggestion {
   recommended: boolean;
   score: Score | null;
   top: boolean;
+  /** Higher is better (web/src/lib/models/local-catalog.ts). */
+  rank: number;
+  /** The day it joined the recommendations, YYYY-MM-DD. */
+  added: string;
 }
 
 /** The optional CUDA and ROCm engines (desktop/src/local-engines.ts, docs/product/local-models.md#faster-gpu-engines). */
@@ -161,8 +161,13 @@ export interface LocalStatus {
   mlx: { available: boolean; installed: boolean; outdated: boolean };
   /** Null where there are none to offer (the browser). */
   engines: EnginesStatus | null;
-  settings: { idleMinutes: number };
+  /** `context` 0 is automatic (desktop/src/local-rules.ts `CONTEXT_CHOICES`). */
+  settings: { idleMinutes: number; context: number };
   suggestions: Suggestion[];
+  /** The recommended model that beats every recommended one here, if any (web/src/lib/models/local-catalog.ts `betterPick`). */
+  better: Suggestion | null;
+  /** The day the recommendations in use last changed. */
+  catalogUpdated: string;
   download: DownloadState;
 }
 

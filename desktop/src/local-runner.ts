@@ -15,7 +15,7 @@ import { createServer, request, type IncomingMessage, type Server, type ServerRe
 import { createServer as createSocket } from "node:net";
 
 import { MessageStream, chatRequest, countFrom, errorFrom, messageFrom } from "./local-anthropic.js";
-import { NONE, idle, loaded, loading, makeRoom, transition, type RunEvent, type Runs } from "./local-run-machine.js";
+import { NONE, idle, loaded, loading, makeRoom, transition, working, type RunEvent, type Runs } from "./local-run-machine.js";
 
 /** How to start a model's engine on a port, and the memory it will take. */
 export interface Launch {
@@ -44,6 +44,8 @@ export interface RunnerOptions {
   /** Unload a model after this long without a request, ms; 0 keeps it. */
   idleMs: () => number;
   changed: () => void;
+  /** A model is loading or answering (true), or none is (false): told on each change. */
+  working?: (on: boolean) => void;
   words: {
     busy: (ids: string[]) => string;
     stopped: (log: string) => string;
@@ -139,7 +141,9 @@ export class LocalRunner {
     if (next === this.runs) return;
     const shown = (s: Runs) => Object.entries(s).map(([id, r]) => `${id}:${r.status}`).join();
     const changed = shown(this.runs) !== shown(next);
+    const wasWorking = working(this.runs);
     this.runs = next;
+    if (working(next) !== wasWorking) this.o.working?.(!wasWorking);
     if (changed) this.o.changed();
   }
 

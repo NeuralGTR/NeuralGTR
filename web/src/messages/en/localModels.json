@@ -48,7 +48,10 @@
     "checkAgain": "Check again",
     "checking": "Checking…",
     "speedOn": "on {engine, select, bundled {the built-in engine} other {{engine}}}",
-    "speedOther": "{engine, select, bundled {Built-in engine} other {{engine}}}: writes {write, number} tokens/s"
+    "speedOther": "{engine, select, bundled {Built-in engine} other {{engine}}}: writes {write, number} tokens/s",
+    "contextSetting": "Context length",
+    "contextSettingHint": "How much of a chat a local model can read at once. Automatic picks the largest that fits this computer for each model; a larger one needs more memory.",
+    "contextChoice": "{tokens, plural, =0 {Automatic} other {#K tokens}}"
   },
   "download": {
     "preparing": "Getting {name} ready…",
@@ -211,5 +214,26 @@
     "done": "Imported {name} ({size, number} GB). It's in your models above.",
     "details": "Details",
     "errors": "{error, select, source {{detail, select, pickled {Its weights are only in pickle files (.bin, .pt), which can run code when loaded; only Safetensors weights are imported.} noConfig {There's no config.json beside the weights.} gguf {It's already a GGUF model: get it with Find a model instead.} noWeights {There are no .safetensors files at its top level.} other {Couldn't read it. Check the name or the folder.}}} disk {There isn't enough free disk for this import. Free some, or pick a smaller size.} noQuantize {llama-quantize is missing from this app's llama.cpp. Reinstall the app, or pick F16.} converterDownload {Couldn't download llama.cpp's converter. Check the connection and try again.} converterChecksum {llama.cpp's converter didn't match its pinned checksum, so it wasn't used.} convert {The conversion failed.} unsupported {llama.cpp's converter doesn't support this model's architecture yet.} quantize {Making it smaller failed.} download {The download failed. Check the connection and try again.} gated {Hugging Face refused the download: the model may be gated (accept its terms on its page) or private.} other {The import failed.}}"
+  },
+  "setup": {
+    "firstTitle": "Best setup for this computer",
+    "betterTitle": "A better model for this computer",
+    "pick": "{name} at {quant}, a {size, number} GB download",
+    "pickWithEngine": "{name} at {quant}, a {size, number} GB download, on the faster {engine} engine",
+    "firstHint": "Picked for this computer's memory and GPU. Set it up gets everything, starts the model and checks its speed here.",
+    "betterHint": "It ranks above every recommended model you have and fits this computer. Your models stay.",
+    "setUp": "Set it up",
+    "tryAgain": "Try again",
+    "notNow": "Not now",
+    "close": "Close",
+    "done": "{name} is set up. It reads {read, number} and writes {write, number} tokens a second here.",
+    "doneNoSpeed": "{name} is set up and running.",
+    "failed": "Setting it up stopped: {error}",
+    "steps": {
+      "engine": "Getting the {engine} engine…",
+      "download": "Downloading {name}…",
+      "start": "Starting {name}…",
+      "speed": "Checking its speed…"
+    }
   }
 }

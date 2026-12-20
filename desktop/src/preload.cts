@@ -130,6 +130,8 @@ const CALLS = new Set([
   "anywhere:get",
   "anywhere:set",
   "local-models:status",
+  "keep-awake:get",
+  "keep-awake:set",
   "local-models:add-file",
   "local-models:download",
   "local-models:cancel-downloads",

@@ -142,14 +142,15 @@ export function parseEnvFile(text: string): Record<string, string> {
  * `<feed>/<platform>-<arch>/RELEASES.json` on macOS (Squirrel.Mac's JSON format), `<feed>/<platform>-<arch>` on
  * Windows (Squirrel.Windows adds `/RELEASES`), none on Linux. HTTPS only; null when the build has no feed. The URLs
  * carry only the platform and the version, nothing about the user. `count` is where a copy says once a day that it was
- * used (install-count.ts); null for a system the server doesn't know.
+ * used (install-count.ts); null for a system the server doesn't know. `catalog` is the list of recommended local models
+ * (desktop/src/local-catalog.ts), asked for with nothing in the address at all.
  */
 export function updateFeedUrl(
   feed: string | null | undefined,
   platform: string,
   arch: string,
   version: string,
-): { latest: string; squirrel: string | null; count: string | null; notes: string } | null {
+): { latest: string; squirrel: string | null; count: string | null; notes: string; catalog: string } | null {
   if (!feed) return null;
   let base: URL;
   try {
@@ -166,6 +167,8 @@ export function updateFeedUrl(
     squirrel,
     count: INSTALL_TARGET.test(`${platform}-${arch}`) ? `${dir}/count` : null,
     notes: `${dir}/notes.json?v=${encodeURIComponent(version)}`,
+    // The recommended local models, the same for every system (web/src/lib/models/local-catalog.ts).
+    catalog: `${root}/local-models.json`,
   };
 }
 
