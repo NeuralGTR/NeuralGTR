@@ -130,6 +130,9 @@ export interface CodeProject {
   worktreeOf?: string;
   branch?: string;
   baseBranch?: string;
+  /** Its folders that aren't there any more (moved, renamed or deleted), main folder first; found again with
+   * `code:relocate-folder` (docs/product/code.md#when-a-folder-moves). */
+  missing?: string[];
 }
 
 export interface EditResult {

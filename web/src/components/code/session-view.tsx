@@ -92,6 +92,9 @@ export function SessionView(props: {
   mainRoot: string;
   /** A worktree session whose worktree was removed: it can be read, not run. */
   worktreeGone: boolean;
+  /** The project's folders that aren't there any more, each shown with a way to find it again (not on a paired computer). */
+  missing?: string[];
+  onFindFolder?: (folder: string) => void;
   onWorktreeRemoved: () => void;
   running: boolean;
   pendingTool: string | null;
@@ -486,6 +489,23 @@ export function SessionView(props: {
             <SidebarIcon className="-scale-x-100" />
           </button>
         </header>
+
+        {props.missing?.map((folder) => (
+          <div key={folder} className="px-4 pt-2 sm:px-6">
+            <div role="alert" className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#d97706]/40 bg-[#d97706]/10 px-4 py-2 text-sm">
+              <span className="min-w-0 flex-1 break-words">{tr("folderMissing", { path: displayPath(folder) })}</span>
+              {props.onFindFolder && (
+                <button
+                  type="button"
+                  onClick={() => props.onFindFolder?.(folder)}
+                  className="min-h-9 shrink-0 rounded-full bg-accent px-4 text-sm font-medium text-accent-foreground"
+                >
+                  {tr("findFolder")}
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
 
         <div
           ref={scroller}

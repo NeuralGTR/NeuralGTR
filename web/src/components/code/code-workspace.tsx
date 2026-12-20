@@ -254,6 +254,17 @@ export function CodeWorkspace({
     setProjects(await codeCall<CodeProject[]>("code:projects"));
   };
 
+  // A folder that was moved, renamed or deleted, found again in the desktop app's own dialog
+  // (docs/product/code.md#when-a-folder-moves). The project keeps its id, so its sessions stay with it.
+  const findFolder = async (p: CodeProject, folder: string) => {
+    try {
+      const moved = await codeCall<CodeProject>("code:relocate-folder", folder === p.root ? { project: p.id } : { project: p.id, folder });
+      setProjects((list) => list.map((x) => (x.id === moved.id ? moved : x)));
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   // A session in its own git worktree, on a new branch from what the project has checked out (opt-in, per session).
   const newWorktreeSession = async (p: CodeProject) => {
     try {
@@ -484,6 +495,7 @@ export function CodeWorkspace({
             onOpenEditor={(editor) => void codeCall("code:open-editor", { project: p.id, editor }).catch((e: unknown) => window.alert(e instanceof Error ? e.message : String(e)))}
             onAddFolder={() => setFoldersFor({ project: p })}
             onRemoveFolder={(folder) => void removeFolder(p, folder)}
+            onFindFolder={(folder) => void findFolder(p, folder)}
             onNetwork={(on) => void setNetwork(p, on)}
             canSandbox={info.sandbox}
             onSandbox={(on) => void setSandbox(p, on)}
@@ -533,6 +545,8 @@ export function CodeWorkspace({
             project={workProject ?? project}
             mainRoot={project.root}
             worktreeGone={!!session.workProjectId && !workProject}
+            missing={project.missing}
+            onFindFolder={remote ? undefined : (folder) => void findFolder(project, folder)}
             onWorktreeRemoved={() => session.workProjectId && forgetWorktree(session.workProjectId)}
             running={!!code.running[session.id]}
             pendingTool={code.running[session.id]?.pending?.toolId ?? null}

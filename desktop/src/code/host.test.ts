@@ -5,7 +5,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -232,6 +232,61 @@ describe("projects with several folders (code:add-project, code:add-folder, code
     expect(existsSync(path.join(api, "new.txt"))).toBe(false);
     expect(readFileSync(path.join(api, "a.txt"), "utf8")).toBe("one\n");
     expect(readFileSync(path.join(main, "a.txt"), "utf8")).toBe("one\n");
+  });
+});
+
+describe("a folder that moved (code:projects' missing, code:relocate-folder)", () => {
+  type P = { id: string; name: string; root: string; folders?: string[]; missing?: string[] };
+  const projects = () => value<P[]>(invoke("code:projects", {}));
+  const tool = (project: string) => invoke("code:tool", { project, name: "read_file", args: { path: "a.txt" }, hooks: false, format: false, diagnostics: false });
+
+  it("lists the missing folder, tells the agent to ask, and keeps the project's id once the user finds it", async () => {
+    const p = await addProject("app");
+    const moved = path.join(base, "app-renamed");
+    renameSync(p.root, moved);
+    expect((await projects()).find((x) => x.id === p.id)).toMatchObject({ missing: [p.root] });
+    expect(await tool(p.id)).toEqual({ ok: false, error: expect.stringContaining("Stop and ask the user to find it") });
+
+    ipc.pick = moved;
+    expect(await value<P>(invoke("code:relocate-folder", { project: p.id }))).toMatchObject({ id: p.id, root: moved, name: "app-renamed" });
+    const after = (await projects()).find((x) => x.id === p.id)!;
+    expect(after.missing).toBeUndefined();
+    expect(after.root).toBe(moved);
+    expect(await value<{ output: string }>(tool(p.id))).toMatchObject({ output: expect.stringContaining("one") });
+  });
+
+  it("finds one of the project's other folders in its place", async () => {
+    const main = repo(path.join(base, "app"));
+    const api = repo(path.join(base, "api"));
+    const web = repo(path.join(base, "web"));
+    ipc.pick = [main, api, web];
+    const p = await value<P>(invoke("code:add-project", {}));
+    renameSync(api, path.join(base, "api2"));
+    expect((await projects()).find((x) => x.id === p.id)?.missing).toEqual([api]);
+    ipc.pick = path.join(base, "api2");
+    expect(await value<P>(invoke("code:relocate-folder", { project: p.id, folder: api }))).toMatchObject({ root: main, folders: [web, path.join(base, "api2")] });
+  });
+
+  it("refuses what it shouldn't take, and is the window's only", async () => {
+    const p = await addProject("app");
+    const other = await addProject("other");
+    const file = path.join(base, "file.txt");
+    writeFileSync(file, "x");
+    for (const [arg, pick, error] of [
+      [{ project: p.id, folder: "/not/one/of/its/folders" }, other.root, "isn't part of this project"],
+      [{ project: p.id }, file, "isn't a folder"],
+      [{ project: p.id }, path.join(base, "home"), "not your whole home folder"],
+      [{ project: p.id }, other.root, "already open as another project"],
+      [{ project: "no-such-project" }, other.root, "isn't open any more"],
+    ] as const) {
+      ipc.pick = pick;
+      expect(await invoke("code:relocate-folder", arg)).toEqual({ ok: false, error: expect.stringContaining(error) });
+    }
+    // Nothing changed.
+    expect((await projects()).find((x) => x.id === p.id)?.root).toBe(p.root);
+    await expect(invoke("code:relocate-folder", { project: p.id }, "https://example.com/")).rejects.toThrow("Not allowed.");
+    expect(await callFromHost("code:relocate-folder", { project: p.id })).toEqual({ ok: false, error: "Not allowed." });
+    expect(await callFromRemote("code:relocate-folder", { project: p.id })).toMatchObject({ ok: false });
   });
 });
 

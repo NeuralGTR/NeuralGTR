@@ -134,6 +134,19 @@ const isDirectory = (p: string) => {
   }
 };
 
+/** A project as the page sees it, with its folders that aren't there any more (moved, renamed or deleted) in `missing`. */
+const withMissing = (p: StoredProject): StoredProject & { missing?: string[] } => {
+  const missing = [p.root, ...(p.folders ?? [])].filter((f) => !isDirectory(f));
+  return missing.length ? { ...p, missing } : p;
+};
+
+/** The closest folder above `p` that is still there, where the dialog that finds a moved folder starts. */
+const nearestFolder = (p: string) => {
+  let d = path.dirname(p);
+  while (!isDirectory(d) && path.dirname(d) !== d) d = path.dirname(d);
+  return d;
+};
+
 export function fromApp(e: IpcMainInvokeEvent): void {
   if (!isAppUrl(e.senderFrame?.url ?? "")) throw new Error("Not allowed.");
 }
@@ -294,7 +307,7 @@ export function installCodeHost(): void {
   // The managed policy in force (docs/product/code.md#managed-policy), so the page can show what is locked. Enforced
   // here in the main process either way.
   handle("code:managed-policy", async () => ({ policy: managedPolicy(), path: policyPath() }));
-  handle("code:projects", async () => load());
+  handle("code:projects", async () => load().map(withMissing));
   handle("code:plugins", async (e, a) => pluginList(e, a.project ? project(a.project) : null, a.ask === true));
   // Settings → Code → Plugins: forget an approval, so the plugin is off until it is approved again.
   handle("code:plugin-forget", async (_e, a) => {
@@ -395,6 +408,47 @@ export function installCodeHost(): void {
     return setFolders(a.project, (x) => addFolders(x.root, x.folders ?? [], picked, os.homedir()));
   });
   handle("code:remove-folder", async (_e, a) => setFolders(a.project, (x) => (x.folders ?? []).filter((f) => f !== a.folder)));
+
+  // A folder that was moved, renamed or deleted (docs/product/code.md#when-a-folder-moves): the user finds it again in a
+  // native dialog, never a path from the page. Without `folder` it is the project's main folder, else that one of its
+  // other folders. Window only (not HOST_CHANNELS): only the user changes which folders the agent may work in. The
+  // project keeps its id, so its sessions, settings and approvals stay with it; a hooks or MCP file the new folder
+  // holds is asked about again unless its content is the one approved (trust.ts).
+  handle("code:relocate-folder", async (e, a) => {
+    const p = project(a.project);
+    if (p.worktreeOf || p.task || p.helper) throw new ToolError("Find the project's own folder, not a session's worktree.");
+    const old = a.folder === undefined ? p.root : (p.folders ?? []).find((f) => f === a.folder);
+    if (!old) throw new ToolError("That folder isn't part of this project any more.");
+    const win = windowOf(e);
+    const opts = {
+      title: say("relocateTitle", { name: path.basename(old) }),
+      message: say("relocateMessage", { path: old }),
+      buttonLabel: say("relocateButton"),
+      defaultPath: nearestFolder(old),
+      properties: ["openDirectory"] as "openDirectory"[],
+    };
+    const picked = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+    if (picked.canceled || !picked.filePaths[0]) return withMissing(p);
+    const dir = path.resolve(picked.filePaths[0]);
+    if (!isDirectory(dir)) throw new ToolError(`${path.basename(dir)} isn't a folder.`);
+    if (!projectFolderAllowed(dir, os.homedir())) throw new ToolError(`${dir} can't be part of a project: pick a project folder, not your whole home folder or a system folder.`);
+    if (old !== p.root) return withMissing(setFolders(p.id, (x) => addFolders(x.root, (x.folders ?? []).filter((f) => f !== old), [dir], os.homedir())));
+    const list = load();
+    if (list.some((x) => x.id !== p.id && !x.worktreeOf && x.root === dir)) throw new ToolError(`${dir} is already open as another project.`);
+    // The other folders are checked against the new main folder, as when they were added.
+    const folders = addFolders(dir, [], p.folders ?? [], os.homedir());
+    const name = p.name === path.basename(old) ? path.basename(dir) : p.name;
+    for (const x of list) {
+      if (x.id !== p.id) continue;
+      x.root = dir;
+      x.name = name;
+      if (folders.length) x.folders = folders;
+      else delete x.folders;
+    }
+    save(list);
+    void closeTerminal(p.id); // its shell and sandbox were for the old folder
+    return withMissing({ ...p, root: dir, name, ...(folders.length ? { folders } : {}) });
+  });
 
   // Coding without picking a folder: a new empty folder in ~/NeuralGTR Code, made here, never a path from the page.
   handle("code:new-scratch", async () => {
@@ -775,6 +829,12 @@ export function installCodeHost(): void {
     const p = project(a.project);
     const name = String(a.name);
     if (!isTool(name)) throw new ToolError(`Unknown tool ${name}.`);
+    // Told to the model: it should stop and ask, since only the user can say where the folder went.
+    if (!isDirectory(p.root)) {
+      throw new ToolError(
+        `The project's folder ${p.root} isn't there any more: it was moved, renamed or deleted. Nothing in it can be read or run. Stop and ask the user to find it: the bar at the top of this session has **Find folder…**, or they can open the folder again as a project.`,
+      );
+    }
     const callId = typeof a.callId === "string" ? a.callId : randomUUID();
     const ctl = new AbortController();
     running.set(callId, ctl);

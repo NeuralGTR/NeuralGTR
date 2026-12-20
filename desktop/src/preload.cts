@@ -20,6 +20,7 @@ const CALLS = new Set([
   "code:add-folder",
   "code:pick-folder",
   "code:remove-folder",
+  "code:relocate-folder",
   "code:new-scratch",
   "code:remove-project",
   "code:set-sandbox",

@@ -25,6 +25,7 @@ automations and everything else Code does. The desktop app around it (the shell,
 - [Where your files are](#where-your-files-are)
 - [Projects with several folders](#projects-with-several-folders)
 - [Opening in your editor](#opening-in-your-editor)
+- [When a folder moves](#when-a-folder-moves)
 - [Starting without a folder](#starting-without-a-folder)
 - [When a model answers with code](#when-a-model-answers-with-code)
 - [Project instructions: AGENTS.md first](#project-instructions-agentsmd-first)
@@ -475,6 +476,28 @@ on macOS by their app in `/Applications`, `~/Applications` or Setapp, elsewhere 
   the project by id; a path is resolved inside the project and refused outside it, and only the window can ask.
 - The editor starts as its own program, outside the sandbox, the way you'd open it yourself. On Windows an editor's
   `.cmd` launcher runs through `cmd.exe` with its arguments quoted.
+
+## When a folder moves
+
+A project remembers its folders by full path. When one is moved, renamed or deleted outside the app, the project
+stays in the list with **Folder missing** beside its name, and each session in it shows a bar naming the folder with
+**Find folder…**. That opens the app's own folder dialog, starting at the closest folder that is still there; pick
+where the folder is now and the project carries on with the same sessions, settings and approvals. A project named
+after its folder takes the new folder's name. The project's menu has the same **Find …** item for each missing folder,
+its main folder or one of its others.
+
+- Until the main folder is found, the agent's tools are refused with a message telling the model to stop and ask you
+  to find it, so a session tells you what happened instead of failing call after call.
+- The new folder follows the same rules as opening one: it must be a folder, not your whole home folder or a system
+  folder, not another project's folder, and not inside or holding another of the project's folders.
+- Approvals of the project's hooks, MCP and references files are kept per file content: a file in the new folder
+  that differs from the one you approved is asked about again. The project's terminal restarts there. Remembered **Always** approvals name exact paths, so those under the old
+  path no longer apply.
+- The page asks with `code:relocate-folder` (`{ project, folder? }`: without `folder`, the main folder). It names
+  the project by id; the path comes only from the native dialog. Only the window can ask: not the agent host, not a
+  paired device. `code:projects` lists each project's missing folders in `missing`.
+- A session's own worktree isn't found this way: git keeps track of where it is (`git worktree repair` after moving
+  one by hand).
 
 ## Starting without a folder
 

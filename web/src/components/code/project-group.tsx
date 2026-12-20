@@ -49,6 +49,8 @@ export function ProjectGroup(props: {
   onOpenEditor: (editor: string) => void;
   onAddFolder: () => void;
   onRemoveFolder: (folder: string) => void;
+  /** Find a folder of the project that isn't there any more (`project.missing`). */
+  onFindFolder: (folder: string) => void;
   onNetwork: (on: boolean) => void;
   /** The platform has a sandbox, so it can be turned on and off. */
   canSandbox: boolean;
@@ -102,6 +104,11 @@ export function ProjectGroup(props: {
         <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted" title={[p.root, ...(p.folders ?? [])].join("\n")}>
           {p.folders?.length ? t("projectWithFolders", { name: p.name, count: p.folders.length }) : p.name}
         </span>
+        {!!p.missing?.length && (
+          <span className="shrink-0 rounded-full bg-[#d97706]/15 px-2 py-0.5 text-[11px] text-[#b45309] dark:text-[#fbbf24]" title={p.missing.join("\n")}>
+            {t("folderMissingTag")}
+          </span>
+        )}
         <button
           type="button"
           onClick={props.onNew}
@@ -162,6 +169,19 @@ export function ProjectGroup(props: {
                       className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
                     >
                       <CodeIcon size={15} /> {t("openInEditor", { editor: e.name })}
+                    </button>
+                  ))}
+                {!remote &&
+                  p.missing?.map((folder) => (
+                    <button
+                      key={folder}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => (setMenu(false), props.onFindFolder(folder))}
+                      className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
+                      title={folder}
+                    >
+                      <FolderIcon size={15} /> <span className="min-w-0 truncate">{t("findFolderNamed", { name: folder.split(/[\\/]/).pop() ?? folder })}</span>
                     </button>
                   ))}
                 {!remote && !p.scratch && (
