@@ -51,7 +51,12 @@
     "speedOther": "{engine, select, bundled {Eingebaute Engine} other {{engine}}}: schreibt {write, number} Tokens/s",
     "contextSetting": "Kontextlänge",
     "contextSettingHint": "Wie viel eines Chats ein lokales Modell auf einmal lesen kann. Automatisch wählt für jedes Modell die größte, die auf diesen Computer passt; eine größere braucht mehr Speicher.",
-    "contextChoice": "{tokens, plural, =0 {Automatisch} other {#K Tokens}}"
+    "contextChoice": "{tokens, plural, =0 {Automatisch} other {#K Tokens}}",
+    "folder": "Modellordner",
+    "folderHint": "Hier werden neue Downloads und Importe gespeichert. Bereits geladene Modelle bleiben, wo sie sind.",
+    "folderChange": "Ändern",
+    "folderShow": "Anzeigen",
+    "folderDefault": "Standard verwenden"
   },
   "download": {
     "preparing": "{name} wird vorbereitet…",

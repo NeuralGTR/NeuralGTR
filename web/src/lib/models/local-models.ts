@@ -163,6 +163,8 @@ export interface LocalStatus {
   engines: EnginesStatus | null;
   /** `context` 0 is automatic (desktop/src/local-rules.ts `CONTEXT_CHOICES`). */
   settings: { idleMinutes: number; context: number };
+  /** Where new downloads and imports are saved; `custom` when the user picked it (Settings → Local models). */
+  folder: { path: string; custom: boolean };
   suggestions: Suggestion[];
   /** The recommended model that beats every recommended one here, if any (web/src/lib/models/local-catalog.ts `betterPick`). */
   better: Suggestion | null;

@@ -51,7 +51,12 @@
     "speedOther": "{engine, select, bundled {Mecanismo integrado} other {{engine}}}: escreve {write, number} tokens/s",
     "contextSetting": "Tamanho do contexto",
     "contextSettingHint": "Quanto de uma conversa um modelo local consegue ler de uma vez. Automático escolhe para cada modelo o maior que cabe neste computador; um maior precisa de mais memória.",
-    "contextChoice": "{tokens, plural, =0 {Automático} other {# K tokens}}"
+    "contextChoice": "{tokens, plural, =0 {Automático} other {# K tokens}}",
+    "folder": "Pasta dos modelos",
+    "folderHint": "Onde novos downloads e importações são salvos. Os modelos já baixados ficam onde estão.",
+    "folderChange": "Alterar",
+    "folderShow": "Mostrar",
+    "folderDefault": "Usar a padrão"
   },
   "download": {
     "preparing": "Preparando {name}…",

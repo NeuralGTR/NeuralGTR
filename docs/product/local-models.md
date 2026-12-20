@@ -40,6 +40,8 @@ From top to bottom:
 - **Unload unused models:** after 5, 15, 30 (the default) or 60 minutes, or never.
 - **Context length:** **Automatic** (the default) or 8K to 256K tokens for every local model
   ([Context and memory](#context-and-memory)).
+- **Models folder:** where downloads and imports are saved, with **Change**, **Show** and **Use default**
+  ([The models folder](#the-models-folder)).
 - **Local Anywhere** and **Local API for other apps:** these models from your other devices
   ([Local Anywhere](local-anywhere.md)) and from other programs on this computer
   ([A local API for other apps](#a-local-api-for-other-apps)), both off until turned on.
@@ -72,8 +74,24 @@ when the app next reads its models (`removeLeftovers`).
 
 Downloads run in the main process (`desktop/src/local-download-machine.ts`), one at a time, only from
 `https://huggingface.co` / `hf.co`. The page names a repository and a file, never a path. A download is saved in
-`<userData>/models` and shows its progress, with **Cancel**. When a download fails, the reason is said in plain words
-(gated, not found, rate limited, disk full).
+the models folder (`<userData>/models` unless another is set, [The models folder](#the-models-folder)) and shows its
+progress, with **Cancel**. When a download fails, the reason is said in plain words (gated, not found, rate limited, disk
+full).
+
+### The models folder
+
+Models are large, so you can keep them on another disk. **Models folder** in Settings → Local models shows where new
+downloads and imports are saved. **Change** opens the system's folder dialog (`local-models:choose-folder`; the page
+never sends a path), **Show** opens the folder in Finder or Explorer, and **Use default** goes back to
+`<userData>/models`. The free space the app checks before a download is the chosen folder's disk.
+
+- **Models you already downloaded stay where they are** and keep working: the list keeps each model's own path. Move
+  them yourself if you want them in the new folder, then add them again with **Add from a file**.
+- **A folder must be one the app can write in**; one it can't is refused with the reason, and the folder before stays.
+  It can't be changed while a download or an import runs.
+- **Your own files are safe in it.** Removing a model deletes only files the app downloaded or made, in a folder it
+  saved models in (`local-settings.json` keeps the list). A `.gguf` of your own in the chosen folder, added with
+  **Add from a file**, stays on disk when removed, and the clean-up of old image add-ons only looks in the default folder.
 
 ## Best setup for this computer
 
@@ -310,7 +328,8 @@ A pull while the server runs is picked up by its next request: the list is read 
 `ngtr`'s own chats and Code on the same computer use these models too, as **This computer**, with the server's key
 ([Local models in ngtr](code.md#local-models-in-ngtr)).
 
-**Where things are:** the data folder (`--data`, else `NEURALGTR_DATA`, else `~/.neuralgtr/local`) holds `models/`, the
+**Where things are:** the data folder (`--data`, else `NEURALGTR_DATA`, else `~/.neuralgtr/local`) holds `models/` (or the
+folder named by `folder` in `local-settings.json`, [The models folder](#the-models-folder)), the
 list (`local-models.json`), the settings (`local-settings.json`) and the key (`api-key`). The engine is llama-server:
 `NEURALGTR_LLAMA_SERVER`, else one on `PATH` or where Homebrew and packages put it. The Docker image carries the build
 the app bundles ([The bundled llama-server](#the-bundled-llama-server)). MLX models are the desktop app's only: the server

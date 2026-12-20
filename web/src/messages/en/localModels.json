@@ -51,7 +51,12 @@
     "speedOther": "{engine, select, bundled {Built-in engine} other {{engine}}}: writes {write, number} tokens/s",
     "contextSetting": "Context length",
     "contextSettingHint": "How much of a chat a local model can read at once. Automatic picks the largest that fits this computer for each model; a larger one needs more memory.",
-    "contextChoice": "{tokens, plural, =0 {Automatic} other {#K tokens}}"
+    "contextChoice": "{tokens, plural, =0 {Automatic} other {#K tokens}}",
+    "folder": "Models folder",
+    "folderHint": "Where new downloads and imports are saved. Models already downloaded stay where they are.",
+    "folderChange": "Change",
+    "folderShow": "Show",
+    "folderDefault": "Use default"
   },
   "download": {
     "preparing": "Getting {name} ready…",

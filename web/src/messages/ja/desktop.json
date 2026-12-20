@@ -70,7 +70,10 @@
     "importTitle": "Safetensors の重みをインポート",
     "importButton": "このフォルダーをインポート",
     "betterTitle": "より良いローカルモデルが出ました",
-    "betterBody": "{name} はこのコンピュータに収まり、お持ちのモデルより上位です。設定を開いて設定してください。"
+    "betterBody": "{name} はこのコンピュータに収まり、お持ちのモデルより上位です。設定を開いて設定してください。",
+    "folderTitle": "モデルの保存先を選択",
+    "folderButton": "ここにモデルを保存",
+    "folderNotWritable": "NeuralGTR は {folder} にファイルを保存できません。別のフォルダを選んでください。"
   },
   "install": {
     "moveTitle": "NeuralGTR をアプリケーションフォルダーに移動しますか？",

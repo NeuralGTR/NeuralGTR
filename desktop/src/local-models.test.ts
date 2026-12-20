@@ -22,13 +22,16 @@ const ipc = vi.hoisted(() => ({
   /** The power blockers held now (keep-awake.ts), by id. */
   awake: new Map<number, string>(),
   nextBlocker: 1,
+  /** What the native folder or file dialog picks; null is Cancel. */
+  pick: null as string | null,
+  opened: [] as string[],
 }));
 
 vi.mock("electron", () => ({
   ipcMain: { handle: (channel: string, fn: (e: unknown, arg: unknown) => unknown) => ipc.handlers.set(channel, fn) },
   app: { getPath: () => ipc.userData, getPreferredSystemLanguages: () => ["en-US"] },
   dialog: {
-    showOpenDialog: async () => ({ canceled: true, filePaths: [] }),
+    showOpenDialog: async () => (ipc.pick ? { canceled: false, filePaths: [ipc.pick] } : { canceled: true, filePaths: [] }),
     showMessageBox: async (...args: unknown[]) => {
       ipc.asked.push((args.at(-1) as { message: string }).message);
       return { response: ipc.answer };
@@ -45,6 +48,7 @@ vi.mock("electron", () => ({
     stop: (id: number) => void ipc.awake.delete(id),
   },
   Notification: { isSupported: () => false },
+  shell: { openPath: async (p: string) => (ipc.opened.push(p), "") },
   BrowserWindow: {
     fromWebContents: () => null,
     getAllWindows: () => [{ webContents: { send: (channel: string, data: unknown) => ipc.sent.push({ channel, data }) } }],
@@ -131,6 +135,8 @@ beforeEach(() => {
   ipc.userData = mkdtempSync(path.join(os.tmpdir(), "ngtr-local-"));
   ipc.sent = [];
   ipc.asked = [];
+  ipc.pick = null;
+  ipc.opened = [];
   // Where Ollama's and LM Studio's folders are looked for.
   for (const home of ["HOME", "USERPROFILE"]) vi.stubEnv(home, path.join(ipc.userData, "home"));
   vi.stubEnv("OLLAMA_MODELS", undefined);
@@ -163,6 +169,9 @@ describe("local models over IPC", () => {
     ["local-models:start", { id: "x" }],
     ["local-models:stop", { id: "x" }],
     ["local-models:remove", { id: "x" }],
+    ["local-models:choose-folder", {}],
+    ["local-models:default-folder", {}],
+    ["local-models:show-folder", {}],
     ["local-models:import-status", {}],
     ["local-models:import-check", { repo: "org/Tiny-ST" }],
     ["local-models:import-quant", { quant: "Q8_0" }],
@@ -267,6 +276,59 @@ describe("local models over IPC", () => {
     const s = await value<Status>(invoke("local-models:status", {}));
     expect(readdirSync(models).sort()).toEqual(["Kept-Q4_K_M.gguf", "mtp-Kept.gguf", "notes-mmproj.txt"]);
     expect(s.models.map((m) => m.id)).toEqual(["kept"]);
+  });
+
+  describe("the models folder", () => {
+    type Folder = Status & { folder: { path: string; custom: boolean } };
+    const picked = () => path.join(ipc.userData, "picked");
+
+    it("saves new downloads in the folder picked in the native dialog, and deletes a removed one where it was saved", async () => {
+      mkdirSync(picked());
+      ipc.pick = picked();
+      expect((await value<Folder>(invoke("local-models:choose-folder", {}))).folder).toEqual({ path: picked(), custom: true });
+      const { id, status } = await value<{ id: string; status: Status }>(invoke("local-models:download", { repo: REPO }));
+      const file = status.models.find((m) => m.id === id)!.path;
+      expect(path.dirname(file)).toBe(picked());
+      // Back to the default: the model stays where it is and keeps its place in the list.
+      const back = await value<Folder>(invoke("local-models:default-folder", {}));
+      expect(back.folder).toEqual({ path: path.join(ipc.userData, "models"), custom: false });
+      expect(back.models.map((m) => m.path)).toEqual([file]);
+      await value(invoke("local-models:show-folder", {}));
+      expect(ipc.opened).toEqual([path.join(ipc.userData, "models")]);
+      await value(invoke("local-models:remove", { id }));
+      expect(existsSync(file)).toBe(false);
+    });
+
+    it("never deletes the user's own files in a folder they picked", async () => {
+      mkdirSync(picked());
+      for (const n of ["Mine-Q4_K_M.gguf", "mmproj-Mine-F16.gguf"]) writeFileSync(path.join(picked(), n), ggufFile({ "general.architecture": "llama" }, {}));
+      ipc.pick = picked();
+      await value(invoke("local-models:choose-folder", {}));
+      ipc.pick = path.join(picked(), "Mine-Q4_K_M.gguf");
+      const s = await value<Status>(invoke("local-models:add-file", {}));
+      await value(invoke("local-models:remove", { id: s.models[0].id }));
+      expect(readdirSync(picked()).sort()).toEqual(["Mine-Q4_K_M.gguf", "mmproj-Mine-F16.gguf"]);
+    });
+
+    it("refuses a folder it can't write in, keeps the one before, and cancel changes nothing", async () => {
+      const notADir = path.join(ipc.userData, "a-file");
+      writeFileSync(notADir, "x");
+      ipc.pick = path.join(notADir, "models");
+      expect(await invoke("local-models:choose-folder", {})).toMatchObject({ ok: false, error: expect.stringMatching(/can't save files in/) });
+      ipc.pick = null;
+      expect((await value<Folder>(invoke("local-models:choose-folder", {}))).folder).toEqual({ path: path.join(ipc.userData, "models"), custom: false });
+    });
+
+    it("isn't changed while a download runs", async () => {
+      hf.hang = true;
+      const first = invoke("local-models:download", { repo: REPO });
+      await vi.waitFor(() => expect(ipc.sent.some((x) => (x.data as { status?: string })?.status === "downloading")).toBe(true));
+      mkdirSync(picked());
+      ipc.pick = picked();
+      expect(await invoke("local-models:choose-folder", {})).toMatchObject({ ok: false, error: expect.stringMatching(/Another model is downloading/) });
+      await value(invoke("local-models:cancel-downloads", {}));
+      await first;
+    });
   });
 
   it("ends a gated model's download as failed with what to do, until dismissed", async () => {

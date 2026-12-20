@@ -70,7 +70,10 @@
     "importTitle": "导入 Safetensors 权重",
     "importButton": "导入此文件夹",
     "betterTitle": "有更好的本地模型了",
-    "betterBody": "{name} 适合这台电脑，排名高于你已有的模型。打开设置来设置它。"
+    "betterBody": "{name} 适合这台电脑，排名高于你已有的模型。打开设置来设置它。",
+    "folderTitle": "选择模型的保存位置",
+    "folderButton": "将模型保存在这里",
+    "folderNotWritable": "NeuralGTR 无法在 {folder} 中保存文件。请选择其他文件夹。"
   },
   "install": {
     "moveTitle": "将 NeuralGTR 移到“应用程序”文件夹？",

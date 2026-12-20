@@ -38,6 +38,8 @@ A model that's too big is never blocked: it's marked **May be slow** or **May no
 
 Your models appear first in the model picker as **This Mac: name** (or **This computer: name**). Pick one and send a message: it loads by itself, and unloads after 30 minutes without use. **Unload unused models** changes the time. Several can be loaded at once while memory lasts. While a model runs, the chat header shows **1 model running**, with **Stop** and **Stop all**. Models stop when you quit the app.
 
+Models are saved in the app's own folder. To keep them somewhere else, for example on a bigger disk, use **Models folder** → **Change** in **Settings → Local models**. New downloads go there. Models you already have stay where they are and keep working.
+
 **Faster replies** is on for each model: it writes several words at a time where it can, with the same answers. Edits to a text gain most.
 
 **Check speed** under a model measures how fast it reads a prompt and writes an answer on this computer, in tokens a second, so you can compare sizes and settings.

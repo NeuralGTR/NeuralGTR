@@ -21,6 +21,7 @@ const status = (over: Partial<LocalStatus> = {}): LocalStatus => ({
   mlx: { available: false, installed: false, outdated: false },
   engines: null,
   settings: { idleMinutes: 30, context: 0 },
+  folder: { path: "/models", custom: false },
   suggestions: [sug("small", 1), sug("best", 5, true)],
   better: null,
   catalogUpdated: "2026-12-20",

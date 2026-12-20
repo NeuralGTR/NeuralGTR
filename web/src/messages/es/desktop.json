@@ -70,7 +70,10 @@
     "importTitle": "Importar pesos Safetensors",
     "importButton": "Importar esta carpeta",
     "betterTitle": "Hay un modelo local mejor",
-    "betterBody": "{name} cabe en este ordenador y está por encima de tus modelos. Abre los ajustes para configurarlo."
+    "betterBody": "{name} cabe en este ordenador y está por encima de tus modelos. Abre los ajustes para configurarlo.",
+    "folderTitle": "Elige dónde se guardan los modelos",
+    "folderButton": "Guardar los modelos aquí",
+    "folderNotWritable": "NeuralGTR no puede guardar archivos en {folder}. Elige otra carpeta."
   },
   "install": {
     "moveTitle": "¿Mover NeuralGTR a tu carpeta Aplicaciones?",

@@ -101,6 +101,13 @@ export interface LocalSettings {
   idleMinutes: number;
   /** The context every model runs with, tokens (`CONTEXT_CHOICES`); 0 picks the largest that fits, per model. */
   context: number;
+  /** Where downloads and imports go: a folder the user picked in the native dialog, or null for `<data>/models`. */
+  folder: string | null;
+  /**
+   * Every models folder the app has written into, the default one aside. A downloaded model stays where it was saved when
+   * the folder changes, and the app deletes a model's files only inside one of its own folders.
+   */
+  folders: string[];
 }
 /** The choices Settings offers. */
 export const IDLE_MINUTES = [5, 15, 30, 60, 0];
@@ -115,7 +122,10 @@ export interface MlxEngine {
 }
 
 export interface CoreOptions {
-  /** Holds `models/`, `local-models.json` and `local-settings.json`: the app's userData, or the server's data folder. */
+  /**
+   * Holds `models/` (unless another models folder is set), `local-models.json` and `local-settings.json`: the app's
+   * userData, or the server's data folder.
+   */
   dataDir: () => string;
   locale: Locale | (() => Locale);
   /** llama-server to run GGUF models with, or null when there is none. */
@@ -209,7 +219,11 @@ export function createLocalCore(o: CoreOptions) {
   const offline = () => new Error(t("offline"));
   const stalled = () => new Error(t("stalled"));
 
-  const dir = () => path.join(o.dataDir(), "models");
+  const defaultDir = () => path.join(o.dataDir(), "models");
+  const dir = () => settings().folder ?? defaultDir();
+  /** The folders whose model files are the app's to delete: the default one, the one in use and any used before. */
+  const ownDirs = () => [defaultDir(), ...settings().folders].map((d) => path.resolve(d));
+  const inOwnDir = (file: string) => ownDirs().includes(path.resolve(path.dirname(file)));
   const listFile = () => path.join(o.dataDir(), "local-models.json");
   const settingsFile = () => path.join(o.dataDir(), "local-settings.json");
   const mlxOn = () => !!o.mlx?.available();
@@ -250,11 +264,13 @@ export function createLocalCore(o: CoreOptions) {
   };
 
   function settings(): LocalSettings {
-    const out: LocalSettings = { idleMinutes: 30, context: 0 };
+    const out: LocalSettings = { idleMinutes: 30, context: 0, folder: null, folders: [] };
     try {
       const s = JSON.parse(readFileSync(settingsFile(), "utf8")) as Partial<LocalSettings>;
       if (IDLE_MINUTES.includes(s.idleMinutes!)) out.idleMinutes = s.idleMinutes!;
       if (CONTEXT_CHOICES.includes(s.context!)) out.context = s.context!;
+      if (typeof s.folder === "string" && path.isAbsolute(s.folder)) out.folder = s.folder;
+      if (Array.isArray(s.folders)) out.folders = s.folders.filter((f): f is string => typeof f === "string" && path.isAbsolute(f));
     } catch {
       // not set yet
     }
@@ -425,7 +441,8 @@ export function createLocalCore(o: CoreOptions) {
         .map((f) => ({ id: f.id, name: f.name, size: f.size, app: f.app, engine: f.engine, fit: fitOf({ size: f.size }, { ...hw, freeDisk: null }) })),
       mlx: { available: mlxOn(), installed: !!o.mlx?.python(), outdated: mlxOn() && !!o.mlx?.outdated() },
       engines: o.engines ? await o.engines.status() : null,
-      settings: settings(),
+      settings: { idleMinutes: settings().idleMinutes, context: settings().context },
+      folder: { path: dir(), custom: settings().folder !== null },
       // Recommended models, minus the ones already downloaded, and the one that would beat every model here, if any.
       suggestions: recommended,
       better: betterPick(list.map((m) => m.repo), catalog, recommended),
@@ -629,19 +646,20 @@ export function createLocalCore(o: CoreOptions) {
   /**
    * Removes image add-ons (vision projectors) and imatrix files an older build saved in the models folder as if they were
    * models (they can never load; `load` already hides them), each time the status is read. A draft model listed beside
-   * a model is kept.
+   * a model is kept. Only the default folder: older builds wrote nowhere else, and a folder the user picked may hold
+   * their own files.
    */
   function removeLeftovers(): void {
     let names: string[];
     try {
-      names = readdirSync(dir());
+      names = readdirSync(defaultDir());
     } catch {
       return;
     }
     const list = load();
     const used = new Set(list.flatMap((m) => [m.path, m.draft?.path]));
     for (const name of names) {
-      const file = path.join(dir(), name);
+      const file = path.join(defaultDir(), name);
       if (/\.gguf$/i.test(name) && /mmproj|imatrix/i.test(name) && !used.has(file)) rmSync(file, { force: true });
     }
   }
@@ -656,7 +674,8 @@ export function createLocalCore(o: CoreOptions) {
     const had = list.find((m) => m.path === file);
     if (had) return had.id;
     const id = modelIdFromName(path.basename(file), list.map((m) => m.id));
-    const managed = path.resolve(path.dirname(file)) === path.resolve(dir());
+    // Only a file an import made is the app's to delete; the user's own stays even in a models folder they picked.
+    const managed = !!from && inOwnDir(file);
     save([...list, { id, name: path.basename(file, ".gguf"), path: file, size: statSync(file).size, managed, ...(from?.repo ? { repo: from.repo } : {}), ...(from?.quant ? { quant: from.quant } : {}) }]);
     o.changed();
     return id;
@@ -719,6 +738,31 @@ export function createLocalCore(o: CoreOptions) {
     o.changed();
   }
 
+  /**
+   * Sets where downloads and imports go: a folder picked in the native dialog, or null for the default one. Models already
+   * downloaded stay where they are and keep working. Refused while a download runs, and for a folder the app can't write in.
+   */
+  async function setFolder(folder: string | null): Promise<void> {
+    if (busy(download)) throw new Error(t("busy"));
+    const next = settings();
+    if (folder !== null && !path.isAbsolute(folder)) throw new Error("Invalid folder.");
+    const chosen = folder === null || path.resolve(folder) === path.resolve(defaultDir()) ? null : path.resolve(folder);
+    if (chosen !== null) {
+      const probe = path.join(chosen, `.neuralgtr-write-check-${process.pid}`);
+      try {
+        await mkdir(chosen, { recursive: true });
+        writeFileSync(probe, "");
+        rmSync(probe, { force: true });
+      } catch {
+        throw new Error(t("folderNotWritable", { folder: chosen }));
+      }
+      if (!next.folders.includes(chosen)) next.folders = [...next.folders, chosen];
+    }
+    next.folder = chosen;
+    writeFileSync(settingsFile(), JSON.stringify(next));
+    o.changed();
+  }
+
   async function setFast(id: unknown, on: boolean): Promise<void> {
     const m = find(id);
     // The last speed check measured the other way of writing.
@@ -753,13 +797,15 @@ export function createLocalCore(o: CoreOptions) {
     const m = list.find((x) => x.id === id);
     if (!m) return false;
     await runner.stop(m.id);
-    if (m.managed && m.path.startsWith(dir() + path.sep)) {
+    // Downloaded files are deleted where they were saved, which may be a models folder used before this one.
+    if (m.managed && inOwnDir(m.path)) {
       // A split model's other parts sit beside the first one.
+      const at = path.dirname(m.path);
       const split = /^(.*)-0*1-of-(\d+)\.gguf$/i.exec(path.basename(m.path));
-      const parts = split ? Array.from({ length: Number(split[2]) }, (_, i) => path.join(dir(), `${split[1]}-${String(i + 1).padStart(5, "0")}-of-${split[2]}.gguf`)) : [m.path];
+      const parts = split ? Array.from({ length: Number(split[2]) }, (_, i) => path.join(at, `${split[1]}-${String(i + 1).padStart(5, "0")}-of-${split[2]}.gguf`)) : [m.path];
       for (const p of m.engine === "mlx" ? [m.path] : parts) await rm(p, { recursive: m.engine === "mlx", force: true });
       // The draft model goes too, unless another size of the same model uses it.
-      if (m.draft?.path.startsWith(dir() + path.sep) && !list.some((x) => x.id !== m.id && x.draft?.path === m.draft!.path)) await rm(m.draft.path, { force: true });
+      if (m.draft && inOwnDir(m.draft.path) && !list.some((x) => x.id !== m.id && x.draft?.path === m.draft!.path)) await rm(m.draft.path, { force: true });
     }
     save(list.filter((x) => x.id !== m.id));
     o.changed();
@@ -838,6 +884,9 @@ export function createLocalCore(o: CoreOptions) {
     installMlx,
     removeMlx,
     setSettings,
+    setFolder,
+    /** Where downloads and imports go now. */
+    modelsDir: dir,
     setFast,
     start,
     speed,

@@ -106,6 +106,7 @@ describe("the first run's one click", () => {
     mlx: { available: true, installed: false, outdated: false },
     engines: null,
     settings: { idleMinutes: 30, context: 0 },
+    folder: { path: "/models", custom: false },
     suggestions: [sug("small", false), sug("best", true)],
     better: null,
     catalogUpdated: "2026-12-20",

@@ -194,6 +194,8 @@ without an account, and the app is free.
         ([local-models.md](../product/local-models.md#best-setup-for-this-computer))
   - [x] A context length for every local model, Automatic by default (2026-12-20)
         ([local-models.md](../product/local-models.md#context-and-memory))
+  - [x] A models folder of your choice, for example on another disk (2026-12-20)
+        ([local-models.md](../product/local-models.md#the-models-folder))
 - [x] **Keep the computer awake while NeuralGTR works** (2026-12-20): a Code task or a local model loading, answering or
       downloading keeps the system (or the screen too) awake, by choice in Settings → General
       ([desktop.md](../product/desktop.md#keeping-the-computer-awake))

@@ -51,7 +51,12 @@
     "speedOther": "{engine, select, bundled {Moteur intégré} other {{engine}}} : écrit {write, number} tokens/s",
     "contextSetting": "Longueur du contexte",
     "contextSettingHint": "La part d'une discussion qu'un modèle local peut lire d'un coup. Automatique choisit pour chaque modèle la plus grande qui tient sur cet ordinateur ; une plus grande demande plus de mémoire.",
-    "contextChoice": "{tokens, plural, =0 {Automatique} other {# K tokens}}"
+    "contextChoice": "{tokens, plural, =0 {Automatique} other {# K tokens}}",
+    "folder": "Dossier des modèles",
+    "folderHint": "Où sont enregistrés les nouveaux téléchargements et imports. Les modèles déjà téléchargés restent où ils sont.",
+    "folderChange": "Modifier",
+    "folderShow": "Afficher",
+    "folderDefault": "Par défaut"
   },
   "download": {
     "preparing": "Préparation de {name}…",

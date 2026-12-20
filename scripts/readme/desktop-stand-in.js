@@ -20,7 +20,8 @@
     models: [model],
     found: [],
     mlx: { available: true, installed: false, outdated: false },
-    settings: { idleMinutes: 15 },
+    settings: { idleMinutes: 15, context: 0 },
+    folder: { path: "~/Library/Application Support/NeuralGTR/models", custom: false },
     suggestions: [{ ...pick, fit, recommended: true, score: null, top: true }],
     download: { status: "idle" },
   });

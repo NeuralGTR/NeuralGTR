@@ -70,7 +70,10 @@
     "importTitle": "Importer des poids Safetensors",
     "importButton": "Importer ce dossier",
     "betterTitle": "Un meilleur modèle local est sorti",
-    "betterBody": "{name} tient sur cet ordinateur et se classe au-dessus de vos modèles. Ouvrez les réglages pour le configurer."
+    "betterBody": "{name} tient sur cet ordinateur et se classe au-dessus de vos modèles. Ouvrez les réglages pour le configurer.",
+    "folderTitle": "Choisir où enregistrer les modèles",
+    "folderButton": "Enregistrer les modèles ici",
+    "folderNotWritable": "NeuralGTR ne peut pas enregistrer de fichiers dans {folder}. Choisissez un autre dossier."
   },
   "install": {
     "moveTitle": "Déplacer NeuralGTR dans votre dossier Applications ?",

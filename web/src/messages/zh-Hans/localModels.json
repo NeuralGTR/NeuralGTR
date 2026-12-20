@@ -51,7 +51,12 @@
     "speedOther": "{engine, select, bundled {内置引擎} other {{engine}}}：写入 {write, number} token/秒",
     "contextSetting": "上下文长度",
     "contextSettingHint": "本地模型一次能读取多少对话内容。自动会为每个模型选择这台电脑能容纳的最大长度；更长需要更多内存。",
-    "contextChoice": "{tokens, plural, =0 {自动} other {#K 个 token}}"
+    "contextChoice": "{tokens, plural, =0 {自动} other {#K 个 token}}",
+    "folder": "模型文件夹",
+    "folderHint": "新下载和导入的模型保存在这里。已下载的模型留在原处。",
+    "folderChange": "更改",
+    "folderShow": "显示",
+    "folderDefault": "使用默认位置"
   },
   "download": {
     "preparing": "正在准备 {name}…",

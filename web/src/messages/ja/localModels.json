@@ -51,7 +51,12 @@
     "speedOther": "{engine, select, bundled {内蔵エンジン} other {{engine}}}：書き込み {write, number} トークン/秒",
     "contextSetting": "コンテキストの長さ",
     "contextSettingHint": "ローカルモデルが一度に読めるチャットの量です。自動では、モデルごとにこのコンピュータに収まる最大の長さを選びます。長くするほどメモリが必要です。",
-    "contextChoice": "{tokens, plural, =0 {自動} other {#K トークン}}"
+    "contextChoice": "{tokens, plural, =0 {自動} other {#K トークン}}",
+    "folder": "モデルフォルダ",
+    "folderHint": "新しいダウンロードとインポートの保存先です。ダウンロード済みのモデルは今の場所に残ります。",
+    "folderChange": "変更",
+    "folderShow": "表示",
+    "folderDefault": "既定に戻す"
   },
   "download": {
     "preparing": "{name} を準備しています…",

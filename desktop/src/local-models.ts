@@ -8,10 +8,11 @@
  */
 
 import { randomBytes } from "node:crypto";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BrowserWindow, app, dialog, ipcMain, type IpcMainInvokeEvent } from "electron";
+import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent } from "electron";
 import { keychainAvailable, readSealed, writeSealed } from "./keychain.js";
 
 import { localConnectionId } from "@/lib/models/local-label";
@@ -133,8 +134,7 @@ function startImport(): void {
   if ((importing as ImportState).status !== "working") return;
   const ctl = new AbortController();
   importAbort = ctl;
-  const data = app.getPath("userData");
-  void runImport({ attempt, source, quant, files: importFiles, work: path.join(data, "convert"), outDir: path.join(data, "models"), uv: findUv(), quantize: findQuantize(llamaServer()), origin: HF, token: hfToken(), signal: ctl.signal, emit: importDispatch })
+  void runImport({ attempt, source, quant, files: importFiles, work: path.join(app.getPath("userData"), "convert"), outDir: core.modelsDir(), uv: findUv(), quantize: findQuantize(llamaServer()), origin: HF, token: hfToken(), signal: ctl.signal, emit: importDispatch })
     .then((done) => {
       core.addFile(done.file, { repo: source.remote ? source.source : undefined, quant });
       importDispatch({ type: "done", attempt, ...done });
@@ -282,6 +282,30 @@ export async function installLocalModels(showWindow: () => void): Promise<void> 
   handle("local-models:settings", async (_e, a) => {
     await core.setSettings({ idleMinutes: a.idleMinutes, context: a.context });
     return status();
+  });
+
+  // Where downloads go: picked in the native dialog here, never a path the page sends.
+  handle("local-models:choose-folder", async (e) => {
+    if (importBusy(importing)) throw new Error(t("importBusy"));
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const opts = { title: t("folderTitle"), buttonLabel: t("folderButton"), defaultPath: core.modelsDir(), properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[] };
+    const picked = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+    const folder = picked.filePaths[0];
+    if (!picked.canceled && folder) await core.setFolder(folder);
+    return status();
+  });
+
+  handle("local-models:default-folder", async () => {
+    if (importBusy(importing)) throw new Error(t("importBusy"));
+    await core.setFolder(null);
+    return status();
+  });
+
+  handle("local-models:show-folder", async () => {
+    await mkdir(core.modelsDir(), { recursive: true });
+    const error = await shell.openPath(core.modelsDir());
+    if (error) throw new Error(error);
+    return true;
   });
 
   handle("local-models:set-fast", async (_e, a) => {

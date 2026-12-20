@@ -70,7 +70,10 @@
     "importTitle": "Safetensors-Gewichte importieren",
     "importButton": "Diesen Ordner importieren",
     "betterTitle": "Ein besseres lokales Modell ist da",
-    "betterBody": "{name} passt auf diesen Computer und liegt vor deinen Modellen. Öffne die Einstellungen, um es einzurichten."
+    "betterBody": "{name} passt auf diesen Computer und liegt vor deinen Modellen. Öffne die Einstellungen, um es einzurichten.",
+    "folderTitle": "Speicherort für Modelle wählen",
+    "folderButton": "Modelle hier speichern",
+    "folderNotWritable": "NeuralGTR kann in {folder} keine Dateien speichern. Wähle einen anderen Ordner."
   },
   "install": {
     "moveTitle": "NeuralGTR in deinen Programme-Ordner verschieben?",

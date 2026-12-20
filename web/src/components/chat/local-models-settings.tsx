@@ -443,6 +443,30 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
             </select>
           </label>
         )}
+        {status && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm">
+            <span className="flex min-w-0 flex-col">
+              {t("installed.folder")}
+              <span className="text-xs leading-4 text-muted">{t("installed.folderHint")}</span>
+              <span className="mt-1 break-all font-mono text-xs leading-4" title={status.folder.path}>
+                {status.folder.path}
+              </span>
+            </span>
+            <span className="flex flex-wrap gap-2">
+              <button type="button" disabled={!!busy || downloading} onClick={() => void act("folder", "local-models:choose-folder")} className={quietBtn}>
+                {t("installed.folderChange")}
+              </button>
+              <button type="button" onClick={() => void run("show-folder", () => desktopCall("local-models:show-folder"))} className={quietBtn}>
+                {t("installed.folderShow")}
+              </button>
+              {status.folder.custom && (
+                <button type="button" disabled={!!busy || downloading} onClick={() => void act("folder", "local-models:default-folder")} className={quietBtn}>
+                  {t("installed.folderDefault")}
+                </button>
+              )}
+            </span>
+          </div>
+        )}
       </section>
 
       {status && <AnywhereSettings hasModels={status.models.some((m) => m.offered)} />}
