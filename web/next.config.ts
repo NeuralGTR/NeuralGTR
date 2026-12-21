@@ -27,6 +27,10 @@ const nextConfig: NextConfig = {
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   // The docs site's pages are read from disk at run time (lib/server/docs/store.ts), so the standalone server needs them.
   outputFileTracingIncludes: { "/*": ["./content/docs/**/*"] },
+  // The desktop app's server is bound to 127.0.0.1 (desktop/src/policy.ts), and Next sends the proxy's rewrites there as
+  // localhost, which that server takes for another host's and forwards back to itself in a loop ("Bad gateway"). Its
+  // build (desktop/scripts/build-web.mjs) turns that normalizing off; src/proxy.ts builds its addresses from request.url.
+  skipProxyUrlNormalize: process.env.NEXT_SKIP_PROXY_URL_NORMALIZE === "1",
   // The desktop app's build (desktop/scripts/build-web.mjs) serves images as they are: its server is on this computer,
   // and leaving out sharp (a native module for one processor) lets one build serve every processor's app.
   // GitHub pictures on /contributors go through this server's image optimizer, so a visitor's browser never calls GitHub.

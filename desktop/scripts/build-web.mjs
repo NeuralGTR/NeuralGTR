@@ -10,7 +10,7 @@ const web = path.resolve(here, "..", "..", "web");
 const out = path.resolve(here, "..", "build", "web");
 
 // npm is npm.cmd on Windows, which runs only through a shell.
-execFileSync("npm", ["run", "build"], { cwd: web, stdio: "inherit", env: { ...process.env, NEXT_OUTPUT: "standalone", NEXT_IMAGES_UNOPTIMIZED: "1" }, shell: process.platform === "win32" });
+execFileSync("npm", ["run", "build"], { cwd: web, stdio: "inherit", env: { ...process.env, NEXT_OUTPUT: "standalone", NEXT_IMAGES_UNOPTIMIZED: "1", NEXT_SKIP_PROXY_URL_NORMALIZE: "1" }, shell: process.platform === "win32" });
 
 const standalone = path.join(web, ".next", "standalone");
 if (!existsSync(path.join(standalone, "server.js"))) throw new Error(`No standalone server at ${standalone}`);

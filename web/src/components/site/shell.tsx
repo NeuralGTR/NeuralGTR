@@ -8,7 +8,7 @@ import { docsUrl } from "@/lib/docs/url";
 import { CONTACT_EMAIL, contactHref, DOWNLOAD_URL, SOURCE_URL } from "@/lib/site";
 
 import { AnalyticsChoice } from "./analytics-choice";
-import { LanguageSwitch } from "./language-switch";
+import { LanguageMenu, LanguageSwitch } from "./language-switch";
 import { type Product, siteContent } from "./content";
 import { Person } from "./people";
 import type { PersonName } from "./people-data";
@@ -112,6 +112,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="flex items-center justify-end gap-1">
+          <LanguageMenu />
           <Link href="/app" className="site-btn min-h-9! px-4! text-sm!">
             {t("openTheApp")}
           </Link>
