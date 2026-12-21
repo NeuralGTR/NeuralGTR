@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { LogoLockup } from "@/components/ui/icons";
 import { docsBase } from "@/lib/docs/links";
 import { docsUrl } from "@/lib/docs/url";
-import { CONTACT_EMAIL, contactHref, DOWNLOAD_URL, SOURCE_URL } from "@/lib/site";
+import { DOWNLOAD_URL, SOURCE_URL } from "@/lib/site";
 
 import { AnalyticsChoice } from "./analytics-choice";
 import { LanguageMenu, LanguageSwitch } from "./language-switch";
@@ -205,10 +205,6 @@ export function SiteFooter() {
           {/* A fixed year: the page is prerendered, and the first year of publication is what a notice needs. */}
           <p>{t("n2026NeuralgtrFreeWith")}</p>
           <div className="flex flex-wrap items-center gap-4">
-            {/* The address as text on every page, so people and AI assistants can find how to reach us. */}
-            <a href={contactHref()} className="hover:text-[var(--site-text)]">
-              {CONTACT_EMAIL}
-            </a>
             <SocialLinks label={t("followUs")} />
             <AnalyticsChoice className="hover:text-[var(--site-text)]" />
             <LanguageSwitch />

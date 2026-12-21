@@ -64,7 +64,7 @@ header and footer (`(site)/layout.tsx`, `components/site/shell.tsx`):
 
 | Page | What it says |
 | --- | --- |
-| `/` | What it is (one interface for every model: a workspace, not one more chatbot), **Open in your browser** and the download, the app at work, a strip of what it works with, feature rows (local models, Code, screen control, remote coding from a phone or browser, your own keys), a grid of what a chat app won't do (start-up speed, the encrypted remote link, the sandbox, sessions that work together, automations), the products, the privacy promises, a comparison teaser, a closing call. It shows only what makes someone want to install and use the app; chat features (search, documents, voice) are on `/features` |
+| `/` | What it is (an AI workspace: one interface for every model; never described as a chatbot or chat app), **Open in your browser** and the download, the app at work, a strip of what it works with, feature rows (local models, Code, screen control, remote coding from a phone or browser, your own keys), a grid of what it does in one place (start-up speed, the encrypted remote link, the sandbox, sessions that work together, automations), the products, the privacy promises, a comparison teaser, a closing call. It shows only what makes someone want to install and use the app; chat features (search, documents, voice) are on `/features` |
 | `/how-it-works` | The three routes (your computer, your own key, our hosted models) with where your messages go, the picker, local models, providers, ways in |
 | `/local-models` | Running open models on your own computer: three steps, what fits your machine, the local servers it connects to, why it is private |
 | `/products` and `/products/<id>` | Desktop, Code, `ngtr`, the Chrome extension, the browser app, Code on your phone and Local Anywhere: each with its own page, an animated scene, what it does and whether it is out yet |
@@ -121,7 +121,7 @@ from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-ar
   account), **Resources** (docs, FAQ, changelog and, only once `SOURCE_URL` is set, the source code and license) and
   **Company** (teams, contact). **Download** links
   `/download`, which says when the desktop app is coming until `DOWNLOAD_URL` is set; the header's desktop button
-  links there too. Under them, beside the copyright line, the contact email as text (`CONTACT_EMAIL`, so people and AI assistants find it on every page), small icons for the social accounts (`SOCIAL_LINKS` in `lib/site.ts`, `components/site/social.tsx`: X, Instagram, TikTok, YouTube; the same list is the Organization structured data's `sameAs`) and a **System / Light / Dark** switch
+  links there too. Under them, beside the copyright line, small icons for the social accounts (`SOCIAL_LINKS` in `lib/site.ts`, `components/site/social.tsx`: X, Instagram, TikTok, YouTube; the same list is the Organization structured data's `sameAs`) and a **System / Light / Dark** switch
   (`components/site/theme-switch.tsx`) saves the same choice as Settings in the app (`lib/theme.ts`).
 - **The comparison** (`/compare`) puts NeuralGTR next to ChatGPT, Claude, opencode, LM Studio, Ollama and Open
   Interpreter: local models (also on a server without the app, setting up other coding tools on them in one command, and

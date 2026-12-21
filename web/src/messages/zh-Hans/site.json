@@ -74,20 +74,20 @@
     },
     "metaDescription": "适用于所有模型的免费开源 AI 工作空间：在你自己的电脑上运行开放模型、使用你自己的 API 密钥，或使用我们托管的模型。默认私密，无需账号。",
     "oneInterfaceForEvery": "一个界面，适用于所有 AI 模型。",
-    "runOpenModelsOn": "在你的电脑上运行开放模型、自带密钥，或使用我们的模型。<span>然后让它们干活：在你的项目中工作的智能体、控制你桌面上的应用，以及在手机上查看每个会话。</span>",
-    "notAnotherChatbot": "不只是又一个聊天机器人。",
-    "aWorkspaceForYour": "为你的模型打造的工作空间。",
+    "runOpenModelsOn": "在你的电脑上运行开放模型、自带密钥，或使用我们的模型。",
+    "yourAiWorkspace": "你的 AI 工作空间。",
+    "builtAroundYourModels": "围绕你的模型打造。",
     "anAgentInYour": "在你项目中工作的智能体。",
     "itReadsEditsTests": "它读取、编辑和测试你的代码，以 diff 显示每一处改动，并保存可以回退的检查点。由你决定它可以不经询问做什么。",
     "runSeveralSessionsAt": "同时运行多个会话，每个都在自己的 git worktree 上，或者让它们分担同一个任务。Goal 模式会一直工作，直到测试表明任务完成。",
-    "yourWholeDesktopNot": "你的整个桌面，而不只是一个聊天框。",
+    "yourModelAtWork": "让你的模型在整个桌面上工作。",
     "askAndTheModel": "提出要求，模型就会截图，然后在 macOS、Windows 和 Linux 上的应用中点击、输入和滚动。它工作时屏幕边缘会发光，按 Esc 即可停止。",
     "itNeverTouchesPassword": "它从不触碰密码管理器或登录提示，对终端和系统设置只读不写。任何能调用工具的模型都可以使用它。",
     "codeOnYourComputer": "随时随地，在你的电脑上编程。",
     "pairYourPhoneOr": "配对你的手机或任何浏览器，实时关注你的会话：允许命令、回答智能体、引导或停止一轮，或以完全控制开始新的工作。",
     "noAppToInstall": "无需安装应用，并且端到端加密：中间的中继只负责传递消息，无法读取它们。",
-    "whatAChatApp": "聊天应用做不到的事。",
-    "localRunnersCodingAgents": "本地模型运行器、编程智能体和聊天应用各自只做了其中一部分。NeuralGTR 在一个免费应用中全部做到。",
+    "everythingInOneWorkspace": "一切尽在一个工作空间。",
+    "localRunnersCodingAgents": "本地模型运行器和编程智能体各自只做了其中一部分。NeuralGTR 在一个免费应用中全部做到。",
     "standout": {
       "quick": {
         "title": "约一秒打开",
@@ -706,7 +706,7 @@
       },
       "opencode": {
         "from": "opencode",
-        "body": "同样是适用于任何模型的编程智能体，此外还有完整的对话应用，支持文档、网页搜索、语音和记忆。"
+        "body": "同样是适用于任何模型的编程智能体，此外还有完整的 AI 工作空间，支持文档、网页搜索、语音和记忆。"
       },
       "lmStudio": {
         "from": "LM Studio",

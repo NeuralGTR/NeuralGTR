@@ -74,20 +74,20 @@
     },
     "metaDescription": "Un espace de travail IA gratuit et open source pour tous les modèles : exécutez des modèles ouverts sur votre ordinateur, utilisez vos propres clés d’API, ou nos modèles hébergés. Privé par défaut, sans compte.",
     "oneInterfaceForEvery": "Une seule interface pour tous les modèles d’IA.",
-    "runOpenModelsOn": "Exécutez des modèles ouverts sur votre ordinateur, apportez vos propres clés, ou utilisez les nôtres. <span>Puis mettez-les au travail : un agent dans vos projets, le contrôle des applications de votre bureau, et toutes vos sessions sur votre téléphone.</span>",
-    "notAnotherChatbot": "Pas un chatbot de plus.",
-    "aWorkspaceForYour": "Un espace de travail pour vos modèles.",
+    "runOpenModelsOn": "Exécutez des modèles ouverts sur votre ordinateur, apportez vos propres clés, ou utilisez les nôtres.",
+    "yourAiWorkspace": "Votre espace de travail IA.",
+    "builtAroundYourModels": "Conçu autour de vos modèles.",
     "anAgentInYour": "Un agent dans vos projets.",
     "itReadsEditsTests": "Il lit, modifie et teste votre code, montre chaque changement sous forme de diff, et enregistre des points de contrôle sur lesquels revenir. Vous décidez de ce qu’il peut faire sans demander.",
     "runSeveralSessionsAt": "Lancez plusieurs sessions à la fois, chacune sur son propre worktree git, ou laissez-les se répartir une tâche. Le mode objectif continue jusqu’à ce que les tests montrent que c’est fait.",
-    "yourWholeDesktopNot": "Tout votre bureau, pas seulement une zone de discussion.",
+    "yourModelAtWork": "Votre modèle, au travail sur tout votre bureau.",
     "askAndTheModel": "Demandez, et le modèle prend une capture d’écran, puis clique, tape et fait défiler dans vos applications sur macOS, Windows et Linux. Les bords de l’écran s’illuminent pendant qu’il travaille, et Esc l’arrête.",
     "itNeverTouchesPassword": "Il ne touche jamais aux gestionnaires de mots de passe ni aux invites de connexion, et se contente de lire les terminaux et les réglages système. Tout modèle qui appelle des outils peut l’utiliser.",
     "codeOnYourComputer": "Codez sur votre ordinateur, depuis n’importe où.",
     "pairYourPhoneOr": "Associez votre téléphone ou n’importe quel navigateur et suivez vos sessions en direct : autorisez une commande, répondez à l’agent, orientez ou arrêtez un tour, ou lancez un nouveau travail avec un contrôle total.",
     "noAppToInstall": "Aucune application à installer, et chiffré de bout en bout : le relais entre les deux transmet les messages mais ne peut pas les lire.",
-    "whatAChatApp": "Ce qu’une application de discussion ne fera pas pour vous.",
-    "localRunnersCodingAgents": "Les lanceurs de modèles locaux, les agents de code et les applications de discussion font chacun une partie de tout cela. NeuralGTR le fait dans une seule application gratuite.",
+    "everythingInOneWorkspace": "Tout dans un seul espace de travail.",
+    "localRunnersCodingAgents": "Les lanceurs de modèles locaux et les agents de code font chacun une partie de tout cela. NeuralGTR le fait dans une seule application gratuite.",
     "standout": {
       "quick": {
         "title": "S’ouvre en une seconde environ",
@@ -706,7 +706,7 @@
       },
       "opencode": {
         "from": "opencode",
-        "body": "La même idée d’agent de code compatible avec tous les modèles, plus une application de discussion complète avec documents, recherche web, voix et mémoire."
+        "body": "La même idée d’agent de code compatible avec tous les modèles, plus un espace de travail IA complet avec documents, recherche web, voix et mémoire."
       },
       "lmStudio": {
         "from": "LM Studio",

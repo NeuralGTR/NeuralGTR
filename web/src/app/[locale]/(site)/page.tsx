@@ -50,8 +50,8 @@ function productSpan(i: number, count: number): string {
 }
 
 /**
- * The website's home page (docs/product/web.md#website): NeuralGTR as a workspace for every model rather than one more
- * chatbot, the app at work, what a chat app won't do, then links to the pages with the details. Every claim here is
+ * The website's home page (docs/product/web.md#website): NeuralGTR as a workspace for every model, the
+ * app at work, what it does in one place, then links to the pages with the details. Every claim here is
  * one the app keeps today. The app itself is at /app; the desktop app's / goes there (lib/surface.ts).
  */
 export default function HomePage() {
@@ -73,8 +73,8 @@ export default function HomePage() {
       <JsonLd data={productsJsonLd(PRODUCTS)} />
       <section className={`${wrap} flex flex-col items-center pt-16 text-center sm:pt-24`}>
         <h1 className="site-display max-w-4xl text-[2.75rem] text-balance sm:text-7xl">{t("oneInterfaceForEvery")}</h1>
-        <p className="mt-6 max-w-2xl text-lg leading-8 text-pretty sm:text-[1.375rem] sm:leading-9">
-          {t.rich("runOpenModelsOn", { span: (chunks) => <span className="text-[var(--site-muted)]">{chunks}</span> })}
+        <p className="mt-6 max-w-2xl text-lg leading-8 text-balance sm:text-[1.375rem] sm:leading-9">
+          {t("runOpenModelsOn")}
         </p>
         <div className="mt-10 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
           <Actions />
@@ -113,9 +113,9 @@ export default function HomePage() {
 
       <section className={`${wrap} py-28 text-center sm:py-40`}>
         <p className="site-display mx-auto max-w-4xl text-[2.5rem] text-balance sm:text-7xl">
-          {t("notAnotherChatbot")}
+          {t("yourAiWorkspace")}
           <br />
-          <span className="text-[var(--site-muted)]">{t("aWorkspaceForYour")}</span>
+          <span className="text-[var(--site-muted)]">{t("builtAroundYourModels")}</span>
         </p>
       </section>
 
@@ -132,7 +132,7 @@ export default function HomePage() {
           <p>{t("itReadsEditsTests")}</p>
           <p>{t("runSeveralSessionsAt")}</p>
         </Row>
-        <Row title={t("yourWholeDesktopNot")} more={["/products/desktop", t("more.screen")]} scene={<ScreenScene />}>
+        <Row title={t("yourModelAtWork")} more={["/products/desktop", t("more.screen")]} scene={<ScreenScene />}>
           <p>{t("askAndTheModel")}</p>
           <p>{t("itNeverTouchesPassword")}</p>
         </Row>
@@ -156,7 +156,7 @@ export default function HomePage() {
       </div>
 
       <Section className="mt-12">
-        <Heading title={t("whatAChatApp")} center>
+        <Heading title={t("everythingInOneWorkspace")} center>
           {t("localRunnersCodingAgents")}
         </Heading>
         {/* A plain list in two columns, divided by hairlines: no tiles or icons. */}

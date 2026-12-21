@@ -74,20 +74,20 @@
     },
     "metaDescription": "Um espaço de trabalho de IA gratuito e de código aberto para todos os modelos: rode modelos abertos no seu computador, use suas próprias chaves de API ou nossos modelos hospedados. Privado por padrão, sem precisar de conta.",
     "oneInterfaceForEvery": "Uma interface para todos os modelos de IA.",
-    "runOpenModelsOn": "Rode modelos abertos no seu computador, traga suas próprias chaves ou use os nossos. <span>Depois coloque-os para trabalhar: um agente nos seus projetos, o controle dos apps do seu desktop e todas as sessões no seu celular.</span>",
-    "notAnotherChatbot": "Não é mais um chatbot.",
-    "aWorkspaceForYour": "Um espaço de trabalho para os seus modelos.",
+    "runOpenModelsOn": "Rode modelos abertos no seu computador, traga suas próprias chaves ou use os nossos.",
+    "yourAiWorkspace": "Seu espaço de trabalho de IA.",
+    "builtAroundYourModels": "Feito em torno dos seus modelos.",
     "anAgentInYour": "Um agente nos seus projetos.",
     "itReadsEditsTests": "Ele lê, edita e testa seu código, mostra cada alteração como um diff e salva checkpoints para os quais você pode voltar. Você decide o que ele pode fazer sem perguntar.",
     "runSeveralSessionsAt": "Rode várias sessões ao mesmo tempo, cada uma na própria worktree do git, ou deixe que dividam uma tarefa entre elas. O modo meta continua até os testes mostrarem que está pronto.",
-    "yourWholeDesktopNot": "Seu desktop inteiro, não só uma caixa de chat.",
+    "yourModelAtWork": "Seu modelo, trabalhando em todo o seu desktop.",
     "askAndTheModel": "Peça, e o modelo tira uma captura de tela e depois clica, digita e rola nos seus apps no macOS, Windows e Linux. As bordas da tela brilham enquanto ele trabalha, e Esc o para.",
     "itNeverTouchesPassword": "Ele nunca mexe em gerenciadores de senhas nem em telas de login, e só lê terminais e configurações do sistema. Qualquer modelo que chama ferramentas pode usá-lo.",
     "codeOnYourComputer": "Programe no seu computador, de qualquer lugar.",
     "pairYourPhoneOr": "Pareie seu celular ou qualquer navegador e acompanhe suas sessões ao vivo: permita um comando, responda ao agente, direcione ou pare um turno, ou comece um trabalho novo com controle total.",
     "noAppToInstall": "Nenhum app para instalar, e criptografado de ponta a ponta: o relay no meio repassa as mensagens, mas não consegue lê-las.",
-    "whatAChatApp": "O que um app de chat não faz por você.",
-    "localRunnersCodingAgents": "Executores de modelos locais, agentes de programação e apps de chat fazem cada um uma parte disso. O NeuralGTR faz tudo em um app gratuito.",
+    "everythingInOneWorkspace": "Tudo em um só espaço de trabalho.",
+    "localRunnersCodingAgents": "Executores de modelos locais e agentes de programação fazem cada um uma parte disso. O NeuralGTR faz tudo em um app gratuito.",
     "standout": {
       "quick": {
         "title": "Abre em cerca de um segundo",
@@ -706,7 +706,7 @@
       },
       "opencode": {
         "from": "opencode",
-        "body": "A mesma ideia de um agente de programação para qualquer modelo, mais um app de chat completo com documentos, pesquisa na web, voz e memória."
+        "body": "A mesma ideia de um agente de programação para qualquer modelo, mais um espaço de trabalho de IA completo com documentos, pesquisa na web, voz e memória."
       },
       "lmStudio": {
         "from": "LM Studio",

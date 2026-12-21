@@ -74,20 +74,20 @@
     },
     "metaDescription": "Ein kostenloser Open-Source-KI-Arbeitsbereich für jedes Modell: Führe offene Modelle auf deinem eigenen Computer aus, nutze deine eigenen API-Schlüssel oder unsere gehosteten Modelle. Standardmäßig privat, kein Konto nötig.",
     "oneInterfaceForEvery": "Eine Oberfläche für jedes KI-Modell.",
-    "runOpenModelsOn": "Führe offene Modelle auf deinem Computer aus, nutze deine eigenen Schlüssel oder unsere. <span>Dann lass sie arbeiten: ein Agent in deinen Projekten, Steuerung der Apps auf deinem Desktop und jede Sitzung auf deinem Handy.</span>",
-    "notAnotherChatbot": "Nicht noch ein Chatbot.",
-    "aWorkspaceForYour": "Ein Arbeitsbereich für deine Modelle.",
+    "runOpenModelsOn": "Führe offene Modelle auf deinem Computer aus, nutze deine eigenen Schlüssel oder unsere.",
+    "yourAiWorkspace": "Dein KI-Arbeitsbereich.",
+    "builtAroundYourModels": "Rund um deine Modelle gebaut.",
     "anAgentInYour": "Ein Agent in deinen Projekten.",
     "itReadsEditsTests": "Er liest, bearbeitet und testet deinen Code, zeigt jede Änderung als Diff und speichert Checkpoints, zu denen du zurückspulen kannst. Du entscheidest, was er ohne Nachfrage tun darf.",
     "runSeveralSessionsAt": "Führe mehrere Sitzungen gleichzeitig aus, jede in ihrem eigenen Git-Worktree, oder lass sie eine Aufgabe unter sich aufteilen. Der Zielmodus macht weiter, bis die Tests zeigen, dass es fertig ist.",
-    "yourWholeDesktopNot": "Dein ganzer Desktop, nicht nur ein Chatfenster.",
+    "yourModelAtWork": "Dein Modell arbeitet auf deinem ganzen Desktop.",
     "askAndTheModel": "Frag, und das Modell macht einen Screenshot, dann klickt, tippt und scrollt es in deinen Apps unter macOS, Windows und Linux. Die Bildschirmränder leuchten, während es arbeitet, und Esc stoppt es.",
     "itNeverTouchesPassword": "Es rührt nie Passwortmanager oder Anmeldeabfragen an und liest Terminals und Systemeinstellungen nur. Jedes Modell, das Tools aufruft, kann es nutzen.",
     "codeOnYourComputer": "Code auf deinem Computer, von überall.",
     "pairYourPhoneOr": "Kopple dein Handy oder einen beliebigen Browser und verfolge deine Sitzungen live: Erlaube einen Befehl, antworte dem Agenten, lenke oder stoppe einen Durchgang oder starte neue Arbeit mit voller Kontrolle.",
     "noAppToInstall": "Keine App zu installieren, und Ende-zu-Ende-verschlüsselt: Das Relay dazwischen leitet Nachrichten weiter, kann sie aber nicht lesen.",
-    "whatAChatApp": "Was eine Chat-App nicht für dich tut.",
-    "localRunnersCodingAgents": "Lokale Modell-Runner, Coding-Agenten und Chat-Apps können jeweils einen Teil davon. NeuralGTR kann alles in einer kostenlosen App.",
+    "everythingInOneWorkspace": "Alles in einem Arbeitsbereich.",
+    "localRunnersCodingAgents": "Lokale Modell-Runner und Coding-Agenten können jeweils einen Teil davon. NeuralGTR kann alles in einer kostenlosen App.",
     "standout": {
       "quick": {
         "title": "Öffnet in etwa einer Sekunde",
@@ -706,7 +706,7 @@
       },
       "opencode": {
         "from": "opencode",
-        "body": "Dieselbe Idee eines Coding-Agenten für jedes Modell, dazu eine vollständige Chat-App mit Dokumenten, Websuche, Sprache und Gedächtnis."
+        "body": "Dieselbe Idee eines Coding-Agenten für jedes Modell, dazu ein vollständiger KI-Arbeitsbereich mit Dokumenten, Websuche, Sprache und Gedächtnis."
       },
       "lmStudio": {
         "from": "LM Studio",

@@ -74,20 +74,20 @@
     },
     "metaDescription": "A free, open-source AI workspace for every model: run open models on your own computer, use your own API keys, or our hosted models. Private by default, no account needed.",
     "oneInterfaceForEvery": "One interface for every AI model.",
-    "runOpenModelsOn": "Run open models on your computer, bring your own keys, or use ours. <span>Then put them to work: an agent in your projects, control of your desktop's apps, and every session on your phone.</span>",
-    "notAnotherChatbot": "Not another chatbot.",
-    "aWorkspaceForYour": "A workspace for your models.",
+    "runOpenModelsOn": "Run open models on your computer, bring your own keys, or use ours.",
+    "yourAiWorkspace": "Your AI workspace.",
+    "builtAroundYourModels": "Built around your models.",
     "anAgentInYour": "An agent in your projects.",
     "itReadsEditsTests": "It reads, edits and tests your code, shows every change as a diff, and saves checkpoints you can rewind to. You decide what it may do without asking.",
     "runSeveralSessionsAt": "Run several sessions at once, each on its own git worktree, or let them split a task between them. Goal mode keeps going until the tests show it's done.",
-    "yourWholeDesktopNot": "Your whole desktop, not just a chat box.",
+    "yourModelAtWork": "Your model, at work across your desktop.",
     "askAndTheModel": "Ask, and the model takes a screenshot, then clicks, types and scrolls in your apps on macOS, Windows and Linux. The screen's edges glow while it works, and Esc stops it.",
     "itNeverTouchesPassword": "It never touches password managers or sign-in prompts, and only reads terminals and system settings. Any model that calls tools can use it.",
     "codeOnYourComputer": "Code on your computer, from anywhere.",
     "pairYourPhoneOr": "Pair your phone or any browser and follow your sessions live: allow a command, answer the agent, steer or stop a turn, or start new work with full control.",
     "noAppToInstall": "No app to install, and end-to-end encrypted: the relay in between passes messages along but can't read them.",
-    "whatAChatApp": "What a chat app won't do for you.",
-    "localRunnersCodingAgents": "Local model runners, coding agents and chat apps each do part of this. NeuralGTR does it in one free app.",
+    "everythingInOneWorkspace": "Everything in one workspace.",
+    "localRunnersCodingAgents": "Local model runners and coding agents each do part of this. NeuralGTR does it in one free app.",
     "standout": {
       "quick": {
         "title": "Opens in about a second",
@@ -706,7 +706,7 @@
       },
       "opencode": {
         "from": "opencode",
-        "body": "The same any-model coding agent idea, plus a full chat app with documents, web search, voice and memory."
+        "body": "The same any-model coding agent idea, plus a full AI workspace with documents, web search, voice and memory."
       },
       "lmStudio": {
         "from": "LM Studio",

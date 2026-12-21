@@ -242,7 +242,7 @@ export const jsonLdText = (data: unknown) => JSON.stringify(data).replace(/</g, 
 
 function intro(locale: Locale) {
   const t = translator("site", locale);
-  const lead = t.markup("home.runOpenModelsOn", { span: (chunks) => chunks });
+  const lead = t("home.runOpenModelsOn");
   return [`# ${BRAND}`, "", `> ${translator("common", locale)("meta.description")}`, "", lead];
 }
 

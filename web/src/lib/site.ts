@@ -21,7 +21,7 @@ export const EXTENSION_URL: string | null = null;
  */
 export const SOURCE_URL: string | null = "https://github.com/NeuralGTR/NeuralGTR";
 
-/** Where people and companies write to us (the /contact page and the footer). */
+/** Where people and companies write to us (the /contact and legal pages, and the structured data; the footer links to /contact). */
 export const CONTACT_EMAIL = "neuralgtr@gmail.com";
 
 /** A `mailto:` link to CONTACT_EMAIL with a subject, so messages arrive sorted by what they're about. */
