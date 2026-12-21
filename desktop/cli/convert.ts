@@ -9,13 +9,14 @@
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale } from "./language.js";
 import { ImportFailure, findQuantize, findUv, readSource, runImport, thisComputer } from "../src/local-convert.js";
 import { IDLE, overall, preview, transition, type ImportEvent, type ImportState, type Source } from "../src/local-convert-machine.js";
 import { DEFAULT_QUANT, IMPORT_QUANTS, quantOk, repoFromLink, type ImportError, type ImportQuant } from "../src/local-convert-rules.js";
 import { hfOrigin } from "../src/local-rules.js";
 
-const say = translator("ngtr.import", envLocale);
+const say = translator("ngtr.import", ngtrLocale);
 
 /** A size or count in the unit that reads best: 2.4 GB, 135 MB; 4.0B, 135M weights. */
 const amount = (n: number, big: string, small: string) => (n >= 1e9 ? `${(n / 1e9).toFixed(n >= 10e9 ? 0 : 1)} ${big}` : `${Math.max(1, Math.round(n / 1e6))} ${small}`);

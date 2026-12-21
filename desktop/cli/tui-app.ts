@@ -37,19 +37,21 @@ import { cleanPaste, clipboardImage, fileAttachment, mentionAttachments, pastedI
 
 import { filterPalette, lastUndoable, sessionChoices } from "./commands.js";
 import { parseUnifiedDiff, untrackedFile, type DiffView } from "./diffview.js";
-import { ACTIONS, bindingFor, keyLabel, loadPrefs, loadThemes, matches, savePrefs, type Target } from "./prefs.js";
+import { actions, bindingFor, keyLabel, languageError, loadPrefs, loadThemes, matches, savePrefs, type Target } from "./prefs.js";
 import { whatsNew } from "./whats-new.js";
 import { pairedText } from "./phones.js";
-import { colorDepth, edit, emptyEditor, frame, HELP_LINES, markdown, MODE_HELP, MODE_LABEL, paint, readMouse, SCREEN_OFF, SCREEN_ON, themeColors, replyNotStarted, setText, type Colors, type Editor, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
+import { colorDepth, edit, emptyEditor, frame, helpLines, markdown, modeHelp, modeLabel, paint, readMouse, SCREEN_OFF, SCREEN_ON, themeColors, replyNotStarted, setText, type Colors, type Editor, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
 import { envLocale, translator } from "../src/i18n.js";
+import { currentLanguage, ngtrLocale, parseLanguage, useLanguage, type Language } from "./language.js";
+import { LOCALE_NAMES, LOCALES } from "@/messages/locales";
 
-const say = translator("ngtr.app", envLocale);
+const say = translator("ngtr.app", ngtrLocale);
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
 type ToolItem = Extract<AgentItem, { kind: "tool" }>;
 
 /** The slash commands only the terminal has, shown in the / menu beside the shared ones (lib/agent/commands.ts). */
-const TUI_COMMANDS: SlashCommand[] = [
+const tuiCommands = (): SlashCommand[] => [
   { name: "help", description: say("keysAndCommands"), kind: "app" },
   { name: "model", description: say("pickTheModel"), kind: "app" },
   { name: "mode", description: say("pickThePermissionMode"), kind: "app" },
@@ -59,6 +61,7 @@ const TUI_COMMANDS: SlashCommand[] = [
   { name: "sessions", description: say("pickAnotherSessionInThis"), kind: "app" },
   { name: "diff", description: say("theChangesInThisFolder"), kind: "app" },
   { name: "theme", description: say("pickTheColoursSavedIn"), kind: "app" },
+  { name: "language", description: say("pickTheLanguageSavedIn"), kind: "app" },
   { name: "keys", description: say("yourKeyBindingsAndThe"), kind: "app" },
   { name: "plugins", description: say("thePluginsAndTheirHooks"), kind: "app" },
   { name: "browser", description: say("connectYourOwnBrowserThe"), kind: "app" },
@@ -458,7 +461,7 @@ export function runTui(o: TuiOptions): Promise<void> {
         items: list.map((x) => ({
           label: x.title.replace(/\s+/g, " ").slice(0, 60) || say("newSession"),
           detail: `${ago(x.updatedAt)} · ${x.items.filter((it) => it.kind === "user" && !it.auto).length} msg`,
-          hint: x.id === sessionId ? "current" : view.running[x.id] ? "working" : undefined,
+          hint: x.id === sessionId ? say("labelCurrent") : view.running[x.id] ? say("labelWorking") : undefined,
         })),
         selected: Math.max(0, list.findIndex((x) => x.id === sessionId)),
         pick: (i) => switchTo(list[i]),
@@ -541,7 +544,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       menu = {
         kind: "pick",
         title: say("labelTheme"),
-        items: list.map((t) => ({ label: t.name, detail: t.description, hint: t.name === prefs.theme ? "current" : undefined })),
+        items: list.map((t) => ({ label: t.name, detail: t.description, hint: t.name === prefs.theme ? say("labelCurrent") : undefined })),
         selected: Math.max(0, list.findIndex((t) => t.name === prefs.theme)),
         pick: (i) => {
           prefs = { ...prefs, theme: list[i].name };
@@ -554,13 +557,49 @@ export function runTui(o: TuiOptions): Promise<void> {
       if (themes.errors.length) note = themes.errors.join(" ");
     };
 
+    /** Speaks another language from now on, saved in ngtr.json; it takes `--language`'s place in this run. */
+    const setLanguage = async (language: Language) => {
+      try {
+        await useLanguage(language, null);
+      } catch (e) {
+        note = e instanceof Error ? e.message : String(e);
+        return;
+      }
+      prefs = { ...prefs, language };
+      const name = language === "auto" ? say("labelAutomatic") : LOCALE_NAMES[language];
+      note = savePrefs({ language }) ? say("languageSavedInNeuralgtrNgtr", { name }) : say("languageForThisRunNgtr", { name });
+      drawn = false;
+    };
+
+    /** /language: the menu, or `/language de` at once. */
+    const pickLanguage = async (args: string) => {
+      if (args) {
+        const language = parseLanguage(args);
+        if (language) return setLanguage(language);
+        note = languageError();
+        return;
+      }
+      const list: Language[] = ["auto", ...LOCALES];
+      menu = {
+        kind: "pick",
+        title: say("labelLanguage"),
+        items: list.map((l) => ({
+          label: l === "auto" ? say("labelAutomatic") : LOCALE_NAMES[l],
+          detail: l === "auto" ? say("followTheTerminalSLanguage", { name: LOCALE_NAMES[envLocale()] }) : l,
+          hint: l === currentLanguage() ? say("labelCurrent") : undefined,
+        })),
+        selected: Math.max(0, list.indexOf(currentLanguage())),
+        pick: (i) => void setLanguage(list[i]).then(redraw),
+      };
+    };
+
     /** /keys: the leader and every binding, from ngtr.json over the defaults. */
     const showKeys = () => {
       const lead = keyLabel(prefs.keymap.leader);
       const lines: Line[] = [
         [{ text: say("labelLeader"), style: "bold" }, { text: lead, style: "accent" }, { text: say("pressItThenTheKey"), style: "muted" }],
         [],
-        ...prefs.keymap.bindings.map((b): Line => [{ text: `  ${b.label.padEnd(18)} `, style: "accent" }, { text: "line" in b.target ? b.target.line : `${ACTIONS[b.target.action]}`, style: "muted" }]),
+        ...prefs.keymap.bindings.map((b): Line => [{ text: `  ${b.label.padEnd(18)} `, style: "accent" }, { text: "line" in b.target ? b.target.line : `${actions()[b.target.action]}`, style: "muted" }]),
         [],
         [{ text: say("changeThemInNeuralgtrNgtr"), style: "faint" }],
         ...prefs.errors.map((e): Line => [{ text: e, style: "warn" }]),
@@ -582,7 +621,7 @@ export function runTui(o: TuiOptions): Promise<void> {
           return void clipboardImage().then((f) => (f ? attachImage(f) : ((note = say("thereSNoImageOn2")), redraw())));
         case "next-mode":
           setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
-          note = `${MODE_LABEL[mode]}: ${MODE_HELP[mode]}`;
+          note = `${modeLabel(mode)}: ${modeHelp(mode)}`;
           return;
         case "redraw":
           drawn = false;
@@ -640,7 +679,7 @@ export function runTui(o: TuiOptions): Promise<void> {
 
     /** Ctrl+P: every command and a few actions, filtered by what is typed; Enter runs the one picked. */
     const openPalette = () => {
-      const commands = [...slashCommands(custom).filter((c) => !TUI_COMMANDS.some((t) => t.name === c.name)), ...TUI_COMMANDS].filter((c) => !APP_ONLY.has(c.name));
+      const commands = [...slashCommands(custom).filter((c) => !tuiCommands().some((t) => t.name === c.name)), ...tuiCommands()].filter((c) => !APP_ONLY.has(c.name));
       const entries = [
         ...commands.map((c) => ({ label: `/${c.name}`, detail: c.description, hint: c.kind === "skill" ? "skill" : c.kind === "command" ? "command" : undefined, go: () => (c.hint ? void (editor = setText(editor, `/${c.name} `)) : void run(`/${c.name}`).then(redraw)) })),
         { label: say("editTheMessageInEditor"), detail: "Ctrl+G", go: () => void openEditor() },
@@ -662,7 +701,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       menu = {
         kind: "pick",
         title: say("labelModel"),
-        items: list.map((m) => ({ label: modelTitle(m), detail: [m.provider?.label, m.context_length ? `${shortTokens(m.context_length)} context` : ""].filter(Boolean).join(" · ") || undefined, hint: m.id === ctx.model ? "current" : undefined })),
+        items: list.map((m) => ({ label: modelTitle(m), detail: [m.provider?.label, m.context_length ? `${shortTokens(m.context_length)} context` : ""].filter(Boolean).join(" · ") || undefined, hint: m.id === ctx.model ? say("labelCurrent") : undefined })),
         selected: Math.max(0, list.findIndex((m) => m.id === ctx.model)),
         pick: (i) => {
           const m = list[i];
@@ -679,7 +718,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       menu = {
         kind: "pick",
         title: say("permissionMode"),
-        items: MODES.map((m) => ({ label: MODE_LABEL[m], detail: MODE_HELP[m], hint: m === mode ? "current" : undefined })),
+        items: MODES.map((m) => ({ label: modeLabel(m), detail: modeHelp(m), hint: m === mode ? say("labelCurrent") : undefined })),
         selected: MODES.indexOf(mode),
         pick: (i) => setMode(MODES[i]),
       };
@@ -825,7 +864,7 @@ export function runTui(o: TuiOptions): Promise<void> {
         case "quit":
           return quit();
         case "help":
-          panel = { title: say("labelHelp"), lines: HELP_LINES };
+          panel = { title: say("labelHelp"), lines: helpLines() };
           return;
         case "model":
           return pickModel();
@@ -858,6 +897,8 @@ export function runTui(o: TuiOptions): Promise<void> {
           return openDiff();
         case "theme":
           return pickThemeMenu();
+        case "language":
+          return pickLanguage(args);
         case "keys":
           return showKeys();
         case "btw":
@@ -881,7 +922,7 @@ export function runTui(o: TuiOptions): Promise<void> {
           return sendTurn(action.text, { mode: action.mode });
         case "mode":
           setMode(action.mode);
-          note = `${MODE_LABEL[action.mode]}: ${MODE_HELP[action.mode]}`;
+          note = `${modeLabel(action.mode)}: ${modeHelp(action.mode)}`;
           return;
         case "compact":
           startedAt = Date.now();
@@ -955,7 +996,7 @@ export function runTui(o: TuiOptions): Promise<void> {
     /** The / menu follows what is typed while it is a lone /word. */
     const updateSlashMenu = () => {
       if (menu?.kind === "pick" || menu?.kind === "palette") return;
-      const all = [...slashCommands(custom).filter((c) => !APP_ONLY.has(c.name) && !TUI_COMMANDS.some((t) => t.name === c.name)), ...TUI_COMMANDS];
+      const all = [...slashCommands(custom).filter((c) => !APP_ONLY.has(c.name) && !tuiCommands().some((t) => t.name === c.name)), ...tuiCommands()];
       const found = matchCommands(editor.text, all);
       if (!found.length) {
         menu = null;
@@ -1158,7 +1199,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       else if (k.name === "pagedown") scroll = Math.max(0, scroll - Math.max(1, (out.rows || 24) - 10));
       else if (k.name === "tab" && k.shift) {
         setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
-        note = `${MODE_LABEL[mode]}: ${MODE_HELP[mode]}`;
+        note = `${modeLabel(mode)}: ${modeHelp(mode)}`;
       } else if (k.name === "return" || k.name === "enter") {
         const text = editor.text.trim();
         if (text) {
@@ -1207,6 +1248,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       refreshPlugins();
       o.onReload(() => {
         prefs = loadPrefs();
+        void useLanguage(prefs.language).then(redraw);
         themes = loadThemes();
         colors = themeColors(depth, process.env, prefs.theme, themes.themes, bgReply);
         void projectFiles(ctx.project.root).then((f) => (files = f));

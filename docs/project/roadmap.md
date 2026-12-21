@@ -496,6 +496,8 @@ build it once in `web/src/lib/` and use it in both.
 - [x] **Translation layer:** message catalogs in ICU MessageFormat for the web app, the desktop main process and
       `ngtr` (English as the source, plurals by locale, typed keys, `Intl` formats, locale negotiation, a lint rule
       and a catalog test; [i18n.md](../product/i18n.md), 2026-11-30)
+- [x] **`ngtr`'s own language:** `/language` and `--language`, else the terminal's; its menus, modes and help follow it
+      ([i18n.md](../product/i18n.md#choosing-the-language), 2026-12-21)
 - [x] **UI strings onto the catalogs, web UI** (English only for now): every page, component and hook in `web/src`
       (chat, Settings, Code, accounts, sharing, phone pairing, the admin console, the website), checked by the lint
       rule across `app/`, `components/` and `hooks/` ([i18n.md](../product/i18n.md#migrated-areas), 2026-11-30)

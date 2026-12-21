@@ -13,7 +13,8 @@ import readline from "node:readline/promises";
 
 import { applyNetwork, loadNetworkSettings } from "@/lib/network/corporate";
 
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale } from "./language.js";
 import { LocalApi } from "../src/local-api.js";
 import { DEFAULT_PORT, keyOk, serverSettings } from "../src/local-api-rules.js";
 import { createLocalCore, findLlamaServer, type LocalCore } from "../src/local-core.js";
@@ -21,7 +22,7 @@ import { importCommand } from "./convert.js";
 import { enginesIn } from "../src/local-engines.js";
 import type { DownloadState } from "../src/local-download-machine.js";
 
-const say = translator("ngtr.serve", envLocale);
+const say = translator("ngtr.serve", ngtrLocale);
 
 /** The words after `ngtr models` this file answers; the others are ngtr.ts's. */
 export const LOCAL_SUBCOMMANDS = new Set(["serve", "pull", "search", "local", "engine", "import"]);
@@ -120,9 +121,9 @@ function core(f: Flags, idleMinutes?: number): LocalCore {
   let shown = "";
   return createLocalCore({
     dataDir: () => f.data,
-    locale: envLocale,
+    locale: ngtrLocale,
     llamaServer: () => findLlamaServer(process.env.NEURALGTR_LLAMA_SERVER || null),
-    engines: enginesIn(() => enginesDir(f), envLocale),
+    engines: enginesIn(() => enginesDir(f), ngtrLocale),
     mlx: null,
     changed: () => undefined,
     progress: (d: DownloadState) => {
@@ -167,7 +168,7 @@ async function serve(f: Flags): Promise<void> {
     return;
   }
   const c = core(f, idle);
-  if (!enginesIn(() => enginesDir(f), envLocale).current() && !findLlamaServer(process.env.NEURALGTR_LLAMA_SERVER || null)) refuse(say("noServer"));
+  if (!enginesIn(() => enginesDir(f), ngtrLocale).current() && !findLlamaServer(process.env.NEURALGTR_LLAMA_SERVER || null)) refuse(say("noServer"));
   // Loads and unloads, said once each; never a request's text or the key.
   const states = new Map<string, string>();
   const log = (line: string) => process.stderr.write(`${new Date().toISOString()} ${line}\n`);

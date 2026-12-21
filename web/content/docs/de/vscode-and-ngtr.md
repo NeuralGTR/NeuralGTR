@@ -5,7 +5,7 @@ section: apps
 order: 30
 reviewed: 2026-12-07
 sources: docs/product/code.md#ngtr, docs/product/vscode.md
-translated: 491e45a33e8653b8
+translated: 0d85195359362342
 ---
 
 `ngtr` ist [NeuralGTR Code](/code) im Terminal: derselbe Agent, dieselben Werkzeuge und Sicherheitsregeln wie in der Desktop-App, in dem Ordner, in dem du es startest. Mit `ngtr chat` führt es auch einfache Chats. Die VS-Code-Erweiterung öffnet es neben deinem Editor.
@@ -47,6 +47,7 @@ Nützliche Optionen:
 | `--server <url>` | Ein anderer NeuralGTR-Server, etwa einer, den du hostest. |
 | `--standalone` | Kein NeuralGTR-Server: die Anbieter-Schlüssel aus deiner Umgebung nutzen. |
 | `--file <path>` | Eine Datei an die erste Nachricht anhängen. |
+| `--language <id>` | Die Sprache von `ngtr` für diesen Lauf. `/language` in `ngtr` ändert sie dauerhaft. |
 
 `ngtr -p "…" --output-format json` gibt am Ende ein einzelnes JSON-Ergebnis aus, für Skripte und CI.
 

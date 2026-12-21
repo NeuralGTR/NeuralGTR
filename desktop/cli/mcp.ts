@@ -30,9 +30,10 @@ import { ToolError, commandEnv, mcpPolicy } from "../src/code/rules.js";
 import { runHooks } from "../src/code/run-tool.js";
 import { sandboxArgv, sandboxAvailable, tempDirs, type Project } from "../src/code/tools.js";
 import { formatter } from "@/lib/i18n/core";
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale } from "./language.js";
 
-const say = translator("ngtr.mcp", envLocale);
+const say = translator("ngtr.mcp", ngtrLocale);
 
 const CONNECT_MS = 30_000;
 const CALL_MS = 5 * 60_000;

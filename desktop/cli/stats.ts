@@ -2,9 +2,10 @@ import { sessionStats } from "@/lib/agent/stats";
 import type { CodeSession } from "@/lib/agent/protocol";
 import { formatCost, replyCost } from "@/lib/chat/chat-usage";
 import type { ModelPricing } from "@/lib/models/catalog";
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale } from "./language.js";
 
-const say = translator("ngtr.stats", envLocale);
+const say = translator("ngtr.stats", ngtrLocale);
 
 /**
  * `ngtr stats`: what the saved sessions did, by model, with the providers' own token counts where they sent them,

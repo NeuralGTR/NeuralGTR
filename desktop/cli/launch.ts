@@ -18,12 +18,13 @@ import readline from "node:readline/promises";
 import type { ResolvedConnection } from "@/lib/models/providers";
 
 import { onPath } from "../src/code/editors.js";
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale } from "./language.js";
 import { DEFAULT_PORT, keyOk } from "../src/local-api-rules.js";
 import { TOOLS, childEnv, describe, localOrigin, modelsFrom, pickModel, plan, toolOf, usable, windowsLaunch, type LaunchModel, type Tool } from "./launch-tools.js";
 import { defaultDataDir, keyFile } from "./local-models.js";
 
-const say = translator("ngtr.launch", envLocale);
+const say = translator("ngtr.launch", ngtrLocale);
 
 export interface LaunchOptions {
   /** The tool's id, or "" with `--list` / `--forget`. */

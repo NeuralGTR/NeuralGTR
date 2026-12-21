@@ -66,14 +66,14 @@ import { standalone } from "./standalone.js";
 import { awaitAnswer, installKind, paths, registerRunning, runningList, sendControl, uninstall, upgrade, type Paths } from "./upkeep.js";
 import { statsText } from "./stats.js";
 import { runTui } from "./tui-app.js";
-import { loadPrefs } from "./prefs.js";
+import { languageError, loadPrefs } from "./prefs.js";
 import { ngtrPhones, pairedText, phoneCommand } from "./phones.js";
 import { ngtrComputer, syncSessions } from "./session-sync.js";
-import { startLocale } from "@/lib/i18n/core";
 
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale, parseLanguage, takeLanguage, useLanguage } from "./language.js";
 
-const say = translator("ngtr.cli", envLocale);
+const say = translator("ngtr.cli", ngtrLocale);
 
 declare const __NGTR_SERVER__: string | undefined;
 /**
@@ -381,11 +381,17 @@ function stateDir(): string {
 }
 
 async function main(): Promise<void> {
-  // The terminal's language, loaded before anything prints (docs/product/i18n.md#choosing-the-language).
-  await startLocale(envLocale());
   // A cloud sandbox's tools-only worker (docs/product/cloud-coding.md#the-worker): its own flags, and none of ngtr's
   // account, settings or models.
-  if (process.argv[2] === "cloud-worker") process.exit(await cloudWorker(process.argv.slice(3)));
+  if (process.argv[2] === "cloud-worker") {
+    await useLanguage("auto");
+    process.exit(await cloudWorker(process.argv.slice(3)));
+  }
+  // The language, loaded before anything prints (docs/product/i18n.md#choosing-the-language).
+  const { argv, ...asked } = takeLanguage(process.argv.slice(2));
+  const language = asked.given ? parseLanguage(asked.value) : null;
+  await useLanguage(loadPrefs().language, language);
+  if (asked.given && !language) fail(languageError());
   const started = Date.now();
   // On Windows the command sandbox is ngtr-sandbox.exe beside this script (docs/product/code.md#the-sandbox-on-windows).
   const here = path.dirname(process.argv[1] ?? ".");
@@ -395,7 +401,6 @@ async function main(): Promise<void> {
   const rg = path.join(here, "..", "bin", process.platform === "win32" ? "rg.exe" : "rg");
   if (existsSync(rg)) useRipgrep(rg);
   // Local models without the desktop app (cli/local-models.ts), with options of their own.
-  const argv = process.argv.slice(2);
   if (argv[0] === "models" && LOCAL_SUBCOMMANDS.has(argv[1] ?? "")) return localModelsCommand(argv.slice(1));
   const o = parseArgs(argv);
   // Corporate networks: ~/.neuralgtr/network.json and NEURALGTR_* variables (docs/operations/corporate-networks.md).

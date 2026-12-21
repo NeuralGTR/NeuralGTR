@@ -16,9 +16,10 @@ import { providerChat, providerModels } from "@/lib/server/providers";
 import type { ChatBody } from "@/lib/server/providers/shared";
 import { backendSearch } from "@/lib/server/search-backends";
 import { SEARCH_ENV } from "./env-keys.js";
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale } from "./language.js";
 
-const say = translator("ngtr.standalone", envLocale);
+const say = translator("ngtr.standalone", ngtrLocale);
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 const PAGE_CHARS = 1_000_000;

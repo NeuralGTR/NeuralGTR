@@ -19,10 +19,11 @@ import { ACCESS_LEVELS, addPairing, cleanPairing, lobbyDecision, MAX_PHONES, typ
 import { qrText } from "@/lib/pairing/qr-text";
 import type { SessionComputer } from "@/lib/sync/code-session-copy";
 
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale } from "./language.js";
 import type { Line } from "./tui.js";
 
-const say = translator("ngtr.phones", envLocale);
+const say = translator("ngtr.phones", ngtrLocale);
 
 const file = (dir: string) => path.join(dir, "phones.json");
 

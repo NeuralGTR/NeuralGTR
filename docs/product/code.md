@@ -1358,6 +1358,7 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | `--sandbox` | off | Run commands in the sandbox, as in a project with it on in the app (macOS, Linux with bubblewrap, or Windows with `ngtr-sandbox.exe` beside `ngtr`, which the npm package packed on Windows carries). |
 | `--dir <path>` | the current folder | The project folder (not your home folder or a system folder). |
 | `--plain` | off | Line by line instead of the full-screen interface. |
+| `--language <id>` | the `/language` choice, else the terminal's | `ngtr`'s own language for this run: `auto`, `en`, `de`, `fr`, `es`, `pt-BR`, `ja` or `zh-Hans`. Works with every command, `--help` too ([i18n.md](i18n.md#choosing-the-language)). |
 | `--no-plugins` | off | Don't load [plugins](#plugins). |
 | `--no-bell`, `--no-notify` | both on | No bell, no terminal notification when a session needs you or finishes ([Attention](#attention)). |
 | `--max-turn-tokens <n>`, `--max-session-tokens <n>`, `--max-cost <usd>` | no cap | [Usage limits](#usage-limits): stop a turn or the session at that many tokens or dollars. |
@@ -1673,6 +1674,7 @@ holds only the shell from before `ngtr` started. To select text with the mouse w
 | `/undo`, `/redo` | `/undo` takes back the last message you typed with the host's [rewind](#rewind): the conversation and its file changes (the conversation only, with a note, when there was no checkpoint), and puts the message back in the box. `/redo` is the host's [Redo](#rewind): it puts back what `/undo` (or a rewind in the app) took, files as they were then, until something new happens in the session. |
 | `/diff` | The [diff viewer](#the-full-screen-interface): changed files as a tree and each file's diff. |
 | `/theme` | Pick a theme: `auto` (follow the terminal), the built-ins or yours; saved in `~/.neuralgtr/ngtr.json`. |
+| `/language` | Pick `ngtr`'s language: **Automatic** (the terminal's) or one of the seven; it changes at once and is saved in `~/.neuralgtr/ngtr.json`. `/language de` picks one without the menu. |
 | `/keys` | The leader key and every binding, yours over the defaults, and what was wrong in `ngtr.json`. |
 | `/btw <question>` | A [side question](#side-questions-in-code) about the session, also while it works, answered by its model in a panel; not added to the session. Esc closes it. |
 | `/plugins` | The [plugins](#plugins) found for this folder, whether each is on, and their hooks. |
@@ -1689,6 +1691,7 @@ and `ngtr` keeps fields it doesn't know when it saves:
 ```json
 {
   "theme": "light-contrast",
+  "language": "auto",
   "leader": "ctrl+x",
   "keys": { "leader g": "/goal", "f5": "/diff", "alt+n": "tab-new", "leader d": null },
   "syncSessions": true,
@@ -1698,6 +1701,8 @@ and `ngtr` keeps fields it doesn't know when it saves:
 
 - **`theme`:** `auto` (the default: dark or light from the terminal's background), `dark`, `light`, `dark-contrast`,
   `light-contrast`, or one of yours. `/theme` sets it. `NGTR_THEME=<name>` wins for one run.
+- **`language`:** `auto` (the default: the terminal's) or a language's id, such as `de` or `pt-BR`. `/language` sets it.
+  `--language <id>` wins for one run.
 - **Your themes** are files in `~/.neuralgtr/themes/<name>.json`: `{"base": "dark" | "light", "description": "…",
   "colors": {"accent": "#ff8800"}}`. A theme starts from its base palette and changes the colours it names. The keys
   are `muted`, `faint`, `accent`, `ok`, `error`, `warn`, `code`, `onColor`, the mode colours `ask`, `auto-edit`,
@@ -1717,7 +1722,7 @@ and `ngtr` keeps fields it doesn't know when it saves:
 
 Something wrong in the file (bad JSON, a key ngtr can't read, an unknown action, a colour that isn't `#rrggbb`) shows
 as a note at start and in `/keys`, and the rest of the file still applies. A file that isn't valid JSON is never
-overwritten: `/theme` then applies only for that run and says why.
+overwritten: `/theme` and `/language` then apply only for that run and say why.
 
 ### Installing ngtr from npm
 

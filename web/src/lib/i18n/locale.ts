@@ -29,7 +29,7 @@ export function parseAcceptLanguage(header: string | null | undefined): string[]
 }
 
 /** The supported locale closest to one language tag: exact (any case), then the same language (`en-GB` → `en`). */
-function match(tag: string): Locale | undefined {
+export function matchLocale(tag: string): Locale | undefined {
   const lower = tag.toLowerCase();
   const exact = LOCALES.find((l) => l.toLowerCase() === lower);
   if (exact) return exact;
@@ -39,11 +39,11 @@ function match(tag: string): Locale | undefined {
 
 export function negotiateLocale({ cookie, acceptLanguage }: { cookie?: string | null; acceptLanguage?: string | null }): Locale {
   if (cookie) {
-    const saved = match(cookie);
+    const saved = matchLocale(cookie);
     if (saved) return saved;
   }
   for (const tag of parseAcceptLanguage(acceptLanguage)) {
-    const found = match(tag);
+    const found = matchLocale(tag);
     if (found) return found;
   }
   return DEFAULT_LOCALE;

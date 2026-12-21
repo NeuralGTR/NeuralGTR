@@ -5,7 +5,7 @@ section: apps
 order: 30
 reviewed: 2026-12-07
 sources: docs/product/code.md#ngtr, docs/product/vscode.md
-translated: 491e45a33e8653b8
+translated: 0d85195359362342
 ---
 
 `ngtr` はターミナルで使う [NeuralGTR Code](/code) です。デスクトップアプリと同じエージェント、ツール、安全ルールが、起動したフォルダーで動きます。`ngtr chat` で普通のチャットもできます。VS Code 拡張機能は、エディターの隣で `ngtr` を開きます。
@@ -47,6 +47,7 @@ ngtr models                                       # ngtr が使えるすべて�
 | `--server <url>` | 自分でホストしているものなど、別の NeuralGTR サーバー。 |
 | `--standalone` | NeuralGTR サーバーなし：環境変数にあるプロバイダーのキーを使う。 |
 | `--file <path>` | 最初のメッセージにファイルを添付する。 |
+| `--language <id>` | 今回の実行での `ngtr` の表示言語。`ngtr` の中で `/language` を使うと、選んだ言語が保存される。 |
 
 `ngtr -p "…" --output-format json` は、最後に 1 つの JSON 結果を出力します。スクリプトや CI 向けです。
 

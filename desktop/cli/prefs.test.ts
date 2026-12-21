@@ -173,11 +173,11 @@ describe("what's new", () => {
   it("shows once per version, and not on the very first start", () => {
     const v = Object.keys(WHATS_NEW)[0];
     expect(whatsNew(v, null, false)).toBeNull();
-    expect(whatsNew(v, null, true)).toEqual(WHATS_NEW[v]);
-    expect(whatsNew(v, "0.0.9", false)).toEqual(WHATS_NEW[v]);
+    expect(whatsNew(v, null, true)).toEqual(WHATS_NEW[v]());
+    expect(whatsNew(v, "0.0.9", false)).toEqual(WHATS_NEW[v]());
     expect(whatsNew(v, v, true)).toBeNull();
     expect(whatsNew("9.9.9", "0.0.1", true)).toBeNull();
-    expect(whatsNew(`v${v}`, "0.0.9", false)).toEqual(WHATS_NEW[v]);
+    expect(whatsNew(`v${v}`, "0.0.9", false)).toEqual(WHATS_NEW[v]());
     expect(whatsNew(`v${v}`, v, false)).toBeNull();
   });
 });

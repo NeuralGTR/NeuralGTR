@@ -14,7 +14,8 @@ import { setComputerStore, type ComputerStore, type KeptComputer } from "@/lib/p
 import { exportKey, importKey, isRoom } from "@/lib/pairing/channel";
 import { relayOrigin } from "@/lib/pairing/relay-client";
 
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale } from "./language.js";
 
 type Saved = Omit<KeptComputer, "key"> & { key: string };
 
@@ -62,7 +63,7 @@ export function keepComputersIn(dir: string, server: string): void {
   const own = relayOrigin(server);
   setAnywhereReach({
     extractable: true,
-    name: () => translator("common", envLocale)("device.on", { browser: "ngtr", os: hostname().replace(/\.local$/, "").slice(0, 40) }),
+    name: () => translator("common", ngtrLocale)("device.on", { browser: "ngtr", os: hostname().replace(/\.local$/, "").slice(0, 40) }),
     relayFor: async (site) => (site === null ? own : relayOrigin(site)),
   });
 }

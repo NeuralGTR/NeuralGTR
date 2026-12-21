@@ -46,6 +46,7 @@ Useful options:
 | `--server <url>` | Another NeuralGTR server, such as one you host. |
 | `--standalone` | No NeuralGTR server: use the provider keys in your environment. |
 | `--file <path>` | Attach a file to the first message. |
+| `--language <id>` | The language `ngtr` speaks, for this run. `/language` inside `ngtr` changes it for good. |
 
 `ngtr -p "…" --output-format json` prints one JSON result at the end, for scripts and CI.
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AgentItem } from "@/lib/agent/loop";
 
-import { backgroundTheme, colorDepth, HELP_LINES, diffPreview, diffRows, edit, emptyEditor, frame, hardWrap, lineChanges, markdown, paint, pickTheme, plainText, readMouse, replyNotStarted, submit, textWidth, transcript, wrap, type Editor, type Key, type Screen } from "./tui.js";
+import { backgroundTheme, colorDepth, helpLines, diffPreview, diffRows, edit, emptyEditor, frame, hardWrap, lineChanges, markdown, paint, pickTheme, plainText, readMouse, replyNotStarted, submit, textWidth, transcript, wrap, type Editor, type Key, type Screen } from "./tui.js";
 
 const keys = (e: Editor, list: (Key | string)[]) => list.reduce<Editor>((x, k) => (typeof k === "string" ? edit(x, {}, k) : edit(x, k)), e);
 
@@ -141,7 +141,7 @@ describe("ngtr's screen", () => {
   });
 
   it("wraps a key's description under itself in a panel (/help at 50 columns)", () => {
-    const help = text(frame({ ...base, panel: { title: "Help", lines: HELP_LINES } }, 50, 60).lines);
+    const help = text(frame({ ...base, panel: { title: "Help", lines: helpLines() } }, 50, 60).lines);
     const at = help.findIndex((l) => l.includes("Ctrl+X <key>"));
     expect(help[at]).toMatch(/Ctrl\+X <key> {5}the leader/);
     // The next line goes on under the description, not under the key.

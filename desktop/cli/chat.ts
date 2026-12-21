@@ -18,9 +18,10 @@ import { productsBlock } from "@/lib/models/products";
 import type { Attachment, SearchInfo } from "@/types/chat";
 
 import { mentionAttachments } from "./attach.js";
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale } from "./language.js";
 
-const say = translator("ngtr.chat", envLocale);
+const say = translator("ngtr.chat", ngtrLocale);
 
 export type SearchMode = "auto" | "on" | "off";
 

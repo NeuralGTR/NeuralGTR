@@ -6,11 +6,12 @@
 
 import type { CodeSession } from "@/lib/agent/protocol";
 
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale } from "./language.js";
 import { shareBody } from "./sessions.js";
 import type { Line } from "./tui.js";
 
-const say = translator("ngtr.share", envLocale);
+const say = translator("ngtr.share", ngtrLocale);
 
 /** The account's service, when ngtr is signed in to the one it uses (`ngtr login`): sharing goes there. */
 export type AccountService = { origin: string; call: (path: string, init?: RequestInit) => Promise<Response> };

@@ -11,9 +11,10 @@ import type { Mode } from "@/lib/agent/tools";
 
 import { fileTree, type DiffView } from "./diffview.js";
 import { inlineMath, latexText, mermaidText } from "./textart.js";
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale } from "./language.js";
 
-const say = translator("ngtr.tui", envLocale);
+const say = translator("ngtr.tui", ngtrLocale);
 
 // ---------- the line editor ----------
 
@@ -376,13 +377,13 @@ const STYLE_DEF: Record<Style, { fg?: Ink; bg?: Ink; bold?: true; dim?: true; re
   ])) as Record<`mode-${Mode}` | `badge-${Mode}`, { fg?: Ink; bg?: Ink; bold?: true; reverse?: true }>),
 };
 
-export const MODE_LABEL: Record<Mode, string> = { ask: say("labelAsk"), "auto-edit": say("labelAutoEdit"), "full-auto": say("fullAuto"), plan: say("labelPlan") };
-export const MODE_HELP: Record<Mode, string> = {
+export const modeLabel = (m: Mode): string => ({ ask: say("labelAsk"), "auto-edit": say("labelAutoEdit"), "full-auto": say("fullAuto"), plan: say("labelPlan") })[m];
+export const modeHelp = (m: Mode): string => ({
   ask: say("asksBeforeEditsAndCommands"),
   "auto-edit": say("editsAndRunsCommandsWithout"),
   "full-auto": say("alsoDeletesFilesAndUses"),
   plan: say("readsOnlyThenProposesA"),
-};
+})[m];
 
 export const plainText = (l: Line) => l.map((s) => s.text).join("");
 const lineWidth = (l: Line) => l.reduce((n, s) => n + textWidth(s.text), 0);
@@ -714,7 +715,7 @@ type ToolItem = Extract<AgentItem, { kind: "tool" }>;
 export const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
 /** How a tool call is named in the transcript: a verb and what it acts on. */
-const TOOL_VERB: Record<string, string> = {
+const toolVerbs = (): Record<string, string> => ({
   read_file: say("labelRead"),
   write_file: say("labelWrite"),
   edit_file: say("labelEdit"),
@@ -748,7 +749,7 @@ const TOOL_VERB: Record<string, string> = {
   ask_user: say("labelQuestion"),
   request_secret: say("labelSecret"),
   propose_plan: say("labelPlan"),
-};
+});
 
 /** A small icon per kind of tool, so a run of tool rows reads at a glance. */
 function toolIcon(name: string): string {
@@ -820,7 +821,7 @@ export function toolLines(it: ToolItem, width: number, tick = 0): Line[] {
     return indent(panel(rows, block, { bar: it.status === "error" ? "error" : running ? "accent" : "faint" }));
   }
 
-  const verb = TOOL_VERB[it.name] ?? it.name;
+  const verb = toolVerbs()[it.name] ?? it.name;
   const target = toolTarget(it);
   const head: Line = [{ text: "  " }, icon, { text: " " }, { text: verb, style: running ? "bold" : undefined }];
   if (target) head.push({ text: ` ${target}`, style: "muted" });
@@ -1114,7 +1115,7 @@ export function welcome(s: Screen, width: number): Line[] {
     [{ text: "Code", style: "bold" }, { text: `  ${s.version}`, style: "faint" }],
     [],
     [{ text: s.project, style: "bold" }, { text: `  ${home(s.root)}`, style: "muted" }],
-    [{ text: MODE_LABEL[s.mode], style: `mode-${s.mode}` }, { text: ` · ${MODE_HELP[s.mode]}`, style: "muted" }],
+    [{ text: modeLabel(s.mode), style: `mode-${s.mode}` }, { text: ` · ${modeHelp(s.mode)}`, style: "muted" }],
     s.sandbox ? [{ text: say("sandboxOn"), style: "ok" }, { text: say("commandsCanTWriteOutside"), style: "muted" }] : [{ text: say("sandboxOff"), style: "warn" }, { text: say("commandsRunAsYouSandbox"), style: "muted" }],
     ...(s.plugins ? [[{ text: say("pluginsOn", { count: s.plugins }), style: "muted" as const }]] : []),
     [],
@@ -1124,7 +1125,7 @@ export function welcome(s: Screen, width: number): Line[] {
 }
 
 /** The keys and commands, for /help. */
-export const HELP_LINES: Line[] = [
+export const helpLines = (): Line[] => [
   [{ text: say("labelKeys2"), style: "bold" }],
   ...(
     [
@@ -1161,6 +1162,7 @@ export const HELP_LINES: Line[] = [
       ["/sessions", say("pickAnotherSessionInThis")],
       ["/diff", say("theChangesInThisFolder")],
       ["/theme, /keys", say("pickTheColoursYourKeys")],
+      ["/language", say("pickTheLanguage")],
       ["/undo, /redo", say("takeBackTheLastMessage")],
       ["/btw <question>", say("aSideQuestionEvenWhile")],
       ["/plugins", say("thePluginsAndTheirHooks")],
@@ -1197,7 +1199,7 @@ function inputBox(s: Screen, width: number): { lines: Line[]; cursor: { row: num
   const shell = s.editor.text.startsWith("!");
   const info: Line = shell
     ? [{ text: say("labelShell"), style: "warn" }, { text: " · ", style: "faint" }, { text: say("runsInTheProjectThe"), style: "muted" }]
-    : [{ text: MODE_LABEL[s.mode], style }, { text: " · ", style: "faint" }, { text: s.model }];
+    : [{ text: modeLabel(s.mode), style }, { text: " · ", style: "faint" }, { text: s.model }];
   if (s.attached?.length) info.push({ text: " · ", style: "faint" }, { text: `+ ${s.attached.join(", ")}`, style: "accent" });
   return { lines: panel([[], ...content, [], info, []], width, { bar: style }), cursor: { row: 1 + row, col: 2 + textWidth(before.at(-1) ?? "") } };
 }
@@ -1248,10 +1250,10 @@ function questionBox(q: Question, width: number): Line[] {
     what.push(...panel(wrapSegs([{ text: String(t.args.command ?? ""), style: "code" }], inner - 4, [{ text: "$ ", style: "muted" }]), inner, { bg: "panel2" }));
     if (t.args.cwd) what.push([{ text: `in ${String(t.args.cwd)}`, style: "muted" }]);
   } else if (t.name === "edit_file" || t.name === "write_file" || t.name === "multi_edit" || t.name === "apply_patch") {
-    what.push([{ text: `${TOOL_VERB[t.name]} `, style: "bold" }, { text: toolTarget(t) || "files" }, { text: "?", style: "bold" }]);
+    what.push([{ text: `${toolVerbs()[t.name]} `, style: "bold" }, { text: toolTarget(t) || "files" }, { text: "?", style: "bold" }]);
     what.push(...diffPreview(t, inner, 10));
   } else {
-    what.push([{ text: `${TOOL_VERB[t.name] ?? t.name}`, style: "bold" }, { text: toolTarget(t) ? ` ${toolTarget(t)}` : "" }, { text: "?", style: "bold" }]);
+    what.push([{ text: `${toolVerbs()[t.name] ?? t.name}`, style: "bold" }, { text: toolTarget(t) ? ` ${toolTarget(t)}` : "" }, { text: "?", style: "bold" }]);
     if (t.name === "task") what.push(...wrapSegs([{ text: String(t.args.prompt ?? ""), style: "muted" }], inner).slice(0, 6));
   }
   if (t?.notice) what.push(...t.notice.split("\n").flatMap((l) => wrapSegs([{ text: l, style: "warn" }], inner, [{ text: "▸ ", style: "warn" }])));

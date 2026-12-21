@@ -13,9 +13,10 @@ import v8 from "node:v8";
 import { cpuProfile } from "@/lib/agent/node/diagnostics";
 import { NGTR_PACKAGE } from "@/lib/ngtr-package";
 import { newer } from "@/lib/semver";
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale } from "./language.js";
 
-const say = translator("ngtr.upkeep", envLocale);
+const say = translator("ngtr.upkeep", ngtrLocale);
 
 export const PACKAGE = NGTR_PACKAGE;
 

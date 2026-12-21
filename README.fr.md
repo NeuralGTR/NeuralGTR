@@ -21,14 +21,6 @@
 </p>
 
 <p align="center">
-  <a href="https://discord.gg/GC95BDGfcW">Discord</a> ·
-  <a href="https://x.com/neuralgtr">X</a> ·
-  <a href="https://www.instagram.com/neuralgtr">Instagram</a> ·
-  <a href="https://www.tiktok.com/@neuralgtr_">TikTok</a> ·
-  <a href="https://www.youtube.com/@neuralgtr">YouTube</a>
-</p>
-
-<p align="center">
   <img alt="NeuralGTR Desktop en action : un graphique produit par un modèle sur cet ordinateur, le sélecteur de modèles, une réponse de recherche Web avec ses sources, Code qui corrige deux tests en échec, et Paramètres → Modèles" src="docs/images/demo.gif" width="100%">
 </p>
 
@@ -105,6 +97,14 @@ Merci à toutes les personnes qui ont amélioré NeuralGTR. → [Tous les contri
 <a href="https://github.com/NeuralGTR/NeuralGTR/graphs/contributors">
   <img alt="Les personnes qui ont contribué à NeuralGTR" src="https://contrib.rocks/image?repo=NeuralGTR/NeuralGTR&max=100&columns=12">
 </a>
+
+<p align="center">
+  <a href="https://discord.gg/GC95BDGfcW">Discord</a> ·
+  <a href="https://x.com/neuralgtr">X</a> ·
+  <a href="https://www.instagram.com/neuralgtr">Instagram</a> ·
+  <a href="https://www.tiktok.com/@neuralgtr_">TikTok</a> ·
+  <a href="https://www.youtube.com/@neuralgtr">YouTube</a>
+</p>
 
 ## Licence
 

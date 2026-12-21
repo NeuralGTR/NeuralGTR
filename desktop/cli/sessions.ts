@@ -10,9 +10,10 @@ import { exportSession, importSession, SESSION_FORMAT, SessionFileError } from "
 import { shareSession } from "@/lib/agent/session-share";
 import { priceLabel, shortTokens } from "@/lib/models/catalog";
 import { modelTitle } from "@/lib/models/model-strengths";
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale } from "./language.js";
 
-const say = translator("ngtr.sessions", envLocale);
+const say = translator("ngtr.sessions", ngtrLocale);
 
 /** A session by its id or the start of it; null when none or more than one match. */
 export function findSession(list: readonly CodeSession[], id: string): CodeSession | null {

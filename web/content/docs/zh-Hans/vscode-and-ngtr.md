@@ -5,7 +5,7 @@ section: apps
 order: 30
 reviewed: 2026-12-07
 sources: docs/product/code.md#ngtr, docs/product/vscode.md
-translated: 491e45a33e8653b8
+translated: 0d85195359362342
 ---
 
 `ngtr` 是终端里的 [NeuralGTR Code](/code)：与桌面应用相同的智能体、工具和安全规则，在你启动它的文件夹中工作。它也可以用 `ngtr chat` 进行普通对话。VS Code 扩展会在你的编辑器旁边打开它。
@@ -47,6 +47,7 @@ ngtr models                                       # ngtr 能使用的所有模�
 | `--server <url>` | 另一个 NeuralGTR 服务器，例如你自己托管的。 |
 | `--standalone` | 不使用 NeuralGTR 服务器：使用你环境中的提供商密钥。 |
 | `--file <path>` | 给第一条消息附加一个文件。 |
+| `--language <id>` | 本次运行中 `ngtr` 使用的语言。在 `ngtr` 中用 `/language` 可以永久更改。 |
 
 `ngtr -p "…" --output-format json` 会在最后输出一个 JSON 结果，供脚本和 CI 使用。
 

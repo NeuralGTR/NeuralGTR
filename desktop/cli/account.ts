@@ -20,9 +20,10 @@ import path from "node:path";
 import { PROVIDERS, type ProviderKind, type ResolvedConnection } from "@/lib/models/providers";
 
 import { linkPageUrl, readCallback } from "../src/account-rules.js";
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale } from "./language.js";
 
-const say = translator("ngtr.account", envLocale);
+const say = translator("ngtr.account", ngtrLocale);
 
 export interface SavedAccount {
   /** The service's origin, e.g. https://neuralgtr.com. */

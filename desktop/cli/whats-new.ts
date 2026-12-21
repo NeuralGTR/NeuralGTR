@@ -3,12 +3,13 @@
  * (docs/product/code.md#the-full-screen-interface). Add the next version's lines when it is released; keep each
  * line short and say what you can do, not how it was built.
  */
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale } from "./language.js";
 
-const say = translator("ngtr.whatsNew", envLocale);
+const say = translator("ngtr.whatsNew", ngtrLocale);
 
-export const WHATS_NEW: Record<string, string[]> = {
-  "0.1.0": [
+export const WHATS_NEW: Record<string, () => string[]> = {
+  "0.1.0": () => [
     "@file mentions with line ranges (@src/a.ts#20-45), completed with Tab",
     say("commandRunsInTheProject"),
     say("ctrlGWritesTheMessage"),
@@ -27,5 +28,5 @@ export function whatsNew(version: string, seen: string | null, usedBefore: boole
   const v = version.replace(/^v/, "").replace(/-.*$/, "");
   if (seen !== null && seen.replace(/^v/, "").replace(/-.*$/, "") === v) return null;
   if (seen === null && !usedBefore) return null;
-  return WHATS_NEW[v] ?? null;
+  return WHATS_NEW[v]?.() ?? null;
 }

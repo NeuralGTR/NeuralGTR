@@ -9,9 +9,11 @@ import os from "node:os";
 import path from "node:path";
 
 import { PALETTE_KEYS, type PaletteKey, type Theme } from "./tui.js";
-import { envLocale, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
+import { ngtrLocale, parseLanguage, type Language } from "./language.js";
+import { LOCALES } from "@/messages/locales";
 
-const say = translator("ngtr.prefs", envLocale);
+const say = translator("ngtr.prefs", ngtrLocale);
 
 export const ngtrDir = () => path.join(os.homedir(), ".neuralgtr");
 export const prefsFile = () => path.join(ngtrDir(), "ngtr.json");
@@ -27,7 +29,7 @@ export interface ThemeDef {
 }
 
 /** The built-in themes besides `auto` (follow the terminal), `dark` and `light`: stronger contrast for each. */
-export const BUILT_IN_THEMES: ThemeDef[] = [
+export const builtInThemes = (): ThemeDef[] => [
   { name: "dark", base: "dark", colors: {}, description: say("theAppSDarkPalette") },
   { name: "light", base: "light", colors: {}, description: say("theAppSLightPalette") },
   {
@@ -79,13 +81,13 @@ export function loadThemes(): { themes: ThemeDef[]; errors: string[] } {
     if (r.error) errors.push(r.error);
     if (r.theme) mine.push(r.theme);
   }
-  return { themes: [...BUILT_IN_THEMES.filter((t) => !mine.some((m) => m.name === t.name)), ...mine], errors };
+  return { themes: [...builtInThemes().filter((t) => !mine.some((m) => m.name === t.name)), ...mine], errors };
 }
 
 // ---------- keys ----------
 
 /** What a key can do besides running a /command line. */
-export const ACTIONS = {
+export const actions = () => ({
   palette: say("theCommandPalette"),
   editor: say("writeTheMessageInEditor"),
   "paste-image": say("attachTheClipboardSImage"),
@@ -97,8 +99,8 @@ export const ACTIONS = {
   "tab-next": say("theNextTab"),
   "tab-prev": say("thePreviousTab"),
   "tab-close": say("closeThisTabTheSession"),
-} as const;
-export type Action = keyof typeof ACTIONS;
+});
+export type Action = keyof ReturnType<typeof actions>;
 
 /** A binding's target: an action, or a line typed into the box and run (`/undo`, `/plan write tests`). */
 export type Target = { action: Action } | { line: string };
@@ -201,9 +203,9 @@ export function parseKeymap(leaderRaw: unknown, keysRaw: unknown): { keymap: Key
       errors.push(say("aKeyYouTypeIn", { k, value: m[2].trim() }));
       continue;
     }
-    const target: Target | null = typeof v !== "string" ? null : v.startsWith("/") || v.startsWith("!") ? { line: v.slice(0, 2000) } : v in ACTIONS ? { action: v as Action } : null;
+    const target: Target | null = typeof v !== "string" ? null : v.startsWith("/") || v.startsWith("!") ? { line: v.slice(0, 2000) } : v in actions() ? { action: v as Action } : null;
     if (!target) {
-      errors.push(say("isNeitherACommandNor", { k, value: JSON.stringify(v), value2: Object.keys(ACTIONS).join(", ") }));
+      errors.push(say("isNeitherACommandNor", { k, value: JSON.stringify(v), value2: Object.keys(actions()).join(", ") }));
       continue;
     }
     bindings.push({ leader: lead, key, target, label: `${lead ? `${keyLabel(leader)} ` : ""}${keyLabel(key)}` });
@@ -221,6 +223,8 @@ export function bindingFor(map: Keymap, afterLeader: boolean, k: Press, typed?: 
 export interface Prefs {
   /** A theme's name, or "auto" (follow the terminal's background). */
   theme: string;
+  /** The interface's language, or "auto" (follow the terminal's). */
+  language: Language;
   keymap: Keymap;
   /** The version whose What's new was last shown. */
   seenVersion: string | null;
@@ -230,6 +234,9 @@ export interface Prefs {
   connectThroughAccount: boolean;
   errors: string[];
 }
+
+/** What to say about a language ngtr doesn't have (ngtr.json, `--language`, `/language`). */
+export const languageError = () => say("languageIsOneOf", { value: ["auto", ...LOCALES].join(", ") });
 
 function readPrefsFile(): { data: Record<string, unknown>; error?: string } {
   const f = prefsFile();
@@ -245,8 +252,11 @@ function readPrefsFile(): { data: Record<string, unknown>; error?: string } {
 export function loadPrefs(): Prefs {
   const { data, error } = readPrefsFile();
   const { keymap, errors } = parseKeymap(data.leader, data.keys);
+  const language = data.language === undefined ? "auto" : parseLanguage(data.language);
+  if (!language) errors.push(languageError());
   return {
     theme: typeof data.theme === "string" && /^[\w-]{1,40}$/.test(data.theme) ? data.theme : "auto",
+    language: language ?? "auto",
     keymap,
     seenVersion: typeof data.seenVersion === "string" ? data.seenVersion : null,
     syncSessions: data.syncSessions !== false,
