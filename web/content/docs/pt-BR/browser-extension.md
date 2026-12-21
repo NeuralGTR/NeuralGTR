@@ -5,7 +5,7 @@ section: apps
 order: 20
 reviewed: 2026-11-30
 sources: docs/product/browser-extension.md
-translated: 807908a2adedb391
+translated: c8dedf98449d37c1
 ---
 
 O **NeuralGTR para Chrome** permite que os chats, o NeuralGTR Code e o `ngtr` usem seu próprio navegador: abrir páginas, lê-las, clicar, digitar e preencher formulários, como você, conectado onde você já está. Ele também adiciona um chat do NeuralGTR ao painel lateral do Chrome, ao lado da página em que você está. Funciona com qualquer modelo que consiga chamar ferramentas.
@@ -21,6 +21,10 @@ Depois de conectada, peça em palavras simples: "veja o status do meu pedido em 
 - Tudo acontece em um grupo de abas chamado **NeuralGTR**. Abas fora dele nunca são tocadas.
 - A aba em que ele está trabalhando brilha em azul, e um cursor azul próprio mostra onde ele clica e digita. Seu mouse continua sendo seu.
 - **Pausar o NeuralGTR**, no menu **Mais** do painel lateral, para tudo de uma vez. A barra "está depurando este navegador" do Chrome faz o mesmo.
+
+## Configurações
+
+Escolha **Configurações** no menu **Mais** do painel lateral para mudar o idioma e o tema da extensão, o modelo padrão, suas próprias instruções para o chat, a tecla que envia uma mensagem, e sua conta e servidor. Lá você também pode exportar ou excluir os chats do painel lateral.
 
 ## O que ele pergunta e o que ele nunca faz
 

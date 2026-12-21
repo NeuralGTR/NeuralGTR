@@ -18,15 +18,27 @@ import { authHeaders, hasServerAccess, loadAccount } from "./account";
 import { type Misses, noteTry, portsToTry } from "./scan";
 import { parseKeys } from "./keys";
 import { GLIDE_MS, type OverlayCommand, overlayExpression } from "./overlay";
+import { loadPreferences, onPreferences, type Preferences, useLanguage } from "./preferences";
 import { needsAsk, refusal, siteOf, type SiteAnswer, type Use } from "./policy";
 import { shotClip, type Viewport } from "./shot";
 import { type AXNode, findNodes, formatTree, Refs } from "./snapshot";
-import { startLocale, translator } from "@/lib/i18n/core";
-import { browserLocale } from "@/lib/i18n/locale";
+import { translator } from "@/lib/i18n/core";
 
 const say = translator("extension");
-// The browser's language; words asked for before its catalogs load are English (docs/product/i18n.md#the-browser-extension).
-void startLocale(browserLocale());
+
+/**
+ * The language chosen in Settings, for the worker's words and the toolbar button's title; words asked for before its
+ * catalogs load are English (docs/product/i18n.md#the-browser-extension). Chrome forgets a title that was set when it
+ * restarts, so it is set at each start; on "auto" it is the manifest's, in the browser's language.
+ */
+async function followLanguage(p: Preferences) {
+  await useLanguage(p.language);
+  await chrome.action.setTitle({ title: p.language === "auto" ? (chrome.runtime.getManifest().action?.default_title ?? "") : say("manifest.actionTitle") });
+}
+void loadPreferences().then(followLanguage);
+onPreferences((now, before) => {
+  if (now.language !== before.language) void followLanguage(now);
+});
 
 const VERSION = chrome.runtime.getManifest().version;
 const GROUP_TITLE = "NeuralGTR";
@@ -947,6 +959,8 @@ export type PageRequest =
   | { type: "tab-check"; url: string }
   | { type: "pair-app"; code: string }
   | { type: "forget-link"; id: string }
+  /** Whether a desktop app on the same account links by itself. */
+  | { type: "account-link"; on: boolean }
   | { type: "forget-app"; origin: string }
   | { type: "forget-site"; site: string }
   | { type: "block"; entry: string; on: boolean }
@@ -968,6 +982,7 @@ chrome.runtime.onMessage.addListener((raw, sender, reply) => {
           paused: s.paused,
           askEvery: s.askEvery,
           askNewSites: s.askNewSites,
+          accountLink: s.accountLink,
           apps: s.apps,
           pages: await pageOrigins(s),
           links: s.links.map((l) => ({ id: l.id, name: l.name, connected: [...callers.values()].some((c) => c.key.startsWith("link:") && c.from === l.name) })),
@@ -1017,6 +1032,10 @@ chrome.runtime.onMessage.addListener((raw, sender, reply) => {
         await save({ links: s.links.filter((l) => l.id !== m.id), ...(s.links.some((l) => l.id === m.id && l.account) ? { accountLink: false } : {}) });
         for (const ws of sockets.values()) ws.close();
         void scan();
+        return reply(true);
+      case "account-link":
+        await save({ accountLink: m.on });
+        if (m.on) void scan(true);
         return reply(true);
       case "forget-app":
         await save({ apps: s.apps.filter((o) => o !== m.origin) });

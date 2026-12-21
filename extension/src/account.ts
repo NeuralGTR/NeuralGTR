@@ -13,6 +13,8 @@
  */
 import { translator } from "@/lib/i18n/core";
 
+import { isSessionReply } from "./connection";
+
 const say = translator("extension");
 
 declare const __NEURALGTR_SERVER__: string | undefined;
@@ -106,6 +108,19 @@ export async function setServer(server: string): Promise<void> {
   if (now.server === server) return;
   if (now.token) await signOut().catch(() => undefined);
   await chrome.storage.local.set({ server, token: null, user: null });
+}
+
+/**
+ * Whether an address answers as NeuralGTR does, checked before the extension switches to it, so a page that only calls
+ * itself NeuralGTR isn't used.
+ */
+export async function answersAsNeuralgtr(origin: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${origin}/api/auth/session`, { credentials: "omit", signal: AbortSignal.timeout(8000) });
+    return res.ok && isSessionReply(await res.json().catch(() => null));
+  } catch {
+    return false;
+  }
 }
 
 export const authHeaders = (a: Pick<Account, "token">): Record<string, string> => (a.token ? { Authorization: `Bearer ${a.token}` } : {});

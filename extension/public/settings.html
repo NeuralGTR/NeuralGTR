@@ -15,13 +15,73 @@
       <button id="pause" class="icon" type="button"></button>
     </header>
 
-    <p id="account" class="muted account"></p>
+    <section class="card">
+      <h2 data-i18n="settings.account"></h2>
+      <div class="row">
+        <span id="account" class="grow"></span>
+        <button id="sign-in" class="primary" type="button" data-i18n="panel.signIn" hidden></button>
+        <button id="sign-out" type="button" data-i18n="panel.signOut" hidden></button>
+      </div>
+      <form id="server-form" class="setting stack">
+        <label class="setting-text" for="server"><span data-i18n="settings.server"></span><span class="muted small" data-i18n="panel.serverHint"></span></label>
+        <span class="row"><input id="server" type="text" inputmode="url" autocomplete="off" spellcheck="false" /><button type="submit" data-i18n="panel.save"></button></span>
+      </form>
+      <p id="account-msg" class="small" role="status"></p>
+    </section>
 
     <section class="card">
       <h2 data-i18n="settings.usingNow"></h2>
       <ul id="callers" class="list"></ul>
       <p id="tabs" class="muted small"></p>
     </section>
+
+    <details class="card fold" id="general-fold" open>
+      <summary><h2 data-i18n="settings.general"></h2><span data-icon="chevron" class="chev"></span></summary>
+      <div class="setting">
+        <div class="setting-text"><span data-i18n="settings.language"></span><span class="muted small" data-i18n="settings.languageHint"></span></div>
+        <select id="language" data-i18n-aria-label="settings.language"></select>
+      </div>
+      <div class="setting">
+        <div class="setting-text"><span data-i18n="settings.theme"></span><span class="muted small" data-i18n="settings.themeHint"></span></div>
+        <select id="theme" data-i18n-aria-label="settings.theme">
+          <option value="system" data-i18n="settings.themeSystem"></option>
+          <option value="light" data-i18n="settings.themeLight"></option>
+          <option value="dark" data-i18n="settings.themeDark"></option>
+        </select>
+      </div>
+      <div class="setting">
+        <div class="setting-text"><span data-i18n="settings.shortcut"></span><span class="muted small" id="shortcut"></span></div>
+        <button id="shortcut-change" type="button" data-i18n="settings.change"></button>
+      </div>
+    </details>
+
+    <details class="card fold" id="chat-fold" open>
+      <summary><h2 data-i18n="settings.panelChat"></h2><span data-icon="chevron" class="chev"></span></summary>
+      <div class="setting">
+        <div class="setting-text"><span data-i18n="settings.model"></span><span class="muted small" id="model-hint"></span></div>
+        <select id="model" data-i18n-aria-label="settings.model" disabled></select>
+      </div>
+      <div class="setting">
+        <div class="setting-text"><span data-i18n="settings.sendWith"></span><span class="muted small" data-i18n="settings.sendWithHint"></span></div>
+        <select id="send-key" data-i18n-aria-label="settings.sendWith">
+          <option value="enter" data-i18n="settings.enter"></option>
+          <option value="mod-enter" id="mod-enter"></option>
+        </select>
+      </div>
+      <label class="check"><input id="use-tab" type="checkbox" /> <span data-i18n="settings.useTab"></span></label>
+      <div class="setting stack">
+        <div class="setting-text"><span data-i18n="settings.instructions"></span><span class="muted small" data-i18n="settings.instructionsHint"></span></div>
+        <textarea id="system-prompt" rows="4" data-i18n-placeholder="settings.noInstructions" data-i18n-aria-label="settings.instructions"></textarea>
+      </div>
+      <div class="setting">
+        <div class="setting-text"><span data-i18n="settings.temperature"></span><span class="muted small" data-i18n="settings.temperatureHint"></span></div>
+        <span class="range"><input id="temperature" type="range" min="0" max="1.5" step="0.1" data-i18n-aria-label="settings.temperature" /><output id="temperature-value" for="temperature"></output></span>
+      </div>
+      <div class="setting">
+        <div class="setting-text"><span data-i18n="settings.maxReply"></span><span class="muted small" data-i18n="settings.maxReplyHint"></span></div>
+        <input id="max-tokens" type="number" min="1" max="8192" step="1" data-i18n-aria-label="settings.maxReply" />
+      </div>
+    </details>
 
     <details class="card fold" id="sites-fold" open>
       <summary><h2 data-i18n="settings.sites"></h2><span data-icon="chevron" class="chev"></span></summary>
@@ -45,7 +105,8 @@
         <button class="primary" type="submit" data-i18n="settings.connect"></button>
       </form>
       <p class="muted small" data-i18n="settings.pairHint"></p>
-      <p id="pair-msg" class="small"></p>
+      <p id="pair-msg" class="small" role="status"></p>
+      <label class="check"><input id="account-link" type="checkbox" /> <span data-i18n="settings.accountLink"></span></label>
     </details>
 
     <details class="card fold" id="computers-fold" open>
@@ -57,6 +118,22 @@
         <button class="primary" type="submit" data-i18n="settings.connect"></button>
       </form>
       <p id="computer-msg" class="small" role="status"></p>
+    </details>
+
+    <details class="card fold" id="data-fold" open>
+      <summary><h2 data-i18n="settings.data"></h2><span data-icon="chevron" class="chev"></span></summary>
+      <div class="setting">
+        <div class="setting-text"><span data-i18n="settings.exportChats"></span><span class="muted small" id="export-hint"></span></div>
+        <button id="export-chats" type="button" data-i18n="settings.export"></button>
+      </div>
+      <div class="setting">
+        <div class="setting-text"><span data-i18n="settings.deleteChats"></span><span class="muted small" data-i18n="settings.deleteChatsHint"></span></div>
+        <span class="confirm" id="delete-chats"></span>
+      </div>
+      <div class="setting">
+        <div class="setting-text"><span data-i18n="settings.reset"></span><span class="muted small" data-i18n="settings.resetHint"></span></div>
+        <span class="confirm" id="reset"></span>
+      </div>
     </details>
 
     <footer class="foot muted small"><span id="version"></span></footer>

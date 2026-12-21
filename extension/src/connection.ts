@@ -71,10 +71,10 @@ export interface Check {
 /** Each part of the connection in plain words, with the one thing to do when it doesn't work. Problems come first. */
 export function connectionChecks(f: Facts): Check[] {
   const rows: Check[] = [];
-  if (f.paused) rows.push({ id: "paused", state: "fix", title: say("connection.neuralgtrIsPaused"), detail: say("connection.itWonTUseYour"), action: { id: "resume", label: "Resume" } });
+  if (f.paused) rows.push({ id: "paused", state: "fix", title: say("connection.neuralgtrIsPaused"), detail: say("connection.itWonTUseYour"), action: { id: "resume", label: say("connection.resume") } });
 
   if (!f.access) {
-    rows.push({ id: "server", state: "fix", title: say("connection.allowAccessTo", { host: f.host }), detail: say("connection.chromeAsksOnceBeforeThe"), action: { id: "allow", label: "Allow" } });
+    rows.push({ id: "server", state: "fix", title: say("connection.allowAccessTo", { host: f.host }), detail: say("connection.chromeAsksOnceBeforeThe"), action: { id: "allow", label: say("connection.allow") } });
   } else if (f.reachable === false) {
     rows.push({ id: "server", state: "fix", title: say("connection.canTReach", { host: f.host }), detail: say("connection.checkThatNeuralgtrIsRunning"), action: { id: "retry", label: say("connection.tryAgain") } });
   } else {
@@ -101,13 +101,13 @@ export function connectionChecks(f: Facts): Check[] {
     rows.push(
       f.pages > 0
         ? { id: "pages", state: "ok", title: say("connection.chatsOnNeuralgtrCanUse"), detail: say("connection.tabsConnected", { count: f.pages }) }
-        : { id: "pages", state: "info", title: say("connection.chatsOnNeuralgtrCanUse"), detail: say("connection.theyConnectWhenYouOpen", { host: f.host }), action: { id: "open-server", label: "Open" } },
+        : { id: "pages", state: "info", title: say("connection.chatsOnNeuralgtrCanUse"), detail: say("connection.theyConnectWhenYouOpen", { host: f.host }), action: { id: "open-server", label: say("connection.open") } },
     );
   }
 
   if (f.desktop.linked)
     rows.push(f.desktop.connected ? { id: "desktop", state: "ok", title: say("connection.linkedToTheDesktopApp") } : { id: "desktop", state: "info", title: say("connection.desktopAppLinked"), detail: say("connection.itReconnectsByItselfWhen") });
-  else rows.push({ id: "desktop", state: "info", title: say("connection.desktopAppNotLinked"), detail: say("connection.signInToBothWith"), action: { id: "pair", label: "Pair" } });
+  else rows.push({ id: "desktop", state: "info", title: say("connection.desktopAppNotLinked"), detail: say("connection.signInToBothWith"), action: { id: "pair", label: say("connection.pair") } });
 
   const order = { fix: 0, info: 1, ok: 2 } as const;
   return rows.map((r, i) => ({ r, i })).sort((a, b) => order[a.r.state] - order[b.r.state] || a.i - b.i).map(({ r }) => r);

@@ -5,7 +5,7 @@ section: apps
 order: 20
 reviewed: 2026-11-30
 sources: docs/product/browser-extension.md
-translated: 807908a2adedb391
+translated: c8dedf98449d37c1
 ---
 
 **NeuralGTR for Chrome** permet aux conversations, à NeuralGTR Code et à `ngtr` d’utiliser votre propre navigateur : ouvrir des pages, les lire, cliquer, saisir du texte et remplir des formulaires, en votre nom, connecté là où vous l’êtes déjà. Elle ajoute aussi une conversation NeuralGTR dans le panneau latéral de Chrome, à côté de la page que vous consultez. Elle fonctionne avec tout modèle capable d’appeler des outils.
@@ -21,6 +21,10 @@ Une fois connectée, demandez simplement : « vérifie l’état de ma commande 
 - Tout se passe dans un groupe d’onglets nommé **NeuralGTR**. Les onglets en dehors ne sont jamais touchés.
 - L’onglet où elle travaille s’illumine en bleu, et son propre curseur bleu montre où elle clique et saisit. Votre souris reste la vôtre.
 - **Mettre NeuralGTR en pause**, dans le menu **Plus** du panneau latéral, arrête tout d’un coup. La barre de Chrome indiquant que l’extension débogue ce navigateur fait de même.
+
+## Paramètres
+
+Choisissez **Paramètres** dans le menu **Plus** du panneau latéral pour changer la langue et le thème de l’extension, le modèle par défaut, vos propres instructions pour la conversation, la touche qui envoie un message, ainsi que votre compte et votre serveur. Vous pouvez aussi y exporter ou supprimer les conversations du panneau latéral.
 
 ## Ce qu’elle demande et ce qu’elle ne fait jamais
 

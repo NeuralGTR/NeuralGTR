@@ -5,7 +5,7 @@ section: apps
 order: 20
 reviewed: 2026-11-30
 sources: docs/product/browser-extension.md
-translated: 807908a2adedb391
+translated: c8dedf98449d37c1
 ---
 
 Mit **NeuralGTR für Chrome** können Chats, NeuralGTR Code und `ngtr` deinen eigenen Browser nutzen: Seiten öffnen, sie lesen, klicken, tippen und Formulare ausfüllen, als du selbst und dort angemeldet, wo du es schon bist. Außerdem bringt die Erweiterung einen NeuralGTR-Chat in den Seitenbereich von Chrome, direkt neben die Seite, auf der du bist. Sie funktioniert mit jedem Modell, das Werkzeuge aufrufen kann.
@@ -21,6 +21,10 @@ Sobald sie verbunden ist, frag in normalen Worten: „Prüf meinen Bestellstatus
 - Alles passiert in einer Tabgruppe namens **NeuralGTR**. Tabs außerhalb davon werden nie angefasst.
 - Der Tab, in dem sie gerade arbeitet, leuchtet blau, und ihr eigener blauer Cursor zeigt, wo sie klickt und tippt. Deine Maus bleibt deine.
 - **NeuralGTR pausieren** im Menü **Mehr** des Seitenbereichs stoppt alles auf einmal. Die Leiste von Chrome, die meldet, dass dieser Browser debuggt wird, tut dasselbe.
+
+## Einstellungen
+
+Wähle **Einstellungen** im Menü **Mehr** des Seitenbereichs, um Sprache und Design der Erweiterung, das Standardmodell, deine eigenen Anweisungen für den Chat, die Taste zum Senden sowie Konto und Server zu ändern. Dort kannst du auch die Chats des Seitenbereichs exportieren oder löschen.
 
 ## Was sie fragt und was sie nie tut
 

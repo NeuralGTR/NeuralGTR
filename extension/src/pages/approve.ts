@@ -3,11 +3,11 @@
 import type { SiteAnswer } from "../policy";
 import { fillText } from "./text";
 import { fillIcons } from "./icons";
-import { startLocale, translator } from "@/lib/i18n/core";
-import { browserLocale } from "@/lib/i18n/locale";
+import { translator } from "@/lib/i18n/core";
+import { startPage } from "../preferences";
 
-// The browser's language, loaded before the page shows any words.
-await startLocale(browserLocale());
+// The theme and the language, before the page shows any words.
+await startPage();
 
 const say = translator("extension");
 

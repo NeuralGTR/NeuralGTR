@@ -21,6 +21,10 @@ Once it's connected, ask in plain words: "check my order status on example.com" 
 - The tab it's working in glows blue, and its own blue cursor shows where it clicks and types. Your mouse stays yours.
 - **Pause NeuralGTR** in the side panel's **More** menu stops everything at once. Chrome's "is debugging this browser" bar does the same.
 
+## Settings
+
+Choose **Settings** in the side panel's **More** menu to change the extension's language and theme, the default model, your own instructions for its chat, which key sends a message, and your account and server. You can also export or delete the side panel's chats there.
+
 ## What it asks and what it never does
 
 By default it acts in its tab group without asking, and the model is told to check with you before anything with real-world effects: buying, sending, posting, deleting or changing an account.

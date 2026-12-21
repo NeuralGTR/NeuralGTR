@@ -1,45 +1,29 @@
 /* The extension's pages (side panel, settings, approval window) in NeuralGTR's look: the web app's colour tokens
-   (web/src/app/globals.css), light and dark by the system setting. */
+   (web/src/app/globals.css), light and dark by the system or the theme picked in Settings. */
 :root {
   color-scheme: light dark;
-  --background: #ffffff;
-  --foreground: #0d0d0d;
-  --sidebar: #f9f9f9;
-  --surface: #f4f4f4;
-  --raised: #ffffff;
-  --hover: #ececec;
-  --border: #e5e5e5;
-  --muted: #5d5d5d;
-  --accent: #0d0d0d;
-  --accent-foreground: #ffffff;
-  --danger: #d0342c;
-  --ok: #1a7f45;
-  --warn: #a15c07;
-  --code: #f7f7f7;
-  --shadow: 0 2px 4px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.08);
+  --background: light-dark(#ffffff, #171717);
+  --foreground: light-dark(#0d0d0d, #ececec);
+  --sidebar: light-dark(#f9f9f9, #121212);
+  --surface: light-dark(#f4f4f4, #212121);
+  --raised: light-dark(#ffffff, #2a2a2a);
+  --hover: light-dark(#ececec, #303030);
+  --border: light-dark(#e5e5e5, #2f2f2f);
+  --muted: light-dark(#5d5d5d, #a3a3a3);
+  --accent: light-dark(#0d0d0d, #ececec);
+  --accent-foreground: light-dark(#ffffff, #0d0d0d);
+  --danger: light-dark(#d0342c, #ff6b61);
+  --ok: light-dark(#1a7f45, #4ec27f);
+  --warn: light-dark(#a15c07, #f0b45d);
+  --code: light-dark(#f7f7f7, #121212);
+  --shadow: 0 2px 4px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.3)), 0 8px 24px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4));
   --radius: 12px;
   font: 13px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #171717;
-    --foreground: #ececec;
-    --sidebar: #121212;
-    --surface: #212121;
-    --raised: #2a2a2a;
-    --hover: #303030;
-    --border: #2f2f2f;
-    --muted: #a3a3a3;
-    --accent: #ececec;
-    --accent-foreground: #0d0d0d;
-    --danger: #ff6b61;
-    --ok: #4ec27f;
-    --warn: #f0b45d;
-    --code: #121212;
-    --shadow: 0 2px 4px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.4);
-  }
-}
+/* Settings → General → Theme (lib/theme.ts applyTheme); without it the system decides. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--background); color: var(--foreground); }
 h1, h2, h3, p { margin: 0; }

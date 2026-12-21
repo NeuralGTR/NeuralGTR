@@ -154,7 +154,7 @@ export function transition(s: ChatState, ev: ChatEvent): Next {
         : ev.wire;
       const chat: Chat = {
         ...s.chat,
-        title: first ? titleOf(ev.text || "Image") : s.chat.title,
+        title: first ? titleOf(ev.text || say("chat.image")) : s.chat.title,
         items: [...s.chat.items, { kind: "user", text: ev.text, ...(ev.tab ? { tab: ev.tab } : {}), ...(images.length ? { images } : {}) }],
         messages: [...s.chat.messages, { role: "user", content }],
         updated: ev.now,
@@ -166,7 +166,7 @@ export function transition(s: ChatState, ev: ChatEvent): Next {
       // Calls that never got a result still need one, or the next request is malformed (a tool call with no answer).
       const unanswered = s.waiting.map((id): WireMessage => ({ role: "tool", tool_call_id: id, content: "The user stopped this before it ran." }));
       const items = mapSteps(s.chat.items, (st) => (st.status === "running" ? { ...st, status: "stopped" } : st));
-      return same({ status: "idle", chat: { ...s.chat, items: [...items, { kind: "note", text: "Stopped." }], messages: [...s.chat.messages, ...unanswered], updated: ev.now }, error: null });
+      return same({ status: "idle", chat: { ...s.chat, items: [...items, { kind: "note", text: say("chat.stopped") }], messages: [...s.chat.messages, ...unanswered], updated: ev.now }, error: null });
     }
   }
 
@@ -253,9 +253,9 @@ export function workingLabel(s: ChatState, now: number, ctx: { provider?: string
   const running = s.chat.items.find((it) => it.kind === "step" && it.step.id === s.waiting[0]);
   if (running?.kind === "step") return { title: `${describeBrowserCall(running.step.name, running.step.args, true)}…` };
   const last = s.chat.items.at(-1);
-  if (last?.kind === "reply" && (last.text || last.reasoning)) return last.text ? null : { title: "Thinking…" };
+  if (last?.kind === "reply" && (last.text || last.reasoning)) return last.text ? null : { title: say("chat.thinking") };
   const files = s.chat.messages.at(-1)?.role === "user" && Array.isArray(s.chat.messages.at(-1)?.content);
-  return waitStage(now - s.since, { ...ctx, files }) ?? { title: "Thinking…" };
+  return waitStage(now - s.since, { ...ctx, files }) ?? { title: say("chat.thinking") };
 }
 
 export const canSend = (s: ChatState, text: string, model: string, images = 0) => s.status === "idle" && (!!text.trim() || images > 0) && !!model;

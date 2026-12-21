@@ -15,6 +15,7 @@ signing in, the side-panel chat, connecting it, what it asks and refuses, the to
 - [Signing in](#signing-in)
 - [Checking the connection](#checking-the-connection)
 - [The side-panel chat](#the-side-panel-chat)
+- [Settings](#settings)
 - [Connecting a NeuralGTR page](#connecting-a-neuralgtr-page)
 - [Connecting the desktop app and ngtr](#connecting-the-desktop-app-and-ngtr)
 - [What it asks and refuses](#what-it-asks-and-refuses)
@@ -129,8 +130,7 @@ so the narrow panel is left to the chat; its text is set larger than the rest of
 The **More** menu has your account (**Sign in** for a guest), **Continue in Code** (signed in, once the chat has a
 message; [below](#continue-in-code)), **Check connection**, **Ask before every action**,
 **Pause NeuralGTR**, **Settings**, **Change server…** and **Sign out**. **Settings** opens the extension's settings page in a tab
-(`extension/public/settings.html`): who is using the browser now, sites allowed and blocked, your computers
-([Local Anywhere](local-anywhere.md)), and connected NeuralGTR pages, desktop apps and `ngtr`.
+([Settings](#settings)).
 
 - **Ask about this page or act on it.** The tab you're on is shown as a chip under the text box; with it on, your
   message says which tab you're looking at, and the model can read it or work in it with the same `user_browser_*`
@@ -172,6 +172,30 @@ The side panel's logic is a state machine (`extension/src/panel-machine.ts`, tes
 (`extension/src/pages/panel.ts`) only runs its effects: the reply stream (`POST /api/chat`, the web app's own reader),
 and tool calls, which go to the service worker over a `neuralgtr-panel` port like any other connection.
 
+## Settings
+
+**More → Settings** in the side panel opens the settings page (`extension/public/settings.html`,
+`extension/src/pages/settings.ts`). A change is saved at once, and the open side panel follows it without losing the chat.
+
+| Section | What it holds |
+| --- | --- |
+| Account | Who is signed in, **Sign in** and **Sign out**, and the address of your NeuralGTR (checked to answer as NeuralGTR before it is saved) |
+| Using your browser now | The chats, apps and `ngtr` connected now, and the tabs in the NeuralGTR group |
+| General | **Language**, **Theme** (system, light or dark), and the shortcut that opens the side panel (**Change** opens Chrome's own page for it) |
+| Side-panel chat | **Default model** (also changed by picking a model in the panel), the key that sends a message, whether the panel opens with the current tab shared, your own **Instructions**, **Temperature** and **Max reply length**, with the app's defaults |
+| Sites | Sites always allowed, the two questions, and **Never use** ([What it asks and refuses](#what-it-asks-and-refuses)) |
+| Connected | NeuralGTR pages, the desktop app and `ngtr`; pairing with a code, and whether a desktop app on the same account [links by itself](#through-your-account) |
+| Your computers | Computers reached through [Local Anywhere](local-anywhere.md) |
+| Your data | **Export chats** (a file the app's **Settings → Your data → Import chats** reads, without the browser steps), **Delete all chats**, and **Reset settings** (language, theme and the side-panel chat's options) |
+
+**Language** starts on **Automatic**, the browser's languages. A choice applies to the side panel, the settings page, the
+approval window and the toolbar button's tooltip. Chrome's own extensions page always shows the description in Chrome's
+language, and the lines for each browser step ("Read the page") are in English, as in the app.
+
+The preferences are the extension's own (`extension/src/preferences.ts`): its session can't read the account's settings,
+so they don't sync with the app. Settings for things the side panel doesn't have (web search, voice, memory, skills,
+provider keys) stay in the app.
+
 ## Connecting a NeuralGTR page
 
 Chats on the NeuralGTR you signed the extension in to can use your browser with nothing more to do: signing in gives
@@ -211,7 +235,7 @@ cookie session is refused, so a page on the site can't read it. An extension sig
 handshake ("signed in to a different NeuralGTR account") and nothing is saved.
 
 **Forget** on a link the account made also stops pairing through the account, so it doesn't come straight back;
-signing the extension in again turns it on. `ngtr` has no account sign-in, so it pairs with a code.
+signing the extension in again, or the switch under **Settings → Connected**, turns it on. `ngtr` has no account sign-in, so it pairs with a code.
 
 ### With a code
 
@@ -309,5 +333,5 @@ The extension sends a page's content only to the NeuralGTR app or page that aske
 From there it goes to the chat's model like any tool result: to your own provider, a local model, or our hosted
 models, as the chat shows. The side-panel chat sends your messages, and what its tools read, to your NeuralGTR server
 and on to the model you picked, the same as a chat in the web app. The extension has no server of its own and no
-analytics. Approvals, the block list, link tokens, the sign-in token and the side panel's chats stay in the browser's
-extension storage.
+analytics. Approvals, the block list, link tokens, the sign-in token, the side panel's chats and the extension's settings (your
+instructions included) stay in the browser's extension storage; the instructions are sent with each side-panel message.

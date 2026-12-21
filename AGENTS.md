@@ -208,6 +208,7 @@ extension/            NeuralGTR for Chrome (MV3 + TypeScript, esbuild; docs/prod
                       (CDP through chrome.debugger, the NeuralGTR tab group, per-site approvals in public/approve.html, links to the
                       desktop app and ngtr, the side panel's port, the page bridge); src/bridge.ts content script for paired NeuralGTR
                       pages; src/account.ts sign-in (chrome.identity + PKCE, bearer token, the server setting; docs/product/browser-extension.md#signing-in);
+                      src/preferences.ts its own settings (language, theme, the side-panel chat's options; docs/product/browser-extension.md#settings), models.ts and chats.ts the models offered and the chats kept, for the panel and the settings page;
                       src/computers.ts how it reaches a Local Anywhere relay (computers added in Settings, their models in the panel); src/pages/ settings page, approval window and panel.ts the side-panel chat (the toolbar button opens it) (docs/product/browser-extension.md#the-side-panel-chat),
                       icons.ts; pure, tested parts: panel-machine.ts (the chat and account state machines), connection.ts (servers found in open tabs, the connection check), markdown.ts (replies as a
                       safe tree), snapshot.ts (accessibility tree as text with refs), keys.ts, policy.ts (what it refuses and asks);

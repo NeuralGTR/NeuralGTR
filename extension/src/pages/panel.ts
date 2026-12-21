@@ -16,20 +16,18 @@ import { markModelActive, modelWarm } from "@/lib/chat/wait-status";
 import { BROWSER_PROTOCOL, BROWSER_PROMPT, describeBrowserCall, type FromExtension, type ToExtension, USER_BROWSER_TOOLS } from "@/lib/browser/tools";
 import { identityBlock } from "@/lib/models/identity";
 import { productsBlock } from "@/lib/models/products";
-import { chooseModel, offeredModels } from "@/lib/models/model-choice";
+import { chooseModel } from "@/lib/models/model-choice";
 import { modelTitle } from "@/lib/models/model-strengths";
 import { repairToolCall } from "@/lib/tools/repair";
 import { contextMessages } from "@/lib/agent/handoff";
 import { canMake, payloadOf, transition as handoffTransition, type TerminalHandoffEvent, type TerminalHandoffState } from "@/lib/agent/terminal-handoff-machine";
-import type { ChatMessage } from "@/types/chat";
 
-import { anywhereModel, anywhereModels } from "@/lib/models/anywhere";
+import { anywhereModel } from "@/lib/models/anywhere";
 import { anywhereRequest } from "@/lib/pairing/anywhere-client";
-import { keptComputers } from "@/lib/pairing/anywhere-store";
 
-import { askServerAccess, authHeaders, cleanServer, hasServerAccess, loadAccount, serverSession, setServer, signIn, signOut } from "../account";
+import { answersAsNeuralgtr, askServerAccess, authHeaders, cleanServer, hasServerAccess, loadAccount, serverSession, setServer, signIn, signOut } from "../account";
 import { COMPUTERS_CHANGED, useComputersHere } from "../computers";
-import { type CheckAction, connectionChecks, foundServers, isSessionReply, overall } from "../connection";
+import { type CheckAction, connectionChecks, foundServers, overall } from "../connection";
 import { type Block, type Inline, parse } from "../markdown";
 import {
   type AccountEvent,
@@ -58,11 +56,13 @@ import {
 import type { PageRequest } from "../background";
 import { fillText } from "./text";
 import { fillIcons, setIcon } from "./icons";
-import { startLocale, translator } from "@/lib/i18n/core";
-import { browserLocale } from "@/lib/i18n/locale";
+import { formatter, translator } from "@/lib/i18n/core";
+import { onPreferences, sendsMessage, startPage, useLanguage } from "../preferences";
+import { chatMessages, CHATS_KEY, savedChats } from "../chats";
+import { listModels, MODEL_KEY, modelLabel, savedModel } from "../models";
 
-// The browser's language, loaded before the page shows any words.
-await startLocale(browserLocale());
+// The theme, the language and the chat's preferences, before the page shows any words.
+let prefs = await startPage();
 
 const say = translator("extension");
 
@@ -72,7 +72,6 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const ask = <T>(m: PageRequest) => chrome.runtime.sendMessage(m) as Promise<T>;
 const uid = () => crypto.randomUUID();
 const MAX_CHATS = 30;
-const REPLY_TOKENS = 4096;
 
 // ---------- state ----------
 
@@ -83,7 +82,9 @@ let attempt = 0;
 let accountAttempt = 1;
 let replyAbort: AbortController | null = null;
 let showHistory = false;
-let useTab = true;
+let useTab = prefs.useTab;
+/** The model new chats start with: the last one picked, here or on the settings page. */
+let defaultModel = await savedModel();
 /** Images attached to the message being written (data URLs, scaled down). */
 let images: string[] = [];
 
@@ -148,7 +149,11 @@ function systemPrompt(model: ModelInfo | string): string {
     `Today is ${now.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })} where the user is.`,
     BROWSER_PROMPT,
     "You run in a side panel next to the user's browser tab. When they let you use the tab they're looking at, their message ends with its tab id, title and address: act on that tab unless they ask for another. If the note says you can't use that tab, tell them why in plain words and help another way. Keep replies short; the panel is narrow.",
-  ].join("\n\n");
+    // The person's own instructions (Settings → Side-panel chat).
+    prefs.systemPrompt.trim(),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 const modelInfo = (): ModelInfo | undefined => (models.status === "ready" ? models.list.find((m) => m.id === chat.chat.model) : undefined);
@@ -172,7 +177,8 @@ async function request(at: number) {
         messages: [{ role: "system", content: systemPrompt(info ?? model) }, ...chat.chat.messages],
         stream: true,
         stream_options: { include_usage: true },
-        max_tokens: REPLY_TOKENS,
+        temperature: prefs.temperature,
+        max_tokens: prefs.maxTokens,
         web_search: false,
         read_links: false,
         ...(tools.length ? { tools } : {}),
@@ -328,7 +334,7 @@ async function addImages(files: Iterable<File>) {
   imageNote = null;
   for (const f of files) {
     if (!f.type.startsWith("image/")) {
-      imageNote = say("panel.isnTAnImageThe", { value: f.name || "That file" });
+      imageNote = say("panel.isnTAnImageThe", { value: f.name || say("panel.thatFile") });
       continue;
     }
     if (images.length >= MAX_IMAGES) {
@@ -338,7 +344,7 @@ async function addImages(files: Iterable<File>) {
     try {
       images = [...images, await imageDataUrl(f)];
     } catch {
-      imageNote = say("panel.couldnTRead", { value: f.name || "the image" });
+      imageNote = say("panel.couldnTRead", { value: f.name || say("panel.theImage") });
     }
   }
   // With images, only models that read them are offered: switch if this one doesn't.
@@ -482,22 +488,9 @@ async function loadModels() {
   render();
   const a = await loadAccount();
   try {
-    // Your computers' models (Local Anywhere) are listed even when the server's don't load.
-    const [body, computers] = await Promise.all([
-      fetch(`${a.server}/api/models`, { headers: authHeaders(a), credentials: "omit", signal: AbortSignal.timeout(20_000) })
-        .then((res) => res.json())
-        .catch((e: unknown) => ({ failed: e })) as Promise<{ data?: ModelInfo[]; error?: unknown; failed?: unknown }>,
-      keptComputers().catch(() => []),
-    ]);
-    const list = [...offeredModels(body.data ?? []), ...anywhereModels(computers)];
-    if (!list.length) {
-      if (body.failed) throw body.failed;
-      throw new Error(errorText(body.error, say("panel.theServerHasNoModels")));
-    }
+    const list = await listModels(a);
     models = { status: "ready", list };
-    const saved = ((await chrome.storage.local.get("model")).model as string) ?? "";
-    const pick = chooseModel(list, chat.chat.model || saved, !chat.chat.model);
-    dispatch({ type: "model", model: pick });
+    dispatch({ type: "model", model: chooseModel(list, chat.chat.model || defaultModel, !chat.chat.model) });
     pickVisionModel();
   } catch (e) {
     models = { status: "failed", error: e instanceof Error && e.name !== "TimeoutError" ? e.message : say("panel.theModelsDidnTLoad") };
@@ -507,21 +500,20 @@ async function loadModels() {
 
 // ---------- chats kept in this browser ----------
 
-async function savedChats(): Promise<Chat[]> {
-  return (((await chrome.storage.local.get("chats")).chats as Chat[]) ?? []).sort((a, b) => b.updated - a.updated);
-}
+/** A blank chat, on the default model while it is offered. */
+const blankChat = () => newChat(uid(), models.status === "ready" && models.list.some((m) => m.id === defaultModel) ? defaultModel : chat.chat.model, Date.now());
 
 async function saveChat(c: Chat) {
   if (!c.messages.length) return;
   // Images and screenshots stay out of storage (they're big); steps keep their text.
   const slim = slimChat(c);
   const rest = (await savedChats()).filter((x) => x.id !== c.id);
-  await chrome.storage.local.set({ chats: [slim, ...rest].slice(0, MAX_CHATS) });
+  await chrome.storage.local.set({ [CHATS_KEY]: [slim, ...rest].slice(0, MAX_CHATS) });
 }
 
 async function deleteChat(id: string) {
-  await chrome.storage.local.set({ chats: (await savedChats()).filter((x) => x.id !== id) });
-  if (chat.chat.id === id && !busy(chat)) dispatch({ type: "open", chat: newChat(uid(), chat.chat.model, Date.now()) });
+  await chrome.storage.local.set({ [CHATS_KEY]: (await savedChats()).filter((x) => x.id !== id) });
+  if (chat.chat.id === id && !busy(chat)) dispatch({ type: "open", chat: blankChat() });
   void renderHistory();
 }
 
@@ -600,7 +592,7 @@ function itemNode(it: Item): HTMLElement {
     case "reply": {
       const li = el("li", "msg reply");
       if (it.reasoning.trim()) {
-        const d = el("details", "thinking", el("summary", "", "Thought"), el("p", "", it.reasoning.trim()));
+        const d = el("details", "thinking", el("summary", "", say("panel.thought")), el("p", "", it.reasoning.trim()));
         li.append(d);
       }
       li.append(el("div", "md", ...blockNodes(parse(it.text))));
@@ -618,7 +610,7 @@ function itemNode(it: Item): HTMLElement {
       if (s.image) {
         const img = el("img", "shot");
         img.src = s.image;
-        img.alt = "Screenshot";
+        img.alt = say("panel.screenshot");
         li.append(img);
       }
       return li;
@@ -693,9 +685,8 @@ function renderModels() {
   }
   select.disabled = false;
   for (const m of list) {
-    const o = el("option", "", modelTitle(m));
+    const o = el("option", "", modelLabel(m));
     o.value = m.id;
-    if (m.provider) o.textContent += ` · ${m.provider.label}`;
     select.append(o);
   }
   select.value = chat.chat.model;
@@ -771,10 +762,7 @@ async function useServer(origin: string) {
     gateError = say("panel.chromeDidnTLetThe", { value: host(origin) });
     return render();
   }
-  try {
-    const res = await fetch(`${origin}/api/auth/session`, { credentials: "omit", signal: AbortSignal.timeout(8000) });
-    if (!res.ok || !isSessionReply(await res.json().catch(() => null))) throw new Error("not NeuralGTR");
-  } catch {
+  if (!(await answersAsNeuralgtr(origin))) {
     gateError = say("panel.didnTAnswerAsNeuralgtr", { value: host(origin) });
     return render();
   }
@@ -838,7 +826,7 @@ async function renderHistory() {
   ul.replaceChildren(
     ...(chats.length
       ? chats.map((c) => {
-          const open = el("button", "hist-open", el("span", "hist-title", c.title), el("span", "muted small", new Date(c.updated).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })));
+          const open = el("button", "hist-open", el("span", "hist-title", c.title), el("span", "muted small", formatter().dateTime(c.updated, { dateStyle: "medium", timeStyle: "short" })));
           open.type = "button";
           open.addEventListener("click", () => {
             if (busy(chat)) return;
@@ -860,7 +848,7 @@ async function renderHistory() {
 function renderAccountMenu() {
   const head = $("menu-account");
   head.replaceChildren();
-  const guestLabel = account.status === "ready" && account.mode === "off" ? say("panel.noAccountNeeded") : "Guest";
+  const guestLabel = account.status === "ready" && account.mode === "off" ? say("panel.noAccountNeeded") : say("panel.guest");
   if (account.status === "ready") head.append(el("strong", "", account.user?.email ?? guestLabel), el("span", "muted small", host(account.server)));
   else head.append(el("span", "muted", say("panel.notConnected")));
   $("signout-btn").hidden = !(account.status === "ready" && account.user);
@@ -949,7 +937,7 @@ async function openCheck() {
   const d = $<HTMLDialogElement>("check-dialog");
   if (!d.open) d.showModal();
   const list = $("check-list");
-  if (!list.children.length) list.replaceChildren(el("li", "loading", "Checking…"));
+  if (!list.children.length) list.replaceChildren(el("li", "loading", say("panel.checking")));
   const a = await loadAccount();
   const [st, access] = await Promise.all([ask<Status>({ type: "status" }), hasServerAccess(a.server)]);
   let reachable: boolean | null = null;
@@ -1032,15 +1020,6 @@ let handoff: TerminalHandoffState = { status: "idle" };
 let handoffAttempt = 0;
 const HANDOFF_TIMEOUT_MS = 30_000;
 
-/** The panel's chat as the app's messages: what was asked (with its pictures) and the replies, no tool steps. */
-function chatMessages(c: Chat): ChatMessage[] {
-  return c.items.flatMap((it, i): ChatMessage[] => {
-    if (it.kind === "user")
-      return [{ id: `${c.id}-${i}`, role: "user", content: it.text, attachments: (it.images ?? []).map((dataUrl, j) => ({ id: `${c.id}-${i}-${j}`, name: `image-${j + 1}`, size: dataUrl.length, kind: "image" as const, text: "", truncated: false, dataUrl })) }];
-    return it.kind === "reply" && it.text.trim() ? [{ id: `${c.id}-${i}`, role: "assistant", content: it.text }] : [];
-  });
-}
-
 const canHandoff = () => account.status === "ready" && !!account.user && !busy(chat) && chat.chat.items.some((it) => it.kind === "user");
 
 function dispatchHandoff(ev: TerminalHandoffEvent) {
@@ -1079,7 +1058,7 @@ function renderHandoff() {
   cancel.textContent = say("panel.cancel");
   if (handoff.status === "ready") {
     $("handoff-command").textContent = handoff.command;
-    $("handoff-once").textContent = say("panel.handoffOnce", { time: new Date(handoff.expiresAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) });
+    $("handoff-once").textContent = say("panel.handoffOnce", { time: formatter().dateTime(handoff.expiresAt, { hour: "numeric", minute: "2-digit" }) });
     make.textContent = say("panel.handoffDone");
     make.disabled = false;
     $("handoff-error").hidden = true;
@@ -1142,7 +1121,7 @@ input.addEventListener("input", () => {
   render();
 });
 input.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+  if (sendsMessage(e, prefs.sendKey)) {
     e.preventDefault();
     $<HTMLFormElement>("composer").requestSubmit();
   }
@@ -1174,7 +1153,8 @@ $("tab-chip").addEventListener("click", () => {
 
 $<HTMLSelectElement>("model").addEventListener("change", (e) => {
   const model = (e.target as HTMLSelectElement).value;
-  void chrome.storage.local.set({ model });
+  defaultModel = model;
+  void chrome.storage.local.set({ [MODEL_KEY]: model });
   dispatch({ type: "model", model });
 });
 
@@ -1182,7 +1162,7 @@ $("new-btn").addEventListener("click", () => {
   if (busy(chat)) stop();
   showHistory = false;
   images = [];
-  dispatch({ type: "open", chat: newChat(uid(), chat.chat.model, Date.now()) });
+  dispatch({ type: "open", chat: blankChat() });
   input.focus();
 });
 
@@ -1201,7 +1181,39 @@ chrome.storage.onChanged.addListener((changes, area) => {
     paused = !!changes.paused.newValue;
     renderStatus();
   }
+  if (changes[MODEL_KEY]) {
+    defaultModel = typeof changes[MODEL_KEY].newValue === "string" ? changes[MODEL_KEY].newValue : "";
+    // A chat that hasn't started takes the new default; one under way keeps its model.
+    if (!chat.chat.items.length && !images.length && models.status === "ready" && models.list.some((m) => m.id === defaultModel)) dispatch({ type: "model", model: defaultModel });
+  }
+  if (changes[CHATS_KEY]) {
+    // Deleted on the settings page: the open chat goes too, unless it is being answered (it is saved again then).
+    const left = (changes[CHATS_KEY].newValue as Chat[] | undefined) ?? [];
+    if (!left.length && chat.chat.items.length && !busy(chat)) dispatch({ type: "open", chat: blankChat() });
+    if (showHistory) void renderHistory();
+  }
 });
+
+// Settings changed: the chat goes on, in the new language and with the new choices from the next message.
+onPreferences((now, before) => {
+  prefs = now;
+  if (now.useTab !== before.useTab) {
+    useTab = now.useTab;
+    renderTab();
+  }
+  if (now.language !== before.language) void useLanguage(now.language).then(renderWords);
+});
+
+/** Every word on the page again, after the language changed. */
+function renderWords() {
+  fillText();
+  lastItems = [];
+  shownImages = null;
+  renderTab();
+  if (showHistory) void renderHistory();
+  renderHandoff();
+  render();
+}
 
 fillText();
 fillIcons();
