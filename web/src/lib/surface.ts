@@ -71,6 +71,13 @@ export const productOnly = (s: Surface = surface()): boolean => s === "app" || s
 export const DESKTOP_HEADER = "x-neuralgtr-desktop";
 
 /**
+ * The desktop app's Language setting ("es", or "auto"), which its main process adds to every request from the window
+ * (desktop/src/app-locale.ts): the window's pages keep no cookies, and the main process's own cookie store would put
+ * an old `LOCALE_COOKIE` in place of one it set. Read only on the desktop surface, after the secret is checked.
+ */
+export const DESKTOP_LANGUAGE_HEADER = "x-neuralgtr-language";
+
+/**
  * Whether a request reached the desktop server from the app's own window: the host is loopback (no DNS
  * rebinding through another name) and the header holds this launch's secret (`NEURALGTR_DESKTOP_TOKEN`).
  * Only the app's main process knows the secret: it serves the window from `neuralgtr://app` and adds

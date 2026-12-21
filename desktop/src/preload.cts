@@ -131,6 +131,7 @@ const CALLS = new Set([
   "anywhere:set",
   "local-models:status",
   "keep-awake:get",
+  "language:set",
   "keep-awake:set",
   "local-models:add-file",
   "local-models:download",
@@ -168,6 +169,8 @@ contextBridge.exposeInMainWorld(
   "neuralgtrDesktop",
   Object.freeze({
     platform: process.platform,
+    /** The Language setting as the page loads ("de", ..., or null for Automatic); kept by the main process (app-locale.ts). */
+    language: ipcRenderer.sendSync("language:current") ?? null,
     /** Calls the main process; resolves to { ok: true, value } or { ok: false, error }. */
     call: (channel: string, arg?: unknown) => (CALLS.has(channel) ? ipcRenderer.invoke(channel, arg) : Promise.resolve({ ok: false, error: "Unknown call." })),
     /**

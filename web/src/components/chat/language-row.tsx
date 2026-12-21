@@ -17,8 +17,7 @@ export function LanguageRow() {
   const [choice, setChoice] = useState<LanguageChoice>(loadLanguage);
   const pick = (next: LanguageChoice) => {
     setChoice(next);
-    saveLanguage(next);
-    location.reload();
+    void saveLanguage(next).finally(() => location.reload());
   };
   return (
     <Row title={t("label")} hint={t("hint")}>

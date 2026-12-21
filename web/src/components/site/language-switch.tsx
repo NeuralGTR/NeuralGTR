@@ -13,7 +13,7 @@ import { LOCALE_NAMES, LOCALES, type Locale } from "@/messages/locales";
  * like Settings does, so the site and the app open in it next time (docs/product/i18n.md#choosing-the-language).
  */
 function switchTo(next: Locale) {
-  saveLanguage(next);
+  void saveLanguage(next);
   const { rest } = splitLocale(location.pathname);
   location.assign(localePath(next, rest) + location.search + location.hash);
 }

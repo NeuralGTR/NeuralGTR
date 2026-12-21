@@ -93,3 +93,26 @@ describe("proxy: rewrites keep the server's own address", () => {
     expect(call("http://127.0.0.1:3000/features").headers.get("x-middleware-rewrite")).toBe("http://localhost:3000/en/features");
   });
 });
+
+describe("proxy: the desktop app's Language setting", () => {
+  const token = "t".repeat(40);
+  const desktop = (path: string, headers: Record<string, string>) =>
+    proxy(new NextRequest(`http://127.0.0.1:50731${path}`, { headers: { host: "127.0.0.1:50731", "x-neuralgtr-desktop": token, ...headers } }));
+  afterEach(() => {
+    delete process.env.NEURALGTR_DESKTOP_TOKEN;
+  });
+
+  it("follows the main process's header over any cookie its store kept, and only on the desktop surface", () => {
+    process.env.NEURALGTR_SURFACE = "desktop";
+    process.env.NEURALGTR_DESKTOP_TOKEN = token;
+    const page = (headers: Record<string, string>) => new URL(desktop("/app", headers).headers.get("x-middleware-rewrite")!).pathname;
+    expect(page({ "x-neuralgtr-language": "es", cookie: "neuralgtr-locale=en" })).toBe("/es/app");
+    // Automatic: the system's languages, not a cookie left in the store.
+    expect(page({ "x-neuralgtr-language": "auto", cookie: "neuralgtr-locale=en", "accept-language": "ja" })).toBe("/ja/app");
+    // Without the secret, nothing is served at all.
+    expect(desktop("/app", { "x-neuralgtr-desktop": "wrong", "x-neuralgtr-language": "es" }).status).toBe(403);
+    // On the website and the browser app, the header means nothing: the cookie decides.
+    process.env.NEURALGTR_SURFACE = "app";
+    expect(new URL(call("http://localhost:3000/app", { "x-neuralgtr-language": "es", cookie: "neuralgtr-locale=fr" }).headers.get("x-middleware-rewrite")!).pathname).toBe("/fr/app");
+  });
+});

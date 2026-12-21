@@ -4,7 +4,7 @@ import { isDocsHost } from "@/lib/docs/url";
 import { LOCALE_COOKIE, negotiateLocale } from "@/lib/i18n/locale";
 import { arrivalLocale, isAppPage, isPagePath, localePath, splitLocale } from "@/lib/i18n/routing";
 import { DEFAULT_LOCALE } from "@/messages/locales";
-import { DESKTOP_HEADER, SURFACE_HEADER, adminHeaders, desktopRequestAllowed, hostSurface, isAsset, routeFor, surface } from "@/lib/surface";
+import { DESKTOP_HEADER, DESKTOP_LANGUAGE_HEADER, SURFACE_HEADER, adminHeaders, desktopRequestAllowed, hostSurface, isAsset, routeFor, surface } from "@/lib/surface";
 
 /**
  * Runs before every page and route (docs/operations/services.md, docs/product/accounts.md):
@@ -114,8 +114,11 @@ export function proxy(request: NextRequest) {
     return withHeaders(NextResponse.redirect(url));
   }
   if (isPagePath(page)) {
+    // The desktop app's setting comes in a header of its own (DESKTOP_LANGUAGE_HEADER); "auto" follows the system.
+    const desktopChoice = s === "desktop" ? request.headers.get(DESKTOP_LANGUAGE_HEADER) : null;
+    const saved = desktopChoice ? (desktopChoice === "auto" ? undefined : desktopChoice) : request.cookies.get(LOCALE_COOKIE)?.value;
     const locale = appLike
-      ? negotiateLocale({ cookie: request.cookies.get(LOCALE_COOKIE)?.value, acceptLanguage: request.headers.get("accept-language") })
+      ? negotiateLocale({ cookie: saved, acceptLanguage: request.headers.get("accept-language") })
       : (urlLocale ?? DEFAULT_LOCALE);
     const url = here(request);
     url.pathname = page === "/" ? `/${locale}` : `/${locale}${page}`;

@@ -12,6 +12,8 @@ type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
 export interface Bridge {
   platform: string;
+  /** The Language setting as the page loaded (null for Automatic; desktop/src/app-locale.ts). */
+  language?: string | null;
   call?: (channel: string, arg?: unknown) => Promise<Result<unknown>>;
   on?: (channel: string, fn: (data: unknown) => void) => () => void;
   dropFolders?: (files: File[]) => Promise<Result<unknown>>;

@@ -54,7 +54,7 @@ export function writePreferences(v: unknown): void {
     saveTheme(p.theme);
   }
   // Takes effect at the next page load: switching the page's language under the user would lose what they were doing.
-  if (p.language && p.language !== now.language) saveLanguage(p.language);
+  if (p.language && p.language !== now.language) void saveLanguage(p.language);
   if (JSON.stringify(p.code) !== JSON.stringify(now.code)) setCodeSettings(p.code);
   if (JSON.stringify(p.skillsOff) !== JSON.stringify(now.skillsOff)) setSkillsOff(p.skillsOff);
 }

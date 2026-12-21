@@ -35,7 +35,7 @@ import {
   type UtilityProcess,
 } from "electron";
 
-import { DESKTOP_HEADER } from "@/lib/surface";
+import { DESKTOP_HEADER, DESKTOP_LANGUAGE_HEADER } from "@/lib/surface";
 
 import { accountForward, installAccount, relayForward, startRelay } from "./account.js";
 import { installPlan } from "./chatgpt-plan.js";
@@ -57,7 +57,7 @@ import { offerMoveToApplications } from "./install-place.js";
 import { installUpdates } from "./updates.js";
 
 import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv, squirrelEvent, WEB_ENV_SKIPPED } from "./policy.js";
-import { appLocale, followLanguage } from "./app-locale.js";
+import { appLocale, chosenLanguage, followLanguage } from "./app-locale.js";
 import { translator } from "./i18n.js";
 
 const t = translator("desktop.app", appLocale);
@@ -246,6 +246,8 @@ function serveApp(serverOrigin: string, token: string): void {
     // here, and the secret header below is the check that matters.
     for (const h of [...headers.keys()]) if (h === "origin" || h === "referer" || h.startsWith("sec-fetch-")) headers.delete(h);
     headers.set("x-forwarded-host", url.host);
+    // The page's language, which its custom scheme can't keep as a cookie (app-locale.ts).
+    headers.set(DESKTOP_LANGUAGE_HEADER, chosenLanguage() ?? "auto");
     headers.set(DESKTOP_HEADER, token);
     const hasBody = req.method !== "GET" && req.method !== "HEAD";
     let res: Response;
