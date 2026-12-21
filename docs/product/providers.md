@@ -74,8 +74,9 @@ release, a fine-tune, `org/model:free`) and pick "Use … with *connection*". Ty
 settings (`customModels`, at most 50) and offered again while their connection exists. The
 connection form's model field takes ids by hand too.
 
-Connections use API keys. Signing in with a ChatGPT or Claude subscription isn't offered: those
-providers allow it only in their own apps ([decisions.md](../project/decisions.md)).
+Connections use API keys. The one plan sign-in is the [ChatGPT plan](#chatgpt-plan), in the desktop app. Claude plans
+can't be used in other apps, and Google AI Ultra only in apps Google has approved ([decisions](../project/decisions.md#2026-12-21-google-ai-ultra-in-other-apps-approved-partners-only)); Gemini
+works with a Gemini API key.
 
 ## Where keys are kept
 
@@ -196,9 +197,10 @@ Status: on in the desktop app (2026-12-18); a check with a real ChatGPT plan is 
 
 People who pay for a ChatGPT plan can use the models it includes instead of an OpenAI API key: **Settings → Models →
 Providers → Continue with ChatGPT**. OpenAI allows this for open-source, locally run apps ("Sign in with ChatGPT" plan
-usage); Anthropic and Google forbid it for their plans, so they have no such button
-([decisions](../project/decisions.md#2026-12-18-sign-in-with-a-provider-plan-where-its-terms-allow-it)). API keys work
-exactly as before, next to it.
+usage). Anthropic forbids it for its plans
+([decisions](../project/decisions.md#2026-12-18-sign-in-with-a-provider-plan-where-its-terms-allow-it)) and Google
+allows it only in apps it has approved ([decisions](../project/decisions.md#2026-12-21-google-ai-ultra-in-other-apps-approved-partners-only)),
+so they have no such button. API keys work exactly as before, next to it.
 
 - **Signing in** (`desktop/src/chatgpt-plan.ts`, rules in `chatgpt-plan-rules.ts`): the app listens on `127.0.0.1` on a
   port the system picks and opens OpenAI's sign-in page in the browser with PKCE (S256), a state and a nonce. The first

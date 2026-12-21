@@ -3665,3 +3665,19 @@ Code sessions whose tools run on the cloud computer ([cloud-coding.md](../produc
 - **Kept in step like the UI** (owner, 2026-12-21): every English docs change updates its translations in the same
   change, and every page is translated in every language. The out-of-date note stays as a fallback for console edits,
   which change only the English page.
+
+## 2026-12-21: Google AI Ultra in other apps: approved partners only
+
+- **Finding** (read 2026-12-21; updates the Google row of the 2026-12-18 plan sign-in entry): Google now lets personal
+  Google AI Ultra subscribers use their plan in a few other coding agents, OpenCode among them, in a pilot that runs
+  through 2027-01-09 (aistudio.google.com/docs/google-ai-plan-in-other-apps). Using the plan in an app that isn't on
+  Google's list violates its terms and may cost the user access to the feature for good.
+- **How an app gets in:** Google's partner interest form (aistudio.google.com/docs/google-ai-ultra-coding-agent-interest).
+  It reviews each submission and sends the integration guide and partner terms to the apps it accepts. Local desktop
+  apps, terminal tools and open-source projects are among those it asks for. The pages we read give no sign-in
+  addresses, scopes or client registration.
+- **Decision:** no Google AI Ultra sign-in until Google approves NeuralGTR, and no workaround (another app's client id,
+  or an Antigravity or Gemini CLI login). Gemini keeps working with a Gemini API key.
+- **If we're approved:** it fits next to the ChatGPT plan sign-in in the desktop app. The app must then say that these
+  chats fall under Google's terms for unpaid services: Google uses them to improve its products and human reviewers may
+  read them. That needs a check against [direction.md](../product/direction.md) and the Privacy Policy first.
