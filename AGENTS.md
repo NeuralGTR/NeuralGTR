@@ -659,8 +659,11 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   language without the owner.
 - **Every language stays in step (docs/product/i18n.md#translations).** The UI catalogs and the README are translated
   (`web/src/messages/<locale>/`, `README.<locale>.md`): every change to English UI text or to the README is made in
-  every language in the same change, keeping ICU arguments and plurals. The docs (`docs/`, `web/content/docs/`) and
-  the maintainer files (AGENTS.md, CONTRIBUTING.md, ...) stay in English only. Model prompts and tool descriptions are not UI text and stay where they are.
+  every language in the same change, keeping ICU arguments and plurals. The docs site's pages are translated too
+  (`web/content/docs/<locale>/`), but an English docs change doesn't have to update them: a translation records the
+  English text it came from (`translated:`, stamped with `node scripts/docs-translations.mts`), and the site marks it out
+  of date when that changes (docs/product/docs-site.md#translations). The internal docs (`docs/`) and the maintainer
+  files (AGENTS.md, CONTRIBUTING.md, ...) stay in English only. Model prompts and tool descriptions are not UI text and stay where they are.
 - Manage packages with `npm` in `web/` (latest stable versions, same rule as above).
 - **Keep the first load small (docs/product/web.md#loading-speed).** A dialog, panel or mode that isn't on screen
   when the page opens, or a large library few replies need, loads with `next/dynamic` or `import()`. Website and

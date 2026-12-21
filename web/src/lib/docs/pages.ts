@@ -4,7 +4,8 @@
  * shared by the server, the console's preview and the tests.
  */
 
-import { isSlug, RESERVED_SLUGS } from "./url";
+// With its extension, so scripts/docs-translations.mts can run this file in Node.
+import { isSlug, RESERVED_SLUGS } from "./url.ts";
 
 /** The sidebar's groups, in order. Their names are UI text (`docs.sections.<id>`). */
 export const DOC_SECTIONS = ["start", "apps", "models", "features", "code", "privacy", "help"] as const;
@@ -20,6 +21,12 @@ export interface DocMeta {
   reviewed: string | null;
   /** The internal docs the page was written from (`docs/product/desktop.md`); a change to one makes it stale. */
   sources: string[];
+  /**
+   * A translated page only (web/content/docs/<locale>/): the fingerprint of the English page it was translated from
+   * (`translationSource`). When the English page changes, the translation is shown with a notice that it may be out of
+   * date (docs/product/docs-site.md#translations).
+   */
+  translated: string | null;
 }
 
 export interface DocPage extends DocMeta {
@@ -30,7 +37,7 @@ export interface DocPage extends DocMeta {
 export const MAX_DOC_CHARS = 200_000;
 
 /** Front matter keys, each `key: value` on its own line between `---` lines. */
-const KEYS = new Set(["title", "description", "section", "order", "reviewed", "sources"]);
+const KEYS = new Set(["title", "description", "section", "order", "reviewed", "sources", "translated"]);
 
 export type Parsed = { ok: true; meta: DocMeta; body: string } | { ok: false; error: string };
 
@@ -66,10 +73,12 @@ export function parseDoc(text: string): Parsed {
     .map((s) => s.trim())
     .filter(Boolean);
   if (sources.some((s) => !/^docs\/[\w./-]+\.md(#[\w-]+)?$/.test(s))) return { ok: false, error: "Sources are paths like docs/product/web.md, separated by commas." };
+  const translated = fields.translated || null;
+  if (translated !== null && !/^[0-9a-f]{16}$/.test(translated)) return { ok: false, error: "The translated line is the English page's fingerprint: 16 characters 0-9 and a-f." };
   const body = text.slice(m[0].length).trim();
   if (!body) return { ok: false, error: "The page has no text." };
   if (/^#\s/m.test(stripCode(body))) return { ok: false, error: "Leave out the # title line: the page's title is shown above the text. Start sections with ##." };
-  return { ok: true, meta: { title, description, section, order, reviewed, sources }, body };
+  return { ok: true, meta: { title, description, section, order, reviewed, sources, translated }, body };
 }
 
 /** A new page's starting text in the console: valid as it is, so it can be saved, then filled in. */
@@ -161,6 +170,29 @@ export function textHash(text: string): string {
     b = Math.imul(b ^ c, 0x01000193);
   }
   return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
+}
+
+/** What a translation records as its source: the fingerprint of the English page's title, description and text. */
+export const translationSource = (page: Pick<DocPage, "title" | "description" | "body">) => textHash(`${page.title}\n${page.description}\n${page.body}`);
+
+/** A page as one language's docs show it: its translation, or the English page when there is none. */
+export interface ShownDocPage extends DocPage {
+  /** The language the page's text is in: the docs' language, or `en` when it isn't translated. */
+  lang: string;
+  /** A translation made from an English page that has changed since (shown with a notice). */
+  outdated: boolean;
+}
+
+/**
+ * The live English pages in another language: each page with a translation shows it, the rest stay English. Section
+ * and order always come from the English page, so the sidebar is the same in every language.
+ */
+export function localizePages(pages: DocPage[], translations: Map<string, DocPage>, lang: string): ShownDocPage[] {
+  return pages.map((p) => {
+    const t = translations.get(p.slug);
+    if (!t) return { ...p, lang: "en", outdated: false };
+    return { ...t, slug: p.slug, section: p.section, order: p.order, sources: p.sources, lang, outdated: t.translated !== translationSource(p) };
+  });
 }
 
 /** Pages in sidebar order: by section, then order, then title. */

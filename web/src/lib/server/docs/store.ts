@@ -47,6 +47,33 @@ export function repoPages(): Map<string, RepoDoc> {
   return out;
 }
 
+const translationCache = new Map<string, Map<string, DocPage>>();
+
+/**
+ * A language's translated pages by slug, from web/content/docs/<locale>/ (docs/product/docs-site.md#translations). A
+ * page without a translation is shown in English. Like the English pages, one that doesn't parse is a build error.
+ */
+export function translatedPages(locale: string): Map<string, DocPage> {
+  const cached = translationCache.get(locale);
+  if (cached && process.env.NODE_ENV === "production") return cached;
+  const out = new Map<string, DocPage>();
+  const dir = path.join(DIR(), locale);
+  let files: string[] = [];
+  try {
+    files = readdirSync(dir).filter((f) => f.endsWith(".md"));
+  } catch {
+    // No translations in this language yet.
+  }
+  for (const f of files) {
+    const slug = f.slice(0, -3);
+    const parsed = parseDoc(readFileSync(path.join(dir, f), "utf8"));
+    if (!parsed.ok || checkSlug(slug)) throw new Error(`web/content/docs/${locale}/${f}: ${parsed.ok ? checkSlug(slug) : parsed.error}`);
+    out.set(slug, { slug, ...parsed.meta, body: parsed.body });
+  }
+  translationCache.set(locale, out);
+  return out;
+}
+
 /**
  * Each internal doc's last change (YYYY-MM-DD), from `content/docs/sources.json`, which `npm run build` writes
  * (scripts/docs-sources.mjs). Empty when the build had no git history: then no page is stale for that reason.

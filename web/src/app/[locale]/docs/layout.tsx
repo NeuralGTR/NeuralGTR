@@ -12,7 +12,7 @@ import { ThemeSwitch } from "@/components/site/theme-switch";
 import { LogoLockup } from "@/components/ui/icons";
 import { docsBase, siteHome } from "@/lib/docs/links";
 import { DOC_SECTIONS } from "@/lib/docs/pages";
-import { publishedDocs, sectionLabels } from "@/lib/server/docs/live";
+import { docsIn, sectionLabels } from "@/lib/server/docs/live";
 import type { Locale } from "@/messages/locales";
 import "@/components/docs/docs.css";
 
@@ -33,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function DocsLayout({ children }: LayoutProps<"/[locale]/docs">) {
   const t = await getTranslations("docs.site");
   const locale = (await getLocale()) as Locale;
-  const pages = await publishedDocs();
+  const pages = await docsIn(locale);
   const labels = sectionLabels(locale);
   const base = docsBase();
   const home = siteHome();

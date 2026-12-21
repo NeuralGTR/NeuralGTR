@@ -7,11 +7,12 @@ import { GET as listGet, POST as listPost } from "@/app/api/admin/docs/route";
 import { GET as docGet, POST as docPost, PUT as docPut } from "@/app/api/admin/docs/[slug]/route";
 import type { StaffRole } from "@/lib/accounts/permissions";
 import { parseDoc } from "@/lib/docs/pages";
+import { DEFAULT_LOCALE, LOCALES } from "@/messages/locales";
 
 import { resetDatabaseForTests } from "../accounts/db";
 import { resetRateLimitsForTests } from "../accounts/http";
 import { auditEntries, createUser, signIn, type UserRow } from "../accounts/store";
-import { livePages, repoPages, type AdminDoc, type AdminDocItem } from "./store";
+import { livePages, repoPages, translatedPages, type AdminDoc, type AdminDocItem } from "./store";
 
 // revalidateTag needs Next's request context, which a route called directly in a test doesn't have.
 const revalidated = vi.hoisted(() => [] as string[]);
@@ -39,6 +40,35 @@ describe("the repository's docs pages", () => {
       for (const [, slug] of text.matchAll(/\]\(\/([a-z0-9-]+)(?:#[\w-]+)?\)/g)) expect(slugs.has(slug), `${f} links to /${slug}`).toBe(true);
       for (const [, src] of text.matchAll(/^sources: (.*)$/gm))
         for (const s of src.split(",").map((x) => x.trim().split("#")[0]).filter(Boolean)) expect(() => readFileSync(path.join(process.cwd(), "..", s)), `${f}: ${s}`).not.toThrow();
+    }
+  });
+});
+
+describe("the docs' translations", () => {
+  const english = repoPages();
+  // Folders in content/docs/ are translations, and only of a UI language (docs/product/docs-site.md#translations).
+  const folders = readdirSync(DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+
+  it("are only in UI languages, and each one is of an English page with the same place in the sidebar", () => {
+    expect(folders.filter((f) => !LOCALES.includes(f as never) || f === DEFAULT_LOCALE)).toEqual([]);
+    for (const locale of folders) {
+      for (const [slug, t] of translatedPages(locale)) {
+        const en = english.get(slug);
+        expect(en, `${locale}/${slug}.md has no English page`).toBeDefined();
+        expect([t.section, t.order, t.sources], `${locale}/${slug}.md`).toEqual([en!.page.section, en!.page.order, en!.page.sources]);
+      }
+    }
+  });
+
+  it("record the English page they were made from, link only to pages that exist, and never name the archived models", () => {
+    for (const locale of folders) {
+      for (const [slug, t] of translatedPages(locale)) {
+        // An out-of-date translation is allowed (the site says so); one with no source line can never be checked.
+        expect(t.translated, `${locale}/${slug}.md: run node scripts/docs-translations.mts --stamp ${locale}/${slug}`).toMatch(/^[0-9a-f]{16}$/);
+        const text = `${t.title}\n${t.description}\n${t.body}`;
+        expect(/\bGTR\b/.test(text.replace(/NeuralGTR/g, "")), `${locale}/${slug}.md names GTR`).toBe(false);
+        for (const [, to] of text.matchAll(/\]\(\/([a-z0-9-]+)(?:#[^)]*)?\)/g)) expect(english.has(to), `${locale}/${slug}.md links to /${to}`).toBe(true);
+      }
     }
   });
 });

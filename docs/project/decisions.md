@@ -3652,3 +3652,16 @@ Code sessions whose tools run on the cloud computer ([cloud-coding.md](../produc
 - **One current language outside React:** `translator()` without a locale reads the current one at each call, set by
   `startLocale` where a page or process runs in one language (ngtr, the extensions, the desktop main process). The
   server never sets it; route handlers answer in English for now.
+
+## 2026-12-21: The docs site is translated too
+
+- **What:** the docs site's pages come in every UI language (`web/content/docs/<locale>/`), reversing the English-only
+  docs of 2026-12-20 for the public docs (owner, 2026-12-21). The internal docs (`docs/`) and maintainer files stay
+  English.
+- **How they stay honest:** each translation records a fingerprint of the English page it was made from. When English
+  changes, the translation shows a note that it may be out of date, with a link to the English page; a page with no
+  translation shows in English with a note ([docs-site.md](../product/docs-site.md#translations)). Large docs sites
+  that translate (MDN, Vue) work the same way.
+- **Why not "every language in the same change", as for the UI:** the docs change in most commits and the pages are
+  long, so that rule would slow every change; a stale translation that says so is better than one that doesn't, and
+  better than no translation.

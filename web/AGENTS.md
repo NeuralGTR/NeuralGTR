@@ -140,7 +140,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       api/tools (web_search / fetch_url for the model, SSRF-guarded);
                       api/hosted/v1 (the hosted models as a model server for the desktop app's bundled server, held to the allowance, and its web search; docs/product/desktop.md#hosted-models);
                       pair/ (the phone page) and api/relay/[room] (the phone relay, NEURALGTR_PHONE_RELAY; docs/product/phone.md)
-  content/docs/       the docs site's pages, one Markdown file each with front matter (docs/product/docs-site.md#content)
+  content/docs/       the docs site's pages, one Markdown file each with front matter (docs/product/docs-site.md#content);
+                      <locale>/ their translations (docs/product/docs-site.md#translations)
   src/proxy.ts        keeps each host to its routes (NEURALGTR_SURFACE: product vs admin console vs docs, lib/surface.ts; the docs and admin hosts by name, NEURALGTR_DOCS_URL,
                       NEURALGTR_ADMIN_URL, passed on in the x-neuralgtr-surface header that lib/server/request-surface.ts reads; docs/operations/services.md#one-process-several-hosts), redirects /account, /admin (and /app when accounts are required) to /login, and old /code to /app/code
   public/brand/       NeuralGTR lockups (light/dark); public/site/ screenshots on the website and the Code page
@@ -257,5 +258,6 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
   src/types/          shared types
   src/test/           provider-replay.ts (recorded provider traffic replayed in tests, fixtures/providers/; docs/product/agent-host.md#tests; memory-relay.ts the phone relay's code in memory, for the cloud link's tests)
   scripts/            sqlite-to-postgres.mts (one-time copy of an old SQLite accounts file into Postgres); record-provider.mts (records a provider fixture);
-                      docs-sources.mjs (before dev and build: each docs page source's last commit day, docs/product/docs-site.md#stale-pages)
+                      docs-sources.mjs (before dev and build: each docs page source's last commit day, docs/product/docs-site.md#stale-pages);
+                      docs-translations.mts (the docs' missing and out-of-date translations, and stamping one; docs/product/docs-site.md#translations)
 ```

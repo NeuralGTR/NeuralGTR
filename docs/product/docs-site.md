@@ -13,6 +13,7 @@ docs site is written from them for users and never names the archived models.
 - [Search](#search)
 - [Search engines and AI assistants](#search-engines-and-ai-assistants)
 - [Stale pages](#stale-pages)
+- [Translations](#translations)
 - [The admin console](#the-admin-console)
 - [Code](#code)
 
@@ -135,6 +136,28 @@ Docker image) writes an empty file: then no page is stale for that reason, and t
 
 To fix a stale page, check it against the app, change what's wrong, and set `reviewed` to today.
 
+## Translations
+
+The docs come in every UI language ([i18n](i18n.md#locales)) at the language's address (`/de/local-models`). A
+translated page is a file with the English page's name in the language's folder: `web/content/docs/de/local-models.md`.
+A page with no translation shows in English, with a note saying so, and names the English page as its canonical
+address. The sidebar is the same in every language: section and order always come from the English page.
+
+A translation's front matter adds one line, `translated:`, the fingerprint of the English page's title, description
+and text it was made from. When the English page changes (in the repository or by a console edit), the fingerprint no
+longer matches, and the translation shows a note that it may be out of date, with a link to the English page. So an
+English change never has to wait for six translations, and no reader is shown an old page as if it were current.
+
+```bash
+cd web
+node scripts/docs-translations.mts                     # each language: missing and out-of-date pages
+node scripts/docs-translations.mts --stamp de/memory   # once a translation matches the English page again
+```
+
+Translate or update the page, then stamp it. The content test (`web/src/lib/server/docs/content.test.ts`) checks that
+every translation parses, belongs to an English page with the same section, order and sources, has a `translated:`
+line, and links only to pages that exist. Console edits are English only.
+
 ## The admin console
 
 **Docs** in the console ([admin.md](admin.md#sections-and-links)) lists every page with its state: **Live**, **Draft**
@@ -167,10 +190,12 @@ Viewers and Support may read the pages; only Admins may change them.
 
 | Path | What |
 | --- | --- |
-| `web/content/docs/` | the repository's pages |
-| `web/src/app/docs/` | the home, pages, layout, and robots.txt, sitemap.xml, llms.txt, llms-full.txt, search.json |
-| `web/src/lib/docs/` | pure parts: `pages.ts` (format, headings, staleness), `search.ts`, `site-files.ts`, `url.ts`, `links.ts` |
-| `web/src/lib/server/docs/` | `store.ts` (repository + database, the console's actions), `live.ts` (the cached published pages) |
+| `web/content/docs/` | the repository's pages; `<locale>/` their translations |
+| `web/src/app/[locale]/docs/` | the home, pages and layout, prerendered per language |
+| `web/src/app/docs/` | robots.txt, sitemap.xml, llms.txt, llms-full.txt, search.json (English) |
+| `web/src/lib/docs/` | pure parts: `pages.ts` (format, headings, staleness, translations), `search.ts`, `site-files.ts`, `url.ts`, `links.ts` |
+| `web/src/lib/server/docs/` | `store.ts` (repository + database + translations, the console's actions), `live.ts` (the cached published pages, per language) |
 | `web/src/components/docs/` | the Markdown renderer, sidebar and phone menu, table of contents, search box and the site's CSS |
 | `web/src/components/admin/sections/docs.tsx` | the console's Docs section |
 | `web/scripts/docs-sources.mjs` | the sources' last-change days |
+| `web/scripts/docs-translations.mts` | which translations are missing or out of date; stamps one |

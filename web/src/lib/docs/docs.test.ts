@@ -4,7 +4,7 @@ import { consolePath, parseConsolePath } from "@/lib/admin-routes";
 import { can } from "@/lib/accounts/permissions";
 import { docsRoute, productOnly, routeFor } from "@/lib/surface";
 
-import { checkSlug, headingsOf, newDocTemplate, parseDoc, staleReasons, textHash, type DocPage } from "./pages";
+import { checkSlug, headingsOf, localizePages, newDocTemplate, parseDoc, staleReasons, textHash, translationSource, type DocPage } from "./pages";
 import { loadingAttempt, searchDocs, searchIndexTransition, type SearchEntry, type SearchIndexState } from "./search";
 import { llmsFullText, llmsText, neighbours, robotsText, searchIndex, sitemapXml } from "./site-files";
 import { docsPageUrl, docsUrl, isDocsHost } from "./url";
@@ -63,6 +63,7 @@ describe("docs pages", () => {
       order: 0,
       reviewed: "2026-11-30",
       sources: ["docs/product/local-models.md"],
+      translated: null,
     });
     const bad = (text: string) => {
       const r = parseDoc(text);
@@ -76,6 +77,8 @@ describe("docs pages", () => {
     expect(bad(page("\n# A second title\n"))).toMatch(/# title/);
     expect(bad(page("\n```\n# in code is fine\n```\n"))).toBeNull();
     expect(bad(newDocTemplate("2026-11-30"))).toBeNull();
+    expect(bad(page().replace("order: 0", "order: 0\ntranslated: 0123456789abcdef"))).toBeNull();
+    expect(bad(page().replace("order: 0", "order: 0\ntranslated: yesterday"))).toMatch(/fingerprint/);
   });
 
   it("finds headings with unique anchors", () => {
@@ -117,8 +120,35 @@ const doc = (slug: string, section: DocPage["section"], title: string, body: str
   description: `About ${title.toLowerCase()}.`,
   order: 0,
   sources: [],
+  translated: null,
 });
 const PAGES = [doc("getting-started", "start", "Getting started", "Hello.\n\n## Sign in\n\nNo account needed."), doc("memory", "features", "Memory", "## Forgetting\n\nAsk it to forget.", "2026-12-02")];
+
+describe("translated pages", () => {
+  const [start, memory] = PAGES;
+  const german = (page: DocPage, over: Partial<DocPage> = {}): DocPage => ({ ...page, title: `${page.title} (de)`, body: `${page.body} (de)`, translated: translationSource(page), ...over });
+
+  it("show the translation where there is one and the English page elsewhere, in the English order", () => {
+    const shown = localizePages(PAGES, new Map([["memory", german(memory, { section: "help", order: 9 })]]), "de");
+    expect(shown.map((p) => [p.slug, p.title, p.lang, p.outdated, p.section, p.order])).toEqual([
+      ["getting-started", "Getting started", "en", false, "start", 0],
+      ["memory", "Memory (de)", "de", false, "features", 0],
+    ]);
+  });
+
+  it("are out of date once the English title, description or text changes", () => {
+    const translations = new Map([["getting-started", german(start)]]);
+    for (const changed of [{ title: "Start" }, { description: "New." }, { body: `${start.body}\n\nMore.` }]) {
+      expect(localizePages([{ ...start, ...changed }], translations, "de")[0].outdated).toBe(true);
+    }
+    // The review date and sources aren't part of what was translated.
+    expect(localizePages([{ ...start, reviewed: "2027-01-01", sources: ["docs/product/web.md"] }], translations, "de")[0].outdated).toBe(false);
+  });
+
+  it("without a source line are out of date", () => {
+    expect(localizePages([start], new Map([["getting-started", german(start, { translated: null })]]), "de")[0].outdated).toBe(true);
+  });
+});
 
 describe("docs search", () => {
   const index: SearchEntry[] = searchIndex(PAGES);

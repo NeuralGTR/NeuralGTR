@@ -7,17 +7,18 @@ import { SECTION_ICONS } from "@/components/docs/section-icons";
 import { SiteIcon, type SiteIconName } from "@/components/site/parts";
 import { docsBase, docsHref } from "@/lib/docs/links";
 import { DOC_SECTIONS } from "@/lib/docs/pages";
-import { docsPageUrl } from "@/lib/docs/url";
-import { publishedDocs, sectionLabels } from "@/lib/server/docs/live";
+import { docsPageUrl, docsUrl } from "@/lib/docs/url";
+import { languageAlternates, localePath } from "@/lib/i18n/routing";
+import { docsIn, sectionLabels } from "@/lib/server/docs/live";
 import type { Locale } from "@/messages/locales";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("docs.site");
-  const url = docsPageUrl(null);
+  const url = docsUrl() + localePath((await getLocale()) as Locale, "/");
   return {
     title: { absolute: t("metaTitle") },
     description: t("metaDescription"),
-    alternates: { canonical: url },
+    alternates: { canonical: url, languages: languageAlternates("/", (p) => docsUrl() + p) },
     openGraph: {
       type: "website",
       url,
@@ -44,7 +45,7 @@ const FEATURED: { slug: string; icon: SiteIconName }[] = [
 export default async function DocsHome() {
   const t = await getTranslations("docs.site");
   const locale = (await getLocale()) as Locale;
-  const pages = await publishedDocs();
+  const pages = await docsIn(locale);
   const labels = sectionLabels(locale);
   const base = docsBase();
   const start = FEATURED.flatMap((f) =>

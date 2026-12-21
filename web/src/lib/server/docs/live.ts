@@ -2,11 +2,11 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 
-import type { DocSection } from "@/lib/docs/pages";
+import { localizePages, type DocSection, type ShownDocPage } from "@/lib/docs/pages";
 import { translator } from "@/lib/i18n/core";
 import { DEFAULT_LOCALE, type Locale } from "@/messages/locales";
 
-import { livePages } from "./store";
+import { livePages, translatedPages } from "./store";
 
 /** The cache tag of everything the docs site renders; publishing in the console revalidates it. */
 export const DOCS_TAG = "docs";
@@ -20,6 +20,18 @@ export async function publishedDocs() {
   cacheTag(DOCS_TAG);
   cacheLife({ stale: 60, revalidate: 300, expire: 86_400 });
   return livePages();
+}
+
+/**
+ * The published pages as the docs in one language show them: translated where a translation exists, English otherwise
+ * (docs/product/docs-site.md#translations). Cached like `publishedDocs`.
+ */
+export async function docsIn(locale: Locale): Promise<ShownDocPage[]> {
+  "use cache";
+  cacheTag(DOCS_TAG);
+  cacheLife({ stale: 60, revalidate: 300, expire: 86_400 });
+  const pages = await livePages();
+  return locale === DEFAULT_LOCALE ? localizePages(pages, new Map(), locale) : localizePages(pages, translatedPages(locale), locale);
 }
 
 /** The sidebar groups' names (`docs.sections.*`) in a UI language, for the pages, llms.txt and the search results. */

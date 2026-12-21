@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { SiteLink as Link } from "@/components/site/site-link";
 import { notFound } from "next/navigation";
 
@@ -9,12 +9,14 @@ import { DocsToc } from "@/components/docs/docs-toc";
 import { SiteIcon } from "@/components/site/parts";
 import { ChevronDownIcon } from "@/components/ui/icons";
 import { docsBase, docsHref } from "@/lib/docs/links";
-import { headingsOf, type DocPage } from "@/lib/docs/pages";
+import { headingsOf, type ShownDocPage } from "@/lib/docs/pages";
 import { neighbours } from "@/lib/docs/site-files";
-import { docsPageUrl } from "@/lib/docs/url";
+import { docsUrl } from "@/lib/docs/url";
+import { localePath } from "@/lib/i18n/routing";
 import { contactHref } from "@/lib/site";
-import { publishedDocs, sectionLabels } from "@/lib/server/docs/live";
-import { repoPages } from "@/lib/server/docs/store";
+import { docsIn, sectionLabels } from "@/lib/server/docs/live";
+import { repoPages, translatedPages } from "@/lib/server/docs/store";
+import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/messages/locales";
 
 /**
  * The repository's pages are built ahead; a page made in the console renders on its first visit (the route may block
@@ -27,19 +29,28 @@ export function generateStaticParams() {
   return (slugs.length ? slugs : ["getting-started"]).map((slug) => ({ slug }));
 }
 
-const pageOf = async (slug: string): Promise<DocPage | undefined> =>
-  (await publishedDocs()).find((p) => p.slug === slug);
+/**
+ * A page's address in a language. A page shown in English in another language (no translation yet) names the English
+ * page as its canonical one, so search engines keep one copy; a translation is its own page.
+ */
+const pageUrl = (slug: string, locale: Locale) => docsUrl() + localePath(locale, `/${slug}`);
+
+const translatedIn = (slug: string) => LOCALES.filter((l) => l === DEFAULT_LOCALE || translatedPages(l).has(slug));
 
 export async function generateMetadata({
   params,
 }: PageProps<"/[locale]/docs/[slug]">): Promise<Metadata> {
-  const page = await pageOf((await params).slug);
+  const locale = (await getLocale()) as Locale;
+  const { slug } = await params;
+  const page = (await docsIn(locale)).find((p) => p.slug === slug);
   if (!page) return {};
-  const url = docsPageUrl(page.slug);
+  const url = pageUrl(page.slug, page.lang as Locale);
+  const languages: Record<string, string> = Object.fromEntries(translatedIn(page.slug).map((l) => [l, pageUrl(page.slug, l)]));
+  languages["x-default"] = pageUrl(page.slug, DEFAULT_LOCALE);
   return {
     title: page.title,
     description: page.description,
-    alternates: { canonical: url },
+    alternates: { canonical: url, languages },
     openGraph: {
       type: "article",
       url,
@@ -59,15 +70,18 @@ export default async function DocPageView({
   params,
 }: PageProps<"/[locale]/docs/[slug]">) {
   const { slug } = await params;
-  const pages = await publishedDocs();
-  const page = pages.find((p) => p.slug === slug);
+  const locale = (await getLocale()) as Locale;
+  const pages = await docsIn(locale);
+  const page: ShownDocPage | undefined = pages.find((p) => p.slug === slug);
   if (!page) notFound();
   const t = await getTranslations("docs.site");
-  const labels = sectionLabels();
+  const labels = sectionLabels(locale);
   const base = docsBase();
   const headings = headingsOf(page.body);
   const { prev, next } = neighbours(pages, slug);
-  const url = docsPageUrl(slug);
+  const url = pageUrl(slug, page.lang as Locale);
+  // Not translated, or translated from an English page that has changed since (docs/product/docs-site.md#translations).
+  const notice = locale === DEFAULT_LOCALE ? null : page.lang !== locale ? t("notTranslated") : page.outdated ? t("outdatedTranslation") : null;
   const sectionFirst = pages.find((p) => p.section === page.section)!;
   return (
     <div className="grid gap-12 xl:grid-cols-[minmax(0,1fr)_13.5rem]">
@@ -80,13 +94,13 @@ export default async function DocPageView({
             description: page.description,
             url,
             mainEntityOfPage: url,
-            inLanguage: "en",
+            inLanguage: page.lang,
             ...(page.reviewed ? { dateModified: page.reviewed } : {}),
             articleSection: labels[page.section],
             isPartOf: {
               "@type": "WebSite",
               name: t("documentation"),
-              url: docsPageUrl(null),
+              url: docsUrl() + localePath(locale, "/"),
             },
             publisher: { "@type": "Organization", name: "NeuralGTR" },
           },
@@ -98,20 +112,20 @@ export default async function DocPageView({
                 "@type": "ListItem",
                 position: 1,
                 name: t("docs"),
-                item: docsPageUrl(null),
+                item: docsUrl() + localePath(locale, "/"),
               },
               {
                 "@type": "ListItem",
                 position: 2,
                 name: labels[page.section],
-                item: docsPageUrl(sectionFirst.slug),
+                item: pageUrl(sectionFirst.slug, locale),
               },
               { "@type": "ListItem", position: 3, name: page.title, item: url },
             ],
           },
         ]}
       />
-      <article className="min-w-0 max-w-[46rem]">
+      <article lang={page.lang} className="min-w-0 max-w-[46rem]">
         <nav
           aria-label={t("breadcrumb")}
           className="mb-3 hidden text-[0.8125rem] lg:block font-medium text-[var(--d-muted)]"
@@ -144,6 +158,24 @@ export default async function DocPageView({
         <p className="mt-4 text-lg leading-[1.65] text-[var(--d-muted)] text-pretty">
           {page.description}
         </p>
+        {notice && (
+          <p
+            role="note"
+            className="mt-5 rounded-xl border border-[var(--d-line)] bg-[var(--d-subtle)] px-4 py-3 text-sm leading-6 text-[var(--d-muted)]"
+          >
+            {notice}{" "}
+            {page.outdated && (
+              // A plain link: SiteLink would keep the page's language, and this one leaves it for English.
+              <a
+                href={docsHref(slug, base)}
+                hrefLang="en"
+                className="font-medium text-[var(--d-text)] underline decoration-[var(--d-line-strong)] underline-offset-4 hover:decoration-[var(--d-text)]"
+              >
+                {t("readEnglish")}
+              </a>
+            )}
+          </p>
+        )}
         {page.reviewed && (
           <p className="mt-5 flex items-center gap-1.5 text-[0.8125rem] text-[var(--d-faint)]">
             <SiteIcon name="check" size={1.5} />
