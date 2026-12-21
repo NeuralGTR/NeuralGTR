@@ -186,6 +186,9 @@ would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are re
     `iss`/`aud`/`nonce`/expired tokens, an unverified email, no auto-linking, sign-up closed/invite/Terms, suspension,
     two-step, the admin host, link/unlink rules and rotation.
 
+- **Dependency audit (2026-12-21, before 0.5.0):** `pip-audit` no known vulnerabilities; `npm audit` 0 in the web app
+  and both extensions, and in the desktop app only a `glob` advisory in Electron Forge's packaging tools, which never
+  ship in the app (`npm audit --omit=dev`: 0).
 - **Dependency audit (2026-12-10, before 0.2.0):** `pip-audit` no known vulnerabilities; `npm audit` 0 in the web app
   and both extensions, and in the desktop app only the same `glob` 7 advisories in Electron Forge's packaging tools,
   which never ship in the app (`npm audit --omit=dev`: 0).
