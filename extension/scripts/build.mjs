@@ -22,13 +22,15 @@ manifest.version = pkg.version;
 writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
 // The manifest's words (__MSG_name__) come from the `manifest` group of the extension's catalog, in Chrome's _locales
-// format, one folder per catalog language (docs/product/i18n.md#the-browser-extension).
+// format, one folder per catalog language (docs/product/i18n.md#the-browser-extension). Chrome reads only the folder
+// names it knows, and its name for Simplified Chinese is zh_CN.
+const CHROME_LOCALES = { "zh-Hans": "zh_CN" };
 const messagesDir = path.resolve(root, "../web/src/messages");
 for (const locale of readdirSync(messagesDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name)) {
   const catalog = path.join(messagesDir, locale, "extension.json");
   if (!existsSync(catalog)) continue;
   const words = JSON.parse(readFileSync(catalog, "utf8")).manifest;
-  const folder = path.join(dist, "_locales", locale.replace("-", "_"));
+  const folder = path.join(dist, "_locales", CHROME_LOCALES[locale] ?? locale.replace("-", "_"));
   mkdirSync(folder, { recursive: true });
   writeFileSync(path.join(folder, "messages.json"), `${JSON.stringify(Object.fromEntries(Object.entries(words).map(([k, v]) => [k, { message: v }])), null, 2)}\n`);
 }
