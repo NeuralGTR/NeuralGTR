@@ -121,7 +121,7 @@ from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-ar
   account), **Resources** (docs, FAQ, changelog and, only once `SOURCE_URL` is set, the source code and license) and
   **Company** (teams, contact). **Download** links
   `/download`, which says when the desktop app is coming until `DOWNLOAD_URL` is set; the header's desktop button
-  links there too. Under them, beside the copyright line, small icons for the social accounts (`SOCIAL_LINKS` in `lib/site.ts`, `components/site/social.tsx`: X, Instagram, TikTok, YouTube; the same list is the Organization structured data's `sameAs`) and a **System / Light / Dark** switch
+  links there too. Under them, beside the copyright line, small icons for the Discord server and social accounts (`SOCIAL_LINKS` in `lib/site.ts`, `components/site/social.tsx`: Discord, X, Instagram, TikTok, YouTube; the same list is the Organization structured data's `sameAs`, and is at the top of the README and its translations) and a **System / Light / Dark** switch
   (`components/site/theme-switch.tsx`) saves the same choice as Settings in the app (`lib/theme.ts`).
 - **The comparison** (`/compare`) puts NeuralGTR next to ChatGPT, Claude, opencode, LM Studio, Ollama and Open
   Interpreter: local models (also on a server without the app, setting up other coding tools on them in one command, and

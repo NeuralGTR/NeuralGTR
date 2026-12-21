@@ -21,6 +21,14 @@
 </p>
 
 <p align="center">
+  <a href="https://discord.gg/GC95BDGfcW">Discord</a> ·
+  <a href="https://x.com/neuralgtr">X</a> ·
+  <a href="https://www.instagram.com/neuralgtr">Instagram</a> ·
+  <a href="https://www.tiktok.com/@neuralgtr_">TikTok</a> ·
+  <a href="https://www.youtube.com/@neuralgtr">YouTube</a>
+</p>
+
+<p align="center">
   <img alt="NeuralGTR Desktop の使用例：このコンピューター上のモデルが作ったグラフ、モデルピッカー、出典付きのウェブ検索の回答、失敗していた 2 つのテストを直す Code、設定 → モデル" src="docs/images/demo.gif" width="100%">
 </p>
 

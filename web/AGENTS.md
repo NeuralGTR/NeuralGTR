@@ -120,7 +120,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       sitemap.ts /sitemap.xml from components/site/site-map.ts (every public page: sitemap, breadcrumbs.tsx, navigation JSON-LD; docs/product/web.md#sitemap-and-sitelinks);
                       components/site/: content.ts builds the pages' copy from the `site` catalog per locale (siteContent(locale)), shell.tsx header and footer, parts.tsx line icons and shared pieces,
                       scenes.tsx the animated scenes drawn in code, people.tsx + people-data.ts the hand-drawn people (after Open Peeps, CC0, restyled),
-                      social.tsx the social accounts' marks (SOCIAL_LINKS and CONTACT_EMAIL in lib/site.ts),
+                      social.tsx the Discord server's and social accounts' marks (SOCIAL_LINKS and CONTACT_EMAIL in lib/site.ts),
                       legal.tsx the terms and privacy policy pages (docs/product/web.md#terms-and-privacy-policy), site.css the site's look, theme-switch.tsx; links in lib/site.ts;
                       seo.ts what search engines and AI crawlers read (robots.ts, llms.txt, llms-full.txt, page metadata, JSON-LD via json-ld.tsx;
                       docs/product/web.md#search-engines-and-ai-crawlers);

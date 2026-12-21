@@ -27,10 +27,12 @@ export const CONTACT_EMAIL = "neuralgtr@gmail.com";
 /** A `mailto:` link to CONTACT_EMAIL with a subject, so messages arrive sorted by what they're about. */
 export const contactHref = (subject?: string) => `mailto:${CONTACT_EMAIL}${subject ? `?subject=${encodeURIComponent(subject)}` : ""}`;
 
-export type SocialId = "x" | "instagram" | "tiktok" | "youtube";
+export type SocialId = "discord" | "x" | "instagram" | "tiktok" | "youtube";
 
-/** NeuralGTR's own social accounts: the footer, the /contact page and the Organization structured data's `sameAs`. */
+/** NeuralGTR's Discord server and social accounts: the footer, the /contact page and the Organization structured data's
+ * `sameAs`. The README and its translations list the same ones. */
 export const SOCIAL_LINKS: { id: SocialId; name: string; handle: string; url: string }[] = [
+  { id: "discord", name: "Discord", handle: "NeuralGTR", url: "https://discord.gg/GC95BDGfcW" },
   { id: "x", name: "X", handle: "@neuralgtr", url: "https://x.com/neuralgtr" },
   { id: "instagram", name: "Instagram", handle: "@neuralgtr", url: "https://www.instagram.com/neuralgtr" },
   { id: "tiktok", name: "TikTok", handle: "@neuralgtr_", url: "https://www.tiktok.com/@neuralgtr_" },

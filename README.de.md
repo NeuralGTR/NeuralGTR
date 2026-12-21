@@ -21,6 +21,14 @@
 </p>
 
 <p align="center">
+  <a href="https://discord.gg/GC95BDGfcW">Discord</a> ·
+  <a href="https://x.com/neuralgtr">X</a> ·
+  <a href="https://www.instagram.com/neuralgtr">Instagram</a> ·
+  <a href="https://www.tiktok.com/@neuralgtr_">TikTok</a> ·
+  <a href="https://www.youtube.com/@neuralgtr">YouTube</a>
+</p>
+
+<p align="center">
   <img alt="NeuralGTR Desktop im Einsatz: ein Diagramm von einem Modell auf diesem Computer, die Modellauswahl, eine Antwort aus der Websuche mit Quellen, Code repariert zwei fehlschlagende Tests, und Einstellungen → Modelle" src="docs/images/demo.gif" width="100%">
 </p>
 
