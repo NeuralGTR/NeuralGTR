@@ -1,10 +1,9 @@
 import "server-only";
 
-import { createHash } from "node:crypto";
-
 import type { ResolvedConnection } from "@/lib/models/providers";
 
 import { guardedFetch } from "./endpoint";
+import { keepReasoning, keptReasoning } from "./kept-reasoning";
 import { mergeOptions, providerError, type ChatBody, type OpenAIMessage, type OpenAIPart } from "./shared";
 
 /**
@@ -19,9 +18,8 @@ import { mergeOptions, providerError, type ChatBody, type OpenAIMessage, type Op
  * - Images become `input_image` parts; other parts the Responses API has no use for are dropped.
  * - Think on (or an effort) asks for reasoning with readable summaries, streamed as `reasoning_content`.
  * - Reasoning between tool rounds: a reasoning model's encrypted reasoning items come back at the end of a reply that
- *   calls tools. They are kept here in memory for a short while, keyed by the connection's key and the call ids, and
- *   put back in front of those calls in the next request, so the model goes on from its own reasoning instead of
- *   starting over. Nothing is written to disk; an unknown or expired call id simply sends no reasoning.
+ *   calls tools. They are kept in memory for a short while (kept-reasoning.ts) and put back in front of those calls in
+ *   the next request, so the model goes on from its own reasoning instead of starting over.
  * - `stop` has no Responses equivalent and is dropped; `max_tokens` becomes `max_output_tokens`.
  * - A request the API refuses for one of the optional features (sampling, reasoning, kept reasoning) is sent again
  *   without it, the way openai.ts drops sampling for models that take only the defaults.
@@ -31,28 +29,6 @@ type Item = Record<string, unknown>;
 
 /** OpenAI's smallest `max_output_tokens`. */
 const MIN_OUTPUT = 16;
-
-// --- Kept reasoning -------------------------------------------------------------------------------------------------
-
-const KEEP_MS = 30 * 60_000;
-const KEEP_MAX = 500;
-const kept = new Map<string, { at: number; items: Item[] }>();
-
-const keyOf = (conn: Pick<ResolvedConnection, "id" | "key" | "baseUrl">) =>
-  createHash("sha256").update(`${conn.baseUrl}\n${conn.id}\n${conn.key}`).digest("hex").slice(0, 24);
-
-function keep(conn: Pick<ResolvedConnection, "id" | "key" | "baseUrl">, callIds: string[], items: Item[]) {
-  if (!callIds.length || !items.length) return;
-  const now = Date.now();
-  for (const [k, v] of kept) if (now - v.at > KEEP_MS) kept.delete(k);
-  kept.set(`${keyOf(conn)}:${callIds[0]}`, { at: now, items });
-  while (kept.size > KEEP_MAX) kept.delete(kept.keys().next().value!);
-}
-
-function keptFor(conn: Pick<ResolvedConnection, "id" | "key" | "baseUrl">, callId: string): Item[] {
-  const hit = kept.get(`${keyOf(conn)}:${callId}`);
-  return hit && Date.now() - hit.at <= KEEP_MS ? hit.items : [];
-}
 
 // --- Request --------------------------------------------------------------------------------------------------------
 
@@ -425,7 +401,7 @@ export async function responsesChat(
   opts: Omit<ResponsesOptions, "reasoningFor"> = {},
 ): Promise<Response | typeof NOT_HERE> {
   const refused = async (status: number, text: string) => opts.refusal?.(status, text) ?? providerError(conn, status, text);
-  let payload = responsesPayload(model, body, { ...opts, reasoningFor: (callId) => keptFor(conn, callId) });
+  let payload = responsesPayload(model, body, { ...opts, reasoningFor: (callId) => keptReasoning<Item[]>(conn, model, callId) ?? [] });
   const send = () => guardedFetch(`${conn.baseUrl}/responses`, { method: "POST", headers: headers(conn), body: JSON.stringify(payload), signal });
   let res = await send();
   for (let tries = 0; res.status === 400 && tries < DROPPABLE.length; tries++) {
@@ -448,7 +424,7 @@ export async function responsesChat(
   const events = sseEvents(res.body);
   if (!body.stream) {
     try {
-      return Response.json(await gather(responsesChunks(events, model, (ids, items) => keep(conn, ids, items)), model));
+      return Response.json(await gather(responsesChunks(events, model, (ids, items) => keepReasoning(conn, model, ids[0], items)), model));
     } catch (e) {
       if (e instanceof ProviderStreamError) return Response.json({ error: `${conn.label}: ${e.message}` }, { status: 502 });
       throw e;
@@ -459,7 +435,7 @@ export async function responsesChat(
     async start(controller) {
       const emit = (data: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
       try {
-        for await (const c of responsesChunks(events, model, (ids, items) => keep(conn, ids, items))) emit(c);
+        for await (const c of responsesChunks(events, model, (ids, items) => keepReasoning(conn, model, ids[0], items))) emit(c);
         controller.enqueue(encoder.encode("data: [DONE]\n\n"));
       } catch (e) {
         if (signal.aborted) return controller.close();

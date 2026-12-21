@@ -161,6 +161,10 @@ them. The same happens when a page loads and finds no session, however it ended:
 expired, was signed out on another device or from **Settings → Devices**, or NeuralGTR Desktop was
 signed out. Data that never synced (a guest who never signed in) is left alone.
 
+With [sync turned off](accounts.md#through-your-account) in this browser or app there is no last sync, so signing out keeps
+the chats, projects and memories the account doesn't have in their latest version (`paused` in the browser's record) and
+removes the rest.
+
 ## Limits
 
 | Setting | Default | Env |

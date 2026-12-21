@@ -104,9 +104,10 @@ Chosen per device when pairing and changeable later in the list (`ACCESS_LEVELS`
 | --- | --- | --- |
 | **Watch only** | none | none |
 | **Answer and steer** | `session.steer`, `session.answer`, `session.stop` | none |
-| **Full control** | every `session.*` command (start sessions and turns, approve, rewind, review, rename, delete) | the read-only list below |
+| **Full control** | every `session.*` command (start sessions and turns, approve, compact, rewind, review, rename, delete) | the read-only list below |
 
-No level imports sessions or touches automations. Pairings saved before access levels read as **Answer and steer**
+No level imports sessions or touches automations, and a [secret](code.md#secrets) a session asks for is typed at the
+computer: a device can only decline it. Pairings saved before access levels read as **Answer and steer**
 when they could act, else **Watch only**.
 
 ## Pairing through your account

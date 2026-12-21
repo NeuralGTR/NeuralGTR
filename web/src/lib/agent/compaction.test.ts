@@ -17,6 +17,9 @@ describe("when to compact", () => {
     expect(reserveTokens(64_000)).toBe(16_000);
     expect(reserveTokens(16_000)).toBe(8_000);
     expect(compactAtChars(64_000)).toBe(48_000 * 3);
+    // However large the window, no more than 340K tokens are filled.
+    expect(compactAtChars(1_000_000)).toBe(340_000 * 3);
+    expect(compactAtChars(2_000_000)).toBe(340_000 * 3);
   });
 
   it("waits until the messages near the window and enough happened since the last try", () => {

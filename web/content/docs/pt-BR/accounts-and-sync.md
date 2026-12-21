@@ -5,7 +5,7 @@ section: privacy
 order: 10
 reviewed: 2026-11-30
 sources: docs/product/accounts.md, docs/product/sync.md
-translated: 9e01015380806bc4
+translated: a4bf75a3a48536f8
 ---
 
 Você nunca precisa de uma conta para conversar. Entrar adiciona algumas coisas que precisam de um único lugar para guardar seus dados.
@@ -16,7 +16,8 @@ Você nunca precisa de uma conta para conversar. Entrar adiciona algumas coisas 
 - **Suas chaves de provedor** na sua conta, criptografadas, em vez de em um só navegador ([Traga seu próprio provedor](/providers)).
 - **Chats compartilhados** com outras pessoas ([Chats compartilhados e em grupo](/sharing)).
 - **Chats agendados** que rodam no horário que você escolher.
-- No app para desktop: os provedores e a sincronização da sua conta, cada um com uma chave em **Configurações → Seus dados**.
+
+Cada um desses recursos tem uma chave em **Configurações → Seus dados**, no navegador e no app para desktop, para você desativar o que não quiser naquele dispositivo.
 
 ## O que é sincronizado
 
@@ -24,7 +25,7 @@ Chats salvos (com os anexos), projetos, memórias e configurações. Sua localiz
 
 Cada conta tem a própria chave de criptografia. Os dados sincronizados são criptografados com ela no nosso servidor, então uma cópia do banco de dados ou um backup não pode ser lido. É uma criptografia no servidor, então o servidor em funcionamento consegue lê-los para devolvê-los a você; veja [Privacidade](/privacy#what-encryption-does-and-doesnt-do).
 
-Quando você sai, as cópias do navegador são removidas (depois de uma última sincronização), para que a próxima pessoa naquele computador não as veja.
+Quando você sai, as cópias do navegador são removidas (depois de uma última sincronização), para que a próxima pessoa naquele computador não as veja. Se você desativou a sincronização ali, os chats que nunca foram sincronizados continuam.
 
 ## Como manter sua conta segura
 

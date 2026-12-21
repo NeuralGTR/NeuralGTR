@@ -3681,3 +3681,34 @@ Code sessions whose tools run on the cloud computer ([cloud-coding.md](../produc
 - **If we're approved:** it fits next to the ChatGPT plan sign-in in the desktop app. The app must then say that these
   chats fall under Google's terms for unpaid services: Google uses them to improve its products and human reviewers may
   read them. That needs a check against [direction.md](../product/direction.md) and the Privacy Policy first.
+
+## 2026-12-21: Automations may run one approved command
+
+- **What:** an automation can have a fixed command of its own (owner, 2026-12-21), where before no automation ran commands
+  without the sandbox. The model's own commands in an automation stay refused as they were.
+- **Why it is safe enough:** the user reads the exact command, its folder and the sandbox's state in a native dialog the
+  page can't answer, and the main process compares a hash of all of it at every run. No model writes or changes the
+  command, so a prompt injection in the repository can't reach it. What the command runs can still change (`npm test`
+  runs whatever the project says), as with any scheduled job; the sandbox is the answer for a project you don't trust.
+- **Not taken:** allowing patterns or a list of commands, since a pattern approved once would cover commands nobody read.
+
+## 2026-12-21: Secrets for commands are typed, not pasted
+
+- **Why:** a key pasted into the chat goes to the model's provider, into the saved session and to synced devices. A
+  masked box keeps it in the main process's memory and gives it to the session's commands as a variable.
+- **Honest limit:** replacing the value in output stops accidents, not a command that means to leak it. The docs say so.
+- **Not saved between sessions:** a store of project secrets would be a password manager of our own; the user's own
+  tools do that better.
+
+## 2026-12-21: Each browser chooses what goes through the account
+
+- **Why:** the desktop app had a switch for each thing it does through the account and the browser had none, though the
+  privacy promise is the same in both.
+- **A cookie per browser, not an account setting:** someone may want sync at home and not on a work computer. The cookie
+  lets the server refuse the request itself, so a second tab or an old page can't get around the switch.
+
+## 2026-12-21: ripgrep is bundled
+
+- **Why:** without an installed ripgrep the agent searched with a walk in TypeScript, much slower on a large repository,
+  and results differed between computers. It is a mature Rust tool under MIT, about 5 MB per package.
+- **Pinned by SHA-256** like llama.cpp, from the project's own releases, and never looked up on `PATH`.

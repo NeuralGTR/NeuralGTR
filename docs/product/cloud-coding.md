@@ -158,6 +158,9 @@ What it checks, failing closed:
 If the user's side goes away, the worker waits: it has no work of its own and nothing to call. The page's calls wait
 while the worker is away too, up to two minutes a call, and the provider's own expiry still runs.
 
+The worker's `read_file` reads text and PDFs but opens no pictures: the room carries text only, so the agent is told
+that instead. [Secrets](code.md#secrets) typed for a session aren't available there either.
+
 ## The broker
 
 `web/src/lib/server/cloud/broker.ts` starts, stops and deletes sandboxes through the provider interface, and is the

@@ -18,11 +18,12 @@ import {
   type Usage,
 } from "@/lib/chat/api-client";
 import { useAccountSync } from "@/hooks/use-account-sync";
+import type { AccountFeature } from "@/lib/accounts/features";
+import { pauseSync } from "@/lib/sync/client";
 import { setSyncedCodeSessions, useSyncedCodeSessions } from "@/lib/sync/code-sessions";
 import { writePreferences } from "@/lib/sync/preferences";
 import { usePreferences } from "@/hooks/use-preferences";
 import { notifyAccountSearch } from "@/lib/search/account-search";
-import { featureOff, useDesktopAccount } from "@/hooks/use-desktop-account";
 import { useKnowledge } from "@/hooks/use-knowledge";
 import { useSchedules } from "@/hooks/use-schedules";
 import { basesFor, knowledgeBlock, knowledgeBudget, knowledgeQuery, sourceIds } from "@/lib/knowledge/knowledge";
@@ -188,8 +189,8 @@ export interface ChatIdentity {
   name: string;
 }
 
-/** `sharedProjects`: signed in where projects can be shared (docs/product/sharing.md#shared-projects). */
-export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?: boolean } = {}) {
+/** `sharedProjects`: signed in where projects can be shared (docs/product/sharing.md#shared-projects). `off`: what this app or browser doesn't do through the account. */
+export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?: boolean; off?: (f: AccountFeature) => boolean } = {}) {
   const tc = useTranslations("chat.canvasPanel");
   // Persisted state is read from localStorage in lazy initializers. ChatApp only
   // mounts this hook on the client (see use-is-client.ts), so there is no
@@ -208,9 +209,13 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
   const [screenRedo, setScreenRedo] = useState<ScreenRedo | null>(null);
   const { memories, setMemories, memoriesRef, addMemory, updateMemory, deleteMemory, clearMemories } = useMemories();
   const [projects, setProjects] = useState<Project[]>(loadProjects);
-  // The desktop app can turn sync and scheduled chats off (Settings → Your data): then they run as if signed out.
-  const desktopAccount = useDesktopAccount().account;
-  const syncId = featureOff(desktopAccount, "sync") ? null : (me?.id ?? null);
+  // Turned off for this app or browser (Settings → Your data): sync, sharing and scheduled chats run as if signed out.
+  const idFor = (f: AccountFeature) => (opts.off?.(f) ? null : (me?.id ?? null));
+  const syncId = idFor("sync");
+  const syncPaused = !!me && !syncId;
+  useEffect(() => {
+    if (syncPaused) pauseSync();
+  }, [syncPaused]);
   const knowledge = useKnowledge(syncId);
   const setKnowledge = knowledge.setBases;
   // Once per load: drop the kept full texts of files, and pictures or videos made, that no saved chat or project has (lib/chat/file-store.ts).
@@ -301,7 +306,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
     setQueue((q) => q.filter((x) => x.convId !== convId));
   }, []);
   const projectShares = useSharedProjects({ on: !!me && !!opts.sharedProjects, projects, setProjects });
-  const sync = useSharedSync({ conversations, setConversations, activeId, onGone, meId: me?.id ?? null, projects });
+  const sync = useSharedSync({ conversations, setConversations, activeId, onGone, meId: idFor("sharing"), projects });
 
   useEffect(() => {
     if (conversations.length) saveConversations(conversations);
@@ -361,7 +366,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
     resetLocal,
     replyingRef,
   });
-  const schedules = useSchedules({ meId: featureOff(desktopAccount, "schedules") ? null : (me?.id ?? null), setConversations, replyingRef });
+  const schedules = useSchedules({ meId: idFor("schedules"), setConversations, replyingRef });
 
   const active = conversations.find((c) => c.id === activeId) ?? null;
   // Titles, memory and summaries run on the helper model when one is set (Settings → Models).
@@ -745,11 +750,13 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
         const chosen = models.find((m) => m.id === settings.model);
         const vision = chosen?.vision;
         const video = chosen?.video;
+        // The turn being answered starts at the user's last message (`recent` keeps their order).
+        const turn = recent.findLastIndex((m) => m.role === "user" && !m.codeRun);
         const payload = [
           ...(fullSystem ? [{ role: "system" as const, content: fullSystem }] : []),
           // A screenshot can't go in a tool result (text only), so it follows as a user message with the image, or, for a
           // model that can't see, with its description (described when the tool returned it, below).
-          ...(shared ? withSpeakers(recent, meName) : recent).flatMap((m) =>
+          ...(shared ? withSpeakers(recent, meName) : recent).flatMap((m, i) =>
             m.codeRun?.image
               ? [
                   outgoing(m, { vision, video }),
@@ -767,7 +774,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
                         }`,
                   },
                 ]
-              : [outgoing(m, { vision, video })],
+              : [outgoing(m, { vision, video, reasoning: i > turn })],
           ),
         ];
         // "Quiz me", "draw a diagram": a format hint on the latest message (lib/visuals/visuals.ts),

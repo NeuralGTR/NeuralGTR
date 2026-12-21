@@ -8,7 +8,8 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { LinkIcon, UsersIcon } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/modal";
 import { useAccount } from "@/hooks/use-account";
-import { featureOff, useDesktopAccount } from "@/hooks/use-desktop-account";
+import { useAccountFeatures } from "@/hooks/use-account-features";
+import { useDesktopAccount } from "@/hooks/use-desktop-account";
 import type { CodeSession } from "@/lib/agent/protocol";
 import { shareSession } from "@/lib/agent/session-share";
 import { codeShareApi, shareUrl } from "@/lib/sharing/client";
@@ -34,6 +35,7 @@ export function CodeShareDialog({ open, onClose, session, roots }: { open: boole
   const t = useTranslations("share.codeShare");
   const account = useAccount();
   const desktop = useDesktopAccount();
+  const features = useAccountFeatures(account.info, account.refresh);
   const desktopAccount = desktop.account;
 
   let body: ReactNode;
@@ -47,7 +49,7 @@ export function CodeShareDialog({ open, onClose, session, roots }: { open: boole
         )}
       </Blocked>
     );
-  else if (featureOff(desktopAccount, "sharing")) body = <Blocked icon={<UsersIcon size={20} />} text={t("sharingOff")} />;
+  else if (features.off("sharing")) body = <Blocked icon={<UsersIcon size={20} />} text={t("sharingOff")} />;
   else if (!account.info) body = <p className="py-6 text-center text-sm text-muted">{t("loading")}</p>;
   else if (account.info.mode === "off") body = <Blocked icon={<UsersIcon size={20} />} text={t("accountsOff")} />;
   else if (!account.info.user)

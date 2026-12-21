@@ -30,7 +30,8 @@ import {
 import { useAnalyticsChoice } from "@/hooks/use-analytics-choice";
 import type { AccountSync } from "@/hooks/use-account-sync";
 import type { Knowledge } from "@/hooks/use-knowledge";
-import { ACCOUNT_FEATURES, featureOff, useDesktopAccount } from "@/hooks/use-desktop-account";
+import type { AccountFeaturesControl } from "@/hooks/use-account-features";
+import { ACCOUNT_FEATURES, type AccountFeature } from "@/lib/accounts/features";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { ago } from "@/lib/accounts/client";
 import { isAccountSection, type AccountSection, type GoogleResult } from "@/lib/accounts/settings-link";
@@ -102,6 +103,8 @@ interface SettingsPageProps {
   signedIn: boolean;
   /** Connections can be shared with other accounts here (docs/product/sharing.md#shared-models). */
   sharedModels?: boolean;
+  /** What goes through the account here, each with its switch in Your data. */
+  features: AccountFeaturesControl;
   /** Their name or email changed. */
   onAccountChanged: () => void;
   /** What the Google round trip that opened Settings did. */
@@ -247,11 +250,9 @@ export function SettingsPage(props: SettingsPageProps) {
 function SettingsBody(props: SettingsPageProps) {
   const tr = useTranslations("settings.page");
   const desktop = useDesktopBridge();
-  const desktopAccount = useDesktopAccount();
-  // Keys can be kept in the account: signed in (the desktop app whether or not sync is on), unless its own switch
-  // turns the account's providers off there. Settings → Models and Search with both follow it.
-  const providersSignedIn =
-    ((!!props.accountSync && props.accountSync.status !== "off") || desktopAccount.account?.status === "signed-in") && !featureOff(desktopAccount.account, "providers");
+  // Keys can be kept in the account: signed in (whether or not sync is on), unless the account's providers are turned
+  // off here. Settings → Models and Search with both follow it.
+  const providersSignedIn = props.features.signedIn && !props.features.off("providers");
   const { onClose, settings, onChange } = props;
   const [asked, setSection] = useState<SectionId>(props.section ?? "general");
   // Signed out meanwhile, or never in: the account's sections aren't there.
@@ -701,9 +702,9 @@ function SettingsBody(props: SettingsPageProps) {
             {section === "data" && (
               <>
                 <GoogleNotice result={props.googleResult ?? null} />
-                {(desktopAccount.account?.status === "signed-in" || (props.accountSync && props.accountSync.status !== "off")) && (
+                {props.features.signedIn && (
                   <Group title={tr("groups.account")}>
-                    {desktopAccount.account?.status === "signed-in" && <AccountFeaturesRow desktop={desktopAccount} />}
+                    <AccountFeaturesRow features={props.features} onProviders={props.onRetryServer} />
                     {props.accountSync && props.accountSync.status !== "off" && <SyncRow sync={props.accountSync} />}
                   </Group>
                 )}
@@ -883,23 +884,20 @@ function PrivacyGroup({ desktop, onChange }: { desktop: boolean; onChange: (on: 
   );
 }
 
-/** Settings -> Your data: where account sync stands, and a button to sync now. */
 /**
- * NeuralGTR Desktop, signed in: what goes through the account's service, each with its own switch (the main process
- * keeps and enforces them; docs/product/desktop.md#what-goes-through-your-account).
+ * Settings → Your data, signed in: what goes through the account in this app or browser, each with its own switch
+ * (lib/accounts/features.ts; docs/product/accounts.md#through-your-account).
  */
-function AccountFeaturesRow({ desktop }: { desktop: ReturnType<typeof useDesktopAccount> }) {
+function AccountFeaturesRow({ features, onProviders }: { features: AccountFeaturesControl; onProviders: () => void }) {
   const t = useTranslations("settings.page");
-  const account = desktop.account;
-  if (account?.status !== "signed-in") return null;
-  let host = account.server;
-  try {
-    host = new URL(account.server).host;
-  } catch {
-    // shown as saved
-  }
+  const change = async (id: AccountFeature, on: boolean) => {
+    if (features.busy) return;
+    await features.set(id, on);
+    // The account's models come or go with this one: read the list again.
+    if (id === "providers") onProviders();
+  };
   return (
-    <Row stack title={t("throughYourAccount")} hint={t("signedInToThese", { host })}>
+    <Row stack title={t("throughYourAccount")} hint={features.where === "app" ? t("signedInToThese", { host: features.host }) : t("inThisBrowserThese", { host: features.host })}>
       <div className="flex flex-col gap-3">
         {ACCOUNT_FEATURES.map((id) => (
           <div key={id} className="flex items-center justify-between gap-6">
@@ -907,15 +905,20 @@ function AccountFeaturesRow({ desktop }: { desktop: ReturnType<typeof useDesktop
               <p className="text-sm">{t("accountFeature", { id })}</p>
               <p className="text-xs leading-5 text-muted">{t("accountFeatureHint", { id })}</p>
             </div>
-            <Switch checked={account.features?.[id] !== false} onChange={(on) => void desktop.setFeature(id, on)} label={t("accountFeature", { id })} />
+            <Switch checked={!features.off(id)} onChange={(on) => void change(id, on)} label={t("accountFeature", { id })} />
           </div>
         ))}
-        {desktop.error && <p className="text-xs text-danger">{desktop.error}</p>}
+        {features.error && (
+          <p role="alert" className="text-xs text-danger">
+            {features.error}
+          </p>
+        )}
       </div>
     </Row>
   );
 }
 
+/** Settings → Your data: where account sync stands, and a button to sync now. */
 function SyncRow({ sync }: { sync: AccountSync }) {
   const t = useTranslations("settings.page");
   const format = useFormatter();

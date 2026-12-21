@@ -509,6 +509,7 @@
     "detectLooksUpThe": "Detectar busca la ciudad con los colaboradores de <link>© OpenStreetMap</link>.",
     "throughYourAccount": "A través de tu cuenta",
     "signedInToThese": "Sesión iniciada en {host}. Estas opciones envían datos a ese servicio; desactiva las que prefieras mantener en este equipo. Los chats, Code y las claves guardados en este dispositivo nunca van allí.",
+    "inThisBrowserThese": "Estas opciones usan tu cuenta en {host}. Desactiva las que no quieras en este navegador; tus otros dispositivos conservan las suyas. Lo que ya está en tu cuenta sigue ahí, y los chats que programaste siguen ejecutándose, hasta que los elimines.",
     "accountSync": "Sincronización de la cuenta",
     "yourChatsProjectsMemories": "Tus chats, proyectos, recuerdos y ajustes se guardan en tu cuenta, cifrados, y se mantienen iguales en todos los dispositivos en los que inicies sesión. Los chats privados y compartidos no se incluyen. {state}{tooBig, plural, =0 {} one { # chat es demasiado grande para sincronizarse y se queda solo en este navegador.} other { # chats son demasiado grandes para sincronizarse y se quedan solo en este navegador.}}",
     "syncNow": "Sincronizar ahora",

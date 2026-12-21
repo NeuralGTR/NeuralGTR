@@ -44,7 +44,7 @@ import { startKeychain } from "./keychain.js";
 import { installCodeHost, stopAllCommands } from "./code/host.js";
 import { useScreenControl } from "./code/screen.js";
 import { useTerminalService } from "./code/terminal-service.js";
-import { useSandboxHelper } from "./code/tools.js";
+import { useRipgrep, useSandboxHelper } from "./code/tools.js";
 import { dockBadge, startLife, trayLabel, transition, type Life, type LifeEvent } from "./lifecycle.js";
 import { installLocalModels, stopLocalModels } from "./local-models.js";
 import { installKeepAwake, setWorking } from "./keep-awake.js";
@@ -368,6 +368,9 @@ async function start(): Promise<void> {
   menuInstalled = true;
   // The Windows command sandbox (docs/product/code.md#the-sandbox-on-windows), shipped in the app's resources.
   useSandboxHelper(app.isPackaged ? path.join(process.resourcesPath, "bin", "ngtr-sandbox.exe") : path.join(here, "..", "build", "bin", "ngtr-sandbox.exe"));
+  // ripgrep for the agent's grep tool (docs/product/code.md#search), fetched by scripts/fetch-ripgrep.mjs.
+  const rgExe = process.platform === "win32" ? "rg.exe" : "rg";
+  useRipgrep(app.isPackaged ? path.join(process.resourcesPath, "bin", rgExe) : path.join(here, "..", "build", "bin", rgExe));
   // The terminal service (desktop/native/terminal, docs/product/code.md#terminal), built by scripts/build-terminal.mjs.
   const terminalExe = process.platform === "win32" ? "ngtr-terminal.exe" : "ngtr-terminal";
   useTerminalService(app.isPackaged ? path.join(process.resourcesPath, "bin", terminalExe) : path.join(here, "..", "build", "bin", terminalExe));

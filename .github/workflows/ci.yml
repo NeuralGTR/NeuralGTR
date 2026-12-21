@@ -89,7 +89,7 @@ jobs:
             case "$f" in desktop/native/input/*) input=true ;; esac
             case "$f" in desktop/native/sandbox-win/*) sandbox=true ;; esac
             # The local-models image: its files, what it pins and the server's own code.
-            case "$f" in deploy/local-models/*|.dockerignore|desktop/llama-server.json|desktop/scripts/fetch-llama.mjs|desktop/scripts/build-cli.mjs|desktop/package-lock.json|desktop/cli/local-models.ts|desktop/src/local-core.ts|desktop/src/local-api*.ts|desktop/src/local-runner.ts) image=true ;; esac
+            case "$f" in deploy/local-models/*|.dockerignore|desktop/llama-server.json|desktop/scripts/fetch-llama.mjs|desktop/scripts/pinned-archive.mjs|desktop/scripts/build-cli.mjs|desktop/package-lock.json|desktop/cli/local-models.ts|desktop/src/local-core.ts|desktop/src/local-api*.ts|desktop/src/local-runner.ts) image=true ;; esac
           done <<< "$files"
           printf '%s\n' "python=$python" "web=$web" "desktop=$desktop" "extension=$extension" "vscode=$vscode" \
             "terminal=$terminal" "input=$input" "sandbox=$sandbox" "models-image=$image" | tee -a "$GITHUB_OUTPUT"
@@ -173,6 +173,9 @@ jobs:
       # The terminal service (native/terminal): terminal.test.ts runs a real shell in it.
       - name: Build the terminal service
         run: node scripts/build-terminal.mjs
+      # The bundled ripgrep (pinned by SHA-256): tools.test.ts runs the agent's grep with it and without it.
+      - name: Fetch ripgrep
+        run: node scripts/fetch-ripgrep.mjs
       - name: Unit tests
         run: npm test
 

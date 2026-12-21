@@ -24,6 +24,8 @@ import {
   runCommandFile,
   send,
   setMode,
+  compact,
+  offerSecret,
   sendGoal,
   steer,
   stop,
@@ -314,6 +316,12 @@ export function SessionView(props: {
       if (action.mode) setMode(session.id, action.mode);
       return go(action.text, text);
     }
+    if (action.kind === "compact") {
+      setDraft("");
+      setAttachError(null);
+      stick.current = true;
+      return void compact(session.id, ctx).then((folded) => folded || setAttachError(tr("compactNothing")), (e: Error) => setAttachError(e.message));
+    }
     if (action.kind === "goal") {
       if (!action.objective) return setAttachError(tr("goalMissing"));
       setDraft("");
@@ -572,6 +580,7 @@ export function SessionView(props: {
                   isLastPlan={it === lastPlan}
                   onChoose={it === openAsk && !props.running && props.ctx ? (text) => props.ctx && void send(session.id, text, props.ctx, []) : undefined}
                   onAnswer={(a) => answer(session.id, a)}
+                  onSecret={(tool, value) => offerSecret(project.id, session.id, tool, value)}
                   onRewind={(id, restore) => void doRewind(id, restore)}
                   onApprovePlan={() => props.ctx && void approvePlan(session.id, props.ctx)}
                 />
@@ -969,6 +978,7 @@ function Item(props: {
   isLastPlan: boolean;
   onChoose?: (answer: string) => void;
   onAnswer: (a: "once" | "always" | "deny") => void;
+  onSecret: (item: Extract<AgentItem, { kind: "tool" }>, value: string) => Promise<void>;
   onRewind: (itemId: string, restore: RewindRestore) => void;
   onApprovePlan: () => void;
 }) {
@@ -1082,7 +1092,7 @@ function Item(props: {
       );
     }
     case "tool":
-      return <ToolCard item={it} onAnswer={props.pending ? props.onAnswer : undefined} onChoose={props.onChoose} />;
+      return <ToolCard item={it} onAnswer={props.pending ? props.onAnswer : undefined} onSecret={props.onSecret} onChoose={props.onChoose} />;
     case "plan":
       return (
         <div className="rounded-2xl border border-border p-4">

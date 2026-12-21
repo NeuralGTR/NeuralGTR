@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { ConnectorTile } from "@/components/ui/brand-tile";
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
-import { featureOff, useDesktopAccount } from "@/hooks/use-desktop-account";
+import { useDesktopAccount } from "@/hooks/use-desktop-account";
 import { loadMcpServers, placeMcp, saveMcpServers, signInMcp, type McpServerList, type McpServerView } from "@/lib/agent/sessions";
 import type { ConnectorPlace } from "@/lib/connectors/account";
 import { IDLE, busyName, keepInput, transition, withTarget, type ConnectEffect, type ConnectEvent, type ConnectState, type Target } from "@/lib/connectors/connect-machine";
@@ -98,7 +98,7 @@ function DesktopConnectors({ filters, shown, inChats, setInChats }: { filters: R
   const live = useRef(true);
   const { account } = useDesktopAccount();
   // Kept in the account needs it signed in with sync on (Settings → Your data); the main process checks it too.
-  const accountReady = account?.status === "signed-in" && !featureOff(account, "sync");
+  const accountReady = account?.status === "signed-in" && account.features?.sync !== false;
   const [placing, setPlacing] = useState<string | null>(null);
   const [placeError, setPlaceError] = useState<string | null>(null);
   const place = async (name: string, to: ConnectorPlace) => {

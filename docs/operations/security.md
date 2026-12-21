@@ -270,7 +270,10 @@ agent. The boundary is not the model but the sandbox and the bridge:
   turned on per project; turning it off again is confirmed in a native dialog): writes only in the project
   and temp, no reads of key and credential folders, no network beyond loopback unless the user allows it for
   that project. Without it, commands run as the user and the permission mode decides what is asked;
-  automations never run commands without it;
+  the agent in an automation never runs commands without it. An automation's own fixed command runs only while it is
+  exactly what the user allowed in a native dialog ([code.md](../product/code.md#automations-that-run-a-command));
+- a secret typed for a session's commands goes from the window to the main process, stays in memory and is replaced in
+  what commands print; a command that has it can still send it ([code.md](../product/code.md#secrets));
 - commands get an allowlisted environment, so provider keys and `NEURALGTR_*` values never reach
   them;
 - the agent never commits; checkpoints live outside the user's repository.

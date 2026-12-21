@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   }
   try {
     if (body?.tool === "web_search")
-      return Response.json({ output: await withSearchBackend(request, () => searchTool(String(args.query ?? ""), request.signal), () => accountSearch(who.user)) });
+      return Response.json({ output: await withSearchBackend(request, () => searchTool(String(args.query ?? ""), request.signal), () => accountSearch(request, who.user)) });
     if (body?.tool === "fetch_url") return Response.json({ output: await fetchTool(String(args.url ?? ""), request.signal, FETCH_TOOL_CHARS) });
     return Response.json({ error: "Unknown tool." }, { status: 400 });
   } catch (e) {

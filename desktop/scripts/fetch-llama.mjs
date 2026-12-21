@@ -5,11 +5,12 @@
 // forge.config.js puts the matching folder in each package as resources/llama; `npm start` uses build/llama/<arch>.
 // `node scripts/fetch-llama.mjs x64 arm64`. Archives are kept in build/cache/ and checked again on every run.
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { pinnedArchive } from "./pinned-archive.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -22,25 +23,6 @@ const LIB = /\.(dll|dylib)$|\.so(\.\d+)*$/;
 const SONAME = /\.so\.\d+$|\.\d+\.dylib$/;
 /** The other tools' code (llama-cli-impl, llama-bench-impl, ...): only the server's and llama-quantize's are needed. */
 const OTHER_TOOL = /^(lib)?llama-(?!server-impl|quantize-impl)[a-z0-9-]+-impl\./;
-
-const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
-
-async function archive(entry) {
-  const cache = path.join(root, "build", "cache");
-  mkdirSync(cache, { recursive: true });
-  const file = path.join(cache, entry.file);
-  if (existsSync(file) && sha256(file) === entry.sha256) return file;
-  const url = `https://github.com/ggml-org/llama.cpp/releases/download/${pin.build}/${entry.file}`;
-  const res = await fetch(url, { redirect: "follow" });
-  if (!res.ok) throw new Error(`fetch-llama: ${url} answered ${res.status}`);
-  writeFileSync(file, Buffer.from(await res.arrayBuffer()));
-  const got = sha256(file);
-  if (got !== entry.sha256) {
-    rmSync(file, { force: true });
-    throw new Error(`fetch-llama: ${entry.file} has SHA-256 ${got}, llama-server.json pins ${entry.sha256}`);
-  }
-  return file;
-}
 
 /** Copies what the server needs from an unpacked release into `out`, links turned into files under their loader names. */
 function pick(dir, out) {
@@ -63,7 +45,7 @@ async function fetchArch(arch) {
   const key = `${process.platform}-${arch}`;
   const entry = pin.archives[key];
   if (!entry) throw new Error(`fetch-llama: no llama.cpp build pinned for ${key}`);
-  const file = await archive(entry);
+  const file = await pinnedArchive(`https://github.com/ggml-org/llama.cpp/releases/download/${pin.build}/${entry.file}`, entry);
   const tmp = mkdtempSync(path.join(os.tmpdir(), "llama-"));
   try {
     // bsdtar (macOS, Windows) reads zips too; Linux only gets .tar.gz.

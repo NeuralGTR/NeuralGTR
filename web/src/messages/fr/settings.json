@@ -509,6 +509,7 @@
     "detectLooksUpThe": "Détecter cherche la ville grâce aux contributeurs d’<link>© OpenStreetMap</link>.",
     "throughYourAccount": "Via votre compte",
     "signedInToThese": "Connecté à {host}. Ces fonctions envoient des données à ce service ; désactivez celles que vous préférez garder sur cet ordinateur. Les conversations, Code et les clés enregistrées sur cet appareil n’y vont jamais.",
+    "inThisBrowserThese": "Ces fonctions utilisent votre compte sur {host}. Désactivez celles que vous ne voulez pas dans ce navigateur ; vos autres appareils gardent les leurs. Ce qui est déjà dans votre compte y reste, et les conversations que vous avez programmées continuent, jusqu’à ce que vous les supprimiez.",
     "accountSync": "Synchronisation du compte",
     "yourChatsProjectsMemories": "Vos conversations, projets, souvenirs et paramètres sont enregistrés dans votre compte, chiffrés, et restent identiques sur chaque appareil où vous vous connectez. Les conversations privées et partagées ne sont pas incluses. {state}{tooBig, plural, =0 {} one { # conversation est trop volumineuse pour être synchronisée et reste uniquement dans ce navigateur.} other { # conversations sont trop volumineuses pour être synchronisées et restent uniquement dans ce navigateur.}}",
     "syncNow": "Synchroniser maintenant",

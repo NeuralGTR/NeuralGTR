@@ -100,7 +100,7 @@
     "signInToShare": "Sign in to your NeuralGTR account to share a session as a link. The link is kept on the account's service, where anyone you send it to can open it.",
     "waitingForSignIn": "Finish signing in in your browser, then share the session.",
     "signIn": "Sign in",
-    "sharingOff": "Sharing is turned off for this app in Settings → Your data.",
+    "sharingOff": "Sharing is turned off in Settings → Your data.",
     "accountsOff": "Sharing needs accounts, which are turned off on this server. Use Export to share to send the session as a file instead.",
     "intro": "Anyone with the link can read this session. They can't write in it or see anything on your computer.",
     "includeChanges": "Include the changed lines",

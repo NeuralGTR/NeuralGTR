@@ -38,6 +38,7 @@ import {
   writeFileTool,
   type Project,
 } from "../src/code/tools.js";
+import { ToolError } from "../src/code/rules.js";
 
 /** The invitation in the file, which is deleted whatever it holds: it is used once. */
 export function takeInvitation(file: string): Invitation | null {
@@ -58,7 +59,12 @@ type Args = Record<string, unknown>;
 const TOOLS: Record<WorkerTool, (p: Project, a: Args) => Promise<{ output: string }>> = {
   git_status: (p) => gitStatus(p),
   list_dir: (p, a) => listDir(p, a as { path?: string; depth?: number }),
-  read_file: (p, a) => readFileTool(p, a as { path: string }),
+  read_file: async (p, a) => {
+    const r = await readFileTool(p, a as { path: string });
+    // The room carries text only (lib/cloud/protocol.ts), so a picture is refused rather than promised.
+    if (r.image) throw new ToolError("Pictures can't be opened from the cloud computer.");
+    return r;
+  },
   read_files: (p, a) => readFilesTool(p, a as { files: { path: string }[] }),
   outline: (p, a) => outlineTool(p, a as { path: string }),
   glob: (p, a) => globTool(p, a as { pattern: string }),

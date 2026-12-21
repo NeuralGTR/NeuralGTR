@@ -29,6 +29,7 @@ import {
   sandboxAvailable,
   showArtifact,
   statusNote,
+  useRipgrep,
   stopAllBackground,
   writeMedia,
   writeFileTool,
@@ -52,12 +53,89 @@ describe("running a program", () => {
   });
 });
 
+/** A PDF with one line of text on each page (none for ""). */
+function pdfOf(...pages: string[]): string {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${4 + i * 2} 0 R`).join(" ")}] >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ...pages.flatMap((text, i) => {
+      const draw = text ? `BT /F1 12 Tf 20 100 Td (${text}) Tj ET` : "";
+      return [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`];
+    }),
+  ];
+  let out = "%PDF-1.4\n";
+  const at = objects.map((o, i) => {
+    const start = out.length;
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    return start;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}`;
+  return `${out}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+}
+
 describe("file tools", () => {
   it("reads, lists, globs and greps inside the project", async () => {
     expect((await readFileTool(p, { path: "src/a.ts" })).output).toContain("1\texport const a = 1;");
     expect((await listDir(p, {})).output).toBe("src/\nREADME.md");
     expect((await globTool(p, { pattern: "**/*.ts" })).output).toBe(path.join("src", "a.ts"));
     expect((await grepTool(p, { pattern: "const b" })).output).toContain("a.ts:2:");
+  });
+  it("opens a picture as the picture, a PDF as its text by page, and says why when it can't", async () => {
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    writeFileSync(path.join(p.root, "shot.PNG"), Buffer.from(png, "base64"));
+    writeFileSync(path.join(p.root, "fake.png"), "not a picture");
+    writeFileSync(path.join(p.root, "notes.pdf"), pdfOf("Hello page one", "Total 42"));
+    writeFileSync(path.join(p.root, "scan.pdf"), pdfOf("", ""));
+    writeFileSync(path.join(p.root, "fake.pdf"), "not a PDF");
+    const shot = await readFileTool(p, { path: "shot.PNG" });
+    expect(shot.image).toMatch(/^data:image\/jpeg;base64,/);
+    await expect(readFileTool(p, { path: "fake.png" })).rejects.toThrow(/isn't an image that can be read/);
+    const pdf = await readFileTool(p, { path: "notes.pdf" });
+    expect(pdf.output).toMatch(/--- page 1 of 2 ---[^]*Hello page one[^]*--- page 2 of 2 ---[^]*Total 42/);
+    expect((await readFileTool(p, { path: "notes.pdf", offset: 5, limit: 1 })).output).toContain("Total 42");
+    await expect(readFileTool(p, { path: "scan.pdf" })).rejects.toThrow(/scanned PDF/);
+    await expect(readFileTool(p, { path: "fake.pdf" })).rejects.toThrow(/isn't a PDF that can be read/);
+    // Several at once: PDFs as text, a picture sent to read_file instead.
+    const many = (await readFilesTool(p, { files: [{ path: "notes.pdf" }, { path: "shot.PNG" }] })).output;
+    expect(many).toMatch(/==> notes\.pdf <==[^]*Total 42[^]*==> shot\.PNG <==\nError: This is a picture/);
+  });
+  // The same answers with the bundled ripgrep (npm run ripgrep; CI fetches it) and with the search used where there is none.
+  const bundled = path.join(import.meta.dirname, "..", "..", "build", "bin", process.platform === "win32" ? "rg.exe" : "rg");
+  describe.each([["ripgrep", bundled] as const, ["the built-in search", null] as const])("grep with %s", (_name, rg) => {
+    const has = rg ? existsSync(rg) : !["/opt/homebrew/bin/rg", "/usr/local/bin/rg", "/usr/bin/rg"].some((f) => existsSync(f));
+    beforeEach(() => useRipgrep(rg));
+    afterEach(() => useRipgrep(null));
+    const slash = (r: { output: string }) => r.output.split("\\").join("/");
+
+    it.runIf(has)("searches a folder, one file, and by glob from the folder searched", async () => {
+      mkdirSync(path.join(p.root, "src", "lib"));
+      writeFileSync(path.join(p.root, "src", "lib", "b.ts"), "const b = 3;\n");
+      writeFileSync(path.join(p.root, "src", "lib", "b.md"), "const b = 4;\n");
+      expect(slash(await grepTool(p, { pattern: "const b", path: "src/a.ts" }))).toBe("src/a.ts:2:export const b = 2;");
+      expect(slash(await grepTool(p, { pattern: "const b", glob: "src/**/*.ts" })).split("\n").sort()).toEqual(["src/a.ts:2:export const b = 2;", "src/lib/b.ts:1:const b = 3;"]);
+      expect(slash(await grepTool(p, { pattern: "const b", path: "src", glob: "lib/*.ts" }))).toBe("src/lib/b.ts:1:const b = 3;");
+      expect(slash(await grepTool(p, { pattern: "const b", path: "src/lib", glob: "!*.md" }))).toBe("src/lib/b.ts:1:const b = 3;");
+    });
+    it.runIf(has)("takes look-around and (?i), which only one of the two engines knows", async () => {
+      expect(slash(await grepTool(p, { pattern: "const (?!a)\\w" }))).toBe("src/a.ts:2:export const b = 2;");
+      expect(slash(await grepTool(p, { pattern: "(?i)CONST B" }))).toBe("src/a.ts:2:export const b = 2;");
+    });
+    it.runIf(has)("says when nothing was searched, and never calls a failed search 'No matches'", async () => {
+      expect((await grepTool(p, { pattern: "zzz" })).output).toBe("No matches.");
+      expect((await grepTool(p, { pattern: "const", glob: "*.py" })).output).toMatch(/^No files matched the glob \*\.py/);
+      await expect(grepTool(p, { pattern: "const", path: "nope" })).rejects.toThrow(/No such file or folder: nope/);
+      await expect(grepTool(p, { pattern: "const (" })).rejects.toThrow(/not a valid regular expression/);
+      await expect(grepTool(p, { pattern: "" })).rejects.toThrow(/pattern is required/);
+      await expect(grepTool(p, { pattern: "const", path: "../" })).rejects.toThrow(/outside/);
+    });
+    it.runIf(has)("leaves dependencies out", async () => {
+      mkdirSync(path.join(p.root, "node_modules", "pkg"), { recursive: true });
+      writeFileSync(path.join(p.root, "node_modules", "pkg", "x.ts"), "const b = 9;\n");
+      expect(slash(await grepTool(p, { pattern: "const b" }))).toBe("src/a.ts:2:export const b = 2;");
+      expect(slash(await grepTool(p, { pattern: "const b", path: "node_modules/pkg" }))).toBe("node_modules/pkg/x.ts:1:const b = 9;");
+    });
   });
   it("reads several files in one call, each under its header, with a failing one reported in place", async () => {
     const r = await readFilesTool(p, { files: [{ path: "src/a.ts", offset: 2, limit: 1 }, { path: "nope.ts" }, { path: "../x" }, { path: "README.md" }] });

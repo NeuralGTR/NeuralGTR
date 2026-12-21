@@ -1,6 +1,6 @@
 /**
- * Code automations (docs/product/code.md#automations): a prompt that the agent host runs in a project on a
- * schedule, with no one at the machine. This module is the pure part: the schedule, when the next run is, the caps,
+ * Code automations (docs/product/code.md#automations): a prompt, a command the user approved, or both (the command,
+ * then the prompt with its output), that the agent host runs in a project on a schedule, with no one at the machine. This module is the pure part: the schedule, when the next run is, the caps,
  * and checking what a client sends. The host (host.ts) keeps the list, runs them and saves them.
  *
  * Runs use the user's own model connection, which may cost money per token, so every automation has a floor on how
@@ -32,7 +32,10 @@ export interface AutomationRun {
 export interface Automation {
   id: string;
   name: string;
+  /** What the agent does; empty when the automation only runs its command (then no model is used). */
   prompt: string;
+  /** A command that runs first, exactly as the user approved it when saving (desktop/src/code/automation-command.ts). */
+  command?: string;
   /** Where it runs and with which model: taken from the window when the automation was saved. */
   ctx: RunContext;
   mode: Exclude<Mode, "plan">;
@@ -52,7 +55,7 @@ export interface Automation {
 }
 
 /** What a client sends to add or change one; the host fills in the rest. */
-export type AutomationInput = Pick<Automation, "name" | "prompt" | "ctx" | "mode" | "schedule" | "enabled" | "worktree"> & { id?: string };
+export type AutomationInput = Pick<Automation, "name" | "prompt" | "ctx" | "mode" | "schedule" | "enabled" | "worktree" | "command"> & { id?: string };
 
 export const MIN_INTERVAL_MINUTES = 15;
 /** Runs one automation may start in a day. */
@@ -126,7 +129,9 @@ export function checkInput(v: unknown): AutomationInput {
   const name = str(a.name, 80);
   const prompt = str(a.prompt, 20_000);
   if (!name) throw new Error("Give the automation a name.");
-  if (!prompt) throw new Error("Write what the agent should do on each run.");
+  // Kept as typed inside (it is approved character for character); one too long is refused at the approval.
+  const command = typeof a.command === "string" ? a.command.trim() : "";
+  if (!prompt && !command) throw new Error("Write what the agent should do on each run, or a command to run.");
   const ctx = a.ctx as RunContext | undefined;
   if (!ctx || typeof ctx !== "object" || typeof ctx.model !== "string" || !ctx.model || typeof ctx.project?.id !== "string" || typeof ctx.project.root !== "string")
     throw new Error("Pick the project and the model it runs with.");
@@ -135,6 +140,7 @@ export function checkInput(v: unknown): AutomationInput {
     ...(typeof a.id === "string" && a.id ? { id: a.id.slice(0, 64) } : {}),
     name,
     prompt,
+    command: command || undefined,
     ctx,
     mode,
     schedule: checkSchedule(a.schedule),

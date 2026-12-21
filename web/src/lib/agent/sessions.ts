@@ -325,6 +325,17 @@ export const rewind = (id: string, itemId: string, project: CodeProject, restore
  */
 export const redo = (id: string, project: CodeProject) => link.handle({ type: "session.redo", id, project });
 
+/**
+ * Hands a secret typed for a waiting request_secret call to the process that runs commands
+ * (docs/product/code.md#secrets), past the agent host and the session. Answer the call with "once" after it.
+ */
+export const offerSecret = async (project: string, session: string, call: { callId: string; args: Record<string, unknown> }, value: string): Promise<void> => {
+  await codeCall("code:secret-offer", { project, session, callId: call.callId, name: call.args.name, value });
+};
+
+/** Folds the session's earlier work into a checkpoint now (`/compact`). False when there is nothing to fold yet. */
+export const compact = (id: string, ctx: RunContext) => link.handle({ type: "session.compact", id, ctx });
+
 // ---- automations (docs/product/code.md#automations) ----
 
 /** Adds or changes an automation; throws the host's plain message when something is wrong with it. */

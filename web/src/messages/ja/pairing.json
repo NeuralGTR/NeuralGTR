@@ -11,6 +11,7 @@
     "sentWhenThisTurn": "このターンの終了時に送信",
     "addedBeforeTheNext": "次のステップの前に追加",
     "theAgentAsksTo": "エージェントが次の許可を求めています：",
+    "secretAtComputer": "入力はパソコンでのみ行えます。ここでは断ることだけができます。",
     "allow": "許可",
     "always": "常に許可",
     "deny": "拒否",

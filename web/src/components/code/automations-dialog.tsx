@@ -14,9 +14,9 @@ import { useModeText } from "@/hooks/use-mode-text";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const primaryBtn = "rounded-full bg-foreground px-4 py-2 text-sm font-medium whitespace-nowrap text-background disabled:opacity-50";
 
-type Draft = { id?: string; name: string; prompt: string; mode: AutomationInput["mode"]; schedule: Schedule; enabled: boolean; worktree: boolean };
-const blank = (): Draft => ({ name: "", prompt: "", mode: "auto-edit", schedule: { kind: "daily", time: "09:00", days: [1, 2, 3, 4, 5] }, enabled: true, worktree: false });
-const draftOf = (a: Automation): Draft => ({ id: a.id, name: a.name, prompt: a.prompt, mode: a.mode, schedule: a.schedule, enabled: a.enabled, worktree: a.worktree === true });
+type Draft = { id?: string; name: string; prompt: string; command: string; mode: AutomationInput["mode"]; schedule: Schedule; enabled: boolean; worktree: boolean };
+const blank = (): Draft => ({ name: "", prompt: "", command: "", mode: "auto-edit", schedule: { kind: "daily", time: "09:00", days: [1, 2, 3, 4, 5] }, enabled: true, worktree: false });
+const draftOf = (a: Automation): Draft => ({ id: a.id, name: a.name, prompt: a.prompt, command: a.command ?? "", mode: a.mode, schedule: a.schedule, enabled: a.enabled, worktree: a.worktree === true });
 
 
 /**
@@ -89,6 +89,20 @@ export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open:
                 placeholder={t("runTheTestsIf")}
               />
             </label>
+            <div className="flex flex-col gap-1">
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                {t("command")}
+                <textarea
+                  className={`${input} min-h-11 font-mono text-[13px]`}
+                  rows={1}
+                  spellCheck={false}
+                  value={draft.command}
+                  onChange={(e) => setDraft({ ...draft, command: e.target.value })}
+                  placeholder={t("commandExample")}
+                />
+              </label>
+              <p className="text-xs leading-4 text-muted">{t("commandHint")}</p>
+            </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
               <label className="flex flex-1 flex-col gap-1 text-sm font-medium">
                 {t("when")}
@@ -183,6 +197,7 @@ export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open:
                         {a.enabled && a.nextAt ? t("next", { when: when(a.nextAt) }) : a.enabled ? "" : t("off")}
                         {a.worktree ? t("ownWorktree") : ""}
                       </p>
+                      {a.command && <p className="mt-0.5 truncate font-mono text-xs text-muted">$ {a.command}</p>}
                       <p className="mt-0.5 text-xs break-words text-muted">{lastRunLine(a)}</p>
                     </div>
                     <Switch

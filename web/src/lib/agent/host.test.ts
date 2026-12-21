@@ -137,6 +137,25 @@ describe("agent host", () => {
     expect(t.events.map((e) => e.seq)).toEqual(t.events.map((_, k) => k + 1));
   });
 
+  it("folds the earlier work into a checkpoint when asked to, between turns only, and not when there is none", async () => {
+    const t = setup([{ calls: [{ name: "read_file", args: { path: "a.ts" } }] }, { text: "Fixed." }, { text: "## Objective\n- Fix a.ts\n## Done\n- Read it" }, { text: "Next." }]);
+    const compact = () => t.host.handle({ type: "session.compact", id: "s1", ctx });
+    await t.host.handle({ type: "session.create", session: session() });
+    expect(await compact()).toBe(false);
+    await t.host.handle({ type: "session.send", id: "s1", text: "fix a.ts", ctx });
+    expect(await compact()).toBe(true);
+    expect(kinds(t.view().sessions.s1.items)).toEqual(["checkpoint", "user", "assistant", "tool", "compaction", "assistant"]);
+    expect(t.view().running.s1).toBeUndefined();
+    // Nothing new since: not summarized again.
+    expect(await compact()).toBe(false);
+    const turn = t.host.handle({ type: "session.send", id: "s1", text: "go on", ctx });
+    await expect(compact()).rejects.toThrow(/session is working/);
+    await turn;
+    const sent = JSON.stringify(t.bodies.at(-1)!.messages);
+    expect(sent).toContain("Read it");
+    expect(sent).not.toContain('"tool_calls"');
+  });
+
   it("ends screen control when a turn that used the screen ends, and only then", async () => {
     const t = setup([{ calls: [{ name: "app_list", args: {} }] }, { text: "Done." }, { text: "Hi." }], {
       call: async <T,>(channel: string, arg?: unknown) => {
@@ -1092,6 +1111,59 @@ describe("a remote device with full access", () => {
   });
 });
 
+describe("request_secret (docs/product/code.md#secrets)", () => {
+  const asks: Step = { calls: [{ name: "request_secret", args: { name: "API_KEY", reason: "To publish." } }] };
+  const withSecret = (given: boolean, steps: Step[]) => {
+    const seen: { channel: string; arg: unknown }[] = [];
+    const t = setup(steps, {
+      call: async <T,>(channel: string, arg?: unknown) => {
+        seen.push({ channel, arg });
+        if (channel === "code:secret-take") return given as T;
+        if (channel === "code:custom") return { skills: [], commands: [] } as T;
+        if (channel === "code:mcp-tools") return { servers: [] } as T;
+        if (channel === "code:background-ended") return [] as T;
+        return null as T;
+      },
+    });
+    return { ...t, seen };
+  };
+  const start = async (t: ReturnType<typeof withSecret>, over: Partial<CodeSession> = {}) => {
+    await t.host.handle({ type: "session.create", session: session(over) });
+    return t.host.handle({ type: "session.send", id: "s1", text: "publish it", ctx });
+  };
+  const tool = (t: ReturnType<typeof withSecret>) => t.view().sessions.s1.items.find((it) => it.kind === "tool");
+
+  it("waits for the user even in full auto with a rule that allows it, and takes the value for exactly that call", async () => {
+    const t = withSecret(true, [asks, { text: "Published." }]);
+    t.rules.p1 = ["allow request_secret"];
+    const turn = start(t, { mode: "full-auto" });
+    await vi.waitFor(() => expect(t.view().running.s1?.pending).toBeTruthy());
+    expect(t.seen.some((c) => c.channel === "code:secret-take")).toBe(false);
+    await t.host.handle({ type: "session.answer", id: "s1", approval: "once" });
+    await turn;
+    const it = tool(t);
+    expect(t.seen.find((c) => c.channel === "code:secret-take")!.arg).toMatchObject({ session: "s1", callId: it?.kind === "tool" && it.callId, name: "API_KEY" });
+    expect(it).toMatchObject({ status: "done", output: expect.stringContaining("[secret API_KEY]") });
+  });
+
+  it("tells the agent when it was allowed with nothing typed (from a phone), and when it was declined", async () => {
+    for (const approval of ["once", "deny"] as const) {
+      const t = withSecret(false, [asks, { text: "Ok." }]);
+      const turn = start(t);
+      await vi.waitFor(() => expect(t.view().running.s1?.pending).toBeTruthy());
+      await t.host.handle({ type: "session.answer", id: "s1", approval });
+      await turn;
+      expect(tool(t)).toMatchObject(approval === "once" ? { status: "error", output: expect.stringMatching(/gave no value/) } : { status: "denied" });
+    }
+  });
+
+  it("is refused in an automation, where no one is there", async () => {
+    const t = withSecret(true, [asks, { text: "Couldn't." }]);
+    await start(t, { automation: "a1" });
+    expect(tool(t)).toMatchObject({ status: "error", output: UNATTENDED });
+  });
+});
+
 describe("automations", () => {
   afterEach(() => vi.useRealTimers());
 
@@ -1132,6 +1204,71 @@ describe("automations", () => {
     const tool = t.view().sessions[id!].items.find((it) => it.kind === "tool");
     expect(tool?.kind === "tool" && tool.output).toBe(UNATTENDED);
     expect(t.calls.some((c) => c.channel === "code:tool")).toBe(false);
+  });
+
+  describe("with a command (docs/product/code.md#automations-that-run-a-command)", () => {
+    const withCommand = (steps: Step[], o: { approve?: boolean; run?: () => unknown } = {}) =>
+      setup(steps, {
+        automations: { load: async () => [], save: async () => undefined },
+        call: async <T,>(channel: string, arg?: unknown) => {
+          calls.push({ channel, arg });
+          if (channel === "code:automation-approve") return (o.approve ?? true) as T;
+          if (channel === "code:automation-run") return (o.run ? o.run() : { output: "3 passed\n[exit code 0]", exitCode: 0 }) as T;
+          if (channel === "code:custom") return { skills: [], commands: [] } as T;
+          if (channel === "code:mcp-tools") return { servers: [] } as T;
+          if (channel === "code:hooks-turn-end") return { feedback: null, notes: [] } as T;
+          if (channel === "code:background-ended" || channel === "code:nested-instructions") return [] as T;
+          return null as T;
+        },
+      });
+    const calls: { channel: string; arg: unknown }[] = [];
+    const go = async (t: ReturnType<typeof withCommand>, over: Record<string, unknown>) => {
+      calls.length = 0;
+      await t.host.load();
+      const a = await t.host.handle({ type: "automation.save", automation: input({ command: "npm test", ...over }) });
+      const id = await t.host.handle({ type: "automation.run", id: a.id });
+      await vi.waitFor(() => expect(t.view().automations[0].lastRun?.status).not.toBe("started"));
+      return { run: t.view().automations[0].lastRun!, session: t.view().sessions[id!] };
+    };
+
+    it("runs only the command, with no model, when it has no prompt; its exit code is the result", async () => {
+      const t = withCommand([]);
+      const { run, session } = await go(t, { prompt: "" });
+      expect(run.status).toBe("done");
+      expect(t.bodies).toEqual([]);
+      expect(session.items.at(-1)).toMatchObject({ kind: "tool", name: "run_command", status: "done", exitCode: 0 });
+      expect((await go(withCommand([], { run: () => ({ output: "1 failed", exitCode: 1 }) }), { prompt: "" })).run).toMatchObject({ status: "failed", note: expect.stringContaining("exit code 1") });
+    });
+
+    it("gives the agent the command's output when there is a prompt too", async () => {
+      const t = withCommand([{ text: "All green." }], { run: () => ({ output: "1 failed: login.test.ts", exitCode: 1 }) });
+      const { run } = await go(t, { prompt: "Fix what failed." });
+      expect(run.status).toBe("done");
+      const sent = t.bodies[0].messages as { role: string; content: unknown }[];
+      expect(sent.map((m) => m.role).filter((r) => r !== "system")).toEqual(["user", "assistant", "tool", "user"]);
+      expect(JSON.stringify(sent)).toContain("1 failed: login.test.ts");
+    });
+
+    it("isn't saved until the user allows the command, and a refused run doesn't reach the agent", async () => {
+      const no = withCommand([], { approve: false });
+      await no.host.load();
+      await expect(no.host.handle({ type: "automation.save", automation: input({ command: "npm test" }) })).rejects.toThrow(/wasn't saved/);
+      expect(no.view().automations).toEqual([]);
+      const t = withCommand([{ text: "Never." }], {
+        run: () => {
+          throw new Error("This command isn't the one you approved.");
+        },
+      });
+      expect((await go(t, {})).run).toMatchObject({ status: "failed", note: expect.stringContaining("isn't the one you approved") });
+      expect(t.bodies).toEqual([]);
+    });
+
+    it("obeys a deny rule", async () => {
+      const t = withCommand([]);
+      t.rules.p1 = ["deny command(npm test)"];
+      expect((await go(t, { prompt: "" })).run.status).toBe("failed");
+      expect(calls.some((c) => c.channel === "code:automation-run")).toBe(false);
+    });
   });
 
   it("gives a run its project's instructions as they are now, kept for the next start", async () => {

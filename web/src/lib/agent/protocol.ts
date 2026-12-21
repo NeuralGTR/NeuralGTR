@@ -161,6 +161,8 @@ export type HostCommand =
   | { type: "session.rewind"; id: string; itemId: string; project: CodeProject; restore?: RewindRestore }
   /** Puts back what the last rewind took (the messages, and the folder as it was), while `redo` says there is one. */
   | { type: "session.redo"; id: string; project: CodeProject }
+  /** Folds the session's earlier work into a checkpoint now, between turns (docs/product/code.md#compaction). */
+  | { type: "session.compact"; id: string; ctx: RunContext }
   /** Sessions saved somewhere else (the page's IndexedDB, before the host kept them): added unless the host has them. */
   | { type: "sessions.import"; sessions: CodeSession[] }
   /** Adds an automation, or changes the one with this id. */
@@ -194,6 +196,7 @@ export const COMMAND_TYPES: ReadonlySet<HostCommand["type"]> = new Set([
   "session.approve-plan",
   "session.rewind",
   "session.redo",
+  "session.compact",
   "sessions.import",
   "automation.save",
   "automation.delete",
@@ -220,6 +223,8 @@ export interface HostResults {
    * folder could be taken before it.
    */
   "session.redo": boolean;
+  /** False when there is no earlier work to fold yet. */
+  "session.compact": boolean;
   /** How many sessions were added. */
   "sessions.import": number;
   /** The saved automation (with its id and next run). */

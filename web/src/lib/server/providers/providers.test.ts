@@ -11,7 +11,8 @@ import { resetSyncKeysForTests } from "../sync/store";
 import { anthropicParams, streamChunks, toAnthropicMessages, toChatCompletion } from "./anthropic";
 import { requestConnections } from "./context";
 import { checkEndpoint, EndpointError } from "./endpoint";
-import { isGeminiChatModel, isHostedChatModel, openaiPayload, renameReasoning } from "./openai";
+import { ExtrasCollector } from "./kept-reasoning";
+import { isGeminiChatModel, isHostedChatModel, openaiPayload, readReply } from "./openai";
 import { mergeOptions, providerError } from "./shared";
 import { accountConnections, deleteConnection, listConnections, saveConnection } from "./store";
 
@@ -93,7 +94,7 @@ describe("OpenAI-compatible payloads", () => {
   });
   it("renames OpenRouter's reasoning field in the stream", async () => {
     const src = new Response('data: {"choices":[{"delta":{"reasoning":"hm"}}]}\n\ndata: [DONE]\n\n').body!;
-    const text = await new Response(src.pipeThrough(renameReasoning())).text();
+    const text = await new Response(src.pipeThrough(readReply(new ExtrasCollector(), () => undefined))).text();
     expect(text).toContain('"reasoning_content":"hm"');
     expect(text).not.toContain('"reasoning":');
   });

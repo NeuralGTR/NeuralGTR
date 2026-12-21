@@ -3,6 +3,7 @@
     "acceptTerms": "Confirm you're 18 or older and agree to the Terms of Service and Privacy Policy to create an account.",
     "adminLinkUsed": "This link has expired or was already used. Ask an admin for a new one.",
     "botCheckDown": "The check that you're not a bot isn't working right now. Try again in a minute.",
+    "featureOff": "{id, select, providers {Your account''s providers are} sync {Sync is} schedules {Scheduled chats are} other {Shared chats are}} turned off {where, select, app {for this app} other {in this browser}} in Settings → Your data.",
     "botCheckFailed": "The check that you're not a bot didn't pass. Try it again.",
     "botCheckMissing": "Complete the check that you're not a bot, then try again.",
     "codesLockedOut": "Too many wrong codes for this account. Try again in 15 minutes.",

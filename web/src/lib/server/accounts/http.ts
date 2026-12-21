@@ -2,6 +2,7 @@ import "server-only";
 
 import { unstable_rethrow } from "next/navigation";
 
+import { accountRoute, featureOffMessage, readFeatures, savedFeatures, type AccountFeatures } from "@/lib/accounts/features";
 import { can, permissionsFor, type Permission, type StaffRole } from "@/lib/accounts/permissions";
 import type { AccountsMode } from "@/lib/accounts/types";
 import { requestSurface } from "@/lib/server/request-surface";
@@ -102,6 +103,20 @@ export const sessionCookie = (request: Request, token: string) => cookie(request
 export function clearCookies(request: Request, name: string): string[] {
   const https = isHttps(request);
   return [cookie(request, name, "", 0), ...(https ? [cookieLine(name, "", 0, true)] : [])];
+}
+
+/** Which of the account's features are off in this browser (lib/accounts/features.ts), as names joined by dots. */
+const FEATURES_COOKIE = "ngtr_features_off";
+/** As long as browsers keep a cookie (400 days); GET /api/auth/session renews it, so a choice in use never runs out. */
+const FEATURES_MAX_AGE_S = 400 * 86_400;
+
+/** The switches of Settings → Your data for the browser that sent this request; all on without the cookie. */
+export const featuresOf = (request: Request): AccountFeatures => readFeatures({ off: readCookie(request, FEATURES_COOKIE)?.split(".") });
+
+/** Set-Cookie lines that keep these switches in this browser; none are kept when everything is on. */
+export function featuresCookies(request: Request, features: AccountFeatures): string[] {
+  const { off } = savedFeatures(features);
+  return off.length ? [cookie(request, FEATURES_COOKIE, off.join("."), FEATURES_MAX_AGE_S)] : clearCookies(request, FEATURES_COOKIE);
 }
 
 /** One Set-Cookie line that deletes a cookie (its current name). */
@@ -381,6 +396,9 @@ export function userHandler(fn: (ctx: Authed) => Promise<Response> | Response, o
     const s = await currentUser(ctx.request, { bearer: opts.cli });
     if (!s) throw new AccountError(errorText("accounts.signInFirst"), 401);
     if (BEARER_METHODS.has(s.method) && s.method !== CLI_METHOD) throw new AccountError(errorText("codeSessions.notThisClient"), 403);
+    // Turned off for this browser in Settings → Your data: refused here, whatever the page sends.
+    const feature = accountRoute(ctx.request.method, new URL(ctx.request.url).pathname);
+    if (feature && feature !== "account" && !featuresOf(ctx.request)[feature]) throw new AccountError(featureOffMessage(feature, "browser"), 403);
     return fn({ ...ctx, ...s });
   });
 }

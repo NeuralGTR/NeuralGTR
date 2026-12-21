@@ -461,6 +461,73 @@ describe("agent loop", () => {
     expect(r.items.some((x) => x.kind === "user" && x.auto === "step-limit")).toBe(true);
   });
 
+  it("gives the model its reasoning back with the calls it led to, within the turn it belongs to", async () => {
+    const seen: { messages: { role: string; reasoning_content?: string }[] }[] = [];
+    let n = 0;
+    const thinking = async (b: Record<string, unknown>, h: StreamHandlers) => {
+      seen.push(b as never);
+      h.onReasoning?.(`thought ${++n}`);
+      if (n === 1) return h.onFinish("stop", null, [{ id: "a", name: "list_dir", arguments: "{}" }]);
+      h.onDelta("ok");
+      h.onFinish("stop", null, []);
+    };
+    const { opts } = base({ complete: thinking });
+    const { items } = await runAgent(opts);
+    const thoughts = (i: number) => seen[i].messages.filter((m) => m.role === "assistant").map((m) => m.reasoning_content);
+    expect(thoughts(1)).toEqual(["thought 1"]);
+    await runAgent({ ...opts, items: [...items, { kind: "user", id: "u2", text: "and now?", at: 1 }] });
+    expect(thoughts(2)).toEqual([undefined, undefined]);
+  });
+
+  const shots = (n: number, chars = 3): AgentItem[] =>
+    Array.from({ length: n }, (_, i): AgentItem[] => [
+      { kind: "assistant", id: `a${i}`, text: "", at: 0, calls: [{ id: `c${i}`, name: "take_screenshot", arguments: "{}" }] },
+      { kind: "tool", id: `t${i}`, callId: `c${i}`, name: "take_screenshot", args: {}, status: "done", output: "Took it.", image: `data:${i}:`.padEnd(chars, "x") },
+    ]).flat();
+  const sentShots = (messages: unknown) => [...JSON.stringify(messages).matchAll(/data:(\d+):/g)].map((m) => Number(m[1]));
+
+  it("sends only the newest pictures, and leaves old ones out in batches so the request's start rarely changes", () => {
+    const user: AgentItem = { kind: "user", id: "u", text: "look", at: 0, attachments: [{ id: "mine", name: "m.png", size: 1, kind: "image", text: "", truncated: false, dataUrl: "data:99:" }] };
+    const limit = { count: 4, chars: 1000 };
+    const after = (n: number) => sentShots(toMessages([user, ...shots(n)], "sys", true, limit));
+    expect(after(3)).toEqual([99, 0, 1, 2]);
+    // The agent's own go first, two at a time; what the user attached stays.
+    expect(after(4)).toEqual([99, 2, 3]);
+    expect(after(5)).toEqual([99, 2, 3, 4]);
+    expect(after(6)).toEqual([99, 4, 5]);
+    expect(JSON.stringify(toMessages([user, ...shots(4)], "sys", true, limit))).toContain("an older picture was here");
+    // By size as well.
+    expect(sentShots(toMessages(shots(4, 400), "sys", true, { count: 20, chars: 1000 }))).toEqual([3]);
+  });
+
+  it("sends fewer pictures when the model's server refuses that many, and remembers it", async () => {
+    const seen: number[] = [];
+    const picky = async (b: Record<string, unknown>, h: StreamHandlers) => {
+      seen.push(sentShots(b.messages).length);
+      if (seen.length === 1) throw new Error("Groq: Too many images provided. This model supports up to 5 images");
+      if (seen.length === 2) throw new Error("Groq: 413 Request Entity Too Large");
+      h.onDelta("ok");
+      h.onFinish("stop", null, []);
+    };
+    const { opts } = base({ complete: picky, model: "picky", items: [{ kind: "user", id: "u", text: "go", at: 0 }, ...shots(8, 100)] });
+    const r = await runAgent(opts);
+    expect(r.end).toBe("done");
+    expect(seen).toEqual([8, 4, 2]);
+    await runAgent(opts);
+    expect(seen[3]).toBe(2);
+  });
+
+  it("gives up on pictures when even none is refused, instead of trying forever", async () => {
+    let n = 0;
+    const never = async () => {
+      n++;
+      throw new Error("Payload too large");
+    };
+    const { opts } = base({ complete: never, model: "never", items: [{ kind: "user", id: "u", text: "go", at: 0 }, ...shots(4, 100)] });
+    expect((await runAgent(opts)).end).toBe("error");
+    expect(n).toBeLessThanOrEqual(5);
+  });
+
   it("after a context-overflow error, sends the step once more with the history compacted and fitted tighter", async () => {
     let n = 0;
     const overflowOnce = async (_b: Record<string, unknown>, h: StreamHandlers) => {

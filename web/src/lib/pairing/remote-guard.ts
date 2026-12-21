@@ -55,6 +55,7 @@ export function guardCommand(raw: HostCommand, facts: DesktopFacts, isLocal: (id
   switch (cmd.type) {
     case "session.send":
     case "session.approve-plan":
+    case "session.compact":
       return { ...cmd, ctx: context(cmd.ctx, facts) };
     case "session.rewind":
     case "session.redo":

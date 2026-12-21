@@ -5,6 +5,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { providerRefusal, readPolicy } from "@/lib/managed-policy";
 import { decodeDeviceConnections, PROVIDERS_HEADER, type ResolvedConnection } from "@/lib/models/providers";
 
+import { featuresOf } from "../accounts/http";
 import type { UserRow } from "../accounts/store";
 import { withSearchBackend, withSearchEngine } from "../search-backends";
 import type { SearchBackend } from "@/lib/search/backends";
@@ -27,7 +28,7 @@ const store = new AsyncLocalStorage<ResolvedConnection[]>();
  * the shared models it is a member of (docs/product/sharing.md#shared-models), then this device's.
  */
 export async function requestConnections(request: Request, user: Pick<UserRow, "id"> | null): Promise<ResolvedConnection[]> {
-  const account = user ? await safe(() => accountAndShared(user.id)) : await relayConnections();
+  const account = user ? !accountProvidersOn(request) ? [] : await safe(() => accountAndShared(user.id)) : await relayConnections();
   const ids = new Set(account.map((c) => c.id));
   const device = decodeDeviceConnections(request.headers.get(PROVIDERS_HEADER))
     .filter((c) => !ids.has(c.id))
@@ -37,6 +38,9 @@ export async function requestConnections(request: Request, user: Pick<UserRow, "
   const policy = readPolicy(process.env.NEURALGTR_MANAGED_POLICY);
   return [...account, ...device].filter((c) => !providerRefusal(policy, c));
 }
+
+/** Off in this browser (Settings → Your data): the account's keys, search engine and shared models stay out of its chats. */
+const accountProvidersOn = (request: Request) => featuresOf(request).providers;
 
 /** The account's own connections, then the shares it is in (an id it already has wins). */
 export async function accountAndShared(userId: string): Promise<ResolvedConnection[]> {
@@ -60,12 +64,12 @@ async function safe(fn: () => Promise<ResolvedConnection[]>): Promise<ResolvedCo
  */
 export async function withConnections<T>(request: Request, user: Pick<UserRow, "id"> | null, fn: () => T | Promise<T>): Promise<T> {
   const connections = await requestConnections(request, user);
-  return withSearchBackend(request, () => store.run(connections, fn), () => accountSearch(user));
+  return withSearchBackend(request, () => store.run(connections, fn), () => accountSearch(request, user));
 }
 
 /** The account's search engine for a request: read here when signed in, or through the service in NeuralGTR Desktop. */
-export async function accountSearch(user: Pick<UserRow, "id"> | null): Promise<SearchBackend | "relay" | null> {
-  if (user) return accountSearchBackend(user.id);
+export async function accountSearch(request: Request, user: Pick<UserRow, "id"> | null): Promise<SearchBackend | "relay" | null> {
+  if (user) return accountProvidersOn(request) ? accountSearchBackend(user.id) : null;
   return (await relayAccount()).search ? "relay" : null;
 }
 

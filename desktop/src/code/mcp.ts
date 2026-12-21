@@ -225,6 +225,49 @@ interface Transport {
   onRequest: ServerRequestHandler | null;
 }
 
+/**
+ * The connection to a server is gone: its program ended, or a remote server no longer knows the session. `sent` says
+ * whether the request had reached it, so it may already have done what was asked (`callReconnecting`).
+ */
+export class McpClosed extends ToolError {
+  constructor(
+    message: string,
+    readonly sent: boolean,
+  ) {
+    super(message);
+  }
+}
+
+/** Where a call gets its connection: `get` connects when there is none, `drop` forgets one that is gone. */
+export interface Reconnecting<C> {
+  get(): Promise<C>;
+  drop(c: C): void;
+}
+
+/**
+ * Runs `use` on a connection, connecting again once when it turns out to be gone (docs/product/code.md#mcp-servers). A
+ * request that may already have run is sent again only when it just reads (`readOnly`); otherwise the model is told, and
+ * its next call finds a fresh connection.
+ */
+export async function callReconnecting<C, T>(conn: Reconnecting<C>, readOnly: boolean, use: (c: C) => Promise<T>): Promise<T> {
+  const c = await conn.get();
+  try {
+    return await use(c);
+  } catch (e) {
+    if (!(e instanceof McpClosed)) throw e;
+    conn.drop(c);
+    if (e.sent && !readOnly)
+      throw new ToolError(`${e.message}\nIt ended while this call was running, so the call may or may not have taken effect. Check before calling it again; the next call starts the server again.`);
+  }
+  const again = await conn.get();
+  try {
+    return await use(again);
+  } catch (e) {
+    if (e instanceof McpClosed) conn.drop(again);
+    throw e;
+  }
+}
+
 /** A local server: a program speaking newline-delimited JSON-RPC on stdin and stdout. */
 export class StdioTransport implements Transport {
   private child: ChildProcess;
@@ -239,13 +282,20 @@ export class StdioTransport implements Transport {
     this.child = spawn(c, a, { cwd: opts.cwd, env, stdio: ["pipe", "pipe", "pipe"], detached: true, windowsHide: true });
     this.child.stdout?.on("data", (d: Buffer) => this.read(d.toString("utf8")));
     this.child.stderr?.on("data", (d: Buffer) => (this.stderr = (this.stderr + d.toString("utf8")).slice(-4000)));
+    // Writing to a program that just ended fails with an error event here; `exit` says what happened.
+    this.child.stdin?.on("error", () => undefined);
     const fail = (why: string) => {
-      this.exited = why;
-      for (const p of this.pending.values()) p.reject(new ToolError(`${why}${this.stderr.trim() ? `\n${this.stderr.trim().slice(-1500)}` : ""}`));
+      this.exited ??= why;
+      for (const p of this.pending.values()) p.reject(new McpClosed(this.why(), true));
       this.pending.clear();
     };
     this.child.on("error", (e) => fail(`The MCP server couldn't start: ${e.message}`));
     this.child.on("exit", (code) => fail(`The MCP server stopped (exit code ${code}).`));
+  }
+
+  /** Why the program ended, with the end of what it wrote to stderr. */
+  private why() {
+    return `${this.exited}${this.stderr.trim() ? `\n${this.stderr.trim().slice(-1500)}` : ""}`;
   }
 
   private read(chunk: string) {
@@ -277,7 +327,7 @@ export class StdioTransport implements Transport {
   }
 
   request(msg: Rpc, signal: AbortSignal): Promise<Rpc> {
-    if (this.exited) return Promise.reject(new ToolError(this.exited));
+    if (this.exited) return Promise.reject(new McpClosed(this.why(), false));
     return new Promise((resolve, reject) => {
       const id = msg.id as number;
       const onAbort = () => {
@@ -381,7 +431,13 @@ export class HttpTransport implements Transport {
       );
     }
     if (res.status === 403) throw new ToolError("The MCP server refused the request (403). Check its sign-in or token in Settings → Code.");
-    if (!res.ok) throw new ToolError(`The MCP server answered ${res.status} ${res.statusText}.`);
+    if (!res.ok) {
+      // A session the server no longer knows (it restarted, or the session expired) is refused before anything runs:
+      // 404 in the protocol, 400 naming the session from some servers.
+      const refused = `The MCP server answered ${res.status} ${res.statusText}.`;
+      const expired = !!this.session && (res.status === 404 || (res.status === 400 && /session/i.test((await res.text().catch(() => "")).slice(0, 2000))));
+      throw expired ? new McpClosed(refused, false) : new ToolError(refused);
+    }
     const type = res.headers.get("content-type") ?? "";
     if (!type.includes("text/event-stream") || !res.body) {
       const text = await res.text();

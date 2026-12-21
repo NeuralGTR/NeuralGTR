@@ -16,6 +16,7 @@ model list and headers. The model picker's "Connect your own API key" opens it.
 - [Anthropic adapter](#anthropic-adapter)
 - [OpenAI Responses API](#openai-responses-api)
 - [ChatGPT plan](#chatgpt-plan)
+- [Reasoning between tool steps](#reasoning-between-tool-steps)
 - [Prompt caching](#prompt-caching)
 - [Model catalog](#model-catalog)
 - [Flexible setup](#flexible-setup)
@@ -226,6 +227,21 @@ so they have no such button. API keys work exactly as before, next to it.
   error says so with that link; the app never switches to a key or another way of paying by itself.
 - **Not covered:** the hosted web app and `ngtr` on its own (OpenAI's flow is for local apps; a hosted one needs OpenAI's
   approval), Code's background automations on the plan, and image or video generation.
+
+## Reasoning between tool steps
+
+A thinking model that calls a tool goes on from its own reasoning when the result comes back. Several providers want that
+reasoning returned with the result, or the model starts its thinking over (and some refuse the request):
+
+- **Signed or encrypted reasoning** (Anthropic's thinking blocks, OpenAI's Responses API and what other providers attach
+  to a call) is kept in the server's memory and put back, unchanged, in the next request
+  (`web/src/lib/server/providers/kept-reasoning.ts`). It is filed under a hash of the connection's key, the model and the
+  call, so only the same connection gets it, goes only to the provider it came from, and is dropped after 2 hours or when
+  the server restarts. Nothing is written to disk.
+- **Reasoning in plain text** (`reasoning_content`) is sent back by the agent loop itself, only to the models that take it
+  and only within the turn.
+
+When it's gone (a restart, another model picked), the request goes without it and the reply still works.
 
 ## Prompt caching
 

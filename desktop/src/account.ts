@@ -12,6 +12,7 @@
  * account's providers through the relay below. Each of those features can be turned off in Settings → Your data.
  */
 
+import { ACCOUNT_FEATURES, accountRoute, featureOffMessage, readFeatures, savedFeatures, type AccountFeature, type AccountFeatures } from "@/lib/accounts/features";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -24,26 +25,19 @@ import { BrowserWindow, app, ipcMain, net, shell } from "electron";
 import { keychainAvailable, readSealed, writeSealed } from "./keychain.js";
 
 import {
-  ACCOUNT_FEATURES,
   accountOrigin,
-  accountRoute,
   desktopUserAgent,
-  featureOffMessage,
   hostedPath,
   linkPageUrl,
   readCallback,
-  readFeatures,
   relayCredential,
   relayPath,
-  savedFeatures,
   sessionFromSetCookie,
   startAccount,
   transition,
   viewOf,
   type AccountEffect,
   type AccountEvent,
-  type AccountFeature,
-  type AccountFeatures,
   type AccountState,
   type AccountUser,
 } from "./account-rules.js";
@@ -99,7 +93,7 @@ async function load(): Promise<AccountState> {
 }
 
 let state: AccountState = startAccount("");
-/** Settings → Your data's switches (account-rules.ts ACCOUNT_FEATURES), kept here so the page can't get around them. */
+/** Settings → Your data's switches (web/src/lib/accounts/features.ts), kept here so the page can't get around them. */
 let features: AccountFeatures = readFeatures(null);
 const userAgent = () => desktopUserAgent(app.getVersion(), process.platform);
 // `computer`: this computer's id in the account, so the window leaves itself out of the account's computers it may use.
@@ -363,7 +357,7 @@ export async function accountForward(req: Request, url: URL): Promise<Response |
   }
   const route = accountRoute(req.method, url.pathname);
   if (!route) return null;
-  if (route !== "account" && !features[route]) return Response.json({ error: featureOffMessage(route) }, { status: 403 });
+  if (route !== "account" && !features[route]) return Response.json({ error: featureOffMessage(route, "app") }, { status: 403 });
   // Settings read, saved or removed a provider or the search engine (here, or after another device did, which the
   // page hears from GET /api/sync/events): the relay lists the account's providers afresh.
   if (route === "providers") providerList = null;
@@ -505,7 +499,7 @@ async function relayRequest(req: IncomingMessage, res: ServerResponse): Promise<
   }
   if (parsed && isPlanConnection(parsed.id)) return pipeOut(res, await planRelay(parsed, abort.signal).catch(() => Response.json({ error: "The ChatGPT plan request failed." }, { status: 502 })));
   if (state.status !== "signed-in") return fail(401, "Sign in to use your account's providers in this app.");
-  if (!features.providers) return fail(403, featureOffMessage("providers"));
+  if (!features.providers) return fail(403, featureOffMessage("providers", "app"));
   const { server, token } = state;
   let up: Response;
   try {
@@ -649,7 +643,7 @@ export async function installAccount(): Promise<void> {
     if (listening) void shell.openExternal(listening.url);
     return view();
   });
-  /** One of Settings → Your data's switches (account-rules.ts ACCOUNT_FEATURES). */
+  /** One of Settings → Your data's switches (web/src/lib/accounts/features.ts). */
   handle("account:set-feature", (a) => {
     const feature = ACCOUNT_FEATURES.find((f) => f === a.feature);
     if (!feature || typeof a.on !== "boolean") return { ok: false, error: "Unknown setting." };

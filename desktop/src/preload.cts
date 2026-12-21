@@ -56,6 +56,7 @@ const CALLS = new Set([
   "code:cloud-source",
   "code:cloud-start",
   "code:cloud-stop",
+  "code:secret-offer",
   "code:abort",
   "code:background-ended",
   "code:checkpoint",

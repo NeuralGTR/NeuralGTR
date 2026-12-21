@@ -21,6 +21,7 @@ import { isTool, runTool, turnEndHooks } from "./run-tool.js";
 import { HOOK_POINTS, loadPlugins, pluginSummary, type Plugin } from "./plugins.js";
 import { projectMap } from "./project-map.js";
 import { commandBlock, commandText, listAgents, listCustom, nestedInstructions, runCommandFile } from "./skills.js";
+import { Secrets } from "./secrets.js";
 import { Snapshots } from "./snapshots.js";
 import { backgroundEnded, projectChecks, projectInstructions, type Project } from "./tools.js";
 
@@ -131,6 +132,7 @@ export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: (
   const snaps = new Snapshots(path.join(stateDir, "snapshots"));
   const approvals = pluginApprovals(stateDir, p.root, o.home);
   const running = new Map<string, AbortController>();
+  const secrets = new Secrets();
   const userHooks = async (on: unknown): Promise<Hook[]> => (on === false ? [] : (await loadHooks(null)).user);
 
   const channels: Record<string, (a: Args) => Promise<unknown>> = {
@@ -150,11 +152,15 @@ export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: (
       running.set(callId, ctl);
       try {
         const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
-        return await runTool(p, await userHooks(a.hooks), name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false });
+        return await runTool({ ...p, secrets: secrets.env(a.session) }, await userHooks(a.hooks), name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false });
       } finally {
         running.delete(callId);
       }
     },
+    // Secrets for a session's commands (secrets.ts): the terminal offers what you typed, the agent host takes it.
+    "code:secret-offer": async (a) => secrets.offer(String(a.session ?? ""), String(a.callId ?? ""), a.name, a.value),
+    "code:secret-take": async (a) => secrets.take(String(a.session ?? ""), String(a.callId ?? ""), a.name),
+    "code:secret-forget": async (a) => secrets.forget(String(a.session ?? "")),
     "code:hooks-turn-end": async (a) => turnEndHooks(p, await userHooks(a.hooks), String(a.reply ?? "")),
     "code:mcp-tools": async () => ({ servers: [] }),
     "code:mcp-call": async () => {
@@ -184,6 +190,10 @@ export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: (
     const fn = Object.hasOwn(channels, channel) ? channels[channel] : undefined;
     const a = (arg && typeof arg === "object" ? arg : {}) as Args;
     if (!fn || a.project !== p.id) throw new ToolError("Not allowed.");
-    return fn(a);
+    try {
+      return secrets.clean(await fn(a));
+    } catch (e) {
+      throw e instanceof Error ? new ToolError(secrets.clean(e.message)) : e;
+    }
   };
 }

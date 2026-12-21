@@ -196,10 +196,11 @@ function SessionView({
           <div className="rounded-2xl border border-border p-4">
             <p className="text-sm font-medium">{tr("theAgentAsksTo")}</p>
             <p className="mt-1 text-sm break-words text-muted">{describeCall(pending.name, pending.args)}</p>
+            {pending.name === "request_secret" && <p className="mt-2 text-sm">{tr("secretAtComputer")}</p>}
             <div className="mt-3 grid grid-cols-3 gap-2">
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || pending.name === "request_secret"}
                 onClick={() => answer("once")}
                 className="h-11 rounded-full bg-accent text-sm font-medium text-accent-foreground disabled:opacity-50"
               >
@@ -207,7 +208,7 @@ function SessionView({
               </button>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || pending.name === "request_secret"}
                 onClick={() => answer("always")}
                 className="h-11 rounded-full border border-border text-sm disabled:opacity-50"
               >

@@ -78,7 +78,7 @@ describe("the tools' permission rules", () => {
 
   it("in full auto asks only before the calls that are always the user's", () => {
     const asked = TOOL_DEFS.filter((t) => needsApproval(t.name, {}, "full-auto", {})).map((t) => t.name);
-    expect(asked.sort()).toEqual(["git_commit", "merge_helper"]);
+    expect(asked.sort()).toEqual(["git_commit", "merge_helper", "request_secret"]);
     expect(needsApproval("run_command", { command: "npm test" }, "full-auto", {})).toBe(false);
     expect(needsApproval("delete_file", { path: "a.txt" }, "full-auto", {})).toBe(false);
   });

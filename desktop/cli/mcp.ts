@@ -24,7 +24,7 @@ import { CONNECTORS, connectorById } from "@/lib/connectors/directory";
 
 import { managedPolicy, policyRefusal } from "../src/managed-policy.js";
 import { blocks, hookNote, loadHooks } from "../src/code/hooks.js";
-import { HttpTransport, McpAuthRequired, McpClient, PROJECT_MCP_FILES, StdioTransport, mcpToolName, parseMcpConfig, parseServer, projectMcpConfig, withTimeout, type McpServer, type McpTool } from "../src/code/mcp.js";
+import { HttpTransport, McpAuthRequired, McpClient, PROJECT_MCP_FILES, StdioTransport, callReconnecting, mcpToolName, parseMcpConfig, parseServer, projectMcpConfig, withTimeout, type McpServer, type McpTool } from "../src/code/mcp.js";
 import { oauth, type Entry } from "../src/code/mcp-oauth.js";
 import { ToolError, commandEnv, mcpPolicy } from "../src/code/rules.js";
 import { runHooks } from "../src/code/run-tool.js";
@@ -182,7 +182,7 @@ export interface McpServerView {
 export function mcpCalls(o: { state: string; root: string; sandbox: boolean; ask: () => ((question: string) => Promise<boolean>) | null; open?: (url: string) => void }) {
   const auth = mcpAuth(o.state, o.open ?? openInBrowser);
   const conns = new Map<string, Promise<{ client: McpClient; tools: McpTool[] }>>();
-  const routes = new Map<string, { key: string; tool: string }>();
+  const routes = new Map<string, { key: string; tool: string; server: McpServer; readOnly: boolean }>();
   const declined = new Set<string>();
 
   const connect = async (s: McpServer) => {
@@ -201,6 +201,18 @@ export function mcpCalls(o: { state: string; root: string; sandbox: boolean; ask
       client.close();
       throw e;
     }
+  };
+
+  /** The server's connection: the one there is, or a new one. */
+  const connection = (key: string, server: McpServer) => {
+    let c = conns.get(key);
+    if (!c) {
+      c = connect(server);
+      conns.set(key, c);
+      const mine = c;
+      c.catch(() => conns.get(key) === mine && conns.delete(key));
+    }
+    return c;
   };
 
   const servers = async (): Promise<{ list: { name: string; scope: Scope; server: McpServer }[]; errors: McpServerView[] }> => {
@@ -237,14 +249,8 @@ export function mcpCalls(o: { state: string; root: string; sandbox: boolean; ask
       const out = await Promise.all(
         list.map(async ({ name, scope, server }): Promise<McpServerView> => {
           const key = `${scope}:${name}:${JSON.stringify(server)}`;
-          let c = conns.get(key);
-          if (!c) {
-            c = connect(server);
-            conns.set(key, c);
-            c.catch(() => conns.delete(key));
-          }
           try {
-            const { tools } = await c;
+            const { tools } = await connection(key, server);
             return {
               name,
               scope,
@@ -252,7 +258,7 @@ export function mcpCalls(o: { state: string; root: string; sandbox: boolean; ask
               needsSignIn: false,
               tools: tools.map((t) => {
                 const full = mcpToolName(name, t.name);
-                routes.set(full, { key, tool: t.name });
+                routes.set(full, { key, tool: t.name, server, readOnly: t.readOnly });
                 return { name: full, server: name, tool: t.name, description: t.description, inputSchema: t.inputSchema, readOnly: t.readOnly };
               }),
             };
@@ -269,8 +275,7 @@ export function mcpCalls(o: { state: string; root: string; sandbox: boolean; ask
       const refused = policyRefusal(managedPolicy(), name, args);
       if (refused) throw new ToolError(refused);
       const r = routes.get(name);
-      const c = r && (await conns.get(r.key)?.catch(() => null));
-      if (!r || !c) throw new ToolError(`The MCP tool ${name} isn't available (its server stopped or was removed).`);
+      if (!r) throw new ToolError(`The MCP tool ${name} isn't available (its server was removed or didn't start).`);
       const p: Project = { root: o.root, network: true };
       const hooks = (await loadHooks(null)).user;
       const notes: string[] = [];
@@ -278,7 +283,16 @@ export function mcpCalls(o: { state: string; root: string; sandbox: boolean; ask
         if (blocks(h)) throw new ToolError(`A hook blocked this call.\n${hookNote(h)}`);
         if (h.code !== 0) notes.push(hookNote(h));
       }
-      const out = await withTimeout(CALL_MS, signal, (s) => c.client.callTool(r.tool, args, s, session), `The MCP tool ${name}`);
+      // A server that stopped since the last call is started again (docs/product/code.md#mcp-servers).
+      let used: ReturnType<typeof connection> | null = null;
+      const conn = {
+        get: () => (used = connection(r.key, r.server)),
+        drop: (c: { client: McpClient }) => {
+          if (conns.get(r.key) === used) conns.delete(r.key);
+          c.client.close();
+        },
+      };
+      const out = await callReconnecting(conn, r.readOnly, (c) => withTimeout(CALL_MS, signal, (s) => c.client.callTool(r.tool, args, s, session), `The MCP tool ${name}`));
       for (const h of await runHooks(p, hooks, "after_tool", { tool: name, args, output: out.output.slice(0, 20_000) }, signal)) if (h.code !== 0) notes.push(hookNote(h));
       return notes.length ? { ...out, output: `${out.output}\n\n${notes.join("\n\n")}` } : out;
     },

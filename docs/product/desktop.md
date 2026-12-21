@@ -58,7 +58,7 @@ or security-boundary work, and only once profiling or a missing OS feature shows
 | Local server | TypeScript, Next.js standalone build (`NEXT_OUTPUT=standalone`) in a utility process | the existing route handlers run unchanged; bound to 127.0.0.1 on a random port with a per-launch secret |
 | Agent loop | TypeScript | **as built:** in the page (`web/src/lib/agent/`), calling models through the app's own `/api/chat`, so hosted models, the user's providers and local models all work; tools run in the main process |
 | Agent tools | TypeScript | **as built:** `desktop/src/code/` in the main process, over an allowlisted IPC bridge |
-| Repo search | ripgrep | **as built:** the user's `rg` when installed (respects `.gitignore`), else a slower walk in TypeScript; a Rust module only if profiling asks for it |
+| Repo search | ripgrep | **as built:** ripgrep's own release, in every package (respects `.gitignore`; [Search](code.md#search)), else a slower walk in TypeScript |
 | File watching | **Rust**, `notify` crate | not needed yet: the agent re-reads files it touches |
 | Command sandbox | macOS Seatbelt, Linux bubblewrap, Windows restricted token (Rust helper) | **as built:** one policy per project (`projectPolicy` in `desktop/src/code/rules.ts`) run by `/usr/bin/sandbox-exec` on macOS, bubblewrap (`bwrap`) on Linux ([The sandbox on Linux](code.md#the-sandbox-on-linux)) or `ngtr-sandbox.exe` on Windows ([The sandbox on Windows](code.md#the-sandbox-on-windows)) |
 | Code structure (project map) | TypeScript | **as built:** `outline`'s declaration patterns and a ranked graph of which files use which (`desktop/src/code/project-map.ts`, [Project map](code.md#project-map)); tree-sitter only if line patterns prove too rough |
@@ -215,6 +215,9 @@ build scripts).
 - **Every package** also carries [screen control](code.md#screen-control)'s input helper (`resources/bin/ngtr-input`, `.exe`
   on Windows), built the same way by `scripts/build-input.mjs` with the same Rust targets; the hook refuses a package
   without it too. `npm run input` builds it for this computer.
+- **Every package** carries [ripgrep](code.md#search) (`resources/bin/rg`, `.exe` on Windows) for the agent's search:
+  `scripts/fetch-ripgrep.mjs` downloads the release pinned in `ripgrep.json` and checks its SHA-256, and the hook refuses a
+  package without it. `npm run ripgrep` gets it for this computer.
 - **Windows:** each package carries the [command sandbox](code.md#the-sandbox-on-windows) built for its processor
   (`resources/bin/ngtr-sandbox.exe`; `make:win` builds both with cargo, so it needs Rust with the
   `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc` targets; Forge's `packageAfterCopy` hook refuses a package
@@ -578,7 +581,7 @@ The session token is kept encrypted with the system keychain (`safeStorage`, `ac
 and never reaches the page. Without a keychain the app still signs in, but keeps the session only until it quits, and
 the dialog says so.
 
-Once signed in, the main process forwards only the account requests (`accountRoute` in `desktop/src/account-rules.ts`:
+Once signed in, the main process forwards only the account requests (`accountRoute` in `web/src/lib/accounts/features.ts`:
 who is signed in, the account's provider list `/api/providers`, `/api/sync`, `/api/schedules*`, shared chats
 `/api/shared*`, reports and the account page's `/api/account*`) to the service with the token as its cookie,
 and strips any `set-cookie` from replies; when a password or two-step change rotates the session, it keeps the new
@@ -620,7 +623,8 @@ more.**
 ### What goes through your account
 
 Each thing that uses the service can be turned off for this app in **Settings → Your data → Through your account**,
-so nothing of that kind leaves the computer: **Your account's model providers**, **Sync**, **Scheduled chats** and
+so nothing of that kind leaves the computer (a browser has the same switches,
+[accounts.md](accounts.md#through-your-account)): **Your account's providers**, **Sync**, **Scheduled chats** and
 **Shared chats** (shared chats and projects, and Code session links). All are on after signing in. The main process keeps the choice (`account-features.json` in the
 app's data folder) and enforces it: a request for a feature that's off gets a 403 saying so, whatever the page sends,
 and the relay lists no providers. With **Shared chats** off, the **Share** buttons are hidden and **Share link…** says it's off; with **Sync** off,

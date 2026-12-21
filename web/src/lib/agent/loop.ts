@@ -18,6 +18,7 @@ import { CODE_OUTPUT_CHARS, CODE_OUTPUT_LINES, READ_OUTPUT_TOOL, isOutputTool, k
 
 import { BUILT_IN_AGENTS, subagents as subagentsOf, type AgentDef } from "./agents";
 import { compactAtChars, compactionMessage, lastCompaction, shouldCompact, startCompaction } from "./compaction";
+import { LEFT_OUT, learnLimit, leftOut, PICTURE_LIMIT, pictureLimit, tighter, type Picture, type PictureLimit } from "./pictures";
 import { splitForScript, type ScriptMcpTool } from "./mcp-script";
 import type { ScriptCall, ScriptResult } from "./script";
 import { editingSubagentTools, subagentTools, toolKind, toolsFor, type McpToolInfo, type Mode, type ToolSpec } from "./tools";
@@ -79,7 +80,7 @@ export type AgentItem =
       /** Every file the call changed when it changed several (apply_patch); `edit` is the first. */
       edits?: ToolRunResult["edits"];
       exitCode?: number;
-      /** take_screenshot's image (a data URL): sent to the model in a message after the tool results. */
+      /** A picture for the model (a screenshot, an image file it opened), as a data URL: sent in a message after the tool results. */
       image?: string;
       /** show_artifact's file, as it was then: the card the user opens (never sent to the model). */
       artifact?: ToolRunResult["artifact"];
@@ -132,6 +133,8 @@ type Message = {
     function: { name: string; arguments: string };
   }[];
   tool_call_id?: string;
+  /** The reasoning that led to `tool_calls`, for models that go on from it (docs/product/providers.md#reasoning-between-tool-steps). */
+  reasoning_content?: string;
 };
 
 /** The files a finished tool call changed: all of an apply_patch's, else its one edit. */
@@ -151,19 +154,49 @@ export function draftPath(args: string): string | undefined {
 
 export const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
+/** The pictures the items after `from` would send, oldest first: what the user attached and what the agent's tools returned. */
+function picturesIn(items: readonly AgentItem[]): Picture[] {
+  return items.flatMap((it): Picture[] =>
+    it.kind === "user"
+      ? (it.attachments ?? []).flatMap((a) => (a.kind === "image" && a.dataUrl ? [{ id: a.id, chars: a.dataUrl.length, user: true }] : []))
+      : it.kind === "tool" && it.status === "done" && it.image
+        ? [{ id: it.id, chars: it.image.length }]
+        : [],
+  );
+}
+
+/** The pictures a request sends: the newest that fit the limit, none to a model that can't see. */
+export function sentPictures(items: readonly AgentItem[], vision?: boolean, limit: PictureLimit = PICTURE_LIMIT): Picture[] {
+  if (vision === false) return [];
+  const all = picturesIn(items.slice(lastCompaction(items) + 1));
+  const out = leftOut(all, limit);
+  return all.filter((p) => !out.has(p.id));
+}
+
 /**
  * The session as chat messages. Every tool call gets a result, also ones that never ran (stopped). After a
- * compaction only its checkpoint and what came later are sent.
+ * compaction only its checkpoint and what came later are sent, and of the pictures only the newest (pictures.ts).
  */
-export function toMessages(items: readonly AgentItem[], system: string, vision?: boolean): Message[] {
+export function toMessages(items: readonly AgentItem[], system: string, vision?: boolean, limit: PictureLimit = PICTURE_LIMIT): Message[] {
   const out: Message[] = [{ role: "system", content: system }];
   const results = new Map<string, Extract<AgentItem, { kind: "tool" }>>();
   for (const it of items) if (it.kind === "tool") results.set(it.callId, it);
   const compacted = lastCompaction(items);
   if (compacted >= 0) out.push({ role: "user", content: compactionMessage(items, compacted) });
-  for (const it of items.slice(compacted + 1)) {
-    if (it.kind === "user") out.push({ role: "user", content: it.attachments?.length ? messageContent({ content: it.text, attachments: it.attachments }, { vision }) : it.text });
-    else if (it.kind === "assistant") {
+  const pictures = new Set(sentPictures(items, vision, limit).map((p) => p.id));
+  // The model goes on from its own reasoning within a turn; once the user has written again, the older reasoning has done its work.
+  const turn = items.findLastIndex((it) => it.kind === "user" && !it.auto);
+  for (const [at, it] of items.entries()) {
+    if (at <= compacted) continue;
+    if (it.kind === "user") {
+      if (!it.attachments?.length) {
+        out.push({ role: "user", content: it.text });
+        continue;
+      }
+      const attachments = vision === false ? it.attachments : it.attachments.filter((a) => a.kind !== "image" || !a.dataUrl || pictures.has(a.id));
+      const gone = it.attachments.length - attachments.length;
+      out.push({ role: "user", content: messageContent({ content: [...Array<string>(gone).fill(LEFT_OUT), it.text].join("\n"), attachments }, { vision }) });
+    } else if (it.kind === "assistant") {
       if (!it.text && !it.calls.length) continue;
       out.push({
         role: "assistant",
@@ -175,6 +208,7 @@ export function toMessages(items: readonly AgentItem[], system: string, vision?:
                 type: "function" as const,
                 function: { name: c.name, arguments: c.arguments || "{}" },
               })),
+              ...(it.reasoning && at > turn ? { reasoning_content: it.reasoning } : {}),
             }
           : {}),
       });
@@ -190,18 +224,18 @@ export function toMessages(items: readonly AgentItem[], system: string, vision?:
                 : r.output;
         out.push({ role: "tool", tool_call_id: c.id, content });
       }
-      // Tool results are text only in the OpenAI format, so a screenshot follows as a user message with the image.
+      // Tool results are text only in the OpenAI format, so a picture follows as a user message with the image.
       const images = it.calls.map((c) => results.get(c.id)).filter((r) => r?.status === "done" && r.image);
       // A model known not to read images gets a note instead of a picture its server would reject.
       if (images.length)
         out.push(
           vision === false
-            ? { role: "user", content: "(Sent by the app, not the user.) You can't see images, so the screenshot can't be shown to you. Tell the user to pick a model that reads images to use the screen." }
+            ? { role: "user", content: "(Sent by the app, not the user.) You can't see images, so the picture can't be shown to you. If the task needs it, tell the user to pick a model that reads images." }
             : {
                 role: "user",
                 content: [
-                  { type: "text", text: "(Sent by the app, not the user.) The screenshot:" },
-                  ...images.map((r) => ({ type: "image_url" as const, image_url: { url: r!.image! } })),
+                  { type: "text", text: `(Sent by the app, not the user.) ${images.length === 1 ? "The picture" : "The pictures, in order,"} from your tool call${images.length === 1 ? "" : "s"}:` },
+                  ...images.map((r): ContentPart => (pictures.has(r!.id) ? { type: "image_url", image_url: { url: r!.image! } } : { type: "text", text: LEFT_OUT })),
                 ],
               },
         );
@@ -221,7 +255,7 @@ const contentChars = (c: Message["content"]) =>
 
 /** About how many characters the messages are, tool calls included. */
 export const messageChars = (messages: readonly Message[]) =>
-  messages.reduce((n, m) => n + contentChars(m.content) + (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 0);
+  messages.reduce((n, m) => n + contentChars(m.content) + (m.reasoning_content?.length ?? 0) + (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 0);
 
 export function fitMessages(messages: Message[], budgetChars: number): Message[] {
   const out = messages.map((m) => ({ ...m }));
@@ -457,7 +491,7 @@ const PAGED = new Set(["read_output", "read_file"]);
 const PARALLEL_READS = new Set(["read_file", "read_files", "outline", "list_dir", "glob", "grep", "git_status", "git_diff", "git_log", "git_blame", "web_search", "fetch_url", "reference", "search_sessions", "skill"]);
 const MAX_PARALLEL_READS = 8;
 /** Tools a script can't call: the ones that end the turn, ask the user, keep the task list, start subagents or work with other sessions, and itself. */
-const NOT_IN_SCRIPTS = new Set(["run_script", "task", "ask_user", "propose_plan", "update_todos", "read_output", "start_helper", "wait_for_sessions", "merge_helper", "message_session"]);
+const NOT_IN_SCRIPTS = new Set(["run_script", "task", "ask_user", "request_secret", "propose_plan", "update_todos", "read_output", "start_helper", "wait_for_sessions", "merge_helper", "message_session"]);
 
 export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end: RunEnd }> {
   let items = [...o.items];
@@ -512,7 +546,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
     cut?: { reply: Extract<AgentItem, { kind: "assistant" }>; noteId: string },
   ): Promise<{ text: string; calls: AgentToolCall[] } | { end: RunEnd }> => {
     const budget = Math.max(8000, o.contextTokens * 3 - 12_000);
-    const messages = fitMessages(toMessages(items, o.system, o.vision), overflowed ? Math.floor(budget / 2) : budget);
+    const messages = fitMessages(toMessages(items, o.system, o.vision, pictureLimit(o.model)), overflowed ? Math.floor(budget / 2) : budget);
     const tuned = o.requestFields ? await o.requestFields({ step: ++steps, tools: (tools ?? []).map((t) => t.function.name), messages: messages.length }).catch(() => ({})) : {};
     const reply: Extract<AgentItem, { kind: "assistant" }> = {
       kind: "assistant",
@@ -607,6 +641,13 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         }
         set(items.filter((it) => it.id !== reply.id));
         return step(tools, final, overflowed, [...retries, `${e.note} Sent it again.`], tries + 1, cut);
+      }
+      // The server takes fewer pictures, or a smaller request, than was sent: send it again with fewer, down to none.
+      const fewer = !text && !calls.length && !contextOverflow(e) ? tighter(e, sentPictures(items.filter((it) => it.id !== reply.id), o.vision, pictureLimit(o.model))) : null;
+      if (fewer) {
+        learnLimit(o.model, fewer);
+        set(items.filter((it) => it.id !== reply.id));
+        return step(tools, final, overflowed, [...retries, "The model's server takes fewer pictures at once: sent it again without the oldest ones."], tries, cut);
       }
       // The model's window couldn't hold the prompt (the size estimate is rough, and a provider's limit can be lower
       // than its listing): once per step, write a checkpoint of the history now and send it again, fitted tighter.
@@ -780,7 +821,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         throw new Error(fixed.error);
       }
       const done = await callTool(inner, place);
-      if (done.status === "done") return done.output;
+      if (done.status === "done") return done.image ? `${done.output}\n[A script can't see pictures. Call ${name} itself, outside run_script, to look at it.]` : done.output;
       throw new Error(done.status === "denied" ? `The user declined ${name}.` : done.output || `${name} was ${done.status}.`);
     };
     const r = await script(source, { tools: names, mcp, call, signal: o.signal }).catch((e: unknown) => ({ ok: false, output: `The script engine failed to start: ${e instanceof Error ? e.message : String(e)}` }));
@@ -795,7 +836,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       await takeNotices();
       // Near the window: start a checkpoint in the background; past the limit, this step waits for it.
       if (o.compact) {
-        const chars = () => messageChars(toMessages(items, o.system, o.vision));
+        const chars = () => messageChars(toMessages(items, o.system, o.vision, pictureLimit(o.model)));
         if (!compacting && shouldCompact(items, chars(), o.contextTokens, true)) startCheckpoint();
         if (compacting && chars() > compactAtChars(o.contextTokens)) await compacting;
         if (o.signal.aborted) return "stopped";

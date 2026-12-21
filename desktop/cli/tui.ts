@@ -746,6 +746,7 @@ const TOOL_VERB: Record<string, string> = {
   read_output: say("readOutput"),
   browser_open: say("labelOpen"),
   ask_user: say("labelQuestion"),
+  request_secret: say("labelSecret"),
   propose_plan: say("labelPlan"),
 };
 
@@ -914,6 +915,8 @@ export function transcript(items: readonly AgentItem[], width: number, tick = 0)
 export type Question =
   /** A tool call that needs your answer; `choices` are labels, `selected` the one Enter picks. */
   | { kind: "tool"; tool: ToolItem | undefined; choices: string[]; selected: number }
+  /** A secret for the agent's commands (docs/product/code.md#secrets): typed here, drawn as dots, kept out of the session. */
+  | { kind: "secret"; name: string; reason: string; value: string; error?: string }
   /** Turning a plugin on (docs/product/code.md#plugins). */
   | { kind: "plugin"; name: string; scope: "user" | "project"; summary: string; dir: string; selected: number }
   /** A yes or no about something else ngtr would start: a project's MCP servers. */
@@ -1209,6 +1212,19 @@ function questionBox(q: Question, width: number): Line[] {
     const [first, ...rest] = q.text.split("\n");
     const labels = q.kind === "pick" ? q.choices : [say("labelYes"), say("labelNo")];
     const body = [[], title(q.title), ...wrapSegs([{ text: first, style: "bold" }], inner), ...rest.flatMap((l) => wrapSegs([{ text: l, style: "muted" }], inner)), [], choices(labels, q.selected), []];
+    return panel(body, width, { bar: "warn" });
+  }
+  if (q.kind === "secret") {
+    const body = [
+      [],
+      title(say("secretAsk", { name: q.name })),
+      ...wrapSegs([{ text: q.reason, style: "bold" }], inner),
+      ...wrapSegs([{ text: say("secretHint"), style: "muted" }], inner),
+      [],
+      [{ text: "❯ ", style: "muted" as const }, { text: "•".repeat(Math.min(q.value.length, inner - 4)) }] as Line,
+      ...(q.error ? wrapSegs([{ text: q.error, style: "error" }], inner) : []),
+      [],
+    ];
     return panel(body, width, { bar: "warn" });
   }
   if (q.kind === "plugin") {

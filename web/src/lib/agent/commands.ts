@@ -143,6 +143,8 @@ export type CommandAction =
   | { kind: "goal"; objective: string }
   | { kind: "mode"; mode: Mode }
   | { kind: "new" }
+  /** Folds the session so far into a checkpoint (lib/agent/compaction.ts). */
+  | { kind: "compact" }
   | { kind: "skills" }
   | { kind: "import-skill" }
   | { kind: "export-skill"; name: string }
@@ -173,6 +175,7 @@ const APP_COMMANDS: AppCommand[] = [
   { name: "auto-edit", kind: "app", run: () => ({ kind: "mode", mode: "auto-edit" }) },
   { name: "full-auto", kind: "app", run: () => ({ kind: "mode", mode: "full-auto" }) },
   { name: "new", kind: "app", run: () => ({ kind: "new" }) },
+  { name: "compact", kind: "app", run: () => ({ kind: "compact" }) },
   { name: "btw", kind: "app", run: (a) => ({ kind: "side", question: a }) },
   { name: "skills", kind: "app", run: () => ({ kind: "skills" }) },
   { name: "import-skill", kind: "app", run: () => ({ kind: "import-skill" }) },

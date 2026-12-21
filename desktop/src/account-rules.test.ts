@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { accountRoute, featureOffMessage, readFeatures, savedFeatures } from "@/lib/accounts/features";
 import {
   accountOrigin,
-  accountRoute,
   desktopUserAgent,
-  featureOffMessage,
   linkPageUrl,
   readCallback,
-  readFeatures,
-  savedFeatures,
   sessionFromSetCookie,
   startAccount,
   transition,
@@ -132,6 +129,8 @@ describe("requests sent to the service once signed in", () => {
     ["GET", "/api/providers/search", "providers"],
     ["PUT", "/api/providers/search", "providers"],
     ["DELETE", "/api/providers/search", "providers"],
+    ["GET", "/api/shared-projects", "sharing"],
+    ["POST", "/api/shared-projects", "sharing"],
     ["GET", "/api/model-shares", "providers"],
     ["POST", "/api/model-shares/join", "providers"],
     ["DELETE", "/api/model-shares/members", "providers"],
@@ -170,7 +169,7 @@ describe("requests sent to the service once signed in", () => {
   });
 
   it("says which switch to turn back on", () => {
-    expect(featureOffMessage("providers")).toBe("Your account's providers are turned off for this app in Settings → Your data.");
+    expect(featureOffMessage("providers", "app")).toBe("Your account's providers are turned off for this app in Settings → Your data.");
   });
 
   it("names the app in its user agent", () => {

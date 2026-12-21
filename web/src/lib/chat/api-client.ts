@@ -56,6 +56,7 @@ export interface OutgoingMessage {
   content: string | ContentPart[] | null;
   tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[];
   tool_call_id?: string;
+  reasoning_content?: string;
 }
 
 export async function fetchModels(): Promise<ModelInfo[]> {

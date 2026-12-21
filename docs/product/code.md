@@ -50,6 +50,7 @@ automations and everything else Code does. The desktop app around it (the shell,
 - [Settings](#settings)
 - [What is built](#what-is-built)
 - [Compaction](#compaction)
+- [Pictures in a long session](#pictures-in-a-long-session)
 - [Subagents](#subagents)
 - [Subagents that edit](#subagents-that-edit)
 - [Subagents in the background](#subagents-in-the-background)
@@ -57,6 +58,7 @@ automations and everything else Code does. The desktop app around it (the shell,
 - [Model variants](#model-variants)
 - [Target: as capable as the best coding agents](#target-as-capable-as-the-best-coding-agents)
 - [Tools](#tools)
+- [Secrets](#secrets)
 - [Retries](#retries)
 - [Usage limits](#usage-limits)
 - [Cache warming](#cache-warming)
@@ -750,6 +752,7 @@ Skills**; kept on this device, `lib/agent/skill-settings.ts`): it leaves the men
 | App command | What it does |
 | --- | --- |
 | `/plan [task]` | Switches to **Plan** mode, and starts the task if one follows. |
+| `/compact` | Folds the work so far into a [checkpoint](#compaction) now. |
 | `/goal <objective>` | Keeps working across turns until the goal is met ([goal mode](#goal-mode)). |
 | `/ask`, `/auto-edit`, `/full-auto` | Switches the permission mode. |
 | `/new` | Starts a new session in the same project. |
@@ -1049,6 +1052,10 @@ How they run:
   the transcript and the others still work. **Inspector → Project → MCP servers** lists them, with **Restart
   servers** and **Ask again before they start**.
 
+- **Reconnected when gone:** when a local server's program has ended, or a remote one no longer knows the session (it
+  restarted, or the session expired), the call starts it again and goes on, once (`callReconnecting` in `mcp.ts`; `ngtr`
+  too). A call that had already reached the server is sent again only when its tool just reads; otherwise the model is
+  told that it may have run, and its next call uses the new connection.
 - **Remote servers of yours share one connection** across every project, session and chat; local servers and a
   project's servers run once per project (local ones start in its folder).
 
@@ -1261,7 +1268,7 @@ In `ngtr`, `--no-bell` and `--no-notify` turn them off.
 
 ## Automations
 
-An automation runs a prompt in a project on a schedule, with no one at the machine
+An automation runs a prompt, [a command you approved](#automations-that-run-a-command), or both in a project on a schedule, with no one at the machine
 (`web/src/lib/agent/automations.ts`, run by the agent host). Open one from a project's menu → **Automations…**
 (`components/code/automations-dialog.tsx`).
 
@@ -1278,6 +1285,26 @@ An automation runs a prompt in a project on a schedule, with no one at the machi
   kept. **Run now** starts one at once (it counts against the daily cap).
 
 Automations are kept in `code-automations.json` in the app's data folder, never in the project.
+
+### Automations that run a command
+
+Fill in **Command to run first** and each run starts with that command:
+
+- **With a task too:** the agent gets the command and its output, then works on the task ("`npm test`", then "fix what
+  failed"). A command that fails doesn't stop the run; its exit code is part of what the agent sees.
+- **With no task:** only the command runs. No model is called, so it costs nothing, and an exit code other than 0 marks
+  the run as failed.
+
+**You approve the exact command once**, in a native dialog when you save the automation. It shows the whole command, the
+folder and whether it runs in the [sandbox](#turning-the-sandbox-on-or-off). Decline and the automation isn't saved. The
+app keeps only a hash of what you allowed (`desktop/src/code/automation-command.ts`, `trust.ts`), and the main process
+checks it at every run: another command, a moved folder or a sandbox turned off since then is refused until you save the
+automation again. A command approved without the sandbox may also run inside it, never the other way around.
+
+- It runs like the agent's `run_command`: same environment, [hooks](#hooks) and [managed policy](#managed-policy), and a
+  **deny** [rule](#permission-rules) still stops it. [Secrets](#secrets) are never given to it. It is stopped after just
+  under 10 minutes.
+- Nothing else changes about what the agent itself may run in an automation, and a paired phone can't make or change one.
 
 ### Automations in a worktree
 
@@ -1371,7 +1398,8 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 - **Files in a message:** `@path` attaches a file from the project (or `~/…`) to the message, `@src/a.ts#20-45` or
   `@src/a.ts#L37-42` only those lines, with a note of which (the same syntax as the app's [mentions](#mentions);
   `desktop/cli/attach.ts`). Images go as pictures; a binary
-  file, a PDF or a text file over 2 MB without a range is refused with the reason, and the message is still sent. An
+  file or a text file over 2 MB without a range is refused with the reason, and the message is still sent; a PDF goes as
+  its text. An
   `@word` that isn't a file (`@here`) stays text, and an e-mail address is never one.
 - **Shell lines:** a message that starts with `!` (`!npm test`) runs that command in the project, through the same
   tool, sandbox and approvals as the agent's `run_command`, and shows its output. The output stays in the session: it
@@ -1638,6 +1666,7 @@ holds only the shell from before `ngtr` started. To select text with the mouse w
 | `/help` | Every key and command. |
 | `/model`, `/mode` | Pick the model or the permission mode from a menu (also `/ask`, `/auto-edit`, `/full-auto`). |
 | `/plan <task>`, `/approve` | Read only and propose a plan; then carry it out. |
+| `/compact` | Folds the work so far into a [checkpoint](#compaction) now. |
 | `/goal <goal>` | [Goal mode](#goal-mode). |
 | `/new`, `/clear` | A new session. |
 | `/sessions` | This folder's sessions, newest first; pick one to switch to it (a running one keeps running). |
@@ -1777,10 +1806,14 @@ would bring it near the model's window (`web/src/lib/agent/compaction.ts`):
 
 - **When:** written in the background from 80% of the limit on, while the agent keeps working
   (`earlyCompactAtChars`), so a step usually never waits for it. The limit is where the messages would
-  leave less than 15% of the window free (at least 16K tokens, at most half the window); a step that
+  leave less than 15% of the window free (at least 16K tokens, at most half the window), and never more than 400K
+  tokens into a larger window (`MAX_FILLED`): on a 1M-token model every step would resend it all, slowly and at full
+  price, and models follow long contexts less well; a step that
   reaches it before the checkpoint is done waits for that one (or starts one), at the start of the step,
   never in the middle of one. A checkpoint still being written when the turn ends lands before the turn
   is over; **Stop** cancels it.
+- **When you ask:** `/compact` in the app and `ngtr` folds the work so far at once, for example before a new task in
+  the same session. It waits for no size, needs the session to be idle, and says so when there is nothing to fold.
 - **What it keeps:** the same sections as a long chat's summary ([web.md](web.md#context)):
   objective, requirements, decisions, at most 15 files that matter, what is done, and what is open
   or blocked with the next move, at most about 700 words (`lib/chat/checkpoint.ts`). After it, the
@@ -1796,6 +1829,17 @@ would bring it near the model's window (`web/src/lib/agent/compaction.ts`):
 - **Any model:** the reply is read forgivingly and kept as free-form notes when it has no
   sections. When compaction fails (the model is down, writes nothing), the transcript says so and
   the session goes on with old outputs shortened (`fitMessages`). Subagents don't compact.
+
+## Pictures in a long session
+
+Every request sends the session again, so a task that takes many screenshots would pass a provider's limits and pay for
+old pictures at each step. A request carries the newest pictures only: at most 20, and at most 12 million characters of
+picture data (`web/src/lib/agent/pictures.ts`). An older one is replaced by a line saying it was left out, and the agent
+can take or open it again. The agent's own go before the ones you attached, and they go in batches, so the
+[prompt cache](providers.md#prompt-caching) starts over rarely.
+
+A provider with a lower limit refuses the request. The loop then sends it again with fewer pictures, down to none, and
+keeps to that for the rest of the turn, so a session never gets stuck on its own screenshots.
 
 ## Subagents
 
@@ -1956,13 +2000,13 @@ process, `desktop/src/code/tools.ts`):
 
 | Group | Tools |
 | --- | --- |
-| Read | `read_file`, `read_files` (up to 20 files or ranges in one call, each under a `==> path <==` header; 500 lines of each by default), `outline` (a file's functions, classes, types or headings with line numbers, by line patterns for JS/TS, Python, Go, Rust, the JVM languages, Swift, C/C++, Ruby, PHP, shell, Markdown, CSS and SQL; `desktop/src/code/outline.ts`), `list_dir` (with `depth` up to 5, the folders inside too, at most 1,000 entries; dependencies and builds listed but not opened), `glob`, `grep`, `git_status`, `git_diff` (the uncommitted changes, or with `ref` a commit, a range such as `main...ngtr/task-1`; `stat` for a file summary), `git_log`, `git_blame` (who last changed each line of a file or a range of it, and in which commit; 200 lines by default, 1,000 at most), `search_sessions` ([finding past work](#finding-past-work)), `skill` ([skills](#skills-and-slash-commands)), `read_terminal` (your [terminal](#terminal)) |
+| Read | `read_file` (also [pictures and PDFs](#pictures-and-pdfs)), `read_files` (up to 20 files or ranges in one call, each under a `==> path <==` header; 500 lines of each by default), `outline` (a file's functions, classes, types or headings with line numbers, by line patterns for JS/TS, Python, Go, Rust, the JVM languages, Swift, C/C++, Ruby, PHP, shell, Markdown, CSS and SQL; `desktop/src/code/outline.ts`), `list_dir` (with `depth` up to 5, the folders inside too, at most 1,000 entries; dependencies and builds listed but not opened), `glob`, `grep`, `git_status`, `git_diff` (the uncommitted changes, or with `ref` a commit, a range such as `main...ngtr/task-1`; `stat` for a file summary), `git_log`, `git_blame` (who last changed each line of a file or a range of it, and in which commit; 200 lines by default, 1,000 at most), `search_sessions` ([finding past work](#finding-past-work)), `skill` ([skills](#skills-and-slash-commands)), `read_terminal` (your [terminal](#terminal)) |
 | Edit | `edit_file` (exact string replace, which smaller models handle best; the same text on both sides is reported as "no change needed", not a failure, so a model doesn't loop re-reading an edit it already made; when the text isn't found exactly, the usual slips are forgiven if the match is still unique: line numbers copied from `read_file`, CRLF, trailing spaces, other indentation (the new text takes the file's), `\n` written as an escape; otherwise the error shows the closest lines to copy from; `replaceExact` in `desktop/src/code/rules.ts`; every Code request turns the server's DRY repeat penalty off (`dry_multiplier: 0`), since it pushes the model away from text already in the context and so bends copied `old_string`s), `multi_edit` (several replacements in one file, all or none), `apply_patch` ([several files in one patch](#apply-patch)), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
 | Run | `run_command` (sandboxed, with a timeout; one still running at its timeout moves to the background instead of being killed, unless all 5 background slots are taken; with **Network** off, a download or install that fails, or any failure that names a DNS or connect error, gets a note saying the network is off and retrying won't help, `networkBlocked` in `desktop/src/code/rules.ts`), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` (exactly the files named, or everything; see [Git](#git)) |
 | Web | `web_search`, `fetch_url`, run on our server like in chats ([web.md](web.md#tools)) |
 | Show | `show_artifact` (a page, picture, document or diagram the agent made, as a card you open; [artifacts](#artifacts)) |
 | Make | `generate_image`, `generate_video` (with your own provider, saved in the project; only when one of your providers makes them; [pictures and videos](#pictures-and-videos)) |
-| The page | `update_todos`, `task` ([subagents](#subagents); `edit: true` for [one that edits](#subagents-that-edit)), `propose_plan`, `ask_user` (a question with clickable choices; the turn ends and the answer comes as the next message), `run_script` ([code mode](#code-mode); off by default) |
+| The page | `update_todos`, `task` ([subagents](#subagents); `edit: true` for [one that edits](#subagents-that-edit)), `propose_plan`, `ask_user` (a question with clickable choices; the turn ends and the answer comes as the next message), `run_script` ([code mode](#code-mode); off by default), `request_secret` ([secrets](#secrets)) |
 
 Reads that need no OK (`read_file`, `read_files`, `outline`, `list_dir`, `glob`, `grep`, the git reads, `web_search`,
 `fetch_url`, `reference`, `search_sessions`, `skill`) run at the same time when a reply asks for several, up to 8 at
@@ -1972,7 +2016,7 @@ asks for independent reads in one reply, `read_files` for files it already knows
 `outline` on long files, so a task takes fewer steps.
 
 `glob` leaves out what git ignores (`.gitignore`, `.git/info/exclude`, your global excludes file), from one
-`git ls-files --ignored --directory` call; so does `grep` when ripgrep isn't installed (ripgrep respects them itself).
+`git ls-files --ignored --directory` call; so does `grep` where it runs without ripgrep (ripgrep respects them itself).
 `list_dir` still lists everything, ignored folders included, so the agent can see they are there.
 
 Plan mode gets the reading, web and page tools only; read-only subagents get the reading and web tools. A
@@ -2097,6 +2141,24 @@ The agent writes the file in the project first, then shows it; the session gets 
   about. It isn't offered to subagents. The content isn't sent back to the model, only a line saying it was shown.
 - In `ngtr` the transcript shows "Shared <name> (<path>)"; open the file yourself.
 
+### Search
+
+`grep` runs [ripgrep](https://github.com/BurntSushi/ripgrep), which every desktop package carries (`resources/bin/rg`,
+MIT, with its license beside it), so search is fast and the same on every computer. The build is the project's own
+release, pinned with its SHA-256 per system and processor in `desktop/ripgrep.json`; `npm run ripgrep` fetches it for
+`npm start`, and the `make` scripts for each package. The npm `ngtr` uses an installed one, looked for only in fixed
+places and never on `PATH`, where a project could put its own first. Without any, and for a pattern ripgrep's engine
+doesn't take (look-around, backreferences), a slower search in TypeScript answers (`walkGrep` in
+`desktop/src/code/tools.ts`). A path that doesn't exist and a pattern that can't be read come back as errors, not as "no
+matches".
+
+### Pictures and PDFs
+
+`read_file` opens a picture (`.png`, `.jpg`, `.gif`, `.webp`, up to 8 MB) as something the model looks at, scaled down as
+an attachment is, and a PDF (up to 20 MB) as its text, page by page (`desktop/src/code/media-files.ts`). So the agent can
+check the screenshot a test left, a mock-up in the repo or a spec. A model that can't see pictures is told so instead. A
+PDF with no text in it (a scan) says that. On a [cloud computer](#sessions-on-a-cloud-computer) pictures can't be opened.
+
 ### Pictures and videos
 
 When one of your providers makes pictures or videos (OpenAI, xAI or Google Gemini; prices, caps and how a call
@@ -2116,6 +2178,28 @@ When a background command ends (one started with `start_background`, or a comman
 timeout), the agent is told at its next step, once, with the exit code (`backgroundEnded` in
 `desktop/src/code/tools.ts`, asked for over `code:background-ended`), so it doesn't poll `read_background`.
 A command that ends while the agent is idle is reported with your next message.
+
+## Secrets
+
+When a command needs a key or a token, the agent asks for it with `request_secret` instead of having you paste it into
+the chat. You see the name (`NPM_TOKEN`) and the reason, and type the value into a masked box in the app or `ngtr`.
+
+- **The model never gets the value.** It goes from the window straight to the main process
+  (`desktop/src/code/secrets.ts`), which sets it as an environment variable for this session's `run_command` and
+  `start_background`. The agent sees only the name, and uses `$NPM_TOKEN`.
+- **Kept in memory only**, for that session, until you delete the session or quit the app. It isn't saved, synced or
+  logged, and other sessions, hooks, MCP servers and formatters don't get it.
+- **Hidden in what comes back:** where a command prints the value, plainly or in a common encoding, the agent and the
+  transcript get `[secret NPM_TOKEN]`.
+- **Always asked**, in every permission mode and whatever the [rules](#permission-rules) say. A name that would change
+  how commands run (`PATH`, `NODE_OPTIONS`, `LD_*`, `GIT_*`, …) is refused.
+
+What it doesn't do: a command that has the secret can still send it somewhere or write it to a file, and one that changes
+the value first can print it unrecognized. Approve such commands with that in mind, and prefer a key with few rights.
+A value is one line of at least 6 characters.
+
+Only where you are at the computer: a paired phone can decline but not answer, and `ngtr --plain`, automations and cloud
+sessions don't have it.
 
 ## Retries
 

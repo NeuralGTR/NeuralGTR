@@ -37,6 +37,7 @@ import {
   McpAuthRequired,
   McpClient,
   StdioTransport,
+  callReconnecting,
   PROJECT_MCP_FILES,
   mcpToolName,
   parseMcpConfig,
@@ -329,7 +330,14 @@ interface Conn {
 }
 const conns = new Map<string, Promise<Conn>>();
 /** What a model's tool name runs: one of the server's tools, or listing or reading its resources. */
-type Route = { key: string; kind: "tool" | "list-resources" | "read-resource"; tool: string; readOnly: boolean };
+type Route = {
+  key: string;
+  kind: "tool" | "list-resources" | "read-resource";
+  tool: string;
+  readOnly: boolean;
+  /** Its server as it was started (approved, for one of a project's), to start it again when it is gone. */
+  server: { name: string; config: McpServer };
+};
 /** Per project: the model's tool name -> which connection and what it runs. */
 const routes = new Map<string, Map<string, Route>>();
 /** Remote servers that last refused for want of a sign-in, with their WWW-Authenticate header. */
@@ -385,6 +393,19 @@ function connection(key: string, p: McpProject, name: string, s: McpServer): Pro
     c.catch(() => conns.delete(key));
   }
   return c;
+}
+
+/** One call's connection for `callReconnecting`: started again from the route's settings when it is gone. */
+function reconnecting(p: McpProject, r: Route) {
+  let used: Promise<Conn> | null = null;
+  return {
+    get: () => (used = connection(r.key, p, r.server.name, r.server.config)),
+    drop: (c: Conn) => {
+      // Another call may have connected again already: only the connection this call used is forgotten.
+      if (conns.get(r.key) === used) conns.delete(r.key);
+      c.client.close();
+    },
+  };
 }
 
 /** Closes servers: one project's (shared ones stay), or all of them (saving your servers, quitting). */
@@ -455,14 +476,14 @@ async function startServers(p: McpProject, servers: { name: string; scope: Scope
         const c = await connection(key, p, name, server);
         const tools: ToolSpec[] = c.tools.map((t) => {
           const full = mcpToolName(name, t.name);
-          route.set(full, { key, kind: "tool", tool: t.name, readOnly: t.readOnly });
+          route.set(full, { key, kind: "tool", tool: t.name, readOnly: t.readOnly, server: { name, config: server } });
           return { name: full, server: name, tool: t.name, description: t.description, inputSchema: t.inputSchema, readOnly: t.readOnly };
         });
         if (c.client.hasResources)
           for (const r of RESOURCE_TOOLS) {
             const full = mcpToolName(name, r.tool);
             if (route.has(full)) continue;
-            route.set(full, { key, kind: r.kind, tool: r.tool, readOnly: true });
+            route.set(full, { key, kind: r.kind, tool: r.tool, readOnly: true, server: { name, config: server } });
             tools.push({ name: full, server: name, tool: r.tool, description: r.description(name), inputSchema: r.inputSchema, readOnly: true });
           }
         return { name, scope, tools, error: null, needsSignIn: server.type === "http" && challenges.has(server.url) };
@@ -527,21 +548,21 @@ export const callChatTool = (name: string, args: Record<string, unknown>, signal
  */
 export async function callTool(p: McpProject, name: string, args: Record<string, unknown>, signal: AbortSignal, present = true, session?: string) {
   const r = routes.get(p.id)?.get(name);
-  const c = r && (await conns.get(r.key)?.catch(() => null));
-  if (!r || !c) throw new ToolError(`The MCP tool ${name} isn't available (its server stopped or was removed).`);
+  if (!r) throw new ToolError(`The MCP tool ${name} isn't available (its server was removed or didn't start).`);
+  const using = <T>(use: (c: Conn) => Promise<T>) => callReconnecting(reconnecting(p, r), r.readOnly, use);
   if (r.kind === "list-resources") {
-    const list = await withTimeout(CONNECT_MS, signal, (s) => c.client.listResources(s), `Listing ${name}'s resources`);
+    const list = await using((c) => withTimeout(CONNECT_MS, signal, (s) => c.client.listResources(s), `Listing ${name}'s resources`));
     if (!list.length) return { output: "The server lists no resources." };
     return { output: list.map((x) => `${x.uri}  ${x.name}${x.mimeType ? ` (${x.mimeType})` : ""}${x.description ? ` - ${x.description}` : ""}`).join("\n") };
   }
   if (r.kind === "read-resource") {
     const uri = typeof args.uri === "string" ? args.uri.trim() : "";
     if (!uri) throw new ToolError("uri is required: the resource's URI, from list_resources.");
-    return withTimeout(CALL_MS, signal, (s) => c.client.readResource(uri, s), `Reading ${uri}`);
+    return using((c) => withTimeout(CALL_MS, signal, (s) => c.client.readResource(uri, s), `Reading ${uri}`));
   }
   if (present) attended.set(r.key, (attended.get(r.key) ?? 0) + 1);
   try {
-    return await withTimeout(CALL_MS, signal, (s) => c.client.callTool(r.tool, args, s, session), `The MCP tool ${name}`);
+    return await using((c) => withTimeout(CALL_MS, signal, (s) => c.client.callTool(r.tool, args, s, session), `The MCP tool ${name}`));
   } finally {
     if (present) attended.set(r.key, (attended.get(r.key) ?? 1) - 1);
   }

@@ -309,6 +309,7 @@ cd desktop && npm run make:flatpak && npm run make:snap   # after make:linux: th
 cd desktop && npm run sandbox                        # Windows only: build the command sandbox (cargo) into build/bin/
 cd desktop && npm run terminal                       # the terminal service (cargo) into build/bin/, for npm start and the tests
 cd desktop && npm run input                          # screen control's input helper (cargo) into build/bin/ (docs/product/code.md#screen-control)
+cd desktop && npm run ripgrep                        # the bundled ripgrep (its release, checked by SHA-256) into build/bin/ for npm start and the tests
 cd desktop && npm run llama                          # the bundled llama-server (llama.cpp's release, checked by SHA-256) into build/llama/<arch>/ for npm start
 cd desktop/native/terminal && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   # the terminal service
 cd desktop/native/input && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   # screen control's input helper
@@ -484,7 +485,8 @@ consistent:
   `docs/project/decisions.md`): Python packages (`uv lock --upgrade`), web packages (`cd web && npm outdated`,
   then `npm install <pkg>@latest`), Python and Node versions, the Docker images in `deploy/` and
   `deploy/searxng/`, GitHub Action versions, tools in `scripts/`, and the bundled llama.cpp (`desktop/llama-server.json`:
-  the newest stable release's build and its archives' SHA-256, the optional GPU engines' `engines` with it, docs/product/local-models.md#the-bundled-llama-server), and the MLX engine
+  the newest stable release's build and its archives' SHA-256, the optional GPU engines' `engines` with it, docs/product/local-models.md#the-bundled-llama-server), the bundled ripgrep
+  (`desktop/ripgrep.json`: the newest release and its archives' SHA-256, docs/product/code.md#search), and the MLX engine
   (`node desktop/scripts/pin-mlx.mjs`, docs/product/local-models.md#the-mlx-engine). Then run every check (pytest, ruff,
   web lint/test/build, `npm audit`, `pip-audit`) and fix what breaks.
   - In the same run, go through the same list against the code as it is now, even if nothing changed,
@@ -608,7 +610,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   - **Python:** `uv sync --locked` (lockfile must match `pyproject.toml`),
     `ruff check`, `ruff format --check`, `pytest`.
   - **Web:** `npm ci`, `npm run lint`, `npm test` (vitest), `npm run build` (includes the TypeScript typecheck).
-  - **Desktop:** `npm ci --ignore-scripts`, `npm run lint` (eslint + typecheck), `npm test` (vitest).
+  - **Desktop:** `npm ci --ignore-scripts`, `npm run lint` (eslint + typecheck), `npm test` (vitest), with the bundled ripgrep fetched first.
   - **Browser extension:** `npm ci`, `npm run lint` (eslint + typecheck), `npm test` (vitest), `npm run build`.
   - **Local models image:** builds `deploy/local-models/Dockerfile`, runs it, and checks it runs without privileges and
     answers only with its key (only when the image's files or the server's code change).
@@ -696,7 +698,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   block. A gap on one platform is a bug to close, not a design.
 - **Every web feature works in the desktop app too** (owner, 2026-11-26). The bundled server has accounts off, so a
   feature that needs the account (the account's providers, sync, scheduled chats, sharing) goes through `accountRoute` in
-  `desktop/src/account-rules.ts` when signed in (each one a switch in Settings → Your data, enforced in the main process), and shows a way to sign in when signed out instead of hiding.
+  `web/src/lib/accounts/features.ts` when signed in (each one a switch in Settings → Your data, enforced in the main process), and shows a way to sign in when signed out instead of hiding.
   Links others open point at the account service, never at the app. When you add or change a web feature, check it in
   the desktop app in the same change; a gap that can't be closed yet is listed in docs/product/desktop.md.
 - New main-process calls go through the preload's allowlist and a handler that checks the sender (`isAppUrl`);
@@ -705,7 +707,13 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   (`seatbeltProfile`, `bwrapArgs`, `windowsSandboxArgs`: one `SandboxPolicy` for all three) when the project has it on; never widen its read or write rules without a written reason. The
   sandbox is off by default (owner, 2026-11-26) and turned on per project (`sandboxed(p)` in tools.ts, `code:set-sandbox`;
   docs/product/code.md#turning-the-sandbox-on-or-off); turning it off again is confirmed in a native dialog and nothing
-  else may do it. Without it the permission mode decides what is asked, and automations never run commands.
+  else may do it. Without it the permission mode decides what is asked, and the
+  agent in an automation never runs commands. An automation's own fixed command (owner, 2026-12-21;
+  docs/product/code.md#automations-that-run-a-command) runs only while it is exactly what the user allowed in the native
+  dialog when saving it (`automation-command.ts`); never widen that to a pattern, and never let the page, the model or a
+  paired device approve one.
+- A secret the user types for a session (`request_secret`, docs/product/code.md#secrets) goes from the window to the main
+  process and to that session's commands only: never to the model, a file, a log, the agent host or another device.
 - Computer access (terminal and files outside the project, docs/product/code.md#computer-access) is asked about in
   the main process's native dialog for every call (`computer:tool`); never move that question into the page, or let it
   reach `PRIVATE_HOME_PATHS` without the per-command credentials tick. Its **Always** answers (owner, 2026-12-10;

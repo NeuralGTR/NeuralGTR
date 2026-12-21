@@ -26,8 +26,12 @@ export type OpenAIPart = { type: "text"; text?: string } | { type: "image_url"; 
 export interface OpenAIMessage {
   role: string;
   content: string | OpenAIPart[] | null;
-  tool_calls?: { id: string; type?: string; function: { name: string; arguments: string } }[];
+  /** `extra_content`: a provider's own addition to a call, given back with it (kept-reasoning.ts). */
+  tool_calls?: { id: string; type?: string; function: { name: string; arguments: string }; extra_content?: unknown }[];
   tool_call_id?: string;
+  /** Assistant only: the reasoning that led to its tool calls, as text (lib/agent/loop.ts) or as OpenRouter signed it. */
+  reasoning_content?: string;
+  reasoning_details?: unknown[];
 }
 
 /**

@@ -447,7 +447,7 @@ build it once in `web/src/lib/` and use it in both.
     All new words go in `web/src/messages/en/account.json`. Check at 375 px.
   - **Desktop app and extension:** they sign in by opening the service in the browser (device links,
     docs/product/desktop.md#signing-in), so Google works there through `/login` with no app change. The account page
-    inside the desktop app goes through `accountRoute` (`desktop/src/account-rules.ts`): `/api/account/google` would be
+    inside the desktop app goes through `accountRoute` (`web/src/lib/accounts/features.ts`): `/api/account/google` would be
     forwarded as `account`, but connecting needs Google's page in a browser, so open it on the service's site like
     adding a passkey (`site` from `useDesktopAccount`). Test it in a desktop build (desktop/AGENTS.md: build with
     `NEURALGTR_ACCOUNT_SERVER`).
@@ -1071,6 +1071,16 @@ listed above are left out). Roughly in order of value for the effort.
   - [ ] Plugins installed from a Git URL at a pinned commit, updated and removed on request ([#99](https://github.com/NeuralGTR/NeuralGTR/issues/99))
   - [ ] Publish an artifact to your own host (S3, Cloudflare, Vercel) through a plugin, asked every time ([#102](https://github.com/NeuralGTR/NeuralGTR/issues/102))
   - [ ] OpenTelemetry export of sessions to your own collector, off by default ([#100](https://github.com/NeuralGTR/NeuralGTR/issues/100))
+- [x] **Found missing next to OpenCode** (2026-12-21): ripgrep in every package ([Search](../product/code.md#search)); a
+      thinking model's reasoning kept between tool steps ([providers.md](../product/providers.md#reasoning-between-tool-steps));
+      MCP servers reconnected when they are gone; `read_file` opens
+      [pictures and PDFs](../product/code.md#pictures-and-pdfs); old pictures left out of
+      [long sessions](../product/code.md#pictures-in-a-long-session); [secrets](../product/code.md#secrets) typed into a masked
+      box the model never sees; `/compact`, and earlier summaries on very large windows
+      ([Compaction](../product/code.md#compaction)); [automations that run a command](../product/code.md#automations-that-run-a-command)
+- [x] **The account's switches in the browser too** (2026-12-21): providers, sync, scheduled chats and shared chats, each
+      turned off per browser and refused by the server ([accounts.md](../product/accounts.md#through-your-account));
+      shared projects reach the account from the desktop app
 
 ## To check later (not scheduled)
 - [x] **Hardcoded English and other hardcoding** (owner, 2026-11-24): audited 2026-12-11, the list is in

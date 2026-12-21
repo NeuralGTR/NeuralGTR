@@ -9,7 +9,8 @@ import { MODEL_API_KEY, MODEL_API_URL, MODEL_SERVERS, RESEARCH_MODELS } from "./
 import { externalContext, externalModels, notConnected, providerChat, resolveExternal } from "./providers";
 import { recordCall, timed } from "./health";
 import { budgetRefusal, requestEnded, requestStarted } from "./hosting-budget";
-import { takesVideo, type ChatBody } from "./providers/shared";
+import { hasReasoning, withoutReasoning } from "./providers/kept-reasoning";
+import { takesVideo, type ChatBody, type OpenAIMessage } from "./providers/shared";
 import { translator } from "@/lib/i18n/core";
 
 const errorText = translator("errors");
@@ -160,7 +161,11 @@ export async function chatCompletions(body: { model?: string; [key: string]: unk
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { provider_options, reasoning_effort, ...own } = body;
   const effort = typeof reasoning_effort === "string" && effortLevels({ id: String(body.model) }).includes(reasoning_effort);
-  const payload = JSON.stringify(effort ? { ...own, reasoning_effort } : own);
+  const request = effort ? { ...own, reasoning_effort } : own;
+  let payload = JSON.stringify(request);
+  // Reasoning sent back with a tool step (lib/agent/loop.ts): a chat template that can't place it fails the request.
+  const messages = Array.isArray(body.messages) ? (body.messages as OpenAIMessage[]) : [];
+  let reasoning = hasReasoning(messages);
   let failure: unknown;
   for (const [i, url] of servers.entries()) {
     const last = i === servers.length - 1;
@@ -177,6 +182,12 @@ export async function chatCompletions(body: { model?: string; [key: string]: unk
           signal,
         });
       let res = await post();
+      if (reasoning && (res.status === 400 || res.status === 500)) {
+        await res.body?.cancel();
+        payload = JSON.stringify({ ...request, messages: withoutReasoning(messages) });
+        reasoning = false;
+        res = await post();
+      }
       const until = Date.now() + LOADING_WAIT_MS;
       while (last && res.status === 503 && Date.now() < until) {
         if (!isLoadingModel(res.status, await res.clone().text())) break;
@@ -207,7 +218,9 @@ function onEnd(res: Response, end: () => void): Response {
   }
   let ended = false;
   const once = () => {
-    if (!ended) (ended = true), end();
+    if (ended) return;
+    ended = true;
+    end();
   };
   const reader = res.body.getReader();
   const body = new ReadableStream<Uint8Array>({

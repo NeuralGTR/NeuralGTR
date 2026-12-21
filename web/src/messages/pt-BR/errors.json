@@ -3,6 +3,7 @@
     "acceptTerms": "Confirme que você tem 18 anos ou mais e concorde com os Termos de Serviço e a Política de Privacidade para criar uma conta.",
     "adminLinkUsed": "Este link expirou ou já foi usado. Peça um novo a um administrador.",
     "botCheckDown": "A verificação de que você não é um robô não está funcionando agora. Tente de novo em um minuto.",
+    "featureOff": "{id, select, providers {Os provedores da sua conta estão desativados} sync {A sincronização está desativada} schedules {Os chats agendados estão desativados} other {Os chats compartilhados estão desativados}} {where, select, app {para este app} other {neste navegador}} em Configurações → Seus dados.",
     "botCheckFailed": "A verificação de que você não é um robô não passou. Tente de novo.",
     "botCheckMissing": "Conclua a verificação de que você não é um robô e tente de novo.",
     "codesLockedOut": "Códigos errados demais para esta conta. Tente de novo em 15 minutos.",

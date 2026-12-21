@@ -334,6 +334,24 @@ export function runTui(o: TuiOptions): Promise<void> {
           }
         };
         const tool = find(items);
+        // The box is the question: what is typed goes to the commands' side (secrets.ts), then the call is answered.
+        if (tool?.name === "request_secret") {
+          const q: Extract<Question, { kind: "secret" }> = { kind: "secret", name: String(tool.args.name ?? ""), reason: String(tool.args.reason ?? ""), value: "" };
+          const reply = (approval: Approval) => void o.host.handle({ type: "session.answer", id: sid, approval });
+          const askSecret = () =>
+            ask(q, (c) => {
+              if (c === "cancel") return reply("deny");
+              void o.call("code:secret-offer", { project: ctx.project.id, session: sid, callId: tool.callId, name: tool.args.name, value: q.value }).then(
+                () => reply("once"),
+                (e: unknown) => {
+                  q.error = e instanceof Error ? e.message : String(e);
+                  askSecret();
+                },
+              ).finally(() => (q.value = ""));
+            }, sid);
+          askSecret();
+          return;
+        }
         const choices = toolChoices(tool);
         ask(
           { kind: "tool", tool, choices, selected: 0 },
@@ -865,6 +883,13 @@ export function runTui(o: TuiOptions): Promise<void> {
           setMode(action.mode);
           note = `${MODE_LABEL[action.mode]}: ${MODE_HELP[action.mode]}`;
           return;
+        case "compact":
+          startedAt = Date.now();
+          void o.host
+            .handle({ type: "session.compact", id: sessionId, ctx })
+            .then((folded) => (note = folded ? null : say("compactNothing")), (e: unknown) => (note = e instanceof Error ? e.message : String(e)))
+            .finally(redraw);
+          return;
         case "goal":
           if (!action.objective) {
             note = say("goalGoalItKeepsWorking");
@@ -976,11 +1001,24 @@ export function runTui(o: TuiOptions): Promise<void> {
         }
         const t = pasting;
         pasting = null;
-        if (!asking() && !panel) pasted(t);
+        const box = asking()?.q;
+        if (box?.kind === "secret") box.value += t.trim();
+        else if (!box && !panel) pasted(t);
         updateMenus();
         return redraw();
       }
       const a = asking();
+      if (a?.q.kind === "secret") {
+        const q = a.q;
+        if (k.name === "escape" || (k.ctrl && k.name === "c")) settle("cancel");
+        else if (k.name === "return" || k.name === "enter") {
+          if (q.value.trim()) settle(0);
+        } else if (k.ctrl && k.name === "u") q.value = "";
+        else if (k.name === "backspace") q.value = q.value.slice(0, -1);
+        else if (typed && typed >= " " && !k.ctrl && !k.meta) q.value += typed;
+        redraw();
+        return;
+      }
       if (a) {
         const n = a.q.kind === "tool" || a.q.kind === "pick" ? a.q.choices.length : 2;
         const c = (typed ?? "").toLowerCase();

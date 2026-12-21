@@ -3,6 +3,7 @@
     "acceptTerms": "请确认你已年满 18 岁并同意服务条款和隐私政策，才能创建账号。",
     "adminLinkUsed": "此链接已过期或已被使用。请向管理员索取新的链接。",
     "botCheckDown": "人机验证暂时无法使用。请一分钟后重试。",
+    "featureOff": "{id, select, providers {你账号中的提供商} sync {同步} schedules {定时对话} other {共享对话}}已在设置 → 你的数据中{where, select, app {为此应用} other {为此浏览器}}关闭。",
     "botCheckFailed": "人机验证没有通过。请再试一次。",
     "botCheckMissing": "请完成人机验证，然后重试。",
     "codesLockedOut": "此账号输错代码的次数过多。请 15 分钟后重试。",

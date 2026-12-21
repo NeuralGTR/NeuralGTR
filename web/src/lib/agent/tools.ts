@@ -65,7 +65,7 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: "read_file",
     kind: "read",
-    description: "Read a text file in the project. Returns numbered lines. Read a file before editing it.",
+    description: "Read a file in the project: a text file as numbered lines, a PDF as its text page by page, a picture (PNG, JPG, GIF, WebP) as the picture itself. Read a file before editing it.",
     parameters: obj(
       {
         path: str("Path relative to the project folder"),
@@ -79,7 +79,7 @@ export const TOOL_DEFS: ToolDef[] = [
     name: "read_files",
     kind: "read",
     description:
-      "Read several text files (or parts of them) in one call, each under a ==> path <== header with numbered lines. Use it instead of one read_file per step when you already know the files you need. At most 20 files; 500 lines of each unless you give offset/limit.",
+      "Read several text files or PDFs (or parts of them) in one call, each under a ==> path <== header with numbered lines. Use it instead of one read_file per step when you already know the files you need. At most 20 files; 500 lines of each unless you give offset/limit.",
     parameters: obj(
       {
         files: {
@@ -406,6 +406,16 @@ export const TOOL_DEFS: ToolDef[] = [
     ),
   },
   {
+    name: "request_secret",
+    kind: "page",
+    description:
+      "Ask the user for a password, token or API key a command needs. They type it into a masked box; you never see the value. From then on your run_command and start_background calls in this session have it as the environment variable `name` (use it as $NAME, or %NAME% on Windows), and it shows as [secret NAME] in anything you read. Never ask for a secret in the chat or with ask_user, never put a value in a command, and don't write it into a file unless the user asked for that. Say in `reason` what it is for and which command uses it. The user can decline.",
+    parameters: obj(
+      { name: str("The environment variable, in capitals, e.g. STRIPE_TEST_KEY"), reason: str("What it is for and where it goes, one or two sentences") },
+      ["name", "reason"],
+    ),
+  },
+  {
     name: "update_todos",
     kind: "page",
     description:
@@ -673,7 +683,7 @@ export const subagentTools = (opts: { skills?: boolean; references?: boolean; we
 /** Tools a subagent that edits can't use: it can't ask, plan, keep the session's task list, start subagents, commit or
  * switch branches (the host commits its work at the end), or use what belongs to the session's own folder (its
  * background commands and terminal). */
-const NOT_FOR_EDITING_SUBAGENTS = new Set(["show_artifact", "generate_image", "generate_video", "task", "propose_plan", "ask_user", "update_todos", "git_commit", "git_branch", "read_terminal", "start_background", "read_background", "stop_background"]);
+const NOT_FOR_EDITING_SUBAGENTS = new Set(["show_artifact", "generate_image", "generate_video", "task", "propose_plan", "ask_user", "request_secret", "update_todos", "git_commit", "git_branch", "read_terminal", "start_background", "read_background", "stop_background"]);
 
 /** An editing subagent's tools: the auto-edit set without the ones above, and no computer or MCP tools. */
 export const editingSubagentTools = (opts: { skills?: boolean; references?: boolean; web?: boolean } = {}): ToolSpec[] =>
@@ -764,6 +774,8 @@ export function needsApproval(
   if (name === "start_helper") return mode !== "full-auto";
   if (name === "merge_helper") return true;
   if (name === "git_commit") return true;
+  // The box the user types the secret into is the question: no mode, rule or plugin answers it for them.
+  if (name === "request_secret") return true;
   // A git command that throws work away or rewrites history (a force push, reset --hard, a rebase, --no-verify;
   // git-safety.ts): asked every time, in every mode and whatever the rules say, like a commit.
   if (COMMAND_TOOLS.has(name) && riskyGit(String(args.command ?? ""))) return true;
@@ -882,6 +894,8 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
       return `Stopped ${s("id")}`;
     case "read_terminal":
       return "Read your terminal";
+    case "request_secret":
+      return `Asked for the secret ${s("name")}`;
     case "ask_user":
       return s("question") || "Asked you a question";
     case "browser_open":

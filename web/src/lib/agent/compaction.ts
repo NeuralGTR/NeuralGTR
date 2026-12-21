@@ -5,7 +5,7 @@
  * lib/chat/checkpoint.ts). The checkpoint, the user's own messages and the latest step go to the model instead
  * of the whole transcript, and the next compaction updates the checkpoint rather than starting over, so a
  * session can run for hours. The checkpoint is started in the background a little before it is needed
- * (`earlyCompactAtChars`), so the agent keeps working while it is written, and a step waits for it only when the
+ * (`earlyCompactAtChars`), or when the user asks for it between turns (`/compact`), so the agent keeps working while it is written, and a step waits for it only when the
  * session reaches the limit first. Works with any model: the reply is read forgivingly and kept as free-form notes
  * when it has no sections; when compaction fails the loop carries on shortening old outputs (`fitMessages`).
  */
@@ -24,8 +24,17 @@ export const reserveTokens = (contextTokens: number) => Math.min(Math.floor(cont
 /** About 3 characters a token, as `fitMessages` counts. */
 const CHARS_PER_TOKEN = 3;
 
+/**
+ * The most tokens of a window a session fills before it is folded, however large the window is: past a few hundred
+ * thousand, models follow the work less well, and every step pays for all of it again.
+ */
+export const MAX_FILLED = 400_000;
+
 /** Past this many characters the next step waits for a checkpoint (one being written, or a new one). */
-export const compactAtChars = (contextTokens: number) => (contextTokens - reserveTokens(contextTokens)) * CHARS_PER_TOKEN;
+export const compactAtChars = (contextTokens: number) => {
+  const window = Math.min(contextTokens, MAX_FILLED);
+  return (window - reserveTokens(window)) * CHARS_PER_TOKEN;
+};
 
 /** Past this many characters (80% of `compactAtChars`) a checkpoint is started in the background while the agent works. */
 export const earlyCompactAtChars = (contextTokens: number) => Math.floor(compactAtChars(contextTokens) * 0.8);
@@ -59,6 +68,10 @@ export function compactionPoint(items: readonly AgentItem[], budgetChars: number
   const tail = items.slice(last).reduce((n, it) => n + (it.kind === "tool" ? it.output.length : it.kind === "assistant" ? it.text.length : 0), 0);
   return tail > budgetChars * 0.3 ? items.length : last;
 }
+
+/** Whether there is work to fold since the last checkpoint, for one asked for by hand (`/compact`). */
+export const canCompact = (items: readonly AgentItem[]) =>
+  items.slice(lastCompaction(items) + 1, items.findLastIndex((it) => it.kind === "assistant")).some((it) => it.kind === "assistant");
 
 const clip = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, Math.floor(n * 0.6))}\n[…]\n${s.slice(-Math.floor(n * 0.4))}`);
 

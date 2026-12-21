@@ -11,6 +11,7 @@
     "sentWhenThisTurn": "Sent when this turn ends",
     "addedBeforeTheNext": "Added before the next step",
     "theAgentAsksTo": "The agent asks to",
+    "secretAtComputer": "It is typed at the computer, never here. You can decline it.",
     "allow": "Allow",
     "always": "Always",
     "deny": "Deny",

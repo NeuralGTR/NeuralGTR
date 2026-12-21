@@ -1,5 +1,6 @@
 import { createId } from "@/lib/chat/conversation-store";
 import { getFullText, putFullText } from "@/lib/chat/file-store";
+import { pdfPages } from "@/lib/documents/pdf-text";
 import { focusPassages, pickExcerpts, rankPassages } from "@/lib/search/rank";
 import type { Attachment, ChatMessage } from "@/types/chat";
 import { MAX_IMAGE_SIDE, isDocument } from "@/lib/chat/attachment-content";
@@ -56,15 +57,7 @@ async function readPdf(file: File, images: boolean): Promise<{ text: string; pag
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
   try {
     const doc = await task.promise;
-    const texts: string[] = [];
-    let chars = 0;
-    for (let i = 1; i <= doc.numPages && chars < MAX_FULL_CHARS; i++) {
-      const content = await (await doc.getPage(i)).getTextContent();
-      const text = content.items.map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "")).join("");
-      texts.push(text.replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").trim());
-      chars += text.length;
-    }
-    const text = texts.join("\n\n");
+    const text = (await pdfPages(doc, MAX_FULL_CHARS)).join("\n\n");
     const pages: string[] = [];
     if (!text.trim() && images) {
       for (let i = 1; i <= Math.min(doc.numPages, MAX_SCANNED_PAGES); i++) {

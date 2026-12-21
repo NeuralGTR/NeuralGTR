@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import type { SyncItem } from "@/lib/sync/types";
 import type { Conversation } from "@/types/chat";
 
-import { clearSyncedLocalData, detectChanges, emptyState, markPushed, mergeRemote, pushBatches, saveSyncState, type LocalData, type SyncState } from "./client";
+import { clearSyncedLocalData, detectChanges, emptyState, markPushed, mergeRemote, pauseSync, pushBatches, saveSyncState, type LocalData, type SyncState } from "./client";
 
 const conv = (id: string, text = "hi", extra: Partial<Conversation> = {}): Conversation => ({
   id,
@@ -188,6 +188,18 @@ describe("signing out", () => {
     saveSyncState(emptyState("u1"));
     expect(clearSyncedLocalData()).toBe(true);
     expect([...store.keys()]).toEqual(["neuralgtr.theme"]);
+  });
+
+  it("keeps what the account never got when sync was turned off here first", () => {
+    const [same, changed, made] = [conv("same"), conv("changed", "before"), conv("made")];
+    const s = detectChanges(emptyState("u1"), data([same, changed]), 1);
+    const { batches } = pushBatches(s, data([same, changed]));
+    const store = storage({ ...local, "neuralgtr.conversations.v1": JSON.stringify([same, { ...changed, title: "after" }, made]) });
+    saveSyncState(markPushed(s, batches.flat()));
+    pauseSync();
+    expect(clearSyncedLocalData()).toBe(true);
+    expect((JSON.parse(store.get("neuralgtr.conversations.v1")!) as Conversation[]).map((c) => c.id)).toEqual(["changed", "made"]);
+    expect(store.has("neuralgtr.settings.v1")).toBe(false);
   });
 
   it("leaves a guest's data alone", () => {

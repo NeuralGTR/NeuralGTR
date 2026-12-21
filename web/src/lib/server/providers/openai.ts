@@ -5,8 +5,9 @@ import { createHash } from "node:crypto";
 import type { ResolvedConnection } from "@/lib/models/providers";
 
 import { guardedFetch } from "./endpoint";
+import { ExtrasCollector, hasReasoning, restoreExtras, takesReasoning, withoutReasoning } from "./kept-reasoning";
 import { NOT_HERE, responsesChat } from "./responses";
-import { mergeOptions, providerError, takesVideo, type ChatBody, type ListedModel } from "./shared";
+import { mergeOptions, providerError, takesVideo, type ChatBody, type ListedModel, type OpenAIMessage } from "./shared";
 
 /**
  * OpenAI-compatible providers: OpenAI itself, OpenRouter and any custom endpoint (vLLM, Ollama,
@@ -24,6 +25,9 @@ import { mergeOptions, providerError, takesVideo, type ChatBody, type ListedMode
  * - Claude on OpenRouter caches only when asked: a top-level `cache_control` puts the breakpoint on the
  *   last block and moves it forward as the conversation grows, the same prefix anthropic.ts caches.
  *   Other models on OpenRouter cache by themselves or not at all, so they get nothing.
+ * - Reasoning between tool steps (kept-reasoning.ts): the text goes back as `reasoning_content` to the providers that
+ *   take it, and what a provider signed (OpenRouter's `reasoning_details`, Gemini's `extra_content` on a call) goes back
+ *   as it came. One that refuses it gets the request again without, and no reasoning for that model from then on.
  */
 
 /** OpenRouter's Claude ids: `anthropic/claude-…`, or `~anthropic/…` for its "latest" aliases. */
@@ -72,6 +76,7 @@ export function openaiPayload(conn: Pick<ResolvedConnection, "kind">, model: str
   const { provider_options: options, ...rest } = body;
   const out: Record<string, unknown> =
     conn.kind === "custom" ? { ...rest } : Object.fromEntries(fields.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
+  if (!takesReasoning(conn.kind)) out.messages = withoutReasoning(body.messages);
   out.model = model;
   if (!out.stream) delete out.stream_options;
   if (conn.kind === "openai") out.prompt_cache_key = cacheKey(model, body);
@@ -117,8 +122,19 @@ export async function openaiChat(conn: ResolvedConnection, model: string, body: 
     if (res !== NOT_HERE) return res;
   }
   let payload = openaiPayload(conn, model, body);
+  const refuses = `${conn.baseUrl}|${model}`;
+  if (REFUSES_REASONING.has(refuses)) payload.messages = withoutReasoning(body.messages);
+  else payload.messages = restoreExtras(conn, model, payload.messages as OpenAIMessage[]);
   const send = () => guardedFetch(`${conn.baseUrl}/chat/completions`, { method: "POST", headers: headers(conn), body: JSON.stringify(payload), signal });
   let res = await send();
+  if ((res.status === 400 || res.status === 422) && hasReasoning(payload.messages as OpenAIMessage[])) {
+    const text = await res.text();
+    if (!/reason|think|signature|extra|unknown|unrecogni|unexpected|not (?:permitted|allowed|supported)|unsupported|invalid (?:field|param)|template/i.test(text)) return providerError(conn, res.status, text);
+    payload = { ...payload, messages: withoutReasoning(payload.messages as OpenAIMessage[]) };
+    res = await send();
+    // Only when that was the reason: a request refused for something else says nothing about reasoning.
+    if (res.ok) REFUSES_REASONING.add(refuses);
+  }
   if (res.status === 400 && SAMPLING.some((k) => k in payload)) {
     const text = await res.text();
     if (!/temperature|top_p|penalty|unsupported/i.test(text)) return providerError(conn, 400, text);
@@ -127,26 +143,35 @@ export async function openaiChat(conn: ResolvedConnection, model: string, body: 
   }
   if (!res.ok || !res.body) return providerError(conn, res.status, await res.text());
   const type = res.headers.get("Content-Type") ?? (body.stream ? "text/event-stream" : "application/json");
-  const stream = conn.kind === "openrouter" && body.stream ? res.body.pipeThrough(renameReasoning()) : res.body;
+  const extras = new ExtrasCollector();
+  const stream = body.stream ? res.body.pipeThrough(readReply(extras, () => extras.keep(conn, model))) : res.body;
   return new Response(stream, { status: 200, headers: { "Content-Type": type } });
 }
 
-/** OpenRouter's `delta.reasoning` -> `delta.reasoning_content`, line by line. */
-export function renameReasoning(): TransformStream<Uint8Array, Uint8Array> {
+/** Endpoints and models that refused reasoning sent back to them, for as long as this process runs. */
+const REFUSES_REASONING = new Set<string>();
+
+/**
+ * A reply's stream on its way to the page, line by line: `delta.reasoning` (OpenRouter) becomes
+ * `delta.reasoning_content`, and what the provider wants back with its calls is collected into `extras`.
+ */
+export function readReply(extras: ExtrasCollector, end: () => void): TransformStream<Uint8Array, Uint8Array> {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
   let buffer = "";
   const fix = (line: string) => {
-    if (!line.startsWith("data:") || !line.includes('"reasoning"')) return line;
+    const rename = line.includes('"reasoning"');
+    if (!line.startsWith("data:") || !(rename || line.includes('"tool_calls"') || line.includes('"reasoning_details"'))) return line;
     try {
       const chunk = JSON.parse(line.slice(5)) as { choices?: { delta?: Record<string, unknown> }[] };
       for (const c of chunk.choices ?? []) {
+        extras.add(c.delta);
         if (c.delta && typeof c.delta.reasoning === "string" && !c.delta.reasoning_content) {
           c.delta.reasoning_content = c.delta.reasoning;
           delete c.delta.reasoning;
         }
       }
-      return `data: ${JSON.stringify(chunk)}`;
+      return rename ? `data: ${JSON.stringify(chunk)}` : line;
     } catch {
       return line;
     }
@@ -160,6 +185,7 @@ export function renameReasoning(): TransformStream<Uint8Array, Uint8Array> {
     },
     flush(controller) {
       if (buffer) controller.enqueue(encoder.encode(fix(buffer)));
+      end();
     },
   });
 }

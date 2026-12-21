@@ -88,15 +88,19 @@ export function ToolCard({
   item,
   onAnswer,
   onChoose,
+  onSecret,
   changes,
 }: {
   item: ToolItem;
   onAnswer?: (a: Approval) => void;
+  /** Hands a typed secret to the process that runs commands, never to the session (docs/product/code.md#secrets). */
+  onSecret?: (item: ToolItem, value: string) => Promise<void>;
   onChoose?: (answer: string) => void;
   /** A shared session's copy (docs/product/sharing.md#code-session-links): the files this call changed, in place of its edits. */
   changes?: SharedChange[];
 }) {
   if (item.name === "ask_user" && item.status === "done") return <AskCard item={item} onChoose={onChoose} />;
+  if (item.name === "request_secret" && item.status === "waiting" && onAnswer && onSecret) return <SecretCard item={item} onAnswer={onAnswer} onSecret={onSecret} />;
   if (item.artifact) return <ArtifactCard artifact={item.artifact} />;
   // A run_script call waiting for the user: the approval is for one call inside it, shown with that call's own card.
   const inner = item.name === "run_script" && item.status === "waiting" ? item.sub?.find((s): s is ToolItem => s.kind === "tool" && s.status === "waiting") : undefined;
@@ -152,6 +156,67 @@ function AskCard({ item, onChoose }: { item: ToolItem; onChoose?: (answer: strin
       )}
       {onChoose && <p className="mt-2 text-xs text-muted">{choices.length ? t("pickOneOrReply") : t("replyBelow")}</p>}
     </div>
+  );
+}
+
+/** request_secret (docs/product/code.md#secrets): a masked box; what is typed goes to `onSecret` and is kept nowhere here. */
+function SecretCard({ item, onAnswer, onSecret }: { item: ToolItem; onAnswer: (a: Approval) => void; onSecret: (item: ToolItem, value: string) => Promise<void> }) {
+  const t = useTranslations("code.toolCard");
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const name = String(item.args.name ?? "");
+  const give = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onSecret(item, value);
+      setValue("");
+      onAnswer("once");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      className="flex flex-col gap-3 rounded-2xl border border-accent p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (value.trim() && !busy) void give();
+      }}
+    >
+      <div>
+        <p className="text-[15px] leading-6 font-medium break-words">{t("secretAsk", { name })}</p>
+        {!!item.args.reason && <p className="mt-1 text-sm leading-5 break-words text-muted">{String(item.args.reason)}</p>}
+      </div>
+      <input
+        type="password"
+        autoComplete="off"
+        spellCheck={false}
+        data-1p-ignore
+        data-lpignore="true"
+        aria-label={name}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder={t("secretPlaceholder")}
+        className="min-h-11 w-full rounded-xl border border-border bg-background px-3 font-mono text-base outline-none focus:border-accent sm:text-sm"
+      />
+      <p className="text-xs leading-4 text-muted">{t("secretHint")}</p>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={() => onAnswer("deny")} className="min-h-10 rounded-full px-4 text-sm text-muted hover:bg-hover hover:text-foreground">
+          {t("decline")}
+        </button>
+        <button type="submit" disabled={busy || !value.trim()} className="min-h-10 rounded-full bg-accent px-4 text-sm font-medium text-accent-foreground disabled:opacity-50">
+          {t("secretGive")}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -227,7 +292,7 @@ function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?:
           {item.sub && <SubagentSteps steps={steps} />}
           {item.image && (
             // eslint-disable-next-line @next/next/no-img-element -- a data URL from the desktop app
-            <img src={item.image} alt={t("screenshot")} className="max-h-80 w-full object-contain" />
+            <img src={item.image} alt={t("picture")} className="max-h-80 w-full object-contain" />
           )}
           {shared && <SharedChanges changes={shared} />}
           {edits.length > 1 ? (

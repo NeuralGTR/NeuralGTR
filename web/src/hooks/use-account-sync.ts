@@ -167,7 +167,7 @@ export function useAccountSync({
       }
 
       const now = Date.now();
-      stateRef.current = { ...stateRef.current, lastSyncedAt: now };
+      stateRef.current = { ...stateRef.current, lastSyncedAt: now, paused: undefined };
       saveSyncState(stateRef.current);
       setLastSyncedAt(now);
       setTooBig(Object.keys(stateRef.current.tooBig).length);

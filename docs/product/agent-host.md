@@ -85,8 +85,9 @@ host runs in the desktop app's utility process, in `ngtr`, and in tests.
 | `session.approve-plan` | session id, run context | when the turn ends |
 | `session.rewind` | session id, checkpoint item id, project | the rewound message's text |
 | `session.redo` | session id, project | true, or false when the conversation came back but the files couldn't |
+| `session.compact` | session id, run context: fold the work so far into a [checkpoint](code.md#compaction) now | false when there was nothing to fold |
 | `sessions.import` | sessions saved elsewhere (the page's IndexedDB) | how many were added |
-| `automation.save` | an automation (name, prompt, run context, mode, schedule, on or off; id to change one) | the saved automation |
+| `automation.save` | an automation (name, prompt, [command](code.md#automations-that-run-a-command) (approved in a native dialog first), run context, mode, schedule, on or off; id to change one) | the saved automation |
 | `automation.delete` | automation id | none |
 | `automation.run` | automation id: run it now | the run's session id, or null when it couldn't start |
 | `browser.status` | none | the [browser extension](browser-extension.md#connecting-the-desktop-app-and-ngtr)'s link: port, pairing code if one is open, browsers connected and paired, and `account` when the app is signed in (an extension on the same account pairs by itself) |

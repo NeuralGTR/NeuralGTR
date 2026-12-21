@@ -9,7 +9,7 @@ const errorText = translator("errors");
 /**
  * The connectors kept in the account (docs/product/connectors.md#where-a-connector-is-kept), sign-ins included. Only a
  * desktop app's own session may call it, and only its main process holds one: the window's requests never come here
- * (desktop/src/account-rules.ts `accountRoute` leaves this path out), and a browser's session gets a 403.
+ * (lib/accounts/features.ts `accountRoute` leaves this path out), and a browser's session gets a 403.
  */
 const desktopOnly = (method: string) => {
   if (method !== DESKTOP_METHOD) throw new AccountError(errorText("connectors.desktopOnly"), 403);

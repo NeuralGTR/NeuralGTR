@@ -5,7 +5,7 @@ section: privacy
 order: 10
 reviewed: 2026-11-30
 sources: docs/product/accounts.md, docs/product/sync.md
-translated: 9e01015380806bc4
+translated: a4bf75a3a48536f8
 ---
 
 Zum Chatten brauchst du nie ein Konto. Wenn du dich anmeldest, kommen ein paar Dinge dazu, die einen festen Ort für deine Daten brauchen.
@@ -16,7 +16,8 @@ Zum Chatten brauchst du nie ein Konto. Wenn du dich anmeldest, kommen ein paar D
 - **Deine Anbieter-Schlüssel** verschlüsselt in deinem Konto statt nur in einem Browser ([Eigenen Anbieter nutzen](/providers)).
 - **Geteilte Chats** mit anderen Menschen ([Geteilte Chats und Gruppenchats](/sharing)).
 - **Geplante Chats**, die zu einer Zeit laufen, die du wählst.
-- In der Desktop-App: die Anbieter und die Synchronisierung deines Kontos, jeweils mit einem eigenen Schalter unter **Einstellungen → Deine Daten**.
+
+Alles davon hat einen Schalter unter **Einstellungen → Deine Daten**, im Browser und in der Desktop-App. So schaltest du aus, was du auf diesem Gerät nicht möchtest.
 
 ## Was synchronisiert wird
 
@@ -24,7 +25,7 @@ Gespeicherte Chats (mit ihren Anhängen), Projekte, Erinnerungen und Einstellung
 
 Jedes Konto hat einen eigenen Schlüssel. Synchronisierte Daten werden damit auf unserem Server verschlüsselt, sodass eine Kopie der Datenbank oder ein Backup nicht gelesen werden kann. Es ist eine serverseitige Verschlüsselung: Der laufende Server kann die Daten lesen, um sie dir zurückzuschicken. Siehe [Datenschutz](/privacy#what-encryption-does-and-doesnt-do).
 
-Wenn du dich abmeldest, werden die Kopien im Browser entfernt (nach einer letzten Synchronisierung), damit die nächste Person an diesem Computer sie nicht sieht.
+Wenn du dich abmeldest, werden die Kopien im Browser entfernt (nach einer letzten Synchronisierung), damit die nächste Person an diesem Computer sie nicht sieht. Hast du die Synchronisierung dort ausgeschaltet, bleiben nie synchronisierte Chats erhalten.
 
 ## Dein Konto schützen
 

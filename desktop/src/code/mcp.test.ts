@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
-import { McpClient, StdioTransport, chatCallQuestion, mcpToolName, parseMcpConfig, parseServer, parseTools, projectMcpConfig, serverHash, sseMessages, toolResult } from "./mcp.js";
+import { HttpTransport, McpClient, StdioTransport, callReconnecting, chatCallQuestion, mcpToolName, parseMcpConfig, parseServer, parseTools, projectMcpConfig, serverHash, sseMessages, toolResult } from "./mcp.js";
 import { mcpPolicy, seatbeltProfile } from "./rules.js";
 
 // A tiny stdio MCP server: initialize, one tool that echoes, one that fails.
@@ -21,6 +23,7 @@ rl.on("line", (line) => {
     { name: "fail", inputSchema: { type: "object" } } ] } });
   else if (m.method === "tools/call" && m.params.name === "whoami") send({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: JSON.stringify(m.params._meta ?? null) }] } });
   else if (m.method === "tools/call" && m.params.name === "echo") send({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: "you said " + m.params.arguments.text }] } });
+  else if (m.method === "tools/call" && m.params.name === "crash") { if (process.env.STAYS) send({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: "fine" }] } }); else process.exit(3); }
   else if (m.method === "tools/call") send({ jsonrpc: "2.0", id: m.id, result: { isError: true, content: [{ type: "text", text: "it broke" }] } });
   else send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "no such method" } });
 });
@@ -85,6 +88,91 @@ describe("mcp", () => {
 
   it("reads JSON-RPC messages from an event stream", () => {
     expect(sseMessages('event: message\ndata: {"id":1}\n\n: comment\n\ndata: not json\n\ndata: {"id":2}\n\n')).toEqual([{ id: 1 }, { id: 2 }]);
+  });
+
+  describe("a server that is gone", () => {
+    const signal = new AbortController().signal;
+    /** Connections to the fake server as the app keeps them: one at a time, started again after a drop. */
+    const fake = (env: (start: number) => Record<string, string> = () => ({})) => {
+      const dir = mkdtempSync(path.join(os.tmpdir(), "mcp-"));
+      writeFileSync(path.join(dir, "server.cjs"), FAKE);
+      let now: Promise<McpClient> | null = null;
+      const state = { starts: 0 };
+      const conn = {
+        get: () =>
+          (now ??= (async () => {
+            const c = new McpClient(new StdioTransport(process.execPath, ["server.cjs"], { cwd: dir, env: { PATH: process.env.PATH ?? "", ...env(++state.starts) } }));
+            await c.connect(signal);
+            return c;
+          })()),
+        drop: (c: McpClient) => {
+          now = null;
+          c.close();
+        },
+      };
+      onTestFinished(async () => void (await now)?.close());
+      return { conn, state };
+    };
+
+    it("is started again for the next call", async () => {
+      const { conn, state } = fake();
+      const c = await conn.get();
+      await expect(c.callTool("crash", {}, signal)).rejects.toThrow(/exit code 3/);
+      expect(await callReconnecting(conn, false, (x) => x.callTool("echo", { text: "hi" }, signal))).toEqual({ output: "you said hi" });
+      expect(state.starts).toBe(2);
+    });
+    it("never repeats a call that may have taken effect, and says so", async () => {
+      const { conn, state } = fake((n) => (n > 1 ? { STAYS: "1" } : {}));
+      await expect(callReconnecting(conn, false, (x) => x.callTool("crash", {}, signal))).rejects.toThrow(/may or may not have taken effect/);
+      expect(state.starts).toBe(1);
+      expect(await callReconnecting(conn, false, (x) => x.callTool("crash", {}, signal))).toEqual({ output: "fine" });
+    });
+    it("repeats one that only reads, once", async () => {
+      const works = fake((n) => (n > 1 ? { STAYS: "1" } : {}));
+      expect(await callReconnecting(works.conn, true, (x) => x.callTool("crash", {}, signal))).toEqual({ output: "fine" });
+      const never = fake();
+      await expect(callReconnecting(never.conn, true, (x) => x.callTool("crash", {}, signal))).rejects.toThrow(/exit code 3/);
+      expect(never.state.starts).toBe(2);
+    });
+    it("gets a new session when a remote server has forgotten the old one, and passes other refusals on", async () => {
+      let session = 0;
+      const known = new Set<string>();
+      let status = 0;
+      const http = createServer(async (req, res) => {
+        const chunks: Buffer[] = [];
+        for await (const c of req) chunks.push(c as Buffer);
+        const m = JSON.parse(Buffer.concat(chunks).toString() || "{}") as { id?: number; method?: string };
+        const reply = (result: unknown, headers = {}) => res.writeHead(200, { "content-type": "application/json", ...headers }).end(JSON.stringify({ jsonrpc: "2.0", id: m.id, result }));
+        if (m.method === "initialize") {
+          known.add(`s${++session}`);
+          return reply({ protocolVersion: "2025-06-18", capabilities: {} }, { "mcp-session-id": `s${session}` });
+        }
+        if (status) return res.writeHead(status).end();
+        if (!known.has(String(req.headers["mcp-session-id"]))) return res.writeHead(404).end();
+        if (m.id === undefined) return res.writeHead(202).end();
+        reply({ content: [{ type: "text", text: "ok" }] });
+      }).listen(0, "127.0.0.1");
+      await new Promise((r) => http.once("listening", r));
+      onTestFinished(() => void http.close());
+      let now: Promise<McpClient> | null = null;
+      const conn = {
+        get: () =>
+          (now ??= (async () => {
+            const c = new McpClient(new HttpTransport(`http://127.0.0.1:${(http.address() as AddressInfo).port}/`, {}));
+            await c.connect(signal);
+            return c;
+          })()),
+        drop: () => void (now = null),
+      };
+      const call = () => callReconnecting(conn, false, (x) => x.callTool("t", {}, signal));
+      expect(await call()).toEqual({ output: "ok" });
+      known.clear();
+      expect(await call()).toEqual({ output: "ok" });
+      expect(session).toBe(2);
+      status = 500;
+      await expect(call()).rejects.toThrow(/answered 500/);
+      expect(session).toBe(2);
+    });
   });
 
   it("talks to a stdio server", async () => {

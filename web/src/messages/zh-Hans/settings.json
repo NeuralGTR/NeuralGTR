@@ -509,6 +509,7 @@
     "detectLooksUpThe": "检测功能借助 <link>© OpenStreetMap</link> 贡献者的数据查找城市。",
     "throughYourAccount": "通过你的账号",
     "signedInToThese": "已登录 {host}。这些功能会向该服务发送数据；不想离开这台电脑的，可以关闭。保存在此设备上的对话、Code 和密钥绝不会发送到那里。",
+    "inThisBrowserThese": "这些功能使用你在 {host} 的账号。不想在此浏览器中使用的，可以关闭；你的其他设备不受影响。已在账号中的内容会保留，你设定的定时对话也会继续运行，直到你将其删除。",
     "accountSync": "账号同步",
     "yourChatsProjectsMemories": "你的对话、项目、记忆和设置会加密保存到你的账号中，并在你登录的每台设备上保持一致。私密对话和共享对话不包括在内。{state}{tooBig, plural, =0 {} one { # 个对话太大，无法同步，只保留在此浏览器中。} other { # 个对话太大，无法同步，只保留在此浏览器中。}}",
     "syncNow": "立即同步",

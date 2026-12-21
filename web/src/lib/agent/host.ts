@@ -26,7 +26,7 @@ import type { CodeSettings } from "./code-settings";
 import { RUN_MS } from "@/lib/cloud/worker-tools";
 import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
 import { filesRestoredNote, newId, runAgent, type AgentItem, type BackgroundJob, type RunOptions, type RunScript } from "./loop";
-import { sessionTranscript } from "./compaction";
+import { canCompact, sessionTranscript, startCompaction } from "./compaction";
 import { limitState } from "./limits";
 import { settleInstructions } from "./instruction-updates";
 import { goalActive, goalCheckPrompt, goalContinue, goalMessage, goalTransition, madeProgress, parseVerdict, startGoal, type GoalState } from "./goal";
@@ -220,14 +220,15 @@ interface Mail {
 }
 
 /** Calls that are asked about but whose "Always" doesn't widen anything: each one is asked again. */
-const ASKED_EACH_TIME = new Set(["task", "start_helper", "merge_helper"]);
+const ASKED_EACH_TIME = new Set(["task", "start_helper", "merge_helper", "request_secret"]);
 
 /** How many times turn_end hooks may send the agent back to work for one message. */
 const TURN_END_ROUNDS = 3;
 
 /** A tool that was waiting or running (also inside a subagent, or a subagent in the background) when the app closed didn't finish. */
 function unfinishedStopped(items: AgentItem[]): AgentItem[] {
-  return items.map((it) =>
+  // A checkpoint that was being written is dropped: the next one covers the same work.
+  return items.filter((it) => it.kind !== "compaction" || it.status !== "running").map((it) =>
     it.kind !== "tool"
       ? it
       : {
@@ -566,7 +567,7 @@ export function createHost(env: HostEnv): AgentHost {
       const pluginNotes = (outcomes: { plugin: string; error?: string }[]) =>
         outcomes.flatMap((o): AgentItem[] => (o.error ? [{ kind: "error", id: newId(), text: `Plugin ${o.plugin}: ${o.error}` }] : []));
       // sessionStart runs once, on the session's first message; what it gives stays with the session.
-      const first = !s0.items.some((it) => it.kind === "user");
+      const first = !!s0.automation || !s0.items.some((it) => it.kind === "user");
       const pluginStart = plugins.any && first ? await plugins.run("sessionStart", { project: ctx.project.name, mode: mode(), model: ctx.model }, abort.signal) : [];
       const startContext = pluginStart.flatMap((o) => ("value" in o && o.value.context ? [`From the plugin ${o.plugin}:\n${o.value.context}`] : [])).join("\n\n");
       if (startContext) patch(id, { pluginContext: startContext });
@@ -860,6 +861,13 @@ export function createHost(env: HostEnv): AgentHost {
           }),
         exec: async (name, args, callId, project = here.id) => {
           if (SESSION_TOOLS.has(name)) return { output: await sessionTool(name, args) };
+          // The value went from the user's masked box straight to the process that runs commands (desktop/src/code/secrets.ts);
+          // here only the name is known (docs/product/code.md#secrets).
+          if (name === "request_secret") {
+            const given = await env.call<boolean>("code:secret-take", { project, session: id, callId, name: args.name });
+            if (given !== true) throw new Error("The user gave no value: it can only be typed at the computer the session runs on. Go on without it, or ask them what to do.");
+            return { output: `The user gave ${String(args.name)}. Your commands in this session have it as an environment variable; you see it only as [secret ${String(args.name)}].` };
+          }
           // Web tools run on our server, like in chats (lib/tools/web-tools.ts).
           if (isWebTool(name)) {
             const r = await env.webTool(name, args, abort.signal);
@@ -923,7 +931,7 @@ export function createHost(env: HostEnv): AgentHost {
           if (isBrowserTool(name)) return env.call<ToolRunResult>("code:browser", { project: ctx.project.id, name, args });
           // An automation run has no one to fill in a server's form: it is declined (desktop/src/code/mcp-host.ts).
           if (isMcpTool(name)) return env.call<ToolRunResult>("code:mcp-call", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks, present: !s0.automation, session: id });
-          const r = await env.call<ToolRunResult>("code:tool", { project, name, args, callId, hooks: prefs.hooks, format: prefs.format, diagnostics: prefs.diagnostics });
+          const r = await env.call<ToolRunResult>("code:tool", { project, session: id, name, args, callId, hooks: prefs.hooks, format: prefs.format, diagnostics: prefs.diagnostics });
           // A subfolder's AGENTS.md, the first time the agent works below it. A subagent gets it too, but the main agent
           // hasn't seen it then, so it isn't marked as shown.
           const paths = prefs.nestedInstructions ? touchedPaths(name, args) : [];
@@ -1059,6 +1067,37 @@ export function createHost(env: HostEnv): AgentHost {
     // Sent while the turn was ending (or while it waited on the user): the next message.
     if (left.length) await send(id, left.map((it) => (it.kind === "user" ? it.text : "")).join("\n\n"), ctx);
     else turnEnded(id, end);
+  }
+
+  /**
+   * `/compact`: folds the session's earlier work into a checkpoint now (lib/agent/compaction.ts). It holds the session
+   * like a turn does, so nothing else starts meanwhile, Stop ends it, and a message sent while it runs comes after it.
+   */
+  async function compact(id: string, ctx: RunContext): Promise<boolean> {
+    const s = sessions.get(id);
+    if (!s) return false;
+    if (runs.has(id)) throw new Error("The session is working. Summarize it once this turn ends.");
+    if (!canCompact(s.items)) return false;
+    const over = limitState(s.items, env.settings().limits).over;
+    if (over) throw new Error(over);
+    const { model, variant } = splitModel(ctx.model);
+    const fields = variantFields(variant ?? s.variant);
+    const abort = new AbortController();
+    setRun(id, { abort, pending: null, queue: [], ctx, from: s.items.length });
+    let left: AgentItem[] = [];
+    try {
+      const c = startCompaction(s.items, { model, contextTokens: ctx.contextTokens, extra: { ...ctx.extra, ...("error" in fields ? {} : fields) }, complete: env.complete, signal: abort.signal });
+      patch(id, { items: [...s.items.slice(0, c.point), c.item, ...s.items.slice(c.point)] });
+      const change = await c.result;
+      const items = sessions.get(id)?.items ?? [];
+      patch(id, { items: change ? items.map((it) => (it.id === c.item.id ? ({ ...it, ...change } as AgentItem) : it)) : items.filter((it) => it.id !== c.item.id) });
+    } finally {
+      left = abort.signal.aborted ? [] : (runs.get(id)?.queue ?? []);
+      setRun(id, null);
+      save(id);
+    }
+    if (left.length) void send(id, left.map((it) => (it.kind === "user" ? it.text : "")).join("\n\n"), ctx);
+    return true;
   }
 
   // ---- sessions that work together (lib/agent/team.ts) ----
@@ -1319,6 +1358,50 @@ export function createHost(env: HostEnv): AgentHost {
   }
 
   /**
+   * The automation's own command (docs/product/code.md#automations-that-run-a-command), as the first thing in its
+   * session, written as a call so the agent sees it and its output when the automation has a prompt too. The main process
+   * runs it only while it is exactly what the user approved. Its exit code, or null when it was stopped or refused.
+   */
+  async function automationCommand(a: Automation, id: string, ctx: RunContext): Promise<number | null> {
+    const command = a.command!;
+    const abort = new AbortController();
+    const callId = `call_${newId()}`;
+    const call: Extract<AgentItem, { kind: "tool" }> = { kind: "tool", id: newId(), callId, name: "run_command", args: { command }, status: "running", output: "" };
+    setRun(id, { abort, pending: null, queue: [], ctx, from: 0 });
+    const show = (change: Partial<typeof call>, more: AgentItem[] = []) =>
+      patch(id, {
+        items: [
+          { kind: "user", id: `${callId}-ask`, text: `Run this automation's command: ${command}`, at: a.lastRun?.at ?? Date.now() },
+          { kind: "assistant", id: `${callId}-reply`, text: "", calls: [{ id: callId, name: "run_command", arguments: JSON.stringify({ command }) }], at: Date.now() },
+          { ...call, ...change },
+          ...more,
+        ],
+      });
+    show({});
+    try {
+      const settings = env.settings();
+      const team = readPolicy(await env.call<{ policy: unknown }>("code:managed-policy").then((r) => r?.policy, () => null));
+      const rule = decide(
+        policyList({ project: readStatements(env.rules.read(a.ctx.project.id)), user: readStatements(settings.rules), team: teamStatements(team) }),
+        "run_command",
+        { command },
+      );
+      if (rule?.effect === "deny") throw new Error(refusalText(rule, "run_command"));
+      const r = await env.call<ToolRunResult>("code:automation-run", { project: ctx.project.id, automation: a.id, command, callId, hooks: settings.hooks });
+      show({ status: abort.signal.aborted ? "stopped" : "done", output: r.output, exitCode: r.exitCode });
+      return abort.signal.aborted ? null : (r.exitCode ?? -1);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      show({ status: abort.signal.aborted ? "stopped" : "error", output: message }, [{ kind: "error", id: newId(), text: message }]);
+      return null;
+    } finally {
+      setRun(id, null);
+      patch(id, { unread: true });
+      save(id);
+    }
+  }
+
+  /**
    * One automation run in session `id`. In its own worktree (docs/product/code.md#automations-in-a-worktree), the
    * turn works in a fresh checkout on a new branch; when it ends its work is committed there, the checkout is removed
    * (the branch stays, or goes when nothing changed) and the session is archived.
@@ -1330,10 +1413,17 @@ export function createHost(env: HostEnv): AgentHost {
     };
     // The project's instructions and memories as they are now, not as they were when the automation was saved.
     const ctx: RunContext = workspaces ? { ...a.ctx, workspace: workspaces[a.ctx.project.id] } : a.ctx;
-    if (!a.worktree) {
+    const work = async (ctx: RunContext) => {
+      if (a.command) {
+        const code = await automationCommand(a, id, ctx);
+        // Stopped by the user, or refused: the agent doesn't go on with half of it.
+        if (code === null) return outcome();
+        if (!a.prompt) return code === 0 ? ({ status: "done" } as const) : ({ status: "failed", note: `The command ended with exit code ${code}.` } as const);
+      }
       await send(id, a.prompt, ctx);
       return outcome();
-    }
+    };
+    if (!a.worktree) return work(ctx);
     let wt: { project: string; branch: string; root: string };
     try {
       wt = await env.call<{ project: string; branch: string; root: string }>("code:task-worktree", { project: a.ctx.project.id });
@@ -1344,8 +1434,7 @@ export function createHost(env: HostEnv): AgentHost {
     }
     patch(id, { workProjectId: wt.project, branch: wt.branch });
     const project = { ...a.ctx.project, id: wt.project, root: wt.root, worktreeOf: a.ctx.project.id, branch: wt.branch };
-    await send(id, a.prompt, { ...ctx, project });
-    const result = outcome();
+    const result: Omit<AutomationRun, "at" | "sessionId"> = await work({ ...ctx, project });
     const day = new Date(now).toISOString().slice(0, 16).replace("T", " ");
     try {
       const done = await env.call<{ branch: string; baseBranch: string; files: string[] }>("code:task-worktree-done", { project: wt.project, message: `${a.name} (automation, ${day})` });
@@ -1410,6 +1499,7 @@ export function createHost(env: HostEnv): AgentHost {
       case "session.delete":
         stop(cmd.id);
         redoStacks.delete(cmd.id);
+        void env.call("code:secret-forget", { project: sessions.get(cmd.id)?.projectId, session: cmd.id }).catch(() => undefined);
         warmer.forget(cmd.id);
         background.delete(cmd.id);
         endings.delete(cmd.id);
@@ -1487,6 +1577,8 @@ export function createHost(env: HostEnv): AgentHost {
         return rewind(cmd.id, cmd.itemId, cmd.project.id, cmd.restore);
       case "session.redo":
         return redo(cmd.id, cmd.project.id);
+      case "session.compact":
+        return compact(cmd.id, cmd.ctx);
       case "automation.save": {
         if (!env.automations) throw new Error("Automations run only in the desktop app.");
         const input = checkInput(cmd.automation);
@@ -1502,10 +1594,16 @@ export function createHost(env: HostEnv): AgentHost {
           id: was?.id ?? newId(),
           nextAt: input.enabled ? nextRun(input.schedule, now) : null,
         };
+        // The user approves the exact command now, in the app's native dialog; a run checks that it is still that one.
+        if (a.command) {
+          const approved = await env.call<boolean>("code:automation-approve", { project: a.ctx.project.id, automation: a.id, name: a.name, command: a.command });
+          if (approved !== true) throw new Error("The automation wasn't saved: its command runs with no one at the computer, so you have to allow it first.");
+        } else if (was?.command) void env.call("code:automation-forget", { automation: a.id }).catch(() => undefined);
         saveAutomations(was ? automations.map((x) => (x.id === a.id ? a : x)) : [...automations, a]);
         return a;
       }
       case "automation.delete":
+        if (automations.find((a) => a.id === cmd.id)?.command) void env.call("code:automation-forget", { automation: cmd.id }).catch(() => undefined);
         saveAutomations(automations.filter((a) => a.id !== cmd.id));
         return;
       case "automation.run": {

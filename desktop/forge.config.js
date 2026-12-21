@@ -151,6 +151,11 @@ export default {
       const helper = path.resolve("build", "bin", arch, input);
       if (!existsSync(helper)) throw new Error(`No input helper for ${platform} ${arch}: run node scripts/build-input.mjs ${arch} first.`);
       copyFileSync(helper, path.join(bin, input));
+      // The agent's grep (scripts/fetch-ripgrep.mjs, docs/product/code.md#search).
+      const rg = platform === "win32" ? "rg.exe" : "rg";
+      const search = path.resolve("build", "bin", arch, rg);
+      if (!existsSync(search)) throw new Error(`No ripgrep for ${platform} ${arch}: run node scripts/fetch-ripgrep.mjs ${arch} first.`);
+      for (const f of [rg, "rg-LICENSE.txt"]) copyFileSync(path.resolve("build", "bin", arch, f), path.join(bin, f));
       // Linux: the package repository's public key and the site that serves it, for the .deb's and .rpm's install
       // scripts (packaging/linux/). Only when the key is in the repository and the build has an update feed.
       if (platform === "linux") {

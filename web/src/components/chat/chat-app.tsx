@@ -50,7 +50,7 @@ import { markSeen, normalizeSeen, type TipId } from "@/lib/feature-tips";
 import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, shouldAskLocation } from "@/lib/chat/location";
 import { closePreview, usePreview } from "@/lib/visuals/preview";
 import { useAccount } from "@/hooks/use-account";
-import { featureOff, useDesktopAccount } from "@/hooks/use-desktop-account";
+import { useAccountFeatures } from "@/hooks/use-account-features";
 import { useWhatsNew } from "@/hooks/use-whats-new";
 import { useChat } from "@/hooks/use-chat";
 import { useIsClient } from "@/hooks/use-is-client";
@@ -233,21 +233,21 @@ function ChatView({ initialView }: { initialView: AppView }) {
     return () => window.cancelIdleCallback(id);
   }, [codeOpened, bridge, remoteOn]);
   const account = useAccount();
-  // Sharing needs accounts; the desktop app can turn it off (Settings → Your data).
-  const desktopAccount = useDesktopAccount().account;
-  const sharingOn = !!account.info && account.info.mode !== "off" && !featureOff(desktopAccount, "sharing");
+  // Each can be turned off for this app or browser (Settings → Your data).
+  const features = useAccountFeatures(account.info, account.refresh);
+  const sharingOn = !!account.info && account.info.mode !== "off" && !features.off("sharing");
   const user = account.info?.user ?? null;
   const { refresh: refreshAccount } = account;
   const me = useMemo(() => (user ? { id: user.id, name: user.name || user.email.split("@")[0] } : null), [user]);
   // Projects shared with other accounts (docs/product/sharing.md#shared-projects), where the account server offers them.
-  const sharedProjectsOn = !!account.info && account.info.mode !== "off" && !featureOff(desktopAccount, "sharing") && account.info.sharedProjects === true;
-  const chat = useChat(me, { sharedProjects: sharedProjectsOn });
+  const sharedProjectsOn = !!account.info && account.info.mode !== "off" && !features.off("sharing") && account.info.sharedProjects === true;
+  const chat = useChat(me, { sharedProjects: sharedProjectsOn, off: features.off });
   // Analytics turned off on another device (the synced setting) turns them off in this browser too, never on.
   useEffect(() => {
     if (chat.settings.analytics === false && !analyticsBlocked()) void setAnalyticsChoice(false);
   }, [chat.settings.analytics]);
   // The desktop app signed in with sync on: this computer's Code sessions go to the account (docs/product/sync.md#code-sessions).
-  const syncCode = bridge && !!me && !featureOff(desktopAccount, "sync");
+  const syncCode = bridge && !!me && !features.off("sync");
   useEffect(() => {
     if (!syncCode) return;
     let stop: (() => void) | null = null;
@@ -1230,7 +1230,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
           setGoogleResult(null);
         }}
         signedIn={!!user}
-        sharedModels={!!account.info && account.info.mode !== "off" && !featureOff(desktopAccount, "providers") && account.info.sharedModels === true}
+        features={features}
+        sharedModels={!!account.info && account.info.mode !== "off" && !features.off("providers") && account.info.sharedModels === true}
         onAccountChanged={refreshAccount}
         googleResult={googleResult}
         settings={chat.settings}

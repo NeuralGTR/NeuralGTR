@@ -11,6 +11,7 @@
     "sentWhenThisTurn": "Enviada quando este turno terminar",
     "addedBeforeTheNext": "Adicionada antes da próxima etapa",
     "theAgentAsksTo": "O agente pede para",
+    "secretAtComputer": "Ele é digitado no computador, nunca aqui. Você pode recusar.",
     "allow": "Permitir",
     "always": "Sempre",
     "deny": "Negar",

@@ -100,7 +100,7 @@
     "signInToShare": "Melde dich bei deinem NeuralGTR-Konto an, um eine Sitzung als Link zu teilen. Der Link wird beim Dienst des Kontos gespeichert, wo alle, denen du ihn schickst, ihn öffnen können.",
     "waitingForSignIn": "Schließ die Anmeldung in deinem Browser ab und teile dann die Sitzung.",
     "signIn": "Anmelden",
-    "sharingOff": "Teilen ist für diese App unter Einstellungen → Deine Daten ausgeschaltet.",
+    "sharingOff": "Teilen ist unter Einstellungen → Deine Daten ausgeschaltet.",
     "accountsOff": "Zum Teilen braucht es Konten, die auf diesem Server ausgeschaltet sind. Nutze stattdessen „Zum Teilen exportieren“, um die Sitzung als Datei zu senden.",
     "intro": "Alle mit dem Link können diese Sitzung lesen. Sie können nicht darin schreiben und nichts auf deinem Computer sehen.",
     "includeChanges": "Geänderte Zeilen einschließen",

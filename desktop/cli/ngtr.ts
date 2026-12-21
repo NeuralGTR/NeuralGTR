@@ -46,7 +46,7 @@ import { forgetComputer, joinComputer, readLink } from "@/lib/pairing/anywhere-c
 import { keptComputers } from "@/lib/pairing/anywhere-store";
 
 import { localCalls, localProject, pluginApprovals, type AskPlugin } from "../src/code/local-calls.js";
-import { sandboxAvailable, useSandboxHelper } from "../src/code/tools.js";
+import { sandboxAvailable, useRipgrep, useSandboxHelper } from "../src/code/tools.js";
 
 import { fileAttachment, mentionAttachments, resolvePath, shellAttachment } from "./attach.js";
 import { addProvider, login, logout, providerConnections, providersText, readAccount, readProviders, removeProvider, serviceOrigin } from "./account.js";
@@ -390,6 +390,10 @@ async function main(): Promise<void> {
   // On Windows the command sandbox is ngtr-sandbox.exe beside this script (docs/product/code.md#the-sandbox-on-windows).
   const here = path.dirname(process.argv[1] ?? ".");
   useSandboxHelper([path.join(here, "ngtr-sandbox.exe"), path.join(here, "..", "bin", "ngtr-sandbox.exe")].find((f) => existsSync(f)) ?? path.join(here, "ngtr-sandbox.exe"));
+  // In a checkout (and the Flatpak and app builds that carry one), ripgrep is where the app keeps it; an npm install uses
+  // the computer's own, or the built-in search (docs/product/code.md#search).
+  const rg = path.join(here, "..", "bin", process.platform === "win32" ? "rg.exe" : "rg");
+  if (existsSync(rg)) useRipgrep(rg);
   // Local models without the desktop app (cli/local-models.ts), with options of their own.
   const argv = process.argv.slice(2);
   if (argv[0] === "models" && LOCAL_SUBCOMMANDS.has(argv[1] ?? "")) return localModelsCommand(argv.slice(1));
@@ -853,6 +857,11 @@ async function main(): Promise<void> {
     const what = tool ? `${tool.name} ${summary(tool.args)}` : say("aToolCall");
     if (!rl) {
       process.stderr.write(say("deniedNoOneToAsk", { what }));
+      return "deny";
+    }
+    // The plain interface echoes what is typed, so a secret is never asked for here.
+    if (tool?.name === "request_secret") {
+      process.stderr.write(say("secretNeedsScreen", { name: String(tool.args.name ?? "") }));
       return "deny";
     }
     const a = (await rl.question(say("allowYEsALways", { what }))).trim().toLowerCase();

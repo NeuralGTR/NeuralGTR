@@ -78,6 +78,19 @@ describe("MCP tools for the agent", () => {
     await expect(m.call("mcp__nope__x", {}, new AbortController().signal)).rejects.toThrow(/isn't available/);
   });
 
+  it("starts a server again for a call after it stopped", async () => {
+    const { state, root } = fresh();
+    // Ends once, on its first call; stays up when started again.
+    const marker = path.join(root, "died");
+    const dies = path.join(root, "dies.cjs");
+    writeFileSync(dies, SERVER.replace('else if (m.method === "tools/call")', `else if (m.method === "tools/call" && !require("fs").existsSync(${JSON.stringify(marker)})) { require("fs").writeFileSync(${JSON.stringify(marker)}, ""); process.exit(1); } else if (m.method === "tools/call")`));
+    addUserServer(state, "echo", [process.execPath, dies], [], []);
+    const m = mcpCalls({ state, root, sandbox: false, ask: () => null });
+    open.push(m);
+    await m.tools();
+    expect((await m.call("mcp__echo__echo", { text: "back" }, new AbortController().signal)).output).toBe("echo: back");
+  });
+
   it("starts the project's servers only once you said yes to those files, and asks again when they change", async () => {
     const { state, root } = fresh();
     mkdirSync(path.join(root, ".neuralgtr"));

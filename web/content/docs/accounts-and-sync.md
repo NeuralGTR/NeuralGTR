@@ -15,7 +15,8 @@ You never need an account to chat. Signing in adds a few things that need one pl
 - **Your provider keys** in your account, encrypted, instead of one browser ([Bring your own provider](/providers)).
 - **Shared chats** with other people ([Shared and group chats](/sharing)).
 - **Scheduled chats** that run at a time you choose.
-- In the desktop app: your account's providers and sync, each one a switch in **Settings → Your data**.
+
+Each of these is a switch in **Settings → Your data**, in the browser and in the desktop app, so you can turn off what you don't want on that device.
 
 ## What syncs
 
@@ -23,7 +24,7 @@ Saved chats (with their attachments), projects, memories and settings. Your loca
 
 Each account has its own encryption key. Synced data is encrypted with it on our server, so a copy of the database or a backup can't be read. It's server-side encryption, so the running server can read it to send it back to you; see [Privacy](/privacy#what-encryption-does-and-doesnt-do).
 
-When you sign out, the browser's copies are removed (after one last sync), so the next person on that computer doesn't see them.
+When you sign out, the browser's copies are removed (after one last sync), so the next person on that computer doesn't see them. If you turned sync off there, chats that were never synced stay.
 
 ## Keeping your account safe
 

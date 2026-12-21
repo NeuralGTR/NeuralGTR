@@ -49,6 +49,8 @@ export interface SyncState {
   lastSyncedAt: number | null;
   /** Which kinds this browser had learned to ask for when it last pulled (`ASKS`). */
   asks?: number;
+  /** Sync was turned off here (Settings → Your data) after this: changes since then are in no account. */
+  paused?: boolean;
 }
 
 /**
@@ -277,16 +279,41 @@ export function saveSyncState(state: SyncState): void {
   }
 }
 
+/** Marks this browser's sync as turned off, so signing out later keeps what the account never got. */
+export function pauseSync(): void {
+  const state = loadSyncState();
+  if (state.userId && !state.paused) saveSyncState({ ...state, paused: true });
+}
+
+/** The saved chats, projects and memories whose latest version isn't in the account, by storage key. */
+function unsyncedLists(state: SyncState): [string, unknown[]][] {
+  const lists: [string, SyncKind, (v: never) => unknown][] = [
+    ["neuralgtr.conversations.v1", "conversation", (c) => c],
+    ["neuralgtr.projects.v1", "project", (p) => p],
+    ["neuralgtr.memory.v1", "memory", syncedMemory],
+  ];
+  return lists.flatMap(([key, kind, synced]): [string, unknown[]][] => {
+    const saved: unknown = JSON.parse(window.localStorage.getItem(key) ?? "[]");
+    if (!Array.isArray(saved)) return [];
+    const kept = (saved as { id: string }[]).filter((v) => state.items[itemKey(kind, v.id)]?.h !== hashText(JSON.stringify(synced(v as never))));
+    return kept.length ? [[key, kept]] : [];
+  });
+}
+
 /**
  * On sign-out: when this browser's data is synced with an account, remove the local copies (they
  * are safe in the account) so whoever uses this browser next doesn't see them. Guest data that
- * never synced stays. True when something was removed; kept files of those chats go with the
+ * never synced stays, and so do chats, projects and memories changed while sync was turned off here (`paused`): the
+ * account doesn't have them. True when something was removed; kept files of those chats go with the
  * next load's prune (lib/chat/file-store.ts).
  */
 export function clearSyncedLocalData(): boolean {
   try {
-    if (!loadSyncState().userId) return false;
+    const state = loadSyncState();
+    if (!state.userId) return false;
+    const unsynced = state.paused ? unsyncedLists(state) : [];
     for (const k of [...LOCAL_DATA_KEYS, STATE_KEY, TEXTS_KEY]) window.localStorage.removeItem(k);
+    for (const [k, list] of unsynced) window.localStorage.setItem(k, JSON.stringify(list));
     // Knowledge bases kept only on this device are nowhere else: they stay, and Settings says so.
     saveKnowledge(loadKnowledge().filter((b) => !b.sync));
     return true;

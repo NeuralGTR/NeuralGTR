@@ -1,10 +1,13 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import Anthropic from "@anthropic-ai/sdk";
 
 import type { ResolvedConnection } from "@/lib/models/providers";
 
 import { EndpointError, guardedFetch } from "./endpoint";
+import { keepReasoning, keptReasoning } from "./kept-reasoning";
 import { EFFORTS, mergeOptions, providerError, type ChatBody, type ListedModel, type OpenAIMessage, type OpenAIPart } from "./shared";
 
 /**
@@ -23,6 +26,8 @@ import { EFFORTS, mergeOptions, providerError, type ChatBody, type ListedModel, 
  *   each tool round of a reply (and each turn whose system prompt didn't change) reads the earlier
  *   prefix from the cache instead of paying for it again. Prompts shorter than the model's minimum are
  *   simply not cached. Cache reads come back as `prompt_tokens_details.cached_tokens`.
+ * - Thinking between tool steps: a reply's signed thinking blocks go back, unchanged, in front of the calls they led to
+ *   (`restoreThinking`), so Claude goes on from its own reasoning.
  */
 
 type Params = Anthropic.MessageCreateParamsNonStreaming;
@@ -137,6 +142,56 @@ export function anthropicParams(model: string, body: ChatBody, withThinking = tr
   return mergeOptions(params as unknown as Record<string, unknown>, body.provider_options) as unknown as Params;
 }
 
+type ThinkingBlock = Anthropic.ThinkingBlockParam | Anthropic.RedactedThinkingBlockParam;
+
+/** A reply's thinking as it was kept: what came before it, and the reply whose thinking was the last one before it. */
+interface KeptThinking {
+  blocks: ThinkingBlock[];
+  prefix: string;
+  previous: string | null;
+}
+
+const isThinking = (b: Anthropic.ContentBlockParam): b is ThinkingBlock => b.type === "thinking" || b.type === "redacted_thinking";
+const blocksOf = (m: Anthropic.MessageParam) => m.content as Anthropic.ContentBlockParam[];
+const withBlocks = (m: Anthropic.MessageParam, content: Anthropic.ContentBlockParam[]) => ({ ...m, content }) as Anthropic.MessageParam;
+const firstCall = (m: Anthropic.MessageParam) => (m.role === "assistant" ? blocksOf(m).find((b) => b.type === "tool_use")?.id : undefined);
+
+/**
+ * Puts the kept thinking back into the request. Claude ties each block to everything before it (system, tools,
+ * messages) and to the thinking block before that, and refuses one whose surroundings changed: a shortened old output,
+ * a dropped screenshot, another tool list. So the newest unbroken run whose surroundings are still the same goes back,
+ * and nothing older. Also returns how the reply to this request will be tied (`prefix`, `previous`), to keep with it.
+ */
+export function restoreThinking(params: Params, kept: (callId: string) => KeptThinking | null): { params: Params; prefix: string; previous: string | null } {
+  // Cache breakpoints move from request to request and aren't content.
+  const text = (v: unknown) => JSON.stringify(v, (k, x: unknown) => (k === "cache_control" ? undefined : x));
+  const hash = createHash("sha256").update(text([params.system ?? null, params.tools ?? null]));
+  const before = params.messages.map((m) => {
+    const prefix = hash.copy().digest("base64");
+    hash.update(text(m));
+    return prefix;
+  });
+  const back = new Map<number, ThinkingBlock[]>();
+  let previous: string | null = null;
+  let want: string | null | undefined;
+  for (let i = params.messages.length - 1; i >= 0; i--) {
+    const id = firstCall(params.messages[i]);
+    const entry = id ? kept(id) : null;
+    // The run may start anywhere, but after that each block must be the one the next was made after.
+    if (!id || (want !== undefined && id !== want)) continue;
+    if (!entry || entry.prefix !== before[i]) {
+      if (want === undefined) continue;
+      break;
+    }
+    back.set(i, entry.blocks);
+    previous ??= id;
+    want = entry.previous;
+    if (want === null) break;
+  }
+  const messages = back.size ? params.messages.map((m, i) => (back.has(i) ? withBlocks(m, [...back.get(i)!, ...blocksOf(m)]) : m)) : params.messages;
+  return { params: { ...params, messages }, prefix: hash.digest("base64"), previous };
+}
+
 const FINISH: Record<string, string> = { end_turn: "stop", stop_sequence: "stop", max_tokens: "length", tool_use: "tool_calls", pause_turn: "stop", refusal: "stop", model_context_window_exceeded: "length" };
 
 const REFUSED = "\n\n(The provider declined to answer this.)";
@@ -148,12 +203,22 @@ function usageOf(u: { input_tokens?: number | null; cache_read_input_tokens?: nu
   return { prompt_tokens: input, completion_tokens: output, total_tokens: input + output, ...(cached ? { prompt_tokens_details: { cached_tokens: cached } } : {}) };
 }
 
-/** Sends the request; when an older model rejects adaptive thinking or effort, sends it again without. */
-async function send<T>(params: Params, call: (p: Params) => Promise<T>): Promise<T> {
+const hasThinking = (p: Params) => p.messages.some((m) => typeof m.content !== "string" && m.content.some(isThinking));
+
+/**
+ * Sends the request. Refused over the thinking sent back with it (a block Claude no longer accepts), it goes again
+ * without that; then, for an older model that rejects adaptive thinking or effort, without those.
+ */
+async function send<T>(params: Params, call: (p: Params) => Promise<T>, onDropped: () => void = () => undefined): Promise<T> {
   try {
     return await call(params);
   } catch (e) {
-    if ((params.thinking || params.output_config) && e instanceof Anthropic.BadRequestError && /thinking|adaptive|effort|output_config/i.test(e.message)) {
+    if (!(e instanceof Anthropic.BadRequestError)) throw e;
+    if (hasThinking(params) && /thinking|signature/i.test(e.message)) {
+      onDropped();
+      return send({ ...params, messages: params.messages.map((m) => withBlocks(m, blocksOf(m).filter((b) => !isThinking(b)))) }, call);
+    }
+    if ((params.thinking || params.output_config) && /thinking|adaptive|effort|output_config/i.test(e.message)) {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { thinking, output_config, ...rest } = params;
       return call(rest);
@@ -170,10 +235,16 @@ function errorResponse(conn: ResolvedConnection, e: unknown): Response {
 
 export async function anthropicChat(conn: ResolvedConnection, model: string, body: ChatBody, signal: AbortSignal): Promise<Response> {
   const api = client(conn);
-  const params = anthropicParams(model, body);
+  const { params, prefix, previous: last } = restoreThinking(anthropicParams(model, body), (id) => keptReasoning<KeptThinking>(conn, model, id));
+  let previous = last;
+  const dropped = () => void (previous = null);
+  const keep = (callId: string, blocks: ThinkingBlock[]) => keepReasoning(conn, model, callId, { blocks, prefix, previous } satisfies KeptThinking);
   if (!body.stream) {
     try {
-      const msg = await send(params, (p) => api.messages.create(p, { signal }));
+      const msg = await send(params, (p) => api.messages.create(p, { signal }), dropped);
+      const call = msg.content.find((b) => b.type === "tool_use");
+      const thinking = (msg.content as Anthropic.ContentBlockParam[]).filter(isThinking);
+      if (call && thinking.length) keep(call.id, thinking);
       return Response.json(toChatCompletion(msg));
     } catch (e) {
       return errorResponse(conn, e);
@@ -181,7 +252,7 @@ export async function anthropicChat(conn: ResolvedConnection, model: string, bod
   }
   let events: AsyncIterable<Anthropic.RawMessageStreamEvent>;
   try {
-    events = await send(params, (p) => api.messages.create({ ...p, stream: true }, { signal }));
+    events = await send(params, (p) => api.messages.create({ ...p, stream: true }, { signal }), dropped);
   } catch (e) {
     return errorResponse(conn, e);
   }
@@ -190,7 +261,7 @@ export async function anthropicChat(conn: ResolvedConnection, model: string, bod
     async start(controller) {
       const emit = (data: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
       try {
-        for await (const chunk of streamChunks(events, model)) emit(chunk);
+        for await (const chunk of streamChunks(events, model, keep)) emit(chunk);
         controller.enqueue(encoder.encode("data: [DONE]\n\n"));
       } catch (e) {
         if (signal.aborted) return controller.close();
@@ -207,8 +278,15 @@ export async function anthropicChat(conn: ResolvedConnection, model: string, bod
   return new Response(stream, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform" } });
 }
 
-/** Anthropic stream events -> OpenAI chat completion chunks. */
-export async function* streamChunks(events: AsyncIterable<Anthropic.RawMessageStreamEvent>, model: string): AsyncGenerator<Record<string, unknown>> {
+/**
+ * Anthropic stream events -> OpenAI chat completion chunks. `onThinking` gets the thinking blocks of a reply that called
+ * tools, whole (the text and its signature arrive apart; a redacted block has no text), with the first call's id.
+ */
+export async function* streamChunks(
+  events: AsyncIterable<Anthropic.RawMessageStreamEvent>,
+  model: string,
+  onThinking?: (callId: string, blocks: ThinkingBlock[]) => void,
+): AsyncGenerator<Record<string, unknown>> {
   const id = `chatcmpl-${Date.now().toString(36)}`;
   const chunk = (delta: Record<string, unknown>, finish: string | null = null) => ({
     id,
@@ -218,18 +296,28 @@ export async function* streamChunks(events: AsyncIterable<Anthropic.RawMessageSt
   });
   /** Content block index -> tool call index, for tool_use blocks. */
   const tools = new Map<number, number>();
+  const thinking = new Map<number, ThinkingBlock>();
+  let firstCallId: string | null = null;
   let input: Anthropic.Usage | null = null;
   let output = 0;
   for await (const e of events) {
     if (e.type === "message_start") {
       input = e.message.usage;
       output = input.output_tokens ?? 0;
+    } else if (e.type === "content_block_start" && (e.content_block.type === "thinking" || e.content_block.type === "redacted_thinking")) {
+      thinking.set(e.index, { ...e.content_block });
     } else if (e.type === "content_block_start" && e.content_block.type === "tool_use") {
+      firstCallId ??= e.content_block.id;
       const index = tools.size;
       tools.set(e.index, index);
       yield chunk({ tool_calls: [{ index, id: e.content_block.id, type: "function", function: { name: e.content_block.name, arguments: "" } }] });
     } else if (e.type === "content_block_delta") {
       const d = e.delta;
+      const thought = thinking.get(e.index);
+      if (thought?.type === "thinking") {
+        if (d.type === "thinking_delta") thought.thinking += d.thinking;
+        else if (d.type === "signature_delta") thought.signature = d.signature;
+      }
       if (d.type === "text_delta" && d.text) yield chunk({ content: d.text });
       else if (d.type === "thinking_delta" && d.thinking) yield chunk({ reasoning_content: d.thinking });
       else if (d.type === "input_json_delta" && d.partial_json && tools.has(e.index)) {
@@ -242,6 +330,8 @@ export async function* streamChunks(events: AsyncIterable<Anthropic.RawMessageSt
       if (reason) yield chunk({}, FINISH[reason] ?? "stop");
     }
   }
+  // Before the last chunk: the next step's request can come as soon as the reply has ended.
+  if (firstCallId && thinking.size) onThinking?.(firstCallId, [...thinking.values()]);
   yield { id, object: "chat.completion.chunk", model, choices: [], usage: usageOf(input ?? {}, output) };
 }
 

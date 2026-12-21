@@ -60,9 +60,9 @@ describe("the bundled llama-server", () => {
     expect(a.sha256).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("is fetched by every make script before packaging", () => {
+  it("is fetched by every make script before packaging, and ripgrep with it", () => {
     const scripts = (JSON.parse(read("package.json")) as { scripts: Record<string, string> }).scripts;
-    for (const name of ["make", "make:mac", "make:win", "make:linux"]) expect(scripts[name], name).toMatch(/fetch-llama\.mjs[^&]*&& electron-forge make/);
+    for (const name of ["make", "make:mac", "make:win", "make:linux"]) expect(scripts[name], name).toMatch(/fetch-llama\.mjs[^&]*&& node scripts\/fetch-ripgrep\.mjs[^&]*&& electron-forge make/);
   });
 });
 

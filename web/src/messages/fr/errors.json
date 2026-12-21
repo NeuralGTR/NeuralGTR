@@ -3,6 +3,7 @@
     "acceptTerms": "Confirmez que vous avez 18 ans ou plus et acceptez les Conditions d’utilisation et la Politique de confidentialité pour créer un compte.",
     "adminLinkUsed": "Ce lien a expiré ou a déjà été utilisé. Demandez-en un nouveau à un administrateur.",
     "botCheckDown": "La vérification anti-robot ne fonctionne pas pour le moment. Réessayez dans une minute.",
+    "featureOff": "{id, select, providers {Les fournisseurs de votre compte sont désactivés} sync {La synchronisation est désactivée} schedules {Les conversations programmées sont désactivées} other {Les conversations partagées sont désactivées}} {where, select, app {pour cette application} other {dans ce navigateur}} dans Paramètres → Vos données.",
     "botCheckFailed": "La vérification anti-robot a échoué. Réessayez-la.",
     "botCheckMissing": "Effectuez la vérification anti-robot, puis réessayez.",
     "codesLockedOut": "Trop de codes erronés pour ce compte. Réessayez dans 15 minutes.",

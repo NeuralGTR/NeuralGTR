@@ -592,3 +592,67 @@ describe("cloud sessions (code:cloud-*; docs/product/cloud-coding.md#sessions-on
     expect(await value(invoke("code:cloud-source", { project: id }))).toEqual({ repo: "https://github.com/owner/withremote", commit: head, pushed: false });
   });
 });
+
+describe("secrets for a session's commands (code:secret-*; docs/product/code.md#secrets)", () => {
+  const VALUE = "tok_live-ish_82hd";
+  const show = process.platform === "win32" ? "echo %API_KEY%" : 'echo "$API_KEY"';
+  const typed = { session: "s1", callId: "c1", name: "API_KEY", value: VALUE };
+
+  it("takes a value only from the app's window, and gives it to that session's commands without ever sending it back", async () => {
+    ipc.pick = repo(path.join(base, "app"));
+    const p = await value<{ id: string }>(invoke("code:add-project", {}));
+    for (const refused of [await callFromHost("code:secret-offer", typed), await callFromRemote("code:secret-offer", typed), await callFromRemote("code:secret-take", typed)])
+      expect(refused.ok).toBe(false);
+    expect(await callFromHost("code:secret-take", typed)).toEqual({ ok: true, value: false });
+
+    await value(invoke("code:secret-offer", typed));
+    expect(await callFromHost("code:secret-take", typed)).toEqual({ ok: true, value: true });
+    const run = (session: string, command: string) => callFromHost("code:tool", { project: p.id, session, name: "run_command", args: { command }, hooks: false });
+    expect(JSON.stringify(await run("s1", show))).toContain("[secret API_KEY]");
+    expect(JSON.stringify(await run("s2", show))).not.toContain("secret");
+    // An error's text is cleaned too (a path that holds the value).
+    const failed = await callFromHost("code:tool", { project: p.id, session: "s2", name: "read_file", args: { path: VALUE }, hooks: false });
+    expect(failed.ok).toBe(false);
+    expect(JSON.stringify(failed)).not.toContain(VALUE);
+    await callFromHost("code:secret-forget", { session: "s1" });
+    expect(JSON.stringify(await run("s1", show))).not.toContain("secret");
+  });
+});
+
+describe("an automation's command (code:automation-*; docs/product/code.md#automations-that-run-a-command)", () => {
+  const add = async () => {
+    ipc.pick = repo(path.join(base, "app"));
+    return value<{ id: string; root: string }>(invoke("code:add-project", {}));
+  };
+
+  it("runs only the exact command the user allowed in the native dialog, asked once", async () => {
+    const p = await add();
+    const at = { project: p.id, automation: "a1", name: "Nightly", command: "echo hello", hooks: false };
+    expect((await callFromHost("code:automation-run", at)).ok).toBe(false);
+    ipc.answer = 1;
+    expect(await callFromHost("code:automation-approve", at)).toEqual({ ok: true, value: false });
+    expect((await callFromHost("code:automation-run", at)).ok).toBe(false);
+    // Saving again asks again: the user is there, and may have changed their mind.
+    ipc.answer = 0;
+    expect(await callFromHost("code:automation-approve", at)).toEqual({ ok: true, value: true });
+    expect(ipc.asked).toHaveLength(2);
+    expect(ipc.asked[1].message).toContain("Nightly");
+    expect(ipc.asked[1].detail).toContain("echo hello");
+    expect(ipc.asked[1].detail).toContain(p.root);
+    expect(await callFromHost("code:automation-run", at)).toMatchObject({ ok: true, value: { exitCode: 0, output: expect.stringContaining("hello") } });
+    expect(await callFromHost("code:automation-approve", at)).toEqual({ ok: true, value: true });
+    expect(ipc.asked).toHaveLength(2);
+
+    for (const other of [{ ...at, command: "echo hello; echo more" }, { ...at, automation: "a2" }]) expect(await callFromHost("code:automation-run", other)).toMatchObject({ ok: false, error: expect.stringMatching(/isn't the one you approved/) });
+    expect((await callFromRemote("code:automation-run", at)).ok).toBe(false);
+    await callFromHost("code:automation-forget", { automation: "a1" });
+    expect((await callFromHost("code:automation-run", at)).ok).toBe(false);
+  });
+
+  it("refuses a command the dialog couldn't show whole", async () => {
+    const p = await add();
+    ipc.answer = 0;
+    for (const command of ["", "echo a\u202eb", "echo \u200bx", "x".repeat(4001)]) expect((await callFromHost("code:automation-approve", { project: p.id, automation: "a1", name: "N", command })).ok, JSON.stringify(command.slice(0, 20))).toBe(false);
+    expect(ipc.asked).toEqual([]);
+  });
+});

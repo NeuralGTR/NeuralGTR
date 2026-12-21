@@ -3,6 +3,7 @@
  * UI needs: never password hashes, TOTP secrets or session tokens.
  */
 
+import type { AccountFeatures } from "@/lib/accounts/features";
 import type { AllowanceStatus } from "./allowance";
 
 /** `NEURALGTR_ACCOUNTS`: off (no accounts, the default), optional (guests can chat), required. */
@@ -50,6 +51,8 @@ export interface PasskeyInfo {
 
 export interface SessionInfo {
   mode: AccountsMode;
+  /** This browser's switches in Settings → Your data (lib/accounts/features.ts); NeuralGTR Desktop keeps its own. */
+  features?: AccountFeatures;
   user: PublicUser | null;
   signup: SignupMode;
   /** Admin-set message shown above the chat, or "". */

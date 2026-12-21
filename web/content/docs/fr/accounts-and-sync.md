@@ -5,7 +5,7 @@ section: privacy
 order: 10
 reviewed: 2026-11-30
 sources: docs/product/accounts.md, docs/product/sync.md
-translated: 9e01015380806bc4
+translated: a4bf75a3a48536f8
 ---
 
 Vous n’avez jamais besoin d’un compte pour discuter. Se connecter ajoute quelques fonctions qui ont besoin d’un endroit unique où garder vos données.
@@ -16,7 +16,8 @@ Vous n’avez jamais besoin d’un compte pour discuter. Se connecter ajoute que
 - **Vos clés de fournisseur** dans votre compte, chiffrées, plutôt que dans un seul navigateur ([Apportez votre propre fournisseur](/providers)).
 - **Conversations partagées** avec d’autres personnes ([Conversations partagées et de groupe](/sharing)).
 - **Conversations planifiées** qui s’exécutent à l’heure de votre choix.
-- Dans l’application de bureau : les fournisseurs et la synchronisation de votre compte, chacun avec son interrupteur dans **Paramètres → Vos données**.
+
+Chacune de ces fonctions a un interrupteur dans **Paramètres → Vos données**, dans le navigateur comme dans l’application de bureau : désactivez ce que vous ne voulez pas sur cet appareil.
 
 ## Ce qui est synchronisé
 
@@ -24,7 +25,7 @@ Les conversations enregistrées (avec leurs pièces jointes), les projets, les s
 
 Chaque compte a sa propre clé de chiffrement. Les données synchronisées sont chiffrées avec elle sur notre serveur, si bien qu’une copie de la base de données ou une sauvegarde ne peut pas être lue. C’est un chiffrement côté serveur : le serveur en fonctionnement peut donc les lire pour vous les renvoyer. Voir [Confidentialité](/privacy#what-encryption-does-and-doesnt-do).
 
-Quand vous vous déconnectez, les copies du navigateur sont supprimées (après une dernière synchronisation), pour que la personne suivante sur cet ordinateur ne les voie pas.
+Quand vous vous déconnectez, les copies du navigateur sont supprimées (après une dernière synchronisation), pour que la personne suivante sur cet ordinateur ne les voie pas. Si vous y aviez désactivé la synchronisation, les conversations jamais synchronisées restent.
 
 ## Protéger votre compte
 

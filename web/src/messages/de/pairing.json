@@ -11,6 +11,7 @@
     "sentWhenThisTurn": "Wird gesendet, wenn dieser Durchgang endet",
     "addedBeforeTheNext": "Wird vor dem nächsten Schritt hinzugefügt",
     "theAgentAsksTo": "Der Agent möchte",
+    "secretAtComputer": "Es wird am Computer eingegeben, nie hier. Du kannst es ablehnen.",
     "allow": "Erlauben",
     "always": "Immer",
     "deny": "Ablehnen",

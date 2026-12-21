@@ -5,7 +5,7 @@ section: privacy
 order: 10
 reviewed: 2026-11-30
 sources: docs/product/accounts.md, docs/product/sync.md
-translated: 9e01015380806bc4
+translated: a4bf75a3a48536f8
 ---
 
 Nunca necesitas una cuenta para chatear. Iniciar sesión añade algunas cosas que necesitan un único lugar donde guardar tus datos.
@@ -16,7 +16,8 @@ Nunca necesitas una cuenta para chatear. Iniciar sesión añade algunas cosas qu
 - **Tus claves de proveedor** en tu cuenta, cifradas, en lugar de en un solo navegador ([Usa tu propio proveedor](/providers)).
 - **Chats compartidos** con otras personas ([Chats compartidos y de grupo](/sharing)).
 - **Chats programados** que se ejecutan a la hora que elijas.
-- En la app de escritorio: los proveedores y la sincronización de tu cuenta, cada uno con un interruptor en **Ajustes → Tus datos**.
+
+Cada una de estas opciones tiene un interruptor en **Ajustes → Tus datos**, en el navegador y en la app de escritorio, para que desactives lo que no quieras en ese dispositivo.
 
 ## Qué se sincroniza
 
@@ -24,7 +25,7 @@ Los chats guardados (con sus archivos adjuntos), los proyectos, las memorias y l
 
 Cada cuenta tiene su propia clave de cifrado. Los datos sincronizados se cifran con ella en nuestro servidor, así que una copia de la base de datos o de seguridad no se puede leer. Es cifrado en el servidor, por lo que el servidor en funcionamiento puede leerlos para devolvértelos; consulta [Privacidad](/privacy#what-encryption-does-and-doesnt-do).
 
-Cuando cierras sesión, las copias del navegador se eliminan (después de una última sincronización), para que la siguiente persona en ese equipo no las vea.
+Cuando cierras sesión, las copias del navegador se eliminan (después de una última sincronización), para que la siguiente persona en ese equipo no las vea. Si desactivaste ahí la sincronización, los chats que nunca se sincronizaron se conservan.
 
 ## Mantén tu cuenta segura
 

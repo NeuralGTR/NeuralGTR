@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { AccountFeature, AccountFeatures } from "@/lib/accounts/features";
 import { desktopBridge, desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
 
 /**
@@ -13,17 +14,7 @@ export type DesktopAccount = (
   /** The browser is open on the service; the app is waiting for the person to approve there. */
   | { status: "waiting"; server: string }
   | { status: "signed-in"; server: string; user: { id: string; email: string; name: string } }
-) & { keychain?: boolean; features?: Record<AccountFeature, boolean> };
-
-/**
- * What the app sends to the service while signed in, each with a switch in Settings → Your data (desktop/src/account-rules.ts
- * ACCOUNT_FEATURES, which the main process enforces; docs/product/desktop.md#what-goes-through-your-account).
- */
-export const ACCOUNT_FEATURES = ["providers", "sync", "schedules", "sharing"] as const;
-export type AccountFeature = (typeof ACCOUNT_FEATURES)[number];
-
-/** Whether a signed-in desktop app has turned this off; false in a browser, where there is no such switch. */
-export const featureOff = (account: DesktopAccount | null, f: AccountFeature) => account?.status === "signed-in" && account.features?.[f] === false;
+) & { keychain?: boolean; features?: AccountFeatures };
 
 export function useDesktopAccount() {
   const [account, setAccount] = useState<DesktopAccount | null>(null);

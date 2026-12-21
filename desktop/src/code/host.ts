@@ -57,9 +57,11 @@ import { stopLanguageServers } from "./lsp.js";
 import { loadPlugins, pluginSummary, type Plugin } from "./plugins.js";
 import { loadRemembered, REMEMBERABLE_EXTRAS, rememberedCommand, saveRemembered, type Remembered } from "./remembered.js";
 import { Snapshots } from "./snapshots.js";
+import { approvalHash, commandProblem, enoughFor, type AutomationCommand } from "./automation-command.js";
+import { Secrets } from "./secrets.js";
 import { computerId, computerName } from "./this-computer.js";
 import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalKeys, terminalResize, terminalState, type TerminalState } from "./terminal.js";
-import { backgroundEnded, gitCommit, locate, networkOffReady, projectChecks, projectInstructions, projectRoots, sandboxAvailable, sandboxCovers, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
+import { backgroundEnded, gitCommit, locate, networkOffReady, projectChecks, projectInstructions, projectRoots, sandboxAvailable, sandboxCovers, sandboxed, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
 import { createWorktree, finishTaskWorktree, mergeHelper, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
@@ -124,6 +126,12 @@ const remember = (kind: "folders" | "tools" | "files", value: string) => {
   if (!r[kind].includes(value)) setRemembered({ ...r, [kind]: [...r[kind], value] });
 };
 
+/** The secrets the user gave sessions' commands, in memory only (secrets.ts, docs/product/code.md#secrets). */
+const secrets = new Secrets();
+
+/** The longest an automation's command runs. */
+const AUTOMATION_COMMAND_MS = 590_000;
+
 /** Running tool calls, so the page's stop button can end a long command. */
 const running = new Map<string, AbortController>();
 
@@ -178,6 +186,15 @@ const HOST_CHANNELS = new Set([
   "screen:status",
   // A turn that used the screen ended: screen control ends with it and the window comes back.
   "screen:done",
+  // A secret the user typed in the window for this call becomes the session's (secrets.ts), by name only: the value never
+  // goes to the agent host, which has no way to offer one or read one back.
+  // An automation's fixed command (automation-command.ts): approved by the user in a native dialog when it is saved, and
+  // run only while it is exactly what they approved.
+  "code:automation-approve",
+  "code:automation-run",
+  "code:automation-forget",
+  "code:secret-take",
+  "code:secret-forget",
   "code:abort",
   "code:background-ended",
   "code:checkpoint",
@@ -216,14 +233,14 @@ const handlers = new Map<string, Handler>();
 export function callFromHost(channel: string, arg: unknown): Promise<{ ok: true; value: unknown } | { ok: false; error: string }> {
   const fn = HOST_CHANNELS.has(channel) ? handlers.get(channel) : undefined;
   if (!fn) return Promise.resolve({ ok: false, error: "Not allowed." });
-  return guarded(() => fn(null, (arg && typeof arg === "object" ? arg : {}) as Args));
+  return guarded(() => fn(null, (arg && typeof arg === "object" ? arg : {}) as Args)).then((r) => secrets.clean(r));
 }
 
 /** A paired device's call (docs/product/remote.md), through the agent host: only the remote allowlist (rules.ts). */
 export function callFromRemote(channel: string, arg: unknown): Promise<{ ok: true; value: unknown } | { ok: false; error: string }> {
   const fn = remoteCallAllowed(channel, arg) ? handlers.get(channel) : undefined;
   if (!fn) return Promise.resolve({ ok: false, error: "This device can't do that." });
-  return guarded(() => fn(null, (arg && typeof arg === "object" ? arg : {}) as Args));
+  return guarded(() => fn(null, (arg && typeof arg === "object" ? arg : {}) as Args)).then((r) => secrets.clean(r));
 }
 
 /** Throws when the managed policy refuses this call (docs/product/code.md#managed-policy). */
@@ -843,10 +860,72 @@ export function installCodeHost(): void {
     try {
       // Hooks (docs/product/code.md#hooks), unless turned off in Settings → Code.
       const hooks = a.hooks === false ? [] : await activeHooks(e, p);
-      return await runTool(p, hooks, name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false });
+      return await runTool({ ...p, secrets: secrets.env(a.session) }, hooks, name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false });
     } finally {
       running.delete(callId);
     }
+  });
+
+  // Typed in the session's masked box (docs/product/code.md#secrets): from the app's own window only, never the agent
+  // host or a paired device.
+  handle("code:secret-offer", async (e, a) => {
+    if (!e) throw new ToolError("Not allowed.");
+    secrets.offer(String(a.session ?? ""), String(a.callId ?? ""), a.name, a.value);
+    return true;
+  });
+  handle("code:secret-take", async (_e, a) => secrets.take(String(a.session ?? ""), String(a.callId ?? ""), a.name));
+  handle("code:secret-forget", async (_e, a) => {
+    secrets.forget(String(a.session ?? ""));
+    return true;
+  });
+
+  // Automations that run a command (docs/product/code.md#automations-that-run-a-command).
+  const automationCommand = (a: Args): { p: StoredProject; c: AutomationCommand } => {
+    const p = project(a.project);
+    const main = p.worktreeOf ? project(p.worktreeOf) : p;
+    const automation = String(a.automation ?? "");
+    const problem = /^[\w-]{1,64}$/.test(automation) ? commandProblem(a.command) : "Unknown automation.";
+    if (problem) throw new ToolError(problem);
+    return { p, c: { automation, project: main.id, root: main.root, command: a.command as string } };
+  };
+  handle("code:automation-approve", async (e, a) => {
+    const { p, c } = automationCommand(a);
+    checkPolicy("run_command", { command: c.command });
+    const boxed = sandboxed(p);
+    if (enoughFor(c, boxed).some((h) => isTrusted("automation", c.automation, h))) return true;
+    return approveFile(
+      e,
+      "automation",
+      c.automation,
+      approvalHash(c, boxed),
+      {
+        message: say("automationMessage", { name: String(a.name ?? "").slice(0, 80) }),
+        detail: say("automationDetail", { command: c.command, folder: c.root, sandbox: boxed ? "on" : "off" }),
+        allow: say("automationAllow"),
+      },
+      true,
+    );
+  });
+  handle("code:automation-run", async (e, a) => {
+    const { p, c } = automationCommand(a);
+    if (!enoughFor(c, sandboxed(p)).some((h) => isTrusted("automation", c.automation, h)))
+      throw new ToolError("This command isn't the one you approved for the automation (the command, the folder or the sandbox changed). Open the automation and save it to approve it again.");
+    const callId = typeof a.callId === "string" ? a.callId : randomUUID();
+    const ctl = new AbortController();
+    running.set(callId, ctl);
+    // Ended a little before a command would move to the background: nothing stays running after an unattended run.
+    const timer = setTimeout(() => ctl.abort(), AUTOMATION_COMMAND_MS);
+    try {
+      const hooks = a.hooks === false ? [] : await activeHooks(e, p);
+      return await runTool(p, hooks, "run_command", { command: c.command, timeout_ms: 600_000 }, ctl.signal, { format: false, diagnostics: false });
+    } finally {
+      clearTimeout(timer);
+      running.delete(callId);
+    }
+  });
+  handle("code:automation-forget", async (_e, a) => {
+    forget("automation", String(a.automation ?? ""));
+    return true;
   });
 
   // turn_end hooks, when the agent ends its turn. One that exits 2 sends its output back to the agent, which goes on.

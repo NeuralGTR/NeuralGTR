@@ -1,5 +1,5 @@
 import type { SessionInfo } from "@/lib/accounts/types";
-import { accountsMode, currentUser, json } from "@/lib/server/accounts/http";
+import { accountsMode, currentUser, featuresCookies, featuresOf, json } from "@/lib/server/accounts/http";
 import { botCheckSiteKey, getSettings, googleEnabled, hasExtensionSession, toPublic } from "@/lib/server/accounts/store";
 import { mailEnabled } from "@/lib/server/mail/mail";
 import { cloudCodingOn } from "@/lib/server/cloud/broker";
@@ -15,8 +15,12 @@ export async function GET(request: Request) {
   // The admin console's sign-in page offers no sign-up; accounts are made on the product.
   const where = await requestSurface();
   const console = where === "admin";
+  const features = featuresOf(request);
+  const headers = new Headers();
+  if (s && Object.values(features).includes(false)) for (const line of featuresCookies(request, features)) headers.append("Set-Cookie", line);
   return json({
     mode,
+    features,
     user: s ? toPublic(s.user) : null,
     signup: console ? "closed" : settings.signup,
     announcement: console ? "" : settings.announcement,
@@ -31,5 +35,5 @@ export async function GET(request: Request) {
     sharedModels: !console,
     cloudCoding: !console && cloudCodingOn(),
     botCheck: console ? null : botCheckSiteKey(),
-  } satisfies SessionInfo);
+  } satisfies SessionInfo, { headers });
 }

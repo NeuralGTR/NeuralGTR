@@ -3,6 +3,7 @@
     "acceptTerms": "Bestätige, dass du 18 oder älter bist, und stimme den Nutzungsbedingungen und der Datenschutzerklärung zu, um ein Konto zu erstellen.",
     "adminLinkUsed": "Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte einen Admin um einen neuen.",
     "botCheckDown": "Die Prüfung, dass du kein Bot bist, funktioniert gerade nicht. Versuch es in einer Minute noch mal.",
+    "featureOff": "{id, select, providers {Die Anbieter deines Kontos sind} sync {Die Synchronisierung ist} schedules {Geplante Chats sind} other {Geteilte Chats sind}} {where, select, app {für diese App} other {in diesem Browser}} unter Einstellungen → Deine Daten ausgeschaltet.",
     "botCheckFailed": "Die Prüfung, dass du kein Bot bist, wurde nicht bestanden. Versuch es noch mal.",
     "botCheckMissing": "Schließ die Prüfung ab, dass du kein Bot bist, und versuch es dann noch mal.",
     "codesLockedOut": "Zu viele falsche Codes für dieses Konto. Versuch es in 15 Minuten noch mal.",

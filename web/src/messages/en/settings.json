@@ -509,6 +509,7 @@
     "detectLooksUpThe": "Detect looks up the city with <link>© OpenStreetMap</link> contributors.",
     "throughYourAccount": "Through your account",
     "signedInToThese": "Signed in to {host}. These send data to that service; turn off any you'd rather keep on this computer. Chats, Code and keys saved on this device never go there.",
+    "inThisBrowserThese": "These use your account on {host}. Turn off any you don't want in this browser; your other devices keep theirs. What is already in your account stays there, and chats you scheduled keep running, until you delete them.",
     "accountSync": "Account sync",
     "yourChatsProjectsMemories": "Your chats, projects, memories and settings are saved to your account, encrypted, and kept the same on every device you sign in on. Private and shared chats are not included. {state}{tooBig, plural, =0 {} one { # chat is too big to sync and stays only in this browser.} other { # chats are too big to sync and stay only in this browser.}}",
     "syncNow": "Sync now",

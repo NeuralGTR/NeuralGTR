@@ -2,7 +2,7 @@
  * Pure rules for signing NeuralGTR Desktop in to a NeuralGTR service (docs/product/desktop.md#signing-in), kept free of
  * Electron imports so they can be unit tested: the sign-in's lifecycle (web/AGENTS.md#lifecycles-are-state-machines;
  * src/account.ts is its driver), which service addresses are accepted, and which of the window's requests go to the
- * service instead of the bundled server once signed in.
+ * phone relay and the hosted models (the account's own are in web/src/lib/accounts/features.ts, shared with the web app).
  */
 
 import { isRoom } from "@/lib/pairing/channel";
@@ -129,62 +129,6 @@ export function accountOrigin(raw: string, { local }: { local: boolean }): strin
   const isLocal = u.hostname === "localhost" || u.hostname === "127.0.0.1";
   if (u.protocol !== "https:" && !(u.protocol === "http:" && isLocal && local)) return null;
   return u.origin;
-}
-
-/**
- * What the app sends to the service while signed in, besides signing in itself, each with its own switch in
- * Settings → Your data (docs/product/desktop.md#what-goes-through-your-account). All on after signing in; the main
- * process keeps the choice and checks it for every request, so turning one off can't be undone from the page.
- */
-export const ACCOUNT_FEATURES = ["providers", "sync", "schedules", "sharing"] as const;
-export type AccountFeature = (typeof ACCOUNT_FEATURES)[number];
-export type AccountFeatures = Record<AccountFeature, boolean>;
-
-const FEATURE_NAMES: Record<AccountFeature, string> = {
-  providers: "Your account's providers are",
-  sync: "Sync is",
-  schedules: "Scheduled chats are",
-  sharing: "Shared chats are",
-};
-
-/** What a request to a feature that is off gets back, in the page's own words. */
-export const featureOffMessage = (f: AccountFeature) => `${FEATURE_NAMES[f]} turned off for this app in Settings → Your data.`;
-
-/** The saved switches (`{ off: [...] }`); anything unreadable leaves everything on. */
-export function readFeatures(input: unknown): AccountFeatures {
-  const off = input && typeof input === "object" && Array.isArray((input as { off?: unknown }).off) ? (input as { off: unknown[] }).off : [];
-  return Object.fromEntries(ACCOUNT_FEATURES.map((f) => [f, !off.includes(f)])) as AccountFeatures;
-}
-
-export const savedFeatures = (f: AccountFeatures) => ({ off: ACCOUNT_FEATURES.filter((k) => !f[k]) });
-
-/**
- * Which of the window's requests go to the service once signed in, and under which switch: "account" for the account
- * itself (always), a feature for one that can be turned off, or null for the bundled server. Testing a provider key
- * stays on this computer: a key kept on this device must not reach the service.
- */
-export function accountRoute(method: string, pathname: string): AccountFeature | "account" | null {
-  if (pathname === "/api/auth/session") return method === "GET" ? "account" : null;
-  if (pathname === "/api/sync") return method === "GET" || method === "POST" ? "sync" : null;
-  // The account's changes as they happen (another device synced, or saved a provider or the search engine).
-  if (pathname === "/api/sync/events") return method === "GET" ? "sync" : null;
-  if (pathname === "/api/schedules" || pathname.startsWith("/api/schedules/")) return pathname !== "/api/schedules/tick" ? "schedules" : null;
-  // Shared chats and reports about them live on the service: people on other devices read and write them there.
-  if (pathname === "/api/shared" || pathname.startsWith("/api/shared/")) return "sharing";
-  // Code sessions shared as links: the stripped copy lives on the service, where the link is opened.
-  if (pathname === "/api/shared-sessions" || pathname.startsWith("/api/shared-sessions/")) return "sharing";
-  if (pathname === "/api/reports") return method === "POST" ? "sharing" : null;
-  // Listing, saving and removing the account's provider keys (Settings → Models); using them goes through the relay.
-  if (pathname === "/api/providers") return method === "GET" || method === "POST" || method === "DELETE" ? "providers" : null;
-  // Shared models (docs/product/sharing.md#shared-models): your shares and the ones you're in live on the service; their
-  // chats go through the relay like your own providers', under the same switch.
-  if (pathname === "/api/model-shares" || pathname === "/api/model-shares/join" || pathname === "/api/model-shares/members") return "providers";
-  // The account's search engine (Settings → Tools → Search with); searching with it goes through the relay too.
-  if (pathname === "/api/providers/search") return method === "GET" || method === "PUT" || method === "DELETE" ? "providers" : null;
-  // The account's sections in Settings. Adding a passkey stays on the service's site: a passkey belongs to its address.
-  if (pathname === "/api/account/passkeys") return method === "GET" ? "account" : null;
-  if (pathname === "/api/account" || pathname.startsWith("/api/account/")) return "account";
-  return null;
 }
 
 /**

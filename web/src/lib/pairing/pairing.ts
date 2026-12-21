@@ -97,6 +97,7 @@ export const FULL_COMMANDS: ReadonlySet<HostCommand["type"]> = new Set([
   "session.approve-plan",
   "session.rewind",
   "session.redo",
+  "session.compact",
 ]);
 
 export function commandsFor(access: Access): ReadonlySet<HostCommand["type"]> {

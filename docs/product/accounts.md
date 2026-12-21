@@ -19,6 +19,7 @@ redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, 
 - [Database](#database)
 - [Guests and the sign-up prompt](#guests-and-the-sign-up-prompt)
 - [In Settings](#in-settings)
+- [Through your account](#through-your-account)
 - [Profile pictures](#profile-pictures)
 - [Passkeys](#passkeys)
 - [Google sign-in](#google-sign-in)
@@ -151,10 +152,30 @@ first.
 - **Usage:** requests and tokens per day for the last 30 days, by model, plus today's count
   against the daily limit.
 - **Your data:**
+  - **Through your account:** what this browser or app does through the account, each with a switch
+    ([below](#through-your-account)).
   - **Export** downloads a JSON file with the profile, sessions, usage, audit entries and the
     synced chats, projects, memories and settings (decrypted).
   - **Delete account** needs the password and the email typed out. The last admin can't
     delete their own account.
+
+## Through your account
+
+**Settings → Your data → Through your account** has four switches, the same in a browser and in the desktop app: **Your
+account's providers**, **Sync**, **Scheduled chats** and **Shared chats**. All are on after signing in. Each belongs to
+that browser or app; the account's other devices keep their own.
+
+- **Enforced outside the page.** The features, their routes and the words are in one place
+  (`web/src/lib/accounts/features.ts`). For a browser the choice is an `HttpOnly` cookie (`ngtr_features_off`, 400 days,
+  renewed at each visit), and the server answers a request for a feature that is off with a 403 saying so
+  (`userHandler`). The desktop app's main process does the same with its own file
+  ([desktop.md](desktop.md#what-goes-through-your-account)).
+- **Your account's providers off:** its keys, search engine and shared models stay out of this browser's chats, also when
+  a request names one.
+- **Sync off:** nothing goes up or comes down. What is already in the account stays there until it is deleted. Chats,
+  projects and memories changed since then exist only here, so [signing out](sync.md#signing-out) keeps them.
+- **Scheduled chats off:** their results don't come to this browser. Schedules already made keep running on the server.
+- **Shared chats off:** no sharing and no updates to shared chats and projects. Opening someone's public link still works.
 
 ## Profile pictures
 
@@ -510,7 +531,7 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 
 | Route | Methods | What |
 | --- | --- | --- |
-| `/api/auth/session` | GET | mode, current user, sign-up mode, announcement, prompt interval, whether Google sign-in is on, whether the browser extension is signed in to the account, whether the server sends email (`mail`), the bot check's site key or null (`botCheck`) |
+| `/api/auth/session` | GET | mode, current user, this browser's switches (`features`), sign-up mode, announcement, prompt interval, whether Google sign-in is on, whether the browser extension is signed in to the account, whether the server sends email (`mail`), the bot check's site key or null (`botCheck`) |
 | `/api/auth/signup` | POST | `{email, password, name, invite?, acceptTerms, botCheck?}`; the name is required (emails greet you by it); `botCheck` is the [bot check](#bot-check)'s token when it is on; emails a link to confirm the address |
 | `/api/auth/confirm-email` | POST | `{token}` from a confirmation link → `{email}`; 410 when it has expired or no longer matches the account's address ([mail.md](mail.md#confirming-the-address)) |
 | `/api/auth/login` | POST | `{email, password}` → signed in, or `{mfa: true}` |
@@ -533,6 +554,7 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 | `/api/account/sessions` | DELETE | sign out other devices; `?everywhere=1` this one too (`/[id]` for one) |
 | `/api/account/computers` | GET, PUT, DELETE | Code → Your computers ([remote.md](remote.md#pairing-through-your-account)): list (`{computers, relay}`); NeuralGTR Desktop lists itself `{id, name, platform, room, key}` under its session (10 per account, 409 past that); `?id=` removes one |
 | `/api/account/activity` | GET | the account's last 50 security events (`{events}`) |
+| `/api/account/features` | POST | `{feature, on}`: one of [this browser's switches](#through-your-account) → `{features}`, kept in its cookie |
 | `/api/account/export` | GET | JSON download |
 | `/api/admin/*` | | the console's API, each route with the permission it needs: [admin.md](admin.md#api) |
 

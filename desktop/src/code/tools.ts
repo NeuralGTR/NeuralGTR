@@ -12,11 +12,13 @@ import { existsSync, statSync } from "node:fs";
 import { glob, lstat, mkdir, readFile, readdir, realpath, rename, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import type { Writable } from "node:stream";
 
 import { CHECK_FILES, projectChecks as checksFrom } from "@/lib/agent/project-checks";
 
 import { managedPolicy } from "../managed-policy.js";
 import { hostPath, onHost } from "./host-command.js";
+import { imageDataUrl, imageType, isPdf, MAX_IMAGE_BYTES, MAX_PDF_BYTES, readPdf } from "./media-files.js";
 import { outlineOf } from "./outline.js";
 import { applyHunks, parsePatch } from "./patch.js";
 import {
@@ -39,8 +41,11 @@ import {
   windowsSandboxArgs,
   type SandboxPolicy,
 } from "./rules.js";
+import { redact, unfinished } from "./secrets.js";
 
 export interface Project {
+  /** The session's secrets for this call (secrets.ts), by variable name: only run_command and start_background get them. */
+  secrets?: Record<string, string>;
   /** The main folder: commands, git, the terminal and the project's own files (.neuralgtr/, AGENTS.md) are here. */
   root: string;
   /**
@@ -125,21 +130,46 @@ async function safePath(p: Project, rel: string): Promise<string> {
 /** How a path is shown to the agent: relative in the main folder, full in the project's other folders. */
 const rel = (p: Project, abs: string) => (isInside(p.root, abs) ? path.relative(p.root, abs) || "." : abs);
 
-export async function readText(abs: string): Promise<string> {
+/** A file's size, or why it can't be read. */
+async function fileSize(abs: string): Promise<number> {
   const s = await stat(abs).catch(() => null);
   if (!s) throw new ToolError(`No such file: ${abs}`);
   if (s.isDirectory()) throw new ToolError(`${abs} is a folder. Use list_dir.`);
-  if (s.size > MAX_FILE) throw new ToolError(`The file is ${Math.round(s.size / 1024)} KB, too big to read whole. Use grep to find the part you need.`);
+  return s.size;
+}
+
+export async function readText(abs: string): Promise<string> {
+  const size = await fileSize(abs);
+  if (size > MAX_FILE) throw new ToolError(`The file is ${Math.round(size / 1024)} KB, too big to read whole. Use grep to find the part you need.`);
   const buf = await readFile(abs);
   if (buf.subarray(0, 8000).includes(0)) throw new ToolError("This is a binary file.");
   return buf.toString("utf8");
 }
 
-export async function readFileTool(p: Project, a: { path: string; offset?: number; limit?: number }): Promise<ToolResult> {
-  const abs = await safePath(p, a.path);
-  const text = await readText(abs);
+const asToolError = (e: unknown): never => {
+  throw new ToolError(e instanceof Error ? e.message : String(e));
+};
+
+/** A file's text to show the model: a text file's own, a PDF's page by page. */
+async function shownText(abs: string): Promise<string> {
+  if (!isPdf(abs)) return readText(abs);
+  if ((await fileSize(abs)) > MAX_PDF_BYTES) throw new ToolError(`The PDF is over ${MAX_PDF_BYTES / 1024 / 1024} MB, too big to read.`);
+  return readPdf(await readFile(abs), path.basename(abs)).catch(asToolError);
+}
+
+/** One file for the model (docs/product/code.md#pictures-and-pdfs): numbered lines, or the picture itself. */
+export async function readAny(abs: string, a: { offset?: number; limit?: number }): Promise<ToolResult> {
+  const mime = imageType(abs);
+  if (mime) {
+    if ((await fileSize(abs)) > MAX_IMAGE_BYTES) throw new ToolError(`The picture is over ${MAX_IMAGE_BYTES / 1024 / 1024} MB, too big to open.`);
+    const image = await imageDataUrl(await readFile(abs), mime, path.basename(abs)).catch(asToolError);
+    return { output: `${path.basename(abs)} is a picture. It follows in a message of its own.`, image };
+  }
+  const text = await shownText(abs);
   return { output: text ? numberLines(text, a.offset ?? 1, a.limit ?? 2000) : "(empty file)" };
 }
+
+export const readFileTool = async (p: Project, a: { path: string; offset?: number; limit?: number }): Promise<ToolResult> => readAny(await safePath(p, a.path), a);
 
 /** How many files `read_files` reads in one call, and the lines it reads of each when no `limit` is given. */
 export const READ_FILES_MAX = 20;
@@ -158,7 +188,9 @@ export async function readFilesTool(p: Project, a: { files: { path: string; offs
       const name = typeof f?.path === "string" ? f.path : "(no path)";
       try {
         if (typeof f?.path !== "string" || !f.path) throw new ToolError("path is required.");
-        const text = await readText(await safePath(p, f.path));
+        const abs = await safePath(p, f.path);
+        if (imageType(abs)) throw new ToolError("This is a picture. Open it with read_file, one at a time.");
+        const text = await shownText(abs);
         return `==> ${name} <==\n${text ? numberLines(text, f.offset ?? 1, f.limit ?? READ_FILES_LINES) : "(empty file)"}`;
       } catch (e) {
         return `==> ${name} <==\nError: ${e instanceof Error ? e.message : String(e)}`;
@@ -181,7 +213,6 @@ export async function outlineTool(p: Project, a: { path: string }): Promise<Tool
 /** Text artifacts up to 1 MB, pictures up to 4 MB: kept in the session, so a copy of it is what the user opens later. */
 const ARTIFACT_TEXT = 1_000_000;
 const ARTIFACT_IMAGE = 4_000_000;
-const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
 
 /** `show_artifact`: a page, picture, document or diagram in the project, shown to the user as a card they open. */
 export async function showArtifact(p: Project, a: { path: string; title?: string }): Promise<ToolResult> {
@@ -193,7 +224,7 @@ export async function showArtifact(p: Project, a: { path: string; title?: string
   const cap = lang === "image" ? ARTIFACT_IMAGE : ARTIFACT_TEXT;
   if (info.size > cap) throw new ToolError(`${a.path} is ${Math.round(info.size / 1000)} KB; an artifact can be at most ${cap / 1_000_000} MB.`);
   const buf = await readFile(abs);
-  const content = lang === "image" ? `data:${IMAGE_TYPES[path.extname(abs).toLowerCase()]};base64,${buf.toString("base64")}` : buf.toString("utf8");
+  const content = lang === "image" ? `data:${imageType(abs)};base64,${buf.toString("base64")}` : buf.toString("utf8");
   const shown = rel(p, abs);
   const title = (a.title ?? "").trim().slice(0, 120) || path.basename(shown);
   return { output: `Shown to the user as an artifact, "${title}" (${shown}): they open it from the session. Showing it again after a change shows the new version.`, artifact: { title, path: shown, lang, content } };
@@ -277,41 +308,97 @@ export async function globTool(p: Project, a: { pattern: string; path?: string }
   return { output: out.length ? out.sort().join("\n") + (out.length >= 500 ? "\n[first 500 matches]" : "") : "No files matched." };
 }
 
-/** ripgrep when it is installed (fast, respects .gitignore), else a plain walk of the project that leaves out what git ignores. */
+/** Where ripgrep is looked for after the bundled one: fixed places, never PATH (a project could put its own first). */
+const RIPGREP = ["/opt/homebrew/bin/rg", "/usr/local/bin/rg", "/usr/bin/rg"];
+let bundledRipgrep: string | null = null;
+
+/** Where the bundled ripgrep is (scripts/fetch-ripgrep.mjs), set once at start; without one, an installed one or `walkGrep`. */
+export function useRipgrep(file: string | null): void {
+  bundledRipgrep = file;
+}
+
+const GREP_MAX = 300;
+
+/**
+ * Searches file contents (docs/product/code.md#search): with ripgrep, or `walkGrep` where there is none and for a
+ * pattern ripgrep's engine doesn't take (look-around, backreferences). A path that isn't there and a search that
+ * failed are errors, never "No matches": the model would take that as the text not being in the project.
+ */
 export async function grepTool(p: Project, a: { pattern: string; path?: string; glob?: string; ignore_case?: boolean }): Promise<ToolResult> {
+  if (typeof a.pattern !== "string" || !a.pattern) throw new ToolError("pattern is required: the text or regular expression to look for.");
   const base = await safePath(p, a.path ?? ".");
+  const info = await stat(base).catch(() => null);
+  if (!info) throw new ToolError(`No such file or folder: ${a.path}. Use glob or list_dir to find it.`);
+  // (?i) at the start is how most engines (ripgrep's too) write "ignore case"; JavaScript's has no such form.
+  const inline = a.pattern.startsWith("(?i)");
+  const pattern = inline ? a.pattern.slice(4) : a.pattern;
+  const ignoreCase = inline || !!a.ignore_case;
   let re: RegExp;
   try {
-    re = new RegExp(a.pattern, a.ignore_case ? "i" : "");
+    re = new RegExp(pattern, ignoreCase ? "i" : "");
   } catch {
-    throw new ToolError("The pattern is not a valid regular expression.");
+    throw new ToolError("The pattern is not a valid regular expression. Escape special characters to search for them as text, e.g. \\( or \\[.");
   }
-  const rg = ["/opt/homebrew/bin/rg", "/usr/local/bin/rg", "/usr/bin/rg"].find(existsSync);
+  // Globs are matched from the folder searched, so src/**/*.ts means the same with and without ripgrep.
+  const dir = info.isDirectory() ? base : path.dirname(base);
+  const own = bundledRipgrep && existsSync(bundledRipgrep) ? bundledRipgrep : null;
+  const rg = own ?? RIPGREP.find((f) => existsSync(hostPath(f)));
   if (rg) {
-    const args = ["--line-number", "--no-heading", "--color=never", "--max-count=50", "--max-columns=300", ...(a.ignore_case ? ["-i"] : []), ...(a.glob ? ["--glob", a.glob] : []), "-e", a.pattern, "--", base];
-    const r = await run(rg, args, { cwd: p.root, env: commandEnv(process.env, p.root), timeoutMs: 30_000 });
+    // Outside a repository nothing says to leave dependencies out.
+    const files = ["--no-config", ...(a.glob ? ["--glob", a.glob] : []), "--glob", "!node_modules"];
+    const search = (args: string[]) => run(rg, [...files, ...args, "--", base], { cwd: dir, env: commandEnv(process.env, p.root), timeoutMs: 30_000, here: rg === own });
+    const shape = ["--line-number", "--with-filename", "--no-heading", "--color=never", "--max-count=50", "--max-columns=300", "--max-columns-preview"];
+    const r = await search([...shape, ...(ignoreCase ? ["-i"] : []), "-e", pattern]);
+    if (r.timedOut) throw new ToolError("The search took longer than 30 seconds and was stopped. Search a smaller folder, or add a glob.");
     const text = r.stdout.split("\n").map((l) => (l.startsWith(p.root + path.sep) ? l.slice(p.root.length + 1) : l)).join("\n").trim();
-    return { output: text ? clip(text, 20_000) : "No matches." };
+    const problem = r.stderr.trim().split("\n")[0].slice(0, 300);
+    // 0: matches, 1: none, 2: something went wrong (a file it couldn't read still gives the other files' matches).
+    if (r.code === 0 || (r.code === 2 && text)) return { output: clip(text, 20_000) + (r.code === 2 ? `\n[some files couldn't be searched: ${problem}]` : "") };
+    // With a glob, whether any file matched it at all: a wrong glob isn't "the text isn't there".
+    if (r.code === 1) return { output: a.glob && (await search(["--files", "--quiet"])).code === 1 ? noFiles(a.glob, a.path) : "No matches." };
+    // The pattern is a valid JavaScript one (checked above), so the search below can still run it.
+    if (!/regex parse error|look-around|backreference|regex could not be compiled/i.test(r.stderr)) throw new ToolError(`The search failed: ${problem || `ripgrep ended with code ${r.code}`}`);
   }
+  return walkGrep(p, base, dir, re, a);
+}
+
+const noFiles = (glob: string, where?: string) => `No files matched the glob ${glob}${where ? ` in ${where}` : ""}, so nothing was searched. Globs are relative to the folder searched.`;
+
+/** The search without ripgrep: a plain walk that leaves out what git ignores, dot folders, dependencies and builds. */
+async function walkGrep(p: Project, base: string, dir: string, re: RegExp, a: { path?: string; glob?: string }): Promise<ToolResult> {
   const hits: string[] = [];
-  const ignored = await gitIgnored(p);
-  const walk = async (dir: string): Promise<void> => {
-    for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
-      if (hits.length >= 300) return;
-      const abs = path.join(dir, e.name);
-      if (ignored(abs)) continue;
-      if (e.isDirectory()) {
-        if (!SKIP_DIRS.has(e.name) && !e.name.startsWith(".")) await walk(abs);
-      } else if (e.isFile() && (!a.glob || path.matchesGlob(e.name, a.glob))) {
-        const text = await readText(abs).catch(() => "");
-        text.split("\n").forEach((line, i) => {
-          if (hits.length < 300 && re.test(line)) hits.push(`${rel(p, abs)}:${i + 1}:${line.slice(0, 300)}`);
-        });
-      }
-    }
+  let searched = 0;
+  const exclude = a.glob?.startsWith("!") ?? false;
+  const pattern = a.glob ? a.glob.slice(exclude ? 1 : 0).replace(/^\//, "") : null;
+  // As ripgrep's: without a slash it is matched on the name, with one on the path from the folder searched.
+  const wanted = (abs: string) =>
+    !pattern || path.matchesGlob(pattern.includes("/") ? path.relative(dir, abs).split(path.sep).join("/") : path.basename(abs), pattern) !== exclude;
+  const search = async (abs: string) => {
+    if (!wanted(abs)) return;
+    searched++;
+    const text = await readText(abs).catch(() => "");
+    text.split("\n").forEach((line, i) => {
+      if (hits.length < GREP_MAX && re.test(line)) hits.push(`${rel(p, abs)}:${i + 1}:${line.slice(0, 300)}`);
+    });
   };
-  await walk(base);
-  return { output: hits.length ? hits.join("\n") : "No matches." };
+  if (base !== dir) await search(base);
+  else {
+    const ignored = await gitIgnored(p);
+    const walk = async (folder: string): Promise<void> => {
+      const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
+      for (const e of entries.sort((x, y) => x.name.localeCompare(y.name))) {
+        if (hits.length >= GREP_MAX) return;
+        const abs = path.join(folder, e.name);
+        if (e.name.startsWith(".") || ignored(abs)) continue;
+        if (e.isDirectory()) {
+          if (!SKIP_DIRS.has(e.name)) await walk(abs);
+        } else if (e.isFile()) await search(abs);
+      }
+    };
+    await walk(base);
+  }
+  if (!hits.length) return { output: a.glob && !searched ? noFiles(a.glob, a.path) : "No matches." };
+  return { output: hits.join("\n") + (hits.length >= GREP_MAX ? `\n[first ${GREP_MAX} matches; narrow the pattern, the folder or the glob]` : "") };
 }
 
 const NO_CHANGE = (file: string) =>
@@ -348,15 +435,16 @@ export interface RunResult {
 
 /**
  * Runs a program (no shell) and collects its output, ending it after `timeoutMs` or on `signal`. `verbatim`: Windows
- * arguments passed as they are (cmd.exe, `shellCommand`).
+ * arguments passed as they are (cmd.exe, `shellCommand`). `here`: a program the app itself carries, which the computer
+ * can't see from outside the Flatpak, so it runs beside the app (host-command.ts).
  */
 export function run(
   cmd: string,
   args: string[],
-  opts: { cwd: string; env: Record<string, string>; timeoutMs: number; signal?: AbortSignal; input?: string; verbatim?: boolean },
+  opts: { cwd: string; env: Record<string, string>; timeoutMs: number; signal?: AbortSignal; input?: string; verbatim?: boolean; here?: boolean },
 ): Promise<RunResult> {
   return new Promise((resolve, reject) => {
-    const [c, a, env] = onHost(cmd, args, opts.cwd, opts.env);
+    const [c, a, env] = opts.here ? [cmd, args, opts.env] : onHost(cmd, args, opts.cwd, opts.env);
     const child = spawn(c, a, { cwd: opts.cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"], windowsHide: true, windowsVerbatimArguments: opts.verbatim });
     let stdout = "";
     let stderr = "";
@@ -518,8 +606,14 @@ async function spawnCommand(p: Project, command: string, stdin: "pipe" | "ignore
   const realRoot = await realpath(p.root);
   const env = commandEnv(process.env, p.root);
   const [cmd, args, verbatim] = sandboxed(p) ? [...sandboxArgv(await commandPolicy(p, realRoot), shellCommand(command)), false] : direct(shellCommand(command));
-  const [c, a, e] = onHost(cmd, args, realRoot, env);
-  return spawn(c, a, { cwd: realRoot, env: e, detached: true, stdio: [stdin, "pipe", "pipe"], windowsHide: true, windowsVerbatimArguments: verbatim });
+  const [c, a, e, input] = onHost(cmd, args, realRoot, env, p.secrets);
+  const child = spawn(c, a, { cwd: realRoot, env: e, detached: true, stdio: [stdin, "pipe", "pipe", ...(input ? (["pipe"] as const) : [])], windowsHide: true, windowsVerbatimArguments: verbatim });
+  if (input) {
+    const pipe = child.stdio[3] as Writable;
+    pipe.on("error", () => {});
+    pipe.end(input);
+  }
+  return child;
 }
 
 /** Ends a process group (a test runner's children too). */
@@ -567,7 +661,9 @@ export async function runCommand(
       resolve({ code });
     });
   }).finally(() => signal?.removeEventListener("abort", stop));
-  const parts = [stdout.trimEnd(), stderr.trimEnd() ? `[stderr]\n${stderr.trimEnd()}` : ""].filter(Boolean);
+  // Before anything is cut short, so no half of a secret is left at the cut.
+  const shown = (s: string) => redact(ended === "timeout" ? s.slice(0, s.length - unfinished(s, p.secrets)) : s, p.secrets).trimEnd();
+  const parts = [shown(stdout), shown(stderr) ? `[stderr]\n${shown(stderr)}` : ""].filter(Boolean);
   const secs = Math.round(timeoutMs / 1000);
   if (ended === "timeout") {
     child.stdout?.off("data", onOut);
@@ -893,6 +989,7 @@ interface Background {
   root: string;
   command: string;
   output: string;
+  secrets?: Record<string, string>;
   /** How much of `output` the model has read. */
   read: number;
   state: BackgroundState;
@@ -907,7 +1004,7 @@ const liveBackground = () => [...background.values()].filter((b) => b.state.stat
 
 /** Keeps a running process as a background command (start_background, or a command past its timeout). */
 function adopt(p: Project, command: string, child: ChildProcess, output: string): Background {
-  const b: Background = { id: `bg${++backgroundSeq}`, root: p.root, command, output, read: 0, state: { status: "running" }, stop: () => killGroup(child, "SIGTERM") };
+  const b: Background = { id: `bg${++backgroundSeq}`, root: p.root, command, output, secrets: p.secrets, read: 0, state: { status: "running" }, stop: () => killGroup(child, "SIGTERM") };
   // Keep the last 200 KB: a server's log grows forever.
   const add = (d: Buffer) => {
     b.output += d.toString("utf8");
@@ -939,8 +1036,10 @@ export async function startBackground(p: Project, a: { command: string }): Promi
 }
 
 function backgroundReport(b: Background): string {
-  const fresh = b.output.slice(b.read);
-  b.read = b.output.length;
+  // A secret half printed waits for its other half: read now, its first part would show.
+  const upTo = b.output.length - (b.state.status === "running" ? unfinished(b.output.slice(b.read), b.secrets) : 0);
+  const fresh = redact(b.output.slice(b.read, upTo), b.secrets);
+  b.read = upTo;
   // The agent sees the exit here, so it isn't told again.
   b.state = backgroundTransition(b.state, { type: "told" });
   const status = b.state.status === "running" ? "[still running]" : `[exited with code ${b.state.code}]`;

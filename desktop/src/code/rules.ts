@@ -295,10 +295,10 @@ export const verbatimArgs = (argv: readonly string[]): string[] => [...argv.slic
 /**
  * Inside the Flatpak (docs/product/desktop.md#flatpak), the agent's programs are the computer's, not the Flatpak
  * runtime's: each runs through `flatpak-spawn --host` in `cwd` with exactly `env`, and ends when the app's side of it
- * ends (`--watch-bus`), as a process group would.
+ * ends (`--watch-bus`), as a process group would. `envFd`: more variables are read from file descriptor 3.
  */
-export function flatpakSpawnArgs(cmd: string, args: readonly string[], cwd: string, env: Record<string, string>): string[] {
-  return ["--host", "--watch-bus", "--clear-env", `--directory=${cwd}`, ...Object.entries(env).map(([k, v]) => `--env=${k}=${v}`), cmd, ...args];
+export function flatpakSpawnArgs(cmd: string, args: readonly string[], cwd: string, env: Record<string, string>, envFd = false): string[] {
+  return ["--host", "--watch-bus", "--clear-env", ...(envFd ? ["--env-fd=3"] : []), `--directory=${cwd}`, ...Object.entries(env).map(([k, v]) => `--env=${k}=${v}`), cmd, ...args];
 }
 
 /**

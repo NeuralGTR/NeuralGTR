@@ -11,8 +11,8 @@ import { mkdir, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { ToolError, WHOLE_OUTPUT, clip, commandEnv, computerPath, computerPolicy, isPrivatePath, numberLines } from "./rules.js";
-import { direct, readText, run, sandboxArgv, sandboxCovers, shellCommand, type ToolResult } from "./tools.js";
+import { ToolError, WHOLE_OUTPUT, clip, commandEnv, computerPath, computerPolicy, isPrivatePath } from "./rules.js";
+import { direct, readAny, run, sandboxArgv, sandboxCovers, shellCommand, type ToolResult } from "./tools.js";
 
 export const COMPUTER_TOOLS = new Set(["run_terminal", "read_computer_file", "list_computer_dir", "write_computer_file", "open_url", "read_clipboard", "write_clipboard", "take_screenshot", "notify"]);
 
@@ -28,10 +28,8 @@ export async function computerTarget(name: string, a: Record<string, unknown>, f
 
 export async function runComputerTool(name: string, a: Record<string, unknown>, target: string, opts: { credentials: boolean; signal: AbortSignal }): Promise<ToolResult> {
   switch (name) {
-    case "read_computer_file": {
-      const text = await readText(target);
-      return { output: text ? numberLines(text, Number(a.offset) || 1, Number(a.limit) || 2000) : "(empty file)" };
-    }
+    case "read_computer_file":
+      return readAny(target, { offset: Number(a.offset) || undefined, limit: Number(a.limit) || undefined });
     case "list_computer_dir": {
       const entries = await readdir(target, { withFileTypes: true }).catch(() => {
         throw new ToolError(`No such folder: ${target}`);

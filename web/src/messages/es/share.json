@@ -100,7 +100,7 @@
     "signInToShare": "Inicia sesión en tu cuenta de NeuralGTR para compartir una sesión como enlace. El enlace se guarda en el servicio de la cuenta, donde cualquier persona a la que se lo envíes puede abrirlo.",
     "waitingForSignIn": "Termina de iniciar sesión en tu navegador y luego comparte la sesión.",
     "signIn": "Iniciar sesión",
-    "sharingOff": "Compartir está desactivado para esta app en Ajustes → Tus datos.",
+    "sharingOff": "Compartir está desactivado en Ajustes → Tus datos.",
     "accountsOff": "Compartir requiere cuentas, que están desactivadas en este servidor. Usa Exportar para compartir para enviar la sesión como archivo.",
     "intro": "Cualquiera con el enlace puede leer esta sesión. No puede escribir en ella ni ver nada de tu equipo.",
     "includeChanges": "Incluir las líneas cambiadas",
