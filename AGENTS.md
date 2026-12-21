@@ -657,13 +657,14 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   `web/src/messages/en/<namespace>.json` as ICU messages and are read with `useTranslations` / `getTranslations` /
   `translator()`, keys written out in full; dates, numbers and lists go through the formatter. Don't add another
   language without the owner.
-- **Every language stays in step (docs/product/i18n.md#translations).** The UI catalogs and the README are translated
-  (`web/src/messages/<locale>/`, `README.<locale>.md`): every change to English UI text or to the README is made in
-  every language in the same change, keeping ICU arguments and plurals. The docs site's pages are translated too
-  (`web/content/docs/<locale>/`), but an English docs change doesn't have to update them: a translation records the
-  English text it came from (`translated:`, stamped with `node scripts/docs-translations.mts`), and the site marks it out
-  of date when that changes (docs/product/docs-site.md#translations). The internal docs (`docs/`) and the maintainer
-  files (AGENTS.md, CONTRIBUTING.md, ...) stay in English only. Model prompts and tool descriptions are not UI text and stay where they are.
+- **Every language stays in step (docs/product/i18n.md#translations).** The UI catalogs, the README and the docs site's
+  pages are translated (`web/src/messages/<locale>/`, `README.<locale>.md`, `web/content/docs/<locale>/`): every change
+  to English UI text, the README or a docs site page is made in every language in the same change, keeping ICU arguments
+  and plurals, and a new docs page comes with all its translations. A docs translation records the English text it was
+  made from (`translated:`): stamp it with `node scripts/docs-translations.mts --stamp <locale>/<slug>` once it matches,
+  and check that the script reports nothing missing or out of date before committing. The site's out-of-date note
+  (docs/product/docs-site.md#translations) is a fallback for console edits, not a reason to leave a translation behind.
+  The internal docs (`docs/`) and the maintainer files (AGENTS.md, CONTRIBUTING.md, ...) stay in English only. Model prompts and tool descriptions are not UI text and stay where they are.
 - Manage packages with `npm` in `web/` (latest stable versions, same rule as above).
 - **Keep the first load small (docs/product/web.md#loading-speed).** A dialog, panel or mode that isn't on screen
   when the page opens, or a large library few replies need, loads with `next/dynamic` or `import()`. Website and

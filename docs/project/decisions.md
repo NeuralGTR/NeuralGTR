@@ -3662,6 +3662,6 @@ Code sessions whose tools run on the cloud computer ([cloud-coding.md](../produc
   changes, the translation shows a note that it may be out of date, with a link to the English page; a page with no
   translation shows in English with a note ([docs-site.md](../product/docs-site.md#translations)). Large docs sites
   that translate (MDN, Vue) work the same way.
-- **Why not "every language in the same change", as for the UI:** the docs change in most commits and the pages are
-  long, so that rule would slow every change; a stale translation that says so is better than one that doesn't, and
-  better than no translation.
+- **Kept in step like the UI** (owner, 2026-12-21): every English docs change updates its translations in the same
+  change, and every page is translated in every language. The out-of-date note stays as a fallback for console edits,
+  which change only the English page.

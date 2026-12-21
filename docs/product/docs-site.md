@@ -145,8 +145,12 @@ address. The sidebar is the same in every language: section and order always com
 
 A translation's front matter adds one line, `translated:`, the fingerprint of the English page's title, description
 and text it was made from. When the English page changes (in the repository or by a console edit), the fingerprint no
-longer matches, and the translation shows a note that it may be out of date, with a link to the English page. So an
-English change never has to wait for six translations, and no reader is shown an old page as if it were current.
+longer matches, and the translation shows a note that it may be out of date, with a link to the English page.
+
+Every change to an English page updates its translations in the same change, and a new page comes with all of them
+([i18n](i18n.md#translations)): stamp each one once it matches, and the script reports nothing before you commit. The
+note is a fallback for an edit made in the console, which changes only the English page, so no reader is shown an old
+page as if it were current.
 
 ```bash
 cd web

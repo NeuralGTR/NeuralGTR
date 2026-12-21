@@ -1,0 +1,42 @@
+---
+title: Fehlerbehebung
+description: Häufige Probleme mit NeuralGTR lösen: langsame erste Antworten, ein Anbieter, der sich nicht verbindet, lokale Modelle, die nicht starten, und wie du einen privaten Fehlerbericht erstellst.
+section: help
+order: 0
+reviewed: 2026-11-30
+sources: docs/operations/troubleshooting.md, docs/product/web.md#waiting, docs/product/providers.md
+translated: bff99b4873ba06fd
+---
+
+Für die meisten Probleme gibt es eine schnelle Lösung. Wenn deins nicht dabei ist, hilft uns ein Fehlerbericht, es zu finden.
+
+## Die erste Antwort dauert
+
+Gehostete Modelle fahren herunter, wenn niemand sie nutzt. Nach einer ruhigen Phase wartet die erste Nachricht, bis eins startet, und der Chat zeigt **GPU wird gestartet…**. Spätere Antworten kommen schnell. Bei deinem eigenen Anbieter zeigt der Chat stattdessen, dass er auf den Anbieter wartet; wenn das lange dauert, sieh auf der Statusseite des Anbieters nach.
+
+## Ein Anbieter verbindet sich nicht
+
+- Drück **Verbindung testen** unter **Einstellungen → Modelle**, um den Fehler des Anbieters selbst zu sehen.
+- Prüfe, ob der Schlüssel gültig ist und beim Anbieter Guthaben hat.
+- Bei einem lokalen Server wie Ollama prüfe, ob er läuft, und nutze die Desktop-App: Die gehostete Web-App kann deinen Computer nicht erreichen.
+
+## „Du hast das Limit erreicht“
+
+Die gehosteten Modelle haben ein Nutzungskontingent. Die Meldung sagt, wann es wieder frei wird. Deine eigenen Anbieter-Schlüssel und lokale Modelle haben kein Kontingent ([Gehostete Modelle](/hosted-models#the-usage-allowance)).
+
+## Ein lokales Modell startet nicht
+
+Die Desktop-App bringt ihr eigenes llama.cpp mit, es muss also nichts installiert werden. Wenn die App meldet, dass llama-server fehlt, installiere die App neu über die [Download-Seite](/desktop-app). Wenn ein Modell als **Passt evtl. nicht** markiert ist, probier ein kleineres ([Lokale Modelle](/local-models#will-it-fit)).
+
+## In einem Firmennetzwerk
+
+Fehler wie `unable to get local issuer certificate` bedeuten, dass ein Proxy oder ein Firmenzertifikat im Weg ist. Die Desktop-App und `ngtr` können den Proxy und die Zertifikate deines Netzwerks nutzen.
+
+## Protokolle und Fehlerberichte
+
+| | Desktop-App | `ngtr` |
+| --- | --- | --- |
+| Protokolle | **Hilfe → Fehlerbehebung → Protokolle anzeigen** | `ngtr debug logs` |
+| Fehlerbericht | **Hilfe → Fehlerbehebung → Fehlerbericht speichern…** | `ngtr debug report` |
+
+Protokolle enthalten nur Fehler und Warnungen, nie das, was du oder das Modell geschrieben habt, und nie Schlüssel. Ein Fehlerbericht ist eine Datei, die auf deinem Computer gespeichert und nie hochgeladen wird. Er lässt deine Chats, Dateien und Schlüssel weg und verbirgt deinen Benutzernamen, E-Mail-Adressen und Tokens. Lies ihn, bevor du ihn an ein Issue anhängst.
