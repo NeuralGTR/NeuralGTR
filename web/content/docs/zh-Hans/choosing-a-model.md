@@ -4,8 +4,8 @@ description: 模型选择器如何工作：本地模型、你自己的提供商�
 section: start
 order: 10
 reviewed: 2026-12-10
-sources: docs/product/web.md#model-picker, docs/product/web.md#model-presets, docs/product/web.md#hosted-open-models
-translated: d541df337cd62d4a
+sources: docs/product/web.md#model-picker, docs/product/web.md#model-presets, docs/product/web.md#try-with-another-model, docs/product/web.md#hosted-open-models
+translated: 19bd5c76e7472089
 ---
 
 NeuralGTR 中的每个对话都运行在你选择的模型上。选择器把它们全部集中在一处，并说明每个对话会发往哪里。
@@ -23,6 +23,10 @@ NeuralGTR 中的每个对话都运行在你选择的模型上。选择器把它�
 ## 预设
 
 预设是一个带名称保存的模型，有自己的指令、选项和知识库，比如一个总是参照你的风格指南来回答的“写作教练”。在 **设置 → 模型 → 预设** 中创建。预设列在选择器的最前面，位于 **你的预设** 下，选中时模型按钮会显示预设的名称。选择一个普通模型就会离开预设。
+
+## 用另一个模型重试一条回复
+
+在最后一条回复下方，点击 **重新生成** 旁边的 **换个模型试试**，然后选一个模型。它会回答同一个问题，你可以用 ‹ 1/2 › 箭头在两条回复之间切换，每条都标有撰写它的模型名称。你选的模型会收到这个对话，所以请在列表中确认它在哪里运行。你的对话仍使用原来的模型。共享对话没有这个按钮。
 
 ## 读懂每一行
 

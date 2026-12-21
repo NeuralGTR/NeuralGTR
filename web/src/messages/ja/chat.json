@@ -231,6 +231,7 @@
     "scrollToLatestMessage": "最新のメッセージまでスクロール"
   },
   "modelPicker": {
+    "tryAnother": "別のモデルで試す",
     "anywhere": "Local Anywhere",
     "anywhereHint": "{name} 上、暗号化",
     "anywhereTitle": "あなた自身のコンピューターで動きます。メッセージはエンドツーエンドで暗号化されて届きます。",

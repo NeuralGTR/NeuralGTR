@@ -231,6 +231,7 @@
     "scrollToLatestMessage": "Rolar até a mensagem mais recente"
   },
   "modelPicker": {
+    "tryAnother": "Tentar com outro modelo",
     "anywhere": "Local Anywhere",
     "anywhereHint": "Em {name}, criptografado",
     "anywhereTitle": "Roda no seu próprio computador. As mensagens chegam a ele com criptografia de ponta a ponta.",

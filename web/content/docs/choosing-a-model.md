@@ -4,7 +4,7 @@ description: How the model picker works: local models, your own providers and ho
 section: start
 order: 10
 reviewed: 2026-12-10
-sources: docs/product/web.md#model-picker, docs/product/web.md#model-presets, docs/product/web.md#hosted-open-models
+sources: docs/product/web.md#model-picker, docs/product/web.md#model-presets, docs/product/web.md#try-with-another-model, docs/product/web.md#hosted-open-models
 ---
 
 Every chat in NeuralGTR runs on a model you choose. The picker shows them all in one place and says where each chat goes.
@@ -22,6 +22,10 @@ Click the model button under the message box. On a phone, tap the title at the t
 ## Presets
 
 A preset is a model saved with a name, its own instructions, options and knowledge bases, like a "Writing coach" that always answers with your style guide in mind. Make one in **Settings → Models → Presets**. Presets are listed first in the picker, under **Your presets**, and the model button shows the preset's name while it's picked. Picking a plain model leaves the preset.
+
+## Try another model on one reply
+
+Under the last reply, next to **Regenerate**, click **Try with another model** and pick one. It answers the same question, and the ‹ 1/2 › arrows flip between the two replies, each with the name of the model that wrote it. The model you pick gets the chat, so check where it runs in the list. Your chat stays on the model it had. Shared chats don't have this button.
 
 ## Reading a row
 

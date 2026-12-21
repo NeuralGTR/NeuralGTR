@@ -632,6 +632,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const currentModel = chat.models.find((m) => m.id === chat.settings.model);
   const usage = contextUsage(messages, chat.active?.summary ? estimateTokens(chat.active.summary.text) : 0);
   const lastStats = messages.findLast((m) => m.role === "assistant" && m.stats)?.stats;
+  const modelName = (id: string) => modelTitle({ id }, chat.settings.modelOptions[id]?.alias);
   const picker = (placement: "up" | "down") => (
     <span data-tip="model" className="contents">
       <ModelPicker
@@ -1035,11 +1036,28 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 conversationId={chat.activeId ?? ""}
                 messages={messages}
                 isStreaming={chat.isStreaming}
-                onRegenerate={chat.regenerate}
+                onRegenerate={() => void chat.regenerate()}
+                modelName={modelName}
+                modelMenu={
+                  chat.models.length > 1
+                    ? (writtenBy) => (
+                        <ModelPicker
+                          placement="reply"
+                          models={chat.models}
+                          value={writtenBy ?? chat.settings.model}
+                          forChat
+                          online={online}
+                          onChange={(model) => void chat.regenerate(model)}
+                          options={chat.settings.modelOptions}
+                        />
+                      )
+                    : undefined
+                }
                 onContinue={chat.continueReply}
                 onEdit={chat.editMessage}
                 onBranch={chat.switchBranch}
-                provider={waitLabel(chat.models.find((m) => m.id === chat.settings.model))}
+                // The model writing the reply, which may be one asked for this reply alone.
+                provider={waitLabel(chat.models.find((m) => m.id === (messages.at(-1)?.replyModel ?? chat.settings.model)))}
                 citations={!!chat.settings.citations}
                 shared={
                   chat.active?.shared && me

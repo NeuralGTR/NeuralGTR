@@ -94,5 +94,15 @@ export function pickPreset(settings: ChatSettings, preset: ModelPreset): ChatSet
   };
 }
 
+/** What one reply is sent with. `onlyThisModel`: the user asked this model for it, so nothing may switch the chat to another. */
+export type ReplySettings = ChatSettings & { onlyThisModel?: boolean };
+
+/**
+ * The settings for one reply: the chat's (`withPreset`), or with `model`, that model as if it had been picked for this
+ * reply alone (docs/product/web.md#try-with-another-model). The chat's own settings stay as they are.
+ */
+export const replyWith = (settings: ChatSettings, model?: string): ReplySettings =>
+  model ? { ...withPreset(pickModel(settings, model)), onlyThisModel: true } : withPreset(settings);
+
 /** Picking a plain model leaves any preset. */
 export const pickModel = (settings: ChatSettings, model: string): ChatSettings => ({ ...settings, model, preset: undefined });

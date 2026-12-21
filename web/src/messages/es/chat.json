@@ -231,6 +231,7 @@
     "scrollToLatestMessage": "Ir al último mensaje"
   },
   "modelPicker": {
+    "tryAnother": "Probar con otro modelo",
     "anywhere": "Local Anywhere",
     "anywhereHint": "En {name}, cifrado",
     "anywhereTitle": "Se ejecuta en tu propio equipo. Los mensajes le llegan cifrados de extremo a extremo.",

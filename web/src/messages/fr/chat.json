@@ -231,6 +231,7 @@
     "scrollToLatestMessage": "Aller au dernier message"
   },
   "modelPicker": {
+    "tryAnother": "Essayer avec un autre modèle",
     "anywhere": "Local Anywhere",
     "anywhereHint": "Sur {name}, chiffré",
     "anywhereTitle": "Tourne sur votre propre ordinateur. Les messages y vont chiffrés de bout en bout.",

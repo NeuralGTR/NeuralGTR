@@ -4,8 +4,8 @@ description: "Comment fonctionne le sélecteur de modèles : modèles locaux, vo
 section: start
 order: 10
 reviewed: 2026-12-10
-sources: docs/product/web.md#model-picker, docs/product/web.md#model-presets, docs/product/web.md#hosted-open-models
-translated: d541df337cd62d4a
+sources: docs/product/web.md#model-picker, docs/product/web.md#model-presets, docs/product/web.md#try-with-another-model, docs/product/web.md#hosted-open-models
+translated: 19bd5c76e7472089
 ---
 
 Chaque conversation dans NeuralGTR utilise un modèle de votre choix. Le sélecteur les montre tous au même endroit et indique où va chaque conversation.
@@ -23,6 +23,10 @@ Cliquez sur le bouton du modèle sous la zone de message. Sur un téléphone, to
 ## Préréglages
 
 Un préréglage est un modèle enregistré avec un nom, ses propres instructions, options et bases de connaissances, comme un « Coach d’écriture » qui répond toujours en tenant compte de votre guide de style. Créez-en un dans **Paramètres → Modèles → Préréglages**. Les préréglages apparaissent en premier dans le sélecteur, sous **Vos préréglages**, et le bouton du modèle affiche le nom du préréglage tant qu’il est choisi. Choisir un modèle simple quitte le préréglage.
+
+## Essayer un autre modèle pour une réponse
+
+Sous la dernière réponse, à côté de **Régénérer**, cliquez sur **Essayer avec un autre modèle** et choisissez-en un. Il répond à la même question, et les flèches ‹ 1/2 › passent d’une réponse à l’autre, chacune avec le nom du modèle qui l’a écrite. Le modèle choisi reçoit la conversation : vérifiez donc dans la liste où il tourne. Votre conversation garde le modèle qu’elle avait. Les conversations partagées n’ont pas ce bouton.
 
 ## Lire une ligne
 

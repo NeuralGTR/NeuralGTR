@@ -4,8 +4,8 @@ description: "Como funciona o seletor de modelos: modelos locais, seus próprios
 section: start
 order: 10
 reviewed: 2026-12-10
-sources: docs/product/web.md#model-picker, docs/product/web.md#model-presets, docs/product/web.md#hosted-open-models
-translated: d541df337cd62d4a
+sources: docs/product/web.md#model-picker, docs/product/web.md#model-presets, docs/product/web.md#try-with-another-model, docs/product/web.md#hosted-open-models
+translated: 19bd5c76e7472089
 ---
 
 Todo chat no NeuralGTR roda em um modelo que você escolhe. O seletor mostra todos em um só lugar e diz para onde cada chat vai.
@@ -23,6 +23,10 @@ Clique no botão do modelo abaixo da caixa de mensagem. No celular, toque no tí
 ## Predefinições
 
 Uma predefinição é um modelo salvo com um nome, instruções próprias, opções e bases de conhecimento, como um "Coach de escrita" que sempre responde levando em conta seu guia de estilo. Crie uma em **Configurações → Modelos → Predefinições**. As predefinições aparecem primeiro no seletor, em **Suas predefinições**, e o botão do modelo mostra o nome da predefinição enquanto ela está escolhida. Escolher um modelo simples sai da predefinição.
+
+## Tente outro modelo em uma resposta
+
+Abaixo da última resposta, ao lado de **Gerar de novo**, clique em **Tentar com outro modelo** e escolha um. Ele responde à mesma pergunta, e as setas ‹ 1/2 › alternam entre as duas respostas, cada uma com o nome do modelo que a escreveu. O modelo escolhido recebe o chat, então confira na lista onde ele roda. Seu chat continua com o modelo que tinha. Chats compartilhados não têm esse botão.
 
 ## Como ler uma linha
 

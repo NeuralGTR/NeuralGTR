@@ -4,8 +4,8 @@ description: モデルピッカーの仕組み：ローカルモデル、自分�
 section: start
 order: 10
 reviewed: 2026-12-10
-sources: docs/product/web.md#model-picker, docs/product/web.md#model-presets, docs/product/web.md#hosted-open-models
-translated: d541df337cd62d4a
+sources: docs/product/web.md#model-picker, docs/product/web.md#model-presets, docs/product/web.md#try-with-another-model, docs/product/web.md#hosted-open-models
+translated: 19bd5c76e7472089
 ---
 
 NeuralGTR のチャットはすべて、あなたが選んだモデルで動きます。ピッカーはすべてのモデルを 1 か所に表示し、各チャットの送り先を示します。
@@ -23,6 +23,10 @@ NeuralGTR のチャットはすべて、あなたが選んだモデルで動き�
 ## プリセット
 
 プリセットは、名前、独自の指示、オプション、ナレッジベースと一緒に保存したモデルです。たとえば、いつもあなたのスタイルガイドを踏まえて答える「文章コーチ」などです。**設定 → モデル → プリセット** で作ります。プリセットはピッカーの最初の **あなたのプリセット** に表示され、選んでいる間はモデルボタンにプリセットの名前が出ます。普通のモデルを選ぶとプリセットから外れます。
+
+## 1 つの回答だけ別のモデルで試す
+
+最後の回答の下にある **再生成** の隣の **別のモデルで試す** をクリックし、モデルを選びます。同じ質問にそのモデルが答え、‹ 1/2 › の矢印で 2 つの回答を切り替えられます。それぞれに、書いたモデルの名前が表示されます。選んだモデルにはチャットの内容が送られるので、どこで動くモデルかを一覧で確認してください。チャットのモデルは元のままです。共有チャットにはこのボタンはありません。
 
 ## 行の見方
 

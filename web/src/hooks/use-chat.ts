@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   chatTools,
@@ -67,7 +67,7 @@ import {
 } from "@/lib/chat/memory";
 import { identityBlock } from "@/lib/models/identity";
 import { isLocalModel } from "@/lib/models/model-choice";
-import { activePreset, withPreset } from "@/lib/models/presets";
+import { activePreset, replyWith, type ReplySettings } from "@/lib/models/presets";
 import { productsBlock } from "@/lib/models/products";
 import { handoffAvailable, handoffResult, isHandoffTool, requestHandoff } from "@/lib/agent/handoff";
 import { describeAttachments, describeImage, describerName, imageDescriber, screenModel } from "@/lib/chat/image-describe";
@@ -164,9 +164,10 @@ function browserOn(conv: Conversation | undefined): boolean {
 }
 
 /** The tools a chat offers (lib/tools/chat-tools.ts): memory tools only where memory is used (not private or shared chats). */
-function toolsOf(settings: ChatSettings, conv: Conversation | undefined, models: ModelInfo[], mcp: readonly McpToolInfo[] = [], media: readonly MediaKind[] = []): ChatToolSet {
+function toolsOf(settings: ReplySettings, conv: Conversation | undefined, models: ModelInfo[], mcp: readonly McpToolInfo[] = [], media: readonly MediaKind[] = []): ChatToolSet {
   return chatToolSet({
-    seesScreen: !!screenModel(models, settings.model),
+    // A model asked for one reply isn't switched for one that sees, so it gets the screen only if it sees itself.
+    seesScreen: settings.onlyThisModel ? !!models.find((m) => m.id === settings.model)?.vision : !!screenModel(models, settings.model),
     computer: computerOn(settings, conv),
     browser: browserOn(conv),
     mcp: mcpOn(settings, conv) ? mcp : [],
@@ -198,8 +199,8 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
   const [conversations, setConversations] = useState<Conversation[]>(start.list);
   const [activeId, setActiveId] = useState<string | null>(start.openId);
   const [settings, setSettings] = useState<ChatSettings>(loadSettings);
-  // What replies are sent with: the picked model preset's options act as its model's (lib/models/presets.ts).
-  const replySettings = useMemo(() => withPreset(settings), [settings]);
+  // The same, for a reply's code, where `settings` is what that one reply is sent with (`replyWith`).
+  const chatSettings = settings;
   // Screen control from a text-only model: the model that sees to switch to, then the reply to ask again (respond).
   // `turn`: the switch came before the reply (the message asked for the screen), so that turn runs as it was.
   type ScreenRedo = { convId: string; model: string; turn?: { history: ChatMessage[]; opts: { title?: string; resume?: boolean; branches?: Branches } } };
@@ -578,9 +579,10 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
     async (
       convId: string,
       history: ChatMessage[],
-      opts: { title?: string; resume?: boolean; noSearch?: boolean; noTools?: boolean; branches?: Branches } = {},
+      opts: { title?: string; resume?: boolean; noSearch?: boolean; noTools?: boolean; branches?: Branches; model?: string } = {},
     ): Promise<{ reply: string; history: ChatMessage[]; aborted: boolean; toolCalls: ToolCall[] }> => {
-      const settings = replySettings;
+      // The picked preset's options act as its model's; `opts.model` answers this reply alone (lib/models/presets.ts).
+      const settings = replyWith(chatSettings, opts.model);
       const prev = opts.resume ? history[history.length - 1] : null;
       const target: ChatMessage = prev ?? {
         id: createId(),
@@ -962,7 +964,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
       const final: ChatMessage = { ...target, content: reply, ...(toolCalls.length ? { toolCalls } : {}) };
       return { reply, history: [...base, ...joined, final], aborted: controller.signal.aborted, toolCalls };
     },
-    [replySettings, memories, setMemories, models, setServerError, projects, codeSessions, knowledge.bases, conversations, updateConversation, refreshModels, meName, accountName, helper, beginStream, endStream, steerSearch],
+    [chatSettings, memories, setMemories, models, setServerError, projects, codeSessions, knowledge.bases, conversations, updateConversation, refreshModels, meName, accountName, helper, beginStream, endStream, steerSearch],
   );
 
   /**
@@ -970,7 +972,8 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
    * the browser, adds the output as a message, and lets GTR answer with it.
    */
   const respond = useCallback(
-    async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean; branches?: Branches } = {}) => {
+    async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean; branches?: Branches; model?: string } = {}) => {
+      const settings = replyWith(chatSettings, opts.model);
       replyingRef.current.add(convId);
       setReplyingIds((s) => toggleId(s, convId, true));
       try {
@@ -1000,7 +1003,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- respondTurn is defined right below and only uses these
-    [complete, settings, models, updateConversation],
+    [complete, chatSettings, models, updateConversation],
   );
 
   // Once the switch to a model that sees has landed, the reply is asked again with it; the first one stays as a version.
@@ -1019,7 +1022,9 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
   }, [screenRedo, settings.model, respond]);
 
   const respondTurn = useCallback(
-    async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean; branches?: Branches } = {}) => {
+    async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean; branches?: Branches; model?: string } = {}) => {
+      const settings = replyWith(chatSettings, opts.model);
+      const { model } = opts;
       let result = await complete(convId, history, opts);
       const conv = conversations.find((c) => c.id === convId);
       // Messages queued while the turn works join it before the next tool round (lib/chat/steer.ts). Not in shared
@@ -1166,7 +1171,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
         }
         if (stopped) return result.reply;
         const steers = takeSteers();
-        result = await complete(convId, [...next, ...steers], { noSearch: !steers.length });
+        result = await complete(convId, [...next, ...steers], { noSearch: !steers.length, model });
       }
       // A python block at the end of the reply instead of a tool call (models without tool calling).
       for (; settings.codeTool && !toolOff(currentPolicy(), "run_python") && !result.toolCalls.length && pythonRounds < MAX_CODE_ROUNDS && !result.aborted; pythonRounds++) {
@@ -1192,7 +1197,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
         // Stopped, or Python is unavailable (nothing for GTR to read back).
         if (controller.signal.aborted || out.unavailable) break;
         const steers = takeSteers();
-        result = await complete(convId, [...result.history, done, ...steers], { noSearch: !steers.length });
+        result = await complete(convId, [...result.history, done, ...steers], { noSearch: !steers.length, model });
       }
       // The rounds ran out while the model still wanted tools: every call gets a "not run" result, then one
       // more reply with tools off, so it answers with what it has instead of stopping mid-way.
@@ -1208,13 +1213,13 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
           };
         });
         updateConversation(convId, (c) => ({ ...c, messages: [...c.messages, ...notes], updatedAt: Date.now() }));
-        result = await complete(convId, [...result.history, ...notes], { noSearch: true, noTools: true });
+        result = await complete(convId, [...result.history, ...notes], { noSearch: true, noTools: true, model });
       }
       const last = result.history.at(-1);
       if (!result.aborted && last) summarizeAhead(convId, last);
       return result.reply;
     },
-    [complete, settings, models, conversations, updateConversation, beginStream, endStream, memoriesRef, setMemories, summarizeAhead],
+    [complete, chatSettings, models, conversations, updateConversation, beginStream, endStream, memoriesRef, setMemories, summarizeAhead],
   );
 
   /** Sends a message now (the caller made sure no reply is running). */
@@ -1331,15 +1336,18 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
   );
   const unqueue = useCallback((id: string) => setQueue((q) => q.filter((x) => x.id !== id)), []);
 
-  /** Asks for a new reply to the last message; the old reply stays as a version (‹ 1/2 ›). */
-  const regenerate = useCallback(async () => {
+  /**
+   * Asks for a new reply to the last message; the old reply stays as a version (‹ 1/2 ›). With `model`, that model
+   * writes this one reply (tool rounds included) and the chat's own model stays picked.
+   */
+  const regenerate = useCallback(async (model?: string) => {
     // Shared chats have one version of everything: the others can't see local versions.
-    if (!active || isStreaming || active.shared) return;
+    if (!active || isStreaming || active.shared || replyingRef.current.has(active.id)) return;
     const lastUser = active.messages.findLastIndex((m) => m.role === "user" && !m.codeRun);
     if (lastUser < 0) return;
     const head: ChatMessage = { id: createId(), role: "assistant", content: "", createdAt: Date.now() };
     const branches = forkBranches(active.messages, lastUser + 1, head);
-    await respond(active.id, active.messages.slice(0, lastUser + 1), { branches });
+    await respond(active.id, active.messages.slice(0, lastUser + 1), { branches, model });
   }, [active, isStreaming, respond]);
 
   /** Shows another version of the tail starting at message `id`. */

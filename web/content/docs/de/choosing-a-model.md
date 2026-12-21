@@ -4,8 +4,8 @@ description: "So funktioniert die Modellauswahl: lokale Modelle, deine eigenen A
 section: start
 order: 10
 reviewed: 2026-12-10
-sources: docs/product/web.md#model-picker, docs/product/web.md#model-presets, docs/product/web.md#hosted-open-models
-translated: d541df337cd62d4a
+sources: docs/product/web.md#model-picker, docs/product/web.md#model-presets, docs/product/web.md#try-with-another-model, docs/product/web.md#hosted-open-models
+translated: 19bd5c76e7472089
 ---
 
 Jeder Chat in NeuralGTR läuft auf einem Modell, das du wählst. Die Auswahl zeigt alle an einem Ort und sagt, wohin jeder Chat geht.
@@ -23,6 +23,10 @@ Klick auf den Modell-Button unter dem Nachrichtenfeld. Auf dem Handy tippst du o
 ## Vorlagen
 
 Eine Vorlage ist ein Modell, das mit einem Namen, eigenen Anweisungen, Optionen und Wissenssammlungen gespeichert ist, etwa ein „Schreibcoach“, der immer mit deinem Styleguide im Kopf antwortet. Leg eine unter **Einstellungen → Modelle → Vorlagen** an. Vorlagen stehen in der Auswahl ganz oben unter **Deine Vorlagen**, und der Modell-Button zeigt den Namen der Vorlage, solange sie gewählt ist. Wenn du ein normales Modell wählst, verlässt du die Vorlage.
+
+## Eine Antwort mit einem anderen Modell versuchen
+
+Klick unter der letzten Antwort neben **Neu generieren** auf **Mit einem anderen Modell versuchen** und wähl eins aus. Es beantwortet dieselbe Frage, und mit den Pfeilen ‹ 1/2 › wechselst du zwischen den beiden Antworten, jeweils mit dem Namen des Modells, das sie geschrieben hat. Das gewählte Modell bekommt den Chat, also schau in der Liste nach, wo es läuft. Dein Chat bleibt bei seinem bisherigen Modell. In geteilten Chats gibt es diesen Button nicht.
 
 ## Eine Zeile lesen
 

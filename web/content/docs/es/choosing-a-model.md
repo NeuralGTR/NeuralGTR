@@ -4,8 +4,8 @@ description: "Cómo funciona el selector de modelos: modelos locales, tus propio
 section: start
 order: 10
 reviewed: 2026-12-10
-sources: docs/product/web.md#model-picker, docs/product/web.md#model-presets, docs/product/web.md#hosted-open-models
-translated: d541df337cd62d4a
+sources: docs/product/web.md#model-picker, docs/product/web.md#model-presets, docs/product/web.md#try-with-another-model, docs/product/web.md#hosted-open-models
+translated: 19bd5c76e7472089
 ---
 
 Cada chat de NeuralGTR se ejecuta con un modelo que eliges tú. El selector los muestra todos en un mismo lugar y dice adónde va cada chat.
@@ -23,6 +23,10 @@ Haz clic en el botón del modelo, debajo del cuadro de mensaje. En un teléfono,
 ## Preajustes
 
 Un preajuste es un modelo guardado con un nombre, sus propias instrucciones, opciones y bases de conocimiento, como un «Asesor de redacción» que siempre responde teniendo en cuenta tu guía de estilo. Crea uno en **Ajustes → Modelos → Preajustes**. Los preajustes aparecen primero en el selector, en **Tus preajustes**, y el botón del modelo muestra el nombre del preajuste mientras está elegido. Si eliges un modelo normal, sales del preajuste.
+
+## Prueba otro modelo en una respuesta
+
+Debajo de la última respuesta, junto a **Regenerar**, haz clic en **Probar con otro modelo** y elige uno. Responde a la misma pregunta, y las flechas ‹ 1/2 › alternan entre las dos respuestas, cada una con el nombre del modelo que la escribió. El modelo que elijas recibe el chat, así que mira en la lista dónde se ejecuta. Tu chat sigue con el modelo que tenía. Los chats compartidos no tienen este botón.
 
 ## Cómo leer una fila
 

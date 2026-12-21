@@ -231,6 +231,7 @@
     "scrollToLatestMessage": "Zur neuesten Nachricht scrollen"
   },
   "modelPicker": {
+    "tryAnother": "Mit einem anderen Modell versuchen",
     "anywhere": "Local Anywhere",
     "anywhereHint": "Auf {name}, verschlüsselt",
     "anywhereTitle": "Läuft auf deinem eigenen Computer. Nachrichten gehen Ende-zu-Ende-verschlüsselt dorthin.",

@@ -231,6 +231,7 @@
     "scrollToLatestMessage": "滚动到最新消息"
   },
   "modelPicker": {
+    "tryAnother": "换个模型试试",
     "anywhere": "Local Anywhere",
     "anywhereHint": "在 {name} 上，已加密",
     "anywhereTitle": "在你自己的电脑上运行。消息以端到端加密方式发送到电脑。",

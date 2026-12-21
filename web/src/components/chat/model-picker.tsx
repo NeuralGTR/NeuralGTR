@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
-import { BoltIcon, CheckIcon, ChevronDownIcon, ImageIcon, KeyIcon, MonitorIcon, VideoIcon } from "@/components/ui/icons";
+import { BoltIcon, CheckIcon, ChevronDownIcon, ImageIcon, KeyIcon, MonitorIcon, ShuffleIcon, VideoIcon } from "@/components/ui/icons";
 import { chatWindow, type ModelInfo } from "@/lib/chat/api-client";
 import { priceLabel, shortTokens } from "@/lib/models/catalog";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
@@ -28,8 +28,11 @@ interface ModelPickerProps {
   onCustom?: (id: string) => void;
   /** Opens Settings → Models: this computer's models ("local", desktop app), the user's computers ("computers", a browser) or their own providers. */
   onConnect?: (where?: "local" | "computers" | "providers") => void;
-  /** "up" in the composer toolbar; "down" as the phone header's title (docs/product/web.md#phones). */
-  placement?: "up" | "down";
+  /**
+   * "up" in the composer toolbar; "down" as the phone header's title (docs/product/web.md#phones);
+   * "reply" is the icon button under a reply that asks another model for it (docs/product/web.md#try-with-another-model); its menu takes the side with more room.
+   */
+  placement?: "up" | "down" | "reply";
   /** In a chat: show the chat window of our hosted models (NEURALGTR_CHAT_CONTEXT); Code shows the whole one. */
   forChat?: boolean;
   /** Chats: the user's model presets (lib/models/presets.ts), listed first, and the picked one's id. */
@@ -77,18 +80,21 @@ export function ModelPicker({
   const [filter, setFilter] = useState("");
   const [confirm, setConfirm] = useState<string | null>(null);
   const [focus, setFocus] = useState<Strength | null>(null);
-  const inDesktop = useDesktopBridge();
+  const forReply = placement === "reply";
+  // Under a reply the menu only lists models: getting or starting a local one changes the chat's model, so that stays in the main picker.
+  const inDesktop = useDesktopBridge() && !forReply;
   // Room above the message box when the menu opened (on the start screen the box sits mid-page).
   const [room, setRoom] = useState(544);
+  const [below, setBelow] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   // A local model the user just started (here, or in Settings) becomes the model once it runs. Only a picker that is on
   // screen takes it, so the chat's and Code's pickers don't both switch.
   useEffect(() => {
-    if (!ref.current?.checkVisibility()) return;
+    if (forReply || !ref.current?.checkVisibility()) return;
     const started = takeStartedModel(models);
     if (started && started !== value) onChange(started);
-  }, [models, value, onChange]);
+  }, [models, value, onChange, forReply]);
 
   useEffect(() => {
     if (!open) return;
@@ -240,7 +246,16 @@ export function ModelPicker({
         type="button"
         onClick={() => {
           setConfirm(null);
-          if (placement === "down") {
+          if (forReply) {
+            const at = ref.current?.getBoundingClientRect();
+            const list = ref.current?.closest("[data-messages]")?.getBoundingClientRect();
+            if (at && list) {
+              const under = list.bottom - at.bottom - 12;
+              const over = at.top - list.top - 12;
+              setBelow(under > over);
+              setRoom(Math.max(160, Math.min(544, Math.max(under, over))));
+            }
+          } else if (placement === "down") {
             const bottom = ref.current?.getBoundingClientRect().bottom ?? 0;
             setRoom(Math.max(200, Math.min(544, window.innerHeight - bottom - 16)));
           } else {
@@ -251,34 +266,42 @@ export function ModelPicker({
         }}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={tr("model", { label })}
-        title={current?.research ? tr("researchModel", { label }) : current?.provider ? tr("modelVia", { label, label2: current.provider.label }) : tr("model", { label })}
+        aria-label={forReply ? tr("tryAnother") : tr("model", { label })}
+        title={forReply ? tr("tryAnother") : current?.research ? tr("researchModel", { label }) : current?.provider ? tr("modelVia", { label, label2: current.provider.label }) : tr("model", { label })}
         className={
-          placement === "down"
-            ? "mx-auto flex h-10 max-w-full min-w-0 items-center gap-1 rounded-full px-2 text-[15px] font-medium transition-colors hover:bg-hover"
-            : "flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
+          forReply
+            ? "flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground"
+            : placement === "down"
+              ? "mx-auto flex h-10 max-w-full min-w-0 items-center gap-1 rounded-full px-2 text-[15px] font-medium transition-colors hover:bg-hover"
+              : "flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
         }
       >
-        {/* A dot only when something is wrong: the server is offline, or the list is still loading. */}
-        {(loading || (!online && !current?.provider)) && (
-          <span className={`h-2 w-2 shrink-0 rounded-full ${loading ? "animate-pulse bg-muted" : "bg-danger"}`} aria-hidden />
+        {forReply ? (
+          <ShuffleIcon size={15} />
+        ) : (
+          <>
+            {/* A dot only when something is wrong: the server is offline, or the list is still loading. */}
+            {(loading || (!online && !current?.provider)) && (
+              <span className={`h-2 w-2 shrink-0 rounded-full ${loading ? "animate-pulse bg-muted" : "bg-danger"}`} aria-hidden />
+            )}
+            <span className={`min-w-0 truncate ${placement === "down" ? "" : "max-w-32"} ${loading ? "shimmer-text" : ""}`}>{label}</span>
+            {/* Where the chat goes, always (docs/product/web.md#model-picker): this computer, the user's provider, or our servers. */}
+            {current && (
+              <span
+                className={`label max-w-28 shrink-0 truncate rounded-full border border-border px-1.5 text-[11px] ${placement === "down" ? "font-normal text-muted" : ""}`}
+                title={isAnywhereModel(current) ? tr("anywhereTitle") : current.provider && !isLocalModel(current) ? tr("sentWithYourKey", { label: current.provider.label }) : undefined}
+              >
+                {isLocalModel(current) ? tr("onThisComputer") : current.provider ? current.provider.label : tr("hosted")}
+              </span>
+            )}
+            <ChevronDownIcon size={14} className="shrink-0" />
+          </>
         )}
-        <span className={`min-w-0 truncate ${placement === "down" ? "" : "max-w-32"} ${loading ? "shimmer-text" : ""}`}>{label}</span>
-        {/* Where the chat goes, always (docs/product/web.md#model-picker): this computer, the user's provider, or our servers. */}
-        {current && (
-          <span
-            className={`label max-w-28 shrink-0 truncate rounded-full border border-border px-1.5 text-[11px] ${placement === "down" ? "font-normal text-muted" : ""}`}
-            title={isAnywhereModel(current) ? tr("anywhereTitle") : current.provider && !isLocalModel(current) ? tr("sentWithYourKey", { label: current.provider.label }) : undefined}
-          >
-            {isLocalModel(current) ? tr("onThisComputer") : current.provider ? current.provider.label : tr("hosted")}
-          </span>
-        )}
-        <ChevronDownIcon size={14} className="shrink-0" />
       </button>
       {open && (
         <div
           className={`animate-fade-up absolute z-30 flex w-[min(24rem,calc(100%-1rem))] flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-pop ${
-            placement === "down" ? "inset-x-0 top-full mx-auto mt-1" : "right-2 bottom-full mb-1.5"
+            placement === "down" ? "inset-x-0 top-full mx-auto mt-1" : forReply ? `left-0 ${below ? "top-full mt-1" : "bottom-full mb-1"}` : "right-2 bottom-full mb-1.5"
           }`}
           style={{ maxHeight: room }}
         >

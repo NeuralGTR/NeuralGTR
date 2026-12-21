@@ -231,6 +231,7 @@
     "scrollToLatestMessage": "Scroll to latest message"
   },
   "modelPicker": {
+    "tryAnother": "Try with another model",
     "anywhere": "Local Anywhere",
     "anywhereHint": "On {name}, encrypted",
     "anywhereTitle": "Runs on your own computer. Messages go to it end-to-end encrypted.",

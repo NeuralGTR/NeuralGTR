@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { ArrowDownIcon } from "@/components/ui/icons";
 import { useSpeech } from "@/hooks/use-speech";
@@ -25,6 +25,8 @@ interface MessageListProps {
   messages: ChatMessage[];
   isStreaming: boolean;
   onRegenerate: () => void;
+  modelMenu?: (writtenBy: string | undefined) => ReactNode;
+  modelName?: (id: string) => string;
   onContinue: () => void;
   onEdit: (id: string, text: string) => void;
   onBranch: (id: string, to: number) => void;
@@ -43,6 +45,8 @@ export function MessageList({
   messages,
   isStreaming,
   onRegenerate,
+  modelMenu,
+  modelName,
   onContinue,
   onEdit,
   onBranch,
@@ -97,7 +101,7 @@ export function MessageList({
   const files = !!messages.findLast((m) => m.role === "user" && !m.codeRun)?.attachments?.length;
   return (
     <div className="relative min-h-0 flex-1">
-      <div ref={scrollRef} onScroll={onScroll} className="h-full overflow-y-auto">
+      <div ref={scrollRef} data-messages onScroll={onScroll} className="h-full overflow-y-auto">
         <div className="mx-auto flex max-w-3xl flex-col px-4 pt-4 pb-10 sm:px-6">
           {entries.map((e, i) => {
             // The parts of one turn (words before a search, the search, the answer) sit together; turns stand apart.
@@ -124,6 +128,8 @@ export function MessageList({
                   isLast={m.id === last.id && m.role === "assistant"}
                   busy={isStreaming}
                   onRegenerate={onRegenerate}
+                  modelMenu={modelMenu}
+                  modelName={modelName}
                   onContinue={onContinue}
                   onEdit={(text) => onEdit(m.id, text)}
                   onBranch={(to) => onBranch(m.id, to)}

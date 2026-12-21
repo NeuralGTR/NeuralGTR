@@ -600,6 +600,22 @@ Every model has two tags, each with a one-line tooltip (`lib/models/model-tags.t
 | Filtered / No content filter | Filtered when this deployment's content setting is on (`NEURALGTR_CONTENT_POLICY`, sent as `filtered` on each model by `/api/models`), or for OpenAI, Anthropic, DeepSeek and Gemini, which run their own moderation |
 | Fine-tuned / Not fine-tuned | fine-tuned by NeuralGTR (only the archived GTR FT models); every model on offer is Not fine-tuned |
 
+### Try with another model
+
+The last reply has **Try with another model** beside **Regenerate**: the picker's list, which says where each model runs.
+Picking one asks it the same question, and its reply is a new version of the old one, so ‹ 1/2 › flips between them. Once
+a reply has more than one version, the name of the model that wrote the one shown is beside its actions.
+
+- **For that reply only.** `regenerate(model)` in `use-chat.ts` sends the turn, tool rounds included, with
+  `replyWith(settings, model)` (`lib/models/presets.ts`): that model's own options, no preset. The chat's model stays
+  picked and answers the next message, and **Continue**.
+- **What it sends:** the chat, to the model picked, wherever that one runs. The spending limits, the allowance and the team
+  policy apply as to any reply.
+- **No switching away.** A model that can't see gets no screen control here, since that would hand the chat to one that can.
+- **The menu only lists models** (`placement="reply"`): getting or starting a local one stays in the main picker, because
+  a model started there becomes the chat's.
+- **Not in shared chats**, which keep one version of each reply.
+
 ### Best for
 
 The picker shows which model on offer is best for **chat**, **coding** and **vision**
@@ -1534,7 +1550,7 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   single `$` is left alone so prices don't turn into math). Raw HTML in replies
   is not rendered. Hover a message for **Copy** and **Edit** (user: edit and
   resend, dropping later messages); replies also have **Read aloud** and the last
-  one has **Regenerate**. Each reply shows its token count and speed (tok/s).
+  one has **Regenerate** and **Try with another model** ([above](#try-with-another-model)). Each reply shows its token count and speed (tok/s).
 - **Continue:** a reply that stopped at the max reply length shows **Continue**,
   which asks the server to extend that same reply (see `docs/models/api.md`).
 - **Sidebar:** a **New chat** row and **Search chats** (⌘K, searches titles and message

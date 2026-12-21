@@ -540,9 +540,9 @@ and privacy policy first.
   - [ ] Shared with a team, once there are teams
 - [ ] **Prompt library:** saved prompts with variables (typed fields, the clipboard, the date) used with `/` in the
       composer; your own, or shared with a team ([#37](https://github.com/NeuralGTR/NeuralGTR/issues/37))
-- [ ] **Try a reply again with another model:** a button beside **Regenerate** asks the same question to a model you pick,
-      and the ‹ 1/2 › arrows flip between the answers; the first step towards comparing models
-      ([#107](https://github.com/NeuralGTR/NeuralGTR/issues/107))
+- [x] **Try a reply again with another model** (2026-12-21): a button beside **Regenerate** asks the same question to a
+      model you pick, and the ‹ 1/2 › arrows flip between the answers; the first step towards comparing models
+      ([web.md](../product/web.md#try-with-another-model)) ([#107](https://github.com/NeuralGTR/NeuralGTR/issues/107))
 - [ ] **Compare models:** one message answered by two or more models side by side, the user keeping the reply they
       prefer; picks and thumbs up/down stay on the device and can show a personal leaderboard. Never used for training
       (direction.md). A design is proposed in the issue ([#38](https://github.com/NeuralGTR/NeuralGTR/issues/38))

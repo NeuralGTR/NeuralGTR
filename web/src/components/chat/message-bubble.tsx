@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
 import {
@@ -49,6 +49,10 @@ interface MessageBubbleProps {
   turn?: { parts: ChatMessage[]; onBranch: (to: number) => void };
   busy: boolean;
   onRegenerate: () => void;
+  /** "Try with another model": the button and its menu, given the model that wrote this reply (chat-app.tsx). */
+  modelMenu?: (writtenBy: string | undefined) => ReactNode;
+  /** A model's name as the picker shows it, for telling a reply's versions apart. */
+  modelName?: (id: string) => string;
   onContinue: () => void;
   onEdit: (text: string) => void;
   /** Show version `to` of this message (edited / regenerated versions). */
@@ -452,7 +456,7 @@ function MemoryNote({ changes }: { changes: MemoryChange[] }) {
   );
 }
 
-function AssistantMessage({ message, isStreaming, isLast, step, turn, busy, onRegenerate, onContinue, onBranch, speech, shared, provider, files, citations }: MessageBubbleProps) {
+function AssistantMessage({ message, isStreaming, isLast, step, turn, busy, onRegenerate, modelMenu, modelName, onContinue, onBranch, speech, shared, provider, files, citations }: MessageBubbleProps) {
   const format = useFormatter();
   const when = (at?: number) => (at ? format.dateTime(at, "full") : undefined);
   const t = useTranslations("chat.messageBubble");
@@ -463,6 +467,8 @@ function AssistantMessage({ message, isStreaming, isLast, step, turn, busy, onRe
   const copied = turn ? turn.parts.map(plain).filter(Boolean).join("\n\n") : plain(message);
   // Versions of a turn of several replies live on its first one.
   const versions = turn?.parts[0].branches ? { message: turn.parts[0], onBranch: turn.onBranch } : { message, onBranch };
+  // Which model wrote the version shown, once there is more than one to tell apart.
+  const writer = message.stats?.model && (versions.message.branches?.tails.length ?? 0) > 1 ? modelName?.(message.stats.model) : undefined;
   const waiting = isStreaming && !message.content && !message.reasoning;
   const stats = message.stats;
   const perSecond = stats && stats.ms > 0 ? (stats.tokens / stats.ms) * 1000 : 0;
@@ -508,7 +514,7 @@ function AssistantMessage({ message, isStreaming, isLast, step, turn, busy, onRe
       )}
       {!isStreaming && !step && (
         <div
-          className={`-ml-1.5 flex items-center gap-0.5 transition-opacity ${
+          className={`relative -ml-1.5 flex flex-wrap items-center gap-0.5 transition-opacity ${
             isLast || (versions.message.branches && versions.message.branches.tails.length > 1)
               ? ""
               : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100"
@@ -544,6 +550,12 @@ function AssistantMessage({ message, isStreaming, isLast, step, turn, busy, onRe
             <button type="button" onClick={onRegenerate} disabled={busy} aria-label={t("regenerateReply")} title={t("regenerate")} className={actionBtn}>
               <RefreshIcon size={15} />
             </button>
+          )}
+          {isLast && !shared && !busy && modelMenu?.(message.stats?.model)}
+          {writer && (
+            <span className="label ml-1.5 max-w-44 truncate text-xs text-muted" title={message.stats?.model}>
+              {writer}
+            </span>
           )}
           {stats && stats.tokens > 0 && (
             <span className="label ml-auto text-muted tabular-nums" title={replyUsageNote(stats, when(message.createdAt))}>
