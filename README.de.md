@@ -21,14 +21,6 @@
 </p>
 
 <p align="center">
-  <a href="https://discord.gg/GC95BDGfcW" title="Discord"><img alt="Discord" src="https://img.shields.io/badge/-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
-  <a href="https://x.com/neuralgtr" title="X"><img alt="X" src="https://img.shields.io/badge/-000000?style=for-the-badge&logo=x&logoColor=white"></a>
-  <a href="https://www.instagram.com/neuralgtr" title="Instagram"><img alt="Instagram" src="https://img.shields.io/badge/-E4405F?style=for-the-badge&logo=instagram&logoColor=white"></a>
-  <a href="https://www.tiktok.com/@neuralgtr_" title="TikTok"><img alt="TikTok" src="https://img.shields.io/badge/-000000?style=for-the-badge&logo=tiktok&logoColor=white"></a>
-  <a href="https://www.youtube.com/@neuralgtr" title="YouTube"><img alt="YouTube" src="https://img.shields.io/badge/-FF0000?style=for-the-badge&logo=youtube&logoColor=white"></a>
-</p>
-
-<p align="center">
   <img alt="NeuralGTR Desktop im Einsatz: ein Diagramm von einem Modell auf diesem Computer, die Modellauswahl, eine Antwort aus der Websuche mit Quellen, Code repariert zwei fehlschlagende Tests, und Einstellungen → Modelle" src="docs/images/demo.gif" width="100%">
 </p>
 
@@ -106,6 +98,14 @@ Danke an alle, die NeuralGTR besser gemacht haben. → [Alle Mitwirkenden](https
 <a href="https://github.com/NeuralGTR/NeuralGTR/graphs/contributors">
   <img alt="Die Menschen, die zu NeuralGTR beigetragen haben" src="https://contrib.rocks/image?repo=NeuralGTR/NeuralGTR&max=100&columns=12">
 </a>
+
+<p align="center">
+  <a href="https://discord.gg/GC95BDGfcW" title="Discord"><img alt="Discord" src="https://img.shields.io/badge/-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
+  <a href="https://x.com/neuralgtr" title="X"><img alt="X" src="https://img.shields.io/badge/-000000?style=for-the-badge&logo=x&logoColor=white"></a>
+  <a href="https://www.instagram.com/neuralgtr" title="Instagram"><img alt="Instagram" src="https://img.shields.io/badge/-E4405F?style=for-the-badge&logo=instagram&logoColor=white"></a>
+  <a href="https://www.tiktok.com/@neuralgtr_" title="TikTok"><img alt="TikTok" src="https://img.shields.io/badge/-000000?style=for-the-badge&logo=tiktok&logoColor=white"></a>
+  <a href="https://www.youtube.com/@neuralgtr" title="YouTube"><img alt="YouTube" src="https://img.shields.io/badge/-FF0000?style=for-the-badge&logo=youtube&logoColor=white"></a>
+</p>
 
 ## Lizenz
 
