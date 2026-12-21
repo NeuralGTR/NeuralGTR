@@ -46,11 +46,11 @@ const items: AgentItem[] = [
   { kind: "tool", id: "x1", callId: "t1", name: "edit_file", args: { path: "src/login.ts" }, status: "done", output: "Edited.", edit: { path: "src/login.ts", before: "a\n", after: "b\n" } },
 ];
 const content = (title = "Fix login"): SharedSessionContent =>
-  shareSession({ id: "s1", projectId: "p1", title, createdAt: 1, updatedAt: 2, items, todos: [], mode: "ask" }, { roots: [ROOT], diffs: false });
+  shareSession({ id: "session-login", projectId: "p1", title, createdAt: 1, updatedAt: 2, items, todos: [], mode: "ask" }, { roots: [ROOT], diffs: false });
 
 const send = (method: string, url: string, headers: Record<string, string>, body?: unknown) =>
   new Request(`http://localhost${url}`, { method, headers: { "content-type": "application/json", ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-const share = async (headers: Record<string, string>, body: unknown = { source: "s1", session: content() }) => postShare(send("POST", "/api/shared-sessions", headers, body));
+const share = async (headers: Record<string, string>, body: unknown = { source: "session-login", session: content() }) => postShare(send("POST", "/api/shared-sessions", headers, body));
 const ok = async (res: Response) => {
   expect(res.status).toBeLessThan(300);
   return (await res.json()) as SharedCodeSession;
@@ -76,18 +76,18 @@ describe("sharing a Code session as a link", () => {
     const row = await get<Record<string, string>>("SELECT * FROM shared_code_sessions WHERE id = ?", s.id);
     expect(JSON.stringify(row)).not.toContain("Fix login");
     expect(JSON.stringify(row)).not.toContain(s.link!);
-    expect(row?.source).not.toContain("s1");
+    expect(row?.source).not.toContain("session-login");
   });
 
   it("sharing the same session again updates what its link shows, and keeps the link", async () => {
     const me = await account("a@example.com");
     const first = await ok(await share(me.cookie));
-    const again = await ok(await share(me.cookie, { source: "s1", session: content("Fix login, take two") }));
+    const again = await ok(await share(me.cookie, { source: "session-login", session: content("Fix login, take two") }));
     expect(again.id).toBe(first.id);
     expect(again.link).toBe(first.link);
     const v = (await (await view(first.link!)).json()) as LinkView;
     expect(v.kind === "code" && v.session.title).toBe("Fix login, take two");
-    const found = (await (await listShares(send("GET", "/api/shared-sessions?source=s1", me.cookie))).json()) as { items: SharedCodeSession[] };
+    const found = (await (await listShares(send("GET", "/api/shared-sessions?source=session-login", me.cookie))).json()) as { items: SharedCodeSession[] };
     expect(found.items.map((x) => x.id)).toEqual([first.id]);
   });
 
@@ -118,7 +118,7 @@ describe("sharing a Code session as a link", () => {
     expect((await patchShare(send("PATCH", `/api/shared-sessions/${s.id}`, other.cookie, { link: true }), params({ id: s.id }))).status).toBe(404);
     expect((await deleteShare(send("DELETE", `/api/shared-sessions/${s.id}`, other.cookie), params({ id: s.id }))).status).toBe(404);
     expect((await deleteShare(send("DELETE", "/api/shared-sessions/cs_nope", other.cookie), params({ id: "cs_nope" }))).status).toBe(404);
-    const theirs = (await (await listShares(send("GET", "/api/shared-sessions?source=s1", other.cookie))).json()) as { items: SharedCodeSession[] };
+    const theirs = (await (await listShares(send("GET", "/api/shared-sessions?source=session-login", other.cookie))).json()) as { items: SharedCodeSession[] };
     expect(theirs.items).toEqual([]);
     // The same session id from another account is another share.
     expect((await ok(await share(other.cookie))).id).not.toBe(s.id);
@@ -135,8 +135,8 @@ describe("sharing a Code session as a link", () => {
 
   it("refuses a body that isn't a shared session, or is too large, and a session id it can't use", async () => {
     const me = await account("a@example.com");
-    expect((await share(me.cookie, { source: "s1", session: { format: "nope", items: [] } })).status).toBe(400);
-    expect((await share(me.cookie, { source: "s1", session: { format: SHARE_FORMAT, items: [{ kind: "user", id: "u", text: "x".repeat(SESSION_SHARE_LIMITS.bytes), at: 1 }] } })).status).toBe(413);
+    expect((await share(me.cookie, { source: "session-login", session: { format: "nope", items: [] } })).status).toBe(400);
+    expect((await share(me.cookie, { source: "session-login", session: { format: SHARE_FORMAT, items: [{ kind: "user", id: "u", text: "x".repeat(SESSION_SHARE_LIMITS.bytes), at: 1 }] } })).status).toBe(413);
     expect((await share(me.cookie, { source: "../../etc", session: content() })).status).toBe(400);
     expect((await share(me.cookie, { session: content() })).status).toBe(400);
   });
@@ -152,7 +152,7 @@ describe("sharing a Code session as a link", () => {
     });
     const req = new Request("http://localhost/api/shared-sessions", { method: "POST", headers: { "content-type": "application/json", ...me.cookie }, body: streamed, duplex: "half" } as RequestInit);
     expect((await postShare(req)).status).toBe(413);
-    expect((await share(me.cookie, { source: "s1", session: big })).status).toBe(413);
+    expect((await share(me.cookie, { source: "session-login", session: big })).status).toBe(413);
   });
 
   it("waits for a confirmed email where the server sends mail", async () => {
