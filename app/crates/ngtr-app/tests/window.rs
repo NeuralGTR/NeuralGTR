@@ -402,6 +402,127 @@ fn the_field_says_where_a_task_goes_and_how_hard_the_model_thinks() {
     assert!(matches!(&commands(&stage)[..], [HostCommand::Set { set, .. }] if set.variant.as_deref() == Some("deep")));
 }
 
+/// Types a command in the first session and gives the host's answer to it.
+fn command(typed: &str, answer: Result<Value, String>) -> (Session, Stage) {
+    let (mut s, stage) = sample();
+    s.click("list-item \"Fix the cart total\"").unwrap();
+    s.fill("#message", typed).unwrap();
+    s.click("#send").unwrap();
+    let asked = stage.take();
+    let tag = asked
+        .iter()
+        .find_map(|o| match o {
+            Out::Call(tag @ Tag::Slash(..), "app:command", Some(arg)) if arg["text"] == typed && arg["project"] == "p1" => {
+                Some(tag.clone())
+            }
+            _ => None,
+        })
+        .expect("the host is asked");
+    assert!(
+        !asked.iter().any(|o| matches!(o, Out::Command(HostCommand::Send { .. }))),
+        "nothing is sent before it answers"
+    );
+    assert_eq!(message(&mut s), typed);
+    assert!(s.click("#send").is_err() || stage.take().is_empty(), "and it isn't asked twice");
+    stage.say(Msg::Reply(tag, answer));
+    s.settle();
+    (s, stage)
+}
+
+#[test]
+fn the_slash_menu_is_moved_through_and_filled_in_from_the_keyboard() {
+    let (mut s, stage) = sample();
+    s.click("list-item \"Fix the cart total\"").unwrap();
+    s.click("#message").unwrap();
+    s.type_text("/").unwrap();
+    assert!(s.find("#slash-menu").is_ok());
+    assert!(!s.look().contains("/btw"), "what needs a panel that isn't here isn't offered");
+    s.type_text("te").unwrap();
+    assert!(s.look().contains("Skill"), "{}", s.look());
+    s.key("tab").unwrap();
+    assert_eq!(message(&mut s), "/test ");
+    assert!(s.find("#slash-menu").is_err());
+    s.fill("#message", "/").unwrap();
+    s.key("down").unwrap();
+    s.key("down").unwrap();
+    s.key("up").unwrap();
+    assert!(s.find("#slash-1").unwrap().checked == Some(true), "{}", s.look());
+    s.key("escape").unwrap();
+    assert!(s.find("#slash-menu").is_err());
+    assert_eq!(message(&mut s), "/");
+    // Enter runs a command that takes no words.
+    s.fill("#message", "/comp").unwrap();
+    stage.take();
+    s.key("enter").unwrap();
+    assert!(
+        stage
+            .take()
+            .iter()
+            .any(|o| matches!(o, Out::Call(Tag::Slash(_, typed), ..) if typed == "/compact")),
+        "it is asked about"
+    );
+    for situation in ["size 1100x720", "size 375x740, touch"] {
+        s.set(situation).unwrap();
+        s.fill("#message", "/").unwrap();
+        assert!(s.audit().is_empty(), "{situation}: {:#?}", s.audit());
+    }
+}
+
+#[test]
+fn a_command_does_what_the_host_says_it_does() {
+    let (_, stage) = command(
+        "/test the cart",
+        Ok(json!({ "kind": "send", "text": "Use the skill", "run": { "agent": "tester" } })),
+    );
+    let sent = commands(&stage);
+    let [
+        HostCommand::Send {
+            text,
+            command: Some(typed),
+            run: Some(run),
+            goal: false,
+            ..
+        },
+    ] = &sent[..]
+    else {
+        panic!("{sent:?}")
+    };
+    assert_eq!(
+        (text.as_str(), typed.as_str(), run.agent.as_deref()),
+        ("Use the skill", "/test the cart", Some("tester"))
+    );
+
+    let (_, stage) = command("/plan a search", Ok(json!({ "kind": "send", "text": "a search", "mode": "plan" })));
+    let sent = commands(&stage);
+    assert!(
+        matches!(&sent[..], [HostCommand::Set { set, .. }, HostCommand::Send { .. }] if set.mode == Some(Mode::Plan)),
+        "{sent:?}"
+    );
+
+    let (_, stage) = command("/goal it passes", Ok(json!({ "kind": "goal", "objective": "it passes" })));
+    assert!(matches!(&commands(&stage)[..], [HostCommand::Send { goal: true, text, .. }] if text == "it passes"));
+
+    let (mut s, stage) = command("/compact", Ok(json!({ "kind": "compact" })));
+    assert!(matches!(&commands(&stage)[..], [HostCommand::Compact { .. }]));
+    stage.say(Msg::Reply(Tag::Compacted, Ok(json!(false))));
+    s.settle();
+    assert!(s.look().contains("Nothing to summarize yet"));
+
+    // What isn't a command goes out as it was typed.
+    let (_, stage) = command("/usr is missing", Ok(Value::Null));
+    assert!(matches!(&commands(&stage)[..], [HostCommand::Send { text, command: None, .. }] if text == "/usr is missing"));
+}
+
+#[test]
+fn a_command_that_cant_run_says_why_and_keeps_what_was_typed() {
+    let (mut s, stage) = command("/ship now", Err("You didn't allow it.".into()));
+    assert!(s.look().contains("You didn't allow it.") && commands(&stage).is_empty());
+    assert_eq!(message(&mut s), "/ship now");
+    let (mut s, stage) = command("/btw why", Ok(json!({ "kind": "side", "question": "why" })));
+    assert!(s.look().contains("/btw why (missing)") && commands(&stage).is_empty());
+    assert!(s.audit().is_empty(), "{:#?}", s.audit());
+}
+
 #[test]
 fn a_dialog_of_the_hosts_is_answered_by_the_user_alone() {
     let (mut s, stage) = sample();

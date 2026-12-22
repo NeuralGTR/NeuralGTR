@@ -9,6 +9,7 @@ import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 import { sessionActivity } from "./activity";
 import { DEFAULT_CODE_SETTINGS } from "./code-settings";
 import { diffLines, diffStats, hunks, newLineNumbers, splitUnifiedDiff } from "./diff";
+import { matchCommands, slashCommands, type CustomList } from "./commands";
 import { displayPath, filesByTurn } from "./files";
 import { createHost, type HostEnv } from "./host";
 import type { AgentItem, Todo, ToolStatus } from "./loop";
@@ -334,6 +335,23 @@ it("records how code is coloured", async () => {
   type Node = { type: string; value?: string; children?: Node[]; properties?: { className?: string[] } };
   const parts = (n: Node, look: string): [string, string][] => (n.type === "text" ? [[look, n.value ?? ""]] : (n.children ?? []).flatMap((c) => parts(c, c.properties?.className?.join(" ") ?? look)));
   await expect(lines(samples.map(([language, code]) => ({ language, code, parts: parts(low.highlight(language, code) as Node, "") })))).toMatchFileSnapshot(fixture("code.json"));
+});
+
+it("records the menu of slash commands, and what it offers for what is typed", async () => {
+  const custom: CustomList = {
+    skills: [
+      { name: "test", description: "Our own way to test", source: "project" },
+      { name: "changelog", description: "Write the changelog", source: "user" },
+      { name: "notes:find", description: "Find a note", source: "mcp" },
+    ],
+    commands: [
+      { name: "ship", description: "Deploy to staging", source: "project" },
+      { name: "tools:lint", description: "Lint it all", source: "plugin" },
+    ],
+  };
+  const commands = slashCommands(custom);
+  const drafts = ["/", "/te", "/TEST", "/find", "/tools:", "/changelog ", "test", "/zzz", "/a/b", "/-", "/é", ""];
+  await expect(`${JSON.stringify({ commands, offered: drafts.map((draft) => ({ draft, names: matchCommands(draft, commands).map((c) => c.name) })) }, null, 1)}\n`).toMatchFileSnapshot(fixture("slash.json"));
 });
 
 it("records the files each turn changed", async () => {

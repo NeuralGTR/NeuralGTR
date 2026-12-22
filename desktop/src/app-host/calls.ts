@@ -11,6 +11,7 @@ import { readFiles, withDescribers } from "./attachments.js";
 import { BrowserWindow, invoke } from "./electron.js";
 import { screenAction } from "./screen-system.js";
 import type { codeSettingsIn } from "./settings.js";
+import { commandAction, commandsOf } from "./slash.js";
 
 /** Commands, the view and the settings have their own way in. */
 const NOT_CALLS = new Set(["agent:command", "agent:snapshot", "agent:config"]);
@@ -39,6 +40,9 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     },
     /** Files the user picked, dropped or pasted, ready to go with a message. */
     "app:read-files": readFiles,
+    /** The `/` menu of a project, and what a typed command does. */
+    "app:commands": commandsOf,
+    "app:command": commandAction,
     /** The models, which a page asks its own server for. */
     "code:models": async () => withDescribers((await invoke("code:models", {})) as ModelInfo[]),
     "code:settings": () => settings.get(),

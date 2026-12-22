@@ -56,6 +56,10 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                     Tag::Models,
                     json!([{ "id": "gpt-oss-20b", "title": "GPT-OSS 20B", "context_length": 131_072 }, { "id": "qwen3.8-27b", "title": "Qwen3.8 27B", "context_length": 65_536, "vision": true }]),
                 )),
+                Out::Call(Tag::Commands(p), ..) => {
+                    let menu: Value = serde_json::from_str(include_str!("../../../fixtures/slash.json")).expect("a recorded menu");
+                    Some((Tag::Commands(p.clone()), menu["commands"].clone()))
+                }
                 Out::Call(Tag::Info, ..) => Some((Tag::Info, json!({ "sandbox": true, "platform": "linux" }))),
                 Out::Call(Tag::Settings, ..) => Some((
                     Tag::Settings,

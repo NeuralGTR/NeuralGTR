@@ -157,6 +157,21 @@ describe("calls", () => {
     }
   });
 
+  it("lists the slash commands and works out what one does, the user's own too", async () => {
+    const own = path.join(base, "home", ".neuralgtr", "commands");
+    mkdirSync(own, { recursive: true });
+    writeFileSync(path.join(own, "hello.md"), "---\ndescription: Say hello\nagent: greeter\n---\nSay hello to $1.");
+    const project = ((await call("code:new-scratch")).value as { id: string }).id;
+    const list = (await call("app:commands", { project })).value as { name: string; source?: string }[];
+    expect(list.find((c) => c.name === "hello")).toMatchObject({ kind: "command", source: "user", description: "Say hello" });
+    const does = async (text: string) => (await call("app:command", { project, text })).value;
+    expect(await does("/hello Sam")).toEqual({ kind: "send", text: "Say hello to Sam.", run: { agent: "greeter" } });
+    expect(await does("/fix the total")).toMatchObject({ kind: "send", text: expect.stringMatching(/^Use the skill "fix"[^]+Task: the total$/) as string });
+    expect(await does("/plan")).toEqual({ kind: "mode", mode: "plan" });
+    expect(await does("/usr/bin is gone")).toBeNull();
+    await call("code:remove-project", { project });
+  });
+
   it("answers what isn't a message when it has an id, and ignores the rest", async () => {
     expect(await send({ t: "nonsense" })).toMatchObject({ ok: false, error: "Not a protocol message." });
     link.receive("not json");

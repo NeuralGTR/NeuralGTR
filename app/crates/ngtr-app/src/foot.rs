@@ -7,6 +7,7 @@ use ngtr_protocol::{Mode, TodoStatus};
 use crate::attach::pictures;
 use crate::desk::{Desk, Msg};
 use crate::sidebar;
+use crate::slash::Move;
 use crate::style::{self, Pic, ROUND, hover, pic};
 use crate::view::round;
 
@@ -42,9 +43,37 @@ impl Desk {
                 .gap(8.0)
                 .maybe(self.redo_line(t))
                 .maybe(self.tasks(t))
-                .child(self.field(t, field < NARROW))
+                .child(self.with_menu(t, self.field(t, field < NARROW), phone))
                 .child(self.under(t)),
         )
+    }
+
+    /// The field with the menu of slash commands over it, which takes no room.
+    fn with_menu(&self, t: &Theme, field: El<Msg>, phone: bool) -> El<Msg> {
+        let over = self.slash_menu(t, phone).map(|menu| {
+            let menu = menu
+                .layer()
+                .absolute(None, Some(0.0), Some(8.0), Some(0.0))
+                .allow(everglass::Rule::Spills, "a menu over the field, held by a box without height");
+            row().h(0.0).child(menu)
+        });
+        // Keys, so the keyboard stays in the field when something appears above it.
+        col().key("composer").align(Align::Stretch).maybe(over).child(field.key("field"))
+    }
+
+    /// The keys the field gives to something else.
+    fn keys(&self) -> impl Fn(&Key, Mods) -> Option<Msg> + 'static {
+        let (menu, runs) = (self.slash_open(), self.running());
+        move |key, mods| match key {
+            Key::Down if menu => Some(Msg::Slash(Move::By(1))),
+            Key::Up if menu => Some(Msg::Slash(Move::By(-1))),
+            Key::Escape if menu => Some(Msg::Slash(Move::Close)),
+            Key::Tab if menu => Some(Msg::Slash(Move::Fill)),
+            Key::Enter if menu && !mods.shift => Some(Msg::Slash(Move::Run)),
+            // While a turn runs, Alt+Enter keeps the message for when it ends instead of adding it now.
+            Key::Enter if runs && mods.alt => Some(Msg::Later),
+            _ => None,
+        }
     }
 
     fn field(&self, t: &Theme, narrow: bool) -> El<Msg> {
@@ -64,10 +93,7 @@ impl Desk {
             .whole_words(pictures(files).map(|n| format!("@{n}")))
             .on_input(Msg::Draft)
             .on_submit(Msg::Send)
-            .when(self.running(), |i| {
-                // While a turn runs, Alt+Enter keeps the message for when it ends instead of adding it now.
-                i.on_key(|key, mods| (*key == Key::Enter && mods.alt).then_some(Msg::Later))
-            })
+            .on_key(self.keys())
             .font_size(15.0)
             .line_height(1.5)
             .min_h(48.0)

@@ -10,8 +10,8 @@ use everglass::Proxy;
 use everglass::prelude::*;
 use ngtr_client::State;
 use ngtr_protocol::{
-    Answer, Approval, Ask, HostCommand, HostView, Item as Said, MessageDialog, Mode, PlanStatus, Project, RewindRestore, RunContext,
-    Session, SessionSettings,
+    Answer, Approval, Ask, CommandRun, HostCommand, HostView, Item as Said, MessageDialog, Mode, PlanStatus, Project, RewindRestore,
+    RunContext, Session, SessionSettings,
 };
 use ngtr_session::{Tabs, TabsEvent, session_list};
 use serde_json::{Value, json};
@@ -20,6 +20,7 @@ use crate::attach::{Attached, Handed};
 use crate::chats::{self, Chats};
 use crate::markdown::{Reading, opens};
 use crate::sidebar::{Do, Question, Sure};
+use crate::slash::{Move, Slash};
 use crate::talk::Talk;
 use crate::terminal::{Act, Does, Terminals};
 use crate::words::Words;
@@ -64,6 +65,11 @@ pub enum Tag {
     /// The worktree of this session was removed, so the session can go.
     Removed(Arc<str>),
     Read,
+    /// The slash commands of this project.
+    Commands(String),
+    /// What this command, typed in this session, does.
+    Slash(Arc<str>, String),
+    Compacted,
     /// This session was taken back to before a message; the answer has its words.
     Rewound(Arc<str>),
     Redone(Arc<str>),
@@ -117,6 +123,8 @@ pub enum Msg {
     OpenFolder,
     Scratch,
     Mode(Mode),
+    /// In the menu of slash commands.
+    Slash(Move),
     /// How hard the session's model thinks.
     Variant(&'static str),
     /// Sends what is typed when the turn that runs has ended.
@@ -192,6 +200,7 @@ pub struct Desk {
     /// Rows the user opened.
     pub(crate) unfolded: Rc<HashSet<String>>,
     pub(crate) reading: Rc<Reading>,
+    pub(crate) slash: Slash,
     /// Why the models couldn't be listed.
     pub(crate) no_models: Option<String>,
     /// The words the last rewind of a session put into its message field.
@@ -269,6 +278,7 @@ impl Desk {
             talk: Rc::default(),
             unfolded: Rc::default(),
             reading: Rc::default(),
+            slash: Slash::default(),
             no_models: None,
             rewound: HashMap::new(),
             drawer: false,
@@ -327,7 +337,7 @@ impl Desk {
     }
 
     /// What a turn needs (`ctx` in `web/src/components/code/code-workspace.tsx`).
-    fn context(&self) -> Option<Box<RunContext>> {
+    pub(crate) fn context(&self) -> Option<Box<RunContext>> {
         let project = self.project_of(self.session()?)?.clone();
         let model = self.model()?;
         Some(Box::new(RunContext {
@@ -410,20 +420,20 @@ impl Desk {
         let here = self.open.as_ref();
         let words = !self.draft().trim().is_empty();
         let more = !self.running() && !self.attached.of(here).is_empty();
-        self.state.is_live() && (words || more) && (self.running() || self.attached.reading(here) == 0)
+        self.state.is_live() && !self.slash_asked() && (words || more) && (self.running() || self.attached.reading(here) == 0)
     }
 
     /// `later`: when the turn that runs has ended, not before its next step.
-    fn send(&mut self, later: bool, cx: &mut Cx<Msg>) {
+    pub(crate) fn send(&mut self, later: bool, cx: &mut Cx<Msg>) {
         let Some(id) = self.open.clone() else { return };
         let text = self.draft().trim().to_owned();
         // A draft stays where it is while it can't go out.
-        let attachments = self.attached.of(Some(&id)).to_vec();
+        let files = !self.attached.of(Some(&id)).is_empty();
         if !self.can_send() {
             return;
         }
         if self.running() {
-            if !attachments.is_empty() || text.starts_with('/') {
+            if files || text.starts_with('/') {
                 self.attached.trouble = Some(self.words.t("code.codeWorkspace.steerLater"));
                 return;
             }
@@ -433,21 +443,42 @@ impl Desk {
                 queue: later,
             }));
         } else {
-            let Some(ctx) = self.context() else {
-                return self.tell(self.words.t("code.codeWorkspace.pickAModelTo"), cx);
-            };
-            self.out(Out::Command(HostCommand::Send {
-                id: id.clone(),
-                text,
-                ctx,
-                attachments,
-                command: None,
-                goal: false,
-                run: None,
-            }));
+            if text.starts_with('/') {
+                return self.ask_command(&id, text);
+            }
+            return self.go(&id, text, None, None, false, cx);
         }
-        self.drafts.remove(&id);
-        self.attached.sent(&id);
+        self.sent(&id, cx);
+    }
+
+    /// Starts a turn. `command`: what the user typed, when `text` is the prompt it became.
+    pub(crate) fn go(
+        &mut self,
+        id: &Arc<str>,
+        text: String,
+        command: Option<String>,
+        run: Option<CommandRun>,
+        goal: bool,
+        cx: &mut Cx<Msg>,
+    ) {
+        let Some(ctx) = self.context() else {
+            return self.tell(self.words.t("code.codeWorkspace.pickAModelTo"), cx);
+        };
+        self.out(Out::Command(HostCommand::Send {
+            id: id.clone(),
+            text,
+            ctx,
+            attachments: self.attached.of(Some(id)).to_vec(),
+            command,
+            goal,
+            run,
+        }));
+        self.sent(id, cx);
+    }
+
+    fn sent(&mut self, id: &Arc<str>, cx: &mut Cx<Msg>) {
+        self.drafts.remove(id);
+        self.attached.sent(id);
         cx.reveal("end");
     }
 
@@ -505,7 +536,7 @@ impl Desk {
         cx.reveal("end");
     }
 
-    fn start_session(&mut self, project: String, worktree: Option<&Project>, cx: &mut Cx<Msg>) {
+    pub(crate) fn start_session(&mut self, project: String, worktree: Option<&Project>, cx: &mut Cx<Msg>) {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0));
@@ -549,6 +580,13 @@ impl Desk {
             // Goes to the chats before it comes here.
             Tag::Chat(_) => {}
             Tag::Command | Tag::Done | Tag::Read | Tag::Terminal(..) => {}
+            Tag::Commands(project) => self.have_commands(project, value),
+            Tag::Slash(id, typed) => self.command_answered(&id, typed, Ok(value), cx),
+            Tag::Compacted => {
+                if value == false {
+                    self.attached.trouble = Some(self.words.t("code.codeWorkspace.compactNothing"));
+                }
+            }
             Tag::Rewound(id) => {
                 if let Some(words) = value.as_str().filter(|s| !s.is_empty()) {
                     self.rewound.insert(id.clone(), words.to_owned());
@@ -796,6 +834,9 @@ impl App for Desk {
             Msg::Reply(tag, Ok(value)) => self.replied(tag, value, cx),
             Msg::Reply(Tag::Models, Err(error)) => self.no_models = Some(error),
             Msg::Reply(Tag::Removed(id), Err(error)) => self.kept(id, error, cx),
+            Msg::Reply(Tag::Slash(id, typed), Err(error)) => self.command_answered(&id, typed, Err(error), cx),
+            // Without the list the menu only has nothing to offer.
+            Msg::Reply(Tag::Commands(_), Err(_)) => {}
             // Without the list the menu only has no editors to offer.
             Msg::Reply(Tag::Editors, Err(_)) => {}
             Msg::Reply(tag, Err(error)) => {
@@ -850,7 +891,12 @@ impl App for Desk {
                 let title = self.words.t("composer.attach.label");
                 with_chats(self, |chats, out| chats.act(act, title, out, cx));
             }
-            Msg::Draft(s) => self.typed(s),
+            Msg::Draft(s) => {
+                let before = self.draft().to_owned();
+                self.typed(s);
+                self.slash_typed(&before);
+            }
+            Msg::Slash(by) => self.slash_moved(by, cx),
             Msg::Attach => {
                 let ask = FileAsk {
                     title: self.words.t("code.codeWorkspace.attachFiles"),

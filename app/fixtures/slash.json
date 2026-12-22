@@ -1,0 +1,271 @@
+{
+ "commands": [
+  {
+   "name": "init",
+   "description": "Write or improve the project's AGENTS.md",
+   "kind": "skill",
+   "source": "built-in"
+  },
+  {
+   "name": "review",
+   "description": "Review changes (uncommitted, a commit, a branch or a PR) and report findings",
+   "hint": "commit, branch, PR number or what to focus on",
+   "kind": "skill",
+   "source": "built-in"
+  },
+  {
+   "name": "fix",
+   "description": "Find and fix a bug",
+   "hint": "the bug or error",
+   "kind": "skill",
+   "source": "built-in"
+  },
+  {
+   "name": "explain",
+   "description": "Explain how part of the code works",
+   "hint": "file, function or feature",
+   "kind": "skill",
+   "source": "built-in"
+  },
+  {
+   "name": "commit",
+   "description": "Commit the changes with a good message",
+   "hint": "message or notes",
+   "kind": "skill",
+   "source": "built-in"
+  },
+  {
+   "name": "pr",
+   "description": "Push the branch and open a pull request",
+   "hint": "the task",
+   "kind": "skill",
+   "source": "built-in"
+  },
+  {
+   "name": "fix-ci",
+   "description": "Read the failing CI checks of this branch or a PR and fix them",
+   "hint": "the task",
+   "kind": "skill",
+   "source": "built-in"
+  },
+  {
+   "name": "resolve-conflicts",
+   "description": "Resolve merge or rebase conflicts",
+   "hint": "the task",
+   "kind": "skill",
+   "source": "built-in"
+  },
+  {
+   "name": "create-skill",
+   "description": "Write a new skill for this project",
+   "hint": "what the skill is for",
+   "kind": "skill",
+   "source": "built-in"
+  },
+  {
+   "name": "browser",
+   "description": "Do something in your own browser (the NeuralGTR extension)",
+   "hint": "what to do, on which site",
+   "kind": "skill",
+   "source": "built-in"
+  },
+  {
+   "name": "test",
+   "description": "Our own way to test",
+   "hint": "the task",
+   "kind": "skill",
+   "source": "project"
+  },
+  {
+   "name": "changelog",
+   "description": "Write the changelog",
+   "hint": "the task",
+   "kind": "skill",
+   "source": "user"
+  },
+  {
+   "name": "notes:find",
+   "description": "Find a note",
+   "hint": "the task",
+   "kind": "skill",
+   "source": "mcp"
+  },
+  {
+   "name": "plan",
+   "description": "Plan first: read only, then propose a plan",
+   "hint": "the task",
+   "kind": "app"
+  },
+  {
+   "name": "goal",
+   "description": "Keep working across turns until a goal is met",
+   "hint": "the goal",
+   "kind": "app"
+  },
+  {
+   "name": "ask",
+   "description": "Ask before edits and commands",
+   "kind": "app"
+  },
+  {
+   "name": "auto-edit",
+   "description": "Edit and run commands without asking",
+   "kind": "app"
+  },
+  {
+   "name": "full-auto",
+   "description": "Also delete files and use MCP tools without asking",
+   "kind": "app"
+  },
+  {
+   "name": "new",
+   "description": "Start a new session",
+   "kind": "app"
+  },
+  {
+   "name": "compact",
+   "description": "Summarize the session so far, to free up the model's context",
+   "kind": "app"
+  },
+  {
+   "name": "btw",
+   "description": "Ask a side question, even while it works; not added to the session",
+   "hint": "the question",
+   "kind": "app"
+  },
+  {
+   "name": "skills",
+   "description": "Manage skills: create, edit, turn off, import, export",
+   "kind": "app"
+  },
+  {
+   "name": "import-skill",
+   "description": "Import a skill (.zip or folder)",
+   "kind": "app"
+  },
+  {
+   "name": "export-skill",
+   "description": "Export a skill as a .zip",
+   "hint": "skill name",
+   "kind": "app"
+  },
+  {
+   "name": "ship",
+   "description": "Deploy to staging",
+   "hint": "arguments",
+   "kind": "command",
+   "source": "project"
+  },
+  {
+   "name": "tools:lint",
+   "description": "Lint it all",
+   "hint": "arguments",
+   "kind": "command",
+   "source": "plugin"
+  }
+ ],
+ "offered": [
+  {
+   "draft": "/",
+   "names": [
+    "init",
+    "review",
+    "fix",
+    "explain",
+    "commit",
+    "pr",
+    "fix-ci",
+    "resolve-conflicts",
+    "create-skill",
+    "browser",
+    "test",
+    "changelog",
+    "notes:find",
+    "plan",
+    "goal",
+    "ask",
+    "auto-edit",
+    "full-auto",
+    "new",
+    "compact",
+    "btw",
+    "skills",
+    "import-skill",
+    "export-skill",
+    "ship",
+    "tools:lint"
+   ]
+  },
+  {
+   "draft": "/te",
+   "names": [
+    "test",
+    "init",
+    "review",
+    "create-skill",
+    "browser",
+    "changelog",
+    "notes:find",
+    "full-auto",
+    "compact",
+    "skills"
+   ]
+  },
+  {
+   "draft": "/TEST",
+   "names": [
+    "test"
+   ]
+  },
+  {
+   "draft": "/find",
+   "names": [
+    "review",
+    "fix",
+    "notes:find"
+   ]
+  },
+  {
+   "draft": "/tools:",
+   "names": [
+    "tools:lint"
+   ]
+  },
+  {
+   "draft": "/changelog ",
+   "names": []
+  },
+  {
+   "draft": "test",
+   "names": []
+  },
+  {
+   "draft": "/zzz",
+   "names": []
+  },
+  {
+   "draft": "/a/b",
+   "names": []
+  },
+  {
+   "draft": "/-",
+   "names": [
+    "fix-ci",
+    "resolve-conflicts",
+    "create-skill",
+    "auto-edit",
+    "full-auto",
+    "import-skill",
+    "export-skill"
+   ]
+  },
+  {
+   "draft": "/é",
+   "names": []
+  },
+  {
+   "draft": "",
+   "names": []
+  }
+ ]
+}

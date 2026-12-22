@@ -318,7 +318,13 @@ The field and its row are the web app's: the permission mode, **Normal**, **Fast
 field where the task goes, or why it can't. The agent's task list is above it. While a turn runs, **Enter** adds a message before the
 next step and **Alt+Enter** (or the clock) keeps it until the turn ends, and **Stop** is always there.
 
-Not there yet: the menus for `/` and `@`, custom agents, **Local** (cloud computers), how full the model's window is, the microphone, the
+Typing `/` opens the menu of slash commands ([code.md](code.md#skills-and-slash-commands)) over the field, with the keys of the web
+app's. The host lists them and works out what a typed one does (`app:commands` and `app:command`, `desktop/src/app-host/slash.ts`) with
+the web app's own code, so built-in skills, your own and the project's are the same in both. The words stay in the field until it has
+answered; if the command can't run, the reason is above them. `/btw` and `/skills` open panels this window doesn't have yet, so they
+aren't offered.
+
+Not there yet: the menu for `@`, custom agents, **Local** (cloud computers), how full the model's window is, the microphone, the
 goal and subagent lines, plugin prompts, and the note when a session changes model.
 
 ### The chats

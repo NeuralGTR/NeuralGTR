@@ -1,0 +1,32 @@
+/**
+ * Slash commands for the native app (docs/product/desktop-core.md#the-message-field): the menu's rows, and what a typed
+ * `/command args` does, worked out by the web app's own code so both apps have the same commands.
+ */
+
+import { builtInSkill, parseCommand, skillMessage, slashCommands, type CommandAction, type CustomList, type SlashCommand } from "@/lib/agent/commands";
+
+import { invoke } from "./electron.js";
+
+const listFor = async (project: string): Promise<CustomList> => ((await invoke("code:custom", { project }).catch(() => null)) as CustomList | null) ?? { skills: [], commands: [] };
+
+export const commandsOf = async (a: Record<string, unknown>): Promise<SlashCommand[]> => slashCommands(await listFor(String(a.project ?? "")));
+
+/** What the window does: `send` has the whole message, also for a skill or a command of the user's. */
+export type ReadyAction = Exclude<CommandAction, { kind: "skill" | "custom" }> | { kind: "send"; text: string; run?: object };
+
+/** Null for what isn't a command: it is sent as it was typed. */
+export async function commandAction(a: Record<string, unknown>): Promise<ReadyAction | null> {
+  const project = String(a.project ?? "");
+  const custom = await listFor(project);
+  const action = parseCommand(String(a.text ?? ""), custom);
+  if (action?.kind === "skill") {
+    const { name, args } = action;
+    const own = builtInSkill(name, custom)?.body ?? ((await invoke("code:tool", { project, name: "skill", args: { name } })) as { output: string }).output;
+    return { kind: "send", text: skillMessage(name, own, args) };
+  }
+  if (action?.kind === "custom") {
+    const { prompt, ...run } = (await invoke("code:command-run", { project, name: action.name, args: action.args })) as { prompt: string };
+    return { kind: "send", text: prompt, run };
+  }
+  return action;
+}
