@@ -36,7 +36,8 @@ function node(it: ToolItem): SubagentNode {
   const step = state === "working" ? calls.findLast((s) => s.status === "running") : undefined;
   return {
     id: it.id,
-    title: String(it.args.description || it.args.prompt || "").replace(/\s+/g, " ").trim().slice(0, 120),
+    // Never half of an emoji at the end.
+    title: String(it.args.description || it.args.prompt || "").replace(/\s+/g, " ").trim().slice(0, 120).replace(/[\uD800-\uDBFF]$/, ""),
     agent: it.subagent?.agent ?? null,
     state,
     background: !!it.background,
