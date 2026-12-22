@@ -107,6 +107,13 @@ export interface LookView {
   language: LanguageChoice;
 }
 
+/** One of our own themes, for a client that draws itself: its id and its colors by their token (lib/built-in-themes.ts). */
+export interface ThemeView {
+  id: string;
+  base: "light" | "dark";
+  colors: Record<string, string>;
+}
+
 /** How a model is named and where it runs, as the picker shows it (docs/product/web.md#model-picker). */
 export interface ModelNameView {
   title: string;
@@ -140,6 +147,8 @@ export interface RowView {
 export interface ChatParts {
   settings: ChatSettings;
   look: LookView;
+  /** The themes on offer. They never change while the app runs. */
+  themes: ThemeView[];
   models: ModelInfo[];
   /** By a model's id. */
   modelNames: Record<string, ModelNameView>;

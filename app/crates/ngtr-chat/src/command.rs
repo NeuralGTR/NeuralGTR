@@ -4,6 +4,7 @@
 
 use std::fmt;
 
+use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -180,7 +181,7 @@ pub enum ChatCommand {
         #[serde(rename = "where")]
         place: Kept,
     },
-    /// What the chats search the web with.
+    /// What the chats search the web with: answers [`Engines`].
     #[serde(rename = "search.engine")]
     SearchEngine,
     /// No kind is NeuralGTR's own search. No key keeps the one saved.
@@ -520,6 +521,31 @@ pub struct ProviderTest {
     #[serde(default)]
     pub models: Vec<String>,
     pub error: Option<String>,
+}
+
+/// The search engines to choose from beside our own search, and the one in use (none is ours).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Engines {
+    pub kinds: IndexMap<String, EngineKind>,
+    pub engine: Option<Engine>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EngineKind {
+    pub label: String,
+    /// Where its keys are made.
+    pub keys_url: String,
+    pub price: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Engine {
+    pub kind: String,
+    /// How its key ends, or a SearXNG's address.
+    pub hint: String,
+    #[serde(rename = "where")]
+    pub place: Kept,
 }
 
 /// `Some(None)` is a null that was given, apart from a field that is missing.

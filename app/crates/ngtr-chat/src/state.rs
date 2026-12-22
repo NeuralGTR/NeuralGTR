@@ -4,8 +4,8 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Account, Canvas, ChatEvent, Extra, Knowledge, Look, Memory, Message, Meter, Model, ModelName, Part, Project, Queued, Row, Schedules,
-    Settings,
+    Account, Canvas, ChatEvent, Extra, Knowledge, Look, Memory, Message, Meter, Model, ModelName, Palette, Part, Project, Queued, Row,
+    Schedules, Settings,
 };
 use crate::{TextField, is_false};
 
@@ -21,6 +21,9 @@ pub struct ChatState {
     pub messages: Vec<Arc<Message>>,
     pub settings: Arc<Settings>,
     pub look: Arc<Look>,
+    /// The themes on offer.
+    #[serde(default)]
+    pub themes: Arc<Vec<Palette>>,
     pub models: Arc<Vec<Model>>,
     /// By a model's id.
     pub model_names: Arc<IndexMap<String, ModelName>>,
@@ -120,6 +123,7 @@ impl ChatState {
         match part {
             Part::Settings(v) => self.settings = v,
             Part::Look(v) => self.look = v,
+            Part::Themes(v) => self.themes = v,
             Part::Models(v) => self.models = v,
             Part::ModelNames(v) => self.model_names = v,
             Part::Rows(v) => self.rows = v,

@@ -72,6 +72,15 @@ pub struct RowTools {
     pub running: bool,
 }
 
+/// One of our own themes: its colours by their names in `globals.css`, as `#rrggbb`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Palette {
+    pub id: String,
+    /// "light" or "dark".
+    pub base: String,
+    pub colors: IndexMap<String, String>,
+}
+
 /// How the app looks and reads; it follows the account.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Look {

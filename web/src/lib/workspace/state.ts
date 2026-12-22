@@ -2,6 +2,7 @@
 
 import type { Workspace } from "@/hooks/use-workspace";
 import { ACCOUNT_FEATURES } from "@/lib/accounts/features";
+import { BUILT_IN_THEMES, builtInId } from "@/lib/built-in-themes";
 import { chatWindow, type ModelInfo } from "@/lib/chat/api-client";
 import { estimateTokens } from "@/lib/chat/attachments";
 import { chatUsage, spendState } from "@/lib/chat/chat-usage";
@@ -18,8 +19,10 @@ import { initialSchedules } from "@/lib/schedules/schedules-machine";
 import type { Preferences } from "@/lib/sync/preferences";
 import type { ChatMessage } from "@/types/chat";
 
-import type { AccountView, ChatInfo, ChatMeter, ChatState, MessageView, ModelNameView, RowView } from "./protocol";
+import type { AccountView, ChatInfo, ChatMeter, ChatState, MessageView, ModelNameView, RowView, ThemeView } from "./protocol";
 import { attachmentView, chatInfo, messageView, projectView } from "./publish";
+
+const THEMES: ThemeView[] = BUILT_IN_THEMES.map((t) => ({ id: builtInId(t)!, base: t.base, colors: t.colors }));
 
 const NO_METER: ChatMeter = { context: { used: 0, exact: false }, usage: chatUsage([]), summarized: false, switched: null, total: null, rows: [] };
 
@@ -30,6 +33,7 @@ export const emptyState = (): ChatState => ({
   messages: [],
   settings: DEFAULT_SETTINGS,
   look: { theme: "system", look: null, language: "auto" },
+  themes: THEMES,
   models: [],
   modelNames: {},
   serverError: null,
@@ -145,6 +149,7 @@ export function stateOf(w: Workspace, p: Preferences, before: ChatState): ChatSt
     messages: messages.length === before.messages.length && messages.every((m, i) => m === before.messages[i]) ? before.messages : messages,
     settings: chat.settings,
     look: { theme: p.theme, look: p.look ?? null, language: p.language ?? "auto" },
+    themes: THEMES,
     models: chat.models,
     modelNames: modelNames(chat.models, chat.settings.modelOptions),
     serverError: chat.serverError,

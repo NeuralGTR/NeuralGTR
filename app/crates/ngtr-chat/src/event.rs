@@ -6,7 +6,8 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::{
-    Account, Canvas, ChatInfo, Extra, Knowledge, Look, Memory, Message, Meter, Model, ModelName, Project, Queued, Row, Schedules, Settings,
+    Account, Canvas, ChatInfo, Extra, Knowledge, Look, Memory, Message, Meter, Model, ModelName, Palette, Project, Queued, Row, Schedules,
+    Settings,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -59,6 +60,7 @@ pub enum TextField {
 pub enum Part {
     Settings(Arc<Settings>),
     Look(Arc<Look>),
+    Themes(Arc<Vec<Palette>>),
     Models(Arc<Vec<Model>>),
     ModelNames(Arc<IndexMap<String, ModelName>>),
     ServerError(Option<String>),
@@ -147,6 +149,7 @@ fn part<E: Error>(name: &str, ev: &mut Extra) -> Result<Part, E> {
     Ok(match name {
         "settings" => Part::Settings(take(ev, "value")?),
         "look" => Part::Look(take(ev, "value")?),
+        "themes" => Part::Themes(take(ev, "value")?),
         "models" => Part::Models(take(ev, "value")?),
         "modelNames" => Part::ModelNames(take(ev, "value")?),
         "rows" => Part::Rows(take(ev, "value")?),
