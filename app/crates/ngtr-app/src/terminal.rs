@@ -114,6 +114,7 @@ impl Desk {
         self.open_shell();
         self.forget_facts();
         self.forget_panes();
+        self.forget_skills();
     }
 
     pub(crate) fn shell_replied(&mut self, id: &Arc<str>, does: Does, reply: Result<Value, String>, cx: &mut Cx<Msg>) {

@@ -148,6 +148,7 @@ same handlers, and these:
 | `app:read-files { files, images, taken }` | Reads files for a message: paths, or a pasted picture's bytes. Gives `attachments`, the names to `mention` and an `error` in words |
 | `app:add-documents { base, paths }` | Reads files, or a folder, into a knowledge base |
 | `app:automations { list, draft }` | Automations in words: each one's schedule, next run and past runs, and what the schedule in the form means or what is wrong with it |
+| `app:skills { project }`, `app:skill { project, name, source }` | Every skill of a project with the built-in ones, also those turned off; and one with its instructions |
 | `code:models` | The models, with the user's connections. `describer` is the model that describes pictures for one that can't see them |
 | `code:settings`, `code:set-settings` | Settings → Code, turned-off skills and each project's permission rules, kept in `code-settings.json` |
 | `code:stage-dropped { paths }` | Folders dropped on the window |
@@ -411,8 +412,8 @@ field (they are in the sent message), and of a long document only the part that 
 ### The Inspector
 
 The panel at the right of a session: beside it from 1024 px, where every session opens with it, and over it in a narrower window. The
-button at the right of the header opens and closes it. It has four of the web app's tabs so far: **Overview**, **Files**, **Changes**
-and **Terminal**.
+button at the right of the header opens and closes it. It has five of the web app's tabs so far: **Overview**, **Files**,
+**Changes**, **Terminal** and **Skills**. A session whose worktree was removed has its project's there.
 
 **Overview** (`overview.rs`) shows what the session is doing, what runs now, its permission mode, the project (folder, sandbox,
 network, computer access, other devices, `AGENTS.md`, git, hooks, MCP servers), its name and figures, what fills the model's
@@ -424,7 +425,11 @@ changed since the session's first checkpoint, or what isn't committed when there
 **Commit all** with the user's own message, and **Undo all changes in this session**, asked about first. Both are read again when the
 session goes on.
 
-Different from the web app: no **Browser** and **Skills** tabs, previews of files and comments on lines yet; a diff stops after 2,000
+**Skills** (`skills.rs`) lists every [skill](code.md#skills-and-slash-commands) the agent can use, each with a switch, and makes,
+changes, imports, exports and deletes them. The host lists them (`app:skills`, `desktop/src/app-host/skills.ts`) and the model writes
+one through the chats' `skill.draft`. One that is turned off is neither in the `/` menu nor run.
+
+Different from the web app: no **Browser** tab, previews of files and comments on lines yet; a diff stops after 2,000
 lines; in the overview no permission rules, plugins, sharing, exports or signing in to a server; times older than a day
 are said in days, not as a date; and the panel can't be made wider.
 

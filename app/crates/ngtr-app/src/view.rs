@@ -134,6 +134,7 @@ impl Desk {
             Panel::Files => self.files_pane(env),
             Panel::Changes => Some(self.changes_pane(env)),
             Panel::Terminal => self.terminal(t),
+            Panel::Skills => Some(self.skills_pane(env)),
         };
         let w = &self.words;
         let tabs = [
@@ -141,6 +142,7 @@ impl Desk {
             (Panel::Files, "files", Pic::Folder),
             (Panel::Changes, "changes", Pic::Branch),
             (Panel::Terminal, "terminal", Pic::Terminal),
+            (Panel::Skills, "skills", Pic::Sparkle),
         ];
         let tabs = tabs.into_iter().map(|(tab, id, icon)| {
             let name = w.say("code.inspector.tabs", &[("tab", id.into())]);

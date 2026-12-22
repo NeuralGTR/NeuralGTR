@@ -140,6 +140,17 @@ pub enum ChatCommand {
     /// One skill with its instructions.
     #[serde(rename = "skill")]
     Skill { name: String },
+    /// One written by the model from what the user asks for, or the one in `current` changed: answers [`SkillText`].
+    /// `at` is `chat` or `code`. Nothing is saved.
+    #[serde(rename = "skill.draft")]
+    SkillDraft {
+        model: String,
+        request: String,
+        #[serde(rename = "where")]
+        at: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        current: Option<SkillText>,
+    },
     /// Only the settings that change, by their own names; null puts an optional one back to unset.
     #[serde(rename = "settings")]
     Settings { change: Extra },
@@ -452,6 +463,16 @@ pub enum Place {
     Location(String),
     /// "once", or "never" to not be asked again.
     Skip(String),
+}
+
+/// A skill as it is written: `name` is what is typed after the `/`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillText {
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub body: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

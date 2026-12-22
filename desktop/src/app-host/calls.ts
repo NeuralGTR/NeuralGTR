@@ -12,6 +12,7 @@ import { readFiles, withDescribers } from "./attachments.js";
 import { BrowserWindow, invoke } from "./electron.js";
 import { screenAction } from "./screen-system.js";
 import type { codeSettingsIn } from "./settings.js";
+import { skillOf, skillsOf } from "./skills.js";
 import { commandAction, commandsOf } from "./slash.js";
 
 /** Commands, the view and the settings have their own way in. */
@@ -42,8 +43,11 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     /** Files the user picked, dropped or pasted, ready to go with a message. */
     "app:read-files": readFiles,
     /** The `/` menu of a project, and what a typed command does. */
-    "app:commands": commandsOf,
-    "app:command": commandAction,
+    "app:commands": (a) => commandsOf(a, new Set(settings.get().skillsOff)),
+    "app:command": (a) => commandAction(a, new Set(settings.get().skillsOff)),
+    /** Every skill of a project, also those turned off, and one with its instructions. */
+    "app:skills": skillsOf,
+    "app:skill": skillOf,
     /** Automations' schedules and times in words, and what a schedule being made means. */
     "app:automations": (a) => automationWords(a),
     /** The models, which a page asks its own server for. */

@@ -172,6 +172,26 @@ describe("calls", () => {
     await call("code:remove-project", { project });
   });
 
+  it("lists every skill with its text, and neither offers nor runs one that is turned off", async () => {
+    const project = ((await call("code:new-scratch")).value as { id: string }).id;
+    const names = async (channel: string) => ((await call(channel, { project })).value as { name: string }[]).map((s) => s.name);
+    const does = async () => (await call("app:command", { project, text: "/fix the total" })).value;
+    try {
+      expect(await names("app:commands")).toContain("fix");
+      expect((await call("app:skill", { project, name: "fix", source: "built-in" })).value).toMatchObject({ name: "fix", body: expect.any(String) as string });
+      await call("code:skill-save", { project, scope: "project", name: "ship", description: "Ship it", body: "1. Tag it." });
+      expect((await call("app:skill", { project, name: "ship", source: "project" })).value).toMatchObject({ name: "ship", description: "Ship it", body: "1. Tag it." });
+      await call("code:set-settings", { skillsOff: ["fix"] });
+      expect(await names("app:commands")).not.toContain("fix");
+      expect(await does()).toBeNull();
+      // Still in the tab, to be turned on again.
+      expect(await names("app:skills")).toEqual(expect.arrayContaining(["fix", "ship"]));
+    } finally {
+      await call("code:set-settings", { skillsOff: [] });
+      await call("code:remove-project", { project });
+    }
+  });
+
   it("puts automations in words, with what a schedule being made means", async () => {
     const list = [{ id: "a1", schedule: { kind: "every", minutes: 60 }, nextAt: 1_798_000_000_000, script: "nightly.py", runs: [1_797_000_000_000] }];
     const text = expect.any(String) as string;

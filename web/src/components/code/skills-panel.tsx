@@ -79,7 +79,7 @@ export function SkillsPanel({ project, model, onChanged }: { project: CodeProjec
         draft={draft}
         error={error}
         ai={model ? (ask, d) => draftSkill(model, ask, "code", d) : undefined}
-        onCancel={() => (setDraft(null), setError(null))} onSave={(d) => run(async () => (await saveSkill(project.id, d), setDraft(null), `Saved ${d.name}.`))}
+        onCancel={() => (setDraft(null), setError(null))} onSave={(d) => run(async () => (await saveSkill(project.id, d), setDraft(null), t("saved", { name: d.name })))}
       />
     );
 
@@ -93,10 +93,10 @@ export function SkillsPanel({ project, model, onChanged }: { project: CodeProjec
         >
           <PlusIcon size={15} /> {t("newSkill")}
         </button>
-        <button type="button" onClick={() => run(async () => ((await importSkill(project.id, scope, "zip")) ? "Imported." : null))} className="min-h-9 rounded-full border border-border px-3 text-sm hover:bg-hover">
+        <button type="button" onClick={() => run(async () => ((await importSkill(project.id, scope, "zip")) ? t("imported") : null))} className="min-h-9 rounded-full border border-border px-3 text-sm hover:bg-hover">
           {t("importZip")}
         </button>
-        <button type="button" onClick={() => run(async () => ((await importSkill(project.id, scope, "folder")) ? "Imported." : null))} className="min-h-9 rounded-full border border-border px-3 text-sm hover:bg-hover">
+        <button type="button" onClick={() => run(async () => ((await importSkill(project.id, scope, "folder")) ? t("imported") : null))} className="min-h-9 rounded-full border border-border px-3 text-sm hover:bg-hover">
           {t("importFolder")}
         </button>
         <label className="ml-auto flex items-center gap-1 text-xs text-muted">

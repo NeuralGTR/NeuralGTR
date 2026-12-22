@@ -16,6 +16,7 @@ use crate::desk::{Desk, Msg, Out, Tag};
 use crate::mention::Half;
 use crate::overview::Fact;
 use crate::panes::PaneAsk;
+use crate::skills::SkillAsk;
 
 const PATHS: &str = "README.md\npackage.json\nsrc\nsrc/cart.test.ts\nsrc/cart.ts\nsrc/lib\nsrc/lib/money.ts\nsrc/lib/my notes.md";
 const DIFF: &str = "diff --git a/src/cart.ts b/src/cart.ts\nindex 1a2b3c4..5d6e7f8 100644\n--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1,3 +1,5 @@\n-export const total = (sum: number, off: number) =>\n-  sum + tax(sum) - off;\n+export const total = (sum: number, off: number) => {\n+  const net = sum - off;\n+  return net + tax(net);\n+};\n \ndiff --git a/src/lib/money.ts b/src/lib/money.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/lib/money.ts\n@@ -0,0 +1 @@\n+export const round = (n: number) => Math.round(n * 100) / 100;\n";
@@ -111,6 +112,9 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                 )),
                 Out::Call(Tag::AutomationWords(ask), _, arg) => {
                     Some((Tag::AutomationWords(*ask), automation_words(arg.as_ref().unwrap_or(&Value::Null))))
+                }
+                Out::Call(Tag::Skill(ask, p), _, arg) => {
+                    skills(ask, arg.as_ref().unwrap_or(&Value::Null)).map(|v| (Tag::Skill(ask.clone(), p.clone()), v))
                 }
                 Out::Call(Tag::Editors, ..) => Some((Tag::Editors, json!([{ "id": "code", "name": "VS Code" }]))),
                 Out::Call(Tag::Worktree(p), ..) => Some((
@@ -277,4 +281,23 @@ fn automation_words(arg: &Value) -> Value {
         _ => json!({ "words": "Weekdays at 09:00", "runs": ["Wednesday, December 23 at 9:00 AM", "Thursday, December 24 at 9:00 AM", "Friday, December 25 at 9:00 AM"] }),
     });
     json!({ "list": list.collect::<serde_json::Map<_, _>>(), "draft": draft, "days": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "timeZone": "Europe/Berlin" })
+}
+
+/// Every group of skills, with one of the user's own that replaces a built-in one.
+fn skills(ask: &SkillAsk, arg: &Value) -> Option<Value> {
+    Some(match ask {
+        SkillAsk::List => json!([
+            { "name": "release", "description": "Cut a release: bump the version, update the changelog, tag it.", "source": "project" },
+            { "name": "review", "description": "", "source": "user" },
+            { "name": "tickets:triage", "description": "Sort the new tickets by how urgent they are", "source": "mcp" },
+            { "name": "init", "description": "Write or improve the project's AGENTS.md", "source": "built-in" },
+            { "name": "review", "description": "Review changes and report findings", "source": "built-in" },
+        ]),
+        SkillAsk::Off => json!({ "skillsOff": arg.get("skillsOff").cloned().unwrap_or_else(|| json!(["init"])) }),
+        SkillAsk::Text(_) => {
+            json!({ "name": arg["name"], "description": "What it is for", "body": "1. Read the project.\n2. Write it down." })
+        }
+        SkillAsk::Done(..) => json!(true),
+        SkillAsk::Written(_) => json!({ "name": "meals", "description": "Plan meals", "body": "1. Ask about diet." }),
+    })
 }

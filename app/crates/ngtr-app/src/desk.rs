@@ -25,6 +25,7 @@ use crate::mention::{Half, Mention};
 use crate::overview::{About, Fact, Facts};
 use crate::panes::{Pane, PaneAsk, Panes};
 use crate::sidebar::{Do, Question, Sure};
+use crate::skills::{SkillAsk, Skilled, Skills};
 use crate::slash::{Move, Slash};
 use crate::talk::Talk;
 use crate::terminal::{Act, Does, Terminals};
@@ -58,6 +59,7 @@ pub enum Panel {
     Files,
     Changes,
     Terminal,
+    Skills,
 }
 
 /// Which call a reply is to.
@@ -78,6 +80,8 @@ pub enum Tag {
     /// A worktree was made for a new session of this project.
     Worktree(String),
     Automation(Sent),
+    /// About the skills of this project.
+    Skill(SkillAsk, String),
     /// The words of the automations shown, by how many times they were asked for.
     AutomationWords(u64),
     /// What was asked about this worktree.
@@ -166,6 +170,7 @@ pub enum Msg {
     /// The worktree of the open session.
     Branch(Branch),
     Auto(Auto),
+    Skill(Skilled),
     /// The subagents above the message field, folded or not.
     Subagents(bool),
     /// Ends the subagent this `task` call started, and those below it.
@@ -268,6 +273,7 @@ pub struct Desk {
     pub(crate) bars: Bars,
     pub(crate) trees: Trees,
     pub(crate) automations: Automations,
+    pub(crate) skills: Skills,
     pub(crate) terminals: Terminals,
     pub(crate) chats: Chats,
     /// The host's dialogs, the first in front, with its box ticked or not.
@@ -349,6 +355,7 @@ impl Desk {
             bars: Bars::default(),
             trees: Trees::default(),
             automations: Automations::default(),
+            skills: Skills::default(),
             terminals: Terminals::default(),
             chats: Chats::default(),
             asked: VecDeque::new(),
@@ -487,6 +494,7 @@ impl Desk {
     fn panel_changed(&mut self) {
         self.overview_changed();
         self.panes_changed();
+        self.skills_changed();
     }
 
     fn refresh(&mut self, cx: &mut Cx<Msg>) {
@@ -678,7 +686,7 @@ impl Desk {
             // Goes to the chats before it comes here.
             Tag::Chat(_) | Tag::Pane(..) => {}
             // False when it had just ended, which the session shows.
-            Tag::SubagentStopped(_) | Tag::Branch(..) | Tag::Automation(_) | Tag::AutomationWords(_) => {}
+            Tag::SubagentStopped(_) | Tag::Branch(..) | Tag::Automation(_) | Tag::AutomationWords(_) | Tag::Skill(..) => {}
             Tag::Command | Tag::Done | Tag::Read | Tag::Terminal(..) => {}
             Tag::Commands(project) => self.have_commands(project, value),
             Tag::Slash(id, typed) => self.command_answered(&id, typed, Ok(value), cx),
@@ -937,6 +945,7 @@ impl App for Desk {
             }
             Msg::Reply(Tag::Pane(ask, project), reply) => self.pane_replied(ask, &project, reply),
             Msg::Reply(Tag::Automation(sent), answer) => self.automation_answered(sent, answer, cx),
+            Msg::Reply(Tag::Skill(ask, project), answer) => self.skill_answered(ask, &project, answer, cx),
             Msg::Reply(Tag::AutomationWords(ask), Ok(words)) => self.automation_words(ask, words),
             Msg::Reply(Tag::Branch(id, act), answer) => self.branch_answered(id, act, answer, cx),
             Msg::Reply(tag, Ok(value)) => self.replied(tag, value, cx),
@@ -1157,6 +1166,7 @@ impl App for Desk {
             Msg::Pane(what) => self.pane(what),
             Msg::Branch(act) => self.branch(act),
             Msg::Auto(what) => self.auto(what, cx),
+            Msg::Skill(what) => self.skill(what, cx),
             Msg::Subagents(on) => self.bars.open = on,
             Msg::StopSubagent(call) => self.stop_subagent(call),
             Msg::Shell(act) => self.shell(act, cx),

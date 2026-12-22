@@ -13,6 +13,7 @@ import { loadChatSkill, chatSkills } from "@/lib/tools/skill-tools";
 import { canvasTitle, undo, withVersion } from "@/lib/chat/canvas";
 import { backupJson, conversationToMarkdown, fileSlug, parseBackup } from "@/lib/chat/chat-export";
 import { chatEntries, sameTurn, toolRunsState, toolRunsSummary } from "@/lib/chat/tool-runs";
+import { draftSkill } from "@/lib/chat/api-client";
 import { cleanSettings, createId, DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { getFullText } from "@/lib/chat/file-store";
 import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, shouldAskLocation } from "@/lib/chat/location";
@@ -166,6 +167,13 @@ const COMMANDS: Record<string, Command> = {
   "message.remove": (a, r) => r.now().chat.sync.removeMessage(openChat(a, r).activeId!, id(a)),
   skills: () => chatSkills(),
   skill: (a) => loadChatSkill(text(a.name, "name", 200)),
+  /** Written by the model from what the user asks for; nothing is saved. */
+  "skill.draft": (a) => {
+    const now = optional(a.current, (v) => object(v, "current"));
+    const part = (name: string, most: number) => (typeof now?.[name] === "string" ? now[name].slice(0, most) : "");
+    const current = now && { name: part("name", 200), description: part("description", 2000), body: part("body", MAX_TEXT) };
+    return draftSkill(text(a.model, "model", 300), text(a.request, "request", 20_000), oneOf(a.where, ["chat", "code"] as const, "where"), current);
+  },
 
   // ---- Settings and models
   settings: (a, { now }) => {

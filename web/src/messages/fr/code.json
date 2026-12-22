@@ -596,6 +596,8 @@
       "mcp": "Des serveurs MCP",
       "mcpEmpty": "Aucune pour l’instant. Les compétences proposées par vos serveurs MCP connectés apparaissent ici après le premier message dans ce projet."
     },
+    "saved": "{name} enregistrée.",
+    "imported": "Importée.",
     "exported": "{name} exportée.",
     "confirmDelete": "Supprimer la compétence {name} et son dossier ?",
     "deleted": "{name} supprimée.",

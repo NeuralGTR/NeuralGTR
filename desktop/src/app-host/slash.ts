@@ -9,16 +9,17 @@ import { invoke } from "./electron.js";
 
 const listFor = async (project: string): Promise<CustomList> => ((await invoke("code:custom", { project }).catch(() => null)) as CustomList | null) ?? { skills: [], commands: [] };
 
-export const commandsOf = async (a: Record<string, unknown>): Promise<SlashCommand[]> => slashCommands(await listFor(String(a.project ?? "")));
+/** `off`: the skills the user turned off, which are neither offered nor run. */
+export const commandsOf = async (a: Record<string, unknown>, off: ReadonlySet<string>): Promise<SlashCommand[]> => slashCommands(await listFor(String(a.project ?? "")), { off });
 
 /** What the window does: `send` has the whole message, also for a skill or a command of the user's. */
 export type ReadyAction = Exclude<CommandAction, { kind: "skill" | "custom" }> | { kind: "send"; text: string; run?: object };
 
 /** Null for what isn't a command: it is sent as it was typed. */
-export async function commandAction(a: Record<string, unknown>): Promise<ReadyAction | null> {
+export async function commandAction(a: Record<string, unknown>, off: ReadonlySet<string>): Promise<ReadyAction | null> {
   const project = String(a.project ?? "");
   const custom = await listFor(project);
-  const action = parseCommand(String(a.text ?? ""), custom);
+  const action = parseCommand(String(a.text ?? ""), custom, off);
   if (action?.kind === "skill") {
     const { name, args } = action;
     const own = builtInSkill(name, custom)?.body ?? ((await invoke("code:tool", { project, name: "skill", args: { name } })) as { output: string }).output;

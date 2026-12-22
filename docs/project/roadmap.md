@@ -1150,11 +1150,12 @@ fix, until the last stage. In order:
       subagents and a change of model
 - [x] **The Code window's worktree menu** (2026-12-22): how far the branch is, merging and removing
 - [x] **The Code window's automations** (2026-12-22): the list, their runs, and the form
+- [x] **The Code window's Skills tab** (2026-12-22): the list with its switches, and the form
       ([desktop-core.md](../product/desktop-core.md#the-message-field))
 - [x] **The Inspector's overview, files and changes in the Code window** (2026-12-22): status, permissions, project, figures,
       checkpoints, the project's files, diffs, committing and undoing
       ([desktop-core.md](../product/desktop-core.md#the-inspector))
-- [ ] **The rest of the Code window:** the transcript's previews, formulas and secrets, the Inspector's other tabs, commits, settings
+- [ ] **The rest of the Code window:** the transcript's previews, formulas and secrets, the Inspector's Browser tab, previews of files, commits, settings
 - [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs
   - [x] **What's behind chats, settings and the account** (2026-12-22): the web app's own code runs in a thread for the app's
         host, with typed messages for the window ([desktop-core.md](../product/desktop-core.md#chats-settings-and-accounts))

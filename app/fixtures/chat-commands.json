@@ -28,6 +28,7 @@
 {"type":"message.remove","chat":"c1","id":"m1"},
 {"type":"skills"},
 {"type":"skill","name":"summarize"},
+{"type":"skill.draft","model":"gpt-oss-20b","request":"Plan my meals","where":"chat","current":{"name":"meals","description":"","body":""}},
 {"type":"settings","change":{"temperature":0.2}},
 {"type":"settings.reset"},
 {"type":"look","theme":"dark","look":"sepia","language":"de"},

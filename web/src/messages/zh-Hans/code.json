@@ -596,6 +596,8 @@
       "mcp": "来自 MCP 服务器",
       "mcpEmpty": "暂无。已连接的 MCP 服务器提供的技能会在本项目发送第一条消息后显示在这里。"
     },
+    "saved": "已保存 {name}。",
+    "imported": "已导入。",
     "exported": "已导出 {name}。",
     "confirmDelete": "删除技能 {name} 及其文件夹吗？",
     "deleted": "已删除 {name}。",

@@ -596,6 +596,8 @@
       "mcp": "Von MCP-Servern",
       "mcpEmpty": "Noch keine. Skills, die deine verbundenen MCP-Server anbieten, erscheinen hier nach der ersten Nachricht in diesem Projekt."
     },
+    "saved": "{name} gespeichert.",
+    "imported": "Importiert.",
     "exported": "{name} exportiert.",
     "confirmDelete": "Den Skill {name} und seinen Ordner löschen?",
     "deleted": "{name} gelöscht.",

@@ -30,6 +30,7 @@ const iconBtn = "flex size-9 shrink-0 items-center justify-center rounded-full t
  */
 export function SkillsSettings({ settings, set }: { settings: ChatSettings; set: <K extends keyof ChatSettings>(key: K, value: ChatSettings[K]) => void }) {
   const t = useTranslations("settings.skills");
+  const code = useTranslations("code.skillsPanel");
   const desktop = useDesktopBridge();
   const offText = useSyncExternalStore(onSkillsOff, offKey, () => "");
   const off = new Set(offText ? offText.split("\n") : []);
@@ -169,10 +170,10 @@ export function SkillsSettings({ settings, set }: { settings: ChatSettings; set:
           </button>
           {desktop ? (
             <>
-              <button type="button" onClick={() => void run(async () => ((await importSkill(undefined, "user", "zip")) ? "Imported." : null))} className={secondaryBtn}>
+              <button type="button" onClick={() => void run(async () => ((await importSkill(undefined, "user", "zip")) ? code("imported") : null))} className={secondaryBtn}>
                 {t("importZip")}
               </button>
-              <button type="button" onClick={() => void run(async () => ((await importSkill(undefined, "user", "folder")) ? "Imported." : null))} className={secondaryBtn}>
+              <button type="button" onClick={() => void run(async () => ((await importSkill(undefined, "user", "folder")) ? code("imported") : null))} className={secondaryBtn}>
                 {t("importFolder")}
               </button>
             </>

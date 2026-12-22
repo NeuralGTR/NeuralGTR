@@ -111,7 +111,11 @@ impl Slash {
 impl Desk {
     /// The project the open session works in: its worktree, when it has one.
     pub(crate) fn work_project(&self) -> Option<String> {
-        self.session().map(|s| s.work_project_id.as_ref().unwrap_or(&s.project_id).clone())
+        self.session().map(|s| match self.shown_project(s) {
+            Some(p) => p.id.clone(),
+            // The projects aren't known yet.
+            None => s.work_project_id.as_ref().unwrap_or(&s.project_id).clone(),
+        })
     }
 
     fn offered(&self) -> Vec<&Command> {

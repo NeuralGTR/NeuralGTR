@@ -3,7 +3,7 @@
 use everglass::agent::Session;
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::words::Words;
-use ngtr_app::{Branch, Does, Fact, Handed, Msg, Out, PaneAsk, Sent, Tag};
+use ngtr_app::{Branch, Does, Fact, Handed, Msg, Out, PaneAsk, Sent, SkillAsk, Tag};
 use ngtr_client::State;
 use ngtr_protocol::{Answer, Approval, Ask, HostCommand, HostView, Mode};
 use serde_json::{Value, json};
@@ -1994,4 +1994,126 @@ fn a_folder_that_is_gone_is_said_and_found_again() {
     s.click("button \"Find folder…\"").unwrap();
     assert_eq!(calls(&stage), [("code:relocate-folder", json!({ "project": "p1" }))]);
     assert!(s.audit_everywhere().is_empty(), "{:#?}", s.audit_everywhere());
+}
+
+/// The skills of the open project, and what was called since, by its name.
+fn skills() -> (Session, Stage) {
+    let (mut s, stage) = open(sample::view());
+    s.click("#side-skills").unwrap();
+    s.settle();
+    (s, stage)
+}
+
+fn called(stage: &Stage, name: &str) -> Vec<Value> {
+    let all = stage.take().into_iter().filter_map(|o| match o {
+        Out::Call(_, channel, arg) if channel == name => Some(arg.unwrap_or_default()),
+        _ => None,
+    });
+    all.collect()
+}
+
+#[test]
+fn the_skills_are_listed_by_whose_they_are_and_each_does_only_what_it_can() {
+    let (mut s, _stage) = skills();
+    let seen = s.look();
+    let at = |words: &str| seen.find(words).unwrap_or_else(|| panic!("{words} in {seen}"));
+    assert!(at("/release") < at("/tickets:triage") && at("/tickets:triage") < at("/init"));
+    assert!(seen.contains("from tickets") && seen.contains("Replaced by your own skill of this name."));
+    s.find("button \"Delete release\"").unwrap();
+    assert!(
+        s.find("button \"Edit tickets:triage\"").is_err(),
+        "a server's skill can't be changed here"
+    );
+    assert!(s.find("button \"Delete init\"").is_err(), "nor a built-in one deleted");
+    s.find("switch \"review on\"").expect("one switch: the replaced one has none");
+    assert!(s.audit_everywhere().is_empty(), "{:?}", s.audit_everywhere());
+}
+
+#[test]
+fn a_skill_is_turned_on_with_the_others_left_as_they_are() {
+    let (mut s, stage) = skills();
+    stage.take();
+    s.click("switch \"release on\"").unwrap();
+    s.click("switch \"init on\"").unwrap();
+    let sent = called(&stage, "code:set-settings");
+    let off: Vec<_> = sent.iter().map(|a| a["skillsOff"].clone()).collect();
+    assert_eq!(off, [json!(["init", "release"]), json!(["release"])]);
+}
+
+#[test]
+fn a_new_skill_is_written_by_the_model_then_saved_where_it_was_said() {
+    let (mut s, stage) = skills();
+    s.click("#new-skill").unwrap();
+    stage.take();
+    s.click("#skill-ask").unwrap();
+    s.type_text("Plan my meals").unwrap();
+    s.click("#skill-write").unwrap();
+    s.settle();
+    let asked = called(&stage, "chat:command");
+    assert_eq!(asked.len(), 1);
+    assert_eq!(
+        (&asked[0]["type"], &asked[0]["request"]),
+        (&json!("skill.draft"), &json!("Plan my meals"))
+    );
+    s.click("#skill-save").unwrap();
+    s.settle();
+    let saved = called(&stage, "code:skill-save");
+    let is = json!({ "project": "p1", "name": "meals", "description": "Plan meals", "body": "1. Ask about diet.", "scope": "project" });
+    assert_eq!(saved, [is]);
+    s.find("#new-skill").expect("back at the list");
+    assert!(s.look().contains("Saved meals."));
+}
+
+#[test]
+fn changing_a_built_in_skill_saves_a_copy_under_its_name() {
+    let (mut s, stage) = skills();
+    s.click("button \"Edit init\"").unwrap();
+    s.settle();
+    assert!(s.look().contains("Customize init"));
+    assert!(s.audit_everywhere().is_empty(), "{:?}", s.audit_everywhere());
+    s.click("#skill-ask").unwrap();
+    s.type_text("Shorter").unwrap();
+    s.click("#skill-write").unwrap();
+    s.settle();
+    stage.take();
+    s.click("#skill-save").unwrap();
+    let saved = called(&stage, "code:skill-save");
+    assert_eq!((&saved[0]["name"], saved[0].get("previous")), (&json!("init"), None));
+}
+
+#[test]
+fn a_skill_is_deleted_only_after_a_yes_and_a_refusal_is_said() {
+    let (mut s, stage) = skills();
+    stage.take();
+    s.click("button \"Delete release\"").unwrap();
+    assert!(called(&stage, "code:skill-delete").is_empty());
+    s.click("#sure").unwrap();
+    s.settle();
+    let gone = called(&stage, "code:skill-delete");
+    assert_eq!(gone, [json!({ "project": "p1", "name": "release", "scope": "project" })]);
+    let tag = Tag::Skill(SkillAsk::Done("deleted", "release".into()), "p1".into());
+    stage.say(Msg::Reply(tag, Err("The folder is in use.".into())));
+    s.settle();
+    s.find("alert \"The folder is in use.\"").unwrap();
+}
+
+#[test]
+fn the_panel_is_about_the_project_itself_once_a_sessions_worktree_is_gone() {
+    let mut view = sample::view();
+    view["sessions"]["s1"]["workProjectId"] = json!("gone");
+    let (mut s, stage) = open(view);
+    stage.take();
+    s.click("#side-skills").unwrap();
+    s.settle();
+    s.click("#side-files").unwrap();
+    s.settle();
+    let of: Vec<_> = stage
+        .take()
+        .into_iter()
+        .filter_map(|o| match o {
+            Out::Call(Tag::Skill(..) | Tag::Pane(..), _, Some(arg)) => Some(arg["project"].clone()),
+            _ => None,
+        })
+        .collect();
+    assert!(of.len() >= 3 && of.iter().all(|p| p == "p1"), "{of:?}");
 }

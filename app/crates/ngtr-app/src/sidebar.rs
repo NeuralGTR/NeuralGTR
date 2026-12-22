@@ -45,6 +45,8 @@ pub enum Sure {
     /// A worktree, by its id; with `true` its uncommitted changes too.
     Worktree(String, bool),
     Automation(String),
+    /// By its name, and whose it is.
+    Skill(String, crate::skills::Whose),
 }
 
 pub(crate) struct Question {
@@ -153,6 +155,7 @@ impl Desk {
         match sure {
             Sure::UndoAll(id) => self.undo_all(id),
             Sure::Automation(id) => self.delete_automation(id),
+            Sure::Skill(name, of) => self.delete_skill(name, of),
             Sure::Worktree(id, force) => self.branch_call(id, Branch::Remove, force),
             Sure::RemoveProject(id) => {
                 let of_it: Vec<Arc<str>> = self

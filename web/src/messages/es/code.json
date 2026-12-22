@@ -596,6 +596,8 @@
       "mcp": "De servidores MCP",
       "mcpEmpty": "Aún no hay. Las habilidades que ofrecen tus servidores MCP conectados aparecen aquí tras el primer mensaje en este proyecto."
     },
+    "saved": "Se guardó {name}.",
+    "imported": "Importado.",
     "exported": "Se exportó {name}.",
     "confirmDelete": "¿Eliminar la habilidad {name} y su carpeta?",
     "deleted": "Se eliminó {name}.",
