@@ -48,7 +48,7 @@ export function ChangesView({
       : codeCall<ToolRunResult>("code:tool", {
           project: project.id,
           name: "git_diff",
-          args: {},
+          args: { everything: true },
         }).then((r) => r.output);
     get.then(
       (d) => {

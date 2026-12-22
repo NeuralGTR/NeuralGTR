@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -13,6 +13,7 @@ import {
   editFile,
   gitBlame,
   gitCommitTool,
+  gitCommit,
   gitDiff,
   gitStatus,
   globTool,
@@ -255,6 +256,45 @@ describe("git_diff refs", () => {
     expect((await gitDiff(p, { ref: "feature" })).output).toBe("No changes.");
     expect((await gitDiff(p, {})).output).toBe("No changes.");
     for (const ref of ["--output=/tmp/x", "-p", "main;rm", "a b", "main....x", "$(id)"]) await expect(gitDiff(p, { ref })).rejects.toThrow(/isn't a commit/);
+  });
+});
+
+describe("everything uncommitted, as Changes shows it", () => {
+  const sh = (...args: string[]) => execFileSync("git", args, { cwd: p.root, encoding: "utf8" }).trim();
+  const setUp = () => {
+    sh("init", "-q", "-b", "main");
+    sh("config", "user.email", "t@example.com");
+    sh("config", "user.name", "T");
+    sh("config", "commit.gpgsign", "false");
+  };
+  const named = async () => [...(await gitDiff(p, { everything: true })).output.matchAll(/^diff --git a\/(.+) b\//gm)].map((m) => m[1]).sort();
+
+  it("lists exactly the files Commit all takes, and leaves the user's staging as it was", async () => {
+    setUp();
+    writeFileSync(path.join(p.root, "gone.txt"), "old\n");
+    writeFileSync(path.join(p.root, ".gitignore"), "ignored.txt\n");
+    sh("add", "-A");
+    sh("commit", "-qm", "first");
+    writeFileSync(path.join(p.root, "src", "a.ts"), "export const a = 2;\n");
+    writeFileSync(path.join(p.root, "staged.txt"), "staged\n");
+    sh("add", "staged.txt");
+    writeFileSync(path.join(p.root, "new.txt"), "secret\n");
+    writeFileSync(path.join(p.root, "ignored.txt"), "x\n");
+    rmSync(path.join(p.root, "gone.txt"));
+    const status = sh("status", "--porcelain");
+    const shown = await named();
+    expect(shown).toEqual(["gone.txt", "new.txt", "src/a.ts", "staged.txt"]);
+    expect(sh("status", "--porcelain")).toBe(status);
+    expect(readdirSync(path.join(p.root, ".git")).filter((f) => f.startsWith("neuralgtr-index"))).toEqual([]);
+    await gitCommit(p, "All of it");
+    expect(sh("show", "--name-only", "--format=", "HEAD").split("\n").sort()).toEqual(shown);
+    expect((await gitDiff(p, { everything: true })).output).toBe("No changes.");
+  });
+
+  it("shows the files of a repository without commits, and says when there is none", async () => {
+    expect((await gitDiff(p, { everything: true })).output).toContain("not a git repository");
+    setUp();
+    expect(await named()).toContain("src/a.ts");
   });
 });
 

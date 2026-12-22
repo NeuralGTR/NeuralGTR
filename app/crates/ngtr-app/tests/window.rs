@@ -1216,6 +1216,20 @@ fn the_projects_own_hooks_and_servers_can_be_asked_about_again() {
     );
 }
 
+/// Before the first checkpoint the list is what "Commit all" takes, so new files are asked for too.
+#[test]
+fn a_session_without_checkpoints_lists_everything_uncommitted() {
+    let (mut s, stage) = beside();
+    s.click("#new-tab").unwrap();
+    s.settle();
+    stage.take();
+    s.click("#side-changes").unwrap();
+    s.settle();
+    let all = json!({ "name": "git_diff", "args": { "everything": true } });
+    assert_eq!(pane_calls(&stage)[0], (PaneAsk::Diff, "code:tool", all));
+    assert!(s.look().contains("Uncommitted changes"), "{}", s.look());
+}
+
 /// What the panel's files and changes asked, without the project.
 fn pane_calls(stage: &Stage) -> Vec<(PaneAsk, &'static str, Value)> {
     let calls = stage.take().into_iter().filter_map(|o| match o {

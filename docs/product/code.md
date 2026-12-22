@@ -133,7 +133,8 @@ tries) instead of ending the turn with "You're sending messages quickly"; the da
    session; [permission rules](#permission-rules)) and **Run**/**Allow**.
    While it works, the box stays open: a message sent then [steers the running turn](#steering).
 5. **Changes** (in the Inspector) shows every file changed in the session as a diff, **Undo all changes in this
-   session**, and **Commit all** with the user's own message (the agent never commits).
+   session**, and **Commit all** with the user's own message (the agent never commits). Before the session's first
+   checkpoint it lists everything that isn't committed, new and staged files too: what **Commit all** would take.
    **Rewind** under any message goes back to before it ([rewind](#rewind)).
 
 ## Rewind

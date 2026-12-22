@@ -108,7 +108,7 @@ impl Desk {
             Some((_, _, since, ..)) => {
                 match since {
                     Some(id) => self.ask_pane(PaneAsk::Diff, "code:diff-since", json!({ "id": id })),
-                    None => tool(PaneAsk::Diff, "git_diff", json!({})),
+                    None => tool(PaneAsk::Diff, "git_diff", json!({ "everything": true })),
                 }
                 tool(PaneAsk::Repo, "git_status", json!({}));
             }

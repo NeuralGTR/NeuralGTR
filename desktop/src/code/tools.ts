@@ -8,8 +8,9 @@
  */
 
 import { execFile, spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
-import { glob, lstat, mkdir, readFile, readdir, realpath, rename, rmdir, stat, unlink, writeFile } from "node:fs/promises";
+import { copyFile, glob, lstat, mkdir, readFile, readdir, realpath, rename, rm, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { Writable } from "node:stream";
@@ -686,10 +687,10 @@ export async function runCommand(
  * git in the project, with a fixed argument list (no shell) and in the same sandbox as the agent's
  * commands: the agent can write to .git (hooks, config), so hooks and git config from the repo must never
  * run outside it when the project's sandbox is on. The repo's fsmonitor setting is ignored. `write`: folders it may write besides the project's
- * (a worktree's folder while it is made or removed, worktrees.ts).
+ * (a worktree's folder while it is made or removed, worktrees.ts). `more`: variables for git itself.
  */
-export async function git(p: Project, args: string[], timeoutMs = 60_000, write: readonly string[] = []): Promise<RunResult> {
-  const env = commandEnv(process.env, p.root);
+export async function git(p: Project, args: string[], timeoutMs = 60_000, write: readonly string[] = [], more: Record<string, string> = {}): Promise<RunResult> {
+  const env = { ...commandEnv(process.env, p.root), ...more };
   const full = ["-c", "core.fsmonitor=false", ...args];
   if (!sandboxed(p)) return run("git", full, { cwd: p.root, env, timeoutMs });
   const realRoot = await realpath(p.root);
@@ -747,7 +748,36 @@ export async function gitStatus(p: Project): Promise<ToolResult> {
 /** A commit, a branch or a range of them, as git_diff's `ref` takes it: names only, so it can never be an option. */
 export const GIT_REF = /^(?!-)[\w./@^~{}-]+(\.{2,3}[\w./@^~{}-]+)?$/;
 
-export async function gitDiff(p: Project, a: { staged?: boolean; path?: string; ref?: string; stat?: boolean }): Promise<ToolResult> {
+/** git's name for a commit without files, to compare a repository that has no commits yet with. */
+const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
+/**
+ * Everything `gitCommit` would commit: changed, staged, deleted and new files. git leaves new files out of a diff until it
+ * knows of them, so they are named in a copy of the index and the user's own staging stays as it is.
+ */
+async function uncommitted(p: Project): Promise<ToolResult> {
+  const at = await git(p, ["rev-parse", "--absolute-git-dir"]);
+  if (at.code !== 0) return { output: clip(at.stderr) };
+  const dir = at.stdout.trim();
+  const index = path.join(dir, `neuralgtr-index-${randomUUID()}`);
+  const own = { GIT_INDEX_FILE: index };
+  try {
+    // A new repository has no index yet.
+    if (existsSync(path.join(dir, "index"))) await copyFile(path.join(dir, "index"), index);
+    const add = await git(p, ["add", "-A", "-N"], 60_000, [], own);
+    if (add.code !== 0) return { output: clip(add.stderr) };
+    const head = await git(p, ["rev-parse", "-q", "--verify", "HEAD"]);
+    const r = await git(p, ["diff", "--no-color", head.code === 0 ? "HEAD" : EMPTY_TREE], 60_000, [], own);
+    if (r.code !== 0) return { output: clip(r.stderr) };
+    return { output: clip(r.stdout.trim() || "No changes.", WHOLE_OUTPUT) };
+  } finally {
+    await rm(index, { force: true });
+  }
+}
+
+/** `everything` is for the Changes view, not in the model's schema: what **Commit all** takes (`uncommitted`). */
+export async function gitDiff(p: Project, a: { staged?: boolean; path?: string; ref?: string; stat?: boolean; everything?: boolean }): Promise<ToolResult> {
+  if (a.everything === true) return uncommitted(p);
   const ref = typeof a.ref === "string" ? a.ref.trim() : "";
   if (ref && (!GIT_REF.test(ref) || ref.includes("...."))) throw new ToolError(`"${clip(ref, 80)}" isn't a commit, branch or range.`);
   // A commit id shows that commit (message and changes); a range, what changed between its ends; a branch, how the folder differs from it.
