@@ -25,6 +25,8 @@ export function isPagePath(path: string): boolean {
   if (/^\/(api|updates|linux|_next|account)(\/|$)/.test(path) || path.startsWith("/__") || path.startsWith("/.")) return false;
   // /download is a page; /download/<package> is the package redirect (app/(site)/download/[package]/route.ts).
   if (path.startsWith("/download/")) return false;
+  // A release's page is named by its tag, which has dots (/changelog/v0.6.1); the feeds beside it are files.
+  if (/^\/changelog\/[^/]+$/.test(path)) return !path.endsWith(".xml");
   const last = path.slice(path.lastIndexOf("/") + 1);
   return !last.includes(".");
 }

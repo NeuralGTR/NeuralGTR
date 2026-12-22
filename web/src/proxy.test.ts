@@ -75,6 +75,21 @@ describe("proxy: a visitor's language on the website and docs", () => {
   });
 });
 
+describe("proxy: a release's page is a page, though its tag has dots", () => {
+  it.each([
+    ["/changelog/v0.6.1", "/en/changelog/v0.6.1"],
+    ["/de/changelog/v0.6.1", "/de/changelog/v0.6.1"],
+    ["/changelog/v0.7.0-beta.1", "/en/changelog/v0.7.0-beta.1"],
+    ["/changelog/rss.xml", null],
+    ["/changelog/atom.xml", null],
+    ["/changelog/v0.6.1/og.png", null],
+  ])("%s", (path, to) => {
+    process.env.NEURALGTR_SURFACE = "app";
+    const rewrite = call(`https://example.com${path}`).headers.get("x-middleware-rewrite");
+    expect(rewrite && new URL(rewrite).pathname).toBe(to);
+  });
+});
+
 describe("proxy: rewrites keep the server's own address", () => {
   afterEach(() => {
     delete process.env.__NEXT_NO_MIDDLEWARE_URL_NORMALIZE;
