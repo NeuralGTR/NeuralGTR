@@ -40,7 +40,7 @@ const typeOf = (name: string) => TYPES[path.extname(name).slice(1).toLowerCase()
 const jpegUrl = (jpeg: Uint8Array) => `data:image/jpeg;base64,${Buffer.from(jpeg).toString("base64")}`;
 
 /** No `keep`: nothing here looks a document's whole text up again, so a long one says that it was cut. */
-const reading: FileReading = {
+export const reading: FileReading = {
   async picture(file) {
     try {
       return jpegUrl((await ask("picture.fit", { data: Buffer.from(await file.arrayBuffer()), side: MAX_IMAGE_SIDE })).jpeg);
@@ -62,7 +62,7 @@ const reading: FileReading = {
   },
 };
 
-async function fileAt(at: string): Promise<File> {
+export async function fileAt(at: string): Promise<File> {
   const name = path.basename(at);
   // As a browser gives a folder dropped on a page: a file of no kind, which is refused by its name.
   if ((await stat(at)).isDirectory()) return new File([], name);

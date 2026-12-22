@@ -146,6 +146,7 @@ same handlers, and these:
 | `app:focused { on }` | Says whether one of the app's windows is in front, so no notification is needed |
 | `app:screen { do }` | `pause`, `resume` or `stop`, from the Pause/Stop bar and Esc |
 | `app:read-files { files, images, taken }` | Reads files for a message: paths, or a pasted picture's bytes. Gives `attachments`, the names to `mention` and an `error` in words |
+| `app:add-documents { base, paths }` | Reads files, or a folder, into a knowledge base |
 | `app:automations { list, draft }` | Automations in words: each one's schedule, next run and past runs, and what the schedule in the form means or what is wrong with it |
 | `code:models` | The models, with the user's connections. `describer` is the model that describes pictures for one that can't see them |
 | `code:settings`, `code:set-settings` | Settings → Code, turned-off skills and each project's permission rules, kept in `code-settings.json` |
@@ -367,8 +368,8 @@ model from its menu.
 ### Settings
 
 **Settings** at the foot of the chats' sidebar opens the web app's window of sections: General, Appearance, Models (models on this
-computer, your own API keys and how models are used), Responses, Tools (with the search engine), Memory and Your data. `chats_settings.rs` is what is open and typed, `chats_settings_view.rs` draws it; `models_settings.rs` and
-`models_settings_view.rs` are the same for Models, with `local_models.rs` and `local_models_view.rs` for On this computer. The host keeps
+computer, your own API keys and how models are used), Responses, Tools (with the search engine), Memory, Knowledge and Your data. `chats_settings.rs` is what is open and typed, `chats_settings_view.rs` draws it; `models_settings.rs` and
+`models_settings_view.rs` are the same for Models, with `local_models.rs` and `local_models_view.rs` for On this computer; `knowledge_settings.rs` is all of Knowledge. The host keeps
 every setting; a change shows at once and goes back, with the reason, when the host refuses it. A provider's or search key goes to the host and is
 dropped by the window; a list says only how a key ends. The providers' logos come from the host too (`brands.ts` in `web/src/components/ui`). The built-in themes' colors come from the host (`themes` in `ChatState`), so they exist once, in
 `web/src/lib/built-in-themes.ts`, and the whole window wears the chosen one.
@@ -377,8 +378,12 @@ dropped by the window; a list says only how a key ends. The providers' logos com
 settings, what other apps downloaded, the recommended ones and the search of Hugging Face ([local-models.md](local-models.md)).
 A search goes out once typing pauses, and an answer to earlier words is passed over. Deleting asks first.
 
+**Knowledge** has the collections, what is in each and where it is kept ([web.md](web.md#knowledge-bases)). The window gives the
+host the paths of the files or the folder picked; the host reads them whole, by the web app's own rules, and never follows a link
+inside a folder. How many are being read and what went wrong are in the state.
+
 Not there yet: in Models, On this computer's own models, Try it, imports, Local API, Local Anywhere and the tools to launch; Your computers, Shared, Presets, the ChatGPT plan, a model's raw request fields and the
-setup file; the other sections (Connectors, Knowledge, Voice, Skills, Code, Browser, Keyboard shortcuts, About), tips, keeping
+setup file; the other sections (Connectors, Voice, Skills, Code, Browser, Keyboard shortcuts, About), tips, keeping
 awake, finding the place by itself, plugins' themes and the usage statistics switch. The System theme's picture is split straight, not
 at a slant.
 

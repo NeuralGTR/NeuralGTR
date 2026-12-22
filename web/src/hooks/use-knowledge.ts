@@ -198,15 +198,15 @@ export function useKnowledge(meId: string | null) {
     [busy, keeper, t],
   );
 
-  /** Files that are read already (the native app's host reads them). */
+  /** Files that are read already, and what went wrong with others (the native app's host reads them). */
   const addRead = useCallback(
-    async (id: string, files: Attachment[]) => {
+    async (id: string, files: Attachment[], errors: string[]) => {
       setError(null);
       const base = basesRef.current.find((b) => b.id === id);
       if (!base) return;
       const keep = keeper(base);
       files.forEach(keep.read);
-      await keep.done([]);
+      await keep.done(errors);
     },
     [keeper],
   );
@@ -292,7 +292,7 @@ export function useKnowledge(meId: string | null) {
     [t],
   );
 
-  return { bases, setBases, reading, error, missing, syncError, create, remove, rename, setSync, addFiles, addRead, addLink, removeSource, exported, exportFile, importFile };
+  return { bases, setBases, reading, busy, error, missing, syncError, create, remove, rename, setSync, addFiles, addRead, addLink, removeSource, exported, exportFile, importFile };
 }
 
 export type Knowledge = ReturnType<typeof useKnowledge>;

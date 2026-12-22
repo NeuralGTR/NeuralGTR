@@ -268,6 +268,32 @@ impl Words {
         }
     }
 
+    /// A day as `dateStyle: "medium"` writes it, of a time in milliseconds that has the time zone in it already.
+    pub fn medium_date(&self, ms: i64) -> String {
+        // Days since 0000-03-01 to a date, over eras of 400 years.
+        let days = ms.div_euclid(86_400_000) + 719_468;
+        let (era, of_era) = (days.div_euclid(146_097), days.rem_euclid(146_097));
+        let year = (of_era - of_era / 1_460 + of_era / 36_524 - of_era / 146_096) / 365;
+        let of_year = of_era - (365 * year + year / 4 - year / 100);
+        let from_march = (5 * of_year + 2) / 153;
+        let d = of_year - (153 * from_march + 2) / 5 + 1;
+        let m = if from_march < 10 { from_march + 3 } else { from_march - 9 };
+        let y = year + era * 400 + i64::from(m <= 2);
+        let named = |names: &'static str| names.split(' ').nth(m as usize - 1).unwrap_or_default();
+        match self.locale {
+            "de" => format!("{d:02}.{m:02}.{y}"),
+            "fr" => format!(
+                "{d} {} {y}",
+                named("janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.")
+            ),
+            "es" => format!("{d} {} {y}", named("ene feb mar abr may jun jul ago sept oct nov dic")),
+            "pt-BR" => format!("{d} de {}. de {y}", named("jan fev mar abr mai jun jul ago set out nov dez")),
+            "ja" => format!("{y}/{m:02}/{d:02}"),
+            "zh-Hans" => format!("{y}年{m}月{d}日"),
+            _ => format!("{} {d}, {y}", named("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec")),
+        }
+    }
+
     pub fn number(&self, n: i64) -> String {
         let digits = n.unsigned_abs().to_string();
         let (between, from) = match self.locale {
@@ -355,6 +381,21 @@ mod tests {
         );
         let de = Words::new("de_AT");
         assert_eq!(de.number(1_234_567), "1.234.567");
+        // 5 September 2026 and 29 February 2024, as Intl.DateTimeFormat writes them.
+        let day = |tag| Words::new(tag).medium_date(1_788_566_400_000);
+        assert_eq!(
+            ["en", "de", "fr", "es", "pt-BR", "ja", "zh-Hans"].map(day),
+            [
+                "Sep 5, 2026",
+                "05.09.2026",
+                "5 sept. 2026",
+                "5 sept 2026",
+                "5 de set. de 2026",
+                "2026/09/05",
+                "2026年9月5日"
+            ]
+        );
+        assert_eq!(en.medium_date(1_709_164_800_000), "Feb 29, 2024");
         assert_eq!(
             (Words::pick("pt-PT"), Words::pick("zh-CN"), Words::pick("ko")),
             ("pt-BR", "zh-Hans", "en")

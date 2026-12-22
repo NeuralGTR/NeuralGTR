@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { appLocale, chosenLanguage } from "../app-locale.js";
 import { CALLS } from "../bridge-calls.js";
 
+import { addDocuments } from "./documents.js";
 import { app, invoke } from "./electron.js";
 import type { codeSettingsIn } from "./settings.js";
 import { openWorkspace } from "./workspace.js";
@@ -35,6 +36,8 @@ export function openChats(o: { door: { origin: string; key: string }; settings: 
     async call(channel: string, arg: unknown): Promise<unknown> {
       if (channel === "chat:state") return workspace.state();
       if (channel === "chat:command") return workspace.command(arg);
+      // Files or a folder for a knowledge base, by their paths.
+      if (channel === "app:add-documents") return addDocuments((arg ?? {}) as Record<string, unknown>, workspace.command);
       const answer = await o.call(channel, arg);
       if (channel === "code:set-settings") workspace.codeChanged();
       return answer;

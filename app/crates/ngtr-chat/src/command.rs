@@ -293,9 +293,18 @@ pub enum ChatCommand {
     /// Reads a page into it.
     #[serde(rename = "knowledge.link")]
     KnowledgeLink { id: String, url: String },
-    /// As `app:read-files` gave them. What went wrong is in `Knowledge::error`.
+    /// Read already, with what went wrong with others; the app's host sends this for `app:add-documents`. What went wrong
+    /// is in `Knowledge::error`.
     #[serde(rename = "knowledge.files.add")]
-    KnowledgeFilesAdd { id: String, files: Vec<Value> },
+    KnowledgeFilesAdd {
+        id: String,
+        files: Vec<Value>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        errors: Vec<String>,
+    },
+    /// So many more documents are being read, or fewer: the app's host's too.
+    #[serde(rename = "knowledge.reading")]
+    KnowledgeReading { id: String, by: i64 },
     /// A file someone else can add: answers `Option<`[`Export`]`>`.
     #[serde(rename = "knowledge.export")]
     KnowledgeExport { id: String },

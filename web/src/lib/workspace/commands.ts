@@ -18,6 +18,7 @@ import { getFullText } from "@/lib/chat/file-store";
 import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, shouldAskLocation } from "@/lib/chat/location";
 import { searchChats } from "@/lib/chat/search-chats";
 import { pickModel, pickPreset } from "@/lib/models/presets";
+import { MAX_SOURCES } from "@/lib/knowledge/knowledge";
 import { createSchedule, deleteSchedule, pauseSchedule, runScheduleNow } from "@/lib/schedules/client";
 import { parseScheduleInput } from "@/lib/schedules/schedules";
 import { shareApi } from "@/lib/sharing/client";
@@ -44,8 +45,8 @@ const id = (a: Fields, name = "id") => text(a[name], name, 200);
 const CATEGORIES = ["identity", "preference", "work", "project", "relationship", "other"] as const satisfies readonly MemoryCategory[];
 const MAX_TEXT = 4_000_000;
 
-const attachments = (v: unknown): Attachment[] =>
-  list(v ?? [], "attachments", 50).map((x) => {
+const attachments = (v: unknown, most = 50): Attachment[] =>
+  list(v ?? [], "attachments", most).map((x) => {
     const a = object(x, "attachments");
     return {
       ...(a as unknown as Attachment),
@@ -274,7 +275,9 @@ const COMMANDS: Record<string, Command> = {
   "knowledge.sync": (a, { now }) => now().chat.knowledge.setSync(id(a), bool(a.on, "on")),
   "knowledge.link": (a, { now }) => now().chat.knowledge.addLink(id(a), text(a.url, "url", 4000)),
   /** What goes wrong with one is in the state's `knowledge.error`, as on the page. */
-  "knowledge.files.add": (a, { now }) => now().chat.knowledge.addRead(id(a), attachments(a.files)),
+  "knowledge.files.add": (a, { now }) => now().chat.knowledge.addRead(id(a), attachments(a.files, MAX_SOURCES), list(a.errors ?? [], "errors", 10_000).map((e) => text(e, "errors", 2000))),
+  /** From the host (desktop/src/app-host/documents.ts): so many more documents are being read, or fewer. */
+  "knowledge.reading": (a, { now }) => now().chat.knowledge.busy(id(a), Math.round(Number(a.by) || 0)),
   "knowledge.export": (a, { now }) => now().chat.knowledge.exported(id(a)),
   "knowledge.import": (a, { now }) => now().chat.knowledge.importFile(new File([text(a.text, "text", 500_000_000)], text(a.name, "name", 300))),
   "knowledge.source.remove": (a, { now }) => now().chat.knowledge.removeSource(id(a), id(a, "source")),

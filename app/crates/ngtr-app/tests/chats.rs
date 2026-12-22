@@ -338,6 +338,127 @@ fn memories_are_added_changed_and_forgotten() {
     assert_eq!(one(&stage), json!({ "type": "memory.clear" }));
 }
 
+fn knowledge(change: impl FnOnce(&mut Value)) -> Value {
+    let mut value = chats_sample::knowledge();
+    change(&mut value);
+    json!({ "seq": 1, "type": "part", "name": "knowledge", "value": value })
+}
+
+#[test]
+fn a_knowledge_base_is_made_and_filled() {
+    let (mut s, stage) = settings("Knowledge");
+    s.fill("#new-base", "Recipes").unwrap();
+    s.key("enter").unwrap();
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(command, json!({ "type": "knowledge.create", "name": "Recipes" }));
+    answer(&mut s, &stage, asked, Ok(json!({ "id": "b3" })));
+    event(
+        &mut s,
+        &stage,
+        knowledge(|k| {
+            let one = json!({ "id": "b3", "name": "Recipes", "createdAt": 0, "sources": [] });
+            k["bases"].as_array_mut().unwrap().push(one);
+        }),
+    );
+    // The new one is unfolded, with nothing in it to give away.
+    assert_eq!(s.find("#base-name").unwrap().value.as_deref(), Some("Recipes"));
+    assert!(s.click("#export-base").is_err());
+    s.fill("#add-link", " example.test/soup ").unwrap();
+    s.click("#add-link-now").unwrap();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "knowledge.link", "id": "b3", "url": " example.test/soup " })
+    );
+    // Files and folders are read by the host, by their paths.
+    stage.say(Msg::Chat(ngtr_app::ChatAct::Setting(ngtr_app::Setting::Knowledge(
+        ngtr_app::Shelf::Add("b3".to_owned(), vec!["/made/up/soups".into()]),
+    ))));
+    s.settle();
+    let sent = stage.take().into_iter().find_map(|o| match o {
+        Out::Call(_, "app:add-documents", arg) => arg,
+        _ => None,
+    });
+    assert_eq!(sent, Some(json!({ "base": "b3", "paths": ["/made/up/soups"] })));
+}
+
+#[test]
+fn a_knowledge_base_says_what_is_in_it_and_is_deleted_after_a_second_press() {
+    let (mut s, stage) = settings("Knowledge");
+    s.click("#base-b1").unwrap();
+    let look = s.look();
+    for words in [
+        "3 documents · 668,383 words · only on this device",
+        "Manuals/kettle.pdf",
+        "help.example.test · read Nov 30, 2026",
+        "666,667 words · only its first part",
+        "Sign in to have it on your other devices too.",
+    ] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    s.click("button \"Read How to descale a kettle again\"").unwrap();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "knowledge.link", "id": "b1", "url": "https://help.example.test/descale" })
+    );
+    s.click("button \"Remove kettle.pdf\"").unwrap();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "knowledge.source.remove", "id": "b1", "source": "s1" })
+    );
+    // A new name is kept on leaving, too.
+    s.fill("#base-name", "Manuals").unwrap();
+    s.click("#base-b2").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "knowledge.rename", "id": "b1", "name": "Manuals" }));
+    s.click("#delete-base").unwrap();
+    assert!(commands(&stage).is_empty());
+    s.click("#delete-base").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "knowledge.remove", "id": "b2" }));
+}
+
+#[test]
+fn a_knowledge_base_says_what_is_read_what_failed_and_what_is_on_its_way() {
+    let mut chats = chats_sample::start();
+    chats["account"] = chats_sample::account("signed-in");
+    let (mut s, stage) = open(chats);
+    s.click("#to-settings").unwrap();
+    s.click("tab \"Knowledge\"").unwrap();
+    s.click("#base-b1").unwrap();
+    stage.take();
+    event(
+        &mut s,
+        &stage,
+        knowledge(|k| {
+            k["reading"] = json!({ "b1": 4 });
+            (k["error"], k["syncError"], k["missing"]) = (json!("notes.bin: unsupported file type."), json!("Too slow."), json!(2));
+            // More than are listed at first.
+            let some: Vec<Value> = (0..60)
+                .map(|i| json!({ "id": format!("n{i}"), "name": format!("note {i}.md"), "kind": "file", "chars": 60, "addedAt": 0 }))
+                .collect();
+            k["bases"][0]["sources"] = json!(some);
+        }),
+    );
+    let look = s.look();
+    for words in [
+        "Reading 4 documents…",
+        "notes.bin: unsupported file type.",
+        "Too slow.",
+        "2 documents are still on the way",
+    ] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    assert!(s.find("#document-n59").is_err());
+    s.click("#show-all").unwrap();
+    assert!(s.find("#document-n59").is_ok());
+    s.click("#keep-base").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "knowledge.sync", "id": "b1", "on": true }));
+    event(
+        &mut s,
+        &stage,
+        json!({ "seq": 2, "type": "part", "name": "knowledge", "value": { "bases": [], "reading": {}, "error": null, "missing": 0, "syncError": null } }),
+    );
+    assert!(s.look().contains("No collections yet."));
+}
+
 /// Every section, small and large, light and dark, in the languages with the longest words and other scripts.
 #[test]
 fn settings_can_be_read_and_used_everywhere() {
@@ -352,9 +473,21 @@ fn settings_can_be_read_and_used_everywhere() {
                 s.click("#open-sidebar").unwrap();
             }
             s.click("#to-settings").unwrap();
-            for id in ["general", "models", "appearance", "responses", "tools", "memory", "data"] {
+            for id in [
+                "general",
+                "models",
+                "appearance",
+                "responses",
+                "tools",
+                "memory",
+                "knowledge",
+                "data",
+            ] {
                 let name = words.t(&format!("settings.page.sections.{id}"));
                 s.click(&format!("tab \"{name}\"")).unwrap();
+                if id == "knowledge" {
+                    s.click("#base-b1").unwrap();
+                }
                 let found = s.audit();
                 assert!(found.is_empty(), "{language} {size} {id}: {found:?}");
                 if id == "models" {

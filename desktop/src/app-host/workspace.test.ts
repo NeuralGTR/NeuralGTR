@@ -3,7 +3,7 @@
  * with a made-up server behind it. What the chats themselves do is web/src/lib/workspace/headless.test.ts.
  */
 
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -16,6 +16,7 @@ import type { CodePart } from "@/lib/workspace/worker";
 
 import { workspaceBundle } from "../../scripts/workspace-bundle.mjs";
 
+import { addDocuments } from "./documents";
 import { openDoor } from "./door";
 import { openWorkspace } from "./workspace";
 
@@ -86,6 +87,27 @@ describe("the chats' worker", () => {
     expect(state!.look.theme).toBe("dark");
     // Unchanged ones aren't sent back.
     expect(code.skillsOff).toEqual(["review"]);
+  });
+
+  it("reads a folder into a knowledge base whole, and says what it left out", async () => {
+    const folder = path.join(dir, "Manuals");
+    mkdirSync(path.join(folder, "node_modules"), { recursive: true });
+    mkdirSync(path.join(folder, "kitchen"));
+    writeFileSync(path.join(folder, "kitchen", "kettle.txt"), "x".repeat(150_000));
+    writeFileSync(path.join(folder, "node_modules", "skipped.txt"), "no");
+    writeFileSync(path.join(folder, "empty.md"), " ");
+    const { id } = (await w.command({ type: "knowledge.create", name: "Manuals" })) as { id: string };
+    await addDocuments({ base: id, paths: [folder] }, w.command);
+    const { knowledge } = (await w.state()) as ChatState;
+    // More than a message holds, and not cut.
+    expect(knowledge.bases[0].sources).toEqual([expect.objectContaining({ name: "kettle.txt", path: "Manuals/kitchen/kettle.txt", chars: 150_000 })]);
+    expect(knowledge.bases[0].sources[0].cut).toBeUndefined();
+    expect(knowledge.error).toContain("empty.md");
+    expect(knowledge.reading[id]).toBe(0);
+
+    mkdirSync(path.join(dir, "Nothing"));
+    await addDocuments({ base: id, paths: [path.join(dir, "Nothing")] }, w.command);
+    expect(((await w.state()) as ChatState).knowledge).toMatchObject({ error: expect.stringContaining("Nothing in that folder"), reading: { [id]: 0 } });
   });
 
   it("starts again on signing in, with everything kept", async () => {

@@ -66,6 +66,7 @@
 {"type":"knowledge.link","id":"k1","url":"https://example.test"},
 {"type":"knowledge.files.add","id":"k1","files":[]},
 {"type":"knowledge.export","id":"k1"},
+{"type":"knowledge.reading","id":"k1","by":-1},
 {"type":"knowledge.import","name":"manuals.knowledge.json","text":"{}"},
 {"type":"knowledge.source.remove","id":"k1","source":"s1"},
 {"type":"knowledge.use","id":"c1","bases":["k1"]},

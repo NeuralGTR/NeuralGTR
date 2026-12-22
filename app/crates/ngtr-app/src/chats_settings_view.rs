@@ -21,7 +21,7 @@ const MEMORIES: usize = 200;
 const ROUNDS: f64 = 12.0;
 const MOST_ROUNDS: f64 = 40.0;
 
-const SECTIONS: [(Section, Pic, &str, &str); 7] = [
+const SECTIONS: [(Section, Pic, &str, &str); 8] = [
     (
         Section::General,
         Pic::Settings,
@@ -57,6 +57,12 @@ const SECTIONS: [(Section, Pic, &str, &str); 7] = [
         Pic::Bulb,
         "settings.page.sections.memory",
         "settings.page.intros.memory",
+    ),
+    (
+        Section::Knowledge,
+        Pic::Book,
+        "settings.page.sections.knowledge",
+        "settings.page.intros.knowledge",
     ),
     (
         Section::Data,
@@ -333,6 +339,7 @@ impl Page<'_> {
             Section::Responses => self.responses(),
             Section::Tools => self.tools(),
             Section::Memory => self.memory(),
+            Section::Knowledge => self.knowledge(),
             Section::Data => self.data(),
         };
         let column = col()
@@ -394,7 +401,7 @@ impl Page<'_> {
         )
     }
 
-    fn what(&self, title: String, hint: Option<String>) -> El<Msg> {
+    pub(crate) fn what(&self, title: String, hint: Option<String>) -> El<Msg> {
         let hint = hint.map(|h| text(h).font_size(13.0).line_height(20.0 / 13.0).color(self.t.muted));
         col()
             .align(Align::Stretch)

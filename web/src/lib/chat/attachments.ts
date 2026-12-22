@@ -109,7 +109,7 @@ function dataUrl(file: File): Promise<string> {
 }
 
 /** Folders we never read in a folder upload (dependencies, build output, version control). */
-const SKIP_DIRS = /(^|\/)(node_modules|\.git|\.next|dist|build|__pycache__|\.venv|venv|target)(\/|$)/;
+export const SKIP_DIRS = /(^|\/)(node_modules|\.git|\.next|dist|build|__pycache__|\.venv|venv|target)(\/|$)/;
 export const MAX_FOLDER_FILES = 200;
 
 /** Largest zip archive we open (its files still follow MAX_FILE_BYTES each and MAX_FOLDER_FILES in all). */

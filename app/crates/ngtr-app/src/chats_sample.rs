@@ -47,7 +47,7 @@ pub fn start() -> Value {
         },
         "serverError": null, "memories": memories(), "notice": null, "streaming": [], "replying": [],
         "projects": [{ "id": "p1", "name": "New kitchen", "instructions": "", "files": [] }],
-        "knowledge": { "bases": [], "reading": {}, "error": null, "missing": 0, "syncError": null },
+        "knowledge": knowledge(),
         "schedules": { "status": "off" },
         "account": { "status": "signed-out", "host": "neuralgtr.example", "mode": null, "user": null, "error": null, "keychain": true, "announcement": "",
             "off": [], "sharedProjects": false, "sync": { "status": "off", "at": null, "error": null, "tooBig": 0, "usage": null } },
@@ -125,6 +125,18 @@ fn makers() -> Value {
 fn themes() -> Value {
     let rows: Value = serde_json::from_str(include_str!("../../../fixtures/chats.json")).unwrap_or_default();
     rows[0]["state"]["themes"].clone()
+}
+
+/// Two knowledge bases, one with a page and files of a folder in it.
+pub fn knowledge() -> Value {
+    json!({ "bases": [
+        { "id": "b1", "name": "Kitchen manuals", "createdAt": ago(20 * DAY), "sources": [
+            { "id": "s1", "name": "kettle.pdf", "kind": "file", "path": "Manuals/kettle.pdf", "chars": 7_400, "addedAt": ago(20 * DAY) },
+            { "id": "s2", "name": "How to descale a kettle", "kind": "link", "url": "https://help.example.test/descale", "chars": 2_900, "addedAt": 1_796_000_000_000_u64 },
+            { "id": "s3", "name": "oven.txt", "kind": "file", "chars": 4_000_000, "cut": true, "addedAt": ago(DAY) },
+        ] },
+        { "id": "b2", "name": "Contracts", "createdAt": ago(DAY), "sources": [] },
+    ], "reading": {}, "error": null, "missing": 0, "syncError": null })
 }
 
 fn memories() -> Value {

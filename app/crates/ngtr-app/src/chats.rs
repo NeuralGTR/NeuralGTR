@@ -98,6 +98,8 @@ pub enum Asked {
     LocalLinked,
     /// Chats from a backup.
     Added,
+    /// A knowledge base was made, with the id it has.
+    BaseMade,
     /// The start of a sign-in, its end, or the page again.
     SignIn,
 }
@@ -282,6 +284,7 @@ impl Chats {
                 | Asked::LocalFiles(_)
                 | Asked::LocalLinked
                 | Asked::Added
+                | Asked::BaseMade
         );
         // What went wrong is said where the user is.
         if of_settings || (self.setup.open.is_some() && reply.is_err() && matches!(asked, Asked::Done | Asked::Export)) {

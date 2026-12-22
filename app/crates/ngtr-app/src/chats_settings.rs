@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::chats::{Act, Asked};
 use crate::desk::{Msg, Out, Tag};
+use crate::knowledge_settings::{Books, Shelf};
 use crate::models_settings::{Models, ModelsSetup, Was, keeps};
 
 /// The longest a reply can be set to.
@@ -27,6 +28,7 @@ pub enum Section {
     Memory,
     Data,
     Models,
+    Knowledge,
 }
 
 /// A text the user types, before it is saved.
@@ -78,6 +80,7 @@ pub enum Setting {
     Change(Option<(String, String)>),
     Changed,
     Models(Models),
+    Knowledge(Shelf),
 }
 
 /// Typed text; a key among them is never printed.
@@ -110,6 +113,7 @@ pub(crate) struct Setup {
     pub project: Option<String>,
     pub changing: Option<String>,
     pub models: ModelsSetup,
+    pub books: Books,
 }
 
 impl Setup {
@@ -200,6 +204,7 @@ impl Setup {
                 | Asked::LocalLinked,
                 reply,
             ) => self.models.replied(asked, reply, out),
+            (Asked::BaseMade, Ok(v)) => self.books.made(&v),
             (Asked::Added, Ok(v)) => self.added = serde_json::from_value(v).ok(),
             (_, Err(error)) => self.said = Some((true, error)),
             _ => {}
@@ -237,6 +242,7 @@ impl Setup {
             self.act(Setting::Keep(field), state, out, cx);
         }
         self.of_models(state, out, |models, was, set| models.keep_typed(was, set));
+        self.books.keep_typed(out);
     }
 
     pub fn act(&mut self, setting: Setting, state: &ChatState, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
@@ -355,6 +361,7 @@ impl Setup {
                 ask(Asked::EngineSaved, command, out);
             }
             Setting::Models(what) => self.of_models(state, out, |models, was, set| models.act(what, was, out, cx, set)),
+            Setting::Knowledge(what) => self.books.act(what, &state.knowledge, out, cx),
             Setting::Category(id) => self.category = Some(id),
             Setting::For(project) => self.project = project,
             Setting::Remember => {
@@ -390,7 +397,7 @@ impl Setup {
     }
 }
 
-fn ask(asked: Asked, command: ChatCommand, out: &dyn Fn(Out)) {
+pub(crate) fn ask(asked: Asked, command: ChatCommand, out: &dyn Fn(Out)) {
     out(Out::Call(Tag::Chat(asked), COMMAND, Some(json!(command))));
 }
 
