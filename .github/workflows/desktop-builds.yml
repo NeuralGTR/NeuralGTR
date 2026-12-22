@@ -189,6 +189,15 @@ jobs:
           & $exe --write $dir -- cmd.exe /d /s /c "echo ok> check.txt"
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path check.txt)) { throw "the packaged sandbox failed ($LASTEXITCODE)" }
           Pop-Location
+      # A slim system has only what a package asks for, so this fails when llama-server needs something nobody declared.
+      - name: The .deb's llama-server starts on a slim Debian
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm -v "$PWD/out/make/deb/x64:/deb:ro" debian:13-slim sh -euc '
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends /deb/*.deb > /dev/null
+            /usr/lib/neuralgtr/resources/llama/llama-server --version'
+          rpm -qp --requires out/make/rpm/x64/*.rpm | grep -F "libgomp.so.1()(64bit)"
       - name: Flatpak (x64)
         if: runner.os == 'Linux'
         run: npm run make:flatpak
@@ -244,6 +253,7 @@ jobs:
       - run: node scripts/build-terminal.mjs && node scripts/build-input.mjs && node scripts/fetch-llama.mjs && node scripts/fetch-ripgrep.mjs
       - run: npm run package
       - run: npm run make:snap
+      - run: unsquashfs -l out/make/snap/*.snap | grep -F resources/llama/libgomp.so.1
       - uses: actions/upload-artifact@v7
         with:
           name: neuralgtr-snap
@@ -277,6 +287,7 @@ jobs:
           su builder -c "makepkg --nodeps --force"
           pacman -U --noconfirm neuralgtr-bin-*.pkg.tar.zst
           test -x /usr/bin/neuralgtr
+          /opt/neuralgtr/resources/llama/llama-server --version
           test -u /opt/neuralgtr/chrome-sandbox
           test -f /usr/share/applications/neuralgtr.desktop
           test -f /usr/share/icons/hicolor/512x512/apps/neuralgtr.png

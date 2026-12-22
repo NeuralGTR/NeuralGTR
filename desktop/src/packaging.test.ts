@@ -36,6 +36,17 @@ describe("Linux packages", () => {
     expect(manifest).toContain("path: ../../out/NeuralGTR-linux-arm64");
   });
 
+  it("ask for the library the bundled llama-server needs", async () => {
+    const { default: forge } = (await import("../forge.config.js")) as unknown as {
+      default: { makers: { name: string; config: { options?: { depends?: string[]; requires?: string[] } } }[] };
+    };
+    const maker = (name: string) => forge.makers.find((m) => m.name === `@electron-forge/maker-${name}`)?.config.options;
+    expect(maker("deb")?.depends).toContain("libgomp1");
+    expect(maker("rpm")?.requires).toContain("libgomp.so.1()(64bit)");
+    expect(read("packaging/aur/PKGBUILD")).toMatch(/^depends=\(.*'libgomp'/m);
+    expect(read("packaging/snap/snapcraft.yaml")).toContain("stage-packages: [libgomp1]");
+  });
+
   it("keep the AUR package's .SRCINFO in step with its PKGBUILD's sources and dependencies", () => {
     const pkgbuild = read("packaging/aur/PKGBUILD");
     const srcinfo = read("packaging/aur/.SRCINFO");

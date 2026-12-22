@@ -215,6 +215,9 @@ build scripts).
 - **Linux** packages install the app in `/usr/lib/neuralgtr` with a `neuralgtr` command and a menu entry. The
   `.deb` recommends `bubblewrap` (the [command sandbox](code.md#the-sandbox-on-linux)). Building them needs `fakeroot`,
   `rpm` and `squashfs-tools` (`mksquashfs`, for the AppImage).
+- **`libgomp`:** the bundled llama-server needs GCC's OpenMP library, which a slim system doesn't have. The `.deb`, `.rpm` and AUR
+  packages ask for it and the Snap brings it. An AppImage and the zip can't ask: there, install `libgomp1` (Debian, Ubuntu) or
+  `libgomp` if local models don't start.
 - **Every package** carries the [terminal service](code.md#terminal) built for its processor (`resources/bin/ngtr-terminal`,
   `.exe` on Windows): the `make` scripts build it with cargo (`scripts/build-terminal.mjs`), so they need Rust with the
   targets of both processors (`x86_64-apple-darwin` and `aarch64-apple-darwin`; `x86_64-unknown-linux-gnu` and

@@ -12,6 +12,7 @@ pkgbase = neuralgtr-bin
 	depends = libsecret
 	depends = libdrm
 	depends = mesa
+	depends = libgomp
 	optdepends = bubblewrap: the command sandbox for NeuralGTR Code
 	optdepends = git: version control in NeuralGTR Code
 	provides = neuralgtr

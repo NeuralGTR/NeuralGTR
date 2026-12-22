@@ -31,10 +31,14 @@ apps:
 parts:
   neuralgtr:
     plugin: nil
+    # The bundled llama-server needs it, and a classic snap can't count on the system's.
+    stage-packages: [libgomp1]
     # The packaged app for this processor (forge names it x64 or arm64).
     override-build: |
       case "$CRAFT_ARCH_BUILD_FOR" in amd64) arch=x64 ;; arm64) arch=arm64 ;; *) echo "no NeuralGTR build for $CRAFT_ARCH_BUILD_FOR"; exit 1 ;; esac
       cp -a "$CRAFT_PROJECT_DIR/../../out/NeuralGTR-linux-$arch" "$CRAFT_PART_INSTALL/neuralgtr"
+      # Beside llama-server, where it looks first.
+      cp -L "$CRAFT_PART_INSTALL"/usr/lib/*-linux-gnu/libgomp.so.1 "$CRAFT_PART_INSTALL/neuralgtr/resources/llama/"
       # The packaged folder is owner-only (drwx------); a snap's files must be readable by everyone.
       chmod -R u+rwX,go+rX,go-w "$CRAFT_PART_INSTALL/neuralgtr"
       install -Dm644 "$CRAFT_PROJECT_DIR/neuralgtr.desktop" "$CRAFT_PART_INSTALL/usr/share/applications/neuralgtr.desktop"

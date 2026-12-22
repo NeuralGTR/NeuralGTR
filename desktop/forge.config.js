@@ -109,6 +109,8 @@ export default {
         options: {
           ...linux,
           maintainer: "Cemal Shabinas",
+          // The bundled llama-server needs it, and a slim system doesn't have it.
+          depends: ["libgomp1"],
           recommends: ["bubblewrap"],
           scripts: { postinst: "packaging/linux/deb-postinst", postrm: "packaging/linux/deb-postrm" },
         },
@@ -121,6 +123,8 @@ export default {
         options: {
           ...linux,
           license: "AGPL-3.0-only",
+          // As for the .deb. By the library's name: Fedora and openSUSE call the package differently.
+          requires: ["libgomp.so.1()(64bit)"],
           specTemplate: path.resolve("packaging", "rpm", "spec.ejs"),
           scripts: { post: "packaging/linux/rpm-post", postun: "packaging/linux/rpm-postun" },
         },
