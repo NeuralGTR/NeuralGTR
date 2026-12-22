@@ -1146,7 +1146,9 @@ fix, until the last stage. In order:
       ([desktop-core.md](../product/desktop-core.md#sessions-and-tabs))
 - [x] **The Code window's transcript as the web app has it** (2026-12-22): cards, files of each turn, approvals in place, rewinding
       ([desktop-core.md](../product/desktop-core.md#the-transcript))
-- [ ] **The rest of the Code window:** the transcript's previews, formulas and secrets, the Inspector's other tabs, goals, automations, worktrees, commits, settings
+- [x] **The Code window's message field as the web app has it** (2026-12-22): its row, model names, and messages for later
+      ([desktop-core.md](../product/desktop-core.md#the-message-field))
+- [ ] **The rest of the Code window:** the field's `/` and `@` menus and context meter, the transcript's previews, formulas and secrets, the Inspector's other tabs, goals, automations, worktrees, commits, settings
 - [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs
   - [x] **What's behind chats, settings and the account** (2026-12-22): the web app's own code runs in a thread for the app's
         host, with typed messages for the window ([desktop-core.md](../product/desktop-core.md#chats-settings-and-accounts))

@@ -5,6 +5,7 @@
 mod attach;
 mod describe;
 mod desk;
+mod foot;
 pub mod link;
 mod markdown;
 mod rows;

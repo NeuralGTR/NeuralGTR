@@ -14,6 +14,7 @@ import { errorSummary, MAX_FULL_CHARS, MAX_SCANNED_PAGES, readAttachments, SCANN
 import { imageDescriber } from "@/lib/chat/image-describe";
 import { MAX_MENTIONED, namePictures } from "@/lib/chat/image-mentions";
 import { pdfPages } from "@/lib/documents/pdf-text";
+import { modelTitle } from "@/lib/models/model-strengths";
 import type { Attachment } from "@/types/chat";
 
 import { ask } from "./native.js";
@@ -102,5 +103,5 @@ export async function readFiles(a: Record<string, unknown>): Promise<ReadFiles> 
   return { attachments, mention: mention.length > MAX_MENTIONED ? [] : mention, error: errorSummary(errors) };
 }
 
-/** The models, each with the one of ours that describes pictures for it, when it can't see them itself. */
-export const withDescribers = (models: ModelInfo[]) => models.map((m) => ({ ...m, describer: imageDescriber(models, m.id) }));
+/** The models, each with its name and the one of ours that describes pictures for it, when it can't see them itself. */
+export const withDescribers = (models: ModelInfo[]) => models.map((m) => ({ ...m, title: modelTitle(m), describer: imageDescriber(models, m.id) }));

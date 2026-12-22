@@ -2,12 +2,11 @@
 
 use everglass::prelude::*;
 use ngtr_client::State;
-use ngtr_protocol::{Mode, Project, Session};
+use ngtr_protocol::{Project, Session};
 use ngtr_session::{TabsEvent, display_path};
 
-use crate::attach::pictures;
 use crate::desk::{Desk, Msg};
-use crate::markdown::{COLUMN, SIZE};
+use crate::foot::MODES;
 use crate::sidebar::{Do, WIDTH, missing};
 use crate::style::{self, Pic, ROUND, hover, pic};
 
@@ -475,152 +474,7 @@ impl Desk {
                 ),
             )
     }
-
-    fn foot(&self, env: &Env, phone: bool) -> El<Msg> {
-        let t = &env.theme;
-        let w = &self.words;
-        let mode = self.session().map_or(Mode::Ask, |s| s.mode.clone());
-        let hint = match (self.running(), &mode) {
-            (true, _) => "code.codeWorkspace.addToTheTask",
-            (false, Mode::Plan) => "code.codeWorkspace.describeTheTaskIt",
-            (false, _) => "code.codeWorkspace.whatShouldWeBuild",
-        };
-        let on = MODES.iter().position(|m| m.0 == mode).unwrap_or(MODES.len());
-        let modes = MODES.iter().map(|(m, name)| (w.t(name), Msg::Mode(m.clone()))).collect();
-        let models: Vec<(String, Msg)> = self.models.iter().map(|m| (m.id.clone(), Msg::Model(m.id.clone()))).collect();
-        let picked = self.model().and_then(|m| self.models.iter().position(|x| x.id == m.id));
-        let model = if models.is_empty() {
-            text(w.t("code.codeWorkspace.noModel")).color(t.muted).truncate()
-        } else if let Some(on) = picked {
-            style::quiet_select(t, w.t("code.codeWorkspace.summary.model"), models, on)
-                .key("model")
-                .max_w(if phone { 170.0 } else { 260.0 })
-        } else {
-            // The session's own model isn't offered now: say so, and let another be picked.
-            let gone = self.session().and_then(|s| s.model.clone()).unwrap_or_default();
-            let gone = w.say("code.codeWorkspace.missing", &[("agent", (&gone).into())]);
-            let mut all = models;
-            all.push((gone, Msg::Model(String::new())));
-            let on = all.len() - 1;
-            style::quiet_select(t, w.t("code.codeWorkspace.summary.model"), all, on)
-                .key("model")
-                .max_w(if phone { 170.0 } else { 260.0 })
-        };
-        let send = self.can_send();
-        let files = self.attached.of(self.open.as_ref());
-        let sees = self.model().is_some_and(|m| m.sees());
-        let attach = w.t(if sees {
-            "code.codeWorkspace.attachImagesTextCode"
-        } else {
-            "code.codeWorkspace.attachTextCodePdf"
-        });
-        let attach = round(t, Pic::Plus, 18.0, w.t("code.codeWorkspace.attachFiles"), Msg::Attach)
-            .key("attach")
-            .size(36.0, 36.0)
-            .tooltip(attach);
-        let go = if self.running() && !send {
-            circle(t, w.t("code.codeWorkspace.stop"), Msg::Stop)
-                .key("stop")
-                .child(row().fixed().size(11.0, 11.0).radius(2.5).fill(t.on_accent))
-        } else {
-            circle(t, w.t("code.codeWorkspace.send"), Msg::Send)
-                .key("send")
-                .disabled(!send)
-                .child(pic(Pic::Up, 18.0))
-        };
-        let composer = col()
-            .align(Align::Stretch)
-            .gap(4.0)
-            .px(10.0)
-            .py(8.0)
-            .radius(24.0)
-            .fill(t.background)
-            .border(1.0, if self.attached.held { t.accent } else { t.border })
-            .on_paste(Msg::Pasted)
-            .shadow(1.0, 4.0, everglass::Color::BLACK.with_alpha(if t.dark { 0.3 } else { 0.06 }))
-            .maybe(self.chips(t))
-            .child(
-                input(self.draft())
-                    .key("message")
-                    .multiline()
-                    .placeholder(w.t(hint))
-                    .label(w.t(hint))
-                    .whole_words(pictures(files).map(|n| format!("@{n}")))
-                    .on_input(Msg::Draft)
-                    .on_submit(Msg::Send)
-                    .font_size(SIZE)
-                    .min_h(44.0)
-                    .max_h(220.0)
-                    .px(8.0)
-                    .py(6.0)
-                    .radius(12.0),
-            )
-            .child(
-                row()
-                    .gap(4.0)
-                    .child(attach)
-                    .child(style::quiet_select(t, w.t("code.codeWorkspace.permissions"), modes, on).key("mode"))
-                    .child(spacer())
-                    .child(model)
-                    .child(go),
-            );
-        row().fixed().justify(Justify::Center).px(20.0).py(14.0).child(
-            col()
-                .grow()
-                .max_w(COLUMN + 24.0)
-                .align(Align::Stretch)
-                .gap(8.0)
-                .maybe(self.redo_line(t))
-                .child(composer)
-                .maybe(
-                    self.attached
-                        .trouble
-                        .as_ref()
-                        .map(|s| text(s.clone()).font_size(12.0).color(t.danger).text_center().role(Role::Alert)),
-                ),
-        )
-    }
 }
-
-impl Desk {
-    /// Above the message field after a rewind: **Redo** puts back what it took.
-    fn redo_line(&self, t: &Theme) -> Option<El<Msg>> {
-        let count = usize::try_from(self.session()?.redo?).ok().filter(|n| *n > 0)?;
-        let name = self.words.t("code.rewindMenu.redo");
-        let redo = row()
-            .fixed()
-            .gap(4.0)
-            .min_h(32.0)
-            .px(12.0)
-            .radius(16.0)
-            .target()
-            .hover_fill(hover(t))
-            .role(Role::Button)
-            .label(name.clone())
-            .disabled(self.running())
-            .on_press(Msg::Redo)
-            .child(pic(Pic::Redo, 13.0))
-            .child(text(name).font_size(14.0).weight(500.0));
-        let said = self.words.say("code.rewindMenu.redoLine", &[("count", count.into())]);
-        Some(
-            row()
-                .gap(12.0)
-                .px(12.0)
-                .py(8.0)
-                .radius(12.0)
-                .border(1.0, t.border)
-                .child(text(said).font_size(14.0).line_height(10.0 / 7.0).color(t.muted).grow())
-                .child(redo),
-        )
-    }
-}
-
-const MODES: [(Mode, &str); 4] = [
-    (Mode::Ask, "code.modes.ask"),
-    (Mode::AutoEdit, "code.modes.autoEdit"),
-    (Mode::FullAuto, "code.modes.fullAuto"),
-    (Mode::Plan, "code.modes.plan"),
-];
 
 /// How tall the top edge is, as tall as a title bar with the window's buttons in it.
 const TOP: f32 = 52.0;
@@ -663,20 +517,4 @@ pub(crate) fn round(t: &Theme, p: Pic, size: f32, name: String, press: Msg) -> E
         .tooltip(name)
         .on_press(press)
         .child(pic(p, size))
-}
-
-/// The composer's one filled button.
-fn circle(t: &Theme, name: String, press: Msg) -> El<Msg> {
-    row()
-        .fixed()
-        .center()
-        .size(36.0, 36.0)
-        .radius(ROUND)
-        .fill(t.accent)
-        .color(t.on_accent)
-        .target()
-        .role(Role::Button)
-        .label(name.clone())
-        .tooltip(name)
-        .on_press(press)
 }

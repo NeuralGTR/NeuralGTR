@@ -1,0 +1,288 @@
+//! What is under a session's transcript: its tasks, **Redo**, the message field with its row, and where a task is sent
+//! (`components/code/session-view.tsx`).
+
+use everglass::prelude::*;
+use ngtr_protocol::{Mode, TodoStatus};
+
+use crate::attach::pictures;
+use crate::desk::{Desk, Msg};
+use crate::sidebar;
+use crate::style::{self, Pic, ROUND, hover, pic};
+use crate::view::round;
+
+pub(crate) const MODES: [(Mode, &str); 4] = [
+    (Mode::Ask, "code.modes.ask"),
+    (Mode::AutoEdit, "code.modes.autoEdit"),
+    (Mode::FullAuto, "code.modes.fullAuto"),
+    (Mode::Plan, "code.modes.plan"),
+];
+
+/// `MODEL_VARIANTS` in `web/src/lib/agent/agents.ts`; none is the model's own settings.
+const VARIANTS: [&str; 3] = ["", "fast", "deep"];
+
+/// The settings get a row of their own in a field narrower than this (`@max-lg`).
+const NARROW: f32 = 512.0;
+
+impl Desk {
+    pub(crate) fn foot(&self, env: &Env, phone: bool) -> El<Msg> {
+        let t = &env.theme;
+        let side = if env.size.width < 640.0 { 16.0 } else { 24.0 };
+        let beside = if !phone && self.beside { sidebar::WIDTH } else { 0.0 };
+        let field = (env.size.width as f32 - beside).min(768.0) - 2.0 * side;
+        let fade = row()
+            .absolute(Some(-24.0), Some(0.0), None, Some(0.0))
+            .h(24.0)
+            .allow(everglass::Rule::Spills, "it fades the end of the transcript above")
+            .gradient(90.0, [(0.0, t.background.with_alpha(0.0)), (1.0, t.background)]);
+        row().fixed().justify(Justify::Center).px(side).pb(16.0).child(fade).child(
+            col()
+                .grow()
+                .max_w(768.0 - 2.0 * side)
+                .align(Align::Stretch)
+                .gap(8.0)
+                .maybe(self.redo_line(t))
+                .maybe(self.tasks(t))
+                .child(self.field(t, field < NARROW))
+                .child(self.under(t)),
+        )
+    }
+
+    fn field(&self, t: &Theme, narrow: bool) -> El<Msg> {
+        let w = &self.words;
+        let say = |key: &str| w.t(&format!("code.codeWorkspace.{key}"));
+        let hint = say(match (self.running(), self.session().map(|s| &s.mode)) {
+            (true, _) => "addToTheTask",
+            (false, Some(Mode::Plan)) => "describeTheTaskIt",
+            (false, _) => "describeTheTaskOr",
+        });
+        let files = self.attached.of(self.open.as_ref());
+        let words = input(self.draft())
+            .key("message")
+            .multiline()
+            .placeholder(hint.clone())
+            .label(hint)
+            .whole_words(pictures(files).map(|n| format!("@{n}")))
+            .on_input(Msg::Draft)
+            .on_submit(Msg::Send)
+            .when(self.running(), |i| {
+                // While a turn runs, Alt+Enter keeps the message for when it ends instead of adding it now.
+                i.on_key(|key, mods| (*key == Key::Enter && mods.alt).then_some(Msg::Later))
+            })
+            .font_size(15.0)
+            .line_height(1.5)
+            .min_h(48.0)
+            .max_h(240.0);
+        let attach = say(if self.model().is_some_and(crate::desk::Model::sees) {
+            "attachImagesTextCode"
+        } else {
+            "attachTextCodePdf"
+        });
+        let attach = round(t, Pic::Plus, 18.0, say("attachFiles"), Msg::Attach)
+            .key("attach")
+            .size(36.0, 36.0)
+            .tooltip(attach);
+        let row = row().gap(4.0);
+        let row = if narrow {
+            row.child(attach)
+        } else {
+            row.child(attach).children(self.settings(t))
+        };
+        let row = row.child(spacer()).child(self.models_menu(t)).children(self.buttons(t));
+        col()
+            .align(Align::Stretch)
+            .px(16.0)
+            .pt(12.0)
+            .pb(8.0)
+            .radius(24.0)
+            .fill(t.background)
+            .border(1.0, if self.attached.held { t.accent } else { t.border })
+            .on_paste(Msg::Pasted)
+            .shadow(1.0, 3.0, everglass::Color::BLACK.with_alpha(if t.dark { 0.3 } else { 0.05 }))
+            .maybe(self.chips(t))
+            .child(words)
+            .when(narrow, |c| c.child(everglass::prelude::row().gap(4.0).children(self.settings(t))))
+            .child(row)
+    }
+
+    /// How the session works: what it may do without asking, and how hard its model thinks.
+    fn settings(&self, t: &Theme) -> [El<Msg>; 2] {
+        let w = &self.words;
+        let mode = self.session().map_or(Mode::Ask, |s| s.mode.clone());
+        let on = MODES.iter().position(|m| m.0 == mode).unwrap_or(MODES.len());
+        let modes = MODES.iter().map(|(m, name)| (w.t(name), Msg::Mode(m.clone()))).collect();
+        let own = self.session().and_then(|s| s.variant.as_deref()).unwrap_or_default();
+        let hard = VARIANTS.iter().position(|v| *v == own).unwrap_or(VARIANTS.len());
+        let name = |id: &str| match id {
+            "" => w.t("code.codeWorkspace.normal"),
+            id => w.say("code.codeWorkspace.variant.label", &[("id", id.into())]),
+        };
+        let variants = VARIANTS.iter().map(|v| (name(v), Msg::Variant(v))).collect();
+        let hint = match own {
+            "" => w.t("code.codeWorkspace.theModelSOwn"),
+            id => w.say("code.codeWorkspace.variant.hint", &[("id", id.into())]),
+        };
+        [
+            style::quiet_select(t, w.t("code.codeWorkspace.permissions"), modes, on).key("mode"),
+            style::quiet_select(t, w.t("code.codeWorkspace.modelVariant"), variants, hard)
+                .key("variant")
+                .tooltip(hint),
+        ]
+    }
+
+    fn models_menu(&self, t: &Theme) -> El<Msg> {
+        let w = &self.words;
+        let mut all: Vec<(String, Msg)> = self.models.iter().map(|m| (m.title.clone(), Msg::Model(m.id.clone()))).collect();
+        if all.is_empty() {
+            return text(w.t("code.codeWorkspace.noModel")).font_size(14.0).color(t.muted).truncate();
+        }
+        let on = self
+            .model()
+            .and_then(|m| self.models.iter().position(|x| x.id == m.id))
+            .unwrap_or_else(|| {
+                // The session's own model isn't offered now: say so, and let another be picked.
+                let gone = self.session().and_then(|s| s.model.clone()).unwrap_or_default();
+                let gone = w.say("code.codeWorkspace.missing", &[("agent", (&gone).into())]);
+                all.push((gone, Msg::Model(String::new())));
+                all.len() - 1
+            });
+        // The model's name gives way first, so the row never overflows.
+        style::quiet_select(t, w.t("code.codeWorkspace.summary.model"), all, on)
+            .key("model")
+            .max_w(260.0)
+    }
+
+    /// **Send**; while a turn runs **Stop**, with the two ways to add to it once something is typed.
+    fn buttons(&self, t: &Theme) -> Vec<El<Msg>> {
+        let say = |key: &str| self.words.t(&format!("code.codeWorkspace.{key}"));
+        let send = self.can_send();
+        if !self.running() {
+            let send = circle(t, say("send"), Msg::Send)
+                .key("send")
+                .disabled(!send)
+                .child(pic(Pic::Up, 17.0));
+            return vec![send];
+        }
+        let add = |key: &'static str, p: Pic, size: f32, name: &str, hint: &str, press: Msg| {
+            round(t, p, size, say(name), press)
+                .key(key)
+                .size(36.0, 36.0)
+                .color(t.text)
+                .border(1.0, t.border)
+                .tooltip(say(hint))
+        };
+        let mut all = Vec::new();
+        if send {
+            all.push(add("later", Pic::Clock, 16.0, "sendWhenThisTurn", "sendWhenThisTurn2", Msg::Later));
+            all.push(add("send", Pic::Up, 17.0, "addToTheTask2", "addToTheTask3", Msg::Send));
+        }
+        let square = row().fixed().size(9.0, 9.0).radius(2.0).fill(t.on_accent);
+        all.push(circle(t, say("stop"), Msg::Stop).key("stop").child(square));
+        all
+    }
+
+    /// Where a task's messages go, or what keeps one from going.
+    fn under(&self, t: &Theme) -> El<Msg> {
+        let w = &self.words;
+        let say = |key: &str| w.t(&format!("code.codeWorkspace.{key}"));
+        let line = |s: String| text(s).font_size(12.0).line_height(4.0 / 3.0).color(t.muted).text_center();
+        let line = if let Some(wrong) = &self.attached.trouble {
+            line(wrong.clone()).color(t.danger).role(Role::Alert)
+        } else if let Some(error) = &self.no_models {
+            line(w.say("code.codeWorkspace.modelsUnavailable", &[("modelError", error.into())]))
+        } else if let Some(m) = self.model() {
+            line(match m.place() {
+                _ if !m.ready() => say("thisModelIsnT"),
+                None => say("destination.ours"),
+                Some(place) if is_here(place) => say("destination.local"),
+                Some(place) => w.say("code.codeWorkspace.destination.provider", &[("provider", place.into())]),
+            })
+        } else {
+            line(say("pickAModelTo"))
+        };
+        col().align(Align::Stretch).px(8.0).child(line.key("where"))
+    }
+
+    /// The agent's own list of what is to do.
+    fn tasks(&self, t: &Theme) -> Option<El<Msg>> {
+        let all = &self.session()?.todos;
+        let tasks = all.iter().map(|task| {
+            let dot = row().fixed().size(8.0, 8.0).radius(4.0);
+            let span = Span::new(task.content.clone());
+            let (dot, span) = match task.status {
+                TodoStatus::Completed => (dot.fill(t.muted), span.strike()),
+                TodoStatus::InProgress => (dot.fill(t.accent).pulse(2.0, 0.0), span),
+                _ => (dot.border(1.0, t.muted), span),
+            };
+            let words = rich(vec![span]).font_size(14.0).line_height(10.0 / 7.0).grow();
+            row().gap(8.0).py(2.0).role(Role::ListItem).child(dot).child(match task.status {
+                TodoStatus::Completed => words.color(t.muted),
+                TodoStatus::InProgress => words.weight(500.0),
+                _ => words,
+            })
+        });
+        (!all.is_empty()).then(|| {
+            col()
+                .align(Align::Stretch)
+                .px(12.0)
+                .py(8.0)
+                .radius(12.0)
+                .border(1.0, t.border)
+                .role(Role::List)
+                .label(self.words.t("code.codeWorkspace.taskList"))
+                .children(tasks)
+        })
+    }
+
+    /// Above the message field after a rewind: **Redo** puts back what it took.
+    fn redo_line(&self, t: &Theme) -> Option<El<Msg>> {
+        let count = usize::try_from(self.session()?.redo?).ok().filter(|n| *n > 0)?;
+        let name = self.words.t("code.rewindMenu.redo");
+        let redo = row()
+            .fixed()
+            .gap(4.0)
+            .min_h(32.0)
+            .px(12.0)
+            .radius(16.0)
+            .target()
+            .hover_fill(hover(t))
+            .role(Role::Button)
+            .label(name.clone())
+            .disabled(self.running())
+            .on_press(Msg::Redo)
+            .child(pic(Pic::Redo, 13.0))
+            .child(text(name).font_size(14.0).weight(500.0));
+        let said = self.words.say("code.rewindMenu.redoLine", &[("count", count.into())]);
+        Some(
+            row()
+                .gap(12.0)
+                .px(12.0)
+                .py(8.0)
+                .radius(12.0)
+                .border(1.0, t.border)
+                .child(text(said).font_size(14.0).line_height(10.0 / 7.0).color(t.muted).grow())
+                .child(redo),
+        )
+    }
+}
+
+/// Whether a model's place is this computer (`destination` in session-view.tsx).
+fn is_here(place: &str) -> bool {
+    let place = place.to_lowercase();
+    place.starts_with("this mac") || place.starts_with("local")
+}
+
+/// The composer's one filled button.
+fn circle(t: &Theme, name: String, press: Msg) -> El<Msg> {
+    row()
+        .fixed()
+        .center()
+        .size(36.0, 36.0)
+        .radius(ROUND)
+        .fill(t.accent)
+        .color(t.on_accent)
+        .target()
+        .role(Role::Button)
+        .label(name.clone())
+        .tooltip(name)
+        .on_press(press)
+}

@@ -115,6 +115,10 @@ pub enum Msg {
     OpenFolder,
     Scratch,
     Mode(Mode),
+    /// How hard the session's model thinks.
+    Variant(&'static str),
+    /// Sends what is typed when the turn that runs has ended.
+    Later,
     Model(String),
     Answer(Approval),
     ApprovePlan,
@@ -185,6 +189,8 @@ pub struct Desk {
     /// Rows the user opened.
     pub(crate) unfolded: Rc<HashSet<String>>,
     pub(crate) reading: Rc<Reading>,
+    /// Why the models couldn't be listed.
+    pub(crate) no_models: Option<String>,
     /// The words the last rewind of a session put into its message field.
     rewound: HashMap<Arc<str>, String>,
     /// The sidebar over the window, where there is no room beside it.
@@ -206,6 +212,8 @@ pub struct Desk {
 #[derive(Debug, Clone)]
 pub struct Model {
     pub id: String,
+    /// What it is called.
+    pub title: String,
     context: u64,
     listing: Value,
     /// The model of ours that describes pictures for it, when it can't see them itself.
@@ -216,6 +224,16 @@ impl Model {
     /// Whether pictures can go with a message to it.
     pub fn sees(&self) -> bool {
         self.listing["vision"] == true || self.describer.is_some()
+    }
+
+    /// The provider it runs at; none is our own servers.
+    pub fn place(&self) -> Option<&str> {
+        self.listing["provider"]["label"].as_str()
+    }
+
+    /// Whether it works on files, not only talks about them (`agentReady` in `web/src/lib/agent/tools.ts`).
+    pub fn ready(&self) -> bool {
+        self.listing["provider"].is_object() || !self.id.starts_with("gtr-")
     }
 }
 
@@ -247,6 +265,7 @@ impl Desk {
             talk: Rc::default(),
             unfolded: Rc::default(),
             reading: Rc::default(),
+            no_models: None,
             rewound: HashMap::new(),
             drawer: false,
             beside: true,
@@ -389,7 +408,8 @@ impl Desk {
         self.state.is_live() && (words || more) && (self.running() || self.attached.reading(here) == 0)
     }
 
-    fn send(&mut self, cx: &mut Cx<Msg>) {
+    /// `later`: when the turn that runs has ended, not before its next step.
+    fn send(&mut self, later: bool, cx: &mut Cx<Msg>) {
         let Some(id) = self.open.clone() else { return };
         let text = self.draft().trim().to_owned();
         // A draft stays where it is while it can't go out.
@@ -405,7 +425,7 @@ impl Desk {
             self.out(Out::Command(HostCommand::Steer {
                 id: id.clone(),
                 text,
-                queue: false,
+                queue: later,
             }));
         } else {
             let Some(ctx) = self.context() else {
@@ -564,14 +584,17 @@ impl Desk {
             Tag::Models => {
                 let read = |m: &Value| {
                     let mut listing = m.clone();
-                    let describer = listing.as_object_mut().and_then(|m| m.remove("describer"));
+                    let mut take = |key| listing.as_object_mut().and_then(|m| m.remove(key));
+                    let (describer, title) = (take("describer"), take("title"));
                     Some(Model {
                         id: m["id"].as_str()?.to_owned(),
+                        title: title.as_ref().and_then(Value::as_str).or(m["id"].as_str())?.to_owned(),
                         context: m["context_length"].as_u64().unwrap_or(32_768),
                         listing,
                         describer: describer.filter(|d| !d.is_null()),
                     })
                 };
+                self.no_models = None;
                 self.models = value.as_array().into_iter().flatten().filter_map(read).collect();
             }
             Tag::Settings => {
@@ -744,12 +767,7 @@ impl App for Desk {
                 }
             }
             Msg::Reply(tag, Ok(value)) => self.replied(tag, value, cx),
-            Msg::Reply(Tag::Models, Err(error)) => {
-                let words = self
-                    .words
-                    .say("code.codeWorkspace.modelsUnavailable", &[("modelError", (&error).into())]);
-                self.tell(words, cx);
-            }
+            Msg::Reply(Tag::Models, Err(error)) => self.no_models = Some(error),
             Msg::Reply(Tag::Removed(id), Err(error)) => self.kept(id, error, cx),
             // Without the list the menu only has no editors to offer.
             Msg::Reply(Tag::Editors, Err(_)) => {}
@@ -821,7 +839,19 @@ impl App for Desk {
             }
             Msg::Mention(name) => self.name(vec![name], cx),
             Msg::Remove(id) => self.take_away(&id),
-            Msg::Send => self.send(cx),
+            Msg::Send => self.send(false, cx),
+            Msg::Later => self.send(true, cx),
+            Msg::Variant(variant) => {
+                if let Some(id) = &self.open {
+                    self.set(
+                        id,
+                        SessionSettings {
+                            variant: Some(variant.to_owned()),
+                            ..Default::default()
+                        },
+                    );
+                }
+            }
             Msg::Stop => {
                 if let Some(id) = self.open.clone() {
                     self.out(Out::Command(HostCommand::Stop { id }));

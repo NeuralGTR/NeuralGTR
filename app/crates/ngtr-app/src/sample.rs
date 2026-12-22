@@ -47,7 +47,7 @@ pub fn desk(language: &str, view: Value) -> (Desk, Stage) {
                 Out::Call(Tag::Projects, ..) => Some((Tag::Projects, projects())),
                 Out::Call(Tag::Models, ..) => Some((
                     Tag::Models,
-                    json!([{ "id": "gpt-oss-20b", "context_length": 131_072 }, { "id": "qwen3.8-27b", "context_length": 65_536, "vision": true }]),
+                    json!([{ "id": "gpt-oss-20b", "title": "GPT-OSS 20B", "context_length": 131_072 }, { "id": "qwen3.8-27b", "title": "Qwen3.8 27B", "context_length": 65_536, "vision": true }]),
                 )),
                 Out::Call(Tag::Info, ..) => Some((Tag::Info, json!({ "sandbox": true, "platform": "linux" }))),
                 Out::Call(Tag::Settings, ..) => Some((

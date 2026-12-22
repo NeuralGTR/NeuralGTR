@@ -56,7 +56,7 @@ fn a_message_goes_out_with_the_sessions_project_and_model() {
     let (mut s, stage) = sample();
     s.click("list-item \"Fix the cart total\"").unwrap();
     s.click("#model").unwrap();
-    s.click("list-box-option \"qwen3.8-27b\"").unwrap();
+    s.click("list-box-option \"Qwen3.8 27B\"").unwrap();
     s.fill("#message", "Now add a test").unwrap();
     s.click("#send").unwrap();
     let sent = commands(&stage);
@@ -358,6 +358,51 @@ fn a_rewind_brings_the_words_back_and_redo_takes_them_away() {
 }
 
 #[test]
+fn a_message_can_wait_for_the_end_of_the_turn() {
+    let (mut s, stage) = sample();
+    s.click("list-item \"Update the packages\"").unwrap();
+    assert!(s.find("#later").is_err() && s.find("#send").is_err(), "nothing is typed yet");
+    let said = || match &commands(&stage)[..] {
+        [HostCommand::Steer { text, queue, .. }] => (text.clone(), *queue),
+        other => panic!("{other:?}"),
+    };
+    s.click("#message").unwrap();
+    s.type_text("then the tests").unwrap();
+    s.key("alt+enter").unwrap();
+    assert_eq!(said(), ("then the tests".into(), true));
+    s.type_text("and the docs").unwrap();
+    s.click("#later").unwrap();
+    assert_eq!(said(), ("and the docs".into(), true));
+    s.click("#message").unwrap();
+    s.type_text("now").unwrap();
+    assert!(s.find("#stop").is_ok(), "it can still be stopped");
+    s.click("#send").unwrap();
+    assert_eq!(said(), ("now".into(), false));
+}
+
+#[test]
+fn the_field_says_where_a_task_goes_and_how_hard_the_model_thinks() {
+    let (mut s, stage) = sample();
+    s.click("list-item \"Fix the cart total\"").unwrap();
+    let where_to = |s: &mut Session, models: Value| {
+        stage.say(Msg::Reply(Tag::Models, Ok(models)));
+        s.settle();
+        s.look()
+    };
+    assert!(s.look().contains("NeuralGTR's model servers"));
+    let of = |label: &str| json!([{ "id": "m", "title": "Mine", "provider": { "label": label } }]);
+    assert!(where_to(&mut s, of("Local (Ollama)")).contains("nothing leaves it"));
+    assert!(where_to(&mut s, of("OpenRouter")).contains("the code it reads to OpenRouter."));
+    stage.say(Msg::Reply(Tag::Models, Err("no answer".into())));
+    s.settle();
+    assert!(s.look().contains("Models unavailable: no answer"));
+    stage.take();
+    s.click("#variant").unwrap();
+    s.click("list-box-option \"Deep\"").unwrap();
+    assert!(matches!(&commands(&stage)[..], [HostCommand::Set { set, .. }] if set.variant.as_deref() == Some("deep")));
+}
+
+#[test]
 fn a_dialog_of_the_hosts_is_answered_by_the_user_alone() {
     let (mut s, stage) = sample();
     ask(&mut s, &stage, 7, "dialog.message", delete_dialog());
@@ -468,7 +513,7 @@ fn seeing() -> (Session, Stage) {
     let (mut s, stage) = sample();
     s.click("list-item \"New session\"").unwrap();
     s.click("#model").unwrap();
-    s.click("list-box-option \"qwen3.8-27b\"").unwrap();
+    s.click("list-box-option \"Qwen3.8 27B\"").unwrap();
     let mut view = sample::view();
     view["sessions"]["s4"]["model"] = json!("qwen3.8-27b");
     stage.say(Msg::View(std::sync::Arc::new(serde_json::from_value::<HostView>(view).unwrap())));

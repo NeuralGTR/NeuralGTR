@@ -312,6 +312,15 @@ It is drawn as the web app draws it, from the same words and sizes (`rows.rs`, `
 Not there yet: the Canvas, Preview and chart buttons, a table's filter, formulas drawn as formulas, previews of files and pages,
 and the card for typing a secret. Code colors are our own reading of the common languages, and can differ in detail.
 
+### The message field
+
+The field and its row are the web app's: the permission mode, **Normal**, **Fast** or **Deep**, the model by its name, and under the
+field where the task goes, or why it can't. The agent's task list is above it. While a turn runs, **Enter** adds a message before the
+next step and **Alt+Enter** (or the clock) keeps it until the turn ends, and **Stop** is always there.
+
+Not there yet: the menus for `/` and `@`, custom agents, **Local** (cloud computers), how full the model's window is, the microphone, the
+goal and subagent lines, plugin prompts, and the note when a session changes model.
+
 ### Attachments
 
 Files are attached as in the web app ([code.md](code.md)): with the **+** button, by dropping them on the session, or by pasting files or a
