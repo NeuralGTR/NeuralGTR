@@ -48,7 +48,9 @@ fn folds_a_whole_session_of_chats_as_the_typescript_client_does() {
         let joined = ChatState::deserialize(&row["state"]).unwrap();
         assert_eq!(canonical(json!(joined)), canonical(row["state"].clone()));
     }
-    assert!(state.listed().is_empty() && !state.busy());
+    let listed = state.listed();
+    assert!(listed.len() > 1 && listed.is_sorted_by_key(|c| std::cmp::Reverse(c.updated_at)));
+    assert!(listed.iter().all(|c| !c.empty) && !state.busy());
 }
 
 #[test]
@@ -78,7 +80,7 @@ fn reads_what_commands_answer() {
             "send" => again::<Sent>(answer),
             "entries" => again::<Vec<Entry>>(answer),
             "search" => again::<Vec<ChatHit>>(answer),
-            "export" => again::<Export>(answer),
+            "export" | "knowledge.export" => again::<Export>(answer),
             "backup.add" => again::<Added>(answer),
             "project.save" => again::<Made>(answer),
             "providers" => again::<ProviderList>(answer),

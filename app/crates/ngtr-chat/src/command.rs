@@ -292,6 +292,15 @@ pub enum ChatCommand {
     /// Reads a page into it.
     #[serde(rename = "knowledge.link")]
     KnowledgeLink { id: String, url: String },
+    /// As `app:read-files` gave them. What went wrong is in `Knowledge::error`.
+    #[serde(rename = "knowledge.files.add")]
+    KnowledgeFilesAdd { id: String, files: Vec<Value> },
+    /// A file someone else can add: answers `Option<`[`Export`]`>`.
+    #[serde(rename = "knowledge.export")]
+    KnowledgeExport { id: String },
+    /// What went wrong is in `Knowledge::error`.
+    #[serde(rename = "knowledge.import")]
+    KnowledgeImport { name: String, text: String },
     #[serde(rename = "knowledge.source.remove")]
     KnowledgeSourceRemove { id: String, source: String },
     /// The bases a chat searches.

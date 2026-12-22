@@ -268,6 +268,10 @@ const COMMANDS: Record<string, Command> = {
   "knowledge.remove": (a, { now }) => now().chat.knowledge.remove(id(a)),
   "knowledge.sync": (a, { now }) => now().chat.knowledge.setSync(id(a), bool(a.on, "on")),
   "knowledge.link": (a, { now }) => now().chat.knowledge.addLink(id(a), text(a.url, "url", 4000)),
+  /** What goes wrong with one is in the state's `knowledge.error`, as on the page. */
+  "knowledge.files.add": (a, { now }) => now().chat.knowledge.addRead(id(a), attachments(a.files)),
+  "knowledge.export": (a, { now }) => now().chat.knowledge.exported(id(a)),
+  "knowledge.import": (a, { now }) => now().chat.knowledge.importFile(new File([text(a.text, "text", 500_000_000)], text(a.name, "name", 300))),
   "knowledge.source.remove": (a, { now }) => now().chat.knowledge.removeSource(id(a), id(a, "source")),
   /** Which bases the chat searches. */
   "knowledge.use": (a, r) => r.now().chat.setChatKnowledge(chatOf(a, r).id, list(a.bases, "bases", 100).map((b) => text(b, "bases", 200))),

@@ -320,6 +320,47 @@ describe("chats without a page", () => {
     await idle();
   });
 
+  it("keeps memories, and gives them to the model", async () => {
+    await w.command({ type: "memory.add", text: "Drinks green tea", category: "preference" });
+    const { id } = w.state().memories.find((m) => m.text === "Drinks green tea")!;
+    await w.command({ type: "memory.change", id, text: "Drinks black tea", pinned: true });
+    expect(w.state().memories.find((m) => m.id === id)).toMatchObject({ text: "Drinks black tea", pinned: true, category: "preference" });
+    await w.command({ type: "new" });
+    const r = await send("Suggest a drink");
+    expect(JSON.stringify(r.body.messages)).toContain("Drinks black tea");
+    r.say("Tea.");
+    r.end();
+    await idle();
+    await expect(w.command({ type: "memory.add", text: "x", category: "secret" })).rejects.toThrow("category");
+    await w.command({ type: "memory.clear" });
+    expect(w.state().memories).toEqual([]);
+    record("memories");
+  });
+
+  it("keeps documents, searches them for a chat, and passes them on as a file", async () => {
+    const { id } = (await w.command({ type: "knowledge.create", name: "Manuals" })) as { id: string };
+    const file = { id: "doc1", name: "kettle.txt", size: 40, kind: "text", text: "The kettle descales with citric acid.", truncated: false };
+    await w.command({ type: "knowledge.files.add", id, files: [file] });
+    expect(w.state().knowledge).toMatchObject({ error: null, bases: [{ name: "Manuals", sources: [{ name: "kettle.txt", chars: 37 }] }] });
+    await w.command({ type: "new" });
+    await w.command({ type: "knowledge.use", id: w.state().open, bases: [id] });
+    const r = await send("How do I descale the kettle?");
+    expect(JSON.stringify(r.body.messages)).toContain("citric acid");
+    r.say("With citric acid.");
+    r.end();
+    await idle();
+    record("knowledge");
+
+    const saved = (await answer({ type: "knowledge.export", id })) as { name: string; text: string };
+    await w.command({ type: "knowledge.remove", id });
+    expect(w.state().knowledge.bases).toEqual([]);
+    await w.command({ type: "knowledge.import", ...saved });
+    expect(w.state().knowledge.bases).toMatchObject([{ name: "Manuals", sources: [{ name: "kettle.txt" }] }]);
+    await w.command({ type: "knowledge.import", name: "holiday.json", text: "{}" });
+    expect(w.state().knowledge.error).toContain("holiday.json");
+    record("a file that isn't one");
+  });
+
   it("keeps a provider's key in the keychain and never gives it back", async () => {
     await w.command({ type: "provider.save", kind: "openai", label: "Mine", baseUrl: "https://api.openai.com/v1", key: KEY, models: "", headers: "", where: "device" });
     expect(JSON.stringify(kept)).not.toBe(JSON.stringify({ providers: null, search: null }));

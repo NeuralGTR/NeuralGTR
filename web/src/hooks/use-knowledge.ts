@@ -22,7 +22,7 @@ import {
 import { embedSources, forgetIndexes } from "@/lib/knowledge/search";
 import { getText, pruneSources, putText, removeSources } from "@/lib/knowledge/store";
 import { syncTexts } from "@/lib/knowledge/sync";
-import type { KnowledgeBase, KnowledgeSource } from "@/types/chat";
+import type { Attachment, KnowledgeBase, KnowledgeSource } from "@/types/chat";
 
 /** How long after a change the texts go to the account, and how soon a failed or unfinished round is tried again (ms). */
 const SYNC_WAIT = 1_500;
@@ -140,6 +140,48 @@ export function useKnowledge(meId: string | null) {
 
   const busy = useCallback((id: string, n: number) => setReading((r) => ({ ...r, [id]: Math.max(0, (r[id] ?? 0) + n) })), []);
 
+  /** Keeps files' texts in the base as they are read, up to what it holds. `done` adds them and says what went wrong. */
+  const keeper = useCallback(
+    (base: KnowledgeBase) => {
+      let room = MAX_BASE_CHARS - baseChars(base);
+      let slots = MAX_SOURCES - base.sources.length;
+      let full = false;
+      const added: KnowledgeSource[] = [];
+      const saves: Promise<void>[] = [];
+      const failed: string[] = [];
+      const keep = async (a: Attachment) => {
+        const whole = (a.full ? await getFullText(a.id) : null) ?? a.text;
+        const text = whole.slice(0, MAX_SOURCE_CHARS);
+        if (text.length > room || slots <= 0) {
+          full = true;
+          return;
+        }
+        room -= text.length;
+        slots--;
+        try {
+          await putText(a.id, text);
+        } catch {
+          failed.push(a.name);
+          return;
+        }
+        // Cut here, or by whoever read it without room for the whole text.
+        const cut = text.length < whole.length || (a.truncated && !a.full);
+        added.push({ id: a.id, name: a.name, kind: "file", ...(a.path ? { path: a.path } : {}), chars: text.length, ...(cut ? { cut: true } : {}), addedAt: Date.now() });
+      };
+      return {
+        read: (a: Attachment) => void saves.push(keep(a)),
+        done: async (errors: string[]) => {
+          await Promise.all(saves);
+          if (added.length) put(base.id, added);
+          if (failed.length) errors.unshift(t("notKept", { name: failed[0] }));
+          if (full) errors.unshift(t("full", { sources: MAX_SOURCES, chars: MAX_BASE_CHARS }));
+          setError(errorSummary(errors));
+        },
+      };
+    },
+    [put, t],
+  );
+
   const addFiles = useCallback(
     async (id: string, all: File[]) => {
       setError(null);
@@ -148,45 +190,25 @@ export function useKnowledge(meId: string | null) {
       const inFolder = all.some((f) => f.webkitRelativePath);
       const files = inFolder ? folderFiles(all, MAX_SOURCES) : all;
       if (!files.length) return setError(t("emptyFolder"));
-      let room = MAX_BASE_CHARS - baseChars(base);
-      let slots = MAX_SOURCES - base.sources.length;
-      let full = false;
-      const added: KnowledgeSource[] = [];
-      const saves: Promise<void>[] = [];
-      const failed: string[] = [];
+      const keep = keeper(base);
       busy(id, 1);
-      const errors = await readAttachments(files, {
-        onStart: (n) => busy(id, n - 1),
-        onDone: () => busy(id, -1),
-        onRead: (a) => {
-          saves.push(
-            (async () => {
-              const whole = (a.full ? await getFullText(a.id) : null) ?? a.text;
-              const text = whole.slice(0, MAX_SOURCE_CHARS);
-              if (text.length > room || slots <= 0) {
-                full = true;
-                return;
-              }
-              room -= text.length;
-              slots--;
-              try {
-                await putText(a.id, text);
-              } catch {
-                failed.push(a.name);
-                return;
-              }
-              added.push({ id: a.id, name: a.name, kind: "file", ...(a.path ? { path: a.path } : {}), chars: text.length, ...(text.length < whole.length ? { cut: true } : {}), addedAt: Date.now() });
-            })(),
-          );
-        },
-      });
-      await Promise.all(saves);
-      if (added.length) put(id, added);
-      if (failed.length) errors.unshift(t("notKept", { name: failed[0] }));
-      if (full) errors.unshift(t("full", { sources: MAX_SOURCES, chars: MAX_BASE_CHARS }));
-      setError(errorSummary(errors));
+      const errors = await readAttachments(files, { onStart: (n) => busy(id, n - 1), onDone: () => busy(id, -1), onRead: keep.read });
+      await keep.done(errors);
     },
-    [busy, put, t],
+    [busy, keeper, t],
+  );
+
+  /** Files that are read already (the native app's host reads them). */
+  const addRead = useCallback(
+    async (id: string, files: Attachment[]) => {
+      setError(null);
+      const base = basesRef.current.find((b) => b.id === id);
+      if (!base) return;
+      const keep = keeper(base);
+      files.forEach(keep.read);
+      await keep.done([]);
+    },
+    [keeper],
   );
 
   /** Reads a link into the base; one already there is read again. */
@@ -229,20 +251,27 @@ export function useKnowledge(meId: string | null) {
   const rename = useCallback((id: string, name: string) => update(id, (b) => ({ ...b, name: name.trim().slice(0, 80) || b.name })), [update]);
   const setSync = useCallback((id: string, sync: boolean) => update(id, (b) => ({ ...b, sync })), [update]);
 
-  /** Saves the base as a file someone else can add. */
-  const exportFile = useCallback(
-    async (id: string) => {
+  /** The base as a file someone else can add. */
+  const exported = useCallback(
+    async (id: string): Promise<{ name: string; text: string } | null> => {
       const base = basesRef.current.find((b) => b.id === id);
-      if (!base) return;
+      if (!base) return null;
       const texts = new Map<string, string>();
       for (const s of base.sources) {
         const text = await getText(s.id);
         if (text !== null) texts.set(s.id, text);
       }
       setError(texts.size < base.sources.length ? t("exportPartial", { count: base.sources.length - texts.size }) : null);
-      downloadFile(`${base.name.replace(/[^\p{L}\p{N} _-]+/gu, "").trim() || "knowledge"}.knowledge.json`, exportBase(base, texts), "application/json");
+      return { name: `${base.name.replace(/[^\p{L}\p{N} _-]+/gu, "").trim() || "knowledge"}.knowledge.json`, text: exportBase(base, texts) };
     },
     [t],
+  );
+  const exportFile = useCallback(
+    async (id: string) => {
+      const file = await exported(id);
+      if (file) downloadFile(file.name, file.text, "application/json");
+    },
+    [exported],
   );
 
   const importFile = useCallback(
@@ -263,7 +292,7 @@ export function useKnowledge(meId: string | null) {
     [t],
   );
 
-  return { bases, setBases, reading, error, missing, syncError, create, remove, rename, setSync, addFiles, addLink, removeSource, exportFile, importFile };
+  return { bases, setBases, reading, error, missing, syncError, create, remove, rename, setSync, addFiles, addRead, addLink, removeSource, exported, exportFile, importFile };
 }
 
 export type Knowledge = ReturnType<typeof useKnowledge>;

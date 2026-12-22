@@ -1184,7 +1184,7 @@ message exists (the host doesn't open the thread for them yet), or it is a call 
 | **Settings: Models** | Local models (search, recommended, download, import, own models, load, try, local API, launch tools), providers, ChatGPT plan, shared models, presets, helper model, options per model, setup file | Yes, without shared models and the setup file | No |
 | **Settings: Replies and Tools** | Instructions, send key, temperature, reply length, web search, search engine, citations, visuals, Python, tool rounds, computer access, screen control, remembered answers | Yes | No |
 | **Settings: Connectors, Skills, Code, Browser** | MCP servers, skills and catalogs, Code's settings, hooks, plugins, phones, the browser's profile | The main process's calls; no built-in browser | No |
-| **Settings: Memory and Knowledge** | Memories by category and project, pin, where they are kept; bases with files and links, sync, export and import | Yes, without adding files to a base and its export and import | No |
+| **Settings: Memory and Knowledge** | Memories by category and project, pin, where they are kept; bases with files and links, sync, export and import | Yes; of a long document, only what fits a message is kept | No |
 | **Settings: Shortcuts** | Every shortcut, with the user's own keys | No | No |
 | **Settings: Account** | Profile, password, passkeys, two-step codes, devices, usage | The app server's routes; no typed messages | No |
 | **Settings: Data** | What goes through the account, sync, backup and import, delete all chats, analytics | Yes, without the analytics switch | No |
