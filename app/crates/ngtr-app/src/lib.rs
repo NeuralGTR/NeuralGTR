@@ -3,6 +3,9 @@
 //! host or a screen; `link` is the real connection.
 
 mod attach;
+mod chats;
+pub mod chats_sample;
+mod chats_view;
 mod describe;
 mod desk;
 mod foot;
@@ -19,6 +22,7 @@ mod view;
 pub mod words;
 
 pub use attach::Handed;
+pub use chats::{Act as ChatAct, Asked as ChatAsked};
 pub use desk::{Connect, Desk, Msg, Out, Tag};
 pub use sidebar::{Do, Sure};
 pub use terminal::{Act, Does};

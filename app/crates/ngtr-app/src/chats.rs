@@ -1,0 +1,564 @@
+//! Chats (docs/product/desktop-core.md#chats-settings-and-accounts): what the window knows of them and what changes it. The host
+//! keeps the chats (`chat-protocol/v1`, `ngtr-chat`); here is only what belongs to a window: drafts, what is unfolded, menus.
+//! `chats_view.rs` draws it.
+
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use everglass::prelude::*;
+use ngtr_chat::{COMMAND, ChatCommand, ChatEvent, ChatHit, ChatState, EVENT, Export, Extra, Message, Place, RESET, STATE, Sent};
+use ngtr_protocol::Attachment;
+use ngtr_text::markdown::{Block, parse, parse_streaming};
+use serde_json::{Value, json};
+
+use crate::attach::small;
+use crate::desk::{Msg, Out, Tag};
+
+/// What the user does here, and what came of it.
+#[derive(Debug, Clone)]
+pub enum Act {
+    /// Between chats and Code.
+    Show(bool),
+    Do(ChatCommand),
+    Draft(String),
+    Send,
+    /// One of the start page's.
+    Suggest(String),
+    Attach,
+    Handed(Vec<PathBuf>),
+    Remove(String),
+    /// Names a picture in the message.
+    Mention(String),
+    Held(bool),
+    /// Turns "webSearch", "research" or "think" on or off.
+    Tool(&'static str),
+    /// A waiting message back into the box.
+    Unqueue(String),
+    Fold(String),
+    /// The pointer is on this row or message, or left it.
+    Over(String, bool),
+    /// The second page of a chat's menu, and the second press of Delete.
+    Picking(bool),
+    Sure(bool),
+    /// A new name being typed for a chat, or a new text for a message. None ends it without a change.
+    Naming(Option<(String, String)>),
+    Named,
+    Editing(Option<(String, String)>),
+    Edited,
+    Copy(String, String),
+    Copied,
+    Where(String),
+    /// The message that waits for the place goes out.
+    Placed(Option<Place>),
+    Drawn(String, Option<Image>),
+    /// What is looked for in the chats; None closes the search.
+    Find(Option<String>),
+    /// Up or down in what was found, or onto one.
+    Along(isize),
+    Point(usize),
+    /// Words the model menu is narrowed to, and the use it is ranked for.
+    Filter(String),
+    Rank(Option<&'static str>),
+    /// The user picked where a chat's file goes.
+    Save(Vec<PathBuf>, String),
+}
+
+/// Which question an answer is to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Asked {
+    State,
+    Done,
+    /// The message of this chat, kept until the host has it.
+    Sent(String),
+    Read(String),
+    Export,
+    /// These words.
+    Found(String),
+}
+
+/// A message on its way.
+#[derive(Clone, Default)]
+pub(crate) struct Written {
+    pub text: String,
+    pub files: Vec<Attachment>,
+}
+
+/// The search over the chats.
+#[derive(Clone, Default)]
+pub(crate) struct Find {
+    pub words: String,
+    pub hits: Vec<ChatHit>,
+    /// The host has answered for some words.
+    pub said: bool,
+    pub at: usize,
+}
+
+/// A reply as blocks, with the length of the text they are from and whether more of it comes.
+type Parsed = (usize, bool, Rc<Vec<Block>>);
+
+#[derive(Default)]
+pub(crate) struct Chats {
+    /// None until the host has said it: without its chats there is only Code.
+    pub state: Option<ChatState>,
+    /// What came while the state was on its way.
+    early: Vec<ChatEvent>,
+    /// Code is shown.
+    pub code: bool,
+    pub drafts: HashMap<String, Written>,
+    /// Sent, and not taken by the host yet; or waiting for the user to say where they are.
+    pub going: HashMap<String, Written>,
+    /// The chat whose message waits for a place.
+    pub asks_place: Option<String>,
+    pub place: String,
+    pub reading: usize,
+    pub held: bool,
+    pub trouble: Option<String>,
+    /// Opened rows and projects; the ones the window opened by itself too.
+    pub unfolded: Rc<HashSet<String>>,
+    pub over: Option<String>,
+    pub picking: bool,
+    pub sure: bool,
+    pub naming: Option<(String, String)>,
+    pub editing: Rc<Option<(String, String)>>,
+    pub copied: Option<String>,
+    pub find: Option<Find>,
+    pub filter: String,
+    pub rank: Option<&'static str>,
+    pub blocks: Rc<HashMap<String, Parsed>>,
+    pub small: Rc<HashMap<String, Option<Image>>>,
+}
+
+fn now() -> i64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    since.map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))
+}
+
+/// A file of a message, as the window draws files.
+pub(crate) fn file(a: &ngtr_chat::Attachment) -> Option<Attachment> {
+    let mut v = serde_json::to_value(a).ok()?;
+    v["text"] = json!("");
+    serde_json::from_value(v).ok()
+}
+
+impl Chats {
+    /// Chats are there to show, and shown.
+    pub fn shown(&self) -> bool {
+        self.state.is_some() && !self.code
+    }
+
+    /// The connection is there (again).
+    pub fn ask(&mut self, out: &dyn Fn(Out)) {
+        self.early.clear();
+        out(Out::Call(Tag::Chat(Asked::State), STATE, None));
+    }
+
+    /// Where the drafts of the open chat are; a chat that isn't there yet has its own place.
+    pub fn here(&self) -> String {
+        self.state.as_ref().and_then(|s| s.open.clone()).unwrap_or_default()
+    }
+
+    pub fn draft(&self) -> Option<&Written> {
+        self.drafts.get(&self.here())
+    }
+
+    pub fn can_send(&self) -> bool {
+        let written = self.draft().is_some_and(|d| !d.text.trim().is_empty() || !d.files.is_empty());
+        let models = self.state.as_ref().is_some_and(|s| !s.models.is_empty());
+        written && models && self.reading == 0 && !self.going.contains_key(&self.here())
+    }
+
+    /// Whether the chosen model can be given pictures: it sees, or one that sees describes them to it.
+    fn sees(&self) -> bool {
+        let models = self
+            .state
+            .iter()
+            .flat_map(|s| s.models.iter().map(move |m| (m, m.id == s.settings.model)));
+        models.into_iter().any(|(m, chosen)| m.vision && (chosen || m.provider.is_none()))
+    }
+
+    /// The minutes of the user's day, and the start of today, both by the user's clock.
+    pub fn day(&self) -> (i64, i64) {
+        const DAY: i64 = 86_400_000;
+        let zone = self.state.as_ref().map_or(0, |s| s.zone) * 60_000;
+        let into = (now() + zone).rem_euclid(DAY);
+        (into / 60_000, now() - into)
+    }
+
+    /// The keys that do something here, as `web/src/lib/shortcuts.ts` has them.
+    pub fn key(&self, key: &Key, mods: Mods, sidebar: bool) -> Option<Msg> {
+        let state = self.state.as_ref()?;
+        let run = |command| Some(Msg::Chat(Act::Do(command)));
+        match key {
+            Key::Char('n' | 'o') if mods.primary() && !mods.shift => run(ChatCommand::New { project: None }),
+            Key::Char('k') if mods.primary() && !mods.shift => Some(Msg::Chat(Act::Find(self.find.is_none().then(String::new)))),
+            Key::Char('b') if mods.primary() => Some(Msg::Sidebar(!sidebar)),
+            Key::Escape if state.busy() => run(ChatCommand::Stop { chat: None }),
+            _ => None,
+        }
+    }
+
+    /// Of the host's notices, the ones about chats.
+    pub fn told(&mut self, channel: &str, data: Value, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
+        match channel {
+            RESET => {
+                self.state = None;
+                self.ask(out);
+            }
+            EVENT => {
+                let read = serde_json::from_value::<ChatEvent>(data);
+                match (&mut self.state, read) {
+                    (Some(state), Ok(event)) => {
+                        state.apply(event);
+                        self.changed(cx);
+                    }
+                    (None, Ok(event)) => self.early.push(event),
+                    // One that can't be read would leave the state wrong without a word: the whole of it again.
+                    (_, Err(_)) => self.ask(out),
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub fn replied(&mut self, asked: Asked, reply: Result<Value, String>, cx: &mut Cx<Msg>) -> Option<String> {
+        let value = match (reply, &asked) {
+            (Ok(value), _) => value,
+            // A host without chats: Code is all there is.
+            (Err(_), Asked::State) => return None,
+            (Err(error), Asked::Sent(chat)) => {
+                self.back(chat);
+                self.trouble = Some(error);
+                return None;
+            }
+            (Err(error), Asked::Read(_)) => {
+                self.reading = self.reading.saturating_sub(1);
+                self.trouble = Some(error);
+                return None;
+            }
+            (Err(error), _) => return Some(error),
+        };
+        match asked {
+            Asked::State => match serde_json::from_value::<ChatState>(value) {
+                Ok(mut state) => {
+                    for event in std::mem::take(&mut self.early) {
+                        state.apply(event);
+                    }
+                    self.state = Some(state);
+                    self.changed(cx);
+                }
+                Err(error) => return Some(error.to_string()),
+            },
+            Asked::Sent(chat) => {
+                let sent = serde_json::from_value::<Sent>(value).ok();
+                match sent {
+                    Some(s) if s.ask.as_deref() == Some("place") => {
+                        self.asks_place = Some(chat);
+                        self.place.clear();
+                    }
+                    Some(s) if s.sent => {
+                        self.going.remove(&chat);
+                        cx.reveal("end");
+                    }
+                    _ => self.back(&chat),
+                }
+            }
+            Asked::Read(chat) => {
+                self.reading = self.reading.saturating_sub(1);
+                let files: Vec<Attachment> = serde_json::from_value(value["attachments"].clone()).unwrap_or_default();
+                self.draw(files.iter(), cx);
+                self.drafts.entry(chat).or_default().files.extend(files);
+                self.trouble = value["error"].as_str().map(str::to_owned);
+            }
+            Asked::Export => {
+                if let Ok(Some(export)) = serde_json::from_value::<Option<Export>>(value) {
+                    let ask = FileAsk {
+                        title: String::new(),
+                        what: FileKind::Save(export.name),
+                        endings: vec!["md".to_owned()],
+                        folder: None,
+                    };
+                    cx.ask_files(ask, move |paths| Msg::Chat(Act::Save(paths, export.text)));
+                }
+            }
+            Asked::Found(words) => {
+                // An answer to what was typed before is late.
+                if let Some(find) = self.find.as_mut().filter(|f| f.words == words) {
+                    find.hits = serde_json::from_value(value).unwrap_or_default();
+                    find.said = true;
+                    find.at = 0;
+                }
+            }
+            Asked::Done => {}
+        }
+        None
+    }
+
+    /// A message that didn't go out is in the box again, before what was typed since.
+    fn back(&mut self, chat: &str) {
+        let Some(mut old) = self.going.remove(chat) else { return };
+        if let Some(new) = self.drafts.remove(chat) {
+            if !new.text.is_empty() {
+                old.text = format!("{}\n{}", old.text, new.text);
+            }
+            old.files.extend(new.files);
+        }
+        self.drafts.insert(chat.to_owned(), old);
+    }
+
+    fn send(&self, chat: &str, written: &Written, place: Option<Place>, out: &dyn Fn(Out)) {
+        let command = ChatCommand::Send {
+            chat: Some(chat.to_owned()).filter(|c| !c.is_empty()),
+            text: written.text.trim().to_owned(),
+            attachments: written.files.iter().map(|f| json!(f)).collect(),
+            place,
+        };
+        out(Out::Call(Tag::Chat(Asked::Sent(chat.to_owned())), COMMAND, Some(json!(command))));
+    }
+
+    pub fn act(&mut self, act: Act, attach: String, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
+        let say = |command: ChatCommand| out(Out::Call(Tag::Chat(Asked::Done), COMMAND, Some(json!(command))));
+        match act {
+            Act::Show(chats) => {
+                self.code = !chats;
+                cx.focus("message");
+            }
+            Act::Do(command) => {
+                match &command {
+                    ChatCommand::Open { .. } | ChatCommand::New { .. } => {
+                        self.code = false;
+                        self.trouble = None;
+                        self.editing = Rc::default();
+                        cx.focus("message");
+                    }
+                    ChatCommand::Export { .. } => {
+                        return out(Out::Call(Tag::Chat(Asked::Export), COMMAND, Some(json!(command))));
+                    }
+                    ChatCommand::Move { project: Some(p), .. } => {
+                        Rc::make_mut(&mut self.unfolded).insert(p.clone());
+                    }
+                    _ => {}
+                }
+                (self.picking, self.sure) = (false, false);
+                self.find = None;
+                self.filter.clear();
+                self.rank = None;
+                say(command);
+            }
+            Act::Draft(text) => self.drafts.entry(self.here()).or_default().text = text,
+            Act::Send => {
+                if self.can_send() {
+                    let chat = self.here();
+                    let written = self.drafts.remove(&chat).unwrap_or_default();
+                    self.trouble = None;
+                    self.send(&chat, &written, None, out);
+                    self.going.insert(chat, written);
+                }
+            }
+            Act::Suggest(text) => {
+                let chat = self.here();
+                if !self.going.contains_key(&chat) {
+                    let written = Written { text, files: Vec::new() };
+                    self.send(&chat, &written, None, out);
+                    self.going.insert(chat, written);
+                }
+            }
+            Act::Where(place) => self.place = place,
+            Act::Placed(place) => {
+                let Some(chat) = self.asks_place.take() else { return };
+                match (place, self.going.get(&chat)) {
+                    (Some(place), Some(written)) => self.send(&chat, written, Some(place), out),
+                    _ => self.back(&chat),
+                }
+            }
+            Act::Attach => {
+                let ask = FileAsk {
+                    title: attach,
+                    what: FileKind::Many,
+                    endings: Vec::new(),
+                    folder: None,
+                };
+                cx.ask_files(ask, |paths| Msg::Chat(Act::Handed(paths)));
+            }
+            Act::Handed(paths) if !paths.is_empty() => {
+                let chat = self.here();
+                let said = self
+                    .state
+                    .iter()
+                    .flat_map(|s| &s.messages)
+                    .flat_map(|m| &m.attachments)
+                    .map(|a| &a.name);
+                let taken: Vec<&String> = said
+                    .chain(self.draft().into_iter().flat_map(|d| &d.files).map(|f| &f.name))
+                    .collect();
+                let arg = json!({ "files": paths, "images": self.sees(), "taken": taken });
+                self.reading += 1;
+                self.trouble = None;
+                out(Out::Call(Tag::Chat(Asked::Read(chat)), "app:read-files", Some(arg)));
+            }
+            Act::Handed(_) => {}
+            Act::Remove(id) => {
+                if let Some(d) = self.drafts.get_mut(&self.here()) {
+                    d.files.retain(|f| f.id != id);
+                }
+            }
+            Act::Mention(name) => {
+                let text = &mut self.drafts.entry(self.here()).or_default().text;
+                if !text.is_empty() && !text.ends_with(char::is_whitespace) {
+                    text.push(' ');
+                }
+                *text = format!("{text}@{name} ");
+                cx.focus("message");
+            }
+            Act::Held(on) => self.held = on,
+            Act::Tool(name) => {
+                let Some(s) = self.state.as_ref().map(|s| &s.settings) else {
+                    return;
+                };
+                let on = match name {
+                    "webSearch" => s.web_search,
+                    "research" => s.research,
+                    _ => s.think,
+                };
+                let change = Extra::from_iter([(name.to_owned(), json!(!on))]);
+                say(ChatCommand::Settings { change });
+            }
+            Act::Unqueue(id) => {
+                let queued = self.state.iter().flat_map(|s| s.queue.iter()).find(|q| q.id == id).cloned();
+                let draft = self.drafts.entry(self.here()).or_default();
+                // Only words come back: the host keeps the files' own text to itself.
+                if let Some(q) = queued.filter(|_| draft.text.trim().is_empty()) {
+                    draft.text = q.text;
+                }
+                say(ChatCommand::QueueRemove { id });
+            }
+            Act::Fold(id) => {
+                let all = Rc::make_mut(&mut self.unfolded);
+                if !all.remove(&id) {
+                    all.insert(id);
+                }
+            }
+            Act::Over(id, true) => self.over = Some(id),
+            Act::Over(id, false) => self.over = self.over.take().filter(|o| *o != id),
+            Act::Picking(on) => self.picking = on,
+            Act::Sure(on) => self.sure = on,
+            Act::Naming(name) => {
+                if name.is_some() && self.naming.is_none() {
+                    cx.focus("chat-name");
+                }
+                self.naming = name;
+            }
+            Act::Named => {
+                if let Some((id, title)) = self.naming.take().filter(|n| !n.1.trim().is_empty()) {
+                    say(ChatCommand::Rename { id, title });
+                }
+            }
+            Act::Editing(text) => {
+                if text.is_some() && self.editing.is_none() {
+                    cx.focus("edit-message");
+                }
+                self.editing = Rc::new(text);
+            }
+            Act::Edited => {
+                let busy = self.state.as_ref().is_some_and(ChatState::busy);
+                if let Some((id, text)) = self.editing.as_ref().clone().filter(|e| !busy && !e.1.trim().is_empty()) {
+                    self.editing = Rc::default();
+                    say(ChatCommand::Edit { chat: None, id, text });
+                }
+            }
+            Act::Find(None) => self.find = None,
+            Act::Find(Some(words)) => {
+                if self.find.is_none() {
+                    cx.focus("find");
+                }
+                let find = self.find.get_or_insert_default();
+                find.words = words.clone();
+                let command = ChatCommand::Search { query: words.clone() };
+                out(Out::Call(Tag::Chat(Asked::Found(words)), COMMAND, Some(json!(command))));
+            }
+            Act::Along(by) => {
+                if let Some(find) = &mut self.find {
+                    find.at = find.at.saturating_add_signed(by).min(find.hits.len().saturating_sub(1));
+                    cx.reveal(format!("hit-{}", find.at));
+                }
+            }
+            Act::Point(at) => {
+                if let Some(find) = &mut self.find {
+                    find.at = at;
+                }
+            }
+            Act::Filter(words) => self.filter = words,
+            Act::Rank(on) => self.rank = on,
+            Act::Copy(id, text) => {
+                cx.copy(text);
+                self.copied = Some(id);
+                cx.after(1.5, Msg::Chat(Act::Copied));
+            }
+            Act::Copied => self.copied = None,
+            Act::Save(to, text) => {
+                self.trouble = to.first().and_then(|p| std::fs::write(p, text).err()).map(|e| e.to_string());
+            }
+            Act::Drawn(id, picture) => {
+                Rc::make_mut(&mut self.small).insert(id, picture);
+            }
+        }
+    }
+
+    /// Reads the replies that are new or longer, and makes the small pictures of files.
+    fn changed(&mut self, cx: &mut Cx<Msg>) {
+        let Some(state) = &self.state else { return };
+        let writing = state.busy();
+        let last = state.messages.last().map(|m| m.id.clone());
+        let mut next = HashMap::new();
+        for m in state
+            .messages
+            .iter()
+            .filter(|m| m.role == ngtr_chat::Role::Assistant && !m.content.is_empty())
+        {
+            let open = writing && last.as_ref() == Some(&m.id);
+            let known = self.blocks.get(&m.id).filter(|b| b.0 == m.content.len() && b.1 == open);
+            let read = || {
+                (
+                    m.content.len(),
+                    open,
+                    Rc::new(if open { parse_streaming(&m.content) } else { parse(&m.content) }),
+                )
+            };
+            next.insert(m.id.clone(), known.cloned().unwrap_or_else(read));
+        }
+        self.blocks = Rc::new(next);
+        // A chat in a project is seen in the list under it.
+        if let Some(p) = state
+            .open
+            .as_ref()
+            .and_then(|id| state.chats.get(id))
+            .and_then(|c| c.project_id.clone())
+        {
+            let mark = format!("seen {p}");
+            if !self.unfolded.contains(&mark) {
+                let all = Rc::make_mut(&mut self.unfolded);
+                all.extend([mark, p]);
+            }
+        }
+        let files: Vec<Attachment> = state.messages.iter().flat_map(|m| &m.attachments).filter_map(file).collect();
+        self.draw(files.iter(), cx);
+    }
+
+    fn draw<'a>(&mut self, files: impl Iterator<Item = &'a Attachment>, cx: &mut Cx<Msg>) {
+        for a in files.filter(|a| a.kind == "image") {
+            let Some(url) = a.data_url.clone().filter(|_| !self.small.contains_key(&a.id)) else {
+                continue;
+            };
+            Rc::make_mut(&mut self.small).insert(a.id.clone(), None);
+            let id = a.id.clone();
+            cx.spawn(move || Msg::Chat(Act::Drawn(id, small(&url))));
+        }
+    }
+}
+
+/// All a turn said, for its Copy.
+pub(crate) fn words_of(messages: &[&Message]) -> String {
+    let said: Vec<&str> = messages.iter().map(|m| m.content.trim()).filter(|c| !c.is_empty()).collect();
+    said.join("\n\n")
+}

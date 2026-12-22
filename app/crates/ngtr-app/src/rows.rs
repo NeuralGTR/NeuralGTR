@@ -497,7 +497,7 @@ impl Look<'_> {
                 .justify(Justify::End)
                 .gap(8.0)
                 .max_w(COLUMN * 0.85)
-                .children(u.attachments.iter().map(|a| chip(t, w, a, small_of(a), false)))
+                .children(u.attachments.iter().map(|a| chip(t, w, a, small_of(a), None)))
         });
         let words = u.command.as_ref().unwrap_or(&u.text);
         let names: Vec<&str> = pictures(&u.attachments).collect();

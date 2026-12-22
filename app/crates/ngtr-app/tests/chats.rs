@@ -1,0 +1,238 @@
+//! The chats' screen, used without a screen and without a host (`sample.rs` and `chats_sample.rs` play it).
+
+use everglass::agent::Session;
+use ngtr_app::sample::{self, Stage};
+use ngtr_app::words::Words;
+use ngtr_app::{ChatAsked, Msg, Out, Tag, chats_sample};
+use serde_json::{Value, json};
+
+fn open(chats: Value) -> (Session, Stage) {
+    let (desk, stage) = sample::desk_with("en", sample::view(), Some(chats));
+    let mut s = everglass::test(desk);
+    s.settle();
+    stage.take();
+    (s, stage)
+}
+
+/// What the window told the host's chats to do, with the question each answer is to.
+fn commands(stage: &Stage) -> Vec<(ChatAsked, Value)> {
+    let command = |o| match o {
+        Out::Call(Tag::Chat(asked), "chat:command", arg) => Some((asked, arg.unwrap_or_default())),
+        _ => None,
+    };
+    stage.take().into_iter().filter_map(command).collect()
+}
+
+fn one(stage: &Stage) -> Value {
+    let mut all = commands(stage);
+    assert_eq!(all.len(), 1, "{all:?}");
+    all.remove(0).1
+}
+
+fn answer(s: &mut Session, stage: &Stage, asked: ChatAsked, reply: Result<Value, String>) {
+    stage.say(Msg::Reply(Tag::Chat(asked), reply));
+    s.settle();
+}
+
+fn event(s: &mut Session, stage: &Stage, event: Value) {
+    stage.say(Msg::Notice("chat:event".to_owned(), event));
+    s.settle();
+}
+
+fn typed(s: &mut Session) -> String {
+    s.find("#message").unwrap().value.unwrap_or_default()
+}
+
+#[test]
+fn a_host_without_chats_shows_code_alone() {
+    let (desk, _) = sample::desk("en", sample::view());
+    let mut s = everglass::test(desk);
+    s.settle();
+    assert!(s.find("#to-chats").is_err());
+    assert!(s.find("list-item \"Fix the cart total\"").is_ok());
+}
+
+#[test]
+fn chats_and_code_are_a_press_apart() {
+    let (mut s, _) = open(chats_sample::start());
+    assert!(s.look().contains("on your mind?"), "{}", s.look());
+    s.click("#to-code").unwrap();
+    assert!(s.find("list-item \"Fix the cart total\"").is_ok());
+    s.click("#to-chats").unwrap();
+    assert!(s.find("list-item \"Trip to Lisbon\"").is_ok());
+}
+
+#[test]
+fn a_message_is_kept_until_the_host_has_it() {
+    let (mut s, stage) = open(chats_sample::talk());
+    s.fill("#message", "And on Mars?").unwrap();
+    s.key("enter").unwrap();
+    let mut sent = commands(&stage);
+    let (asked, command) = sent.pop().unwrap();
+    assert!(sent.is_empty());
+    assert_eq!(command["type"], "send");
+    assert_eq!((&command["chat"], &command["text"]), (&json!("c3"), &json!("And on Mars?")));
+    assert_eq!(typed(&mut s), "");
+    // What is typed meanwhile stays, after the message that comes back.
+    s.fill("#message", "Never mind").unwrap();
+    answer(&mut s, &stage, asked, Err("The app's chats stopped.".to_owned()));
+    assert_eq!(typed(&mut s), "And on Mars?\nNever mind");
+    assert!(s.find("alert \"The app's chats stopped.\"").is_ok(), "{}", s.look());
+}
+
+#[test]
+fn a_message_that_needs_a_place_waits_for_the_users_word() {
+    let (mut s, stage) = open(chats_sample::start());
+    s.fill("#message", "Will it rain today?").unwrap();
+    s.key("enter").unwrap();
+    let (asked, _) = commands(&stage).remove(0);
+    answer(&mut s, &stage, asked, Ok(json!({ "sent": false, "ask": "place" })));
+    assert!(commands(&stage).is_empty());
+    s.click("#without-place").unwrap();
+    let again = one(&stage);
+    assert_eq!(
+        (&again["text"], &again["place"]),
+        (&json!("Will it rain today?"), &json!({ "skip": "once" }))
+    );
+}
+
+#[test]
+fn a_reply_is_read_as_it_is_written_and_stopped() {
+    let (mut s, stage) = open(chats_sample::talk());
+    event(
+        &mut s,
+        &stage,
+        json!({ "seq": 1, "type": "message", "at": 7, "message": { "id": "m8", "role": "user", "content": "Thanks" } }),
+    );
+    event(
+        &mut s,
+        &stage,
+        json!({ "seq": 2, "type": "message", "at": 8, "message": { "id": "m9", "role": "assistant", "content": "" } }),
+    );
+    let mut rows = chats_sample::talk()["rows"].clone();
+    for (id, at) in [("m8", 7), ("m9", 8)] {
+        rows.as_array_mut()
+            .unwrap()
+            .push(json!({ "id": id, "at": [at], "joined": false, "goesOn": false }));
+    }
+    event(&mut s, &stage, json!({ "seq": 3, "type": "part", "name": "rows", "value": rows }));
+    event(
+        &mut s,
+        &stage,
+        json!({ "seq": 4, "type": "part", "name": "streaming", "value": ["c3"] }),
+    );
+    event(
+        &mut s,
+        &stage,
+        json!({ "seq": 5, "type": "text", "at": 8, "field": "content", "add": "You are **wel" }),
+    );
+    event(
+        &mut s,
+        &stage,
+        json!({ "seq": 6, "type": "text", "at": 8, "field": "content", "add": "come**." }),
+    );
+    assert!(s.look().contains("You are welcome."), "{}", s.look());
+    s.click("#stop").unwrap();
+    assert_eq!(one(&stage)["type"], "stop");
+}
+
+#[test]
+fn an_event_nobody_can_read_asks_for_the_whole_again() {
+    let (mut s, stage) = open(chats_sample::talk());
+    event(&mut s, &stage, json!({ "seq": 1, "type": "message", "at": "seven" }));
+    let asked = stage.take();
+    assert!(
+        asked
+            .iter()
+            .any(|o| matches!(o, Out::Call(Tag::Chat(ChatAsked::State), "chat:state", None))),
+        "{asked:?}"
+    );
+}
+
+#[test]
+fn chats_are_found_by_what_was_said() {
+    let (mut s, stage) = open(chats_sample::start());
+    s.click("#find-chats").unwrap();
+    s.fill("#find", "flour").unwrap();
+    let asked = commands(&stage);
+    let (last, command) = asked.last().unwrap();
+    assert_eq!(command, &json!({ "type": "search", "query": "flour" }));
+    let hit = |id: &str, title: &str| json!({ "id": id, "title": title, "snippet": { "before": "500 g of ", "match": "flour", "after": " and water" } });
+    // A late answer to other words is not for these.
+    answer(
+        &mut s,
+        &stage,
+        ChatAsked::Found("fl".to_owned()),
+        Ok(json!([hit("c5", "Words for a birthday card")])),
+    );
+    assert!(s.find("list-box-option").is_err());
+    let hits = json!([hit("c1", "Sourdough schedule"), hit("c2", "Kitchen measurements")]);
+    answer(&mut s, &stage, last.clone(), Ok(hits));
+    s.key("down").unwrap();
+    s.key("enter").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "open", "id": "c2" }));
+    assert!(s.find("#find").is_err(), "it closes with the choice");
+}
+
+#[test]
+fn a_model_is_picked_for_the_chat_or_for_one_reply() {
+    let (mut s, stage) = open(chats_sample::talk());
+    s.click("#model").unwrap();
+    s.click("#rank-vision").unwrap();
+    assert!(s.find("#pick-gpt-oss-20b").is_err(), "it has no eyes");
+    s.click("#pick-qwen3.8-27b").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "model", "id": "qwen3.8-27b" }));
+    s.click("#other-model").unwrap();
+    s.click("#pick-qwen3.8-27b").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "regenerate", "model": "qwen3.8-27b" }));
+}
+
+#[test]
+fn a_chat_is_deleted_only_with_a_second_press() {
+    let (mut s, stage) = open(chats_sample::start());
+    s.click("#options-c5").unwrap();
+    s.click("menu-item \"Delete\"").unwrap();
+    assert!(commands(&stage).is_empty());
+    let look = s.look();
+    let sure = Words::new("en").say("sidebar.chat.confirmDelete", &[("role", "none".into())]);
+    s.click(&format!("menu-item \"{sure}\"")).unwrap_or_else(|e| panic!("{e}\n{look}"));
+    assert_eq!(one(&stage), json!({ "type": "delete", "id": "c5" }));
+}
+
+#[test]
+fn the_sidebar_closes_and_leaves_its_buttons_in_the_header() {
+    let (mut s, stage) = open(chats_sample::talk());
+    s.click("#close-sidebar").unwrap();
+    assert!(s.find("#new-chat").is_err());
+    s.click("#new-here").unwrap();
+    assert_eq!(one(&stage)["type"], "new");
+    s.click("#open-sidebar").unwrap();
+    assert!(s.find("#new-chat").is_ok());
+}
+
+#[test]
+fn it_passes_the_audit_everywhere() {
+    for chats in [chats_sample::start(), chats_sample::talk()] {
+        let found = open(chats).0.audit_everywhere();
+        assert!(found.is_empty(), "{found:#?}");
+    }
+    for press in ["#model", "#meter", "#find-chats", "#options-c5", "#tools"] {
+        let (mut s, _) = open(chats_sample::talk());
+        s.click(press).unwrap();
+        let found = s.audit();
+        assert!(found.is_empty(), "{press}: {found:#?}");
+    }
+}
+
+#[test]
+fn every_language_fits_a_phone() {
+    for locale in Words::locales() {
+        for chats in [chats_sample::start(), chats_sample::talk()] {
+            let mut s = everglass::test(sample::desk_with(locale, sample::view(), Some(chats)).0);
+            s.settle();
+            s.set("size 375x740, touch").unwrap();
+            let found = s.audit();
+            assert!(found.is_empty(), "{locale}: {found:#?}");
+        }
+    }
+}

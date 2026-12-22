@@ -321,6 +321,19 @@ next step and **Alt+Enter** (or the clock) keeps it until the turn ends, and **S
 Not there yet: the menus for `/` and `@`, custom agents, **Local** (cloud computers), how full the model's window is, the microphone, the
 goal and subagent lines, plugin prompts, and the note when a session changes model.
 
+### The chats
+
+`chats.rs` is their state and what each press asks the host, `chats_view.rs` draws them with the sizes of the web app's chat page:
+the sidebar with search, projects, pins and dates; a new chat with its starters; replies with their thinking and tool calls; the
+message field with files, tools, thinking, the context ring and the model menu; editing, trying again with another model, stopping,
+branching, exporting and private chats. Words the user typed stay in the field when sending fails, with the reason above it.
+
+The chats show only when the host has them, so until its `main.ts` opens them the window is Code alone. **Chats** in Code's sidebar and **Code**
+in the chats' go from one to the other. `NGTR_SAMPLE_CHATS=start` (or `talk`) shows them with made-up chats in `examples/sample.rs`.
+
+Not there yet: sharing, scheduled chats, reading aloud, voice, the canvas button, a project's own page, dragging chats, and adding a
+model from its menu.
+
 ### Attachments
 
 Files are attached as in the web app ([code.md](code.md)): with the **+** button, by dropping them on the session, or by pasting files or a
@@ -467,7 +480,7 @@ cd web && npx vitest run src/lib/workspace -u
 `desktop/src/app-host/workspace.test.ts` bundles the thread and runs it through the real loopback address: a reply, a sign-in,
 a stop and a second start.
 
-The window's tests (`ngtr-app/tests/window.rs`) press and type in it without a screen or a host, and audit every session at
+The window's tests (`ngtr-app/tests/window.rs`, and `chats.rs` for the chats) press and type in it without a screen or a host, and audit every session at
 several sizes, in both themes and in every language.
 
 The other tests in `desktop/src/app-host/` write the lines the app writes to the real services, and check the refusals. The
@@ -478,8 +491,8 @@ hangs or speaks another version.
 
 - **The rest of Code:** the other tabs of the Inspector, goals, automations, worktrees, commits, renaming, and
   settings.
-- **The screens for chats, local models, settings, sign-in and sync.** What is behind them is written and tested, but the
-  host doesn't open it yet, and nothing is drawn.
+- **Chats on the real host.** Their screen is there ([The chats](#the-chats)), but the host doesn't open them yet.
+- **The screens for local models, settings, sign-in and sync.** What is behind them is written and tested; nothing is drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
 - **Screen control, keeping the computer awake, opening files and folders, and reading the clipboard.** The window refuses
   these questions. It goes to the network directly, without the system's proxy.

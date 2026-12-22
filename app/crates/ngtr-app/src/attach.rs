@@ -185,7 +185,16 @@ impl Desk {
                 .role(Role::Status)
         });
         let small = &self.attached.small;
-        let chip = |a: &Attachment| chip(t, &self.words, a, small.get(&a.id).and_then(Option::as_ref), true).key(format!("file-{}", a.id));
+        let chip = |a: &Attachment| {
+            chip(
+                t,
+                &self.words,
+                a,
+                small.get(&a.id).and_then(Option::as_ref),
+                Some((&Msg::Remove, &Msg::Mention)),
+            )
+            .key(format!("file-{}", a.id))
+        };
         (!files.is_empty() || reading > 0).then(|| {
             row()
                 .key("attached")
@@ -200,7 +209,7 @@ impl Desk {
     }
 }
 
-fn small(url: &str) -> Option<Image> {
+pub(crate) fn small(url: &str) -> Option<Image> {
     let data = STANDARD.decode(url.split_once("base64,")?.1).ok()?;
     let (w, h, pixels) = ngtr_pictures::small(&data, SMALL).ok()?;
     Image::from_rgba(w, h, pixels)
@@ -216,10 +225,13 @@ fn size(n: u64) -> String {
     }
 }
 
+/// What taking a file out of the message box and naming a picture in it send, with the file's id and its name.
+pub(crate) type Mine<'a> = (&'a dyn Fn(String) -> Msg, &'a dyn Fn(String) -> Msg);
+
 /// One attached file. `mine`: in the message box, where it can be taken out and a picture named.
-pub(crate) fn chip(t: &Theme, w: &Words, a: &Attachment, small: Option<&Image>, mine: bool) -> El<Msg> {
+pub(crate) fn chip(t: &Theme, w: &Words, a: &Attachment, small: Option<&Image>, mine: Option<Mine>) -> El<Msg> {
     let name = [("name", (&a.name).into())];
-    let away = mine.then(|| {
+    let away = mine.map(|(remove, _)| {
         let words = w.say("chat.attachmentChip.remove", &name);
         let dot = row()
             .center()
@@ -241,19 +253,19 @@ pub(crate) fn chip(t: &Theme, w: &Words, a: &Attachment, small: Option<&Image>, 
             .role(Role::Button)
             .label(words.clone())
             .tooltip(words)
-            .on_press(Msg::Remove(a.id.clone()))
+            .on_press(remove(a.id.clone()))
             .child(dot)
     });
     if a.kind == "image" {
-        let wide = if mine { 80.0 } else { 64.0 };
+        let wide = if mine.is_some() { 80.0 } else { 64.0 };
         let shown = match small {
             Some(p) => image(p).fit(Fit::Cover),
             None => row().fill(t.surface),
         };
         let shown = shown.size(wide, 64.0).fixed().radius(16.0).border(1.0, t.border);
-        if !mine {
+        let Some((_, mention)) = mine else {
             return shown.role(Role::Image).label(a.name.clone()).tooltip(a.name.clone());
-        }
+        };
         let under = text(a.name.clone())
             .font_size(11.0)
             .line_height(1.25)
@@ -267,7 +279,7 @@ pub(crate) fn chip(t: &Theme, w: &Words, a: &Attachment, small: Option<&Image>, 
             .role(Role::Button)
             .label(w.say("chat.attachmentChip.mention", &name))
             .tooltip(w.say("chat.attachmentChip.mention", &name))
-            .on_press(Msg::Mention(a.name.clone()))
+            .on_press(mention(a.name.clone()))
             .child(shown)
             .child(col().align(Align::Stretch).w(wide).child(under))
             .maybe(away);

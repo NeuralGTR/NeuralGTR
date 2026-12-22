@@ -17,6 +17,7 @@ use ngtr_session::{Tabs, TabsEvent, session_list};
 use serde_json::{Value, json};
 
 use crate::attach::{Attached, Handed};
+use crate::chats::{self, Chats};
 use crate::markdown::{Reading, opens};
 use crate::sidebar::{Do, Question, Sure};
 use crate::talk::Talk;
@@ -66,6 +67,7 @@ pub enum Tag {
     /// This session was taken back to before a message; the answer has its words.
     Rewound(Arc<str>),
     Redone(Arc<str>),
+    Chat(chats::Asked),
     /// Of the terminal of this project.
     Terminal(Arc<str>, Does),
 }
@@ -146,6 +148,7 @@ pub enum Msg {
     /// The panel at the right.
     Panel(bool),
     Shell(Act),
+    Chat(chats::Act),
     /// A button of the dialog in front; none closes it.
     Press(Option<usize>),
     Tick,
@@ -201,6 +204,7 @@ pub struct Desk {
     pub(crate) phone: std::cell::Cell<bool>,
     pub(crate) panel: bool,
     pub(crate) terminals: Terminals,
+    pub(crate) chats: Chats,
     /// The host's dialogs, the first in front, with its box ticked or not.
     pub(crate) asked: VecDeque<(u64, MessageDialog, bool)>,
     pub(crate) said: Option<String>,
@@ -272,6 +276,7 @@ impl Desk {
             phone: std::cell::Cell::new(false),
             panel: false,
             terminals: Terminals::default(),
+            chats: Chats::default(),
             asked: VecDeque::new(),
             said: None,
             model: None,
@@ -541,6 +546,8 @@ impl Desk {
 
     fn replied(&mut self, tag: Tag, value: Value, cx: &mut Cx<Msg>) {
         match tag {
+            // Goes to the chats before it comes here.
+            Tag::Chat(_) => {}
             Tag::Command | Tag::Done | Tag::Read | Tag::Terminal(..) => {}
             Tag::Rewound(id) => {
                 if let Some(words) = value.as_str().filter(|s| !s.is_empty()) {
@@ -702,6 +709,17 @@ fn endings(filters: Vec<ngtr_protocol::FileFilter>) -> Vec<String> {
     if all.iter().any(|e| e == "*") { Vec::new() } else { all }
 }
 
+/// The chats, and the way to the host, which are both the window's.
+fn with_chats<T>(desk: &mut Desk, f: impl FnOnce(&mut Chats, &dyn Fn(Out)) -> T) -> T {
+    let Desk { chats, link, .. } = desk;
+    let link = link.as_deref();
+    f(chats, &|out| {
+        if let Some(link) = link {
+            link(out);
+        }
+    })
+}
+
 impl App for Desk {
     type Msg = Msg;
 
@@ -753,17 +771,26 @@ impl App for Desk {
                     ] {
                         self.out(Out::Call(tag, channel, None));
                     }
+                    with_chats(self, |chats, out| chats.ask(out));
                     self.forget_shells();
                 }
             }
             Msg::Reply(Tag::Read, read) => self.have_read(read, cx),
             Msg::Reply(Tag::Terminal(id, does), reply) => self.shell_replied(&id, does, reply, cx),
             // The other channels belong to parts the window doesn't have yet, or to a newer host.
+            Msg::Notice(channel, data) if channel.starts_with("chat:") => {
+                with_chats(self, |chats, out| chats.told(&channel, data, out, cx))
+            }
             Msg::Notice(channel, data) => {
                 if channel == "code:terminal"
                     && let Ok(said) = serde_json::from_value(data)
                 {
                     self.shell_said(said);
+                }
+            }
+            Msg::Reply(Tag::Chat(asked), reply) => {
+                if let Some(error) = with_chats(self, |chats, _| chats.replied(asked, reply, cx)) {
+                    self.tell(error, cx);
                 }
             }
             Msg::Reply(tag, Ok(value)) => self.replied(tag, value, cx),
@@ -818,6 +845,10 @@ impl App for Desk {
                 if let Some(sure) = yes {
                     self.sure(sure, cx);
                 }
+            }
+            Msg::Chat(act) => {
+                let title = self.words.t("composer.attach.label");
+                with_chats(self, |chats, out| chats.act(act, title, out, cx));
             }
             Msg::Draft(s) => self.typed(s),
             Msg::Attach => {
@@ -976,6 +1007,9 @@ impl App for Desk {
     }
 
     fn key(&self, key: &Key, mods: Mods) -> Option<Msg> {
+        if self.chats.shown() {
+            return self.chats.key(key, mods, self.sidebar_shown());
+        }
         match key {
             // As the menu and `web/src/lib/shortcuts.ts` have them.
             Key::Char('n' | 'o') if mods.primary() => Some(Msg::NewHere),

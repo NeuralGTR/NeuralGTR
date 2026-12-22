@@ -11,6 +11,7 @@ use ngtr_protocol::HostView;
 use serde_json::{Value, json};
 
 use crate::attach::Handed;
+use crate::chats::Asked;
 use crate::desk::{Desk, Msg, Out, Tag};
 
 /// What the window asked, and a way to say something as the host.
@@ -34,6 +35,11 @@ impl Stage {
 
 /// The window with a host that gives `view` (a `HostView` as JSON) and answers the calls it makes at the start.
 pub fn desk(language: &str, view: Value) -> (Desk, Stage) {
+    desk_with(language, view, None)
+}
+
+/// The same with a host that has chats too: a `ChatState` as JSON, such as `chats_sample::talk`.
+pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, Stage) {
     let stage = Stage::default();
     let mine = stage.clone();
     let view: Arc<HostView> = Arc::new(serde_json::from_value(view).expect("a view as the host writes it"));
@@ -44,6 +50,7 @@ pub fn desk(language: &str, view: Value) -> (Desk, Stage) {
         let asked = mine.asked;
         Box::new(move |out: Out| {
             let reply = match &out {
+                Out::Call(Tag::Chat(Asked::State), ..) => chats.clone().map(|c| (Tag::Chat(Asked::State), c)),
                 Out::Call(Tag::Projects, ..) => Some((Tag::Projects, projects())),
                 Out::Call(Tag::Models, ..) => Some((
                     Tag::Models,

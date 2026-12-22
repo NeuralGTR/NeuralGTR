@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 ngtr-app = { path = "crates/ngtr-app" }
+ngtr-chat = { path = "crates/ngtr-chat" }
 ngtr-client = { path = "crates/ngtr-client" }
 ngtr-keychain = { path = "crates/ngtr-keychain" }
 ngtr-host = { path = "crates/ngtr-host" }

@@ -188,6 +188,18 @@ impl Words {
         }
     }
 
+    /// A number with one digit after the point.
+    pub fn tenth(&self, n: f64) -> String {
+        let tenths = (n * 10.0).round() as i64;
+        let whole = self.number(tenths / 10);
+        let point = if matches!(self.locale, "de" | "es" | "fr" | "pt-BR") {
+            ","
+        } else {
+            "."
+        };
+        format!("{whole}{point}{}", tenths.abs() % 10)
+    }
+
     pub fn number(&self, n: i64) -> String {
         let digits = n.unsigned_abs().to_string();
         let (between, from) = match self.locale {
@@ -289,11 +301,18 @@ mod tests {
             include_str!("view.rs"),
             include_str!("talk.rs"),
             include_str!("markdown.rs"),
+            include_str!("chats.rs"),
+            include_str!("chats_view.rs"),
         ];
         let keys: Vec<&str> = sources
             .iter()
             .flat_map(|s| s.split('"'))
-            .filter(|s| (s.starts_with("code.") || s.starts_with("chat.")) && !s.contains([' ', '/', '{']))
+            .filter(|s| {
+                ["code.", "chat.", "sidebar.", "composer.", "common.", "ui."]
+                    .iter()
+                    .any(|c| s.starts_with(c))
+            })
+            .filter(|s| !s.contains([' ', '/', '{']) && !s.ends_with('.'))
             .collect();
         assert!(keys.len() > 30, "{keys:?}");
         for locale in Words::locales() {

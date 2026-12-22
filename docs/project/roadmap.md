@@ -1153,7 +1153,8 @@ fix, until the last stage. In order:
   - [x] **What's behind chats, settings and the account** (2026-12-22): the web app's own code runs in a thread for the app's
         host, with typed messages for the window ([desktop-core.md](../product/desktop-core.md#chats-settings-and-accounts))
   - [ ] Open that thread in the host's `main.ts` and bundle it
-  - [ ] The screens, area by area ([the list](#every-screen-outside-code))
+  - [x] The chat screen (2026-12-22), shown once the host opens the chats ([desktop-core.md](../product/desktop-core.md#the-chats))
+  - [ ] The other screens, area by area ([the list](#every-screen-outside-code))
   - [ ] Python in chats, connected computers' models, and the chats an Electron install already has
 - [ ] **The built-in browser** in the native app, which needs a web view on each system
 - [ ] **The system around it:**
@@ -1174,11 +1175,11 @@ message exists (the host doesn't open the thread for them yet), or it is a call 
 
 | Area | What it has | Behind | Screen |
 | --- | --- | --- | --- |
-| **Sidebar** | New chat, search, pinned, projects, chats by day, rename, pin, move, export, share, delete, drag to pin, account menu | Yes | No |
-| **Chat** | Messages, streaming, thinking, tool runs in one line, search sources, stop, regenerate (with another model), continue, edit, versions, copy, quotes, long messages folded, memory changes | Yes | No |
+| **Sidebar** | New chat, search, pinned, projects, chats by day, rename, pin, move, export, share, delete, drag to pin, account menu | Yes | Yes, without sharing, dragging and the account menu |
+| **Chat** | Messages, streaming, thinking, tool runs in one line, search sources, stop, regenerate (with another model), continue, edit, versions, copy, quotes, long messages folded, memory changes | Yes | Yes, without quotes and folding long messages |
 | **Side questions** and **Continue in Code** | Asking about a quote beside the chat; a chat's task handed to a Code session | No | No |
 | **Answers drawn** | Tables, charts, diagrams, callouts, choices, quizzes, flashcards, HTML and SVG previews, formulas, MCP pages, pictures and videos made | The text and files | No |
-| **Composer** | Text, files, folders, pictures, paste and drop, model picker, Think, Search, Research, skills, knowledge, private chat, queue, context meter, cost, spending limit, model-switch note, place question | Yes | No |
+| **Composer** | Text, files, folders, pictures, paste and drop, model picker, Think, Search, Research, skills, knowledge, private chat, queue, context meter, cost, spending limit, model-switch note, place question | Yes | Yes, without skills, knowledge, the spending limit and the model-switch note |
 | **Canvas** | A document beside the chat: edit, ask for a change, undo, copy, download, preview | Yes | No |
 | **Python in chats** | Runs in the page, from a CDN | No: not offered to the model | No |
 | **Voice** | Dictation, read aloud, voice mode, realtime voice | No: needs the microphone and speaker | No |

@@ -17,6 +17,9 @@ impl Desk {
         // Beside the session where there is room for both, over it where there isn't.
         let docked = env.size.width >= 1024.0;
         self.phone.set(phone);
+        if self.chats.shown() {
+            return self.whole(t, self.chats_page(env), None, None);
+        }
         let page = row()
             .w_full()
             .h_full()
@@ -53,6 +56,11 @@ impl Desk {
                         .on_dismiss(Msg::Sidebar(false)),
                 )
         });
+        self.whole(t, page, drawer, over)
+    }
+
+    /// The page with what lies over it, whichever page it is.
+    fn whole(&self, t: &Theme, page: El<Msg>, drawer: Option<El<Msg>>, over: Option<El<Msg>>) -> El<Msg> {
         stack()
             .w_full()
             .h_full()

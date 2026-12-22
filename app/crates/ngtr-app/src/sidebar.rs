@@ -260,7 +260,15 @@ impl Desk {
             .grow()
             .align(Align::Stretch)
             .child(top(env, 64.0).pe(12.0).child(spacer()).child(close))
-            .child(group().child(here))
+            .child(
+                group()
+                    .maybe(self.chats.state.is_some().then(|| {
+                        entry(Pic::Back, w.t("sidebar.chats"), Msg::Chat(crate::chats::Act::Show(true)))
+                            .key("to-chats")
+                            .color(t.muted)
+                    }))
+                    .child(here),
+            )
             .child(
                 group()
                     .child(
