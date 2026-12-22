@@ -63,7 +63,9 @@ keys and passkeys are kept in **Postgres**, with plain SQL (no ORM) through
   ([hosting.md](../operations/hosting.md#database)), or any Postgres server. The `pg` driver keeps a small pool.
 - **Local development and tests** need nothing installed: without a URL the app runs
   [PGlite](https://pglite.dev), the same Postgres compiled to WebAssembly, inside the process.
-  Its data is in `web/.data/pglite`; tests use `memory://`. PGlite serves one process only.
+  Its data is in `web/.data/pglite`. PGlite serves one process only: a second one that opened the same folder would
+  damage it, so it is refused with an error that says so (a lock on `web/.data/pglite.lock`, gone with its process).
+  Tests use `memory://` or a temporary folder, and are refused anything else.
 
 The schema is in `schema.ts`: numbered migrations, run at startup inside a transaction under an
 advisory lock (so two processes starting together migrate once), tracked in `schema_version`.

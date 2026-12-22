@@ -2,6 +2,8 @@ import "server-only";
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { resolve, sep } from "node:path";
 
 import { MIGRATIONS, migrate, TABLES } from "./schema";
 import { sealPlainTotpSecrets } from "./totp";
@@ -15,8 +17,8 @@ import { sealPlainTotpSecrets } from "./totp";
  *   or Supabase, or a Postgres container. This is what servers use.
  * - Without it: PGlite, the same Postgres built into the process, stored in the folder
  *   `NEURALGTR_DB` (default `web/.data/pglite`; `memory://` keeps it in memory, as tests do). Local
- *   development needs nothing installed. PGlite serves one process only, so a server whose product
- *   and admin console run as two processes needs the URL.
+ *   development needs nothing installed. PGlite serves one process only (`holdFolder` refuses a second),
+ *   so a server whose product and admin console run as two processes needs the URL.
  *
  * Queries are written with `?` placeholders; they become `$1, $2, ...` here.
  */
@@ -82,12 +84,41 @@ async function openPostgres(url: string): Promise<Database> {
   };
 }
 
+/**
+ * Keeps other processes out of a PGlite folder while this one has it open. PGlite doesn't: two at once write over each
+ * other's log, and the folder doesn't open again after a restart. An open SQLite transaction on a file beside the folder is
+ * a lock of the system's, so it is gone with its process, however that ends. Returns what lets go of it.
+ */
+async function holdFolder(dir: string): Promise<() => void> {
+  const { DatabaseSync } = await import("node:sqlite");
+  const lock = new DatabaseSync(`${dir}.lock`);
+  try {
+    lock.exec("BEGIN EXCLUSIVE");
+  } catch (e) {
+    lock.close();
+    const { errcode } = e as { errcode?: number };
+    if (errcode !== 5) throw e; // SQLITE_BUSY
+    throw new Error(`The database in ${dir} is open in another process (another server, a script). Stop that one first, or give this one its own folder with NEURALGTR_DB.`);
+  }
+  return () => lock.close();
+}
+
+/** A test may only open a database in memory or in the system's temporary folder, never one with somebody's data in it. */
+function refuseRealDataInTests(url: string, dir: string) {
+  if (!process.env.VITEST || (!url && (dir === "memory://" || resolve(dir).startsWith(resolve(tmpdir()) + sep)))) return;
+  throw new Error('A test tried to open a real database. Set NEURALGTR_DB to "memory://" or a temporary folder, and no NEURALGTR_DATABASE_URL.');
+}
+
 async function openPglite(dir: string): Promise<Database> {
   const { PGlite, types } = await import("@electric-sql/pglite");
   if (dir !== "memory://") mkdirSync(dir, { recursive: true });
+  const letGo = dir === "memory://" ? () => {} : await holdFolder(dir);
   const db = await PGlite.create({
     ...(dir === "memory://" ? {} : { dataDir: dir }),
     parsers: { [types.INT8]: toNumber, [types.NUMERIC]: toNumber },
+  }).catch((e: unknown) => {
+    letGo();
+    throw e;
   });
   // PGlite is one connection: while a transaction runs, other queries wait for it instead of
   // landing inside it.
@@ -112,7 +143,7 @@ async function openPglite(dir: string): Promise<Database> {
     query: (text, params) => exclusive(() => direct.query(text, params)),
     exec: (sql) => exclusive(() => direct.exec(sql)),
     transaction: (fn) => exclusive(() => db.transaction((tx) => fn(wrap(tx)))),
-    close: () => db.close(),
+    close: () => db.close().finally(letGo),
   };
 }
 
@@ -121,6 +152,7 @@ export const pgliteDir = () => process.env.NEURALGTR_DB?.trim() || `${process.cw
 
 async function open(): Promise<Database> {
   const url = databaseUrl();
+  refuseRealDataInTests(url, pgliteDir());
   const d = url ? await openPostgres(url) : await openPglite(pgliteDir());
   try {
     await d.transaction(async (c) => {
