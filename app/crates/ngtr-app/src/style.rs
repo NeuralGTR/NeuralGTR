@@ -67,9 +67,28 @@ pub fn soft(t: &Theme) -> (Color, Color) {
     }
 }
 
-/// For what waits for the user.
+/// The dot, and the line, of what waits for the user.
+pub const WAITS: Color = rgb(0xd9_77_06);
+
+/// What a session is doing, as a dot before its name.
+pub fn dot(t: &Theme, waits: bool, running: bool, unread: bool) -> Option<El<crate::Msg>> {
+    let dot = |c: Color| row().fixed().size(8.0, 8.0).radius(4.0).fill(c);
+    match (waits, running, unread) {
+        (true, ..) => Some(dot(WAITS)),
+        (_, true, _) => Some(dot(t.accent).pulse(2.0, 0.0)),
+        (.., true) => Some(dot(t.accent)),
+        _ => None,
+    }
+}
+
+/// For words about what waits for the user.
 pub fn waiting(t: &Theme) -> Color {
     rgb(if t.dark { 0xfb_bf_24 } else { 0x92_40_0e })
+}
+
+/// On a pill that says something waits.
+pub fn pill_ink(t: &Theme) -> Color {
+    rgb(if t.dark { 0xfb_bf_24 } else { 0xb4_53_09 })
 }
 
 /// The ink of added and removed lines, for the counts.
@@ -112,11 +131,21 @@ pub enum Pic {
     Dots,
     Close,
     Panel,
+    Code,
+    Branch,
+    Shield,
+    Trash,
+    Archive,
+    Undo,
+    Back,
+    Forward,
+    Check,
+    Less,
 }
 
 pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
     static ALL: OnceLock<Vec<Icon>> = OnceLock::new();
-    const PATHS: [(&str, f64); 14] = [
+    const PATHS: [(&str, f64); 24] = [
         ("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", 1.8),
         ("M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8ZM14 3v5h5", 1.8),
         (
@@ -137,12 +166,25 @@ pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
             "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z",
             1.8,
         ),
-        ("M5 12h.01M12 12h.01M19 12h.01", 2.4),
+        ("M5 12h.01M12 12h.01M19 12h.01", 3.4),
         ("M6 6l12 12M18 6L6 18", 1.8),
         (
             "M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM15 4v16",
             1.8,
         ),
+        ("m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16", 1.8),
+        (
+            "M4 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 7v10M18 9c0 5-6 4-11.2 8.4",
+            1.8,
+        ),
+        ("M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6ZM9 12l2 2 4-4", 1.8),
+        ("M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3", 1.8),
+        ("M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4", 1.8),
+        ("M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11", 1.8),
+        ("M19 12H5M12 19l-7-7 7-7", 1.8),
+        ("M5 12h14M12 5l7 7-7 7", 1.8),
+        ("M5 12.5l4.5 4.5L19 7.5", 2.2),
+        ("M6 15l6-6 6 6", 2.0),
     ];
     let all = ALL.get_or_init(|| {
         PATHS

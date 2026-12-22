@@ -5,10 +5,14 @@
 mod activity;
 mod changes;
 mod list;
+mod search;
+mod tabs;
 pub mod terminal;
 mod transcript;
 
 pub use activity::{Activity, activity};
 pub use changes::{TextChange, first_change, text_change};
 pub use list::{ListedSession, session_list};
+pub use search::{HitField, SessionHit, display_path, search_sessions, session_files};
+pub use tabs::{MAX_TABS, Tabs, TabsEvent};
 pub use transcript::{Row, Working, quiet_run, transcript};

@@ -13,10 +13,12 @@ use ngtr_protocol::{
     Answer, Approval, Ask, HostCommand, HostView, Item as Said, MessageDialog, Mode, PlanStatus, Project, RunContext, Session,
     SessionSettings,
 };
+use ngtr_session::{Tabs, TabsEvent, session_list};
 use serde_json::{Value, json};
 
 use crate::attach::{Attached, Handed};
 use crate::markdown::opens;
+use crate::sidebar::{Do, Question, Sure};
 use crate::talk::Talk;
 use crate::terminal::{Act, Does, Terminals};
 use crate::words::Words;
@@ -49,6 +51,15 @@ pub enum Tag {
     Settings,
     /// A project was opened or made: it is chosen.
     Opened,
+    Editors,
+    /// Nothing to do with the answer, unless it is an error.
+    Done,
+    /// The projects are read again, whatever the answer.
+    Changed,
+    /// A worktree was made for a new session of this project.
+    Worktree(String),
+    /// The worktree of this session was removed, so the session can go.
+    Removed(Arc<str>),
     Read,
     /// Of the terminal of this project.
     Terminal(Arc<str>, Does),
@@ -67,7 +78,21 @@ pub enum Msg {
     /// What the host tells its window, on this channel.
     Notice(String, Value),
     // From the user.
-    Search(String),
+    /// The search field's words; none closes it.
+    Search(Option<String>),
+    Tab(TabsEvent),
+    /// Shows this tab, and stays on the row of tabs.
+    Walk(Arc<str>),
+    /// A new session where the user is, unless the one that is open is still empty.
+    NewHere,
+    /// The pointer came over a row or left it.
+    Over(String, bool),
+    /// A project's archived sessions, shown or folded away.
+    Archived(String),
+    Project(String, Do),
+    Delete(Arc<str>),
+    /// The answer to what was asked first; none is a no.
+    Sure(Option<Sure>),
     Draft(String),
     Send,
     /// Pick files to attach.
@@ -90,7 +115,7 @@ pub enum Msg {
     ApprovePlan,
     Archive(Arc<str>, bool),
     Toggle(String),
-    Drawer(bool),
+    Sidebar(bool),
     /// The panel at the right.
     Panel(bool),
     Shell(Act),
@@ -112,18 +137,36 @@ pub struct Desk {
     pub(crate) projects: Vec<Project>,
     pub(crate) models: Vec<Model>,
     /// Whether this computer has a sandbox, and its name for Node.
-    sandbox: bool,
+    pub(crate) sandbox: bool,
     platform: String,
     default_mode: Mode,
     computer: bool,
+    /// The project the user is in, also with none of its sessions open.
+    pub(crate) project: Option<String>,
+    /// The editors on this computer: id and name.
+    pub(crate) editors: Vec<(String, String)>,
+    pub(crate) tabs: Tabs,
+    /// The session the tabs show.
     pub(crate) open: Option<Arc<str>>,
-    pub(crate) search: String,
+    /// Whether a session was opened at the start.
+    started: bool,
+    pub(crate) search: Option<String>,
+    /// The row the pointer is over.
+    pub(crate) over: Option<String>,
+    /// Projects whose archived sessions are shown.
+    pub(crate) unarchived: HashSet<String>,
+    pub(crate) question: Option<Question>,
     pub(crate) drafts: HashMap<Arc<str>, String>,
     pub(crate) attached: Attached,
     pub(crate) talk: Rc<Talk>,
     /// Rows the user opened.
     pub(crate) unfolded: Rc<HashSet<String>>,
+    /// The sidebar over the window, where there is no room beside it.
     pub(crate) drawer: bool,
+    /// The sidebar beside the session.
+    pub(crate) beside: bool,
+    /// Whether there is no room for a sidebar beside the session.
+    pub(crate) phone: std::cell::Cell<bool>,
     pub(crate) panel: bool,
     pub(crate) terminals: Terminals,
     /// The host's dialogs, the first in front, with its box ticked or not.
@@ -164,13 +207,22 @@ impl Desk {
             platform: String::new(),
             default_mode: Mode::Ask,
             computer: true,
+            project: None,
+            editors: Vec::new(),
+            tabs: Tabs::default(),
             open: None,
-            search: String::new(),
+            started: false,
+            search: None,
+            over: None,
+            unarchived: HashSet::new(),
+            question: None,
             drafts: HashMap::new(),
             attached: Attached::default(),
             talk: Rc::default(),
             unfolded: Rc::default(),
             drawer: false,
+            beside: true,
+            phone: std::cell::Cell::new(false),
             panel: false,
             terminals: Terminals::default(),
             asked: VecDeque::new(),
@@ -227,7 +279,7 @@ impl Desk {
         let project = self.project_of(self.session()?)?.clone();
         let model = self.model()?;
         Some(Box::new(RunContext {
-            sandbox: self.sandbox && project.extra.get("sandbox") == Some(&Value::Bool(true)),
+            sandbox: self.sandboxed(&project),
             project,
             model: model.id.clone(),
             model_info: Some(model.listing.clone()),
@@ -238,19 +290,48 @@ impl Desk {
     }
 
     fn show(&mut self, id: Arc<str>, cx: &mut Cx<Msg>) {
-        self.open = Some(id);
+        self.drawer = false;
+        if self.search.as_deref() == Some("") {
+            self.search = None;
+        }
+        self.tab(TabsEvent::Open(id), cx);
+        cx.focus("message");
+    }
+
+    /// The session of the shown tab, ready to look at.
+    pub(crate) fn shown(&mut self, cx: &mut Cx<Msg>) {
+        self.open.clone_from(&self.tabs.active);
+        if let Some(s) = self.session() {
+            self.project = Some(s.project_id.clone());
+        }
         self.talk = Rc::default();
         self.unfolded = Rc::default();
-        self.drawer = false;
         self.forget_pictures();
         self.refresh(cx);
         self.open_shell();
-        cx.focus("message");
+    }
+
+    /// A window that never had tabs starts with the first project's latest session.
+    fn begin(&mut self, cx: &mut Cx<Msg>) {
+        let Some(first) = self.projects.first().map(|p| p.id.clone()) else {
+            return;
+        };
+        if self.project.is_none() {
+            self.project = Some(first.clone());
+        }
+        if self.view.loaded && !std::mem::replace(&mut self.started, true) && self.tabs.tabs.is_empty() {
+            let latest = session_list(&self.view, Some(&first), false)
+                .into_iter()
+                .map(|l| l.session)
+                .max_by_key(|s| s.updated_at);
+            if let Some(s) = latest {
+                self.show(s.id.clone(), cx);
+            }
+        }
     }
 
     fn refresh(&mut self, cx: &mut Cx<Msg>) {
         let Some(session) = self.session().cloned() else {
-            self.open = None;
             self.talk = Rc::default();
             return;
         };
@@ -269,7 +350,7 @@ impl Desk {
         }
     }
 
-    fn set(&self, id: &Arc<str>, set: SessionSettings) {
+    pub(crate) fn set(&self, id: &Arc<str>, set: SessionSettings) {
         self.out(Out::Command(HostCommand::Set { id: id.clone(), set }));
     }
 
@@ -317,15 +398,19 @@ impl Desk {
         cx.reveal("end");
     }
 
-    fn start_session(&mut self, project: String, cx: &mut Cx<Msg>) {
+    fn start_session(&mut self, project: String, worktree: Option<&Project>, cx: &mut Cx<Msg>) {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0));
         // As `createSession` in web/src/lib/agent/sessions.ts; the title is the host's word for one without a name yet.
-        let made = json!({
+        let mut made = json!({
             "id": uuid::Uuid::new_v4().simple().to_string(), "projectId": project, "title": "New session",
             "createdAt": now, "updatedAt": now, "items": [], "todos": [], "mode": self.default_mode, "computer": self.computer,
         });
+        if let Some(wt) = worktree {
+            made["workProjectId"] = json!(wt.id);
+            made["branch"] = wt.extra.get("branch").cloned().unwrap_or_default();
+        }
         let session: Arc<Session> = serde_json::from_value(made).expect("a session as this crate's own types write it");
         let id = session.id.clone();
         self.out(Out::Command(HostCommand::Create { session: session.clone() }));
@@ -334,20 +419,50 @@ impl Desk {
         self.show(id, cx);
     }
 
+    pub(crate) fn sidebar_shown(&self) -> bool {
+        if self.phone.get() { self.drawer } else { self.beside }
+    }
+
+    fn show_sidebar(&mut self, on: bool) {
+        if self.phone.get() {
+            self.drawer = on;
+        } else {
+            self.beside = on;
+        }
+    }
+
     /// A line at the bottom for a while.
-    fn tell(&mut self, words: String, cx: &mut Cx<Msg>) {
+    pub(crate) fn tell(&mut self, words: String, cx: &mut Cx<Msg>) {
         self.said = Some(words);
         cx.after(6.0, Msg::Quiet);
     }
 
     fn replied(&mut self, tag: Tag, value: Value, cx: &mut Cx<Msg>) {
         match tag {
-            Tag::Command | Tag::Read | Tag::Terminal(..) => {}
+            Tag::Command | Tag::Done | Tag::Read | Tag::Terminal(..) => {}
+            Tag::Editors => {
+                let read = |e: &Value| Some((e["id"].as_str()?.to_owned(), e["name"].as_str()?.to_owned()));
+                self.editors = value.as_array().into_iter().flatten().filter_map(read).collect();
+            }
+            Tag::Changed => self.out(Out::Call(Tag::Projects, "code:projects", None)),
+            Tag::Worktree(project) => {
+                if let Ok(wt) = serde_json::from_value::<Project>(value) {
+                    self.projects.push(wt.clone());
+                    self.start_session(project, Some(&wt), cx);
+                }
+            }
+            Tag::Removed(id) => {
+                self.out(Out::Call(Tag::Projects, "code:projects", None));
+                self.delete(id, cx);
+            }
             Tag::Info => {
                 self.sandbox = value["sandbox"] == true;
                 value["platform"].as_str().unwrap_or_default().clone_into(&mut self.platform);
             }
-            Tag::Projects => self.projects = serde_json::from_value(value).unwrap_or_default(),
+            Tag::Projects => {
+                self.projects = serde_json::from_value(value).unwrap_or_default();
+                self.begin(cx);
+            }
             Tag::Models => {
                 let read = |m: &Value| {
                     let mut listing = m.clone();
@@ -374,7 +489,7 @@ impl Desk {
                     if !self.projects.iter().any(|known| known.id == id) {
                         self.projects.push(p);
                     }
-                    self.start_session(id, cx);
+                    self.start_session(id, None, cx);
                 }
             }
         }
@@ -494,6 +609,8 @@ impl App for Desk {
                 if let Some(s) = mine.filter(|s| !self.view.sessions.contains_key(&s.id)) {
                     Arc::make_mut(&mut self.view).sessions.insert(s.id.clone(), s);
                 }
+                self.keep_tabs(cx);
+                self.begin(cx);
                 if self.open.is_some() {
                     self.refresh(cx);
                 }
@@ -511,6 +628,7 @@ impl App for Desk {
                         (Tag::Projects, "code:projects"),
                         (Tag::Models, "code:models"),
                         (Tag::Settings, "code:settings"),
+                        (Tag::Editors, "code:editors"),
                     ] {
                         self.out(Out::Call(tag, channel, None));
                     }
@@ -534,9 +652,57 @@ impl App for Desk {
                     .say("code.codeWorkspace.modelsUnavailable", &[("modelError", (&error).into())]);
                 self.tell(words, cx);
             }
-            Msg::Reply(_, Err(error)) => self.tell(error, cx),
+            Msg::Reply(Tag::Removed(id), Err(error)) => self.kept(id, error, cx),
+            // Without the list the menu only has no editors to offer.
+            Msg::Reply(Tag::Editors, Err(_)) => {}
+            Msg::Reply(tag, Err(error)) => {
+                if tag == Tag::Changed {
+                    self.out(Out::Call(Tag::Projects, "code:projects", None));
+                }
+                self.tell(error, cx);
+            }
             Msg::Asked(id, ask) => self.asked(id, ask, cx),
-            Msg::Search(s) => self.search = s,
+            Msg::Search(s) => {
+                if s.is_some() && self.search.is_none() {
+                    self.show_sidebar(true);
+                    cx.focus("search");
+                }
+                self.search = s;
+            }
+            Msg::Tab(event) => self.tab(event, cx),
+            Msg::Walk(id) => {
+                cx.focus(format!("tab-{id}"));
+                self.tab(TabsEvent::Open(id), cx);
+            }
+            Msg::NewHere => {
+                // One with nothing in it yet is already a new one.
+                if self.session().is_some_and(|s| s.items.is_empty()) {
+                    return;
+                }
+                match self.project.clone() {
+                    Some(project) => self.start_session(project, None, cx),
+                    None => self.out(Out::Call(Tag::Opened, "code:new-scratch", None)),
+                }
+            }
+            Msg::Over(row, true) => self.over = Some(row),
+            Msg::Over(row, false) => {
+                if self.over.as_ref() == Some(&row) {
+                    self.over = None;
+                }
+            }
+            Msg::Archived(project) => {
+                if !self.unarchived.remove(&project) {
+                    self.unarchived.insert(project);
+                }
+            }
+            Msg::Project(id, what) => self.with_project(id, what),
+            Msg::Delete(id) => self.ask_to_delete(&id),
+            Msg::Sure(yes) => {
+                self.question = None;
+                if let Some(sure) = yes {
+                    self.sure(sure, cx);
+                }
+            }
             Msg::Draft(s) => self.typed(s),
             Msg::Attach => {
                 let ask = FileAsk {
@@ -564,7 +730,7 @@ impl App for Desk {
                 }
             }
             Msg::Open(id) => self.show(id, cx),
-            Msg::New(project) => self.start_session(project, cx),
+            Msg::New(project) => self.start_session(project, None, cx),
             Msg::OpenFolder => self.out(Out::Call(Tag::Opened, "code:add-project", None)),
             Msg::Scratch => self.out(Out::Call(Tag::Opened, "code:new-scratch", None)),
             Msg::Mode(mode) => {
@@ -600,20 +766,14 @@ impl App for Desk {
                 (Some(_), None) => self.tell(self.words.t("code.codeWorkspace.pickAModelTo"), cx),
                 _ => {}
             },
-            Msg::Archive(id, archived) => self.set(
-                &id,
-                SessionSettings {
-                    archived: Some(archived),
-                    ..Default::default()
-                },
-            ),
+            Msg::Archive(id, archived) => self.archive(id, archived, cx),
             Msg::Toggle(id) => {
                 let all = Rc::make_mut(&mut self.unfolded);
                 if !all.remove(&id) {
                     all.insert(id);
                 }
             }
-            Msg::Drawer(on) => self.drawer = on,
+            Msg::Sidebar(on) => self.show_sidebar(on),
             Msg::Panel(on) => {
                 self.panel = on;
                 self.open_shell();
@@ -646,15 +806,14 @@ impl App for Desk {
 
     fn key(&self, key: &Key, mods: Mods) -> Option<Msg> {
         match key {
-            Key::Char('n') if mods.primary() => {
-                let project = self
-                    .session()
-                    .map(|s| s.project_id.clone())
-                    .or_else(|| self.projects.first().map(|p| p.id.clone()));
-                Some(project.map_or(Msg::Scratch, Msg::New))
-            }
+            // As the menu and `web/src/lib/shortcuts.ts` have them.
+            Key::Char('n' | 'o') if mods.primary() => Some(Msg::NewHere),
+            Key::Char('k') if mods.primary() => Some(Msg::Search(Some(self.search.clone().unwrap_or_default()))),
+            Key::Char('w') if mods.primary() && !mods.shift => self.open.clone().map(|id| Msg::Tab(TabsEvent::Close(id))),
+            Key::Char('t') if mods.primary() && mods.shift => Some(Msg::Tab(TabsEvent::Reopen)),
+            Key::Tab if mods.ctrl => Some(Msg::Tab(if mods.shift { TabsEvent::Previous } else { TabsEvent::Next })),
             Key::Char('`') if mods.ctrl => Some(Msg::Panel(!self.panel)),
-            Key::Char('b') if mods.primary() => Some(Msg::Drawer(!self.drawer)),
+            Key::Char('b') if mods.primary() => Some(Msg::Sidebar(!self.sidebar_shown())),
             Key::Escape if self.running() => Some(Msg::Stop),
             _ => None,
         }

@@ -662,3 +662,242 @@ fn the_terminal_passes_the_audit_everywhere() {
         assert!(found.is_empty(), "{locale}: {found:#?}");
     }
 }
+
+/// The tabs in the row, the shown one in brackets.
+fn tabs(s: &mut Session) -> Vec<String> {
+    let look = s.look();
+    look.lines()
+        .filter_map(|l| {
+            let l = l.trim_start();
+            let name = l.strip_prefix("tab \"")?.split('"').next()?.to_owned();
+            Some(if l.ends_with("on]") { format!("[{name}]") } else { name })
+        })
+        .collect()
+}
+
+#[test]
+fn sessions_open_in_tabs() {
+    let (mut s, stage) = sample();
+    // The first project's latest session is open at the start.
+    assert_eq!(tabs(&mut s), ["[Fix the cart total]"], "{}", s.look());
+    s.click("list-item \"Search in notes\"").unwrap();
+    s.click("list-item \"New session\"").unwrap();
+    s.click("list-item \"Fix the cart total\"").unwrap();
+    assert_eq!(tabs(&mut s), ["[Fix the cart total]", "Search in notes", "New session"]);
+    // From the row itself, with the keyboard staying on it.
+    s.click("tab \"Fix the cart total\"").unwrap();
+    s.key("right").unwrap();
+    s.key("right").unwrap();
+    assert_eq!(tabs(&mut s), ["Fix the cart total", "Search in notes", "[New session]"]);
+    s.key("delete").unwrap();
+    assert_eq!(tabs(&mut s), ["Fix the cart total", "[Search in notes]"]);
+    s.key("primary+shift+t").unwrap();
+    s.click("tab \"Fix the cart total\"").unwrap();
+    assert_eq!(tabs(&mut s), ["[Fix the cart total]", "Search in notes", "New session"]);
+    s.click("button \"Close “Search in notes”\"").unwrap();
+    s.key("primary+w").unwrap();
+    s.key("primary+w").unwrap();
+    assert!(tabs(&mut s).is_empty());
+    // The project stays, with a way on.
+    assert!(s.find("button \"Reopen closed tab").is_ok(), "{}", s.look());
+    stage.take();
+    s.click("#new-session").unwrap();
+    assert!(matches!(&commands(&stage)[..], [HostCommand::Create { session }] if session.project_id == "p2"));
+}
+
+#[test]
+fn a_new_session_that_is_still_empty_is_used_again() {
+    let (mut s, stage) = sample();
+    s.key("primary+o").unwrap();
+    assert!(matches!(&commands(&stage)[..], [HostCommand::Create { session }] if session.project_id == "p1"));
+    s.key("primary+o").unwrap();
+    s.click("#new-tab").unwrap();
+    assert!(commands(&stage).is_empty());
+}
+
+#[test]
+fn tabs_of_sessions_that_are_gone_go() {
+    let (mut s, stage) = sample();
+    s.click("list-item \"Search in notes\"").unwrap();
+    let mut view = sample::view();
+    view["sessions"].as_object_mut().unwrap().remove("s3");
+    stage.say(Msg::View(std::sync::Arc::new(serde_json::from_value::<HostView>(view).unwrap())));
+    s.settle();
+    assert_eq!(tabs(&mut s), ["[Fix the cart total]"]);
+}
+
+#[test]
+fn a_search_finds_what_was_said_and_changed_in_any_session() {
+    let mut view = sample::view();
+    view["sessions"]["s3"]["archived"] = json!(true);
+    let (mut s, _) = open(view);
+    assert!(s.find("#search").is_err());
+    assert!(s.find("list-item \"Search in notes\"").is_err(), "archived");
+    s.click("button \"Archived (1)\"").unwrap();
+    assert!(s.find("list-item \"Search in notes\"").is_ok());
+    s.key("primary+k").unwrap();
+    s.type_text("cart.ts").unwrap();
+    let look = s.look();
+    assert!(look.contains("Changed src/cart.ts"), "{look}");
+    assert!(s.find("list-item \"Update the packages\"").is_err());
+    s.fill("#search", "add search").unwrap();
+    assert!(s.find("list-item \"Search in notes\"").is_ok(), "archived ones too");
+    s.fill("#search", "nowhere").unwrap();
+    assert!(s.look().contains("No sessions match."));
+    s.key("escape").unwrap();
+    assert!(s.find("#search").is_err());
+}
+
+/// The calls the window made, without their tags.
+fn calls(stage: &Stage) -> Vec<(&'static str, Value)> {
+    let call = |o| {
+        if let Out::Call(_, channel, arg) = o {
+            Some((channel, arg.unwrap_or_default()))
+        } else {
+            None
+        }
+    };
+    stage.take().into_iter().filter_map(call).collect()
+}
+
+#[test]
+fn a_projects_menu_asks_the_host() {
+    for (item, channel, arg) in [
+        ("Show in Finder", "code:reveal", json!({ "project": "p1" })),
+        ("Open in VS Code", "code:open-editor", json!({ "project": "p1", "editor": "code" })),
+        ("Add folders…", "code:add-folder", json!({ "project": "p1" })),
+        (
+            "Network for commands",
+            "code:set-network",
+            json!({ "project": "p1", "network": false }),
+        ),
+        (
+            "Sandbox for commands",
+            "code:set-sandbox",
+            json!({ "project": "p1", "sandbox": false }),
+        ),
+    ] {
+        let (mut s, stage) = sample();
+        s.click("#options-p1").unwrap();
+        s.click(&format!("menu-item \"{item}\"")).unwrap();
+        assert_eq!(calls(&stage), [(channel, arg)], "{item}");
+    }
+}
+
+#[test]
+fn a_session_in_a_worktree_works_there() {
+    let (mut s, stage) = sample();
+    s.click("#options-p1").unwrap();
+    s.click("menu-item \"New session in a worktree\"").unwrap();
+    let sent = commands(&stage);
+    let [HostCommand::Create { session }] = &sent[..] else {
+        panic!("{sent:?}")
+    };
+    assert_eq!(
+        (
+            session.project_id.as_str(),
+            session.work_project_id.as_deref(),
+            session.branch.as_deref()
+        ),
+        ("p1", Some("w9"), Some("ngtr/session-1"))
+    );
+    let look = s.look();
+    assert!(
+        look.contains("ngtr/session-1") && look.contains("~/NeuralGTR Code/.worktrees/shop-1"),
+        "{look}"
+    );
+    // Deleted, its folder goes first, and one with changes is asked about again.
+    s.click("#tab-options").unwrap();
+    s.key("escape").unwrap();
+    let id = session.id.clone();
+    let mut view = sample::view();
+    view["sessions"][&*id] = serde_json::to_value(session).unwrap();
+    stage.say(Msg::View(std::sync::Arc::new(serde_json::from_value::<HostView>(view).unwrap())));
+    stage.say(Msg::Delete(id.clone()));
+    s.settle();
+    stage.take();
+    s.click("#sure").unwrap();
+    assert_eq!(
+        calls(&stage),
+        [("code:worktree-remove", json!({ "project": "w9", "force": false }))]
+    );
+    stage.say(Msg::Reply(Tag::Removed(id.clone()), Err("It has uncommitted changes.".into())));
+    s.settle();
+    s.click("#sure").unwrap();
+    assert_eq!(calls(&stage), [("code:worktree-remove", json!({ "project": "w9", "force": true }))]);
+    stage.say(Msg::Reply(Tag::Removed(id.clone()), Ok(json!(true))));
+    s.settle();
+    assert!(matches!(&commands(&stage)[..], [HostCommand::Delete { id: gone }] if *gone == id));
+}
+
+#[test]
+fn deleting_and_removing_are_asked_about_first() {
+    let (mut s, stage) = sample();
+    s.step("hover list-item \"Search in notes\"").unwrap();
+    s.click("button \"Delete Search in notes\"").unwrap();
+    assert!(commands(&stage).is_empty());
+    s.key("escape").unwrap();
+    assert!(commands(&stage).is_empty(), "closing it is a no");
+    s.step("hover list-item \"Search in notes\"").unwrap();
+    s.click("button \"Delete Search in notes\"").unwrap();
+    s.click("#sure").unwrap();
+    assert!(matches!(&commands(&stage)[..], [HostCommand::Delete { id }] if &**id == "s3"));
+
+    s.click("#options-p2").unwrap();
+    s.click("menu-item \"Remove project\"").unwrap();
+    assert!(stage.take().is_empty());
+    s.click("#sure").unwrap();
+    let all = stage.take();
+    let deleted = all.iter().filter(|o| matches!(o, Out::Command(HostCommand::Delete { .. }))).count();
+    assert_eq!(deleted, 2);
+    assert!(
+        all.iter()
+            .any(|o| matches!(o, Out::Call(_, "code:remove-project", Some(a)) if a["project"] == "p2"))
+    );
+}
+
+#[test]
+fn an_archived_session_leaves_the_list_and_its_tab() {
+    let (mut s, stage) = sample();
+    s.step("hover list-item \"Fix the cart total\"").unwrap();
+    s.click("button \"Archive: out of the list, still found by search\"").unwrap();
+    let sent = commands(&stage);
+    assert!(
+        matches!(&sent[..], [HostCommand::Set { id, set }] if &**id == "s1" && set.archived == Some(true)),
+        "{sent:?}"
+    );
+    assert!(tabs(&mut s).is_empty());
+}
+
+#[test]
+fn the_sidebar_closes_and_comes_back() {
+    let (mut s, _) = sample();
+    s.click("#close-sidebar").unwrap();
+    assert!(s.find("#sidebar").is_err());
+    s.click("#open-sidebar").unwrap();
+    assert!(s.find("#sidebar").is_ok());
+    s.key("primary+b").unwrap();
+    assert!(s.find("#sidebar").is_err());
+    // On a phone it is over the session, and goes when one is picked.
+    s.set("size 375x740, touch").unwrap();
+    assert!(s.find("#sidebar").is_err());
+    s.click("#open-sidebar").unwrap();
+    s.click("list-item \"Update the packages\"").unwrap();
+    s.wait(1.0);
+    assert!(s.find("#sidebar").is_err());
+}
+
+#[test]
+fn a_folder_that_is_gone_is_said_and_found_again() {
+    let (mut s, stage) = sample();
+    stage.say(Msg::Reply(
+        Tag::Projects,
+        Ok(json!([{ "id": "p1", "name": "shop", "root": "/home/sam/shop", "network": true, "addedAt": 1, "missing": ["/home/sam/shop"] }])),
+    ));
+    s.settle();
+    assert!(s.look().contains("~/shop isn't there any more"), "{}", s.look());
+    stage.take();
+    s.click("button \"Find folder…\"").unwrap();
+    assert_eq!(calls(&stage), [("code:relocate-folder", json!({ "project": "p1" }))]);
+    assert!(s.audit_everywhere().is_empty(), "{:#?}", s.audit_everywhere());
+}

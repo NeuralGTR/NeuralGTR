@@ -6,7 +6,7 @@ use std::rc::Rc;
 use everglass::prelude::*;
 use ngtr_client::State;
 use ngtr_protocol::{Approval, Attachment, Item as Said, Mode, PlanStatus, Project, Session, ToolItem, ToolStatus};
-use ngtr_session::{ListedSession, quiet_run, session_list};
+use ngtr_session::{TabsEvent, display_path, quiet_run};
 use ngtr_text::diff::{CONTEXT, Diff, LineKind, diff};
 use ngtr_text::mentions;
 use serde_json::Value;
@@ -14,8 +14,9 @@ use serde_json::Value;
 use crate::attach::{chip, pictures};
 use crate::desk::{Desk, Msg};
 use crate::markdown::{COLUMN, SIZE, blocks};
+use crate::sidebar::{Do, WIDTH, missing};
 use crate::style::{self, Pic, ROUND, change, hover, pic};
-use crate::talk::{Line, Read, about, call, doing};
+use crate::talk::{Line, Read, about, call};
 use crate::words::Words;
 
 /// The most lines of a diff or an output that are drawn; the rest is named, never dropped without a word.
@@ -27,11 +28,12 @@ impl Desk {
         let phone = env.class() == SizeClass::Compact;
         // Beside the session where there is room for both, over it where there isn't.
         let docked = env.size.width >= 1024.0;
+        self.phone.set(phone);
         let page = row()
             .w_full()
             .h_full()
             .align(Align::Stretch)
-            .when(!phone, |r| r.child(self.sidebar(env)))
+            .when(!phone && self.beside, |r| r.child(self.sidebar(env, false)))
             .child(self.main(env, phone))
             .maybe(self.side(env).filter(|_| docked).map(|p| p.w(380.0)));
         let over = self.side(env).filter(|_| !docked).map(|p| {
@@ -57,10 +59,10 @@ impl Desk {
                 .align(Align::Stretch)
                 .fill(everglass::Color::BLACK.with_alpha(0.4))
                 .child(
-                    self.sidebar(env)
+                    self.sidebar(env, true)
                         .motion(Spring::smooth())
-                        .enter(Enter::from(-280.0, 0.0))
-                        .on_dismiss(Msg::Drawer(false)),
+                        .enter(Enter::from(-f64::from(WIDTH), 0.0))
+                        .on_dismiss(Msg::Sidebar(false)),
                 )
         });
         stack()
@@ -70,6 +72,7 @@ impl Desk {
             .child(page)
             .maybe(drawer)
             .maybe(over)
+            .maybe(self.sure_dialog(t))
             .maybe(self.asked.front().map(|_| self.dialog(t)))
             .maybe(self.said.as_ref().map(|s| ui::toast(t, s.clone())))
     }
@@ -100,155 +103,6 @@ impl Desk {
         ui::dialog(t, m.message.clone(), Msg::Press(None), inside).key(format!("asked-{id}"))
     }
 
-    fn sidebar(&self, env: &Env) -> El<Msg> {
-        let t = &env.theme;
-        let w = &self.words;
-        let wanted = self.search.trim().to_lowercase();
-        let mut list = col()
-            .key("sessions")
-            .role(Role::List)
-            .label(w.t("code.sessionTabs.label"))
-            .align(Align::Stretch)
-            .grow()
-            .scroll()
-            .gap(1.0)
-            .px(10.0)
-            .py(4.0);
-        let mut any = false;
-        for p in self.projects.iter().filter(|p| !p.extra.contains_key("worktreeOf")) {
-            let sessions: Vec<ListedSession> = session_list(&self.view, Some(&p.id), false)
-                .into_iter()
-                .filter(|s| wanted.is_empty() || s.session.title.to_lowercase().contains(&wanted))
-                .collect();
-            if !wanted.is_empty() && sessions.is_empty() && !p.name.to_lowercase().contains(&wanted) {
-                continue;
-            }
-            any = true;
-            let name = text(p.name.clone())
-                .font_size(12.0)
-                .weight(500.0)
-                .color(t.muted)
-                .truncate()
-                .grow()
-                .role(Role::Heading);
-            let words = w.say("code.codeWorkspace.newSessionIn", &[("name", (&p.name).into())]);
-            let new = round(t, Pic::Plus, 15.0, words, Msg::New(p.id.clone())).size(28.0, 28.0);
-            list = list.child(row().key(format!("p-{}", p.id)).fixed().px(10.0).min_h(44.0).child(name).child(new));
-            list = list.children(sessions.iter().map(|s| self.listed(t, s)));
-        }
-        if !any && !wanted.is_empty() {
-            list = list.child(text(w.t("code.codeWorkspace.noSessionsMatch")).color(t.muted).px(10.0));
-        }
-        let todo = |p: Pic, words: String, press: Msg| {
-            row()
-                .fixed()
-                .gap(12.0)
-                .px(10.0)
-                .min_h(36.0)
-                .radius(8.0)
-                .target()
-                .role(Role::Button)
-                .label(words.clone())
-                .hover_fill(hover(t))
-                .on_press(press)
-                .child(pic(p, 17.0))
-                .child(text(words).weight(500.0).truncate().grow())
-        };
-        let search = input(&self.search)
-            .key("search")
-            .placeholder(w.t("code.codeWorkspace.searchSessions"))
-            .label(w.t("code.codeWorkspace.searchSessions"))
-            .min_h(34.0)
-            .px(10.0)
-            .radius(8.0)
-            .fill(hover(t))
-            .target()
-            .on_input(Msg::Search);
-        col()
-            .key("sidebar")
-            .fixed()
-            .w(264.0)
-            .align(Align::Stretch)
-            .fill(style::sidebar(t))
-            .child(top(env).child(text("NeuralGTR").font_size(15.0).weight(600.0).truncate()))
-            .child(
-                col()
-                    .fixed()
-                    .align(Align::Stretch)
-                    .gap(1.0)
-                    .px(10.0)
-                    .py(4.0)
-                    .child(
-                        todo(Pic::Folder, w.t("code.codeWorkspace.openFolder"), Msg::OpenFolder)
-                            .tooltip(w.t("code.codeWorkspace.openFoldersHint")),
-                    )
-                    .child(todo(Pic::Plus, w.t("code.codeWorkspace.startWithoutAFolder"), Msg::Scratch))
-                    .child(col().align(Align::Stretch).py(8.0).child(search)),
-            )
-            .child(list)
-    }
-
-    fn listed(&self, t: &Theme, l: &ListedSession) -> El<Msg> {
-        let s = &l.session;
-        let open = self.open.as_ref() == Some(&s.id);
-        let waits = l.activity.needs_user();
-        let now = (l.running || waits).then(|| {
-            text(doing(&self.words, &l.activity))
-                .font_size(12.0)
-                .color(if waits { style::waiting(t) } else { t.muted })
-                .truncate()
-        });
-        let dot = match (waits, l.running, s.unread == Some(true) && !open) {
-            (true, ..) => Some(style::waiting(t)),
-            (_, true, _) | (_, _, true) => Some(t.accent),
-            _ => None,
-        };
-        let dot = dot.map(|c| {
-            let dot = row().fixed().size(7.0, 7.0).radius(3.5).fill(c);
-            if l.running && !waits { dot.pulse(2.0, 0.0) } else { dot }
-        });
-        let (id, theme) = (s.id.clone(), *t);
-        let archive = self.words.t("code.codeWorkspace.archiveOutOfThe");
-        row()
-            .key(s.id.to_string())
-            .fixed()
-            .gap(8.0)
-            .px(10.0)
-            .py(6.0)
-            .min_h(34.0)
-            .radius(8.0)
-            .target()
-            .role(Role::ListItem)
-            .label(s.title.clone())
-            .checked(open)
-            .when(l.helper, |r| r.child(row().fixed().w(8.0)))
-            .when(open, |r| r.fill(hover(t)))
-            .hover_fill(hover(t))
-            .on_press(Msg::Open(s.id.clone()))
-            .context_menu(move || ui::menu(&theme).child(ui::menu_item(&theme, archive.clone(), Msg::Archive(id.clone(), true))))
-            .child(
-                col()
-                    .grow()
-                    .align(Align::Stretch)
-                    .child(
-                        text(self.title(&s.title))
-                            .weight(if s.unread == Some(true) && !open { 600.0 } else { 400.0 })
-                            .truncate(),
-                    )
-                    .maybe(now),
-            )
-            .maybe(dot)
-    }
-
-    /// The host's word for a session without a name, in the user's language.
-    fn title(&self, title: &str) -> String {
-        if title == "New session" {
-            self.words.t("code.codeWorkspace.newSession")
-        } else {
-            title.to_owned()
-        }
-    }
-
     fn main(&self, env: &Env, phone: bool) -> El<Msg> {
         let t = &env.theme;
         let page = col()
@@ -256,7 +110,11 @@ impl Desk {
             .grow()
             .h_full()
             .align(Align::Stretch)
-            .child(self.head(env, phone))
+            .child(match self.session() {
+                Some(_) => self.strip(env, phone),
+                None => self.bare(env, phone),
+            })
+            .maybe(self.session().map(|s| self.head(env, s, phone)))
             .maybe(self.trouble(t));
         let Some(session) = self.session() else {
             return page.child(self.welcome(t));
@@ -314,51 +172,184 @@ impl Desk {
         )
     }
 
-    fn head(&self, env: &Env, phone: bool) -> El<Msg> {
+    /// The top edge with no tabs under it.
+    fn bare(&self, env: &Env, phone: bool) -> El<Msg> {
+        if !phone && self.beside {
+            return row().fixed().h(64.0).moves_window();
+        }
+        let words = self.words.t("code.codeWorkspace.openSidebar");
+        let open = round(&env.theme, Pic::Sidebar, 18.0, words, Msg::Sidebar(true))
+            .key("open-sidebar")
+            .size(36.0, 36.0);
+        top(env, 64.0).px(12.0).child(open)
+    }
+
+    fn head(&self, env: &Env, session: &Session, phone: bool) -> El<Msg> {
         let t = &env.theme;
-        let session = self.session();
-        let title = session.map_or_else(|| "NeuralGTR Code".to_owned(), |s| self.title(&s.title));
-        let under = session.and_then(|s| self.project_of(s)).map(|p| {
-            row()
-                .gap(5.0)
-                .color(t.muted)
-                .child(pic(Pic::Folder, 12.0))
-                .child(text(p.root.clone()).mono().font_size(11.5).truncate())
-        });
-        let menu = phone.then(|| {
-            let words = self.words.t("code.codeWorkspace.openSidebar");
-            round(t, Pic::Sidebar, 18.0, words, Msg::Drawer(true)).size(36.0, 36.0)
-        });
-        // The window's own buttons are over the sidebar, when there is one.
-        let line = if phone {
-            top(env)
-        } else {
-            row().fixed().px(16.0).h(TOP).gap(8.0).moves_window()
+        let w = &self.words;
+        let say = |key: &str| w.t(&format!("code.codeWorkspace.{key}"));
+        let pill = |words: String| {
+            let words = text(words).font_size(12.0).color(t.muted).truncate();
+            row().px(8.0).py(2.0).radius(10.0).fill(hover(t)).child(words)
         };
-        let line = line.maybe(menu).child(
-            col()
-                .grow()
-                .align(Align::Stretch)
-                .child(text(title).weight(500.0).line_height(1.3).truncate().role(Role::Heading))
-                .maybe(under),
-        );
-        let panel = session.and_then(|s| self.project_of(s)).map(|_| {
-            let words = if self.panel {
-                "code.codeWorkspace.closeInspector"
+        let lead = session.lead.as_deref().and_then(|id| self.view.sessions.get(id)).map(|lead| {
+            let words = w.say("code.codeWorkspace.helperOf", &[("title", (&lead.title).into())]);
+            pill(words.clone())
+                .max_w(160.0)
+                .target()
+                .role(Role::Button)
+                .label(words)
+                .tooltip(say("aHelperSessionIts"))
+                .on_press(Msg::Open(lead.id.clone()))
+        });
+        let helpers = self
+            .view
+            .sessions
+            .values()
+            .filter(|s| s.lead.as_deref() == Some(&*session.id))
+            .count();
+        let helpers = (helpers > 0).then(|| {
+            pill(w.say("code.codeWorkspace.lead", &[("helpers", helpers.into())]))
+                .fixed()
+                .tooltip(say("thisSessionLeadsHelper"))
+        });
+        let project = self.project_of(session);
+        let branch = project
+            .filter(|p| p.extra.contains_key("worktreeOf"))
+            .and_then(|p| p.extra.get("branch")?.as_str())
+            .map(|b| {
+                row()
+                    .px(8.0)
+                    .min_h(28.0)
+                    .gap(4.0)
+                    .radius(14.0)
+                    .fill(hover(t))
+                    .color(t.muted)
+                    .tooltip(w.say("code.worktreeMenu.thisSessionWorksIn", &[("branch", b.into())]))
+                    .child(pic(Pic::Branch, 12.0))
+                    .child(text(b).mono().font_size(12.0).truncate())
+            });
+        let gone = (session.work_project_id.is_some() && project.is_none()).then(|| {
+            let kept = [("value", session.branch.as_deref().unwrap_or_default().into())];
+            pill(say("worktreeRemoved"))
+                .fixed()
+                .tooltip(w.say("code.codeWorkspace.itsBranchIsKept", &kept))
+        });
+        let waits = self.view.running.get(&session.id).is_some_and(|r| r.pending.is_some());
+        let status = self.running().then(|| {
+            let (key, fill, ink) = if waits {
+                ("status.waiting", style::WAITS.with_alpha(0.15), style::pill_ink(t))
             } else {
-                "code.codeWorkspace.openInspector"
+                ("status.working", style::soft(t).0, style::soft(t).1)
             };
-            round(t, Pic::Panel, 18.0, self.words.t(words), Msg::Panel(!self.panel))
+            let dot = row().fixed().size(6.0, 6.0).radius(3.0);
+            let dot = if waits {
+                dot.fill(style::WAITS)
+            } else {
+                dot.fill(t.accent).pulse(2.0, 0.0)
+            };
+            row()
+                .fixed()
+                .gap(6.0)
+                .px(8.0)
+                .py(2.0)
+                .radius(10.0)
+                .fill(fill)
+                .role(Role::Status)
+                .child(dot)
+                .child(
+                    text(say(key))
+                        .font_size(12.0)
+                        .color(ink)
+                        .allow(everglass::Rule::Contrast, "the web app's colours for this pill"),
+                )
+        });
+        let root = project.map(|p| {
+            let how = match (self.sandboxed(p), p.network) {
+                (true, true) => "sandboxNetworkOn",
+                (true, false) => "sandboxNoNetwork",
+                _ => "noSandbox",
+            };
+            let path = display_path(&p.root);
+            row()
+                .key("reveal")
+                .align_self(Align::Start)
+                .gap(4.0)
+                .color(t.muted)
+                .role(Role::Button)
+                .label(format!("{}: {path}", say("showInFinder")))
+                .tooltip(say("showInFinder"))
+                .on_press(Msg::Project(p.id.clone(), Do::Reveal))
+                .allow(everglass::Rule::SmallTarget, "a line of text, also in the project's menu")
+                .child(pic(Pic::Folder, 12.0))
+                .child(text(path).mono().font_size(12.0).line_height(16.0 / 12.0).truncate())
+                .when(!phone, |r| r.child(text(say(how)).font_size(12.0).line_height(16.0 / 12.0).fixed()))
+        });
+        let line = row()
+            .gap(8.0)
+            .child(
+                text(self.title(&session.title))
+                    .font_size(14.0)
+                    .weight(500.0)
+                    .line_height(20.0 / 14.0)
+                    .truncate()
+                    .role(Role::Heading),
+            )
+            .maybe(lead)
+            .maybe(helpers)
+            .maybe(branch)
+            .maybe(gone)
+            .maybe(status);
+        let panel = project.map(|_| {
+            let words = if self.panel { "closeInspector" } else { "openInspector" };
+            round(t, Pic::Panel, 18.0, say(words), Msg::Panel(!self.panel))
                 .key("toggle-panel")
                 .size(36.0, 36.0)
                 .when(self.panel, |b| b.fill(hover(t)).color(t.text))
         });
-        let line = line.maybe(panel);
+        let warnings = self
+            .projects
+            .iter()
+            .filter(|p| p.id == session.project_id)
+            .flat_map(|p| missing(p).map(move |folder| (p, folder)))
+            .map(|(p, folder)| {
+                let words = w.say("code.codeWorkspace.folderMissing", &[("path", (&display_path(folder)).into())]);
+                let find = style::main_button(t, say("findFolder"), Msg::Project(p.id.clone(), Do::Find(folder.to_owned())));
+                let bar = row()
+                    .role(Role::Alert)
+                    .wrap()
+                    .grow()
+                    .max_w(768.0)
+                    .gap(12.0)
+                    .px(16.0)
+                    .py(8.0)
+                    .radius(12.0)
+                    .border(1.0, style::WAITS.with_alpha(0.4))
+                    .fill(style::WAITS.with_alpha(0.1))
+                    .child(text(words).font_size(14.0).grow())
+                    .child(find);
+                row()
+                    .fixed()
+                    .justify(Justify::Center)
+                    .px(if phone { 16.0 } else { 24.0 })
+                    .pt(8.0)
+                    .child(bar)
+            });
         col()
             .fixed()
             .align(Align::Stretch)
-            .child(line)
-            .when(session.is_some(), |c| c.child(ui::divider(t)))
+            .child(
+                row()
+                    .fixed()
+                    .h(TOP)
+                    .ps(16.0)
+                    .pe(12.0)
+                    .gap(8.0)
+                    .child(col().grow().align(Align::Stretch).child(line).maybe(root))
+                    .maybe(panel),
+            )
+            .child(ui::divider(t))
+            .children(warnings)
     }
 
     /// The connection, when it isn't there.
@@ -381,30 +372,58 @@ impl Desk {
         }
     }
 
-    /// No session is open.
+    /// No session is open: the project the user is in, or what there is to start with.
     fn welcome(&self, t: &Theme) -> El<Msg> {
         let w = &self.words;
-        col()
-            .grow()
+        let say = |key: &str| w.t(&format!("code.codeWorkspace.{key}"));
+        let page = || col().grow().center().gap(16.0).px(24.0);
+        let project = self.project.as_ref().and_then(|id| self.projects.iter().find(|p| p.id == *id));
+        if let Some(p) = project {
+            let reopen = (!self.tabs.closed.is_empty()).then(|| {
+                let keys = ui::keys_shown("primary+shift+t");
+                let words = w.say("code.codeWorkspace.reopenTab", &[("keys", (&keys).into())]);
+                tall(style::plain_button(t, words, Msg::Tab(TabsEvent::Reopen)))
+            });
+            return page()
+                .child(heading(p.name.clone()))
+                .child(tall(style::main_button(t, say("newSession"), Msg::New(p.id.clone()))).key("new-session"))
+                .maybe(reopen);
+        }
+        let mark = row()
+            .fixed()
             .center()
-            .gap(10.0)
-            .p(24.0)
-            .child(heading(w.t("code.codeWorkspace.whatDoYouWant")))
+            .size(48.0, 48.0)
+            .radius(12.0)
+            .border(1.0, t.border)
+            .fill(t.surface)
+            .child(pic(Pic::Code, 24.0));
+        let title = if self.projects.is_empty() {
+            "whatDoYouWant"
+        } else {
+            "pickAProject"
+        };
+        page()
+            .child(mark)
+            .child(heading(say(title)))
             .child(
-                text(w.t("code.codeWorkspace.openAFolderYou"))
+                text(say("openAFolderYou"))
+                    .font_size(14.0)
                     .color(t.muted)
-                    .line_height(1.55)
+                    .line_height(20.0 / 14.0)
                     .text_center()
-                    .max_w(440.0),
+                    .max_w(448.0),
             )
             .child(
                 row()
                     .wrap()
                     .justify(Justify::Center)
                     .gap(8.0)
-                    .py(14.0)
-                    .child(style::main_button(t, w.t("code.codeWorkspace.openFolder"), Msg::OpenFolder).key("open-folder"))
-                    .child(style::button(t, w.t("code.codeWorkspace.startWithoutAFolder"), Msg::Scratch)),
+                    .child(tall(style::main_button(t, say("startWithoutAFolder"), Msg::Scratch)).tooltip(say("startWithoutAFolderHint")))
+                    .child(
+                        tall(style::button(t, say("openFolder"), Msg::OpenFolder))
+                            .key("open-folder")
+                            .tooltip(say("openFoldersHint")),
+                    ),
             )
     }
 
@@ -617,14 +636,17 @@ const MODES: [(Mode, &str); 4] = [
 /// How tall the top edge is, as tall as a title bar with the window's buttons in it.
 const TOP: f32 = 52.0;
 
+/// The buttons of a page with nothing else on it.
+fn tall(button: El<Msg>) -> El<Msg> {
+    button.min_h(44.0).px(20.0).font_size(14.0).weight(500.0)
+}
+
 /// The top edge at the window's start, clear of the window's own buttons.
-fn top(env: &Env) -> El<Msg> {
+pub(crate) fn top(env: &Env, height: f32) -> El<Msg> {
     let room = env.title_room.width as f32;
     row()
         .fixed()
-        .h(TOP)
-        .px(if room > 0.0 { 0.0 } else { 16.0 })
-        .gap(if room > 0.0 { 0.0 } else { 8.0 })
+        .h(height)
         .moves_window()
         .when(room > 0.0, |r| r.child(row().fixed().w(room)))
 }
@@ -639,7 +661,7 @@ fn heading(words: String) -> El<Msg> {
 }
 
 /// A button that is an icon, with its name in a tooltip.
-fn round(t: &Theme, p: Pic, size: f32, name: String, press: Msg) -> El<Msg> {
+pub(crate) fn round(t: &Theme, p: Pic, size: f32, name: String, press: Msg) -> El<Msg> {
     row()
         .fixed()
         .center()

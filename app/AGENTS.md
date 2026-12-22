@@ -36,7 +36,7 @@ What each part does is in [docs/product/desktop-core.md](../docs/product/desktop
 
 ```
 Cargo.toml            the workspace: versions of every dependency, lints
-fixtures/             recorded host conversations, views, transcripts, activities, lists, diffs, named pictures and the terminal's rules (JSON, one row a line)
+fixtures/             recorded host conversations, views, transcripts, activities, lists, diffs, session tabs and search, named pictures and the terminal's rules (JSON, one row a line)
 packaging/            stage.mjs (what every package has), mac.mjs, windows.mjs + windows.iss, linux.mjs + linux/, pins.json (Node and the tools, by SHA-256),
                       release.mjs (the signed feed), try.mjs (starts or updates a package); build/ is output, gitignored
 crates/
@@ -45,10 +45,10 @@ crates/
   ngtr-host/          HostProcess: starts, watches and stops the TypeScript host; app.rs (AppHost: how the app's own is started)
   ngtr-keychain/      seals the host's secrets with a key in the system's keychain
   ngtr-chat/          chat-protocol/v1: state.rs (ChatState, apply), event.rs, message.rs, parts.rs (settings, projects, the account, ...), command.rs (every command, and the answers)
-  ngtr-session/       what the Code window shows: list.rs, activity.rs, transcript.rs, changes.rs, terminal.rs (its output and keys)
+  ngtr-session/       what the Code window shows: list.rs, tabs.rs (open tabs), search.rs (finding past work, shown paths), activity.rs, transcript.rs, changes.rs, terminal.rs (its output and keys)
   ngtr-text/          markdown.rs, mend.rs (half-written text), diff.rs, mentions.rs (pictures named in a message)
   ngtr-pictures/      pictures made smaller and PDF pages drawn, for the host and the window
-  ngtr-app/           the window: desk.rs (state and what changes it), attach.rs (files for a message), terminal.rs (the project's terminal), view.rs, style.rs (colors, icons, buttons, fonts), talk.rs (the transcript, ready to draw), markdown.rs, words.rs
+  ngtr-app/           the window: desk.rs (state and what changes it), attach.rs (files for a message), terminal.rs (the project's terminal), view.rs, sidebar.rs (projects, their menus and sessions), tabs.rs (the session tabs), style.rs (colors, icons, buttons, fonts), talk.rs (the transcript, ready to draw), markdown.rs, words.rs
                       (the message catalogs), link.rs (the real host), main.rs, sample.rs (a made-up host, for tests and examples/sample.rs);
                       fonts/ (Geist and its license)
   ngtr-native/        the installed program: main.rs (options, one copy, installing an update at the end), notice.rs (the update dialog)

@@ -252,7 +252,7 @@ The question a session waits with is `HostView::question`, also when a subagent 
 ## The window
 
 `ngtr-app` draws NeuralGTR Code with [Everglass](https://github.com/NeuralGTR/everglass), our interface framework. So far it has the
-projects and their sessions, search, new and archived sessions, the transcript (Markdown, tool calls that open to their
+projects and their sessions ([below](#sessions-and-tabs)), the transcript (Markdown, tool calls that open to their
 output or diff, folded lookups, thinking), approvals, plans, the permission mode, the model, and adding to a running task.
 On a narrow window the session list becomes a drawer. It has the web app's look: the same colors, icons and font, and on macOS
 it draws up to the top edge with the window's own buttons in the sidebar. Its words come from the web app's catalogs, in every language.
@@ -280,6 +280,19 @@ cd app && cargo run --release -p ngtr-app -- --node "$(command -v node)" --app-h
 ```bash
 cd app && cargo run -p ngtr-app --example sample -- --look
 ```
+
+### Sessions and tabs
+
+The sidebar has the open projects with their sessions, what each is doing and what waits for you, archived ones folded away, and
+each project's menu; **⌘K** searches titles, messages and changed files. Open sessions are tabs across the top, as in the
+Electron app ([code.md](code.md#session-tabs)): drag one to move it, or use the arrow keys, Delete and the menu. The window starts with
+the first project's latest session. Which tabs are open, what a search finds and how a folder's path is shown follow the web app's
+code (`ngtr-session/src/tabs.rs` and `search.rs`, checked against recordings). Deleting a session and removing a project are asked about first.
+
+Different from the web app: open tabs aren't kept for the next start, a tab can't move to a window of its own, **Ctrl+Tab** doesn't
+change tabs on macOS yet, the middle mouse button doesn't close one, and a project's menu has no **Import a session** or
+**Automations**. **Chats**, **Open on another computer**, **Donate**, **Settings** and **Sign in** come with their screens. A
+worktree is named in the header, without its menu to merge or remove it, and running local models aren't shown there.
 
 ### Attachments
 

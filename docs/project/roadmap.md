@@ -1142,6 +1142,8 @@ fix, until the last stage. In order:
       ([desktop-core.md](../product/desktop-core.md#attachments))
 - [x] **The terminal in the Code window** (2026-12-22): the same shell as in the Electron app, with full-screen programs
       ([desktop-core.md](../product/desktop-core.md#the-terminal))
+- [x] **Sessions as tabs, and the sidebar and header of the Code window as the web app has them** (2026-12-22)
+      ([desktop-core.md](../product/desktop-core.md#sessions-and-tabs))
 - [ ] **The rest of the Code window:** the Inspector's other tabs, goals, automations, worktrees, commits, settings
 - [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs
   - [x] **What's behind chats, settings and the account** (2026-12-22): the web app's own code runs in a thread for the app's

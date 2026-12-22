@@ -7,7 +7,9 @@ mod desk;
 pub mod link;
 mod markdown;
 pub mod sample;
+mod sidebar;
 mod style;
+mod tabs;
 mod talk;
 mod terminal;
 mod view;
@@ -15,4 +17,5 @@ pub mod words;
 
 pub use attach::Handed;
 pub use desk::{Connect, Desk, Msg, Out, Tag};
+pub use sidebar::{Do, Sure};
 pub use terminal::{Act, Does};

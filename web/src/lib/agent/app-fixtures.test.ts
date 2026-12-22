@@ -9,10 +9,13 @@ import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 import { sessionActivity } from "./activity";
 import { DEFAULT_CODE_SETTINGS } from "./code-settings";
 import { diffLines, diffStats, hunks, newLineNumbers, splitUnifiedDiff } from "./diff";
+import { displayPath } from "./files";
 import { createHost, type HostEnv } from "./host";
 import type { AgentItem, Todo, ToolStatus } from "./loop";
 import { applyEvent, COMMAND_TYPES, emptyView, type CodeSession, type HostCommand, type HostEvent, type HostView, type RunContext, type RunView } from "./protocol";
 import { createClient, type Transport } from "./sdk";
+import { searchSessions } from "./session-search";
+import { transition, type SessionTabs, type TabsEvent } from "./session-tabs";
 import { cleanTerminalText, pushHistory, shortCwd, terminalKeyBytes, trimOutput } from "./terminal";
 import { teamOrder } from "./team";
 import { lookupsState, transcriptEntries } from "./transcript";
@@ -399,4 +402,43 @@ it("records diffs", async () => {
   ];
   const parsed = git.map((text) => ({ text, files: splitUnifiedDiff(text).map(({ path, added, removed }) => ({ path, added, removed })), numbers: newLineNumbers(text).map((n) => n ?? null) }));
   await expect(lines(parsed)).toMatchFileSnapshot(fixture("git-diffs.json"));
+});
+
+it("records session tabs, search and shown paths", async () => {
+  const start: SessionTabs = { status: "ready", tabs: [], active: null, closed: [] };
+  const open = (...ids: string[]): TabsEvent[] => ids.map((id) => ({ type: "open", id }));
+  const runs: TabsEvent[][] = [
+    [...open("a", "b", "c", "b"), { type: "close", id: "b" }, { type: "close", id: "c" }, { type: "reopen" }, { type: "reopen" }, { type: "reopen" }],
+    [...open("a", "b", "c", "a", "d"), { type: "next" }, { type: "next" }, { type: "next" }, { type: "previous" }, { type: "closeOthers", id: "d" }, { type: "closeOthers", id: "x" }, { type: "next" }],
+    [...open("a", "b", "c"), { type: "move", id: "a", index: 1 }, { type: "move", id: "c", index: 0 }, { type: "move", id: "c", index: 9 }, { type: "move", id: "x", index: 0 }],
+    [...open("a", "b", "c", "d"), { type: "close", id: "a" }, { type: "close", id: "x" }, { type: "sessions", ids: new Set(["b", "c"]) }, { type: "reopen" }],
+    [...open("a"), { type: "close", id: "a" }, { type: "next" }, { type: "previous" }],
+    open(...Array.from({ length: 33 }, (_, i) => `t${i}`)),
+  ];
+  const tabs = runs.map((events) => {
+    let s = start;
+    const steps = events.map((ev) => {
+      s = transition(s, ev);
+      return { event: ev.type === "sessions" ? { ...ev, ids: [...ev.ids] } : ev, tabs: s.tabs, active: s.active, closed: s.closed.map((c) => [c.id, c.index]) };
+    });
+    return { what: "tabs", steps };
+  });
+
+  const said = (id: string, over: Partial<CodeSession>) => session({ id, ...over });
+  const user = (text: string, more = {}): AgentItem => ({ kind: "user", id: `u-${text.length}`, text, at: 1, ...more });
+  const wrote = (file: string): AgentItem => ({ kind: "tool", id: `t-${file}`, callId: `c-${file}`, name: "write_file", args: { path: file }, status: "done", output: "", edit: { path: file, before: "", after: "x" } });
+  const sessions = [
+    said("one", { title: "Fix the cart total", updatedAt: 5, items: [user("The discount comes  off\n after tax"), wrote("src/cart.ts")] }),
+    said("two", { title: "Notes", updatedAt: 9, items: [user(`${"word ".repeat(30)}the CART is here ${"more ".repeat(60)}`), user("cart from a note", { auto: "note" })] }),
+    said("three", { title: "Cart page", updatedAt: 2 }),
+    said("four", { title: "Über Größe", updatedAt: 1, items: [user("/go", { command: "/review cart" })] }),
+  ];
+  const search = ["cart", "CART total", "discount tax", "cart.ts", "größe", "nothing like it", "  "].map((query) => ({
+    what: "search",
+    query,
+    hits: searchSessions(sessions, query).map((h) => ({ id: h.session.id, field: h.field, snippet: h.snippet })),
+  }));
+  const paths = ["/Users/sam", "/Users/sam/shop", "/home/sam/a b", "/Users/", "/Users//x", "/homes/sam", "C:\\Users\\Sam\\shop", "D:\\work", "/srv/home/sam", ""];
+  const rows = [...tabs, { what: "sessions", sessions: plain(sessions) }, ...search, ...paths.map((p) => ({ what: "path", in: p, out: displayPath(p) }))];
+  await expect(lines(rows)).toMatchFileSnapshot(fixture("sidebar.json"));
 });
