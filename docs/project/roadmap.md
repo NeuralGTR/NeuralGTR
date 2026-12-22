@@ -1154,6 +1154,8 @@ fix, until the last stage. In order:
         host, with typed messages for the window ([desktop-core.md](../product/desktop-core.md#chats-settings-and-accounts))
   - [ ] Open that thread in the host's `main.ts` and bundle it
   - [x] The chat screen (2026-12-22), shown once the host opens the chats ([desktop-core.md](../product/desktop-core.md#the-chats))
+  - [x] Settings: General, Appearance, Responses, Tools, Memory and Your data (2026-12-22;
+        [desktop-core.md](../product/desktop-core.md#settings))
   - [ ] The other screens, area by area ([the list](#every-screen-outside-code))
   - [ ] Python in chats, connected computers' models, and the chats an Electron install already has
 - [ ] **The built-in browser** in the native app, which needs a web view on each system
@@ -1186,15 +1188,15 @@ message exists (the host doesn't open the thread for them yet), or it is a call 
 | **Projects** | Page with chats, Code sessions, instructions, files, knowledge, memories; icon and color; sharing | Yes | No |
 | **Scheduled chats** | List, new, pause, run now, delete | Yes | No |
 | **Sharing** | Members, link, invite, leave, report | Yes, without reporting | No |
-| **Settings: General** | Language, tips, keep awake, location, model server, reset | Yes | No |
-| **Settings: Appearance** | Theme, built-in themes, plugins' themes | Yes, without plugins' themes | No |
+| **Settings: General** | Language, tips, keep awake, location, model server, reset | Yes | Yes, without tips and keep awake |
+| **Settings: Appearance** | Theme, built-in themes, plugins' themes | Yes, without plugins' themes | The same |
 | **Settings: Models** | Local models (search, recommended, download, import, own models, load, try, local API, launch tools), providers, ChatGPT plan, shared models, presets, helper model, options per model, setup file | Yes, without shared models and the setup file | No |
-| **Settings: Replies and Tools** | Instructions, send key, temperature, reply length, web search, search engine, citations, visuals, Python, tool rounds, computer access, screen control, remembered answers | Yes | No |
+| **Settings: Replies and Tools** | Instructions, send key, temperature, reply length, web search, search engine, citations, visuals, Python, tool rounds, computer access, screen control, remembered answers | Yes | Yes, without screen control and remembered answers |
 | **Settings: Connectors, Skills, Code, Browser** | MCP servers, skills and catalogs, Code's settings, hooks, plugins, phones, the browser's profile | The main process's calls; no built-in browser | No |
-| **Settings: Memory and Knowledge** | Memories by category and project, pin, where they are kept; bases with files and links, sync, export and import | Yes; of a long document, only what fits a message is kept | No |
+| **Settings: Memory and Knowledge** | Memories by category and project, pin, where they are kept; bases with files and links, sync, export and import | Yes; of a long document, only what fits a message is kept | Memory |
 | **Settings: Shortcuts** | Every shortcut, with the user's own keys | No | No |
 | **Settings: Account** | Profile, password, passkeys, two-step codes, devices, usage | The app server's routes; no typed messages | No |
-| **Settings: Data** | What goes through the account, sync, backup and import, delete all chats, analytics | Yes, without the analytics switch | No |
+| **Settings: Data** | What goes through the account, sync, backup and import, delete all chats, analytics | Yes, without the analytics switch | The same |
 | **Settings: About** | Version, updates, what's new, troubleshooting | The main process's calls; updates with packaging | No |
 | **Signing in** | Through the browser, waiting, cancel, sign out, another server | Yes | No |
 | **Other computers** | Local Anywhere: their models here, and this one's there | This one's there | No |

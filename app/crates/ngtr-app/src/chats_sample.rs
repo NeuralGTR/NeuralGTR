@@ -34,8 +34,10 @@ pub fn start() -> Value {
         .collect();
     json!({
         "seq": 0, "chats": chats, "open": null, "messages": [], "rows": [], "queue": [], "canvas": null, "typing": null, "zone": 0,
-        "settings": { "model": "gpt-oss-20b", "webSearch": false, "think": false, "research": false },
-        "look": { "theme": "system", "look": null, "language": "auto" },
+        "settings": { "model": "gpt-oss-20b", "webSearch": false, "think": false, "research": false,
+            "temperature": 0.7, "maxTokens": 4096, "systemPrompt": "", "autoSearch": true, "readLinks": true, "citations": false,
+            "visuals": true, "codeTool": true, "computerAccess": true, "memory": true, "chatRecall": true, "location": "" },
+        "look": { "theme": "system", "look": null, "language": "auto" }, "themes": themes(),
         "models": [{ "id": "gpt-oss-20b", "context_length": 131_072 }, { "id": "qwen3.8-27b", "context_length": 65_536, "vision": true }],
         "modelNames": {
             "gpt-oss-20b": { "title": "gpt-oss 20B", "place": "hosted", "blurb": "Quick everyday answers with adjustable thinking", "best": ["chat"],
@@ -43,7 +45,7 @@ pub fn start() -> Value {
             "qwen3.8-27b": { "title": "Qwen3.8 27B", "place": "device", "provider": "This computer", "best": ["coding", "vision"],
                 "ranks": { "chat": 5, "coding": 9, "vision": 10 }, "fast": false, "facts": [{ "label": "66K", "note": "Remembers about 65,536 tokens of a chat" }] },
         },
-        "serverError": null, "memories": [], "notice": null, "streaming": [], "replying": [],
+        "serverError": null, "memories": memories(), "notice": null, "streaming": [], "replying": [],
         "projects": [{ "id": "p1", "name": "New kitchen", "instructions": "", "files": [] }],
         "knowledge": { "bases": [], "reading": {}, "error": null, "missing": 0, "syncError": null },
         "schedules": { "status": "off" },
@@ -52,6 +54,29 @@ pub fn start() -> Value {
         "meter": { "context": { "used": 0, "exact": false }, "usage": { "replies": 0, "input": 0, "output": 0, "estimated": false, "cost": null, "unpriced": 0 },
             "summarized": false, "switched": null, "total": null, "rows": [["Model", "gpt-oss 20B"], ["Runs on", "NeuralGTR servers"], ["Messages", "0"], ["Longest reply", "8,192 tokens"]] },
     })
+}
+
+/// Our own themes, from the recording of the real ones.
+fn themes() -> Value {
+    let rows: Value = serde_json::from_str(include_str!("../../../fixtures/chats.json")).unwrap_or_default();
+    rows[0]["state"]["themes"].clone()
+}
+
+fn memories() -> Value {
+    let one = |id: &str, category: &str, text: &str, days: u64| json!({ "id": id, "text": text, "category": category, "createdAt": ago(days * DAY), "source": "chat" });
+    let mut pinned = one("k1", "preference", "Prefers short answers with one example.", 9);
+    pinned["pinned"] = json!(true);
+    let mut inside = one("k3", "project", "The kitchen is 3.2 by 4.1 meters.", 2);
+    (inside["projectId"], inside["source"], inside["uses"]) = (json!("p1"), json!("manual"), json!(3));
+    json!([one("k2", "preference", "Drinks tea, not coffee.", 30), pinned, inside])
+}
+
+/// The search engines there are to choose from.
+pub fn engines() -> Value {
+    json!({ "kinds": {
+        "brave": { "label": "Brave", "keysUrl": "https://example.com/keys", "price": "$5 per 1,000 searches" },
+        "tavily": { "label": "Tavily", "keysUrl": "https://example.com/keys", "price": "$8 per 1,000 searches" },
+    }, "engine": null })
 }
 
 /// A chat is open, with thinking, tools, a search and a reply in it.

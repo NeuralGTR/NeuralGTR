@@ -236,3 +236,128 @@ fn every_language_fits_a_phone() {
         }
     }
 }
+
+fn settings(section: &str) -> (Session, Stage) {
+    let (mut s, stage) = open(chats_sample::start());
+    s.click("#to-settings").unwrap();
+    if section != "General" {
+        s.click(&format!("tab \"{section}\"")).unwrap();
+    }
+    stage.take();
+    (s, stage)
+}
+
+#[test]
+fn a_setting_shows_at_once_and_goes_back_when_the_host_refuses() {
+    let (mut s, stage) = settings("Tools");
+    s.click("#citations").unwrap();
+    let mut said = commands(&stage);
+    let (asked, command) = said.remove(0);
+    assert_eq!(command, json!({ "type": "settings", "change": { "citations": true } }));
+    assert_eq!(s.find("#citations").unwrap().checked, Some(true));
+    answer(&mut s, &stage, asked, Err("The settings can't be saved.".to_owned()));
+    assert_eq!(s.find("#citations").unwrap().checked, Some(false));
+    assert!(s.look().contains("The settings can't be saved."));
+}
+
+#[test]
+fn what_is_typed_in_settings_is_saved_by_enter_and_by_leaving() {
+    let (mut s, stage) = settings("General");
+    s.fill("#place", " Lisbon ").unwrap();
+    assert!(commands(&stage).is_empty());
+    s.click("tab \"Responses\"").unwrap();
+    assert_eq!(one(&stage)["change"], json!({ "location": "Lisbon" }));
+    s.fill("#length", "90000").unwrap();
+    s.key("enter").unwrap();
+    assert_eq!(one(&stage)["change"], json!({ "maxTokens": 8192 }));
+    s.fill("#length", "many").unwrap();
+    s.key("enter").unwrap();
+    assert!(commands(&stage).is_empty());
+}
+
+#[test]
+fn a_theme_is_picked_and_worn() {
+    let (mut s, stage) = settings("Appearance");
+    s.click("#theme-forest").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "look", "look": "forest" }));
+    event(
+        &mut s,
+        &stage,
+        json!({ "seq": 1, "type": "part", "name": "look", "value": { "theme": "system", "look": "forest", "language": "auto" } }),
+    );
+    assert_eq!(s.find("#theme-forest").unwrap().checked, Some(true));
+    assert_eq!(s.find("#theme-system").unwrap().checked, Some(false));
+    let found = s.audit();
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn everything_is_deleted_only_after_a_second_press() {
+    let (mut s, stage) = settings("Your data");
+    s.click("#delete-all").unwrap();
+    assert!(commands(&stage).is_empty());
+    s.click("#delete-sure").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "delete.all" }));
+    assert!(s.find("#settings").is_err());
+}
+
+#[test]
+fn a_search_key_goes_to_the_host_and_is_forgotten_here() {
+    let (mut s, stage) = settings("Tools");
+    s.click("#engine").unwrap();
+    s.click("list-box-option \"Brave\"").unwrap();
+    s.fill("#engine-key", "a-made-up-key").unwrap();
+    s.click("#save-engine").unwrap();
+    let mut said = commands(&stage);
+    let (asked, command) = said.remove(0);
+    assert_eq!((&command["kind"], &command["key"]), (&json!("brave"), &json!("a-made-up-key")));
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    assert!(!s.look().contains("made-up"));
+    assert_eq!(s.find("#engine-key").ok().and_then(|n| n.value).unwrap_or_default(), "");
+}
+
+#[test]
+fn memories_are_added_changed_and_forgotten() {
+    let (mut s, stage) = settings("Memory");
+    s.fill("#new-memory", "Lives  in Lisbon").unwrap();
+    s.click("#remember").unwrap();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "memory.add", "text": "Lives in Lisbon", "category": "other" })
+    );
+    s.click("button \"Edit: Drinks tea, not coffee.\"").unwrap();
+    s.fill("#change-memory", "Drinks green tea.").unwrap();
+    s.click("#save-memory").unwrap();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "memory.change", "id": "k2", "text": "Drinks green tea." })
+    );
+    s.click("#forget-all").unwrap();
+    assert!(commands(&stage).is_empty());
+    s.click("#forget-sure").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "memory.clear" }));
+}
+
+/// Every section, small and large, light and dark, in the languages with the longest words and other scripts.
+#[test]
+fn settings_can_be_read_and_used_everywhere() {
+    for language in ["en", "de", "ja"] {
+        let words = Words::new(language);
+        for (size, narrow) in [("size 1280x860", false), ("size 375x812, dark", true)] {
+            let (desk, _) = sample::desk_with(language, sample::view(), Some(chats_sample::start()));
+            let mut s = everglass::test(desk);
+            s.set(size).unwrap();
+            s.settle();
+            if narrow {
+                s.click("#open-sidebar").unwrap();
+            }
+            s.click("#to-settings").unwrap();
+            for id in ["general", "appearance", "responses", "tools", "memory", "data"] {
+                let name = words.t(&format!("settings.page.sections.{id}"));
+                s.click(&format!("tab \"{name}\"")).unwrap();
+                let found = s.audit();
+                assert!(found.is_empty(), "{language} {size} {id}: {found:?}");
+            }
+        }
+    }
+}

@@ -51,6 +51,7 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
         Box::new(move |out: Out| {
             let reply = match &out {
                 Out::Call(Tag::Chat(Asked::State), ..) => chats.clone().map(|c| (Tag::Chat(Asked::State), c)),
+                Out::Call(Tag::Chat(Asked::Engines), ..) => Some((Tag::Chat(Asked::Engines), crate::chats_sample::engines())),
                 Out::Call(Tag::Projects, ..) => Some((Tag::Projects, projects())),
                 Out::Call(Tag::Models, ..) => Some((
                     Tag::Models,

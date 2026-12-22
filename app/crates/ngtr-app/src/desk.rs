@@ -762,7 +762,7 @@ impl App for Desk {
     type Msg = Msg;
 
     fn theme(&self, dark: bool) -> Theme {
-        crate::style::theme(dark)
+        self.chats.theme(dark)
     }
 
     fn fonts(&self) -> Vec<(everglass::FontUse, Vec<u8>)> {
@@ -827,7 +827,7 @@ impl App for Desk {
                 }
             }
             Msg::Reply(Tag::Chat(asked), reply) => {
-                if let Some(error) = with_chats(self, |chats, _| chats.replied(asked, reply, cx)) {
+                if let Some(error) = with_chats(self, |chats, out| chats.replied(asked, reply, out, cx)) {
                     self.tell(error, cx);
                 }
             }

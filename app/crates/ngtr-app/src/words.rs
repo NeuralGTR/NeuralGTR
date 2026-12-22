@@ -303,12 +303,13 @@ mod tests {
             include_str!("markdown.rs"),
             include_str!("chats.rs"),
             include_str!("chats_view.rs"),
+            include_str!("chats_settings_view.rs"),
         ];
         let keys: Vec<&str> = sources
             .iter()
             .flat_map(|s| s.split('"'))
             .filter(|s| {
-                ["code.", "chat.", "sidebar.", "composer.", "common.", "ui."]
+                ["code.", "chat.", "sidebar.", "composer.", "common.", "ui.", "settings."]
                     .iter()
                     .any(|c| s.starts_with(c))
             })

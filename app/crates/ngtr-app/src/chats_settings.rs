@@ -1,0 +1,376 @@
+//! Settings: which section is open, what is being typed in it, and what each control tells the host. The host keeps every
+//! setting (`chat-protocol/v1`); `chats_settings_view.rs` draws them.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use everglass::prelude::*;
+use ngtr_chat::{Added, COMMAND, ChatCommand, ChatState, Engines, Extra, Kept, Key as Secret};
+use serde_json::{Value, json};
+
+use crate::chats::{Act, Asked};
+use crate::desk::{Msg, Out, Tag};
+
+/// The longest a reply can be set to.
+const LONGEST: i64 = 8_192;
+const PLACE: usize = 120;
+const FACT: usize = 300;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Section {
+    #[default]
+    General,
+    Appearance,
+    Responses,
+    Tools,
+    Memory,
+    Data,
+}
+
+/// A text the user types, before it is saved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Field {
+    Place,
+    Prompt,
+    Length,
+    /// A new memory, the one being changed, and what is looked for in them.
+    Fact,
+    Changed,
+    Query,
+    /// Of the search engine. The key is a secret: it goes to the host and is dropped here.
+    Key,
+    Address,
+}
+
+#[derive(Debug, Clone)]
+pub enum Setting {
+    /// None closes Settings.
+    Open(Option<Section>),
+    Set(&'static str, Value),
+    Type(Field, Typed),
+    /// Done typing.
+    Keep(Field),
+    ClearPlace,
+    Reset,
+    Look(ChatCommand),
+    /// The whole app in this theme while the pointer is on it.
+    Try(Option<String>),
+    /// The question before something is deleted.
+    Sure(bool),
+    DeleteAll,
+    ForgetAll,
+    Backup,
+    /// Asks for a backup's file, and what was picked and read.
+    Pick,
+    Picked(Vec<PathBuf>),
+    Read(Result<String, String>),
+    Memories,
+    Engine(Option<String>),
+    KeepInAccount(bool),
+    SaveEngine,
+    Category(&'static str),
+    /// The project a new memory is for.
+    For(Option<String>),
+    Remember,
+    /// The memory being changed; None leaves it as it was.
+    Change(Option<(String, String)>),
+    Changed,
+}
+
+/// Typed text; a key among them is never printed.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Typed(pub String);
+
+impl std::fmt::Debug for Typed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Typed({} bytes)", self.0.len())
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Setup {
+    pub open: Option<Section>,
+    typed: HashMap<Field, Typed>,
+    /// Changed here, and not yet said back by the host.
+    set: HashMap<&'static str, Value>,
+    pub trying: Option<String>,
+    pub sure: bool,
+    /// How the import went, or what couldn't be saved; whether it is bad news.
+    pub said: Option<(bool, String)>,
+    pub added: Option<Added>,
+    pub engines: Option<Engines>,
+    pub engine: Option<String>,
+    pub keep: bool,
+    pub saving: bool,
+    pub engine_trouble: Option<String>,
+    pub category: Option<&'static str>,
+    pub project: Option<String>,
+    pub changing: Option<String>,
+}
+
+impl Setup {
+    pub fn typed(&self, field: Field) -> Option<&str> {
+        self.typed.get(&field).map(|t| t.0.as_str())
+    }
+
+    /// A setting as the user last left it, by its name in `ChatSettings`.
+    pub fn value(&self, state: &ChatState, name: &str) -> Value {
+        if let Some(v) = self.set.get(name) {
+            return v.clone();
+        }
+        match name {
+            "sendKey" => json!(state.settings.send_key),
+            _ => state.settings.extra.get(name).cloned().unwrap_or_default(),
+        }
+    }
+
+    pub fn on(&self, state: &ChatState, name: &str) -> bool {
+        self.value(state, name).as_bool().unwrap_or_default()
+    }
+
+    /// The host said its settings: they count again.
+    pub fn told(&mut self, state: &ChatState) {
+        let same = |name: &str, v: &Value| match name {
+            "sendKey" => json!(state.settings.send_key) == *v,
+            _ => state.settings.extra.get(name).unwrap_or(&Value::Null) == v,
+        };
+        self.set.retain(|name, v| !same(name, v));
+    }
+
+    /// The engine chosen here, else the one in use; none is NeuralGTR's own search.
+    pub fn choice(&self) -> Option<&str> {
+        match &self.engine {
+            Some(e) => Some(e.as_str()).filter(|e| !e.is_empty()),
+            None => self.engines.as_ref()?.engine.as_ref().map(|e| e.kind.as_str()),
+        }
+    }
+
+    /// Something about the engine would change with Save.
+    pub fn engine_changed(&self, account: bool) -> bool {
+        let used = self.engines.as_ref().and_then(|e| e.engine.as_ref());
+        let place = if account && self.keep { Kept::Account } else { Kept::Device };
+        let text = |f| self.typed(f).is_some_and(|t| !t.trim().is_empty());
+        match self.choice() {
+            None => used.is_some(),
+            Some("searxng") => {
+                let same =
+                    used.is_some_and(|e| e.kind == "searxng" && e.place == place && Some(e.hint.as_str()) == self.typed(Field::Address));
+                text(Field::Address) && !same
+            }
+            // A key kept on this computer can move to the account without being typed again.
+            Some(kind) => text(Field::Key) || (place == Kept::Account && used.is_some_and(|e| e.kind == kind && e.place == Kept::Device)),
+        }
+    }
+
+    pub fn replied(&mut self, asked: &Asked, reply: Result<Value, String>, out: &dyn Fn(Out)) {
+        match (asked, reply) {
+            (Asked::Set(name), Err(error)) => {
+                self.set.remove(name);
+                self.said = Some((true, error));
+            }
+            (Asked::Engines, reply) => {
+                self.engines = reply.ok().and_then(|v| serde_json::from_value(v).ok());
+                let used = self.engines.as_ref().and_then(|e| e.engine.clone());
+                self.keep = used.as_ref().is_none_or(|e| e.place == Kept::Account);
+                if let Some(e) = used.filter(|e| e.kind == "searxng" && e.place == Kept::Device) {
+                    self.typed.insert(Field::Address, Typed(e.hint));
+                }
+            }
+            (Asked::EngineSaved, Ok(_)) => {
+                self.saving = false;
+                self.engine = None;
+                self.typed.remove(&Field::Key);
+                ask(Asked::Engines, ChatCommand::SearchEngine, out);
+            }
+            (Asked::EngineSaved, Err(error)) => {
+                self.saving = false;
+                self.engine_trouble = Some(error);
+            }
+            (Asked::Added, Ok(v)) => self.added = serde_json::from_value(v).ok(),
+            (_, Err(error)) => self.said = Some((true, error)),
+            _ => {}
+        }
+    }
+
+    /// The memory being typed, one line of it.
+    fn fact(&self, field: Field) -> Option<String> {
+        let text = self.typed(field)?.split_whitespace().collect::<Vec<_>>().join(" ");
+        Some(text).filter(|t| !t.is_empty())
+    }
+
+    fn set(&mut self, name: &'static str, value: Value, out: &dyn Fn(Out)) {
+        self.said = None;
+        self.set.insert(name, value.clone());
+        let change = Extra::from_iter([(name.to_owned(), value)]);
+        ask(Asked::Set(name), ChatCommand::Settings { change }, out);
+    }
+
+    /// What was typed is saved, as leaving a field on the website does.
+    fn keep_typed(&mut self, state: &ChatState, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
+        for field in [Field::Place, Field::Length] {
+            self.act(Setting::Keep(field), state, out, cx);
+        }
+    }
+
+    pub fn act(&mut self, setting: Setting, state: &ChatState, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
+        let run = |command| ask(Asked::Done, command, out);
+        match setting {
+            Setting::Open(None) => {
+                self.keep_typed(state, out, cx);
+                *self = Setup::default();
+            }
+            Setting::Open(Some(section)) => {
+                self.keep_typed(state, out, cx);
+                let was = self.open.replace(section);
+                if was != Some(section) {
+                    (self.sure, self.said, self.added, self.trying) = (false, None, None, None);
+                    self.changing = None;
+                }
+                if was.is_none() {
+                    cx.focus("settings-section");
+                }
+                if section == Section::Tools {
+                    ask(Asked::Engines, ChatCommand::SearchEngine, out);
+                }
+            }
+            Setting::Set(name, value) => self.set(name, value, out),
+            Setting::Type(field, Typed(mut text)) => {
+                let most = match field {
+                    Field::Place => PLACE,
+                    Field::Fact | Field::Changed => FACT,
+                    _ => usize::MAX,
+                };
+                if let Some((end, _)) = text.char_indices().nth(most) {
+                    text.truncate(end);
+                }
+                if field == Field::Prompt {
+                    self.set("systemPrompt", json!(text), out);
+                }
+                self.engine_trouble = None;
+                self.typed.insert(field, Typed(text));
+            }
+            Setting::Keep(Field::Place) => {
+                if let Some(Typed(place)) = self.typed.remove(&Field::Place) {
+                    self.set("location", json!(place.trim()), out);
+                }
+            }
+            Setting::Keep(Field::Length) => {
+                if let Some(n) = self.typed.remove(&Field::Length).and_then(|t| t.0.trim().parse::<f64>().ok()) {
+                    self.set("maxTokens", json!((n.round() as i64).clamp(1, LONGEST)), out);
+                }
+            }
+            Setting::Keep(_) => {}
+            Setting::ClearPlace => {
+                self.typed.remove(&Field::Place);
+                self.set("location", json!(""), out);
+            }
+            Setting::Reset => {
+                self.set.clear();
+                self.typed.clear();
+                run(ChatCommand::SettingsReset);
+            }
+            Setting::Look(command) => {
+                self.trying = None;
+                run(command);
+            }
+            Setting::Try(theme) => self.trying = theme,
+            Setting::Sure(on) => self.sure = on,
+            Setting::DeleteAll => {
+                run(ChatCommand::DeleteAll);
+                *self = Setup::default();
+            }
+            Setting::ForgetAll => {
+                self.sure = false;
+                run(ChatCommand::MemoryClear);
+            }
+            Setting::Backup => ask(Asked::Export, ChatCommand::Backup, out),
+            Setting::Memories => {
+                let text = serde_json::to_string_pretty(&*state.memories).unwrap_or_default();
+                save("neuralgtr-memories.json", text, cx);
+            }
+            Setting::Pick => {
+                let ask = FileAsk {
+                    title: String::new(),
+                    what: FileKind::One,
+                    endings: vec!["json".to_owned()],
+                    folder: None,
+                };
+                cx.ask_files(ask, |paths| Msg::Chat(Act::Setting(Setting::Picked(paths))));
+            }
+            Setting::Picked(paths) => {
+                (self.said, self.added) = (None, None);
+                if let Some(path) = paths.into_iter().next() {
+                    let read = move || std::fs::read_to_string(path).map_err(|e| e.to_string());
+                    cx.spawn(move || Msg::Chat(Act::Setting(Setting::Read(read()))));
+                }
+            }
+            Setting::Read(Ok(text)) => ask(Asked::Added, ChatCommand::BackupAdd { text }, out),
+            Setting::Read(Err(error)) => self.said = Some((true, error)),
+            Setting::Engine(kind) => {
+                self.engine_trouble = None;
+                self.typed.remove(&Field::Key);
+                self.engine = Some(kind.unwrap_or_default());
+            }
+            Setting::KeepInAccount(on) => self.keep = on,
+            Setting::SaveEngine => {
+                let kind = self.choice().map(str::to_owned);
+                let text = |f: Field| self.typed(f).map(|t| t.trim().to_owned()).filter(|t| !t.is_empty());
+                let command = ChatCommand::SearchEngineSet {
+                    url: text(Field::Address).filter(|_| kind.as_deref() == Some("searxng")),
+                    key: text(Field::Key).filter(|_| kind.as_deref() != Some("searxng")).map(Secret),
+                    kind,
+                    account: self.keep,
+                };
+                (self.saving, self.engine_trouble) = (true, None);
+                ask(Asked::EngineSaved, command, out);
+            }
+            Setting::Category(id) => self.category = Some(id),
+            Setting::For(project) => self.project = project,
+            Setting::Remember => {
+                if let Some(text) = self.fact(Field::Fact) {
+                    self.typed.remove(&Field::Fact);
+                    let (category, project) = (self.category.unwrap_or("other").to_owned(), self.project.clone());
+                    run(ChatCommand::MemoryAdd {
+                        text,
+                        category: Some(category),
+                        project,
+                    });
+                }
+            }
+            Setting::Change(memory) => {
+                self.changing = memory.as_ref().map(|m| m.0.clone());
+                if let Some((_, text)) = memory {
+                    self.typed.insert(Field::Changed, Typed(text));
+                    cx.focus("change-memory");
+                }
+            }
+            Setting::Changed => {
+                if let (Some(text), Some(id)) = (self.fact(Field::Changed), self.changing.take()) {
+                    run(ChatCommand::MemoryChange {
+                        id,
+                        text: Some(text),
+                        category: None,
+                        pinned: None,
+                        project: None,
+                    });
+                }
+            }
+        }
+    }
+}
+
+fn ask(asked: Asked, command: ChatCommand, out: &dyn Fn(Out)) {
+    out(Out::Call(Tag::Chat(asked), COMMAND, Some(json!(command))));
+}
+
+/// Asks where a file goes, and writes it there.
+pub(crate) fn save(name: &str, text: String, cx: &mut Cx<Msg>) {
+    let ending = Path::new(name).extension().map(|e| e.to_string_lossy().into_owned());
+    let ask = FileAsk {
+        title: String::new(),
+        what: FileKind::Save(name.to_owned()),
+        endings: ending.into_iter().collect(),
+        folder: None,
+    };
+    cx.ask_files(ask, move |paths| Msg::Chat(Act::Save(paths, text)));
+}

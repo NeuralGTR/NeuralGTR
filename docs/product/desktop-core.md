@@ -340,6 +340,18 @@ in the chats' go from one to the other. `NGTR_SAMPLE_CHATS=start` (or `talk`) sh
 Not there yet: sharing, scheduled chats, reading aloud, voice, the canvas button, a project's own page, dragging chats, and adding a
 model from its menu.
 
+### Settings
+
+**Settings** at the foot of the chats' sidebar opens the web app's window of sections: General, Appearance, Responses, Tools (with
+the search engine), Memory and Your data. `chats_settings.rs` is what is open and typed, `chats_settings_view.rs` draws it. The host keeps
+every setting; a change shows at once and goes back, with the reason, when the host refuses it. A search key goes to the host and is
+dropped by the window. The built-in themes' colors come from the host (`themes` in `ChatState`), so they exist once, in
+`web/src/lib/built-in-themes.ts`, and the whole window wears the chosen one.
+
+Not there yet: the other sections (Models, Connectors, Knowledge, Voice, Skills, Code, Browser, Keyboard shortcuts, About), tips, keeping
+awake, finding the place by itself, plugins' themes and the usage statistics switch. The System theme's picture is split straight, not
+at a slant.
+
 ### Attachments
 
 Files are attached as in the web app ([code.md](code.md)): with the **+** button, by dropping them on the session, or by pasting files or a
@@ -498,7 +510,7 @@ hangs or speaks another version.
 - **The rest of Code:** the other tabs of the Inspector, goals, automations, worktrees, commits, renaming, and
   settings.
 - **Chats on the real host.** Their screen is there ([The chats](#the-chats)), but the host doesn't open them yet.
-- **The screens for local models, settings, sign-in and sync.** What is behind them is written and tested; nothing is drawn.
+- **The screens for local models, the rest of Settings, and sign-in.** What is behind them is written and tested; nothing is drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
 - **Screen control, keeping the computer awake, opening files and folders, and reading the clipboard.** The window refuses
   these questions. It goes to the network directly, without the system's proxy.

@@ -10,6 +10,8 @@ use ngtr_text::markdown::Block;
 
 use crate::attach::{chip, pictures};
 use crate::chats::{Act, Chats, file, words_of};
+use crate::chats_settings::{Section, Setting};
+use crate::chats_settings_view::Page;
 use crate::desk::{Desk, Msg};
 use crate::markdown::{Paper, Reading, SIZE};
 use crate::style::{self, Pic, hover, pic, soft};
@@ -31,10 +33,10 @@ fn run(c: ChatCommand) -> Msg {
     Msg::Chat(Act::Do(c))
 }
 
-fn say(words: impl Into<String>) -> El<Msg> {
+pub(crate) fn say(words: impl Into<String>) -> El<Msg> {
     text(words).font_size(SMALL).line_height(LINE)
 }
-fn tiny(t: &Theme, words: impl Into<String>) -> El<Msg> {
+pub(crate) fn tiny(t: &Theme, words: impl Into<String>) -> El<Msg> {
     text(words).font_size(12.0).line_height(20.0 / 12.0).color(t.muted)
 }
 /// `.label`
@@ -150,7 +152,21 @@ impl Desk {
                         .on_dismiss(Msg::Sidebar(false)),
                 )
         });
-        stack().w_full().h_full().child(page).maybe(drawer).maybe(look.finding())
+        let settings = Page {
+            t,
+            w: &self.words,
+            c: &self.chats,
+            s: state,
+            narrow: look.narrow,
+            size: (env.size.width, env.size.height),
+        };
+        stack()
+            .w_full()
+            .h_full()
+            .child(page)
+            .maybe(drawer)
+            .maybe(look.finding())
+            .maybe(settings.draw())
     }
 }
 
@@ -316,6 +332,18 @@ impl Look<'_> {
             )
             .child(tops)
             .child(list)
+            .child(
+                col().fixed().align(Align::Stretch).gap(4.0).p(12.0).child(
+                    side_row(
+                        t,
+                        Pic::Settings,
+                        w.t("sidebar.settings"),
+                        None,
+                        act(Act::Setting(Setting::Open(Some(Section::General)))),
+                    )
+                    .key("to-settings"),
+                ),
+            )
             .maybe(self.account());
         row()
             .fixed()

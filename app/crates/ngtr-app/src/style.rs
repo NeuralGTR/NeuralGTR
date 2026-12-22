@@ -1,10 +1,12 @@
 //! NeuralGTR's look (docs/product/web.md#design): plain black and white with neutral greys, hairlines instead of boxes,
 //! round buttons, Geist. The colours and icons are the web app's (`globals.css`, `icons.tsx`).
 
+use std::cell::Cell;
 use std::sync::OnceLock;
 
 use everglass::prelude::*;
 use everglass::{Color, FontUse};
+use ngtr_chat::Palette;
 
 pub(crate) const fn rgb(hex: u32) -> Color {
     Color::from_rgba8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8, 255)
@@ -13,7 +15,7 @@ pub(crate) const fn rgb(hex: u32) -> Color {
 /// The corners of round buttons, also as tall as a finger needs them.
 pub const ROUND: f64 = 22.0;
 
-pub fn theme(dark: bool) -> Theme {
+fn plain(dark: bool) -> Theme {
     if dark {
         Theme {
             dark,
@@ -45,26 +47,100 @@ pub fn theme(dark: bool) -> Theme {
     }
 }
 
+/// The colours of a theme that [`Theme`] has no place for.
+#[derive(Clone, Copy)]
+struct More {
+    sidebar: Color,
+    hover: Color,
+    code: Color,
+    soft: (Color, Color),
+    remark: Color,
+}
+
+impl More {
+    fn plain(dark: bool) -> More {
+        if dark {
+            More {
+                sidebar: rgb(0x17_17_17),
+                hover: rgb(0x30_30_30),
+                code: rgb(0x17_17_17),
+                soft: (rgb(0x30_30_30), rgb(0xff_ff_ff)),
+                remark: rgb(0x8f_8e_89),
+            }
+        } else {
+            More {
+                sidebar: rgb(0xf9_f9_f9),
+                hover: rgb(0xec_ec_ec),
+                code: rgb(0xf7_f7_f7),
+                soft: (rgb(0xf1_f1_f1), rgb(0x0d_0d_0d)),
+                remark: rgb(0x8a_89_84),
+            }
+        }
+    }
+}
+
+thread_local! {
+    /// Of the theme the user chose, for the window's thread; none for plain light and dark.
+    static CHOSEN: Cell<Option<More>> = const { Cell::new(None) };
+}
+
+/// The window's colours: plain light or dark, or one of our own themes on it.
+pub fn theme(dark: bool, own: Option<&Palette>) -> Theme {
+    let plain = plain(dark);
+    let Some(own) = own else {
+        CHOSEN.set(None);
+        return plain;
+    };
+    let of = |name: &str, otherwise: Color| hex(own.colors.get(name)).unwrap_or(otherwise);
+    let more = More::plain(dark);
+    CHOSEN.set(Some(More {
+        sidebar: of("sidebar", more.sidebar),
+        hover: of("hover", more.hover),
+        code: of("code", more.code),
+        soft: (of("accent-soft", more.soft.0), of("accent-ink", more.soft.1)),
+        remark: of("hl-comment", more.remark),
+    }));
+    let (background, surface) = (of("background", plain.background), of("surface", plain.surface));
+    Theme {
+        background,
+        surface,
+        raised: if dark { surface } else { background },
+        border: of("border", plain.border),
+        text: of("foreground", plain.text),
+        muted: of("muted", plain.muted),
+        accent: of("accent", plain.accent),
+        on_accent: of("accent-foreground", plain.on_accent),
+        danger: of("danger", plain.danger),
+        ..plain
+    }
+}
+
+/// `#rrggbb`
+pub(crate) fn hex(color: Option<&String>) -> Option<Color> {
+    let digits = color?.strip_prefix('#').filter(|d| d.len() == 6)?;
+    u32::from_str_radix(digits, 16).ok().map(rgb)
+}
+
+fn more(t: &Theme) -> More {
+    CHOSEN.get().unwrap_or_else(|| More::plain(t.dark))
+}
+
 pub fn sidebar(t: &Theme) -> Color {
-    rgb(if t.dark { 0x17_17_17 } else { 0xf9_f9_f9 })
+    more(t).sidebar
 }
 
 /// Behind what is under the pointer or chosen.
 pub fn hover(t: &Theme) -> Color {
-    rgb(if t.dark { 0x30_30_30 } else { 0xec_ec_ec })
+    more(t).hover
 }
 
 pub fn code(t: &Theme) -> Color {
-    rgb(if t.dark { 0x17_17_17 } else { 0xf7_f7_f7 })
+    more(t).code
 }
 
 /// Behind a document's icon, and the icon on it.
 pub fn soft(t: &Theme) -> (Color, Color) {
-    if t.dark {
-        (rgb(0x30_30_30), rgb(0xff_ff_ff))
-    } else {
-        (rgb(0xf1_f1_f1), rgb(0x0d_0d_0d))
-    }
+    more(t).soft
 }
 
 /// The dot, and the line, of what waits for the user.
@@ -163,11 +239,15 @@ pub enum Pic {
     Image,
     Video,
     Bolt,
+    Settings,
+    Sun,
+    Moon,
+    Monitor,
 }
 
 pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
     static ALL: OnceLock<Vec<Icon>> = OnceLock::new();
-    const PATHS: [(&str, f64); 46] = [
+    const PATHS: [(&str, f64); 50] = [
         ("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", 1.8),
         ("M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8ZM14 3v5h5", 1.8),
         (
@@ -259,6 +339,19 @@ pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
             1.8,
         ),
         ("M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z", 1.8),
+        (
+            "M4 7h10M18 7h2M4 17h4M12 17h8M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+            1.8,
+        ),
+        (
+            "M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+            1.8,
+        ),
+        ("M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z", 1.8),
+        (
+            "M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8 20h8M12 16v4",
+            1.8,
+        ),
     ];
     let all = ALL.get_or_init(|| {
         PATHS
@@ -278,7 +371,7 @@ pub fn ink(t: &Theme, kind: ngtr_text::highlight::Kind) -> Option<Color> {
         Kind::Keyword => (0xc2_18_5b, 0xf4_72_b6),
         Kind::Text | Kind::Added => (0x2e7d32, 0x86efac),
         Kind::Number => (0xb4_53_09, 0xfd_ba_74),
-        Kind::Remark => (0x8a_89_84, 0x8f_8e_89),
+        Kind::Remark => return Some(more(t).remark),
         Kind::Name => (0x1d_4e_d8, 0x93_c5_fd),
         Kind::Type => (0x7c_3a_ed, 0xc4_b5_fd),
         Kind::Field => (0x0e_74_90, 0x67_e8_f9),

@@ -14,7 +14,9 @@ use ngtr_text::markdown::{Block, parse, parse_streaming};
 use serde_json::{Value, json};
 
 use crate::attach::small;
+use crate::chats_settings::{Setting, Setup, save};
 use crate::desk::{Msg, Out, Tag};
+use crate::style;
 
 /// What the user does here, and what came of it.
 #[derive(Debug, Clone)]
@@ -61,6 +63,7 @@ pub enum Act {
     /// Words the model menu is narrowed to, and the use it is ranked for.
     Filter(String),
     Rank(Option<&'static str>),
+    Setting(Setting),
     /// The user picked where a chat's file goes.
     Save(Vec<PathBuf>, String),
 }
@@ -76,6 +79,13 @@ pub enum Asked {
     Export,
     /// These words.
     Found(String),
+    /// A setting that was changed, by its name.
+    Set(&'static str),
+    /// The search engines there are.
+    Engines,
+    EngineSaved,
+    /// Chats from a backup.
+    Added,
 }
 
 /// A message on its way.
@@ -128,9 +138,10 @@ pub(crate) struct Chats {
     pub rank: Option<&'static str>,
     pub blocks: Rc<HashMap<String, Parsed>>,
     pub small: Rc<HashMap<String, Option<Image>>>,
+    pub setup: Setup,
 }
 
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))
 }
@@ -146,6 +157,22 @@ impl Chats {
     /// Chats are there to show, and shown.
     pub fn shown(&self) -> bool {
         self.state.is_some() && !self.code
+    }
+
+    /// The look the user chose, or the one the pointer is on in Settings.
+    pub fn theme(&self, dark: bool) -> Theme {
+        let Some(state) = &self.state else {
+            return style::theme(dark, None);
+        };
+        let chosen = self.setup.trying.as_ref().or(state.look.look.as_ref());
+        let own = chosen.and_then(|id| state.themes.iter().find(|p| p.id == *id));
+        let dark = match (own, state.look.theme.as_str()) {
+            (Some(p), _) => p.base == "dark",
+            (None, "light") => false,
+            (None, "dark") => true,
+            _ => dark,
+        };
+        style::theme(dark, own)
     }
 
     /// The connection is there (again).
@@ -211,6 +238,7 @@ impl Chats {
                 match (&mut self.state, read) {
                     (Some(state), Ok(event)) => {
                         state.apply(event);
+                        self.setup.told(state);
                         self.changed(cx);
                     }
                     (None, Ok(event)) => self.early.push(event),
@@ -222,7 +250,13 @@ impl Chats {
         }
     }
 
-    pub fn replied(&mut self, asked: Asked, reply: Result<Value, String>, cx: &mut Cx<Msg>) -> Option<String> {
+    pub fn replied(&mut self, asked: Asked, reply: Result<Value, String>, out: &dyn Fn(Out), cx: &mut Cx<Msg>) -> Option<String> {
+        let of_settings = matches!(asked, Asked::Set(_) | Asked::Engines | Asked::EngineSaved | Asked::Added);
+        // What went wrong is said where the user is.
+        if of_settings || (self.setup.open.is_some() && reply.is_err() && matches!(asked, Asked::Done | Asked::Export)) {
+            self.setup.replied(&asked, reply, out);
+            return None;
+        }
         let value = match (reply, &asked) {
             (Ok(value), _) => value,
             // A host without chats: Code is all there is.
@@ -273,13 +307,7 @@ impl Chats {
             }
             Asked::Export => {
                 if let Ok(Some(export)) = serde_json::from_value::<Option<Export>>(value) {
-                    let ask = FileAsk {
-                        title: String::new(),
-                        what: FileKind::Save(export.name),
-                        endings: vec!["md".to_owned()],
-                        folder: None,
-                    };
-                    cx.ask_files(ask, move |paths| Msg::Chat(Act::Save(paths, export.text)));
+                    save(&export.name, export.text, cx);
                 }
             }
             Asked::Found(words) => {
@@ -290,7 +318,7 @@ impl Chats {
                     find.at = 0;
                 }
             }
-            Asked::Done => {}
+            Asked::Done | Asked::Set(_) | Asked::Engines | Asked::EngineSaved | Asked::Added => {}
         }
         None
     }
@@ -486,6 +514,11 @@ impl Chats {
             Act::Point(at) => {
                 if let Some(find) = &mut self.find {
                     find.at = at;
+                }
+            }
+            Act::Setting(setting) => {
+                if let Some(state) = &self.state {
+                    self.setup.act(setting, state, out, cx);
                 }
             }
             Act::Filter(words) => self.filter = words,
