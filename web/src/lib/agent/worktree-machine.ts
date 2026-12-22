@@ -4,6 +4,8 @@
  * the driver is components/code/worktree-menu.tsx.
  */
 
+import { translator } from "@/lib/i18n/core";
+
 /** What the desktop app reports (desktop/src/code/worktrees.ts WorktreeStatus). */
 export interface WorktreeInfo {
   branch: string;
@@ -53,9 +55,10 @@ export function worktreeTransition(s: WorktreeState, e: WorktreeEvent): Worktree
 
 /** The status line: "2 commits ahead of main · 1 uncommitted change". */
 export function worktreeSummary(info: WorktreeInfo): string {
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const parts = [info.ahead ? `${plural(info.ahead, "commit", "commits")} ahead of ${info.baseBranch}` : `No commits yet that ${info.baseBranch} doesn't have`];
-  if (info.changed) parts.push(plural(info.changed, "uncommitted change", "uncommitted changes"));
+  const t = translator("code");
+  const base = info.baseBranch;
+  const parts = [info.ahead ? t("worktreeMenu.ahead", { count: info.ahead, base }) : t("worktreeMenu.noCommits", { base })];
+  if (info.changed) parts.push(t("worktreeMenu.uncommitted", { count: info.changed }));
   return parts.join(" · ");
 }
 

@@ -690,7 +690,10 @@
     "removing": "Removing…",
     "removeWorktree": "Remove worktree",
     "confirmRemove": "Remove this session''s worktree folder? The branch {branch} is kept, so its commits aren''t lost.",
-    "confirmRemoveUncommitted": "The worktree has uncommitted changes. Remove it and throw them away? The branch {branch} is kept, so its commits aren''t lost."
+    "confirmRemoveUncommitted": "The worktree has uncommitted changes. Remove it and throw them away? The branch {branch} is kept, so its commits aren''t lost.",
+    "ahead": "{count, plural, one {# commit} other {# commits}} ahead of {base}",
+    "noCommits": "No commits yet that {base} doesn''t have",
+    "uncommitted": "{count, plural, one {# uncommitted change} other {# uncommitted changes}}"
   },
   "yourComputers": {
     "lookingForYourComputers": "Looking for your computers…",

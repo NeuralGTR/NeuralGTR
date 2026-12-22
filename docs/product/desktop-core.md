@@ -295,7 +295,9 @@ code (`ngtr-session/src/tabs.rs` and `search.rs`, checked against recordings). D
 Different from the web app: open tabs aren't kept for the next start, a tab can't move to a window of its own, **Ctrl+Tab** doesn't
 change tabs on macOS yet, the middle mouse button doesn't close one, and a project's menu has no **Import a session** or
 **Automations**. **Chats**, **Open on another computer**, **Donate**, **Settings** and **Sign in** come with their screens. A
-worktree is named in the header, without its menu to merge or remove it, and running local models aren't shown there.
+worktree is named in the header, and opens the same menu as in the web app (`worktree.rs`): how far its branch is, merging it back and
+removing it, which is asked about, and again when changes in it would be lost. A session whose worktree is gone is shown with its
+project, and never runs there. Running local models aren't shown there yet.
 
 ### The transcript
 
@@ -572,8 +574,7 @@ hangs or speaks another version.
 
 ## What it doesn't do yet
 
-- **The rest of Code:** the other tabs of the Inspector, automations, worktrees, commits, renaming, and
-  settings.
+- **The rest of Code:** the other tabs of the Inspector, automations, commits, renaming, and settings.
 - **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; nothing is drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
 - **Screen control and reading the clipboard.** The window refuses these questions.

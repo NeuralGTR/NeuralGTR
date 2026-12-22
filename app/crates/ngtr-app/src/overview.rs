@@ -244,7 +244,7 @@ impl Desk {
 
     pub(crate) fn overview(&self, t: &Theme) -> Option<El<Msg>> {
         let session = self.session()?;
-        let project = self.project_of(session);
+        let project = self.shown_project(session);
         let sections = [
             Some(self.status(t)),
             self.subagents_section(t),

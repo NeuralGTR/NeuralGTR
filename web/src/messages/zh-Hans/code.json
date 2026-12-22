@@ -690,7 +690,10 @@
     "removing": "正在移除…",
     "removeWorktree": "移除工作树",
     "confirmRemove": "移除此会话的工作树文件夹吗？分支 {branch} 会保留，因此其提交不会丢失。",
-    "confirmRemoveUncommitted": "工作树中有未提交的更改。要移除它并丢弃这些更改吗？分支 {branch} 会保留，因此其提交不会丢失。"
+    "confirmRemoveUncommitted": "工作树中有未提交的更改。要移除它并丢弃这些更改吗？分支 {branch} 会保留，因此其提交不会丢失。",
+    "ahead": "领先 {base} {count, plural, other {# 个提交}}",
+    "noCommits": "还没有 {base} 中没有的提交",
+    "uncommitted": "{count, plural, other {# 处未提交的更改}}"
   },
   "yourComputers": {
     "lookingForYourComputers": "正在查找你的电脑…",

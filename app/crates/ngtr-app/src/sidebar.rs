@@ -14,6 +14,7 @@ use crate::desk::{Desk, Msg, Out, Tag};
 use crate::style::{self, Pic, ROUND, hover, pic};
 use crate::talk::doing;
 use crate::view::{round, top};
+use crate::worktree::Branch;
 
 pub(crate) const WIDTH: f32 = 280.0;
 
@@ -40,6 +41,8 @@ pub enum Sure {
     Discard(Arc<str>),
     /// Every change of the session.
     UndoAll(Arc<str>),
+    /// A worktree, by its id; with `true` its uncommitted changes too.
+    Worktree(String, bool),
 }
 
 pub(crate) struct Question {
@@ -147,6 +150,7 @@ impl Desk {
         let force = matches!(sure, Sure::Discard(_));
         match sure {
             Sure::UndoAll(id) => self.undo_all(id),
+            Sure::Worktree(id, force) => self.branch_call(id, Branch::Remove, force),
             Sure::RemoveProject(id) => {
                 let of_it: Vec<Arc<str>> = self
                     .view

@@ -1148,11 +1148,12 @@ fix, until the last stage. In order:
       ([desktop-core.md](../product/desktop-core.md#the-transcript))
 - [x] **The Code window's message field as the web app has it** (2026-12-22): its row, model names, and messages for later, the context meter, the goal,
       subagents and a change of model
+- [x] **The Code window's worktree menu** (2026-12-22): how far the branch is, merging and removing
       ([desktop-core.md](../product/desktop-core.md#the-message-field))
 - [x] **The Inspector's overview, files and changes in the Code window** (2026-12-22): status, permissions, project, figures,
       checkpoints, the project's files, diffs, committing and undoing
       ([desktop-core.md](../product/desktop-core.md#the-inspector))
-- [ ] **The rest of the Code window:** the transcript's previews, formulas and secrets, the Inspector's other tabs, goals, automations, worktrees, commits, settings
+- [ ] **The rest of the Code window:** the transcript's previews, formulas and secrets, the Inspector's other tabs, automations, commits, settings
 - [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs
   - [x] **What's behind chats, settings and the account** (2026-12-22): the web app's own code runs in a thread for the app's
         host, with typed messages for the window ([desktop-core.md](../product/desktop-core.md#chats-settings-and-accounts))

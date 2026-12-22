@@ -690,7 +690,10 @@
     "removing": "Quitando…",
     "removeWorktree": "Quitar el worktree",
     "confirmRemove": "¿Quitar la carpeta del worktree de esta sesión? La rama {branch} se conserva, así que sus commits no se pierden.",
-    "confirmRemoveUncommitted": "El worktree tiene cambios sin commit. ¿Quitarlo y descartarlos? La rama {branch} se conserva, así que sus commits no se pierden."
+    "confirmRemoveUncommitted": "El worktree tiene cambios sin commit. ¿Quitarlo y descartarlos? La rama {branch} se conserva, así que sus commits no se pierden.",
+    "ahead": "{count, plural, one {# commit} other {# commits}} por delante de {base}",
+    "noCommits": "Aún no hay commits que {base} no tenga",
+    "uncommitted": "{count, plural, one {# cambio sin commit} other {# cambios sin commit}}"
   },
   "yourComputers": {
     "lookingForYourComputers": "Buscando tus equipos…",

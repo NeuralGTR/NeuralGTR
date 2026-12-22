@@ -690,7 +690,10 @@
     "removing": "削除しています…",
     "removeWorktree": "ワークツリーを削除",
     "confirmRemove": "このセッションのワークツリーフォルダーを削除しますか？ブランチ {branch} は残るので、コミットは失われません。",
-    "confirmRemoveUncommitted": "ワークツリーにコミットされていない変更があります。削除して変更を破棄しますか？ブランチ {branch} は残るので、コミットは失われません。"
+    "confirmRemoveUncommitted": "ワークツリーにコミットされていない変更があります。削除して変更を破棄しますか？ブランチ {branch} は残るので、コミットは失われません。",
+    "ahead": "{base} より {count, plural, other {# 件}}のコミットが先行",
+    "noCommits": "{base} にないコミットはまだありません",
+    "uncommitted": "{count, plural, other {# 件}}の未コミットの変更"
   },
   "yourComputers": {
     "lookingForYourComputers": "あなたのコンピューターを探しています…",

@@ -235,7 +235,7 @@ impl Desk {
             }
             Action::Compact => {
                 let Some(ctx) = self.context() else {
-                    self.attached.trouble = Some(say("pickAModelTo"));
+                    self.attached.trouble = Some(self.no_turn());
                     return;
                 };
                 self.drafts.remove(id);

@@ -690,7 +690,10 @@
     "removing": "Suppression…",
     "removeWorktree": "Supprimer le worktree",
     "confirmRemove": "Supprimer le dossier worktree de cette session ? La branche {branch} est conservée, ses commits ne sont donc pas perdus.",
-    "confirmRemoveUncommitted": "Le worktree a des modifications non validées. Le supprimer et les abandonner ? La branche {branch} est conservée, ses commits ne sont donc pas perdus."
+    "confirmRemoveUncommitted": "Le worktree a des modifications non validées. Le supprimer et les abandonner ? La branche {branch} est conservée, ses commits ne sont donc pas perdus.",
+    "ahead": "{count, plural, one {# commit} other {# commits}} d''avance sur {base}",
+    "noCommits": "Pas encore de commit que {base} n''ait pas",
+    "uncommitted": "{count, plural, one {# modification non validée} other {# modifications non validées}}"
   },
   "yourComputers": {
     "lookingForYourComputers": "Recherche de vos ordinateurs…",

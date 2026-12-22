@@ -3,7 +3,7 @@
 use everglass::agent::Session;
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::words::Words;
-use ngtr_app::{Does, Fact, Handed, Msg, Out, PaneAsk, Tag};
+use ngtr_app::{Branch, Does, Fact, Handed, Msg, Out, PaneAsk, Tag};
 use ngtr_client::State;
 use ngtr_protocol::{Answer, Approval, Ask, HostCommand, HostView, Mode};
 use serde_json::{Value, json};
@@ -1254,6 +1254,113 @@ fn the_context_meter_counts_the_session_and_the_draft() {
     }
     assert!(s.find("label \"Last reply\"").is_err());
     assert_eq!(s.audit(), []);
+}
+
+/// The open session in a worktree of its own.
+fn in_a_worktree(running: bool) -> (Session, Stage) {
+    let mut view = sample::view();
+    view["sessions"]["s1"]["workProjectId"] = json!("w1");
+    if running {
+        view["running"]["s1"] = json!({ "pending": null, "queue": [] });
+    }
+    let (mut s, stage) = open(view);
+    stage.say(Msg::Reply(
+        Tag::Projects,
+        Ok(json!([
+            { "id": "p1", "name": "shop", "root": "/home/sam/shop", "network": true, "addedAt": 1 },
+            { "id": "w1", "name": "shop", "root": "/home/sam/shop-1", "network": true, "addedAt": 3, "worktreeOf": "p1",
+                "branch": "ngtr/session-1", "baseBranch": "main" },
+        ])),
+    ));
+    s.settle();
+    stage.take();
+    (s, stage)
+}
+
+#[test]
+fn a_worktree_says_how_far_it_is_and_merges() {
+    let (mut s, stage) = in_a_worktree(false);
+    let answer = |s: &mut Session, act: Branch, value: Result<Value, String>| {
+        stage.say(Msg::Reply(Tag::Branch("w1".to_owned(), act), value));
+        s.settle();
+    };
+    s.click("#branch").unwrap();
+    s.settle();
+    assert_eq!(calls(&stage), [("code:worktree-status", json!({ "project": "w1" }))]);
+    s.find("label \"Checking…\"").unwrap();
+    assert!(s.click("#merge").is_err(), "one call at a time");
+    answer(
+        &mut s,
+        Branch::Status,
+        Ok(json!({ "baseBranch": "main", "ahead": 2, "changed": 1 })),
+    );
+    s.find("label \"2 commits ahead of main · 1 uncommitted change\"").unwrap();
+    assert_eq!(s.audit(), []);
+    s.click("#merge").unwrap();
+    s.settle();
+    assert_eq!(calls(&stage), [("code:worktree-merge", json!({ "project": "w1" }))]);
+    s.find("button \"Merging…\"").unwrap();
+    answer(&mut s, Branch::Merge, Ok(json!({ "output": "Merged into main." })));
+    assert_eq!(calls(&stage), [("code:worktree-status", json!({ "project": "w1" }))]);
+    answer(
+        &mut s,
+        Branch::Status,
+        Ok(json!({ "baseBranch": "main", "ahead": 0, "changed": 0 })),
+    );
+    s.find("label \"Merged into main.\"").unwrap();
+    s.find("label \"No commits yet that main doesn't have\"").unwrap();
+    s.click("#merge").unwrap();
+    s.settle();
+    answer(&mut s, Branch::Merge, Err("Conflicts in cart.ts".to_owned()));
+    s.find("alert \"Conflicts in cart.ts\"").unwrap();
+}
+
+#[test]
+fn removing_a_worktree_is_asked_about_and_again_with_changes_in_it() {
+    let (mut s, stage) = in_a_worktree(false);
+    let removed = |force: bool| [("code:worktree-remove", json!({ "project": "w1", "force": force }))];
+    let answer = |s: &mut Session, value: Result<Value, String>| {
+        stage.say(Msg::Reply(Tag::Branch("w1".to_owned(), Branch::Remove), value));
+        s.settle();
+    };
+    s.click("#branch").unwrap();
+    s.settle();
+    stage.say(Msg::Reply(
+        Tag::Branch("w1".to_owned(), Branch::Status),
+        Ok(json!({ "baseBranch": "main", "ahead": 1 })),
+    ));
+    s.settle();
+    stage.take();
+    s.click("#remove-worktree").unwrap();
+    s.settle();
+    assert_eq!(calls(&stage), [], "asked first");
+    s.click("#sure").unwrap();
+    assert_eq!(calls(&stage), removed(false));
+    answer(&mut s, Err("It has uncommitted changes.".to_owned()));
+    assert_eq!(calls(&stage), [], "never thrown away unasked");
+    assert!(s.look().contains("Remove it and throw them away?"), "{}", s.look());
+    s.click("#sure").unwrap();
+    assert_eq!(calls(&stage), removed(true));
+    answer(&mut s, Ok(json!(true)));
+    assert!(s.look().contains("Worktree removed"), "{}", s.look());
+    assert!(s.find("#branch").is_err());
+    // It is shown with its project, but nothing runs there.
+    s.find("#reveal").unwrap();
+    s.fill("#message", "Go on").unwrap();
+    s.click("#send").unwrap();
+    s.settle();
+    assert_eq!(commands(&stage), []);
+    assert!(!s.look().contains("Pick a model"), "{}", s.look());
+}
+
+#[test]
+fn a_worktree_waits_for_the_turn_to_end() {
+    let (mut s, _stage) = in_a_worktree(true);
+    s.click("#branch").unwrap();
+    s.settle();
+    s.find("label \"Merging and removing wait until the session's turn ends.\"")
+        .unwrap();
+    assert!(s.click("#merge").is_err() && s.click("#remove-worktree").is_err());
 }
 
 /// A running session with one subagent under another, and one that ended.

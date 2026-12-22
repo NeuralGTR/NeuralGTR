@@ -106,7 +106,7 @@ impl Desk {
             return page.child(self.bare(env, phone)).maybe(self.trouble(t)).child(self.welcome(t));
         };
         let empty = self.talk.rows.is_empty();
-        let project = self.project_of(session);
+        let project = self.shown_project(session);
         let talk = col()
             .key("session")
             .grow()
@@ -226,23 +226,11 @@ impl Desk {
                 .fixed()
                 .tooltip(say("thisSessionLeadsHelper"))
         });
-        let project = self.project_of(session);
+        let project = self.shown_project(session);
         let branch = project
             .filter(|p| p.extra.contains_key("worktreeOf"))
-            .and_then(|p| p.extra.get("branch")?.as_str())
-            .map(|b| {
-                row()
-                    .px(8.0)
-                    .min_h(28.0)
-                    .gap(4.0)
-                    .radius(14.0)
-                    .fill(hover(t))
-                    .color(t.muted)
-                    .tooltip(w.say("code.worktreeMenu.thisSessionWorksIn", &[("branch", b.into())]))
-                    .child(pic(Pic::Branch, 12.0))
-                    .child(text(b).mono().font_size(12.0).truncate())
-            });
-        let gone = (session.work_project_id.is_some() && project.is_none()).then(|| {
+            .map(|p| self.branch_menu(env, p));
+        let gone = (session.work_project_id.is_some() && self.project_of(session).is_none()).then(|| {
             let kept = [("value", session.branch.as_deref().unwrap_or_default().into())];
             pill(say("worktreeRemoved"))
                 .fixed()
@@ -486,7 +474,7 @@ impl Desk {
                     .radius(17.0)
                     .border(1.0, t.border)
                     .child(pic(Pic::Folder, 15.0).color(t.muted))
-                    .child(text(p.root.clone()).mono().font_size(12.5).truncate())
+                    .child(text(display_path(&p.root)).mono().font_size(12.5).truncate())
             }))
             .child(
                 row().w_full().justify(Justify::Center).py(16.0).child(

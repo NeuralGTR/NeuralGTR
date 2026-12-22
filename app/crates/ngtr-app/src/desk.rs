@@ -28,6 +28,7 @@ use crate::slash::{Move, Slash};
 use crate::talk::Talk;
 use crate::terminal::{Act, Does, Terminals};
 use crate::words::Words;
+use crate::worktree::{Branch, Trees};
 
 /// What the window asks of the host.
 #[derive(Debug)]
@@ -75,6 +76,8 @@ pub enum Tag {
     Changed,
     /// A worktree was made for a new session of this project.
     Worktree(String),
+    /// What was asked about this worktree.
+    Branch(String, Branch),
     /// The worktree of this session was removed, so the session can go.
     Removed(Arc<str>),
     Read,
@@ -156,6 +159,8 @@ pub enum Msg {
     About(About),
     /// In its files or changes.
     Pane(Pane),
+    /// The worktree of the open session.
+    Branch(Branch),
     /// The subagents above the message field, folded or not.
     Subagents(bool),
     /// Ends the subagent this `task` call started, and those below it.
@@ -256,6 +261,7 @@ pub struct Desk {
     pub(crate) facts: Facts,
     pub(crate) panes: Panes,
     pub(crate) bars: Bars,
+    pub(crate) trees: Trees,
     pub(crate) terminals: Terminals,
     pub(crate) chats: Chats,
     /// The host's dialogs, the first in front, with its box ticked or not.
@@ -335,6 +341,7 @@ impl Desk {
             facts: Facts::default(),
             panes: Panes::default(),
             bars: Bars::default(),
+            trees: Trees::default(),
             terminals: Terminals::default(),
             chats: Chats::default(),
             asked: VecDeque::new(),
@@ -378,6 +385,23 @@ impl Desk {
     pub(crate) fn project_of(&self, session: &Session) -> Option<&Project> {
         let id = session.work_project_id.as_ref().unwrap_or(&session.project_id);
         self.projects.iter().find(|p| p.id == *id)
+    }
+
+    /// The project a session is shown with: its own once its worktree was removed. Nothing runs there then.
+    pub(crate) fn shown_project(&self, session: &Session) -> Option<&Project> {
+        self.project_of(session)
+            .or_else(|| self.projects.iter().find(|p| p.id == session.project_id))
+    }
+
+    /// Why a turn can't start: its worktree was removed, or there is no model.
+    pub(crate) fn no_turn(&self) -> String {
+        let gone = self
+            .session()
+            .is_some_and(|s| s.work_project_id.is_some() && self.project_of(s).is_none());
+        self.words.t(&format!(
+            "code.codeWorkspace.{}",
+            if gone { "worktreeRemoved" } else { "pickAModelTo" }
+        ))
     }
 
     /// A plan the user can approve now.
@@ -525,7 +549,7 @@ impl Desk {
         cx: &mut Cx<Msg>,
     ) {
         let Some(ctx) = self.context() else {
-            return self.tell(self.words.t("code.codeWorkspace.pickAModelTo"), cx);
+            return self.tell(self.no_turn(), cx);
         };
         self.out(Out::Command(HostCommand::Send {
             id: id.clone(),
@@ -585,7 +609,7 @@ impl Desk {
             return;
         };
         let Some(ctx) = self.context() else {
-            return self.tell(self.words.t("code.codeWorkspace.pickAModelTo"), cx);
+            return self.tell(self.no_turn(), cx);
         };
         self.out(Out::Command(HostCommand::Send {
             id,
@@ -643,7 +667,7 @@ impl Desk {
             // Goes to the chats before it comes here.
             Tag::Chat(_) | Tag::Pane(..) => {}
             // False when it had just ended, which the session shows.
-            Tag::SubagentStopped(_) => {}
+            Tag::SubagentStopped(_) | Tag::Branch(..) => {}
             Tag::Command | Tag::Done | Tag::Read | Tag::Terminal(..) => {}
             Tag::Commands(project) => self.have_commands(project, value),
             Tag::Slash(id, typed) => self.command_answered(&id, typed, Ok(value), cx),
@@ -900,6 +924,7 @@ impl App for Desk {
                 }
             }
             Msg::Reply(Tag::Pane(ask, project), reply) => self.pane_replied(ask, &project, reply),
+            Msg::Reply(Tag::Branch(id, act), answer) => self.branch_answered(id, act, answer, cx),
             Msg::Reply(tag, Ok(value)) => self.replied(tag, value, cx),
             Msg::Reply(Tag::SubagentStopped(id), Err(_)) => self.bars.not_stopped(id),
             Msg::Reply(Tag::Models, Err(error)) => self.no_models = Some(error),
@@ -1043,7 +1068,7 @@ impl App for Desk {
             }
             Msg::ApprovePlan => match (self.open.clone(), self.context()) {
                 (Some(id), Some(ctx)) if self.plan_waits() => self.out(Out::Command(HostCommand::ApprovePlan { id, ctx })),
-                (Some(_), None) => self.tell(self.words.t("code.codeWorkspace.pickAModelTo"), cx),
+                (Some(_), None) => self.tell(self.no_turn(), cx),
                 _ => {}
             },
             Msg::Archive(id, archived) => self.archive(id, archived, cx),
@@ -1116,6 +1141,7 @@ impl App for Desk {
             }
             Msg::About(what) => self.about(what, cx),
             Msg::Pane(what) => self.pane(what),
+            Msg::Branch(act) => self.branch(act),
             Msg::Subagents(on) => self.bars.open = on,
             Msg::StopSubagent(call) => self.stop_subagent(call),
             Msg::Shell(act) => self.shell(act, cx),

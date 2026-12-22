@@ -33,6 +33,7 @@ mod talk;
 mod terminal;
 mod view;
 pub mod words;
+mod worktree;
 
 pub use attach::Handed;
 pub use chats::{Act as ChatAct, Asked as ChatAsked};
@@ -48,3 +49,4 @@ pub use panes::{Pane, PaneAsk};
 pub use sidebar::{Do, Sure};
 pub use slash::Move;
 pub use terminal::{Act, Does};
+pub use worktree::Branch;

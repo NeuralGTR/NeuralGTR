@@ -690,7 +690,10 @@
     "removing": "Removendo…",
     "removeWorktree": "Remover worktree",
     "confirmRemove": "Remover a pasta da worktree desta sessão? O branch {branch} é mantido, então os commits dele não se perdem.",
-    "confirmRemoveUncommitted": "A worktree tem alterações sem commit. Removê-la e descartá-las? O branch {branch} é mantido, então os commits dele não se perdem."
+    "confirmRemoveUncommitted": "A worktree tem alterações sem commit. Removê-la e descartá-las? O branch {branch} é mantido, então os commits dele não se perdem.",
+    "ahead": "{count, plural, one {# commit} other {# commits}} à frente de {base}",
+    "noCommits": "Ainda não há commits que {base} não tenha",
+    "uncommitted": "{count, plural, one {# alteração sem commit} other {# alterações sem commit}}"
   },
   "yourComputers": {
     "lookingForYourComputers": "Procurando seus computadores…",
