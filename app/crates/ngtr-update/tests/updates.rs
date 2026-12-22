@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use aws_lc_rs::digest::{SHA256, digest};
@@ -278,7 +278,7 @@ fn an_appimage_is_replaced_in_one_step() {
 
 /// A Mac app of nothing but a plist and a program, signed for this computer only.
 #[cfg(target_os = "macos")]
-fn mac_app(app: &Path, id: &str, version: &str) -> PathBuf {
+fn mac_app(app: &Path, id: &str, version: &str) -> std::path::PathBuf {
     use std::process::Command;
     fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
     fs::copy("/usr/bin/true", app.join("Contents/MacOS/app")).unwrap();
