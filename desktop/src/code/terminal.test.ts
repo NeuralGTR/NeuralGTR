@@ -232,6 +232,10 @@ describe.skipIf(process.platform === "win32" || !existsSync(service))("a termina
     expect(unix.argv).toEqual(["/bin/bash", "--noprofile", "--norc", "-i"]);
     expect(unix.env.PROMPT_COMMAND).toContain("133;D;%s");
     expect(unix.env.PATH).toBe("/bin");
+    // Typed letters beyond ASCII arrive whole, whatever started the app.
+    expect(unix.env.LC_CTYPE).toBe("C.UTF-8");
+    expect(ptyShell("darwin", {}).env.LC_CTYPE).toBe("UTF-8");
+    expect(ptyShell("darwin", { LANG: "de_DE.UTF-8" }).env.LC_CTYPE).toBeUndefined();
     const win = ptyShell("win32", { SystemRoot: "D:\\Win" });
     expect(win.argv[0]).toBe("D:\\Win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
     expect(win.argv.at(-1)).toMatch(/function prompt .*133;D;\$c.*\]7;file:\/\/localhost\//);

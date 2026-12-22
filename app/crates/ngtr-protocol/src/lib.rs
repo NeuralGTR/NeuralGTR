@@ -9,6 +9,7 @@ mod command;
 mod item;
 mod native;
 mod session;
+mod terminal;
 mod view;
 mod wire;
 
@@ -16,6 +17,7 @@ pub use command::{Approval, Attachment, CommandRun, HostCommand, Project, Rewind
 pub use item::*;
 pub use native::*;
 pub use session::{Cloud, Goal, GoalStatus, Mode, Session, SessionChange, Todo, TodoStatus};
+pub use terminal::{TerminalEvent, TerminalScreen, TerminalSnapshot};
 pub use view::{Automation, HostEvent, HostView, ItemsChange, Pending, Run};
 pub use wire::{Caught, ClientMessage, MAX_MESSAGE, PROTOCOL, ServerMessage, Unreadable, parse_message};
 

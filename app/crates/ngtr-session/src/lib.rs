@@ -5,6 +5,7 @@
 mod activity;
 mod changes;
 mod list;
+pub mod terminal;
 mod transcript;
 
 pub use activity::{Activity, activity};

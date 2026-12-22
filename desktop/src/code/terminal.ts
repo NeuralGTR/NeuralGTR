@@ -423,6 +423,8 @@ export function ptyShell(platform: NodeJS.Platform, env: Record<string, string>)
   return {
     argv: ["/bin/bash", "--noprofile", "--norc", "-i"],
     env: {
+      // An app opened from the Dock or a menu may have no language set, and bash then breaks up letters beyond ASCII.
+      ...(env.LANG || env.LC_ALL ? {} : { LC_CTYPE: platform === "darwin" ? "UTF-8" : "C.UTF-8" }),
       ...env,
       TERM: "xterm-256color",
       PS1: "\\w \\$ ",

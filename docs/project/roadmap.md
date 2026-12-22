@@ -1140,7 +1140,9 @@ fix, until the last stage. In order:
       ([desktop-core.md](../product/desktop-core.md#the-window))
 - [x] **Attachments in the Code window** (2026-12-22): picked, dropped and pasted, read by the web app's own code
       ([desktop-core.md](../product/desktop-core.md#attachments))
-- [ ] **The rest of the Code window:** terminal, Inspector, goals, automations, worktrees, commits, settings
+- [x] **The terminal in the Code window** (2026-12-22): the same shell as in the Electron app, with full-screen programs
+      ([desktop-core.md](../product/desktop-core.md#the-terminal))
+- [ ] **The rest of the Code window:** the Inspector's other tabs, goals, automations, worktrees, commits, settings
 - [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs
   - [x] **What's behind chats, settings and the account** (2026-12-22): the web app's own code runs in a thread for the app's
         host, with typed messages for the window ([desktop-core.md](../product/desktop-core.md#chats-settings-and-accounts))

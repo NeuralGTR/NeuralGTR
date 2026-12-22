@@ -25,12 +25,30 @@ impl Desk {
     pub(crate) fn window(&self, env: &Env) -> El<Msg> {
         let t = &env.theme;
         let phone = env.class() == SizeClass::Compact;
+        // Beside the session where there is room for both, over it where there isn't.
+        let docked = env.size.width >= 1024.0;
         let page = row()
             .w_full()
             .h_full()
             .align(Align::Stretch)
             .when(!phone, |r| r.child(self.sidebar(env)))
-            .child(self.main(env, phone));
+            .child(self.main(env, phone))
+            .maybe(self.side(env).filter(|_| docked).map(|p| p.w(380.0)));
+        let over = self.side(env).filter(|_| !docked).map(|p| {
+            row()
+                .key("over")
+                .layer()
+                .absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                .align(Align::Stretch)
+                .justify(Justify::End)
+                .fill(everglass::Color::BLACK.with_alpha(0.4))
+                .child(
+                    p.w((env.size.width as f32).min(448.0))
+                        .motion(Spring::smooth())
+                        .enter(Enter::from(448.0, 0.0))
+                        .on_dismiss(Msg::Panel(false)),
+                )
+        });
         let drawer = (phone && self.drawer).then(|| {
             row()
                 .key("drawer")
@@ -51,6 +69,7 @@ impl Desk {
             .fill(t.background)
             .child(page)
             .maybe(drawer)
+            .maybe(over)
             .maybe(self.asked.front().map(|_| self.dialog(t)))
             .maybe(self.said.as_ref().map(|s| ui::toast(t, s.clone())))
     }
@@ -254,6 +273,47 @@ impl Desk {
         .on_files_over(Msg::Held)
     }
 
+    /// The panel at the right: the terminal so far.
+    fn side(&self, env: &Env) -> Option<El<Msg>> {
+        let t = &env.theme;
+        let terminal = self.terminal(t).filter(|_| self.panel)?;
+        let w = &self.words;
+        let name = w.say("code.inspector.tabs", &[("tab", "terminal".into())]);
+        let tab = row()
+            .gap(6.0)
+            .h(36.0)
+            .px(12.0)
+            .radius(ROUND)
+            .fill(hover(t))
+            .child(pic(Pic::Terminal, 16.0))
+            .child(text(name.clone()).font_size(14.0).weight(500.0).truncate().role(Role::Heading));
+        let close = round(t, Pic::Close, 17.0, w.t("code.inspector.closeInspector"), Msg::Panel(false))
+            .key("close-panel")
+            .size(36.0, 36.0);
+        let head = row()
+            .fixed()
+            .h(TOP)
+            .px(12.0)
+            .gap(4.0)
+            .moves_window()
+            .child(tab)
+            .child(spacer())
+            .child(close);
+        let inside = col().grow().align(Align::Stretch).child(head).child(ui::divider(t)).child(terminal);
+        let edge = row().fixed().w(1.0).fill(t.border);
+        Some(
+            row()
+                .key("panel")
+                .fixed()
+                .align(Align::Stretch)
+                .fill(t.background)
+                .role(Role::Group)
+                .label(name)
+                .child(edge)
+                .child(inside),
+        )
+    }
+
     fn head(&self, env: &Env, phone: bool) -> El<Msg> {
         let t = &env.theme;
         let session = self.session();
@@ -282,6 +342,18 @@ impl Desk {
                 .child(text(title).weight(500.0).line_height(1.3).truncate().role(Role::Heading))
                 .maybe(under),
         );
+        let panel = session.and_then(|s| self.project_of(s)).map(|_| {
+            let words = if self.panel {
+                "code.codeWorkspace.closeInspector"
+            } else {
+                "code.codeWorkspace.openInspector"
+            };
+            round(t, Pic::Panel, 18.0, self.words.t(words), Msg::Panel(!self.panel))
+                .key("toggle-panel")
+                .size(36.0, 36.0)
+                .when(self.panel, |b| b.fill(hover(t)).color(t.text))
+        });
+        let line = line.maybe(panel);
         col()
             .fixed()
             .align(Align::Stretch)

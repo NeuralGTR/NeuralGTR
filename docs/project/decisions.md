@@ -3938,6 +3938,15 @@ Owner's decision. It replaces [2026-11-25](#2026-11-25-neuralgtr-desktop-on-elec
 - **Crates:** `image` (MIT or Apache-2.0) reads and writes pictures; `hayro` (MIT or Apache-2.0) draws PDF pages. Both are Rust
   all through: a file from a stranger is read without C code. A file that makes one of them panic is refused as unreadable.
 
+## 2026-12-22: The terminal in the native window
+
+- **The same shell and service,** through the app's host: no second terminal in Rust. The window only draws what the host gives.
+- **Lines and letters are the framework's** (`lines`, `on_letters`, `on_text` in Everglass), made for any app.
+- **Fixed for both apps:** a command longer than the panel lost its first part, because a carriage return was taken to go back to the
+  start of the whole line, not of its last row. And a shell of an app started without a language (from the Dock) broke up letters
+  beyond ASCII; it now gets `LC_CTYPE` UTF-8 when neither `LANG` nor `LC_ALL` is set.
+- **Crate:** unicode-width (MIT or Apache-2.0) counts how many columns a letter takes.
+
 ## 2026-12-22: How the native app is packaged and updated
 
 - **It is "NeuralGTR Native" until it replaces the Electron app,** with an id, data folder, keychain name and feed of its own, so

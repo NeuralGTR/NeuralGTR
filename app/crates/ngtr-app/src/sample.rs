@@ -55,6 +55,9 @@ pub fn desk(language: &str, view: Value) -> (Desk, Stage) {
                     json!({ "settings": { "defaultMode": "auto-edit", "computer": false } }),
                 )),
                 Out::Read { files, images, taken } => read(files, *images, taken).map(|v| (Tag::Read, v)),
+                Out::Call(Tag::Terminal(project, does), channel, arg) => {
+                    shell(&to, project, channel, arg.as_ref()).map(|v| (Tag::Terminal(project.clone(), *does), v))
+                }
                 _ => None,
             };
             if let Some((tag, value)) = reply {
@@ -64,6 +67,49 @@ pub fn desk(language: &str, view: Value) -> (Desk, Stage) {
         }) as Box<dyn Fn(Out)>
     });
     (Desk::new(language, connect), stage)
+}
+
+/// A shell that knows `npm test`, `sleep` (which goes on until it is stopped) and `vim`.
+fn shell(to: &Proxy<Msg>, project: &str, channel: &str, arg: Option<&Value>) -> Option<Value> {
+    let say = |added: &str, busy: bool, screen: Value| {
+        let said = json!({ "project": project, "added": added, "busy": busy, "alive": channel != "code:terminal-close", "cwd": "/home/sam/shop/src", "code": null, "screen": screen });
+        to.send(Msg::ShellSaid(
+            serde_json::from_value(said).expect("a notice as the host writes it"),
+        ));
+    };
+    let vim = |mode: &str| {
+        let mut lines = vec![
+            "export const total = (sum, off) => {",
+            "  const net = sum - off;",
+            "  return net + tax(net);",
+            "};",
+        ];
+        lines.extend(std::iter::repeat_n("~", 12));
+        lines.push(mode);
+        json!({ "lines": lines, "cursor": [1, 8], "cols": 80, "rows": 17 })
+    };
+    match channel {
+        "code:terminal-open" => {
+            return Some(
+                json!({ "output": "", "cwd": "/home/sam/shop", "busy": false, "alive": true, "code": null, "network": true, "pty": true, "screen": null }),
+            );
+        }
+        "code:terminal-input" => match arg?["line"].as_str()? {
+            "npm test" => say(
+                "$ npm test\n\u{1b}[32m✓\u{1b}[0m cart › adds the tax\n\u{1b}[32m✓\u{1b}[0m cart › takes the discount off first\n\n10%\r60%\r2 tests passed in 0.4 s\n",
+                false,
+                Value::Null,
+            ),
+            "vim" => say("$ vim src/cart.ts\n", true, vim("\"src/cart.ts\" 4L, 98B")),
+            line => say(&format!("$ {line}\n"), line.starts_with("sleep"), Value::Null),
+        },
+        "code:terminal-keys" if arg?["data"] == "i" => say("", true, vim("-- INSERT --")),
+        "code:terminal-keys" if arg?["data"] == "\u{3}" => say("", false, Value::Null),
+        "code:terminal-close" => say("", false, Value::Null),
+        "code:terminal-interrupt" => say("^C\n", false, Value::Null),
+        _ => {}
+    }
+    Some(json!(true))
 }
 
 /// What the host makes of files: pictures by their ending, the rest as text. It takes its time with one in `/slow`.

@@ -292,6 +292,16 @@ given to, and nothing is sent while one is read.
 Different from the web app: AVIF, HEIC and SVG pictures can't be read, the names of pictures aren't marked in the message
 field (they are in the sent message), and of a long document only the part that fits the message is kept.
 
+### The terminal
+
+The button at the right of the session's header, or **⌃`**, opens the panel at the right with the project's terminal, over the
+session where the window is narrow. It is the same shell as everywhere else ([code.md](code.md#terminal)): the app's host runs it in the
+terminal service, and it goes on when the panel is closed or the app quits. The window shows its output, gives it lines or, while a
+full-screen program runs, every key, and tells it how many letters fit. What it makes of output and keys follows
+`web/src/lib/agent/terminal.ts` (`ngtr-session/src/terminal.rs`, checked against recordings).
+
+Different from the web app: the panel has only this tab so far, it can't be made wider, and its shortcut can't be changed.
+
 ## Packages
 
 `ngtr-native` is the app as it is installed: `ngtr-app`'s window with what a package needs around it. It is **NeuralGTR Native**, a
@@ -391,7 +401,7 @@ the terminal. Give it a folder of its own, never one an app is using. `--keychai
 
 `cargo test` in `app/` needs no network and no keys. Most tests replay `app/fixtures/`, which
 `web/src/lib/agent/app-fixtures.test.ts` records from the TypeScript code: whole conversations between the real host and
-client with the view after each step, every command, transcripts, activities, lists, diffs and named pictures. The web tests fail when a
+client with the view after each step, every command, transcripts, activities, lists, diffs, named pictures and the terminal's rules. The web tests fail when a
 recording is out of date, so the two sides can't drift apart. After a change to the protocol or the host, record again, then
 run the Rust tests:
 
@@ -424,7 +434,7 @@ hangs or speaks another version.
 
 ## What it doesn't do yet
 
-- **The rest of Code:** the terminal, the Inspector, goals, automations, worktrees, commits, renaming, and
+- **The rest of Code:** the other tabs of the Inspector, goals, automations, worktrees, commits, renaming, and
   settings.
 - **The screens for chats, local models, settings, sign-in and sync.** What is behind them is written and tested, but the
   host doesn't open it yet, and nothing is drawn.

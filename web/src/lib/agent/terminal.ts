@@ -72,18 +72,43 @@ export function pushHistory(list: readonly string[], line: string): string[] {
 
 /**
  * What the panel shows: colour and cursor escapes dropped, and a line redrawn with carriage returns (a progress
- * bar) shown as its last version.
+ * bar) shown as its last version. In a real terminal of `cols` columns a longer line goes on in the next row, and a
+ * carriage return only goes back to the start of that row (how bash lets a long command go on).
  */
-export function cleanTerminalText(text: string): string {
+export function cleanTerminalText(text: string, cols = Infinity): string {
   return text
-    .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]/g, "")
+    .replace(/\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]/g, "")
     .replace(/\r+\n/g, "\n")
     .split("\n")
     .map((l) => {
       const parts = l.split("\r").filter((p, i, a) => p || i === a.length - 1);
-      return parts[parts.length - 1] ?? "";
+      return parts.reduce((before, p) => fullRows(before, cols) + p, "");
     })
     .join("\n");
+}
+
+const NO_WIDTH = /^[\p{M}\u200b-\u200f\ufe00-\ufe0f]$/u;
+const TWO_WIDE = /^(?:[\u1100-\u115f\u2e80-\u303e\u3041-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff01-\uff60\uffe0-\uffe6]|\p{Emoji_Presentation})$/u;
+
+/** The part of a line in rows that are full, before the row the cursor is in. */
+function fullRows(line: string, cols: number): string {
+  let [end, at, wide] = [0, 0, 0];
+  for (const c of line) {
+    const n = NO_WIDTH.test(c) ? 0 : TWO_WIDE.test(c) ? 2 : 1;
+    if (wide + n > cols) [end, wide] = [at, 0];
+    wide += n;
+    at += c.length;
+  }
+  return line.slice(0, end);
+}
+
+/** Shown folder: from the project's own folder name on ("app/src"), else the full path. */
+export function shortCwd(cwd: string, root: string): string {
+  const base = root.replace(/\/+$/, "").split("/").pop() ?? "";
+  if (!base) return cwd;
+  if (cwd.endsWith(`/${base}`)) return base;
+  const at = cwd.lastIndexOf(`/${base}/`);
+  return at >= 0 ? cwd.slice(at + 1) : cwd;
 }
 
 const ARROWS: Record<string, string> = { ArrowUp: "A", ArrowDown: "B", ArrowRight: "C", ArrowLeft: "D", Home: "H", End: "F" };

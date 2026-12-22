@@ -9,8 +9,10 @@ mod markdown;
 pub mod sample;
 mod style;
 mod talk;
+mod terminal;
 mod view;
 pub mod words;
 
 pub use attach::Handed;
 pub use desk::{Connect, Desk, Msg, Out, Tag};
+pub use terminal::{Act, Does};

@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { shortCwd } from "@/components/code/terminal-panel";
-
-import { cleanTerminalText, pushHistory, terminalKeyBytes, terminalSize, trimOutput } from "./terminal";
+import { cleanTerminalText, pushHistory, shortCwd, terminalKeyBytes, terminalSize, trimOutput } from "./terminal";
 
 describe("terminal helpers", () => {
   it("drops colour escapes and keeps the last redraw of a line", () => {
     expect(cleanTerminalText("\x1b[32mok\x1b[0m\n10%\r50%\r100%\ndone")).toBe("ok\n100%\ndone");
     expect(cleanTerminalText("a\r\nb")).toBe("a\nb");
+  });
+
+  it("keeps the start of a command longer than the panel", () => {
+    // What bash prints at the edge: a space, which goes to the next row, and back to its start.
+    expect(cleanTerminalText("$ echo hel \rlo\nhello", 10)).toBe("$ echo hello\nhello");
+    expect(cleanTerminalText("$ 日本日本 \r日", 10)).toBe("$ 日本日本日");
+    expect(cleanTerminalText("10% \r50% \r", 10)).toBe("");
+    expect(cleanTerminalText("$ echo hel \rlo")).toBe("lo");
   });
 
   it("trims old output at a line start", () => {

@@ -3,7 +3,7 @@
 use everglass::agent::Session;
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::words::Words;
-use ngtr_app::{Handed, Msg, Out, Tag};
+use ngtr_app::{Does, Handed, Msg, Out, Tag};
 use ngtr_client::State;
 use ngtr_protocol::{Answer, Approval, Ask, HostCommand, HostView, Mode};
 use serde_json::{Value, json};
@@ -461,4 +461,194 @@ fn a_sent_message_shows_its_files() {
         "{look}"
     );
     assert!(s.find("button \"Remove checkout.log\"").is_err());
+}
+
+/// The first session with its terminal open.
+fn shell() -> (Session, Stage) {
+    let (mut s, stage) = sample();
+    s.click("list-item \"Fix the cart total\"").unwrap();
+    s.key("ctrl+`").unwrap();
+    s.settle();
+    (s, stage)
+}
+
+/// What the terminal was asked, without its size.
+fn typed(stage: &Stage) -> Vec<(String, Value)> {
+    let calls = stage.take().into_iter().filter_map(|o| match o {
+        Out::Call(Tag::Terminal(project, _), channel, arg) => {
+            let mut arg = arg.unwrap();
+            assert_eq!(arg["project"], json!(&*project));
+            arg.as_object_mut().unwrap().remove("project");
+            Some((channel.trim_start_matches("code:terminal-").to_owned(), arg))
+        }
+        _ => None,
+    });
+    calls.filter(|c| c.0 != "resize").collect()
+}
+
+#[test]
+fn commands_run_in_the_projects_terminal() {
+    let (mut s, stage) = shell();
+    assert_eq!(typed(&stage), [("open".into(), json!({}))]);
+    // The keyboard is in the line already.
+    s.type_text("npm test").unwrap();
+    s.key("enter").unwrap();
+    s.settle();
+    assert_eq!(typed(&stage), [("input".into(), json!({ "line": "npm test" }))]);
+    let look = s.look();
+    assert!(
+        look.contains("✓ cart › adds the tax") && look.contains("2 tests passed") && !look.contains("60%"),
+        "{look}"
+    );
+    assert!(look.contains("shop/src"), "{look}");
+    // What was typed before comes back with the arrows.
+    s.type_text("ls").unwrap();
+    s.key("enter").unwrap();
+    s.key("up").unwrap();
+    s.key("up").unwrap();
+    assert_eq!(s.find("#shell-line").unwrap().value.as_deref(), Some("npm test"));
+    s.key("down").unwrap();
+    s.key("down").unwrap();
+    assert_eq!(s.find("#shell-line").unwrap().value.as_deref(), Some(""));
+    stage.take();
+    s.key("ctrl+l").unwrap();
+    s.settle();
+    assert_eq!(typed(&stage), [("clear".into(), json!({}))]);
+    assert!(s.look().contains("A shell in shop"), "{}", s.look());
+    // Closed, it goes on, and the message field has the keyboard again.
+    s.key("ctrl+`").unwrap();
+    assert!(s.find("#panel").is_err());
+    s.type_text("hi").unwrap();
+    assert_eq!(message(&mut s), "hi");
+    assert!(typed(&stage).is_empty());
+}
+
+#[test]
+fn a_running_command_takes_input_and_is_stopped() {
+    let (mut s, stage) = shell();
+    s.type_text("sleep 9").unwrap();
+    s.key("enter").unwrap();
+    s.settle();
+    assert!(s.find("text-input \"Input for the running command\"").is_ok(), "{}", s.look());
+    stage.take();
+    // Ctrl+C with something selected copies it.
+    s.type_text("abc").unwrap();
+    s.key("primary+a").unwrap();
+    s.key("ctrl+c").unwrap();
+    assert!(typed(&stage).is_empty());
+    s.key("end").unwrap();
+    s.key("ctrl+c").unwrap();
+    s.settle();
+    assert_eq!(typed(&stage), [("interrupt".into(), json!({}))]);
+    assert_eq!(s.find("#shell-line").unwrap().value.as_deref(), Some(""));
+    assert!(s.find("button \"Stop command\"").is_err());
+    s.click("button \"Restart\"").unwrap();
+    s.settle();
+    assert_eq!(typed(&stage), [("close".into(), json!({})), ("open".into(), json!({}))]);
+    // Its shell ended for a moment, and the line has the keyboard again.
+    s.type_text("ls").unwrap();
+    assert_eq!(s.find("#shell-line").unwrap().value.as_deref(), Some("ls"));
+}
+
+#[test]
+fn a_full_screen_program_gets_every_key() {
+    let (mut s, stage) = shell();
+    s.type_text("vim").unwrap();
+    s.key("enter").unwrap();
+    s.settle();
+    assert!(s.look().contains("const net = sum - off;"), "{}", s.look());
+    stage.take();
+    s.type_text("i").unwrap();
+    for key in ["escape", "up", "tab", "ctrl+w", "enter", "backspace"] {
+        s.key(key).unwrap();
+    }
+    s.settle();
+    let keys: Vec<Value> = typed(&stage)
+        .into_iter()
+        .map(|(what, arg)| (what == "keys").then(|| arg["data"].clone()).unwrap())
+        .collect();
+    assert_eq!(keys, ["i", "\x1b", "\x1b[A", "\t", "\x17", "\r", "\x7f"]);
+    s.key("ctrl+c").unwrap();
+    s.settle();
+    assert!(s.find("#shell-line").is_ok());
+}
+
+#[test]
+fn escape_in_a_program_stops_no_task() {
+    let (mut s, stage) = sample();
+    s.click("list-item \"Update the packages\"").unwrap();
+    s.key("ctrl+`").unwrap();
+    s.settle();
+    s.type_text("vim").unwrap();
+    s.key("enter").unwrap();
+    s.settle();
+    stage.take();
+    s.key("escape").unwrap();
+    s.settle();
+    let asked = stage.take();
+    assert!(
+        matches!(&asked[..], [Out::Call(Tag::Terminal(..), "code:terminal-keys", _)]),
+        "{asked:?}"
+    );
+}
+
+#[test]
+fn a_terminal_is_told_its_size() {
+    let (mut s, stage) = shell();
+    let sizes = |stage: &Stage| -> Vec<(u64, u64)> {
+        let sizes = stage.take().into_iter().filter_map(|o| match o {
+            Out::Call(_, "code:terminal-resize", Some(a)) => Some((a["cols"].as_u64().unwrap(), a["rows"].as_u64().unwrap())),
+            _ => None,
+        });
+        sizes.collect()
+    };
+    let first = sizes(&stage);
+    let [(cols, rows)] = first[..] else { panic!("{first:?}") };
+    assert!((40..=50).contains(&cols) && rows > 20, "{cols} by {rows}");
+    s.set("size 1280x500").unwrap();
+    s.settle();
+    let smaller = sizes(&stage);
+    assert!(smaller.last().is_some_and(|n| n.0 == cols && n.1 < rows), "{smaller:?}");
+}
+
+#[test]
+fn a_terminal_that_cant_start_says_why_and_tries_again_when_the_host_is_back() {
+    let (mut s, stage) = shell();
+    let project = stage
+        .take()
+        .into_iter()
+        .find_map(|o| {
+            if let Out::Call(Tag::Terminal(p, _), ..) = o {
+                Some(p)
+            } else {
+                None
+            }
+        })
+        .unwrap();
+    stage.say(Msg::State(State::Connecting { attempt: 1 }));
+    stage.say(Msg::State(State::Live { attempt: 1 }));
+    s.settle();
+    assert_eq!(typed(&stage), [("open".into(), json!({}))]);
+    stage.say(Msg::Reply(Tag::Terminal(project, Does::Open), Err("No shell here.".into())));
+    s.settle();
+    assert!(s.look().contains("alert \"No shell here.\""), "{}", s.look());
+}
+
+#[test]
+fn the_terminal_passes_the_audit_everywhere() {
+    let (mut s, _) = shell();
+    for line in ["npm test", "sleep 1"] {
+        s.fill("#shell-line", line).unwrap();
+        s.key("enter").unwrap();
+    }
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:#?}");
+    for locale in Words::locales() {
+        let mut s = everglass::test(sample::desk(locale, sample::view()).0);
+        s.click("list-item \"Update the packages\"").unwrap();
+        s.click("#toggle-panel").unwrap();
+        s.set("size 375x740, touch").unwrap();
+        let found = s.audit();
+        assert!(found.is_empty(), "{locale}: {found:#?}");
+    }
 }

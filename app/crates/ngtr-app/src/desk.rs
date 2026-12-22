@@ -11,13 +11,14 @@ use everglass::prelude::*;
 use ngtr_client::State;
 use ngtr_protocol::{
     Answer, Approval, Ask, HostCommand, HostView, Item as Said, MessageDialog, Mode, PlanStatus, Project, RunContext, Session,
-    SessionSettings,
+    SessionSettings, TerminalEvent,
 };
 use serde_json::{Value, json};
 
 use crate::attach::{Attached, Handed};
 use crate::markdown::opens;
 use crate::talk::Talk;
+use crate::terminal::{Act, Does, Terminals};
 use crate::words::Words;
 
 /// What the window asks of the host.
@@ -39,7 +40,7 @@ pub enum Out {
 }
 
 /// Which call a reply is to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Tag {
     Command,
     Info,
@@ -49,6 +50,8 @@ pub enum Tag {
     /// A project was opened or made: it is chosen.
     Opened,
     Read,
+    /// Of the terminal of this project.
+    Terminal(Arc<str>, Does),
 }
 
 /// Starts the connection. What comes from the host goes to the [`Proxy`]; what the window asks goes to what it returns.
@@ -61,6 +64,7 @@ pub enum Msg {
     State(State),
     Reply(Tag, Result<Value, String>),
     Asked(u64, Ask),
+    ShellSaid(TerminalEvent),
     // From the user.
     Search(String),
     Draft(String),
@@ -86,6 +90,9 @@ pub enum Msg {
     Archive(Arc<str>, bool),
     Toggle(String),
     Drawer(bool),
+    /// The panel at the right.
+    Panel(bool),
+    Shell(Act),
     /// A button of the dialog in front; none closes it.
     Press(Option<usize>),
     Tick,
@@ -116,6 +123,8 @@ pub struct Desk {
     /// Rows the user opened.
     pub(crate) unfolded: Rc<HashSet<String>>,
     pub(crate) drawer: bool,
+    pub(crate) panel: bool,
+    pub(crate) terminals: Terminals,
     /// The host's dialogs, the first in front, with its box ticked or not.
     pub(crate) asked: VecDeque<(u64, MessageDialog, bool)>,
     pub(crate) said: Option<String>,
@@ -161,6 +170,8 @@ impl Desk {
             talk: Rc::default(),
             unfolded: Rc::default(),
             drawer: false,
+            panel: false,
+            terminals: Terminals::default(),
             asked: VecDeque::new(),
             said: None,
             model: None,
@@ -232,6 +243,7 @@ impl Desk {
         self.drawer = false;
         self.forget_pictures();
         self.refresh(cx);
+        self.open_shell();
         cx.focus("message");
     }
 
@@ -329,7 +341,7 @@ impl Desk {
 
     fn replied(&mut self, tag: Tag, value: Value, cx: &mut Cx<Msg>) {
         match tag {
-            Tag::Command | Tag::Read => {}
+            Tag::Command | Tag::Read | Tag::Terminal(..) => {}
             Tag::Info => {
                 self.sandbox = value["sandbox"] == true;
                 value["platform"].as_str().unwrap_or_default().clone_into(&mut self.platform);
@@ -501,9 +513,12 @@ impl App for Desk {
                     ] {
                         self.out(Out::Call(tag, channel, None));
                     }
+                    self.forget_shells();
                 }
             }
             Msg::Reply(Tag::Read, read) => self.have_read(read, cx),
+            Msg::Reply(Tag::Terminal(id, does), reply) => self.shell_replied(&id, does, reply, cx),
+            Msg::ShellSaid(said) => self.shell_said(said),
             Msg::Reply(tag, Ok(value)) => self.replied(tag, value, cx),
             Msg::Reply(Tag::Models, Err(error)) => {
                 let words = self
@@ -591,6 +606,14 @@ impl App for Desk {
                 }
             }
             Msg::Drawer(on) => self.drawer = on,
+            Msg::Panel(on) => {
+                self.panel = on;
+                self.open_shell();
+                if !on {
+                    cx.focus("message");
+                }
+            }
+            Msg::Shell(act) => self.shell(act, cx),
             Msg::Press(button) => self.press(button),
             Msg::Tick => {
                 if let Some(front) = self.asked.front_mut() {
@@ -622,6 +645,7 @@ impl App for Desk {
                     .or_else(|| self.projects.first().map(|p| p.id.clone()));
                 Some(project.map_or(Msg::Scratch, Msg::New))
             }
+            Key::Char('`') if mods.ctrl => Some(Msg::Panel(!self.panel)),
             Key::Char('b') if mods.primary() => Some(Msg::Drawer(!self.drawer)),
             Key::Escape if self.running() => Some(Msg::Stop),
             _ => None,

@@ -1381,6 +1381,7 @@ the computer: it doesn't survive a restart of the system).
   tile as "running in background", and after a rebuild or move that tile wouldn't open.
 - **The shell:** bash on macOS and Linux, PowerShell on Windows, started without your profile and set up to report
   each command's exit code and folder (OSC 133 and OSC 7 marks), which the panel shows and `read_terminal` returns.
+  Without a language in the app's environment, the shell on macOS and Linux still reads and writes UTF-8 (`LC_CTYPE`).
 - **Same rules as the agent's commands:** the command environment (no app secrets) and, when the project's
   sandbox is on, the project's sandbox policy: it writes only in the project and temp folders, can't read private folders,
   and reaches the network only when **Network for commands** is on. Turning **Network** after the shell
@@ -1388,7 +1389,7 @@ the computer: it doesn't survive a restart of the system).
   without bubblewrap) it is a plain shell in the project folder.
 - **Typing:** type a command and press Enter; while it runs, lines you type go to its input (a prompt, a REPL).
   **Ctrl+C** (or **Stop command**) stops the running command and keeps the shell; **Ctrl+L** clears; ↑ and ↓ go
-  through your commands. Colours are dropped and a redrawn line (a progress bar) shows its last state. The panel
+  through your commands. Colours are dropped, a redrawn line (a progress bar) shows its last state, and a long line goes on in the next row. The panel
   tells the terminal its size in characters as you resize it.
 - **Full-screen programs** (`vim`, `top`, `less`, `htop`): while one runs, the panel shows its screen as the
   terminal draws it, with the cursor, and every key (arrows, Ctrl and Alt keys, function keys, paste) goes to the

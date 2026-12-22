@@ -15,6 +15,7 @@ import {
   resizeTerminal,
   sendTerminalKeys,
   sendTerminalLine,
+  shortCwd,
   terminalKeyBytes,
   terminalSize,
   trimOutput,
@@ -23,15 +24,6 @@ import {
 } from "@/lib/agent/terminal";
 
 const btn = "min-h-8 rounded-full px-3 text-xs text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40";
-
-/** Shown folder: from the project's own folder name on ("app/src"), else the full path. */
-export function shortCwd(cwd: string, root: string): string {
-  const base = root.replace(/\/+$/, "").split("/").pop() ?? "";
-  if (!base) return cwd;
-  if (cwd.endsWith(`/${base}`)) return base;
-  const at = cwd.lastIndexOf(`/${base}/`);
-  return at >= 0 ? cwd.slice(at + 1) : cwd;
-}
 
 /**
  * The Inspector's Terminal tab (docs/product/code.md#terminal): the project's sandboxed shell. One command per
@@ -70,6 +62,7 @@ export function TerminalPanel({ project }: { project: CodeProject }) {
 
   // A real terminal is told the panel's size in characters, so programs lay out for it.
   const pty = !!term?.pty && term.alive;
+  const [cols, setCols] = useState<number>();
   useEffect(() => {
     const el = out.current;
     if (!pty || !el) return;
@@ -84,10 +77,11 @@ export function TerminalPanel({ project }: { project: CodeProject }) {
       const cs = getComputedStyle(el);
       const w = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       const h = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-      const { cols, rows } = terminalSize(w, h, r.width / 10, parseFloat(cs.lineHeight) || r.height);
-      if (`${cols}x${rows}` === last) return;
-      last = `${cols}x${rows}`;
-      void resizeTerminal(project.id, cols, rows).catch(() => {});
+      const size = terminalSize(w, h, r.width / 10, parseFloat(cs.lineHeight) || r.height);
+      if (`${size.cols}x${size.rows}` === last) return;
+      last = `${size.cols}x${size.rows}`;
+      setCols(size.cols);
+      void resizeTerminal(project.id, size.cols, size.rows).catch(() => {});
     };
     const ro = new ResizeObserver(fit);
     ro.observe(el);
@@ -171,7 +165,7 @@ export function TerminalPanel({ project }: { project: CodeProject }) {
         aria-live="polite"
         className="min-h-0 flex-1 overflow-auto px-4 py-3 font-mono text-[12.5px] leading-relaxed break-all whitespace-pre-wrap text-foreground"
       >
-        {cleanTerminalText(term.output) || (
+        {cleanTerminalText(term.output, term.pty ? cols : undefined) || (
           <span className="text-muted">
             {tr("aShellInRun", { name: project.name })}
           </span>

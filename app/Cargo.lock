@@ -1381,7 +1381,7 @@ dependencies = [
 [[package]]
 name = "everglass"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=65d25e79b2336ee80e4c9a5cf545fc05545c8c5e#65d25e79b2336ee80e4c9a5cf545fc05545c8c5e"
+source = "git+https://github.com/NeuralGTR/everglass?rev=5c38aee926664d1e20b5d6a0c6d2520977bfbcaf#5c38aee926664d1e20b5d6a0c6d2520977bfbcaf"
 dependencies = [
  "everglass-agent",
  "everglass-core",
@@ -1391,7 +1391,7 @@ dependencies = [
 [[package]]
 name = "everglass-agent"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=65d25e79b2336ee80e4c9a5cf545fc05545c8c5e#65d25e79b2336ee80e4c9a5cf545fc05545c8c5e"
+source = "git+https://github.com/NeuralGTR/everglass?rev=5c38aee926664d1e20b5d6a0c6d2520977bfbcaf#5c38aee926664d1e20b5d6a0c6d2520977bfbcaf"
 dependencies = [
  "base64",
  "everglass-core",
@@ -1403,7 +1403,7 @@ dependencies = [
 [[package]]
 name = "everglass-core"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=65d25e79b2336ee80e4c9a5cf545fc05545c8c5e#65d25e79b2336ee80e4c9a5cf545fc05545c8c5e"
+source = "git+https://github.com/NeuralGTR/everglass?rev=5c38aee926664d1e20b5d6a0c6d2520977bfbcaf#5c38aee926664d1e20b5d6a0c6d2520977bfbcaf"
 dependencies = [
  "accesskit",
  "epaint_default_fonts",
@@ -1413,12 +1413,13 @@ dependencies = [
  "parley",
  "peniko",
  "taffy",
+ "unicode-width",
 ]
 
 [[package]]
 name = "everglass-paint"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=65d25e79b2336ee80e4c9a5cf545fc05545c8c5e#65d25e79b2336ee80e4c9a5cf545fc05545c8c5e"
+source = "git+https://github.com/NeuralGTR/everglass?rev=5c38aee926664d1e20b5d6a0c6d2520977bfbcaf#5c38aee926664d1e20b5d6a0c6d2520977bfbcaf"
 dependencies = [
  "everglass-core",
  "glifo 0.6.0",
@@ -1431,7 +1432,7 @@ dependencies = [
 [[package]]
 name = "everglass-window"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=65d25e79b2336ee80e4c9a5cf545fc05545c8c5e#65d25e79b2336ee80e4c9a5cf545fc05545c8c5e"
+source = "git+https://github.com/NeuralGTR/everglass?rev=5c38aee926664d1e20b5d6a0c6d2520977bfbcaf#5c38aee926664d1e20b5d6a0c6d2520977bfbcaf"
 dependencies = [
  "accesskit_winit",
  "arboard",
@@ -2911,6 +2912,7 @@ dependencies = [
  "pretty_assertions",
  "serde",
  "serde_json",
+ "unicode-width",
 ]
 
 [[package]]

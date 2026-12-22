@@ -13,6 +13,7 @@ import { createHost, type HostEnv } from "./host";
 import type { AgentItem, Todo, ToolStatus } from "./loop";
 import { applyEvent, COMMAND_TYPES, emptyView, type CodeSession, type HostCommand, type HostEvent, type HostView, type RunContext, type RunView } from "./protocol";
 import { createClient, type Transport } from "./sdk";
+import { cleanTerminalText, pushHistory, shortCwd, terminalKeyBytes, trimOutput } from "./terminal";
 import { teamOrder } from "./team";
 import { lookupsState, transcriptEntries } from "./transcript";
 import { parseClientMessage, serveHost, type ClientMessage, type ServerMessage } from "./wire";
@@ -316,6 +317,61 @@ it("records pictures named in messages", async () => {
     written: insertMentions(text, at, at, names).text,
   }));
   await expect(lines(rows)).toMatchFileSnapshot(fixture("mentions.json"));
+});
+
+it("records the terminal panel's rules", async () => {
+  const clean = [
+    "plain\nlines\n",
+    "\x1b[1;32mgreen\x1b[0m and \x1b[?25lhidden",
+    "10%\r50%\r100%\ndone",
+    "10%\r50%\r",
+    "windows\r\nends\r\r\nhere",
+    "\x1b]0;a title\x07after \x1b]8;;https://example.com\x1b\\link\x1b]8;;\x1b\\",
+    "\x1b]0;never ends",
+    "\x1b[31",
+    "\x1b[>4;mvim\x1b[<u asks",
+    "\x1b(B \x1bM \x1b7 \x1b=",
+    "half \x1b",
+    "schön \x1b[4m日本\x1b[24m 🙂",
+  ];
+  const trim = [
+    { text: "one\ntwo\nthree", max: 9 },
+    { text: "one\ntwo\nthree", max: 100 },
+    { text: "a line without an end", max: 5 },
+    { text: "x\n" + "y".repeat(10), max: 10 },
+  ];
+  const cwd = [
+    { cwd: "/home/sam/shop", root: "/home/sam/shop" },
+    { cwd: "/home/sam/shop/src/cart", root: "/home/sam/shop/" },
+    { cwd: "/tmp", root: "/home/sam/shop" },
+    { cwd: "/home/sam/shopping", root: "/home/sam/shop" },
+    { cwd: "/anything", root: "/" },
+  ];
+  const history = [["ls", "ls", " ls ", "", "  ", "git status", "ls"], Array.from({ length: 205 }, (_, i) => `echo ${i}`)];
+  const names = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Enter", "Backspace", "Tab", "Escape", "Delete", "PageUp", "PageDown", "Insert"];
+  const plain = { ctrlKey: false, altKey: false, metaKey: false, shiftKey: false };
+  const keys = [
+    ...[...names, ...Array.from({ length: 13 }, (_, i) => `F${i + 1}`), "a", "ü", "Shift", " "].map((key) => ({ ...plain, key })),
+    ...["a", "z", "[", "\\", "@", " ", "1", "`", "ü"].map((key) => ({ ...plain, key, ctrlKey: true })),
+    ...["a", "ArrowLeft", "Enter"].map((key) => ({ ...plain, key, altKey: true })),
+    { ...plain, key: "c", ctrlKey: true, altKey: true },
+    { ...plain, key: "Tab", shiftKey: true },
+    { ...plain, key: "c", metaKey: true },
+  ];
+  const rows = [
+    ...clean.map((t) => ({ what: "clean", in: t, out: cleanTerminalText(t) })),
+    ...[
+      ["$ echo hel \rlo\nhello", 10],
+      ["$ 日本日本 \r日 e\u0301🙂abcdef \rg", 10],
+      ["10% \r50% \r100%", 10],
+      ["exactly 10\rover it", 10],
+    ].map(([text, cols]) => ({ what: "clean-in", in: { text, cols }, out: cleanTerminalText(text as string, cols as number) })),
+    ...trim.map((t) => ({ what: "trim", in: t, out: trimOutput(t.text, t.max) })),
+    ...cwd.map((t) => ({ what: "cwd", in: t, out: shortCwd(t.cwd, t.root) })),
+    ...history.map((t) => ({ what: "history", in: t, out: t.reduce<string[]>((l, line) => pushHistory(l, line), []) })),
+    ...keys.map((t) => ({ what: "key", in: t, out: terminalKeyBytes(t) })),
+  ];
+  await expect(lines(rows)).toMatchFileSnapshot(fixture("terminal.json"));
 });
 
 it("records diffs", async () => {

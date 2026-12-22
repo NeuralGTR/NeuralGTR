@@ -121,7 +121,17 @@ fn drawn(ask: &Ask) -> Option<Answer> {
 async fn questions(mut from_host: UnboundedReceiver<FromHost>, open: Open, to: Proxy<Msg>, keychain: Option<Arc<Keychain>>) {
     let mut last = 0;
     while let Some(message) = from_host.recv().await {
-        let FromHost::Question(q) = message else { continue };
+        let q = match message {
+            FromHost::Question(q) => q,
+            FromHost::Notice { channel, data } => {
+                if channel == "code:terminal"
+                    && let Ok(said) = serde_json::from_value(data)
+                {
+                    to.send(Msg::ShellSaid(said));
+                }
+                continue;
+            }
+        };
         match &q.ask {
             Ask::KeychainAvailable {} | Ask::Seal { .. } | Ask::Unseal { .. } => {
                 let keychain = keychain.clone();
