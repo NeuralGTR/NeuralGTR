@@ -182,6 +182,8 @@
     "noChanges": "No changes.",
     "commitMessage": "Commit message",
     "commitAll": "Commit all",
+    "files": "{count, plural, one {# file} other {# files}}",
+    "committed": "Committed.",
     "undoAllChangesIn": "Undo all changes in this session",
     "confirmUndoAll": "Undo every change made in this session? Files go back to how they were before its first message."
   },

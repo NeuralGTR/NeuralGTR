@@ -182,6 +182,8 @@
     "noChanges": "Keine Änderungen.",
     "commitMessage": "Commit-Nachricht",
     "commitAll": "Alles committen",
+    "files": "{count, plural, one {# Datei} other {# Dateien}}",
+    "committed": "Committet.",
     "undoAllChangesIn": "Alle Änderungen dieser Sitzung rückgängig machen",
     "confirmUndoAll": "Jede Änderung dieser Sitzung rückgängig machen? Die Dateien kehren zu ihrem Stand vor der ersten Nachricht zurück."
   },

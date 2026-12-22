@@ -182,6 +182,8 @@
     "noChanges": "変更はありません。",
     "commitMessage": "コミットメッセージ",
     "commitAll": "すべてコミット",
+    "files": "{count, plural, other {# 個のファイル}}",
+    "committed": "コミットしました。",
     "undoAllChangesIn": "このセッションのすべての変更を元に戻す",
     "confirmUndoAll": "このセッションで行われたすべての変更を元に戻しますか？ファイルは最初のメッセージの前の状態に戻ります。"
   },

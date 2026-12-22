@@ -182,6 +182,8 @@
     "noChanges": "Nenhuma alteração.",
     "commitMessage": "Mensagem do commit",
     "commitAll": "Fazer commit de tudo",
+    "files": "{count, plural, one {# arquivo} other {# arquivos}}",
+    "committed": "Commit feito.",
     "undoAllChangesIn": "Desfazer todas as alterações desta sessão",
     "confirmUndoAll": "Desfazer todas as alterações feitas nesta sessão? Os arquivos voltam a ser como eram antes da primeira mensagem dela."
   },

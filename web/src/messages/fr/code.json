@@ -182,6 +182,8 @@
     "noChanges": "Aucune modification.",
     "commitMessage": "Message de commit",
     "commitAll": "Tout valider",
+    "files": "{count, plural, one {# fichier} other {# fichiers}}",
+    "committed": "Commit effectué.",
     "undoAllChangesIn": "Annuler toutes les modifications de cette session",
     "confirmUndoAll": "Annuler toutes les modifications faites dans cette session ? Les fichiers reviennent à leur état d’avant le premier message."
   },

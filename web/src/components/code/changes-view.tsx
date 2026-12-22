@@ -78,7 +78,7 @@ export function ChangesView({
         project: project.id,
         message,
       });
-      setNote(r.exitCode === 0 ? "Committed." : r.output);
+      setNote(r.exitCode === 0 ? t("committed") : r.output);
       if (r.exitCode === 0) setMessage("");
       load();
     } catch (e) {
@@ -93,8 +93,7 @@ export function ChangesView({
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
         <p className="flex-1 text-xs text-muted">
           {since ? t("everyFileChangedIn") : t("uncommittedChanges")}
-          {files.length > 0 &&
-            ` · ${files.length} ${files.length === 1 ? "file" : "files"}`}
+          {files.length > 0 && ` · ${t("files", { count: files.length })}`}
         </p>
         <button
           type="button"

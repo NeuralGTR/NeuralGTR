@@ -182,6 +182,8 @@
     "noChanges": "没有更改。",
     "commitMessage": "提交信息",
     "commitAll": "全部提交",
+    "files": "{count, plural, other {# 个文件}}",
+    "committed": "已提交。",
     "undoAllChangesIn": "撤销此会话中的所有更改",
     "confirmUndoAll": "撤销此会话中的所有更改吗？文件会恢复到它的第一条消息之前的状态。"
   },
