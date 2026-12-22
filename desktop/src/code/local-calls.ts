@@ -13,17 +13,20 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import type { PluginSource } from "@/lib/agent/plugins";
+
 import { managedPolicy, policyPath } from "../managed-policy.js";
 import { loadHooks, type Hook } from "./hooks.js";
 import { ToolError, projectFolderAllowed } from "./rules.js";
 import { referencesForPrompt } from "./references.js";
 import { isTool, runTool, turnEndHooks } from "./run-tool.js";
-import { HOOK_POINTS, loadPlugins, pluginSummary, type Plugin } from "./plugins.js";
+import { loadPlugins, pluginAdds, pluginCommand, pluginCommands, pluginSummary, type Plugin } from "./plugins.js";
+import { projectFiles } from "./project-files.js";
 import { projectMap } from "./project-map.js";
-import { commandBlock, commandText, listAgents, listCustom, nestedInstructions, runCommandFile } from "./skills.js";
+import { commandBlock, commandText, getSkill, listAgents, listCustom, nestedInstructions, runCommandFile } from "./skills.js";
 import { Secrets } from "./secrets.js";
 import { Snapshots } from "./snapshots.js";
-import { backgroundEnded, projectChecks, projectInstructions, type Project } from "./tools.js";
+import { backgroundEnded, gitCommit, projectChecks, projectInstructions, projectRoots, type Project } from "./tools.js";
 
 export interface LocalProject extends Project {
   id: string;
@@ -55,6 +58,9 @@ export interface LocalPlugin {
   hooks?: string | null;
   /** The hook points its hooks file defines. */
   points: string[];
+  /** Its commands, as typed after `/`. */
+  commands: string[];
+  source?: PluginSource;
 }
 
 /**
@@ -106,12 +112,21 @@ export function pluginApprovals(stateDir: string, root: string, home = os.homedi
           dir: pl.dir,
           approved,
           error: pl.error,
-          points: pl.hooks ? HOOK_POINTS.filter((pt) => new RegExp(`\\b${pt}\\b`).test(pl.hooks!)) : [],
+          points: pluginAdds(pl).hooks,
+          commands: pluginAdds(pl).commands,
+          source: pl.source,
           ...(approved && m ? { hooks: pl.hooks } : {}),
         });
       }
       return out;
     },
+    /** The plugins that are on here. */
+    async on(): Promise<Plugin[]> {
+      const all = read();
+      return (await loadPlugins(root, home)).filter((pl) => pl.manifest && !pl.error && all[key(pl)] === pl.hash);
+    },
+    /** Records the yes given while installing or updating one of yours (plugin-install.ts). */
+    trust: (id: string, hash: string) => save({ ...read(), [id]: hash }),
     /** Turns a plugin off again: it asks next time. False when there is no such plugin. */
     async forget(id: string): Promise<boolean> {
       const pl = (await loadPlugins(root, home)).find((x) => x.id === id || x.manifest?.name === id || path.basename(x.dir) === id);
@@ -142,8 +157,15 @@ export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: (
     "code:plugins": async (a) => ({ plugins: o.plugins === false ? [] : await approvals.list(a.ask === true ? (o.askPlugin?.() ?? null) : null) }),
     "code:command": async (a) => commandText(p, String(a.name ?? ""), o.home),
     // A project's command with !`…` blocks needs the desktop app's approval (trust.ts), which ngtr can't give: refused.
-    "code:command-run": async (a) =>
-      runCommandFile(p, String(a.name ?? ""), String(a.args ?? "").slice(0, 10_000), { approve: async () => false, run: (command) => commandBlock(p, command), home: o.home }),
+    "code:command-run": async (a) => {
+      const name = String(a.name ?? "");
+      if (name.includes(":")) {
+        const found = o.plugins === false ? null : pluginCommand(await approvals.on(), name, String(a.args ?? "").slice(0, 10_000));
+        if (!found) throw new ToolError(`No command /${name}.`);
+        return found;
+      }
+      return runCommandFile(p, name, String(a.args ?? "").slice(0, 10_000), { approve: async () => false, run: (command) => commandBlock(p, command), home: o.home });
+    },
     "code:tool": async (a) => {
       const name = String(a.name);
       if (!isTool(name)) throw new ToolError(`Unknown tool ${name}.`);
@@ -176,7 +198,15 @@ export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: (
     "code:background-ended": async () => backgroundEnded(p),
     "code:checkpoint": async (a) => snaps.take(p.root, String(a.label ?? "checkpoint")),
     "code:restore": async (a) => snaps.restore(p.root, String(a.id)),
-    "code:custom": async () => listCustom(p),
+    // What a paired device's or a served browser's Code view asks for beside the agent (lib/pairing/pairing.ts REMOTE_CALLS).
+    "code:files": async () => projectFiles(p.root),
+    "code:diff-since": async (a) => snaps.diffSinceAll(projectRoots(p), String(a.id)),
+    "code:commit": async (a) => gitCommit(p, String(a.message ?? "")),
+    "code:skill-get": async (a) => getSkill(p, String(a.name ?? ""), o.home),
+    "code:custom": async () => {
+      const own = await listCustom(p);
+      return { ...own, commands: [...own.commands, ...(o.plugins === false ? [] : pluginCommands(await approvals.on()))] };
+    },
     "code:agents": async () => listAgents(p, o.home),
     "code:instructions": async () => projectInstructions(p),
     "code:project-map": async () => projectMap(p.root),

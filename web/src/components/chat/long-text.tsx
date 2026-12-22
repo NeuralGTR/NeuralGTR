@@ -6,13 +6,15 @@ import { useState, type ReactNode } from "react";
 import { ChevronDownIcon } from "@/components/ui/icons";
 import { isLongMessage, quoteParts } from "@/lib/chat/side-question";
 
+import { MentionText } from "./mention-backdrop";
+
 /**
  * Your text with the parts you quoted from a reply ("> …") shown as quotes, not as raw "> " lines.
- * A message with no quote is the plain text.
+ * A message with no quote is the plain text. `pictures`: the attached pictures' names, shown as chips where they are mentioned.
  */
-export function Quoted({ text }: { text: string }) {
+export function Quoted({ text, pictures = [] }: { text: string; pictures?: readonly string[] }) {
   const parts = quoteParts(text);
-  if (!parts.some((p) => p.quote)) return text;
+  if (!parts.some((p) => p.quote)) return <MentionText text={text} names={pictures} />;
   return (
     <span className="flex flex-col gap-2">
       {parts.map((p, i) =>
@@ -21,7 +23,9 @@ export function Quoted({ text }: { text: string }) {
             {p.text}
           </span>
         ) : (
-          <span key={i}>{p.text}</span>
+          <span key={i}>
+            <MentionText text={p.text} names={pictures} />
+          </span>
         ),
       )}
     </span>

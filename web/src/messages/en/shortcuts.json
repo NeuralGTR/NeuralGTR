@@ -1,9 +1,9 @@
 {
-  "title": "Keyboard shortcuts",
   "keys": {
     "shift": "Shift",
     "enter": "Enter",
-    "esc": "Esc"
+    "esc": "Esc",
+    "space": "Space"
   },
   "items": {
     "newChat": "New chat",
@@ -13,6 +13,26 @@
     "shortcuts": "Keyboard shortcuts",
     "send": "Send message",
     "newLine": "New line",
-    "stop": "Stop the reply, or close a dialog"
-  }
+    "stop": "Stop the reply, or close a dialog",
+    "terminal": "Show or hide the terminal in Code",
+    "nextTab": "Next session tab",
+    "previousTab": "Previous session tab",
+    "closeTab": "Close the session tab",
+    "reopenTab": "Reopen the last closed tab"
+  },
+  "press": "Press the keys…",
+  "none": "None",
+  "change": "Change the shortcut for {name}: {keys}",
+  "changeTitle": "Change",
+  "clear": "Remove the shortcut for {name}",
+  "clearTitle": "Remove",
+  "reset": "Put back the default shortcut for {name}",
+  "resetTitle": "Put back the default",
+  "resetAll": "Put back all defaults",
+  "reserved": "{keys} is used by your system, your browser or NeuralGTR's menu, or for writing. Try others.",
+  "needsModifier": "{mac, select, true {Start with ⌘ or ⌃, so typing never sets it off.} other {Start with Ctrl, so typing never sets it off.}}",
+  "conflict": "“{name}” has these keys. Use them here instead? It will have none.",
+  "keep": "Keep it there",
+  "take": "Use here",
+  "defaultUsed": "“{name}” has the default keys now. Change that one first."
 }

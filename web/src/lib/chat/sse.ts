@@ -17,11 +17,19 @@ export interface Usage {
   prompt_tokens_details?: { cached_tokens?: number };
 }
 
+/** Reading the prompt: `done` of `total` tokens that weren't in the server's cache. */
+export interface ReadProgress {
+  done: number;
+  total: number;
+}
+
 export interface StreamHandlers {
   onDelta: (text: string) => void;
   /** Reasoning text (Think mode), streamed before the answer. */
   onReasoning?: (text: string) => void;
   onFinish: (reason: FinishReason, usage: Usage | null, toolCalls: ToolCall[]) => void;
+  /** How much of the prompt has been read, from a server that says (a model on this computer). What it already had is left out. */
+  onProgress?: (read: ReadProgress) => void;
   /** Web search progress, sent before the reply when `settings.webSearch` is on. */
   onSearch?: (info: SearchInfo) => void;
   /** Tool calls so far, while the model is still writing them (their arguments can be a whole file). */
@@ -143,11 +151,14 @@ async function readEvents(
           finish_reason: FinishReason | "tool_calls";
         }[];
         usage?: Usage | null;
+        prompt_progress?: { total?: number; cache?: number; processed?: number };
         neuralgtr?: { search?: SearchInfo };
         error?: unknown;
       };
       if (chunk.error) throw new Error(errorText(chunk.error));
       if (chunk.neuralgtr?.search) handlers.onSearch?.(chunk.neuralgtr.search);
+      const read = chunk.prompt_progress;
+      if (read?.total) handlers.onProgress?.({ done: Math.max(0, (read.processed ?? 0) - (read.cache ?? 0)), total: Math.max(1, read.total - (read.cache ?? 0)) });
       if (chunk.usage) progress.usage = chunk.usage;
       const choice = chunk.choices?.[0];
       const thought = choice?.delta.reasoning_content || choice?.delta.reasoning;

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { CloseIcon, WaveIcon } from "@/components/ui/icons";
 import { useDismiss } from "@/hooks/use-dismiss";
 import type { VoiceStatus } from "@/hooks/use-voice-mode";
+import { localReady } from "@/lib/models/local-label";
 import { onVoiceLoad, voiceLoad, type VoiceLoad } from "@/lib/voice/tts";
 import { modelWarm, waitStage } from "@/lib/chat/wait-status";
 
@@ -80,7 +81,7 @@ export function VoiceMode({ status, detail, error, heard, since, provider, searc
   );
   const load = useVoiceLoad();
   const now = useNow(status === "thinking");
-  const wait = status === "thinking" && searching ? { title: t("searchingTheWeb"), detail: undefined } : status === "thinking" && now && !answering ? waitStage(now - since, { provider, warm: modelWarm(since) }) : null;
+  const wait = status === "thinking" && searching ? { title: t("searchingTheWeb"), detail: undefined } : status === "thinking" && now && !answering ? waitStage(now - since, { provider, warm: localReady(provider) ?? modelWarm(since, provider) }) : null;
   const busy = status === "starting" || status === "transcribing" || status === "thinking";
   const title = error ?? (status === "starting" ? detail : null) ?? wait?.title ?? LABEL[status];
   const note =

@@ -43,14 +43,20 @@ describe("waitStage", () => {
 });
 
 describe("a model on this computer", () => {
-  // It is already running when a reply starts: "Waiting for This Mac: …" read as the model still loading.
-  it("says the computer is reading, never that it waits for the model or that servers are busy", () => {
-    const provider = "This Mac: Qwen3.5 9B";
+  const provider = "This Mac: Qwen3.5 9B";
+  it("says it is loading only when it wasn't in use", () => {
     expect(waitStage(1000, { provider })).toBeNull();
-    expect(waitStage(5000, { provider })?.title).toBe("Your computer is getting to work…");
-    expect(waitStage(30_000, { provider })?.title).toBe("Your computer is getting to work…");
-    expect(waitStage(90_000, { provider })?.detail).toMatch(/memory/);
-    for (const ms of [5000, 30_000, 90_000]) expect(JSON.stringify(waitStage(ms, { provider }))).not.toMatch(/servers|GPU|Waiting/);
+    expect(waitStage(5000, { provider })?.title).toBe("Loading the model on your computer…");
+    expect(waitStage(5000, { provider, warm: true })?.title).toBe("Working on it…");
+    expect(waitStage(90_000, { provider, warm: true })?.detail).toMatch(/memory/);
+  });
+  it("says how much of the prompt it has read once the engine reports it, however long that takes", () => {
+    expect(waitStage(5000, { provider, reading: { done: 2100, total: 5000 } })?.title).toBe("Getting ready to answer… 42%");
+    expect(waitStage(90_000, { provider, reading: { done: 4500, total: 5000 } })?.title).toBe("Getting ready to answer… 90%");
+    expect(waitStage(5000, { provider, reading: { done: 20, total: 20 } })?.title).toBe("Working on it…");
+  });
+  it("never blames servers or a GPU starting", () => {
+    for (const ms of [5000, 30_000, 90_000]) for (const warm of [true, false]) expect(JSON.stringify(waitStage(ms, { provider, warm }))).not.toMatch(/servers|GPU|Waiting/);
   });
 });
 
@@ -64,5 +70,9 @@ describe("modelWarm", () => {
     markModelActive(1_000_000);
     expect(modelWarm(1_000_000 + WARM_MS - 1)).toBe(true);
     expect(modelWarm(1_000_000 + WARM_MS)).toBe(false);
+    // Each local model on its own: another one answering doesn't make this one loaded.
+    markModelActive(1_000_000, "This Mac: a");
+    expect(modelWarm(1_000_000 + WARM_MS, "This Mac: a")).toBe(true);
+    expect(modelWarm(1_000_000 + WARM_MS, "This Mac: b")).toBe(false);
   });
 });

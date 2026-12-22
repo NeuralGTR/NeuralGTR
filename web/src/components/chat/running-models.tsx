@@ -5,8 +5,12 @@ import { useEffect, useRef, useState } from "react";
 
 import { BrandTile } from "@/components/ui/brand-tile";
 import { useLocalStatus } from "@/hooks/use-local-models";
+import { useReadAheadState } from "@/hooks/use-read-ahead";
 import { desktopCall } from "@/lib/desktop/desktop-bridge";
 import { downloadBusy, downloadShare } from "@/lib/models/local-models";
+import { localConnectionId } from "@/lib/models/local-label";
+import { externalModelId } from "@/lib/models/providers";
+import { readingOf } from "@/lib/models/read-ahead";
 import { makerFromName } from "@/lib/models/model-strengths";
 
 import { RunState } from "./local-models-settings";
@@ -19,6 +23,7 @@ import { RunState } from "./local-models-settings";
 export function RunningModels({ onManage }: { onManage: () => void }) {
   const t = useTranslations("localModels.running");
   const status = useLocalStatus();
+  const ahead = useReadAheadState();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stopping, setStopping] = useState<string[]>([]);
@@ -37,6 +42,8 @@ export function RunningModels({ onManage }: { onManage: () => void }) {
   }, [open]);
 
   const running = status?.models.filter((m) => m.running) ?? [];
+  // Said to be running only once a message would be answered right away.
+  const preparing = running.some((m) => !m.running?.ready || readingOf(ahead, externalModelId(localConnectionId(m.id), m.id)));
   const d = status?.download ?? { status: "idle" as const };
   const busy = downloadBusy(d);
   if (!running.length && !busy) return null;
@@ -61,14 +68,14 @@ export function RunningModels({ onManage }: { onManage: () => void }) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        aria-label={running.length ? t("button", { count: running.length }) : t("downloading", { name: d.status === "idle" ? "" : d.label })}
+        aria-label={preparing ? t("preparing") : running.length ? t("button", { count: running.length }) : t("downloading", { name: d.status === "idle" ? "" : d.label })}
         className="flex h-9 items-center gap-2 rounded-full border border-border px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground max-sm:h-10 max-sm:w-10 max-sm:justify-center max-sm:px-0"
       >
         <span className="relative flex size-2.5 items-center justify-center" aria-hidden>
-          <span className={`absolute inline-flex size-full rounded-full ${running.length ? "animate-ping bg-emerald-500/50" : "bg-transparent"}`} />
-          <span className={`relative inline-flex size-2 rounded-full ${running.length ? "bg-emerald-500" : "bg-accent animate-pulse"}`} />
+          <span className={`absolute inline-flex size-full rounded-full ${running.length && !preparing ? "animate-ping bg-emerald-500/50" : "bg-transparent"}`} />
+          <span className={`relative inline-flex size-2 rounded-full ${running.length && !preparing ? "bg-emerald-500" : "bg-accent animate-pulse"}`} />
         </span>
-        <span className="max-sm:hidden">{running.length ? t("button", { count: running.length }) : t("downloadingShort")}</span>
+        <span className="max-sm:hidden">{preparing ? t("preparing") : running.length ? t("button", { count: running.length }) : t("downloadingShort")}</span>
       </button>
       {open && (
         <div

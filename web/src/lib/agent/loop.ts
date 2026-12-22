@@ -7,21 +7,25 @@
  */
 
 import { LimitReached, StreamCut, type StreamHandlers } from "@/lib/chat/api-client";
+import type { ReadProgress } from "@/lib/chat/sse";
 import { messageContent, type ContentPart } from "@/lib/chat/attachment-content";
 import type { Attachment } from "@/types/chat";
 import type { ToolRunResult } from "@/lib/desktop/desktop-bridge";
 import type { MediaKind } from "@/lib/media/media";
 import { replyCost } from "@/lib/chat/chat-usage";
+import { translator } from "@/lib/i18n/core";
 import type { ModelPricing } from "@/lib/models/catalog";
 import { repairToolCall } from "@/lib/tools/repair";
 import { CODE_OUTPUT_CHARS, CODE_OUTPUT_LINES, READ_OUTPUT_TOOL, isOutputTool, keepWhole, runOutputTool } from "@/lib/tools/tool-output";
 
-import { BUILT_IN_AGENTS, subagents as subagentsOf, type AgentDef } from "./agents";
-import { compactAtChars, compactionMessage, lastCompaction, shouldCompact, startCompaction } from "./compaction";
+import { BUILT_IN_AGENTS, subagentLines, subagents as subagentsOf, type AgentDef } from "./agents";
+import { canCompact, compactAtChars, compactionMessage, lastCompaction, shouldCompact, startCompaction } from "./compaction";
+import { fitMessages, learnDensity, learnOverflow, MAX_OVERFLOWS, messageBudget, messageChars, replyTokens, windowOf, charsPerToken, type Message } from "@/lib/chat/fit";
 import { LEFT_OUT, learnLimit, leftOut, PICTURE_LIMIT, pictureLimit, tighter, type Picture, type PictureLimit } from "./pictures";
 import { splitForScript, type ScriptMcpTool } from "./mcp-script";
 import type { ScriptCall, ScriptResult } from "./script";
-import { editingSubagentTools, subagentTools, toolKind, toolsFor, type McpToolInfo, type Mode, type ToolSpec } from "./tools";
+import { subagentTree, type SubagentTree } from "./subagent-tree";
+import { NESTED_TASK, editingSubagentTools, subagentTools, toolKind, toolsFor, type McpToolInfo, type Mode, type ToolSpec } from "./tools";
 
 export interface AgentToolCall {
   id: string;
@@ -61,10 +65,14 @@ export type AgentItem =
       drafting?: { name: string; path?: string; chars: number };
       /** While waiting to try again (a lost connection, a rate limit), what the waiting line says. */
       retry?: string;
+      /** While waiting for the first words: how much of the prompt a model on this computer has read. */
+      reading?: ReadProgress;
       /** Every retry this step needed (waits, a reply cut off and continued, a checkpoint after an overflow), kept for the transcript. */
       retries?: string[];
       /** The provider's own token count for this step, when it sent one (`cached` is inside `input`). */
       usage?: { input: number; output: number; cached?: number };
+      /** The model that wrote it. */
+      model?: string;
       /** US dollars for this step at the catalog's list price, when the model has one and the provider sent a count. */
       cost?: number;
     }
@@ -84,19 +92,24 @@ export type AgentItem =
       image?: string;
       /** show_artifact's file, as it was then: the card the user opens (never sent to the model). */
       artifact?: ToolRunResult["artifact"];
+      /** An MCP server's page for this result, shown under the call (docs/product/code.md#mcp-apps); never sent to the model. */
+      app?: ToolRunResult["app"];
       /** A `task` call's subagent: its own steps, shown under the call (only its report goes to the model). */
       sub?: AgentItem[];
       /**
        * A `task` call's subagent: its id (a later `task` with `resume` gives it more work with this context), which agent
-       * it is, and the branch an editing one's work is on.
+       * it is, and the branch an editing one's work is on. `parent`: the subagent that started it (its own steps, with this
+       * call among them, are that one's `sub`), so the tree can be read from any item; unset for the main agent's.
        */
-      subagent?: { id: string; agent: string; branch?: string };
+      subagent?: { id: string; agent: string; branch?: string; parent?: string };
       /** A `task` call run in the background: the call returns at once, and its report reaches the model when it ends. */
       background?: { status: "running" | "done" | "error" | "stopped"; report?: string };
       /** The output was long: the model got its head and tail, the whole text is saved under this id (read_output). */
       outputId?: string;
       /** Shown with the approval question: what a plugin's permission hook said about this call (host.ts). */
       notice?: string;
+      /** Asked about every time (tools.ts `askedEveryTime`): the answer can only be for this call. */
+      onceOnly?: true;
     }
   | {
       kind: "plan";
@@ -115,7 +128,7 @@ export type AgentItem =
    * The work before it, folded into a checkpoint when the session neared the model's window
    * (lib/agent/compaction.ts): sent in place of everything before it. `steps`: how many items it covers.
    */
-  | { kind: "compaction"; id: string; at: number; status: "running" | "done" | "failed"; text: string; steps: number; error?: string }
+  | { kind: "compaction"; id: string; at: number; status: "running" | "done" | "failed"; text: string; steps: number; error?: string; /** Written by the app from the session, when the model wrote none. */ byApp?: true }
   /** `limit`: a usage limit stopped the turn (LimitReached), not the model or a tool. */
   | { kind: "error"; id: string; text: string; limit?: true };
 
@@ -123,19 +136,6 @@ export interface Todo {
   content: string;
   status: "pending" | "in_progress" | "completed";
 }
-
-type Message = {
-  role: string;
-  content: string | ContentPart[] | null;
-  tool_calls?: {
-    id: string;
-    type: "function";
-    function: { name: string; arguments: string };
-  }[];
-  tool_call_id?: string;
-  /** The reasoning that led to `tool_calls`, for models that go on from it (docs/product/providers.md#reasoning-between-tool-steps). */
-  reasoning_content?: string;
-};
 
 /** The files a finished tool call changed: all of an apply_patch's, else its one edit. */
 export const toolEdits = (it: Extract<AgentItem, { kind: "tool" }>): NonNullable<ToolRunResult["edits"]> =>
@@ -215,7 +215,7 @@ export function toMessages(items: readonly AgentItem[], system: string, vision?:
       for (const c of it.calls) {
         const r = results.get(c.id);
         const content =
-          !r || r.status === "waiting" || r.status === "running" || r.status === "stopped"
+          !r || r.status === "waiting" || r.status === "running" || (r.status === "stopped" && !r.output.startsWith(SUBAGENT_STOPPED))
             ? "Not run: the user stopped the task."
             : r.status === "denied"
               ? "The user declined this call. Ask them what they want, or try another way."
@@ -239,36 +239,6 @@ export function toMessages(items: readonly AgentItem[], system: string, vision?:
                 ],
               },
         );
-    }
-  }
-  return out;
-}
-
-/**
- * Fits the messages into about `budgetChars`: the oldest tool outputs are shortened first (they are the
- * bulk and the least needed later), then the oldest assistant texts. The system prompt, the user's
- * messages and the latest turn stay whole.
- */
-// An image counts as about 1,000 tokens' worth of characters, not its data URL's length.
-const contentChars = (c: Message["content"]) =>
-  typeof c === "string" ? c.length : (c ?? []).reduce((n, p) => n + (p.type === "text" ? p.text.length : 4000), 0);
-
-/** About how many characters the messages are, tool calls included. */
-export const messageChars = (messages: readonly Message[]) =>
-  messages.reduce((n, m) => n + contentChars(m.content) + (m.reasoning_content?.length ?? 0) + (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 0);
-
-export function fitMessages(messages: Message[], budgetChars: number): Message[] {
-  const out = messages.map((m) => ({ ...m }));
-  let total = messageChars(out);
-  if (total <= budgetChars) return out;
-  const lastUser = out.map((m) => m.role).lastIndexOf("user");
-  for (const role of ["tool", "assistant"]) {
-    for (let i = 1; i < lastUser && total > budgetChars; i++) {
-      const m = out[i];
-      if (m.role !== role || typeof m.content !== "string" || m.content.length <= 400) continue;
-      const short = `${m.content.slice(0, 300)}\n[older ${role === "tool" ? "output" : "text"} shortened to save space]`;
-      total -= m.content.length - short.length;
-      m.content = short;
     }
   }
   return out;
@@ -341,6 +311,10 @@ export interface RunOptions {
   /** Extra request fields (the model's own options). */
   extra?: Record<string, unknown>;
   needsApproval: (name: string, args: Record<string, unknown>) => boolean;
+  /** For one subagent's `task` call: a signal that stops it and what it started, and nothing else (`session.stop-subagent`). `done` when it ended. */
+  subagentStop?: (toolId: string) => { signal: AbortSignal; done: () => void };
+  /** The calls whose answer holds for that call only, so "Always" isn't offered. */
+  onceOnly?: (name: string, args: Record<string, unknown>) => boolean;
   approve: (item: Extract<AgentItem, { kind: "tool" }>) => Promise<"once" | "always" | "deny">;
   /**
    * Asked before a call that needs approval goes to the user (plugins' `permission` point, host.ts): `deny` refuses it
@@ -385,15 +359,22 @@ export interface RunOptions {
     agents?: readonly AgentDef[];
     /**
      * One agent's settings over the session's (its model, extra fields, price, rules as `blocked`), or why it may not be
-     * started (a `task(...)` deny rule, a model that isn't there). Asked before the user is.
+     * started (a `task(...)` deny rule, a model that isn't there). Asked before the user is. `parents`: the subagents it
+     * would run under, outermost first; none of them may be allowed less than it.
      */
-    configure?: (agent: AgentDef) => Partial<RunOptions> | string;
+    configure?: (agent: AgentDef, parents: readonly AgentDef[]) => Partial<RunOptions> | string;
+    /** The subagents this run is inside of, outermost first; unset for the main agent. */
+    parents?: readonly { id: string; agent: AgentDef }[];
+    /** The limits shared by every subagent of the message (subagent-tree.ts); a fresh default one when unset. */
+    tree?: SubagentTree;
     worktree?: {
       /** `branch`: an earlier editing subagent's branch, checked out again to continue its work. */
       open: (branch?: string) => Promise<{ project: string; branch: string }>;
       done: (project: string, message: string) => Promise<{ branch: string; baseBranch: string; files: string[] }>;
     };
   };
+  /** The model runs on this computer: checkpoints are written between steps, from the prompt it has already read. */
+  local?: boolean;
   /** Fold the work into a checkpoint when the context nears the window (lib/agent/compaction.ts). */
   compact?: boolean;
   /** Messages the user sent while this turn runs, taken (and cleared) before each step (docs/product/code.md#steering). */
@@ -426,6 +407,8 @@ export interface RunOptions {
    * reached), or null. Subagents share it, so their steps count against the session too.
    */
   limit?: () => string | null;
+  /** Told the tokens of each step (a subagent's, for its tree's shared cap). */
+  spend?: (tokens: number) => void;
 }
 
 /** Runs one Code-mode script (lib/agent/script.ts); the desktop agent host supplies it through `HostEnv.runScript`. */
@@ -437,7 +420,7 @@ export interface BackgroundJob {
   callId: string;
   description: string;
   /** The task item's subagent (its id and agent); the branch an editing one ends on is added to it. */
-  subagent?: { id: string; agent: string; branch?: string };
+  subagent?: { id: string; agent: string; branch?: string; parent?: string };
   run: (signal: AbortSignal, onItems: (items: AgentItem[]) => void) => Promise<SubagentResult>;
 }
 
@@ -494,6 +477,7 @@ const MAX_PARALLEL_READS = 8;
 const NOT_IN_SCRIPTS = new Set(["run_script", "task", "ask_user", "request_secret", "propose_plan", "update_todos", "read_output", "start_helper", "wait_for_sessions", "merge_helper", "message_session"]);
 
 export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end: RunEnd }> {
+  if (o.subagent && !o.subagent.tree) o = { ...o, subagent: { ...o.subagent, tree: subagentTree() } };
   let items = [...o.items];
   // A checkpoint being written in the background (lib/agent/compaction.ts); the turn ends only after it settles.
   let compacting: Promise<void> | null = null;
@@ -504,8 +488,16 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
   const patch = (id: string, change: Partial<AgentItem>) => set(items.map((it) => (it.id === id ? ({ ...it, ...change } as AgentItem) : it)));
   const maxSteps = o.maxSteps ?? 60;
 
+  /** The session as the next request sends it, before fitting; and the tools' own descriptions, which go with it. */
+  const outgoing = () => toMessages(items, o.system, o.vision, pictureLimit(o.model));
+  const toolChars = (tools: ToolSpec[] | null) => (tools ? JSON.stringify(tools).length : 0);
   const startCheckpoint = () => {
-    const c = startCompaction(items, o);
+    // A model on this computer is asked inside the conversation it has already read (compaction.ts).
+    const c = startCompaction(items, {
+      ...o,
+      contextTokens: windowOf(o.model, o.contextTokens),
+      ...(o.local ? { history: { messages: fitMessages(outgoing(), messageBudget(o.model, o.contextTokens, toolChars(lastTools))), tools: lastTools ?? undefined } } : {}),
+    });
     set([...items.slice(0, c.point), c.item, ...items.slice(c.point)]);
     compacting = c.result.then((change) => {
       // Null: stopped, so the unfinished checkpoint is taken out.
@@ -539,14 +531,15 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
   const step = async (
     tools: ToolSpec[] | null,
     final = false,
-    overflowed = false,
+    /** How many times this step was too long for the model's window so far: each further try sends less (fit.ts). */
+    overflows = 0,
     retries: string[] = [],
     /** How many times this step was cut off so far (MAX_STEP_RETRIES). */
     tries = 0,
     cut?: { reply: Extract<AgentItem, { kind: "assistant" }>; noteId: string },
   ): Promise<{ text: string; calls: AgentToolCall[] } | { end: RunEnd }> => {
-    const budget = Math.max(8000, o.contextTokens * 3 - 12_000);
-    const messages = fitMessages(toMessages(items, o.system, o.vision, pictureLimit(o.model)), overflowed ? Math.floor(budget / 2) : budget);
+    const messages = fitMessages(outgoing(), messageBudget(o.model, o.contextTokens, toolChars(tools), overflows));
+    const sentChars = messageChars(messages) + toolChars(tools);
     const tuned = o.requestFields ? await o.requestFields({ step: ++steps, tools: (tools ?? []).map((t) => t.function.name), messages: messages.length }).catch(() => ({})) : {};
     const reply: Extract<AgentItem, { kind: "assistant" }> = {
       kind: "assistant",
@@ -555,6 +548,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       calls: [],
       at: Date.now(),
       streaming: true,
+      model: o.model,
     };
     set([...items, reply]);
     let calls: AgentToolCall[] = [];
@@ -577,7 +571,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           ...(tools ? { tools } : {}),
           ...(final && tools ? { tool_choice: "none" } : {}),
           temperature: 0.2,
-          max_tokens: 8192,
+          max_tokens: replyTokens(windowOf(o.model, o.contextTokens)),
           // Edits copy text from the file exactly (old_string), and llama.cpp's DRY repeat penalty
           // pushes the model off text already in the context, so copies came out wrong ("getpublisedPosts").
           // Off for every step, as for canvas edits (use-chat.ts); external providers drop the field.
@@ -601,6 +595,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
             drafting = { name: c.name, path: draftPath(c.arguments), chars: c.arguments.length };
             flush();
           },
+          onProgress: (reading) => patch(reply.id, { reading }),
           // Waiting to try again (lib/chat/api-client.ts#retries): said in place of the stage line, and kept.
           onRetry: (note) => {
             if (note) retries = [...retries, note.replace(/ Trying again in .*$| It goes on when .*$/, "")];
@@ -615,6 +610,8 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
             flush(true);
           },
           onFinish: (_reason, u, toolCalls) => {
+            if (u) learnDensity(o.model, sentChars, u.prompt_tokens);
+            if (u) o.spend?.(u.prompt_tokens + u.completion_tokens);
             if (u) usage = { input: u.prompt_tokens, output: u.completion_tokens, ...(u.prompt_tokens_details?.cached_tokens ? { cached: u.prompt_tokens_details.cached_tokens } : {}) };
             if (u && o.pricing) cost = replyCost(u.prompt_tokens, u.completion_tokens, o.pricing, u.prompt_tokens_details?.cached_tokens);
             calls = toolCalls.map((c) => ({
@@ -628,7 +625,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       );
     } catch (e) {
       const cutWhile = drafting;
-      patch(reply.id, { streaming: false, drafting: undefined, retry: undefined });
+      patch(reply.id, { streaming: false, drafting: undefined, retry: undefined, reading: undefined });
       if (o.signal.aborted) return { end: "stopped" };
       // Cut off after it started (docs/product/code.md#retries): text so far is kept and the model continues it; a
       // tool call half written (its JSON can't be continued) or only reasoning means the step is sent again.
@@ -637,33 +634,37 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           const kept = { ...reply, text, reasoning: reasoning || undefined, streaming: false, retries: [...retries, `${e.note} Kept what came and asked it to go on.`] };
           const note: AgentItem = { kind: "user", id: newId(), text: CONTINUE_NOTE, at: Date.now(), auto: "continue" };
           set([...items.map((it) => (it.id === reply.id ? kept : it)), note]);
-          return step(tools, final, overflowed, [], tries + 1, { reply: kept, noteId: note.id });
+          return step(tools, final, overflows, [], tries + 1, { reply: kept, noteId: note.id });
         }
         set(items.filter((it) => it.id !== reply.id));
-        return step(tools, final, overflowed, [...retries, `${e.note} Sent it again.`], tries + 1, cut);
+        return step(tools, final, overflows, [...retries, `${e.note} Sent it again.`], tries + 1, cut);
       }
       // The server takes fewer pictures, or a smaller request, than was sent: send it again with fewer, down to none.
       const fewer = !text && !calls.length && !contextOverflow(e) ? tighter(e, sentPictures(items.filter((it) => it.id !== reply.id), o.vision, pictureLimit(o.model))) : null;
       if (fewer) {
         learnLimit(o.model, fewer);
         set(items.filter((it) => it.id !== reply.id));
-        return step(tools, final, overflowed, [...retries, "The model's server takes fewer pictures at once: sent it again without the oldest ones."], tries, cut);
+        return step(tools, final, overflows, [...retries, "The model's server takes fewer pictures at once: sent it again without the oldest ones."], tries, cut);
       }
-      // The model's window couldn't hold the prompt (the size estimate is rough, and a provider's limit can be lower
-      // than its listing): once per step, write a checkpoint of the history now and send it again, fitted tighter.
-      if (!overflowed && !text && !calls.length && contextOverflow(e)) {
+      // The model's window couldn't hold the prompt (sizes are estimates, and a provider's limit can be lower than its
+      // listing): learn from what the error says, fold the history into a checkpoint, and send it again, fitted tighter
+      // each time, so a long session goes on instead of stopping.
+      const tooLong = !text && !calls.length && contextOverflow(e);
+      if (tooLong && overflows < MAX_OVERFLOWS) {
+        learnOverflow(o.model, sentChars, o.contextTokens, e);
         set(items.filter((it) => it.id !== reply.id));
-        if (!compacting) startCheckpoint();
+        if (!overflows && !compacting && canCompact(items)) startCheckpoint();
         while (compacting) await compacting;
         if (o.signal.aborted) return { end: "stopped" };
-        return step(tools, final, true, [...retries, "The prompt was longer than the model's window: wrote a checkpoint and sent it again."], tries, cut);
+        return step(tools, final, overflows + 1, overflows ? retries : [...retries, "The prompt was longer than the model's window: shortened the earlier work and sent it again."], tries, cut);
       }
+      const say = translator("code");
       set([
         ...items,
         {
           kind: "error",
           id: newId(),
-          text: e instanceof Error ? e.message : String(e),
+          text: tooLong ? say("compaction.tooLong") : e instanceof Error ? e.message : String(e),
           ...(e instanceof LimitReached ? { limit: true as const } : {}),
         },
       ]);
@@ -699,6 +700,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       streaming: false,
       drafting: undefined,
       retry: undefined,
+      reading: undefined,
       usage,
       cost,
       retries: retries.length ? retries : undefined,
@@ -748,7 +750,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         add({ ...tool, status: "error", output: said.deny });
         return now;
       }
-      const waiting: ToolItem = { ...tool, status: "waiting", ...(said?.note ? { notice: said.note } : {}) };
+      const waiting: ToolItem = { ...tool, status: "waiting", ...(said?.note ? { notice: said.note } : {}), ...(o.onceOnly?.(name, args) ? { onceOnly: true } : {}) };
       add(waiting);
       const answer = await place.ask(waiting);
       if (o.signal.aborted) {
@@ -775,6 +777,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         exitCode: r.exitCode,
         image: r.image,
         ...(r.artifact ? { artifact: r.artifact } : {}),
+        ...(r.app ? { app: r.app } : {}),
       });
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
@@ -834,11 +837,17 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       if (o.signal.aborted) return "stopped";
       takeInbox();
       await takeNotices();
-      // Near the window: start a checkpoint in the background; past the limit, this step waits for it.
+      // Near the window: start a checkpoint in the background; past the limit, this step waits for it. A model on this
+      // computer has one GPU for both, so there it is written between two steps, at the limit.
       if (o.compact) {
-        const chars = () => messageChars(toMessages(items, o.system, o.vision, pictureLimit(o.model)));
-        if (!compacting && shouldCompact(items, chars(), o.contextTokens, true)) startCheckpoint();
-        if (compacting && chars() > compactAtChars(o.contextTokens)) await compacting;
+        const size = () => {
+          const fixed = toolChars(lastTools) + o.system.length;
+          const chars = messageChars(outgoing()) + toolChars(lastTools);
+          return { chars, fresh: chars - fixed };
+        };
+        const at = { window: windowOf(o.model, o.contextTokens), perToken: charsPerToken(o.model) };
+        if (!compacting && shouldCompact(items, size(), at, !o.local)) startCheckpoint();
+        if (compacting && size().chars > compactAtChars(at.window, at.perToken)) await compacting;
         if (o.signal.aborted) return "stopped";
       }
       // A usage cap reached (docs/product/code.md#usage-limits): stop between steps, saying which and what to do.
@@ -915,7 +924,8 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           const run = found;
           // The arguments as they run: the agent's own edit setting decides, so the question and the rules see it.
           const norm = { ...args, agent: run.agent.name, edit: !!run.agent.edit };
-          const meta = { id: run.id, agent: run.agent.name, ...(run.branch ? { branch: run.branch } : {}) };
+          const parent = o.subagent?.parents?.at(-1)?.id;
+          const meta = { id: run.id, agent: run.agent.name, ...(run.branch ? { branch: run.branch } : {}), ...(parent ? { parent } : {}) };
           tool.args = norm;
           // One that edits is asked about first (its worktree and the commit on its branch); one that reads isn't.
           if (norm.edit && o.needsApproval(call.name, norm)) {
@@ -931,6 +941,12 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
             }
             patch(tool.id, { status: "running", sub: [] });
           } else set([...items, { ...tool, sub: [], subagent: meta }]);
+          // Its place in the tree is taken here, with no await before it runs: others may have started while the user was asked.
+          const full = o.subagent!.tree!.start();
+          if (full) {
+            patch(tool.id, { status: "error", output: full, sub: undefined });
+            continue;
+          }
           if (args.background === true) {
             const description = String(args.description ?? args.prompt ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
             const refusal = o.background
@@ -939,14 +955,18 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
             patch(tool.id, refusal ? { status: "error", output: refusal, sub: undefined } : { status: "done", output: BACKGROUND_STARTED, background: { status: "running" } });
             continue;
           }
+          const own = o.subagentStop?.(tool.id);
+          const signal = own ? AbortSignal.any([o.signal, own.signal]) : o.signal;
           subagents.push(
-            runSubagent(o, norm, call.id, (sub) => patch(tool.id, { sub }), run).then((r) =>
-              patch(tool.id, {
-                status: o.signal.aborted ? "stopped" : r.ok ? "done" : "error",
-                output: r.output,
-                ...(r.branch ? { subagent: { ...meta, branch: r.branch } } : {}),
-              }),
-            ),
+            runSubagent({ ...o, signal }, norm, call.id, (sub) => patch(tool.id, { sub }), run)
+              .then((r) =>
+                patch(tool.id, {
+                  status: signal.aborted ? "stopped" : r.ok ? "done" : "error",
+                  output: own?.signal.aborted && !o.signal.aborted ? `${SUBAGENT_STOPPED}\n\n${r.output}` : r.output,
+                  ...(r.branch ? { subagent: { ...meta, branch: r.branch } } : {}),
+                }),
+              )
+              .finally(() => own?.done()),
           );
           continue;
         }
@@ -1043,6 +1063,9 @@ export type SubagentResult = { ok: boolean; output: string; branch?: string };
  */
 export function taskRun(o: RunOptions, args: Record<string, unknown>, items: readonly AgentItem[], mode: Mode): SubagentRun | string {
   if (!o.subagent) return "Subagents aren't available here.";
+  const full = o.subagent.tree?.full();
+  if (full) return full;
+  const parents = (o.subagent.parents ?? []).map((p) => p.agent);
   const list = subagentsOf(o.subagent.agents ?? BUILT_IN_AGENTS);
   const resume = typeof args.resume === "string" ? args.resume.trim() : "";
   let agent: AgentDef | undefined;
@@ -1062,17 +1085,20 @@ export function taskRun(o: RunOptions, args: Record<string, unknown>, items: rea
     id = resume;
   } else {
     const name = typeof args.agent === "string" && args.agent.trim() ? args.agent.trim().toLowerCase() : args.edit === true ? "edit" : "explore";
+    if (parents.length && (args.edit === true || name === "edit")) return NESTED_NO_EDITING;
     agent = list.find((a) => a.name === name);
     if (!agent) return `There is no subagent "${name}". Subagents: ${list.map((a) => a.name).join(", ")}.`;
   }
   const norm = { ...args, agent: agent.name, edit: !!agent.edit };
   if (agent.edit) {
     if (mode === "plan") return PLAN_NO_EDITING_SUBAGENT;
+    // The user approves every editing subagent, and a subagent has no way to ask.
+    if (parents.length) return NESTED_NO_EDITING;
     if (!o.subagent.worktree) return NO_EDITING_SUBAGENT;
   }
   const blocked = o.blocked?.("task", norm);
   if (blocked) return blocked;
-  const overrides = o.subagent.configure?.(agent) ?? {};
+  const overrides = o.subagent.configure?.(agent, parents) ?? {};
   if (typeof overrides === "string") return overrides;
   return { agent, id, prior, branch, overrides };
 }
@@ -1083,6 +1109,9 @@ export function taskRun(o: RunOptions, args: Record<string, unknown>, items: rea
  * Its agent (agents.ts) adds instructions and may bring its own model, step limit and rules. It shares the session's
  * signal and tool runner; its tool calls get ids of their own under the parent call, so stopping the session stops
  * them too. Resumed, it starts from its earlier steps with the new prompt after them.
+ *
+ * Within the tree's depth (subagent-tree.ts) it may start subagents of its own (docs/product/code.md#subagents-of-subagents).
+ * They only read, get no tool it doesn't have, and every refusal that holds for it holds for them.
  */
 export async function runSubagent(
   o: RunOptions,
@@ -1097,29 +1126,44 @@ export async function runSubagent(
   const agent = run?.agent ?? (args.edit === true ? BUILT_IN_AGENTS[1] : BUILT_IN_AGENTS[0]);
   const prior = run?.prior ?? [];
   const withAgent = (system: string) => (agent.prompt ? `${system}\n\n# Your instructions (the ${agent.name} agent)\n\n${agent.prompt}` : system);
+  const { subagent } = o;
+  const parents = [...(subagent.parents ?? []), { id: run?.id ?? "", agent }];
+  const own = parents.map((p) => p.agent);
+  const deeper = !!subagent.tree && parents.length < subagent.tree.limits.depth;
+  const children = deeper ? subagentsOf(subagent.agents ?? BUILT_IN_AGENTS).filter((a) => !a.edit && typeof (subagent.configure?.(a, own) ?? {}) !== "string") : [];
+  const offered = (tools: ToolSpec[]) => {
+    const all = children.length ? [...tools, NESTED_TASK] : tools;
+    // Under another subagent: never a tool that one doesn't have.
+    return o.tools ? all.filter((t) => o.tools!.some((p) => p.function.name === t.function.name)) : all;
+  };
+  const nesting = children.length ? `\n\n${NESTED_NOTE}\n${subagentLines(children).slice(1).join("\n")}` : "";
+  const refused = (name: string, a: Record<string, unknown>) => o.blocked?.(name, a) ?? run?.overrides.blocked?.(name, a) ?? null;
   const idLine = run ? `\n\n[Subagent id: ${run.id}. To give it more work with what it knows now, call task with resume: "${run.id}".]` : "";
   const sub = (extra: Partial<RunOptions>) =>
     runAgent({
       ...o,
       items: [...prior, { kind: "user", id: newId(), text: prompt, at: Date.now() }],
-      system: withAgent(o.subagent!.system),
-      tools: subagentTools({ skills: o.skills, references: o.references, web: o.web }),
+      system: withAgent(subagent.system) + nesting,
+      tools: offered(subagentTools({ skills: o.skills, references: o.references, web: o.web })),
       // The main turn's own: what the user sends, background endings and background starts (and a command's start
       // calls) never go to a subagent.
-      subagent: undefined,
+      subagent: children.length ? { ...subagent, agents: children, parents, worktree: undefined } : undefined,
       start: undefined,
       inbox: undefined,
       notices: undefined,
       background: undefined,
       compact: false,
-      maxSteps: agent.steps ?? o.subagent!.maxSteps ?? 30,
+      maxSteps: agent.steps ?? subagent.maxSteps ?? 30,
       needsApproval: () => false,
       approve: async () => "deny",
       exec: (name, a, callId) => o.exec(name, a, `${parentCallId}/${callId}`),
       onTodos: () => undefined,
       // Only this call's own steps are shown under it; the earlier ones are under the earlier calls.
       update: (items) => onItems(items.slice(prior.length)),
+      limit: () => o.limit?.() ?? subagent.tree?.over() ?? null,
+      spend: subagent.tree?.spend,
       ...run?.overrides,
+      blocked: refused,
       ...extra,
     });
   if (!agent.edit) {
@@ -1128,7 +1172,7 @@ export async function runSubagent(
   }
 
   if (o.mode() === "plan") return { ok: false, output: PLAN_NO_EDITING_SUBAGENT };
-  const wt = o.subagent.worktree;
+  const wt = subagent.worktree;
   if (!wt) return { ok: false, output: NO_EDITING_SUBAGENT };
   let place: { project: string; branch: string };
   try {
@@ -1136,13 +1180,13 @@ export async function runSubagent(
   } catch (e) {
     return { ok: false, output: `The subagent's worktree couldn't be made: ${e instanceof Error ? e.message : String(e)}` };
   }
-  const blocked = run?.overrides.blocked ?? o.blocked;
   const r = await sub({
-    system: withAgent(o.subagent.editSystem ?? o.subagent.system),
-    tools: editingSubagentTools({ skills: o.skills, references: o.references, web: o.web }),
+    system: withAgent(subagent.editSystem ?? subagent.system) + nesting,
+    tools: offered(editingSubagentTools({ skills: o.skills, references: o.references, web: o.web })),
     // It can't ask: what the session's mode would ask about (a command in Ask first, say) is refused, except edits,
     // which stay in its own worktree. Deny rules and automation limits still apply.
-    blocked: (name, a) => blocked?.(name, a) ?? (toolKind(name) !== "edit" && o.needsApproval(name, a) ? SUBAGENT_NEEDS_OK : null),
+    blocked: (name, a) => refused(name, a) ?? (toolKind(name) !== "edit" && o.needsApproval(name, a) ? SUBAGENT_NEEDS_OK : null),
+    // Its own subagents read this copy too: their calls come through here.
     exec: (name, a, callId) => o.exec(name, a, `${parentCallId}/${callId}`, place.project),
   });
   const done = report(r);
@@ -1159,11 +1203,16 @@ export async function runSubagent(
   return { ok: done.ok, output: `${done.output}\n\n${where}${idLine}`, branch: end.files.length || run?.branch ? end.branch : undefined };
 }
 
+/** What the agent hears about a subagent the user stopped by itself. */
+export const SUBAGENT_STOPPED = "The user stopped this subagent. Go on without it, and don't start it again unless they ask.";
 const NO_BACKGROUND_SUBAGENT = "Background subagents aren't available here. Leave background off.";
 const BACKGROUND_STARTED =
   "Started in the background. Go on with other work: you'll be told when it ends, with its report. Don't wait for it or check on it.";
 
 const PLAN_NO_EDITING_SUBAGENT = "Plan mode only reads: a subagent can't edit now. Leave edit off, or propose the plan first.";
+const NESTED_NO_EDITING = "Not run: a subagent can only start subagents that read. Make the change yourself if you can edit, or leave it for the main agent and say so in your report.";
+const NESTED_NOTE =
+  "You may hand a separate part of your task to a subagent of your own with task (it only reads, and doesn't see this conversation), and several task calls in one reply run at the same time. Only when the parts are large and independent: a quick search is faster done yourself.";
 const NO_EDITING_SUBAGENT = "Subagents that edit need the desktop app. Leave edit off, or make the change yourself.";
 
 /** Told to an editing subagent when the session's mode would ask the user about a call: it can't ask. */

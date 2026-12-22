@@ -9,12 +9,30 @@
   "author": "Cemal Shabinas",
   "type": "module",
   "engines": { "vscode": "^1.146.0" },
-  "categories": ["Other"],
+  "categories": ["AI", "Chat", "Other"],
   "main": "./dist/extension.cjs",
-  "activationEvents": [],
+  "activationEvents": ["onStartupFinished"],
   "contributes": {
     "commands": [
-      { "command": "neuralgtr.ngtr", "title": "%command%", "category": "NeuralGTR" }
+      { "command": "neuralgtr.ngtr", "title": "%command%", "category": "NeuralGTR" },
+      { "command": "neuralgtr.localModels.setup", "title": "%setupCommand%", "category": "NeuralGTR" },
+      { "command": "neuralgtr.localModels.setKey", "title": "%keyCommand%", "category": "NeuralGTR" }
+    ],
+    "languageModelChatProviders": [
+      { "vendor": "neuralgtr", "displayName": "NeuralGTR", "managementCommand": "neuralgtr.localModels.setup" }
+    ],
+    "walkthroughs": [
+      {
+        "id": "neuralgtr.localModels",
+        "title": "%guideTitle%",
+        "description": "%guideDescription%",
+        "steps": [
+          { "id": "api", "title": "%guideApiTitle%", "description": "%guideApi%", "media": { "svg": "media/api.svg", "altText": "%guideApiTitle%" }, "completionEvents": ["onContext:neuralgtr.localModels.connected"] },
+          { "id": "key", "title": "%guideKeyTitle%", "description": "%guideKey%", "media": { "svg": "media/key.svg", "altText": "%guideKeyTitle%" }, "completionEvents": ["onContext:neuralgtr.localModels.hasKey"] },
+          { "id": "chat", "title": "%guideChatTitle%", "description": "%guideChat%", "media": { "svg": "media/chat.svg", "altText": "%guideChatTitle%" }, "completionEvents": ["onCommand:workbench.action.chat.open"] },
+          { "id": "ngtr", "title": "%guideNgtrTitle%", "description": "%guideNgtr%", "media": { "svg": "media/ngtr.svg", "altText": "%guideNgtrTitle%" }, "completionEvents": ["onCommand:neuralgtr.ngtr"] }
+        ]
+      }
     ],
     "keybindings": [
       { "command": "neuralgtr.ngtr", "key": "ctrl+alt+g", "mac": "cmd+alt+g" }
@@ -26,7 +44,8 @@
       "title": "NeuralGTR",
       "properties": {
         "neuralgtr.ngtr.path": { "type": "string", "default": "ngtr", "description": "%pathSetting%" },
-        "neuralgtr.ngtr.args": { "type": "array", "items": { "type": "string" }, "default": [], "description": "%argsSetting%" }
+        "neuralgtr.ngtr.args": { "type": "array", "items": { "type": "string" }, "default": [], "description": "%argsSetting%" },
+        "neuralgtr.localModels.address": { "type": "string", "default": "http://127.0.0.1:11800", "scope": "application", "description": "%addressSetting%" }
       }
     }
   },

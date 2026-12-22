@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import dynamic from "next/dynamic";
 import { useState } from "react";
 
 import { diffLines, diffStats } from "@/lib/agent/diff";
@@ -9,14 +10,17 @@ import { REMOVED } from "@/lib/agent/session-export";
 import type { SharedChange } from "@/lib/agent/session-share";
 import { commandRule, describeCall } from "@/lib/agent/tools";
 import { lookupsState, lookupsSummary } from "@/lib/agent/transcript";
-import type { Approval } from "@/lib/agent/sessions";
+import { callForApp, type Approval } from "@/lib/agent/sessions";
 import { isComputerTool } from "@/lib/desktop/computer";
 import { openPreview } from "@/lib/visuals/preview";
 import { ChevronDownIcon, EditIcon, FileIcon, ImageIcon, SearchIcon, SparkleIcon, TerminalIcon } from "@/components/ui/icons";
 
 import { Markdown } from "@/components/chat/markdown";
+import type { McpAppPlace } from "@/components/chat/mcp-app";
 
 import { EditDiff, UnifiedDiff } from "./diff-view";
+
+const McpApp = dynamic(() => import("@/components/chat/mcp-app").then((m) => m.McpApp), { ssr: false });
 
 type ToolItem = Extract<AgentItem, { kind: "tool" }>;
 
@@ -90,6 +94,7 @@ export function ToolCard({
   onChoose,
   onSecret,
   changes,
+  app,
 }: {
   item: ToolItem;
   onAnswer?: (a: Approval) => void;
@@ -98,7 +103,16 @@ export function ToolCard({
   onChoose?: (answer: string) => void;
   /** A shared session's copy (docs/product/sharing.md#code-session-links): the files this call changed, in place of its edits. */
   changes?: SharedChange[];
+  /** Where an MCP server's app runs its calls (docs/product/code.md#mcp-apps): the session the card is in. */
+  app?: Pick<McpAppPlace, "project" | "say"> & { session: string };
 }) {
+  if (item.app && app)
+    return (
+      <div className="space-y-2">
+        <ToolCardInner item={item} />
+        <McpApp name={item.name} args={item.args} app={item.app} place={{ project: app.project, say: app.say, call: (tool, args) => callForApp(app.session, item.id, tool, args) }} />
+      </div>
+    );
   if (item.name === "ask_user" && item.status === "done") return <AskCard item={item} onChoose={onChoose} />;
   if (item.name === "request_secret" && item.status === "waiting" && onAnswer && onSecret) return <SecretCard item={item} onAnswer={onAnswer} onSecret={onSecret} />;
   if (item.artifact) return <ArtifactCard artifact={item.artifact} />;
@@ -236,7 +250,7 @@ function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?:
       : null;
   const bg = item.background;
   const failed = item.status === "error" || bg?.status === "error" || (isCommand && item.status === "done" && item.exitCode !== undefined && item.exitCode !== 0);
-  const rule = isCommand ? commandRule(String(item.args.command ?? "")) : null;
+  const rule = isCommand && !item.onceOnly ? commandRule(String(item.args.command ?? "")) : null;
   const steps = item.sub?.filter((s): s is ToolItem => s.kind === "tool") ?? [];
 
   return (
@@ -344,20 +358,24 @@ function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?:
   );
 }
 
-/** A subagent's tool calls, one line each, above its report. */
-function SubagentSteps({ steps }: { steps: ToolItem[] }) {
+/** A subagent's tool calls, one line each, above its report; `under`: the calls of a subagent it started, below that one's line. */
+function SubagentSteps({ steps, under }: { steps: ToolItem[]; under?: true }) {
   const t = useTranslations("code.toolCard");
   const words = useToolWords();
   if (!steps.length) return <p className="px-3 py-2 text-xs text-muted">{t("starting")}</p>;
   return (
-    <ul className="max-h-56 overflow-auto border-b border-border px-3 py-2">
+    <ul className={under ? "ml-1.5 border-l border-border pl-3" : "max-h-56 overflow-auto border-b border-border px-3 py-2"}>
       {steps.map((s) => {
         const Icon = ICON[s.name] ?? FileIcon;
+        const inner = s.sub?.filter((x): x is ToolItem => x.kind === "tool") ?? [];
         return (
-          <li key={s.id} className="flex min-w-0 items-center gap-2 py-0.5 text-xs text-muted">
-            <Icon size={12} />
-            <span className="min-w-0 flex-1 truncate">{describeCall(s.name, s.args)}</span>
-            {s.status !== "done" && <span className={`shrink-0 ${s.status === "error" ? "text-danger" : ""}`}>{words.status[s.status]}</span>}
+          <li key={s.id} className="text-xs text-muted">
+            <div className="flex min-w-0 items-center gap-2 py-0.5">
+              <Icon size={12} />
+              <span className="min-w-0 flex-1 truncate">{describeCall(s.name, s.args)}</span>
+              {s.status !== "done" && <span className={`shrink-0 ${s.status === "error" ? "text-danger" : ""}`}>{words.status[s.status]}</span>}
+            </div>
+            {inner.length > 0 && <SubagentSteps steps={inner} under />}
           </li>
         );
       })}

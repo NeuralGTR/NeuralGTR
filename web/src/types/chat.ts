@@ -1,9 +1,11 @@
 import type { McpToolInfo } from "@/lib/agent/tools";
+import type { ReadProgress } from "@/lib/chat/sse";
 import type { ProjectColorId, ProjectIconId } from "@/lib/chat/project-look";
 import type { ManagedPolicy } from "@/lib/managed-policy";
 import type { MediaKind } from "@/lib/media/media";
 import type { ModelOptions } from "@/lib/models/model-options";
 import type { ModelPreset } from "@/lib/models/presets";
+import type { McpAppCall } from "@/lib/tools/mcp-tools";
 
 export type Role = "system" | "user" | "assistant";
 
@@ -48,6 +50,8 @@ export interface CodeRun {
   imageDescription?: string;
   /** generate_image / generate_video: what was made, kept in this browser under `id` as a data URL (lib/chat/file-store.ts). */
   media?: { kind: MediaKind; id: string };
+  /** An MCP server's page for this result (docs/product/code.md#mcp-apps), shown open; never sent to the model. */
+  app?: McpAppCall;
   /** The output was long: `output` is its head and tail, the whole of it is kept in this browser under this id (lib/tools/tool-output.ts). */
   outputId?: string;
 }
@@ -164,6 +168,8 @@ export interface ChatMessage {
   replyModel?: string;
   /** Assistant only, while waiting to try again (a lost connection, a rate limit): what the reply shows instead of the dots' line. Never saved. */
   retry?: string;
+  /** Assistant only, before the first words: how much of the chat a model on this computer has read. Never saved. */
+  reading?: ReadProgress;
   /** Assistant only: tools the model called in this turn. */
   toolCalls?: ToolCall[];
   /** Unix ms when the message was created. */
@@ -324,6 +330,8 @@ export interface SpendLimits {
 
 export interface ChatSettings {
   model: string;
+  /** A private chat: a local model is asked to keep none of it (`store: false`). */
+  noStore?: boolean;
   temperature: number;
   maxTokens: number;
   systemPrompt: string;
@@ -342,10 +350,12 @@ export interface ChatSettings {
   computerAccess: boolean;
   /**
    * NeuralGTR Desktop only: offer the tools of your MCP servers (Settings → Code) in chats
-   * (docs/product/code.md#mcp-servers-in-chats). Off by default; a tool that may change something is asked about
+   * (docs/product/code.md#mcp-servers-in-chats). On by default; a tool that may change something is asked about
    * on every call unless the user ticked "Don't ask again" for it. Never in shared chats.
    */
   mcpInChats: boolean;
+  /** The set of defaults these were saved with (lib/chat/conversation-store.ts `currentDefaults`). */
+  defaults?: number;
   /** Per request, set by use-chat (never saved): the MCP tools to offer (lib/tools/mcp-tools.ts). */
   mcpTools?: McpToolInfo[];
   /** Per request, set by use-chat (never saved): offer the memory tools (remember, forget, recall; docs/product/memory.md#memory-tools). */

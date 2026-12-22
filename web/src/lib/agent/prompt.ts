@@ -8,6 +8,7 @@
  * `subagentSystemPrompt` is the prompt of the read-only subagents the `task` tool starts.
  */
 
+import { AGENT_BROWSER_HOW } from "@/lib/browser/agent-browser";
 import { BROWSER_HOW } from "@/lib/browser/tools";
 import { SCREEN_PROMPT } from "@/lib/desktop/screen";
 import { subagentLines, type AgentDef } from "./agents";
@@ -41,6 +42,8 @@ export interface PromptContext {
   computer?: boolean;
   /** Screen control on (docs/product/code.md#screen-control): the app_* and screen_* tools are offered too. */
   screen?: boolean;
+  /** The app's built-in browser is on: the browser_* tools are offered (docs/product/code.md#the-agent-browser). */
+  browser?: boolean;
   /** The user's own browser is paired through the extension: the user_browser_* tools are offered (docs/product/browser-extension.md). */
   userBrowser?: boolean;
   /** Skills the agent can load with the skill tool. */
@@ -110,6 +113,22 @@ function cloudLines(minutes: number): string[] {
   ];
 }
 
+/** The most of a model's window the project's AGENTS.md may take, at about 3 characters a token. */
+const INSTRUCTIONS_SHARE = 0.25;
+
+/**
+ * The project's instructions for a model with a window of `contextTokens`: whole when they fit in a quarter of it, else
+ * their start and where to read on. A long AGENTS.md on a small window would otherwise leave no room for the work.
+ */
+export function fitInstructions(text: string, contextTokens: number): string {
+  const room = Math.floor(contextTokens * 3 * INSTRUCTIONS_SHARE);
+  if (text.length <= room) return text;
+  const cut = text.slice(0, room);
+  const kept = cut.slice(0, Math.max(cut.lastIndexOf("\n"), Math.floor(room / 2)));
+  const line = kept.split("\n").length + 1;
+  return `${kept}\n\n[AGENTS.md goes on: only its start fits here. Before you change files, search the rest (from about line ${line}) for the parts about them with grep or read_file on AGENTS.md, and follow those too.]`;
+}
+
 export function agentSystemPrompt(o: PromptContext): string {
   const now = o.now ?? new Date();
   const os = osName(o.platform);
@@ -142,8 +161,9 @@ export function agentSystemPrompt(o: PromptContext): string {
     "- Use task only when the user asks for subagents or parallel work: each runs a subagent with its own context that returns a report, and several task calls in one reply run at the same time. Otherwise do the work yourself. A subagent only reads, unless you set edit: then it works in its own git worktree and its changes come back as a branch (the user approves each one). Review a branch with git diff and merge it with git merge in run_command, or tell the user it's there. Set background when you have other work to do meanwhile: the call returns at once and its report comes as a note when it ends, so don't wait or poll for it. To give a subagent more work with what it already knows, call task with resume set to the id its report ended with.",
     ...(o.subagents ? subagentLines(o.agents ?? []).slice(1).map((l) => (l.startsWith("- ") ? `  ${l}` : `- ${l}`)) : []),
     ...teamLines(o.team),
+    ...(o.browser ? [`- ${AGENT_BROWSER_HOW}`] : []),
     ...(o.userBrowser
-      ? [`- The user's own browser (their Chrome or Edge, signed in as them) is connected through the NeuralGTR extension: the user_browser_* tools. They are not your agent browser (browser_open, for checking the app you build): use them when the user asks for something on a website in their browser, or a task needs a page behind their sign-in. ${BROWSER_HOW}`]
+      ? [`- The user's own browser (their Chrome or Edge, signed in as them) is connected through the NeuralGTR extension: the user_browser_* tools. They are not the built-in browser (browser_open, the app's own): use them when the user asks for something on a website in their browser, or a task needs a page behind their sign-in. ${BROWSER_HOW}`]
       : []),
     ...(o.cloud ? cloudLines(o.cloud.minutes) : []),
     o.cloud

@@ -20,7 +20,8 @@ export const DEFAULT_SETTINGS: ChatSettings = {
   think: false,
   codeTool: true,
   computerAccess: true,
-  mcpInChats: false,
+  mcpInChats: true,
+  defaults: 2,
   skills: true,
   readLinks: true,
   visuals: true,
@@ -90,8 +91,20 @@ export function withBlankChat(list: Conversation[], blank: () => Conversation): 
 
 /** Saves the chats, leaving out private ones: they never reach storage. */
 export const saveConversations = (c: Conversation[]) => write(CONVERSATIONS_KEY, c.filter((x) => !x.private));
+/**
+ * Settings saved (or synced from a device) before a default changed: every save stores every field, so the changed ones
+ * are left out once and take the new default; what the user picks after that is kept. 2: connectors in chats are on
+ * (2026-12-21).
+ */
+export function currentDefaults(saved: Partial<ChatSettings>): Partial<ChatSettings> {
+  if ((saved.defaults ?? 1) >= 2) return saved;
+  const { mcpInChats: _was, ...rest } = saved;
+  void _was;
+  return { ...rest, defaults: 2 };
+}
+
 export const loadSettings = (): ChatSettings => {
-  const saved = read<Partial<ChatSettings>>(SETTINGS_KEY, {});
+  const saved = currentDefaults(read<Partial<ChatSettings>>(SETTINGS_KEY, {}));
   // 256 was the default until 2026-11-25 and every save stored it, so it moves to the new default.
   if (saved.maxTokens === 256) delete saved.maxTokens;
   return { ...DEFAULT_SETTINGS, ...saved, modelOptions: cleanOptions(saved.modelOptions), helperModel: typeof saved.helperModel === "string" ? saved.helperModel : "", customModels: cleanCustomModels(saved.customModels), presets: cleanPresets(saved.presets), spendLimits: cleanLimits(saved.spendLimits) };

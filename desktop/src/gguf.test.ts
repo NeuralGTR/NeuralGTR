@@ -20,7 +20,7 @@ describe("a GGUF header", () => {
   it("counts only a hybrid model's attention layers, from their tensors", () => {
     const meta = { "general.architecture": "qwen35", "qwen35.block_count": 3, "qwen35.context_length": 262_144, "qwen35.attention.head_count": 16 };
     const tensors = { "blk.1.attn_k.weight": [2560, 512], "blk.1.attn_v.weight": [2560, 512], "blk.0.ssm_in.weight": [2560, 100] };
-    expect(read(ggufFile(meta, tensors))).toEqual({ arch: "qwen35", trained: 262_144, cache: [{ values: 1024, window: null }], mtp: false, embed: false });
+    expect(read(ggufFile(meta, tensors))).toEqual({ arch: "qwen35", trained: 262_144, cache: [{ values: 1024, window: null }], decision: null, task: null, width: null, mtp: false, embed: false });
   });
   it("counts from the metadata when the layers have no tensors of their own, or are in a split model's other files", () => {
     const meta = { "general.architecture": "x", "x.block_count": 2, "x.embedding_length": 64, "x.attention.head_count": 8, "x.attention.head_count_kv": 2 };

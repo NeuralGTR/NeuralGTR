@@ -76,5 +76,8 @@ export function messageContent(
     });
     return [...described, "The user attached the images above. You see a description of each, written by another model, not the picture itself.", withNotes].filter(Boolean).join("\n\n");
   }
-  return [...images.map((a) => ({ type: "image_url" as const, image_url: { url: a.dataUrl! } })), ...videoParts, { type: "text" as const, text: withNotes }];
+  // Named in the message (lib/chat/image-mentions.ts): each picture goes with its name, so the model knows which is meant.
+  const named = images.some((a) => m.content.includes(`@${a.name}`));
+  const pictures = images.flatMap((a): ContentPart[] => [...(named ? [{ type: "text" as const, text: `@${a.name}:` }] : []), { type: "image_url", image_url: { url: a.dataUrl! } }]);
+  return [...pictures, ...videoParts, { type: "text" as const, text: withNotes }];
 }

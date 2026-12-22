@@ -14,6 +14,7 @@ checked against current sources before they are built.
 - [Architecture](#architecture)
 - [What is built (phase 1)](#what-is-built-phase-1)
 - [Native feel](#native-feel)
+- [Windows](#windows)
 - [Startup](#startup)
 - [Updates](#updates)
 - [Signing in](#signing-in)
@@ -123,7 +124,7 @@ function for every app, `modelTitle` in `lib/models/model-strengths.ts`. Only El
 
 - `src/main.ts`: picks a free loopback port, starts the web app's standalone server
   (`build/web/server.js`, made by `npm run web`) in a utility process, waits for it, then opens the
-  window. The server's environment starts empty and gets only `PATH`, `HOME`, `TMPDIR`, `LANG`, any
+  windows ([Windows](#windows)). The server's environment starts empty and gets only `PATH`, `HOME`, `TMPDIR`, `LANG`, any
   `NEURALGTR_*` values the app was launched with, and the desktop settings (`src/policy.ts`):
   `NEURALGTR_SURFACE=desktop`, `NEURALGTR_LOCAL_PROVIDERS=1`, `NEURALGTR_ACCOUNTS=off`, the database
   under the app's data folder, and `NEURALGTR_DESKTOP_TOKEN`.
@@ -342,6 +343,14 @@ new versions.
   (`NEXT_IMAGES_UNOPTIMIZED=1` in `desktop/scripts/build-web.mjs`) and without `sharp`, the only native module it
   had, so the same files serve the x64 and arm64 apps.
 
+#### Nothing is written into the app
+
+The bundled server keeps refreshed pages in memory only (`NEXT_KEEP_CACHE_IN_MEMORY=1` in
+`desktop/scripts/build-web.mjs`, Next's `isrFlushToDisk`). Next would otherwise save them next to its own files, inside
+the installed app, and on macOS an added file breaks the app's signature: `codesign --verify --deep --strict` fails after
+the first run, and the system or a security tool may take the app for a modified one. The build stops if the setting is
+missing. Anything the app saves belongs in `<userData>`.
+
 The bundled
 server's other settings come from `<userData>/neuralgtr.env`, from `web/.env.local` while developing, or from the
 environment the app was launched with; only `NEURALGTR_*` keys are read. Hosted models need none of them: they come
@@ -371,13 +380,15 @@ The app should feel like a Mac app, not a web page in a frame:
   150px for them.
 - **Vibrancy:** the sidebar is translucent over the window's `sidebar` material.
 - **Menus** (`desktop/src/menu.ts`): the app menu (About, Check for Updates…, Settings ⌘,), File
-  (New Chat ⌘N, New Private Chat, Search Chats ⌘K, Open Code ⌘⇧C), Edit, View (Toggle Sidebar ⌘B, zoom, full screen), Window, Help
-  (Keyboard Shortcuts, Troubleshooting: [logs, a bug report, profiles](../operations/troubleshooting.md)). Items for shortcuts the page already handles show their key without taking
+  (New Chat ⌘N, New Window ⇧⌘N, New Private Chat, Search Chats ⌘K, Open Code ⌘⇧C, Close Tab ⌘W, Reopen Closed Tab ⇧⌘T, Close Window ⇧⌘W), Edit,
+  View (Toggle Sidebar ⌘B, zoom, full screen), Window (Next Tab ⌃Tab, Previous Tab ⌃⇧Tab), Help
+  (Keyboard Shortcuts, Troubleshooting: [logs, a bug report, profiles](../operations/troubleshooting.md)). Items for shortcuts the page already handles show their key, [the user's own](web.md#keyboard-shortcuts) if they changed it, without taking
   it; clicks reach the page as `neuralgtr:<command>` events (`web/src/lib/desktop/desktop-app.ts`).
 - **Right-click menu:** spelling suggestions, cut/copy/paste, open or copy a link, Look Up.
 - **No web-page behavior:** no rubber-band scrolling or pinch zoom, the arrow cursor on controls,
   no text selection on buttons, menus and the sidebar.
-- **Window state** (size, position, maximized) remembered in `<userData>/window-state.json`.
+- **Window state** (every window's size, position, maximized and session tabs) remembered in `<userData>/window-state.json`
+  ([Windows](#windows)).
 - **Wording:** "stays on this computer" instead of "in this browser" (`useIsDesktopApp`).
 - **Keeping the computer awake:** see [below](#keeping-the-computer-awake).
 
@@ -401,6 +412,30 @@ downloading. Each part tells the main process by name (`setWorking`), and Electr
 while at least one is working, so an idle app never keeps the computer up. Closing a laptop's lid still puts it to
 sleep: no app can stop that. The choice is kept in `<userData>/keep-awake.json`. [Local Anywhere](local-anywhere.md)
 has its own **Keep this computer awake** switch, for waiting while other devices are connected and nothing is working yet.
+
+## Windows
+
+There is one **main window**, with chats, settings and Code, and any number of **Code windows** beside it (up to 10 windows in
+all), so sessions can sit next to each other or on another screen.
+
+- **Opening one:** **File → New Window** (⇧⌘N), or the arrow button at the end of the [session tabs](code.md#session-tabs)
+  to take the open session along. A tab moves to any other window from its **⋯** menu. A session is a tab in one window
+  only, so its message box and approvals are never in two places: opening it elsewhere shows the window it is in.
+- **A Code window** has the projects, the tabs and the Inspector. **Chats and settings** at the top of its sidebar brings the
+  main window forward. It never loads or saves chats: a window keeps the whole chat list in memory and saves it whole,
+  so two of them would overwrite each other's. That is why only Code opens in more windows.
+- **Closing and quitting:** ⌘W closes the tab, and the window once there is none; ⇧⌘W closes the window. Its sessions stay in the
+  sidebar. Quitting remembers every open window, where it was and its tabs, and the next start brings them back; a
+  window whose screen is gone opens on one that is there. A window closed while others were open doesn't come back; the last one
+  closed does.
+- **Tray, notifications, a second start:** the app keeps running in the tray only once all windows are closed
+  (`src/lifecycle.ts`). A notification opens its session in the window that has it, else in the main one. Starting the
+  app again brings the last used window forward.
+- **The window buttons** on Windows and Linux are drawn by the system over the page, so each page tells its window whether its
+  theme is dark (`windows:look`), whatever the system's own setting.
+- **The same lockdown for all** ([Security](#security)): `createWindow` in `src/main.ts` makes every one. The preload tells the
+  page which kind it is; what a window may do is decided in the main process, from the window that sent the call.
+- `src/windows-machine.ts` has the rules (pure, tested), `src/windows.ts` the windows and the `windows:*` calls.
 
 ## Startup
 
@@ -641,7 +676,7 @@ nothing syncs, as when signed out, and connectors can't be kept in the account
   image optimizer fetches them itself.
 - **No admin console** on the desktop surface (`productOnly`): `/admin` and `/api/admin/*` are 404,
   and `adminHandler` refuses there as the second layer.
-- **Locked-down window:** sandboxed renderer, context isolation, no Node, no `<webview>`, no new
+- **Locked-down windows** (every one alike): sandboxed renderer, context isolation, no Node, no `<webview>`, no new
   windows; links to other sites open in the browser (web and mail links only), navigation away
   from the app is blocked.
 - **Permissions:** the microphone (audio only, never the camera), location, notifications and
@@ -792,6 +827,10 @@ Needs the owner (accounts, money or keys):
 | Signed Windows installer | a Windows code signing certificate (so SmartScreen stops warning; updates work without it) (`WINDOWS_CERTIFICATE_FILE`, `WINDOWS_CERTIFICATE_PASSWORD`); the installer itself is built ([Builds](#builds)) |
 | Cloud coding | a hosted sandbox provider and a GitHub App |
 | Flatpak, Snap and AUR published | the owner's Flathub (a submission the owner writes and sends: Flathub accepts none made with AI tools), Snap Store (classic review) and AUR accounts, and a public download of the release zips for the AUR package ([Builds](#builds)) |
+
+Not in a browser paired with the computer: [session tabs](code.md#session-tabs) and [file previews](code.md#file-previews).
+Tabs belong to the computer's windows, and a preview sends a whole file, which the paired link doesn't allow. A Code window
+can't add a model by typing its id: that is a setting, and settings are changed in the main window.
 
 Can be built without the owner: the rest of the agent's target. Signing `ngtr-sandbox.exe` comes with the Windows certificate.
 

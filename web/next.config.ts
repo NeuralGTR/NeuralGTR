@@ -48,6 +48,9 @@ const nextConfig: NextConfig = {
     // The proxy (src/proxy.ts) buffers request bodies up to this size and silently cuts the rest, which broke
     // chats carrying video (16 MB of clip per request, lib/chat/attachments.ts; docs/project/decisions.md).
     proxyClientMaxBodySize: "32mb",
+    // The desktop app's build (desktop/scripts/build-web.mjs) keeps refreshed pages in memory only: written to disk they
+    // would land inside the installed app, which breaks its signature (docs/product/desktop.md#nothing-is-written-into-the-app).
+    isrFlushToDisk: process.env.NEXT_KEEP_CACHE_IN_MEMORY !== "1",
   },
   async headers() {
     // Security headers on every response (docs/operations/security.md#headers). The content policy is kept to

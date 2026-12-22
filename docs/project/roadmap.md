@@ -172,8 +172,9 @@ without an account, and the app is free.
   - [x] Embeddings and Anthropic-style requests for MLX models (2026-12-11): `/v1/embeddings` from embedding models
         (llama-server with `--embeddings`, kept out of the chat picker), and `/v1/messages` for MLX models translated in
         the gateway ([desktop.md](../product/local-models.md#a-local-api-for-other-apps)) ([#83](https://github.com/NeuralGTR/NeuralGTR/issues/83))
-  - [ ] Speech: transcription and speech output, once the app has a local engine for them on every system
-        ([#85](https://github.com/NeuralGTR/NeuralGTR/issues/85))
+  - [x] Speech and transcription (2026-12-22): models that speak or transcribe, on the bundled llama-server on every
+        system, with **Try it** in Settings and a switch to use them for the app's own voice features
+        ([local-models.md](../product/local-models.md#speech-transcription-and-decisions)) ([#85](https://github.com/NeuralGTR/NeuralGTR/issues/85))
 - [ ] **More from local models** (2026-12-18): what the best local-model runners do that the app doesn't yet
   - [x] Other coding tools set up to use a local model in one step (2026-12-18): `ngtr launch <tool>` starts Claude Code,
         Codex, opencode, Aider, Qwen Code or any command on a local model through the local API, without touching their
@@ -181,7 +182,12 @@ without an account, and the app is free.
   - [x] Import Safetensors weights and quantize them to GGUF on this computer (2026-12-18): `ngtr models import` and
         **Settings → Models → On this computer → Import Safetensors weights**
         ([local-models.md](../product/local-models.md#importing-safetensors-weights)) ([#93](https://github.com/NeuralGTR/NeuralGTR/issues/93))
-  - [ ] Your own model: a base, a system prompt, settings and a LoRA adapter, listed by its own name ([#94](https://github.com/NeuralGTR/NeuralGTR/issues/94))
+  - [x] Local models that read images (2026-12-22): the model's image encoder downloaded with it, or later with **Get image
+        input** ([local-models.md](../product/local-models.md#images))
+  - [x] Decision models (2026-12-22): yes or no, labels and scores with probabilities, in Settings and at `/v1/systemone`
+        ([local-models.md](../product/local-models.md#speech-transcription-and-decisions))
+  - [x] Your own model: a base, a system prompt, settings and a LoRA adapter, listed by its own name
+        (2026-12-22) ([local-models.md](../product/local-models.md#your-own-models)) ([#94](https://github.com/NeuralGTR/NeuralGTR/issues/94))
   - [x] Local models on a server without the desktop app (2026-12-18): `ngtr models serve`, a systemd unit and a Docker
         image, the app's own code behind them; loopback unless told otherwise, always the key
         ([local-models.md](../product/local-models.md#running-on-a-server)) ([#95](https://github.com/NeuralGTR/NeuralGTR/issues/95))
@@ -192,6 +198,13 @@ without an account, and the app is free.
         at the right size, starts it and checks its speed; the recommended list is served by the website and checked
         daily, and a better model that fits is offered once, in a notification and on the page
         ([local-models.md](../product/local-models.md#best-setup-for-this-computer))
+  - [x] MLX conversations kept on disk, off by default (2026-12-22)
+        ([local-models.md](../product/local-models.md#conversations-remembered-on-disk))
+  - [x] More tools in `ngtr launch` (2026-12-22): Copilot CLI, Droid, Kimi Code, Pi, oh-my-pi, Poolside, OpenClaw (one
+        task), DeepSeek Harness and VS Code, a picker, and **Use your models in other apps** in the desktop app
+        ([local-models.md](../product/local-models.md#starting-a-coding-tool-on-your-local-models))
+  - [x] Local models in VS Code's own Chat, through our extension (2026-12-22)
+        ([vscode.md](../product/vscode.md#local-models-in-vs-codes-chat))
   - [x] A context length for every local model, Automatic by default (2026-12-20)
         ([local-models.md](../product/local-models.md#context-and-memory))
   - [x] A models folder of your choice, for example on another disk (2026-12-20)
@@ -912,8 +925,9 @@ client attaches to, and reach into editors. In rough order; each works with any 
 - [ ] **One local agent service:** the agent host as one long-lived background service that the desktop window,
       `ngtr` and the browser extension all attach to (several clients may watch one session), with a typed client
       generated from the protocol instead of written by hand ([#53](https://github.com/NeuralGTR/NeuralGTR/issues/53))
-- [ ] **Editor clients:** the Agent Client Protocol (ACP) so NeuralGTR Code runs inside editors that speak it
-      (Zed, JetBrains), and a VS Code extension ([#54](https://github.com/NeuralGTR/NeuralGTR/issues/54))
+- [x] **Editor clients** (2026-12-22): the Agent Client Protocol (ACP) with `ngtr acp`, so NeuralGTR Code runs inside
+      editors that speak it (Zed, JetBrains), and a VS Code extension
+      ([code.md](../product/code.md#in-your-editor-ngtr-acp)) ([#54](https://github.com/NeuralGTR/NeuralGTR/issues/54))
   - [x] A first VS Code extension before ACP: a key that opens `ngtr` in a split terminal and passes the open file
         or selection as `@path#L37-42` (e0d495e, 2026-11-28, [vscode.md](../product/vscode.md))
 - [x] **One policy vocabulary:** managed policy, permission rules and saved approvals as one list of allow/deny
@@ -1043,9 +1057,11 @@ listed above are left out). Roughly in order of value for the effort.
       the repository's own Actions runner with the user's key, on a new branch, and opens a pull request; set up
       with `ngtr github install` (a workflow file and secrets). Needs no sandbox provider, unlike
       [cloud coding](#next-neuralgtr-code-see-desktopmd) ([#60](https://github.com/NeuralGTR/NeuralGTR/issues/60))
-- [ ] **Projects on other machines:** open a project over SSH (the agent host runs on the server) and in a WSL
-      distro on Windows, in the desktop app and `ngtr` ([#61](https://github.com/NeuralGTR/NeuralGTR/issues/61))
-- [ ] **A headless agent host with the web app in front** (2026-12-06): `ngtr serve` runs the agent host on a server
+- [x] **Projects on other machines** (2026-12-22): open a project over SSH (the agent host runs on the server) and in a
+      WSL distro on Windows, in the desktop app and `ngtr`
+      ([remote.md](../product/remote.md#projects-over-ssh-and-in-wsl)) ([#61](https://github.com/NeuralGTR/NeuralGTR/issues/61))
+- [x] **A headless agent host with the web app in front** (2026-12-06, done 2026-12-22,
+      [remote.md](../product/remote.md#a-server-ngtr-serve)): `ngtr serve` runs the agent host on a server
       or a computer without a window, and the web app's Code view connects to it (signed in, never open to the network
       without a key) ([#62](https://github.com/NeuralGTR/NeuralGTR/issues/62))
 - [x] **Share a Code session as a link** (2026-12-06, done 2026-12-11): **Export to share**'s stripped session published as a
@@ -1070,7 +1086,8 @@ listed above are left out). Roughly in order of value for the effort.
   - [ ] Open `path:line` from replies and diffs in your editor, also from `ngtr` in VS Code ([#87](https://github.com/NeuralGTR/NeuralGTR/issues/87))
   - [ ] Project checks for monorepo subfolders and from CI workflows ([#88](https://github.com/NeuralGTR/NeuralGTR/issues/88))
   - [x] Redo after a rewind in the desktop app, shared with `ngtr`'s `/redo` (one host command; docs/product/code.md#rewind; [#91](https://github.com/NeuralGTR/NeuralGTR/issues/91))
-  - [ ] Plugins installed from a Git URL at a pinned commit, updated and removed on request ([#99](https://github.com/NeuralGTR/NeuralGTR/issues/99))
+  - [x] Plugins installed from npm at an exact version or a Git repository at a pinned commit, updated and removed on
+        request, with `/` commands and sandboxed panels (2026-12-22, [code.md](../product/code.md#installing-plugins)) ([#99](https://github.com/NeuralGTR/NeuralGTR/issues/99))
   - [ ] Publish an artifact to your own host (S3, Cloudflare, Vercel) through a plugin, asked every time ([#102](https://github.com/NeuralGTR/NeuralGTR/issues/102))
   - [ ] OpenTelemetry export of sessions to your own collector, off by default ([#100](https://github.com/NeuralGTR/NeuralGTR/issues/100))
 - [x] **Found missing next to OpenCode** (2026-12-21): ripgrep in every package ([Search](../product/code.md#search)); a
@@ -1080,6 +1097,25 @@ listed above are left out). Roughly in order of value for the effort.
       [long sessions](../product/code.md#pictures-in-a-long-session); [secrets](../product/code.md#secrets) typed into a masked
       box the model never sees; `/compact`, and earlier summaries on very large windows
       ([Compaction](../product/code.md#compaction)); [automations that run a command](../product/code.md#automations-that-run-a-command)
+- [x] **The desktop app as a full workspace** (2026-12-22)
+  - [x] A built-in browser: websites with tabs and a saved profile, the agent on websites with per-site approval, sign-in
+        import and unpacked extensions ([code.md](../product/code.md#the-agent-browser))
+  - [x] Session tabs, and several windows for Code ([code.md](../product/code.md#session-tabs),
+        [desktop.md](../product/desktop.md#windows))
+  - [x] Built-in themes and shortcuts you can change ([web.md](../product/web.md#themes))
+  - [x] File previews in Code (PDF, Word, Excel, PowerPoint, pictures, Markdown, text), and voice input in Code
+        ([code.md](../product/code.md#file-previews))
+- [x] **More for the agent** (2026-12-22)
+  - [x] Subagents of subagents, two levels deep, with shared limits and a live tree
+        ([code.md](../product/code.md#subagents-of-subagents))
+  - [x] Automations on a cron schedule, with a script, or started by an MCP server ([code.md](../product/code.md#automations))
+  - [x] Skills from MCP servers, and MCP apps (off by default) ([code.md](../product/code.md#mcp-apps))
+  - [x] An SDK for `ngtr serve` in `sdk/`, not published yet ([agent-host.md](../product/agent-host.md#for-your-own-programs))
+- [x] **Long sessions and local models without the waits** (2026-12-21): a full context is summarized and the
+      conversation goes on ([Compaction](../product/code.md#compaction)); a loaded local model stays ready between
+      messages ([Loading and unloading](../product/local-models.md#loading-and-unloading)); pictures named in the text
+      ([Images in a message](../product/web.md#images-in-a-message)); **Running now** and what fills the context in the
+      Inspector ([Inspector](../product/code.md#inspector)); Code mode and connectors in chats on by default
 - [x] **The account's switches in the browser too** (2026-12-21): providers, sync, scheduled chats and shared chats, each
       turned off per browser and refused by the server ([accounts.md](../product/accounts.md#through-your-account));
       shared projects reach the account from the desktop app

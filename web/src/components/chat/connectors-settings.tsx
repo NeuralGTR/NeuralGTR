@@ -13,7 +13,7 @@ import { CONNECTOR_CATEGORIES, CONNECTORS, connectorFor, findConnectors, type Co
 import { DOWNLOAD_URL } from "@/lib/site";
 import { forgetMcpTools } from "@/lib/tools/mcp-tools";
 
-import { McpSignIn, parseSecrets } from "./mcp-settings";
+import { McpAppsSwitch, McpSignIn, parseSecrets } from "./mcp-settings";
 import { Group, input, Row, secondaryBtn, Switch } from "./settings-controls";
 
 const cleanError = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (Tool)?Error: /, "");
@@ -201,6 +201,7 @@ function DesktopConnectors({ filters, shown, inChats, setInChats }: { filters: R
         <Row title={t("useInChats")} hint={t("useInChatsHint")}>
           <Switch checked={inChats} onChange={setInChats} label={t("useInChats")} />
         </Row>
+        <McpAppsSwitch />
         <Row title={t("yours")} hint={remote.length ? (accountReady ? t("yoursHintAccount") : t("yoursHint")) : t("noneYet")} stack>
           {loadError && <p className="text-sm text-danger">{t("fileError", { error: loadError })}</p>}
           {placeError && (

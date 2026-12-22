@@ -53,10 +53,27 @@ describe("the agent's browser", () => {
     [{ op: "state" }, { op: "state" }],
     [{ op: "back", url: "x" }, { op: "back" }],
     [{ op: "dock", rect: { x: 1 } }, { op: "dock", rect: { x: 1 } }],
-    [{ op: "open", url: "localhost:3000" }, { op: "open", url: "localhost:3000" }],
+    [{ op: "open", url: "localhost:3000" }, { op: "open", url: "localhost:3000", newTab: false }],
     [{ op: "open" }, null],
-    [{ op: "open", url: "x".repeat(3000) }, null],
     [{ op: "eval", code: "1" }, null],
     [{}, null],
   ])("reads the panel request %j", (raw, want) => expect(parseViewOp(raw)).toEqual(want));
+});
+
+describe("what the Browser panel may ask", () => {
+  it.each<[Record<string, unknown>, unknown]>([
+    [{ op: "state", extra: 1 }, { op: "state" }],
+    [{ op: "open", url: "a.test", newTab: "yes" }, { op: "open", url: "a.test", newTab: false }],
+    [{ op: "suggest", query: "sh" }, { op: "suggest", query: "sh" }],
+    [{ op: "suggest", query: { a: 1 } }, { op: "suggest", query: "" }],
+    [{ op: "agent", on: false }, { op: "agent", on: false }],
+    [{ op: "forget-site", site: "a.test", of: "p1" }, { op: "forget-site", site: "a.test", project: "p1" }],
+    [{ op: "import", browser: "firefox", profile: "a", sites: ["a.test"] }, { op: "import", browser: "firefox", profile: "a", sites: ["a.test"] }],
+  ])("%j", (a, op) => expect(parseViewOp(a)).toEqual(op));
+
+  it.each<Record<string, unknown>>([
+    {}, { op: "eval" }, { op: "__proto__" }, { op: "open" }, { op: "open", url: "x".repeat(9000) }, { op: "select" }, { op: "agent", on: "yes" }, { op: "zoom", to: 500 },
+    { op: "engine", engine: "https://evil.test/?q=" }, { op: "forget-site" }, { op: "download-show", id: 5 }, { op: "extension-add-from", path: "/x" },
+    { op: "import-look", browser: "../chrome" }, { op: "import", browser: "chrome", profile: "Default", sites: "all" }, { op: "import", browser: "chrome", profile: "Default", sites: Array(101).fill("a.test") },
+  ])("refuses %j", (a) => expect(parseViewOp(a)).toBeNull());
 });

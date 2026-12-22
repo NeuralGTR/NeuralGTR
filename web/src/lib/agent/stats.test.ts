@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { toMessages, type AgentItem } from "./loop";
-import { ago, sessionStats } from "./stats";
+import { ago, contextParts, sessionStats } from "./stats";
 
 const tool = (name: string, extra: Partial<Extract<AgentItem, { kind: "tool" }>> = {}): AgentItem =>
   ({ kind: "tool", id: Math.random().toString(36), callId: "c", name, args: {}, status: "done", output: "", ...extra }) as AgentItem;
@@ -60,5 +60,24 @@ describe("a tool call being written", () => {
     expect(draftPath('{"path": "index.ht')).toBeUndefined();
     expect(draftPath('{"path": "site/index.html", "content": "<!DOC')).toBe("site/index.html");
     expect(draftPath('{"path":"a\\"b.txt"')).toBe('a"b.txt');
+  });
+});
+
+describe("what fills the context", () => {
+  const reply = (extra: object): AgentItem => ({ kind: "assistant", id: Math.random().toString(36), text: "", calls: [], at: 0, ...extra }) as AgentItem;
+  it("splits it by what took it, with the instructions from the provider's own count", () => {
+    const items: AgentItem[] = [{ kind: "user", id: "u", text: "x".repeat(400), at: 0 }, reply({ text: "y".repeat(40), usage: { input: 5100, output: 10 } }), tool("run_command", { output: "z".repeat(1996) })];
+    const parts = Object.fromEntries(contextParts(items).map((p) => [p.part, p.tokens]));
+    expect(parts).toEqual({ instructions: 5000, messages: 100, replies: 10, commands: 500 });
+    expect(sessionStats(items).tokens).toBe(5610);
+  });
+  it("drops what a summary replaced", () => {
+    const big = tool("read_file", { output: "z".repeat(40_000) });
+    const items: AgentItem[] = [{ kind: "user", id: "u", text: "go", at: 0 }, big, { kind: "compaction", id: "c", at: 0, status: "done", text: "Goal: go", steps: 2 }];
+    expect(contextParts(items).map((p) => p.part)).toEqual(["summary"]);
+    expect(sessionStats(items).tokens).toBeLessThan(1000);
+  });
+  it("counts the tokens subagents used apart", () => {
+    expect(sessionStats([tool("task", { sub: [reply({ usage: { input: 900, output: 100 } })] })]).subagentTokens).toBe(1000);
   });
 });

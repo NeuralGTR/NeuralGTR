@@ -5,9 +5,10 @@ import { useEffect, useState } from "react";
 
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { loadMcpServers, saveMcpServers, signInMcp, type McpServerInput, type McpServerView } from "@/lib/agent/sessions";
+import { desktopCall } from "@/lib/desktop/desktop-bridge";
 import { forgetMcpTools } from "@/lib/tools/mcp-tools";
 
-import { input, secondaryBtn } from "./settings-controls";
+import { input, Row as SettingRow, secondaryBtn, Switch } from "./settings-controls";
 
 /**
  * One row of the editor. `secrets` holds env (local) or header (remote) lines: `KEY=value` sets a value, a bare
@@ -97,6 +98,35 @@ export function McpSignIn({ server, projectId, onDone, className = "" }: { serve
       )}
       {state.status === "failed" && <span className="basis-full text-danger">{state.error}</span>}
     </span>
+  );
+}
+
+/**
+ * Whether servers may show pages of their own (docs/product/code.md#mcp-apps): off until turned on, for chats and Code,
+ * kept by the desktop app. In Settings → Code and Settings → Connectors.
+ */
+export function McpAppsSwitch() {
+  const t = useTranslations("settings.mcp");
+  const [on, setOn] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const call = (arg: { on?: boolean }) =>
+    desktopCall<{ on: boolean }>("code:mcp-apps", arg).then(
+      (r) => {
+        setOn(r.on);
+        setError(null);
+      },
+      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+    );
+  useEffect(() => void call({}), []);
+  const change = (v: boolean) =>
+    void call({ on: v }).then(() => {
+      // The servers were closed: chats list their tools again on the next message.
+      forgetMcpTools();
+    });
+  return (
+    <SettingRow title={t("apps")} hint={error ? <span className="text-danger">{error}</span> : t("appsHint")}>
+      {on !== null && <Switch checked={on} onChange={change} label={t("apps")} />}
+    </SettingRow>
   );
 }
 

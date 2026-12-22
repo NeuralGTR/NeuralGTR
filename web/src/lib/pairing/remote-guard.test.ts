@@ -41,6 +41,7 @@ describe("sessions kept to the computer", () => {
     ["steering it", { type: "session.steer", id: "kept", text: "go" }],
     ["answering for it", { type: "session.answer", id: "kept", approval: { kind: "allow" } }],
     ["stopping it", { type: "session.stop", id: "kept" }],
+    ["stopping one of its subagents", { type: "session.stop-subagent", id: "kept", toolId: "t" }],
     ["deleting it", { type: "session.delete", id: "kept" }],
   ] as const)("refuses %s, from a device of any access", (_n, cmd) => {
     expect(() => keepLocal(cmd as never, local)).toThrow(KEPT_LOCAL);

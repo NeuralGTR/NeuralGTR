@@ -26,6 +26,7 @@ import { managedPolicy, policyRefusal } from "../src/managed-policy.js";
 import { blocks, hookNote, loadHooks } from "../src/code/hooks.js";
 import { HttpTransport, McpAuthRequired, McpClient, PROJECT_MCP_FILES, StdioTransport, callReconnecting, mcpToolName, parseMcpConfig, parseServer, projectMcpConfig, withTimeout, type McpServer, type McpTool } from "../src/code/mcp.js";
 import { oauth, type Entry } from "../src/code/mcp-oauth.js";
+import { SkillChanged, listSkills, loadSkill, skillFiles, skillHash, skillViews, splitSkillName, type McpSkill, type SkillView } from "../src/code/mcp-skills.js";
 import { ToolError, commandEnv, mcpPolicy } from "../src/code/rules.js";
 import { runHooks } from "../src/code/run-tool.js";
 import { sandboxArgv, sandboxAvailable, tempDirs, type Project } from "../src/code/tools.js";
@@ -172,21 +173,31 @@ export interface McpServerView {
   name: string;
   scope: Scope;
   tools: McpToolView[];
+  /** Skills it offers (docs/product/code.md#skills-from-mcp-servers). */
+  skills?: SkillView[];
   error: string | null;
   needsSignIn: boolean;
 }
 
 /**
  * The `code:mcp-tools` / `code:mcp-call` answers for one project. `ask` puts a yes/no question to the person at the
- * terminal; null when nobody is there. Servers start on the first `tools()` and stay up until `close()`.
+ * terminal; null when nobody is there. Servers start on the first `tools()` and stay up until `close()`. `extra` adds
+ * servers the program that started ngtr passed (an editor, over ACP: cli/acp.ts); one replaces yours of the same name.
  */
-export function mcpCalls(o: { state: string; root: string; sandbox: boolean; ask: () => ((question: string) => Promise<boolean>) | null; open?: (url: string) => void }) {
+interface Conn {
+  client: McpClient;
+  tools: McpTool[];
+  skills: McpSkill[];
+}
+
+export function mcpCalls(o: { state: string; root: string; sandbox: boolean; ask: () => ((question: string) => Promise<boolean>) | null; open?: (url: string) => void; extra?: () => Record<string, McpServer> }) {
   const auth = mcpAuth(o.state, o.open ?? openInBrowser);
-  const conns = new Map<string, Promise<{ client: McpClient; tools: McpTool[] }>>();
+  const conns = new Map<string, Promise<Conn>>();
+  const skilled = new Map<string, { key: string; server: McpServer; skills: SkillView[] }>();
   const routes = new Map<string, { key: string; tool: string; server: McpServer; readOnly: boolean }>();
   const declined = new Set<string>();
 
-  const connect = async (s: McpServer) => {
+  const connect = async (s: McpServer): Promise<Conn> => {
     let client: McpClient;
     if (s.type === "http") client = new McpClient(new HttpTransport(s.url, s.headers, auth.tokenSource(s.url)));
     else {
@@ -197,7 +208,9 @@ export function mcpCalls(o: { state: string; root: string; sandbox: boolean; ask
     }
     try {
       await withTimeout(CONNECT_MS, undefined, (signal) => client.connect(signal), say("startingTheMcpServer"));
-      return { client, tools: await withTimeout(CONNECT_MS, undefined, (signal) => client.listTools(signal), say("listingTheMcpServerS")) };
+      const tools = await withTimeout(CONNECT_MS, undefined, (signal) => client.listTools(signal), say("listingTheMcpServerS"));
+      // A server whose skills can't be listed still gives its tools.
+      return { client, tools, skills: await withTimeout(CONNECT_MS, undefined, (signal) => listSkills(client, signal), say("listingTheMcpServerS")).catch(() => []) };
     } catch (e) {
       client.close();
       throw e;
@@ -224,6 +237,7 @@ export function mcpCalls(o: { state: string; root: string; sandbox: boolean; ask
     } catch (e) {
       errors.push({ name: "mcp.json", scope: "user", tools: [], error: e instanceof Error ? e.message : String(e), needsSignIn: false });
     }
+    mine = { ...mine, ...o.extra?.() };
     const list = Object.entries(mine).map(([name, server]) => ({ name, scope: "user" as Scope, server }));
     const proj = await readProject(o.root);
     if (proj?.error) errors.push({ name: proj.files.join(", "), scope: "project", tools: [], error: proj.error, needsSignIn: false });
@@ -247,17 +261,22 @@ export function mcpCalls(o: { state: string; root: string; sandbox: boolean; ask
     async tools(): Promise<{ servers: McpServerView[] }> {
       const { list, errors } = await servers();
       routes.clear();
+      skilled.clear();
       const out = await Promise.all(
         list.map(async ({ name, scope, server }): Promise<McpServerView> => {
           const key = `${scope}:${name}:${JSON.stringify(server)}`;
           try {
-            const { tools } = await connection(key, server);
+            const { tools, skills: offered } = await connection(key, server);
+            const skills = skillViews(name, offered);
+            if (skills.length) skilled.set(name, { key, server, skills });
             return {
+              skills,
               name,
               scope,
               error: null,
               needsSignIn: false,
-              tools: tools.map((t) => {
+              // A tool only for the server's apps isn't the model's to call, and a terminal shows no apps.
+              tools: tools.filter((t) => t.ui.model).map((t) => {
                 const full = mcpToolName(name, t.name);
                 routes.set(full, { key, tool: t.name, server, readOnly: t.readOnly });
                 return { name: full, server: name, tool: t.name, description: t.description, inputSchema: t.inputSchema, readOnly: t.readOnly };
@@ -270,6 +289,44 @@ export function mcpCalls(o: { state: string; root: string; sandbox: boolean; ask
         }),
       );
       return { servers: [...out, ...errors] };
+    },
+
+    /** The skills of the servers that were started, for the `/` menu. */
+    skills: (): SkillView[] => [...skilled.values()].flatMap((s) => s.skills),
+
+    /**
+     * Loads one of a server's skills, once the person at the terminal said yes to exactly its files (kept by their hash
+     * in `<state>/mcp-skill-approvals.json`). With nobody there, only one already approved is loaded.
+     */
+    async skill(name: unknown, file: string | undefined, present: boolean): Promise<{ output: string }> {
+      const refused = policyRefusal(managedPolicy(), "skill", { name });
+      if (refused) throw new ToolError(refused);
+      const at = splitSkillName(name);
+      const from = at && skilled.get(at.server);
+      if (!at || !from) throw new ToolError(`There is no skill ${String(name).slice(0, 120)}: its MCP server isn't connected.`);
+      const c = await connection(from.key, from.server);
+      const skill = c.skills.find((s) => s.name === at.skill);
+      if (!skill) throw new ToolError(`The MCP server ${at.server} has no skill ${at.skill} any more.`);
+      const approvals = path.join(o.state, "mcp-skill-approvals.json");
+      const id = `${o.root}:${at.server}:${skill.uri}`;
+      const hash = skillHash(JSON.stringify(from.server), skill);
+      if (readJson(approvals)[id] !== hash) {
+        const ask = present ? o.ask() : null;
+        // A no holds for these files until ngtr ends, so the model can't ask again and again.
+        if (declined.has(hash)) throw new ToolError("The user didn't allow this skill. Go on without it.");
+        const files = skillFiles(skill);
+        const ok = !!ask && (await ask(say("useSkill", { name: `${at.server}:${skill.name}`, server: at.server, description: skill.description, count: files.length, files: files.slice(0, 20).join("\n    ") })));
+        if (!ok && ask) declined.add(hash);
+        if (!ok) throw new ToolError(ask ? "The user didn't allow this skill. Go on without it." : "This skill isn't approved, and no one is at the terminal to approve it. Go on without it.");
+        writeJson(o.state, approvals, { ...readJson(approvals), [id]: hash });
+      }
+      try {
+        return { output: await withTimeout(CONNECT_MS, undefined, (signal) => loadSkill(c.client, at.server, skill, file, signal), `Loading the skill ${at.server}:${skill.name}`) };
+      } catch (err) {
+        // Listed again, so a skill that was changed on purpose is asked about as it is now.
+        if (err instanceof SkillChanged) c.skills = await withTimeout(CONNECT_MS, undefined, (signal) => listSkills(c.client, signal), "Listing the MCP server's skills").catch(() => c.skills);
+        throw err;
+      }
     },
 
     async call(name: string, args: Record<string, unknown>, signal: AbortSignal, session?: string): Promise<{ output: string; image?: string }> {

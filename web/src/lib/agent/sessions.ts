@@ -72,7 +72,10 @@ async function tx(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReques
 // ---- the host and this page's view of it ----
 
 /** What the page needs from a host, wherever it runs. */
-type Link = Pick<AgentHost, "handle" | "load">;
+type Link = Pick<AgentHost, "handle" | "load"> & {
+  /** Shows its sessions again after the page worked in another computer; without it, `load` does. */
+  resume?: () => Promise<void>;
+};
 
 let view: HostView = emptyView();
 const listeners = new Set<() => void>();
@@ -123,17 +126,24 @@ function backgroundLink(): Link {
   // Events that come before the snapshot are kept and applied on top of it.
   let early: HostEvent[] | null = [];
   let loading: Promise<void> | null = null;
+  let asked = 0;
+  /** A fresh snapshot, whatever was loaded or is on its way. */
+  const resume = () => {
+    early = [];
+    loading = null;
+    setView(emptyView());
+    return load();
+  };
+  // Only while it is the link: when this page works in another computer, its view comes from there.
   onDesktopEvent("agent:event", (data) => {
+    if (link !== self) return;
     const ev = data as HostEvent;
     if (early) early.push(ev);
     else setView(applyEvent(view, ev));
   });
   // The background process restarted (it crashed): its turns ended; take a fresh snapshot.
   onDesktopEvent("agent:reset", () => {
-    early = [];
-    loading = null;
-    setView(emptyView());
-    void load();
+    if (link === self) void resume();
   });
   // A rule the agent saved ("Always") is stored here, with the others.
   onDesktopEvent("agent:rules", (data) => {
@@ -160,6 +170,7 @@ function backgroundLink(): Link {
 
   const load = () =>
     (loading ??= (async () => {
+      const mine = ++asked;
       await Promise.all([pushConfig(), pushProviders()]);
       // Sessions this window kept before the background host: copied over once (they stay in IndexedDB too).
       let imported = false;
@@ -178,19 +189,23 @@ function backgroundLink(): Link {
         }
       }
       const snap = await desktopCall<HostView>("agent:snapshot");
+      // Another computer's Code is shown now, or a newer snapshot is on its way.
+      if (link !== self || asked !== mine) return;
       const pending = early ?? [];
       early = null;
       setView(pending.reduce(applyEvent, { ...snap, loaded: true }));
     })());
 
-  return {
+  const self: Link = {
     handle: (cmd) => {
       // A new session shows at once; the host's session.put replaces it moments later.
       if (cmd.type === "session.create") setView({ ...view, sessions: { ...view.sessions, [cmd.session.id]: cmd.session } });
       return desktopCall("agent:command", cmd);
     },
     load,
+    resume,
   };
+  return self;
 }
 
 // In the desktop app turns always run in its background process, so they outlive the window. The page host is for the
@@ -213,7 +228,7 @@ export function attachRemoteHost(client: Pick<AgentClient, "command" | "view" | 
     if (link !== remote) return;
     link = own;
     setView(emptyView());
-    void own.load();
+    void (own.resume ?? own.load)();
   };
 }
 
@@ -282,6 +297,10 @@ export const setSessionFlags = (id: string, set: { unread?: boolean; archived?: 
 
 export const isRunning = (id: string) => !!view.running[id];
 export const stop = (id: string) => void link.handle({ type: "session.stop", id });
+/** Stops one subagent and what it started (docs/product/code.md#subagents-of-subagents); the turn goes on. */
+export const stopSubagent = (id: string, toolId: string) => link.handle({ type: "session.stop-subagent", id, toolId });
+/** Runs a tool an MCP app asked for (docs/product/code.md#mcp-apps), after the session's rules and the user's OK. */
+export const callForApp = (id: string, toolId: string, tool: string, args: Record<string, unknown>) => link.handle({ type: "session.mcp-app-call", id, toolId, tool, args });
 
 /**
  * A message sent while the agent works: added to the running turn before its next step (loop.ts `inbox`). Messages

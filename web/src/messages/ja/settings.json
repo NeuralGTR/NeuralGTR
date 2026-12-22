@@ -54,7 +54,7 @@
     "webSearchInCode": "Code でのウェブ検索",
     "webSearchAndFetch": "web_search と fetch_url で、ドキュメント、エラーメッセージ、パッケージのバージョンを調べます。チャットと同じく、このアプリのサーバーが実行します。",
     "agentBrowser": "エージェントのブラウザ",
-    "aBrowserTheAgent": "エージェントが開発サーバーやプロジェクトのページを確認するためのブラウザです：ページを読み、クリック、入力、スクリーンショット、コンソールの読み取りができます。Inspector のブラウザタブで様子を見られます。このコンピューターのサーバーとプロジェクトのファイルだけです。",
+    "aBrowserTheAgent": "あなたとエージェントが共有する本物のブラウザです。Inspector のブラウザタブにあります。エージェントはそこで開発サーバーやプロジェクトのページを確認し、ウェブサイトを使用する前にはあなたに確認します。",
     "checkpoints": "チェックポイント",
     "saveTheProjectBefore": "各メッセージの前にプロジェクトを保存し、その時点に巻き戻せるようにします。オフにすると大きなプロジェクトで少し時間を節約できますが、巻き戻しは使えなくなります。",
     "subfolderInstructions": "サブフォルダーの指示",
@@ -76,7 +76,12 @@
     "resetCodeSettings": "Code の設定をリセット",
     "putEverySettingOn": "このページのすべての設定をデフォルトに戻します。セッション、プロジェクト、スキルは残ります。",
     "reset": "リセット",
-    "noneAddOneE": "なし。追加してください。例：Deny git push *。"
+    "noneAddOneE": "なし。追加してください。例：Deny git push *。",
+    "subagentLimits": "サブエージェントの上限",
+    "subagentLimitsHint": "メッセージごとの全体の上限です。自分のサブエージェントを起動できる階層の深さ（{min, number}〜{max, number}、1 はなし）、起動できる数、使えるトークン数を決めます。",
+    "subagentLevels": "階層",
+    "subagentCount": "メッセージごとのサブエージェント数",
+    "subagentTokens": "合計トークン数（空欄は上限なし）"
   },
   "hooks": {
     "loading": "読み込んでいます…",
@@ -132,7 +137,9 @@
       "remote": "例：リモートのサーバー"
     },
     "fileError": "MCP サーバーのファイル：{error} ここで保存すると置き換えられます。",
-    "savedNote": "保存しました。サーバーは次のメッセージから起動します。"
+    "savedNote": "保存しました。サーバーは次のメッセージから起動します。",
+    "apps": "MCP サーバーのアプリを表示",
+    "appsHint": "一部のサーバーは、チャットや Code にグラフ、フォーム、地図などの独自のページを表示できます。サーバー名を示す閉じた枠の中で動作し、変更を伴う操作はモデルの呼び出しと同じように確認されます。ページは、サーバーが指定し上部に表示されるサイトに接続できます。オン・オフを切り替えるとサーバーが再起動します。"
   },
   "memory": {
     "rememberThingsAboutMe": "自分のことを覚えてもらう",
@@ -372,16 +379,40 @@
   },
   "plugins": {
     "plugins": "プラグイン",
-    "foldersInNeuralgtrPlugins": "~/.neuralgtr/plugins 内の plugin.json があるフォルダー：エージェントループのフック、テーマ（一般 → 外観）、入力欄のボタン、Inspector パネル。プラグインはオンにするまで何もせず、ファイルが変わるとまた確認します。",
+    "foldersInNeuralgtrPlugins": "NeuralGTR Code を拡張します: エージェントループのフック、テーマ、入力欄のボタン、/ コマンド、パネル。プラグインは隔離されて動作し、許可するまで何もせず、ファイルが変わると再度確認します。",
     "loading": "読み込んでいます…",
-    "noPluginsYet": "まだプラグインがありません。",
+    "noPluginsYet": "プラグインはまだありません。上からインストールするか、plugin.json を含むフォルダーを ~/.neuralgtr/plugins に置いてください。",
     "turnOff": "オフにする",
     "reviewAndTurnOn": "確認してオンにする…",
     "status": {
       "error": "使用できません：{error}",
       "on": "オン",
       "off": "まだオンにしていません"
-    }
+    },
+    "from": "npm パッケージまたは Git アドレス",
+    "install": "インストール…",
+    "fetching": "取得中…",
+    "installHint": "正確なバージョンまたはコミットを取得して検証し、何が追加されるかを確認してからインストールします。@1.2.3 や #ブランチで指定できます。",
+    "installed": "インストールしてオンにしました。",
+    "notInstalled": "何もインストールされていません。",
+    "adds": "追加内容: {what}",
+    "addsHooks": "フック {count} 件（{names}）",
+    "addsThemes": "テーマ {count} 件（{names}）",
+    "addsButtons": "ボタン {count} 件（{names}）",
+    "addsCommands": "コマンド {count} 件（{names}）",
+    "addsPanels": "パネル {count} 件（{names}）",
+    "fromNpm": "npm から: {name} {version}",
+    "fromGit": "Git から: {repository} の {commit}{ref, select, none {} other {（{ref}）}}",
+    "yourFolder": "自分のフォルダー: {dir}",
+    "check": "更新を確認",
+    "checking": "確認中…",
+    "newest": "{name} は最新です。",
+    "updateTo": "{version} に更新…",
+    "updating": "更新中…",
+    "updated": "{name} を更新しました。",
+    "notUpdated": "{name} は更新していません。",
+    "remove": "削除…",
+    "removed": "{name} を削除しました。"
   },
   "screenControl": {
     "screenControl": "画面操作",
@@ -429,15 +460,10 @@
     "backToChatEsc": "チャットに戻る（Esc）",
     "settings": "設定",
     "settingsSections": "設定のセクション",
-    "appearance": "外観",
-    "matchYourSystemOr": "システムに合わせるか、常にライトまたはダークを使います。",
     "theme": "テーマ",
     "modelServer": "モデルサーバー",
     "connected": "接続しました。",
     "reconnect": "再接続",
-    "keyboardShortcuts": "キーボードショートカット",
-    "workWithoutTheMouse": "マウスを使わずに操作できます。",
-    "showShortcuts": "ショートカットを表示",
     "showTips": "ヒントを表示",
     "smallHintsNextTo": "まだ使っていない機能の横に、小さなヒントを 1 つずつ表示します。オンにすると、もう一度表示されます。",
     "resetSettings": "設定をリセット",
@@ -517,6 +543,8 @@
     "theseSettingsComeFrom": "これらの設定は管理者のポリシーファイル（{path}）によるもので、ここでは変更できません。",
     "sections": {
       "general": "一般",
+      "appearance": "外観",
+      "shortcuts": "キーボードショートカット",
       "models": "モデル",
       "responses": "回答",
       "tools": "ツール",
@@ -531,7 +559,8 @@
       "devices": "デバイス",
       "usage": "使用状況",
       "connectors": "コネクター",
-      "about": "情報"
+      "about": "情報",
+      "browser": "ブラウザ"
     },
     "themes": {
       "system": "システム",
@@ -561,7 +590,9 @@
       "from": "{url} から"
     },
     "intros": {
-      "general": "アプリの見た目、現在地、モデルサーバーへの接続です。",
+      "general": "言語、ヒント、現在地、モデルサーバーとの接続。",
+      "appearance": "システムに合わせる、常にライトまたはダークを使う、またはテーマを選びます。ポインターを合わせると試せます。",
+      "shortcuts": "ショートカットのキーをクリックしてから、新しいキーを押します。この端末に保存されます。",
       "models": "このコンピューターのモデル、自分の APIキー、各モデルの動作です。",
       "responses": "すべてのチャットの始まりの内容と、回答の書き方です。",
       "tools": "回答中にモデルができること：ウェブ検索、コードの実行、このコンピューターの使用。",
@@ -576,7 +607,8 @@
       "devices": "サインインしている場所と、アカウントで起きたことです。",
       "usage": "私たちがホストするモデルの使用量です。",
       "connectors": "チャットと Code でモデルがあなたの代わりに使えるアプリ：仕事のツール、コードホスト、ドキュメントなど。",
-      "about": "お使いのバージョン、アップデート、詳しい情報の参照先です。"
+      "about": "お使いのバージョン、アップデート、詳しい情報の参照先です。",
+      "browser": "Code のブラウザの検索方法、保存する内容、各サイトに許可すること。"
     },
     "groups": {
       "look": "見た目と操作感",
@@ -599,7 +631,9 @@
     "analyticsHint": "開いたページ、どこから来たか、国、デバイスとブラウザ、ページの読み込み速度、使った機能を数えます。入力した内容や、どのアカウントかは決して数えません。オフにすると、このブラウザについて数えたものが削除されます。",
     "analyticsGpc": "お使いのブラウザは Global Privacy Control を送信しているため、数えられることはありません。",
     "analyticsFailed": "保存できませんでした。接続を確認して、もう一度お試しください。",
-    "analyticsDesktop": "1 日に 1 回、このアプリが使われたことを私たちに知らせます：バージョンとアップデート前のバージョン、システム、前回からの日数で、使われているコピーの数を把握するためです。ID はなく、あなたやチャットについての情報も含みません。"
+    "analyticsDesktop": "1 日に 1 回、このアプリが使われたことを私たちに知らせます：バージョンとアップデート前のバージョン、システム、前回からの日数で、使われているコピーの数を把握するためです。ID はなく、あなたやチャットについての情報も含みません。",
+    "paletteGroups": "{base, select, dark {ダークテーマ} other {ライトテーマ}}",
+    "palettes": "{id, select, paper {ペーパー} mist {ミスト} sage {セージ} lavender {ラベンダー} blossom {ブロッサム} contrastLight {ハイコントラスト} midnight {ミッドナイト} slate {スレート} forest {フォレスト} plum {プラム} ember {エンバー} black {ブラック} contrastDark {ハイコントラスト} other {ペーパー}}"
   },
   "skillCatalogs": {
     "skillCatalogs": "スキルカタログ",
@@ -848,5 +882,60 @@
     "display": "作業中は画面もオンのまま",
     "off": "オフ",
     "couldntSave": "設定を保存できませんでした。"
+  },
+  "browser": {
+    "intro": "ログイン状態、履歴、設定は、消去するまでこのコンピューターに保存されます。",
+    "loading": "読み込み中…",
+    "cantLoad": "ブラウザの設定を読み込めませんでした：{error}",
+    "working": "処理中…",
+    "cancel": "キャンセル",
+    "remove": "削除",
+    "removeNamed": "{name} を削除",
+    "askAgain": "再び確認する",
+    "askAgainNamed": "{name} について再び確認する",
+    "searchEngine": "検索エンジン",
+    "searchEngineHint": "アドレスではなく言葉を入力したときに使います。Enter キーを押すまで送信されません。",
+    "signIns": "ログイン状態を取り込む",
+    "signInsHint": "このコンピューターの別のブラウザから、選んだサイトの Cookie をコピーして、ここでもログイン済みにします。各手順であなたが確認します。エージェントとモデルが見ることはありません。",
+    "chooseSites": "サイトを選ぶ",
+    "importFrom": "{browser} からサイトを選ぶ",
+    "noBrowsers": "このコンピューターに Chrome、Edge、Firefox、Safari のプロファイルが見つかりません。ブラウザタブでサイトにログインしてください。",
+    "pickSites": "{browser} のどのサイトですか？",
+    "profile": "プロファイル",
+    "filterSites": "サイトを絞り込む",
+    "noSitesFound": "サイトが見つかりません",
+    "cookies": "{count, plural, other {Cookie # 件}}",
+    "importSites": "{count, plural, =0 {取り込む} other {# 件のサイトを取り込む}}",
+    "atMost": "一度に {max, number} 件まで",
+    "imported": "{browser} から{count, plural, other { Cookie を # 件}}取り込みました。",
+    "skipped": "{count, plural, other {# 件はコピーできませんでした}}。サイトでログインを求められたら、ブラウザタブでログインしてください。",
+    "blocked": {
+      "appBound": "{browser} は Windows 上で Cookie を保護しており、ほかのアプリは読み取れません。NeuralGTR はこれを回避しません。代わりにブラウザタブでサイトにログインしてください。",
+      "keychain": "システムから {browser} のキーを取得できなかったため、Cookie はロックされたままです。もう一度試して許可するか、ブラウザタブでサイトにログインしてください。",
+      "safari": "macOS は、フルディスクアクセスを許可したアプリ以外に Safari の Cookie を渡しません。この用途には過剰なため、代わりにブラウザタブでサイトにログインしてください。",
+      "unreadable": "{browser} の Cookie を読み取れませんでした。{browser} を終了してもう一度試すか、ブラウザタブでサイトにログインしてください。",
+      "empty": "{browser} には取り込める Cookie がありませんでした。代わりにブラウザタブでサイトにログインしてください。"
+    },
+    "sites": "エージェントが使用できるサイト",
+    "sitesHint": "プロジェクトごとに一つずつ確認されたものです。購入、送信、削除、同意につながる操作の前には、引き続き毎回確認します。",
+    "noSites": "まだありません。エージェントは、ウェブサイトが初めて必要になったときに確認します。",
+    "always": "常に",
+    "untilYouQuit": "終了するまで",
+    "permissions": "サイトの権限",
+    "permissionsHint": "ウェブサイトからの要求に対するあなたの回答です。終了するまで有効です。",
+    "noPermissions": "要求したウェブサイトはありません。カメラ、画面、USB、ローカルネットワークは常に拒否されます。",
+    "allowedTo": "{permission, select, microphone {マイクを使用できます} location {位置情報を取得できます} notifications {通知を表示できます} clipboard {コピーした内容を読み取れます} mail {メールアプリを開けます} other {許可：{permission}}}",
+    "refusedTo": "{permission, select, microphone {マイクを使用できません} location {位置情報を取得できません} notifications {通知を表示できません} clipboard {コピーした内容を読み取れません} mail {メールアプリを開けません} other {不許可：{permission}}}",
+    "extensions": "拡張機能",
+    "extensionsHint": "フォルダーから選んだ、パッケージ化されていない Chrome 拡張機能です。ウェブサイトで動作し、ローカルのページでは動作しません。",
+    "addExtension": "拡張機能を追加…",
+    "extensionLimits": "ここでは Chrome の拡張機能の一部だけが動作します。ページを変更するスクリプトは動作しますが、ツールバーのボタンやポップアップ、Cookie へのアクセス、ほとんどのブロッカーは動作しません。ストアからはインストールできません。",
+    "extensionFailed": "読み込めませんでした。削除してもう一度追加してください。",
+    "version": "バージョン {version}",
+    "clearTitle": "データの消去",
+    "clearData": "閲覧データ",
+    "clearHint": "ここにあるすべてのウェブサイトからログアウトし、Cookie、保存されたサイトデータ、履歴、エージェントとウェブサイトに許可した内容を削除します。",
+    "clear": "データを消去…",
+    "cleared": "消去しました。"
   }
 }

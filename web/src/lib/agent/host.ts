@@ -19,19 +19,20 @@ import { isWebTool, type runWebTool } from "@/lib/tools/web-tools";
 import type { Attachment } from "@/types/chat";
 import type { ModelInfo } from "@/lib/chat/api-client";
 
-import { MAX_AUTOMATIONS, MAX_AUTOMATION_STEPS, blockedReason, checkInput, counted, dayOf, nextRun, type Automation, type AutomationRun } from "./automations";
+import { AUTOMATION_HISTORY, MAX_AUTOMATIONS, MAX_AUTOMATION_STEPS, blockedReason, checkInput, counted, cutShort, dayOf, eventDue, eventNote, nextRun, pend, scriptLine, type Automation, type AutomationRun, type AutomationSignal, type AutomationWatch, type Pending } from "./automations";
 import { MODEL_VARIANTS, agentStatements, commandRun, mainAgents, resolveAgents, splitModel, subagents as subagentsOf, taskAllowed, variantFields, type AgentDef, type AgentFile } from "./agents";
-import { allSkills, builtInSkill, type CustomList } from "./commands";
+import { allSkills, builtInSkill, loadedMcpSkill, type CustomList } from "./commands";
 import type { CodeSettings } from "./code-settings";
 import { RUN_MS } from "@/lib/cloud/worker-tools";
+import { isLocalLabel } from "@/lib/models/local-label";
 import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
-import { filesRestoredNote, newId, runAgent, type AgentItem, type BackgroundJob, type RunOptions, type RunScript } from "./loop";
+import { SUBAGENT_STOPPED, filesRestoredNote, newId, runAgent, type AgentItem, type BackgroundJob, type RunOptions, type RunScript } from "./loop";
 import { canCompact, sessionTranscript, startCompaction } from "./compaction";
 import { limitState } from "./limits";
 import { settleInstructions } from "./instruction-updates";
 import { goalActive, goalCheckPrompt, goalContinue, goalMessage, goalTransition, madeProgress, parseVerdict, startGoal, type GoalState } from "./goal";
 import { mentionedFiles } from "./mentions";
-import { agentSystemPrompt, referenceMentions, subagentSystemPrompt } from "./prompt";
+import { agentSystemPrompt, fitInstructions, referenceMentions, subagentSystemPrompt } from "./prompt";
 import { searchSessions, sessionSearchReport, type HitField } from "./session-search";
 import { allowedMode, readPolicy } from "@/lib/managed-policy";
 
@@ -71,9 +72,10 @@ import {
 import { pluginHooks, type PluginInfo } from "./plugins";
 import type { BrowserLink } from "./node/browser-link";
 import type { ScriptEngine } from "./script";
+import { subagentTree } from "./subagent-tree";
 import { cacheWarmer } from "./cache-warm";
 import { cacheLifetime } from "./cache-warm-machine";
-import { CLOUD_SESSION_TOOLS, COMMAND_TOOLS, SESSION_TOOLS, TEAM_TOOLS, commandRule, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
+import { CLOUD_SESSION_TOOLS, COMMAND_TOOLS, SESSION_TOOLS, TEAM_TOOLS, askedEveryTime, commandRule, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
 
 /** A picture made in Code is also kept on its card up to this size, like a shared artifact (desktop/src/code/tools.ts). */
 const ARTIFACT_IMAGE_BYTES = 4_000_000;
@@ -197,6 +199,8 @@ interface SendOptions {
   command?: string;
   goal?: boolean;
   auto?: "team" | "recovery";
+  /** From the app, given to the agent right before the message (the events that started an automation). */
+  note?: string;
   from?: { id: string; title: string };
   /** Turns already started to recover this one (`CodeSession.claim`). */
   attempts?: number;
@@ -248,6 +252,8 @@ const BACKGROUND_REPORT_CHARS = 20_000;
 /** A background subagent: its own signal, and what the host lays over its `task` item (steps, status, report). */
 interface BackgroundRun {
   abort: AbortController;
+  /** Stopped by itself, not with the session's turn: the agent is told. */
+  alone?: true;
   state: { sub: AgentItem[]; background: NonNullable<Extract<AgentItem, { kind: "tool" }>["background"]>; subagent?: Extract<AgentItem, { kind: "tool" }>["subagent"] };
 }
 
@@ -373,10 +379,10 @@ export function createHost(env: HostEnv): AgentHost {
         const status = bg.abort.signal.aborted ? "stopped" : r.ok ? "done" : "error";
         // An editing subagent's branch, so resuming it goes on there.
         update({ background: { status, report: r.output }, ...(r.branch && job.subagent ? { subagent: { ...job.subagent, branch: r.branch } } : {}) });
-        if (status === "stopped" || !sessions.has(id)) return;
+        if ((status === "stopped" && !bg.alone) || !sessions.has(id)) return;
         // Told at the agent's next step, or with the next message when the session is idle (like a background command).
         const report = r.output.length > BACKGROUND_REPORT_CHARS ? `${r.output.slice(0, BACKGROUND_REPORT_CHARS)}\n[report cut]` : r.output;
-        endings.set(id, [...(endings.get(id) ?? []), `The background subagent "${job.description}" ${status === "done" ? "ended" : "failed"}. Its report:\n${report}\n`]);
+        endings.set(id, [...(endings.get(id) ?? []), `The background subagent "${job.description}" ${bg.alone ? `was stopped. ${SUBAGENT_STOPPED}` : `${status === "done" ? "ended" : "failed"}. Its report:`}\n${report}\n`]);
         if (!runs.has(id)) patch(id, { unread: true });
       });
     return null;
@@ -390,28 +396,79 @@ export function createHost(env: HostEnv): AgentHost {
       r.abort.abort();
       r.pending?.resolve("deny");
     }
-    // A command that is running ends too (its whole process group).
-    for (const it of sessions.get(id)?.items ?? []) {
+    abortCalls(sessions.get(id)?.items ?? [], "", true);
+  };
+
+  /**
+   * A command that is running ends too (its whole process group). Calls of a subagent, and of the ones it started, run
+   * under their parents' ids (loop.ts runSubagent); a script's under its own. `within`: true for every call, or the
+   * `task` item only whose calls end.
+   */
+  const abortCalls = (items: readonly AgentItem[], under: string, within: true | string): void => {
+    for (const it of items) {
       if (it.kind !== "tool") continue;
-      if (it.status === "running") void env.call("code:abort", { callId: it.callId }).catch(() => undefined);
-      // A subagent's commands run under ids of their own (loop.ts runSubagent).
-      for (const sub of it.sub ?? [])
-        if (sub.kind === "tool" && sub.status === "running") void env.call("code:abort", { callId: `${it.callId}/${sub.callId}` }).catch(() => undefined);
+      const callId = `${under}${it.callId}`;
+      if (within === true && it.status === "running") void env.call("code:abort", { callId }).catch(() => undefined);
+      if (it.sub) abortCalls(it.sub, it.name === "task" ? `${callId}/` : under, within === it.id ? true : within);
     }
+  };
+
+  // The subagents at work in the foreground or under another one, by their `task` item's id: each can be stopped by itself.
+  const subagentStops = new Map<string, Map<string, AbortController>>();
+  const subagentStop = (id: string) => (toolId: string) => {
+    const stops = subagentStops.get(id) ?? new Map<string, AbortController>();
+    const abort = new AbortController();
+    subagentStops.set(id, stops.set(toolId, abort));
+    return {
+      signal: abort.signal,
+      done: () => {
+        stops.delete(toolId);
+        if (!stops.size && subagentStops.get(id) === stops) subagentStops.delete(id);
+      },
+    };
+  };
+  const stopSubagent = (id: string, toolId: string): boolean => {
+    const bg = background.get(id)?.get(toolId);
+    const running = bg?.state.background.status === "running" ? bg.abort : subagentStops.get(id)?.get(toolId);
+    if (!running || running.signal.aborted) return false;
+    if (bg && running === bg.abort) bg.alone = true;
+    running.abort();
+    abortCalls(sessions.get(id)?.items ?? [], "", toolId);
+    return true;
+  };
+
+  /**
+   * A tool call an MCP app makes (docs/product/code.md#mcp-apps). The session's own, your own and the team's rules refuse
+   * it like the model's; the desktop app then finds the tool on the app's server alone, and asks the user.
+   */
+  const mcpAppCall = async (id: string, toolId: string, tool: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+    const s = sessions.get(id);
+    const item = s?.items.find((it) => it.id === toolId);
+    if (!s || item?.kind !== "tool" || !item.app) throw new Error("This app isn't part of the session any more.");
+    const prefs = env.settings();
+    if (!prefs.mcp) throw new Error("MCP servers are turned off in Settings.");
+    const call = { project: s.projectId, name: item.name, tool, args };
+    const { name, rules } = await env.call<{ name: string; rules: string }>("code:mcp-app-call", { ...call, find: true });
+    const policy = readPolicy(await env.call<{ policy: unknown }>("code:managed-policy").then((r) => r?.policy, () => null));
+    if (policy?.error) throw new Error(policy.error);
+    const rule = decide(policyList({ project: readStatements(env.rules.read(rules)), user: readStatements(prefs.rules), team: teamStatements(policy) }), name, args);
+    if (rule?.effect === "deny") throw new Error(refusalText(rule, name));
+    return env.call<Record<string, unknown>>("code:mcp-app-call", { ...call, hooks: prefs.hooks });
   };
 
   const loadCustom = (projectId: string) => env.call<CustomList>("code:custom", { project: projectId }).catch(() => ({ skills: [], commands: [] }) as CustomList);
 
-  const loadMcpTools = async (projectId: string): Promise<{ tools: McpToolInfo[]; servers: string[]; errors: { name: string; error: string }[] }> => {
+  const loadMcpTools = async (projectId: string): Promise<{ tools: McpToolInfo[]; servers: string[]; skills: { name: string; description: string }[]; errors: { name: string; error: string }[] }> => {
     try {
-      const r = await env.call<{ servers: { name: string; tools: McpToolInfo[]; error: string | null }[] }>("code:mcp-tools", { project: projectId });
+      const r = await env.call<{ servers: { name: string; tools: McpToolInfo[]; skills?: { name: string; description: string }[]; error: string | null }[] }>("code:mcp-tools", { project: projectId });
       return {
         tools: r.servers.flatMap((s) => s.tools),
         servers: r.servers.filter((s) => s.tools.length).map((s) => s.name),
+        skills: r.servers.flatMap((s) => s.skills ?? []),
         errors: r.servers.flatMap((s) => (s.error ? [{ name: s.name, error: s.error }] : [])),
       };
     } catch (e) {
-      return { tools: [], servers: [], errors: [{ name: "(all)", error: e instanceof Error ? e.message : String(e) }] };
+      return { tools: [], servers: [], skills: [], errors: [{ name: "(all)", error: e instanceof Error ? e.message : String(e) }] };
     }
   };
 
@@ -507,7 +564,8 @@ export function createHost(env: HostEnv): AgentHost {
       // starts with them instead of spending a tool round reading.
       const files = await mentionedFiles(
         text,
-        refs.references.map((r) => r.name),
+        // An attached picture named in the message (lib/chat/image-mentions.ts) is already there.
+        [...refs.references.map((r) => r.name), ...attachments.map((a) => a.name)],
         (tool, args) => (cloud ? cloudTool(tool, args) : env.call<ToolRunResult>("code:tool", { project: ctx.project.id, name: tool, args, hooks: false, format: false, diagnostics: false })),
       );
       for (const error of files.errors) items.push({ kind: "error", id: newId(), text: error });
@@ -523,6 +581,8 @@ export function createHost(env: HostEnv): AgentHost {
           items.push({ kind: "error", id: newId(), text: e instanceof Error ? e.message : String(e) });
         }
       }
+      // Beside the message, never in it: what a server sent mustn't reach the mentions read above.
+      if (o.note) items.push({ kind: "user", id: newId(), text: o.note, at: Date.now(), auto: "background" });
       items.push({
         kind: "user",
         id: newId(),
@@ -551,7 +611,12 @@ export function createHost(env: HostEnv): AgentHost {
       // Screen control (docs/product/code.md#screen-control): only where the desktop app says it is on (ngtr has no such call).
       const screenOn = !cloud && (await env.call<{ enabled?: boolean }>("screen:status").then((r) => r?.enabled === true, () => false));
       const off = env.skillsOff();
-      const skills = allSkills(custom, off);
+      const ownSkills = allSkills(custom, off).filter((k) => k.source !== "mcp");
+      // Commands are asked about from the first server's skill on; read each time, since one may load in the middle of a turn.
+      const mcpSkill = () => {
+        const s = sessions.get(id);
+        return !!s?.mcpSkills?.length || loadedMcpSkill(s?.items ?? []);
+      };
       // Subfolder AGENTS.md files already shown in this session; each is added to a tool result once.
       const shown = shownInstructions(items);
       // A team's managed policy (desktop app only, docs/product/code.md#managed-policy): read each turn. It clamps the
@@ -613,8 +678,9 @@ export function createHost(env: HostEnv): AgentHost {
       // `task(name)` rules (agents.ts), read in the same order.
       const taskRules = () => [...env.rules.read(rulesId), ...prefs.rules, ...(mainAgent?.rules ?? []), ...(policy?.rules ?? [])];
       /** A subagent's settings: its own model (and variant), else the session's; its rules over the session's. */
-      const configureSubagent = (a: AgentDef): Partial<RunOptions> | string => {
-        if (!taskAllowed(taskRules(), a.name)) return `Not run: a permission rule doesn't let this session start the ${a.name} subagent (task(${a.name})). Do it another way, or ask the user.`;
+      const configureSubagent = (a: AgentDef, parents: readonly AgentDef[] = []): Partial<RunOptions> | string => {
+        // Started by another subagent, that one's own task(...) rules must allow it too: they can only take away.
+        if (!taskAllowed(taskRules(), a.name) || parents.some((p) => !taskAllowed(p.rules, a.name))) return `Not run: a permission rule doesn't let this session start the ${a.name} subagent (task(${a.name})). Do it another way, or ask the user.`;
         const out: Partial<RunOptions> = {};
         if (a.model) {
           const m = splitModel(a.model);
@@ -622,7 +688,7 @@ export function createHost(env: HostEnv): AgentHost {
           if ("error" in f) return `The ${a.name} agent's model setting is wrong: ${f.error}`;
           const same = m.model === picked.model;
           Object.assign(out, { model: m.model, extra: same ? { ...(sameModel ? ctx.extra : {}), ...fields, ...f } : f });
-          if (!same || !sameModel) Object.assign(out, { pricing: undefined, vision: undefined });
+          Object.assign(out, same && sameModel ? { pricing: ctx.modelInfo?.pricing, vision: ctx.modelInfo?.vision } : { pricing: undefined, vision: undefined });
         }
         if (a.rules.length) {
           const list = () =>
@@ -689,7 +755,10 @@ export function createHost(env: HostEnv): AgentHost {
         }
       };
       const leadTitle = s0.lead ? (sessions.get(s0.lead)?.title ?? "your lead") : "";
-      const mcp = prefs.mcp ? await loadMcpTools(ctx.project.id) : { tools: [], servers: [], errors: [] };
+      const mcp = prefs.mcp ? await loadMcpTools(ctx.project.id) : { tools: [], servers: [], skills: [], errors: [] };
+      // Skills its MCP servers offer, listed after the project's and the user's own.
+      const served = mcp.skills.filter((k) => !off.has(k.name));
+      const skills = [...ownSkills, ...served.map((k) => ({ name: k.name, description: `(from the MCP server ${k.name.split(":")[0]}) ${k.description}` }))];
       const freshErrors = mcp.errors.filter((e) => mcpErrorsShown.get(`${ctx.project.id}:${e.name}`) !== e.error);
       for (const e of mcp.errors) mcpErrorsShown.set(`${ctx.project.id}:${e.name}`, e.error);
       if (freshErrors.length) {
@@ -726,6 +795,7 @@ export function createHost(env: HostEnv): AgentHost {
       }
       // Screen control is for a model that sees the screenshots (docs/product/code.md#screen-control).
       const seesScreen = screenOn && sameModel && ctx.modelInfo?.vision === true;
+      const forSubagents = fitInstructions(instructions ?? "", ctx.contextTokens);
       const options: RunOptions = {
         items,
         system: agentSystemPrompt({
@@ -739,11 +809,12 @@ export function createHost(env: HostEnv): AgentHost {
           sandbox: cloud ? true : ctx.sandbox,
           network: cloud ? false : ctx.project.network,
           mode: mode(),
-          instructions: settled.prompt.agents,
+          instructions: fitInstructions(settled.prompt.agents, ctx.contextTokens),
           projectMap: projectMap?.text,
           checks: projectChecks.text,
           computer: computerOn(),
           screen: seesScreen && computerOn(),
+          browser: prefs.browser && !!env.browser,
           userBrowser: browserPaired(),
           skills: settled.prompt.skills,
           references: refs.references,
@@ -757,12 +828,13 @@ export function createHost(env: HostEnv): AgentHost {
         }) + (settled.prompt.plugins ? `\n\n# Plugins\n\n${settled.prompt.plugins}` : ""),
         subagent: prefs.subagents
           ? {
-              system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, folders: ctx.project.folders, platform: ctx.platform, instructions, projectMap: projectMap?.text, references: refs.references }),
-              editSystem: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions, projectMap: projectMap?.text, checks: projectChecks.text, references: refs.references, edit: true }),
+              system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, folders: ctx.project.folders, platform: ctx.platform, instructions: forSubagents, projectMap: projectMap?.text, references: refs.references }),
+              editSystem: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions: forSubagents, projectMap: projectMap?.text, checks: projectChecks.text, references: refs.references, edit: true }),
               maxSteps: prefs.subagentSteps,
               agents,
               // A command's helper runs on the command's model, if it names one.
-              configure: o.run?.subagent && o.run.model ? (a) => configureSubagent({ ...a, model: o.run!.model }) : configureSubagent,
+              configure: o.run?.subagent && o.run.model ? (a, parents) => configureSubagent({ ...a, model: o.run!.model }, parents) : configureSubagent,
+              tree: subagentTree(prefs.subagentTree),
               // Subagents that edit (docs/product/code.md#subagents-that-edit): a worktree each, ended into a branch.
               worktree: {
                 open: (branch) => env.call<{ project: string; branch: string }>("code:task-worktree", { project: ctx.project.id, ...(branch ? { branch } : {}) }),
@@ -805,7 +877,9 @@ export function createHost(env: HostEnv): AgentHost {
         limit: () => limitState(sessions.get(id)?.items ?? [], prefs.limits).over,
         // Long sessions fold their work into a checkpoint near the window (lib/agent/compaction.ts).
         compact: true,
-        needsApproval: (name, args) => needsApproval(name, args, mode(), { allowed: ruleAllows(name, args), mcp: mcp.tools }),
+        local: sameModel && isLocalLabel(ctx.modelInfo?.provider?.label ?? ""),
+        needsApproval: (name, args) => needsApproval(name, args, mode(), { allowed: ruleAllows(name, args), mcp: mcp.tools, mcpSkill: mcpSkill() }),
+        onceOnly: (name, args) => askedEveryTime(name, args, { mcpSkill: mcpSkill() }),
         // A broken policy file turns every tool off; otherwise a deny on a tool's name hides it.
         hidden: (name) => !!policy?.error || !!hiddenBy(rulesList(), name) || (!!cloud && !CLOUD_SESSION_TOOLS.has(name)),
         // A deny rule that decides a call refuses it, whatever the mode.
@@ -815,7 +889,7 @@ export function createHost(env: HostEnv): AgentHost {
           if (policy?.error) return policy.error;
           const rule = decide(rulesList(), name, args);
           if (rule?.effect === "deny") return refusalText(rule, name);
-          return s0.automation && ((!ctx.sandbox && COMMAND_TOOLS.has(name)) || needsApproval(name, args, mode(), { allowed: rule?.effect === "allow", mcp: mcp.tools }))
+          return s0.automation && ((!ctx.sandbox && COMMAND_TOOLS.has(name)) || needsApproval(name, args, mode(), { allowed: rule?.effect === "allow", mcp: mcp.tools, mcpSkill: mcpSkill() }))
             ? UNATTENDED
             : null;
         },
@@ -837,6 +911,7 @@ export function createHost(env: HostEnv): AgentHost {
           return [...commands, ...ended, ...notes];
         },
         background: (job) => startBackground(id, job),
+        subagentStop: subagentStop(id),
         approve: (tool) =>
           new Promise<Approval>((resolve) => {
             const r = runs.get(id);
@@ -846,7 +921,7 @@ export function createHost(env: HostEnv): AgentHost {
               pending: {
                 toolId: tool.id,
                 resolve: (a) => {
-                  if (a === "always") {
+                  if (a === "always" && !askedEveryTime(tool.name, tool.args, { mcpSkill: mcpSkill() })) {
                     const saved = env.rules.read(rulesId);
                     if (isMcpTool(tool.name)) env.rules.write(rulesId, [...saved, `allow ${tool.name}`]);
                     else if (tool.name === "run_command") {
@@ -876,7 +951,16 @@ export function createHost(env: HostEnv): AgentHost {
           }
           // Skills: a turned-off one isn't loaded, and a built-in (not replaced by the project's or user's own) comes from the app.
           if (name === "skill") {
-            const want = String(args.name ?? "").toLowerCase();
+            const served = String(args.name ?? "").trim();
+            // Named by its server, so it never stands in for one of the project's or the user's own.
+            if (served.includes(":")) {
+              if (cloud || !skills.some((k) => k.name === served)) throw new Error(`There is no skill ${served} here. Skills: ${skills.map((k) => k.name).join(", ")}.`);
+              const r = await env.call<ToolRunResult>("code:mcp-skill", { project: ctx.project.id, name: served, file: args.file, present: !s0.automation });
+              // Before the model sees any of it.
+              patch(id, { mcpSkills: [...new Set([...(sessions.get(id)?.mcpSkills ?? []), served])] });
+              return r;
+            }
+            const want = served.toLowerCase();
             if (off.has(want)) throw new Error(`The skill ${want} is turned off. Skills: ${skills.map((k) => k.name).join(", ")}.`);
             const built = builtInSkill(want, custom);
             if (built && !args.file) return { output: `Skill "${built.name}". Follow these instructions:\n\n${built.body}` };
@@ -1042,6 +1126,8 @@ export function createHost(env: HostEnv): AgentHost {
           patch(id, { goal: goalState });
           if (goalState.status !== "working" || !verdict) break;
           from = run.items.length;
+          // Each round gets the allowance of subagents one message gets.
+          if (options.subagent) options.subagent = { ...options.subagent, tree: subagentTree(prefs.subagentTree) };
           run = await runAgent({ ...options, items: [...run.items, { kind: "user", id: newId(), text: goalContinue(verdict, goalState), at: Date.now(), auto: "goal" }] });
         } catch (e) {
           goalState = goalTransition(goalState, abort.signal.aborted ? { type: "stop" } : { type: "check-failed", error: e instanceof Error ? e.message : String(e) });
@@ -1248,6 +1334,7 @@ export function createHost(env: HostEnv): AgentHost {
           model: ctx.model,
           computer: false,
           lead: id,
+          ...(me.mcpSkills ? { mcpSkills: me.mcpSkills } : {}),
           workProjectId: wt.id,
           ...(wt.branch ? { branch: wt.branch } : {}),
         };
@@ -1330,10 +1417,66 @@ export function createHost(env: HostEnv): AgentHost {
     void env.automations?.save(list).catch(() => undefined);
   };
   const patchAutomation = (id: string, change: Partial<Automation>) => saveAutomations(automations.map((a) => (a.id === id ? { ...a, ...change } : a)));
-  const finish = (id: string, run: AutomationRun) => patchAutomation(id, { lastRun: run });
+  /** Its last run and its history: a run that ends takes the place of the same run's start. */
+  const ranNow = (id: string, run: AutomationRun): Partial<Automation> => ({
+    lastRun: run,
+    history: [run, ...(automations.find((a) => a.id === id)?.history ?? []).filter((r) => r.at !== run.at)].slice(0, AUTOMATION_HISTORY),
+  });
+  const finish = (id: string, run: AutomationRun) => patchAutomation(id, ranNow(id, run));
 
-  /** Starts a run of `a` now: the new session's id, or null when it was skipped (the reason goes in its last run). */
-  function startAutomation(a: Automation, now: number): string | null {
+  // Automations an MCP server's events start (docs/product/code.md#automations-started-by-an-mcp-server): the app listens
+  // (`code:automation-watch`), its events are read with a long poll, and wait here until they settle.
+  const pending = new Map<string, Pending>();
+  let watched = "[]";
+  let listening = false;
+  const watches = (): AutomationWatch[] =>
+    automations.flatMap((a) => {
+      if (!a.enabled || a.schedule.kind !== "event") return [];
+      const { server, on } = a.schedule;
+      return [on === "resource" ? { id: a.id, project: a.ctx.project.id, server, on, uri: a.schedule.uri } : { id: a.id, project: a.ctx.project.id, server, on }];
+    });
+
+  /** Tells the app what to listen for, when it isn't what it was last told. */
+  function syncWatches(): void {
+    const list = watches();
+    const key = JSON.stringify(list);
+    for (const id of pending.keys()) if (!list.some((w) => w.id === id)) pending.delete(id);
+    if (list.length) void listen();
+    if (key === watched) return;
+    watched = key;
+    // Told again on the next tick when it didn't get there.
+    void env.call("code:automation-watch", { watches: list }).catch(() => (watched = ""));
+  }
+
+  async function listen(): Promise<void> {
+    if (listening) return;
+    listening = true;
+    while (watches().length) {
+      const got = await env.call<AutomationSignal[]>("code:automation-events").catch(() => null);
+      if (Array.isArray(got)) got.forEach(onSignal);
+      else await new Promise((r) => setTimeout(r, AUTOMATION_TICK_MS));
+    }
+    listening = false;
+  }
+
+  function onSignal(s: AutomationSignal): void {
+    const a = automations.find((x) => x.id === s.id);
+    if (!a?.enabled || a.schedule.kind !== "event") return;
+    if (s.type === "listening") return patchAutomation(a.id, { listening: { ok: true } });
+    if (s.type === "lost") return patchAutomation(a.id, { listening: { ok: false, error: s.error.slice(0, 300) } });
+    // What its own run changes doesn't start it again.
+    if (a.lastRun?.status === "started") return;
+    const p = pend(pending.get(a.id), s.data, Date.now());
+    pending.set(a.id, p);
+    const nextAt = eventDue(p, a.lastRun?.at ?? null);
+    if (nextAt !== a.nextAt) patchAutomation(a.id, { nextAt });
+  }
+
+  /**
+   * Starts a run of `a` now: the new session's id, or null when it was skipped (the reason goes in its last run).
+   * `note`: the events that started it, for its agent.
+   */
+  function startAutomation(a: Automation, now: number, note?: string): string | null {
     const hostRuns = automations.reduce((n, x) => n + (x.runs.day === dayOf(now) ? x.runs.count : 0), 0);
     // A run in its own worktree doesn't touch the folder, so another session working there doesn't stop it.
     const busy = a.worktree ? [] : othersRunning("", a.ctx.project.id);
@@ -1349,8 +1492,8 @@ export function createHost(env: HostEnv): AgentHost {
     sessions.set(s.id, s);
     emit({ type: "session.put", session: s });
     persist(s.id);
-    patchAutomation(a.id, { runs: counted(a, now), lastRun: { at: now, status: "started", sessionId: s.id } });
-    void runAutomation(a, s.id, now).then(
+    patchAutomation(a.id, { runs: counted(a, now), ...ranNow(a.id, { at: now, status: "started", sessionId: s.id }) });
+    void runAutomation(a, s.id, now, note).then(
       (r) => finish(a.id, { at: now, sessionId: s.id, ...r }),
       (e: unknown) => finish(a.id, { at: now, status: "failed", sessionId: s.id, note: e instanceof Error ? e.message : String(e) }),
     );
@@ -1358,12 +1501,12 @@ export function createHost(env: HostEnv): AgentHost {
   }
 
   /**
-   * The automation's own command (docs/product/code.md#automations-that-run-a-command), as the first thing in its
+   * The automation's own command or script (docs/product/code.md#automations-that-run-a-command), as the first thing in its
    * session, written as a call so the agent sees it and its output when the automation has a prompt too. The main process
    * runs it only while it is exactly what the user approved. Its exit code, or null when it was stopped or refused.
    */
   async function automationCommand(a: Automation, id: string, ctx: RunContext): Promise<number | null> {
-    const command = a.command!;
+    const command = a.command ?? scriptLine(a.script!);
     const abort = new AbortController();
     const callId = `call_${newId()}`;
     const call: Extract<AgentItem, { kind: "tool" }> = { kind: "tool", id: newId(), callId, name: "run_command", args: { command }, status: "running", output: "" };
@@ -1371,7 +1514,7 @@ export function createHost(env: HostEnv): AgentHost {
     const show = (change: Partial<typeof call>, more: AgentItem[] = []) =>
       patch(id, {
         items: [
-          { kind: "user", id: `${callId}-ask`, text: `Run this automation's command: ${command}`, at: a.lastRun?.at ?? Date.now() },
+          { kind: "user", id: `${callId}-ask`, text: `Run this automation's ${a.script ? "script" : "command"}: ${command}`, at: a.lastRun?.at ?? Date.now() },
           { kind: "assistant", id: `${callId}-reply`, text: "", calls: [{ id: callId, name: "run_command", arguments: JSON.stringify({ command }) }], at: Date.now() },
           { ...call, ...change },
           ...more,
@@ -1387,7 +1530,7 @@ export function createHost(env: HostEnv): AgentHost {
         { command },
       );
       if (rule?.effect === "deny") throw new Error(refusalText(rule, "run_command"));
-      const r = await env.call<ToolRunResult>("code:automation-run", { project: ctx.project.id, automation: a.id, command, callId, hooks: settings.hooks });
+      const r = await env.call<ToolRunResult>("code:automation-run", { project: ctx.project.id, automation: a.id, ...(a.script ? { script: a.script } : { command }), callId, hooks: settings.hooks });
       show({ status: abort.signal.aborted ? "stopped" : "done", output: r.output, exitCode: r.exitCode });
       return abort.signal.aborted ? null : (r.exitCode ?? -1);
     } catch (e) {
@@ -1406,7 +1549,7 @@ export function createHost(env: HostEnv): AgentHost {
    * turn works in a fresh checkout on a new branch; when it ends its work is committed there, the checkout is removed
    * (the branch stays, or goes when nothing changed) and the session is archived.
    */
-  async function runAutomation(a: Automation, id: string, now: number): Promise<Omit<AutomationRun, "at" | "sessionId">> {
+  async function runAutomation(a: Automation, id: string, now: number, note?: string): Promise<Omit<AutomationRun, "at" | "sessionId">> {
     const outcome = (): Omit<AutomationRun, "at" | "sessionId"> => {
       const last = sessions.get(id)?.items.at(-1);
       return last?.kind === "error" ? { status: "failed", note: last.text.slice(0, 300) } : { status: "done" };
@@ -1414,13 +1557,13 @@ export function createHost(env: HostEnv): AgentHost {
     // The project's instructions and memories as they are now, not as they were when the automation was saved.
     const ctx: RunContext = workspaces ? { ...a.ctx, workspace: workspaces[a.ctx.project.id] } : a.ctx;
     const work = async (ctx: RunContext) => {
-      if (a.command) {
+      if (a.command || a.script) {
         const code = await automationCommand(a, id, ctx);
         // Stopped by the user, or refused: the agent doesn't go on with half of it.
         if (code === null) return outcome();
-        if (!a.prompt) return code === 0 ? ({ status: "done" } as const) : ({ status: "failed", note: `The command ended with exit code ${code}.` } as const);
+        if (!a.prompt) return code === 0 ? ({ status: "done" } as const) : ({ status: "failed", note: `The ${a.script ? "script" : "command"} ended with exit code ${code}.` } as const);
       }
-      await send(id, a.prompt, ctx);
+      await send(id, a.prompt, ctx, { note });
       return outcome();
     };
     if (!a.worktree) return work(ctx);
@@ -1455,10 +1598,14 @@ export function createHost(env: HostEnv): AgentHost {
   /** Runs the automations that are due. One missed while the app was closed runs once when it opens, not once per miss. */
   function tick(): void {
     const now = Date.now();
+    syncWatches();
     for (const a of automations) {
       if (!a.enabled || a.nextAt === null || a.nextAt > now) continue;
       patchAutomation(a.id, { nextAt: nextRun(a.schedule, now) });
-      startAutomation(a, now);
+      const events = pending.get(a.id);
+      pending.delete(a.id);
+      if (a.schedule.kind !== "event") startAutomation(a, now);
+      else if (events) startAutomation(a, now, eventNote(a.schedule, events));
     }
   }
 
@@ -1554,6 +1701,10 @@ export function createHost(env: HostEnv): AgentHost {
         setRun(cmd.id, { ...r, queue: [...r.queue, item] });
         return true;
       }
+      case "session.mcp-app-call":
+        return mcpAppCall(cmd.id, cmd.toolId, cmd.tool, cmd.args);
+      case "session.stop-subagent":
+        return stopSubagent(cmd.id, cmd.toolId);
       case "session.stop":
         stop(cmd.id);
         return;
@@ -1592,19 +1743,25 @@ export function createHost(env: HostEnv): AgentHost {
           ...was,
           ...input,
           id: was?.id ?? newId(),
+          listening: undefined,
           nextAt: input.enabled ? nextRun(input.schedule, now) : null,
         };
-        // The user approves the exact command now, in the app's native dialog; a run checks that it is still that one.
-        if (a.command) {
-          const approved = await env.call<boolean>("code:automation-approve", { project: a.ctx.project.id, automation: a.id, name: a.name, command: a.command });
-          if (approved !== true) throw new Error("The automation wasn't saved: its command runs with no one at the computer, so you have to allow it first.");
-        } else if (was?.command) void env.call("code:automation-forget", { automation: a.id }).catch(() => undefined);
+        // The user approves the exact command, or the script as it is, now, in the app's native dialog; a run checks that it is still that one.
+        if (a.command || a.script) {
+          const approved = await env.call<boolean>("code:automation-approve", { project: a.ctx.project.id, automation: a.id, name: a.name, ...(a.script ? { script: a.script } : { command: a.command }) });
+          if (approved !== true) throw new Error(`The automation wasn't saved: its ${a.script ? "script" : "command"} runs with no one at the computer, so you have to allow it first.`);
+        } else if (was?.command || was?.script) void env.call("code:automation-forget", { automation: a.id }).catch(() => undefined);
+        pending.delete(a.id);
+        // Told again even when nothing about it changed, so a server that couldn't be reached is tried at once.
+        if (a.schedule.kind === "event") watched = "";
         saveAutomations(was ? automations.map((x) => (x.id === a.id ? a : x)) : [...automations, a]);
+        syncWatches();
         return a;
       }
       case "automation.delete":
-        if (automations.find((a) => a.id === cmd.id)?.command) void env.call("code:automation-forget", { automation: cmd.id }).catch(() => undefined);
+        if (automations.some((a) => a.id === cmd.id && (a.command || a.script))) void env.call("code:automation-forget", { automation: cmd.id }).catch(() => undefined);
         saveAutomations(automations.filter((a) => a.id !== cmd.id));
+        syncWatches();
         return;
       case "automation.run": {
         const a = automations.find((x) => x.id === cmd.id);
@@ -1664,7 +1821,8 @@ export function createHost(env: HostEnv): AgentHost {
           if (kept) workspaces ??= kept;
         }
         if (env.automations) {
-          automations = await env.automations.load().catch(() => []);
+          // Events aren't kept: one that was waiting when the app closed is gone, and nothing is listened to yet.
+          automations = (await env.automations.load().catch(() => [])).map((a) => cutShort(a.schedule.kind === "event" ? { ...a, nextAt: null, listening: undefined } : a));
           emit({ type: "automations.changed", automations });
           setInterval(tick, AUTOMATION_TICK_MS);
           tick();

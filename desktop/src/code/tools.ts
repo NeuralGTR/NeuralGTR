@@ -1046,6 +1046,11 @@ function backgroundReport(b: Background): string {
   return `${clip(fresh.trimEnd() || "(no new output)", WHOLE_OUTPUT)}\n${status}`;
 }
 
+/** Background commands of this project still running, for the Inspector's **Running now** (secrets hidden). */
+export function backgroundRunning(p: Project): { id: string; command: string }[] {
+  return [...background.values()].filter((b) => b.root === p.root && b.state.status === "running").map((b) => ({ id: b.id, command: clip(redact(b.command, b.secrets), 200) }));
+}
+
 /** Background commands of this project that ended since the agent last heard, as lines; each is reported once. */
 export function backgroundEnded(p: Project): string[] {
   const out: string[] = [];

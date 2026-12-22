@@ -1,9 +1,11 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
+import { LOCAL_WARM_MS } from "@/lib/chat/wait-status";
+import { isLocalLabel } from "@/lib/models/local-label";
 import { type ModelInfo } from "@/lib/chat/api-client";
-import { codeCall, isRemoteCode, onDesktopEvent, type CodeProject } from "@/lib/desktop/desktop-bridge";
+import { codeCall, desktopBridge, isRemoteCode, onDesktopEvent, type CodeProject } from "@/lib/desktop/desktop-bridge";
 import { type ModelOptions } from "@/lib/models/model-options";
 import { imageDescriber } from "@/lib/chat/image-describe";
 import type { AgentItem } from "@/lib/agent/loop";
@@ -42,6 +44,9 @@ import { errorSummary, readAttachments } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
 import { AppLiveView } from "@/components/chat/app-live-view";
 import { AttachmentChip } from "@/components/chat/attachment-chip";
+import { ModelSwitchNote } from "@/components/chat/model-switch-note";
+import { modelSwitch } from "@/lib/chat/model-switch";
+import { MicButton } from "@/components/chat/mic-button";
 import { ContextMeter, type ContextInfo } from "@/components/chat/context-meter";
 import { agentReady, type Mode } from "@/lib/agent/tools";
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
@@ -68,12 +73,19 @@ import { WaitLine } from "@/components/chat/message-bubble";
 import { SelectionToolbar } from "@/components/chat/selection-toolbar";
 import { SideQuestionPanel } from "@/components/chat/side-question-panel";
 import { ModelPicker } from "@/components/chat/model-picker";
+import { RunningModels } from "@/components/chat/running-models";
+import { MentionBackdrop } from "@/components/chat/mention-backdrop";
+import { useImageMentions } from "@/hooks/use-image-mentions";
 import { useModeText } from "@/hooks/use-mode-text";
-import { ArrowUpIcon, ClockIcon, FolderIcon, PlusIcon, SidebarIcon, StopIcon } from "@/components/ui/icons";
+import { useShortcutKeys } from "@/hooks/use-shortcuts";
+import { useVoiceInput } from "@/hooks/use-voice-input";
+import { ArrowUpIcon, BookIcon, BulbIcon, ChatBubbleIcon, ClockIcon, CollapseIcon, FolderIcon, InfoIcon, PlusIcon, RefreshIcon, SidebarIcon, StopIcon } from "@/components/ui/icons";
 import { TurnFiles, reveal } from "./files-panel";
 import { Inspector, type InspectorTab } from "./inspector";
 import { MentionMenu } from "./mention-menu";
+import { NoteRow } from "./note-row";
 import { SlashMenu } from "./slash-menu";
+import { SubagentsBar } from "./subagent-tree";
 import { Lookups, ToolCard } from "./tool-card";
 import { GoalBar } from "./goal-bar";
 import { RedoLine, RewindMenu } from "./rewind-menu";
@@ -81,7 +93,13 @@ import { WorktreeMenu } from "./worktree-menu";
 import { CloudBanner, CloudChoice } from "./cloud-session";
 import { useCloudSessions } from "@/hooks/use-cloud-sessions";
 
+/** What the app puts before a note it sends the model. */
+const APP_NOTE = /^\(Sent by NeuralGTR Code, not the user\.\)\s*/;
+
 const iconBtn = "flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground";
+
+/** What was being written in each session, for when its tab is shown again; for as long as the window is open. */
+const drafts = new Map<string, { text: string; attachments: Attachment[] }>();
 
 const wide = () => window.matchMedia("(min-width: 1024px)").matches;
 
@@ -107,6 +125,7 @@ export function SessionView(props: {
   model: string;
   onModel: (id: string) => void;
   onConnect?: (where?: "local" | "computers" | "providers") => void;
+  onBrowserSettings?: () => void;
   onCustomModel?: (id: string) => void;
   modelOptions?: Record<string, ModelOptions>;
   modelError: string | null;
@@ -119,6 +138,8 @@ export function SessionView(props: {
   /** A helper session's lead, and how many helpers this session leads (docs/product/code.md#helper-sessions). */
   lead?: CodeSession;
   helpers: number;
+  /** The helper sessions working now, for the Inspector. */
+  working: { id: string; title: string; doing: string }[];
   onOpenSession: (id: string) => void;
   onNew: () => void;
   /** A chat's task handed to this new session: sent as its first message once the session has a model. */
@@ -126,6 +147,7 @@ export function SessionView(props: {
   onStarted?: () => void;
 }) {
   const tr = useTranslations("code.codeWorkspace");
+  const voiceText = useTranslations("composer.placeholder");
   const modeText = useModeText();
   const { policy } = useManagedPolicy();
   const { session, project } = props;
@@ -135,13 +157,24 @@ export function SessionView(props: {
   const cloud = useCloudSessions();
   const remoteCode = isRemoteCode();
   const pluginPrompts = (plugins ?? []).flatMap((p) => (p.slots ?? []).flatMap((sl) => (sl.slot === "composer" ? [{ key: `${p.id}/${sl.label}`, label: sl.label, prompt: sl.prompt, plugin: p.name }] : [])));
-  const [draft, setDraft] = useState("");
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [draft, setDraft] = useState(() => drafts.get(session.id)?.text ?? "");
+  const voice = useVoiceInput(draft, setDraft);
+  const [attachments, setAttachments] = useState<Attachment[]>(() => drafts.get(session.id)?.attachments ?? []);
+  useEffect(() => {
+    if (draft || attachments.length) drafts.set(session.id, { text: draft, attachments });
+    else drafts.delete(session.id);
+  }, [draft, attachments, session.id]);
   const [reading, setReading] = useState(0);
   const [attachError, setAttachError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   // The Inspector: each session opens on Overview, docked on wide windows; a drawer on narrow ones, opened from the header.
   const [inspector, setInspector] = useState<InspectorTab | null>(() => (wide() ? "overview" : null));
+  /** The file the Files tab previews; a turn's file list opens one there too. */
+  const [preview, setPreview] = useState<string | null>(null);
+  const showFile = (path: string) => {
+    setPreview(path);
+    setInspector("files");
+  };
   // When the agent opens a page, its browser shows in the Inspector, so you see what it checks
   // (docs/product/code.md#the-agent-browser). Wide windows only: on narrow ones it would cover the chat.
   useEffect(
@@ -152,17 +185,11 @@ export function SessionView(props: {
       }),
     [project.id],
   );
-  // ⌃` opens and closes the terminal (docs/product/code.md#terminal).
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === "`") {
-        e.preventDefault();
-        setInspector((t) => (t === "terminal" ? null : "terminal"));
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  // ⌃` opens and closes the terminal (docs/product/code.md#terminal), unless the user gave it other keys.
+  useShortcutKeys({ terminal: () => setInspector((t) => (t === "terminal" ? null : "terminal")) });
+  /** Sends a message as the user, for the pages others made (MCP apps, plugins' panels), which ask first; not while a turn runs. */
+  const { ctx } = props;
+  const say = props.running || !ctx ? undefined : (text: string) => void send(session.id, text, ctx, []);
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -190,15 +217,25 @@ export function SessionView(props: {
   // Images also work with a model that can't see when one of our vision models can describe them.
   const vision = !!selected?.vision || !!imageDescriber(props.models, props.model);
 
-  const addFiles = async (files: File[]) => {
-    if (!files.length) return;
+  // Pictures named in the text, `@pasted-image-1.png` (lib/chat/image-mentions.ts), counted through the session.
+  const taken = useMemo(() => session.items.flatMap((it) => (it.kind === "user" ? (it.attachments ?? []).map((a) => a.name) : [])), [session.items]);
+  const images = useImageMentions({ box: input, text: draft, setText: setDraft, attachments, setAttachments, taken });
+
+  const addFiles = async (picked: File[]) => {
+    if (!picked.length) return;
     setAttachError(null);
+    const files = images.rename(picked);
+    const read = new Set<string>();
     const errors = await readAttachments(files, {
       images: vision,
       onStart: (n) => setReading((r) => r + n),
       onDone: () => setReading((r) => r - 1),
-      onRead: (a) => setAttachments((list) => [...list, a]),
+      onRead: (a) => {
+        if (a.kind === "image") read.add(a.name);
+        setAttachments((list) => [...list, a]);
+      },
     });
+    images.added(files, read);
     if (errors.length) setAttachError(errorSummary(errors));
   };
 
@@ -243,7 +280,8 @@ export function SessionView(props: {
       live = false;
     };
   }, [mentionOpen, project.id]);
-  const listed = at && mentionable?.project === project.id ? mentionable : null;
+  // A picture's name is done, not a path being typed.
+  const listed = at && !images.names.includes(at.query) && mentionable?.project === project.id ? mentionable : null;
   const mentions = at && listed ? mentionOptions(at.query, listed.files, listed.references) : [];
   // Once the list is in, an `@` with nothing to offer says why instead of doing nothing (an empty new project, say).
   const mentionEmpty = at && listed && !mentions.length ? { query: at.query, noFiles: !listed.files.length && !listed.references.length } : null;
@@ -263,6 +301,7 @@ export function SessionView(props: {
 
   // Commenting on code, asking about part of a reply, and side questions (docs/product/code.md#commenting-on-code).
   const toComposer = (text: string) => {
+    voice.typed();
     setDraft((d) => (d.trim() ? `${d.trimEnd()}\n\n${text}` : text));
     requestAnimationFrame(() => {
       const el = input.current;
@@ -275,11 +314,17 @@ export function SessionView(props: {
   const side = useSideQuestion(codeSideRequest(props.models.find((m) => m.id === props.model) ?? props.model, sideHistory), session.id);
 
   const submit = useCallback(async (typed?: string, queue = false) => {
+    // Words still being written down would miss the message: it waits for them, as in chats.
+    if (voice.transcribing) return;
+    const clearDraft = () => {
+      voice.cancel();
+      setDraft("");
+    };
     const text = withQuestion((typed ?? draft).trim());
     const action = parseCommand(text, custom, skillsOff());
     // A side question (/btw) can be asked while the agent works: it never touches the turn.
     if (action?.kind === "side") {
-      setDraft("");
+      clearDraft();
       return side.askNew(action.question);
     }
     // While the agent works, a plain message is added to its turn before the next step, or (`queue`) sent when the turn
@@ -288,7 +333,7 @@ export function SessionView(props: {
       if (!text) return;
       if (attachments.length || text.startsWith("/")) return setAttachError(tr("steerLater"));
       if (await steer(session.id, text, queue)) {
-        setDraft("");
+        clearDraft();
         setAttachError(null);
         stick.current = true;
       }
@@ -297,7 +342,7 @@ export function SessionView(props: {
     if ((!text && !attachments.length) || !props.ctx || reading) return;
     const ctx = props.ctx;
     const go = (message: string, command?: string, run?: CommandRun) => {
-      setDraft("");
+      clearDraft();
       setAttachments([]);
       setAttachError(null);
       stick.current = true;
@@ -305,11 +350,11 @@ export function SessionView(props: {
     };
     if (!action) return go(text);
     if (action.kind === "new") {
-      setDraft("");
+      clearDraft();
       return props.onNew();
     }
     if (action.kind === "mode") {
-      setDraft("");
+      clearDraft();
       return setMode(session.id, action.mode);
     }
     if (action.kind === "send") {
@@ -317,28 +362,28 @@ export function SessionView(props: {
       return go(action.text, text);
     }
     if (action.kind === "compact") {
-      setDraft("");
+      clearDraft();
       setAttachError(null);
       stick.current = true;
       return void compact(session.id, ctx).then((folded) => folded || setAttachError(tr("compactNothing")), (e: Error) => setAttachError(e.message));
     }
     if (action.kind === "goal") {
       if (!action.objective) return setAttachError(tr("goalMissing"));
-      setDraft("");
+      clearDraft();
       setAttachments([]);
       setAttachError(null);
       stick.current = true;
       return void sendGoal(session.id, action.objective, ctx, attachments);
     }
     if (action.kind === "skills" || action.kind === "import-skill") {
-      setDraft("");
+      clearDraft();
       setInspector("skills");
       if (action.kind === "import-skill") void importSkill(project.id, "project", "zip").then(() => loadCustom(project.id).then(setCustom), (e: Error) => setAttachError(e.message));
       return;
     }
     try {
       if (action.kind === "export-skill") {
-        setDraft("");
+        clearDraft();
         await exportSkill(project.id, action.name);
         return;
       }
@@ -348,14 +393,17 @@ export function SessionView(props: {
     } catch (e) {
       setAttachError(e instanceof Error ? e.message : String(e));
     }
-  }, [draft, attachments, reading, props, session.id, custom, project.id, side, setInspector, tr]);
+  }, [draft, voice, attachments, reading, props, session.id, custom, project.id, side, setInspector, tr]);
 
   // What goes back is picked in the Rewind menu (docs/product/code.md#rewind), which is the confirmation.
   const doRewind = async (itemId: string, restore: RewindRestore) => {
     try {
       const text = await rewind(session.id, itemId, project, restore);
       lastRewoundText.current = text;
-      if (text) setDraft(text);
+      if (text) {
+        voice.typed();
+        setDraft(text);
+      }
       input.current?.focus();
     } catch (e) {
       window.alert(e instanceof Error ? e.message : String(e));
@@ -381,6 +429,9 @@ export function SessionView(props: {
 
   const first = firstCheckpoint(session);
   const items = session.items;
+  // When the model last answered here (its first words came no earlier than this step began).
+  const lastAnswer = items.findLast((it) => it.kind === "assistant" && !it.streaming);
+  const answeredAt = lastAnswer?.kind === "assistant" ? lastAnswer.at : 0;
   const lastPlan = [...items].reverse().find((it) => it.kind === "plan");
   // The open ask_user question: its choices stay clickable until something comes after it.
   const tail = items.at(-1);
@@ -390,7 +441,7 @@ export function SessionView(props: {
   const entries = useMemo(() => transcriptEntries(items), [items]);
   // A turn's changed files, after the item that ends it (a folded run of lookups can be that item).
   const turnEnd = (id: string, last: boolean) =>
-    changedByTurn.has(id) && !(props.running && last) && <TurnFiles key={`files-${id}`} project={project} files={changedByTurn.get(id) ?? []} folded={id !== lastTurnEnd} />;
+    changedByTurn.has(id) && !(props.running && last) && <TurnFiles key={`files-${id}`} project={project} files={changedByTurn.get(id) ?? []} onPreview={showFile} folded={id !== lastTurnEnd} />;
   const stats = useMemo(() => sessionStats(items), [items]);
   const waiting = !!props.pendingTool;
   // Where a task's messages go, always shown next to the model (docs/product/providers.md).
@@ -403,6 +454,8 @@ export function SessionView(props: {
         : tr("destination.provider", { provider: selected.provider.label });
   const status = waiting ? tr("status.waiting") : props.running ? tr("status.working") : null;
 
+  const writer = session.items.findLast((it) => it.kind === "assistant");
+  const lastWriter = writer?.kind === "assistant" ? writer.model : undefined;
   const meter: ContextInfo = {
     used: stats.tokens,
     exact: false,
@@ -486,6 +539,8 @@ export function SessionView(props: {
               </span>
             </button>
           </div>
+          {/* The models running on this computer, as in chats (docs/product/local-models.md). */}
+          {!remoteCode && desktopBridge() && <RunningModels onManage={() => props.onConnect?.("local")} />}
           <button
             type="button"
             onClick={() => setInspector(inspector ? null : "overview")}
@@ -574,9 +629,11 @@ export function SessionView(props: {
                 <Item
                   item={it}
                   prev={items[i - 1]}
+                  app={{ project: project.id, session: session.id, say }}
                   running={props.running}
                   pending={props.pendingTool === it.id}
                   provider={selected?.provider?.label}
+                  warm={it.kind === "assistant" && !!it.streaming && !!answeredAt && it.at - answeredAt < LOCAL_WARM_MS && isLocalLabel(selected?.provider?.label ?? "")}
                   isLastPlan={it === lastPlan}
                   onChoose={it === openAsk && !props.running && props.ctx ? (text) => props.ctx && void send(session.id, text, props.ctx, []) : undefined}
                   onAnswer={(a) => answer(session.id, a)}
@@ -599,12 +656,14 @@ export function SessionView(props: {
             )}
             {/* The app the agent is using in the background, live while the turn runs (docs/product/code.md#the-live-view). */}
             <AppLiveView active={!!props.running} />
-            {props.running && !props.pendingTool && items.at(-1)?.kind !== "assistant" && <p className="animate-pulse text-sm text-muted">{tr("working")}</p>}
+            {props.running && !props.pendingTool && items.at(-1)?.kind !== "assistant" && items.at(-1)?.kind !== "compaction" && <p className="animate-pulse text-sm text-muted">{tr("working")}</p>}
           </div>
         </div>
 
-        <div className="mx-auto w-full max-w-3xl px-4 pb-4 sm:px-6">
+        <div className="relative mx-auto w-full max-w-3xl px-4 pb-4 sm:px-6">
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-full h-6 bg-linear-to-t from-background to-transparent" />
           {session.goal && <GoalBar goal={session.goal} />}
+          <SubagentsBar session={session} />
           {!!session.redo && <RedoLine count={session.redo} disabled={props.running} onRedo={() => void doRedo()} />}
           <LimitLine items={items} />
           {session.todos.length > 0 && (
@@ -623,13 +682,17 @@ export function SessionView(props: {
             </ul>
           )}
           {!remoteCode && <CloudBanner session={session} projectId={project.id} status={cloud.status} />}
+          <ModelSwitchNote
+            change={props.running ? null : modelSwitch(lastWriter, selected, stats.tokens)}
+            name={selected ? modelTitle({ id: selected.id }, props.modelOptions?.[selected.id]?.alias) : ""}
+          />
           {/* A positioned form: the model menu opens against it, as in the chat composer (model-picker.tsx). */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void submit();
             }}
-            className={`relative rounded-3xl border bg-background px-4 pt-3 pb-2 shadow-[var(--shadow-soft)] ${dragging ? "border-accent" : "border-border"}`}
+            className={`@container relative rounded-3xl border bg-background px-4 pt-3 pb-2 shadow-[var(--shadow-soft)] ${dragging ? "border-accent" : "border-border"}`}
           >
             <SlashMenu items={matches} active={Math.min(menuIndex, matches.length - 1)} onPick={pickCommand} onHover={setMenuIndex} />
             <MentionMenu items={mentions} active={Math.min(menuIndex, mentions.length - 1)} empty={mentionEmpty} onPick={pickMention} onHover={setMenuIndex} />
@@ -642,6 +705,7 @@ export function SessionView(props: {
                     type="button"
                     title={tr("fromThePlugin", { plugin: b.plugin })}
                     onClick={() => {
+                      voice.typed();
                       setDraft(b.prompt);
                       input.current?.focus();
                     }}
@@ -655,98 +719,107 @@ export function SessionView(props: {
             {(attachments.length > 0 || reading > 0) && (
               <div className="mb-2 flex flex-wrap gap-2">
                 {attachments.map((a) => (
-                  <AttachmentChip key={a.id} attachment={a} onRemove={() => setAttachments((list) => list.filter((x) => x.id !== a.id))} />
+                  <AttachmentChip key={a.id} attachment={a} onRemove={() => images.remove(a)} onMention={() => images.mention([a.name])} />
                 ))}
                 {reading > 0 && <span className="self-center text-xs text-muted">{tr("reading", { reading })}</span>}
               </div>
             )}
-            <textarea
-              ref={input}
-              value={draft}
-              onChange={(e) => {
-                setDraft(e.target.value);
-                setCaret(e.target.selectionStart);
-                setMenuIndex(0);
-                setMenuClosed(false);
-              }}
-              onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
-              onPaste={(e) => {
-                const files = [...e.clipboardData.files];
-                if (files.length) {
-                  e.preventDefault();
-                  void addFiles(files);
-                }
-              }}
-              onKeyDown={(e) => {
-                if (mentionEmpty && e.key === "Escape") {
-                  e.preventDefault();
-                  setMenuClosed(true);
-                  return;
-                }
-                if (mentions.length) {
-                  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            <div className="relative">
+              <MentionBackdrop box={input} text={draft} names={images.names} className="text-[15px]" />
+              <textarea
+                ref={input}
+                value={draft}
+                onChange={(e) => {
+                  voice.typed();
+                  setDraft(e.target.value);
+                  setCaret(e.target.selectionStart);
+                  setMenuIndex(0);
+                  setMenuClosed(false);
+                }}
+                onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+                onPaste={(e) => {
+                  const files = [...e.clipboardData.files];
+                  if (files.length) {
                     e.preventDefault();
-                    setMenuIndex((i) => (i + (e.key === "ArrowDown" ? 1 : mentions.length - 1)) % mentions.length);
-                    return;
+                    void addFiles(files);
                   }
-                  if (e.key === "Escape") {
+                }}
+                onKeyDown={(e) => {
+                  if (images.backspace(e)) return;
+                  if (mentionEmpty && e.key === "Escape") {
                     e.preventDefault();
                     setMenuClosed(true);
                     return;
                   }
-                  if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing)) {
-                    e.preventDefault();
-                    pickMention(mentions[Math.min(menuIndex, mentions.length - 1)]);
-                    return;
+                  if (mentions.length) {
+                    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setMenuIndex((i) => (i + (e.key === "ArrowDown" ? 1 : mentions.length - 1)) % mentions.length);
+                      return;
+                    }
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      setMenuClosed(true);
+                      return;
+                    }
+                    if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing)) {
+                      e.preventDefault();
+                      pickMention(mentions[Math.min(menuIndex, mentions.length - 1)]);
+                      return;
+                    }
                   }
+                  if (matches.length) {
+                    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setMenuIndex((i) => (i + (e.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length);
+                      return;
+                    }
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      setMenuClosed(true);
+                      return;
+                    }
+                    const picked = matches[Math.min(menuIndex, matches.length - 1)];
+                    // Tab completes; Enter completes a command that takes text, and runs one that doesn't.
+                    if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (picked.hint || draft !== `/${picked.name}`))) {
+                      e.preventDefault();
+                      if (e.key === "Enter" && !picked.hint) void submit(`/${picked.name}`);
+                      else pickCommand(picked);
+                      return;
+                    }
+                  }
+                  // While a turn runs, Alt+Enter keeps the message for when it ends instead of adding it now.
+                  if (props.running && e.key === "Enter" && e.altKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    void submit(undefined, true);
+                  } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (!props.modEnter || e.metaKey || e.ctrlKey)) {
+                    e.preventDefault();
+                    void submit();
+                  }
+                }}
+                role="combobox"
+                aria-expanded={matches.length > 0 || mentions.length > 0}
+                aria-controls={mentions.length ? "mention-menu" : "slash-menu"}
+                aria-autocomplete="list"
+                aria-activedescendant={
+                  mentions.length ? `mention-${Math.min(menuIndex, mentions.length - 1)}` : matches.length ? `slash-${matches[Math.min(menuIndex, matches.length - 1)]?.name}` : undefined
                 }
-                if (matches.length) {
-                  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                    e.preventDefault();
-                    setMenuIndex((i) => (i + (e.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length);
-                    return;
-                  }
-                  if (e.key === "Escape") {
-                    e.preventDefault();
-                    setMenuClosed(true);
-                    return;
-                  }
-                  const picked = matches[Math.min(menuIndex, matches.length - 1)];
-                  // Tab completes; Enter completes a command that takes text, and runs one that doesn't.
-                  if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (picked.hint || draft !== `/${picked.name}`))) {
-                    e.preventDefault();
-                    if (e.key === "Enter" && !picked.hint) void submit(`/${picked.name}`);
-                    else pickCommand(picked);
-                    return;
-                  }
+                rows={2}
+                placeholder={
+                  voice.listening
+                    ? voiceText("listening")
+                    : voice.transcribing
+                      ? voiceText("transcribing")
+                      : props.running
+                        ? tr("addToTheTask")
+                        : session.mode === "plan"
+                          ? tr("describeTheTaskIt")
+                          : tr("describeTheTaskOr")
                 }
-                // While a turn runs, Alt+Enter keeps the message for when it ends instead of adding it now.
-                if (props.running && e.key === "Enter" && e.altKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void submit(undefined, true);
-                } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (!props.modEnter || e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  void submit();
-                }
-              }}
-              role="combobox"
-              aria-expanded={matches.length > 0 || mentions.length > 0}
-              aria-controls={mentions.length ? "mention-menu" : "slash-menu"}
-              aria-autocomplete="list"
-              aria-activedescendant={
-                mentions.length ? `mention-${Math.min(menuIndex, mentions.length - 1)}` : matches.length ? `slash-${matches[Math.min(menuIndex, matches.length - 1)]?.name}` : undefined
-              }
-              rows={2}
-              placeholder={
-                props.running
-                  ? tr("addToTheTask")
-                  : session.mode === "plan"
-                    ? tr("describeTheTaskIt")
-                    : tr("describeTheTaskOr")
-              }
-              className="max-h-60 min-h-12 w-full resize-none bg-transparent text-[15px] outline-none placeholder:text-muted"
-            />
-            <div className="flex flex-wrap items-center gap-1">
+                className="relative block max-h-60 min-h-12 w-full resize-none bg-transparent text-[15px] outline-none placeholder:text-muted"
+              />
+            </div>
+            <div className="flex items-center gap-1 @max-lg:flex-wrap">
               <input
                 ref={picker}
                 type="file"
@@ -766,12 +839,14 @@ export function SessionView(props: {
               >
                 <PlusIcon size={18} />
               </button>
+              {/* The session's settings: beside the + where there is room, a row of their own above it where there isn't. */}
+              <div className="flex min-w-0 items-center gap-1 @max-lg:order-first @max-lg:basis-full">
               <select
                 value={allowedMode(policy, session.mode)}
                 onChange={(e) => setMode(session.id, e.target.value as Mode)}
                 aria-label={tr("permissions")}
                 title={modeText[session.mode]?.hint}
-                className="h-9 rounded-full bg-transparent px-2 text-sm text-muted hover:bg-hover hover:text-foreground"
+                className="min-w-0 truncate h-9 rounded-full bg-transparent px-2 text-sm text-muted hover:bg-hover hover:text-foreground"
               >
                 {modesFor(policy).map((m) => (
                   <option key={m.id} value={m.id}>
@@ -779,14 +854,14 @@ export function SessionView(props: {
                   </option>
                 ))}
               </select>
-              {!remoteCode && cloud.status.offered && <CloudChoice session={session} projectId={project.id} status={cloud.status} />}
+              {!remoteCode && desktopBridge() && <CloudChoice session={session} projectId={project.id} status={cloud.status} />}
               {(sessionAgents.length > 0 || session.agent) && (
                 <select
                   value={session.agent ?? ""}
                   onChange={(e) => setSessionAgent(session.id, { agent: e.target.value })}
                   aria-label={tr("agent")}
                   title={sessionAgents.find((a) => a.name === session.agent)?.description ?? tr("theAgentThisSession")}
-                  className="h-9 max-w-28 truncate rounded-full bg-transparent px-2 text-sm text-muted hover:bg-hover hover:text-foreground"
+                  className="h-9 max-w-28 min-w-0 truncate rounded-full bg-transparent px-2 text-sm text-muted hover:bg-hover hover:text-foreground"
                 >
                   <option value="">{tr("defaultAgent")}</option>
                   {session.agent && !sessionAgents.some((a) => a.name === session.agent) && <option value={session.agent}>{tr("missing", { agent: session.agent })}</option>}
@@ -797,15 +872,12 @@ export function SessionView(props: {
                   ))}
                 </select>
               )}
-              {/* Capped at the row's width so on a phone the model's name truncates instead of the row overflowing. */}
-              <div className="ml-auto flex max-w-full min-w-0 items-center gap-1">
-                <ContextMeter info={meter} draft={Math.round(draft.length / 4)} />
                 <select
                   value={session.variant ?? ""}
                   onChange={(e) => setSessionAgent(session.id, { variant: e.target.value })}
                   aria-label={tr("modelVariant")}
                   title={session.variant ? tr("variant.hint", { id: session.variant }) : tr("theModelSOwn")}
-                  className="h-9 rounded-full bg-transparent px-1.5 text-sm text-muted hover:bg-hover hover:text-foreground"
+                  className="h-9 min-w-0 truncate rounded-full bg-transparent px-1.5 text-sm text-muted hover:bg-hover hover:text-foreground"
                 >
                   <option value="">{tr("normal")}</option>
                   {Object.keys(MODEL_VARIANTS).map((id) => (
@@ -814,8 +886,14 @@ export function SessionView(props: {
                     </option>
                   ))}
                 </select>
+              </div>
+              {/* The model's name gives way first, so the row never wraps or overflows. */}
+              <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1">
+                <ContextMeter info={meter} draft={Math.round(draft.length / 4)} />
                 <ModelPicker
                   models={props.models}
+                  // The line under the box says where the code goes.
+                  placeSaid
                   value={props.model}
                   online={!props.modelError}
                   onChange={props.onModel}
@@ -829,6 +907,7 @@ export function SessionView(props: {
                     })
                   }
                 />
+                <MicButton voice={voice} disabled={props.worktreeGone} />
                 {props.running ? (
                   <>
                     {draft.trim() && (
@@ -866,7 +945,7 @@ export function SessionView(props: {
                   <button
                     type="button"
                     onClick={() => void submit()}
-                    disabled={(!draft.trim() && !attachments.length) || !props.ctx || reading > 0}
+                    disabled={(!draft.trim() && !attachments.length) || !props.ctx || reading > 0 || voice.transcribing}
                     aria-label={tr("send")}
                     className="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background disabled:opacity-30"
                   >
@@ -877,8 +956,8 @@ export function SessionView(props: {
             </div>
           </form>
           <p className="mt-2 px-2 text-center text-xs text-muted">
-            {attachError ? (
-              <span className="text-danger">{attachError}</span>
+            {attachError || voice.error ? (
+              <span role="alert" className="text-danger">{attachError || voice.error}</span>
             ) : props.modelError ? (
               tr("modelsUnavailable", { modelError: props.modelError })
             ) : selected && !agentReady(selected) ? (
@@ -915,6 +994,9 @@ export function SessionView(props: {
               tab={inspector}
               onTab={setInspector}
               onClose={() => setInspector(null)}
+              preview={preview}
+              onPreview={setPreview}
+              onBrowserSettings={props.onBrowserSettings}
               session={session}
               project={project}
               mainRoot={props.mainRoot}
@@ -926,6 +1008,8 @@ export function SessionView(props: {
               model={selected}
               destination={where}
               contextTokens={meter.contextLength ?? 0}
+              helpers={props.working}
+              onOpenSession={props.onOpenSession}
               onNetwork={props.onNetwork}
               onRewind={(cp, restore) => void doRewind(cp, restore)}
               onJump={jumpTo}
@@ -933,6 +1017,7 @@ export function SessionView(props: {
                 if (first) await rewind(session.id, first.id, project).catch((e: unknown) => window.alert(e instanceof Error ? e.message : String(e)));
               }}
               onDeleted={props.onDeleted}
+              say={say}
             />
           </div>
         </>
@@ -947,34 +1032,27 @@ export function SessionView(props: {
  */
 function CompactionNote({ item }: { item: Extract<AgentItem, { kind: "compaction" }> }) {
   const t = useTranslations("code.codeWorkspace");
-  if (item.status === "running")
-    return (
-      <p className="flex items-center justify-center gap-2 text-xs text-muted" aria-live="polite">
-        <span className="size-2 animate-pulse rounded-full bg-accent" aria-hidden />
-        {t("summarizingEarlierWorkTo")}
-      </p>
-    );
-  if (item.status === "failed")
-    return <p className="text-center text-xs text-muted">{t("couldnTSummarizeEarlier", { error: item.error ?? "" })}</p>;
+  if (item.status === "running") return <NoteRow active icon={<CollapseIcon size={14} />} label={t("summarizingEarlierWorkTo")} />;
+  // Nothing was lost and the session went on, so there is nothing to tell (older sessions kept one of these per step).
+  if (item.status === "failed") return null;
   return (
-    <details className="rounded-xl border border-border px-3 py-2 text-xs text-muted">
-      <summary className="cursor-default">
-        {t("earlierWorkSummarizedTo", { steps: item.steps })}
-      </summary>
-      <div className="mt-2 text-sm text-foreground">
-        <Markdown text={item.text} />
-      </div>
-    </details>
+    <NoteRow icon={<CollapseIcon size={14} />} label={t("earlierWorkSummarizedTo", { steps: item.steps })}>
+      <Markdown text={item.text} />
+    </NoteRow>
   );
 }
 
 function Item(props: {
   item: AgentItem;
   prev?: AgentItem;
+  /** Where an MCP App a tool call shows belongs, and how it sends a message. */
+  app?: ComponentProps<typeof ToolCard>["app"];
   running: boolean;
   pending: boolean;
   /** The external provider of the session's model, for the wait line; unset for our own servers. */
   provider?: string;
+  /** The model answered in this session a moment ago, so it is loaded. */
+  warm: boolean;
   isLastPlan: boolean;
   onChoose?: (answer: string) => void;
   onAnswer: (a: "once" | "always" | "deny") => void;
@@ -992,6 +1070,16 @@ function Item(props: {
     if (d.name === "task") return t("drafting.task");
     return t("drafting.other", { name: d.name });
   };
+  const autoNote = (kind: NonNullable<Extract<AgentItem, { kind: "user" }>["auto"]>, text: string) => {
+    if (kind === "step-limit") return t("theStepLimitWas");
+    if (kind === "hook") return t("aHookReportedA");
+    if (kind === "background") return text.replace(/\s*Read the output with read_background.*$/, "");
+    if (kind === "files-restored") return t("filesWerePutBack");
+    if (kind === "goal") return text.replace(/\nKeep going toward the goal:[\s\S]*$/, "");
+    if (kind === "recovery") return t("theAppStoppedIn");
+    if (kind === "continue") return t("theReplyWasCut");
+    return t("theModelShowedCode");
+  };
   const it = props.item;
   switch (it.kind) {
     case "checkpoint":
@@ -1002,44 +1090,30 @@ function Item(props: {
       // A note from another session (lib/agent/team.ts): folded, since a helper's report can be long.
       if (it.auto === "team")
         return (
-          <details className="mx-auto w-full max-w-[85%] text-xs text-muted">
-            <summary className="cursor-pointer text-center">{it.from ? t("noteFrom", { title: it.from.title }) : t("noteFromAnotherSession")}</summary>
-            <p className="mt-1 rounded-2xl bg-surface px-3 py-2 whitespace-pre-wrap">{it.text.replace(/^\(Sent by NeuralGTR Code, not the user\.\)\s*/, "")}</p>
-          </details>
+          <NoteRow icon={<ChatBubbleIcon size={14} />} label={it.from ? t("noteFrom", { title: it.from.title }) : t("noteFromAnotherSession")}>
+            <p className="break-words whitespace-pre-wrap">{it.text.replace(APP_NOTE, "")}</p>
+          </NoteRow>
         );
       // Instructions that changed mid-session (lib/agent/instruction-updates.ts): folded, with what the agent was told.
       if (it.auto === "instructions")
         return (
-          <details className="mx-auto w-full max-w-[85%] text-xs text-muted">
-            <summary className="cursor-pointer text-center">{t("theInstructionsChangedSo")}</summary>
-            <p className="mt-1 rounded-2xl bg-surface px-3 py-2 font-mono whitespace-pre-wrap">{it.text.replace(/^\(Sent by NeuralGTR Code, not the user\.\)\s*/, "")}</p>
-          </details>
+          <NoteRow icon={<BookIcon size={14} />} label={t("theInstructionsChangedSo")}>
+            <p className="font-mono text-[13px] break-words whitespace-pre-wrap">{it.text.replace(APP_NOTE, "")}</p>
+          </NoteRow>
         );
-      if (it.auto)
-        return (
-          <p className="text-center text-xs text-muted">
-            {it.auto === "step-limit"
-              ? t("theStepLimitWas")
-              : it.auto === "hook"
-                ? t("aHookReportedA")
-                : it.auto === "background"
-                  ? it.text.replace(/^\(Sent by NeuralGTR Code, not the user\.\)\s*/, "").replace(/\s*Read the output with read_background.*$/, "")
-                  : it.auto === "files-restored"
-                    ? t("filesWerePutBack")
-                    : it.auto === "goal"
-                      ? it.text.replace(/^\(Sent by NeuralGTR Code, not the user\.\)\s*/, "").replace(/\nKeep going toward the goal:[\s\S]*$/, "")
-                      : it.auto === "recovery"
-                        ? t("theAppStoppedIn")
-                        : it.auto === "continue"
-                          ? t("theReplyWasCut")
-                  : t("theModelShowedCode")}
-          </p>
-        );
+      if (it.auto) return <NoteRow icon={<InfoIcon size={14} />} label={autoNote(it.auto, it.text.replace(APP_NOTE, ""))} />;
       return (
         <div id={`item-${it.id}`} className="group flex scroll-mt-20 flex-col items-end gap-1">
+          {!!it.attachments?.length && (
+            <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
+              {it.attachments.map((a) => (
+                <AttachmentChip key={a.id} attachment={a} />
+              ))}
+            </div>
+          )}
           <div className="flex max-w-[85%] flex-col items-end gap-1">
             <LongText text={it.command ?? it.text} title={it.command ? it.text : undefined} className="rounded-3xl bg-surface px-4 py-2.5 text-[15px] break-words whitespace-pre-wrap">
-              {it.command ? <span className="font-mono text-[14px]">{it.command}</span> : <Quoted text={it.text} />}
+              {it.command ? <span className="font-mono text-[14px]">{it.command}</span> : <Quoted text={it.text} pictures={it.attachments?.filter((a) => a.kind === "image").map((a) => a.name)} />}
             </LongText>
           </div>
           {it.steer && <span className="text-xs text-muted">{t("sentWhileItWorked")}</span>}
@@ -1051,30 +1125,29 @@ function Item(props: {
       );
     case "assistant": {
       // Every retry the step needed, kept in the transcript (docs/product/code.md#retries).
-      const retried = !it.streaming && it.retries?.length ? (
-        <details className="text-xs text-muted">
-          <summary className="cursor-default">{it.retries.length === 1 ? t("retriedOnce") : t("retriedTimes", { length: it.retries.length })}</summary>
-          <ul className="mt-1 list-disc pl-5">
-            {it.retries.map((r, i) => (
-              <li key={i}>{r}</li>
-            ))}
-          </ul>
-        </details>
-      ) : null;
+      const retried =
+        !it.streaming && it.retries?.length ? (
+          <NoteRow icon={<RefreshIcon size={14} />} label={it.retries.length === 1 ? t("retriedOnce") : t("retriedTimes", { length: it.retries.length })}>
+            <ul className="flex flex-col gap-0.5">
+              {it.retries.map((r, i) => (
+                <li key={i}>{r}</li>
+              ))}
+            </ul>
+          </NoteRow>
+        ) : null;
       // Only tool calls: the cards below say it all.
       if (emptyAssistant(it)) return retried;
       return (
         <div className="flex flex-col gap-2">
           {retried}
           {it.reasoning && (
-            <details className="text-sm text-muted">
-              <summary className="cursor-default">{t("thinking")}</summary>
-              <p className="mt-1 whitespace-pre-wrap">{it.reasoning}</p>
-            </details>
+            <NoteRow icon={<BulbIcon size={14} />} label={t("thinking")} active={!!it.streaming && !it.text && !it.drafting}>
+              <p className="break-words whitespace-pre-wrap">{it.reasoning}</p>
+            </NoteRow>
           )}
           {/* A reply that hasn't started says why after a few seconds (a GPU starting, a busy provider),
               so a long wait doesn't look like a frozen app. */}
-          {it.streaming && !it.text && !it.reasoning && !it.drafting && <WaitLine provider={props.provider} quiet={false} retry={it.retry} />}
+          {it.streaming && !it.text && !it.reasoning && !it.drafting && <WaitLine provider={props.provider} quiet={false} retry={it.retry} reading={it.reading} warm={props.warm} />}
           {it.text && (
             <div className="text-[15px] leading-7">
               <Markdown text={it.text} streaming={it.streaming} />
@@ -1092,7 +1165,7 @@ function Item(props: {
       );
     }
     case "tool":
-      return <ToolCard item={it} onAnswer={props.pending ? props.onAnswer : undefined} onSecret={props.onSecret} onChoose={props.onChoose} />;
+      return <ToolCard item={it} app={props.app} onAnswer={props.pending ? props.onAnswer : undefined} onSecret={props.onSecret} onChoose={props.onChoose} />;
     case "plan":
       return (
         <div className="rounded-2xl border border-border p-4">

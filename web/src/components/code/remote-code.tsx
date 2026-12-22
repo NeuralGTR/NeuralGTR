@@ -16,6 +16,7 @@ import {
   type RemoteState,
 } from "@/lib/pairing/remote-machine";
 
+import { ServeCode, useServed } from "./serve-code";
 import { YourComputers } from "./your-computers";
 
 const CHECK_MS = 15_000;
@@ -38,6 +39,13 @@ const saveChosen = (on: boolean) => {
   }
 };
 
+interface RemoteCodeProps {
+  workspace: ReactNode;
+  frame: (content: ReactNode) => ReactNode;
+  page: (action: ReactNode) => ReactNode;
+  synced?: (pairByLink: () => void, connecting: string | null) => ReactNode;
+}
+
 type Machine = { state: RemoteState; effects: RemoteEffect[] };
 const reduce = (m: Machine, ev: RemoteEvent): Machine => {
   const r = transition(m.state, ev);
@@ -55,20 +63,10 @@ const reduce = (m: Machine, ev: RemoteEvent): Machine => {
  * `synced`: the browser is signed in, so instead of the page and the waiting card it shows the account's synced Code
  * sessions (components/code/synced-code.tsx), whose computers say whether they're on; pairing by link stays a click away.
  */
-export function RemoteCode({
-  workspace,
-  frame,
-  page,
-  synced,
-}: {
-  workspace: ReactNode;
-  frame: (content: ReactNode) => ReactNode;
-  page: (action: ReactNode) => ReactNode;
-  synced?: (pairByLink: () => void, connecting: string | null) => ReactNode;
-}) {
+function PairedCode({ workspace, frame, page, synced }: RemoteCodeProps) {
   const t = useTranslations("code.remoteCode");
   const phone = usePhone();
-  // RemoteCode mounts only in the browser (after /api/remote answers), so storage can be read here.
+  // It mounts only in the browser (after /api/remote answers), so storage can be read here.
   const [chosen, setChosen] = useState(readChosen);
   const choose = (on: boolean) => {
     saveChosen(on);
@@ -241,6 +239,16 @@ export function RemoteCode({
       </div>
     </div>,
   );
+}
+
+/**
+ * Code in this browser on another computer: the one that serves this page (`ngtr serve`, components/code/serve-code.tsx),
+ * or a paired one through this site's relay.
+ */
+export function RemoteCode(props: RemoteCodeProps) {
+  const served = useServed();
+  if (served === null) return props.frame(null);
+  return served ? <ServeCode workspace={props.workspace} frame={props.frame} /> : <PairedCode {...props} />;
 }
 
 /** How to reach a computer's Code from here, once Code Remotely was chosen and this browser isn't paired yet. */

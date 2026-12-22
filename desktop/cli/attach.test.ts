@@ -21,6 +21,7 @@ describe("@path mentions", () => {
     writeFileSync(path.join(root, "a.ts"), Array.from({ length: 10 }, (_, i) => `line ${i + 1}`).join("\n"));
     writeFileSync(path.join(root, "bin.dat"), Buffer.from([1, 0, 2, 0]));
     writeFileSync(path.join(root, "pic.png"), await pngOf(4, 4));
+    expect(await mentionAttachments("make @pic.png blue", root, ["pic.png"])).toEqual({ attachments: [], errors: [] });
     const r = await mentionAttachments("@a.ts#3-4 and @pic.png ask @here @bin.dat @a.ts#20", root);
     expect(r.attachments.map((a) => [a.name, a.kind])).toEqual([
       ["a.ts#3-4", "text"],

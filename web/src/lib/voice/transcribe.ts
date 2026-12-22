@@ -1,10 +1,12 @@
 import { desktopBridge } from "@/lib/desktop/desktop-bridge";
+import { localVoice, transcribeLocally } from "@/lib/voice/local-voice";
 import { speechText } from "@/lib/voice/voice";
 import { encodeWav, resample16k } from "@/lib/voice/wav";
 import { transcribeOnDevice, warmUpWhisper, webWhisperSupported } from "@/lib/voice/whisper-web";
 
 /**
- * Speech to text (docs/product/web.md#voice-input), by one of three engines, best first:
+ * Speech to text (docs/product/web.md#voice-input), by one of four engines, best first:
+ * - `local`: the transcription model the user picked in NeuralGTR Desktop (lib/voice/local-voice.ts).
  * - `server`: the local Whisper server, through /api/transcribe. The recording goes as a form with the language
  *   ("auto" detects it) and a prompt: the end of the chat, so names and terms in it are heard right. Nothing goes
  *   in the URL.
@@ -13,7 +15,7 @@ import { transcribeOnDevice, warmUpWhisper, webWhisperSupported } from "@/lib/vo
  * - `browser`: the browser's own recognizer (hooks/use-dictation.ts), live but sent to its vendor's service.
  */
 
-export type SpeechEngine = "server" | "device" | "browser";
+export type SpeechEngine = "local" | "server" | "device" | "browser";
 
 const hasRecognizer = () => typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
 let recognizerBroken = false;
@@ -28,6 +30,7 @@ export const isRecognizerOutage = (error: string) => error === "network" || erro
 
 /** Which engine to transcribe with (see above). */
 export async function speechEngine(): Promise<SpeechEngine> {
+  if ((await localVoice()).listenWith) return "local";
   if (await whisperAvailable()) return "server";
   if (webWhisperSupported() && (!!desktopBridge() || !hasRecognizer() || recognizerBroken)) {
     warmUpWhisper();
@@ -36,14 +39,19 @@ export async function speechEngine(): Promise<SpeechEngine> {
   return "browser";
 }
 
-/** 16 kHz-or-other mono samples to text with a recording engine (`server` or `device`). */
+/** 16 kHz-or-other mono samples to text with a recording engine (any but `browser`). */
 export async function transcribeSamples(
   samples: Float32Array,
   rate: number,
-  { engine, language = "auto", prompt = "", signal }: { engine: "server" | "device"; language?: string; prompt?: string; signal?: AbortSignal },
+  { engine, language = "auto", prompt = "", signal }: { engine: Exclude<SpeechEngine, "browser">; language?: string; prompt?: string; signal?: AbortSignal },
 ): Promise<Transcript> {
   const audio = await resample16k(samples, rate);
   if (engine === "server") return transcribe(encodeWav(audio, 16000), { language, prompt, signal });
+  if (engine === "local") {
+    const text = speechText([{ text: await transcribeLocally(encodeWav(audio, 16000), language, prompt) }]);
+    signal?.throwIfAborted();
+    return { text };
+  }
   // Like the server route: what Whisper writes for noise ("(crickets chirping)", "[BLANK_AUDIO]") is dropped.
   const text = speechText([{ text: await transcribeOnDevice(audio, language) }]);
   signal?.throwIfAborted();

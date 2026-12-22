@@ -3712,3 +3712,145 @@ Code sessions whose tools run on the cloud computer ([cloud-coding.md](../produc
 - **Why:** without an installed ripgrep the agent searched with a walk in TypeScript, much slower on a large repository,
   and results differed between computers. It is a mature Rust tool under MIT, about 5 MB per package.
 - **Pinned by SHA-256** like llama.cpp, from the project's own releases, and never looked up on `PATH`.
+
+## 2026-12-21: Good features are on by default
+
+- **What:** Code mode and **Use connectors in chats** are on by default (owner, 2026-12-21). Someone who connects an app
+  means to use it. Settings saved before the change take the new default once; what the user picks after that is kept.
+- **Still off or asked:** what costs money (keeping the prompt cache warm) and the sandbox. A connector call that may
+  change something is still asked about each time.
+- **Few MCP tools stay direct tools:** up to 8 are sent as they are with Code mode on, since a weaker model calls a tool
+  more reliably than it writes a script.
+
+## 2026-12-21: A full context never ends a conversation
+
+- **Why:** a small model could spend its whole reply thinking and write no checkpoint, so nothing was freed, every step
+  tried again, and the session ended in the server's error. Other coding agents summarize and go on.
+- **How:** the app writes the checkpoint when the model doesn't, and every request is fitted by its measured size with
+  the tools counted. This holds for any model, since nothing depends on it writing a good summary.
+- **Not taken:** asking the user to start a new session, which loses the work they were in the middle of.
+
+## 2026-12-21: The bundled server writes nothing into the app
+
+- **Why:** Next saves refreshed pages beside its own files, which in the desktop app is inside the installed app. On macOS
+  one added file breaks the app's signature. The desktop build now keeps that cache in memory
+  ([desktop.md](../product/desktop.md#nothing-is-written-into-the-app)), and the build fails without the setting.
+- **Not taken:** a cache folder in the user's data, since the pages are few and quick to make again.
+
+## 2026-12-21: A local model reads a chat's instructions before the first message
+
+- **Why:** a first "Hi" to a 2B model on an M4 took 5.9 s, 5.2 of them reading the 4,964 tokens the app sends before it.
+  Later chats reuse them (0.1 s). The engine's settings made no difference: one slot or several, q8_0 or f16 cache, all
+  within noise, and writing ran at about the same speed with Ollama's settings (a bare "Hi" there takes 0.3 s).
+- **So:** once loaded, the model reads them straight away, and is only then called running
+  ([local-models.md](../product/local-models.md#loading-and-unloading)). Measured after: first words 0.1 s after sending.
+- **Not taken:** fewer instructions or tools for small models, which would make features depend on the model; and saving
+  what was read to disk, which would leave the user's memories in one more file.
+- Other apps: Ollama sends only the user's words. opencode finds Ollama's and LM Studio's models and can keep a session's
+  cache warm after use, not before.
+
+## 2026-12-22: Speech, transcription and decisions run on llama-server
+
+- **Why now:** speech was waiting for an engine on every system. llama.cpp's server, already bundled, now runs speech,
+  transcription and decision models, so nothing new is shipped or kept up to date.
+- **What a model does is read from its files**, not from its name or a list of ours, so any such model works.
+- **OpenAI's voice names are dropped, other unknown voices are an error.** Most tools send `alloy` without asking; refusing
+  it would break them, and silently replacing a name somebody chose would hide a mistake.
+- **Not taken:** bundling whisper.cpp or a second speech engine; MP3 output, which would need an encoder shipped with the
+  app; and models whose license allows no commercial use in the recommended list (they can still be searched and used).
+
+## 2026-12-22: Your own local models are a layer over a base
+
+- **A custom model is a name, instructions and settings applied in the gateway**, not a new model file as in Ollama: no
+  weights are copied, and one loaded engine answers for the base and everything made from it. Only an adapter needs its own.
+- **The model's instructions come before the caller's, and both hold.** Replacing the caller's would break the app's tools
+  and Code; dropping the model's would make it an ordinary model.
+- **A shared file names its base instead of containing it.** It stays small, and the base's license stays between the
+  person who opens it and whoever publishes it. Nothing in it runs, and the editor shows all of it before it is saved.
+- **Not taken:** several adapters at once, custom chat templates (they run code in the engine's template language), and
+  Ollama's Modelfile format.
+
+## 2026-12-22: MLX conversations can be kept on disk, off by default
+
+- **This changes the choice of 2026-12-21** not to save what was read to disk. The reason still holds (the user's messages
+  and memories end up in one more file), so it is the user's to turn on, and the setting says what is kept and for how long.
+- **Private chats are never written**, marked with OpenAI's own `store: false`, which other apps can send too.
+- **MLX's server is extended by a small script, not forked or patched on disk.** It replaces the server's prompt cache class
+  from outside; a new mlx-lm release is checked against it in the weekly update.
+- **Not taken:** encrypting the files (gigabytes on every load, in a Python without a crypto library), and the same for
+  llama-server, whose slots are saved whole and one at a time.
+
+## 2026-12-22: A launched tool may be given a file of ours, never have its own changed
+
+- `ngtr launch` never changes a tool's own settings files. Several tools take a model for one run only from a file named by
+  a documented option or variable: we write that file in a temporary folder only the user can read, naming the key's
+  variable and never the key, and delete it when the tool ends.
+- **We don't point a tool at another home or config folder:** it would lose the user's sign-in, history and settings. A
+  tool that needs that is left out, listed with what it would need.
+- OpenClaw starts for one task only, since its chat takes no such option. VS Code gets nothing in its environment, because
+  every terminal in it would inherit the key.
+
+## 2026-12-22: Local models in VS Code's Chat go through our extension
+
+- The extension registers a language model provider on the local API, instead of asking users to fill in VS Code's own
+  custom endpoint: the key stays in VS Code's secret storage, and a project can't point it at another address.
+- The last known models stay in the picker while the API is off, so a chat says why it can't answer. Every chat model is
+  offered with tools, since the API doesn't say which can call them.
+
+## 2026-12-22: Claude plans stay out until Anthropic confirms
+
+- **Not taken (owner):** using a Claude subscription in NeuralGTR by starting the user's own installed Claude Code and showing
+  its replies. Anthropic's terms forbid other apps from offering Claude.ai sign-in or routing requests through plan
+  credentials. They allow signing in to the unmodified Claude Code program, but don't say whether another app may drive it,
+  and running it inside a product can need their Commercial Terms (code.claude.com/docs/en/legal-and-compliance, read
+  2026-12-22).
+- Claude models keep working with an Anthropic API key. Look at this again if Anthropic confirms in writing that it's allowed.
+
+## 2026-12-22: The built-in browser opens websites
+
+The desktop app's agent browser opened only localhost and project files. It now opens any website, with a profile kept on
+the computer, shared by the user and the agent.
+
+- **Two kinds of tabs that never mix.** Local tabs keep the in-memory session and the developer tools. Website tabs use the
+  saved profile, have no developer tools for the agent, and can't reach this computer.
+- **The agent asks per site, reading included,** because the pages are signed in as the user. Steps that may buy, send,
+  delete or agree are asked every time and never remembered. The refusals are shared with the Chrome extension
+  (`web/src/lib/browser/policy.ts`).
+- **Invalid certificates can't be passed.** There is no "go on anyway".
+- **Sign-in import reads only what a browser lets its user read.** App-bound encryption on Windows and Safari's protection
+  are reported, never worked around.
+- **Extensions are unpacked folders the user picks,** copied at approval. No Chrome Web Store downloader: its terms don't
+  allow one.
+
+## 2026-12-22: Only Code opens in more windows
+
+- A window keeps the whole chat list in memory and saves it whole, so two windows with chats would overwrite each other.
+  There is one main window (chats, settings, Code) and any number of Code windows, up to 10 in all, which never read or
+  write chats. A session is a tab in one window only, so its message box and approvals are never in two places.
+- **The main process keeps the tabs,** saved with their window and not in the page, so they come back with it.
+
+## 2026-12-22: Our own Office previews, no new dependency
+
+Word, Excel and PowerPoint files are read as data into text, tables and pictures by a small reader over the zip and PDF
+libraries we already have. A full converter would run far more code on untrusted files. They show content, not exact layout.
+
+## 2026-12-22: What others write runs apart from the app
+
+- **MCP apps and plugin panels share one sandboxed frame** on an opaque origin, under our own content policy, with every
+  message checked. MCP apps are off by default, because a server's page can connect to sites that server names. Panels get
+  no network, because a plugin is approved for what it adds, not for where it sends data.
+- **Plugins are pinned and nothing in them runs at install.** We read the npm archive or Git commit ourselves instead of
+  calling `npm install` or checking the repository out. Only the files `plugin.json` names are kept, which are the files the
+  approval's hash covers.
+- **An event starts an automation but never feeds its command.** What a server sends is untrusted, so only the agent sees
+  it, marked as data. A script runs only while its content is what the user approved.
+
+## 2026-12-22: Three more ways into Code, one protocol
+
+- `ngtr acp`, `ngtr serve` and SSH/WSL are all clients of the same agent host, so permission rules and checks live once.
+- **`ngtr serve` listens on loopback,** needs two flags for another address, and pairs browsers with a one-time code.
+- **SSH uses the system's `ssh`,** so the user's config and host key checks apply and passwords never pass through us; the
+  price is that a new host must first be accepted in a terminal. The other computer uses its own models and account, so no
+  key leaves this one.
+- Approvals the desktop keeps in native dialogs are asked in the server's terminal or refused, never in a page.
+- The official ACP library (Apache-2.0) is used rather than our own.

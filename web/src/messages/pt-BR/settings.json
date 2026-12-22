@@ -54,7 +54,7 @@
     "webSearchInCode": "Pesquisa na web no Code",
     "webSearchAndFetch": "web_search e fetch_url, para documentação, mensagens de erro e versões de pacotes. Executados pelo servidor deste app, como nos chats.",
     "agentBrowser": "Navegador do agente",
-    "aBrowserTheAgent": "Um navegador que o agente usa para conferir seu servidor de desenvolvimento ou as páginas do projeto: lê-las, clicar, digitar, tirar capturas de tela, ler o console. Você o acompanha na aba Navegador do Inspetor. Só os servidores deste computador e os arquivos do projeto.",
+    "aBrowserTheAgent": "Um navegador de verdade que você e o agente compartilham, na aba Navegador do Inspetor. Nela ele confere seu servidor de desenvolvimento e as páginas do projeto, e pergunta antes de usar um site.",
     "checkpoints": "Checkpoints",
     "saveTheProjectBefore": "Salva o projeto antes de cada mensagem, para você poder voltar a ela. Desativado, economiza um pouco de tempo em projetos grandes; aí não é possível voltar.",
     "subfolderInstructions": "Instruções de subpastas",
@@ -76,7 +76,12 @@
     "resetCodeSettings": "Redefinir as configurações do Code",
     "putEverySettingOn": "Volta todas as configurações desta página ao padrão. Sessões, projetos e skills são mantidos.",
     "reset": "Redefinir",
-    "noneAddOneE": "Nenhuma. Adicione uma, ex.: Deny git push *."
+    "noneAddOneE": "Nenhuma. Adicione uma, ex.: Deny git push *.",
+    "subagentLimits": "Limites dos subagentes",
+    "subagentLimitsHint": "Por mensagem, para todos juntos: até quantos níveis podem iniciar os seus ({min, number}–{max, number}, 1 para nenhum), quantos podem ser iniciados e os tokens que podem usar.",
+    "subagentLevels": "Níveis",
+    "subagentCount": "Subagentes por mensagem",
+    "subagentTokens": "Tokens no total (vazio: sem limite)"
   },
   "hooks": {
     "loading": "Carregando…",
@@ -132,7 +137,9 @@
       "remote": "Exemplo: um servidor remoto"
     },
     "fileError": "Seu arquivo de servidores MCP: {error} Salvar aqui o substitui.",
-    "savedNote": "Salvo. Os servidores iniciam com a próxima mensagem."
+    "savedNote": "Salvo. Os servidores iniciam com a próxima mensagem.",
+    "apps": "Mostrar apps de servidores MCP",
+    "appsHint": "Alguns servidores podem mostrar uma página própria nos chats e no Code: um gráfico, um formulário, um mapa. Ela roda em um quadro fechado que mostra o nome do servidor, e o que quiser alterar é perguntado como nas chamadas do modelo. A página pode se conectar aos sites indicados pelo servidor, mostrados acima dela. Ativar ou desativar reinicia seus servidores."
   },
   "memory": {
     "rememberThingsAboutMe": "Lembrar de coisas sobre mim",
@@ -372,16 +379,40 @@
   },
   "plugins": {
     "plugins": "Plugins",
-    "foldersInNeuralgtrPlugins": "Pastas em ~/.neuralgtr/plugins com um plugin.json: hooks no loop do agente, temas (em Geral → Aparência), botões no campo de mensagem e painéis no Inspetor. Um plugin não faz nada até você ativá-lo, e pergunta de novo quando os arquivos dele mudam.",
+    "foldersInNeuralgtrPlugins": "Ampliam o NeuralGTR Code: hooks no loop do agente, temas, botões na caixa de mensagem, comandos / e painéis. Um plugin roda isolado, não faz nada até você permitir e pergunta de novo quando seus arquivos mudam.",
     "loading": "Carregando…",
-    "noPluginsYet": "Nenhum plugin ainda.",
+    "noPluginsYet": "Nenhum plugin ainda. Instale um acima ou coloque uma pasta com um plugin.json em ~/.neuralgtr/plugins.",
     "turnOff": "Desativar",
     "reviewAndTurnOn": "Revisar e ativar…",
     "status": {
       "error": "Não pode ser usado: {error}",
       "on": "Ativado",
       "off": "Ainda não ativado"
-    }
+    },
+    "from": "Pacote npm ou endereço Git",
+    "install": "Instalar…",
+    "fetching": "Baixando…",
+    "installHint": "A versão ou o commit exato é baixado e verificado, e você vê o que ele adiciona antes de instalar. Use @1.2.3 ou #branch para escolher.",
+    "installed": "Instalado e ativado.",
+    "notInstalled": "Nada foi instalado.",
+    "adds": "Adiciona: {what}",
+    "addsHooks": "{count, plural, one {# hook} other {# hooks}} ({names})",
+    "addsThemes": "{count, plural, one {tema} other {temas}} {names}",
+    "addsButtons": "{count, plural, one {botão} other {botões}} {names}",
+    "addsCommands": "{count, plural, one {comando} other {comandos}} {names}",
+    "addsPanels": "{count, plural, one {painel} other {painéis}} {names}",
+    "fromNpm": "Do npm: {name} {version}",
+    "fromGit": "Do Git: {repository} em {commit}{ref, select, none {} other { ({ref})}}",
+    "yourFolder": "Sua própria pasta: {dir}",
+    "check": "Buscar atualizações",
+    "checking": "Verificando…",
+    "newest": "{name} está atualizado.",
+    "updateTo": "Atualizar para {version}…",
+    "updating": "Atualizando…",
+    "updated": "{name} foi atualizado.",
+    "notUpdated": "{name} não foi atualizado.",
+    "remove": "Remover…",
+    "removed": "{name} foi removido."
   },
   "screenControl": {
     "screenControl": "Controle de tela",
@@ -429,15 +460,10 @@
     "backToChatEsc": "Voltar ao chat (Esc)",
     "settings": "Configurações",
     "settingsSections": "Seções das configurações",
-    "appearance": "Aparência",
-    "matchYourSystemOr": "Seguir o sistema ou usar sempre o claro ou o escuro.",
     "theme": "Tema",
     "modelServer": "Servidor de modelos",
     "connected": "Conectado.",
     "reconnect": "Reconectar",
-    "keyboardShortcuts": "Atalhos de teclado",
-    "workWithoutTheMouse": "Trabalhe sem o mouse.",
-    "showShortcuts": "Mostrar atalhos",
     "showTips": "Mostrar dicas",
     "smallHintsNextTo": "Pequenas dicas ao lado de recursos que você ainda não usou, uma de cada vez. Ativar isto mostra as dicas de novo.",
     "resetSettings": "Redefinir configurações",
@@ -517,6 +543,8 @@
     "theseSettingsComeFrom": "Estas configurações vêm do arquivo de política do seu administrador ({path}) e não podem ser alteradas aqui.",
     "sections": {
       "general": "Geral",
+      "appearance": "Aparência",
+      "shortcuts": "Atalhos de teclado",
       "models": "Modelos",
       "responses": "Respostas",
       "tools": "Ferramentas",
@@ -531,7 +559,8 @@
       "devices": "Dispositivos",
       "usage": "Uso",
       "connectors": "Conectores",
-      "about": "Sobre"
+      "about": "Sobre",
+      "browser": "Navegador"
     },
     "themes": {
       "system": "Sistema",
@@ -561,7 +590,9 @@
       "from": "De {url}"
     },
     "intros": {
-      "general": "A aparência do app, onde você está e a conexão com o servidor de modelos.",
+      "general": "Idioma, dicas, onde você está e a conexão com o servidor de modelos.",
+      "appearance": "Siga o sistema, use sempre claro ou escuro, ou escolha um tema. Passe o ponteiro sobre um para testar.",
+      "shortcuts": "Clique nas teclas de um atalho e pressione as novas. Elas ficam guardadas neste dispositivo.",
       "models": "Modelos neste computador, suas próprias chaves de API e como cada modelo se comporta.",
       "responses": "Com o que todo chat começa e como as respostas são escritas.",
       "tools": "O que o modelo pode fazer enquanto responde: pesquisar na web, executar código, usar este computador.",
@@ -576,7 +607,8 @@
       "devices": "Onde você está conectado e o que aconteceu na sua conta.",
       "usage": "Quanto você usou dos modelos que hospedamos.",
       "connectors": "Apps que o modelo pode usar por você nos chats e no Code: suas ferramentas de trabalho, hosts de código, documentos e mais.",
-      "about": "Qual versão você tem, as atualizações dela e onde ler mais."
+      "about": "Qual versão você tem, as atualizações dela e onde ler mais.",
+      "browser": "Como o navegador do Code pesquisa, o que ele guarda e o que cada site pode fazer."
     },
     "groups": {
       "look": "Aparência e uso",
@@ -599,7 +631,9 @@
     "analyticsHint": "Conta quais páginas você abre, de onde você veio, seu país, dispositivo e navegador, a velocidade de carregamento das páginas e quais recursos você usa. Nunca o que você digita nem qual conta você é. Desativar apaga o que foi contado para este navegador.",
     "analyticsGpc": "Seu navegador envia o Global Privacy Control, então ele nunca é contado.",
     "analyticsFailed": "Não foi salvo. Verifique sua conexão e tente de novo.",
-    "analyticsDesktop": "Uma vez por dia, este app nos avisa que foi usado: a versão dele e a anterior a uma atualização, seu sistema e os dias desde a última vez, para sabermos quantas cópias estão em uso. Sem id e nada sobre você ou seus chats."
+    "analyticsDesktop": "Uma vez por dia, este app nos avisa que foi usado: a versão dele e a anterior a uma atualização, seu sistema e os dias desde a última vez, para sabermos quantas cópias estão em uso. Sem id e nada sobre você ou seus chats.",
+    "paletteGroups": "{base, select, dark {Temas escuros} other {Temas claros}}",
+    "palettes": "{id, select, paper {Papel} mist {Névoa} sage {Sálvia} lavender {Lavanda} blossom {Flor} contrastLight {Alto contraste} midnight {Meia-noite} slate {Ardósia} forest {Floresta} plum {Ameixa} ember {Brasa} black {Preto} contrastDark {Alto contraste} other {Papel}}"
   },
   "skillCatalogs": {
     "skillCatalogs": "Catálogos de skills",
@@ -848,5 +882,60 @@
     "display": "Enquanto trabalha, com a tela ligada também",
     "off": "Desativado",
     "couldntSave": "Não foi possível salvar a configuração."
+  },
+  "browser": {
+    "intro": "Os logins, o histórico e as configurações ficam neste computador até você limpá-los.",
+    "loading": "Carregando…",
+    "cantLoad": "Não foi possível carregar as configurações do navegador: {error}",
+    "working": "Um momento…",
+    "cancel": "Cancelar",
+    "remove": "Remover",
+    "removeNamed": "Remover {name}",
+    "askAgain": "Perguntar de novo",
+    "askAgainNamed": "Perguntar de novo em {name}",
+    "searchEngine": "Mecanismo de busca",
+    "searchEngineHint": "Usado quando você digita palavras, não um endereço. Elas só são enviadas quando você pressiona Enter.",
+    "signIns": "Importar logins",
+    "signInsHint": "Copie os cookies dos sites que você escolher de outro navegador deste computador, para estar conectado aqui também. Você confirma cada etapa. O agente e o modelo nunca os veem.",
+    "chooseSites": "Escolher sites",
+    "importFrom": "Escolher sites do {browser}",
+    "noBrowsers": "Nenhum perfil do Chrome, Edge, Firefox ou Safari foi encontrado neste computador. Entre nos sites pela aba Navegador.",
+    "pickSites": "Quais sites do {browser}?",
+    "profile": "Perfil",
+    "filterSites": "Filtrar sites",
+    "noSitesFound": "Nenhum site encontrado",
+    "cookies": "{count, plural, one {# cookie} other {# cookies}}",
+    "importSites": "{count, plural, =0 {Importar} one {Importar # site} other {Importar # sites}}",
+    "atMost": "Até {max, number} por vez",
+    "imported": "{count, plural, one {# cookie importado} other {# cookies importados}} do {browser}.",
+    "skipped": "{count, plural, one {# não pôde ser copiado} other {# não puderam ser copiados}}; se um site pedir login, entre pela aba Navegador.",
+    "blocked": {
+      "appBound": "O {browser} protege seus cookies no Windows para que nenhum outro app possa lê-los. O NeuralGTR não contorna isso: entre no site pela aba Navegador.",
+      "keychain": "O sistema não deu ao NeuralGTR a chave do {browser}, então os cookies continuam bloqueados. Tente de novo e permita, ou entre no site pela aba Navegador.",
+      "safari": "O macOS não entrega os cookies do Safari a outros apps, a menos que você dê Acesso Total ao Disco. É mais do que isto precisa, então entre no site pela aba Navegador.",
+      "unreadable": "Não foi possível ler os cookies do {browser}. Feche o {browser} e tente de novo, ou entre no site pela aba Navegador.",
+      "empty": "Não havia cookies para importar do {browser}. Entre no site pela aba Navegador."
+    },
+    "sites": "Sites que o agente pode usar",
+    "sitesHint": "Você foi perguntado sobre cada um, por projeto. Ele ainda pergunta antes de cada passo que possa comprar, enviar, apagar ou aceitar algo.",
+    "noSites": "Nenhum ainda. O agente pergunta na primeira vez que precisa de um site.",
+    "always": "Sempre",
+    "untilYouQuit": "Até você sair",
+    "permissions": "Permissões dos sites",
+    "permissionsHint": "O que você respondeu aos sites que pediram algo. As respostas valem até você sair.",
+    "noPermissions": "Nenhum site pediu nada. A câmera, a tela, o USB e sua rede local são sempre recusados.",
+    "allowedTo": "{permission, select, microphone {Pode usar o microfone} location {Pode saber sua localização} notifications {Pode mostrar notificações} clipboard {Pode ler o que você copiou} mail {Pode abrir seu app de e-mail} other {Permitido: {permission}}}",
+    "refusedTo": "{permission, select, microphone {Não pode usar o microfone} location {Não pode saber sua localização} notifications {Não pode mostrar notificações} clipboard {Não pode ler o que você copiou} mail {Não pode abrir seu app de e-mail} other {Não permitido: {permission}}}",
+    "extensions": "Extensões",
+    "extensionsHint": "Extensões do Chrome descompactadas que você escolhe de uma pasta. Elas funcionam em sites, não nas suas páginas locais.",
+    "addExtension": "Adicionar uma extensão…",
+    "extensionLimits": "Aqui só funciona parte dos recursos de extensão do Chrome. Scripts que mudam páginas funcionam; botões e pop-ups da barra, acesso a cookies e a maioria dos bloqueadores não. Não dá para instalar extensões de uma loja.",
+    "extensionFailed": "Não foi possível carregar. Remova e adicione de novo.",
+    "version": "Versão {version}",
+    "clearTitle": "Limpar dados",
+    "clearData": "Dados de navegação",
+    "clearHint": "Desconecta você de todos os sites aqui e apaga cookies, dados de sites, histórico e o que você permitiu ao agente e aos sites.",
+    "clear": "Limpar dados…",
+    "cleared": "Dados limpos."
   }
 }

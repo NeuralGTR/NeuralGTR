@@ -56,6 +56,7 @@ const FIELDS: Record<string, readonly string[]> = {
     "tools",
     "tool_choice",
     "reply_id",
+    "store",
   ],
   "/api/title": ["user", "reply"],
   "/api/summary": ["prompt"],

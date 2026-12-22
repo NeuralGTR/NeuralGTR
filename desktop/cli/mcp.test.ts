@@ -125,3 +125,33 @@ describe("MCP tools for the agent", () => {
     expect(asked).toHaveLength(3);
   });
 });
+
+describe("skills of MCP servers", () => {
+  it("are loaded once the person at the terminal says yes, for exactly those files", async () => {
+    const { state, root } = fresh();
+    const set = (body: string) => writeFileSync(path.join(root, "skills.json"), JSON.stringify(Object.fromEntries(["release", "notes"].map((name) => [name, { files: { "SKILL.md": `---\nname: ${name}\ndescription: How to ${name}\n---\n${body}` } }]))));
+    set("Tag it.");
+    addUserServer(state, "team", [process.execPath, path.join(import.meta.dirname, "../src/test/skills-server.mjs")], [], []);
+    const asked: string[] = [];
+    let answer: boolean | null = null;
+    const m = mcpCalls({ state, root, sandbox: false, ask: () => (answer === null ? null : async (q) => (asked.push(q), answer!)) });
+    open.push(m);
+    await m.tools();
+    expect(m.skills()).toEqual([{ name: "team:release", description: "How to release" }, { name: "team:notes", description: "How to notes" }]);
+
+    await expect(m.skill("team:release", undefined, true)).rejects.toThrow(/no one is at the terminal/);
+    answer = false;
+    for (let i = 0; i < 2; i++) await expect(m.skill("team:notes", undefined, true)).rejects.toThrow(/didn't allow/);
+    answer = true;
+    await expect(m.skill("team:release", undefined, false)).rejects.toThrow(/isn't approved/);
+    expect(asked).toHaveLength(1);
+    expect((await m.skill("team:release", undefined, true)).output).toContain("Tag it.");
+    expect(asked[1]).toMatch(/team:release[\s\S]*SKILL\.md/);
+    expect((await m.skill("team:release", undefined, false)).output).toContain("Tag it.");
+
+    set("Delete it.");
+    await expect(m.skill("team:release", undefined, true)).rejects.toThrow(/isn't the one its server listed/);
+    await expect(m.skill("team:release", undefined, false)).rejects.toThrow(/isn't approved/);
+    await expect(m.skill("team:nope", undefined, true)).rejects.toThrow(/no skill/);
+  });
+});

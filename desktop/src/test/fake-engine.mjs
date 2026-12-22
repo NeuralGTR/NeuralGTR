@@ -7,12 +7,28 @@ if (mode === "crash") {
   console.error("unknown model architecture: 'future'");
   process.exit(1);
 }
+let adapters;
 const readyAt = Date.now() + 100;
 createServer(async (req, res) => {
   if (req.url === "/health") return res.writeHead(Date.now() > readyAt ? 200 : 503).end("{}");
-  let body = "";
-  for await (const part of req) body += part;
-  const asked = JSON.parse(body);
+  const auth = req.headers.authorization === `Bearer ${process.env.LLAMA_API_KEY}`;
+  const json = (v, status = 200) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(v));
+  if (req.url === "/props") return json({ voices: auth ? ["af_heart", "bm_george"] : [] });
+  const parts = [];
+  for await (const part of req) parts.push(part);
+  // Speech models answer as llama-server does, saying back what they were asked.
+  if (req.url === "/v1/audio/transcriptions") {
+    const form = await new Response(Buffer.concat(parts), { headers: { "content-type": req.headers["content-type"] } }).formData();
+    if (form.get("response_format") !== "json") return json({ error: { message: "Only 'json' response_format is supported for transcription" } }, 400);
+    return json({ text: ` ${await form.get("file").text()} (${form.get("language") ?? "any"}, ${auth}) ` });
+  }
+  const asked = JSON.parse(Buffer.concat(parts).toString());
+  if (req.url === "/lora-adapters") return json({}, (adapters = asked)[0].scale > 2 ? 400 : 200);
+  if (req.url === "/v1/audio/speech") return res.writeHead(200, { "content-type": "audio/wav" }).end(`RIFF${JSON.stringify({ ...asked, auth })}`);
+  if (req.url === "/v1/systemone") {
+    const answers = Object.fromEntries(Object.entries(asked.questions).map(([id, q]) => [id, q.type === "noul" ? { type: "noul", noul: 0.9 } : { type: q.type, asked: q.criteria }]));
+    return json({ model: asked.model, answers });
+  }
   // An OpenAI-style chat request, as MLX's server answers one: it says back the request it got, whole or streamed.
   if (req.url === "/v1/chat/completions" && Array.isArray(asked.messages)) {
     const said = JSON.stringify({ model: asked.model, messages: asked.messages, tools: asked.tools, max_tokens: asked.max_tokens, auth: req.headers.authorization === `Bearer ${process.env.LLAMA_API_KEY}` });
@@ -36,7 +52,7 @@ createServer(async (req, res) => {
     return res.end(`data: ${JSON.stringify({ choices: [], usage })}\n\ndata: [DONE]\n\n`);
   }
   res.writeHead(200, { "content-type": "text/event-stream" });
-  res.write(`data: ${JSON.stringify({ model: asked.model, path: req.url, pid: process.pid, auth: req.headers.authorization === `Bearer ${process.env.LLAMA_API_KEY}` })}\n\n`);
+  res.write(`data: ${JSON.stringify({ model: asked.model, path: req.url, pid: process.pid, adapters, auth: req.headers.authorization === `Bearer ${process.env.LLAMA_API_KEY}` })}\n\n`);
   if (asked.hang) return req.socket.on("close", () => console.log("reader left"));
   res.end("data: [DONE]\n\n");
 }).listen(Number(port), "127.0.0.1");

@@ -93,6 +93,7 @@ export const FULL_COMMANDS: ReadonlySet<HostCommand["type"]> = new Set([
   "session.send",
   "session.steer",
   "session.stop",
+  "session.stop-subagent",
   "session.answer",
   "session.approve-plan",
   "session.rewind",

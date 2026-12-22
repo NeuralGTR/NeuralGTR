@@ -35,6 +35,7 @@ jobs:
       desktop: ${{ steps.areas.outputs.desktop }}
       extension: ${{ steps.areas.outputs.extension }}
       vscode: ${{ steps.areas.outputs.vscode }}
+      sdk: ${{ steps.areas.outputs.sdk }}
       terminal: ${{ steps.areas.outputs.terminal }}
       input: ${{ steps.areas.outputs.input }}
       sandbox: ${{ steps.areas.outputs.sandbox }}
@@ -64,13 +65,13 @@ jobs:
           else
             files="EVERYTHING"; echo "Checking everything ($EVENT)"
           fi
-          python=false web=false desktop=false extension=false vscode=false terminal=false input=false sandbox=false
+          python=false web=false desktop=false extension=false vscode=false sdk=false terminal=false input=false sandbox=false
           image=false
           while IFS= read -r f; do
             [ -z "$f" ] && continue
             case "$f" in
               EVERYTHING|.github/workflows/ci.yml)
-                python=true web=true desktop=true extension=true vscode=true terminal=true input=true sandbox=true
+                python=true web=true desktop=true extension=true vscode=true sdk=true terminal=true input=true sandbox=true
                 image=true ;;
             esac
             # Python: the package and its scripts, ruff on every .py file, and the web and desktop code its tests and
@@ -85,13 +86,14 @@ jobs:
             case "$f" in desktop/*|evals/app/*|web/src/*|web/package.json|web/package-lock.json) desktop=true ;; esac
             case "$f" in extension/*|web/src/*|web/package.json|web/package-lock.json) extension=true ;; esac
             case "$f" in vscode/*|web/src/*|web/package.json|web/package-lock.json) vscode=true ;; esac
+            case "$f" in sdk/*|web/src/*|web/package.json|web/package-lock.json) sdk=true ;; esac
             case "$f" in desktop/native/terminal/*) terminal=true ;; esac
             case "$f" in desktop/native/input/*) input=true ;; esac
             case "$f" in desktop/native/sandbox-win/*) sandbox=true ;; esac
             # The local-models image: its files, what it pins and the server's own code.
             case "$f" in deploy/local-models/*|.dockerignore|desktop/llama-server.json|desktop/scripts/fetch-llama.mjs|desktop/scripts/pinned-archive.mjs|desktop/scripts/build-cli.mjs|desktop/package-lock.json|desktop/cli/local-models.ts|desktop/src/local-core.ts|desktop/src/local-api*.ts|desktop/src/local-runner.ts) image=true ;; esac
           done <<< "$files"
-          printf '%s\n' "python=$python" "web=$web" "desktop=$desktop" "extension=$extension" "vscode=$vscode" \
+          printf '%s\n' "python=$python" "web=$web" "desktop=$desktop" "extension=$extension" "vscode=$vscode" "sdk=$sdk" \
             "terminal=$terminal" "input=$input" "sandbox=$sandbox" "models-image=$image" | tee -a "$GITHUB_OUTPUT"
 
   python:
@@ -238,6 +240,35 @@ jobs:
       - name: Build
         run: npm run build
 
+  sdk:
+    name: SDK (lint, typecheck, tests, build)
+    needs: changes
+    if: needs.changes.outputs.sdk == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            sdk/package-lock.json
+            web/package-lock.json
+      - run: npm ci
+      # Its types and connection are web/src/lib's own, and the tests run the real agent host.
+      - run: npm ci --ignore-scripts
+        working-directory: web
+      - name: Lint and typecheck
+        run: npm run lint
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+
   terminal-service:
     name: Terminal service (${{ matrix.os }})
     needs: changes
@@ -346,7 +377,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [changes, python, web, desktop, extension, vscode, terminal-service, screen-input, windows-sandbox, models-image]
+    needs: [changes, python, web, desktop, extension, vscode, sdk, terminal-service, screen-input, windows-sandbox, models-image]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

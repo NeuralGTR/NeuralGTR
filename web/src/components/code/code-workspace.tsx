@@ -2,13 +2,20 @@
 
 import { takeOpenAfterConnect } from "@/lib/pairing/computers";
 import { useTranslations } from "next-intl";
+import { sessionActivity } from "@/lib/agent/activity";
 import { mediaKinds } from "@/lib/media/media";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { fetchModels, type ModelInfo } from "@/lib/chat/api-client";
 import { codeCall, isRemoteCode, useRemoteCode, type CodeProject } from "@/lib/desktop/desktop-bridge";
+import { useDesktopCommands } from "@/lib/desktop/desktop-app";
+import { closeWindow, useMyWindow, windowWith } from "@/lib/desktop/app-windows";
+import { desktopCall } from "@/lib/desktop/desktop-bridge";
 import { useLocalModels } from "@/hooks/use-local-models";
+import { useSessionTabs } from "@/hooks/use-session-tabs";
+import { useShortcutKeys, useShortcuts } from "@/hooks/use-shortcuts";
+import { useElsewhere } from "@/lib/elsewhere/link";
 import { localModelOf } from "@/lib/models/local-models";
 import { onDeviceConnections } from "@/lib/models/device-providers";
 import { chooseModel } from "@/lib/models/model-choice";
@@ -36,7 +43,9 @@ import { CloudEntry } from "./cloud-entry";
 import { CODE_NEW_EVENT, CODE_SEARCH_EVENT } from "./code-events";
 import { AutomationsDialog } from "./automations-dialog";
 
+import { ElsewhereButton, ElsewhereNav } from "./elsewhere";
 import { ProjectGroup } from "./project-group";
+import { SessionTabStrip } from "./session-tabs";
 import { SessionView } from "./session-view";
 
 const FoldersDialog = dynamic(() => import("./folders-dialog").then((m) => m.FoldersDialog));
@@ -58,7 +67,8 @@ function readModel(): string {
 /** A Code session to show (`sessionId`), or a new session in `projectId`; `key` makes each ask count once. */
 export interface CodeOpen {
   key: string;
-  projectId: string;
+  /** Left out: the session's own. */
+  projectId?: string;
   sessionId?: string;
 }
 
@@ -76,6 +86,8 @@ export interface CodeShell {
   /** The model picker's extras, shared with chats: connect a provider (Settings → Models), any model id typed into
    * the picker, and per-model options (Settings → Models). */
   onConnect?: (where?: "local" | "computers" | "providers") => void;
+  /** Opens Settings → Browser. */
+  onBrowserSettings?: () => void;
   customModels?: string[];
   onCustomModel?: (id: string) => void;
   modelOptions?: Record<string, ModelOptions>;
@@ -108,7 +120,8 @@ export function CodeWorkspace({
     platform: "darwin",
   });
   const [projects, setProjects] = useState<CodeProject[]>([]);
-  const [projectId, setProjectId] = useState<string | null>(null);
+  // The project in use while no session is shown; with one, it is the session's.
+  const [pickedProject, setProjectId] = useState<string | null>(null);
   // The folders dialog: `null` opens a new project, a project adds folders to it (docs/product/code.md#projects-with-several-folders).
   const [foldersFor, setFoldersFor] = useState<{ project: CodeProject | null } | null>(null);
   // The editors installed on this computer, for "Open in …" (docs/product/code.md#opening-in-your-editor).
@@ -116,18 +129,35 @@ export function CodeWorkspace({
   useEffect(() => {
     if (!isRemoteCode()) codeCall<{ id: string; name: string }[]>("code:editors").then(setEditors, () => undefined);
   }, []);
-  const [sessionId, setSessionId] = useState<string | null>(null);
   const [listed, setModels] = useState<ModelInfo[]>([]);
   const [lastModel, setModelState] = useState("");
   const [modelError, setModelError] = useState<string | null>(null);
   // The chosen local model is loaded when the window opens; deleted, Code picks its default
   // (docs/product/local-models.md).
-  useLocalModels(lastModel, () => setModelState(chooseModel(listed, "", false, "code")));
+  useLocalModels("code", lastModel, () => setModelState(chooseModel(listed, "", false, "code")));
   const sidebar = shell.sidebarOpen;
   const setSidebar = (open: boolean) => (open ? shell.openSidebar() : shell.closeOnPhone());
   const [error, setError] = useState<string | null>(null);
   // Working in a paired computer's Code from a browser: the desktop-only controls are hidden (docs/product/remote.md).
   const remote = useRemoteCode();
+  // The sessions open in this window, as tabs (docs/product/code.md#session-tabs); a paired computer's Code shows one at a time.
+  const { state: tabs, send: sendTabs, first } = useSessionTabs(!remote, code.loaded ? code.sessions : null);
+  const mine = useMyWindow();
+  const keys = useShortcuts();
+  const sessionId = tabs.active;
+  /** Shows a session: in its tab, a new one, or the window that has it already. */
+  const openSession = (id: string) => {
+    if (!remote && windowWith(id)) void desktopCall("windows:show", { session: id }).catch(() => undefined);
+    else sendTabs({ type: "open", id });
+  };
+  const moveSession = async (id: string, to?: string) => {
+    try {
+      await desktopCall("windows:move", { session: id, to });
+      sendTabs({ type: "close", id });
+    } catch (e) {
+      window.alert(e instanceof Error && e.message === "TOO_MANY" ? t("tooManyWindows") : e instanceof Error ? e.message : String(e));
+    }
+  };
   // A paired computer has its own models, so ids typed on this device aren't added there.
   const customModels = remote ? undefined : shell.customModels;
   const models = useMemo(() => withCustomModels(listed, customModels ?? []), [listed, customModels]);
@@ -173,11 +203,19 @@ export function CodeWorkspace({
   /** The project whose Automations dialog is open. */
   const [automationsFor, setAutomationsFor] = useState<string | null>(null);
   const searchBox = useRef<HTMLInputElement>(null);
-  const project = projects.find((p) => p.id === projectId) ?? null;
   const sessions = useMemo(() => Object.values(code.sessions).sort((a, b) => b.updatedAt - a.updatedAt), [code.sessions]);
-  // The open session: the one picked if it belongs to this project, else the project's latest.
-  const picked = sessionId ? code.sessions[sessionId] : undefined;
-  const session = (picked?.projectId === projectId ? picked : sessions.find((s) => s.projectId === projectId)) ?? null;
+  const latest = sessions.find((s) => s.projectId === pickedProject && !s.archived);
+  const session = (sessionId ? code.sessions[sessionId] : undefined) ?? (remote ? latest : undefined) ?? null;
+  const projectId = session?.projectId ?? pickedProject;
+  const project = projects.find((p) => p.id === projectId) ?? null;
+  // Once its last tab is closed, the project it was in stays.
+  if (session && project && session.projectId !== pickedProject) setProjectId(session.projectId);
+  // A window that never had tabs starts with the project's latest session.
+  const [startedWith, setStartedWith] = useState(false);
+  if (first && !remote && !startedWith && code.loaded && pickedProject) {
+    setStartedWith(true);
+    if (latest && !tabs.tabs.length) sendTabs({ type: "open", id: latest.id });
+  }
   // A worktree session works in its own checkout (docs/product/code.md#worktrees); null once that was removed.
   const workProject = session?.workProjectId ? (projects.find((p) => p.id === session.workProjectId) ?? null) : project;
   // A session uses the model it last ran with (or was picked in), when that model is still offered; a new one the last pick.
@@ -185,12 +223,17 @@ export function CodeWorkspace({
 
   // Continued from the synced sessions (components/code/synced-code.tsx): open that session once it's in the view.
   const [wanted, setWanted] = useState<string | null>(() => (remote ? takeOpenAfterConnect() : null));
+  // Asked for from outside Code, by another window or by a notification.
+  const [asked, setAsked] = useState<string | null>(null);
+  if (open?.sessionId && open.key !== asked) {
+    setAsked(open.key);
+    setWanted(open.sessionId);
+  }
   const wantedSession = wanted ? code.sessions[wanted] : undefined;
   if (wantedSession) {
     // Set while rendering (React's way to follow a change): the session opens in this same render.
     setWanted(null);
-    setProjectId(wantedSession.projectId);
-    setSessionId(wantedSession.id);
+    sendTabs({ type: "open", id: wantedSession.id });
   }
 
   // A lead's helper sessions get worktrees the agent host made: read the project list again when one isn't in it yet.
@@ -204,7 +247,7 @@ export function CodeWorkspace({
   const opened = (p: CodeProject) => {
     setProjects((list) => [p, ...list.filter((x) => x.id !== p.id)]);
     setProjectId(p.id);
-    setSessionId(createSession(p.id).id);
+    sendTabs({ type: "open", id: createSession(p.id).id });
   };
   // In this app, the folders dialog; on a paired computer (docs/product/remote.md) its own native dialog asks there.
   const openFolder = async () => {
@@ -225,7 +268,7 @@ export function CodeWorkspace({
       const p = await codeCall<CodeProject>("code:new-scratch");
       setProjects((list) => [p, ...list]);
       setProjectId(p.id);
-      setSessionId(createSession(p.id).id);
+      sendTabs({ type: "open", id: createSession(p.id).id });
       if (window.matchMedia("(max-width: 767px)").matches) setSidebar(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -239,7 +282,6 @@ export function CodeWorkspace({
     setProjects((list) => list.filter((x) => x.id !== p.id));
     if (projectId === p.id) {
       setProjectId(projects.find((x) => x.id !== p.id)?.id ?? null);
-      setSessionId(null);
     }
   };
 
@@ -271,7 +313,7 @@ export function CodeWorkspace({
       const wt = await codeCall<CodeProject>("code:worktree-create", { project: p.id });
       setProjects((list) => [...list, wt]);
       setProjectId(p.id);
-      setSessionId(createSession(p.id, undefined, wt).id);
+      sendTabs({ type: "open", id: createSession(p.id, undefined, wt).id });
       if (window.matchMedia("(max-width: 767px)").matches) setSidebar(false);
     } catch (e) {
       window.alert(e instanceof Error ? e.message : String(e));
@@ -299,7 +341,6 @@ export function CodeWorkspace({
       forgetWorktree(wt.id);
     }
     deleteSession(s.id);
-    if (s.id === sessionId) setSessionId(null);
   };
 
   // Both settings apply to the project and its worktree sessions, so the whole list is read again.
@@ -340,7 +381,7 @@ export function CodeWorkspace({
         if (!p) return window.alert(t("handoffProjectGone"));
         const s = createSession(p.id);
         setProjectId(p.id);
-        setSessionId(s.id);
+        sendTabs({ type: "open", id: s.id });
         setStart({ sessionId: s.id, text: handoff.text, attachments: handoff.attachments });
       },
       (e: Error) => {
@@ -348,7 +389,7 @@ export function CodeWorkspace({
         window.alert(e.message);
       },
     );
-  }, [handoff, onHandoffTaken, t]);
+  }, [handoff, onHandoffTaken, sendTabs, t]);
 
 
   // A project's page opens one of its Code sessions, or starts one in its linked folder (docs/product/web.md#projects).
@@ -356,9 +397,8 @@ export function CodeWorkspace({
   useEffect(() => {
     if (!open || takenOpen.current === open.key) return;
     takenOpen.current = open.key;
-    setProjectId(open.projectId);
-    setSessionId(open.sessionId ?? createSession(open.projectId).id);
-  }, [open]);
+    if (!open.sessionId && open.projectId) sendTabs({ type: "open", id: createSession(open.projectId).id });
+  }, [open, sendTabs]);
 
   // ⌘O: a new session in the open project (or a new folderless one); ⌘K: find a session by name.
   const newRef = useRef<() => void>(() => undefined);
@@ -366,7 +406,7 @@ export function CodeWorkspace({
     newRef.current = () => {
       // An open session that has nothing in it yet is already a new one: reuse it rather than pile up empty ones.
       if (session && session.projectId === project?.id && !session.items.length) return;
-      if (project) setSessionId(createSession(project.id).id);
+      if (project) sendTabs({ type: "open", id: createSession(project.id).id });
       else void startScratch();
     };
   });
@@ -384,6 +424,15 @@ export function CodeWorkspace({
       window.removeEventListener(CODE_SEARCH_EVENT, onSearch);
     };
   }, [shell]);
+  // The tabs' keys, and the same from the desktop app's menu. With no tab to close, the window closes, as anywhere else.
+  const tabKeys = {
+    closeTab: () => (sessionId ? sendTabs({ type: "close", id: sessionId }) : closeWindow()),
+    reopenTab: () => sendTabs({ type: "reopen" }),
+    nextTab: () => sendTabs({ type: "next" }),
+    previousTab: () => sendTabs({ type: "previous" }),
+  };
+  useShortcutKeys(remote ? {} : tabKeys);
+  useDesktopCommands(remote ? {} : { "close-tab": tabKeys.closeTab, "reopen-tab": tabKeys.reopenTab, "next-tab": tabKeys.nextTab, "previous-tab": tabKeys.previousTab });
   const q = query?.trim().toLowerCase() ?? "";
   // Titles, messages, replies and changed files (lib/agent/session-search.ts); archived sessions too while searching.
   const hits = useMemo(() => new Map(searchSessions(sessions, q, 500).map((h) => [h.session.id, h])), [sessions, q]);
@@ -437,6 +486,7 @@ export function CodeWorkspace({
             {t("startWithoutAFolder")}
           </button>
         )}
+        <ElsewhereNav />
         {shell.cloud && <CloudEntry row />}
       </div>
       {query !== null && (
@@ -472,22 +522,22 @@ export function CodeWorkspace({
             sessionId={sessionId}
             onSelect={(sid) => {
               setProjectId(p.id);
-              setSessionId(sid);
+              openSession(sid);
               if (window.matchMedia("(max-width: 767px)").matches) setSidebar(false);
             }}
             onNew={() => {
               setProjectId(p.id);
-              setSessionId(createSession(p.id).id);
+              sendTabs({ type: "open", id: createSession(p.id).id });
             }}
             onDelete={(s) => void removeSession(s)}
             onImport={(s) => {
               addSession(s);
               setProjectId(p.id);
-              setSessionId(s.id);
+              sendTabs({ type: "open", id: s.id });
             }}
             onArchive={(s, archived) => {
               setSessionFlags(s.id, { archived });
-              if (archived && s.id === sessionId) setSessionId(null);
+              if (archived) sendTabs({ type: "close", id: s.id });
             }}
             onNewWorktree={() => void newWorktreeSession(p)}
             onReveal={() => void codeCall("code:reveal", { project: p.id })}
@@ -509,6 +559,9 @@ export function CodeWorkspace({
 
   const automationsProject = projects.find((p) => p.id === automationsFor);
   const automationsCtx = automationsProject && ctx ? { ...ctx, project: automationsProject } : null;
+
+  // The strip is there as soon as there is a tab; with none, the page below offers what to do.
+  const tabbed = !remote && !!session && !!project;
 
   return (
     <>
@@ -533,10 +586,23 @@ export function CodeWorkspace({
         onOpenSession={(sid) => {
           setAutomationsFor(null);
           if (automationsProject) setProjectId(automationsProject.id);
-          setSessionId(sid);
+          openSession(sid);
         }}
       />
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className="flex min-w-0 flex-1 flex-col" data-under-tabs={tabbed ? "" : undefined}>
+        {tabbed && (
+          <SessionTabStrip
+            state={tabs}
+            send={sendTabs}
+            sessions={code.sessions}
+            running={code.running}
+            mine={mine}
+            sidebarOpen={sidebar}
+            onOpenSidebar={() => setSidebar(true)}
+            onNew={() => newRef.current()}
+            onMove={(id, to) => void moveSession(id, to)}
+          />
+        )}
         {project && session ? (
           <SessionView
             modEnter={shell.modEnter}
@@ -550,11 +616,12 @@ export function CodeWorkspace({
             onWorktreeRemoved={() => session.workProjectId && forgetWorktree(session.workProjectId)}
             running={!!code.running[session.id]}
             pendingTool={code.running[session.id]?.pending?.toolId ?? null}
-            sidebarOpen={sidebar}
+            sidebarOpen={sidebar || tabbed}
             onOpenSidebar={() => setSidebar(true)}
             ctx={ctx}
             models={models}
             onConnect={remote ? undefined : shell.onConnect}
+            onBrowserSettings={shell.onBrowserSettings}
             onCustomModel={remote ? undefined : shell.onCustomModel}
             modelOptions={shell.modelOptions}
             model={model}
@@ -564,11 +631,12 @@ export function CodeWorkspace({
             canSandbox={info.sandbox}
             onSandbox={(on) => void setSandbox(project, on)}
             onNetwork={(on) => void setNetwork(project, on)}
-            onDeleted={() => setSessionId(null)}
+            onDeleted={() => sendTabs({ type: "close", id: session.id })}
             lead={session.lead ? code.sessions[session.lead] : undefined}
             helpers={sessions.filter((s) => s.lead === session.id).length}
-            onOpenSession={setSessionId}
-            onNew={() => setSessionId(createSession(project.id, session.mode === "plan" ? (session.workMode ?? "ask") : session.mode).id)}
+            working={sessions.filter((s) => s.lead === session.id && code.running[s.id]).map((s) => ({ id: s.id, title: s.title, doing: sessionActivity(s.items, s.todos, { running: true, waiting: !!code.running[s.id]?.pending }).text }))}
+            onOpenSession={openSession}
+            onNew={() => sendTabs({ type: "open", id: createSession(project.id, session.mode === "plan" ? (session.workMode ?? "ask") : session.mode).id })}
             start={start?.sessionId === session.id ? start : undefined}
             onStarted={() => setStart(null)}
           />
@@ -577,7 +645,8 @@ export function CodeWorkspace({
             sidebarOpen={sidebar}
             onOpenSidebar={() => setSidebar(true)}
             name={project.name}
-            onNew={() => setSessionId(createSession(project.id).id)}
+            reopen={!remote && tabs.closed.length ? { keys: keys.text("reopenTab"), run: tabKeys.reopenTab } : undefined}
+            onNew={() => sendTabs({ type: "open", id: createSession(project.id).id })}
           />
         ) : (
           <Empty
@@ -594,7 +663,20 @@ export function CodeWorkspace({
   );
 }
 
-function NoSession({ sidebarOpen, onOpenSidebar, name, onNew }: { sidebarOpen: boolean; onOpenSidebar: () => void; name: string; onNew: () => void }) {
+function NoSession({
+  sidebarOpen,
+  onOpenSidebar,
+  name,
+  onNew,
+  reopen,
+}: {
+  sidebarOpen: boolean;
+  onOpenSidebar: () => void;
+  name: string;
+  onNew: () => void;
+  /** Brings the last closed tab back, and its shortcut. */
+  reopen?: { keys: string; run: () => void };
+}) {
   const t = useTranslations("code.codeWorkspace");
   return (
     <>
@@ -610,6 +692,11 @@ function NoSession({ sidebarOpen, onOpenSidebar, name, onNew }: { sidebarOpen: b
         <button type="button" onClick={onNew} className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground">
           {t("newSession")}
         </button>
+        {reopen && (
+          <button type="button" onClick={reopen.run} className="min-h-11 rounded-full px-5 text-sm text-muted hover:bg-hover hover:text-foreground">
+            {t("reopenTab", { keys: reopen.keys })}
+          </button>
+        )}
       </div>
     </>
   );
@@ -631,6 +718,7 @@ function Empty({
   hasProjects: boolean;
 }) {
   const t = useTranslations("code.codeWorkspace");
+  const elsewhere = useElsewhere().on;
   return (
     <>
       <header data-titlebar="main" data-sidebar-closed={sidebarOpen ? undefined : ""} className="flex h-16 shrink-0 items-center px-3">
@@ -648,13 +736,19 @@ function Empty({
         <p className="max-w-md text-sm text-muted">
           {t("openAFolderYou")}
         </p>
-        <div className="flex gap-2 max-sm:w-full max-sm:flex-col">
-          <button type="button" onClick={onScratch} title={t("startWithoutAFolderHint")} className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground">
-            {t("startWithoutAFolder")}
-          </button>
-          <button type="button" onClick={onOpen} title={t("openFoldersHint")} className="min-h-11 rounded-full border border-border px-5 text-sm font-medium hover:bg-hover">
-            {t("openFolder")}
-          </button>
+        <div className="flex flex-wrap justify-center gap-2 max-sm:w-full max-sm:flex-col">
+          {/* Working on another computer: only its own way to open a folder there. */}
+          {!elsewhere && (
+            <>
+              <button type="button" onClick={onScratch} title={t("startWithoutAFolderHint")} className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground">
+                {t("startWithoutAFolder")}
+              </button>
+              <button type="button" onClick={onOpen} title={t("openFoldersHint")} className="min-h-11 rounded-full border border-border px-5 text-sm font-medium hover:bg-hover">
+                {t("openFolder")}
+              </button>
+            </>
+          )}
+          <ElsewhereButton />
         </div>
         {error && <p className="text-sm text-danger">{error}</p>}
       </div>

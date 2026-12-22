@@ -6,6 +6,7 @@
  *   ngtr                      talk to the agent in this folder
  *   ngtr -p "fix the tests"   one task, the reply on stdout, then exit
  *   ngtr host                 agent-protocol/v1 over stdio, one JSON message per line (for the SDK)
+ *   ngtr acp                  the Agent Client Protocol over stdio, for editors (cli/acp.ts)
  *
  * Bundled by scripts/build-cli.mjs into build/cli/ngtr.cjs.
  */
@@ -45,19 +46,25 @@ import { runWebTool } from "@/lib/tools/web-tools";
 import { forgetComputer, joinComputer, readLink } from "@/lib/pairing/anywhere-client";
 import { keptComputers } from "@/lib/pairing/anywhere-store";
 
-import { localCalls, localProject, pluginApprovals, type AskPlugin } from "../src/code/local-calls.js";
+import { localProject, type AskPlugin, type LocalProject } from "../src/code/local-calls.js";
 import { sandboxAvailable, useRipgrep, useSandboxHelper } from "../src/code/tools.js";
 
+import { ndJsonStream } from "@agentclientprotocol/sdk";
+
+import type { McpServer } from "../src/code/mcp.js";
+import { serveAcp } from "./acp.js";
 import { fileAttachment, mentionAttachments, resolvePath, shellAttachment } from "./attach.js";
-import { addProvider, login, logout, providerConnections, providersText, readAccount, readProviders, removeProvider, serviceOrigin } from "./account.js";
+import { accountPath, addProvider, login, logout, providerConnections, providersPath, providersText, readAccount, readProviders, removeProvider, serviceOrigin } from "./account.js";
 import { EXIT_LIMITED, lastChat, runChat } from "./chat.js";
 import { launchCommand, localApiConnection } from "./launch.js";
 import { keepComputersIn } from "./computers.js";
 import { LOCAL_SUBCOMMANDS, localModelsCommand } from "./local-models.js";
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
 import { cloudWorker } from "./cloud-worker.js";
+import { elsewhereCommand } from "./elsewhere.js";
+import { BACKGROUND_HOST, BRIDGE, elsewhereBridge, elsewhereHost, runDir } from "./elsewhere-host.js";
 import { followSession } from "./log.js";
-import { addUserServer, connectorsText, mcpAuth, mcpCalls, mcpListText, openInBrowser, remoteServer, removeUserServer } from "./mcp.js";
+import { addUserServer, connectorsText, mcpAuth, mcpListText, openInBrowser, remoteServer, removeUserServer } from "./mcp.js";
 import { serveMcp } from "./mcp-serve.js";
 import { desktopDataDir, desktopWorkspace } from "./workspace";
 import { exportText, findSession, modelsText, pickAgent, pickModel, readSessionFile, sessionsText } from "./sessions.js";
@@ -67,7 +74,10 @@ import { awaitAnswer, installKind, paths, registerRunning, runningList, sendCont
 import { statsText } from "./stats.js";
 import { runTui } from "./tui-app.js";
 import { languageError, loadPrefs } from "./prefs.js";
+import { asCodeProject, folderCalls, openFolders } from "./projects.js";
+import { runServe, serveSubcommand, type ServeAsk, type ServeFlags } from "./serve-command.js";
 import { ngtrPhones, pairedText, phoneCommand } from "./phones.js";
+import { pluginsCommand } from "./plugins-command.js";
 import { ngtrComputer, syncSessions } from "./session-sync.js";
 
 import { translator } from "../src/i18n.js";
@@ -87,9 +97,9 @@ const help = () => say("ngtrNeuralgtrInYourTerminal", { DEFAULTSERVER: DEFAULT_S
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
 
-type Command = "chat" | "print" | "talk" | "login" | "logout" | "account" | "host" | "plugins" | "stats" | "log" | "session" | "mcp" | "models" | "launch" | "reload" | "debug" | "upgrade" | "uninstall";
+type Command = "chat" | "print" | "talk" | "login" | "logout" | "account" | "host" | "acp" | "serve" | "elsewhere-host" | "plugins" | "stats" | "log" | "session" | "mcp" | "models" | "launch" | "reload" | "debug" | "upgrade" | "uninstall";
 /** Commands named by the first word; the rest of the words are theirs (`args`). */
-const SUBCOMMANDS = new Set<Command>(["login", "logout", "account", "host", "plugins", "stats", "log", "session", "mcp", "models", "launch", "reload", "debug", "upgrade", "uninstall"]);
+const SUBCOMMANDS = new Set<Command>(["login", "logout", "account", "host", "acp", "serve", "elsewhere-host", "plugins", "stats", "log", "session", "mcp", "models", "launch", "reload", "debug", "upgrade", "uninstall"]);
 
 interface Options {
   command: Command;
@@ -155,6 +165,9 @@ interface Options {
   passthrough: string[];
   /** --model on the command line, not NGTR_MODEL (a server's model id, which a local tool can't use). */
   modelGiven: boolean;
+  /** `ngtr serve`: where it listens (cli/serve-command.ts), and --new-key. */
+  serve: ServeFlags;
+  newKey: boolean;
   dryRun: boolean;
   list: boolean;
   forget: boolean;
@@ -217,6 +230,8 @@ function parseArgs(argv: string[]): Options {
     attention: { ...DEFAULT_ATTENTION },
     passthrough: [],
     modelGiven: false,
+    serve: { port: "", address: "", allowNetwork: false, publicUrl: "" },
+    newKey: false,
     dryRun: false,
     list: false,
     forget: false,
@@ -314,6 +329,11 @@ function parseArgs(argv: string[]): Options {
     else if (a === "--purge") o.purge = true;
     else if (a === "--yes" || a === "-y") o.yes = true;
     else if (a === "--check") o.check = true;
+    else if (a === "--port") o.serve.port = value(i++, a);
+    else if (a === "--host") o.serve.address = value(i++, a);
+    else if (a === "--allow-network") o.serve.allowNetwork = true;
+    else if (a === "--public-url") o.serve.publicUrl = value(i++, a);
+    else if (a === "--new-key") o.newKey = true;
     else if (a === "--dry-run") o.dryRun = true;
     else if (a === "--list") o.list = true;
     else if (a === "--forget") o.forget = true;
@@ -339,7 +359,7 @@ function parseArgs(argv: string[]): Options {
     rest.shift();
     o.args = rest.splice(0);
   }
-  if (o.command === "chat" || o.command === "plugins") o.task = (o.command === "plugins" ? o.args : rest).join(" ");
+  if (o.command === "chat") o.task = rest.join(" ");
   else if (o.command === "stats" && o.args.length) fail(say("unknownNgtrStatsUseNgtr", { value: o.args.join(" ") }));
   else if (o.command === "log") {
     if (o.args.length > 1) fail(say("ngtrLogTakesOneSession"));
@@ -351,10 +371,12 @@ function parseArgs(argv: string[]): Options {
   if ((o.key || o.name || o.modelIds.length) && !(o.command === "models" && o.args[0] === "add")) fail(say("keyNameAndModelsGo"));
   if ((o.from || o.follow) && o.command !== "log") fail(say("fromAndFollowGoWith"));
   if ((o.dryRun || o.list || o.forget) && o.command !== "launch") fail(say("dryRunListForgetGoWithLaunch"));
-  if (o.command === "launch" && (o.args.length > 1 || (!o.args.length && !o.list && !o.forget))) fail(say("ngtrLaunchUsage"));
+  if (o.command === "launch" && o.args.length > 1) fail(say("ngtrLaunchUsage"));
   if (o.all && o.command !== "stats" && o.command !== "session") fail(say("allGoesWithNgtrStats"));
   if (o.json && o.command !== "session" && o.command !== "models" && o.command !== "mcp") fail(say("jsonGoesWithNgtrSession"));
   if ((o.files.length || (o.archived && o.command !== "session") || o.session || o.agent) && o.command !== "print" && o.command !== "chat") fail(say("fileSessionArchivedAndAgent"));
+  const { port, address, allowNetwork, publicUrl } = o.serve;
+  if ((port || address || allowNetwork || publicUrl || o.newKey) && o.command !== "serve") fail(say("serveFlagsGoWithServe"));
   if (o.strip && !(o.command === "session" && o.args[0] === "export")) fail(say("stripGoesWithNgtrSession"));
   if (o.diffs && !(o.command === "session" && o.args[0] === "share")) fail(say("diffsGoesWithNgtrSessionShare"));
   if (o.session && o.resume) fail(say("sessionAndContinueBothPick"));
@@ -380,6 +402,23 @@ function stateDir(): string {
   return path.join(process.env.XDG_STATE_HOME ?? path.join(os.homedir(), ".local", "state"), "neuralgtr");
 }
 
+/** What a turn in `project` with `model` runs with. */
+function runContext(project: LocalProject, model: string, models: ModelInfo[], sandbox: boolean): RunContext {
+  const info = models.find((m) => m.id === model);
+  return {
+    project: asCodeProject(project),
+    model,
+    modelInfo: info,
+    describer: imageDescriber(models, model),
+    contextTokens: info?.context_length ?? 32_768,
+    sandbox,
+    platform: process.platform,
+    media: mediaKinds(models),
+    // The NeuralGTR project this folder is linked to in the desktop app: its instructions and memories.
+    workspace: desktopWorkspace(desktopDataDir(), project.root),
+  };
+}
+
 async function main(): Promise<void> {
   // A cloud sandbox's tools-only worker (docs/product/cloud-coding.md#the-worker): its own flags, and none of ngtr's
   // account, settings or models.
@@ -387,6 +426,8 @@ async function main(): Promise<void> {
     await useLanguage("auto");
     process.exit(await cloudWorker(process.argv.slice(3)));
   }
+  // What a connection over SSH or into WSL runs on this computer (cli/elsewhere-host.ts): it only passes messages on.
+  if (process.argv[2] === BRIDGE) return elsewhereBridge(process.argv[1]);
   // The language, loaded before anything prints (docs/product/i18n.md#choosing-the-language).
   const { argv, ...asked } = takeLanguage(process.argv.slice(2));
   const language = asked.given ? parseLanguage(asked.value) : null;
@@ -402,6 +443,11 @@ async function main(): Promise<void> {
   if (existsSync(rg)) useRipgrep(rg);
   // Local models without the desktop app (cli/local-models.ts), with options of their own.
   if (argv[0] === "models" && LOCAL_SUBCOMMANDS.has(argv[1] ?? "")) return localModelsCommand(argv.slice(1));
+  // ngtr on another computer, or in a WSL distribution on this one (cli/elsewhere.ts); what follows is its own.
+  if (argv[0] === "ssh" || argv[0] === "wsl") {
+    process.exitCode = await elsewhereCommand(argv[0], argv.slice(1), realpathSync(process.argv[1]), VERSION.replace(/^v/, ""), confirmLine).catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)));
+    return;
+  }
   const o = parseArgs(argv);
   // Corporate networks: ~/.neuralgtr/network.json and NEURALGTR_* variables (docs/operations/corporate-networks.md).
   try {
@@ -411,7 +457,7 @@ async function main(): Promise<void> {
   }
   // Commands that never touch the folder's files (chats, the account, saved models) run anywhere, the home folder too;
   // the rest are the agent's and keep to a project folder.
-  const anywhere = ["talk", "login", "logout", "account", "models", "launch"].includes(o.command) || (o.command === "mcp" && (o.args[0] === "serve" || o.args[0] === "connectors"));
+  const anywhere = ["acp", "serve", "elsewhere-host", "talk", "login", "logout", "account", "models", "launch"].includes(o.command) || (o.command === "mcp" && (o.args[0] === "serve" || o.args[0] === "connectors"));
   const project = (() => {
     try {
       return { ...localProject(o.dir), ...(o.sandbox ? { sandbox: true } : {}) };
@@ -422,6 +468,11 @@ async function main(): Promise<void> {
   })();
   const dir = stateDir();
   mkdirSync(dir, { recursive: true, mode: 0o700 });
+
+  if (o.command === "serve") {
+    const code = serveSubcommand(dir, o.args, (t) => void process.stdout.write(t));
+    if (code !== null) return void (process.exitCode = code);
+  }
 
   // Signed in (ngtr login): that service, unless --server or NGTR_SERVER names another.
   const account = readAccount(dir);
@@ -447,7 +498,10 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (o.command === "plugins") return pluginsCommand(dir, project.root, o.task);
+  if (o.command === "plugins") {
+    process.exitCode = await pluginsCommand(dir, project.root, o.args, confirmLine);
+    return;
+  }
   // Another coding tool on this computer's local models (cli/launch.ts); it runs in the folder ngtr was started in.
   if (o.command === "launch") {
     process.exitCode = await launchCommand({ tool: o.args[0] ?? "", model: o.modelGiven ? o.model : null, extra: o.passthrough, dryRun: o.dryRun, list: o.list, forget: o.forget }, dir, readSecret);
@@ -573,28 +627,29 @@ async function main(): Promise<void> {
   let askPick: ((title: string, text: string, choices: string[]) => Promise<number | null>) | null = null;
   // Other yes/no questions (a project's MCP servers): the interface's card, a line on stderr, or nobody.
   let askConfirm: ((title: string, text: string) => Promise<boolean>) | null = null;
-  const localCall = localCalls(project, dir, { askPlugin: () => askPlugin, plugins: o.plugins }) as <T>(channel: string, arg?: unknown) => Promise<T>;
-  // MCP servers are ngtr's own (cli/mcp.ts); every other desktop call is answered by local-calls.ts.
-  const mcp = mcpCalls({ state: dir, root: project.root, sandbox: o.sandbox, ask: () => (askConfirm ? (q) => askConfirm!(say("mcpServers"), q) : null) });
-  process.once("exit", () => mcp.close());
-  const mcpRunning = new Map<string, AbortController>();
-  const call = (async (channel: string, arg?: unknown) => {
-    const a = (arg ?? {}) as Record<string, unknown>;
-    if (channel === "code:mcp-tools") return mcp.tools();
-    if (channel === "code:mcp-call") {
-      const id = typeof a.callId === "string" ? a.callId : String(Math.random());
-      const ctl = new AbortController();
-      mcpRunning.set(id, ctl);
-      try {
-        const session = typeof a.session === "string" && /^[\w-]{1,100}$/.test(a.session) ? a.session : undefined;
-        return await mcp.call(String(a.name), (a.args && typeof a.args === "object" ? a.args : {}) as Record<string, unknown>, ctl.signal, session);
-      } finally {
-        mcpRunning.delete(id);
-      }
-    }
-    if (channel === "code:abort") mcpRunning.get(String(a.callId))?.abort();
-    return localCall(channel, arg);
-  }) as <T>(channel: string, arg?: unknown) => Promise<T>;
+  // Every desktop call for this folder, MCP servers included (cli/projects.ts).
+  const folder = folderCalls(project, {
+    stateDir: dir,
+    sandbox: o.sandbox,
+    plugins: o.plugins,
+    askPlugin: () => askPlugin,
+    askMcp: () => (askConfirm ? (q) => askConfirm!(say("mcpServers"), q) : null),
+  });
+  // An editor (ngtr acp) opens the folders it works in, and ngtr serve the ones it was given; everything else has the one.
+  const acpMcp = new Map<string, Record<string, McpServer>>();
+  const serveAsk: ServeAsk = { plugin: null, confirm: null };
+  const several = { stateDir: dir, sandbox: o.sandbox, plugins: o.plugins };
+  const editorFolders = o.command === "acp" ? openFolders({ ...several, askPlugin: () => null, askMcp: () => null, extraMcp: (id) => acpMcp.get(id) ?? {} }) : null;
+  // Projects this computer has for another one, over SSH or in WSL (cli/elsewhere-host.ts). Nobody is there to ask.
+  const elsewhereFolders = o.command === BACKGROUND_HOST ? openFolders({ ...several, askPlugin: () => null, askMcp: () => null }) : null;
+  const servedFolders = o.command === "serve" ? openFolders({ ...several, askPlugin: () => serveAsk.plugin, askMcp: () => serveAsk.confirm }) : null;
+  const call = (editorFolders ?? servedFolders ?? elsewhereFolders ?? folder).call;
+  process.once("exit", () => {
+    folder.close();
+    editorFolders?.close();
+    servedFolders?.close();
+    elsewhereFolders?.close();
+  });
   const host = createHost({
     app: "ngtr",
     call,
@@ -638,7 +693,7 @@ async function main(): Promise<void> {
           relay: origin,
           project: { addedAt: 0, ...project },
           sandbox: !!o.sandbox,
-          call: localCall,
+          call,
           models: () => fetchModels(),
           onPaired: (p) => onPhonePaired(p.name),
           ...(viaAccount
@@ -703,6 +758,46 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (elsewhereFolders) {
+    await elsewhereHost({ dir, run: runDir(process.argv[1]), host, folders: elsewhereFolders, sandbox: o.sandbox, models: () => fetchModels(), setup: [accountPath(dir), providersPath(dir)] });
+    setTimeout(() => process.exit(0), 800);
+    return;
+  }
+
+  if (servedFolders) {
+    try {
+      for (const f of o.args.length ? o.args : [o.dir]) servedFolders.open(path.resolve(f));
+      await runServe({ dir, host, folders: servedFolders, ask: serveAsk, flags: o.serve, fresh: o.newKey, sandbox: o.sandbox, web: origin, version: VERSION.replace(/^v/, ""), models: () => fetchModels() });
+    } catch (e) {
+      return fail(e instanceof Error ? e.message : String(e));
+    }
+    setTimeout(() => process.exit(0), 800);
+    return;
+  }
+
+  if (editorFolders) {
+    // stdout is the protocol's: anything else that prints goes to stderr, where editors keep an agent's log.
+    for (const level of ["log", "info", "debug"] as const) console[level] = (...parts: unknown[]) => console.error(...parts);
+    process.stdout.on("error", () => process.exit(0));
+    const picked = o.model;
+    await serveAcp(ndJsonStream(Writable.toWeb(process.stdout), Readable.toWeb(process.stdin) as ReadableStream<Uint8Array>), {
+      host,
+      folders: editorFolders,
+      version: VERSION.replace(/^v/, ""),
+      models: () => fetchModels(),
+      defaultModel: (list) => {
+        const named = picked ? pickModel(list, picked) : null;
+        return (named && !("error" in named) ? named.model : null) ?? (local ? list[0]?.id : chooseModel(list, "", true, "code")) ?? null;
+      },
+      context: (p, model, list) => runContext(p, model, list, o.sandbox),
+      mode: o.mode,
+      mcp: acpMcp,
+    });
+    // The host saves a beat after a change (host.ts); then nothing keeps the process alive.
+    setTimeout(() => process.exit(0), 800);
+    return;
+  }
+
   let models: ModelInfo[];
   try {
     models = await fetchModels();
@@ -710,7 +805,7 @@ async function main(): Promise<void> {
     return fail(local ? say("couldnTListYourProviders", { value: e instanceof Error ? e.message : String(e) }) : say("couldnTReachStartThe", { origin, value: e instanceof Error ? e.message : String(e) }));
   }
   // --agent: one of the project's (or your) custom agents, checked before anything runs (docs/product/code.md#custom-agents).
-  const agent = o.agent ? pickAgent((await localCall<AgentFile[]>("code:agents").catch(() => [])) ?? [], o.agent) : null;
+  const agent = o.agent ? pickAgent((await call<AgentFile[]>("code:agents").catch(() => [])) ?? [], o.agent) : null;
   if (agent && "error" in agent) fail(agent.error);
   // --model takes the id as listed or a provider's own model name, with an optional #variant (pickModel). Without one,
   // the same default as the app's Code (lib/models/model-choice.ts), which never picks a research model or one of your
@@ -723,19 +818,7 @@ async function main(): Promise<void> {
     return fail(
       local ? say("yourProvidersListNoModels") : models.length ? say("onlyOffersModelsFromYour", { origin }) : say("offersNoModels", { origin }),
     );
-  const info = models.find((m) => m.id === model);
-  const ctx: RunContext = {
-    project: { ...project, addedAt: 0 },
-    model,
-    modelInfo: info,
-    describer: imageDescriber(models, model),
-    contextTokens: info?.context_length ?? 32_768,
-    sandbox: o.sandbox,
-    platform: process.platform,
-    media: mediaKinds(models),
-    // The NeuralGTR project this folder is linked to in the desktop app: its instructions and memories.
-    workspace: desktopWorkspace(desktopDataDir(), project.root),
-  };
+  const ctx = runContext(project, model, models, o.sandbox);
 
   await host.load();
   let view = host.snapshot();
@@ -744,7 +827,7 @@ async function main(): Promise<void> {
     : o.resume
       ? Object.values(view.sessions).filter((s) => s.projectId === project.id).sort((a, b) => b.updatedAt - a.updatedAt)[0]
       : undefined;
-  const session: CodeSession = last ?? { id: newId(), projectId: project.id, title: say("newSession"), createdAt: Date.now(), updatedAt: Date.now(), items: [], todos: [], mode: o.mode, model, ...(variant ? { variant } : {}), ...(agent ? { agent: agent.agent } : {}), ...(o.archived ? { archived: true } : {}) };
+  const session: CodeSession = last ?? { id: newId(), projectId: project.id, title: "New session", createdAt: Date.now(), updatedAt: Date.now(), items: [], todos: [], mode: o.mode, model, ...(variant ? { variant } : {}), ...(agent ? { agent: agent.agent } : {}), ...(o.archived ? { archived: true } : {}) };
   if (last && o.archived && !last.archived) await host.handle({ type: "session.set", id: last.id, set: { archived: true } });
   // The session keeps the plain id and the variant on its own, as the app's variant menu sets it.
   if (last && variant && last.variant !== variant) await host.handle({ type: "session.set", id: last.id, set: { variant } });
@@ -930,7 +1013,7 @@ async function main(): Promise<void> {
     }
     // Not process.exit: that drops stdout still on its way to a pipe and the session's last save (host.ts waits 600 ms).
     // A local MCP server would keep the process alive: they stop with the task.
-    mcp.close();
+    folder.close();
     process.exitCode = ok ? 0 : limited ? EXIT_LIMITED : 1;
     await lastCopy();
     synced?.stop();
@@ -974,39 +1057,13 @@ async function main(): Promise<void> {
     if (text.trim()) await turn(text);
   }
   prompt.close();
-  mcp.close();
+  folder.close();
   await lastCopy();
   synced?.stop();
 }
 
 declare const __NGTR_VERSION__: string | undefined;
 const VERSION = typeof __NGTR_VERSION__ === "string" ? __NGTR_VERSION__ : "dev";
-
-/** `ngtr plugins` and `ngtr plugins off <name>`: what is found for this folder, and turning one off again. */
-async function pluginsCommand(stateDir: string, root: string, args: string): Promise<void> {
-  const approvals = pluginApprovals(stateDir, root);
-  const [sub, ...rest] = args.split(/\s+/).filter(Boolean);
-  if (sub === "off") {
-    const name = rest.join(" ");
-    if (!name) fail(say("ngtrPluginsOffNeedsA"));
-    if (!(await approvals.forget(name))) fail(say("noPluginIsOnHere", { name }));
-    process.stdout.write(say("isOffNgtrAsksAbout", { name }));
-    return;
-  }
-  if (sub) fail(say("unknownNgtrPluginsUseNgtr", { sub }));
-  const list = await approvals.list(null);
-  if (!list.length) {
-    process.stdout.write(say("noPluginsPutOneIn"));
-    return;
-  }
-  for (const p of list) {
-    process.stdout.write(`${p.approved ? "on " : "off"}  ${p.name}${p.version ? ` ${p.version}` : ""}  (${p.scope === "project" ? "this project" : "yours"})\n`);
-    if (p.description) process.stdout.write(`     ${p.description}\n`);
-    if (p.points.length) process.stdout.write(`     hooks: ${p.points.join(", ")}\n`);
-    if (p.error) process.stdout.write(`     ${p.error}\n`);
-  }
-  if (list.some((p) => !p.approved)) process.stdout.write(say("aPluginThatIsOff"));
-}
 
 /** A yes/no on the terminal, for what can't be undone; no terminal is a no. */
 async function confirmLine(question: string): Promise<boolean> {

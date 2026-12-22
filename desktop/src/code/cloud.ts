@@ -38,15 +38,16 @@ function ready(): void {
 }
 
 /**
- * What the window shows: whether cloud sessions are offered here (the setting, the sign-in, and the account's server:
+ * What the window shows: whether cloud sessions are offered here, or why not (the setting, the sign-in, and the account's server:
  * NEURALGTR_CLOUD_CODING with a provider and the relay), the provider's name, each session's cloud computer, and runs
  * the account still has open that no session here holds (another app, a restart): those can only be stopped.
  */
 export async function cloudStatus(): Promise<unknown> {
-  if (!cloudSessionsOn(process.env) || !signedInService()) return { offered: false };
+  if (!cloudSessionsOn(process.env)) return { offered: false, reason: "off" };
+  if (!signedInService()) return { offered: false, reason: "signedOut" };
   const r = await accountJson("GET", "/api/cloud/runs").catch(() => null);
   const v = (r?.status === 200 ? r.body : null) as { provider?: { label?: unknown } | null; relay?: unknown; minutes?: unknown; runs?: RunInfo[] } | null;
-  if (!v) return { offered: false };
+  if (!v) return { offered: false, reason: "server" };
   const list = sessions().list();
   const heldRuns = new Set(list.flatMap(({ state }) => (state.status === "live" ? [state.run.id] : state.status === "stopping" || state.status === "ended" ? [state.runId] : [])));
   return {

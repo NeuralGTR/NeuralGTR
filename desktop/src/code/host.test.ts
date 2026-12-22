@@ -5,9 +5,11 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
+import { createHash } from "node:crypto";
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,6 +23,8 @@ const ipc = vi.hoisted(() => ({
   /** Whether the next approval dialog's "Don't ask again" box is ticked. */
   checkbox: false,
   asked: [] as { message: string; detail: string; checkboxLabel?: string }[],
+  /** Files opened in the system's own app. */
+  opened: [] as string[],
 }));
 
 vi.mock("electron", () => {
@@ -37,7 +41,7 @@ vi.mock("electron", () => {
       },
     },
     BrowserWindow: { fromWebContents: none, getFocusedWindow: none, getAllWindows: () => [] },
-    shell: stub,
+    shell: { openPath: async (file: string) => (ipc.opened.push(file), ""), openExternal: vi.fn(), showItemInFolder: vi.fn() },
     safeStorage: { isAsyncEncryptionAvailable: async () => false },
     session: stub,
     net: stub,
@@ -52,8 +56,22 @@ vi.mock("electron", () => {
   };
 });
 
+// npm, for installing plugins: a map of address → body. Everything else still goes through the real guard.
+const npm = vi.hoisted(() => new Map<string, Buffer>());
+vi.mock("../net-guard.js", async (orig) => {
+  const real = await orig<typeof import("../net-guard.js")>();
+  return {
+    ...real,
+    guardedGet: async (url: string, o: Parameters<typeof real.guardedGet>[1]) => {
+      const body = npm.get(url);
+      return body ? { notModified: false, body, url } : real.guardedGet(url.startsWith("https://registry.npmjs.org/") ? "https://localhost/" : url, o);
+    },
+  };
+});
+
 const { callFromHost, callFromRemote, installCodeHost } = await import("./host");
 const { APP_ORIGIN } = await import("../policy");
+const { tgz } = await import("../test/tgz");
 
 type Reply = { ok: true; value: unknown } | { ok: false; error: string };
 
@@ -107,6 +125,7 @@ beforeEach(() => {
   ipc.answer = 1;
   ipc.checkbox = false;
   ipc.asked = [];
+  ipc.opened = [];
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -570,8 +589,10 @@ describe("cloud sessions (code:cloud-*; docs/product/cloud-coding.md#sessions-on
     expect(!r.ok && r.error).toContain(error);
   });
 
-  it("offers nothing while the setting is off", async () => {
-    expect(await value(invoke("code:cloud-status", {}))).toEqual({ offered: false });
+  it("offers nothing while the setting is off or the app is signed out, and says which", async () => {
+    expect(await value(invoke("code:cloud-status", {}))).toEqual({ offered: false, reason: "off" });
+    vi.stubEnv("NEURALGTR_CLOUD_SESSIONS", "on");
+    expect(await value(invoke("code:cloud-status", {}))).toEqual({ offered: false, reason: "signedOut" });
   });
 
   it.each<[string, Record<string, unknown>, string]>([
@@ -619,6 +640,245 @@ describe("secrets for a session's commands (code:secret-*; docs/product/code.md#
   });
 });
 
+describe("an automation's script (docs/product/code.md#automations-that-run-a-script)", () => {
+  const add = async (files: Record<string, string>) => {
+    const root = repo(path.join(base, "app"));
+    for (const [f, text] of Object.entries(files)) writeFileSync(path.join(root, f), text);
+    ipc.pick = root;
+    return value<{ id: string; root: string }>(invoke("code:add-project", {}));
+  };
+
+  it("runs the file only while it is what the user read and allowed", async () => {
+    const p = await add({ "check.cjs": 'console.log("found " + require("node:fs").existsSync("a.txt") + " $HOME `x`");\n' });
+    const at = { project: p.id, automation: "s1", name: "Nightly", script: "check.cjs", hooks: false };
+    expect((await callFromHost("code:automation-run", at)).ok).toBe(false);
+    ipc.answer = 0;
+    expect(await callFromHost("code:automation-approve", at)).toEqual({ ok: true, value: true });
+    expect(ipc.asked[0].detail).toContain('require("node:fs")');
+    expect(ipc.asked[0].detail).toContain("check.cjs");
+    expect(await callFromHost("code:automation-run", at)).toMatchObject({ ok: true, value: { exitCode: 0, output: expect.stringContaining("found true $HOME `x`") } });
+    // An approval of the script isn't one of its text as a command, or of another automation's.
+    expect((await callFromHost("code:automation-run", { ...at, script: undefined, command: "node check.cjs" })).ok).toBe(false);
+    expect((await callFromHost("code:automation-run", { ...at, automation: "s2" })).ok).toBe(false);
+    expect((await callFromRemote("code:automation-run", at)).ok).toBe(false);
+    writeFileSync(path.join(p.root, "check.cjs"), 'console.log("other");\n');
+    expect(await callFromHost("code:automation-run", at)).toMatchObject({ ok: false, error: expect.stringMatching(/isn't the one you approved/) });
+  });
+
+  it("lets a long one be allowed only after it was opened to read", async () => {
+    const p = await add({ "long.js": `${"// filler\n".repeat(60)}console.log("the end");\n` });
+    ipc.answer = 0;
+    expect(await callFromHost("code:automation-approve", { project: p.id, automation: "s1", name: "N", script: "long.js" })).toEqual({ ok: true, value: true });
+    expect(ipc.asked).toHaveLength(2);
+    expect(ipc.asked[0].detail).toMatch(/too long to show here \(62 lines\)/);
+    expect(ipc.opened).toEqual([expect.stringMatching(/automation\.txt$/)]);
+    expect(ipc.asked[1].detail).toContain("open in your text editor");
+  });
+
+  it("refuses what isn't a script of the project it can show, without asking", async () => {
+    const p = await add({ "a.sh": "echo a\u202eb\n", "b.sh": "x".repeat(64_001), "c.sh": "\n", "d.exe": "x" });
+    writeFileSync(path.join(base, "out.sh"), "echo out\n");
+    if (process.platform !== "win32") symlinkSync(path.join(base, "out.sh"), path.join(p.root, "link.sh"));
+    ipc.answer = 0;
+    for (const script of ["a.sh", "b.sh", "c.sh", "d.exe", "../out.sh", "link.sh", "gone.sh", "", 5])
+      expect((await callFromHost("code:automation-approve", { project: p.id, automation: "s1", name: "N", script })).ok, String(script)).toBe(false);
+    expect(ipc.asked).toEqual([]);
+  });
+});
+
+describe("events of MCP servers for automations (code:automation-watch, code:automation-events)", () => {
+  const SERVER = `
+const rl = require("node:readline").createInterface({ input: process.stdin });
+const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\\n");
+rl.on("line", (line) => {
+  const m = JSON.parse(line);
+  if (m.id === undefined) return;
+  if (m.method === "server/discover") return send({ id: m.id, error: { code: -32601, message: "no" } });
+  send({ id: m.id, result: m.method === "initialize" ? { protocolVersion: "2025-06-18", capabilities: { resources: { subscribe: true } }, serverInfo: { name: "s" } } : m.method === "tools/list" ? { tools: [] } : {} });
+  if (m.method === "resources/subscribe") setTimeout(() => send({ method: "notifications/resources/updated", params: { uri: m.params.uri, note: "changed" } }), 20);
+});`;
+  type Signal = { id: string; type: string; error?: string; data?: string };
+  const until = async (n: number) => {
+    const got: Signal[] = [];
+    while (got.length < n) got.push(...(await value<Signal[]>(callFromHost("code:automation-events", {}))));
+    return got;
+  };
+
+  it("listens to a project's server only once its files are approved, and passes on what it says", async () => {
+    const root = repo(path.join(base, "app"));
+    writeFileSync(path.join(root, "server.cjs"), SERVER);
+    writeFileSync(path.join(root, ".mcp.json"), JSON.stringify({ mcpServers: { docs: { command: process.execPath, args: ["server.cjs"] } } }));
+    ipc.pick = root;
+    const p = await value<{ id: string }>(invoke("code:add-project", {}));
+    const watches = [{ id: "a1", project: p.id, server: "docs", on: "resource", uri: "file:///x" }, { id: "a2", project: p.id, server: "none", on: "tools" }];
+    expect((await callFromRemote("code:automation-watch", { watches })).ok).toBe(false);
+    expect((await callFromRemote("code:automation-events", {})).ok).toBe(false);
+
+    await value(callFromHost("code:automation-watch", { watches }));
+    const first = await until(2);
+    expect(first.find((s) => s.id === "a1")).toMatchObject({ type: "lost", error: expect.stringMatching(/isn't approved/) });
+    expect(first.find((s) => s.id === "a2")).toMatchObject({ type: "lost", error: expect.stringMatching(/no MCP server named none/) });
+    expect(ipc.asked).toEqual([]);
+
+    ipc.answer = 0;
+    await value(callFromHost("code:mcp-tools", { project: p.id }));
+    await value(callFromHost("code:automation-watch", { watches: [watches[0]] }));
+    expect(await until(2)).toEqual([{ id: "a1", type: "listening" }, { id: "a1", type: "changed", data: JSON.stringify({ uri: "file:///x", note: "changed" }) }]);
+    await value(callFromHost("code:automation-watch", { watches: [] }));
+    await value(invoke("code:mcp-untrust", { project: p.id }));
+  });
+
+  it.each([["not a list", {}], ["an unknown event", [{ id: "a", project: "p", server: "s", on: "everything" }]], ["no address", [{ id: "a", project: "p", server: "s", on: "resource" }]], ["too many", Array.from({ length: 51 }, (_, i) => ({ id: `a${i}`, project: "p", server: "s", on: "tools" }))]])("refuses %s", async (_n, watches) => {
+    expect((await callFromHost("code:automation-watch", { watches })).ok).toBe(false);
+  });
+});
+
+describe("skills of MCP servers (code:mcp-skill; docs/product/code.md#skills-from-mcp-servers)", () => {
+  const SERVER = path.join(import.meta.dirname, "../test/skills-server.mjs");
+  const skill = (body: string) => Object.fromEntries(["release", "notes"].map((name) => [name, { files: { "SKILL.md": `---\nname: ${name}\ndescription: How to ${name}\n---\n${body}` } }]));
+
+  it("are named by their server, asked about by exactly their files, and never by a device or with no one there", async () => {
+    const root = repo(path.join(base, "app"));
+    const set = (body: string) => writeFileSync(path.join(root, "skills.json"), JSON.stringify(skill(body)));
+    set("Tag it.");
+    writeFileSync(path.join(root, ".mcp.json"), JSON.stringify({ mcpServers: { team: { command: process.execPath, args: [SERVER] } } }));
+    ipc.pick = root;
+    const p = await value<{ id: string }>(invoke("code:add-project", {}));
+    const at = { project: p.id, name: "team:release", present: true };
+    const names = async () => (await value<{ skills: { name: string; source: string }[] }>(callFromHost("code:custom", { project: p.id }))).skills.filter((s) => s.source === "mcp").map((s) => s.name);
+    expect(await names()).toEqual([]);
+    expect((await callFromHost("code:mcp-skill", at)).ok).toBe(false);
+
+    ipc.answer = 0;
+    await value(callFromHost("code:mcp-tools", { project: p.id }));
+    expect(await names()).toEqual(["team:release", "team:notes"]);
+    const asked = ipc.asked.length;
+
+    expect(await callFromHost("code:mcp-skill", { ...at, present: false })).toMatchObject({ ok: false, error: expect.stringMatching(/isn't approved/) });
+    expect(ipc.asked).toHaveLength(asked);
+    ipc.answer = 1;
+    // A no holds: the model can't ask again and again.
+    for (let i = 0; i < 2; i++) expect(await callFromHost("code:mcp-skill", { ...at, name: "team:notes" })).toMatchObject({ ok: false, error: expect.stringMatching(/didn't allow/) });
+    expect(ipc.asked).toHaveLength(asked + 1);
+    expect(ipc.asked.at(-1)!.message).toContain("team:notes");
+    expect(ipc.asked.at(-1)!.detail).toContain("SKILL.md");
+
+    ipc.answer = 0;
+    expect((await value<{ output: string }>(callFromHost("code:mcp-skill", at))).output).toContain("Tag it.");
+    const after = ipc.asked.length;
+    expect((await callFromHost("code:mcp-skill", { ...at, present: false })).ok).toBe(true);
+    expect(ipc.asked).toHaveLength(after);
+
+    // Changed on the server: what was approved isn't handed over any more, and the new text is asked about.
+    set("Delete it.");
+    expect(await callFromHost("code:mcp-skill", at)).toMatchObject({ ok: false, error: expect.stringMatching(/isn't the one its server listed/) });
+    ipc.answer = 1;
+    expect(await callFromHost("code:mcp-skill", at)).toMatchObject({ ok: false, error: expect.stringMatching(/didn't allow/) });
+    expect(ipc.asked).toHaveLength(after + 1);
+
+    expect((await callFromRemote("code:mcp-skill", at)).ok).toBe(false);
+    for (const name of ["team:other", "other:release", "release", undefined]) expect((await callFromHost("code:mcp-skill", { ...at, name })).ok).toBe(false);
+    await value(invoke("code:mcp-untrust", { project: p.id }));
+    expect((await callFromHost("code:mcp-skill", at)).ok).toBe(false);
+  });
+});
+
+describe("apps of MCP servers (code:mcp-app*; docs/product/code.md#mcp-apps)", () => {
+  const SERVER = path.join(import.meta.dirname, "../test/apps-server.mjs");
+  const page = { mimeType: "text/html;profile=mcp-app", text: "<p>cart</p>", _meta: { ui: { csp: { connectDomains: ["https://api.example.com", "http://127.0.0.1:9"] } } } };
+  const shop = async () => {
+    const root = repo(path.join(base, "app"));
+    writeFileSync(path.join(root, "app.json"), JSON.stringify(page));
+    writeFileSync(path.join(root, ".mcp.json"), JSON.stringify({ mcpServers: { shop: { command: process.execPath, args: [SERVER] }, other: { command: process.execPath, args: [SERVER] } } }));
+    ipc.pick = root;
+    const p = await value<{ id: string }>(invoke("code:add-project", {}));
+    ipc.answer = 0;
+    const list = async () => (await value<{ servers: { name: string; tools: { tool: string }[] }[] }>(callFromHost("code:mcp-tools", { project: p.id }))).servers.find((s) => s.name === "shop")!.tools.map((t) => t.tool);
+    return { id: p.id, root, list, log: (f: string) => (existsSync(path.join(root, f)) ? readFileSync(path.join(root, f), "utf8") : "") };
+  };
+  const SHOW = "mcp__shop__show_cart";
+
+  it("stay off until the user turns them on, in the window only", async () => {
+    const s = await shop();
+    // Off: nothing says apps are supported, and a tool only for apps isn't the model's.
+    expect(await s.list()).toEqual(["show_cart", "no_app", "wipe", "list_resources", "read_resource"]);
+    expect(s.log("hello.log")).not.toContain("modelcontextprotocol/ui");
+    expect((await value<{ app?: unknown }>(callFromHost("code:mcp-call", { project: s.id, name: SHOW, args: {} }))).app).toBeUndefined();
+    expect(await invoke("code:mcp-app", { project: s.id, name: SHOW })).toMatchObject({ ok: false, error: expect.stringMatching(/turned off/) });
+    expect((await callFromHost("code:mcp-app-call", { project: s.id, name: SHOW, tool: "refresh" })).ok).toBe(false);
+
+    for (const from of [callFromHost, callFromRemote]) expect((await from("code:mcp-apps", { on: true })).ok).toBe(false);
+    expect(await value(invoke("code:mcp-apps", { on: "yes" }))).toEqual({ on: false });
+    expect(await value(invoke("code:mcp-apps", { on: true }))).toEqual({ on: true });
+    await s.list();
+    expect(s.log("hello.log")).toContain("modelcontextprotocol/ui");
+  });
+
+  it("show the server's own page, with the result the tool gave, and only that", async () => {
+    const s = await shop();
+    await value(invoke("code:mcp-apps", { on: true }));
+    // A conversation opened again: its server isn't started until the user asks.
+    expect(await invoke("code:mcp-app", { project: s.id, name: SHOW })).toMatchObject({ ok: false, error: expect.stringMatching(/isn't connected/) });
+    expect(await value(invoke("code:mcp-app", { project: s.id, name: SHOW, start: true }))).toMatchObject({ html: "<p>cart</p>", server: "shop", tool: { name: "show_cart" }, domains: { connect: ["https://api.example.com"], resource: [] } });
+    expect(await value(callFromHost("code:mcp-call", { project: s.id, name: SHOW, args: {} }))).toMatchObject({ output: "ran show_cart", app: { server: "shop", result: { structuredContent: { items: 2 } } } });
+    expect(await invoke("code:mcp-app", { project: s.id, name: "mcp__shop__no_app" })).toMatchObject({ ok: false, error: expect.stringMatching(/no app/) });
+    expect((await value<{ contents: unknown[] }>(invoke("code:mcp-app", { project: s.id, name: SHOW, read: "file:///stock.json" }))).contents).toHaveLength(1);
+    writeFileSync(path.join(s.root, "app.json"), JSON.stringify({ ...page, mimeType: "text/html" }));
+    expect((await invoke("code:mcp-app", { project: s.id, name: SHOW })).ok).toBe(false);
+    for (const from of [callFromHost, callFromRemote]) expect((await from("code:mcp-app", { project: s.id, name: SHOW })).ok).toBe(false);
+  });
+
+  it("call only their own server's tools for apps, each change asked about by name", async () => {
+    const s = await shop();
+    await value(invoke("code:mcp-apps", { on: true }));
+    await s.list();
+    const call = (tool: unknown, args: unknown = {}, more = {}) => callFromHost("code:mcp-app-call", { project: s.id, name: SHOW, tool, args, ...more });
+    const asked = ipc.asked.length;
+    expect(await value(call("refresh", { page: 2 }))).toMatchObject({ structuredContent: { items: 2 } });
+    expect(ipc.asked).toHaveLength(asked);
+    expect(await value(call("buy", {}, { find: true }))).toEqual({ name: "mcp__shop__buy", rules: s.id });
+    // The model's own tool, a tool that isn't there, and a name that isn't one.
+    for (const tool of ["wipe", "read_resource", "mcp__other__buy", "constructor", undefined]) expect((await call(tool)).ok).toBe(false);
+    // From a call without an app, or a tool only for apps.
+    for (const name of ["mcp__shop__no_app", "mcp__shop__buy", "nothing"]) expect((await call("buy", {}, { name })).ok).toBe(false);
+    expect(s.log("calls.log")).toBe('refresh {"page":2}\n');
+    // The model can't call what is only for apps.
+    expect((await callFromHost("code:mcp-call", { project: s.id, name: "mcp__shop__buy", args: {} })).ok).toBe(false);
+
+    expect((await call("buy", { item: "tea" })).ok).toBe(true);
+    expect(ipc.asked.at(-1)!.message).toContain("buy");
+    expect(ipc.asked.at(-1)!.message).toContain("shop");
+    expect(ipc.asked.at(-1)!.detail).toContain('"item": "tea"');
+    expect(s.log("calls.log")).toContain("buy");
+    expect((await callFromRemote("code:mcp-app-call", { project: s.id, name: SHOW, tool: "refresh" })).ok).toBe(false);
+  });
+
+  it("stop being asked about after a few no's, and at once when many come together", async () => {
+    const s = await shop();
+    await value(invoke("code:mcp-apps", { on: true }));
+    await s.list();
+    ipc.answer = 1;
+    const before = ipc.asked.length;
+    const call = () => callFromHost("code:mcp-app-call", { project: s.id, name: SHOW, tool: "buy", args: {} });
+    const all = await Promise.all(Array.from({ length: 12 }, call));
+    expect(all.every((r) => !r.ok)).toBe(true);
+    expect(ipc.asked).toHaveLength(before + 3);
+    ipc.answer = 0;
+    expect((await call()).ok).toBe(false);
+    expect(ipc.asked).toHaveLength(before + 3);
+    // The user opens the app again: it may ask again.
+    await value(invoke("code:mcp-app", { project: s.id, name: SHOW }));
+    expect((await call()).ok).toBe(true);
+    expect(s.log("calls.log").match(/buy/g)).toHaveLength(1);
+  });
+
+  it("in a chat are asked about the same way", async () => {
+    writeFileSync(path.join(ipc.userData, "x"), "");
+    expect((await invoke("chat:mcp-app-call", { name: SHOW, tool: "buy", args: {} })).ok).toBe(false);
+    expect((await callFromHost("chat:mcp-app-call", { name: SHOW, tool: "buy", args: {} })).ok).toBe(false);
+  });
+});
+
 describe("an automation's command (code:automation-*; docs/product/code.md#automations-that-run-a-command)", () => {
   const add = async () => {
     ipc.pick = repo(path.join(base, "app"));
@@ -653,6 +913,101 @@ describe("an automation's command (code:automation-*; docs/product/code.md#autom
     const p = await add();
     ipc.answer = 0;
     for (const command of ["", "echo a\u202eb", "echo \u200bx", "x".repeat(4001)]) expect((await callFromHost("code:automation-approve", { project: p.id, automation: "a1", name: "N", command })).ok, JSON.stringify(command.slice(0, 20))).toBe(false);
+    expect(ipc.asked).toEqual([]);
+  });
+});
+
+describe("plugins from npm (code:plugin-install, -check, -update, -remove, -page)", () => {
+  type Info = { id: string; approved: boolean; version?: string; adds: { commands: string[]; panels: string[] }; source?: { version: string }; slots?: unknown[] };
+  const publish = (version: string, page = "<p>Notes</p>") => {
+    const archive = tgz({
+      "package/plugin.json": JSON.stringify({
+        name: "Night",
+        slots: [
+          { slot: "command", name: "standup", description: "Yesterday", prompt: "Summarize $ARGUMENTS." },
+          { slot: "panel", id: "notes", title: "Notes", file: "notes.html" },
+        ],
+      }),
+      "package/notes.html": page,
+    });
+    const tarball = `https://registry.npmjs.org/night/-/night-${version}.tgz`;
+    npm.set(tarball, archive);
+    const doc = Buffer.from(JSON.stringify({ name: "night", version, dist: { tarball, integrity: `sha512-${createHash("sha512").update(archive).digest("base64")}` } }));
+    for (const v of ["latest", version]) npm.set(`https://registry.npmjs.org/night/${v}`, doc);
+  };
+  const list = async () => (await value<{ plugins: Info[] }>(invoke("code:plugins", {}))).plugins;
+  const page = (arg: object = {}) => invoke("code:plugin-page", { id: "user:night", panel: "notes", ...arg });
+  beforeEach(() => npm.clear());
+
+  it("asks in the native dialog with what it adds and its exact version, and turns on only what was allowed", async () => {
+    publish("1.0.0");
+    expect(await value(invoke("code:plugin-install", { source: "night" }))).toEqual({ id: null });
+    expect(ipc.asked).toHaveLength(1);
+    expect(ipc.asked[0].message).toContain("Night");
+    expect(ipc.asked[0].detail).toMatch(/\/night:standup[\s\S]*"Notes"[\s\S]*night@1\.0\.0\nsha512-/);
+    expect(await list()).toEqual([]);
+
+    ipc.answer = 0;
+    expect(await value(invoke("code:plugin-install", { source: "night" }))).toEqual({ id: "user:night" });
+    expect(await list()).toMatchObject([{ id: "user:night", approved: true, source: { version: "1.0.0" }, adds: { commands: ["night:standup"], panels: ["Notes"] } }]);
+    expect(await value(page())).toEqual({ html: "<p>Notes</p>" });
+  });
+
+  it("offers its command and page only while it is on and unchanged", async () => {
+    publish("1.0.0");
+    ipc.answer = 0;
+    await value(invoke("code:plugin-install", { source: "night@1.0.0" }));
+    const p = await addProject("plugins");
+    const names = async () => (await value<{ commands: { name: string }[] }>(callFromHost("code:custom", { project: p.id }))).commands.map((c) => c.name);
+    const run = () => invoke("code:command-run", { project: p.id, name: "night:standup", args: "Monday" });
+    expect(await names()).toEqual(["night:standup"]);
+    expect(await value(run())).toEqual({ prompt: "Summarize Monday." });
+
+    const file = path.join(base, "home", ".neuralgtr", "plugins", "night", "notes.html");
+    writeFileSync(file, "<p>Changed</p>");
+    expect(await names()).toEqual([]);
+    expect(await run()).toMatchObject({ ok: false });
+    expect(await page()).toMatchObject({ ok: false, error: expect.stringContaining("Review it again") });
+    writeFileSync(file, "<p>Notes</p>");
+    expect(await page()).toMatchObject({ ok: true });
+    expect(await page({ panel: "../plugin.json" })).toMatchObject({ ok: false });
+    await value(invoke("code:plugin-forget", { id: "user:night" }));
+    expect(await page()).toMatchObject({ ok: false });
+  });
+
+  it("updates and removes only after a question each, and forgets the approval with the plugin", async () => {
+    publish("1.0.0");
+    ipc.answer = 0;
+    await value(invoke("code:plugin-install", { source: "night" }));
+    expect(await value(invoke("code:plugin-check", { id: "user:night" }))).toEqual({ newest: null });
+    publish("1.1.0", "<p>New</p>");
+    expect(await value(invoke("code:plugin-check", { id: "user:night" }))).toEqual({ newest: "1.1.0" });
+    ipc.answer = 1;
+    expect(await value(invoke("code:plugin-update", { id: "user:night" }))).toEqual({ id: null });
+    expect(await value(page())).toEqual({ html: "<p>Notes</p>" });
+    expect(await value(invoke("code:plugin-remove", { id: "user:night" }))).toEqual({ removed: false });
+    ipc.answer = 0;
+    await value(invoke("code:plugin-update", { id: "user:night" }));
+    expect(ipc.asked.at(-1)!.message).toMatch(/1\.0\.0.*1\.1\.0/);
+    expect(await value(page())).toEqual({ html: "<p>New</p>" });
+
+    const dir = path.join(base, "home", ".neuralgtr", "plugins", "night");
+    const kept = ["plugin.json", "notes.html"].map((f) => [f, readFileSync(path.join(dir, f))] as const);
+    expect(await value(invoke("code:plugin-remove", { id: "user:night" }))).toEqual({ removed: true });
+    expect(await list()).toEqual([]);
+    // The same files put there again by hand are not on by themselves.
+    mkdirSync(dir);
+    for (const [f, data] of kept) writeFileSync(path.join(dir, f), data);
+    expect(await list()).toMatchObject([{ approved: false }]);
+  });
+
+  it.each(["code:plugin-install", "code:plugin-check", "code:plugin-update", "code:plugin-remove", "code:plugin-page"])("keeps %s to the window: not the agent, a paired device or another page", async (channel) => {
+    publish("1.0.0");
+    ipc.answer = 0;
+    const arg = { source: "night", id: "user:night", panel: "notes" };
+    expect(await callFromHost(channel, arg)).toMatchObject({ ok: false });
+    expect(await callFromRemote(channel, arg)).toMatchObject({ ok: false });
+    await expect(invoke(channel, arg, "https://evil.example/")).rejects.toThrow("Not allowed.");
     expect(ipc.asked).toEqual([]);
   });
 });

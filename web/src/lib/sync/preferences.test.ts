@@ -18,6 +18,11 @@ describe("synced preferences", () => {
     expect(p.skillsOff).toEqual(["a", "b"]);
   });
 
+  // `undefined` is a copy from an app without themes: this device keeps its own.
+  it.each([["midnight", "midnight"], [null, null], ["no-such-theme", null], [7, null], [undefined, undefined]])("reads the theme on top %j as %j", (look, out) => {
+    expect(parsePreferences({ theme: "dark", look }, here)!.look).toBe(out);
+  });
+
   it("checks every part as its store does", () => {
     const p = parsePreferences({ theme: "neon", code: { maxSteps: 99999, web: "yes" }, skillsOff: [1, "x".repeat(65), "ok"] }, here)!;
     expect(p.theme).toBe("system");

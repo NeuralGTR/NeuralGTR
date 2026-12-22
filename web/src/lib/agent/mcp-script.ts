@@ -4,7 +4,8 @@
  * the agent reaches them from `run_script` as `mcp.<server>.<tool>({ ... })`, from a short catalog in that tool's
  * description, and reads a tool's full description and arguments with `describeTool("server.tool")` when it needs
  * them. Each call still goes through the loop like a direct one (deny rules, approvals, hooks). Servers named in
- * Settings → Code → **MCP servers listed directly** keep their tools as tools.
+ * Settings → Code → **MCP servers listed directly** keep their tools as tools, and so do a few tools in all
+ * (`FEW_TOOLS`): they cost little, and a smaller model calls a tool it sees more surely than one named in a catalog.
  */
 
 import type { McpToolInfo, ToolSpec } from "./tools";
@@ -18,6 +19,9 @@ export interface ScriptMcpTool {
   /** Its full description and arguments, for describeTool. */
   doc: string;
 }
+
+/** Up to this many MCP tools go as tools even with Code mode on. */
+export const FEW_TOOLS = 8;
 
 /** How much of the run_script description the catalog may take; past it, servers list their tools' names only. */
 export const CATALOG_CHARS = 6_000;
@@ -70,6 +74,8 @@ export function splitForScript(tools: readonly ToolSpec[], mcp: readonly McpTool
   const listed = new Set(direct);
   const moved = mcp.filter((t) => offered.has(t.name) && !listed.has(t.server));
   if (!moved.length || !offered.has("run_script")) return { sent: [...tools], scripted: [] };
+  // A few: sent as tools, and a script can still call them.
+  if (moved.length <= FEW_TOOLS) return { sent: [...tools], scripted: scriptMcpTools(moved) };
   const names = new Set(moved.map((t) => t.name));
   const sent = tools
     .filter((t) => !names.has(t.function.name))

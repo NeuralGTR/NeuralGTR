@@ -10,6 +10,8 @@ import { desktopBridge, desktopCall, onDesktopEvent } from "@/lib/desktop/deskto
 export interface CloudStatus {
   /** Offered here: the app's setting, a sign-in, and the account's server with a provider. */
   offered: boolean;
+  /** Why not: off in this version of the app, signed out, or not set up on the account's server. */
+  reason?: "off" | "signedOut" | "server";
   provider: string | null;
   relay: boolean;
   minutes: number;
@@ -31,7 +33,7 @@ export function useCloudSessions(): { status: CloudStatus; refresh: () => void }
     if (!desktopBridge()) return;
     let live = true;
     desktopCall<Partial<CloudStatus>>("code:cloud-status")
-      .then((v) => live && setStatus(v.offered ? { ...OFF, ...v } : OFF))
+      .then((v) => live && setStatus(v.offered ? { ...OFF, ...v } : { ...OFF, reason: v.reason }))
       .catch(() => live && setStatus(OFF));
     return () => {
       live = false;

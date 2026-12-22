@@ -1,7 +1,7 @@
 {
   "closeSidebar": "サイドバーを閉じる",
   "newChat": "新しいチャット",
-  "newChatTitle": "新しいチャット（{shortcut}）",
+  "newChatTitle": "{shortcut, select, none {新しいチャット} other {新しいチャット（{shortcut}）}}",
   "searchChats": "チャットを検索",
   "scheduled": "スケジュール",
   "chats": "チャット",
@@ -26,6 +26,9 @@
     "older": "それ以前"
   },
   "donate": "寄付",
+  "servedOn": "{name} で実行中",
+  "servedOnUnnamed": "あなたのコンピューターで実行中",
+  "servedManage": "この接続を管理",
   "settings": "設定",
   "chatName": "チャット名",
   "chat": {

@@ -1,7 +1,8 @@
 /**
  * NeuralGTR for VS Code (docs/product/vscode.md): one command, Cmd+Alt+G (Ctrl+Alt+G), opens `ngtr` in a terminal
  * beside the editor, in the folder of the open file, with that file or its selection in the message box as
- * `@path#L37-42`. Pressed again, it adds the new mention to the ngtr already open for that folder.
+ * `@path#L37-42`. Pressed again, it adds the new mention to the ngtr already open for that folder. It also puts this
+ * computer's local models in VS Code's own chat (models.ts).
  */
 import path from "node:path";
 
@@ -11,6 +12,7 @@ import { startLocale, translator } from "@/lib/i18n/core";
 import { negotiateLocale } from "@/lib/i18n/locale";
 
 import { mention, projectPath, selectedLines } from "./mention.js";
+import { registerLocalModels } from "./models.js";
 
 const say = translator("vscode");
 
@@ -20,6 +22,7 @@ const open = new Map<string, vscode.Terminal>();
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   // VS Code's display language, matched to a catalog and loaded before any words are shown.
   await startLocale(negotiateLocale({ acceptLanguage: vscode.env.language }));
+  registerLocalModels(context);
   context.subscriptions.push(
     vscode.commands.registerCommand("neuralgtr.ngtr", () => openNgtr()),
     vscode.window.onDidCloseTerminal((t) => {

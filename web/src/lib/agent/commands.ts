@@ -14,10 +14,14 @@
 
 import { BROWSER_SKILL_BODY } from "@/lib/browser/tools";
 
+import type { AgentItem } from "./loop";
 import type { Mode } from "./tools";
 import { selectKey, translator } from "@/lib/i18n/core";
 
-export type SkillSource = "built-in" | "project" | "user";
+/** `mcp`: offered by one of the project's MCP servers, named `<server>:<skill>` (docs/product/code.md#skills-from-mcp-servers). */
+export type SkillSource = "built-in" | "project" | "user" | "mcp";
+/** `plugin`: a turned-on plugin's command, named `<plugin>:<command>` (docs/product/code.md#plugins). */
+export type CommandSource = "project" | "user" | "plugin";
 
 export interface SkillInfo {
   name: string;
@@ -26,7 +30,7 @@ export interface SkillInfo {
 }
 
 /** What the desktop app lists for a project (its skills and commands; built-ins are added here). */
-export type CustomList = { skills: SkillInfo[]; commands: SkillInfo[] };
+export type CustomList = { skills: SkillInfo[]; commands: (Omit<SkillInfo, "source"> & { source: CommandSource })[] };
 
 export interface BuiltInSkill extends SkillInfo {
   source: "built-in";
@@ -160,7 +164,7 @@ export interface SlashCommand {
   description: string;
   hint?: string;
   kind: "app" | "command" | "skill";
-  source?: SkillSource;
+  source?: SkillSource | CommandSource;
 }
 
 /** An app command: its menu words are `code.slash.app` and `code.slash.appHint`. */
@@ -197,6 +201,10 @@ export function allSkills(custom: CustomList | null, off: ReadonlySet<string> = 
   return [...built, ...own].filter((s) => !off.has(s.name));
 }
 
+/** Whether a session loaded a skill an MCP server offers, also through a subagent or a script. */
+export const loadedMcpSkill = (items: readonly AgentItem[]): boolean =>
+  items.some((it) => it.kind === "tool" && ((it.name === "skill" && it.status === "done" && String(it.args.name ?? "").includes(":")) || loadedMcpSkill(it.sub ?? [])));
+
 /** The built-in skill a name loads, unless a project or user skill replaces it. */
 export const builtInSkill = (name: string, custom: CustomList | null) =>
   custom?.skills.some((s) => s.name === name) ? undefined : BUILT_IN_SKILLS.find((b) => b.name === name);
@@ -227,20 +235,23 @@ export function slashCommands(custom: CustomList | null, opts: { off?: ReadonlyS
 
 /** The commands matching what's typed so far (`/te` → test, ...): name prefix first, then names and descriptions containing it. */
 export function matchCommands(draft: string, all: SlashCommand[]): SlashCommand[] {
-  const m = /^\/([\w-]*)$/.exec(draft);
+  const m = /^\/([\w:-]*)$/.exec(draft);
   if (!m) return [];
   const q = m[1].toLowerCase();
-  const starts = all.filter((c) => c.name.startsWith(q));
-  const rest = q ? all.filter((c) => !c.name.startsWith(q) && (c.name.includes(q) || c.description.toLowerCase().includes(q))) : [];
+  const starts = all.filter((c) => c.name.toLowerCase().startsWith(q));
+  const rest = q ? all.filter((c) => !c.name.toLowerCase().startsWith(q) && (c.name.toLowerCase().includes(q) || c.description.toLowerCase().includes(q))) : [];
   return [...starts, ...rest];
 }
 
 /** What a typed `/command args` does, or null when it isn't one (plain text, or an unknown name, is sent as typed). */
 export function parseCommand(text: string, custom: CustomList | null, off: ReadonlySet<string> = new Set()): CommandAction | null {
-  const m = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(text.trim());
+  const m = /^\/([\w:-]+)(?:\s+([\s\S]*))?$/.exec(text.trim());
   if (!m) return null;
   const name = m[1].toLowerCase();
   const args = (m[2] ?? "").trim();
+  // A server's skill is loaded by the agent with its tool, so the user is asked about it and the session remembers it.
+  const served = allSkills(custom, off).find((s) => s.source === "mcp" && s.name.toLowerCase() === name);
+  if (served) return { kind: "send", text: `Load the skill "${served.name}" with the skill tool and use it.${args ? `\n\nTask: ${args}` : ""}` };
   if (allSkills(custom, off).some((s) => s.name === name)) return { kind: "skill", name, args };
   const app = APP_COMMANDS.find((c) => c.name === name);
   if (app) return app.run(args);

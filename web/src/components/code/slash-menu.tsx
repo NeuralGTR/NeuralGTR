@@ -5,7 +5,8 @@ import { useEffect, useRef } from "react";
 
 import type { SlashCommand } from "@/lib/agent/commands";
 
-const tag = (c: SlashCommand) => (c.kind === "command" ? "Command" : c.kind === "skill" && c.source !== "built-in" ? "Skill" : "");
+/** A server's skill and a plugin's command say where they came from; their names start with it. */
+const tag = (c: SlashCommand) => (c.source === "plugin" ? `Plugin · ${c.name.split(":")[0]}` : c.source === "mcp" ? `MCP · ${c.name.split(":")[0]}` : c.kind === "command" ? "Command" : c.kind === "skill" && c.source !== "built-in" ? "Skill" : "");
 
 /**
  * The menu above the composer while a slash command is being typed (docs/product/code.md#skills-and-slash-commands).
@@ -43,7 +44,7 @@ export function SlashMenu({ items, active, onPick, onHover }: { items: SlashComm
           {c.hint && <span className="hidden shrink-0 text-xs text-muted sm:inline">{c.hint}</span>}
           <span className="min-w-0 flex-1 truncate text-right text-xs text-muted sm:text-left">{c.description}</span>
           {tag(c) && (
-            <span className="shrink-0 rounded-full border border-border px-2 text-[11px] text-muted">
+            <span className="max-w-40 shrink-0 truncate rounded-full border border-border px-2 text-[11px] text-muted">
               {tag(c)}
               {c.source === "user" ? t("yours") : ""}
             </span>

@@ -1,5 +1,5 @@
 import { estimateTokens, messageText } from "@/lib/chat/attachment-content";
-import { checkpointBlock, checkpointPrompt } from "@/lib/chat/checkpoint";
+import { checkpointBlock, checkpointPrompt, formatCheckpoint, parseCheckpoint } from "@/lib/chat/checkpoint";
 import type { ChatMessage, ChatSummary } from "@/types/chat";
 
 /**
@@ -149,15 +149,40 @@ export function unsummarized(older: ChatMessage[], summary: ChatSummary | undefi
  * The prompt that folds new older turns into the running summary: a structured checkpoint (objective,
  * requirements, decisions, files and sources, done, open; lib/chat/checkpoint.ts), shared with Code's compaction.
  */
-export function summaryPrompt(previous: string, turns: ChatMessage[], speakers = false): string {
-  const text = turns
+export function summaryPrompt(previous: string, turns: ChatMessage[], speakers = false, maxChars = SUMMARY_CHARS): string {
+  const lines = turns
     .filter((m) => m.content || m.codeRun)
     .map((m) => {
       const who = m.role === "user" ? (m.codeRun ? "Tool" : speakers && m.author ? m.author.name : "User") : "Assistant";
       return `${who}: ${messageText(m).slice(0, 4000)}`;
-    })
-    .join("\n\n");
-  return checkpointPrompt(previous, text, "chat");
+    });
+  // The newest turns that fit: the prompt has to fit the model's own window too.
+  let used = 0;
+  let from = lines.length;
+  while (from > 0 && (from === lines.length || used + lines[from - 1].length <= maxChars - previous.length)) used += lines[--from].length + 2;
+  return checkpointPrompt(previous, lines.slice(from).join("\n\n"), "chat");
+}
+
+/** The most of the older turns one summary reads (the summary route takes 60,000 characters in all). */
+const SUMMARY_CHARS = 55_000;
+/** The same for a model whose window is `context` tokens: about half of it. */
+export const summaryChars = (context: number) => Math.min(SUMMARY_CHARS, Math.floor(context * 3 * 0.5));
+
+const brief = (text: string, n: number) => {
+  const t = text.replace(/\s+/g, " ").trim();
+  return t.length > n ? `${t.slice(0, n)}…` : t;
+};
+
+/**
+ * The summary the app writes itself when the model couldn't (it failed, or answered with nothing): what was asked and
+ * the start of each answer, after what the last summary held. Without it the older turns would be gone without a word.
+ */
+export function plainSummary(previous: string, turns: ChatMessage[]): string {
+  const before = (previous && parseCheckpoint(previous)) || {};
+  const asked = turns.filter((m) => m.role === "user" && !m.codeRun && m.content.trim()).map((m) => `Asked: ${brief(m.content, 300)}`);
+  const answered = turns.filter((m) => m.role === "assistant" && m.content.trim()).map((m) => `Answered: ${brief(m.content, 200)}`);
+  const notes = previous && !Object.keys(before).length ? `${previous.slice(0, 4000)}\n\n` : "";
+  return notes + formatCheckpoint({ ...before, requirements: [...(before.requirements ?? []), ...asked].slice(-16), done: [...(before.done ?? []), ...answered].slice(-12) });
 }
 
 /** How the summary is given to the model. */

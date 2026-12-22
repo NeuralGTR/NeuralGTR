@@ -1,13 +1,17 @@
 /**
- * The agent's browser (docs/product/code.md#the-agent-browser), the pure part: which pages it may open and the
- * scripts it runs in a page to read it and find what to click. browser.ts drives the window.
+ * The built-in browser's isolated localhost mode (docs/product/code.md#the-agent-browser), the pure part: which pages
+ * it may open, the scripts it runs in a page to read it and find what to click, and the panel's requests. browser.ts
+ * drives the tabs.
  *
- * It is for the user's own work: a dev server on this computer (`localhost`, `127.0.0.1`, `[::1]`, `*.localhost`,
- * any port) or a file inside the project. Never another site: those are reached with fetch_url and web_search,
- * which go through our server's SSRF guard and never carry the user's cookies.
+ * This mode is for the user's own work: a dev server on this computer (`localhost`, `127.0.0.1`, `[::1]`,
+ * `*.localhost`, any port) or a file inside the project. Websites open in tabs of the other kind, with a profile and
+ * rules of their own (browser-web-rules.ts); a tab never changes from one kind to the other.
  */
 
 import path from "node:path";
+
+import { isBrowserId, type BrowserId } from "./browser-import-rules.js";
+import { isSearchEngine, type SearchEngine } from "./browser-web-rules.js";
 
 const LOOPBACK = /^(localhost|127(?:\.\d{1,3}){3}|\[::1\]|[a-z0-9-]+\.localhost)$/i;
 
@@ -59,7 +63,7 @@ export const READ_SCRIPT = `(() => {
     const ref = String(++n);
     el.setAttribute("data-ngtr-ref", ref);
     const tag = el.tagName.toLowerCase();
-    const label = (el.getAttribute("aria-label") || el.innerText || el.value || el.getAttribute("placeholder") || el.getAttribute("title") || el.getAttribute("name") || "").replace(/\\s+/g, " ").trim().slice(0, 80);
+    const label = (el.getAttribute("aria-label") || el.innerText || (el.type === "password" ? "" : el.value) || el.getAttribute("placeholder") || el.getAttribute("title") || el.getAttribute("name") || "").replace(/\\s+/g, " ").trim().slice(0, 80);
     const type = tag === "input" ? (el.getAttribute("type") || "text") : el.getAttribute("role") || tag;
     items.push("[" + ref + "] " + type + (label ? " " + JSON.stringify(label) : "") + (tag === "a" ? " -> " + el.getAttribute("href") : ""));
     if (items.length >= 200) break;
@@ -117,26 +121,88 @@ export function dockRect(raw: unknown, zoom: number, content: { width: number; h
 
 /** What the Browser panel asks of the main process (`code:browser-view`). */
 export type ViewOp =
-  | { op: "state" }
+  | { op: "state" | "undock" | "back" | "forward" | "reload" | "stop" | "close" | "find-stop" | "mute" }
   | { op: "dock"; rect: unknown }
-  | { op: "undock" }
-  | { op: "back" | "forward" | "reload" | "close" }
-  | { op: "open"; url: string };
+  | { op: "open"; url: string; newTab: boolean }
+  | { op: "select" | "close-tab"; tab: string }
+  | { op: "find"; text: string; back: boolean; next: boolean }
+  | { op: "zoom"; to: "in" | "out" | "reset" }
+  | { op: "history" | "suggest"; query: string }
+  | { op: "history-clear" | "clear" | "settings" | "import-sources" | "extensions" | "extension-add" }
+  | { op: "engine"; engine: SearchEngine }
+  | { op: "forget-site"; site: string; project?: string }
+  | { op: "agent"; on: boolean }
+  | { op: "forget-permission"; site: string; permission: string }
+  | { op: "download-show" | "download-cancel"; id: string }
+  | { op: "extension-remove"; id: string }
+  | { op: "import-look"; browser: BrowserId }
+  | { op: "import"; browser: BrowserId; profile: string; sites: string[] };
+
+const text = (v: unknown, max: number): string | null => (typeof v === "string" && v.length <= max ? v : null);
 
 /** The panel's request, checked where it enters; null for anything else. */
 export function parseViewOp(a: Record<string, unknown>): ViewOp | null {
+  const id = text(a.id, 64);
+  const tab = text(a.tab, 64);
+  const site = text(a.site, 2048);
   switch (a.op) {
     case "state":
     case "undock":
     case "back":
     case "forward":
     case "reload":
+    case "stop":
     case "close":
+    case "find-stop":
+    case "mute":
+    case "history-clear":
+    case "clear":
+    case "settings":
+    case "import-sources":
+    case "extensions":
+    case "extension-add":
       return { op: a.op };
     case "dock":
       return { op: "dock", rect: a.rect };
-    case "open":
-      return typeof a.url === "string" && a.url.length <= 2048 ? { op: "open", url: a.url } : null;
+    case "open": {
+      const url = text(a.url, 8192);
+      return url === null ? null : { op: "open", url, newTab: a.newTab === true };
+    }
+    case "select":
+    case "close-tab":
+      return tab ? { op: a.op, tab } : null;
+    case "find": {
+      const words = text(a.text, 500);
+      return words ? { op: "find", text: words, back: a.back === true, next: a.next === true } : null;
+    }
+    case "zoom":
+      return a.to === "in" || a.to === "out" || a.to === "reset" ? { op: "zoom", to: a.to } : null;
+    case "history":
+    case "suggest":
+      return { op: a.op, query: text(a.query, 500) ?? "" };
+    case "engine":
+      return isSearchEngine(a.engine) ? { op: "engine", engine: a.engine } : null;
+    case "forget-site": {
+      const project = text(a.of, 200);
+      return site ? { op: "forget-site", site, ...(project ? { project } : {}) } : null;
+    }
+    case "agent":
+      return typeof a.on === "boolean" ? { op: "agent", on: a.on } : null;
+    case "forget-permission": {
+      const permission = text(a.permission, 40);
+      return site && permission ? { op: "forget-permission", site, permission } : null;
+    }
+    case "download-show":
+    case "download-cancel":
+    case "extension-remove":
+      return id ? { op: a.op, id } : null;
+    case "import-look":
+      return isBrowserId(a.browser) ? { op: "import-look", browser: a.browser } : null;
+    case "import": {
+      const profile = text(a.profile, 200);
+      const sites = Array.isArray(a.sites) && a.sites.length <= 100 && a.sites.every((x) => typeof x === "string" && x.length <= 253) ? (a.sites as string[]) : null;
+      return isBrowserId(a.browser) && profile && sites ? { op: "import", browser: a.browser, profile, sites } : null;
+    }
     default:
       return null;
   }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ChatMessage } from "@/types/chat";
 
-import { fitHistory, localityBlock, timeNote, localityFacts, splitHistory, summaryAhead, summaryPrompt, unsummarized, utcOffset } from "./context";
+import { fitHistory, localityBlock, timeNote, localityFacts, plainSummary, splitHistory, summaryChars, summaryAhead, summaryPrompt, unsummarized, utcOffset } from "./context";
 import { placeName, roundCoords } from "./geo";
 
 const now = new Date("2026-11-24T11:05:00Z");
@@ -134,5 +134,18 @@ describe("geo", () => {
     expect(placeName({ city: "Istanbul", state: "Istanbul", country: "Türkiye" })).toBe("Istanbul, Türkiye");
     expect(placeName({ town: "Hallstatt", state: "Upper Austria", country: "Austria" })).toBe("Hallstatt, Upper Austria, Austria");
     expect(placeName(undefined)).toBe("");
+  });
+});
+
+describe("a summary when the model wrote none", () => {
+  const msg = (role: "user" | "assistant", content: string) => ({ id: content, role, content, createdAt: 0 }) as ChatMessage;
+  it("keeps what was asked and answered, on top of the last summary", () => {
+    const one = plainSummary("", [msg("user", "Plan a trip to Rome"), msg("assistant", "Three days, starting at the Forum.")]);
+    const two = plainSummary(one, [msg("user", "Make it four days")]);
+    for (const part of ["Plan a trip to Rome", "starting at the Forum", "Make it four days"]) expect(two).toContain(part);
+  });
+  it("asks for no more than fits a small window", () => {
+    expect(summaryChars(4096)).toBeLessThan(4096 * 3);
+    expect(summaryChars(4096)).toBeLessThan(summaryChars(65536));
   });
 });

@@ -31,11 +31,11 @@
 
 | | |
 | --- | --- |
-| **任何模型** | 用 llama.cpp 运行本地模型，在 Mac 上还可用 MLX（Hugging Face 上的任何 GGUF，按你电脑的配置选好大小，或者直接用 Ollama 和 LM Studio 里已有的模型；用到时才加载，并通过本地 API 开放给你的编辑器；`ngtr launch` 可以让 Claude Code、Codex 等编程工具用上它们；在没有应用的服务器上，用 `ngtr models serve` 或 Docker 镜像运行），你自己的密钥（OpenAI、Anthropic、Gemini、OpenRouter 等 40 多家），或任何兼容 OpenAI 的服务器。→ [本地模型](docs/product/local-models.md) · [提供商](docs/product/providers.md) |
+| **任何模型** | 用 llama.cpp 运行本地模型，在 Mac 上还可用 MLX（Hugging Face 上的任何 GGUF，按你电脑的配置选好大小，或者直接用 Ollama 和 LM Studio 里已有的模型；用到时才加载，并通过本地 API 开放给你的编辑器；能读图、朗读和转写；可加入指令和适配器做成自己的版本；`ngtr launch` 可以让 Claude Code、Codex 等编程工具用上它们；在没有应用的服务器上，用 `ngtr models serve` 或 Docker 镜像运行），你自己的密钥（OpenAI、Anthropic、Gemini、OpenRouter 等 40 多家），或任何兼容 OpenAI 的服务器。→ [本地模型](docs/product/local-models.md) · [提供商](docs/product/providers.md) |
 | **对话** | 带引用的网页搜索，添加文件和文件夹，拥有自己的文件、指令和记忆的项目（可关联 Code 文件夹），你自己文档的知识库，模型预设，跨对话的记忆，回复中的图表和表格，语音模式，技能。→ [Web 应用](docs/product/web.md) · [搜索](docs/product/search.md) · [记忆](docs/product/memory.md) |
-| **NeuralGTR Code** | 在你电脑上某个文件夹里工作的编程智能体：一开始就有项目地图以及项目自己的测试和构建命令，沙盒中运行的命令，diff 和 git（blame、冲突、用 `gh` 处理拉取请求和 CI；改写历史一律先询问），计划模式，子智能体，MCP，真正的终端，用 `@` 提及文件；也可以在终端里用 `ngtr`。→ [Code](docs/product/code.md) |
+| **NeuralGTR Code** | 在你电脑上某个文件夹里工作的编程智能体：一开始就有项目地图以及项目自己的测试和构建命令，沙盒中运行的命令，diff 和 git（blame、冲突、用 `gh` 处理拉取请求和 CI；改写历史一律先询问），计划模式，子智能体，MCP，来自 npm 或 Git 的插件，真正的终端，用 `@` 提及文件；也可以用 `ngtr`：在终端里、在 Zed 或 JetBrains 里、通过 `ngtr serve` 在浏览器里，以及用于 SSH 或 WSL 上的项目。→ [Code](docs/product/code.md) |
 | **连接器** | 一键连接 Notion、Linear、GitHub、Sentry 等 40 多个应用，或任何 MCP 服务器；NeuralGTR 本身也可以作为 MCP 服务器供 Claude 等 AI 应用使用（`ngtr mcp serve`）。→ [连接器](docs/product/connectors.md) |
-| **桌面应用** | macOS、Windows 和 Linux，带本地模型、电脑访问和屏幕控制（在后台操作一个应用，或操作整个屏幕）。→ [下载](https://neuralgtr.com/download) · [桌面应用](docs/product/desktop.md) |
+| **桌面应用** | macOS、Windows 和 Linux，带本地模型、电脑访问和屏幕控制（在后台操作一个应用，或操作整个屏幕），还有与智能体共用的内置浏览器、会话标签页和窗口、文件预览、主题和自定义快捷键。→ [下载](https://neuralgtr.com/download) · [桌面应用](docs/product/desktop.md) |
 | **其他地方** | 可安装的 Web 应用、Chrome 扩展、VS Code，以及与桌面应用配对的手机：跟进 Code，或与你电脑上的本地模型对话（Local Anywhere），还可以邀请朋友或团队使用它们，并设置每日限额。→ [扩展](docs/product/browser-extension.md) · [VS Code](docs/product/vscode.md) · [手机](docs/product/phone.md) · [Local Anywhere](docs/product/local-anywhere.md) |
 | **账号（可选）** | 通行密钥、Google 登录、跨设备加密同步、分享的对话和 Code 会话链接、与其他账号共享的模型（你的服务器或密钥，每人有每日限额）、定时对话、通过邮件重置密码和接收安全提醒。→ [账号](docs/product/accounts.md) · [同步](docs/product/sync.md) · [邮件](docs/product/mail.md) |
 | **托管** | 整套系统部署在 Modal 上，GPU 可缩容到零；管理控制台在独立的主机上，带第一方使用统计。→ [托管](docs/operations/hosting.md) · [管理](docs/product/admin.md) · [使用统计](docs/product/analytics.md) |

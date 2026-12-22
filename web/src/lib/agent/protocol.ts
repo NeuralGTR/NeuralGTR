@@ -61,6 +61,11 @@ export interface CodeSession {
    * saved rules apply, and a call that would need asking is denied.
    */
   automation?: string;
+  /**
+   * Skills of MCP servers this session loaded (docs/product/code.md#skills-from-mcp-servers): from the first one on,
+   * every command is asked about, whatever the mode and the rules. Set by the host only.
+   */
+  mcpSkills?: string[];
   /** Goal mode's state (lib/agent/goal.ts): shown above the box while it runs and after it ends, until the next message. */
   goal?: GoalState;
   /** A turn ended that you haven't looked at: a dot in the sidebar until you open the session. */
@@ -155,6 +160,10 @@ export type HostCommand =
   /** `queue`: keep it for when the turn ends (the next message) instead of adding it before the next step. */
   | { type: "session.steer"; id: string; text: string; queue?: boolean }
   | { type: "session.stop"; id: string }
+  /** Stops one subagent (its `task` call's item id) and everything it started; the turn goes on without it. */
+  | { type: "session.stop-subagent"; id: string; toolId: string }
+  /** A tool an MCP app asks its server for (docs/product/code.md#mcp-apps); `toolId`: the call that showed the app. */
+  | { type: "session.mcp-app-call"; id: string; toolId: string; tool: string; args: Record<string, unknown> }
   | { type: "session.answer"; id: string; approval: Approval }
   | { type: "session.approve-plan"; id: string; ctx: RunContext }
   /** `itemId`: a checkpoint, or a user message (the checkpoint before it, if any, is used). `restore`: default "all". */
@@ -192,6 +201,8 @@ export const COMMAND_TYPES: ReadonlySet<HostCommand["type"]> = new Set([
   "session.send",
   "session.steer",
   "session.stop",
+  "session.stop-subagent",
+  "session.mcp-app-call",
   "session.answer",
   "session.approve-plan",
   "session.rewind",
@@ -214,6 +225,10 @@ export interface HostResults {
   /** False when nothing is running: send the message instead. */
   "session.steer": boolean;
   "session.stop": void;
+  /** False when it isn't running any more. */
+  "session.stop-subagent": boolean;
+  /** The server's own result. */
+  "session.mcp-app-call": Record<string, unknown>;
   "session.answer": void;
   "session.approve-plan": void;
   /** The text of the message rewound to, for the composer. */

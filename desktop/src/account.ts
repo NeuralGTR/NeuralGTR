@@ -255,13 +255,10 @@ main{max-width:22rem;padding:2rem;text-align:center}h1{font-size:1.25rem;margin:
 <main><h1>${title}</h1><p>${text}</p></main>`;
 }
 
+/** Brings the main window forward, where Settings shows who is signed in (main.ts gives it to `installAccount`). */
+let showApp: () => void = () => undefined;
 function focusApp(): void {
-  const w = BrowserWindow.getAllWindows().find((x) => isAppUrl(x.webContents.getURL()));
-  if (w) {
-    if (w.isMinimized()) w.restore();
-    w.show();
-    w.focus();
-  }
+  showApp();
   if (process.platform === "darwin") app.focus({ steal: true });
 }
 
@@ -615,7 +612,8 @@ function loadFeatures(): AccountFeatures {
   }
 }
 
-export async function installAccount(): Promise<void> {
+export async function installAccount(show: () => void): Promise<void> {
+  showApp = show;
   state = await load();
   features = loadFeatures();
   const handle = (channel: string, fn: (arg: Record<string, unknown>) => Result) =>

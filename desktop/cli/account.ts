@@ -32,7 +32,7 @@ export interface SavedAccount {
   email: string;
 }
 
-const accountPath = (dir: string) => path.join(dir, "account.json");
+export const accountPath = (dir: string) => path.join(dir, "account.json");
 
 export function readAccount(dir: string): SavedAccount | null {
   try {
@@ -127,7 +127,7 @@ export interface SavedProvider {
   models?: string[];
 }
 
-const providersPath = (dir: string) => path.join(dir, "providers.json");
+export const providersPath = (dir: string) => path.join(dir, "providers.json");
 
 export function readProviders(dir: string): SavedProvider[] {
   try {

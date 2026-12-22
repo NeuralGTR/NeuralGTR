@@ -1,7 +1,7 @@
 {
   "closeSidebar": "Seitenleiste schließen",
   "newChat": "Neuer Chat",
-  "newChatTitle": "Neuer Chat ({shortcut})",
+  "newChatTitle": "{shortcut, select, none {Neuer Chat} other {Neuer Chat ({shortcut})}}",
   "searchChats": "Chats durchsuchen",
   "scheduled": "Geplant",
   "chats": "Chats",
@@ -26,6 +26,9 @@
     "older": "Älter"
   },
   "donate": "Spenden",
+  "servedOn": "Auf {name}",
+  "servedOnUnnamed": "Auf deinem Computer",
+  "servedManage": "Diese Verbindung verwalten",
   "settings": "Einstellungen",
   "chatName": "Chatname",
   "chat": {

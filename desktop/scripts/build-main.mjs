@@ -20,6 +20,8 @@ const common = {
   alias: { "@": path.join(web, "src"), "server-only": path.join(web, "node_modules", "server-only", "empty.js") },
   define: { "process.env.NODE_ENV": '"production"' },
   sourcemap: true,
+  // src/mlx-cache.py, handed to MLX's Python as text.
+  loader: { ".py": "text" },
   logLevel: "warning",
 };
 

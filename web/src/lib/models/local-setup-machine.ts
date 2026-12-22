@@ -21,7 +21,7 @@ export interface SetupPlan {
  */
 export function setupPlan(status: LocalStatus | null, dismissed: readonly string[] = []): SetupPlan | null {
   if (!status?.server || status.download.status === "preparing" || status.download.status === "downloading") return null;
-  const chat = status.models.filter((m) => !m.embed);
+  const chat = status.models.filter((m) => m.jobs.includes("chat"));
   const better = status.better && !dismissed.includes(status.better.repo) ? status.better : null;
   const model = chat.length ? better : status.suggestions.find((s) => s.top);
   if (!model) return null;

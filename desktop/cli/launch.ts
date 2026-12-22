@@ -7,27 +7,36 @@
  * `<ngtr's folder>/launch.json`, readable by this user only (0600). The app keeps its own copy encrypted with the
  * keychain, which ngtr can't open, so the user pastes it from Settings once. It is checked against the API before it
  * is kept, never printed, and given to the tool only in its environment.
+ *
+ * Without a tool it shows them all to pick from (launch-picker.ts), before anything is asked, so what is missing (the
+ * API off, a tool not installed) is seen first.
+ *
+ * A plan's own files (launch-tools.ts) go in a new folder under the system's temporary one, private to this user, and
+ * are deleted when the tool ends.
  */
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline/promises";
 
+import { TOOLS, toolOf, type Tool } from "@/lib/models/launch-tools";
+import { localOrigin, modelsFrom } from "@/lib/models/local-api";
 import type { ResolvedConnection } from "@/lib/models/providers";
 
 import { onPath } from "../src/code/editors.js";
 import { translator } from "../src/i18n.js";
 import { ngtrLocale } from "./language.js";
 import { DEFAULT_PORT, keyOk } from "../src/local-api-rules.js";
-import { TOOLS, childEnv, describe, localOrigin, modelsFrom, pickModel, plan, toolOf, usable, windowsLaunch, type LaunchModel, type Tool } from "./launch-tools.js";
+import { canPick, ordered, painted, pickTool, toolLines, type Entry } from "./launch-picker.js";
+import { childEnv, describe, pickModel, plan, tooOld, usable, windowsLaunch, type LaunchModel, type Plan } from "./launch-tools.js";
 import { defaultDataDir, keyFile } from "./local-models.js";
 
 const say = translator("ngtr.launch", ngtrLocale);
 
 export interface LaunchOptions {
-  /** The tool's id, or "" with `--list` / `--forget`. */
+  /** The tool's id, or "" to pick one, or with `--list` / `--forget`. */
   tool: string;
   model: string | null;
   /** After `--`: the tool's own arguments, or for `env` the command. */
@@ -113,7 +122,7 @@ function findTool(t: Tool): string | null {
   if (found) return found;
   const win = process.platform === "win32";
   for (const rel of t.alsoAt) {
-    const p = path.join(os.homedir(), ...rel.split("/")) + (win ? ".exe" : "");
+    const p = rel.startsWith("/") ? rel : path.join(os.homedir(), ...rel.split("/")) + (win ? ".exe" : "");
     if (existsSync(p)) return p;
   }
   return null;
@@ -126,6 +135,16 @@ function claudeSettingsOverride(): string[] {
     return Object.keys(s.env ?? {}).filter((k) => /^ANTHROPIC_(BASE_URL|AUTH_TOKEN|API_KEY|MODEL)$/.test(k));
   } catch {
     return [];
+  }
+}
+
+/** One line typed at the terminal. */
+async function ask(prompt: string): Promise<string> {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    return (await rl.question(prompt)).trim();
+  } finally {
+    rl.close();
   }
 }
 
@@ -161,8 +180,10 @@ async function run(o: LaunchOptions, dir: string, readSecret: (prompt: string) =
     return 0;
   }
   const ids = TOOLS.map((t) => t.id).join(", ");
-  const tool = o.list ? null : (toolOf(o.tool) ?? stop(o.tool ? say("unknownTool", { tool: o.tool, ids }) : say("needsTool", { ids })));
-  if (tool?.id === "env" && !o.extra.length) stop(say("envNeedsCommand"));
+  if (!o.list && !o.tool && !canPick()) stop(say("needsTool", { ids }));
+  const named = o.tool && !o.list ? (toolOf(o.tool) ?? stop(say("unknownTool", { tool: o.tool, ids }))) : null;
+  if (named?.id === "env" && !o.extra.length) stop(say("envNeedsCommand"));
+  if (named?.oneTask && !o.extra.length) stop(say("needsTask", { tool: named.name, id: named.id }));
 
   const saved = readSaved(dir);
   const fromEnv = process.env.NGTR_LOCAL_API_URL;
@@ -170,11 +191,21 @@ async function run(o: LaunchOptions, dir: string, readSecret: (prompt: string) =
   const envKey = process.env.NGTR_LOCAL_API_KEY?.trim();
   if (envKey && !keyOk(envKey)) stop(say("envKeyMalformed"));
   let key = envKey || saved.key || "";
-  const interactive = !!process.stdin.isTTY && !o.list;
+  const interactive = !!process.stdin.isTTY;
 
   // The model list, asking for the key (once) when there is none or the API refuses the one ngtr has.
   // Without a key the API still says whether it is on (it refuses the request) or not (nothing answers).
   let listed: Listed = await listModels(origin, key);
+  if (o.list) return listTools(listed, saved);
+  let tool = named;
+  let extra = o.extra;
+  if (!tool) {
+    const picked = await pickTool(toolEntries(listed, saved), statusLine(listed));
+    if (!picked) return 0;
+    tool = picked.tool;
+    if (!picked.installed && !o.dryRun) stop(say("toolNotFound", { tool: tool.name, command: tool.command, install: tool.install }));
+    if (tool.oneTask && !extra.length) extra = [(await ask(say("askTask", { tool: tool.name }))) || stop(say("needsTask", { tool: tool.name, id: tool.id }))];
+  }
   if (!listed.ok && listed.why === "key" && !envKey && interactive) {
     process.stderr.write(key ? say("keyRefused") : say("keyFirstTime"));
     const typed = await readSecret(say("keyPrompt"));
@@ -182,13 +213,12 @@ async function run(o: LaunchOptions, dir: string, readSecret: (prompt: string) =
     key = typed;
     listed = await listModels(origin, key);
   }
-  if (o.list) return listTools(listed, saved);
   if (!listed.ok) {
     if (listed.why === "down") stop(say("apiDown", { origin }));
     if (listed.why === "key") stop(envKey ? say("envKeyRefused") : key ? say("keyRefusedNoTerminal") : say("keyNeeded"));
     stop(say("apiFailed", { origin, detail: listed.detail ?? "" }));
   }
-  const t = tool as Tool;
+  const t = tool;
   if (!envKey) writeSaved(dir, { ...saved, origin, key });
 
   const models = (listed as { models: LaunchModel[] }).models;
@@ -200,26 +230,45 @@ async function run(o: LaunchOptions, dir: string, readSecret: (prompt: string) =
     stop(models.length ? say("noFitModel", { tool: t.name, path: t.needs }) : say("noModels"));
   }
   const fit = usable(t, models);
-  if (!o.model && !last && fit.length > 1 && interactive && !o.dryRun) model = await choose(fit);
+  if (!o.model && !last && fit.length > 1 && interactive && !o.dryRun && !t.picksModel) model = await choose(fit);
   const chosen = model as LaunchModel;
 
-  const at = t.id === "env" ? (onPath(o.extra[0]) ?? (existsSync(o.extra[0]) ? o.extra[0] : null)) : findTool(t);
-  if (!at && !o.dryRun) stop(t.id === "env" ? say("commandNotFound", { command: o.extra[0] }) : say("toolNotFound", { tool: t.name, command: t.command, install: t.install }));
-  const opencodeVersion = t.id === "opencode" && at ? spawnSync(at, ["--version"], { encoding: "utf8", timeout: 5000, shell: process.platform === "win32" && /\.(cmd|bat)$/i.test(at) }).stdout?.trim() || null : null;
-  const p = plan(t, { origin, key, model: chosen, extra: o.extra, opencodeVersion });
+  const at = t.id === "env" ? (onPath(extra[0]) ?? (existsSync(extra[0]) ? extra[0] : null)) : findTool(t);
+  if (!at && !o.dryRun) stop(t.id === "env" ? say("commandNotFound", { command: extra[0] }) : say("toolNotFound", { tool: t.name, command: t.command, install: t.install }));
+  const version = at && ["opencode", "kimi", "dsh"].includes(t.id) ? toolSays(at, ["--version"]) : null;
+  if (tooOld(t.id, version)) stop(say("toolTooOld", { tool: t.name, version: version ?? "", install: t.install }));
+  const input = { origin, key, model: chosen, extra, opencodeVersion: version };
 
   if (o.dryRun) {
-    process.stdout.write(describe(p, key));
+    process.stdout.write(describe(plan(t, { ...input, dir: path.join(os.tmpdir(), "ngtr-launch") }), key));
     return 0;
   }
-  writeSaved(dir, { ...readSaved(dir), ...(envKey ? {} : { origin, key }), last: { ...saved.last, [t.id]: chosen.id } });
+  writeSaved(dir, { ...readSaved(dir), ...(envKey ? {} : { origin, key }), last: { ...saved.last, ...(t.picksModel ? {} : { [t.id]: chosen.id }) } });
   if (t.id === "claude") for (const k of claudeSettingsOverride()) process.stderr.write(say("claudeSettingsWin", { variable: k }));
-  process.stderr.write(say("starting", { tool: t.id === "env" ? o.extra[0] : t.name, model: chosen.id, origin }));
+  if (t.id === "vscode") process.stderr.write(toolSays(at as string, ["--list-extensions"])?.split(/\s+/).includes("neuralgtr.neuralgtr-vscode") ? say("vscodeModels") : say("vscodeNeedsExtension"));
+  else process.stderr.write(say("starting", { tool: t.id === "env" ? extra[0] : t.name, model: chosen.id, origin }));
 
-  const file = at as string;
-  const start = process.platform === "win32" ? windowsLaunch(file, p.args, process.env.ComSpec ?? "cmd.exe") : { file, args: p.args, verbatim: false };
-  return await new Promise<number>((resolve) => {
-    const child = spawn(start.file, start.args, { stdio: "inherit", env: childEnv(process.env, p), windowsVerbatimArguments: start.verbatim });
+  // Private to this user (mkdtemp makes it 0700).
+  const runDir = mkdtempSync(path.join(os.tmpdir(), "ngtr-launch-"));
+  try {
+    const p = plan(t, { ...input, dir: runDir });
+    for (const f of p.files ?? []) writeFileSync(f.path, f.text, { mode: 0o600 });
+    return await start(t, at as string, p);
+  } finally {
+    rmSync(runDir, { recursive: true, force: true });
+  }
+}
+
+/** What the tool prints for a flag that only prints, or null. */
+function toolSays(at: string, args: string[]): string | null {
+  return spawnSync(at, args, { encoding: "utf8", timeout: 5000, shell: process.platform === "win32" && /\.(cmd|bat)$/i.test(at) }).stdout?.trim() || null;
+}
+
+/** Runs the tool with this terminal; resolves to its exit code. */
+function start(t: Tool, file: string, p: Plan): Promise<number> {
+  const run = process.platform === "win32" ? windowsLaunch(file, p.args, process.env.ComSpec ?? "cmd.exe") : { file, args: p.args, verbatim: false };
+  return new Promise<number>((resolve) => {
+    const child = spawn(run.file, run.args, { stdio: "inherit", env: childEnv(process.env, p), windowsVerbatimArguments: run.verbatim });
     // Ctrl+C reaches the tool from the terminal; ngtr waits for it to end instead of ending first.
     const ignore = () => undefined;
     process.on("SIGINT", ignore);
@@ -235,16 +284,26 @@ async function run(o: LaunchOptions, dir: string, readSecret: (prompt: string) =
   });
 }
 
-/** `ngtr launch --list`: the tools, whether each is here, and the model each would get. */
+/** Every tool, whether it is here, and the model it would get. */
+function toolEntries(listed: Listed, saved: Saved): Entry[] {
+  return ordered(
+    TOOLS.filter((t) => t.id !== "env").map((t) => {
+      const got = listed.ok ? pickModel(t, listed.models, null, saved.last?.[t.id] ?? null) : null;
+      return { tool: t, installed: !!findTool(t), model: !got ? null : "error" in got ? say("noModelFits") : t.picksModel ? say("anyModel") : got.id };
+    }),
+  );
+}
+
+/** The local API in one line: on, or what to do about it. */
+function statusLine(listed: Listed): string {
+  if (listed.ok) return say("apiOn", { count: listed.models.length });
+  return listed.why === "down" ? say("listApiDown") : listed.why === "key" ? say("listNoKey") : say("listFailed", { detail: listed.detail ?? "" });
+}
+
+/** `ngtr launch --list`: the same list, printed. */
 function listTools(listed: Listed, saved: Saved): number {
-  for (const t of TOOLS) {
-    if (t.id === "env") continue;
-    const here = findTool(t) ? say("installed") : say("notInstalled");
-    const got = listed.ok ? pickModel(t, listed.models, null, saved.last?.[t.id] ?? null) : null;
-    const model = got && !("error" in got) ? got.id : listed.ok ? say("noModelFits") : "-";
-    process.stdout.write(say("listLine", { id: t.id.padEnd(9), name: t.name.padEnd(12), here: here.padEnd(14), model }));
-  }
-  process.stdout.write(say("listEnv"));
-  if (!listed.ok) process.stdout.write(listed.why === "down" ? say("listApiDown") : listed.why === "key" ? say("listNoKey") : say("listFailed", { detail: listed.detail ?? "" }));
+  const terminal = !!process.stdout.isTTY;
+  const { lines } = toolLines(toolEntries(listed, saved), statusLine(listed), null, terminal ? Math.max(40, process.stdout.columns || 80) : 400);
+  process.stdout.write(`${painted(lines, terminal).join("\n")}\n\n${say("listEnv")}`);
   return 0;
 }

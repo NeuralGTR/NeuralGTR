@@ -4,9 +4,12 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { LocalJob } from "./local-jobs";
 import { LocalRunner, type Launch } from "./local-runner";
+import { decide, speak, transcribe } from "./local-use";
 
 const ENGINE = path.join(import.meta.dirname, "test", "fake-engine.mjs");
+const JOBS: Record<string, LocalJob> = { embed: "embed", voice: "speak", ears: "listen", judge: "decide" };
 const launched: string[] = [];
 let idleMs = 0;
 let runner: LocalRunner;
@@ -20,11 +23,12 @@ async function start(over: Partial<Record<string, Partial<Launch> & { crash?: bo
       const { crash, ...rest } = over[id] ?? {};
       return { file: process.execPath, args: (port) => [ENGINE, String(port), ...(crash ? ["crash"] : [])], env: {}, need: 6, budget: 10, ...rest };
     },
-    models: () => ["a", "b", "broken", "mlx", "embed"].map((id) => ({ id, context: 4096 })),
-    engine: (id) => ({ engine: id === "mlx" ? "mlx" : "llama", embed: id === "embed" }),
+    models: () => ["a", "b", "mine", "tuned", "broken", "mlx", "embed", "voice", "ears", "judge"].map((id) => ({ id, context: 4096 })),
+    kind: (id) => ({ engine: id === "mlx" ? "mlx" : "llama", jobs: [JOBS[id] ?? "chat"] }),
+    custom: (id) => (id === "mine" ? { runs: "a", apply: (_p, b) => ({ ...b, hang: false, model: "seen" }) } : id === "tuned" ? { runs: "tuned", apply: (_p, b) => b } : null),
     idleMs: () => idleMs,
     changed: () => undefined,
-    words: { busy: (ids) => `busy: ${ids}`, stopped: (log) => `stopped: ${log}`, slow: () => "slow", unknown: () => "unknown", noResponses: () => "no responses", embedOnly: () => "embed only", noEmbeddings: () => "no embeddings" },
+    words: { busy: (ids) => `busy: ${ids}`, stopped: (log) => `stopped: ${log}`, slow: () => "slow", unknown: () => "unknown", cannot: (what) => `cannot: ${what}` },
   });
   await runner.listen();
 }
@@ -45,7 +49,11 @@ describe("the gateway", () => {
     ["for a model that isn't here", { model: "/etc/passwd" }, {}, 404],
     ["with no model", {}, {}, 404],
     ["that isn't JSON", "{", {}, 400],
-    ["for a path it doesn't pass on", { model: "a" }, { path: "/audio/transcriptions" }, 404],
+    ["for a path it doesn't pass on", { model: "a" }, { path: "/realtime" }, 404],
+    ["for speech from a chat model", { model: "a", input: "hi" }, { path: "/audio/speech" }, 400],
+    ["for a chat from a speech model", { model: "voice" }, {}, 400],
+    ["for a decision from a chat model", { model: "a" }, { path: "/systemone" }, 400],
+    ["for a transcript that isn't a form", { model: "ears" }, { path: "/audio/transcriptions" }, 400],
     ["for the Responses API on an MLX model", { model: "mlx" }, { path: "/responses" }, 400],
     ["for embeddings from a chat model", { model: "a" }, { path: "/embeddings" }, 400],
     ["for embeddings from an MLX model", { model: "mlx" }, { path: "/embeddings" }, 400],
@@ -55,6 +63,22 @@ describe("the gateway", () => {
     await start();
     expect((await ask(body, o)).status).toBe(status);
     expect(launched).toEqual([]);
+  });
+
+  it("answers for a custom model on its base's engine, with what it adds to the request", async () => {
+    await start();
+    const base = await ask({ model: "a" }).then(first);
+    expect(await ask({ model: "mine" }).then(first)).toMatchObject({ model: "seen", pid: base.pid });
+    expect([launched, runner.state("mine")]).toEqual([["a"], "ready"]);
+    await runner.stop("mine");
+    expect(runner.state("a")).toBeNull();
+  });
+
+  it("sets an adapter's strength before the model is ready, and doesn't start a model whose adapter failed", async () => {
+    await start({ tuned: { adapterScale: 0.5 }, b: { adapterScale: 9 } });
+    expect((await ask({ model: "tuned" }).then(first)) as unknown).toMatchObject({ adapters: [{ id: 0, scale: 0.5 }] });
+    expect((await ask({ model: "b" })).status).toBe(503);
+    await vi.waitFor(() => expect(runner.state("b")).toBeNull());
   });
 
   it("loads a model for its first requests, once, and answers them all", async () => {
@@ -74,6 +98,72 @@ describe("the gateway", () => {
   it("passes embeddings on to an embedding model's engine", async () => {
     await start();
     expect(await ask({ model: "embed", input: ["hello"] }, { path: "/embeddings" }).then(first)).toMatchObject({ model: "embed", path: "/v1/embeddings", auth: true });
+  });
+
+  describe("speech, transcription and decisions", () => {
+    const said = async (r: Response) => JSON.parse((await r.text()).slice(4)) as { voice?: string; model: string; auth: boolean };
+    const form = (over: Record<string, string> = {}) => {
+      const f = new FormData();
+      for (const [k, v] of Object.entries({ model: "ears", ...over })) f.set(k, v);
+      f.set("file", new Blob(["hello"]), "a.wav");
+      return f;
+    };
+    const send = (f: FormData) => fetch(`${runner.gateway!.url}/audio/transcriptions`, { method: "POST", headers: { authorization: `Bearer ${runner.gateway!.key}` }, body: f });
+
+    it.each([
+      ["one of the model's voices", "bm_george", "bm_george"],
+      ["the model's own voice for one of OpenAI's names, which apps send because they must", "alloy", undefined],
+      ["an unknown name as it is, for the engine to refuse", "nobody", "nobody"],
+    ])("speaks with %s", async (_name, voice, sent) => {
+      await start();
+      const r = await ask({ model: "voice", input: "Hi", voice }, { path: "/audio/speech" });
+      expect(r.headers.get("content-type")).toBe("audio/wav");
+      const got = await said(r);
+      expect([got.model, got.voice, got.auth]).toEqual(["voice", sent, true]);
+    });
+
+    it("transcribes an uploaded recording as JSON, or as plain text when asked", async () => {
+      await start();
+      expect(await (await send(form({ language: "de" }))).json().catch(() => null)).toEqual({ error: expect.anything() });
+      expect(await (await send(form({ language: "de", response_format: "json" }))).json()).toEqual({ text: " hello (de, true) " });
+      const plain = await send(form({ response_format: "text" }));
+      expect([plain.headers.get("content-type"), await plain.text()]).toEqual(["text/plain; charset=utf-8", " hello (any, true) "]);
+    });
+
+    it("refuses a recording for a model that doesn't transcribe, and loads nothing", async () => {
+      await start();
+      expect((await send(form({ model: "a" }))).status).toBe(400);
+      expect(launched).toEqual([]);
+    });
+
+    it("serves NeuralGTR's own requests: voices, speech, a transcript and answers in order", async () => {
+      await start();
+      const g = runner.gateway!;
+      expect(await runner.voices("voice")).toEqual(["af_heart", "bm_george"]);
+      expect(new TextDecoder().decode(await speak(g, "voice", { text: "Hi", voice: "af_heart" }))).toContain('"voice":"af_heart"');
+      expect(await transcribe(g, "ears", { audio: new TextEncoder().encode("hello"), language: "fr" })).toBe("hello (fr, true)");
+      const answers = await decide(g, "judge", {
+        state: "Charged twice.",
+        questions: [
+          { type: "noul", ask: "Angry?" },
+          { type: "choice", ask: "Team?", options: ["billing", "billing ", "technical"] },
+          { type: "score", ask: "Urgent?", options: ["later", "now"] },
+        ],
+      });
+      expect(answers).toEqual([{ type: "noul", noul: 0.9 }, { type: "choice", asked: { billing: null, technical: null } }, { type: "score", asked: ["later", "now"] }]);
+    });
+
+    it.each<[string, () => Promise<unknown>]>([
+      ["no text to speak", () => speak(runner.gateway!, "voice", { text: " " })],
+      ["audio that isn't bytes", () => transcribe(runner.gateway!, "ears", { audio: "/etc/passwd" })],
+      ["a choice of one", () => decide(runner.gateway!, "judge", { state: "x", questions: [{ type: "choice", ask: "?", options: ["a", "a"] }] })],
+      ["a kind of question that doesn't exist", () => decide(runner.gateway!, "judge", { state: "x", questions: [{ type: "essay", ask: "?" }] })],
+      ["no questions", () => decide(runner.gateway!, "judge", { state: "x", questions: [] })],
+    ])("refuses %s before it asks the model", async (_name, run) => {
+      await start();
+      await expect(run()).rejects.toThrow("Invalid request.");
+      expect(launched).toEqual([]);
+    });
   });
 
   describe("Anthropic-style requests to an MLX model, translated", () => {
@@ -162,10 +252,10 @@ describe("the gateway", () => {
         };
       },
       models: () => [{ id: "a", context: 4096 }],
-      engine: () => ({ engine: "llama", embed: false }),
+      kind: () => ({ engine: "llama", jobs: ["chat"] }),
       idleMs: () => 0,
       changed: () => undefined,
-      words: { busy: (ids) => `busy: ${ids}`, stopped: (log) => `stopped: ${log}`, slow: () => "slow", unknown: () => "unknown", noResponses: () => "no responses", embedOnly: () => "embed only", noEmbeddings: () => "no embeddings" },
+      words: { busy: (ids) => `busy: ${ids}`, stopped: (log) => `stopped: ${log}`, slow: () => "slow", unknown: () => "unknown", cannot: (what) => `cannot: ${what}` },
     });
     await runner.listen();
     const r = await ask({ model: "a" });

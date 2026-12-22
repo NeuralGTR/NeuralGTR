@@ -79,7 +79,7 @@ describe("mcp", () => {
 
   it("cleans tool lists and results", () => {
     expect(parseTools({ tools: [{ name: "t", annotations: { readOnlyHint: true } }, { nope: 1 }] })).toEqual([
-      { name: "t", description: "", inputSchema: { type: "object", properties: {} }, readOnly: true },
+      { name: "t", description: "", inputSchema: { type: "object", properties: {} }, readOnly: true, ui: { model: true, app: true } },
     ]);
     expect(toolResult({ content: [{ type: "text", text: "hi" }, { type: "image", data: "AAA", mimeType: "image/png" }] })).toEqual({ output: "hi\n\n[image]", image: "data:image/png;base64,AAA" });
     expect(toolResult({ structuredContent: { a: 1 } }).output).toContain('"a": 1');

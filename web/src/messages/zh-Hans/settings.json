@@ -54,7 +54,7 @@
     "webSearchInCode": "Code 中的网页搜索",
     "webSearchAndFetch": "web_search 和 fetch_url，用于查文档、错误信息和包版本。和对话中一样，由此应用的服务器运行。",
     "agentBrowser": "智能体浏览器",
-    "aBrowserTheAgent": "智能体用来检查你的开发服务器或项目页面的浏览器：读取页面、点击、输入、截图、读取控制台。你可以在检查器的“浏览器”标签页中观看。仅限这台电脑上的服务器和项目的文件。",
+    "aBrowserTheAgent": "你与智能体共用的真正浏览器，位于检查器的“浏览器”标签页。智能体在其中检查你的开发服务器和项目页面，使用网站前会先询问。",
     "checkpoints": "检查点",
     "saveTheProjectBefore": "在每条消息之前保存项目，以便你回退到那里。关闭可以在大型项目上节省一点时间，但之后无法回退。",
     "subfolderInstructions": "子文件夹说明",
@@ -76,7 +76,12 @@
     "resetCodeSettings": "重置 Code 设置",
     "putEverySettingOn": "将此页上的每项设置恢复为默认值。会话、项目和技能会保留。",
     "reset": "重置",
-    "noneAddOneE": "无。添加一条，例如 Deny git push *。"
+    "noneAddOneE": "无。添加一条，例如 Deny git push *。",
+    "subagentLimits": "子智能体限制",
+    "subagentLimitsHint": "按每条消息、所有子智能体合计：可以逐层启动自己的子智能体的层数（{min, number}–{max, number}，1 表示不可以）、可启动的数量，以及可使用的 token 数。",
+    "subagentLevels": "层数",
+    "subagentCount": "每条消息的子智能体数",
+    "subagentTokens": "合计 token 数（留空不限）"
   },
   "hooks": {
     "loading": "正在加载…",
@@ -132,7 +137,9 @@
       "remote": "示例：远程服务器"
     },
     "fileError": "你的 MCP 服务器文件：{error} 在这里保存会替换它。",
-    "savedNote": "已保存。服务器将从下一条消息开始启动。"
+    "savedNote": "已保存。服务器将从下一条消息开始启动。",
+    "apps": "显示 MCP 服务器的应用",
+    "appsHint": "有些服务器可以在聊天和 Code 中显示自己的页面，例如图表、表单或地图。页面在标明服务器名称的封闭框架中运行，它想做的更改会像模型的调用一样征求您的同意。页面可以连接到其服务器指定的网站，这些网站会显示在上方。开启或关闭此项会重启您的服务器。"
   },
   "memory": {
     "rememberThingsAboutMe": "记住关于我的事",
@@ -372,16 +379,40 @@
   },
   "plugins": {
     "plugins": "插件",
-    "foldersInNeuralgtrPlugins": "~/.neuralgtr/plugins 中带有 plugin.json 的文件夹：智能体循环中的钩子、主题（在 通用 → 外观 中）、输入框按钮和检查器面板。插件在你开启之前不会做任何事，其文件更改后会再次询问。",
+    "foldersInNeuralgtrPlugins": "扩展 NeuralGTR Code：智能体循环中的钩子、主题、输入框按钮、/ 命令和面板。插件在隔离环境中运行，在你允许之前不做任何事，文件变化后会再次询问。",
     "loading": "正在加载…",
-    "noPluginsYet": "还没有插件。",
+    "noPluginsYet": "还没有插件。在上方安装一个，或把含有 plugin.json 的文件夹放到 ~/.neuralgtr/plugins。",
     "turnOff": "关闭",
     "reviewAndTurnOn": "查看并开启…",
     "status": {
       "error": "无法使用：{error}",
       "on": "已开启",
       "off": "尚未开启"
-    }
+    },
+    "from": "npm 包或 Git 地址",
+    "install": "安装…",
+    "fetching": "正在获取…",
+    "installHint": "会获取并校验确切的版本或提交，在安装前先让你看到它会添加什么。可加上 @1.2.3 或 #分支来指定。",
+    "installed": "已安装并启用。",
+    "notInstalled": "未安装任何内容。",
+    "adds": "添加：{what}",
+    "addsHooks": "{count} 个钩子（{names}）",
+    "addsThemes": "{count} 个主题（{names}）",
+    "addsButtons": "{count} 个按钮（{names}）",
+    "addsCommands": "{count} 个命令（{names}）",
+    "addsPanels": "{count} 个面板（{names}）",
+    "fromNpm": "来自 npm：{name} {version}",
+    "fromGit": "来自 Git：{repository}，提交 {commit}{ref, select, none {} other {（{ref}）}}",
+    "yourFolder": "你自己的文件夹：{dir}",
+    "check": "检查更新",
+    "checking": "正在检查…",
+    "newest": "{name} 已是最新。",
+    "updateTo": "更新到 {version}…",
+    "updating": "正在更新…",
+    "updated": "{name} 已更新。",
+    "notUpdated": "{name} 未更新。",
+    "remove": "移除…",
+    "removed": "{name} 已移除。"
   },
   "screenControl": {
     "screenControl": "屏幕控制",
@@ -429,15 +460,10 @@
     "backToChatEsc": "返回对话（Esc）",
     "settings": "设置",
     "settingsSections": "设置分区",
-    "appearance": "外观",
-    "matchYourSystemOr": "跟随系统，或始终使用浅色或深色。",
     "theme": "主题",
     "modelServer": "模型服务器",
     "connected": "已连接。",
     "reconnect": "重新连接",
-    "keyboardShortcuts": "键盘快捷键",
-    "workWithoutTheMouse": "不用鼠标也能操作。",
-    "showShortcuts": "显示快捷键",
     "showTips": "显示提示",
     "smallHintsNextTo": "在你还没用过的功能旁显示小提示，一次一个。开启后会重新显示它们。",
     "resetSettings": "重置设置",
@@ -517,6 +543,8 @@
     "theseSettingsComeFrom": "这些设置来自管理员的策略文件（{path}），无法在这里更改。",
     "sections": {
       "general": "通用",
+      "appearance": "外观",
+      "shortcuts": "键盘快捷键",
       "models": "模型",
       "responses": "回复",
       "tools": "工具",
@@ -531,7 +559,8 @@
       "devices": "设备",
       "usage": "用量",
       "connectors": "连接器",
-      "about": "关于"
+      "about": "关于",
+      "browser": "浏览器"
     },
     "themes": {
       "system": "跟随系统",
@@ -561,7 +590,9 @@
       "from": "来自 {url}"
     },
     "intros": {
-      "general": "应用的外观、你所在的位置，以及与模型服务器的连接。",
+      "general": "语言、提示、你所在的位置，以及与模型服务器的连接。",
+      "appearance": "跟随系统、始终使用浅色或深色，或选择一个主题。将指针移到主题上即可试用。",
+      "shortcuts": "点击某个快捷键，然后按下新的按键。它们保存在此设备上。",
       "models": "这台电脑上的模型、你自己的 API 密钥，以及每个模型的表现。",
       "responses": "每个对话以什么开始，以及回复如何撰写。",
       "tools": "模型在回答时可以做什么：搜索网页、运行代码、使用这台电脑。",
@@ -576,7 +607,8 @@
       "devices": "你在哪里登录，以及你的账号上发生了什么。",
       "usage": "你使用了多少我们托管的模型。",
       "connectors": "模型可以在对话和 Code 中替你使用的应用：你的工作工具、代码托管平台、文档等。",
-      "about": "你使用的版本、它的更新，以及在哪里了解更多。"
+      "about": "你使用的版本、它的更新，以及在哪里了解更多。",
+      "browser": "Code 浏览器如何搜索、保留什么，以及各网站可以做什么。"
     },
     "groups": {
       "look": "外观和体验",
@@ -599,7 +631,9 @@
     "analyticsHint": "统计你打开了哪些页面、从哪里来、你的国家、设备和浏览器、页面加载速度以及你使用了哪些功能。绝不包括你输入的内容或你是哪个账号。关闭后会删除为此浏览器统计的数据。",
     "analyticsGpc": "你的浏览器发送了 Global Privacy Control 信号，因此从不统计。",
     "analyticsFailed": "未能保存。请检查网络连接后重试。",
-    "analyticsDesktop": "此应用每天会告诉我们一次它被使用了：它的版本和更新前的版本、你的系统，以及距上次的天数，这样我们就知道有多少副本在使用中。没有 ID，也不包含任何关于你或你的对话的信息。"
+    "analyticsDesktop": "此应用每天会告诉我们一次它被使用了：它的版本和更新前的版本、你的系统，以及距上次的天数，这样我们就知道有多少副本在使用中。没有 ID，也不包含任何关于你或你的对话的信息。",
+    "paletteGroups": "{base, select, dark {深色主题} other {浅色主题}}",
+    "palettes": "{id, select, paper {纸张} mist {薄雾} sage {鼠尾草} lavender {薰衣草} blossom {花开} contrastLight {高对比度} midnight {午夜} slate {石板} forest {森林} plum {李子} ember {余烬} black {纯黑} contrastDark {高对比度} other {纸张}}"
   },
   "skillCatalogs": {
     "skillCatalogs": "技能目录",
@@ -848,5 +882,60 @@
     "display": "工作期间屏幕也保持开启",
     "off": "关闭",
     "couldntSave": "无法保存此设置。"
+  },
+  "browser": {
+    "intro": "登录状态、历史记录和设置保存在这台电脑上，直到你清除为止。",
+    "loading": "正在加载…",
+    "cantLoad": "无法加载浏览器设置：{error}",
+    "working": "处理中…",
+    "cancel": "取消",
+    "remove": "移除",
+    "removeNamed": "移除 {name}",
+    "askAgain": "重新询问",
+    "askAgainNamed": "对 {name} 重新询问",
+    "searchEngine": "搜索引擎",
+    "searchEngineHint": "输入文字而非地址时使用。只有按下回车键后才会发送。",
+    "signIns": "导入登录状态",
+    "signInsHint": "从这台电脑上的其他浏览器复制你所选网站的 Cookie，这样在这里也能保持登录。每一步都由你确认，智能体和模型永远看不到它们。",
+    "chooseSites": "选择网站",
+    "importFrom": "从 {browser} 选择网站",
+    "noBrowsers": "在这台电脑上未找到 Chrome、Edge、Firefox 或 Safari 的个人资料。请改为在“浏览器”标签页中登录网站。",
+    "pickSites": "选择 {browser} 中的哪些网站？",
+    "profile": "个人资料",
+    "filterSites": "筛选网站",
+    "noSitesFound": "未找到网站",
+    "cookies": "{count, plural, other {# 个 Cookie}}",
+    "importSites": "{count, plural, =0 {导入} other {导入 # 个网站}}",
+    "atMost": "每次最多 {max, number} 个",
+    "imported": "已从 {browser} 导入{count, plural, other { # 个 Cookie}}。",
+    "skipped": "{count, plural, other {有 # 个无法复制}}；如果网站要求登录，请在“浏览器”标签页中登录。",
+    "blocked": {
+      "appBound": "{browser} 在 Windows 上保护其 Cookie，其他应用无法读取。NeuralGTR 不会绕过这一保护：请改为在“浏览器”标签页中登录网站。",
+      "keychain": "系统未向 NeuralGTR 提供 {browser} 的密钥，因此其 Cookie 仍处于锁定状态。请重试并允许，或在“浏览器”标签页中登录网站。",
+      "safari": "除非授予“完全磁盘访问权限”，否则 macOS 不允许其他应用读取 Safari 的 Cookie。这超出了此处所需，请改为在“浏览器”标签页中登录网站。",
+      "unreadable": "无法读取 {browser} 的 Cookie。请关闭 {browser} 后重试，或在“浏览器”标签页中登录网站。",
+      "empty": "{browser} 中没有可导入的 Cookie。请改为在“浏览器”标签页中登录网站。"
+    },
+    "sites": "智能体可以使用的网站",
+    "sitesHint": "每个网站都按项目逐一询问过你。在可能购买、发送、删除或同意某事的每一步之前，仍会询问。",
+    "noSites": "暂无。智能体首次需要某个网站时会询问。",
+    "always": "始终",
+    "untilYouQuit": "直到你退出",
+    "permissions": "网站权限",
+    "permissionsHint": "你对网站请求的回答，在退出之前有效。",
+    "noPermissions": "没有网站提出请求。摄像头、屏幕、USB 和你的本地网络始终会被拒绝。",
+    "allowedTo": "{permission, select, microphone {可以使用麦克风} location {可以获取你的位置} notifications {可以显示通知} clipboard {可以读取你复制的内容} mail {可以打开你的邮件应用} other {已允许：{permission}}}",
+    "refusedTo": "{permission, select, microphone {不可使用麦克风} location {不可获取你的位置} notifications {不可显示通知} clipboard {不可读取你复制的内容} mail {不可打开你的邮件应用} other {不允许：{permission}}}",
+    "extensions": "扩展程序",
+    "extensionsHint": "你从文件夹中选择的已解压 Chrome 扩展程序。它们在网站上运行，不在你的本地页面上运行。",
+    "addExtension": "添加扩展程序…",
+    "extensionLimits": "这里仅支持 Chrome 扩展程序的部分功能。修改页面的脚本可以运行；工具栏按钮和弹窗、Cookie 访问以及大多数拦截器不行。无法从商店安装扩展程序。",
+    "extensionFailed": "无法加载。请移除后重新添加。",
+    "version": "版本 {version}",
+    "clearTitle": "清除数据",
+    "clearData": "浏览数据",
+    "clearHint": "在此退出所有网站的登录，并删除 Cookie、已存储的网站数据、历史记录，以及你授予智能体和网站的权限。",
+    "clear": "清除数据…",
+    "cleared": "已清除。"
   }
 }

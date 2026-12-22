@@ -1,9 +1,9 @@
 {
-  "title": "键盘快捷键",
   "keys": {
     "shift": "Shift",
     "enter": "Enter",
-    "esc": "Esc"
+    "esc": "Esc",
+    "space": "空格"
   },
   "items": {
     "newChat": "新对话",
@@ -13,6 +13,26 @@
     "shortcuts": "键盘快捷键",
     "send": "发送消息",
     "newLine": "换行",
-    "stop": "停止回复，或关闭对话框"
-  }
+    "stop": "停止回复，或关闭对话框",
+    "terminal": "显示或隐藏 Code 中的终端",
+    "nextTab": "下一个会话标签页",
+    "previousTab": "上一个会话标签页",
+    "closeTab": "关闭会话标签页",
+    "reopenTab": "重新打开最近关闭的标签页"
+  },
+  "press": "请按下按键…",
+  "none": "无",
+  "change": "更改“{name}”的快捷键：{keys}",
+  "changeTitle": "更改",
+  "clear": "移除“{name}”的快捷键",
+  "clearTitle": "移除",
+  "reset": "恢复“{name}”的默认快捷键",
+  "resetTitle": "恢复默认",
+  "resetAll": "全部恢复默认",
+  "reserved": "{keys} 已被系统、浏览器、NeuralGTR 的菜单或文字输入使用。请换其他按键。",
+  "needsModifier": "{mac, select, true {请以 ⌘ 或 ⌃ 开头，以免打字时触发。} other {请以 Ctrl 开头，以免打字时触发。}}",
+  "conflict": "“{name}”正在使用这些按键。要改到这里使用吗？它将不再有快捷键。",
+  "keep": "保留原样",
+  "take": "在此使用",
+  "defaultUsed": "“{name}”现在使用默认按键。请先更改它。"
 }

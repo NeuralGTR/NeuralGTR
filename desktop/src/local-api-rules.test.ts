@@ -26,7 +26,8 @@ describe("who may call the local API", () => {
     ["another port in the Host", { host: "127.0.0.1:80" }, "host"],
     ["no Host", { host: undefined }, "host"],
     ["embeddings", { url: "/v1/embeddings" }, "forward"],
-    ["speech, which no local engine here answers", { url: "/v1/audio/transcriptions" }, "path"],
+    ["speech, a transcript and a decision", { url: "/v1/audio/speech" }, "forward"],
+    ["an endpoint of llama-server's we don't offer", { url: "/v1/realtime" }, "path"],
     ["llama-server's own pages", { method: "GET", url: "/props" }, "path"],
     ["GET on a POST path", { method: "GET" }, "method"],
   ])("%s", (_name, over, want) => {

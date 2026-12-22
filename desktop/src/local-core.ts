@@ -14,7 +14,7 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createWriteStream, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { mkdir, rename, rm, statfs } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rename, rm, statfs, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -27,8 +27,9 @@ import { readGguf, type GgufInfo } from "./gguf.js";
 import { translator } from "./i18n.js";
 import { IDLE, busy, transition, type DownloadEvent, type DownloadState } from "./local-download-machine.js";
 import { findModels, type FoundModel } from "./local-found.js";
-import { MLX_BYTES, MLX_ENV, mlxArgs, mlxFiles, mlxFolder, mlxFolderName } from "./local-mlx-rules.js";
+import { MLX_BYTES, MLX_ENV, diskCacheEnv, mlxArgs, mlxFiles, mlxFolder, mlxFolderName } from "./local-mlx-rules.js";
 import { BUNDLED_CATALOG, betterPick, type Catalog } from "@/lib/models/local-catalog";
+import { LOAD_IN, LOAD_WHEN, type LoadIn, type LoadWhen } from "@/lib/models/local-load";
 
 import {
   CONTEXT_CHOICES,
@@ -41,6 +42,7 @@ import {
   hfOrigin,
   httpProblem,
   llamaArgs,
+  residentEnv,
   memoryBudget,
   modelDownloadAllowed,
   modelIdFromName,
@@ -54,15 +56,23 @@ import {
   resolveUrl,
   searchUrl,
   suggestions,
+  encoderFile,
+  encoderFileName,
   type Engine,
   type Fit,
   type Hardware,
+  SPEECH_TASKS,
   type Quant,
   type Weight,
 } from "./local-rules.js";
 import { type Engines } from "./local-engines.js";
 import { engineNameOk } from "./local-engines-rules.js";
-import { LocalRunner, pathsFor, type Launch } from "./local-runner.js";
+import { jobsOf, needsEncoder, type LocalJob, type Runs } from "./local-jobs.js";
+import { LocalRunner, type Launch } from "./local-runner.js";
+import type { SearchJob } from "@/lib/models/local-jobs";
+import { cleanCustom, type AdapterInfo, type CustomDraft, type CustomInfo, type CustomOptions } from "@/lib/models/local-custom";
+import { MAX_SHARED, applyCustom, readShared, writeShared } from "./local-custom.js";
+import { decide, speak, transcribe } from "./local-use.js";
 import { readChunk, speedOf, speedRequest, type Measured, type Speed } from "./local-speed.js";
 
 export interface LocalModel {
@@ -80,6 +90,15 @@ export interface LocalModel {
   quant?: string;
   /** Its own prediction layers as a file beside it, to draft with (local-rules.ts `llamaArgs`). */
   draft?: { path: string; size: number };
+  /**
+   * Its encoder, a second file beside it (`mmproj`): with it a chat model reads images (docs/product/local-models.md#images)
+   * or hears, and a speech model speaks or transcribes.
+   */
+  encoder?: { path: string; size: number };
+  /** The repository was looked through and has no encoder. */
+  noEncoder?: boolean;
+  /** Reading images turned off by the user, for the memory the encoder takes. */
+  blind?: boolean;
   /** Speculative decoding turned off by the user. */
   slow?: boolean;
   /** Another app's file, used in place. */
@@ -93,12 +112,36 @@ export interface LocalModel {
   speed?: Speed & { at: string; engine?: string };
   /** The last check on each engine, so a faster engine's difference shows (docs/product/local-models.md#faster-gpu-engines). */
   speeds?: Record<string, Speed & { at: string }>;
+  /** A model of the user's own on top of another (`CustomModel`); everything about files is its base's. */
+  custom?: CustomModel;
 }
+
+/** One of the user's own models (docs/product/local-models.md#your-own-models), in `<data>/local-custom.json`. */
+export interface CustomModel {
+  id: string;
+  name: string;
+  /** The model it runs, by id: never another custom one. */
+  base: string;
+  system: string;
+  options: CustomOptions;
+  /** A LoRA for the base, a copy in `<data>/adapters`, with the name its file had. */
+  adapter?: { path: string; size: number; name: string };
+  scale: number;
+}
+
+/** The choices for `cacheGb`, and the days an unused entry stays. */
+const CACHE_GB = [0, 5, 10, 20];
+const CACHE_DAYS = 7;
 
 /** Settings for every local model, in `<data>/local-settings.json`. */
 export interface LocalSettings {
   /** Unload a model nobody asked for this many minutes; 0 keeps it loaded. */
+  /** Gigabytes of MLX conversations kept on disk; 0 keeps none. */
+  cacheGb: number;
   idleMinutes: number;
+  /** When the app's window loads the chosen model before a message asks for it, and for which of its places. */
+  loadWhen: LoadWhen;
+  loadIn: LoadIn;
   /** The context every model runs with, tokens (`CONTEXT_CHOICES`); 0 picks the largest that fits, per model. */
   context: number;
   /** Where downloads and imports go: a folder the user picked in the native dialog, or null for `<data>/models`. */
@@ -108,6 +151,10 @@ export interface LocalSettings {
    * the folder changes, and the app deletes a model's files only inside one of its own folders.
    */
   folders: string[];
+  /** The models NeuralGTR itself speaks and listens with (null: its own small ones), and the voice, when the model names several. */
+  speakWith: string | null;
+  speakVoice: string | null;
+  listenWith: string | null;
 }
 /** The choices Settings offers. */
 export const IDLE_MINUTES = [5, 15, 30, 60, 0];
@@ -247,7 +294,33 @@ export function createLocalCore(o: CoreOptions) {
     return download;
   }
 
+  const customFile = () => path.join(o.dataDir(), "local-custom.json");
+  const adaptersDir = () => path.join(o.dataDir(), "adapters");
+  function customs(): CustomModel[] {
+    try {
+      const list = JSON.parse(readFileSync(customFile(), "utf8")) as CustomModel[];
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+  const saveCustoms = (list: CustomModel[]) => writeFileSync(customFile(), JSON.stringify(list, null, 2));
+
+  /** Every model here: the ones with files of their own, then the user's own on top of them. */
   function load(): LocalModel[] {
+    const list = loadBases();
+    return [
+      ...list,
+      ...customs().flatMap((custom) => {
+        const base = list.find((m) => m.id === custom.base);
+        // One whose base or adapter isn't reachable (a disk that isn't connected) comes back with it.
+        if (!base || (custom.adapter && !existsSync(custom.adapter.path))) return [];
+        return [{ ...base, id: custom.id, name: custom.name, managed: false, custom }];
+      }),
+    ];
+  }
+
+  function loadBases(): LocalModel[] {
     try {
       const list = JSON.parse(readFileSync(listFile(), "utf8")) as LocalModel[];
       // A projector saved by an older build (it could download one as a model) can never load, so it isn't listed.
@@ -256,7 +329,9 @@ export function createLocalCore(o: CoreOptions) {
       return [];
     }
   }
-  const save = (list: LocalModel[]) => writeFileSync(listFile(), JSON.stringify(list, null, 2));
+  const save = (list: LocalModel[]) => writeFileSync(listFile(), JSON.stringify(list.filter((m) => !m.custom), null, 2));
+  /** The entry whose files a model runs: itself, or a custom model's base. */
+  const baseOf = (m: LocalModel): string => m.custom?.base ?? m.id;
   const find = (id: unknown): LocalModel => {
     const m = load().find((x) => x.id === id);
     if (!m) throw new Error(t("unknown"));
@@ -264,13 +339,17 @@ export function createLocalCore(o: CoreOptions) {
   };
 
   function settings(): LocalSettings {
-    const out: LocalSettings = { idleMinutes: 30, context: 0, folder: null, folders: [] };
+    const out: LocalSettings = { idleMinutes: 30, loadWhen: "open", loadIn: "both", context: 0, folder: null, folders: [], speakWith: null, speakVoice: null, listenWith: null, cacheGb: 0 };
     try {
       const s = JSON.parse(readFileSync(settingsFile(), "utf8")) as Partial<LocalSettings>;
       if (IDLE_MINUTES.includes(s.idleMinutes!)) out.idleMinutes = s.idleMinutes!;
+      if (CACHE_GB.includes(s.cacheGb!)) out.cacheGb = s.cacheGb!;
+      if (LOAD_WHEN.includes(s.loadWhen!)) out.loadWhen = s.loadWhen!;
+      if (LOAD_IN.includes(s.loadIn!)) out.loadIn = s.loadIn!;
       if (CONTEXT_CHOICES.includes(s.context!)) out.context = s.context!;
       if (typeof s.folder === "string" && path.isAbsolute(s.folder)) out.folder = s.folder;
       if (Array.isArray(s.folders)) out.folders = s.folders.filter((f): f is string => typeof f === "string" && path.isAbsolute(f));
+      for (const k of ["speakWith", "speakVoice", "listenWith"] as const) if (typeof s[k] === "string") out[k] = s[k];
     } catch {
       // not set yet
     }
@@ -285,23 +364,46 @@ export function createLocalCore(o: CoreOptions) {
     return headers.get(key)!;
   }
 
+  /** The header of a model's encoder, when the file is here. */
+  const encoderOf = (m: LocalModel): GgufInfo | null => (m.encoder && existsSync(m.encoder.path) ? infoOf(m.encoder) : null);
+
+  /** What a model does, from its files (local-jobs.ts); most just chat. */
+  const jobs = (m: LocalModel): LocalJob[] => jobsOf(m.engine ?? "llama", infoOf(m), encoderOf(m));
+  const chats = (m: LocalModel) => jobs(m).includes("chat");
+  const runsOf = (m: LocalModel): Runs => ({ engine: m.engine ?? "llama", jobs: loadsEncoder(m) ? jobs(m) : jobsOf(m.engine ?? "llama", infoOf(m), null) });
+
+  /** Whether a model starts with its encoder. A chat model's can be turned off for its memory; a speech model is nothing without it. */
+  const loadsEncoder = (m: LocalModel) => m.engine !== "mlx" && !!m.encoder && existsSync(m.encoder.path) && !(m.blind && chats(m));
+
+  /** Whether a model reads images now. An encoder whose header can't be read is taken for an image encoder, the usual kind. */
+  const sees = (m: LocalModel) => loadsEncoder(m) && (encoderOf(m)?.encodes?.sees ?? true);
+
+  /** Reading images as Settings shows it: on, turned off, an encoder that can be downloaded ("get"), or not at all (null). */
+  function images(m: LocalModel): "on" | "off" | "get" | null {
+    if (m.engine === "mlx" || !chats(m)) return null;
+    if (m.encoder && existsSync(m.encoder.path)) return !(encoderOf(m)?.encodes?.sees ?? true) ? null : m.blind ? "off" : "on";
+    return m.managed && repoIdOk(m.repo) && !m.noEncoder ? "get" : null;
+  }
+
   /**
-   * What a model weighs here, the context it gets and whether it drafts. Its own prediction layers need a GPU to be worth
+   * What a model weighs here, its encoder included, the context it gets and whether it drafts. Its own prediction layers need a GPU to be worth
    * running and room beside the model; without either it still drafts from what is already in the context.
    */
-  function plan(m: LocalModel, hw: Hardware): { weight: Weight; ctx: number; fast: boolean; draft: string | null; mtp: boolean } {
+  function plan(m: LocalModel, hw: Hardware): { weight: Weight; ctx: number; fast: boolean; draft: string | null; mtp: boolean; encoder: string | null } {
     const info = infoOf(m);
     if (m.engine === "mlx") {
       const weight = { size: m.size, info, bytesPerValue: MLX_BYTES };
-      return { weight, ctx: chosenContext(weight, hw, settings().context), fast: false, draft: null, mtp: false };
+      return { weight, ctx: chosenContext(weight, hw, settings().context), fast: false, draft: null, mtp: false, encoder: null };
     }
-    const alone: Weight = { size: m.size, info };
+    const encoder = loadsEncoder(m) ? m.encoder!.path : null;
+    const size = m.size + (encoder ? m.encoder!.size : 0) + (m.custom?.adapter?.size ?? 0);
+    const alone: Weight = { size, info };
     const fast = !m.slow;
     if (fast && hw.gpu && m.draft && existsSync(m.draft.path)) {
-      const weight = { size: m.size + m.draft.size, info };
-      if (fitOf(weight, hw).level === "fits") return { weight, ctx: chosenContext(weight, hw, settings().context), fast, draft: m.draft.path, mtp: false };
+      const weight = { size: size + m.draft.size, info };
+      if (fitOf(weight, hw).level === "fits") return { weight, ctx: chosenContext(weight, hw, settings().context), fast, draft: m.draft.path, mtp: false, encoder };
     }
-    return { weight: alone, ctx: chosenContext(alone, hw, settings().context), fast, draft: null, mtp: !!info?.mtp && !!hw.gpu };
+    return { weight: alone, ctx: chosenContext(alone, hw, settings().context), fast, draft: null, mtp: !!info?.mtp && !!hw.gpu, encoder };
   }
 
   async function launch(id: string): Promise<Launch> {
@@ -313,7 +415,9 @@ export function createLocalCore(o: CoreOptions) {
     if (m.engine === "mlx") {
       const python = o.mlx?.python();
       if (!python) throw new Error(t("noMlx"));
-      return { ...common, file: python, args: (port) => mlxArgs({ model: m.path, port, ctx: p.ctx }), env: { ...env, ...MLX_ENV }, alias: "default_model" };
+      const { cacheGb } = settings();
+      const disk = cacheGb ? diskCacheEnv({ dir: cacheDir(), bytes: cacheGb * 1e9, model: `${m.path}:${m.size}` }) : null;
+      return { ...common, file: python, args: (port) => mlxArgs({ model: m.path, port, ctx: p.ctx, disk: !!disk }), env: { ...env, ...MLX_ENV, ...disk }, alias: "default_model" };
     }
     // A GPU engine when one is in use; if it stops while loading, the bundled one from then on.
     const gpu = o.engines?.current() ?? null;
@@ -325,10 +429,13 @@ export function createLocalCore(o: CoreOptions) {
           o.changed();
         }
       : undefined;
-    // An embedding model reads no more than it was trained for: past that its positions mean nothing.
-    const embed = !!infoOf(m)?.embed;
-    const ctx = embed ? Math.min(p.ctx, infoOf(m)?.trained ?? p.ctx) : p.ctx;
-    return { ...common, file: bin, args: (port) => llamaArgs({ model: m.path, port, alias: m.id, ctx, fast: p.fast, mtp: p.mtp, draft: p.draft, embed }), env, onCrash };
+    const does = jobs(m);
+    if (needsEncoder(does) && !p.encoder) throw new Error(t("needsEncoder", { name: m.name }));
+    // A model that doesn't chat gets no more context than it was trained for: past that its positions mean nothing.
+    const only = does.includes("chat") ? null : does[0];
+    const ctx = only ? Math.min(p.ctx, infoOf(m)?.trained ?? p.ctx) : p.ctx;
+    const idle = o.idleMinutes ?? settings().idleMinutes;
+    return { ...common, file: bin, args: (port) => llamaArgs({ model: m.path, port, alias: m.id, ctx, fast: p.fast, mtp: p.mtp, draft: p.draft, encoder: p.encoder, adapter: m.custom?.adapter?.path, only }), env: { ...env, ...residentEnv(idle) }, onCrash, ...(m.custom?.adapter ? { adapterScale: m.custom.scale } : {}) };
   }
 
   /** Runs the speed check on a loaded model through the gateway, the way a chat's request goes. */
@@ -358,23 +465,25 @@ export function createLocalCore(o: CoreOptions) {
     return speed;
   }
 
-  /** An embedding model, which answers `/v1/embeddings` only (gguf.ts `embed`); MLX's server runs none. */
-  const embeds = (m: LocalModel) => m.engine !== "mlx" && !!infoOf(m)?.embed;
-
   /**
    * A model the chat picker offers without being asked: one that should run here, or that the user started by hand.
-   * Never an embedding model, which can't chat.
+   * Never one that can't chat (an embedding, speech or decision model).
    */
-  const offered = (m: LocalModel, hw: Hardware) => !embeds(m) && (m.tried === true || fitOf(plan(m, hw).weight, { ...hw, freeDisk: null }).level !== "too-big");
+  const offered = (m: LocalModel, hw: Hardware) => chats(m) && (m.tried === true || fitOf(plan(m, hw).weight, { ...hw, freeDisk: null }).level !== "too-big");
 
   /** The last answer of `hardware()`, for the gateway's list of models, which doesn't wait for it. */
   let known: Hardware | null = null;
   const runner = new LocalRunner({
     launch,
-    models: () => load().map((m) => ({ id: m.id, context: known ? plan(m, known).ctx : undefined })),
-    engine: (id) => {
+    models: () => load().map((m) => ({ id: m.id, context: known ? plan(m, known).ctx : undefined, images: sees(m) })),
+    kind: (id) => {
       const m = load().find((x) => x.id === id);
-      return { engine: m?.engine ?? "llama", embed: !!m && embeds(m) };
+      return m ? runsOf(m) : { engine: "llama", jobs: ["chat"] };
+    },
+    // With an adapter it needs an engine of its own; without one, its base's answers for both, so the weights load once.
+    custom: (id) => {
+      const custom = customs().find((c) => c.id === id);
+      return custom ? { runs: custom.adapter ? custom.id : custom.base, apply: (at, body) => applyCustom(at, body, custom) } : null;
     },
     idleMs: () => (o.idleMinutes ?? settings().idleMinutes) * 60_000,
     changed: () => o.changed(),
@@ -387,15 +496,13 @@ export function createLocalCore(o: CoreOptions) {
       stopped: (log) => t("stopped", { log }),
       slow: () => t("slow"),
       unknown: () => t("unknown"),
-      noResponses: () => t("noResponses"),
-      embedOnly: () => t("embedOnly"),
-      noEmbeddings: () => t("noEmbeddings"),
+      cannot: (what) => t("cannot", { what }),
     },
   });
 
-  /** The models other programs may name, as the local API lists them, with the paths each answers. */
+  /** The models other programs may name, as the local API lists them. */
   const apiModels = () =>
-    load().map((m) => ({ id: m.id, name: m.name, context: known ? plan(m, known).ctx : undefined, endpoints: pathsFor({ engine: m.engine ?? "llama", embed: embeds(m) }) }));
+    load().map((m) => ({ id: m.id, name: m.name, context: known ? plan(m, known).ctx : undefined, images: sees(m), ...runsOf(m) }));
 
   async function hardware(): Promise<Hardware> {
     let freeDisk: number | null = null;
@@ -408,6 +515,20 @@ export function createLocalCore(o: CoreOptions) {
     }
     known = { platform: process.platform, arch: process.arch, memory: os.totalmem(), cpus: os.cpus().length, gpu: await probeGpu(), freeDisk };
     return known;
+  }
+
+  /** A custom model as the page sees it: never where its adapter is. */
+  function customInfo(m: LocalModel, list: LocalModel[]): CustomInfo | undefined {
+    const c = m.custom;
+    if (!c) return undefined;
+    return { base: c.base, baseName: list.find((x) => x.id === c.base)?.name ?? c.base, system: c.system, options: c.options, scale: c.scale, adapter: c.adapter ? { name: c.adapter.name, size: c.adapter.size } : null };
+  }
+
+  /** The model NeuralGTR speaks or listens with, while it is here and does that. */
+  function using(job: "speak" | "listen"): string | null {
+    const id = settings()[job === "speak" ? "speakWith" : "listenWith"];
+    const m = load().find((x) => x.id === id);
+    return m && runsOf(m).jobs.includes(job) ? m.id : null;
   }
 
   async function status() {
@@ -425,13 +546,17 @@ export function createLocalCore(o: CoreOptions) {
         const state = runner.state(m.id);
         return {
           ...m,
+          // The page needs to know what the encoder adds, not where it is.
+          encoder: undefined,
+          images: images(m),
+          custom: customInfo(m, list),
           engine: m.engine ?? "llama",
           fit: fitOf(p.weight, { ...hw, freeDisk: null }),
           context: p.ctx,
           offered: offered(m, hw),
-          embed: embeds(m),
+          jobs: jobs(m),
           // How it drafts: with its own prediction layers, from the context only, or not at all (MLX).
-          drafts: m.engine === "mlx" || embeds(m) ? null : p.draft || p.mtp ? "predicts" : "repeats",
+          drafts: m.engine === "mlx" || !chats(m) ? null : p.draft || p.mtp ? "predicts" : "repeats",
           running: state && { ready: state === "ready" },
         };
       }),
@@ -441,7 +566,8 @@ export function createLocalCore(o: CoreOptions) {
         .map((f) => ({ id: f.id, name: f.name, size: f.size, app: f.app, engine: f.engine, fit: fitOf({ size: f.size }, { ...hw, freeDisk: null }) })),
       mlx: { available: mlxOn(), installed: !!o.mlx?.python(), outdated: mlxOn() && !!o.mlx?.outdated() },
       engines: o.engines ? await o.engines.status() : null,
-      settings: { idleMinutes: settings().idleMinutes, context: settings().context },
+      cache: { gb: settings().cacheGb, size: cacheFiles().reduce((n, f) => n + f.size, 0) },
+      settings: { idleMinutes: settings().idleMinutes, loadWhen: settings().loadWhen, loadIn: settings().loadIn, context: settings().context, speakWith: using("speak"), speakVoice: settings().speakVoice, listenWith: using("listen") },
       folder: { path: dir(), custom: settings().folder !== null },
       // Recommended models, minus the ones already downloaded, and the one that would beat every model here, if any.
       suggestions: recommended,
@@ -464,10 +590,10 @@ export function createLocalCore(o: CoreOptions) {
     return res.json();
   }
 
-  async function search(query: string, engine: Engine) {
+  async function search(query: string, engine: Engine, job: SearchJob = "chat") {
     if (!query || query.length > 100) throw new Error(t("emptySearch"));
     const hw = await hardware();
-    const results = parseSearch(await hfJson(searchUrl(query, engine, HF_ORIGIN)));
+    const results = parseSearch(await hfJson(searchUrl(query, engine, HF_ORIGIN, job)), job);
     return results.map((r) => {
       const size = r.params ? estimateSize(r.params) : null;
       return { ...r, engine, size, fit: size ? fitOf({ size }, hw) : null };
@@ -475,19 +601,21 @@ export function createLocalCore(o: CoreOptions) {
   }
 
   /** A repository's files for an engine: GGUF quantizations with the draft model beside them, or an MLX model as a whole. */
-  async function quantsOf(repo: string, engine: Engine): Promise<{ quants: Quant[]; draft: { path: string; size: number } | null; gated: boolean }> {
+  async function quantsOf(repo: string, engine: Engine): Promise<{ quants: Quant[]; draft: { path: string; size: number } | null; files: { path: string; size: number }[]; gated: boolean; speech: boolean }> {
     const [tree, info] = await Promise.all([
       hfJson(`${HF_ORIGIN}/api/models/${repo}/tree/main?recursive=true`),
-      hfJson(`${HF_ORIGIN}/api/models/${repo}?expand[]=gated`).catch(() => null),
+      hfJson(`${HF_ORIGIN}/api/models/${repo}?expand[]=gated&expand[]=pipeline_tag&expand[]=tags`).catch(() => null),
     ]);
+    const { pipeline_tag: tag, tags } = (info ?? {}) as { pipeline_tag?: unknown; tags?: unknown };
+    const speech = SPEECH_TASKS.some((x) => tag === x || (Array.isArray(tags) && tags.includes(x)));
     const gated = !!info && typeof info === "object" && [true, "auto", "manual"].includes((info as { gated?: unknown }).gated as never);
     if (engine === "mlx") {
       const files = mlxFiles(tree);
       const quant = /(\d+(?:\.\d+)?-?bit|bf16|fp16|MXFP4[\w-]*)/i.exec(repo.split("/")[1])?.[1] ?? "MLX";
-      return { quants: files.length ? [{ quant, files, size: files.reduce((n, f) => n + f.size, 0) }] : [], draft: null, gated };
+      return { quants: files.length ? [{ quant, files, size: files.reduce((n, f) => n + f.size, 0) }] : [], draft: null, files: [], gated, speech };
     }
     const files = parseTree(tree);
-    return { quants: groupQuants(files), draft: draftFile(files), gated };
+    return { quants: groupQuants(files), draft: draftFile(files), files, gated, speech };
   }
 
   async function files(repo: string, engine: Engine) {
@@ -572,19 +700,29 @@ export function createLocalCore(o: CoreOptions) {
       let parts: { url: string; name: string; size: number }[];
       let quant: string | null = null;
       let draft: LocalModel["draft"];
+      let added: LocalModel["encoder"];
+      let noEncoder = false;
       // The first MLX model brings the engine; the page said so before the click.
       if (engine === "mlx" && !o.mlx?.python())
         await o.mlx!.install(ctl.signal).catch((e) => Promise.reject(ctl.signal.aborted ? e : new Error(t("mlxFailed", { error: e instanceof Error ? e.message : String(e) }))));
       if (repoIdOk(repo)) {
-        const { quants, draft: predictor } = await quantsOf(repo, engine);
+        const { quants, draft: predictor, files, speech } = await quantsOf(repo, engine);
         const hw = await hardware();
         const q = typeof a.file === "string" ? quants.find((x) => x.files[0].path === a.file) : pickQuant(quants, hw);
         if (!q) throw new Error(quants.length ? t("fileGone") : t("noFiles"));
         quant = q.quant;
         const into = engine === "mlx" ? `${mlxFolderName(repo)}${path.sep}` : "";
         parts = q.files.map((f) => ({ url: resolveUrl(repo, f.path, HF_ORIGIN), name: into + path.basename(f.path), size: f.size }));
+        // Its encoder comes along unless the model runs worse with it (Settings can get it later); a speech model needs it.
+        const encoder = engine === "mlx" ? null : encoderFile(files, q.files[0].path);
+        noEncoder = engine !== "mlx" && !encoder;
+        if (speech && !encoder) throw new Error(t("noSpeechFile", { name: label }));
+        if (encoder && (speech || fitOf({ size: q.size + encoder.size }, hw).level === fitOf(q, hw).level)) {
+          added = { path: path.join(dir(), encoderFileName(repo, encoder.path)), size: encoder.size };
+          parts.push({ url: resolveUrl(repo, encoder.path, HF_ORIGIN), name: path.basename(added.path), size: encoder.size });
+        }
         // Its prediction layers come along when there is a GPU to run them on and room for them.
-        if (predictor && hw.gpu && fitOf({ size: q.size + predictor.size }, hw).level === "fits") {
+        if (predictor && hw.gpu && fitOf({ size: q.size + (added?.size ?? 0) + predictor.size }, hw).level === "fits") {
           parts.push({ url: resolveUrl(repo, predictor.path, HF_ORIGIN), name: path.basename(predictor.path), size: predictor.size });
           draft = { path: path.join(dir(), path.basename(predictor.path)), size: predictor.size };
         }
@@ -595,7 +733,8 @@ export function createLocalCore(o: CoreOptions) {
         if (head && !head.ok) throw httpError(head.status);
         parts = [{ url, name: label, size: Number(head?.headers.get("content-length") ?? 0) }];
       }
-      const weights = parts.reduce((n, p) => n + p.size, 0) - (draft?.size ?? 0);
+      const addOns = (draft?.size ?? 0) + (added?.size ?? 0);
+      const weights = parts.reduce((n, p) => n + p.size, 0) - addOns;
       if (weights > 0) {
         const fit = fitOf({ size: weights }, await hardware());
         if (fit.level === "too-big" && !(await o.askTooBig({ name: quant ? `${label} ${quant}` : label, size: weights, fit }))) {
@@ -616,11 +755,13 @@ export function createLocalCore(o: CoreOptions) {
         id: modelId,
         name: engine === "mlx" ? `${label} (MLX)` : path.basename(file, ".gguf").replace(/-0*1-of-\d+$/i, ""),
         path: file,
-        size: total ? total - (draft?.size ?? 0) : statSync(file).size,
+        size: total ? total - addOns : statSync(file).size,
         managed: true,
         ...(engine === "mlx" ? { engine } : {}),
         ...(repoIdOk(repo) ? { repo, quant: quant ?? undefined } : {}),
         ...(draft ? { draft } : {}),
+        ...(added ? { encoder: added } : {}),
+        ...(noEncoder ? { noEncoder } : {}),
       });
       save(list);
       dispatch({ type: "finished", id });
@@ -650,6 +791,8 @@ export function createLocalCore(o: CoreOptions) {
    * their own files.
    */
   function removeLeftovers(): void {
+    // A download saves its model's add-ons before the model is listed.
+    if (busy(download)) return;
     let names: string[];
     try {
       names = readdirSync(defaultDir());
@@ -657,7 +800,7 @@ export function createLocalCore(o: CoreOptions) {
       return;
     }
     const list = load();
-    const used = new Set(list.flatMap((m) => [m.path, m.draft?.path]));
+    const used = new Set(list.flatMap((m) => [m.path, m.draft?.path, m.encoder?.path]));
     for (const name of names) {
       const file = path.join(defaultDir(), name);
       if (/\.gguf$/i.test(name) && /mmproj|imatrix/i.test(name) && !used.has(file)) rmSync(file, { force: true });
@@ -670,15 +813,30 @@ export function createLocalCore(o: CoreOptions) {
    */
   function addFile(file: string, from?: { repo?: string; quant?: string }): string {
     if (notAModel(file)) throw new Error(t("notAModel"));
+    if (readGguf(file)?.adapter) throw new Error(t("isAdapter"));
     const list = load();
     const had = list.find((m) => m.path === file);
     if (had) return had.id;
     const id = modelIdFromName(path.basename(file), list.map((m) => m.id));
     // Only a file an import made is the app's to delete; the user's own stays even in a models folder they picked.
     const managed = !!from && inOwnDir(file);
-    save([...list, { id, name: path.basename(file, ".gguf"), path: file, size: statSync(file).size, managed, ...(from?.repo ? { repo: from.repo } : {}), ...(from?.quant ? { quant: from.quant } : {}) }]);
+    const encoder = from ? undefined : encoderBeside(file);
+    save([...list, { id, name: path.basename(file, ".gguf"), path: file, size: statSync(file).size, managed, ...(from?.repo ? { repo: from.repo } : {}), ...(from?.quant ? { quant: from.quant } : {}), ...(encoder ? { encoder } : {}) }]);
     o.changed();
     return id;
+  }
+
+  /** The encoder in the same folder as the user's own file, when it was made for this model (their vectors match). */
+  function encoderBeside(file: string): LocalModel["encoder"] {
+    const at = path.dirname(file);
+    const width = readGguf(file)?.width;
+    if (!width) return undefined;
+    const beside = readdirSync(at)
+      .filter((f) => /\.gguf$/i.test(f) && /mmproj/i.test(f))
+      .filter((f) => readGguf(path.join(at, f))?.width === width)
+      .map((f) => ({ path: f, size: statSync(path.join(at, f)).size }));
+    const encoder = encoderFile(beside);
+    return encoder ? { path: path.join(at, encoder.path), size: encoder.size } : undefined;
   }
 
   /** Adds one of Ollama's or LM Studio's models, used in place. */
@@ -690,7 +848,7 @@ export function createLocalCore(o: CoreOptions) {
     if (had) return had.id;
     if (f.engine === "llama" && !readGguf(f.path)) throw new Error(t("unreadable", { name: f.name }));
     const id = modelIdFromName(f.name.replaceAll(/[:/]/g, "-"), list.map((m) => m.id));
-    save([...list, { id, name: f.name, path: f.path, size: f.size, managed: false, app: f.app, ...(f.engine === "mlx" ? { engine: f.engine } : {}) }]);
+    save([...list, { id, name: f.name, path: f.path, size: f.size, managed: false, app: f.app, ...(f.engine === "mlx" ? { engine: f.engine } : {}), ...(f.encoder ? { encoder: f.encoder } : {}) }]);
     o.changed();
     return id;
   }
@@ -722,20 +880,73 @@ export function createLocalCore(o: CoreOptions) {
   }
 
   /** Saves the settings Settings sends; a changed context applies to each model the next time it loads (at once when it is quiet). */
-  async function setSettings(a: { idleMinutes?: unknown; context?: unknown }): Promise<void> {
+  async function setSettings(a: { idleMinutes?: unknown; loadWhen?: unknown; loadIn?: unknown; context?: unknown; speakWith?: unknown; speakVoice?: unknown; listenWith?: unknown; cacheGb?: unknown }): Promise<void> {
     const next = settings();
     if (a.idleMinutes !== undefined) {
       if (!IDLE_MINUTES.includes(a.idleMinutes as number)) throw new Error("Invalid setting.");
       next.idleMinutes = a.idleMinutes as number;
+    }
+    if (a.loadWhen !== undefined) {
+      if (!LOAD_WHEN.includes(a.loadWhen as LoadWhen)) throw new Error("Invalid setting.");
+      next.loadWhen = a.loadWhen as LoadWhen;
+    }
+    if (a.loadIn !== undefined) {
+      if (!LOAD_IN.includes(a.loadIn as LoadIn)) throw new Error("Invalid setting.");
+      next.loadIn = a.loadIn as LoadIn;
+    }
+    const cacheChanged = a.cacheGb !== undefined && a.cacheGb !== next.cacheGb;
+    if (a.cacheGb !== undefined) {
+      if (!CACHE_GB.includes(a.cacheGb as number)) throw new Error("Invalid setting.");
+      next.cacheGb = a.cacheGb as number;
     }
     const contextChanged = a.context !== undefined && a.context !== next.context;
     if (a.context !== undefined) {
       if (!CONTEXT_CHOICES.includes(a.context as number)) throw new Error("Invalid setting.");
       next.context = a.context as number;
     }
+    for (const [key, job] of [["speakWith", "speak"], ["listenWith", "listen"]] as const) {
+      if (a[key] === undefined) continue;
+      if (a[key] !== null && !runsOf(find(a[key])).jobs.includes(job)) throw new Error("Invalid setting.");
+      // Another model has other voices.
+      if (key === "speakWith" && a[key] !== next[key]) next.speakVoice = null;
+      next[key] = a[key] as string | null;
+    }
+    if (a.speakVoice !== undefined) {
+      if (a.speakVoice !== null && (typeof a.speakVoice !== "string" || a.speakVoice.length > 100)) throw new Error("Invalid setting.");
+      next.speakVoice = a.speakVoice;
+    }
     writeFileSync(settingsFile(), JSON.stringify(next));
+    if (cacheChanged) await clearCache();
     if (contextChanged) await Promise.all(load().map((m) => runner.stopIfQuiet(m.id)));
     o.changed();
+  }
+
+  // ---- MLX conversations remembered on disk (docs/product/local-models.md#conversations-remembered-on-disk) ----
+
+  const cacheDir = () => path.join(o.dataDir(), "mlx-conversations");
+  const cacheFiles = () => {
+    try {
+      return readdirSync(cacheDir()).flatMap((n) => {
+        const file = path.join(cacheDir(), n);
+        const s = statSync(file, { throwIfNoEntry: false });
+        return s ? [{ file, size: s.size, used: s.mtimeMs }] : [];
+      });
+    } catch {
+      return [];
+    }
+  };
+
+  /** Deletes all of it. The engines stop first: a running one would write what it holds when it stops later. */
+  async function clearCache(): Promise<void> {
+    await Promise.all(load().filter((m) => m.engine === "mlx").map((m) => runner.stop(m.id)));
+    await rm(cacheDir(), { recursive: true, force: true });
+    o.changed();
+  }
+
+  /** Drops what no conversation has used for a week, when the app starts. An entry's two files go together: the weights' date counts. */
+  function sweepCache(): void {
+    const old = cacheFiles().filter((f) => f.file.endsWith(".safetensors") && f.used < Date.now() - CACHE_DAYS * 86_400_000);
+    for (const { file } of old) for (const f of [file, file.replace(/safetensors$/, "json")]) rmSync(f, { force: true });
   }
 
   /**
@@ -763,19 +974,63 @@ export function createLocalCore(o: CoreOptions) {
     o.changed();
   }
 
+  /** A changed setting applies the next time a model loads: at once for it, and its custom ones, when they aren't answering. */
+  const reload = (id: string) => Promise.all([id, ...customs().filter((c) => c.adapter && c.base === id).map((c) => c.id)].map((x) => runner.stopIfQuiet(x)));
+
   async function setFast(id: unknown, on: boolean): Promise<void> {
     const m = find(id);
     // The last speed check measured the other way of writing.
     save(load().map((x) => (x.id === m.id ? { ...x, slow: !on, speed: undefined, speeds: undefined } : x)));
-    // It applies the next time the model loads: at once when it isn't answering anything.
-    await runner.stopIfQuiet(m.id);
+    await reload(m.id);
     o.changed();
+  }
+
+  /** Turns reading images on or off for a model whose encoder is here; it applies the next time the model loads. */
+  async function setImages(id: unknown, on: boolean): Promise<void> {
+    const m = find(id);
+    save(load().map((x) => (x.id === m.id ? { ...x, blind: !on } : x)));
+    await reload(m.id);
+    o.changed();
+  }
+
+  /** Downloads the image encoder of a model that came without it, in the download slot, so it shows, cancels and fails like one. */
+  async function getImages(modelId: unknown): Promise<void> {
+    const m = find(modelId);
+    const repo = m.repo;
+    if (images(m) !== "get" || !repoIdOk(repo)) throw new Error(t("noImages", { name: m.name }));
+    const id = nextDownload++;
+    dispatch({ type: "start", id, label: m.name });
+    if (download.status !== "preparing" || download.id !== id) throw new Error(t("busy"));
+    const ctl = new AbortController();
+    downloadAbort = ctl;
+    const update = (change: Partial<LocalModel>) => save(load().map((x) => (x.id === m.id ? { ...x, ...change } : x)));
+    try {
+      const { quants, files } = await quantsOf(repo, "llama");
+      const encoder = encoderFile(files, quants.find((q) => q.quant === m.quant)?.files[0].path);
+      if (!encoder) {
+        update({ noEncoder: true });
+        throw new Error(t("noImages", { name: m.name }));
+      }
+      const { freeDisk } = await hardware();
+      if (freeDisk !== null && freeDisk < encoder.size + 1e9) throw new Error(t("noDisk", { need: Math.ceil(encoder.size / 1e9), free: Math.floor(freeDisk / 1e9) }));
+      const file = path.join(dir(), encoderFileName(repo, encoder.path));
+      dispatch({ type: "resolved", id, label: m.name, quant: null, total: encoder.size });
+      await fetchFiles(id, [{ url: resolveUrl(repo, encoder.path, HF_ORIGIN), name: path.basename(file), size: encoder.size }], ctl.signal);
+      update({ encoder: { path: file, size: encoder.size }, blind: false });
+      dispatch({ type: "finished", id });
+      await reload(m.id);
+    } catch (err) {
+      if (!ctl.signal.aborted) dispatch({ type: "failed", id, error: err instanceof Error ? err.message : String(err) });
+    } finally {
+      if (downloadAbort === ctl) downloadAbort = null;
+      o.changed();
+    }
   }
 
   async function start(id: unknown): Promise<void> {
     const m = find(id);
     await runner.load(m.id);
-    if (!m.tried) save(load().map((x) => (x.id === m.id ? { ...x, tried: true } : x)));
+    if (!m.tried) save(load().map((x) => (x.id === baseOf(m) ? { ...x, tried: true } : x)));
     o.changed();
   }
 
@@ -791,11 +1046,138 @@ export function createLocalCore(o: CoreOptions) {
     o.changed();
   }
 
+  /** The gateway, for NeuralGTR's own use of a model that is here. */
+  function ask(id: unknown): { gateway: { url: string; key: string }; model: string } {
+    const m = find(id);
+    if (!runner.gateway) throw new Error(t("noServer"));
+    return { gateway: runner.gateway, model: m.id };
+  }
+  const voices = (id: unknown): Promise<string[]> => runner.voices(find(id).id);
+  const speakText = (a: Record<string, unknown>) => {
+    const { gateway, model } = ask(a.id);
+    return speak(gateway, model, a);
+  };
+  const transcribeAudio = (a: Record<string, unknown>) => {
+    const { gateway, model } = ask(a.id);
+    return transcribe(gateway, model, a);
+  };
+  const decideOn = (a: Record<string, unknown>) => {
+    const { gateway, model } = ask(a.id);
+    return decide(gateway, model, a);
+  };
+
+  // ---- Your own models (docs/product/local-models.md#your-own-models) ----
+
+  /** Adapters picked or opened but not saved in a model yet, by the token the page names them with. */
+  const picked = new Map<string, { path: string; size: number; name: string; arch: string }>();
+  const NOT_VALID = "Invalid model.";
+
+  /** Deletes adapter copies no model uses. One being edited in a window keeps its file through `picked`. */
+  function sweepAdapters(): void {
+    let names: string[] = [];
+    try {
+      names = readdirSync(adaptersDir());
+    } catch {
+      // none yet
+    }
+    const used = new Set([...customs().map((c) => c.adapter?.path), ...[...picked.values()].map((p) => p.path)]);
+    for (const file of names.map((n) => path.join(adaptersDir(), n))) if (!used.has(file)) rmSync(file, { force: true });
+  }
+
+  /** Reads an adapter file and holds it under a token. Only a LoRA in GGUF works: llama.cpp reads no other. */
+  function holdAdapter(file: string, name = path.basename(file)): AdapterInfo {
+    const info = readGguf(file);
+    if (info?.adapter !== "lora") throw new Error(t("notAnAdapter", { name }));
+    const token = randomUUID();
+    const size = statSync(file).size;
+    picked.set(token, { path: file, size, name: name.slice(0, 200), arch: info.arch });
+    return { token, name, size };
+  }
+
+  /** Makes a custom model, or changes the one `id` names. `adapter` is a token, null for none, or missing to keep the one it has. */
+  async function saveCustom(a: Record<string, unknown>): Promise<string> {
+    const own = cleanCustom(a);
+    const old = a.id === undefined ? null : find(a.id).custom;
+    if (!own || old === undefined || (a.adapter !== undefined && a.adapter !== null && typeof a.adapter !== "string")) throw new Error(NOT_VALID);
+    const base = find(a.base);
+    if (base.custom || !chats(base)) throw new Error(NOT_VALID);
+    const arch = infoOf(base)?.arch;
+    let adapter = a.adapter === undefined ? old?.adapter : undefined;
+    if (typeof a.adapter === "string") {
+      const from = picked.get(a.adapter);
+      if (!from) throw new Error(t("adapterGone"));
+      if (base.engine !== "mlx" && from.arch !== arch) throw new Error(t("adapterMismatch", { adapter: from.name, name: base.name }));
+      if (base.engine !== "mlx") {
+        // A copy of the app's own: the user's file may move, and an engine option can't take every path.
+        const dest = path.dirname(from.path) === adaptersDir() ? from.path : path.join(adaptersDir(), `${randomUUID()}.gguf`);
+        await mkdir(adaptersDir(), { recursive: true });
+        if (dest !== from.path) await copyFile(from.path, dest);
+        adapter = { path: dest, size: from.size, name: from.name };
+      }
+    }
+    if ((adapter || typeof a.adapter === "string") && base.engine === "mlx") throw new Error(t("adapterNoMlx"));
+    if (adapter && infoOf({ path: adapter.path, size: adapter.size })?.arch !== arch) throw new Error(t("adapterMismatch", { adapter: adapter.name, name: base.name }));
+    // An engine started with the old adapter is done; without one the change is in the next request already.
+    if (old?.adapter) await runner.stop(old.id);
+    const list = customs();
+    const id = old?.id ?? modelIdFromName(own.name, [...load(), ...list].map((m) => m.id));
+    const next: CustomModel = { ...own, id, base: base.id, ...(adapter ? { adapter } : {}) };
+    saveCustoms(old ? list.map((c) => (c.id === id ? next : c)) : [...list, next]);
+    if (typeof a.adapter === "string") picked.delete(a.adapter);
+    sweepAdapters();
+    o.changed();
+    return id;
+  }
+
+  async function removeCustom(c: CustomModel): Promise<boolean> {
+    // Its base stays loaded: other chats may be on it.
+    if (c.adapter) await runner.stop(c.id);
+    saveCustoms(customs().filter((x) => x.id !== c.id));
+    sweepAdapters();
+    o.changed();
+    return true;
+  }
+
+  /** A custom model as one file to give to someone else: its base is named, not included. */
+  async function shareCustom(id: unknown): Promise<{ name: string; data: Buffer }> {
+    const { custom, repo, quant } = find(id);
+    if (!custom) throw new Error(NOT_VALID);
+    const { name, system, options, scale, adapter } = custom;
+    const base = { name: find(custom.base).name, repo: repo ?? null, quant: quant ?? null };
+    return { name, data: writeShared({ name, system, options, scale, base, adapter: adapter ? { name: adapter.name, data: await readFile(adapter.path) } : null }) };
+  }
+
+  /** Reads such a file into the editor's fields. Nothing is saved until the user has seen them and says so. */
+  async function openShared(file: string): Promise<CustomDraft> {
+    const shared = statSync(file).size > MAX_SHARED ? null : readShared(await readFile(file));
+    if (!shared) throw new Error(t("notShared"));
+    const { base: wants, adapter, ...own } = shared;
+    let info: AdapterInfo | null = null;
+    if (adapter) {
+      await mkdir(adaptersDir(), { recursive: true });
+      const at = path.join(adaptersDir(), `${randomUUID()}.gguf`);
+      await writeFile(at, adapter.data);
+      try {
+        info = holdAdapter(at, adapter.name);
+      } catch (e) {
+        await rm(at, { force: true });
+        throw e;
+      }
+    }
+    // The same model at any size will do; the size it was made on first.
+    const same = load().filter((m) => !m.custom && wants.repo !== null && m.repo === wants.repo);
+    const base = same.find((m) => m.quant === wants.quant) ?? same[0];
+    return { ...own, base: base?.id ?? null, wants: { ...wants, repo: repoIdOk(wants.repo) ? wants.repo : null }, adapter: info };
+  }
+
   /** Removes a model from the list; a downloaded one's files are deleted, a file of the user's own stays. */
   async function remove(id: unknown): Promise<boolean> {
     const list = load();
     const m = list.find((x) => x.id === id);
     if (!m) return false;
+    if (m.custom) return removeCustom(m.custom);
+    const users = customs().filter((c) => c.base === m.id).map((c) => c.name);
+    if (users.length) throw new Error(t("usedByCustom", { name: m.name, names: users.join(", ") }));
     await runner.stop(m.id);
     // Downloaded files are deleted where they were saved, which may be a models folder used before this one.
     if (m.managed && inOwnDir(m.path)) {
@@ -804,8 +1186,11 @@ export function createLocalCore(o: CoreOptions) {
       const split = /^(.*)-0*1-of-(\d+)\.gguf$/i.exec(path.basename(m.path));
       const parts = split ? Array.from({ length: Number(split[2]) }, (_, i) => path.join(at, `${split[1]}-${String(i + 1).padStart(5, "0")}-of-${split[2]}.gguf`)) : [m.path];
       for (const p of m.engine === "mlx" ? [m.path] : parts) await rm(p, { recursive: m.engine === "mlx", force: true });
-      // The draft model goes too, unless another size of the same model uses it.
-      if (m.draft && inOwnDir(m.draft.path) && !list.some((x) => x.id !== m.id && x.draft?.path === m.draft!.path)) await rm(m.draft.path, { force: true });
+      // The draft model and the encoder go too, unless another size of the same model uses them.
+      for (const add of ["draft", "encoder"] as const) {
+        const file = m[add]?.path;
+        if (file && inOwnDir(file) && !list.some((x) => x.id !== m.id && x[add]?.path === file)) await rm(file, { force: true });
+      }
     }
     save(list.filter((x) => x.id !== m.id));
     o.changed();
@@ -888,9 +1273,21 @@ export function createLocalCore(o: CoreOptions) {
     /** Where downloads and imports go now. */
     modelsDir: dir,
     setFast,
+    setImages,
+    getImages,
     start,
     speed,
+    voices,
+    speakText,
+    transcribeAudio,
+    decideOn,
     remove,
+    holdAdapter,
+    saveCustom,
+    shareCustom,
+    openShared,
+    clearCache,
+    sweepCache,
     installEngine,
     useEngine,
     removeEngine,

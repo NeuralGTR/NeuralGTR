@@ -3,7 +3,8 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { speechEngine, transcribeSamples } from "@/lib/voice/transcribe";
+import { speechEngine, transcribeSamples, type SpeechEngine } from "@/lib/voice/transcribe";
+import { onDesktopEvent } from "@/lib/desktop/desktop-bridge";
 import { toSamples16k } from "@/lib/voice/wav";
 
 /**
@@ -14,7 +15,7 @@ import { toSamples16k } from "@/lib/voice/wav";
  */
 export function useRecorder(onText: (text: string) => void) {
   const t = useTranslations("composer.errors");
-  const [engine, setEngine] = useState<"server" | "device" | null>(null);
+  const [engine, setEngine] = useState<Exclude<SpeechEngine, "browser"> | null>(null);
   const available = engine !== null;
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -30,6 +31,8 @@ export function useRecorder(onText: (text: string) => void) {
     void speechEngine().then((e) => setEngine(e === "browser" ? null : e));
   }, []);
   useEffect(recheck, [recheck]);
+  // Another transcription model may have been picked in Settings.
+  useEffect(() => onDesktopEvent("local-models:changed", recheck), [recheck]);
 
   const start = useCallback(async () => {
     if (rec.current) return;

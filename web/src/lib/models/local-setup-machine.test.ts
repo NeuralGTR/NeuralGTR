@@ -5,7 +5,7 @@ import { SETUP_IDLE, setupPlan, transition, type SetupEvent, type SetupPlan, typ
 
 const fit = { level: "fits" as const, need: 2, memory: 16, gpu: true, diskShort: false };
 const sug = (repo: string, rank: number, top = false): Suggestion => ({ repo, name: repo, quant: "Q4_K_M", size: 5e9, fit, recommended: true, score: null, top, rank, added: "2026-12-10" });
-const model = (id: string, embed = false): LocalModel => ({ id, name: id, path: `/m/${id}`, size: 1, managed: true, engine: "llama", context: 32_768, offered: true, embed, drafts: null, fit, running: null });
+const model = (id: string, embed = false): LocalModel => ({ id, name: id, path: `/m/${id}`, size: 1, managed: true, engine: "llama", context: 32_768, offered: true, jobs: [embed ? "embed" : "chat"], drafts: null, images: null, fit, running: null });
 const engines = (installed: boolean, outdated = false): EnginesStatus => ({
   offer: { engine: "cuda-13", gpu: "RTX 5090" },
   using: null,
@@ -20,7 +20,7 @@ const status = (over: Partial<LocalStatus> = {}): LocalStatus => ({
   found: [],
   mlx: { available: false, installed: false, outdated: false },
   engines: null,
-  settings: { idleMinutes: 30, context: 0 },
+  cache: { gb: 0, size: 0 }, settings: { idleMinutes: 30, loadWhen: "open", loadIn: "both", context: 0, speakWith: null, speakVoice: null, listenWith: null },
   folder: { path: "/models", custom: false },
   suggestions: [sug("small", 1), sug("best", 5, true)],
   better: null,

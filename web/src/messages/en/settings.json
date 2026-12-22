@@ -54,7 +54,7 @@
     "webSearchInCode": "Web search in Code",
     "webSearchAndFetch": "web_search and fetch_url, for docs, error messages and package versions. Run by this app's server, like in chats.",
     "agentBrowser": "Agent browser",
-    "aBrowserTheAgent": "A browser the agent uses to check your dev server or the project's pages: read them, click, type, take screenshots, read the console. You watch it in the Inspector's Browser tab. Only this computer's servers and the project's files.",
+    "aBrowserTheAgent": "A real browser that you and the agent share, in the Inspector's Browser tab. It checks your dev server and the project's pages there, and asks before it uses a website.",
     "checkpoints": "Checkpoints",
     "saveTheProjectBefore": "Save the project before each message, so you can rewind to it. Off saves a little time on big projects; rewind is then not available.",
     "subfolderInstructions": "Subfolder instructions",
@@ -76,7 +76,12 @@
     "resetCodeSettings": "Reset Code settings",
     "putEverySettingOn": "Put every setting on this page back to its default. Sessions, projects and skills are kept.",
     "reset": "Reset",
-    "noneAddOneE": "None. Add one, e.g. Deny git push *."
+    "noneAddOneE": "None. Add one, e.g. Deny git push *.",
+    "subagentLimits": "Limits on subagents",
+    "subagentLimitsHint": "For each message, over all of them together: how many levels deep they may start their own ({min, number}–{max, number}, 1 for none), how many may start, and the tokens they may use.",
+    "subagentLevels": "Levels",
+    "subagentCount": "Subagents per message",
+    "subagentTokens": "Tokens together (empty for no cap)"
   },
   "hooks": {
     "loading": "Loading…",
@@ -132,7 +137,9 @@
       "remote": "Example: a remote server"
     },
     "fileError": "Your MCP servers file: {error} Saving here replaces it.",
-    "savedNote": "Saved. Servers start with the next message."
+    "savedNote": "Saved. Servers start with the next message.",
+    "apps": "Show apps from MCP servers",
+    "appsHint": "Some servers can show a page of their own in chats and Code: a chart, a form, a map. It runs in a closed frame that names the server, and whatever it wants to change is asked about like the model''s own calls. The page may connect to the sites its server names, shown above it. Turning this on or off restarts your servers."
   },
   "memory": {
     "rememberThingsAboutMe": "Remember things about me",
@@ -372,16 +379,40 @@
   },
   "plugins": {
     "plugins": "Plugins",
-    "foldersInNeuralgtrPlugins": "Folders in ~/.neuralgtr/plugins with a plugin.json: hooks in the agent loop, themes (in General → Appearance), composer buttons and Inspector panels. A plugin does nothing until you turn it on, and asks again when its files change.",
+    "foldersInNeuralgtrPlugins": "Add to NeuralGTR Code: hooks in the agent loop, themes, composer buttons, / commands and panels. A plugin runs isolated, does nothing until you allow it, and asks again when its files change.",
     "loading": "Loading…",
-    "noPluginsYet": "No plugins yet.",
+    "noPluginsYet": "No plugins yet. Install one above, or put a folder with a plugin.json in ~/.neuralgtr/plugins.",
     "turnOff": "Turn off",
     "reviewAndTurnOn": "Review and turn on…",
     "status": {
       "error": "Can''t be used: {error}",
       "on": "On",
       "off": "Not turned on yet"
-    }
+    },
+    "from": "npm package or Git address",
+    "install": "Install…",
+    "fetching": "Fetching…",
+    "installHint": "The exact version or commit is fetched and checked, then you see what it adds before anything is installed. Add @1.2.3 or #branch to pick one.",
+    "installed": "Installed and turned on.",
+    "notInstalled": "Nothing was installed.",
+    "adds": "Adds: {what}",
+    "addsHooks": "{count, plural, one {# hook} other {# hooks}} ({names})",
+    "addsThemes": "{count, plural, one {theme} other {themes}} {names}",
+    "addsButtons": "{count, plural, one {button} other {buttons}} {names}",
+    "addsCommands": "{count, plural, one {command} other {commands}} {names}",
+    "addsPanels": "{count, plural, one {panel} other {panels}} {names}",
+    "fromNpm": "From npm: {name} {version}",
+    "fromGit": "From Git: {repository} at {commit}{ref, select, none {} other { ({ref})}}",
+    "yourFolder": "Your own folder: {dir}",
+    "check": "Check for updates",
+    "checking": "Checking…",
+    "newest": "{name} is the newest.",
+    "updateTo": "Update to {version}…",
+    "updating": "Updating…",
+    "updated": "{name} was updated.",
+    "notUpdated": "{name} wasn''t updated.",
+    "remove": "Remove…",
+    "removed": "{name} was removed."
   },
   "screenControl": {
     "screenControl": "Screen control",
@@ -429,15 +460,10 @@
     "backToChatEsc": "Back to chat (Esc)",
     "settings": "Settings",
     "settingsSections": "Settings sections",
-    "appearance": "Appearance",
-    "matchYourSystemOr": "Match your system, or always use light or dark.",
     "theme": "Theme",
     "modelServer": "Model server",
     "connected": "Connected.",
     "reconnect": "Reconnect",
-    "keyboardShortcuts": "Keyboard shortcuts",
-    "workWithoutTheMouse": "Work without the mouse.",
-    "showShortcuts": "Show shortcuts",
     "showTips": "Show tips",
     "smallHintsNextTo": "Small hints next to features you haven't used yet, one at a time. Turning this on shows them again.",
     "resetSettings": "Reset settings",
@@ -517,6 +543,8 @@
     "theseSettingsComeFrom": "These settings come from your admin's policy file ({path}) and can't be changed here.",
     "sections": {
       "general": "General",
+      "appearance": "Appearance",
+      "shortcuts": "Keyboard shortcuts",
       "models": "Models",
       "responses": "Responses",
       "tools": "Tools",
@@ -531,7 +559,8 @@
       "devices": "Devices",
       "usage": "Usage",
       "connectors": "Connectors",
-      "about": "About"
+      "about": "About",
+      "browser": "Browser"
     },
     "themes": {
       "system": "System",
@@ -561,7 +590,9 @@
       "from": "From {url}"
     },
     "intros": {
-      "general": "How the app looks, where you are, and the connection to the model server.",
+      "general": "Language, hints, where you are, and the connection to the model server.",
+      "appearance": "Match your system, always use light or dark, or pick a theme. Point at one to try it.",
+      "shortcuts": "Click a shortcut's keys, then press the new ones. They are kept on this device.",
       "models": "Models on this computer, your own API keys, and how each model behaves.",
       "responses": "What every chat starts with and how replies are written.",
       "tools": "What the model may do while it answers: search the web, run code, use this computer.",
@@ -576,7 +607,8 @@
       "devices": "Where you are signed in, and what happened on your account.",
       "usage": "How much you have used the models we host.",
       "connectors": "Apps the model can use for you in chats and in Code: your work tools, code hosts, docs and more.",
-      "about": "Which version you have, its updates, and where to read more."
+      "about": "Which version you have, its updates, and where to read more.",
+      "browser": "How the browser in Code searches, what it keeps, and which sites may do what."
     },
     "groups": {
       "look": "Look and feel",
@@ -599,7 +631,9 @@
     "analyticsHint": "Counts which pages you open, where you came from, your country, device and browser, how fast pages load and which features you use. Never what you type or which account you are. Turning it off deletes what was counted for this browser.",
     "analyticsGpc": "Your browser sends Global Privacy Control, so it is never counted.",
     "analyticsFailed": "That didn't save. Check your connection and try again.",
-    "analyticsDesktop": "Once a day, this app tells us it was used: its version and the one before an update, your system and the days since the last time, so we know how many copies are in use. No id, and nothing about you or your chats."
+    "analyticsDesktop": "Once a day, this app tells us it was used: its version and the one before an update, your system and the days since the last time, so we know how many copies are in use. No id, and nothing about you or your chats.",
+    "paletteGroups": "{base, select, dark {Dark themes} other {Light themes}}",
+    "palettes": "{id, select, paper {Paper} mist {Mist} sage {Sage} lavender {Lavender} blossom {Blossom} contrastLight {High contrast} midnight {Midnight} slate {Slate} forest {Forest} plum {Plum} ember {Ember} black {Black} contrastDark {High contrast} other {Paper}}"
   },
   "skillCatalogs": {
     "skillCatalogs": "Skill catalogs",
@@ -848,5 +882,60 @@
     "display": "While it works, screen on too",
     "off": "Off",
     "couldntSave": "Couldn't save the setting."
+  },
+  "browser": {
+    "intro": "Sign-ins, history and settings stay on this computer until you clear them.",
+    "loading": "Loading…",
+    "cantLoad": "The browser’s settings couldn’t be loaded: {error}",
+    "working": "Working…",
+    "cancel": "Cancel",
+    "remove": "Remove",
+    "removeNamed": "Remove {name}",
+    "askAgain": "Ask again",
+    "askAgainNamed": "Ask again for {name}",
+    "searchEngine": "Search engine",
+    "searchEngineHint": "Used when you type words, not an address. They are sent only when you press Enter.",
+    "signIns": "Import sign-ins",
+    "signInsHint": "Copy the cookies of sites you pick from another browser on this computer, so you’re signed in here too. You confirm each step. The agent and the model never see them.",
+    "chooseSites": "Choose sites",
+    "importFrom": "Choose sites from {browser}",
+    "noBrowsers": "No Chrome, Edge, Firefox or Safari profile was found on this computer. Sign in to sites in the Browser tab instead.",
+    "pickSites": "Which sites from {browser}?",
+    "profile": "Profile",
+    "filterSites": "Filter sites",
+    "noSitesFound": "No sites found",
+    "cookies": "{count, plural, one {# cookie} other {# cookies}}",
+    "importSites": "{count, plural, =0 {Import} one {Import # site} other {Import # sites}}",
+    "atMost": "Up to {max, number} at a time",
+    "imported": "{count, plural, one {Imported # cookie} other {Imported # cookies}} from {browser}.",
+    "skipped": "{count, plural, one {# couldn’t be copied} other {# couldn’t be copied}}; if a site asks you to sign in, do it in the Browser tab.",
+    "blocked": {
+      "appBound": "{browser} protects its cookies on Windows so that no other app can read them. NeuralGTR doesn’t work around that: sign in to the site in the Browser tab instead.",
+      "keychain": "Your system didn’t give NeuralGTR {browser}’s key, so its cookies stay locked. Try again and allow it, or sign in to the site in the Browser tab.",
+      "safari": "macOS keeps Safari’s cookies from other apps unless you give the app Full Disk Access. That is more than this needs, so sign in to the site in the Browser tab instead.",
+      "unreadable": "{browser}’s cookies couldn’t be read. Close {browser} and try again, or sign in to the site in the Browser tab.",
+      "empty": "There were no cookies to import from {browser}. Sign in to the site in the Browser tab instead."
+    },
+    "sites": "Sites the agent may use",
+    "sitesHint": "You were asked about each one, per project. It still asks before each step that may buy, send, delete or agree to something.",
+    "noSites": "None yet. The agent asks the first time it needs a website.",
+    "always": "Always",
+    "untilYouQuit": "Until you quit",
+    "permissions": "Site permissions",
+    "permissionsHint": "What you answered websites that asked for something. Answers last until you quit.",
+    "noPermissions": "No website has asked for anything. The camera, screen, USB and your local network are always refused.",
+    "allowedTo": "{permission, select, microphone {May use the microphone} location {May know your location} notifications {May show notifications} clipboard {May read what you copied} mail {May open your mail app} other {Allowed: {permission}}}",
+    "refusedTo": "{permission, select, microphone {May not use the microphone} location {May not know your location} notifications {May not show notifications} clipboard {May not read what you copied} mail {May not open your mail app} other {Not allowed: {permission}}}",
+    "extensions": "Extensions",
+    "extensionsHint": "Unpacked Chrome extensions you choose from a folder. They run on websites, not on your local pages.",
+    "addExtension": "Add an extension…",
+    "extensionLimits": "Only some of Chrome’s extension features work here. Scripts that change pages do; toolbar buttons and pop-ups, cookie access and most blockers don’t. Extensions can’t be installed from a store.",
+    "extensionFailed": "Couldn’t be loaded. Remove it and add it again.",
+    "version": "Version {version}",
+    "clearTitle": "Clear data",
+    "clearData": "Browsing data",
+    "clearHint": "Signs you out of every website here and deletes cookies, stored site data, history, and what you allowed the agent and websites.",
+    "clear": "Clear data…",
+    "cleared": "Cleared."
   }
 }

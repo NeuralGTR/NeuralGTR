@@ -18,6 +18,8 @@ import {
   FileIcon,
   MonitorIcon,
   MoonIcon,
+  GlobeIcon,
+  KeyboardIcon,
   SettingsIcon,
   ShieldIcon,
   SparkleIcon,
@@ -41,15 +43,19 @@ import { detectLocation } from "@/lib/chat/location";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { MAX_TOOL_ROUNDS, MAX_TOOL_ROUNDS_LIMIT } from "@/lib/tools/chat-tools";
 import { usePlugins } from "@/lib/desktop/plugins-client";
-import type { CustomTheme, Theme } from "@/lib/theme";
+import { BUILT_IN_THEMES, builtInId } from "@/lib/built-in-themes";
+import { selectKey } from "@/lib/i18n/core";
+import { applyTheme, type CustomTheme, type Theme } from "@/lib/theme";
 import { SPEECH_LANGUAGES } from "@/lib/voice/voice";
 import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from "@/types/chat";
 
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 
+import { EditorSetup } from "@/components/code/editor-setup";
 import { RememberedSettings } from "./remembered-settings";
 import { ScreenControlSettings } from "./screen-control-settings";
 import { AboutSettings } from "./about-settings";
+import { BrowserSettings } from "./browser-settings";
 import { CodeSettingsSection } from "./code-settings";
 import { ConnectorsSettings } from "./connectors-settings";
 import { KnowledgeSettings } from "./knowledge-settings";
@@ -59,6 +65,7 @@ import { MemorySettings, type MemoryPatch } from "./memory-settings";
 import { SkillsSettings } from "./skills-settings";
 import { ModelsSettings, type ModelsTab } from "./models-settings";
 import { SearchBackendSettings } from "./search-backend-settings";
+import { ShortcutsSettings } from "./shortcuts-settings";
 import { Group, input, Row, secondaryBtn, Switch } from "./settings-controls";
 
 /** A language code in the user's own language ("tr" -> "Turkish"), from the browser. */
@@ -82,7 +89,7 @@ interface SettingsPageProps {
   onChange: (settings: ChatSettings) => void;
   theme: Theme;
   onThemeChange: (theme: Theme) => void;
-  /** A plugin's theme in use, and picking one (docs/product/code.md#plugins). */
+  /** A theme in use on top of light or dark, ours or a plugin's, and picking one (docs/product/web.md#themes). */
   customTheme: CustomTheme | null;
   onCustomTheme: (theme: CustomTheme | null) => void;
   serverError: string | null;
@@ -91,7 +98,6 @@ interface SettingsPageProps {
   /** Adds chats from a backup; returns how many were new. */
   onImport: (chats: Conversation[]) => number;
   onClearAll: () => void;
-  onShowShortcuts: () => void;
   memories: Memory[];
   projects: Project[];
   onAddMemory: (text: string, category: MemoryCategory, projectId?: string) => void;
@@ -116,10 +122,11 @@ interface SettingsPageProps {
 }
 
 export type SettingsSection = SectionId;
-type SectionId = "general" | "models" | "responses" | "tools" | "connectors" | "skills" | "code" | "memory" | "knowledge" | "voice" | AccountSection | "data" | "about";
+type SectionId = "general" | "appearance" | "shortcuts" | "browser" | "models" | "responses" | "tools" | "connectors" | "skills" | "code" | "memory" | "knowledge" | "voice" | AccountSection | "data" | "about";
 
 const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
   { id: "general", icon: <SettingsIcon size={17} /> },
+  { id: "appearance", icon: <SunIcon size={17} /> },
   { id: "models", icon: <CanvasIcon size={17} /> },
   { id: "responses", icon: <SparkleIcon size={17} /> },
   { id: "tools", icon: <TerminalIcon size={17} /> },
@@ -129,6 +136,8 @@ const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
   { id: "voice", icon: <SpeakerIcon size={17} /> },
   { id: "skills", icon: <FileIcon size={17} /> },
   { id: "code", icon: <CodeIcon size={17} /> },
+  { id: "browser", icon: <GlobeIcon size={17} /> },
+  { id: "shortcuts", icon: <KeyboardIcon size={17} /> },
   { id: "profile", icon: <UserIcon size={17} /> },
   { id: "security", icon: <ShieldIcon size={17} /> },
   { id: "devices", icon: <MonitorIcon size={17} /> },
@@ -154,7 +163,7 @@ function PluginThemes({ current, onPick }: { current: CustomTheme | null; onPick
     [plugins],
   );
   useEffect(() => {
-    if (!plugins || !current) return;
+    if (!plugins || !current || builtInId(current)) return;
     const now = themes.find((t) => t.key === current.key);
     if (!now) onPick(null);
     else if (JSON.stringify(now) !== JSON.stringify(current)) onPick(now);
@@ -183,13 +192,20 @@ function PluginThemes({ current, onPick }: { current: CustomTheme | null; onPick
 }
 
 /** The colours a theme preview is drawn in: a small window with a sidebar, a message and a reply. */
-const PREVIEW = {
-  light: { bg: "#ffffff", side: "#f4f4f4", line: "#dcdcdc", bubble: "#ececec" },
-  dark: { bg: "#212121", side: "#171717", line: "#3d3d3d", bubble: "#323232" },
+interface PreviewColors {
+  bg: string;
+  side: string;
+  line: string;
+  bubble: string;
+  accent: string;
+}
+const PREVIEW: Record<"light" | "dark", PreviewColors> = {
+  light: { bg: "#ffffff", side: "#f4f4f4", line: "#dcdcdc", bubble: "#ececec", accent: "#0d0d0d" },
+  dark: { bg: "#212121", side: "#171717", line: "#3d3d3d", bubble: "#323232", accent: "#ececec" },
 };
+const previewOf = ({ colors: c }: CustomTheme): PreviewColors => ({ bg: c.background, side: c.sidebar, line: c.border, bubble: c["accent-soft"], accent: c.accent });
 
-function ThemePreview({ kind }: { kind: "light" | "dark" }) {
-  const c = PREVIEW[kind];
+function ThemePreview({ colors: c }: { colors: PreviewColors }) {
   return (
     <span className="flex h-full w-full" style={{ background: c.bg }}>
       <span className="flex w-1/4 flex-col gap-1 p-1.5" style={{ background: c.side }}>
@@ -201,10 +217,57 @@ function ThemePreview({ kind }: { kind: "light" | "dark" }) {
         <span className="h-2.5 w-2/5 self-end rounded-full" style={{ background: c.bubble }} />
         <span className="h-1 w-4/5 rounded-full" style={{ background: c.line }} />
         <span className="h-1 w-3/5 rounded-full" style={{ background: c.line }} />
-        <span className="mt-auto h-3 w-full rounded-md border" style={{ borderColor: c.line }} />
+        <span className="mt-auto flex h-3 w-full items-center justify-end rounded-md border px-0.5" style={{ borderColor: c.line }}>
+          <span className="size-1.5 rounded-full" style={{ background: c.accent }} />
+        </span>
       </span>
     </span>
   );
+}
+
+/**
+ * Our own themes (lib/built-in-themes.ts), light ones then dark ones. Pointing at one, or reaching it with the keyboard,
+ * shows the whole app in it; leaving puts the chosen one back, and a click keeps it.
+ */
+function BuiltInThemes({ theme, current, onPick }: { theme: Theme; current: CustomTheme | null; onPick: (t: CustomTheme) => void }) {
+  const t = useTranslations("settings.page");
+  const restore = useRef(() => {});
+  useEffect(() => {
+    restore.current = () => applyTheme(theme, current);
+  }, [theme, current]);
+  // Settings closed with the pointer still on one.
+  useEffect(() => () => restore.current(), []);
+  return (["light", "dark"] as const).map((base) => (
+    <div key={base} className="mt-5">
+      <p className="mb-2 text-xs text-muted">{t("paletteGroups", { base })}</p>
+      <div className="grid grid-cols-2 gap-3 sm:max-w-lg sm:grid-cols-4" role="radiogroup" aria-label={t("paletteGroups", { base })} onPointerLeave={() => restore.current()} onBlur={() => restore.current()}>
+        {BUILT_IN_THEMES.filter((x) => x.base === base).map((x) => {
+          const on = current?.key === x.key;
+          return (
+            <button
+              key={x.key}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => onPick(x)}
+              onPointerEnter={(e) => e.pointerType === "mouse" && applyTheme(theme, x)}
+              onFocus={(e) => e.currentTarget.matches(":focus-visible") && applyTheme(theme, x)}
+              className="group flex min-w-0 flex-col gap-1.5 text-left text-sm"
+            >
+              <span
+                className={`block aspect-[16/10] w-full overflow-hidden rounded-xl border transition-[border-color,box-shadow] ${
+                  on ? "border-foreground ring-2 ring-foreground/15" : "border-border group-hover:border-muted"
+                }`}
+              >
+                <ThemePreview colors={previewOf(x)} />
+              </span>
+              <span className={`px-0.5 leading-5 ${on ? "font-medium" : "text-foreground/80"}`}>{t("palettes", { id: selectKey(x.name) })}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  ));
 }
 
 const THEMES: { value: Theme; icon: ReactNode }[] = [
@@ -225,7 +288,11 @@ export function SettingsPage(props: SettingsPageProps) {
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // The section that was asked for (Cmd+/ opens Keyboard shortcuts), not the first in the list.
+      d.querySelector<HTMLElement>('nav [aria-current="page"]')?.focus();
+    }
     if (!open && d.open) d.close();
   }, [open]);
 
@@ -284,6 +351,9 @@ function SettingsBody(props: SettingsPageProps) {
   const themeLabels: Record<Theme, string> = { system: tr("themes.system"), light: tr("themes.light"), dark: tr("themes.dark") };
   const intros: Record<SectionId, string> = {
     general: tr("intros.general"),
+    appearance: tr("intros.appearance"),
+    shortcuts: tr("intros.shortcuts"),
+    browser: tr("intros.browser"),
     models: tr("intros.models"),
     responses: tr("intros.responses"),
     tools: tr("intros.tools"),
@@ -302,6 +372,9 @@ function SettingsBody(props: SettingsPageProps) {
   };
   const sectionLabels: Record<SectionId, string> = {
     general: tr("sections.general"),
+    appearance: tr("sections.appearance"),
+    shortcuts: tr("sections.shortcuts"),
+    browser: tr("sections.browser"),
     models: tr("sections.models"),
     responses: tr("sections.responses"),
     tools: tr("sections.tools"),
@@ -355,9 +428,9 @@ function SettingsBody(props: SettingsPageProps) {
         <p className="px-6 pt-6 pb-3 text-lg font-semibold tracking-tight max-md:hidden" aria-hidden>
           {tr("settings")}
         </p>
-        <nav aria-label={tr("settingsSections")} className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-1 md:flex-col md:gap-0.5 md:overflow-y-auto md:pb-4">
+        <nav aria-label={tr("settingsSections")} className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-1 md:flex-col md:gap-0.5 md:overflow-y-auto md:pt-1 md:pb-4">
           {/* One list, the settings people change most first (SECTIONS' order), then the signed-in account's. */}
-          {SECTIONS.filter((s) => (s.id === "code" ? desktop : !isAccountSection(s.id) || props.signedIn)).map((s) => (
+          {SECTIONS.filter((s) => (s.id === "code" || s.id === "browser" ? desktop : !isAccountSection(s.id) || props.signedIn)).map((s) => (
             <Fragment key={s.id}>
               {s.id === "profile" && <p className="px-3 pt-4 pb-1 text-xs text-muted max-md:hidden">{tr("groups.account")}</p>}
               <button
@@ -397,45 +470,6 @@ function SettingsBody(props: SettingsPageProps) {
               <>
                 <ManagedPolicyRow />
                 <Group title={tr("groups.look")}>
-                  <Row title={tr("appearance")} hint={tr("matchYourSystemOr")} stack>
-                    <div className="grid grid-cols-3 gap-3 sm:max-w-lg" role="radiogroup" aria-label={tr("theme")}>
-                      {THEMES.map((t) => {
-                        const on = !props.customTheme && props.theme === t.value;
-                        return (
-                          <button
-                            key={t.value}
-                            type="button"
-                            role="radio"
-                            aria-checked={on}
-                            onClick={() => props.onThemeChange(t.value)}
-                            className="group flex flex-col gap-2 text-left text-sm"
-                          >
-                            <span
-                              className={`relative block aspect-[16/10] overflow-hidden rounded-xl border transition-[border-color,box-shadow] ${
-                                on ? "border-foreground ring-2 ring-foreground/15" : "border-border group-hover:border-muted"
-                              }`}
-                            >
-                              {t.value === "system" ? (
-                                <>
-                                  <ThemePreview kind="light" />
-                                  <span className="absolute inset-0" style={{ clipPath: "polygon(55% 0, 100% 0, 100% 100%, 35% 100%)" }}>
-                                    <ThemePreview kind="dark" />
-                                  </span>
-                                </>
-                              ) : (
-                                <ThemePreview kind={t.value === "dark" ? "dark" : "light"} />
-                              )}
-                            </span>
-                            <span className={`flex items-center gap-1.5 px-0.5 ${on ? "font-medium" : "text-foreground/80"}`}>
-                              <span className="text-muted">{t.icon}</span>
-                              {themeLabels[t.value]}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <PluginThemes current={props.customTheme} onPick={props.onCustomTheme} />
-                  </Row>
                   <LanguageRow />
                   <Row title={tr("showTips")} hint={tr("smallHintsNextTo")}>
                     <Switch
@@ -443,11 +477,6 @@ function SettingsBody(props: SettingsPageProps) {
                       onChange={(v) => onChange({ ...settings, tips: v, tipsSeen: v ? [] : (settings.tipsSeen ?? []) })}
                       label={tr("showTips")}
                     />
-                  </Row>
-                  <Row title={tr("keyboardShortcuts")} hint={tr("workWithoutTheMouse")}>
-                    <button type="button" onClick={props.onShowShortcuts} className={secondaryBtn}>
-                      {tr("showShortcuts")}
-                    </button>
                   </Row>
                 </Group>
                 {desktop && (
@@ -478,6 +507,55 @@ function SettingsBody(props: SettingsPageProps) {
                 </Group>
               </>
             )}
+
+            {section === "appearance" && (
+              <Group>
+                <Row title={tr("theme")} stack>
+                  <div className="grid grid-cols-3 gap-3 sm:max-w-lg" role="radiogroup" aria-label={tr("theme")}>
+                    {THEMES.map((t) => {
+                      const on = !props.customTheme && props.theme === t.value;
+                      return (
+                        <button
+                          key={t.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => props.onThemeChange(t.value)}
+                          className="group flex flex-col gap-2 text-left text-sm"
+                        >
+                          <span
+                            className={`relative block aspect-[16/10] overflow-hidden rounded-xl border transition-[border-color,box-shadow] ${
+                              on ? "border-foreground ring-2 ring-foreground/15" : "border-border group-hover:border-muted"
+                            }`}
+                          >
+                            {t.value === "system" ? (
+                              <>
+                                <ThemePreview colors={PREVIEW.light} />
+                                <span className="absolute inset-0" style={{ clipPath: "polygon(55% 0, 100% 0, 100% 100%, 35% 100%)" }}>
+                                  <ThemePreview colors={PREVIEW.dark} />
+                                </span>
+                              </>
+                            ) : (
+                              <ThemePreview colors={PREVIEW[t.value === "dark" ? "dark" : "light"]} />
+                            )}
+                          </span>
+                          <span className={`flex items-center gap-1.5 px-0.5 ${on ? "font-medium" : "text-foreground/80"}`}>
+                            <span className="text-muted">{t.icon}</span>
+                            {themeLabels[t.value]}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <BuiltInThemes theme={props.theme} current={props.customTheme} onPick={props.onCustomTheme} />
+                  <PluginThemes current={props.customTheme} onPick={props.onCustomTheme} />
+                </Row>
+              </Group>
+            )}
+
+            {section === "shortcuts" && <ShortcutsSettings />}
+
+            {section === "browser" && desktop && <BrowserSettings />}
 
             {section === "models" && (
               <ModelsSettings
@@ -609,6 +687,7 @@ function SettingsBody(props: SettingsPageProps) {
                 <CodeSettingsSection />
               </Group>
             )}
+            {section === "code" && desktop && <EditorSetup />}
 
             {section === "memory" && (
               <Group>

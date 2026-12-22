@@ -178,6 +178,8 @@ describe("MCP tools in Code mode", () => {
     { name: "mcp__github__search", server: "github", tool: "search", description: "Search issues. Returns matches.", inputSchema: { type: "object", properties: { q: { type: "string" } }, required: ["q"] }, readOnly: true },
     { name: "mcp__github__create_issue", server: "github", tool: "create_issue", description: "Create an issue.", inputSchema: { type: "object", properties: { title: { type: "string" }, body: { type: "string" } }, required: ["title"] }, readOnly: false },
     { name: "mcp__my-docs__lookup", server: "my-docs", tool: "lookup", description: "Look up a page.", inputSchema: { type: "object", properties: { page: { type: "string" } } }, readOnly: true },
+    // Enough others that sending each one as a tool would cost too much.
+    ...Array.from({ length: 9 }, (_, i): McpToolInfo => ({ name: `mcp__extra__t${i}`, server: "extra", tool: `t${i}`, description: "", inputSchema: { type: "object" }, readOnly: true })),
   ];
   const script = `const hits = await mcp.github.search({ q: 'bug' });
 console.log(describeTool('github.create_issue').split('\\n')[0]);
@@ -222,6 +224,13 @@ return [hits, await mcp["my-docs"].lookup({ page: 'a' })];`;
     return { run, ran, asked, offered: () => offered };
   };
 
+  it("keeps a few MCP tools as tools, where any model sees them, and moves many into run_script", () => {
+    const tools = (n: number): McpToolInfo[] => Array.from({ length: n }, (_, i) => ({ ...mcp[0], server: "s", tool: `t${i}`, name: `mcp__s__t${i}` }));
+    const sent = (list: McpToolInfo[]) => splitForScript(toolsFor("ask", { mcp: list, codeMode: true }), list, []).sent.filter((t) => t.function.name.startsWith("mcp__")).length;
+    expect(sent(tools(8))).toBe(8);
+    expect(sent(tools(9))).toBe(0);
+  });
+
   it("moves MCP tools into run_script and runs mcp.<server>.<tool> calls through the loop", async () => {
     const t = loop([]);
     const { items } = await t.run;
@@ -255,6 +264,6 @@ return [hits, await mcp["my-docs"].lookup({ page: 'a' })];`;
   });
 
   it("sends every MCP tool as before when Code mode is off", () => {
-    expect(splitForScript(toolsFor("ask", { mcp }), mcp, []).sent.filter((t) => t.function.name.startsWith("mcp__"))).toHaveLength(3);
+    expect(splitForScript(toolsFor("ask", { mcp }), mcp, []).sent.filter((t) => t.function.name.startsWith("mcp__"))).toHaveLength(mcp.length);
   });
 });

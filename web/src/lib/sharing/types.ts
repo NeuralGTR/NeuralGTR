@@ -151,7 +151,7 @@ export type ReportAction = "dismiss" | "remove_message" | "remove_chat";
 
 /**
  * A computer-access, MCP or memory tool run (docs/product/web.md#tools) keeps its one-line summary but never its
- * output or screenshot in a shared chat or link: command output, file contents, the screen and memories stay
+ * output, screenshot or MCP app in a shared chat or link: command output, file contents, the screen and memories stay
  * with the person they came from. Web search and page results are public, so they are shared as they are.
  */
 export function shareableField(key: string, value: unknown): unknown {
@@ -160,7 +160,7 @@ export function shareableField(key: string, value: unknown): unknown {
   const tool = (value as { tool?: unknown }).tool;
   if (!tool || tool === "web_search" || tool === "fetch_url") return value;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- dropped on purpose
-  const { image, ...rest } = value as { image?: unknown };
+  const { image, app, ...rest } = value as { image?: unknown; app?: unknown };
   return { ...rest, output: t("keptOnComputer") };
 }
 

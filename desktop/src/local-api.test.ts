@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { LocalApi } from "./local-api";
 import type { ApiSettings } from "./local-api-rules";
-import { LocalRunner, pathsFor } from "./local-runner";
+import { LocalRunner } from "./local-runner";
 
 const ENGINE = path.join(import.meta.dirname, "test", "fake-engine.mjs");
 const KEY = `ngtr-local-${"k".repeat(43)}`;
@@ -27,18 +27,18 @@ const freePort = () =>
 beforeEach(async () => {
   runner = new LocalRunner({
     launch: async () => ({ file: process.execPath, args: (p) => [ENGINE, String(p)], env: {}, need: 1, budget: 10 }),
-    models: () => [{ id: "a", context: 4096 }, { id: "e", context: 512 }],
-    engine: (id) => ({ engine: "llama", embed: id === "e" }),
+    models: () => [{ id: "a", context: 4096 }, { id: "e", context: 512 }, { id: "l", context: 4096 }],
+    kind: (id) => ({ engine: "llama", jobs: id === "e" ? ["embed"] : id === "l" ? ["listen"] : ["chat"] }),
     idleMs: () => 0,
     changed: () => undefined,
-    words: { busy: () => "busy", stopped: () => "stopped", slow: () => "slow", unknown: () => "unknown", noResponses: () => "no responses", embedOnly: () => "embed only", noEmbeddings: () => "no embeddings" },
+    words: { busy: () => "busy", stopped: () => "stopped", slow: () => "slow", unknown: () => "unknown", cannot: (what) => `cannot: ${what}` },
   });
   await runner.listen();
   api = new LocalApi({
     gateway: () => runner.gateway,
     models: () => [
-      { id: "a", name: "Model A", context: 4096, endpoints: pathsFor({ engine: "mlx", embed: false }) },
-      { id: "e", name: "Embedder", context: 512, endpoints: pathsFor({ engine: "llama", embed: true }) },
+      { id: "a", name: "Model A", context: 4096, engine: "mlx", jobs: ["chat"] },
+      { id: "e", name: "Embedder", context: 512, engine: "llama", jobs: ["embed"] },
     ],
     changed: () => undefined,
     words: { notAllowed: (r) => `not allowed: ${r}`, down: () => "down" },
@@ -95,6 +95,15 @@ describe("the local API", () => {
     const r = await call("/v1/embeddings", { body: JSON.stringify({ model: "e", input: "hello" }) });
     expect(JSON.parse((await r.text()).split("\n")[0].slice(6))).toMatchObject({ model: "e", path: "/v1/embeddings", auth: true });
     expect((await call("/v1/embeddings", { headers: { authorization: "Bearer nope" }, body: "{}" })).status).toBe(401);
+  });
+
+  it("passes an uploaded recording on as the form it came in", async () => {
+    await api.apply(settings());
+    const form = new FormData();
+    form.set("model", "l");
+    form.set("response_format", "json");
+    form.set("file", new Blob(["hello"]), "a.wav");
+    expect(await (await call("/v1/audio/transcriptions", { body: form })).json()).toEqual({ text: " hello (any, true) " });
   });
 
   it.each<[string, RequestInit, number]>([

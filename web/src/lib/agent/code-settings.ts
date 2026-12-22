@@ -7,10 +7,20 @@
 
 import { DEFAULT_ATTENTION, type AttentionSettings } from "./attention";
 import type { UsageLimits } from "./limits";
+import { DEFAULT_TREE_LIMITS, TREE_LIMIT_RANGE, type TreeLimits } from "./subagent-tree";
 import { tidyRules } from "./project-rules";
 import type { Mode } from "./tools";
 
+/**
+ * Which set of defaults saved settings were made with. Every save stores all the fields, so a default that changes would
+ * never reach someone who once changed anything: settings saved before `DEFAULTS` take the new one for the fields that
+ * changed, once, and what the user picks after that is kept. 2: Code mode is on (2026-12-21).
+ */
+const DEFAULTS = 2;
+
 export interface CodeSettings {
+  /** The `DEFAULTS` these were saved with. */
+  defaults: number;
   /** The permission mode a new session starts in. */
   defaultMode: Exclude<Mode, "plan"> | "plan";
   /** Computer access (terminal and files outside the project, asked about every time) in new sessions. */
@@ -20,6 +30,8 @@ export interface CodeSettings {
   subagentSteps: number;
   /** The `task` tool: read-only subagents that explore in parallel. */
   subagents: boolean;
+  /** How deep subagents may nest, how many may start and the tokens they may use together, per message (docs/product/code.md#subagents-of-subagents). */
+  subagentTree: TreeLimits;
   /**
    * Sessions that work together (docs/product/code.md#sessions-that-work-together): the project board, messages
    * between sessions, and helper sessions a lead starts.
@@ -45,7 +57,7 @@ export interface CodeSettings {
   mcp: boolean;
   /** With Code mode on, the MCP servers whose tools are still sent as tools; the others are reached from run_script (docs/product/code.md#mcp-tools-in-code-mode). */
   mcpDirect: string[];
-  /** Code mode (docs/product/code.md#code-mode): the run_script tool, a short script that calls several tools in one step. Off by default. */
+  /** Code mode (docs/product/code.md#code-mode): the run_script tool, a short script that calls several tools in one step. On by default. */
   codeMode: boolean;
   /**
    * Cache warming (docs/product/code.md#cache-warming): a keep-alive request just before the provider's prompt cache
@@ -63,11 +75,13 @@ export interface CodeSettings {
 }
 
 export const DEFAULT_CODE_SETTINGS: CodeSettings = {
+  defaults: DEFAULTS,
   defaultMode: "ask",
   computer: true,
   maxSteps: 60,
   subagentSteps: 30,
   subagents: true,
+  subagentTree: DEFAULT_TREE_LIMITS,
   team: true,
   web: true,
   browser: true,
@@ -79,7 +93,7 @@ export const DEFAULT_CODE_SETTINGS: CodeSettings = {
   diagnostics: true,
   mcp: true,
   mcpDirect: [],
-  codeMode: false,
+  codeMode: true,
   cacheWarming: false,
   instructions: "",
   limits: { turnTokens: 0, sessionTokens: 0, sessionCost: 0 },
@@ -116,13 +130,20 @@ export function parseCodeSettings(raw: string | null): CodeSettings {
     // defaults
   }
   const d = DEFAULT_CODE_SETTINGS;
+  if (!(Number(v.defaults) >= 2)) delete v.codeMode;
   const bool = (k: keyof CodeSettings) => (typeof v[k] === "boolean" ? (v[k] as boolean) : (d[k] as boolean));
   return {
+    defaults: DEFAULTS,
     defaultMode: MODES.has(String(v.defaultMode)) ? (v.defaultMode as CodeSettings["defaultMode"]) : d.defaultMode,
     computer: bool("computer"),
     maxSteps: steps(v.maxSteps, d.maxSteps),
     subagentSteps: steps(v.subagentSteps, d.subagentSteps),
     subagents: bool("subagents"),
+    subagentTree: (() => {
+      const t = v.subagentTree && typeof v.subagentTree === "object" ? (v.subagentTree as Record<string, unknown>) : {};
+      const within = (x: unknown, r: { min: number; max: number }, fallback: number) => (typeof x === "number" && Number.isFinite(x) ? Math.max(r.min, Math.min(r.max, Math.round(x))) : fallback);
+      return { depth: within(t.depth, TREE_LIMIT_RANGE.depth, d.subagentTree.depth), total: within(t.total, TREE_LIMIT_RANGE.total, d.subagentTree.total), tokens: cap(t.tokens) };
+    })(),
     team: bool("team"),
     web: bool("web"),
     browser: bool("browser"),

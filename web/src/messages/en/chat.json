@@ -4,7 +4,8 @@
     "truncated": " · truncated",
     "video": "Video{length, select, none {} other { · {length}}}",
     "emptyZip": "{name}: no text, code, PDF, Word or Excel files inside.",
-    "moreSkipped": "{first} (and {count, plural, one {# more file} other {# more files}} skipped)"
+    "moreSkipped": "{first} (and {count, plural, one {# more file} other {# more files}} skipped)",
+    "mention": "Write @{name} in the message"
   },
   "canvasPanel": {
     "canvas": "Canvas",
@@ -33,11 +34,11 @@
   "chatApp": {
     "loadingNeuralgtr": "Loading NeuralGTR",
     "openSidebar": "Open sidebar",
-    "openSidebarB": "Open sidebar (⌘B)",
+    "openSidebarB": "{keys, select, none {Open sidebar} other {Open sidebar ({keys})}}",
     "untitled": "Untitled",
     "closeSidebar": "Close sidebar",
     "newChat": "New chat",
-    "newChatO": "New chat (⌘O)",
+    "newChatO": "{keys, select, none {New chat} other {New chat ({keys})}}",
     "peopleInThisChat": "People in this chat, link, leave",
     "shareThisChatOr": "Share this chat or chat together with others",
     "shared": "Shared · {members, number}",
@@ -48,8 +49,8 @@
     "saveChat": "Save chat",
     "turnOffPrivateChat": "Turn off private chat",
     "privateChat": "Private chat",
-    "leavePrivateChatP": "Leave private chat (⌘⇧P)",
-    "privateChatNotSaved": "Private chat: not saved, no memory (⌘⇧P)",
+    "leavePrivateChatP": "{keys, select, none {Leave private chat} other {Leave private chat ({keys})}}",
+    "privateChatNotSaved": "{keys, select, none {Private chat: not saved, no memory} other {Private chat: not saved, no memory ({keys})}}",
     "private": "Private",
     "more": "More",
     "keepItInYour": "Keep it in your chats",
@@ -182,6 +183,12 @@
     "send": "Send",
     "none": "None",
     "pickOne": "Pick one"
+  },
+  "modelSwitch": {
+    "local": "{name} is new to this chat, so it reads all of it first (about {tokens, number, compact} tokens). Its next reply takes longer to start.",
+    "provider": "{name} is new to this chat, so your next message sends all of it again: about {tokens, number, compact} input tokens on your key.",
+    "priced": "{name} is new to this chat, so your next message sends all of it again: about {tokens, number, compact} input tokens on your key ({cost}).",
+    "ours": "{name} is new to this chat, so it reads all of it first (about {tokens, number, compact} tokens). That uses more of your allowance."
   },
   "messageBubble": {
     "failed": "· {failed, number} failed",
@@ -618,8 +625,8 @@
   },
   "waitStatus": {
     "waitingFor": "Waiting for {provider}…",
-    "localReading": "Your computer is getting to work…",
-    "localReadingDetail": "A model on your own computer loads first if it wasn’t in use, then reads the chat. Long chats and pages take a moment.",
+    "localReading": "Getting ready to answer… {share, number, percent}",
+    "localReadingDetail": "A new chat takes longest: the model reads its instructions and tools before your message. After that, it's quicker.",
     "localSlow": "Your computer is taking a while…",
     "localSlowDetail": "It may be short on memory. Closing other apps or choosing a smaller model helps.",
     "providerWorking": "{provider} is working on it…",
@@ -637,7 +644,9 @@
     "loading": "Loading the model…",
     "loadingDetail": "Almost ready.",
     "stillStarting": "Still starting…",
-    "stillStartingDetail": "This is taking longer than usual. You can stop and try again."
+    "stillStartingDetail": "This is taking longer than usual. You can stop and try again.",
+    "localLoading": "Loading the model on your computer…",
+    "localLoadingDetail": "Only after it wasn't in use. Then it stays ready between messages."
   },
   "errors": {
     "generic": "Something went wrong.",
@@ -646,7 +655,8 @@
     "stalledOut": "The model stopped answering and still didn''t answer after {count, plural, one {# try} other {# tries}}. Send the message again, or pick another model.",
     "connectionLost": "Lost the connection to NeuralGTR, and it didn''t come back. Check your network and send the message again.",
     "stalledMidReply": "The model stopped answering mid-reply.",
-    "droppedMidReply": "The connection dropped mid-reply."
+    "droppedMidReply": "The connection dropped mid-reply.",
+    "tooLong": "This message and its files are longer than the model can read at once. Send a shorter message or fewer files, or pick a model with a larger context window."
   },
   "retry": {
     "minutes": "{count, number} min",
@@ -815,5 +825,31 @@
       "signInButton": "Sign in to share",
       "unavailable": "Sharing projects isn't turned on on this server, so only you can see this project."
     }
+  },
+  "mcpApp": {
+    "from": "App from {server}",
+    "notOurs": "Made by the server, not by NeuralGTR",
+    "reaches": "{count, plural, one {Can connect to {first}} other {Can connect to {first} and # more}}",
+    "reachesNothing": "Can''t connect to the internet by itself",
+    "larger": "Larger",
+    "smaller": "Smaller",
+    "show": "Show",
+    "hide": "Hide",
+    "close": "Close the large view",
+    "asks": "The app from {server} asks you something",
+    "askLink": "The app from {server} wants to open this address in your browser:",
+    "askMessage": "The app from {server} wants to send this message as you:",
+    "no": "Don''t allow",
+    "openLink": "Open",
+    "send": "Send",
+    "onlyDesktop": "Open this conversation in NeuralGTR Desktop, where this server is connected, to use its app.",
+    "failed": "The app couldn''t be shown. {error}",
+    "stopped": "The app was stopped because it did something it isn''t allowed to.",
+    "silent": "The app didn''t start.",
+    "retry": "Connect and try again",
+    "loading": "Starting the app…",
+    "panelFrom": "{title}, from the plugin {plugin}",
+    "notOursPlugin": "Made by the plugin, not by NeuralGTR",
+    "tryAgain": "Try again"
   }
 }

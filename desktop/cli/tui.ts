@@ -937,10 +937,10 @@ export interface Menu {
  * text, reasoning or tool call being written (as the Code page's wait line, components/code/code-workspace.tsx).
  * Its `retry` note, when the stream client is waiting to try again, is said as it is.
  */
-export function replyNotStarted(items: readonly AgentItem[]): { id: string; retry?: string } | null {
+export function replyNotStarted(items: readonly AgentItem[]): Pick<Extract<AgentItem, { kind: "assistant" }>, "id" | "retry" | "reading"> | null {
   const last = items.at(-1);
   if (last?.kind !== "assistant" || !last.streaming || last.text || last.reasoning || last.drafting) return null;
-  return { id: last.id, ...(last.retry ? { retry: last.retry } : {}) };
+  return { id: last.id, ...(last.retry ? { retry: last.retry } : {}), ...(last.reading ? { reading: last.reading } : {}) };
 }
 
 export interface Screen {

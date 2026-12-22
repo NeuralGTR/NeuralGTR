@@ -3,15 +3,25 @@
  * keeps: the key only in the child's environment, never in an argument or printed, and only loopback addresses.
  */
 
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { TOOLS, childEnv, describe as describePlan, localOrigin, masked, modelsFrom, pickModel, plan, toolOf, usable, windowsLaunch, type LaunchModel, type Tool } from "./launch-tools";
+import { TOOLS, toolOf, type Tool } from "@/lib/models/launch-tools";
+import { localOrigin, modelsFrom } from "@/lib/models/local-api";
+import type { LocalJob } from "@/lib/models/local-jobs";
+
+import { modelList } from "../src/local-api-rules";
+import { childEnv, describe as describePlan, masked, pickModel, plan, tooOld, usable, windowsLaunch, type LaunchModel } from "./launch-tools";
 
 const KEY = "ngtr-local-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const ORIGIN = "http://127.0.0.1:11800";
 const tool = (id: string) => toolOf(id) as Tool;
 const at = (id: string, model: LaunchModel = { id: "qwen3.5-4b", context: 32768 }, extra: string[] = [], opencodeVersion: string | null = null) =>
-  plan(tool(id), { origin: ORIGIN, key: KEY, model, extra, opencodeVersion });
+  plan(tool(id), { origin: ORIGIN, key: KEY, model, extra, opencodeVersion, dir: DIR }, false);
+/** Where a run's own file is, and what it says. */
+const DIR = path.join("/tmp", "run");
+const inDir = (name: string) => path.join(DIR, name);
 
 describe("each tool's plan", () => {
   it.each([
@@ -19,9 +29,15 @@ describe("each tool's plan", () => {
     ["aider", ["--model", "openai/qwen3.5-4b"], { OPENAI_API_BASE: `${ORIGIN}/v1`, OPENAI_API_KEY: KEY }],
     ["qwen", [], { OPENAI_BASE_URL: `${ORIGIN}/v1`, OPENAI_API_KEY: KEY, OPENAI_MODEL: "qwen3.5-4b" }],
     ["codex", ["-c", 'model_provider="neuralgtr"', "-c", 'model_providers.neuralgtr.name="NeuralGTR"', "-c", `model_providers.neuralgtr.base_url="${ORIGIN}/v1"`, "-c", 'model_providers.neuralgtr.env_key="NEURALGTR_API_KEY"', "-c", 'model_providers.neuralgtr.wire_api="responses"', "-c", 'model="qwen3.5-4b"', "-c", "model_context_window=32768"], { NEURALGTR_API_KEY: KEY }],
+    ["copilot", ["--model", "neuralgtr/qwen3.5-4b"], { COPILOT_PROVIDERS_CONFIG: inDir("copilot-providers.json"), COPILOT_OFFLINE: "true", NEURALGTR_API_KEY: KEY }],
+    ["droid", ["--settings", inDir("droid-settings.json")], { NEURALGTR_API_KEY: KEY }],
+    ["kimi", [], { KIMI_MODEL_NAME: "qwen3.5-4b", KIMI_MODEL_API_KEY: KEY, KIMI_MODEL_PROVIDER_TYPE: "openai", KIMI_MODEL_BASE_URL: `${ORIGIN}/v1`, KIMI_MODEL_CAPABILITIES: "thinking", KIMI_MODEL_MAX_CONTEXT_SIZE: "32768" }],
+    ["pi", ["-e", inDir("neuralgtr-pi.ts"), "--provider", "neuralgtr", "--model", "qwen3.5-4b"], { NEURALGTR_API_KEY: KEY }],
+    ["omp", ["-e", inDir("neuralgtr-omp.ts"), "--model", "neuralgtr/qwen3.5-4b"], { NEURALGTR_API_KEY: KEY }],
+    ["dsh", ["web", "--patch", inDir("dsh.patch.yml")], { NEURALGTR_API_KEY: KEY }],
   ])("%s", (id, args, env) => {
     const p = at(id);
-    expect(p.file).toBe(id);
+    expect(p.file).toBe(tool(id).command);
     expect(p.args).toEqual(args);
     expect(p.env).toMatchObject(env);
   });
@@ -43,6 +59,60 @@ describe("each tool's plan", () => {
     expect(at("opencode", undefined, ["run", "hi"], "1.2.0").args).toEqual(["run", "hi"]);
   });
 
+  it("Poolside and VS Code start under their own command names", () => {
+    const pool = at("poolside");
+    expect([pool.file, ...pool.args]).toEqual(["pool", "--model", "qwen3.5-4b"]);
+    expect(pool.env).toEqual({ POOLSIDE_STANDALONE_BASE_URL: `${ORIGIN}/v1`, POOLSIDE_API_KEY: KEY, POOLSIDE_STANDALONE_MODEL: "qwen3.5-4b", POOLSIDE_STANDALONE_CONTEXT_LENGTH: "32768" });
+    // Every terminal in VS Code inherits its environment: nothing of ours goes there.
+    expect(at("vscode")).toEqual({ file: "code", args: ["."], env: {} });
+    expect(at("vscode", undefined, ["src"]).args).toEqual(["src"]);
+  });
+
+  it("OpenClaw gets its provider merged in for one task, the key by its variable", () => {
+    const p = at("openclaw", undefined, ["fix the tests"]);
+    expect(p.args.slice(0, 3)).toEqual(["agent", "exec", "--config-override"]);
+    expect(JSON.parse(p.args[3])).toMatchObject({
+      models: { providers: { neuralgtr: { baseUrl: `${ORIGIN}/v1`, api: "openai-completions", apiKey: { source: "env", provider: "default", id: "NEURALGTR_API_KEY" }, models: [{ id: "qwen3.5-4b", contextWindow: 32768, maxTokens: 8192 }] } } },
+    });
+    expect(p.args.slice(4)).toEqual(["--model", "neuralgtr/qwen3.5-4b", "fix the tests"]);
+  });
+
+  it("the files for one run say the provider and the model", () => {
+    const text = (id: string, model?: LaunchModel) => at(id, model).files![0].text;
+    expect(JSON.parse(text("copilot"))).toEqual({
+      providers: [{ name: "neuralgtr", type: "openai", baseUrl: `${ORIGIN}/v1`, wireApi: "completions", apiKeyCommand: "printenv NEURALGTR_API_KEY" }],
+      models: [{ id: "qwen3.5-4b", provider: "neuralgtr", maxContextWindowTokens: 32768, maxPromptTokens: 24576, maxOutputTokens: 8192 }],
+    });
+    expect(JSON.parse(text("droid"))).toMatchObject({
+      model: "custom:neuralgtr",
+      customModels: [{ id: "custom:neuralgtr", model: "qwen3.5-4b", baseUrl: `${ORIGIN}/v1`, apiKey: "${NEURALGTR_API_KEY}", provider: "generic-chat-completion-api", maxContextLimit: 24576, maxOutputTokens: 8192 }],
+    });
+    expect(JSON.parse(text("dsh"))).toEqual([
+      { id: "llm-pi-ai", config: { providers: { neuralgtr: { displayName: "NeuralGTR", apiKeyEnv: "NEURALGTR_API_KEY", api: "openai-completions", baseURL: `${ORIGIN}/v1`, models: [{ id: "qwen3.5-4b", input: ["text"], contextWindow: 32768, maxTokens: 8192 }] } } } },
+      { id: "agent-default-model", config: { provider: "neuralgtr", model: "qwen3.5-4b" } },
+    ]);
+    // On Windows the key is printed by cmd, whichever shell runs the command.
+    const win = plan(tool("copilot"), { origin: ORIGIN, key: KEY, model: { id: "m" }, extra: [], dir: DIR }, true);
+    expect(JSON.parse(win.files![0].text).providers[0].apiKeyCommand).toBe("cmd /d /c echo %NEURALGTR_API_KEY%");
+  });
+
+  it.each([
+    ["pi", { name: "NeuralGTR", baseUrl: `${ORIGIN}/v1`, apiKey: "$NEURALGTR_API_KEY", api: "openai-completions" }, { type: "chat", id: "m", input: ["text", "image"], contextWindow: 8192, maxTokens: 2048 }],
+    ["omp", { baseUrl: `${ORIGIN}/v1`, apiKey: "NEURALGTR_API_KEY" }, { api: "openai-completions", id: "m", input: ["text", "image"], contextWindow: 8192, maxTokens: 2048 }],
+  ])("%s's extension registers the provider when it is loaded", async (id, provider, model) => {
+    const { text } = at(id, { id: "m", context: 8192, vision: true }).files![0];
+    const calls: [string, Record<string, unknown>][] = [];
+    const loaded = (await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(text)}`)) as { default: (pi: unknown) => void };
+    loaded.default({ registerProvider: (name: string, config: Record<string, unknown>) => calls.push([name, config]) });
+    expect(calls).toEqual([["neuralgtr", expect.objectContaining({ ...provider, models: [expect.objectContaining(model)] })]]);
+  });
+
+  it("puts our flag where Droid's and DeepSeek Harness's subcommands take it", () => {
+    expect(at("droid", undefined, ["exec", "hi"]).args).toEqual(["exec", "--settings", inDir("droid-settings.json"), "hi"]);
+    expect(at("dsh", undefined, ["headless", "run the tests"]).args).toEqual(["headless", "--patch", inDir("dsh.patch.yml"), "run the tests"]);
+    expect(at("dsh", undefined, ["--port", "8080"]).args).toEqual(["web", "--patch", inDir("dsh.patch.yml"), "--port", "8080"]);
+  });
+
   it("env runs the given command with both formats' variables", () => {
     const p = at("env", { id: "m" }, ["llm", "-m", "x"]);
     expect([p.file, ...p.args]).toEqual(["llm", "-m", "x"]);
@@ -52,12 +122,17 @@ describe("each tool's plan", () => {
   it("leaves the context out when the API doesn't say it", () => {
     expect(at("claude", { id: "m" }).env).not.toHaveProperty("CLAUDE_CODE_MAX_CONTEXT_TOKENS");
     expect(at("codex", { id: "m" }).args.join(" ")).not.toContain("model_context_window");
+    for (const t of TOOLS) expect(JSON.stringify(at(t.id, { id: "m" }, ["x"])), t.id).not.toMatch(/NaN|undefined|: null|contextWindow|maxOutputTokens/);
   });
 
-  it.each(TOOLS.map((t) => [t.id]))("%s never puts the key in an argument, and passes the user's arguments on", (id) => {
+  it.each(TOOLS.map((t) => [t.id]))("%s never puts the key in an argument or a file, and passes the user's arguments on", (id) => {
     const p = at(id, undefined, id === "env" ? ["run", "--flag"] : ["--flag"]);
     expect(p.args.join(" ")).not.toContain(KEY);
     expect(p.args).toContain("--flag");
+    for (const f of p.files ?? []) {
+      expect(f.text).not.toContain(KEY);
+      expect(path.dirname(f.path)).toBe(DIR);
+    }
   });
 });
 
@@ -74,13 +149,33 @@ describe("what --dry-run prints", () => {
   it.each(TOOLS.map((t) => [t.id]))("%s: the variables and the command, never the key", (id) => {
     const text = describePlan(at(id, undefined, id === "env" ? ["llm"] : [], "1.0.0"), KEY);
     expect(text).not.toContain(KEY);
-    expect(text).toMatch(/<key>/);
+    // VS Code gets no key at all.
+    if (id !== "vscode") expect(text).toMatch(/<key>/);
+  });
+
+  it("writes a run's file before the command that names it", () => {
+    const text = describePlan(at("dsh"), KEY).split("\n");
+    expect(text.slice(0, 2)).toEqual([`mkdir -p ${DIR}`, `cat > ${inDir("dsh.patch.yml")} <<'NGTR_EOF'`]);
+    expect(text.indexOf("NGTR_EOF")).toBeGreaterThan(2);
+    expect(text.at(-2)).toBe(`dsh web --patch ${inDir("dsh.patch.yml")}`);
   });
 
   it("quotes for a POSIX shell", () => {
     expect(describePlan({ file: "codex", args: ["-c", 'model="a b"'], env: { A: "x y", B: null } }, KEY)).toBe(`export A='x y'\nunset B\ncodex -c 'model="a b"'\n`);
     expect(masked(`a ${KEY} b ${KEY}`, KEY)).toBe("a <key> b <key>");
   });
+});
+
+describe("a version that would ignore the plan", () => {
+  it.each([
+    ["kimi", "kimi, version 1.12.0", true],
+    ["kimi", "0.31.1", false],
+    ["dsh", "0.2.3-alpha.4", true],
+    ["dsh", "0.3.0-rc.4", false],
+    ["dsh", "1.0.0", false],
+    ["dsh", null, false],
+    ["opencode", "0.1.0", false],
+  ] as const)("%s %s → %s", (id, version, want) => expect(tooOld(id, version)).toBe(want));
 });
 
 describe("the local API's address", () => {
@@ -112,6 +207,7 @@ describe("choosing the model", () => {
   it("reads the API's list, skipping what isn't a model", () => {
     expect(list.map((m) => m.id)).toEqual(["embed", "mlx-chat", "gguf-chat"]);
     expect(list[1].context).toBe(8192);
+    expect(modelsFrom({ data: [{ id: "v", architecture: { input_modalities: ["text", "image"] } }, { id: "t", architecture: { input_modalities: ["text"] } }] })).toEqual([{ id: "v", vision: true }, { id: "t" }]);
     expect(modelsFrom({ error: "x" })).toEqual([]);
   });
 
@@ -126,6 +222,13 @@ describe("choosing the model", () => {
   ])("%s, asked %s, last %s → %j", (id, asked, last, want) => {
     const got = pickModel(tool(id), list, asked, last);
     expect("error" in got ? got : got.id).toEqual(want);
+  });
+
+  it("offers only models that chat from the app's own list, whatever else is downloaded", () => {
+    const m = (id: string, jobs: LocalJob[], engine: "llama" | "mlx" = "llama") => ({ id, name: id, context: 32768, engine, jobs });
+    const all = modelsFrom(modelList([m("vectors", ["embed"]), m("voice", ["speak"]), m("ears", ["listen"]), m("judge", ["decide"]), m("talks", ["chat", "listen"]), m("plain", ["chat"], "mlx")], false));
+    expect(all).toHaveLength(6);
+    for (const t of TOOLS) expect(usable(t, all).map((x) => x.id), t.id).toEqual(t.needs === "/v1/responses" ? ["talks"] : ["talks", "plain"]);
   });
 
   it("offers every model when an older app's list doesn't say what each answers, and none when there are none", () => {

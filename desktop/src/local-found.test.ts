@@ -54,6 +54,19 @@ describe("models other apps have", () => {
     ]);
   });
 
+  it("finds each app's image encoder with its model", () => {
+    put(`.ollama/models/blobs/sha256-${hex("a")}`);
+    put(`.ollama/models/blobs/sha256-${hex("b")}`, "encoder");
+    const m = manifest(`sha256:${hex("a")}`);
+    put(".ollama/models/manifests/registry.ollama.ai/library/sees/latest", { layers: [...m.layers, { mediaType: "application/vnd.ollama.image.projector", digest: `sha256:${hex("b")}` }] });
+    put(".lmstudio/models/org/Tiny-GGUF/Tiny-Q4_K_M.gguf");
+    put(".lmstudio/models/org/Tiny-GGUF/mmproj-Tiny-F16.gguf", "encoder");
+    expect(findModels({ home, platform: "darwin", env: {} }).map((x) => x.encoder && [path.basename(x.encoder.path), x.encoder.size])).toEqual([
+      [`sha256-${hex("b")}`, 7],
+      ["mmproj-Tiny-F16.gguf", 7],
+    ]);
+  });
+
   it("looks where the user moved them", () => {
     put("moved/org/T-GGUF/T.gguf");
     put(".lmstudio/settings.json", { downloadsFolder: path.join(home, "moved") });

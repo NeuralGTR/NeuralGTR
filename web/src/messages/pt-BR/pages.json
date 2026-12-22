@@ -24,5 +24,8 @@
   },
   "joinModels": {
     "metaTitle": "Entrar em um modelo compartilhado"
+  },
+  "serve": {
+    "metaTitle": "Conectar ao NeuralGTR Code"
   }
 }

@@ -6,15 +6,25 @@ import type { Attachment } from "@/types/chat";
 interface AttachmentChipProps {
   attachment: Pick<Attachment, "name" | "size" | "kind" | "truncated" | "full" | "dataUrl" | "path" | "duration">;
   onRemove?: () => void;
+  /** In a message box, a picture's own name shows under it, and a click writes it into the message (`@name`). */
+  onMention?: () => void;
 }
 
-export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
+export function AttachmentChip({ attachment, onRemove, onMention }: AttachmentChipProps) {
   const t = useTranslations("chat.attachmentChip");
   if (attachment.kind === "image" && attachment.dataUrl) {
     return (
       <span className="relative inline-flex">
-        {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL, nothing to optimize */}
-        <img src={attachment.dataUrl} alt={attachment.name} title={attachment.name} className="h-16 w-16 rounded-2xl border border-border object-cover" />
+        {onMention ? (
+          <button type="button" onClick={onMention} title={t("mention", { name: attachment.name })} className="flex w-20 flex-col items-center gap-1 text-[11px] leading-tight text-muted hover:text-foreground">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL, nothing to optimize */}
+            <img src={attachment.dataUrl} alt="" className="h-16 w-20 rounded-2xl border border-border object-cover" />
+            <span className="w-full truncate">{attachment.name}</span>
+          </button>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element -- a local data URL, nothing to optimize
+          <img src={attachment.dataUrl} alt={attachment.name} title={attachment.name} className="h-16 w-16 rounded-2xl border border-border object-cover" />
+        )}
         {onRemove && (
           <button
             type="button"

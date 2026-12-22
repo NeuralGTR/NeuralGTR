@@ -9,7 +9,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { mlxFolder } from "./local-mlx-rules.js";
-import { notAModel } from "./local-rules.js";
+import { notAModel, encoderFile } from "./local-rules.js";
 
 export interface FoundModel {
   /** Stands for the path in the page's calls: the page never sends a path. */
@@ -19,6 +19,8 @@ export interface FoundModel {
   size: number;
   app: "Ollama" | "LM Studio";
   engine: "llama" | "mlx";
+  /** Its image encoder, a file of its own there. */
+  encoder?: { path: string; size: number };
 }
 
 const ID = (file: string) => createHash("sha256").update(file).digest("hex").slice(0, 16);
@@ -61,8 +63,11 @@ function ollama(root: string): FoundModel[] {
             if (weights.length !== 1 || !digest) continue;
             const file = path.join(root, "blobs", `sha256-${digest}`);
             const size = fileSize(file);
+            const eyes = /^sha256:([0-9a-f]{64})$/.exec(String((manifest.layers ?? []).find((l) => l.mediaType === "application/vnd.ollama.image.projector")?.digest))?.[1];
+            const encoder = eyes ? path.join(root, "blobs", `sha256-${eyes}`) : "";
+            const beside = encoder && fileSize(encoder) ? { path: encoder, size: fileSize(encoder) } : undefined;
             const name = `${space === "library" ? "" : `${space}/`}${model}${tag.name === "latest" ? "" : `:${tag.name}`}`;
-            if (size) out.push({ id: ID(file), name, path: file, size, app: "Ollama", engine: "llama" });
+            if (size) out.push({ id: ID(file), name, path: file, size, app: "Ollama", engine: "llama", ...(beside ? { encoder: beside } : {}) });
           } catch {
             // Not a manifest, or half written: skipped.
           }
@@ -82,13 +87,15 @@ function lmStudio(root: string): FoundModel[] {
       const mlx = mlxFolder(dir);
       if (mlx) out.push({ id: ID(dir), name: repo, path: dir, size: mlx.size, app: "LM Studio", engine: "mlx" });
       const files = entries(dir).map((e) => e.name);
+      const encoder = encoderFile(files.filter((f) => /\.gguf$/i.test(f)).map((f) => ({ path: f, size: fileSize(path.join(dir, f)) })).filter((f) => f.size));
+      const beside = encoder ? { path: path.join(dir, encoder.path), size: encoder.size } : undefined;
       for (const f of files) {
         const split = /^(.*)-(\d{5})-of-(\d{5})\.gguf$/i.exec(f);
         if (!/\.gguf$/i.test(f) || notAModel(f) || (split && Number(split[2]) !== 1)) continue;
         const parts = split ? files.filter((x) => x.startsWith(`${split[1]}-`) && x.endsWith(`-of-${split[3]}.gguf`)) : [f];
         if (split && parts.length !== Number(split[3])) continue;
         const size = parts.reduce((n, p) => n + fileSize(path.join(dir, p)), 0);
-        if (size) out.push({ id: ID(path.join(dir, f)), name: (split ? split[1] : f).replace(/\.gguf$/i, ""), path: path.join(dir, f), size, app: "LM Studio", engine: "llama" });
+        if (size) out.push({ id: ID(path.join(dir, f)), name: (split ? split[1] : f).replace(/\.gguf$/i, ""), path: path.join(dir, f), size, app: "LM Studio", engine: "llama", ...(beside ? { encoder: beside } : {}) });
       }
     }
   }

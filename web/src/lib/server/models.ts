@@ -1,3 +1,4 @@
+import { isLocalModel } from "@/lib/models/local-label";
 import "server-only";
 
 import { LOADING_WAIT_MS, isLoadingModel, isResearchModel, routeTable, shouldFallback, smallestContext } from "@/lib/models/model-servers";
@@ -271,6 +272,8 @@ export async function askModel(
     // Helper calls (titles, memory, search plans) never think: reasoning would eat their small budgets.
     // The chat itself sends the user's Think toggle (lib/chat/api-client.ts).
     chat_template_kwargs: { enable_thinking: false },
+    // One-off questions are never asked again: a local model needn't keep them.
+    ...(isLocalModel(model) ? { store: false } : {}),
   };
   const ask = async (b: Record<string, unknown>) => {
     let res = await chatCompletions(opts.responseFormat ? { ...b, response_format: opts.responseFormat } : b, signal);

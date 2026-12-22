@@ -1,5 +1,5 @@
 /**
- * `ngtr models serve | pull | search | local` (docs/product/local-models.md#running-on-a-server): the desktop app's local
+ * `ngtr models serve | pull | search | local | create | share` (docs/product/local-models.md#running-on-a-server): the desktop app's local
  * models without the app, on a server or in a container. The model list, downloads and the gateway are local-core.ts,
  * the same code the app runs; the local API in front of it is local-api.ts with the server's settings
  * (`serverSettings` in local-api-rules.ts: loopback unless --host and --allow-network say otherwise, always the key).
@@ -13,11 +13,14 @@ import readline from "node:readline/promises";
 
 import { applyNetwork, loadNetworkSettings } from "@/lib/network/corporate";
 
+import { cleanOptions, type CustomOptions } from "@/lib/models/local-custom";
+
 import { translator } from "../src/i18n.js";
 import { ngtrLocale } from "./language.js";
 import { LocalApi } from "../src/local-api.js";
 import { DEFAULT_PORT, keyOk, serverSettings } from "../src/local-api-rules.js";
 import { createLocalCore, findLlamaServer, type LocalCore } from "../src/local-core.js";
+import { SHARED_EXT } from "../src/local-custom.js";
 import { importCommand } from "./convert.js";
 import { enginesIn } from "../src/local-engines.js";
 import type { DownloadState } from "../src/local-download-machine.js";
@@ -25,7 +28,7 @@ import type { DownloadState } from "../src/local-download-machine.js";
 const say = translator("ngtr.serve", ngtrLocale);
 
 /** The words after `ngtr models` this file answers; the others are ngtr.ts's. */
-export const LOCAL_SUBCOMMANDS = new Set(["serve", "pull", "search", "local", "engine", "import"]);
+export const LOCAL_SUBCOMMANDS = new Set(["serve", "pull", "search", "local", "create", "share", "engine", "import"]);
 
 interface Flags {
   words: string[];
@@ -41,6 +44,15 @@ interface Flags {
   /** `engine install --no-check`: no GPU here to check with (a Docker image's build). */
   check: boolean;
   help: boolean;
+  /** `create`: the base, the instructions, the adapter with its strength, and settings as `name=value`. */
+  from: string | null;
+  system: string | null;
+  systemFile: string | null;
+  adapter: string | null;
+  strength: string | null;
+  set: string[];
+  /** `share`: where the file goes. */
+  out: string | null;
 }
 
 class Refused extends Error {}
@@ -66,6 +78,13 @@ export function parseFlags(argv: string[], env: NodeJS.ProcessEnv): Flags {
     fresh: false,
     check: true,
     help: false,
+    from: null,
+    system: null,
+    systemFile: null,
+    adapter: null,
+    strength: null,
+    set: [],
+    out: null,
   };
   let originsGiven = false;
   for (let i = 0; i < argv.length; i++) {
@@ -82,6 +101,13 @@ export function parseFlags(argv: string[], env: NodeJS.ProcessEnv): Flags {
       f.origins.push(value());
     } else if (a === "--idle-minutes") f.idle = value();
     else if (a === "--file") f.file = value();
+    else if (a === "--from") f.from = value();
+    else if (a === "--system") f.system = value();
+    else if (a === "--system-file") f.systemFile = value();
+    else if (a === "--adapter") f.adapter = value();
+    else if (a === "--strength") f.strength = value();
+    else if (a === "--set") f.set.push(value());
+    else if (a === "--out") f.out = value();
     else if (a === "--force") f.force = true;
     else if (a === "--new") f.fresh = true;
     else if (a === "--no-check") f.check = false;
@@ -235,7 +261,7 @@ async function local(f: Flags): Promise<void> {
     if (sub === undefined || sub === "list") {
       const s = await c.status();
       if (!s.models.length) return void process.stdout.write(say("noModels"));
-      for (const m of s.models) process.stdout.write(say("modelLine", { id: m.id, size: gb(m.size), quant: m.quant ?? "", fit: m.fit.level, embed: m.embed ? "yes" : "no" }));
+      for (const m of s.models) process.stdout.write(say("modelLine", { id: m.id, size: gb(m.size), quant: m.quant ?? "", fit: m.fit.level, job: m.jobs[0] }));
       return;
     }
     if (sub === "remove") {
@@ -251,6 +277,56 @@ async function local(f: Flags): Promise<void> {
       return;
     }
     refuse(say("localUsage"));
+  } finally {
+    c.close();
+  }
+}
+
+/** The settings of `--set`, by the names the APIs use. */
+const SET_NAMES: Record<string, keyof CustomOptions> = { temperature: "temperature", top_p: "topP", top_k: "topK", min_p: "minP", repeat_penalty: "repeatPenalty", max_tokens: "maxTokens" };
+
+/** `ngtr models create`: one of the user's own models, from options or from a file somebody shared. */
+async function create(f: Flags): Promise<void> {
+  const name = f.words.join(" ").trim();
+  if (f.file ? false : !name || !f.from) refuse(say("createUsage"));
+  const options: Record<string, number> = {};
+  for (const s of f.set) {
+    const [, key, n] = /^([a-z_]+)=(.+)$/.exec(s) ?? [];
+    const value = key && Object.hasOwn(SET_NAMES, key) ? cleanOptions({ [SET_NAMES[key]]: Number(n) }) : null;
+    if (!value) refuse(say("badSet", { value: s, names: Object.keys(SET_NAMES).join(", ") }));
+    Object.assign(options, value);
+  }
+  const c = core(f);
+  try {
+    const shared = f.file ? await c.openShared(path.resolve(f.file)) : null;
+    const base = f.from ?? shared?.base;
+    if (!base) refuse(say("baseMissing", { name: shared!.wants!.name, repo: shared!.wants!.repo ?? "none" }));
+    const system = f.systemFile ? readFileSync(f.systemFile, "utf8") : f.system;
+    const adapter = f.adapter ? c.holdAdapter(path.resolve(f.adapter)) : shared?.adapter;
+    const id = await c.saveCustom({
+      name: name || shared?.name,
+      base,
+      system: system ?? shared?.system,
+      options: { ...shared?.options, ...options },
+      scale: f.strength === null ? shared?.scale : Number(f.strength),
+      ...(adapter ? { adapter: adapter.token } : {}),
+    });
+    const made = c.find(id);
+    process.stdout.write(say("created", { id, name: made.name, base: base! }));
+  } finally {
+    c.close();
+  }
+}
+
+async function share(f: Flags): Promise<void> {
+  const [id, ...more] = f.words;
+  if (!id || more.length) refuse(say("shareUsage"));
+  const c = core(f);
+  try {
+    const { data } = await c.shareCustom(id);
+    const file = path.resolve(f.out ?? `${id}.${SHARED_EXT}`);
+    writeFileSync(file, data, { flag: "wx" });
+    process.stdout.write(say("sharedTo", { file }));
   } finally {
     c.close();
   }
@@ -306,7 +382,7 @@ async function engine(f: Flags): Promise<void> {
   }
 }
 
-/** `ngtr models <serve|pull|search|local|engine|import> ...`; exits 2 with the reason in words when something is refused. */
+/** `ngtr models <serve|pull|search|local|create|share|engine|import> ...`; exits 2 with the reason in words when something is refused. */
 export async function localModelsCommand(argv: string[]): Promise<void> {
   try {
     const [sub, ...rest] = argv;
@@ -332,6 +408,8 @@ export async function localModelsCommand(argv: string[]): Promise<void> {
     }
     if (sub === "pull") return await pull(f);
     if (sub === "search") return await search(f);
+    if (sub === "create") return await create(f);
+    if (sub === "share") return await share(f);
     if (sub === "engine") return await engine(f);
     return await local(f);
   } catch (e) {

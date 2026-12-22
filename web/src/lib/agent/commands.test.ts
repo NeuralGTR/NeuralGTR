@@ -97,3 +97,14 @@ describe("subfolder AGENTS.md", () => {
     expect([...shownInstructions(items)]).toEqual(["web/AGENTS.md"]);
   });
 });
+
+describe("skills of MCP servers", () => {
+  const list: CustomList = { skills: [{ name: "Team:release", description: "x", source: "mcp" }], commands: [] };
+  it("are found by typing their server or name, and loaded by the agent so the user is asked", () => {
+    expect(matchCommands("/team:re", slashCommands(list)).map((c) => [c.name, c.source])).toEqual([["Team:release", "mcp"]]);
+    expect(matchCommands("/release", slashCommands(list)).map((c) => c.name)).toContain("Team:release");
+    expect(parseCommand("/team:release v2", list)).toEqual({ kind: "send", text: 'Load the skill "Team:release" with the skill tool and use it.\n\nTask: v2' });
+    expect(parseCommand("/team:other", list)).toBeNull();
+    expect(parseCommand("/team:release", list, new Set(["Team:release"]))).toBeNull();
+  });
+});

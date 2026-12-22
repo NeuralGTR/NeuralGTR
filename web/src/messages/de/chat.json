@@ -4,7 +4,8 @@
     "truncated": " · gekürzt",
     "video": "Video{length, select, none {} other { · {length}}}",
     "emptyZip": "{name}: keine Text-, Code-, PDF-, Word- oder Excel-Dateien darin.",
-    "moreSkipped": "{first} (und {count, plural, one {# weitere Datei} other {# weitere Dateien}} übersprungen)"
+    "moreSkipped": "{first} (und {count, plural, one {# weitere Datei} other {# weitere Dateien}} übersprungen)",
+    "mention": "@{name} in die Nachricht schreiben"
   },
   "canvasPanel": {
     "canvas": "Canvas",
@@ -33,11 +34,11 @@
   "chatApp": {
     "loadingNeuralgtr": "NeuralGTR wird geladen",
     "openSidebar": "Seitenleiste öffnen",
-    "openSidebarB": "Seitenleiste öffnen (⌘B)",
+    "openSidebarB": "{keys, select, none {Seitenleiste öffnen} other {Seitenleiste öffnen ({keys})}}",
     "untitled": "Ohne Titel",
     "closeSidebar": "Seitenleiste schließen",
     "newChat": "Neuer Chat",
-    "newChatO": "Neuer Chat (⌘O)",
+    "newChatO": "{keys, select, none {Neuer Chat} other {Neuer Chat ({keys})}}",
     "peopleInThisChat": "Personen in diesem Chat, Link, verlassen",
     "shareThisChatOr": "Diesen Chat teilen oder gemeinsam mit anderen chatten",
     "shared": "Geteilt · {members, number}",
@@ -48,8 +49,8 @@
     "saveChat": "Chat speichern",
     "turnOffPrivateChat": "Privaten Chat ausschalten",
     "privateChat": "Privater Chat",
-    "leavePrivateChatP": "Privaten Chat verlassen (⌘⇧P)",
-    "privateChatNotSaved": "Privater Chat: nicht gespeichert, kein Gedächtnis (⌘⇧P)",
+    "leavePrivateChatP": "{keys, select, none {Privaten Chat verlassen} other {Privaten Chat verlassen ({keys})}}",
+    "privateChatNotSaved": "{keys, select, none {Privater Chat: nicht gespeichert, kein Gedächtnis} other {Privater Chat: nicht gespeichert, kein Gedächtnis ({keys})}}",
     "private": "Privat",
     "more": "Mehr",
     "keepItInYour": "Bei deinen Chats behalten",
@@ -182,6 +183,12 @@
     "send": "Senden",
     "none": "Keine",
     "pickOne": "Eins auswählen"
+  },
+  "modelSwitch": {
+    "local": "{name} kennt diesen Chat noch nicht und liest ihn zuerst ganz (etwa {tokens, number, compact} Tokens). Die nächste Antwort beginnt später.",
+    "provider": "{name} kennt diesen Chat noch nicht. Deine nächste Nachricht sendet ihn ganz neu: etwa {tokens, number, compact} Eingabe-Tokens über deinen Schlüssel.",
+    "priced": "{name} kennt diesen Chat noch nicht. Deine nächste Nachricht sendet ihn ganz neu: etwa {tokens, number, compact} Eingabe-Tokens über deinen Schlüssel ({cost}).",
+    "ours": "{name} kennt diesen Chat noch nicht und liest ihn zuerst ganz (etwa {tokens, number, compact} Tokens). Das verbraucht mehr von deinem Kontingent."
   },
   "messageBubble": {
     "failed": "· {failed, number} fehlgeschlagen",
@@ -618,8 +625,8 @@
   },
   "waitStatus": {
     "waitingFor": "Wartet auf {provider}…",
-    "localReading": "Dein Computer macht sich an die Arbeit…",
-    "localReadingDetail": "Ein Modell auf deinem eigenen Computer lädt erst, wenn es nicht in Benutzung war, und liest dann den Chat. Lange Chats und Seiten brauchen einen Moment.",
+    "localReading": "Antwort wird vorbereitet… {share, number, percent}",
+    "localReadingDetail": "Ein neuer Chat dauert am längsten: Das Modell liest zuerst seine Anweisungen und Werkzeuge. Danach geht es schneller.",
     "localSlow": "Dein Computer braucht eine Weile…",
     "localSlowDetail": "Vielleicht ist der Arbeitsspeicher knapp. Andere Apps zu schließen oder ein kleineres Modell zu wählen hilft.",
     "providerWorking": "{provider} arbeitet daran…",
@@ -637,7 +644,9 @@
     "loading": "Modell wird geladen…",
     "loadingDetail": "Gleich bereit.",
     "stillStarting": "Startet noch…",
-    "stillStartingDetail": "Das dauert länger als üblich. Du kannst stoppen und es noch mal versuchen."
+    "stillStartingDetail": "Das dauert länger als üblich. Du kannst stoppen und es noch mal versuchen.",
+    "localLoading": "Das Modell wird auf deinem Computer geladen…",
+    "localLoadingDetail": "Nur, wenn es nicht in Gebrauch war. Danach bleibt es zwischen den Nachrichten bereit."
   },
   "errors": {
     "generic": "Etwas ist schiefgelaufen.",
@@ -646,7 +655,8 @@
     "stalledOut": "Das Modell hat aufgehört zu antworten und auch nach {count, plural, one {# Versuch} other {# Versuchen}} nicht geantwortet. Sende die Nachricht noch mal oder wähle ein anderes Modell.",
     "connectionLost": "Die Verbindung zu NeuralGTR ist abgebrochen und nicht zurückgekommen. Prüfe dein Netzwerk und sende die Nachricht noch mal.",
     "stalledMidReply": "Das Modell hat mitten in der Antwort aufgehört zu antworten.",
-    "droppedMidReply": "Die Verbindung ist mitten in der Antwort abgebrochen."
+    "droppedMidReply": "Die Verbindung ist mitten in der Antwort abgebrochen.",
+    "tooLong": "Diese Nachricht und ihre Dateien sind länger, als das Modell auf einmal lesen kann. Sende eine kürzere Nachricht oder weniger Dateien, oder wähle ein Modell mit größerem Kontextfenster."
   },
   "retry": {
     "minutes": "{count, number} Min.",
@@ -815,5 +825,31 @@
       "signInButton": "Anmelden zum Teilen",
       "unavailable": "Das Teilen von Projekten ist auf diesem Server nicht eingeschaltet, daher kannst nur du dieses Projekt sehen."
     }
+  },
+  "mcpApp": {
+    "from": "App von {server}",
+    "notOurs": "Vom Server, nicht von NeuralGTR",
+    "reaches": "{count, plural, one {Kann sich mit {first} verbinden} other {Kann sich mit {first} und weiteren verbinden (# insgesamt)}}",
+    "reachesNothing": "Kann sich nicht selbst mit dem Internet verbinden",
+    "larger": "Größer",
+    "smaller": "Kleiner",
+    "show": "Anzeigen",
+    "hide": "Ausblenden",
+    "close": "Große Ansicht schließen",
+    "asks": "Die App von {server} fragt dich etwas",
+    "askLink": "Die App von {server} möchte diese Adresse in deinem Browser öffnen:",
+    "askMessage": "Die App von {server} möchte diese Nachricht in deinem Namen senden:",
+    "no": "Nicht erlauben",
+    "openLink": "Öffnen",
+    "send": "Senden",
+    "onlyDesktop": "Öffne diese Unterhaltung in NeuralGTR Desktop, wo dieser Server verbunden ist, um seine App zu verwenden.",
+    "failed": "Die App konnte nicht angezeigt werden. {error}",
+    "stopped": "Die App wurde angehalten, weil sie etwas Unerlaubtes getan hat.",
+    "silent": "Die App wurde nicht gestartet.",
+    "retry": "Verbinden und erneut versuchen",
+    "loading": "App wird gestartet…",
+    "panelFrom": "{title}, vom Plugin {plugin}",
+    "notOursPlugin": "Vom Plugin erstellt, nicht von NeuralGTR",
+    "tryAgain": "Erneut versuchen"
   }
 }

@@ -106,8 +106,8 @@ export function cleanItem(it: AgentItem, roots: readonly string[]): AgentItem {
         ...(it.retries ? { retries: it.retries.map((r) => cleanText(r, roots)) } : {}),
       };
     case "tool": {
-      const { edit: _edit, edits: _edits, image: _image, artifact: _artifact, outputId: _outputId, ...rest } = it;
-      void [_edit, _edits, _image, _artifact, _outputId];
+      const { edit: _edit, edits: _edits, image: _image, artifact: _artifact, app: _app, outputId: _outputId, ...rest } = it;
+      void [_edit, _edits, _image, _artifact, _app, _outputId];
       return {
         ...rest,
         args: cleanArgs(it.args, roots),
@@ -192,7 +192,7 @@ export function validItem(v: unknown): v is AgentItem {
 /** A step that was running when it was exported isn't running here: it shows as stopped. */
 function settle(it: AgentItem): AgentItem {
   if (it.kind === "assistant") {
-    const { streaming: _s, drafting: _d, retry: _r, ...rest } = it;
+    const { streaming: _s, drafting: _d, retry: _r, reading: _p, ...rest } = it;
     void [_s, _d, _r];
     return rest;
   }

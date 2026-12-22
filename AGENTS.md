@@ -211,13 +211,15 @@ extension/            NeuralGTR for Chrome (MV3 + TypeScript, esbuild; docs/prod
                       src/preferences.ts its own settings (language, theme, the side-panel chat's options; docs/product/browser-extension.md#settings), models.ts and chats.ts the models offered and the chats kept, for the panel and the settings page;
                       src/computers.ts how it reaches a Local Anywhere relay (computers added in Settings, their models in the panel); src/pages/ settings page, approval window and panel.ts the side-panel chat (the toolbar button opens it) (docs/product/browser-extension.md#the-side-panel-chat),
                       icons.ts; pure, tested parts: panel-machine.ts (the chat and account state machines), connection.ts (servers found in open tabs, the connection check), markdown.ts (replies as a
-                      safe tree), snapshot.ts (accessibility tree as text with refs), keys.ts, policy.ts (what it refuses and asks);
+                      safe tree), snapshot.ts (accessibility tree as text with refs), keys.ts, policy.ts (what it refuses and asks, from web/src/lib/browser/policy.ts);
                       shares web/src/lib/browser/tools.ts (the user_browser_* tools), link.ts (the handshake), lib/chat/sse.ts and
                       identity, model choice and tool repair; scripts/build.mjs builds dist/ (load unpacked; --zip for the store;
                       NEURALGTR_EXTENSION_SERVER sets the default server)
 vscode/               NeuralGTR for VS Code (TypeScript, esbuild; docs/product/vscode.md): src/extension.ts opens `ngtr` in a terminal beside
-                      the editor, src/mention.ts the open file or selection as an @-mention (tested); scripts/build.mjs builds dist/ and package.nls.json
+                      the editor, src/mention.ts the open file or selection as an @-mention (tested), src/models.ts the local models in VS Code's Chat (the key in SecretStorage), src/local-api.ts its requests and replies, src/status.ts the status bar, media/ the setup guide's pictures; scripts/build.mjs builds dist/ and package.nls.json
                       (its words from web/src/messages, docs/product/i18n.md#the-vs-code-extension)
+sdk/                  the SDK for `ngtr serve` (TypeScript; docs/product/agent-host.md#for-your-own-programs), not published: src/index.ts connect, projects, sessions and turns over
+                      web/src/lib's own protocol, connection and types; scripts/build.mjs builds dist/ (one module and one .d.ts file gathered from web/src/lib)
 evals/real-search/    queries.txt: hand-written queries for the frozen real-search set (results go to data/evals/)
 evals/app/            the app scoreboard's cases (docs/product/scoreboard.md): code/<id>/ (case.json, project/, hidden checks) and chat.json
 deploy/               free hosting on Modal (docs/operations/hosting.md, docs/operations/services.md): modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run each
@@ -232,7 +234,7 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
                       443 behind a secret path; docs/operations/hosting.md#the-searxng-vm)
   gcp/billing-shutoff/ Google Cloud billing shut-off: main.py unlinks billing once the budget reports real cost, setup.sh
                       deploys it in Cloud Shell (docs/operations/hosting.md#google-cloud-billing-shut-off)
-.github/workflows/    CI: Python lint/format/tests, web lint/test/build, desktop lint/test; deploy.yml (the web app to Heroku after CI passes on main);
+.github/workflows/    CI: Python lint/format/tests, web lint/test/build, desktop lint/test, the extensions, the SDK; deploy.yml (the web app to Heroku after CI passes on main);
                       desktop-builds.yml (every platform's packages; on a version tag signed, into a draft release); release-channels.yml (a published release to npm, Homebrew, winget)
 .github/ISSUE_TEMPLATE/, DISCUSSION_TEMPLATE/, pull_request_template.md   issue forms, Discussions forms (Q&A, Ideas) and the PR checklist
 CONTRIBUTING.md, CLA.md, TRADEMARKS.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
@@ -298,6 +300,7 @@ cd web && NEURALGTR_DATABASE_URL=postgres://... node scripts/sqlite-to-postgres.
 cd desktop && npm install && npm run web && npm start   # NeuralGTR Desktop: build the web app into it, then run it (docs/product/desktop.md)
 cd desktop && npm run lint && npm test                  # must pass before committing desktop changes
 cd vscode && npm ci && npm run lint && npm test && npm run build   # the VS Code extension (docs/product/vscode.md#installing-it to package it)
+cd sdk && npm ci && npm run lint && npm test && npm run build         # the SDK for ngtr serve (docs/product/agent-host.md#for-your-own-programs)
 cd extension && npm install && npm run lint && npm test && npm run build   # the browser extension; load extension/dist unpacked in chrome://extensions (NEURALGTR_EXTENSION_SERVER=https://... for its server)
 cd desktop && npm run cli && node build/cli/ngtr.cjs --help   # ngtr: NeuralGTR Code in a terminal (needs the web app running for models)
 ngtr models pull ggml-org/Qwen3.5-4B-GGUF && ngtr models serve   # local models without the app (docs/product/local-models.md#running-on-a-server)
@@ -604,7 +607,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
 - GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request to `main`, once a day and by hand.
   A first job (**What changed**) picks the areas a change touches, and each job below runs only for its area: a pull
   request against its base, a push against the last commit whose CI passed on `main`; the daily run and a run by hand
-  check everything. The area rules follow what each part reads (the desktop app, both extensions and the Python tests read
+  check everything. The area rules follow what each part reads (the desktop app, both extensions, the SDK and the Python tests read
   `web/src`; the Python tests read `desktop/src`): when a part starts reading another folder, add it to its rule in the
   same change. A change to `ci.yml` runs everything.
   - **Python:** `uv sync --locked` (lockfile must match `pyproject.toml`),
@@ -615,6 +618,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   - **Local models image:** builds `deploy/local-models/Dockerfile`, runs it, and checks it runs without privileges and
     answers only with its key (only when the image's files or the server's code change).
   - **VS Code extension:** `npm ci`, `npm run lint` (eslint + typecheck), `npm test` (vitest), `npm run build`.
+  - **SDK:** `npm ci`, `npm run lint` (eslint + typecheck), `npm test` (vitest), `npm run build`, with web's packages for the shared code.
   - **Windows sandbox** (on Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in
     `desktop/native/sandbox-win`, including the sandbox itself on a real Windows machine.
   - **Screen control input** (Linux, macOS, Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in

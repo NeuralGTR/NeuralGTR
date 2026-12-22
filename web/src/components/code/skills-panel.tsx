@@ -12,7 +12,7 @@ import { DownloadIcon, EditIcon, PlusIcon, TrashIcon } from "@/components/ui/ico
 
 import { Switch } from "./inspector";
 
-const GROUPS: SkillInfo["source"][] = ["project", "user", "built-in"];
+const GROUPS: SkillInfo["source"][] = ["project", "user", "mcp", "built-in"];
 
 const offKey = () => [...skillsOff()].sort().join("\n");
 
@@ -26,6 +26,7 @@ export function SkillsPanel({ project, model, onChanged }: { project: CodeProjec
   const groups: Record<SkillInfo["source"], { title: string; empty: string }> = {
     project: { title: t("groups.project"), empty: t("groups.projectEmpty") },
     user: { title: t("groups.user"), empty: t("groups.userEmpty") },
+    mcp: { title: t("groups.mcp"), empty: t("groups.mcpEmpty") },
     "built-in": { title: t("groups.builtIn"), empty: "" },
   };
   const [custom, setCustom] = useState<CustomList | null>(null);
@@ -67,6 +68,7 @@ export function SkillsPanel({ project, model, onChanged }: { project: CodeProjec
         setDraft({ scope: "project", name: s.name, description: s.description, body: b?.body ?? "" });
         return;
       }
+      if (s.source === "mcp") return;
       const full = await getSkill(project.id, s.name);
       setDraft({ scope: s.source, name: full.name, description: full.description, body: full.body, previous: full.name });
     });
@@ -116,6 +118,7 @@ export function SkillsPanel({ project, model, onChanged }: { project: CodeProjec
         return (
           <section key={g.source} className="border-b border-border px-4 py-3">
             <h3 className="mb-1 text-xs font-medium tracking-wide text-muted uppercase">{g.title}</h3>
+            {source === "mcp" && items.length > 0 && <p className="py-1 text-xs leading-5 text-muted">{t("mcpNote")}</p>}
             {!items.length && <p className="py-1 text-xs text-muted">{g.empty}</p>}
             <ul>
               {items.map((s) => {
@@ -123,13 +126,16 @@ export function SkillsPanel({ project, model, onChanged }: { project: CodeProjec
                 return (
                   <li key={`${s.source}:${s.name}`} className="flex items-start gap-2 py-2">
                     <div className="min-w-0 flex-1">
-                      <p className="font-mono text-[13px]">/{s.name}</p>
+                      <p className="flex flex-wrap items-center gap-x-2 font-mono text-[13px]">
+                        <span className="min-w-0 break-all">/{s.name}</span>
+                        {s.source === "mcp" && <span className="rounded-full border border-border px-2 font-sans text-[11px] text-muted">{t("fromServer", { server: s.name.split(":")[0] })}</span>}
+                      </p>
                       <p className="text-xs leading-5 text-muted">{shadowed ? t("replacedByYourOwn") : s.description || t("noDescription")}</p>
                     </div>
-                    <button type="button" onClick={() => void edit(s)} aria-label={t("edit", { name: s.name })} title={s.source === "built-in" ? t("customizeSavesACopy") : t("edit2")} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground">
+                    {s.source !== "mcp" && <button type="button" onClick={() => void edit(s)} aria-label={t("edit", { name: s.name })} title={s.source === "built-in" ? t("customizeSavesACopy") : t("edit2")} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground">
                       <EditIcon size={14} />
-                    </button>
-                    {s.source !== "built-in" && (
+                    </button>}
+                    {s.source !== "built-in" && s.source !== "mcp" && (
                       <>
                         <button type="button" onClick={() => run(async () => ((await exportSkill(project.id, s.name)) ? t("exported", { name: s.name }) : null))} aria-label={t("export", { name: s.name })} title={t("exportAsZip")} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground">
                           <DownloadIcon size={14} />

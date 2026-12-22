@@ -54,7 +54,7 @@
     "webSearchInCode": "Websuche in Code",
     "webSearchAndFetch": "web_search und fetch_url, für Dokus, Fehlermeldungen und Paketversionen. Läuft über den Server dieser App, wie in Chats.",
     "agentBrowser": "Agent-Browser",
-    "aBrowserTheAgent": "Ein Browser, mit dem der Agent deinen Dev-Server oder die Seiten des Projekts prüft: lesen, klicken, tippen, Screenshots machen, die Konsole lesen. Du siehst ihm im Browser-Tab des Inspektors zu. Nur die Server dieses Computers und die Dateien des Projekts.",
+    "aBrowserTheAgent": "Ein echter Browser, den du und der Agent teilen, im Browser-Tab des Inspektors. Der Agent prüft dort deinen Dev-Server und die Seiten des Projekts und fragt, bevor er eine Website verwendet.",
     "checkpoints": "Checkpoints",
     "saveTheProjectBefore": "Das Projekt vor jeder Nachricht sichern, damit du dorthin zurückspulen kannst. Aus spart bei großen Projekten etwas Zeit; Zurückspulen ist dann nicht verfügbar.",
     "subfolderInstructions": "Anweisungen in Unterordnern",
@@ -76,7 +76,12 @@
     "resetCodeSettings": "Code-Einstellungen zurücksetzen",
     "putEverySettingOn": "Jede Einstellung auf dieser Seite auf ihren Standard zurücksetzen. Sitzungen, Projekte und Skills bleiben erhalten.",
     "reset": "Zurücksetzen",
-    "noneAddOneE": "Keine. Füge eine hinzu, z. B. Deny git push *."
+    "noneAddOneE": "Keine. Füge eine hinzu, z. B. Deny git push *.",
+    "subagentLimits": "Grenzen für Subagenten",
+    "subagentLimitsHint": "Pro Nachricht, für alle zusammen: wie viele Ebenen tief sie eigene starten dürfen ({min, number}–{max, number}, 1 für keine), wie viele starten dürfen und wie viele Tokens sie verbrauchen dürfen.",
+    "subagentLevels": "Ebenen",
+    "subagentCount": "Subagenten pro Nachricht",
+    "subagentTokens": "Tokens zusammen (leer für keine Grenze)"
   },
   "hooks": {
     "loading": "Wird geladen…",
@@ -132,7 +137,9 @@
       "remote": "Beispiel: ein entfernter Server"
     },
     "fileError": "Deine Datei mit MCP-Servern: {error} Speichern hier ersetzt sie.",
-    "savedNote": "Gespeichert. Server starten mit der nächsten Nachricht."
+    "savedNote": "Gespeichert. Server starten mit der nächsten Nachricht.",
+    "apps": "Apps von MCP-Servern anzeigen",
+    "appsHint": "Manche Server können in Chats und Code eine eigene Seite zeigen: ein Diagramm, ein Formular, eine Karte. Sie läuft in einem abgeschlossenen Rahmen, der den Server nennt, und was sie ändern möchte, wird wie bei Aufrufen des Modells abgefragt. Die Seite darf sich mit den von ihrem Server genannten Websites verbinden, die darüber stehen. Beim Ein- oder Ausschalten starten deine Server neu."
   },
   "memory": {
     "rememberThingsAboutMe": "Dinge über mich merken",
@@ -372,16 +379,40 @@
   },
   "plugins": {
     "plugins": "Plugins",
-    "foldersInNeuralgtrPlugins": "Ordner in ~/.neuralgtr/plugins mit einer plugin.json: Hooks in der Agent-Schleife, Designs (unter Allgemein → Darstellung), Schaltflächen im Eingabefeld und Inspektor-Bereiche. Ein Plugin tut nichts, bis du es einschaltest, und fragt erneut, wenn sich seine Dateien ändern.",
+    "foldersInNeuralgtrPlugins": "Erweiterungen für NeuralGTR Code: Hooks in der Agentenschleife, Themes, Schaltflächen am Eingabefeld, /-Befehle und Panels. Ein Plugin läuft abgeschottet, tut nichts, bevor du es erlaubst, und fragt erneut, wenn sich seine Dateien ändern.",
     "loading": "Wird geladen…",
-    "noPluginsYet": "Noch keine Plugins.",
+    "noPluginsYet": "Noch keine Plugins. Installiere oben eines oder lege einen Ordner mit einer plugin.json in ~/.neuralgtr/plugins ab.",
     "turnOff": "Ausschalten",
     "reviewAndTurnOn": "Prüfen und einschalten…",
     "status": {
       "error": "Nicht nutzbar: {error}",
       "on": "An",
       "off": "Noch nicht eingeschaltet"
-    }
+    },
+    "from": "npm-Paket oder Git-Adresse",
+    "install": "Installieren…",
+    "fetching": "Wird geladen…",
+    "installHint": "Die genaue Version oder der genaue Commit wird geladen und geprüft. Du siehst, was das Plugin hinzufügt, bevor etwas installiert wird. Mit @1.2.3 oder #Branch wählst du selbst.",
+    "installed": "Installiert und eingeschaltet.",
+    "notInstalled": "Es wurde nichts installiert.",
+    "adds": "Fügt hinzu: {what}",
+    "addsHooks": "{count, plural, one {# Hook} other {# Hooks}} ({names})",
+    "addsThemes": "{count, plural, one {Theme} other {Themes}} {names}",
+    "addsButtons": "{count, plural, one {Schaltfläche} other {Schaltflächen}} {names}",
+    "addsCommands": "{count, plural, one {Befehl} other {Befehle}} {names}",
+    "addsPanels": "{count, plural, one {Panel} other {Panels}} {names}",
+    "fromNpm": "Von npm: {name} {version}",
+    "fromGit": "Von Git: {repository} bei {commit}{ref, select, none {} other { ({ref})}}",
+    "yourFolder": "Dein eigener Ordner: {dir}",
+    "check": "Nach Updates suchen",
+    "checking": "Wird geprüft…",
+    "newest": "{name} ist auf dem neuesten Stand.",
+    "updateTo": "Auf {version} aktualisieren…",
+    "updating": "Wird aktualisiert…",
+    "updated": "{name} wurde aktualisiert.",
+    "notUpdated": "{name} wurde nicht aktualisiert.",
+    "remove": "Entfernen…",
+    "removed": "{name} wurde entfernt."
   },
   "screenControl": {
     "screenControl": "Bildschirmsteuerung",
@@ -429,15 +460,10 @@
     "backToChatEsc": "Zurück zum Chat (Esc)",
     "settings": "Einstellungen",
     "settingsSections": "Bereiche der Einstellungen",
-    "appearance": "Darstellung",
-    "matchYourSystemOr": "Wie dein System, oder immer hell oder dunkel.",
     "theme": "Design",
     "modelServer": "Modellserver",
     "connected": "Verbunden.",
     "reconnect": "Neu verbinden",
-    "keyboardShortcuts": "Tastenkürzel",
-    "workWithoutTheMouse": "Arbeite ohne Maus.",
-    "showShortcuts": "Tastenkürzel anzeigen",
     "showTips": "Tipps anzeigen",
     "smallHintsNextTo": "Kleine Hinweise neben Funktionen, die du noch nicht genutzt hast, einer nach dem anderen. Wenn du das einschaltest, erscheinen sie wieder.",
     "resetSettings": "Einstellungen zurücksetzen",
@@ -517,6 +543,8 @@
     "theseSettingsComeFrom": "Diese Einstellungen stammen aus der Richtliniendatei deines Admins ({path}) und können hier nicht geändert werden.",
     "sections": {
       "general": "Allgemein",
+      "appearance": "Darstellung",
+      "shortcuts": "Tastenkürzel",
       "models": "Modelle",
       "responses": "Antworten",
       "tools": "Werkzeuge",
@@ -531,7 +559,8 @@
       "devices": "Geräte",
       "usage": "Nutzung",
       "connectors": "Konnektoren",
-      "about": "Über"
+      "about": "Über",
+      "browser": "Browser"
     },
     "themes": {
       "system": "System",
@@ -561,7 +590,9 @@
       "from": "Von {url}"
     },
     "intros": {
-      "general": "Wie die App aussieht, wo du bist und die Verbindung zum Modellserver.",
+      "general": "Sprache, Hinweise, wo du bist und die Verbindung zum Modellserver.",
+      "appearance": "Dem System folgen, immer hell oder dunkel verwenden oder ein Design wählen. Zeige auf eines, um es auszuprobieren.",
+      "shortcuts": "Klicke auf die Tasten eines Kurzbefehls und drücke dann die neuen. Sie werden auf diesem Gerät gespeichert.",
       "models": "Modelle auf diesem Computer, deine eigenen API-Schlüssel und wie sich jedes Modell verhält.",
       "responses": "Womit jeder Chat beginnt und wie Antworten geschrieben werden.",
       "tools": "Was das Modell beim Antworten tun darf: das Web durchsuchen, Code ausführen, diesen Computer nutzen.",
@@ -576,7 +607,8 @@
       "devices": "Wo du angemeldet bist und was in deinem Konto passiert ist.",
       "usage": "Wie viel du die von uns gehosteten Modelle genutzt hast.",
       "connectors": "Apps, die das Modell in Chats und in Code für dich nutzen kann: deine Arbeitswerkzeuge, Code-Hosts, Dokumente und mehr.",
-      "about": "Welche Version du hast, ihre Updates und wo du mehr lesen kannst."
+      "about": "Welche Version du hast, ihre Updates und wo du mehr lesen kannst.",
+      "browser": "Wie der Browser in Code sucht, was er behält und welche Seiten was dürfen."
     },
     "groups": {
       "look": "Aussehen und Bedienung",
@@ -599,7 +631,9 @@
     "analyticsHint": "Zählt, welche Seiten du öffnest, woher du kamst, dein Land, Gerät und deinen Browser, wie schnell Seiten laden und welche Funktionen du nutzt. Nie, was du tippst oder welches Konto du bist. Wenn du es ausschaltest, wird gelöscht, was für diesen Browser gezählt wurde.",
     "analyticsGpc": "Dein Browser sendet Global Privacy Control, daher wird er nie gezählt.",
     "analyticsFailed": "Das wurde nicht gespeichert. Prüfe deine Verbindung und versuch es noch mal.",
-    "analyticsDesktop": "Einmal am Tag teilt uns diese App mit, dass sie genutzt wurde: ihre Version und die vor einem Update, dein System und die Tage seit dem letzten Mal, damit wir wissen, wie viele Kopien im Einsatz sind. Keine ID und nichts über dich oder deine Chats."
+    "analyticsDesktop": "Einmal am Tag teilt uns diese App mit, dass sie genutzt wurde: ihre Version und die vor einem Update, dein System und die Tage seit dem letzten Mal, damit wir wissen, wie viele Kopien im Einsatz sind. Keine ID und nichts über dich oder deine Chats.",
+    "paletteGroups": "{base, select, dark {Dunkle Designs} other {Helle Designs}}",
+    "palettes": "{id, select, paper {Papier} mist {Nebel} sage {Salbei} lavender {Lavendel} blossom {Blüte} contrastLight {Hoher Kontrast} midnight {Mitternacht} slate {Schiefer} forest {Wald} plum {Pflaume} ember {Glut} black {Schwarz} contrastDark {Hoher Kontrast} other {Papier}}"
   },
   "skillCatalogs": {
     "skillCatalogs": "Skill-Kataloge",
@@ -848,5 +882,60 @@
     "display": "Während es arbeitet, auch Bildschirm an",
     "off": "Aus",
     "couldntSave": "Die Einstellung konnte nicht gespeichert werden."
+  },
+  "browser": {
+    "intro": "Anmeldungen, Verlauf und Einstellungen bleiben auf diesem Computer, bis du sie löschst.",
+    "loading": "Wird geladen…",
+    "cantLoad": "Die Browser-Einstellungen konnten nicht geladen werden: {error}",
+    "working": "Einen Moment…",
+    "cancel": "Abbrechen",
+    "remove": "Entfernen",
+    "removeNamed": "{name} entfernen",
+    "askAgain": "Wieder fragen",
+    "askAgainNamed": "Bei {name} wieder fragen",
+    "searchEngine": "Suchmaschine",
+    "searchEngineHint": "Wird verwendet, wenn du Wörter statt einer Adresse eingibst. Gesendet werden sie erst mit der Eingabetaste.",
+    "signIns": "Anmeldungen importieren",
+    "signInsHint": "Kopiere die Cookies ausgewählter Websites aus einem anderen Browser auf diesem Computer, damit du auch hier angemeldet bist. Du bestätigst jeden Schritt. Der Agent und das Modell sehen sie nie.",
+    "chooseSites": "Websites auswählen",
+    "importFrom": "Websites aus {browser} auswählen",
+    "noBrowsers": "Auf diesem Computer wurde kein Profil von Chrome, Edge, Firefox oder Safari gefunden. Melde dich stattdessen im Browser-Tab bei Websites an.",
+    "pickSites": "Welche Websites aus {browser}?",
+    "profile": "Profil",
+    "filterSites": "Websites filtern",
+    "noSitesFound": "Keine Websites gefunden",
+    "cookies": "{count, plural, one {# Cookie} other {# Cookies}}",
+    "importSites": "{count, plural, =0 {Importieren} one {# Website importieren} other {# Websites importieren}}",
+    "atMost": "Höchstens {max, number} auf einmal",
+    "imported": "{count, plural, one {# Cookie} other {# Cookies}} aus {browser} importiert.",
+    "skipped": "{count, plural, one {# konnte nicht kopiert werden} other {# konnten nicht kopiert werden}}. Falls eine Website eine Anmeldung verlangt, melde dich im Browser-Tab an.",
+    "blocked": {
+      "appBound": "{browser} schützt seine Cookies unter Windows so, dass keine andere App sie lesen kann. NeuralGTR umgeht das nicht: Melde dich stattdessen im Browser-Tab bei der Website an.",
+      "keychain": "Dein System hat NeuralGTR den Schlüssel von {browser} nicht gegeben, die Cookies bleiben gesperrt. Versuche es erneut und erlaube es, oder melde dich im Browser-Tab bei der Website an.",
+      "safari": "macOS gibt die Cookies von Safari nur an Apps mit vollem Festplattenzugriff. Das ist mehr, als hierfür nötig ist: Melde dich stattdessen im Browser-Tab bei der Website an.",
+      "unreadable": "Die Cookies von {browser} konnten nicht gelesen werden. Beende {browser} und versuche es erneut, oder melde dich im Browser-Tab bei der Website an.",
+      "empty": "In {browser} gab es keine Cookies zum Importieren. Melde dich stattdessen im Browser-Tab bei der Website an."
+    },
+    "sites": "Websites, die der Agent verwenden darf",
+    "sitesHint": "Du wurdest zu jeder gefragt, je Projekt. Vor jedem Schritt, der etwas kaufen, senden, löschen oder einer Sache zustimmen könnte, wird weiterhin gefragt.",
+    "noSites": "Noch keine. Der Agent fragt, wenn er eine Website zum ersten Mal braucht.",
+    "always": "Immer",
+    "untilYouQuit": "Bis zum Beenden",
+    "permissions": "Website-Berechtigungen",
+    "permissionsHint": "Was du Websites geantwortet hast, die etwas wollten. Antworten gelten bis zum Beenden.",
+    "noPermissions": "Keine Website hat etwas angefragt. Kamera, Bildschirm, USB und dein lokales Netzwerk werden immer verweigert.",
+    "allowedTo": "{permission, select, microphone {Darf das Mikrofon verwenden} location {Darf deinen Standort erfahren} notifications {Darf Mitteilungen anzeigen} clipboard {Darf lesen, was du kopiert hast} mail {Darf dein Mailprogramm öffnen} other {Erlaubt: {permission}}}",
+    "refusedTo": "{permission, select, microphone {Darf das Mikrofon nicht verwenden} location {Darf deinen Standort nicht erfahren} notifications {Darf keine Mitteilungen anzeigen} clipboard {Darf nicht lesen, was du kopiert hast} mail {Darf dein Mailprogramm nicht öffnen} other {Nicht erlaubt: {permission}}}",
+    "extensions": "Erweiterungen",
+    "extensionsHint": "Entpackte Chrome-Erweiterungen aus einem Ordner deiner Wahl. Sie laufen auf Websites, nicht auf deinen lokalen Seiten.",
+    "addExtension": "Erweiterung hinzufügen…",
+    "extensionLimits": "Hier funktioniert nur ein Teil der Chrome-Erweiterungsfunktionen. Skripte, die Seiten verändern, laufen; Symbolleisten-Schaltflächen und Pop-ups, Cookie-Zugriff und die meisten Blocker nicht. Aus einem Store lassen sich keine Erweiterungen installieren.",
+    "extensionFailed": "Konnte nicht geladen werden. Entferne sie und füge sie erneut hinzu.",
+    "version": "Version {version}",
+    "clearTitle": "Daten löschen",
+    "clearData": "Browserdaten",
+    "clearHint": "Meldet dich hier von allen Websites ab und löscht Cookies, gespeicherte Websitedaten, den Verlauf und alles, was du dem Agenten und Websites erlaubt hast.",
+    "clear": "Daten löschen…",
+    "cleared": "Gelöscht."
   }
 }

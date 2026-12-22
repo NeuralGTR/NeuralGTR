@@ -65,8 +65,10 @@ can't be used again, and the screen offers **Stop and delete** for it when it op
 
 ## Sessions on the cloud computer
 
-In the desktop app, signed in to an account with cloud coding on, a new Code session's message box has a **Local** /
-**Cloud** choice next to the permission mode. **Local**, the default, is the session on this computer as always.
+In the desktop app a Code session's message box has a **Local** / **Cloud** choice next to the permission mode, picked
+before the first message. After it a label with an icon says where the session runs, and a click on it says why that
+stays: start a new session to change it. Where cloud sessions can't be used yet, choosing **Cloud** says why:
+off in this version of the app, not signed in, or not set up on the account's server. **Local**, the default, is the session on this computer as always.
 **Cloud** runs the session's tools on a cloud computer:
 
 1. **Before anything is copied** the same notice as **New cloud computer** shows: the provider, the project's

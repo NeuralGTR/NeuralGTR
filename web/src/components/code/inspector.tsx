@@ -25,14 +25,14 @@ import {
   type McpServerList,
 } from "@/lib/agent/sessions";
 import { onRules, readRules, writeRules } from "@/lib/agent/project-rules";
-import { ago, sessionStats } from "@/lib/agent/stats";
+import { ago, contextParts, sessionStats } from "@/lib/agent/stats";
 import type { Mode } from "@/lib/agent/tools";
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 import { usePlugins } from "@/lib/desktop/plugins-client";
 import { allowedMode, modesFor } from "@/lib/managed-policy";
 import dynamic from "next/dynamic";
 
-import { CloseIcon, DownloadIcon, FolderIcon, ShareIcon, TrashIcon } from "@/components/ui/icons";
+import { BranchIcon, CloseIcon, DownloadIcon, type FileIcon, FolderIcon, GlobeIcon, InfoIcon, SparkleIcon, TerminalIcon, ShareIcon, TrashIcon } from "@/components/ui/icons";
 import { downloadFile, fileSlug } from "@/lib/chat/chat-export";
 import { exportSession } from "@/lib/agent/session-export";
 
@@ -44,16 +44,26 @@ import { BrowserPanel } from "./browser-panel";
 import { ChangesView } from "./changes-view";
 import { RewindMenu } from "./rewind-menu";
 import { RulesEditor } from "./rules-editor";
+import { RunningNow } from "./running-now";
+import { Section } from "./section";
 import { FilesList, reveal } from "./files-panel";
 import { SkillsPanel } from "./skills-panel";
 import { TerminalPanel } from "./terminal-panel";
 
 // Loaded when it opens (docs/product/web.md#loading-speed).
 const CodeShareDialog = dynamic(() => import("@/components/share/code-share-dialog").then((m) => m.CodeShareDialog));
+const PluginPanel = dynamic(() => import("@/components/chat/plugin-panel").then((m) => m.PluginPanel), { ssr: false });
 
 export type InspectorTab = "overview" | "files" | "changes" | "terminal" | "browser" | "skills";
 
-const TABS: { id: InspectorTab }[] = [{ id: "overview" }, { id: "files" }, { id: "changes" }, { id: "terminal" }, { id: "browser" }, { id: "skills" }];
+const TABS: { id: InspectorTab; Icon: typeof FileIcon }[] = [
+  { id: "overview", Icon: InfoIcon },
+  { id: "files", Icon: FolderIcon },
+  { id: "changes", Icon: BranchIcon },
+  { id: "terminal", Icon: TerminalIcon },
+  { id: "browser", Icon: GlobeIcon },
+  { id: "skills", Icon: SparkleIcon },
+];
 
 type Checkpoint = Extract<AgentItem, { kind: "checkpoint" }>;
 
@@ -61,12 +71,17 @@ type Checkpoint = Extract<AgentItem, { kind: "checkpoint" }>;
  * The right-hand Inspector of a Code session (docs/product/code.md#inspector): an overview of the session
  * (status, model and where it sends the code, mode, project folder, sandbox and network, numbers, task list,
  * checkpoints, allowed commands), the project's files, the session's changes, the terminal and the agent's browser.
- * Docked on wide windows (wider on the Browser tab, so pages get room), a drawer on narrow ones.
+ * Docked on wide windows (wider on the Browser tab and for a file's preview, so pages get room), a drawer on narrow ones.
  */
 export function Inspector(props: {
   tab: InspectorTab;
   onTab: (t: InspectorTab) => void;
   onClose: () => void;
+  /** The file the Files tab previews, by its path; null for the list. */
+  preview: string | null;
+  onPreview: (path: string | null) => void;
+  /** Opens Settings → Browser. */
+  onBrowserSettings?: () => void;
   session: CodeSession;
   /** Where the session works: the project, or its own worktree of it. */
   project: CodeProject;
@@ -80,12 +95,17 @@ export function Inspector(props: {
   model: ModelInfo | undefined;
   destination: string;
   contextTokens: number;
+  /** The helper sessions this one leads that are working now. */
+  helpers: { id: string; title: string; doing: string }[];
+  onOpenSession: (id: string) => void;
   onNetwork: (on: boolean) => void;
   onRewind: (checkpointId: string, restore: RewindRestore) => void;
   /** Scrolls the transcript to a checkpoint's message. */
   onJump: (checkpointId: string) => void;
   onUndoAll: () => Promise<void>;
   onDeleted: () => void;
+  /** Sends a message in the session as the user, for a plugin's panel; unset while a turn runs or nothing can be sent. */
+  say?: (text: string) => void;
 }) {
   const tr = useTranslations("code.inspector");
   const { session, project } = props;
@@ -94,22 +114,27 @@ export function Inspector(props: {
   const remote = useRemoteCode();
   const tabs = remote ? TABS.filter((t) => t.id !== "terminal" && t.id !== "browser") : TABS;
   return (
+    // A page or a preview gets the wider panel, but never the 420px the chat needs beside a 280px sidebar.
     <aside
       aria-label={tr("inspector")}
-      className={`flex h-full w-full flex-col border-l border-border bg-background max-lg:shadow-[var(--shadow)] lg:shrink-0 ${props.tab === "browser" && !remote ? "lg:w-[min(760px,55vw)]" : "lg:w-[380px]"}`}
+      className={`flex h-full w-full flex-col border-l border-border bg-background max-lg:shadow-[var(--shadow)] lg:shrink-0 ${!remote && (props.tab === "browser" || (props.tab === "files" && props.preview)) ? "lg:w-[clamp(380px,100vw-700px,760px)]" : "lg:w-[380px]"}`}
     >
       <div data-titlebar="panel" className="flex h-16 shrink-0 items-center gap-1 border-b border-border px-3">
-        <div role="tablist" aria-label={tr("inspector")} className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none]">
-          {tabs.map((t) => (
+        <div role="tablist" aria-label={tr("inspector")} className="flex min-w-0 flex-1 gap-0.5">
+          {/* Icons, with the open tab's name: six names don't fit the panel in any language. */}
+          {tabs.map(({ Icon, ...t }) => (
             <button
               key={t.id}
               type="button"
               role="tab"
               aria-selected={props.tab === t.id}
               onClick={() => props.onTab(t.id)}
-              className={`min-h-9 shrink-0 rounded-full px-2.5 text-sm transition-colors ${props.tab === t.id ? "bg-hover font-medium text-foreground" : "text-muted hover:text-foreground"}`}
+              aria-label={tr("tabs", { tab: t.id })}
+              title={tr("tabs", { tab: t.id })}
+              className={`flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full text-sm transition-colors ${props.tab === t.id ? "bg-hover px-3 font-medium text-foreground" : "shrink-0 text-muted hover:bg-hover hover:text-foreground"}`}
             >
-              {tr("tabs", { tab: t.id })}
+              <Icon size={16} className="shrink-0" />
+              {props.tab === t.id && <span className="truncate">{tr("tabs", { tab: t.id })}</span>}
             </button>
           ))}
         </div>
@@ -123,9 +148,9 @@ export function Inspector(props: {
         </button>
       </div>
       {props.tab === "overview" && <Overview {...props} />}
-      {props.tab === "files" && <FilesList project={project} version={version} />}
+      {props.tab === "files" && <FilesList project={project} version={version} preview={props.preview} onPreview={props.onPreview} />}
       {props.tab === "terminal" && !remote && <TerminalPanel key={project.id} project={project} />}
-      {props.tab === "browser" && !remote && <BrowserPanel key={project.id} project={project} />}
+      {props.tab === "browser" && !remote && <BrowserPanel key={project.id} project={project} onSettings={props.onBrowserSettings} />}
       {props.tab === "skills" && <SkillsPanel project={project} model={props.model?.id} />}
       {props.tab === "changes" && (
         <ChangesView
@@ -136,18 +161,6 @@ export function Inspector(props: {
         />
       )}
     </aside>
-  );
-}
-
-function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
-  return (
-    <section className="border-b border-border px-4 py-4">
-      <div className="mb-2.5 flex items-center gap-2">
-        <h3 className="flex-1 text-xs font-medium tracking-wide text-muted uppercase">{title}</h3>
-        {aside}
-      </div>
-      {children}
-    </section>
   );
 }
 
@@ -199,6 +212,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
   const { policy } = useManagedPolicy();
   const remote = useRemoteCode();
   const stats = useMemo(() => sessionStats(session.items), [session.items]);
+  const parts = useMemo(() => contextParts(session.items), [session.items]);
   const checkpoints = session.items.filter((it): it is Checkpoint => it.kind === "checkpoint");
   const [title, setTitle] = useState(session.title);
   const [sharing, setSharing] = useState(false);
@@ -232,7 +246,8 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
   const dot = props.waiting ? "bg-[#d97706]" : props.running ? "animate-pulse bg-accent" : "bg-muted";
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    // `relative` keeps its hidden labels inside the scroller; outside it they would make the window itself scroll.
+    <div className="relative min-h-0 flex-1 overflow-y-auto">
       <Section title={tr("status")}>
         <div className="flex items-center gap-2.5">
           <span className={`size-2.5 shrink-0 rounded-full ${dot}`} />
@@ -252,6 +267,8 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
           <p className="mt-1 text-xs text-muted">{props.destination}</p>
         </div>
       </Section>
+
+      <RunningNow session={session} projectId={project.id} running={props.running} helpers={props.helpers} onOpenSession={props.onOpenSession} />
 
       <Section title={tr("permissions")}>
         <div className="flex flex-col gap-1" role="radiogroup" aria-label={tr("permissions")}>
@@ -371,6 +388,11 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
             </span>
           </Row>
         )}
+        {stats.subagentTokens > 0 && (
+          <Row label={tr("bySubagents")}>
+            <span className="tabular-nums">{tr("tokenCount", { tokens: stats.subagentTokens })}</span>
+          </Row>
+        )}
         <div className="mt-3">
           <div className="mb-1 flex justify-between text-xs text-muted">
             <span>{tr("context")}</span>
@@ -382,7 +404,16 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
           <div className="h-1.5 overflow-hidden rounded-full bg-border">
             <div className={`h-full rounded-full ${share > 0.85 ? "bg-danger" : "bg-accent"}`} style={{ width: `${Math.max(2, share * 100)}%` }} />
           </div>
-          <p className="mt-1 text-xs text-muted">{tr("whenItFillsThe")}</p>
+          {/* What the window is filled with, largest first. */}
+          <ul className="mt-2 flex flex-col gap-0.5 text-xs">
+            {parts.map((p) => (
+              <li key={p.part} className="flex justify-between gap-3">
+                <span className="min-w-0 truncate text-muted">{tr("contextPart", { part: p.part })}</span>
+                <span className="shrink-0 tabular-nums">{tr("contextShare", { tokens: p.tokens, share: Math.round((p.tokens / Math.max(1, stats.tokens)) * 100) })}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-muted">{tr("whenItFillsThe")}</p>
         </div>
       </Section>
 
@@ -434,7 +465,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         <ProjectRules projectId={project.id} />
       </Section>
 
-      <PluginSections projectId={project.id} />
+      <PluginSections project={project} say={props.say} />
 
       <div className="flex flex-col items-start gap-1 px-4 py-4">
         <button
@@ -480,10 +511,16 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
  * Plugins (docs/product/code.md#plugins): the panels turned-on plugins add here, and this project's own plugins
  * with whether each is on. Yours are managed in Settings → Code.
  */
-function PluginSections({ projectId }: { projectId: string }) {
+function PluginSections({ project, say }: { project: CodeProject; say?: (text: string) => void }) {
   const t = useTranslations("code.inspector");
-  const { plugins, approve, forget } = usePlugins(projectId);
+  const { plugins, approve, forget } = usePlugins(project.id);
   const panels = (plugins ?? []).flatMap((p) => (p.slots ?? []).flatMap((sl) => (sl.slot === "inspector" ? [{ key: `${p.id}/${sl.title}`, title: sl.title, markdown: sl.markdown }] : [])));
+  // Pages of the plugins' own, in a sandboxed frame that names the plugin (docs/product/code.md#panels).
+  const pages = (plugins ?? []).flatMap((p) =>
+    (p.slots ?? []).flatMap((sl) =>
+      sl.slot === "panel" && sl.place === "inspector" ? [{ at: { plugin: p.id, panel: sl.id, project: { id: project.id, name: project.name } }, title: sl.title, plugin: p.name }] : [],
+    ),
+  );
   const own = (plugins ?? []).filter((p) => p.scope === "project");
   const link = "self-start text-xs text-muted underline hover:text-foreground";
   return (
@@ -494,6 +531,11 @@ function PluginSections({ projectId }: { projectId: string }) {
             <Markdown text={panel.markdown} />
           </div>
         </Section>
+      ))}
+      {pages.map((p) => (
+        <div key={`${p.at.plugin}/${p.at.panel}`} className="border-b border-border px-4 py-4">
+          <PluginPanel at={p.at} title={p.title} plugin={p.plugin} say={say} />
+        </div>
       ))}
       {own.length > 0 && (
         <Section title={t("projectPlugins")}>

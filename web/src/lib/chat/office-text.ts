@@ -13,13 +13,14 @@ export const MAX_SHEET_COLUMNS = 100;
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
-function decode(s: string): string {
+/** XML's entities as characters. */
+export function decode(s: string): string {
   return s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) => {
     if (e[0] === "#") {
       const code = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : m;
+      return code <= 0x10ffff ? String.fromCodePoint(code) : m;
     }
-    return ENTITIES[e] ?? m;
+    return Object.hasOwn(ENTITIES, e) ? ENTITIES[e] : m;
   });
 }
 
@@ -100,7 +101,7 @@ export function docxText(bytes: Uint8Array): string {
 // ---------- Excel ----------
 
 /** Column letters of a cell reference ("AB12" → 27, zero-based). */
-function columnIndex(ref: string): number {
+export function columnIndex(ref: string): number {
   let n = 0;
   for (const ch of /^[A-Z]+/i.exec(ref)?.[0].toUpperCase() ?? "") n = n * 26 + (ch.charCodeAt(0) - 64);
   return n - 1;

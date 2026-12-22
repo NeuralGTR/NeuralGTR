@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { chatWindow } from "@/lib/chat/api-client";
 import { imageDescriber } from "@/lib/chat/image-describe";
-import { Activity, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Activity, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import {
@@ -35,7 +35,12 @@ import { estimateTokens } from "@/lib/chat/attachments";
 import { contextUsage } from "@/lib/chat/context-usage";
 import { chatUsage, spendState } from "@/lib/chat/chat-usage";
 import { useLocalModels } from "@/hooks/use-local-models";
+import { ModelSwitchNote } from "@/components/chat/model-switch-note";
+import { modelSwitch } from "@/lib/chat/model-switch";
+import { useReadAhead } from "@/hooks/use-read-ahead";
+import { useRemoteOffer } from "@/hooks/use-remote-offer";
 import { chooseModel } from "@/lib/models/model-choice";
+import { closeWindow, isCodeWindow, windowStart } from "@/lib/desktop/app-windows";
 import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop/desktop-app";
 import { activePreset, pickModel, pickPreset } from "@/lib/models/presets";
 import { externalModelId } from "@/lib/models/providers";
@@ -55,6 +60,7 @@ import { useWhatsNew } from "@/hooks/use-whats-new";
 import { useChat } from "@/hooks/use-chat";
 import { useIsClient } from "@/hooks/use-is-client";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { useMenuShortcuts, useShortcutKeys, useShortcuts } from "@/hooks/use-shortcuts";
 import { useTheme } from "@/hooks/use-theme";
 import { useVoiceMode } from "@/hooks/use-voice-mode";
 import { useRealtimeVoice } from "@/hooks/use-realtime-voice";
@@ -86,11 +92,11 @@ import { ProjectHeader, ProjectPanels, type PeopleAccess } from "./project-home"
 import { SearchDialog } from "./search-dialog";
 import type { ModelsTab } from "./models-settings";
 import type { SettingsSection } from "./settings-page";
-import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
 import { useChatSkills } from "@/hooks/use-chat-skills";
 import { CODE_NEW_EVENT, CODE_SEARCH_EVENT } from "@/components/code/code-events";
-import { desktopBridge, useCodeBridge, useDesktopBridge } from "@/lib/desktop/desktop-bridge";
+import { ElsewhereFrame } from "@/components/code/elsewhere";
+import { desktopBridge, onDesktopEvent, useCodeBridge, useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { UpdateBanner } from "./update-banner";
 import { SETUP_KEY, WelcomeDialog, WELCOME_KEY, type Route } from "./welcome-dialog";
 
@@ -99,6 +105,7 @@ import { SETUP_KEY, WelcomeDialog, WELCOME_KEY, type Route } from "./welcome-dia
  * (docs/product/web.md#loading-speed). Settings and Schedules stay mounted (closed) as before and load right after the
  * page; Code, voice mode and the canvas load when they're shown.
  */
+const CodeWindow = dynamic(() => import("@/components/code/code-window").then((m) => m.CodeWindow), { ssr: false });
 const SettingsPage = dynamic(() => import("./settings-page").then((m) => m.SettingsPage), { ssr: false });
 const SchedulesDialog = dynamic(() => import("./schedules-dialog").then((m) => m.SchedulesDialog), { ssr: false });
 const VoiceMode = dynamic(() => import("./voice-mode").then((m) => m.VoiceMode), { ssr: false });
@@ -148,7 +155,8 @@ export function ChatApp({ initialView = "chat" }: { initialView?: AppView } = {}
   // Chat state lives in localStorage, so render only in the browser.
   const isClient = useIsClient();
   return isClient ? (
-    <ChatView initialView={initialView} />
+    // A window with Code sessions only never loads the chats: one page keeps them (docs/product/desktop.md#windows).
+    isCodeWindow() ? <CodeWindow /> : <ChatView initialView={initialView} />
   ) : (
     // While the app starts: the mark, fading in only if starting takes a moment (no flash on fast loads).
     <div className="flex h-dvh items-center justify-center bg-background text-foreground" aria-busy="true" aria-label={t("loadingNeuralgtr")}>
@@ -200,12 +208,15 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const bridge = useDesktopBridge();
   // Code's workspace runs here in the desktop app, or in a browser connected to a paired computer (docs/product/remote.md).
   const codeHere = useCodeBridge();
-  const remoteOn = useRemoteCodeOffered(bridge);
+  const { on: remoteOn, served } = useRemoteOffer(bridge);
+  const onlyCode = served !== null;
   const goView = useCallback((next: AppView) => {
+    // `ngtr serve` serves Code alone: there are no chats to go to (docs/product/remote.md#a-server-ngtr-serve).
+    if (onlyCode && next === "chat") return;
     switchView(view, next, setView);
     const path = next === "code" ? "/app/code" : "/app";
     if (window.location.pathname !== path) window.history.pushState(null, "", path);
-  }, [setView, view]);
+  }, [setView, view, onlyCode]);
   useEffect(() => {
     const onPop = () => switchView(view, viewOf(window.location.pathname), setView);
     window.addEventListener("popstate", onPop);
@@ -359,7 +370,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
   }, [session, openSettings]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [schedulesOpen, setSchedulesOpen] = useState(false);
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const shortcuts = useShortcuts();
+  useMenuShortcuts();
   const [projectOpen, setProjectOpen] = useState<Project | "new" | null>(null);
   // A chat that goes into the project being made (dropped on "new project", or its menu's New project…).
   const [projectChat, setProjectChat] = useState<string | null>(null);
@@ -416,6 +428,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
         closeOnPhone: () => setMobileOpen(false),
         modEnter: chat.settings.sendKey === "mod-enter",
         onConnect: (where) => openSettings("models", where),
+        onBrowserSettings: bridge ? () => openSettings("browser") : undefined,
         customModels: chat.settings.customModels,
         onCustomModel: (model) => chat.setSettings((s) => ({ ...s, customModels: [...s.customModels.filter((id) => id !== model), model].slice(-50) })),
         modelOptions: chat.settings.modelOptions,
@@ -437,7 +450,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
             type="button"
             onClick={() => toggleDesktop(true)}
             aria-label={t("openSidebar")}
-            title={t("openSidebarB")}
+            title={t("openSidebarB", { keys: shortcuts.text("sidebar") })}
             className={`${iconBtn} hidden md:flex`}
           >
             <SidebarIcon />
@@ -449,7 +462,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   );
   const { newChat } = chat;
   // Code in this shell (desktop app): ⌘O / ⌘K and the File menu's New and Search go to Code's sessions.
-  const inCode = view === "code" && codeHere;
+  const inCode = view === "code" && (codeHere || onlyCode);
   /** A project's page: a blank chat in it (docs/product/web.md#projects). */
   const openProject = (id: string) => {
     goView("chat");
@@ -467,55 +480,47 @@ function ChatView({ initialView }: { initialView: AppView }) {
     setPrivate(!isPrivate);
     setMobileOpen(false);
   }, [setPrivate, isPrivate]);
+  // The app's shortcuts, with the keys the user gave them (lib/shortcuts.ts).
+  useShortcutKeys({
+    // In Code, New and Search act on Code sessions (components/code/code-workspace.tsx), not chats.
+    newChat: () => (inCode ? void window.dispatchEvent(new Event(CODE_NEW_EVENT)) : startNew()),
+    privateChat: togglePrivate,
+    searchChats: () => {
+      if (inCode) return void window.dispatchEvent(new Event(CODE_SEARCH_EVENT));
+      setMobileOpen(false);
+      setSettingsOpen(false);
+      setSearchOpen((v) => !v);
+    },
+    shortcuts: () => {
+      setSearchOpen(false);
+      openSettings("shortcuts");
+    },
+    sidebar: () => (isDesktop ? toggleDesktop(!desktopOpen) : setMobileOpen((v) => !v)),
+    // In Code it closes a session tab (components/code/code-workspace.tsx); here, the window.
+    closeTab: () => (view === "code" || !bridge ? false : closeWindow()),
+  });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey;
-      if (e.key === "Escape" && mobileOpen) {
-        setMobileOpen(false);
-      } else if (e.key === "Escape" && isStreaming && !e.defaultPrevented && !document.querySelector("dialog[open]")) {
-        // Esc stops the reply, unless it is closing a dialog, menu or edit box first.
-        stop();
-      } else if (inCode && mod && !e.altKey && !e.shiftKey && (e.key.toLowerCase() === "o" || e.key.toLowerCase() === "k")) {
-        // In Code, ⌘O and ⌘K act on Code sessions (components/code/code-workspace.tsx), not chats.
-        e.preventDefault();
-        window.dispatchEvent(new Event(e.key.toLowerCase() === "o" ? CODE_NEW_EVENT : CODE_SEARCH_EVENT));
-      } else if (mod && !e.altKey && e.key.toLowerCase() === "o") {
-        // ⌘O (two keys; browsers keep ⌘N for a new window). ⇧⌘O still works.
-        e.preventDefault();
-        startNew();
-      } else if (mod && e.shiftKey && e.key.toLowerCase() === "p") {
-        e.preventDefault();
-        togglePrivate();
-      } else if (mod && !e.shiftKey && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setMobileOpen(false);
-        setSettingsOpen(false);
-        setShortcutsOpen(false);
-        setSearchOpen((v) => !v);
-      } else if (mod && (e.key === "/" || e.key === "?")) {
-        e.preventDefault();
-        setSearchOpen(false);
-        setSettingsOpen(false);
-        setShortcutsOpen((v) => !v);
-      } else if (mod && !e.shiftKey && e.key.toLowerCase() === "b") {
-        e.preventDefault();
-        if (isDesktop) toggleDesktop(!desktopOpen);
-        else setMobileOpen((v) => !v);
-      }
+      if (e.key !== "Escape") return;
+      if (mobileOpen) setMobileOpen(false);
+      // Esc stops the reply, unless it is closing a dialog, menu or edit box first.
+      else if (isStreaming && !e.defaultPrevented && !document.querySelector("dialog[open]")) stop();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [startNew, togglePrivate, toggleDesktop, desktopOpen, isDesktop, mobileOpen, stop, isStreaming, inCode]);
+  }, [mobileOpen, stop, isStreaming]);
 
   // The desktop app's native menus (File -> New Chat, View -> Toggle Sidebar, ...; lib/desktop/desktop-app.ts).
   const isDesktopApp = useIsDesktopApp();
   const whatsNew = useWhatsNew();
   useLinkedWorkspaces(chat.projects, chat.memories, isDesktopApp);
   useLocalModels(
+    "chat",
     chat.settings.model,
     // The chosen local model was deleted: the chat picks another, as on a first visit.
     () => chat.setSettings((s) => ({ ...s, model: chooseModel(chat.models, "", false) })),
   );
+  useReadAhead(!inCode && !isStreaming, chat.settings.model, chat.models.find((m) => m.id === chat.settings.model)?.provider?.label, chat.readChatAhead);
   const desktopCommands = useMemo(
     () => ({
       "new-chat": () => (inCode ? window.dispatchEvent(new Event(CODE_NEW_EVENT)) : startNew()),
@@ -525,13 +530,29 @@ function ChatView({ initialView }: { initialView: AppView }) {
       about: () => openSettings("about"),
       // A notification about a better local model (desktop/src/local-catalog.ts).
       "local-models": () => openSettings("models", "local"),
-      shortcuts: () => setShortcutsOpen(true),
+      shortcuts: () => openSettings("shortcuts"),
+      "browser-settings": () => openSettings("browser"),
       code: () => goView("code"),
+      ...(view === "code" ? {} : { "close-tab": closeWindow }),
       "toggle-sidebar": () => (isDesktop ? toggleDesktop(!desktopOpen) : setMobileOpen((v) => !v)),
     }),
-    [startNew, togglePrivate, openSettings, isDesktop, toggleDesktop, desktopOpen, goView, inCode],
+    [startNew, togglePrivate, openSettings, isDesktop, toggleDesktop, desktopOpen, goView, inCode, view],
   );
   useDesktopCommands(desktopCommands);
+  // Asked for in another window, by a notification or while this page loaded (docs/product/desktop.md#windows).
+  const showSession = useEffectEvent((id: unknown) => {
+    if (typeof id !== "string") return;
+    setCodeOpen({ key: uuid(), sessionId: id });
+    goView("code");
+  });
+  useEffect(() => {
+    const off = onDesktopEvent("windows:open-session", (id) => showSession(id));
+    void windowStart().then((s) => {
+      s?.commands.forEach((c) => window.dispatchEvent(new Event(`neuralgtr:${c}`)));
+      s?.sessions.forEach((id) => showSession(id));
+    });
+    return off;
+  }, []);
 
   // "Open in canvas" from a code block or reply: the canvas takes the new content and
   // keeps what it had as a version (Undo brings it back).
@@ -658,8 +679,10 @@ function ChatView({ initialView }: { initialView: AppView }) {
   );
   const chatSlash = useChatSkills(chat.settings.skills);
   const chatBases = basesFor(chat.knowledge.bases, chat.active ?? undefined, activeProject, activePreset(chat.settings));
+  const pictures = messages.flatMap((m) => m.attachments?.filter((a) => a.kind === "image").map((a) => a.name) ?? []);
   const composer = (
     <Composer
+      pictures={pictures}
       slashCommands={chatSlash}
       modEnter={chat.settings.sendKey === "mod-enter"}
       context={
@@ -804,6 +827,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
             if (!isDesktop) setMobileOpen(false);
           }}
           codeSlot={codeHere ? setCodeSlot : undefined}
+          served={served}
           account={<AccountMenu info={account.info} error={account.error} onRetry={() => void account.refresh()} onSignOut={() => void chat.accountSync.syncNow().finally(account.signOut)} />}
         />
       </div>
@@ -823,7 +847,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
         {codeOpened && (
           <Activity mode={view === "code" ? "visible" : "hidden"}>
             {bridge ? (
-              codeWorkspace
+              <ElsewhereFrame>{codeWorkspace}</ElsewhereFrame>
             ) : remoteOn ? (
               // In a browser: a paired computer's Code, when this browser has full access to one (docs/product/remote.md);
               // signed in, the account's synced sessions until then (docs/product/sync.md#code-sessions).
@@ -862,14 +886,14 @@ function ChatView({ initialView }: { initialView: AppView }) {
                     type="button"
                     onClick={() => toggleDesktop(true)}
                     aria-label={t("openSidebar")}
-                    title={t("openSidebarB")}
+                    title={t("openSidebarB", { keys: shortcuts.text("sidebar") })}
                     className={`${iconBtn} hidden md:flex`}
                   >
                     <SidebarIcon />
                   </button>
                   {/* Only when there is a chat to leave: on an empty new chat it would do nothing. */}
                   {chat.active && (
-                    <button type="button" onClick={startNew} aria-label={t("newChat")} title={t("newChatO")} className={`${iconBtn} hidden md:flex`}>
+                    <button type="button" onClick={startNew} aria-label={t("newChat")} title={t("newChatO", { keys: shortcuts.text("newChat") })} className={`${iconBtn} hidden md:flex`}>
                       <PlusIcon size={18} />
                     </button>
                   )}
@@ -927,7 +951,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 onClick={togglePrivate}
                 aria-pressed={isPrivate}
                 aria-label={isPrivate ? t("turnOffPrivateChat") : t("privateChat")}
-                title={isPrivate ? t("leavePrivateChatP") : t("privateChatNotSaved")}
+                title={isPrivate ? t("leavePrivateChatP", { keys: shortcuts.text("privateChat") }) : t("privateChatNotSaved", { keys: shortcuts.text("privateChat") })}
                 className={`flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors max-sm:h-10 max-sm:w-10 max-sm:justify-center max-sm:px-0 ${isPrivate ? "" : "max-sm:hidden"} ${
                   isPrivate
                     ? "border-transparent bg-accent-soft font-medium text-accent-ink"
@@ -1087,6 +1111,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
                   {t("replyingTo", { typing: chat.sync.typing })}
                 </p>
               )}
+              <ModelSwitchNote change={chat.isStreaming ? null : modelSwitch(lastStats?.model, currentModel, usage.used)} name={currentModel ? modelName(currentModel.id) : ""} />
               {composer}
               {!isEmpty && (
                 <p className="mt-2 text-center text-xs text-muted">
@@ -1254,10 +1279,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
         knowledge={chat.knowledge}
         accountSync={chat.accountSync}
         models={chat.models}
-        onShowShortcuts={() => {
-          setSettingsOpen(false);
-          setShortcutsOpen(true);
-        }}
       />
       <KnowledgePicker
         open={knowledgeOpen}
@@ -1294,7 +1315,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
           goView("chat");
         }}
       />
-      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <ShareDialog
         open={shareFor !== null}
         onClose={() => setShareFor(null)}
@@ -1333,23 +1353,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
       <ReportDialog open={reportFor !== null} onClose={() => setReportFor(null)} target={reportFor ?? {}} />
     </div>
   );
-}
-
-/** Whether this site offers a paired computer's Code in the browser (app/api/remote: where the relay runs). */
-function useRemoteCodeOffered(desktop: boolean): boolean {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    if (desktop) return;
-    let live = true;
-    fetch("/api/remote", { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<{ on?: boolean }>) : { on: false }))
-      .then((v) => live && setOn(v.on === true))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [desktop]);
-  return on;
 }
 
 /** The context card's spending-limit rows: each limit set, with what is spent against it. */

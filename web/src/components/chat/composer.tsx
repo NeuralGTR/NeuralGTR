@@ -12,15 +12,14 @@ import {
   ClockIcon,
   CloseIcon,
   GlobeIcon,
-  MicIcon,
   PaperclipIcon,
   PlusIcon,
   SearchIcon,
   StopIcon,
   WaveIcon,
 } from "@/components/ui/icons";
-import { useDictation } from "@/hooks/use-dictation";
-import { useRecorder } from "@/hooks/use-recorder";
+import { useImageMentions } from "@/hooks/use-image-mentions";
+import { useVoiceInput } from "@/hooks/use-voice-input";
 import {
   MAX_FOLDER_FILES,
   droppedFiles,
@@ -41,6 +40,8 @@ import { withQuestion } from "@/lib/chat/side-question";
 import { ActionMenu } from "./action-menu";
 import { AttachmentChip } from "./attachment-chip";
 import { ContextMeter, type ContextInfo } from "./context-meter";
+import { MentionBackdrop } from "./mention-backdrop";
+import { MicButton } from "./mic-button";
 
 const plusBtn =
   "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground";
@@ -96,6 +97,8 @@ interface ComposerProps {
   context?: ContextInfo;
   /** Text to add to the box (a Code comment or side question, docs/product/code.md#commenting-on-code); a new key adds it again. */
   insert?: { key: number; text: string };
+  /** Names of the pictures already in the chat, so a new one gets its own (lib/chat/image-mentions.ts). */
+  pictures?: readonly string[];
 }
 
 export interface QueuedItem {
@@ -130,6 +133,7 @@ export function Composer({
   slashCommands,
   modEnter = false,
   insert,
+  pictures,
 }: ComposerProps) {
   const t = useTranslations("composer");
   const format = useFormatter();
@@ -149,23 +153,8 @@ export function Composer({
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
-  // Voice typing appends to whatever was in the box when the mic was turned on.
-  const dictationBase = useRef("");
-  // Whisper (the local server, or in this browser where the browser's recognizer can't work: the desktop app);
-  // else the browser's recognizer, until its speech service turns out unreachable (lib/voice/transcribe.ts).
-  const recorder = useRecorder((spoken) => setText((t) => (t.trim() ? `${t.trimEnd()} ${spoken}` : spoken)));
-  const dictation = useDictation((finalText, interim) => {
-    const base = dictationBase.current;
-    const spoken = (finalText + interim).trim();
-    setText(base && spoken ? `${base} ${spoken}` : base + spoken);
-  }, recorder.recheck);
-  const micOn = recorder.available ? recorder.recording : dictation.listening;
-  const toggleMic = () => {
-    if (recorder.available) return recorder.recording ? recorder.stop() : void recorder.start();
-    if (dictation.listening) return dictation.stop();
-    dictationBase.current = text.trimEnd();
-    dictation.start();
-  };
+  const images = useImageMentions({ box: textRef, text, setText, attachments, setAttachments, taken: pictures });
+  const voice = useVoiceInput(text, setText);
 
   useEffect(() => {
     // Skip on touch screens, where focusing pops up the keyboard.
@@ -187,7 +176,7 @@ export function Composer({
   }, [insertSeen]);
 
   // Sending while GTR replies is allowed: the message waits in the queue (use-chat.ts).
-  const canSend = !disabled && reading === 0 && !recorder.transcribing && (!!text.trim() || attachments.length > 0);
+  const canSend = !disabled && reading === 0 && !voice.transcribing && (!!text.trim() || attachments.length > 0);
   const tools = [
     ...(webSearch ? [{ label: t("tools.search"), hint: t("tools.searchHint"), icon: GlobeIcon, onSelect: webSearch.toggle, on: webSearch.on }] : []),
     ...(research ? [{ label: t("tools.research"), hint: t("tools.researchHint"), icon: SearchIcon, onSelect: research.toggle, on: research.on }] : []),
@@ -211,13 +200,19 @@ export function Composer({
     setError(null);
     // Zip archives are opened and their files attached; many files are read a few at a time.
     setReading((n) => n + 1);
-    const errors = await readAttachments(files, {
+    const named = images.rename([...files]);
+    const read = new Set<string>();
+    const errors = await readAttachments(named, {
       images: vision,
       video,
       onStart: (count) => setReading((n) => n + count - 1),
-      onRead: (a) => setAttachments((list) => [...list, a]),
+      onRead: (a) => {
+        if (a.kind === "image") read.add(a.name);
+        setAttachments((list) => [...list, a]);
+      },
       onDone: () => setReading((n) => n - 1),
     });
+    images.added(named, read);
     setError(errorSummary(errors));
   };
 
@@ -232,9 +227,7 @@ export function Composer({
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
     if (!canSend) return;
-    // Drop any words still in flight, so they can't land in the cleared box.
-    if (dictation.listening) dictation.cancel();
-    if (recorder.recording) recorder.cancel();
+    voice.cancel();
     onSend(withQuestion(text), attachments);
     setText("");
     setAttachments([]);
@@ -242,6 +235,7 @@ export function Composer({
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (images.backspace(e)) return;
     if (slashItems.length) {
       const i = Math.min(slashActive, slashItems.length - 1);
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -395,7 +389,7 @@ export function Composer({
         {(attachments.length > 0 || reading > 0) && (
           <div className="flex flex-wrap gap-2 px-3 pt-3">
             {attachments.map((a) => (
-              <AttachmentChip key={a.id} attachment={a} onRemove={() => setAttachments((l) => l.filter((x) => x.id !== a.id))} />
+              <AttachmentChip key={a.id} attachment={a} onRemove={() => images.remove(a)} onMention={() => images.mention([a.name])} />
             ))}
             {reading > 0 && (
               <span className="flex items-center gap-2 rounded-2xl border border-border px-3 py-2 text-xs text-muted">
@@ -405,37 +399,39 @@ export function Composer({
             )}
           </div>
         )}
-        <textarea
-          ref={textRef}
-          value={text}
-          onChange={(e) => {
-            // Typing takes over from voice input; otherwise the next result would overwrite it.
-            if (dictation.listening) dictation.cancel();
-            setText(e.target.value);
-            setSlashActive(0);
-          }}
-          onKeyDown={onKeyDown}
-          onPaste={onPaste}
-          aria-controls={slashItems.length ? "slash-menu" : undefined}
-          aria-autocomplete={slashCommands ? "list" : undefined}
-          aria-activedescendant={slashItems.length ? `slash-${slashItems[Math.min(slashActive, slashItems.length - 1)].name}` : undefined}
-          rows={1}
-          autoFocus={autoFocus}
-          placeholder={
-            dragging
-              ? t("placeholder.dropping")
-              : micOn
-                ? t("placeholder.listening")
-                : recorder.transcribing
-                  ? t("placeholder.transcribing")
-                  : busy
-                    ? t("placeholder.busy")
-                    : (placeholder ?? t("placeholder.default"))
-          }
-          aria-label={t("message")}
-          data-composer
-          className="field-sizing-content block max-h-60 min-h-14 w-full resize-none bg-transparent px-5 pt-4 pb-1 text-[16px] leading-6 outline-none placeholder:text-muted"
-        />
+        <div className="relative">
+          <MentionBackdrop box={textRef} text={text} names={images.names} className="px-5 pt-4 pb-1 text-[16px] leading-6" />
+          <textarea
+            ref={textRef}
+            value={text}
+            onChange={(e) => {
+              voice.typed();
+              setText(e.target.value);
+              setSlashActive(0);
+            }}
+            onKeyDown={onKeyDown}
+            onPaste={onPaste}
+            aria-controls={slashItems.length ? "slash-menu" : undefined}
+            aria-autocomplete={slashCommands ? "list" : undefined}
+            aria-activedescendant={slashItems.length ? `slash-${slashItems[Math.min(slashActive, slashItems.length - 1)].name}` : undefined}
+            rows={1}
+            autoFocus={autoFocus}
+            placeholder={
+              dragging
+                ? t("placeholder.dropping")
+                : voice.listening
+                  ? t("placeholder.listening")
+                  : voice.transcribing
+                    ? t("placeholder.transcribing")
+                    : busy
+                      ? t("placeholder.busy")
+                      : (placeholder ?? t("placeholder.default"))
+            }
+            aria-label={t("message")}
+            data-composer
+            className="field-sizing-content relative block max-h-60 min-h-14 w-full resize-none bg-transparent px-5 pt-4 pb-1 text-[16px] leading-6 outline-none placeholder:text-muted"
+          />
+        </div>
         {/* The toolbar never spills out of the box: the left tools shrink to icons first (labels show
             only on wide composers, or while a tool is on), and the right side keeps its size. */}
         <div className="flex items-center justify-between gap-2 px-3 pb-3 @max-md:gap-1 @max-md:px-2.5 @max-md:pb-2.5">
@@ -531,22 +527,7 @@ export function Composer({
             </div>
           )}
           <div className="flex shrink-0 items-center gap-1">
-          {(recorder.available || dictation.supported) && (
-            <button
-              type="button"
-              onClick={toggleMic}
-              disabled={disabled || recorder.transcribing}
-              aria-label={micOn ? t("voice.stop") : t("voice.input")}
-              data-tip="mic"
-              aria-pressed={micOn}
-              title={micOn ? t("voice.stop") : t("voice.inputTitle", { engine: recorder.engine ?? "browser" })}
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40 @max-md:h-10 @max-md:w-10 ${
-                micOn ? "animate-pulse bg-accent-soft text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
-              }`}
-            >
-              <MicIcon size={18} />
-            </button>
-          )}
+          <MicButton voice={voice} disabled={disabled} />
           {onVoiceMode && !busy && !canSend && (
             <button
               type="button"
@@ -599,9 +580,9 @@ export function Composer({
           </div>
         </div>
       </div>
-      {(recorder.error || (!recorder.recording && dictation.error)) && (
+      {voice.error && (
         <p role="alert" className="mt-2 px-2 text-xs text-danger">
-          {recorder.error || dictation.error}
+          {voice.error}
         </p>
       )}
       {error && (

@@ -13,6 +13,7 @@ import {
   hfOrigin,
   httpProblem,
   llamaArgs,
+  residentEnv,
   modelDownloadAllowed,
   modelIdFromName,
   needFor,
@@ -27,6 +28,9 @@ import {
   searchUrl,
   suggestions,
   type Hardware,
+  encoderFile,
+  encoderFileName,
+  notAModel,
 } from "./local-rules";
 import { updateFeedUrl } from "./policy";
 import { working } from "./local-run-machine";
@@ -114,13 +118,22 @@ describe("local models", () => {
     const after = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
     expect([after("--spec-type"), after("-md")]).toEqual([type, draft]);
   });
+  it("loads the encoder beside the model, never with an embedding model", () => {
+    expect(llamaArgs({ ...run, encoder: "/v.gguf" }).join(" ")).toContain("--mmproj /v.gguf");
+    expect(llamaArgs(run)).not.toContain("--mmproj");
+    expect(llamaArgs({ ...run, encoder: "/v.gguf", only: "embed" })).not.toContain("--mmproj");
+  });
+  it.each([["speak"], ["listen"], ["decide"]] as const)("starts a model that only does one job (%s) with its encoder and nothing to write ahead", (only) => {
+    const args = llamaArgs({ ...run, mtp: true, encoder: "/v.gguf", only });
+    expect([args.includes("--mmproj"), args.includes("--spec-type"), args.includes("--embeddings")]).toEqual([true, false, false]);
+  });
   it("serves on loopback only", () => {
     const args = llamaArgs(run);
     expect(args[args.indexOf("--host") + 1]).toBe("127.0.0.1");
     expect(args).toContain("--jinja");
   });
   it("runs an embedding model for embeddings only, each input in one batch", () => {
-    const args = llamaArgs({ ...run, mtp: true, embed: true });
+    const args = llamaArgs({ ...run, mtp: true, only: "embed" });
     expect(args).toContain("--embeddings");
     expect([args[args.indexOf("-ub") + 1], args.includes("--spec-type"), args[args.indexOf("--host") + 1]]).toEqual(["8192", false, "127.0.0.1"]);
   });
@@ -183,6 +196,22 @@ describe("context", () => {
   });
 });
 
+describe("image encoders", () => {
+  const f = (path: string, size = 1) => ({ path, size });
+  it.each<[string, { path: string; size: number }[], string | undefined, string | null]>([
+    ["F16 before the others", [f("mmproj-F32.gguf", 4), f("mmproj-BF16.gguf", 2), f("mmproj-F16.gguf", 2), f("M-Q4_K_M.gguf", 9)], undefined, "mmproj-F16.gguf"],
+    ["a name with the word inside", [f("M.mmproj-Q8_0.gguf")], undefined, "M.mmproj-Q8_0.gguf"],
+    ["the model's own folder first", [f("big/mmproj-F16.gguf", 3), f("small/mmproj-Q8_0.gguf")], "small/S-Q4_K_M.gguf", "small/mmproj-Q8_0.gguf"],
+    ["none in a text model's repository", [f("M-Q4_K_M.gguf"), f("M.imatrix.gguf"), f("mtp-M-Q8_0.gguf")], undefined, null],
+    ["never a path out of the repository", [f("../mmproj-F16.gguf")], undefined, null],
+  ])("picks %s", (_name, files, model, want) => expect(encoderFile(files, model)?.path ?? null).toBe(want));
+  it("saves each repository's under its own name, and never lists one as a model", () => {
+    const names = ["a/M-GGUF", "b/M-GGUF"].map((r) => encoderFileName(r, "mmproj-F16.gguf"));
+    expect(names).toEqual(["a--M-GGUF.mmproj-F16.gguf", "b--M-GGUF.mmproj-F16.gguf"]);
+    expect(names.every(notAModel)).toBe(true);
+  });
+});
+
 describe("draft models", () => {
   const gguf = (path: string, size: number) => ({ path, size });
   it("finds the model's own prediction layers, Q8_0 first, and never lists one as a model", () => {
@@ -228,6 +257,9 @@ describe("MLX models", () => {
     expect(args[args.indexOf("--host") + 1]).toBe("127.0.0.1");
     expect(args[args.indexOf("--allowed-origins") + 1]).not.toBe("*");
     expect(args).not.toContain("--trust-remote-code");
+    // With its prompts kept on disk only the program changes: what it may do stays the same.
+    const kept = mlxArgs({ model: "/m", port: 1, ctx: 4096, disk: true });
+    expect([kept.slice(0, 2), kept.slice(kept.indexOf("--model"))]).toEqual([["-I", "-c"], args.slice(args.indexOf("--model"))]);
   });
 });
 
@@ -407,4 +439,12 @@ describe("a model working, for keeping the computer awake", () => {
     ["a loaded model doing nothing", { a: ready(0) }, false],
     ["a model stopping", { a: { status: "stopping" as const, attempt: 1, need: 1 } }, false],
   ])("%s", (_name, runs, want) => expect(working(runs)).toBe(want));
+});
+
+describe("residentEnv", () => {
+  it("keeps the model in the GPU's memory for as long as it stays loaded", () => {
+    expect(residentEnv(30)).toEqual({ GGML_METAL_RESIDENCY_KEEP_ALIVE_S: "1800" });
+    // Never unloaded for being idle: still a number the engine reads.
+    expect(Number(residentEnv(0).GGML_METAL_RESIDENCY_KEEP_ALIVE_S)).toBeGreaterThan(3600);
+  });
 });

@@ -3,7 +3,7 @@ title: The desktop app
 description: NeuralGTR Desktop for macOS, Windows and Linux: local models, NeuralGTR Code, computer access and screen control. Availability and first run.
 section: apps
 order: 10
-reviewed: 2026-11-30
+reviewed: 2026-12-22
 sources: docs/product/desktop.md
 ---
 
@@ -21,6 +21,10 @@ The app keeps itself up to date. On macOS and Windows it downloads a new version
 - **[NeuralGTR Code](/code)**: a coding agent that works in a folder on your computer.
 - **[Computer access and screen control](/computer-access)**: the model can run commands, read and write files, and use your apps, with your OK.
 - **[Your phone and other browsers](/phone-and-remote)**: follow and steer Code sessions away from your desk.
+- **A built-in browser**: open any website beside your Code session, with tabs and saved sign-ins, and let the agent use a site after you allow it. Its options are in **Settings → Browser**.
+- **Tabs and windows for Code**: keep several sessions open as tabs, or move one to its own window.
+- **File previews**: PDF, Word, Excel, PowerPoint, pictures and text open inside the app.
+- **Your own look and keys**: pick a theme in **Settings → Appearance** and change shortcuts in **Settings → Keyboard shortcuts**.
 - No account needed: the app runs entirely on your computer. Signing in is optional and adds your account's providers and sync.
 
 ## First run

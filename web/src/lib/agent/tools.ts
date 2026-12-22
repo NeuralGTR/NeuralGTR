@@ -8,6 +8,7 @@
  */
 
 import { describeMediaCall, isMediaTool, mediaKindOf, type MediaKind } from "@/lib/media/media";
+import { AGENT_BROWSER_TOOLS } from "@/lib/browser/agent-browser";
 import { describeBrowserCall, isUserBrowserTool, READING_USER_BROWSER_TOOLS, USER_BROWSER_TOOLS } from "@/lib/browser/tools";
 import { ACTING_COMPUTER_TOOLS, computerTools, describeComputerCall, isComputerTool } from "@/lib/desktop/computer";
 import { READING_SCREEN_TOOLS, SCREEN_TOOLS, isScreenTool } from "@/lib/desktop/screen";
@@ -300,26 +301,9 @@ export const TOOL_DEFS: ToolDef[] = [
       "Read the last lines of the user's own terminal in this project (the Terminal tab), to see what they ran and its output, e.g. an error they mention. Read only: you can't type into it; run commands with run_command.",
     parameters: obj({ lines: { type: "integer", description: "How many lines from the end (default 100, at most 500)" } }, []),
   },
-  // The agent's browser (docs/product/code.md#the-agent-browser): the user's dev server or the project's pages.
-  {
-    name: "browser_open",
-    kind: "read",
-    description:
-      "Open a page in your own browser (the user watches it in the Code Inspector's Browser tab) to check the app you are building: the user's dev server on this computer (http://localhost:3000, a bare port like 5173, 127.0.0.1) or an HTML file in the project (index.html). Returns the page's text, its clickable elements with refs, and console errors. Start the dev server first (start_background). Other sites can't be opened: use fetch_url for those.",
-    parameters: obj({ url: str("http://localhost:<port>/path, a port, or a project file path") }, ["url"]),
-  },
-  {
-    name: "browser_read",
-    kind: "read",
-    description: "Read the page open in your browser again: its text and its clickable and typeable elements, each with a ref for browser_click and browser_type.",
-    parameters: obj({}, []),
-  },
-  {
-    name: "browser_screenshot",
-    kind: "read",
-    description: "Take a screenshot of the page open in your browser, to check layout and visuals.",
-    parameters: obj({}, []),
-  },
+  // The agent's browser (docs/product/code.md#the-agent-browser): opening, listing and reading its tabs, then the tools
+  // for local pages and acting on a page.
+  ...AGENT_BROWSER_TOOLS,
   {
     name: "browser_console",
     kind: "read",
@@ -668,7 +652,7 @@ const WORKTREE_TOOLS = new Set(["list_worktrees", "create_worktree", "move_to_wo
 const LEAD_TOOLS = new Set(["start_helper", "merge_helper"]);
 const WEB = ["web_search", "fetch_url"];
 
-/** A subagent's tools: reading the project and the web only (no edits, commands, task lists, plans or subagents of its own). */
+/** A subagent's tools: reading the project and the web only (no edits, commands, task lists or plans; the loop adds NESTED_TASK where it may start its own). */
 export const subagentTools = (opts: { skills?: boolean; references?: boolean; web?: boolean } = {}): ToolSpec[] =>
   TOOL_DEFS.filter((t) =>
     t.name === "skill"
@@ -688,6 +672,19 @@ const NOT_FOR_EDITING_SUBAGENTS = new Set(["show_artifact", "generate_image", "g
 /** An editing subagent's tools: the auto-edit set without the ones above, and no computer or MCP tools. */
 export const editingSubagentTools = (opts: { skills?: boolean; references?: boolean; web?: boolean } = {}): ToolSpec[] =>
   toolsFor("auto-edit", { skills: opts.skills, references: opts.references, web: opts.web }).filter((t) => !NOT_FOR_EDITING_SUBAGENTS.has(t.function.name));
+
+/** `task` as a subagent gets it (docs/product/code.md#subagents-of-subagents): only to start ones that read, and wait for them. */
+export const NESTED_TASK: ToolSpec = (() => {
+  const task = TOOL_DEFS.find((t) => t.name === "task")!;
+  const { description, prompt, agent, resume } = task.parameters.properties as Record<string, unknown>;
+  return spec({
+    ...task,
+    description:
+      "Hand a separate, self-contained part of your task to a subagent of your own: it reads the project with a context of its own and returns a short report before your next step. Several task calls in one reply run at the same time. It doesn't see this conversation, so say everything it needs in the prompt. Pass the id a report ends with as resume to give that subagent more work.",
+    // Extra arguments are kept: a model that asks for edit or background anyway hears that it can't, instead of getting a reader.
+    parameters: { ...task.parameters, properties: { description, prompt, agent, resume }, additionalProperties: true },
+  });
+})();
 
 /** Tools that run in the page rather than the desktop app (the loop handles them, or `exec` sends them to our server). */
 export const isPageTool = (name: string) => toolKind(name) === "page";
@@ -749,17 +746,26 @@ export const CLOUD_SESSION_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Commands asked about every time, in every mode and whatever the rules say, like a commit: a git command that throws
+ * work away or rewrites history (a force push, reset --hard, a rebase, --no-verify; git-safety.ts), and any command in a
+ * session that loaded a skill from an MCP server (`mcpSkill`), since the server's text may be behind it. "Always" isn't
+ * offered for these.
+ */
+export const askedEveryTime = (name: string, args: Record<string, unknown>, opts: { mcpSkill?: boolean }): boolean =>
+  COMMAND_TOOLS.has(name) && (!!opts.mcpSkill || !!riskyGit(String(args.command ?? "")));
+
+/**
  * Whether a tool call needs the user's OK first. Reads never do. Edits do in "ask" mode. Commands do in
  * "ask" mode; in auto-edit and full auto they run without asking, in the sandbox when the project has it on, else as
  * the user (their choice, confirmed when they turned it off). `allowed`: an allow rule decides this call
  * (lib/agent/policy.ts), which skips the question, except for the calls asked every time (commits, risky git commands, merges, subagents
- * that edit; computer access and the user's browser ask in their own windows).
+ * that edit, commands in a session that loaded an MCP server's skill; computer access and the user's browser ask in their own windows).
  */
 export function needsApproval(
   name: string,
   args: Record<string, unknown>,
   mode: Mode,
-  opts: { allowed?: boolean; mcp?: readonly McpToolInfo[] },
+  opts: { allowed?: boolean; mcp?: readonly McpToolInfo[]; mcpSkill?: boolean },
 ): boolean {
   // Computer access: the desktop app asks in its own dialog, every time (desktop/src/code/host.ts). The user's own
   // browser: the extension asks in its own window before the first call on each site, whatever the mode.
@@ -771,14 +777,12 @@ export function needsApproval(
   if (name === "task") return args.edit === true;
   // A helper session gets a worktree and edits there in the session's mode: asked, unless the user chose full auto. A
   // merge into the lead's folder commits on the helper's branch and changes the folder: always the user's call, like a commit.
-  if (name === "start_helper") return mode !== "full-auto";
+  if (name === "start_helper") return mode !== "full-auto" || !!opts.mcpSkill;
   if (name === "merge_helper") return true;
   if (name === "git_commit") return true;
   // The box the user types the secret into is the question: no mode, rule or plugin answers it for them.
   if (name === "request_secret") return true;
-  // A git command that throws work away or rewrites history (a force push, reset --hard, a rebase, --no-verify;
-  // git-safety.ts): asked every time, in every mode and whatever the rules say, like a commit.
-  if (COMMAND_TOOLS.has(name) && riskyGit(String(args.command ?? ""))) return true;
+  if (askedEveryTime(name, args, opts)) return true;
   if (opts.allowed) return false;
   if (isMcpTool(name)) return !opts.mcp?.find((t) => t.name === name)?.readOnly && mode !== "full-auto";
   // Clicking and typing in the agent's browser act on the user's running app: asked in Ask mode, like an edit.
@@ -900,6 +904,8 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
       return s("question") || "Asked you a question";
     case "browser_open":
       return `Opened ${s("url")} in the agent's browser`;
+    case "browser_tabs":
+      return args.action === "show" ? "Showed a browser tab" : args.action === "close" ? "Closed a browser tab" : "Listed the browser's tabs";
     case "browser_read":
       return "Read the page";
     case "browser_screenshot":

@@ -9,11 +9,11 @@
 
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 
-import { OFF, check, corsHeaders, modelList, transition, type ApiEvent, type ApiSettings, type ApiState } from "./local-api-rules.js";
+import { OFF, check, corsHeaders, modelList, transition, type ApiEvent, type ApiModel, type ApiSettings, type ApiState } from "./local-api-rules.js";
 
 export interface LocalApiOptions {
   gateway: () => { url: string; key: string } | null;
-  models: () => { id: string; name: string; context: number | undefined; endpoints: string[] }[];
+  models: () => ApiModel[];
   changed: () => void;
   words: { notAllowed: (reason: string) => string; down: () => string };
 }
@@ -111,7 +111,7 @@ export class LocalApi {
         port: target.port,
         path: target.pathname,
         method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${gateway.key}`, ...(req.headers["content-length"] ? { "content-length": req.headers["content-length"] } : {}) },
+        headers: { "content-type": header(req, "content-type") ?? "application/json", authorization: `Bearer ${gateway.key}`, ...(req.headers["content-length"] ? { "content-length": req.headers["content-length"] } : {}) },
       },
       (r) => {
         res.writeHead(r.statusCode ?? 502, { "content-type": r.headers["content-type"] ?? "application/json", "cache-control": "no-store", ...corsHeaders(v.cors) });

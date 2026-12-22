@@ -4,27 +4,30 @@
  * (`registerAccelerator: false`), so the key still reaches the page; clicking them sends a command.
  */
 
-import { BrowserWindow, Menu, app, clipboard, shell, type MenuItemConstructorOptions, type WebContents } from "electron";
+import { Menu, app, clipboard, shell, type MenuItemConstructorOptions, type WebContents } from "electron";
+
+import type { ShortcutId } from "@/lib/shortcuts";
 
 import { troubleshootingItems } from "./troubleshooting.js";
 import { checkForUpdatesNow } from "./updates.js";
 import { appLocale } from "./app-locale.js";
 import { translator } from "./i18n.js";
+import { accelerator } from "./shortcuts.js";
+import type { AppWindows } from "./windows.js";
 
 const t = translator("desktop.menu", appLocale);
 
-const send = (command: string) => () => BrowserWindow.getFocusedWindow()?.webContents.send("command", command);
-
-/** A menu item for a shortcut the page handles itself (⌘K, ⌘O, ⌘B, ...). */
-const pageShortcut = (label: string, accelerator: string, command: string): MenuItemConstructorOptions => ({
-  label,
-  accelerator,
-  registerAccelerator: false,
-  click: send(command),
-});
-
-export function installAppMenu(): void {
+export function installAppMenu(windows: Pick<AppWindows, "command" | "newWindow">): void {
+  const send = (command: string) => () => windows.command(command);
+  /** A menu item for a shortcut the page handles itself (⌘K, ⌘B, ...), with the keys the user gave it (shortcuts.ts). */
+  const pageShortcut = (label: string, id: ShortcutId, command: string): MenuItemConstructorOptions => ({
+    label,
+    accelerator: accelerator(id),
+    registerAccelerator: false,
+    click: send(command),
+  });
   const mac = process.platform === "darwin";
+  const tabItems: MenuItemConstructorOptions[] = [pageShortcut(t("nextTab"), "nextTab", "next-tab"), pageShortcut(t("previousTab"), "previousTab", "previous-tab")];
   const template: MenuItemConstructorOptions[] = [
     ...(mac
       ? [
@@ -51,20 +54,25 @@ export function installAppMenu(): void {
       label: t("file"),
       submenu: [
         { label: t("newChat"), accelerator: "CmdOrCtrl+N", click: send("new-chat") },
-        pageShortcut(t("newPrivateChat"), "CmdOrCtrl+Shift+P", "private-chat"),
+        { label: t("newWindow"), accelerator: "CmdOrCtrl+Shift+N", click: () => windows.newWindow() },
+        pageShortcut(t("newPrivateChat"), "privateChat", "private-chat"),
         { type: "separator" },
-        pageShortcut(t("searchChats"), "CmdOrCtrl+K", "search"),
+        pageShortcut(t("searchChats"), "searchChats", "search"),
         { type: "separator" },
         { label: t("openCode"), accelerator: "CmdOrCtrl+Shift+C", click: send("code") },
+        { type: "separator" },
+        // ⌘W closes the session tab in front, or the window when none is; ⇧⌘W always the window.
+        pageShortcut(t("closeTab"), "closeTab", "close-tab"),
+        pageShortcut(t("reopenTab"), "reopenTab", "reopen-tab"),
+        { role: "close", label: t("closeWindow"), accelerator: "CmdOrCtrl+Shift+W" },
         ...(mac ? [] : ([{ type: "separator" }, { label: t("settings"), accelerator: "CmdOrCtrl+,", click: send("settings") }, { label: t("checkUpdates"), click: checkForUpdatesNow }, { role: "quit" }] as MenuItemConstructorOptions[])),
-        ...(mac ? ([{ type: "separator" }, { role: "close" }] as MenuItemConstructorOptions[]) : []),
       ],
     },
     { role: "editMenu" },
     {
       label: t("view"),
       submenu: [
-        pageShortcut(t("toggleSidebar"), "CmdOrCtrl+B", "toggle-sidebar"),
+        pageShortcut(t("toggleSidebar"), "sidebar", "toggle-sidebar"),
         { type: "separator" },
         { role: "resetZoom" },
         { role: "zoomIn" },
@@ -74,11 +82,13 @@ export function installAppMenu(): void {
         ...(app.isPackaged ? [] : ([{ type: "separator" }, { role: "reload" }, { role: "toggleDevTools" }] as MenuItemConstructorOptions[])),
       ],
     },
-    { role: "windowMenu" },
+    mac
+      ? { role: "window", submenu: [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, ...tabItems, { type: "separator" }, { role: "front" }] }
+      : { label: t("window"), submenu: [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, ...tabItems] },
     {
       role: "help",
       submenu: [
-        pageShortcut(t("shortcuts"), "CmdOrCtrl+/", "shortcuts"),
+        pageShortcut(t("shortcuts"), "shortcuts", "shortcuts"),
         { type: "separator" },
         { label: t("troubleshooting"), submenu: troubleshootingItems() },
         // macOS has About in the app menu; elsewhere it opens Settings → About (the version and updates).

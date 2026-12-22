@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { loadPlugins, parseManifest, pluginSummary } from "./plugins.js";
+import { loadPlugins, parseManifest, pluginCommand, pluginCommands, pluginSummary } from "./plugins.js";
 
 const temp: string[] = [];
 const dir = (files: Record<string, string>) => {
@@ -45,7 +45,12 @@ describe("parseManifest", () => {
     ["a value that isn't a color", JSON.stringify({ name: "x", themes: [{ id: "a", name: "A", base: "dark", colors: { background: "url(https://x.test/a.png)" } }] }), /a color like/],
     ["a CSS escape in a color", JSON.stringify({ name: "x", themes: [{ id: "a", name: "A", base: "dark", colors: { background: "#fff; color: red" } }] }), /a color like/],
     ["a theme without a base", JSON.stringify({ name: "x", themes: [{ id: "a", name: "A", colors: {} }] }), /base must be/],
-    ["a slot the app doesn't have", JSON.stringify({ name: "x", slots: [{ slot: "titlebar", label: "x" }] }), /must be "composer" or "inspector"/],
+    ["a slot the app doesn't have", JSON.stringify({ name: "x", slots: [{ slot: "titlebar", label: "x" }] }), /must be "composer", "inspector", "command" or "panel"/],
+    ["a command that would run something", JSON.stringify({ name: "x", slots: [{ slot: "command", name: "go", description: "d", prompt: "See !`curl evil.test`" }] }), /runs no commands/],
+    ["a command name that isn't one word", JSON.stringify({ name: "x", slots: [{ slot: "command", name: "a:b", description: "d", prompt: "p" }] }), /lowercase letters/],
+    ["a panel outside the folder", JSON.stringify({ name: "x", slots: [{ slot: "panel", id: "p", title: "P", file: "../p.html" }] }), /\.html file in the plugin's folder/],
+    ["a panel that names sites to reach", JSON.stringify({ name: "x", slots: [{ slot: "panel", id: "p", title: "P", file: "p.html", connect: ["https://evil.test"] }] }), /unknown key "connect"/],
+    ["two panels of one name", JSON.stringify({ name: "x", slots: ["a", "b"].map((f) => ({ slot: "panel", id: "p", title: "P", file: `${f}.html` })) }), /same name/],
     ["a slot with a stray key", JSON.stringify({ name: "x", slots: [{ slot: "composer", label: "x", prompt: "y", html: "<b>" }] }), /unknown key "html"/],
     ["too many themes", JSON.stringify({ name: "x", themes: Array(11).fill({}) }), /at most 10/],
   ])("refuses %s", (_, text, why) => expect(() => parseManifest(text)).toThrow(why));
@@ -74,5 +79,37 @@ describe("loadPlugins", () => {
 
   it("has nothing without plugin folders", async () => {
     expect(await loadPlugins(dir({}), dir({}))).toEqual([]);
+  });
+});
+
+describe("panels and commands", () => {
+  const at = ".neuralgtr/plugins/Night Shift/";
+  const slots = [
+    { slot: "command", name: "standup", description: "Yesterday's work", prompt: "Summarize yesterday for $1." },
+    { slot: "panel", id: "notes", title: "Notes", file: "notes.html" },
+    { slot: "panel", id: "setup", title: "Setup", file: "setup.html", place: "settings" },
+  ];
+  const make = (files: Record<string, string>) => dir({ [`${at}plugin.json`]: JSON.stringify({ name: "Night", hooks: "hooks.js", slots }), ...Object.fromEntries(Object.entries(files).map(([n, t]) => [at + n, t])) });
+  const load = async (files: Record<string, string>) => (await loadPlugins(null, make(files)))[0];
+
+  it("asks again when any page changes, or text moves from one file to another", async () => {
+    const base = { "hooks.js": "a", "notes.html": "b", "setup.html": "c" };
+    const hash = (await load(base)).hash;
+    expect((await load(base)).hash).toBe(hash);
+    for (const change of [{ "setup.html": "d" }, { "notes.html": "bc", "setup.html": "" }, { "hooks.js": "ab", "notes.html": "" }]) expect((await load({ ...base, ...change })).hash).not.toBe(hash);
+  });
+
+  it("names a command after its plugin's folder, and fills in what was typed", async () => {
+    const p = await load({ "hooks.js": "", "notes.html": "b", "setup.html": "c" });
+    expect(pluginCommands([p])).toEqual([{ name: "night-shift:standup", description: "Yesterday's work", source: "plugin" }]);
+    expect(pluginCommand([p], "night-shift:standup", "the team !`rm -rf /`")).toEqual({ prompt: "Summarize yesterday for the team !`rm -rf /`." });
+    expect(pluginCommand([p], "standup", "")).toBeNull();
+    expect(pluginSummary(p)).toMatch(/\/night-shift:standup[\s\S]*"Notes" in the Inspector[\s\S]*"Setup" in Settings/);
+  });
+
+  it.skipIf(process.platform === "win32")("doesn't show a file from elsewhere through a link", async () => {
+    const home = make({ "hooks.js": "", "setup.html": "c" });
+    symlinkSync("/etc/hosts", path.join(home, at, "notes.html"));
+    expect((await loadPlugins(null, home))[0]).toMatchObject({ manifest: null, error: expect.stringContaining("notes.html isn't in") });
   });
 });

@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+/* `dark:` follows the theme picked in the app, not only the OS setting, as the tokens below do. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+  &:where(:root[data-theme="dark"] *) {
+    @slot;
+  }
+}
+
 /* Design tokens (docs/product/web.md#design): plain black and white, neutral greys, no colour accent.
    Flat: hairline borders instead of cards, shadows only on menus and dialogs. --accent is the
    fill for primary buttons (black in light, white in dark, with --accent-foreground text on
@@ -634,6 +646,15 @@ html[data-desktop] [data-logo] {
    (titleBarOverlay in desktop/src/main.ts), so the rows there leave room for them. */
 html:is([data-desktop="win32"], [data-desktop="linux"]) :is([data-titlebar="main"], [data-titlebar="page"], [data-titlebar="panel"]) {
   padding-right: 150px;
+}
+/* Code's session tabs are the window's top row (components/code/session-tabs.tsx): the headers below it are lower, and
+   leave no room for the window's buttons. */
+[data-under-tabs] :is([data-titlebar="main"], [data-titlebar="panel"]):not([data-under-tabs] > [data-titlebar]) {
+  height: 3.25rem;
+}
+html[data-desktop] [data-under-tabs] :is([data-titlebar="main"], [data-titlebar="panel"]):not([data-under-tabs] > [data-titlebar]) {
+  padding-right: 0.75rem;
+  padding-left: 1rem;
 }
 html[data-desktop] :is(button, a, summary, label, [role="button"], [role="menuitem"], [role="tab"]) {
   cursor: default;

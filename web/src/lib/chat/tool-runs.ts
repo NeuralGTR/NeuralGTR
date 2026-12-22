@@ -4,14 +4,14 @@ import { formatter, translator } from "@/lib/i18n/core";
 /**
  * How a chat's tool calls are shown (docs/product/web.md#tools): a run of them (Python, web, memory, computer access,
  * MCP, skills) folds into one quiet line that opens to their cards, like Code's transcript (lib/agent/transcript.ts).
- * A picture or video the model made stays on its own card, open: it is the answer, not a step.
+ * A picture or video the model made, and an MCP server's app, stay on their own card, open: they are the answer, not a step.
  */
 
 export type ToolRunMessage = ChatMessage & { codeRun: CodeRun };
 
 export type ChatEntry = { kind: "message"; message: ChatMessage } | { kind: "tools"; id: string; runs: ToolRunMessage[] };
 
-const folds = (m: ChatMessage): m is ToolRunMessage => !!m.codeRun && !m.codeRun.media;
+const folds = (m: ChatMessage): m is ToolRunMessage => !!m.codeRun && !m.codeRun.media && !m.codeRun.app;
 
 /** An assistant message that only called tools: nothing to read, no thinking, no versions to switch between. */
 const onlyCalls = (m: ChatMessage, streaming: boolean) =>

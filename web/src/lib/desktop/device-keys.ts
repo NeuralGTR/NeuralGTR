@@ -125,7 +125,20 @@ export function deviceKeysReady(): Promise<void> {
   return ready;
 }
 
-/** Called once the keys are loaded. */
+/**
+ * Reads the keychain again, for a window that doesn't have the settings and so isn't told when they change: a Code
+ * window asks as it comes to the front (docs/product/desktop.md#windows).
+ */
+export async function rereadDeviceKeys(): Promise<void> {
+  await deviceKeysReady();
+  const got = await desktopCall<Keys>("agent:providers-get").catch(() => null);
+  if (!got || state?.status !== "keychain") return;
+  const before = state;
+  for (const name of Object.keys(LOCAL_KEYS) as DeviceKeyName[]) state = transition(state, { type: "set", name, value: got[name] });
+  if (state !== before) listeners.forEach((fn) => fn());
+}
+
+/** Called when the keys are loaded, or read again and changed. */
 export function onDeviceKeysLoaded(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);

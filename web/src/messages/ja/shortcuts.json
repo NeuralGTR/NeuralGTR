@@ -1,9 +1,9 @@
 {
-  "title": "キーボードショートカット",
   "keys": {
     "shift": "Shift",
     "enter": "Enter",
-    "esc": "Esc"
+    "esc": "Esc",
+    "space": "スペース"
   },
   "items": {
     "newChat": "新しいチャット",
@@ -13,6 +13,26 @@
     "shortcuts": "キーボードショートカット",
     "send": "メッセージを送信",
     "newLine": "改行",
-    "stop": "回答を停止、またはダイアログを閉じる"
-  }
+    "stop": "回答を停止、またはダイアログを閉じる",
+    "terminal": "Code のターミナルを表示または非表示",
+    "nextTab": "次のセッションタブ",
+    "previousTab": "前のセッションタブ",
+    "closeTab": "セッションタブを閉じる",
+    "reopenTab": "最後に閉じたタブを開き直す"
+  },
+  "press": "キーを押してください…",
+  "none": "なし",
+  "change": "「{name}」のショートカットを変更：{keys}",
+  "changeTitle": "変更",
+  "clear": "「{name}」のショートカットを削除",
+  "clearTitle": "削除",
+  "reset": "「{name}」を既定のショートカットに戻す",
+  "resetTitle": "既定に戻す",
+  "resetAll": "すべて既定に戻す",
+  "reserved": "{keys} はシステム、ブラウザー、NeuralGTR のメニュー、または文字入力で使われています。別のキーをお試しください。",
+  "needsModifier": "{mac, select, true {入力中に動作しないよう、⌘ または ⌃ から始めてください。} other {入力中に動作しないよう、Ctrl から始めてください。}}",
+  "conflict": "「{name}」がこのキーを使っています。代わりにここで使いますか？ 元のショートカットはなくなります。",
+  "keep": "そのままにする",
+  "take": "ここで使う",
+  "defaultUsed": "既定のキーは今「{name}」が使っています。先にそちらを変更してください。"
 }

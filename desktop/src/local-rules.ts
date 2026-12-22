@@ -10,6 +10,7 @@
  */
 
 import { BUNDLED_CATALOG, repoIdOk, type Catalog, type Score } from "@/lib/models/local-catalog";
+import type { LocalJob, SearchJob } from "@/lib/models/local-jobs";
 import type { CacheLayer, GgufInfo } from "./gguf.js";
 
 const GB = 1e9;
@@ -70,6 +71,9 @@ export function modelIdFromName(file: string, taken: string[]): string {
   return id;
 }
 
+/** The most tokens a decision model reads in one batch, the longest text some of them can judge: more takes gigabytes of working memory. */
+const MAX_BATCH = 8192;
+
 /**
  * llama-server's arguments: loopback only, the model's own chat template, the context cache at q8_0 (half the memory of
  * f16 at no measurable cost). How many layers go on the GPU is left to llama.cpp (`--fit`, on by default), which fills
@@ -78,11 +82,18 @@ export function modelIdFromName(file: string, taken: string[]): string {
  * `fast` turns on speculative decoding (docs/product/local-models.md#faster-replies): text that repeats what is in the
  * context is drafted from it (`ngram-mod`, which costs nothing when there is no match), and a model with its own
  * prediction layers, in the file (`mtp`) or beside it (`draft`), drafts the rest.
+ *
+ * `encoder` is the model's second file, which lets it read images, hear or speak (docs/product/local-models.md#images). `only`
+ * is the one job of a model that doesn't chat: embeddings and decisions read each input in one batch, and none of them
+ * has text to write ahead.
  */
-export function llamaArgs(o: { model: string; port: number; alias: string; ctx: number; fast: boolean; mtp: boolean; draft: string | null; embed?: boolean }): string[] {
+export function llamaArgs(o: { model: string; port: number; alias: string; ctx: number; fast: boolean; mtp: boolean; draft: string | null; encoder?: string | null; adapter?: string | null; only?: LocalJob | null }): string[] {
   const common = ["-m", o.model, "--host", "127.0.0.1", "--port", String(o.port), "--alias", o.alias, "-c", String(o.ctx)];
-  // An embedding model reads each input in one batch, so a batch holds the whole context; it writes nothing to speed up.
-  if (o.embed) return [...common, "--embeddings", "-b", String(o.ctx), "-ub", String(o.ctx)];
+  const encoder = o.encoder ? ["--mmproj", o.encoder] : [];
+  if (o.only === "embed") return [...common, "--embeddings", "-b", String(o.ctx), "-ub", String(o.ctx)];
+  const batch = String(Math.min(o.ctx, MAX_BATCH));
+  if (o.only === "decide") return [...common, "--jinja", "-b", batch, "-ub", batch, ...encoder];
+  if (o.only) return [...common, "--jinja", ...encoder];
   const predicts = o.mtp || !!o.draft;
   return [
     ...common,
@@ -90,8 +101,18 @@ export function llamaArgs(o: { model: string; port: number; alias: string; ctx: 
     ...(o.fast ? ["--spec-type", predicts ? "draft-mtp,ngram-mod" : "ngram-mod"] : []),
     ...(o.fast && predicts ? ["--spec-draft-n-max", "3"] : []),
     ...(o.fast && o.draft ? ["-md", o.draft] : []),
+    ...encoder,
+    // The option takes a list: quotes keep a comma in the path from splitting it.
+    ...(o.adapter ? ["--lora", o.adapter.includes(",") ? `"${o.adapter}"` : o.adapter] : []),
   ];
 }
+
+/**
+ * On a Mac, llama.cpp lets go of the GPU's hold on a model's memory after 3 minutes without a message, and macOS may then
+ * move it out: the next message waits for it to come back although the model is "on". Held for as long as the model stays
+ * loaded instead (`idleMinutes`, 0 = until it is unloaded). Other GPUs ignore the variable.
+ */
+export const residentEnv = (idleMinutes: number): Record<string, string> => ({ GGML_METAL_RESIDENCY_KEEP_ALIVE_S: String((idleMinutes || 24 * 60) * 60) });
 
 // ---- This computer ----
 
@@ -310,6 +331,24 @@ export function draftFile(files: { path: string; size: number }[]): { path: stri
   return drafts.find((f) => quantOf(f.path) === "Q8_0") ?? drafts[0] ?? null;
 }
 
+/** Image encoders lose more to quantization than the text model does, so the whole ones come first. */
+const ENCODER_PREFERRED = ["F16", "BF16", "Q8_0"];
+
+/**
+ * The image encoder (vision projector) that goes with a repository's model file: one in the model's own folder when there
+ * is one there, F16 first, else the smallest; null when the repository has none, so the model reads text only.
+ */
+export function encoderFile(files: { path: string; size: number }[], model?: string): { path: string; size: number } | null {
+  const folder = (p: string) => p.split("/").slice(0, -1).join("/");
+  const all = files.filter((f) => repoPathOk(f.path) && /mmproj/i.test(f.path.split("/").pop()!) && !/imatrix/i.test(f.path)).sort((a, b) => a.size - b.size);
+  const near = model === undefined ? [] : all.filter((f) => folder(f.path) === folder(model));
+  const from = near.length ? near : all;
+  return ENCODER_PREFERRED.map((q) => from.find((f) => quantOf(f.path) === q)).find(Boolean) ?? from[0] ?? null;
+}
+
+/** What a downloaded image encoder is saved as: most repositories call theirs `mmproj-F16.gguf`, so the repository is in the name. */
+export const encoderFileName = (repo: string, file: string) => `${repo.replace("/", "--")}.mmproj-${quantOf(file) ?? "model"}.gguf`;
+
 /** A repository's .gguf files as quantizations (split files joined, the files that aren't models left out), smallest first. */
 export function groupQuants(files: { path: string; size: number }[]): Quant[] {
   const groups = new Map<string, Quant>();
@@ -379,19 +418,25 @@ export interface SearchResult {
 
 /** Models a chat can use: text generation, or ones that also read images; speech and embedding models are left out. */
 const CHAT_TAGS = new Set(["text-generation", "image-text-to-text", "text2text-generation"]);
+/** Hugging Face's name for each task. */
+const TASK_OF = { embed: "feature-extraction", speak: "text-to-speech", listen: "automatic-speech-recognition" } as const;
+/** Repositories whose models are nothing without their second file. */
+export const SPEECH_TASKS: readonly string[] = [TASK_OF.speak, TASK_OF.listen];
 /** Tasks that mark a repository as something else when it has no pipeline tag (many GGUF repositories only carry it in `tags`). */
 const OTHER_TASKS = new Set(["feature-extraction", "sentence-similarity", "text-ranking", "text-classification", "automatic-speech-recognition", "text-to-speech", "text-to-audio", "text-to-image"]);
 
 /** `/api/models?filter=…&expand[]=gguf…`, checked: models with a valid id that a chat can use. */
-export function parseSearch(json: unknown): SearchResult[] {
+export function parseSearch(json: unknown, job: SearchJob = "chat"): SearchResult[] {
   if (!Array.isArray(json)) return [];
   const out: SearchResult[] = [];
   for (const r of json.slice(0, 50)) {
     if (!r || typeof r !== "object") continue;
     const m = r as Record<string, unknown>;
     if (!repoIdOk(m.id)) continue;
-    if (typeof m.pipeline_tag === "string" && !CHAT_TAGS.has(m.pipeline_tag)) continue;
-    if (typeof m.pipeline_tag !== "string" && Array.isArray(m.tags) && m.tags.some((t) => typeof t === "string" && OTHER_TASKS.has(t))) continue;
+    const only = job === "chat" ? null : TASK_OF[job];
+    if (only && m.pipeline_tag !== only && !(Array.isArray(m.tags) && m.tags.includes(only))) continue;
+    if (!only && typeof m.pipeline_tag === "string" && !CHAT_TAGS.has(m.pipeline_tag)) continue;
+    if (!only && typeof m.pipeline_tag !== "string" && Array.isArray(m.tags) && m.tags.some((t) => typeof t === "string" && OTHER_TASKS.has(t))) continue;
     const gguf = m.gguf && typeof m.gguf === "object" ? (m.gguf as Record<string, unknown>) : null;
     const total = gguf && typeof gguf.total === "number" && gguf.total > 0 ? gguf.total : null;
     out.push({
@@ -425,10 +470,11 @@ export function parseTree(json: unknown): { path: string; size: number }[] {
 export type Engine = "llama" | "mlx";
 
 /** Hugging Face's search address for a query: models in an engine's format, most downloaded first. */
-export function searchUrl(query: string, engine: Engine = "llama", origin = "https://huggingface.co"): string {
+export function searchUrl(query: string, engine: Engine = "llama", origin = "https://huggingface.co", job: SearchJob = "chat"): string {
   const u = new URL(`${origin}/api/models`);
   u.searchParams.set("search", query.trim().slice(0, 100));
   u.searchParams.set("filter", engine === "mlx" ? "mlx" : "gguf");
+  if (job !== "chat") u.searchParams.append("filter", TASK_OF[job]);
   u.searchParams.set("sort", "downloads");
   u.searchParams.set("direction", "-1");
   u.searchParams.set("limit", "30");

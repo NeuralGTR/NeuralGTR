@@ -30,6 +30,7 @@ import type { Attachment } from "@/types/chat";
 
 import type { AskPlugin, LocalPlugin } from "../src/code/local-calls.js";
 
+import { insertMentions, pictureName } from "@/lib/chat/image-mentions";
 import { completeMention, matchFiles, mentionAt } from "@/lib/agent/mentions";
 
 import { projectFiles } from "../src/code/project-files.js";
@@ -156,7 +157,7 @@ export function runTui(o: TuiOptions): Promise<void> {
   let leaderAt = 0;
   /** The reply being waited for and since when; when our own model last answered (a GPU answering stays on a while). */
   let waitFor: { id: string; since: number; warm: boolean } | null = null;
-  let answeredAt = 0;
+  let answeredAt: { at: number; provider?: string } = { at: 0 };
   let drawn = false;
   /** Files waiting for the next message: `--file` ones and pasted images. */
   const pendingFiles: Attachment[] = [...o.files];
@@ -192,12 +193,12 @@ export function runTui(o: TuiOptions): Promise<void> {
     if (!pending) {
       // The reply it waited for started: our model is warm for the next one.
       const started = waitFor && items.find((it) => it.id === waitFor!.id);
-      if (started?.kind === "assistant" && (started.text || started.reasoning || started.drafting) && !provider) answeredAt = now;
+      if (started?.kind === "assistant" && (started.text || started.reasoning || started.drafting)) answeredAt = { at: now, provider };
       waitFor = null;
       return null;
     }
-    if (waitFor?.id !== pending.id) waitFor = { id: pending.id, since: now, warm: now - answeredAt < WARM_MS };
-    return pending.retry ? { title: pending.retry } : waitStage(now - waitFor.since, { provider, warm: !provider && waitFor.warm });
+    if (waitFor?.id !== pending.id) waitFor = { id: pending.id, since: now, warm: now - answeredAt.at < WARM_MS && answeredAt.provider === provider };
+    return pending.retry ? { title: pending.retry } : waitStage(now - waitFor.since, { provider, warm: waitFor.warm, reading: pending.reading });
   };
 
   const draw = () => {
@@ -377,7 +378,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       }
       startedAt = Date.now();
       const files = pendingFiles.splice(0);
-      void mentionAttachments(text, ctx.project.root)
+      void mentionAttachments(text, ctx.project.root, files.map((f) => f.name))
         .then(({ attachments, errors }) => {
           if (errors.length) note = errors.join(" ");
           const all = [...files, ...attachments];
@@ -401,7 +402,8 @@ export function runTui(o: TuiOptions): Promise<void> {
 
     /** A new session: in this tab (`/new`), or in a new tab beside it (the running one keeps running). */
     const openNew = async (tab: boolean) => {
-      const s: CodeSession = { id: newId(), projectId: ctx.project.id, title: say("newSession"), createdAt: Date.now(), updatedAt: Date.now(), items: [], todos: [], mode, model: ctx.model };
+      // This exact title, in every language: the host names the session by its first message while it has it.
+      const s: CodeSession = { id: newId(), projectId: ctx.project.id, title: "New session", createdAt: Date.now(), updatedAt: Date.now(), items: [], todos: [], mode, model: ctx.model };
       await o.host.handle({ type: "session.create", session: s });
       tabs = tab ? [...tabs, s.id] : tabs.map((id) => (id === sessionId ? s.id : id));
       leaveSession();
@@ -836,8 +838,13 @@ export function runTui(o: TuiOptions): Promise<void> {
 
     const attachImage = async (file: string) => {
       try {
-        const a = await fileAttachment(resolvePath(ctx.project.root, file), path.basename(file));
+        // Named in the message where the cursor is, as in the app (web/src/lib/chat/image-mentions.ts).
+        const used = [...pendingFiles, ...(session()?.items ?? []).flatMap((it) => (it.kind === "user" ? (it.attachments ?? []) : []))].map((f) => f.name);
+        const clipboard = path.basename(file).startsWith("ngtr-paste-");
+        const a = await fileAttachment(resolvePath(ctx.project.root, file), pictureName(clipboard ? "image.png" : path.basename(file), "", used));
         pendingFiles.push(a);
+        const put = insertMentions(editor.text, editor.cursor, editor.cursor, [a.name]);
+        editor = { ...editor, text: put.text, cursor: put.cursor, browse: null };
         note = say("attachedItGoesWithYour", { name: a.name });
       } catch (e) {
         note = e instanceof Error ? e.message : String(e);

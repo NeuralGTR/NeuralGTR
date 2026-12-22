@@ -67,6 +67,12 @@ export function toolActivity(name: string, args: Record<string, unknown>): strin
   }
 }
 
+/** The call running deepest inside this one: a subagent's own, or one of a subagent it started. */
+function innermost(it: Extract<AgentItem, { kind: "tool" }>): Extract<AgentItem, { kind: "tool" }> {
+  const inner = it.sub?.findLast((s) => s.kind === "tool" && s.status === "running");
+  return inner?.kind === "tool" ? innermost(inner) : it;
+}
+
 /** The session's state: `running` and `waiting` come from the run state, the rest from the transcript. */
 export function sessionActivity(items: readonly AgentItem[], todos: readonly Todo[], run: { running: boolean; waiting: boolean }): Activity {
   const t = translator("code");
@@ -85,8 +91,8 @@ export function sessionActivity(items: readonly AgentItem[], todos: readonly Tod
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i];
     if (it.kind === "tool" && (it.status === "running" || it.status === "waiting")) {
-      const inner = it.sub?.findLast((s) => s.kind === "tool" && s.status === "running");
-      return { text: inner?.kind === "tool" ? t("activity.subagent", { what: toolActivity(inner.name, inner.args) }) : toolActivity(it.name, it.args), tone: "working" };
+      const inner = innermost(it);
+      return { text: inner !== it ? t("activity.subagent", { what: toolActivity(inner.name, inner.args) }) : toolActivity(it.name, it.args), tone: "working" };
     }
     if (it.kind === "assistant" && it.streaming) {
       if (it.drafting) return { text: it.drafting.path ? t("activity.writing", { path: it.drafting.path }) : toolActivity(it.drafting.name, {}), tone: "working" };

@@ -3,9 +3,9 @@ title: Die Desktop-App
 description: "NeuralGTR Desktop für macOS, Windows und Linux: lokale Modelle, NeuralGTR Code, Computerzugriff und Bildschirmsteuerung. Verfügbarkeit und erster Start."
 section: apps
 order: 10
-reviewed: 2026-11-30
+reviewed: 2026-12-22
 sources: docs/product/desktop.md
-translated: a124ec17616ee8d4
+translated: 115837126d54e671
 ---
 
 NeuralGTR Desktop ist der wichtigste Weg, NeuralGTR zu nutzen: der ganze Arbeitsbereich als App auf deinem Computer, plus das, was ein Browser nicht kann.
@@ -22,6 +22,10 @@ Die App hält sich selbst aktuell. Unter macOS und Windows lädt sie eine neue V
 - **[NeuralGTR Code](/code)**: ein Coding-Agent, der in einem Ordner auf deinem Computer arbeitet.
 - **[Computerzugriff und Bildschirmsteuerung](/computer-access)**: Das Modell kann Befehle ausführen, Dateien lesen und schreiben und deine Apps bedienen, mit deinem Okay.
 - **[Dein Handy und andere Browser](/phone-and-remote)**: Code-Sitzungen verfolgen und lenken, auch wenn du nicht am Schreibtisch bist.
+- **Ein eingebauter Browser**: Öffne jede Website neben deiner Code-Sitzung, mit Tabs und gespeicherten Anmeldungen, und lass den Agenten eine Website nutzen, nachdem du es erlaubt hast. Die Optionen stehen unter **Einstellungen → Browser**.
+- **Tabs und Fenster für Code**: Halte mehrere Sitzungen als Tabs offen oder verschiebe eine in ein eigenes Fenster.
+- **Dateivorschau**: PDF, Word, Excel, PowerPoint, Bilder und Text öffnen sich in der App.
+- **Dein Aussehen und deine Tasten**: Wähle ein Design unter **Einstellungen → Darstellung** und ändere Tastenkürzel unter **Einstellungen → Tastenkürzel**.
 - Kein Konto nötig: Die App läuft komplett auf deinem Computer. Anmelden ist optional und bringt die Anbieter und die Synchronisierung deines Kontos dazu.
 
 ## Erster Start

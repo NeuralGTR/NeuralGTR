@@ -1,3 +1,4 @@
+import { localConnectionId, setOwnSampling } from "@/lib/models/local-label";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FIRST_BYTE_MS, LimitReached, MAX_RETRY_AFTER_MS, NETWORK_BUDGET_MS, retryWait, StreamCut, streamChat, streamCompletion, type Failure, type StreamHandlers } from "./api-client";
@@ -54,6 +55,24 @@ const broken = () =>
     }),
     { status: 200 },
   );
+
+describe("what a model on this computer is sent", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const local = `ext:${localConnectionId("mine")}:mine`;
+  it.each([
+    ["its own settings before the app's", { model: local }, { temperature: 0.1, max_tokens: 50 }],
+    ["what was set for it in Settings first", { model: local, modelOptions: { [local]: { temperature: 1 } } }, { temperature: 1, max_tokens: 50 }],
+    ["not to keep a private chat", { model: local, noStore: true }, { store: false }],
+    ["nothing of it for another model", { model: "other", noStore: true }, { temperature: DEFAULT_SETTINGS.temperature, store: undefined }],
+  ])("is %s", async (_name, settings, sent) => {
+    setOwnSampling({ mine: { temperature: 0.1, maxTokens: 50 } });
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => sse({ choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] }));
+    vi.stubGlobal("fetch", fetch);
+    await streamChat([], { ...DEFAULT_SETTINGS, ...settings }, { onDelta: () => undefined, onFinish: () => undefined }, new AbortController().signal);
+    const body = JSON.parse(String(fetch.mock.calls.at(-1)![1].body)) as Record<string, unknown>;
+    expect(Object.fromEntries(Object.keys(sent).map((k) => [k, body[k]]))).toEqual(sent);
+  });
+});
 
 describe("sending a reply again", () => {
   afterEach(() => {

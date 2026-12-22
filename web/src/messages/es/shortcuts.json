@@ -1,9 +1,9 @@
 {
-  "title": "Atajos de teclado",
   "keys": {
     "shift": "Shift",
     "enter": "Enter",
-    "esc": "Esc"
+    "esc": "Esc",
+    "space": "Espacio"
   },
   "items": {
     "newChat": "Nuevo chat",
@@ -13,6 +13,26 @@
     "shortcuts": "Atajos de teclado",
     "send": "Enviar mensaje",
     "newLine": "Nueva línea",
-    "stop": "Detener la respuesta o cerrar un cuadro de diálogo"
-  }
+    "stop": "Detener la respuesta o cerrar un cuadro de diálogo",
+    "terminal": "Mostrar u ocultar la terminal en Code",
+    "nextTab": "Pestaña de sesión siguiente",
+    "previousTab": "Pestaña de sesión anterior",
+    "closeTab": "Cerrar la pestaña de sesión",
+    "reopenTab": "Reabrir la última pestaña cerrada"
+  },
+  "press": "Pulsa las teclas…",
+  "none": "Ninguno",
+  "change": "Cambiar el atajo de {name}: {keys}",
+  "changeTitle": "Cambiar",
+  "clear": "Quitar el atajo de {name}",
+  "clearTitle": "Quitar",
+  "reset": "Restaurar el atajo predeterminado de {name}",
+  "resetTitle": "Restaurar el predeterminado",
+  "resetAll": "Restaurar todos los predeterminados",
+  "reserved": "{keys} lo usa el sistema, el navegador o el menú de NeuralGTR, o sirve para escribir. Prueba con otras.",
+  "needsModifier": "{mac, select, true {Empieza con ⌘ o ⌃ para que no se active al escribir.} other {Empieza con Ctrl para que no se active al escribir.}}",
+  "conflict": "«{name}» tiene estas teclas. ¿Usarlas aquí? Se quedará sin atajo.",
+  "keep": "Dejarlas allí",
+  "take": "Usar aquí",
+  "defaultUsed": "«{name}» tiene ahora las teclas predeterminadas. Cambia ese primero."
 }

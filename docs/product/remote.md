@@ -13,6 +13,8 @@ computer's local models instead, see [Local Anywhere](local-anywhere.md).
 - [Using it](#using-it)
 - [From your synced sessions](#from-your-synced-sessions)
 - [From ngtr](#from-ngtr)
+- [A server: ngtr serve](#a-server-ngtr-serve)
+- [Projects over SSH and in WSL](#projects-over-ssh-and-in-wsl)
 - [Access levels](#access-levels)
 - [Pairing through your account](#pairing-through-your-account)
 - [Asking once](#asking-once)
@@ -95,6 +97,96 @@ uses (`desktop/cli/phones.ts`, the same links as the desktop app: `web/src/lib/a
   ([Themes and keybinds](code.md#themes-and-keybinds)). The plain interface (`--plain`, a pipe) isn't listed: there is no question box
   to ask in.
 - **Not here yet:** `--standalone` (there is no server to relay through).
+
+## A server: ngtr serve
+
+`ngtr serve` runs the [agent host](agent-host.md) on a computer or server without a window, with the web app's Code
+view as its interface. No relay and no account are involved: the browser talks to `ngtr` itself.
+
+```bash
+ngtr serve                               # this folder, on http://127.0.0.1:4790
+ngtr serve ~/site ~/api --port 5000      # several folders
+ngtr serve code                          # a new one-time code, from another terminal
+ngtr serve browsers                      # who is let in; ngtr serve remove '<name>' puts one out
+ngtr serve key                           # the key for programs (the SDK)
+```
+
+1. The terminal shows the address, a one-time code and a link that carries it, the folders, and the browsers let in
+   with who is connected now. Press Enter for a new code.
+2. Open the address. The page asks for the code (the link fills it in), and then shows the Code workspace. Only Code is
+   there, so the sidebar has no chats: **On <computer>** at its foot says which computer it is and opens the page to
+   disconnect.
+3. The browser stays let in until it is removed, leaves with **Disconnect this browser**, or doesn't come back for 30 days.
+
+| Option | What it does |
+| --- | --- |
+| `--port <n>` | Another port (default 4790) |
+| `--host <ip> --allow-network` | Listens on another address than this computer's own. Both are needed, and the terminal warns that the connection isn't encrypted. |
+| `--public-url <https url>` | The address of a reverse proxy with HTTPS in front of it: the one name besides its own addresses it answers to |
+| `--new-key` | A new key; every browser pairs again |
+
+To reach it from elsewhere, prefer a tunnel (`ssh -L 4790:127.0.0.1:4790 server`) or a proxy with HTTPS over
+`--allow-network`.
+
+**What it checks.**
+
+- **Every request** must name one of its own addresses in `Host`, and in `Origin` when there is one. Another website's
+  page, or a name pointed at this computer (DNS rebinding), is refused before anything else is looked at.
+- **The code** works once, for 5 minutes, and is gone after 5 wrong tries. The answer never says which it was.
+- **The key and tokens.** A browser trades the code for a token of its own and never sees the key. The server keeps only
+  the token's hash, in `serve.json` in `ngtr`'s folder, readable by you alone. Secrets travel in a header or the
+  WebSocket's subprotocol, never in an address or a cookie. An unreadable file lets nobody in. A browser removed from
+  another terminal is cut off within 30 seconds.
+- **What a client may do** is what a paired device with **Full control** may ([What the computer
+  checks](#what-the-computer-checks)), in the served folders only.
+- **Approvals the desktop app keeps native** are asked in the server's terminal (a project's plugins and MCP files) or
+  refused (computer access, turning the sandbox off, a project without a terminal to ask in). The page can't answer them.
+- **The page itself** comes from the NeuralGTR server `ngtr` uses (`--server`), fetched without your cookies or tokens.
+  That server sees a request for the page's files, and nothing of your work.
+
+Not here: worktrees, automations, and sessions kept to the computer.
+
+## Projects over SSH and in WSL
+
+Work on a project that is on another computer, or in a WSL distribution on a Windows PC. The agent, its tools and its
+sessions run there, next to the files; this computer shows them.
+
+In the desktop app: **Code → Open on another computer**. Pick a computer (recent ones, the names in your SSH config, your
+WSL distributions) or type `user@host`, agree to what is installed, and choose a folder. The sidebar then shows the
+computer's name with its connection, **Open a folder there** and **Back to this computer**.
+
+### From a terminal
+
+```bash
+ngtr ssh devbox ~/site                   # ngtr there, in this terminal
+ngtr wsl Ubuntu ~/site                   # in a WSL distribution (without a name, the default one)
+ngtr ssh devbox -- models add mistral    # another of ngtr's commands there
+```
+
+### What happens
+
+- **Your own `ssh`.** NeuralGTR runs the system's `ssh`, so your config, agent, keys and known hosts apply. It never turns
+  off a host key check and never asks for or keeps a password. In the app, `ssh` fails where it would have asked: a new
+  host, a changed key or a password shows as a message with the command to run once in a terminal.
+- **What is installed.** One file, `ngtr` in this version (about 4 MB sent), in `~/.neuralgtr/remote/<version>-<hash>/`,
+  and a small `~/.neuralgtr/remote/ngtr` that starts it. You are asked first, with the full path; the app asks in a
+  native dialog. The file's SHA-256 is checked on arrival and before each start. The other computer needs macOS or Linux
+  and Node.js 22 or newer, which NeuralGTR doesn't install. To remove it all, delete `~/.neuralgtr/remote`.
+- **Versions always match:** another version of the app is another folder there.
+- **Dropped connections.** The agent runs on in the background there, so a turn isn't lost. The app reconnects by itself,
+  waiting longer each time, and catches up; `ngtr ssh` offers to connect again and goes on with the session. The
+  background agent ends after 15 minutes with nobody connected and nothing running.
+- **Models** are the other computer's: its own `ngtr login` or `ngtr models add`. Your keys and account on this computer
+  are never sent there.
+- **Opening a folder** is confirmed in a native dialog that names it and the computer. The page can't open one through
+  the protocol. Your home folder itself and system folders are refused.
+- **Refused there:** computer access, and a project's plugins and MCP files, until you approve those by running
+  `ngtr ssh` in that folder once.
+
+**If the other computer is hostile,** it can lie about its own files and sessions, but it gets nothing of this one: no key,
+no forwarding (`ClearAllForwardings`), and no call into this computer. What it sends is shown as data.
+
+The far side of `ngtr serve`'s protocol listens on a Unix socket in a folder only your user can open, never on a port.
 
 ## Access levels
 
@@ -250,3 +342,9 @@ A server offers remote Code wherever it runs the relay: `NEURALGTR_PHONE_RELAY=o
 | Sessions kept to the computer | `web/src/lib/pairing/remote-guard.ts` (`keepLocal`, `RemoteSessions`), `web/src/lib/agent/node/phones.ts` |
 | Host side (serving by level, answering calls) | `web/src/lib/agent/node/phones.ts`, `host-process.ts` |
 | Main-process check | `desktop/src/code/rules.ts`, `desktop/src/code/host.ts` (`callFromRemote`), `agent-host.ts` |
+| `ngtr serve`: who gets in, the server, its command and screen | `desktop/cli/serve-access.ts`, `serve.ts`, `serve-command.ts`, `serve-screen.ts` |
+| Its page: pairing, connection, workspace | `web/src/lib/pairing/serve-protocol.ts`, `serve-client.ts`, `serve-machine.ts`, `serve-token.ts`, `web/src/components/pairing/serve-gate.tsx`, `web/src/components/code/serve-code.tsx` |
+| What a full-control client gets of a host | `web/src/lib/pairing/full-access.ts` |
+| SSH and WSL: targets, lifecycle, the page's side | `web/src/lib/elsewhere/` (`target.ts`, `machine.ts`, `protocol.ts`, `link.ts`), `web/src/components/code/elsewhere.tsx`, `elsewhere-dialog.tsx` |
+| SSH and WSL: the connection, the first script there, the app's questions | `desktop/src/code/elsewhere.ts`, `elsewhere-script.ts`, `elsewhere-hosts.ts`, `elsewhere-ipc.ts` |
+| SSH and WSL: `ngtr ssh` and the host on the other computer | `desktop/cli/elsewhere.ts`, `elsewhere-host.ts` |

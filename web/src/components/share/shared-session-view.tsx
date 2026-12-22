@@ -2,6 +2,8 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 
+import { NoteRow } from "@/components/code/note-row";
+import { BulbIcon, ChatBubbleIcon, CollapseIcon, InfoIcon } from "@/components/ui/icons";
 import { Markdown } from "@/components/chat/markdown";
 import { Lookups, ToolCard } from "@/components/code/tool-card";
 import type { AgentItem } from "@/lib/agent/loop";
@@ -43,10 +45,9 @@ function Item({ item: it, changes }: { item: AgentItem; changes: SharedSessionCo
     case "user":
       if (it.auto)
         return (
-          <details className="mx-auto w-full max-w-[85%] text-xs text-muted">
-            <summary className="cursor-pointer text-center">{it.from ? t("noteFrom", { title: it.from.title }) : t("appNote")}</summary>
-            <p className="mt-1 rounded-2xl bg-surface px-3 py-2 break-words whitespace-pre-wrap">{it.text.replace(APP_NOTE, "")}</p>
-          </details>
+          <NoteRow icon={it.from ? <ChatBubbleIcon size={14} /> : <InfoIcon size={14} />} label={it.from ? t("noteFrom", { title: it.from.title }) : t("appNote")}>
+            <p className="break-words whitespace-pre-wrap">{it.text.replace(APP_NOTE, "")}</p>
+          </NoteRow>
         );
       return (
         <div className="flex flex-col items-end gap-1">
@@ -61,10 +62,9 @@ function Item({ item: it, changes }: { item: AgentItem; changes: SharedSessionCo
       return (
         <div className="flex min-w-0 flex-col gap-2">
           {it.reasoning && (
-            <details className="text-sm text-muted">
-              <summary className="cursor-default">{t("thinking")}</summary>
-              <p className="mt-1 break-words whitespace-pre-wrap">{it.reasoning}</p>
-            </details>
+            <NoteRow icon={<BulbIcon size={14} />} label={t("thinking")}>
+              <p className="break-words whitespace-pre-wrap">{it.reasoning}</p>
+            </NoteRow>
           )}
           {it.text && (
             <div className="text-[15px] leading-7">
@@ -85,7 +85,7 @@ function Item({ item: it, changes }: { item: AgentItem; changes: SharedSessionCo
         </div>
       );
     case "compaction":
-      return <p className="text-center text-xs text-muted">{t("compacted", { steps: it.steps })}</p>;
+      return it.status === "done" ? <NoteRow icon={<CollapseIcon size={14} />} label={t("compacted", { steps: it.steps })} /> : null;
     case "error":
       return <p className="rounded-xl border border-danger/40 px-3 py-2 text-sm break-words text-danger">{it.text}</p>;
   }

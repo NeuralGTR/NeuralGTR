@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="60" y="40" width="360" height="220" rx="14" fill="var(--vscode-editorWidget-background)" stroke="var(--vscode-editorWidget-border, var(--vscode-foreground))"/>
+  <rect x="220" y="64" width="172" height="40" rx="12" fill="var(--vscode-button-background)"/>
+  <rect x="238" y="79" width="120" height="10" rx="5" fill="var(--vscode-button-foreground)" opacity="0.9"/>
+  <rect x="88" y="128" width="210" height="10" rx="5" fill="var(--vscode-descriptionForeground)" opacity="0.5"/>
+  <rect x="88" y="148" width="250" height="10" rx="5" fill="var(--vscode-descriptionForeground)" opacity="0.5"/>
+  <rect x="88" y="168" width="160" height="10" rx="5" fill="var(--vscode-descriptionForeground)" opacity="0.5"/>
+  <rect x="88" y="204" width="304" height="36" rx="10" stroke="var(--vscode-editorWidget-border, var(--vscode-foreground))"/>
+  <rect x="104" y="217" width="80" height="10" rx="5" fill="var(--vscode-button-background)" opacity="0.9"/>
+  <path d="M194 219l6 6 6-6" stroke="var(--vscode-descriptionForeground)" stroke-width="3"/>
+</svg>

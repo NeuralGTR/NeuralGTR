@@ -3,8 +3,8 @@ title: ngtr and VS Code
 description: Chat and code in a terminal with ngtr, sign in to your account, add your own models, and open it beside VS Code, Cursor or VSCodium.
 section: apps
 order: 30
-reviewed: 2026-12-07
-sources: docs/product/code.md#ngtr, docs/product/vscode.md
+reviewed: 2026-12-22
+sources: docs/product/code.md#ngtr, docs/product/code.md#in-your-editor-ngtr-acp, docs/product/remote.md#a-server-ngtr-serve, docs/product/remote.md#projects-over-ssh-and-in-wsl, docs/product/vscode.md, docs/product/local-models.md#starting-a-coding-tool-on-your-local-models
 ---
 
 `ngtr` is [NeuralGTR Code](/code) in a terminal: the same agent, tools and safety rules as in the desktop app, in the folder you start it in. It also does plain chats with `ngtr chat`. The VS Code extension opens it beside your editor.
@@ -50,8 +50,27 @@ Useful options:
 
 `ngtr -p "…" --output-format json` prints one JSON result at the end, for scripts and CI.
 
+## Local models in other tools
+
+With **Local API for other apps** on in the desktop app, `ngtr launch` starts another coding tool on a [local model](/local-models), without changing that tool's own settings: Claude Code, Codex, opencode, Copilot CLI, Aider and more. Run it alone to pick from the list, or name the tool, as in `ngtr launch codex`. **Use your models in other apps** in **Settings → Models** shows the same list with a command to copy.
+
+## In your editor, a browser, or on another computer
+
+`ngtr acp` runs the agent inside Zed, a JetBrains IDE or another editor that speaks the Agent Client Protocol. **Settings → Code → Use Code in your editor** in the desktop app has the configuration to copy.
+
+`ngtr serve` opens Code in a browser from a computer or server without a window. Its terminal shows the address and a one-time code to let your browser in. It answers only on that computer unless you say otherwise.
+
+`ngtr ssh` works on a project on another computer through your own SSH setup, and `ngtr wsl` in a WSL distribution on Windows. In the desktop app, use **Open on another computer** in Code. You are asked before anything is installed there, and models are the ones set up on that computer.
+
+```bash
+ngtr serve                # this folder: http://127.0.0.1:4790
+ngtr ssh devbox ~/site    # on another computer
+```
+
 ## In VS Code
 
 Press **Cmd+Alt+G** (**Ctrl+Alt+G** on Windows and Linux), or run **NeuralGTR: Open ngtr with this file** from the Command Palette. `ngtr` opens in a terminal beside the editor, in your project's folder, with the open file or the lines you selected already in the message box.
 
 It needs VS Code 1.146 or later. Editors built on VS Code, such as Cursor, VSCodium and Windsurf, work the same way.
+
+Your local models can also answer in VS Code's own Chat, through the same extension. Run **NeuralGTR: Set the local API key** from the Command Palette and paste the key the desktop app shows; the models then appear in Chat's model picker.

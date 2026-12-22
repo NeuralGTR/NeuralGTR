@@ -4,7 +4,8 @@
     "truncated": " · tronqué",
     "video": "Vidéo{length, select, none {} other { · {length}}}",
     "emptyZip": "{name} : aucun fichier texte, code, PDF, Word ou Excel à l’intérieur.",
-    "moreSkipped": "{first} ({count, plural, one {# autre fichier ignoré} other {# autres fichiers ignorés}})"
+    "moreSkipped": "{first} ({count, plural, one {# autre fichier ignoré} other {# autres fichiers ignorés}})",
+    "mention": "Écrire @{name} dans le message"
   },
   "canvasPanel": {
     "canvas": "Canvas",
@@ -33,11 +34,11 @@
   "chatApp": {
     "loadingNeuralgtr": "Chargement de NeuralGTR",
     "openSidebar": "Ouvrir la barre latérale",
-    "openSidebarB": "Ouvrir la barre latérale (⌘B)",
+    "openSidebarB": "{keys, select, none {Ouvrir la barre latérale} other {Ouvrir la barre latérale ({keys})}}",
     "untitled": "Sans titre",
     "closeSidebar": "Fermer la barre latérale",
     "newChat": "Nouvelle conversation",
-    "newChatO": "Nouvelle conversation (⌘O)",
+    "newChatO": "{keys, select, none {Nouvelle conversation} other {Nouvelle conversation ({keys})}}",
     "peopleInThisChat": "Personnes dans cette conversation, lien, quitter",
     "shareThisChatOr": "Partager cette conversation ou discuter à plusieurs",
     "shared": "Partagée · {members, number}",
@@ -48,8 +49,8 @@
     "saveChat": "Enregistrer la conversation",
     "turnOffPrivateChat": "Désactiver la conversation privée",
     "privateChat": "Conversation privée",
-    "leavePrivateChatP": "Quitter la conversation privée (⌘⇧P)",
-    "privateChatNotSaved": "Conversation privée : non enregistrée, sans mémoire (⌘⇧P)",
+    "leavePrivateChatP": "{keys, select, none {Quitter la conversation privée} other {Quitter la conversation privée ({keys})}}",
+    "privateChatNotSaved": "{keys, select, none {Conversation privée : non enregistrée, sans mémoire} other {Conversation privée : non enregistrée, sans mémoire ({keys})}}",
     "private": "Privée",
     "more": "Plus",
     "keepItInYour": "La garder dans vos conversations",
@@ -182,6 +183,12 @@
     "send": "Envoyer",
     "none": "Aucun",
     "pickOne": "Choisissez"
+  },
+  "modelSwitch": {
+    "local": "{name} ne connaît pas cette conversation et la lit d’abord en entier (environ {tokens, number, compact} tokens). Sa prochaine réponse mettra plus de temps à commencer.",
+    "provider": "{name} ne connaît pas cette conversation. Votre prochain message la renvoie en entier : environ {tokens, number, compact} tokens d’entrée sur votre clé.",
+    "priced": "{name} ne connaît pas cette conversation. Votre prochain message la renvoie en entier : environ {tokens, number, compact} tokens d’entrée sur votre clé ({cost}).",
+    "ours": "{name} ne connaît pas cette conversation et la lit d’abord en entier (environ {tokens, number, compact} tokens). Cela consomme davantage de votre quota."
   },
   "messageBubble": {
     "failed": "· {failed, number} en échec",
@@ -618,8 +625,8 @@
   },
   "waitStatus": {
     "waitingFor": "En attente de {provider}…",
-    "localReading": "Votre ordinateur se met au travail…",
-    "localReadingDetail": "Un modèle sur votre ordinateur se charge d’abord s’il n’était pas utilisé, puis lit la conversation. Les longues conversations et pages prennent un moment.",
+    "localReading": "Préparation de la réponse… {share, number, percent}",
+    "localReadingDetail": "Un nouveau chat est le plus long : le modèle lit ses instructions et ses outils avant votre message. Ensuite, c’est plus rapide.",
     "localSlow": "Votre ordinateur prend un peu de temps…",
     "localSlowDetail": "Il manque peut-être de mémoire. Fermer d’autres apps ou choisir un modèle plus petit aide.",
     "providerWorking": "{provider} y travaille…",
@@ -637,7 +644,9 @@
     "loading": "Chargement du modèle…",
     "loadingDetail": "Presque prêt.",
     "stillStarting": "Démarrage toujours en cours…",
-    "stillStartingDetail": "Cela prend plus de temps que d’habitude. Vous pouvez arrêter et réessayer."
+    "stillStartingDetail": "Cela prend plus de temps que d’habitude. Vous pouvez arrêter et réessayer.",
+    "localLoading": "Chargement du modèle sur votre ordinateur…",
+    "localLoadingDetail": "Seulement s’il n’était pas utilisé. Ensuite, il reste prêt entre les messages."
   },
   "errors": {
     "generic": "Une erreur s’est produite.",
@@ -646,7 +655,8 @@
     "stalledOut": "Le modèle a cessé de répondre et ne répond toujours pas après {count, plural, one {# essai} other {# essais}}. Renvoyez le message ou choisissez un autre modèle.",
     "connectionLost": "La connexion à NeuralGTR a été perdue et n’est pas revenue. Vérifiez votre réseau et renvoyez le message.",
     "stalledMidReply": "Le modèle a cessé de répondre en pleine réponse.",
-    "droppedMidReply": "La connexion a été coupée en pleine réponse."
+    "droppedMidReply": "La connexion a été coupée en pleine réponse.",
+    "tooLong": "Ce message et ses fichiers dépassent ce que le modèle peut lire en une fois. Envoyez un message plus court ou moins de fichiers, ou choisissez un modèle avec une fenêtre de contexte plus grande."
   },
   "retry": {
     "minutes": "{count, number} min",
@@ -815,5 +825,31 @@
       "signInButton": "Se connecter pour partager",
       "unavailable": "Le partage de projets n’est pas activé sur ce serveur : vous seul pouvez voir ce projet."
     }
+  },
+  "mcpApp": {
+    "from": "App de {server}",
+    "notOurs": "Créée par le serveur, pas par NeuralGTR",
+    "reaches": "{count, plural, one {Peut se connecter à {first}} other {Peut se connecter à {first} et à d’autres (# au total)}}",
+    "reachesNothing": "Ne peut pas se connecter à Internet d’elle-même",
+    "larger": "Agrandir",
+    "smaller": "Réduire",
+    "show": "Afficher",
+    "hide": "Masquer",
+    "close": "Fermer la vue agrandie",
+    "asks": "L’app de {server} vous demande quelque chose",
+    "askLink": "L’app de {server} veut ouvrir cette adresse dans votre navigateur :",
+    "askMessage": "L’app de {server} veut envoyer ce message en votre nom :",
+    "no": "Ne pas autoriser",
+    "openLink": "Ouvrir",
+    "send": "Envoyer",
+    "onlyDesktop": "Ouvrez cette conversation dans NeuralGTR Desktop, où ce serveur est connecté, pour utiliser son app.",
+    "failed": "L’app n’a pas pu être affichée. {error}",
+    "stopped": "L’app a été arrêtée car elle a fait quelque chose d’interdit.",
+    "silent": "L’app n’a pas démarré.",
+    "retry": "Se connecter et réessayer",
+    "loading": "Démarrage de l’app…",
+    "panelFrom": "{title}, du plugin {plugin}",
+    "notOursPlugin": "Créé par le plugin, pas par NeuralGTR",
+    "tryAgain": "Réessayer"
   }
 }

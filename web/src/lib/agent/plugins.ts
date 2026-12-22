@@ -16,11 +16,30 @@ import type { ScriptEngine } from "./script";
 export interface PluginTheme {
   id: string;
   name: string;
+  /** The built-in theme it starts from; tokens it doesn't set keep that theme's colors. */
   base: "light" | "dark";
   colors: Record<string, string>;
 }
 
-export type PluginSlot = { slot: "composer"; label: string; prompt: string } | { slot: "inspector"; title: string; markdown: string };
+export type PluginSlot =
+  | { slot: "composer"; label: string; prompt: string }
+  | { slot: "inspector"; title: string; markdown: string }
+  /** `/<plugin>:<name>` in the composer's menu. */
+  | { slot: "command"; name: string; description: string; prompt: string }
+  /** A page of the plugin's own (`file`, in its folder), in a sandboxed frame in the Inspector or under it in Settings. */
+  | { slot: "panel"; id: string; title: string; file: string; place: "inspector" | "settings" };
+
+/** Where an installed plugin came from, exactly: the version and its integrity, or the commit. */
+export type PluginSource = { kind: "npm"; name: string; version: string; integrity: string } | { kind: "git"; url: string; commit: string; ref?: string };
+
+/** What a plugin adds, by name. */
+export interface PluginAdds {
+  hooks: string[];
+  themes: string[];
+  buttons: string[];
+  commands: string[];
+  panels: string[];
+}
 
 /** A plugin as the desktop app lists it; `hooks`, `themes` and `slots` only once it is approved. */
 export interface PluginInfo {
@@ -32,6 +51,9 @@ export interface PluginInfo {
   dir: string;
   approved: boolean;
   error?: string;
+  adds?: PluginAdds;
+  /** Installed from npm or a git repository, so it can be updated and removed here. */
+  source?: PluginSource;
   hooks?: string | null;
   themes?: PluginTheme[];
   slots?: PluginSlot[];

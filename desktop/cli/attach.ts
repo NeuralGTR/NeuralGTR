@@ -61,13 +61,14 @@ const display = (root: string, abs: string, typed: string) => {
 
 /**
  * The attachments for a message's `@path` mentions, and the errors for the ones that couldn't be read (the message is
- * still sent; the mention stays in its text). Each file is attached once, the last range asked for winning.
+ * still sent; the mention stays in its text). A name in `attached` (a pasted picture) already goes with it. Each file is attached once, the last range asked for winning.
  */
-export async function mentionAttachments(text: string, root: string): Promise<{ attachments: Attachment[]; errors: string[] }> {
+export async function mentionAttachments(text: string, root: string, attached: readonly string[] = []): Promise<{ attachments: Attachment[]; errors: string[] }> {
   const attachments: Attachment[] = [];
   const errors: string[] = [];
   const seen = new Set<string>();
   for (const m of findMentions(text)) {
+    if (attached.includes(m.path)) continue;
     const abs = resolvePath(root, m.path);
     // Something that only looks like a mention (@here, @someone) and isn't a file is left alone.
     if (!(await stat(abs).catch(() => null))) continue;

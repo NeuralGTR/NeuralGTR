@@ -12,7 +12,7 @@
 
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +31,6 @@ import {
   session,
   shell,
   utilityProcess,
-  type Rectangle,
   type UtilityProcess,
 } from "electron";
 
@@ -41,7 +40,9 @@ import { accountForward, installAccount, relayForward, startRelay } from "./acco
 import { installPlan } from "./chatgpt-plan.js";
 import { installAgentHost } from "./code/agent-host.js";
 import { startKeychain } from "./keychain.js";
-import { installCodeHost, stopAllCommands } from "./code/host.js";
+import { installElsewhere } from "./code/elsewhere-ipc.js";
+import { installFilePreview } from "./code/file-preview.js";
+import { installCodeHost, project, stopAllCommands } from "./code/host.js";
 import { useScreenControl } from "./code/screen.js";
 import { useTerminalService } from "./code/terminal-service.js";
 import { useRipgrep, useSandboxHelper } from "./code/tools.js";
@@ -54,7 +55,10 @@ import { installAppMenu, installContextMenu } from "./menu.js";
 import { mainLogFile } from "./troubleshooting.js";
 import { networkChildEnv, useNetwork } from "./network-electron.js";
 import { offerMoveToApplications } from "./install-place.js";
+import { installShortcuts } from "./shortcuts.js";
 import { installUpdates } from "./updates.js";
+import { appWindows, type AppWindows } from "./windows.js";
+import { parseSaved, placeOn, toSave, type WindowRecord, type Windows } from "./windows-machine.js";
 
 import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv, squirrelEvent, WEB_ENV_SKIPPED } from "./policy.js";
 import { appLocale, chosenLanguage, followLanguage } from "./app-locale.js";
@@ -87,7 +91,8 @@ let menuInstalled = false;
 // Whether the app keeps running with no window (src/lifecycle.ts): this is its driver.
 let life: Life = startLife(process.platform === "darwin");
 let tray: Tray | null = null;
-let showWindow: () => void = () => undefined;
+/** The app's windows (src/windows.ts), once the first is made. */
+let windows: AppWindows | null = null;
 
 function trayIcon() {
   const dir = app.isPackaged ? process.resourcesPath : path.join(here, "..", "assets");
@@ -117,7 +122,7 @@ function lifeEvent(ev: LifeEvent): void {
     Menu.buildFromTemplate([
       { label, enabled: false },
       { type: "separator" },
-      { label: t("open"), click: () => showWindow() },
+      { label: t("open"), click: () => windows?.show() },
       { label: life.status !== "quitting" && life.running > 0 ? t("quitStopping") : t("quit"), click: () => lifeEvent({ type: "quit" }) },
     ]),
   );
@@ -209,23 +214,20 @@ function lockDown(origin: string): void {
   ses.setPermissionCheckHandler((_wc, permission, requestingOrigin) => permissionAllowed(permission, requestingOrigin, origin));
 }
 
-/** Where the window was last time (size, position, maximized), if it still fits on a screen. */
+/** The windows as they were last time: where, how big, and each one's session tabs (src/windows-machine.ts). */
 const stateFile = () => path.join(app.getPath("userData"), "window-state.json");
-function loadWindowState(): (Partial<Rectangle> & { maximized?: boolean }) | null {
+function loadWindows(): Windows {
   try {
-    const s = JSON.parse(readFileSync(stateFile(), "utf8")) as Rectangle & { maximized?: boolean };
-    const fits = screen.getAllDisplays().some((d) => {
-      const a = d.workArea;
-      return s.x >= a.x - 50 && s.y >= a.y - 50 && s.x + 200 <= a.x + a.width && s.y + 100 <= a.y + a.height;
-    });
-    return fits ? s : { width: s.width, height: s.height, maximized: s.maximized };
+    return parseSaved(JSON.parse(readFileSync(stateFile(), "utf8")));
   } catch {
-    return null;
+    return parseSaved(null);
   }
 }
-function saveWindowState(win: BrowserWindow): void {
+function saveWindows(s: Windows): void {
   try {
-    writeFileSync(stateFile(), JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() }));
+    // Written beside it and moved over it: a crash halfway never loses the tabs.
+    writeFileSync(`${stateFile()}.new`, JSON.stringify(toSave(s)));
+    renameSync(`${stateFile()}.new`, stateFile());
   } catch {
     // not worth bothering the user about
   }
@@ -273,20 +275,34 @@ function serveApp(serverOrigin: string, token: string): void {
   });
 }
 
+const looks = (dark: boolean) => ({
+  titleBarOverlay: { color: "#00000000", symbolColor: dark ? "#ececec" : "#1f1f1f", height: 50 },
+  backgroundColor: dark ? "#212121" : "#ffffff",
+});
+
+/** Windows and Linux: the system's window buttons in the colour of the page's theme (a Mac draws its own). */
+function dress(win: BrowserWindow, dark: boolean): void {
+  if (process.platform === "darwin") return;
+  const { titleBarOverlay, backgroundColor } = looks(dark);
+  win.setTitleBarOverlay(titleBarOverlay);
+  win.setBackgroundColor(backgroundColor);
+}
+
 /**
- * Opens the window at once and shows the chat when `ready` settles (at launch: once the bundled server answers), so a
+ * Opens a window at once and shows its page when `ready` settles (at launch: once the bundled server answers), so a
  * click on the app gets a window right away. The background colour (or the Mac's sidebar material) fills it meanwhile.
+ * Every window is made here, so all have the same lockdown; a Code window's page is told what it is by the preload.
  */
-async function createWindow(origin: string, ready: Promise<void> = Promise.resolve()): Promise<void> {
+function createWindow(origin: string, ready: Promise<void>, record: WindowRecord): BrowserWindow {
   const ses = session.fromPartition("persist:neuralgtr");
 
-  const state = loadWindowState();
+  const at = placeOn(record.bounds, screen.getAllDisplays().map((d) => d.workArea));
   const mac = process.platform === "darwin";
   const win = new BrowserWindow({
-    width: state?.width ?? 1280,
-    height: state?.height ?? 840,
-    x: state?.x,
-    y: state?.y,
+    width: at.width ?? 1280,
+    height: at.height ?? 840,
+    x: at.x,
+    y: at.y,
     minWidth: 380,
     minHeight: 500,
     title: "NeuralGTR",
@@ -297,8 +313,8 @@ async function createWindow(origin: string, ready: Promise<void> = Promise.resol
       : {
           // Windows and Linux: the page draws the title bar; the system draws the window buttons over its right end.
           titleBarStyle: "hidden" as const,
-          titleBarOverlay: { color: "#00000000", symbolColor: nativeTheme.shouldUseDarkColors ? "#ececec" : "#1f1f1f", height: 64 },
-          backgroundColor: nativeTheme.shouldUseDarkColors ? "#212121" : "#ffffff",
+          // The system's light or dark until the page says which theme it shows (`dress`).
+          ...looks(nativeTheme.shouldUseDarkColors),
           icon: path.join(here, "..", "assets", "icon.png"),
         }),
     webPreferences: {
@@ -310,11 +326,11 @@ async function createWindow(origin: string, ready: Promise<void> = Promise.resol
       webSecurity: true,
       allowRunningInsecureContent: false,
       spellcheck: true,
+      additionalArguments: [`--neuralgtr-window=${record.kind}`],
     },
   });
-  if (state?.maximized) win.maximize();
+  if (record.maximized) win.maximize();
   lifeEvent({ type: "window-opened" });
-  win.on("close", () => saveWindowState(win));
   // Pinch-zoom is a web page thing; View -> Zoom still works.
   win.webContents.setVisualZoomLevelLimits(1, 1).catch(() => {});
   installContextMenu(win.webContents);
@@ -331,8 +347,10 @@ async function createWindow(origin: string, ready: Promise<void> = Promise.resol
   });
 
   // The chat; the web app's / is its website (docs/product/web.md#addresses).
-  await ready;
-  if (!win.isDestroyed()) await win.loadURL(`${origin}/app`);
+  void ready
+    .then(() => (win.isDestroyed() ? undefined : win.loadURL(record.kind === "code" ? `${origin}/app/code` : `${origin}/app`)))
+    .catch((err: unknown) => console.warn(`[app] A window didn't load: ${err instanceof Error ? err.message : err}`));
+  return win;
 }
 
 async function start(): Promise<void> {
@@ -350,10 +368,13 @@ async function start(): Promise<void> {
   lockDown(origin);
   // The Language setting (src/app-locale.ts): read before anything shows words; the menu is rebuilt when it changes.
   await followLanguage(() => {
-    if (menuInstalled) installAppMenu();
+    if (menuInstalled) installAppMenu(appWins);
   });
   let markReady: () => void = () => undefined;
-  const firstWindow = createWindow(origin, new Promise<void>((resolve) => (markReady = resolve)));
+  const ready = new Promise<void>((resolve) => (markReady = resolve));
+  const appWins = appWindows(loadWindows(), { create: (record) => createWindow(origin, ready, record), save: saveWindows, look: dress });
+  windows = appWins;
+  appWins.restore();
   // Corporate networks (docs/operations/corporate-networks.md): before anything goes out.
   await useNetwork({ ...envFileSettings(), ...process.env });
   // Team settings from a URL (docs/product/code.md#team-settings-from-a-url): fetched before the server starts, which
@@ -364,8 +385,9 @@ async function start(): Promise<void> {
   server = startServer(port, token, await startRelay());
   await waitForServer(serverOrigin, token);
   serveApp(serverOrigin, token);
-  installAppMenu();
+  installAppMenu(appWins);
   menuInstalled = true;
+  installShortcuts(() => installAppMenu(appWins));
   // The Windows command sandbox (docs/product/code.md#the-sandbox-on-windows), shipped in the app's resources.
   useSandboxHelper(app.isPackaged ? path.join(process.resourcesPath, "bin", "ngtr-sandbox.exe") : path.join(here, "..", "build", "bin", "ngtr-sandbox.exe"));
   // ripgrep for the agent's grep tool (docs/product/code.md#search), fetched by scripts/fetch-ripgrep.mjs.
@@ -379,33 +401,25 @@ async function start(): Promise<void> {
   const inputExe = process.platform === "win32" ? "ngtr-input.exe" : "ngtr-input";
   useScreenControl(app.isPackaged ? path.join(process.resourcesPath, "bin", inputExe) : path.join(here, "..", "build", "bin", inputExe));
   installCodeHost();
+  installFilePreview(project);
+  installElsewhere();
   await startKeychain();
-  await installAccount();
+  await installAccount(() => appWins.showMain());
   await installPlan();
-  showWindow = () => {
-    const win = BrowserWindow.getAllWindows()[0];
-    if (!win) return void createWindow(origin);
-    if (win.isMinimized()) win.restore();
-    win.show();
-    win.focus();
-  };
   // Before the agent host, which gets the local models' address with its first message.
   installKeepAwake();
-  await installLocalModels(() => showWindow());
+  await installLocalModels(() => appWins.showMain());
   agentHost = await installAgentHost(
     { origin: serverOrigin, token },
     (w) => {
       setWorking("code", w.running > 0);
       lifeEvent({ type: "work", ...w });
     },
-    () => showWindow(),
+    (session) => (session ? appWins.showSession(session) : appWins.show()),
   );
   installUpdates();
   markReady();
-  await firstWindow;
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) void createWindow(origin);
-  });
+  app.on("activate", () => appWins.restore());
 }
 
 const squirrel = squirrelEvent(process.platform, process.argv, process.execPath);
@@ -416,13 +430,7 @@ if (squirrel) {
 } else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    const win = BrowserWindow.getAllWindows()[0];
-    if (win) {
-      if (win.isMinimized()) win.restore();
-      win.focus();
-    }
-  });
+  app.on("second-instance", () => windows?.show());
 
   // Every web contents: no <webview>, no navigation away, no new windows (the handlers above add the details).
   app.on("web-contents-created", (_e, contents) => {
@@ -431,6 +439,8 @@ if (squirrel) {
 
   app.on("before-quit", () => {
     quitting = true;
+    // The windows closing now all come back at the next start.
+    windows?.quit();
     // Quitting from the menu, the Dock or the tray stops running turns (decision 2 in docs/product/agent-host.md).
     if (life.status !== "quitting") lifeEvent({ type: "quit" });
     agentHost?.stop();

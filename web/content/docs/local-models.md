@@ -3,7 +3,7 @@ title: Run AI models on your own computer
 description: Download an open model and run it locally in the NeuralGTR desktop app, so your chats never leave your computer. Which size fits, and how to start one.
 section: models
 order: 0
-reviewed: 2026-12-11
+reviewed: 2026-12-22
 sources: docs/product/local-models.md, docs/product/local-models.md#a-local-api-for-other-apps, docs/product/providers.md
 ---
 
@@ -44,9 +44,19 @@ Models are saved in the app's own folder. To keep them somewhere else, for examp
 
 **Check speed** under a model measures how fast it reads a prompt and writes an answer on this computer, in tokens a second, so you can compare sizes and settings.
 
+## Your own version of a model
+
+Under **Your models**, **Create your own model** gives a model on this computer a name, instructions of yours and, if you like, its own settings and an adapter (a LoRA file in GGUF). It shows up in the model picker and the local API like any other, and uses no extra memory without an adapter. **Save to share** puts it in one file for someone else; they need the same base model, and the app offers to download it.
+
+## Speech, transcription and decisions
+
+Some models don't chat: they read text aloud, write down recordings, or pick an answer with how sure they are. **Speech, transcription and decisions** in the same settings lists good ones to get. **Try it** under such a model lets you use it at once, and a switch makes it the voice or the voice input of the whole app, so your recordings stay on this computer.
+
 ## MLX on a Mac
 
 On a Mac with Apple silicon you can also get models in MLX's format: switch **Find a model** to **MLX**. The first one installs the MLX engine, about 450 MB. The normal format (GGUF) is as fast or faster for most uses.
+
+With MLX, **Remember conversations on disk** (off at first) keeps what the model has read, so a long chat goes on faster after the model was unloaded. Your messages are part of those files; private chats are never kept, and **Clear** deletes them all.
 
 ## Web search with a local model
 
@@ -65,7 +75,7 @@ It is off until you turn it on, listens only on this computer, and refuses web p
 ## Current limits
 
 - Downloads come only from Hugging Face, one at a time.
-- The local API has no embeddings or speech yet, and models on the MLX engine answer only OpenAI-style requests there.
+- On the MLX engine, models only chat: no speech, transcription or adapters.
 
 ## From your phone
 

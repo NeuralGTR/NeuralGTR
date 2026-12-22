@@ -184,10 +184,10 @@ const broadcast = (channel: string, data: unknown) => {
 };
 
 /**
- * `onWork` hears how many turns run and automations are on; `openWindow` opens the app's window (a notification's
+ * `onWork` hears how many turns run and automations are on; `openWindow` brings the session's window forward (a notification's
  * click). The host starts right away, so automations run from launch, before Code is opened.
  */
-export async function installAgentHost(server: { origin: string; token: string }, onWork: (w: Work) => void, openWindow: () => void): Promise<{ stop: () => void }> {
+export async function installAgentHost(server: { origin: string; token: string }, onWork: (w: Work) => void, openWindow: (session?: string) => void): Promise<{ stop: () => void }> {
   // Read before anything else here, so nothing below runs while they are still on their way.
   const [savedKeys, savedPhones] = await Promise.all([loadDeviceKeys(), loadPhones()]);
   let child: UtilityProcess | null = null;
@@ -216,7 +216,7 @@ export async function installAgentHost(server: { origin: string; token: string }
     child?.postMessage({ t: "push", message: { kind, session, title, body } });
     if (attention.notify && Notification.isSupported()) {
       const n = new Notification({ title, body, silent: !attention.sound });
-      n.on("click", openWindow);
+      n.on("click", () => openWindow(session));
       n.show();
     } else if (attention.sound) shell.beep();
   };

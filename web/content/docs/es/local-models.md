@@ -3,9 +3,9 @@ title: Ejecuta modelos de IA en tu propio equipo
 description: Descarga un modelo abierto y ejecútalo en local en la app de escritorio de NeuralGTR, para que tus chats nunca salgan de tu equipo. Qué tamaño cabe y cómo iniciar uno.
 section: models
 order: 0
-reviewed: 2026-12-11
+reviewed: 2026-12-22
 sources: docs/product/local-models.md, docs/product/local-models.md#a-local-api-for-other-apps, docs/product/providers.md
-translated: 74c9758c27de551d
+translated: f03308ded0479555
 ---
 
 Con un modelo local, NeuralGTR responde en tu propio equipo: tus chats nunca salen de él y funciona sin conexión. La [app de escritorio](/desktop-app) descarga y ejecuta los modelos por ti con llama.cpp.
@@ -43,9 +43,19 @@ Tus modelos aparecen primero en el selector de modelos como **Este Mac: nombre**
 
 **Medir la velocidad**, debajo de un modelo, mide lo rápido que lee una instrucción y escribe una respuesta en este equipo, en tokens por segundo, para que puedas comparar tamaños y ajustes.
 
+## Tu propia versión de un modelo
+
+En **Tus modelos**, **Crear tu propio modelo** da a un modelo de este ordenador un nombre, instrucciones tuyas y, si quieres, ajustes propios y un adaptador (un archivo LoRA en GGUF). Aparece en el selector de modelos y en la API local como cualquier otro, y sin adaptador no usa más memoria. **Guardar para compartir** lo pone en un archivo para otra persona; necesita el mismo modelo base, y la app ofrece descargarlo.
+
+## Voz, transcripción y decisiones
+
+Algunos modelos no chatean: leen texto en voz alta, transcriben grabaciones o eligen una respuesta y dicen cuánta seguridad tienen. **Voz, transcripción y decisiones**, en los mismos ajustes, reúne buenas opciones. **Probar** bajo uno de ellos te deja usarlo al momento, y un interruptor lo convierte en la voz o la entrada de voz de toda la app, así tus grabaciones se quedan en este ordenador.
+
 ## MLX en un Mac
 
 En un Mac con Apple silicon también puedes obtener modelos en el formato de MLX: cambia **Buscar un modelo** a **MLX**. El primero instala el motor MLX, de unos 450 MB. El formato normal (GGUF) es igual de rápido o más para la mayoría de los usos.
+
+Con MLX, **Recordar conversaciones en el disco** (desactivado al principio) guarda lo que el modelo ha leído, para que un chat largo siga más rápido tras descargarlo de la memoria. Tus mensajes forman parte de esos archivos; los chats privados nunca se guardan, y **Borrar** los elimina todos.
 
 ## Búsqueda web con un modelo local
 
@@ -64,7 +74,7 @@ Está desactivada hasta que la activas, solo escucha en este equipo y rechaza la
 ## Límites actuales
 
 - Las descargas solo vienen de Hugging Face, de una en una.
-- La API local aún no tiene embeddings ni voz, y los modelos del motor MLX solo responden ahí a peticiones al estilo de OpenAI.
+- Con el motor MLX, los modelos solo chatean: sin voz, transcripción ni adaptadores.
 
 ## Desde tu teléfono
 

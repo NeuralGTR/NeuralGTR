@@ -256,7 +256,7 @@ as the app (it can't make the app's proof), and a web page can't pose as the ext
 
 ## What it asks and refuses
 
-The extension decides; NeuralGTR only asks it. Its rules are in `extension/src/policy.ts` and tested as a table.
+The extension decides; NeuralGTR only asks it. Its rules are in `web/src/lib/browser/policy.ts`, which the desktop app's [built-in browser](code.md#the-agent-on-websites) shares, and are tested as a table.
 
 - **It doesn't ask by default.** Controlling the browser is what the extension is for, so NeuralGTR acts in its tabs
   without a question; the block list, the refusals below and **Pause** still hold, and the model is told to check with
@@ -308,7 +308,7 @@ The schemas, descriptions and prompt lines are shared by chats, Code and `ngtr` 
 the extension checks every call's arguments against them where the call arrives. A snapshot is cut at about 24,000
 characters, with a note pointing to `find` or `interactive`. Refs stay the same for an element until the page
 navigates. The extension's tools are named `user_browser_*` so they never clash with Code's own
-[agent browser](code.md#the-agent-browser) (`browser_*`), which is for your dev server.
+[agent browser](code.md#the-agent-browser) (`browser_*`), the desktop app's built-in browser.
 
 ## How it works
 

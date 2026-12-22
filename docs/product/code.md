@@ -17,12 +17,14 @@ automations and everything else Code does. The desktop app around it (the shell,
 - [Side questions in Code](#side-questions-in-code)
 - [A quieter transcript](#a-quieter-transcript)
 - [Goal mode](#goal-mode)
+- [Session tabs](#session-tabs)
 - [Several sessions and worktrees](#several-sessions-and-worktrees)
 - [Sessions that work together](#sessions-that-work-together)
 - [Finding past work](#finding-past-work)
 - [Exporting and importing a session](#exporting-and-importing-a-session)
 - [Inspector](#inspector)
 - [Where your files are](#where-your-files-are)
+- [File previews](#file-previews)
 - [Projects with several folders](#projects-with-several-folders)
 - [Opening in your editor](#opening-in-your-editor)
 - [When a folder moves](#when-a-folder-moves)
@@ -47,12 +49,14 @@ automations and everything else Code does. The desktop app around it (the shell,
 - [Attention](#attention)
 - [Automations](#automations)
 - [ngtr](#ngtr)
+- [In your editor: ngtr acp](#in-your-editor-ngtr-acp)
 - [Settings](#settings)
 - [What is built](#what-is-built)
 - [Compaction](#compaction)
 - [Pictures in a long session](#pictures-in-a-long-session)
 - [Subagents](#subagents)
 - [Subagents that edit](#subagents-that-edit)
+- [Subagents of subagents](#subagents-of-subagents)
 - [Subagents in the background](#subagents-in-the-background)
 - [Custom agents](#custom-agents)
 - [Model variants](#model-variants)
@@ -119,6 +123,7 @@ tries) instead of ending the turn with "You're sending messages quickly"; the da
    **+** (or dropping files on the session, or pasting) attaches text, code, PDF and zip files, and
    images when the model can see them; they go with the task the same way as in chats. The ring next to
    the model is the chat's context meter (an estimate: the conversation, tool output and attachments).
+   The **mic** beside the send button turns speech into text in the box, exactly as in chats ([Voice input](web.md#voice-input)).
    While a reply hasn't started, the chat's wait line shows (dots, then "Starting the GPU…" or
    "Waiting for <provider>…"), so a model that is slow to start doesn't look like a frozen app.
    While the model writes a tool call (a whole file in `write_file` can take a while), the transcript
@@ -224,6 +229,9 @@ counted in red (`transcriptEntries` in `web/src/lib/agent/transcript.ts`). Edits
 questions and anything waiting for your OK (a command you're asked to allow) always show as their own cards, and a reply with only tool calls takes no room. Only the view changes: the model gets
 every call and result as before.
 
+Thinking, retries, summaries, changed instructions and the app's own notes use the same kind of line at the left edge
+(`components/code/note-row.tsx`): an icon and a few words, opening to the detail when there is some.
+
 ## Goal mode
 
 `/goal <objective>` keeps the agent working on one objective across turns, without you sending "go on".
@@ -245,6 +253,30 @@ A bar above the box shows the objective and where it stands (turn 3 of 10, check
 ended); sending `/goal` again starts it afresh. The host runs the loop (`send` in
 `web/src/lib/agent/host.ts`; the lifecycle is a pure state machine in `goal.ts`), so it keeps going with
 the window closed, and the permission mode still decides what each turn may do.
+
+## Session tabs
+
+In the desktop app the open sessions are tabs across the top of Code (`components/code/session-tabs.tsx`). Opening a
+session in the sidebar opens its tab, or shows the one it has. Closing a tab only puts the session away: it stays in the
+sidebar, and a turn it is running goes on.
+
+- **What each is doing:** a pulsing dot while it works, an amber one while it waits for you, and a plain dot with a bolder
+  name when it finished while you were in another tab. Screen readers get the same in words.
+- **+** starts a session in the same project. The **×** on a tab, a middle click or ⌘W closes it; ⇧⌘T opens the last
+  closed one again, where it was; ⌃Tab and ⌃⇧Tab go through them ([your own keys](web.md#keyboard-shortcuts) work too).
+  With the last tab closed, the page offers **New session** and **Reopen closed tab**.
+- **Reorder** by dragging, or with **Move left** and **Move right** in the **⋯** menu (also a right click on a tab), which
+  has the closing and window actions as well. Arrow keys move between tabs that have the focus.
+- **In a window of its own:** the arrow button at the end of the row, or **Open in new window** in the menu; a tab also
+  moves to any other open window ([Windows](desktop.md#windows)).
+- **What you were writing** stays with its session: text and attachments not sent yet are there when you come back to the
+  tab. They are kept until the window closes, not longer.
+- **After a restart** the tabs come back in their order, with the same one open. The main process keeps them with the
+  window (`windows:tabs`); a session deleted meanwhile is left out.
+- At most 30 tabs are open in a window; one more closes the first. The rules are a pure machine
+  (`lib/agent/session-tabs.ts`), driven by `hooks/use-session-tabs.ts`.
+
+A browser paired with the computer shows one session at a time, without tabs: the tabs belong to the computer's windows.
 
 ## Several sessions and worktrees
 
@@ -399,15 +431,30 @@ with it on **Overview**. Tabs:
 
 | Tab | What it shows and does |
 | --- | --- |
-| **Overview** | Status (working, waiting for you, done) with **Stop**; the model and where it sends the code; the permission mode as a choice with each mode's meaning; the project folder (**Show in Finder**), sandbox, a **Network** switch for commands, whether there is an AGENTS.md and a git repository; the session's name (editable), when it started, messages, tool calls (reads, edits), files saved, commands (failed ones in red), subagents, errors, **Tokens used** (the providers' own counts, in and out, with the share read from the [prompt cache](providers.md#prompt-caching); shown once a provider has sent a count) and a context bar; the task list; every checkpoint with **Rewind**; the project's always-allowed commands (remove one with ×); **Share link…**, **Export session** and **Export to share** ([Exporting and importing a session](#exporting-and-importing-a-session)); **Delete session**. |
-| **Files** | Every file in the project with a filter; see below. |
+| **Overview** | Status (working, waiting for you, done) with **Stop**; **Subagents** and **Running now** (below); the model and where it sends the code; the permission mode as a choice with each mode's meaning; the project folder (**Show in Finder**), sandbox, a **Network** switch for commands, whether there is an AGENTS.md and a git repository; the session's name (editable), when it started, messages, tool calls (reads, edits), files saved, commands (failed ones in red), subagents, errors, **Tokens used** (the providers' own counts, in and out, with the share read from the [prompt cache](providers.md#prompt-caching); shown once a provider has sent a count), **By subagents** (what their own steps used) and a context bar with what fills it (below); the task list; every checkpoint with **Rewind**; the project's always-allowed commands (remove one with ×); **Share link…**, **Export session** and **Export to share** ([Exporting and importing a session](#exporting-and-importing-a-session)); **Delete session**. |
+| **Files** | Every file in the project with a filter, and a [preview](#file-previews) of the one you click. The Inspector widens while one is open. |
 | **Changes** | The session's changes as diffs, **Undo all changes in this session**, **Commit all**. |
 | **Terminal** | The project's own shell, with the same sandbox setting as the agent's commands; the agent can read it ([Terminal](#terminal)). |
-| **Browser** | The agent's browser for this project, docked here: back, forward, reload, an address field and **Close page**. The Inspector widens on this tab so pages get room ([The agent browser](#the-agent-browser)). |
-| **Skills** | Every skill (this project's, yours, built in) with an on/off switch; new, edit, delete, import and export ([Skills and slash commands](#skills-and-slash-commands)). |
+| **Browser** | The built-in browser you and the agent share: tabs, address and search, find, zoom, downloads, history, and a sign with **Stop** while the agent uses a page. The Inspector widens on this tab so pages get room ([The agent browser](#the-agent-browser)). |
+| **Skills** | Every skill (this project's, yours, built in, and those of connected [MCP servers](#skills-from-mcp-servers), each naming its server) with an on/off switch; new, edit, delete, import and export ([Skills and slash commands](#skills-and-slash-commands)). |
+
+The tabs are icons, each named when pointed at, with the open one's name beside it, so all of them fit the panel in every
+language. The message box keeps its buttons in one row beside the panel (the model's name shortens first); on phones the
+session's settings get a row of their own above.
 
 The header shows a status chip while the agent works or waits for an OK; the tabs are only in the Inspector, so the
-header stays short. **⌃`** opens and closes the terminal. Numbers come from `lib/agent/stats.ts`.
+header stays short. In the desktop app it also has the **models running** button of the chats
+([local-models.md](local-models.md)). **⌃`** opens and closes the terminal ([your own keys](web.md#keyboard-shortcuts) work too). Numbers come from `lib/agent/stats.ts`.
+
+- **Subagents** is the live tree of the last message's subagents ([The subagent tree](#the-subagent-tree)).
+- **Running now** (`components/code/running-now.tsx`) is there while something runs: the call being run; commands left in the
+  background (`code:background-list`, read every 3 seconds on the computer itself, not on a paired device); and helper
+  sessions at work, a click away.
+- **What fills the context** (`contextParts`): instructions and tools, the summary of earlier work, your messages, files,
+  pictures, replies, thinking, files read, edits, commands, web pages, subagent reports and other tools, largest first.
+  Only what the next request carries counts, so it drops after a [summary](#compaction). The parts are estimates (about 4
+  characters a token); instructions and tools are what the provider counted beyond the rest, so they show from the first
+  counted step on.
 
 ## Where your files are
 
@@ -416,8 +463,8 @@ Code always shows where the project is, so the files are easy to find (`componen
 
 - The session header shows the folder (`~/NeuralGTR Code/Untitled 1`; a click shows it in Finder); an
   empty session shows it too, with the model, mode and command settings.
-- The Inspector's **Files** tab lists every file in the project; each has **Show in Finder**, and pages,
-  images, PDFs and text files also **Open** in their default app (an `index.html` opens in the browser).
+- The Inspector's **Files** tab lists every file in the project; a click [previews it](#file-previews). Each has
+  **Show in Finder**, and pages, images, PDFs and text files also **Open** in their default app (an `index.html` opens in the browser).
 - After each turn that saved files, a card lists them (**new** or **changed**) with the folder and the
   same buttons. Every turn keeps its card in the session's history: the latest is open, earlier ones fold
   to one line (**3 files changed: index.html, style.css, app.js**) that opens to the same list. Messages
@@ -426,6 +473,37 @@ Code always shows where the project is, so the files are easy to find (`componen
 The main process does the opening: `code:reveal` (the project, or one file in it) and `code:open`, which
 resolves the path inside the project (symlinks included) and opens only `.html`, `.htm`, `.svg`, images,
 `.pdf`, `.txt` and `.md` (`canPreview`), never scripts or apps that macOS would run.
+
+## File previews
+
+A click on a file in **Files** shows it there, without another app (`components/code/file-preview.tsx`), and follows
+the file as the agent changes it:
+
+| File | Shown as | Biggest |
+| --- | --- | --- |
+| PDF | its pages, drawn as you scroll | 50 MB |
+| Word (`.docx`, `.docm`) | headings, text, lists, tables and pictures | 25 MB |
+| Excel (`.xlsx`, `.xlsm`) | each sheet as a table: the first 1,000 rows and 50 columns | 25 MB |
+| PowerPoint (`.pptx`, `.pptm`) | each slide's text, tables and pictures, up to 200 slides | 50 MB |
+| Pictures (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, SVG) | the picture | 25 MB |
+| Markdown | formatted, or its source | the first 1 MB |
+| Anything else that is text | the text, coloured by language | the first 1 MB |
+
+Office files show their content, not their exact layout: **Open** is there for that. A file that is cut says so; one that
+is too big, damaged, locked with a password or not text says so. **Open** and **Show in Finder** are above every preview.
+
+**Every file is untrusted**, since a project can come from anywhere:
+
+- **In the main process** (`desktop/src/code/file-preview.ts`, `code:preview-file`): the page names a project by its id
+  and a file by its path. The path is resolved inside the project, symlinks included, only an ordinary file is read, and
+  never more of it than the limit above. Only the app's own windows can ask; a paired device has no way to this call.
+- **Nothing in a file runs or loads anything.** PDFs are drawn on a canvas by PDF.js without scripts, forms or links that open;
+  Office files are read as data into plain text, tables and pictures (`lib/documents/`), so macros, links to other
+  servers and embedded objects are never touched; an SVG is only ever an `<img>`; HTML shows as its source; pictures a
+  Markdown file points to on the web aren't loaded.
+- **Office files are zips**, so what they unpack to is capped as well (40 MB of XML, 80 MB of pictures, 200 levels), and a
+  file that breaks a limit is refused rather than read in part.
+- The code for each kind loads the first time one is opened (`components/code/previews/`).
 
 ## Projects with several folders
 
@@ -684,6 +762,8 @@ you typed.
   time the menu opens. A paired device with full control lists files too ([remote.md](remote.md)); references
   aren't offered there, since a project's list may need approval on the computer first.
 - [`ngtr`](#ngtr) uses the same syntax and matching, and also attaches pictures.
+- A picture you paste or attach is named in the text too, `@pasted-image-1.png`, so you can say which one you mean
+  ([Images in a message](web.md#images-in-a-message)); numbers go on through the session. `ngtr` does the same.
 
 ## References
 
@@ -731,7 +811,7 @@ they work with any model (`web/src/lib/agent/commands.ts`).
 **Skills** are instructions for a kind of task. The app ships some, projects and you add your own, and
 they are all the same thing: one list in the menu and in the system prompt, the agent loads one with the
 **`skill`** tool when a task fits, `/name task` runs one directly, and a project's or your own skill of the
-same name replaces a built-in. Any skill can be turned off (**Inspector → Skills** or **Settings →
+same name replaces a built-in. [MCP servers](#skills-from-mcp-servers) can offer skills too. Any skill can be turned off (**Inspector → Skills** or **Settings →
 Skills**; kept on this device, `lib/agent/skill-settings.ts`): it leaves the menu and the prompt, and the
 `skill` tool won't load it.
 
@@ -945,17 +1025,18 @@ computer-access tools, and **Settings → Code → Hooks** turns them all off. T
 ## Plugins
 
 A plugin is a folder with a `plugin.json`: typed hooks in the agent loop, themes for the app, and slots (a button
-over Code's box, a panel in the Inspector). Unlike [hooks](#hooks) it runs no commands: its hooks are JavaScript run
+over Code's box, a `/` command, text or a [panel](#panels) of its own in the Inspector or Settings). Unlike [hooks](#hooks) it runs no commands: its hooks are JavaScript run
 in QuickJS (the engine [Code mode](#code-mode) uses), with no files, network, processes or timers, 500 ms and 32 MB
 per call (`desktop/src/code/plugins.ts` reads and checks them, `web/src/lib/agent/plugins.ts` runs them).
 
-- **Yours:** `~/.neuralgtr/plugins/<name>/`, in every project.
+- **Yours:** `~/.neuralgtr/plugins/<name>/`, in every project. Put a folder there yourself, or
+  [install one](#installing-plugins) from npm or Git.
 - **The project's:** `.neuralgtr/plugins/<name>/`, from the repo.
 
 Every plugin, yours too, is turned on only after you approve it in a native dialog that lists what it adds; the
-main process remembers the hash of its `plugin.json` and hooks file, so a changed plugin is asked about again.
-**Settings → Code → Plugins** lists yours with **Review and turn on…** and **Turn off**; **Inspector → Project**
-lists the project's.
+main process remembers the hash of its `plugin.json`, hooks file and panels' pages, so a changed plugin is asked about
+again. **Settings → Code → Plugins** lists yours with what each adds, where it is from, **Review and turn on…** and
+**Turn off**; **Inspector → Project** lists the project's.
 
 ```json
 {
@@ -966,7 +1047,9 @@ lists the project's.
   "themes": [{ "id": "night", "name": "Night", "base": "dark", "colors": { "background": "#101018", "accent": "#7c8cff" } }],
   "slots": [
     { "slot": "composer", "label": "Review", "prompt": "Review the changes in this branch." },
-    { "slot": "inspector", "title": "Runbook", "markdown": "# Deploys\nRun `make deploy` from main." }
+    { "slot": "command", "name": "standup", "description": "What changed since yesterday", "prompt": "Summarize yesterday's commits for $ARGUMENTS." },
+    { "slot": "inspector", "title": "Runbook", "markdown": "# Deploys\nRun `make deploy` from main." },
+    { "slot": "panel", "id": "checklist", "title": "Release checklist", "file": "checklist.html", "place": "inspector" }
   ]
 }
 ```
@@ -974,8 +1057,12 @@ lists the project's.
 Unknown keys are refused. `hooks` names a `.js` file in the plugin's folder (200 KB at most). A theme sets any of
 the app's color tokens (`background`, `foreground`, `sidebar`, `surface`, `hover`, `border`, `muted`, `accent`,
 `accent-foreground`, `accent-ink`, `accent-soft`, `danger`, `code`, `backdrop`) to a hex, `rgb()` or `hsl()`
-color, on a light or dark base; approved themes show under **Settings → General → Appearance**. At most 10 themes
-and 20 slots per plugin.
+color, on a light or dark base; approved themes show under **Settings → Appearance**, after the [built-in ones](web.md#themes). At most 10 themes
+and 20 slots per plugin, 5 of them panels.
+
+A `command` shows in the `/` menu as `/<plugin's folder>:<name>`, so it can't pass for one of yours, and sends its
+prompt with the same placeholders as a [custom command](#custom-commands). It can't have `` !`…` `` blocks: a plugin runs
+no commands.
 
 The hooks file defines functions named after the hook points; each gets the event and may answer:
 
@@ -1000,22 +1087,95 @@ has `deny` and no "allow" on purpose, and `modelRequest` can only set those thre
 of the wrong shape, an error or a hook that runs too long is shown as a note and skipped; texts are cut at 4000
 characters. Automations use only plugins already approved.
 
-**In `ngtr`:** the same folders and the same hooks (run in QuickJS in `ngtr`'s own process). A plugin that isn't on
+### Installing plugins
+
+Type a package or an address in **Settings → Code → Plugins** and press **Install…**, or run `ngtr plugins add <it>`:
+
+| Source | Installs |
+| --- | --- |
+| `name`, `@scope/name` | The newest version on npm |
+| `name@1.2.3` | That version. Ranges (`^1.2`) are refused: a plugin is always at one exact version |
+| `owner/repo`, `https://…/repo.git` | The default branch's newest commit (GitHub, or any `https://` Git address) |
+| `owner/repo#ref` | That branch, tag or commit |
+
+- **Pinned.** From npm, the archive must match the SHA-512 integrity hash npm lists for the version; without one nothing is
+  installed. From Git, exactly one commit is fetched. The version and hash, or the commit, are in the question, and
+  kept in `.source.json` in the plugin's folder.
+- **Nothing in it runs.** No install scripts, dependencies, git hooks or submodules. The package or repository is read
+  without being unpacked or checked out, and only `plugin.json` and the files it names are written: exactly what
+  the approval's hash covers.
+- **Asked first.** Everything is fetched and checked in memory, then a native dialog (in `ngtr`, a question in the
+  terminal) shows what the plugin adds and where it is from. **Install and turn on** writes it and turns it on; no
+  leaves nothing behind.
+- **Updates only when you ask.** **Check for updates** asks npm or the repository; **Update to …** shows the same question
+  again, and the old version stays until you say yes. A plugin installed at a commit stays there.
+- **Remove…** asks, then deletes the folder, the approval and what its panels kept. A folder you made yourself is never
+  replaced or deleted.
+- Only the app's window can do this: not the agent, a page or a paired device. npm packages come from the public registry only.
+
+The code is `desktop/src/code/plugin-install.ts` (shared by the app and `ngtr`) and `tar.ts`.
+
+### Panels
+
+A panel is an HTML file of the plugin, everything in it (1 MB at most), shown in the Inspector's **Overview** tab
+or, with `"place": "settings"`, under the plugin in Settings. It runs in the frame [MCP apps](#mcp-apps) run in, with the plugin's name
+over it, and has less: **no network at all**, no files, no tools, and no access to NeuralGTR's page, storage or calls.
+
+It speaks the MCP Apps protocol (JSON-RPC over `postMessage`), so the extension's own library works. It may:
+
+- read the theme's colors, the language and the project's name (`ui/initialize`, then `ui/notifications/tool-input`);
+- keep one JSON value of up to 100,000 characters, per project: call the tool `save_state` with `{ "state": … }`, and find it in
+  `structuredContent.state` of `ui/notifications/tool-result` when it starts again. It stays on this computer
+  (`web/src/lib/desktop/plugin-panels.ts`);
+- set its height (`ui/notifications/size-changed`), and ask to open a link or, in a session, to send a message as you
+  (`ui/open-link`, `ui/message`); you see all of it and say yes first.
+
+```html
+<ul id="list"></ul>
+<script>
+  let id = 0;
+  const send = (m) => parent.postMessage({ jsonrpc: "2.0", ...m }, "*");
+  addEventListener("message", ({ data }) => {
+    if (data.id === 1) send({ method: "ui/notifications/initialized" });
+    if (data.method === "ui/notifications/tool-result") show(data.params.structuredContent.state ?? []);
+  });
+  send({ id: ++id, method: "ui/initialize", params: { protocolVersion: "2026-01-26", appInfo: { name: "checklist", version: "1" }, appCapabilities: {} } });
+  function show(done) {
+    list.replaceChildren(...["Tests pass", "Notes written"].map((text, i) => {
+      const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: done.includes(i) });
+      box.onchange = () => {
+        done = box.checked ? [...done, i] : done.filter((x) => x !== i);
+        send({ id: ++id, method: "tools/call", params: { name: "save_state", arguments: { state: done } } });
+      };
+      const row = document.createElement("li");
+      row.append(box, " ", text);
+      return row;
+    }));
+  }
+</script>
+```
+
+### Plugins in ngtr
+
+The same folders and the same hooks (run in QuickJS in `ngtr`'s own process), and plugins' `/` commands. A plugin that isn't on
 yet is asked about when a turn starts: a card in the full-screen interface, a line in `--plain`; with `-p`,
-`--no-input` or `ngtr host` only plugins turned on before are used. `ngtr` keeps its own approvals (hash of
-`plugin.json` and the hooks file, in its state folder), so a changed plugin is asked about again. Themes and slots
+`--no-input` or `ngtr host` only plugins turned on before are used. `ngtr` keeps its own approvals (the same hash,
+in its state folder), so a changed plugin is asked about again. Themes, buttons and panels
 are the app's and don't apply in a terminal.
 
 | Command | What it does |
 | --- | --- |
 | `ngtr plugins` | Lists the plugins found for this folder, yours and the project's, and whether each is on. |
+| `ngtr plugins add <source>` | [Installs one](#installing-plugins) from npm or Git, after a question. |
+| `ngtr plugins update [name]` | Updates one, or every installed one, after a question each. |
+| `ngtr plugins remove <name>` | Removes an installed one, after a question. |
 | `ngtr plugins off <name>` | Turns one off again; it is asked about the next time. |
 | `ngtr --no-plugins` | Runs without loading any plugin. |
 
 ## MCP servers
 
 **MCP** (Model Context Protocol) servers give the agent tools from other apps: a database, an issue tracker, a
-browser, docs. NeuralGTR Code has its own small MCP client (`desktop/src/code/mcp.ts`, protocol `2025-06-18`): it
+browser, docs. NeuralGTR Code has its own small MCP client (`desktop/src/code/mcp.ts`, [two protocol versions](#mcp-protocol-versions)): it
 starts or connects to each server, lists its tools and calls them, over **stdio** (a local program) or
 **Streamable HTTP** (a remote URL; JSON or event-stream replies, session ids). `mcp-host.ts` decides which servers
 a project gets and how they run.
@@ -1065,6 +1225,20 @@ offered in plan mode; others are asked about unless the session is in **Full aut
 tool for the project. Subagents get no MCP tools. The prompt tells the agent that what a server returns is data,
 not instructions. **Settings → Code → MCP servers** turns them all off.
 
+### MCP protocol versions
+
+The client speaks the current protocol, `2026-07-28`, where every request stands on its own, and the one before it with a
+handshake, `2025-06-18` (`mcp.ts`, `mcp-modern.ts`):
+
+- It asks each server with `server/discover` which one it speaks. An error, or no answer within 2 seconds, means the older
+  handshake; when neither side has a version in common, the server's own error is shown.
+- With a current server over HTTP, each request also names its method, its tool or resource and the arguments the tool
+  marks (`x-mcp-header`) in headers. A tool that marks them wrongly is left out, as the protocol asks.
+- A current server asks for [input](#input-forms-from-mcp-servers) by answering the call with the form; the call is sent
+  again with what you filled in, at most five times in a row.
+- Changes come through `subscriptions/listen` with a current server, and `resources/subscribe` (with the event stream over
+  HTTP) with an older one. Only [automations](#automations-started-by-an-mcp-server) listen.
+
 ### Signing in to MCP servers
 
 A remote server that needs an account answers `401` until you sign in (OAuth, as the MCP spec asks of clients;
@@ -1106,9 +1280,62 @@ A server that offers resources (files, documents, records) gets two read-only to
 mode too, and in chats. Text comes back as text, an image as an image, and other binary parts are named with their
 size.
 
+### Skills from MCP servers
+
+A connected server can offer [skills](#skills-and-slash-commands) of its own (the `io.modelcontextprotocol/skills`
+extension of the 2026-07-28 protocol; `desktop/src/code/mcp-skills.ts`). They are named `<server>:<skill>` everywhere: in
+the **/** menu with an **MCP** tag, in **Inspector → Skills** under **From MCP servers** with the server's name and an
+on/off switch, and in the agent's list as coming from that server. Only the names and descriptions are read when the
+server connects; a skill's text is loaded when it is used.
+
+- **Approved first:** the first use asks in the app's native dialog (a question in the terminal in `ngtr`), naming the
+  server and every file. The approval is for the server as it is set up, the skill's address and the SHA-256 of each file;
+  a change to any of them asks again. A file whose size or hash isn't what the server listed isn't used. With no one there
+  (an [automation](#automations)), only a skill you approved before is loaded.
+- **It can't give permissions:** the text is someone else's instructions, so nothing in it (such as `allowed-tools`)
+  changes what may run. Once one is loaded, every command in that session is asked about, in every mode and with no
+  **Always**, and refused where no one can answer. Subagents started after it are held to the same.
+- **What is left out:** skills whose content the server marks as dynamic (nothing to compare with what you approved),
+  more than 100 skills per server, and servers of the older protocol, which has no skills. Chats and sessions on a cloud
+  computer don't get them.
+
+### MCP apps
+
+A server can bring a page of its own for a tool's result: a chart you can filter, a form, a map (the MCP Apps extension,
+`io.modelcontextprotocol/ui`, revision 2026-01-26). Turn it on with **Settings → Code → Show apps from MCP servers** (also in
+**Settings → Connectors**). It is one switch for chats and Code, **off by default**, kept by the desktop app in
+`mcp-apps.json`. While it is off, servers aren't told that apps are supported and no page is ever read.
+
+The app shows under its tool call, in a frame headed **App from <server>** with the sites it can connect to. **Larger**
+fills the window (Esc closes it), **Hide** stops it. An app starts when you scroll to it. In a conversation opened again,
+**Connect and try again** starts its server first. On a phone, in a browser or in a shared link there is only a note or nothing: the page
+and its data stay in the desktop app. The model gets the tool's text as always, never the page. `ngtr` can't show pages, so it doesn't
+offer the extension.
+
+The page is written by someone else, so it is treated like any website:
+
+- **Its own origin.** The frame is sandboxed with scripts and nothing else that matters: no access to NeuralGTR's page, storage or
+  desktop calls, no popups, downloads, camera, microphone or clipboard. It can't leave its page (`will-frame-navigate`), and a frame that
+  loads anything else is stopped.
+- **Its connections.** A strict content policy of ours comes before anything in the page. It may load from and connect to only the
+  sites its server named, and of those only encrypted public ones: never this computer or your network. Frames inside
+  it aren't supported.
+- **Its messages** (`web/src/lib/tools/mcp-app-bridge.ts`) are checked one by one. A flood or a huge message stops the app.
+- **Its tool calls** reach only its own server, and only tools the server allows for apps. Your permission rules, the team's policy and hooks
+  apply. A tool the server doesn't mark as only reading is asked about in a native dialog that names the server and says the app asks,
+  not the model. Questions come one at a time, and after three no's the app isn't asked about again until you reopen it.
+  Tools only for apps are never offered to the model.
+- **Links and messages.** Opening a site, or sending a message as you, shows the whole address or text above the frame and waits
+  for your yes.
+- An app can't make itself larger, and what it wants to add to the model's context (`ui/update-model-context`) isn't
+  accepted: it would be text for the model that you never saw.
+
+The checks are in `web/src/lib/tools/mcp-apps.ts` and `desktop/src/code/mcp-host.ts`, the frame in
+`web/src/components/chat/app-frame.tsx` (`mcp-app.tsx` for an MCP server's page, `plugin-panel.tsx` for a [plugin's](#panels)).
+
 ## MCP servers in chats
 
-With **Settings → Connectors → Use connectors in chats** on (off by default; connecting one turns it on), chats offer
+With **Settings → Connectors → Use connectors in chats** on (it is by default), chats offer
 the tools of **your** servers and [connectors](connectors.md) to any model, the same `mcp__<server>__<tool>` tools (`web/src/lib/tools/mcp-tools.ts`, `chat:mcp-tools` and
 `chat:mcp-call` in `host.ts`):
 
@@ -1129,7 +1356,7 @@ the tools of **your** servers and [connectors](connectors.md) to any model, the 
 
 ## Terminal
 
-**Inspector → Terminal** (or **⌃`**, or **Terminal** in the session's header) is a shell in the project folder
+**Inspector → Terminal** (or **⌃`**, which you can [change](web.md#keyboard-shortcuts), or **Terminal** in the session's header) is a shell in the project folder
 (`components/code/terminal-panel.tsx`; the app's side is `desktop/src/code/terminal.ts`). One per project: it
 keeps running when you switch sessions or close the Inspector, and **when you quit or restart the app**: the
 next launch picks the same shell up, with its screen, recent output, folder and a command that is still running. It
@@ -1177,30 +1404,41 @@ the computer: it doesn't survive a restart of the system).
 
 ## The agent browser
 
-(This is a browser of the agent's own, for your dev server. To let the agent use **your** browser, signed in where
-you are, use the [browser extension](browser-extension.md).)
+The desktop app has a browser of its own, in the Inspector's **Browser** tab, that you and the agent share. It opens
+your dev server and the project's pages, and any website. To let the agent use your own Chrome, signed in where you
+are, use the [browser extension](browser-extension.md) instead.
 
-The agent can check what it builds in a browser of its own, docked in the Inspector's **Browser** tab
-(`desktop/src/code/browser.ts`, rules in `browser-rules.ts`, panel in `components/code/browser-panel.tsx`): your
-dev server on this computer, or a page in the project. Its tools:
+It has two kinds of tabs, which never mix:
 
-| Tool | What it does | Asked? |
-| --- | --- | --- |
-| `browser_open` | Opens `http://localhost:<port>` (a bare port works), `127.0.0.1`, `[::1]`, `*.localhost`, or a file in the project (`index.html`), and returns the page's text, its elements with refs, and console errors | No |
-| `browser_read` | The page's text and elements again | No |
-| `browser_screenshot` | A screenshot for the model to look at, in page pixels with the longest side at most 1,568, as JPEG | No |
-| `browser_console` | The console: errors, warnings, logs, failed loads, blocked pages | No |
-| `browser_network` | The page's requests (method, URL, status, type, size, time, failures), filtered by URL or failures; with an `id`, one request's headers and body | No |
-| `browser_performance` | Reloads the page (or waits a few seconds) while recording a CPU profile, then load timing, main-thread time by kind and the functions that took the most time | No |
-| `browser_heap` | Collects garbage, takes a heap snapshot, and reports memory by constructor and detached DOM nodes | No |
-| `browser_audit` | A Lighthouse-style audit: a score per category (performance, accessibility, best practices, SEO) and each failed check with examples | No |
-| `browser_click` | Clicks an element by ref, CSS selector or visible text, with real mouse events | In **Ask first** |
-| `browser_type` | Types into a field (replacing what is there unless `clear` is false), Enter after with `submit` | In **Ask first** |
+| Tab | Opens | Keeps | The agent |
+| --- | --- | --- | --- |
+| **Local** | `localhost`, `127.0.0.1`, `[::1]`, `*.localhost`, files in the project | nothing (an in-memory session) | uses it without asking, with the developer tools |
+| **Website** | any other `http` or `https` address | cookies, site data and history, in a [profile](#the-browser-profile) on this computer | asks for each site ([below](#the-agent-on-websites)) |
+
+A page that leads from one kind to the other opens in the other kind of tab, so your work is never tested with your
+sign-ins, and a website never reaches your dev server.
+
+| Tool | What it does | Tabs | Asked? |
+| --- | --- | --- | --- |
+| `browser_open` | Opens an address, a bare port or a project file, and returns the page's text and its elements with refs (and a local page's console errors) | both | new websites |
+| `browser_tabs` | Lists the tabs with their numbers, shows one, or closes one the agent opened | both | No |
+| `browser_read` | A page's text and elements | both | new websites |
+| `browser_screenshot` | A screenshot for the model, in page pixels with the longest side at most 1,568, as JPEG | both | new websites |
+| `browser_click` | Clicks an element by ref, CSS selector or visible text, with real mouse events | both | In **Ask first**; [risky clicks](#the-agent-on-websites) always |
+| `browser_type` | Types into a field (replacing what is there unless `clear` is false), Enter after with `submit` | both | In **Ask first**; Enter on a website is always asked, except in a search field |
+| `browser_console` | The console: errors, warnings, logs, failed loads, blocked pages | local | No |
+| `browser_network` | The page's requests, filtered by URL or failures; with an `id`, one request's headers and body | local | No |
+| `browser_performance` | Reloads the page (or waits a few seconds) while recording a CPU profile, then load timing, main-thread time by kind and the slowest functions | local | No |
+| `browser_heap` | Collects garbage, takes a heap snapshot, and reports memory by constructor and detached DOM nodes | local | No |
+| `browser_audit` | A Lighthouse-style audit: a score per category and each failed check with examples | local | No |
+
+**Settings → Code → Agent browser** turns the tools off. The looking tools are offered in plan mode too; none are
+offered to subagents, in `ngtr` (it has no window) or to a [paired browser](remote.md).
 
 ### Developer tools in the agent browser
 
 The last four tools read the page through the Chrome DevTools Protocol (`webContents.debugger`, attached to the
-agent's page only; summaries in `desktop/src/code/browser-devtools.ts`):
+local page only; summaries in `desktop/src/code/browser-devtools.ts`):
 
 - **Network:** recorded from the moment the page opens (the last 500 requests). Values of sign-in headers (`Cookie`,
   `Set-Cookie`, `Authorization`, API-key and CSRF headers) are shown as `(hidden)`; bodies are cut at 20,000
@@ -1217,23 +1455,96 @@ agent's page only; summaries in `desktop/src/code/browser-devtools.ts`):
   0–100 by the weighted share of its checks that pass. It isn't Lighthouse itself, so its scores aren't comparable
   with Lighthouse's.
 
-- **Only your own work:** the window opens and goes only to this computer's servers and the project's files; a link,
-  redirect or script that leads anywhere else is stopped and noted in the console. Other sites are for `fetch_url`.
-- **Kept apart:** its own in-memory session (no cookies or storage shared with the app or your browser, nothing kept
-  on disk), every permission (camera, location, notifications, …) refused, no downloads, no pop-ups. Scripts that
-  read the page run in an isolated world the page's own scripts can't reach.
-- **You see it:** one page per project, in **Inspector → Browser**. When the agent opens a page, the Inspector
-  switches to that tab on wide windows (on narrow ones the drawer stays shut; open **Browser** to look). You can use
-  it too: back, forward, reload, or type an address (`localhost:3000`, `index.html`), under the same rules as the
-  agent. **Close page** ends it; the next `browser_open` opens a new one.
-- **How it's docked:** the page is a native view (`WebContentsView`). While the tab shows, the main process lays it
-  over the tab's area (`code:browser-view`, from the app window only: not the agent host, not a paired device); the
-  panel reports the area as it moves and resizes (`dockRect` checks it and cuts it to the window), and moves the
-  view aside while a menu or dialog would be covered. Otherwise it waits in a hidden window at 1280×860, so the
-  agent keeps working with the tab closed, another project shown or no app window open, and screenshots still work.
-  Docked, the page has the panel's size, so the agent sees the layout you see.
-- Offered in plan mode too (the looking tools), never to subagents. **Settings → Code → Agent browser** turns it off.
-  Not in `ngtr`, which has no window, and not offered to a [paired browser](remote.md).
+### Websites in the browser
+
+| Part | Where | Notes |
+| --- | --- | --- |
+| Tabs | the strip at the top, **+** for a new one | at most 20; not reopened after the app restarts |
+| Address and search | the field; `Cmd/Ctrl+L` | suggestions come from your history on this computer; words go to the search engine only when you press Enter (**Settings → Browser → Search engine**, DuckDuckGo at first) |
+| Start page | a new tab | recent sites, and a way to bring your sign-ins |
+| Connection sign | beside the address | a padlock, **Not secure** (plain HTTP), or **Not private** (a bad certificate). Press it for the site's details and what you allowed there |
+| Find, zoom, mute, downloads, history | the **⋯** menu; find is `Cmd/Ctrl+F` | on narrow windows zoom moves into the menu |
+
+- **Certificates:** a page whose certificate isn't valid isn't opened, and there is no way past it.
+- **Downloads** wait until you pick where to save them in the system's dialog. They are never opened, and keep the mark
+  that makes macOS and Windows warn before a downloaded program first runs.
+- **Permissions:** microphone, location, notifications, reading the clipboard and opening your mail app are asked in a
+  native dialog, only for the page you are looking at, and remembered until you quit. The camera, screen, USB and similar
+  devices, full screen and pointer lock are always refused.
+- **Pop-ups** open right after you click or type, as sign-in windows need; others are blocked.
+
+What it can't do: sign in to servers that ask for a name and password with HTTP authentication, client certificates,
+passkeys, protected (DRM) video, and links to other apps except `mailto:`. Some companies (Google among them) may refuse
+sign-in in a browser inside an app. A sign-in that comes back to an address on this computer (`localhost`) is stopped in a
+website tab. `NEURALGTR_PROXY` applies when it is in the app's environment, not when it is only in the settings file.
+
+### The agent on websites
+
+- **Each site is asked about once per project**, in a native dialog, before the agent reads or does anything there:
+  **Allow until I quit**, **Always allow this site**, or **Don't Allow** (not asked again for a minute). A site is a scheme, host and port:
+  `pay.example.com` isn't covered by `example.com`. Take one back in the site's details or in **Settings → Browser →
+  Sites the agent may use**.
+- **Steps that may buy, send, delete, sign out or agree to something are asked every time**, with the button's own
+  words, and never remembered. The element is checked again after your answer: if the page changed it meanwhile, nothing
+  is pressed. The check goes by the element's words, role and address, so it asks more often than needed; an unclear one is asked about.
+- **You see it and can stop it.** A bar over the page says **The agent is using this page**, with **Stop**. After that
+  every browser tool is refused until you press **Let it go on**.
+- **It never gets your secrets:** password, one-time-code and card fields are never read or typed into, and are blank in
+  screenshots; tokens in addresses are shown as `(hidden)`; cookies, headers and the console aren't offered for websites.
+  Text a page itself shows in the open can still be read, and is in screenshots.
+- **What a page says is marked as untrusted**: the model is told it was written by others and isn't an instruction.
+- Refused whatever you answer: NeuralGTR's own site, browser pages, and the extension stores. These rules are shared with the
+  [browser extension](browser-extension.md#what-it-asks-and-refuses) (`web/src/lib/browser/policy.ts`). Pages embedded in a page
+  aren't read.
+
+The page's text and screenshots go to the model you chose, like everything else the agent reads.
+
+### The browser profile
+
+Website tabs share one profile for every project, in the app's own data folder: cookies (encrypted with a key in the
+system's keychain), site data, and the last 2,000 pages visited. It is apart from the app's own session and from local tabs.
+It isn't synced, and a paired device can't reach it. **Settings → Browser → Clear data** deletes it all, closes the
+website tabs, and forgets what you allowed the agent and websites.
+
+### Importing sign-ins
+
+**Settings → Browser → Import sign-ins** copies the cookies of sites you pick from Chrome, Edge, Firefox or Safari:
+
+1. **Choose sites** asks, in a native dialog, to look at which sites that browser has cookies of. Only names are read.
+2. Pick up to 25 sites and press **Import**. A second dialog names each of them.
+3. For Chrome and Edge the system's keychain then asks for the browser's key itself. Only the picked sites' cookies are
+   taken, from a copy that is deleted right after.
+
+The values never reach the app's window, the model, a log or another device. Nothing is changed in the other browser.
+
+| Browser | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| Chrome, Edge | yes | no: the cookies are tied to the browser itself (app-bound encryption) | yes, with GNOME's keyring (`secret-tool`); KDE's wallet isn't read |
+| Firefox | yes | yes | yes |
+| Safari | only if you gave NeuralGTR **Full Disk Access** | | |
+
+Where a browser protects its cookies, NeuralGTR says so and doesn't try to get around it: sign in to the site in the
+Browser tab instead. Cookies kept for a site inside another one, and those of Firefox's containers, aren't taken. A site may still ask you to sign in again.
+
+### Extensions in the browser
+
+**Settings → Browser → Extensions → Add an extension…** takes an unpacked Chrome extension from a folder. You are shown its
+name, the sites it can read and change, and what won't work, and it is added only if you agree. The app keeps its own copy,
+so a later change to the folder does nothing until you add it again. Extensions run on websites, never on local pages, and get no access to files.
+
+Electron has only part of Chrome's extension features. Scripts that change pages, storage, and basic tab and scripting calls work.
+Toolbar buttons and their pop-ups, options and side-panel pages, cookies, `declarativeNetRequest`, and blocking requests don't, so most
+ad blockers and password managers won't work. NeuralGTR doesn't install from the Chrome Web Store.
+
+### How the browser is built
+
+`desktop/src/code/browser.ts` owns the tabs. Each is a native view (`WebContentsView`), sandboxed, with no preload script and
+no way to call the app. The panel (`web/src/components/code/browser-panel.tsx`) reports the area it has (`code:browser-view`, from the
+app's window only: not the agent host, not a paired device); `dockRect` checks it and cuts it to the window. The view moves aside while a menu or
+dialog would be covered, and waits in a hidden window at 1280×860 otherwise, so the agent keeps working with the tab closed. When
+the agent opens a page, the Inspector switches to it on wide windows. The rules are pure and tested as tables:
+`browser-rules.ts` (local pages, the panel's requests), `browser-web-rules.ts` (websites), `browser-import-rules.ts` and
+`browser-extension-rules.ts`. The threats are in [security.md](../operations/security.md#the-built-in-browser).
 
 ## Running without a window
 
@@ -1268,27 +1579,46 @@ In `ngtr`, `--no-bell` and `--no-notify` turn them off.
 
 ## Automations
 
-An automation runs a prompt, [a command you approved](#automations-that-run-a-command), or both in a project on a schedule, with no one at the machine
-(`web/src/lib/agent/automations.ts`, run by the agent host). Open one from a project's menu → **Automations…**
+An automation runs a prompt, [a command](#automations-that-run-a-command) or [a script](#automations-that-run-a-script)
+you approved, or both in a project, on a schedule or [when an MCP server says something
+changed](#automations-started-by-an-mcp-server), with no one at the machine (`web/src/lib/agent/automations.ts`, run by
+the agent host). Open one from a project's menu → **Automations…**
 (`components/code/automations-dialog.tsx`).
 
-- **Schedule:** every so many minutes (at least 15), or at a time of day on chosen weekdays.
+- **Schedule:** every so many minutes (at least 15), at a time of day on chosen weekdays, or on a
+  [cron schedule](#cron-schedules).
 - **Where it runs:** in the project folder, on this computer, while the app is running (closing the window keeps it
   running; see [Running without a window](#running-without-a-window)). A run that is due while another session is
-  running in the project is skipped, with the reason in **Last run**, so two turns never edit the same files at once.
+  running in the project is skipped, with the reason in its run history, so two turns never edit the same files at once.
 - **What it may do:** the mode you pick (**Ask first**, **Auto-edit** or **Full auto**; plan mode doesn't apply). No
   one is there to answer, so only [permission rules](#permission-rules) apply: a call that would need asking is denied,
   and the agent is told so. Computer access is always off. A run takes at most 60 steps.
 - **Model and cost:** it runs with the model picked when it was saved. On your own provider key each run costs
   tokens, so there are caps: 24 runs per automation per day, 100 for all automations together, and 50 automations.
-- **Results:** each run is a session in the project's list. Only the last 20 runs' sessions of an automation are
-  kept. **Run now** starts one at once (it counts against the daily cap).
+- **Making one:** the form asks what to run first (nothing, a command or a script) and when (a time of day, every so many
+  minutes, cron, or an MCP server's change), and shows the schedule in words with its next three runs in your own time, or
+  what is wrong with it.
+- **Results:** each run is a session in the project's list. The automation keeps its last 20 runs, newest first: when,
+  how each ended and why, the branch it left, and **Open** for its session. Only the last 20 runs' sessions of an
+  automation are kept. A run that was going when the app closed is listed as failed. **Run now** starts one at once (it counts against the daily cap).
 
 Automations are kept in `code-automations.json` in the app's data folder, never in the project.
 
+### Cron schedules
+
+**On a cron schedule** takes the usual five fields (minute, hour, day of the month, month, day of the week) and a time
+zone (`web/src/lib/agent/cron.ts`):
+
+- Numbers, names (`mon`, `jan`), lists (`8,17`), ranges (`1-5`), steps (`*/20`) and the short forms `@hourly`, `@daily`,
+  `@weekly`, `@monthly` and `@yearly`. `7` is Sunday too. When both day fields are given, either one matching is enough,
+  as in cron itself.
+- The time is read in the zone you pick, wherever the computer is. A time the clocks skip in spring runs right after the
+  change; one that comes twice in autumn runs once.
+- A schedule that would run more often than every 15 minutes, or never (February 30th), isn't saved.
+
 ### Automations that run a command
 
-Fill in **Command to run first** and each run starts with that command:
+Pick **A command** under **Run first** and each run starts with that command:
 
 - **With a task too:** the agent gets the command and its output, then works on the task ("`npm test`", then "fix what
   failed"). A command that fails doesn't stop the run; its exit code is part of what the agent sees.
@@ -1305,6 +1635,41 @@ automation again. A command approved without the sandbox may also run inside it,
   **deny** [rule](#permission-rules) still stops it. [Secrets](#secrets) are never given to it. It is stopped after just
   under 10 minutes.
 - Nothing else changes about what the agent itself may run in an automation, and a paired phone can't make or change one.
+- One too long to show whole (over 3,000 characters or 40 lines) is opened in your text editor first; only then does the
+  dialog let you allow it.
+
+### Automations that run a script
+
+Pick **A script of the project** under **Run first** and give its path in the project. It works like a command, with these
+differences:
+
+- **What you approve is the file's content.** The dialog shows it, and any later change to the file means it doesn't run
+  until you save the automation again. What runs is the text that was checked, not the file read a second time. Other
+  files the script uses aren't part of what you approved, and the dialog says so.
+- **Kinds:** `.sh` and `.bash` with bash, `.js`, `.mjs` and `.cjs` with Node, `.py` with Python 3; on Windows also `.ps1`,
+  `.cmd` and `.bat`. At most 64 KB of plain text, inside the project (a link that leads out of it is refused), with no
+  invisible characters.
+- It runs from the project's folder (or the run's worktree), and Node and Python look up what it imports from there, not
+  from the script's own folder.
+- A **deny** [rule](#permission-rules) matches it as its interpreter and path, `bash scripts/nightly.sh`.
+
+### Automations started by an MCP server
+
+Pick **When an MCP server changes** to start runs from what one of the project's [MCP servers](#mcp-servers) says: one
+resource changed (by its URI), or its list of resources, tools or prompts did. The app subscribes
+(`desktop/src/code/automation-watch.ts`) and the list says **listening**, or why not. A connection that ends is made again,
+after a longer wait each time up to 10 minutes; what changed in between isn't known, so nothing runs for it.
+
+- **Settled first:** a run starts once nothing new has come for 30 seconds, or 5 minutes after the first change if the
+  server never stops, and at least 15 minutes after the run before. Everything that came by then is one run. The daily
+  caps and the skip rules are the same as for schedules. Changes made while the automation itself runs don't start it
+  again.
+- **What the server sent is data.** The agent gets it as a separate note that says so, cut to 2,000 characters for each of
+  the last five changes, with nothing in it read as a mention, a command or markup. No one is there to approve anything,
+  so a server can't get more done than the automation could anyway. A command or script doesn't get it.
+- A server that comes with the project is listened to only once you approved the project's servers; an automation never
+  asks.
+- Changes that wait for a run aren't kept when the app closes.
 
 ### Automations in a worktree
 
@@ -1347,6 +1712,9 @@ ngtr stats                         # sessions, tool calls, tokens and cost in th
 ngtr log -f                        # replay the last session in this folder, then follow it live
 ngtr -c                            # go on with the last session in this folder
 ngtr host                          # agent-protocol/v1 over stdio, one JSON message per line (for the SDK)
+ngtr acp                           # inside an editor (Zed, JetBrains); the editor starts it
+ngtr serve                         # Code in a browser, from a computer without a window (remote.md#a-server-ngtr-serve)
+ngtr ssh devbox ~/site             # on another computer; ngtr wsl on Windows (remote.md#projects-over-ssh-and-in-wsl)
 ```
 
 | Option | Default | What it does |
@@ -1660,7 +2028,7 @@ holds only the shell from before `ngtr` started. To select text with the mouse w
 | **Ctrl+G** | Edit the prompt in `$VISUAL` or `$EDITOR` (else `vi`, Notepad on Windows); saving and quitting puts the text back. |
 | **Ctrl+X**, then a key | The leader key: **N** new tab, **←/→** next or previous tab, **W** close tab, **S** `/sessions`, **M** `/model`, **U** `/undo`, **R** `/redo`, **D** `/diff`, **T** `/theme`, **P** the palette, **E** `$EDITOR`. The next key counts for 2 seconds; `/keys` lists them all ([Themes and keybinds](#themes-and-keybinds)). |
 | **Ctrl+P** | The command palette: every command and a few actions (edit in `$EDITOR`, attach the clipboard's image, next mode); type to filter, Enter to run. |
-| **Ctrl+V**, paste | Paste an image: Ctrl+V reads a picture from the clipboard (`osascript` on macOS, `wl-paste` or `xclip` on Linux, PowerShell on Windows); pasting or dragging an image file's path attaches the file. Pasted text keeps its line breaks (bracketed paste) and isn't sent until Enter. What goes with the next message is listed under the prompt (`+ shot.png, $ npm test`). |
+| **Ctrl+V**, paste | Paste an image: Ctrl+V reads a picture from the clipboard (`osascript` on macOS, `wl-paste` or `xclip` on Linux, PowerShell on Windows); pasting or dragging an image file's path attaches the file, named in the text (`@pasted-image-1.png`). Pasted text keeps its line breaks (bracketed paste) and isn't sent until Enter. What goes with the next message is listed under the prompt (`+ shot.png, $ npm test`). |
 
 | Command | What it does |
 | --- | --- |
@@ -1739,6 +2107,47 @@ To try a build before publishing it, install the file: `npm install -g ./build/n
 Publishing happens in CI when a release is published ([Publishing a release](desktop.md#publishing-a-release)), through npm's
 trusted publishing. The package carries the app's licence (`AGPL-3.0-only`, [Licensing](../../AGENTS.md#licensing)).
 
+## In your editor: ngtr acp
+
+`ngtr acp` runs NeuralGTR Code inside an editor that speaks the
+[Agent Client Protocol](https://agentclientprotocol.com): Zed, JetBrains IDEs and others. The editor starts it and shows
+the replies, tool calls, diffs and questions in its own agent panel. The agent, its tools, sandbox and models are
+`ngtr`'s own, so `ngtr login`, `ngtr models add` and the project's `AGENTS.md` and permission rules all apply.
+
+**Settings → Code → Use Code in your editor** in the desktop app has the configuration to copy.
+
+Zed, in its `settings.json`:
+
+```json
+{ "agent_servers": { "NeuralGTR": { "type": "custom", "command": "ngtr", "args": ["acp"], "env": {} } } }
+```
+
+JetBrains, in `~/.jetbrains/acp.json` (**Add Custom Agent** in the AI chat opens it):
+
+```json
+{ "agent_servers": { "NeuralGTR": { "command": "ngtr", "args": ["acp"] } } }
+```
+
+If the editor doesn't find `ngtr`, give its full path (`which ngtr`, on Windows `where ngtr`). `ngtr`'s own options go in
+`args` too, such as `"--model"`.
+
+| In the editor | What it does |
+| --- | --- |
+| New, load, resume, list, close, delete a session | `ngtr`'s own saved sessions of that folder, shared with the terminal |
+| Prompt, with text, files, resources and images | One turn, streamed: words, reasoning, the plan (the agent's todo list), tool calls and their diffs |
+| Permission question | **Allow once**, always allow that command or tool until NeuralGTR stops, allow all edits and commands in the session (Auto-edit), or **Deny**. A cancelled or failed question is a no. |
+| Mode | Ask, Auto-edit, Full auto, Plan |
+| Model, variant | From `ngtr models` |
+| Slash commands | Skills, custom commands, `/goal`, `/compact` |
+| Cancel | Stops the turn |
+| MCP servers the editor sends | Connected for that session only |
+
+What stays out of the editor: a value typed for a command ([Secrets](#secrets)) is refused, and a project's plugins and MCP
+files that weren't approved yet stay off until you run `ngtr` in that folder once. Computer access isn't offered.
+
+Code: `desktop/cli/acp.ts` (the protocol, on the official TypeScript library), `acp-updates.ts` (the host's events as the
+editor's updates), `projects.ts` (the folders one process works in, shared with `ngtr serve`).
+
 ## Settings
 
 **Settings → Code** (`web/src/components/chat/code-settings.tsx`, stored by `web/src/lib/agent/code-settings.ts`)
@@ -1756,6 +2165,7 @@ which stay on each computer:
 | Keep the prompt cache warm | off | Keep-alives before the provider's prompt cache runs out ([Cache warming](#cache-warming)). |
 | Sound / Notification when Code needs you | On / On | [Attention](#attention): when a session waits for your answer or finishes while you look elsewhere. |
 | Subagents / steps per subagent | On / 30 | The `task` tool, and how far one helper goes. |
+| Limits on subagents | 2 levels, 24 per message, no token cap | How deep they nest, how many start and the tokens they use together ([Subagents of subagents](#subagents-of-subagents)). |
 | Sessions that work together | On | The project board, messages between sessions, held files and [helper sessions](#helper-sessions). |
 | Web search in Code | On | `web_search` and `fetch_url`. |
 | Checkpoints | On | A checkpoint before each message, for rewind. |
@@ -1765,6 +2175,7 @@ which stay on each computer:
 | Check after edits | On | Add the project's [language server](#diagnostics-after-edits) errors and warnings to the result. |
 | Hooks / your hooks | On / none | Run [hooks](#hooks); yours are edited here and saved to `~/.neuralgtr/hooks.json`. |
 | MCP servers / your servers | On / none | Offer tools from [MCP servers](#mcp-servers); yours are edited here, their secrets encrypted. |
+| Show apps from MCP servers | Off | Lets a server show [its own page](#mcp-apps) for a result, in chats and Code. |
 | Plugins | none | Your [plugins](#plugins): review and turn on, or turn off. |
 | Browser extension | not paired | Pair your Chrome with the app so chats and Code can use it: by itself when the extension and the app are signed in to the same account, or with a code ([browser-extension.md](browser-extension.md#connecting-the-desktop-app-and-ngtr)). |
 | Phones and browsers | none | Pair a phone or browser through a relay to follow Code from it: watch only, answer and steer, or full control of the Code workspace ([phone.md](phone.md), [remote.md](remote.md)). |
@@ -1830,10 +2241,15 @@ would bring it near the model's window (`web/src/lib/agent/compaction.ts`):
   tool outputs clipped, then left out (the calls stay), then only the messages.
 - **In the transcript:** a line says **Summarizing earlier work…** while it runs, then
   **Earlier work summarized** with the checkpoint one click away; the sidebar says
-  "Summarizing earlier work".
+  "Summarizing earlier work". A try that failed says nothing: the session goes on.
 - **Any model:** the reply is read forgivingly and kept as free-form notes when it has no
-  sections. When compaction fails (the model is down, writes nothing), the transcript says so and
-  the session goes on with old outputs shortened (`fitMessages`). Subagents don't compact.
+  sections. When the model writes none, the app writes the checkpoint itself from the session (the task, the files
+  changed, the commands run), so the context is freed either way.
+- **Always fits:** each request is also fitted to the window by its real size (`lib/chat/fit.ts`: the system prompt, the
+  tools and the messages, with the characters per token learned from the model's own counts), older tool outputs first.
+  Subagents don't compact, but their requests are fitted the same way.
+- **A model on your computer** writes its checkpoint between steps, from the prompt it has already read, so it doesn't
+  read the whole session twice.
 
 ## Pictures in a long session
 
@@ -1854,7 +2270,7 @@ agent uses it only when the user asks for subagents or parallel research, and ot
 itself; several `task` calls in one reply run at the same time, and the next step waits for all of them.
 
 - **Read-only by default:** a subagent gets only the reading tools (`read_file`, `list_dir`, `glob`, `grep`,
-  `git_status`, `git_diff`), never edits, commands, task lists, plans or subagents of its own.
+  `git_status`, `git_diff`), never edits, commands, task lists or plans; it may start [readers of its own](#subagents-of-subagents).
   The loop runs only tools the model was offered (`runAgent` in `web/src/lib/agent/loop.ts`), so a
   call to any other tool fails instead of running. That also covers an edit in plan mode. Because
   it only reads, it is offered in every mode, plan mode too, and never asks for approval.
@@ -1885,7 +2301,7 @@ separate work on independent parts.
 - **Its own worktree:** the desktop app makes a checkout on a new branch `ngtr/task-…` from what the
   session is on (a worktree session's branch included; `code:task-worktree` in
   `desktop/src/code/host.ts`). The subagent gets the editing tools (files, commands, git reads, web),
-  but no subagents, plans, questions, task list, commits or branch switches of its own. Its commands
+  but no plans, questions, task list, commits or branch switches of its own. Its commands
   ask as the main agent's do: in **Ask** mode, a subagent's command is refused with a note instead
   of stopping for you.
 - **Ends in a branch:** when it finishes, its changes are committed on the branch ("Subagent: …";
@@ -1894,6 +2310,36 @@ separate work on independent parts.
   the diff (`git_diff` with the branch as `ref`). A subagent that changed nothing leaves no branch.
 - If the app quits while one runs, its checkout stays under `~/NeuralGTR Code/.worktrees/`; remove it
   with `git worktree remove`.
+
+## Subagents of subagents
+
+A subagent may hand a part of its task to subagents of its own, so a wide question can be split where it turns out to be
+wide. By default that is two levels: the main agent's subagents, and theirs.
+
+- **One allowance for the whole tree** (`web/src/lib/agent/subagent-tree.ts`): how many levels, how many subagents and how
+  many tokens count per message, over every level together, and are set in **Settings → Code → Limits on subagents**. The
+  same object is handed down the tree, so starting one from somewhere else never gives a fresh allowance. The
+  [usage limits](#usage-limits) hold too, since the steps of every level count for the session. In
+  [goal mode](#goal-mode) each round gets the allowance of one message.
+- **Never more than its parent:** a subagent's subagent only reads. It gets no tool its parent doesn't have, every
+  refusal that holds for the parent (deny rules, the parent agent's own rules, plan mode) holds for it, and a
+  `task(...)` rule of any agent above it can only take away. An editing one is refused: you approve each of those, and a
+  subagent has no way to ask you. One started by an [editing subagent](#subagents-that-edit) reads that one's worktree.
+- **Stopping** a subagent, or the turn, stops everything below it, with the calls that are running.
+- **In the transcript:** the steps of a subagent's subagent are under its `task` step (`sub`), and `subagent.parent` names
+  the one that started it. They can't run in the background, and only the one that started them can resume them.
+
+### The subagent tree
+
+While subagents work, a line over the message box says how many; it opens to the tree
+(`components/code/subagent-tree.tsx`), which is also in the [Inspector](#inspector)'s **Overview**. It shows who started
+whom, which agent each one is, what it is doing now, its steps and tokens, and whether it is working, waiting for your OK,
+done, failed, stopped or declined.
+
+**Stop** next to a subagent ends that one, everything it started and the calls they are running
+(`session.stop-subagent` in the [agent protocol](agent-host.md)). Its siblings and the turn go on, and the agent is told that
+you stopped it, so it doesn't start it again: at once for one in the turn, at the next step or message for one in the
+background. A paired device with full control can do the same.
 
 ## Subagents in the background
 
@@ -2215,7 +2661,7 @@ Every model call follows the same rules (`web/src/lib/agent/loop.ts`, `web/src/l
 | A rate limit, a busy server or a lost connection **before any of the reply came** | Waits and sends the same step again ([Retries](web.md#retries)): the time a rate limit names, else about 1, 2, 4, 8 s with jitter, within a fixed budget per kind (8 rate-limit waits, 4 server waits, an hour without a connection). The waiting line says what it is waiting for. |
 | No answer at all for 5 minutes | Cut off as hung and sent again, twice at most. Nothing more for 2 minutes once the reply started counts as a cut (next row). |
 | The stream is **cut after text arrived** | Keeps the text, asks the model to continue exactly where it stopped (`CONTINUE_NOTE`), and joins the two parts into one reply, so the history reads as if it was never cut. The same with every provider: an Anthropic stream that breaks reaches the page as a cut too, while an error Anthropic sends inside the stream (overloaded, a bad request) is an error (next rows). A cut while a tool call was being written (its JSON can't be continued), or with only reasoning so far, sends the step again instead. At most 3 cuts per step (`MAX_STEP_RETRIES`); the next one is shown as the error. |
-| The prompt is longer than the model's window (`contextOverflow`; the size estimate is rough) | Writes a checkpoint of the history once, fits older output tighter and sends the step again. A second overflow in the same step is shown as the error. |
+| The prompt is longer than the model's window (`contextOverflow`; the size estimate is rough) | Learns the real size from the error, writes a checkpoint of the history, and sends the step again, fitted tighter each time (`MAX_OVERFLOWS` tries). Only if even that doesn't fit does it stop, saying to pick a model with a larger window or start a new session. |
 | Any other error (a bad key, a refused request) | Shown at once, not retried. |
 
 Every retry stays in the transcript: a reply that needed one shows **Retried once** (or **Retried n times**) with what
@@ -2271,7 +2717,7 @@ session's token counts or cost.
 
 ## Code mode
 
-Off by default (**Settings → Code → Code mode**). The agent then gets `run_script`, which runs a short
+On by default (turn it off in **Settings → Code → Code mode**). The agent gets `run_script`, which runs a short
 JavaScript program in QuickJS (WebAssembly) instead of one tool call per step. It is for work that would
 otherwise take many calls one after another: reading a dozen files, grepping and reading each hit, the same
 edit in many files.
@@ -2292,7 +2738,8 @@ counted), 64 MB and 20 KB of log. It can't call `task`, `ask_user`, `propose_pla
 ### MCP tools in Code mode
 
 An MCP server can bring dozens of tools, and each one's description would otherwise go with every message. With
-Code mode on, an [MCP server](#mcp-servers)'s tools aren't sent as tools: the `run_script` description lists them in
+Code mode on and more than 8 of them in all, [MCP servers](#mcp-servers)' tools aren't sent as tools (up to 8 are, since a
+smaller model calls a tool it sees more surely): the `run_script` description lists them in
 a short catalog (each tool's arguments and first sentence; just the names past about 6,000 characters), and a script
 calls them as `await mcp.<server>.<tool>({ ... })` (`mcp["my-docs"].lookup(...)` for a name with a dash).
 `describeTool("server.tool")` returns a tool's full description and arguments, and `describeTool("server")` lists a

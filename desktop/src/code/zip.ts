@@ -10,6 +10,8 @@ import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
 export interface ZipEntry {
   name: string;
   data: Buffer;
+  /** Written as it is, for data that doesn't get smaller (weights). */
+  store?: boolean;
 }
 
 const MAX_ENTRIES = 500;
@@ -21,13 +23,14 @@ export function writeZip(entries: ZipEntry[]): Buffer {
   let offset = 0;
   for (const e of entries) {
     const name = Buffer.from(e.name.replaceAll("\\", "/"), "utf8");
-    const packed = deflateRawSync(e.data);
+    const packed = e.store ? e.data : deflateRawSync(e.data);
+    const method = e.store ? 0 : 8;
     const crc = crc32(e.data) >>> 0;
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
     local.writeUInt16LE(20, 4); // version needed
     local.writeUInt16LE(0x0800, 6); // UTF-8 names
-    local.writeUInt16LE(8, 8); // deflate
+    local.writeUInt16LE(method, 8);
     local.writeUInt32LE(crc, 14);
     local.writeUInt32LE(packed.length, 18);
     local.writeUInt32LE(e.data.length, 22);
@@ -37,7 +40,7 @@ export function writeZip(entries: ZipEntry[]): Buffer {
     central.writeUInt16LE(20, 4);
     central.writeUInt16LE(20, 6);
     central.writeUInt16LE(0x0800, 8);
-    central.writeUInt16LE(8, 10);
+    central.writeUInt16LE(method, 10);
     central.writeUInt32LE(crc, 16);
     central.writeUInt32LE(packed.length, 20);
     central.writeUInt32LE(e.data.length, 24);
@@ -90,7 +93,7 @@ export function readZip(buf: Buffer, maxBytes = 20_000_000): ZipEntry[] {
     if (at + 30 > buf.length || buf.readUInt32LE(at) !== 0x04034b50) throw new Error("The zip is damaged.");
     const start = at + 30 + buf.readUInt16LE(at + 26) + buf.readUInt16LE(at + 28);
     const packed = buf.subarray(start, start + size);
-    const data = method === 0 ? Buffer.from(packed) : method === 8 ? inflateRawSync(packed, { maxOutputLength: Math.max(raw, 1) }) : null;
+    const data = method === 0 ? packed : method === 8 ? inflateRawSync(packed, { maxOutputLength: Math.max(raw, 1) }) : null;
     if (!data) throw new Error(`Unsupported compression in ${name}.`);
     out.push({ name, data });
   }

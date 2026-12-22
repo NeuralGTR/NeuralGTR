@@ -4,9 +4,10 @@
  * work in progress rather than "the app is slow". Our hosted GPU scales to zero after a quiet
  * spell (docs/operations/hosting.md), and its first reply then waits for the machine to start; but when our
  * model answered a moment ago the GPU is still on, and a slow start is the model reading a long
- * prompt (a zip, big files, a long chat), so it says that instead. A model on the person's own computer says the
- * computer is reading, never that a provider's servers are busy.
+ * prompt (a zip, big files, a long chat), so it says that instead. A model on the person's own computer says how much of
+ * the prompt it has read (a new Code session's is mostly the app's and the project's instructions), or that it is loading when it wasn't in use; never that a provider's servers are busy.
  */
+import type { ReadProgress } from "@/lib/chat/sse";
 import { isLocalLabel } from "@/lib/models/local-label";
 import { translator } from "@/lib/i18n/core";
 
@@ -24,22 +25,29 @@ export const QUIET_MS = 2500;
  */
 export const WARM_MS = 100_000;
 
-const ACTIVE_KEY = "neuralgtr.model-active";
+/**
+ * How long after a model on this computer answered it is surely still in memory: the app keeps it for longer than this
+ * (Settings → Models, 5 minutes at the least).
+ */
+export const LOCAL_WARM_MS = 5 * 60_000 - 10_000;
 
-/** Notes that our model just answered (kept in the browser's storage, so other tabs and a reload know). */
-export function markModelActive(now = Date.now()): void {
+const ACTIVE_KEY = "neuralgtr.model-active";
+const keyOf = (local?: string) => (local ? `${ACTIVE_KEY}.${local}` : ACTIVE_KEY);
+
+/** Notes that our model, or the `local` one (its label), just answered (kept in the browser's storage, so other tabs and a reload know). */
+export function markModelActive(now = Date.now(), local?: string): void {
   try {
-    window.localStorage.setItem(ACTIVE_KEY, String(now));
+    window.localStorage.setItem(keyOf(local), String(now));
   } catch {
     // Storage blocked: the wait line falls back to timing alone.
   }
 }
 
-/** Whether our model answered within WARM_MS, so the GPU is on. */
-export function modelWarm(now = Date.now()): boolean {
+/** Whether our model answered within WARM_MS, so the GPU is on; or the `local` one, so it is loaded. */
+export function modelWarm(now = Date.now(), local?: string): boolean {
   try {
-    const at = Number(window.localStorage.getItem(ACTIVE_KEY));
-    return at > 0 && now - at >= 0 && now - at < WARM_MS;
+    const at = Number(window.localStorage.getItem(keyOf(local)));
+    return at > 0 && now - at >= 0 && now - at < (local ? LOCAL_WARM_MS : WARM_MS);
   } catch {
     return false;
   }
@@ -48,22 +56,28 @@ export function modelWarm(now = Date.now()): boolean {
 export interface WaitContext {
   /** The external provider the reply comes from; unset for our own servers. */
   provider?: string;
-  /** Our model answered a moment ago, so the GPU is on (`modelWarm`). */
+  /** The model answered a moment ago, so the GPU is on, or the local model loaded (`modelWarm`). */
   warm?: boolean;
   /** The message being answered has attachments (files, a zip, a folder). */
   files?: boolean;
+  /** How much of the prompt a model on this computer has read (sse.ts `onProgress`). */
+  reading?: ReadProgress;
 }
 
-export function waitStage(elapsedMs: number, { provider, warm, files }: WaitContext = {}): WaitStage | null {
+export function waitStage(elapsedMs: number, { provider, warm, files, reading }: WaitContext = {}): WaitStage | null {
   const t = translator("chat");
   if (elapsedMs < QUIET_MS) return null;
-  // A model on this computer has no servers to be busy: it is loading (the first message, or one after it went unused), or
-  // reading the prompt (the chat, the app's tools, a page), which takes seconds to
-  // minutes on a laptop, longest when other apps have pushed the model out of memory.
-  if (provider && isLocalLabel(provider))
-    return elapsedMs < 60_000
-      ? { title: t("waitStatus.localReading"), detail: t("waitStatus.localReadingDetail") }
-      : { title: t("waitStatus.localSlow"), detail: t("waitStatus.localSlowDetail") };
+  // A model on this computer has no servers to be busy. It loads when it wasn't in use, then reads what is new in the
+  // prompt, which takes seconds to minutes on a laptop: how far it is comes from the engine itself.
+  if (provider && isLocalLabel(provider)) {
+    if (reading) {
+      const share = Math.min(1, reading.done / reading.total);
+      const long = reading.total > 3000 ? { detail: t("waitStatus.localReadingDetail") } : {};
+      return share < 1 ? { title: t("waitStatus.localReading", { share }), ...long } : { title: t("waitStatus.working") };
+    }
+    if (elapsedMs >= 60_000) return { title: t("waitStatus.localSlow"), detail: t("waitStatus.localSlowDetail") };
+    return warm ? { title: t("waitStatus.working") } : { title: t("waitStatus.localLoading"), detail: t("waitStatus.localLoadingDetail") };
+  }
   // A provider's model is often still at work after 20 s (writing a long tool call, reading pictures, thinking it doesn't
   // stream), so only a much longer wait suggests its servers are busy.
   if (provider) {

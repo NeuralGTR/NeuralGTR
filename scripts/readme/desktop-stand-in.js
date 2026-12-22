@@ -12,7 +12,7 @@
   // ---- local models ----
   const fit = { level: "fits", need: 7.4 * GB, memory: 16 * GB, gpu: true };
   const pick = { repo: "unsloth/Qwen3.5-9B-GGUF", name: "Qwen3.5 9B", quant: "Q4_K_M", size: 5.68 * GB };
-  const model = { id: "qwen3.5-9b", name: pick.name, path: "~/Library/Application Support/NeuralGTR/models/Qwen3.5-9B-Q4_K_M.gguf", size: pick.size, managed: true, repo: pick.repo, quant: pick.quant, engine: "llama", fit, context: 32768, offered: true, drafts: "predicts", running: { ready: true } };
+  const model = { id: "qwen3.5-9b", name: pick.name, path: "~/Library/Application Support/NeuralGTR/models/Qwen3.5-9B-Q4_K_M.gguf", size: pick.size, managed: true, repo: pick.repo, quant: pick.quant, engine: "llama", fit, context: 32768, offered: true, jobs: ["chat"], drafts: "predicts", images: "on", running: { ready: true } };
   const status = () => ({
     server: "/Applications/NeuralGTR.app/Contents/Resources/llama/llama-server",
     hardware: { platform: "darwin", arch: "arm64", memory: 16 * GB, cpus: 10, gpu: { name: "Apple M4", vram: 16 * GB, unified: true }, freeDisk: 240 * GB },
@@ -20,7 +20,8 @@
     models: [model],
     found: [],
     mlx: { available: true, installed: false, outdated: false },
-    settings: { idleMinutes: 15, context: 0 },
+    cache: { gb: 0, size: 0 },
+    settings: { idleMinutes: 15, loadWhen: "open", loadIn: "both", context: 0, speakWith: null, speakVoice: null, listenWith: null },
     folder: { path: "~/Library/Application Support/NeuralGTR/models", custom: false },
     suggestions: [{ ...pick, fit, recommended: true, score: null, top: true }],
     download: { status: "idle" },

@@ -8,6 +8,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import type { GgufInfo } from "./gguf.js";
+import mlxCache from "./mlx-cache.py";
 
 /**
  * The files of an MLX model: weights, configuration, the tokenizer and the chat template, at the top of the repository.
@@ -66,11 +67,20 @@ export function mlxFolder(dir: string): { info: GgufInfo; size: number } | null 
   }
 }
 
+/** What keeps an engine's prompts on disk (mlx-cache.py): the folder, the most it may hold, and whose entries are this model's. */
+export interface DiskCache {
+  dir: string;
+  bytes: number;
+  model: string;
+}
+export const diskCacheEnv = (c: DiskCache) => ({ NEURALGTR_CACHE_DIR: c.dir, NEURALGTR_CACHE_BYTES: String(c.bytes), NEURALGTR_CACHE_MODEL: c.model });
+
 /** A reply's length when the request doesn't say: the whole context, as llama-server does (MLX's own default is 512 tokens). */
-export function mlxArgs(o: { model: string; port: number; ctx: number }): string[] {
+export function mlxArgs(o: { model: string; port: number; ctx: number; disk?: boolean }): string[] {
   return [
     // Isolated: no packages or settings from the user's own Python.
-    ...["-I", "-m", "mlx_lm.server", "--model", o.model, "--host", "127.0.0.1", "--port", String(o.port)],
+    ...(o.disk ? ["-I", "-c", mlxCache] : ["-I", "-m", "mlx_lm.server"]),
+    ...["--model", o.model, "--host", "127.0.0.1", "--port", String(o.port)],
     // Its default lets any web page read its answers; the app's server is the only caller, and it isn't a page.
     ...["--allowed-origins", "http://127.0.0.1:1", "--max-tokens", String(o.ctx)],
     // Earlier prompts kept to answer faster, within the memory the model was judged with.

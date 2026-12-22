@@ -81,6 +81,8 @@ host runs in the desktop app's utility process, in `ngtr`, and in tests.
 | `session.send` | session id, text, run context (project, model, window size, sandbox), attachments, command; the model may name a [variant](code.md#model-variants) (`id#deep`) for this turn; `run` (a [custom command](code.md#custom-commands)'s `agent`, `model`, `subagent`) | when the turn ends |
 | `session.steer` | session id, text (added before the next step, as today) | false when nothing is running |
 | `session.stop` | session id | none |
+| `session.stop-subagent` | session id, the subagent's `task` item id: ends it and what it started, the turn goes on ([The subagent tree](code.md#the-subagent-tree)) | false when it isn't running any more |
+| `session.mcp-app-call` | session id, the tool item's id, the tool and its arguments: a call an [MCP app](code.md#mcp-apps) makes, after the session's rules and the user's OK | the server's result |
 | `session.answer` | session id, decision (allow once, always, deny) | none |
 | `session.approve-plan` | session id, run context | when the turn ends |
 | `session.rewind` | session id, checkpoint item id, project | the rewound message's text |
@@ -144,7 +146,35 @@ await client.command({ type: "session.send", id, text: "Fix the failing test", c
 
 `client.call(channel, arg)` sends a `call` message (experimental). `connect(t)` again after a dropped connection catches up from the client's last `seq`. Events that arrive while it
 catches up are applied on top. A host that speaks another protocol version rejects the waiting calls with
-`ProtocolError`. `ngtr host` is the host end on stdio ([desktop.md](code.md#ngtr)).
+`ProtocolError`. `ngtr host` is the host end on stdio ([ngtr](code.md#ngtr)).
+
+### For your own programs
+
+`sdk/` packs it for programs outside this repository, with the connection to
+[`ngtr serve`](remote.md#a-server-ngtr-serve) and a few shortcuts. Its types are the protocol's own, gathered from
+`web/src/lib` when it is built, so there is no second copy to keep in step. It isn't on npm yet; `sdk/README.md` says how
+to build it.
+
+```ts
+const ngtr = await connect({ address: "http://127.0.0.1:4790", key: process.env.NGTR_SERVE_KEY! });
+const [project] = await ngtr.projects();
+const session = await ngtr.start({ project, model: (await ngtr.models())[0] });
+const turn = await session.send("Fix the failing test", { onQuestion: (q) => "deny" });
+console.log(turn.text, turn.items, turn.error);
+ngtr.close();
+```
+
+| Part | What it does |
+| --- | --- |
+| `connect({ address, key, onState, timeoutMs })` | Connects with the key of `ngtr serve key`; rejects when the server refuses it or doesn't answer in time |
+| `projects()`, `models()`, `sessions()` | What is there |
+| `start({ project, model, title, mode })`, `open(id)` | A new session (mode `ask` unless you say otherwise), or a kept one |
+| `session.send(text, { attachments, onQuestion, onChange, signal })` | One turn: resolves with its text, items and error. A dropped connection is waited out; the turn goes on in the server. |
+| `session.steer(text)`, `stop()`, `delete()` | The same as in the app |
+| `client` | The protocol itself, for everything else |
+
+`onQuestion` answers `once`, `always` or `deny`. Without it a question waits until a connected client answers; if it
+throws, the answer is `deny`. The key gives full access to the served folders: keep it out of code and web pages.
 
 ## Model calls and keys
 
@@ -222,6 +252,8 @@ Code's tests run at three depths, all in `npm test` (no network, no keys):
 - **Host flows.** A client speaks `agent-protocol/v1` as JSON text to the real host, which runs replayed provider
   turns against a fake desktop app that records the tool calls it runs and the sessions it saves: an approval answered
   or declined from the client, an error turn followed by a working one, and a late client catching up to the same view.
+- **Other ways in.** `desktop/cli/acp.test.ts`, `serve.test.ts`, `elsewhere-host.test.ts` and `sdk/src/index.test.ts` run
+  the real host behind each one; `desktop/src/code/elsewhere.test.ts` runs the real connection over a stand-in `ssh`.
 - **Recording.** The fixtures were written by hand to each provider's documented stream format.
   `web/scripts/record-provider.mts` records a real answer with your own key and prompts written for the purpose; it
   saves only the answer body (the fixtures' README has the steps).

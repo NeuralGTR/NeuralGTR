@@ -28,7 +28,7 @@ import { useKnowledge } from "@/hooks/use-knowledge";
 import { useSchedules } from "@/hooks/use-schedules";
 import { basesFor, knowledgeBlock, knowledgeBudget, knowledgeQuery, sourceIds } from "@/lib/knowledge/knowledge";
 import { embedSources, searchKnowledge, type KnowledgeResult } from "@/lib/knowledge/search";
-import { contextOverflow, documentBudget, estimateTokens, messageText, shrinkFor, withFullTexts, withVideos } from "@/lib/chat/attachments";
+import { documentBudget, estimateTokens, messageText, withFullTexts, withVideos } from "@/lib/chat/attachments";
 import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/chat/branches";
 import { steerable } from "@/lib/chat/steer";
 import { applyEdit, canvasContext, editPrompt, extractEdit, withVersion } from "@/lib/chat/canvas";
@@ -52,7 +52,7 @@ import { translator } from "@/lib/i18n/core";
 import { currentPolicy } from "@/lib/desktop/managed-policy-client";
 import { toolOff } from "@/lib/managed-policy";
 import { addReplyStats, spendLimitMessage, spendState } from "@/lib/chat/chat-usage";
-import { browserLocality, localityBlock, splitHistory, timeNote, summaryAhead, summaryBlock, summaryPrompt, unsummarized } from "@/lib/chat/context";
+import { browserLocality, localityBlock, plainSummary, splitHistory, summaryChars, timeNote, summaryAhead, summaryBlock, summaryPrompt, unsummarized } from "@/lib/chat/context";
 import {
   applyMemoryOps,
   CHAT_RECALL_HINT,
@@ -72,6 +72,7 @@ import { activePreset, replyWith, type ReplySettings } from "@/lib/models/preset
 import { productsBlock } from "@/lib/models/products";
 import { handoffAvailable, handoffResult, isHandoffTool, requestHandoff } from "@/lib/agent/handoff";
 import { describeAttachments, describeImage, describerName, imageDescriber, screenModel } from "@/lib/chat/image-describe";
+import { readAhead, readAheadEnded } from "@/lib/models/read-ahead";
 import { helperModel } from "@/lib/models/model-options";
 import { track } from "@/lib/analytics/client";
 import { outgoing, withSpeakers } from "@/lib/chat/outgoing";
@@ -79,7 +80,7 @@ import { runPython } from "@/lib/chat/python-runner";
 import { isComputerTool, runComputerTool, stopComputerTool } from "@/lib/desktop/computer";
 import { accountHasExtension, browserState, desktopBrowserStatus, runBrowserTool } from "@/lib/browser/client";
 import { browserNotConnectedPrompt, isUserBrowserTool } from "@/lib/browser/tools";
-import { isMcpTool, loadMcpTools, runMcpTool, type McpToolInfo } from "@/lib/tools/mcp-tools";
+import { isMcpTool, loadMcpTools, runMcpTool, type McpAppCall, type McpToolInfo } from "@/lib/tools/mcp-tools";
 import {
   BROWSER_OUTPUT_CHARS,
   COMPUTER_OUTPUT_CHARS,
@@ -108,6 +109,8 @@ import { isAnywhereModel } from "@/lib/models/anywhere";
 import { denseScores, fitDocumentsHybrid } from "@/lib/chat/retrieval";
 import { VISUALS_MIN_CONTEXT, VISUALS_PROMPT, visualHint, visualRequest, visualSkipsSearch } from "@/lib/visuals/visuals";
 import { markModelActive } from "@/lib/chat/wait-status";
+import { charsPerToken, contextOverflow, fitMessages, learnDensity, learnOverflow, MAX_OVERFLOWS, messageBudget, messageChars, SHRINK_STEPS, shrinkFor, windowOf } from "@/lib/chat/fit";
+import { isLocalLabel, isLocalModel as runsHere } from "@/lib/models/local-label";
 import type {
   Attachment,
   Branches,
@@ -140,6 +143,9 @@ function newPrivateConversation(): Conversation {
   const t = translator("chat");
   return { id: createId(), title: t("chatApp.privateChat"), messages: [], updatedAt: Date.now(), private: true };
 }
+
+/** How long reading ahead waits for MCP servers to start: their tools come first in what the model reads. */
+const MCP_AHEAD_WAIT_MS = 60_000;
 
 /** A message written while GTR was still replying; it is sent when the reply ends (or now, on request). */
 export interface QueuedMessage {
@@ -397,7 +403,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
       if (!sent || summaryJobs.current.has(convId)) return;
       const work = summaryAhead([...sent.fitted.filter((m) => m.id !== reply.id), reply], sent.budget, sent.summary);
       if (!work) return;
-      const job = summarize(helper, summaryPrompt(work.previous, work.turns, sent.shared))
+      const job = summarize(helper, summaryPrompt(work.previous, work.turns, sent.shared, summaryChars(sent.budget)))
         .then((out) => {
           const text = cleanCheckpoint(out);
           if (!text) return sent.summary;
@@ -584,7 +590,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
     async (
       convId: string,
       history: ChatMessage[],
-      opts: { title?: string; resume?: boolean; noSearch?: boolean; noTools?: boolean; branches?: Branches; model?: string } = {},
+      opts: { title?: string; resume?: boolean; noSearch?: boolean; noTools?: boolean; branches?: Branches; model?: string; /** Only have the model read what comes before the message (lib/models/read-ahead.ts): nothing is written to the chat. */ readAhead?: boolean } = {},
     ): Promise<{ reply: string; history: ChatMessage[]; aborted: boolean; toolCalls: ToolCall[] }> => {
       // The picked preset's options act as its model's; `opts.model` answers this reply alone (lib/models/presets.ts).
       const settings = replyWith(chatSettings, opts.model);
@@ -596,12 +602,13 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
         createdAt: Date.now(),
         ...(opts.branches ? { branches: opts.branches } : {}),
       };
-      updateConversation(convId, (c) => ({
-        ...c,
-        ...(opts.title ? { title: opts.title } : {}),
-        messages: prev ? history : [...history, target],
-        updatedAt: Date.now(),
-      }));
+      if (!opts.readAhead)
+        updateConversation(convId, (c) => ({
+          ...c,
+          ...(opts.title ? { title: opts.title } : {}),
+          messages: prev ? history : [...history, target],
+          updatedAt: Date.now(),
+        }));
 
       // Spending limits for the user's own keys (docs/product/web.md#spending-limits): checked before every request,
       // tool rounds included, against every chat as it is now (the ref, not this render's list).
@@ -622,7 +629,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
       const conv = conversations.find((c) => c.id === convId);
       const project = projects.find((p) => p.id === conv?.projectId);
       const projectFiles: ChatMessage = { id: "project", role: "user", content: "", attachments: project?.files ?? [] };
-      const context = chatWindow(models.find((m) => m.id === settings.model)) ?? DEFAULT_CONTEXT;
+      const listed = chatWindow(models.find((m) => m.id === settings.model)) ?? DEFAULT_CONTEXT;
       // What the user typed, not the attached text: the files are what's being searched.
       const question = history.findLast((m) => m.role === "user" && !m.codeRun)?.content ?? "";
       // Skills (lib/tools/skill-tools.ts): listed to the model, which loads one with the skill tool; a message
@@ -634,10 +641,10 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
       // In the desktop app the browser's link is in the background process: ask whether one is paired now.
       // Whether the desktop app has screen control on (asked once; lib/desktop/screen.ts): chatToolSet reads the answer.
       if (desktopBridge()) await Promise.all([desktopBrowserStatus(), screenControlOn()]);
-      const mcp = mcpOn(settings, conversations.find((c) => c.id === convId)) ? await loadMcpTools() : { tools: [], errors: [] };
+      const mcp = mcpOn(settings, conversations.find((c) => c.id === convId)) ? await loadMcpTools(opts.readAhead ? MCP_AHEAD_WAIT_MS : undefined) : { tools: [], errors: [] };
       const mcpTools = mcp.tools;
       mcpToolsRef.current = mcpTools;
-      if (mcp.errors.length) setServerError(mcp.errors.join("\n"));
+      if (mcp.errors.length && !opts.readAhead) setServerError(mcp.errors.join("\n"));
       // The knowledge bases this chat and its project search (docs/product/web.md#knowledge-bases).
       const searched = basesFor(knowledge.bases, conv, project, activePreset(settings));
       const asked = knowledgeQuery(history.filter((m) => m.role === "user" && !m.codeRun).map((m) => m.content));
@@ -647,9 +654,11 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
       // Those not found by meaning yet get their vectors for the next message.
       if (searched.length && byMeaning) void embedSources([...sourceIds(searched)], new AbortController().signal);
       let passages: KnowledgeResult = { found: [], missing: [] };
-      // Everything sent, built for a share of the context for documents (`docScale`): built
-      // again with less when the server says the request was too big (see the retry below).
-      const prepare = async (docScale: number) => {
+      // Everything sent, built for a share of the context for documents (`docScale`) and, after `shrinks` overflows, of
+      // the window for everything: built again with less when the server says the request was too big (see the retry below).
+      const prepare = async (docScale: number, shrinks = 0) => {
+        // A window the server showed to be smaller than its listing (lib/chat/fit.ts).
+        const context = windowOf(settings.model, listed);
         const [files, ...fitted] = await fitDocumentsHybrid(
           // Videos come back from this browser only for sending (lib/chat/attachments.ts).
           await withVideos(await withFullTexts([projectFiles, ...history])),
@@ -681,7 +690,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
             allMemoriesShown = chosen.length === pool.length;
             memoryText = memoryBlock(chosen, accountName);
             const ids = new Set(chosen.map((m) => m.id));
-            if (ids.size && !opts.resume && docScale === 1) setMemories((list) => markUsed(list, ids));
+            if (ids.size && !opts.resume && !opts.readAhead && docScale === 1) setMemories((list) => markUsed(list, ids));
           }
           // "Like we discussed last time": the best-matching passages from other saved chats.
           if (settings.chatRecall && CHAT_RECALL_HINT.test(question)) {
@@ -724,13 +733,43 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
           .filter(Boolean)
           .join("\n\n");
 
+        // "Quiz me", "draw a diagram": a format hint on the latest message (lib/visuals/visuals.ts),
+        // since small models follow one there far better than in the system prompt.
+        const visual = settings.visuals && !settings.research ? visualRequest(question) : null;
+        // A quiz or flashcards need room: about 80 tokens a question.
+        const visualTokens = visual === "quiz" || visual === "flashcards" ? 1500 : visual ? 800 : 0;
+
         // A chat longer than the model's context: the latest turns go as they are, the older
         // ones as a running summary kept on the conversation and updated as more turns overflow.
         const replyTokens =
           (settings.research ? Math.max(settings.maxTokens, RESEARCH_TOKENS) : settings.maxTokens) + (settings.think ? THINK_TOKENS : 0);
         // Search results are added to the last message on the server.
         const searchTokens = settings.research ? Math.min(16_000, context * 2) / 4 : settings.webSearch || settings.autoSearch ? 1200 : 0;
-        const budget = context - replyTokens - searchTokens - estimateTokens(system) - 600;
+        const sendSettings = {
+          noStore: !!conv?.private,
+          ...settings,
+          computerAccess: computerOn(settings, conv),
+          browserTools: browserOn(conv),
+          managedPolicy: currentPolicy(),
+          mcpTools: toolsOf(settings, conv, models, mcpTools).mcp as McpToolInfo[],
+          memoryTools: toolsOf(settings, conv, models).memory,
+          memoryRecall: !allMemoriesShown,
+          screenTools: toolsOf(settings, conv, models).screen,
+          codeHandoff: toolsOf(settings, conv, models).code,
+          mediaTools: [...toolsOf(settings, conv, models, [], mediaKinds(models)).media],
+          skillsTool: skillList.length > 0,
+          // read_output once a tool result in this chat was cut and saved (lib/tools/tool-output.ts).
+          outputTool: history.some((m) => m.codeRun?.outputId),
+          // A model the catalog says can't call tools gets none; Auto search then searches before its reply (api/chat).
+          noTools: !!opts.noTools || models.find((m) => m.id === settings.model)?.tools === false,
+          maxTokens: Math.max(settings.maxTokens, visualTokens),
+          ...(opts.noSearch || opts.noTools || (visualSkipsSearch(visual) && !settings.webSearch) ? { webSearch: false, autoSearch: false, research: false } : {}),
+        };
+        // The tools' own descriptions go with every request.
+        const toolChars = JSON.stringify(chatTools(sendSettings)).length;
+        // Counted at about 4 characters a token, or as few as this model's server showed (lib/chat/fit.ts).
+        const density = Math.min(1, charsPerToken(settings.model) / 3) * SHRINK_STEPS[shrinks];
+        const budget = Math.floor((context - replyTokens - searchTokens) * density) - estimateTokens(system) - Math.ceil(toolChars / 4) - 600;
         // A summary still being written ahead (after the last reply) is waited for rather than written twice.
         const ahead = summaryJobs.current.get(convId);
         let summary = ahead ? await ahead : conv?.summary;
@@ -738,14 +777,15 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
         if (older.length) {
           const fresh = unsummarized(older, summary);
           if (fresh === null || fresh.length) {
-            const text = cleanCheckpoint(await summarize(helper, summaryPrompt(fresh === null ? "" : (summary?.text ?? ""), fresh ?? older, !!shared)));
-            if (text) {
-              summary = { text, upTo: older[older.length - 1].id };
-              updateConversation(convId, (c) => ({ ...c, summary }));
-            } else if (fresh === null) summary = undefined;
+            const previous = fresh === null ? "" : (summary?.text ?? "");
+            const turns = fresh ?? older;
+            // The model wrote none: the app's own, from the turns, so the chat goes on knowing what was said.
+            const text = cleanCheckpoint(await summarize(helper, summaryPrompt(previous, turns, !!shared, summaryChars(context)))) ?? plainSummary(previous, turns);
+            summary = text ? { text, upTo: older[older.length - 1].id } : undefined;
+            updateConversation(convId, (c) => ({ ...c, summary }));
           }
         }
-        lastSent.current.set(convId, { fitted, budget, summary, shared: !!shared });
+        if (!opts.readAhead) lastSent.current.set(convId, { fitted, budget, summary, shared: !!shared });
         const fullSystem = [system, older.length && summary ? summaryBlock(summary.text) : ""].filter(Boolean).join("\n\n");
         const chosen = models.find((m) => m.id === settings.model);
         const vision = chosen?.vision;
@@ -777,9 +817,6 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
               : [outgoing(m, { vision, video, reasoning: i > turn })],
           ),
         ];
-        // "Quiz me", "draw a diagram": a format hint on the latest message (lib/visuals/visuals.ts),
-        // since small models follow one there far better than in the system prompt.
-        const visual = settings.visuals && !settings.research ? visualRequest(question) : null;
         const lastOut = payload.at(-1);
         // The local time goes on the newest message, not in the system prompt (lib/chat/context.ts timeNote).
         if (lastOut?.role === "user" && !history.at(-1)?.codeRun) {
@@ -789,28 +826,10 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
               ? lastOut.content + hint
               : (lastOut.content ?? []).map((p, i, all) => (p.type === "text" && i === all.length - 1 ? { ...p, text: p.text + hint } : p));
         }
-        // A quiz or flashcards need room: about 80 tokens a question.
-        const visualTokens = visual === "quiz" || visual === "flashcards" ? 1500 : visual ? 800 : 0;
-        const sendSettings = {
-          ...settings,
-          computerAccess: computerOn(settings, conv),
-          browserTools: browserOn(conv),
-          managedPolicy: currentPolicy(),
-          mcpTools: toolsOf(settings, conv, models, mcpTools).mcp as McpToolInfo[],
-          memoryTools: toolsOf(settings, conv, models).memory,
-          memoryRecall: !allMemoriesShown,
-          screenTools: toolsOf(settings, conv, models).screen,
-          codeHandoff: toolsOf(settings, conv, models).code,
-          mediaTools: [...toolsOf(settings, conv, models, [], mediaKinds(models)).media],
-          skillsTool: skillList.length > 0,
-          // read_output once a tool result in this chat was cut and saved (lib/tools/tool-output.ts).
-          outputTool: history.some((m) => m.codeRun?.outputId),
-          // A model the catalog says can't call tools gets none; Auto search then searches before its reply (api/chat).
-          noTools: !!opts.noTools || models.find((m) => m.id === settings.model)?.tools === false,
-          maxTokens: Math.max(settings.maxTokens, visualTokens),
-          ...(opts.noSearch || opts.noTools || (visualSkipsSearch(visual) && !settings.webSearch) ? { webSearch: false, autoSearch: false, research: false } : {}),
-        };
-        return { payload, sendSettings, visual };
+        // Whatever is left over the window (long tool results in this turn, one huge message) is shortened, so it always fits.
+        const room = messageBudget(settings.model, context, toolChars + searchTokens * 4, shrinks);
+        const sent = fitMessages(payload, room) as typeof payload;
+        return { payload: sent, sendSettings, visual, chars: messageChars(sent) + toolChars };
       };
       // Images for a model that can't see: one of our vision models describes each once, and the
       // description is kept on the message (lib/chat/image-describe.ts).
@@ -827,7 +846,23 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
           setServerError(e instanceof Error ? e.message : String(e));
         }
       }
-      let { payload, sendSettings, visual } = await prepare(1);
+      let { payload, sendSettings, visual, chars } = await prepare(1);
+      if (opts.readAhead) {
+        const { payload: messages, sendSettings: using } = { payload, sendSettings };
+        // A reply that started meanwhile reads it itself.
+        if (!aborts.current.size)
+          readAhead(settings.model, JSON.stringify([messages[0], chatTools(using), using.think]), (onShare, signal) =>
+            streamChat(
+              messages,
+              { ...using, webSearch: false, autoSearch: false, research: false },
+              { onDelta: () => {}, onFinish: () => {}, onProgress: (p) => p.total > 0 && onShare(Math.min(1, p.done / p.total)) },
+              signal,
+              // The tools as the message will send them; one token, since the reading is what is wanted.
+              { tools: chatTools(using), max_tokens: 1 },
+            ),
+          );
+        return { reply: "", history, aborted: false, toolCalls: [] };
+      }
 
       const controller = beginStream(convId);
       const patch = (fn: (m: ChatMessage) => ChatMessage) =>
@@ -841,7 +876,12 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
       let first = 0;
       let chunks = 0;
       // Our own model (not an external provider): its answers tell the wait line the GPU is on (lib/chat/wait-status.ts).
-      const ours = !models.find((m) => m.id === settings.model)?.provider;
+      const servedBy = models.find((m) => m.id === settings.model)?.provider?.label;
+      // The same for a model on this computer: it is loaded.
+      const answeredNow = () => {
+        if (!servedBy) markModelActive();
+        else if (isLocalLabel(servedBy)) markModelActive(Date.now(), servedBy);
+      };
       let reply = prev?.content ?? "";
       let toolCalls: ToolCall[] = [];
       // Messages that joined this reply's search on the server (steering): shown just above the reply, which answers them.
@@ -855,9 +895,9 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
       };
 
       try {
-        // Documents are cut to fit by an estimate of tokens per character; text far denser than
-        // that (a chat export) can still overflow. Then build it again with documents cut by
-        // the overshoot the server reported, at most twice (lib/chat/attachments.ts).
+        // What is sent is cut to fit by an estimate of tokens per character; text far denser than that (a chat export)
+        // can still overflow. Then build it again with less, by the overshoot the server reported: documents, and the
+        // older turns, which go as a summary instead (lib/chat/fit.ts). The chat goes on rather than stopping there.
         for (let attempt = 0, docScale = 1; ; attempt++) {
           // The reply runs on the server to the end whatever happens to this tab; any tab can
           // follow it by this id until then (lib/server/replies.ts).
@@ -865,6 +905,8 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
           followed.current.add(replyId);
           patch((m) => ({ ...m, replyId, replyModel: settings.model }));
           try {
+            // The model is still reading this chat's instructions ahead: the wait line goes on from there.
+            if (runsHere(settings.model)) await readAheadEnded(settings.model, controller.signal, (share) => patch((m) => ({ ...m, reading: { done: share, total: 1 } })));
             await streamChat(
               payload,
               sendSettings,
@@ -872,14 +914,14 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
                 onReasoning: (delta) => {
                   if (!first) {
                     first = performance.now();
-                    if (ours) markModelActive();
+                    answeredNow();
                   }
                   patch((m) => ({ ...m, reasoning: (m.reasoning ?? "") + delta }));
                 },
                 onDelta: (delta) => {
                   if (!first) {
                     first = performance.now();
-                    if (ours) markModelActive();
+                    answeredNow();
                   }
                   chunks += 1;
                   reply += delta;
@@ -903,6 +945,8 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
                   searching.current.set(convId, { replyId, model: settings.model, join });
                   void steerSearch(convId);
                 },
+                // A model on this computer reading the chat: the wait line says how far it is.
+                onProgress: (reading) => patch((m) => ({ ...m, reading })),
                 // A lost connection or a rate limit: the reply says so while it waits (lib/chat/api-client.ts).
                 onRetry: (note) => patch((m) => ({ ...m, retry: note ?? undefined })),
                 // The connection dropped mid-reply: it is read again from its start on the server.
@@ -913,7 +957,9 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
                   patch((m) => ({ ...m, content: reply, reasoning: prev?.reasoning, search: prev?.search }));
                 },
                 onFinish: (reason, usage, calls) => {
-                  if (ours) markModelActive();
+                  // Search results are added on the server, so its count says nothing about this text then.
+                  if (usage && sendSettings.webSearch === false && !sendSettings.autoSearch && !sendSettings.research) learnDensity(settings.model, chars, usage.prompt_tokens);
+                  answeredNow();
                   toolCalls = calls;
                   patch((m) => ({ ...m, finish: reason, ...(calls.length ? { toolCalls: calls } : {}) }));
                   finishStats(usage);
@@ -924,10 +970,15 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
             );
             break;
           } catch (e) {
-            const over = attempt < 2 && !first && !controller.signal.aborted ? contextOverflow(e) : null;
+            const over = !first && !controller.signal.aborted ? contextOverflow(e) : null;
             if (!over) throw e;
+            if (attempt >= MAX_OVERFLOWS) {
+              const say = translator("chat");
+              throw new Error(say("errors.tooLong"));
+            }
+            learnOverflow(settings.model, chars, listed, e);
             docScale *= shrinkFor(over);
-            ({ payload, sendSettings, visual } = await prepare(docScale));
+            ({ payload, sendSettings, visual, chars } = await prepare(docScale, attempt + 1));
           }
         }
         // A quiz whose questions came without answers: ask for an answer key (lib/visuals/quiz.ts)
@@ -963,7 +1014,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
         }
       } finally {
         // Done here, so no other tab needs to follow it (an open one finishes on its own).
-        patch((m) => ({ ...m, replyId: undefined, replyModel: undefined, retry: undefined }));
+        patch((m) => ({ ...m, replyId: undefined, replyModel: undefined, retry: undefined, reading: undefined }));
         searching.current.delete(convId);
         endStream(convId, controller);
       }
@@ -1074,7 +1125,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
         };
         updateConversation(convId, (c) => ({ ...c, messages: [...c.messages, run], updatedAt: Date.now() }));
         const controller = beginStream(convId);
-        let out: { output: string; ok: boolean; image?: string; outputId?: string; media?: { kind: MediaKind; id: string } };
+        let out: { output: string; ok: boolean; image?: string; outputId?: string; media?: { kind: MediaKind; id: string }; app?: McpAppCall };
         // Each tool's own limit on what the model reads at once; longer results are saved whole (read_output).
         const kept = async (r: { output: string; ok: boolean; image?: string }, max: number) => ({ ...r, ...(await keepWhole(r.output, createId, max)) });
         // Screen control needs a model that sees (lib/chat/image-describe.ts screenModel): a text-only model's screen call
@@ -1110,7 +1161,8 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
           // The desktop app asks before a call that may change something; Stop ends a running call there.
           const onAbort = () => void stopComputerTool(call.id);
           controller.signal.addEventListener("abort", onAbort, { once: true });
-          out = await kept(await runMcpTool(name, args, call.id), COMPUTER_OUTPUT_CHARS);
+          const { app, ...ran } = await runMcpTool(name, args, call.id);
+          out = { ...(await kept(ran, COMPUTER_OUTPUT_CHARS)), ...(app ? { app } : {}) };
           controller.signal.removeEventListener("abort", onAbort);
         } else if (isMediaTool(name)) {
           // The user's own provider makes it (app/api/media, capped per day); the file stays in this browser, never in the saved chat.
@@ -1153,6 +1205,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
             ...(imageDescription ? { imageDescription } : {}),
             ...(out.outputId ? { outputId: out.outputId } : {}),
             ...(out.media ? { media: out.media } : {}),
+            ...(out.app ? { app: out.app } : {}),
           },
         };
         updateConversation(convId, (c) => ({ ...c, messages: c.messages.map((m) => (m.id === run.id ? done : m)) }));
@@ -1228,6 +1281,11 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
     },
     [complete, chatSettings, models, conversations, updateConversation, beginStream, endStream, memoriesRef, setMemories, summarizeAhead],
   );
+
+  /** Has the chosen model read what a message in the open chat starts with (hooks/use-read-ahead.ts). */
+  const readChatAhead = useCallback(async () => {
+    if (activeId && !aborts.current.size) await complete(activeId, [{ id: "read-ahead", role: "user", content: "Hi" }], { readAhead: true });
+  }, [activeId, complete]);
 
   /** Sends a message now (the caller made sure no reply is running). */
   const deliver = useCallback(
@@ -1461,6 +1519,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
           [{ role: "user", content: editPrompt(canvas, instruction.trim(), range) }],
           {
             ...settings,
+            noStore: !!active?.private,
             webSearch: false,
             autoSearch: false,
             research: false,
@@ -1511,6 +1570,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
   );
 
   return {
+    readChatAhead,
     addSpoken,
     canvas: active?.canvas,
     setCanvas,

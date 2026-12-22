@@ -1,9 +1,9 @@
 {
-  "title": "Raccourcis clavier",
   "keys": {
     "shift": "Shift",
     "enter": "Enter",
-    "esc": "Esc"
+    "esc": "Esc",
+    "space": "Espace"
   },
   "items": {
     "newChat": "Nouvelle conversation",
@@ -13,6 +13,26 @@
     "shortcuts": "Raccourcis clavier",
     "send": "Envoyer le message",
     "newLine": "Nouvelle ligne",
-    "stop": "Arrêter la réponse ou fermer une boîte de dialogue"
-  }
+    "stop": "Arrêter la réponse ou fermer une boîte de dialogue",
+    "terminal": "Afficher ou masquer le terminal dans Code",
+    "nextTab": "Onglet de session suivant",
+    "previousTab": "Onglet de session précédent",
+    "closeTab": "Fermer l’onglet de session",
+    "reopenTab": "Rouvrir le dernier onglet fermé"
+  },
+  "press": "Appuyez sur les touches…",
+  "none": "Aucun",
+  "change": "Modifier le raccourci de {name} : {keys}",
+  "changeTitle": "Modifier",
+  "clear": "Retirer le raccourci de {name}",
+  "clearTitle": "Retirer",
+  "reset": "Rétablir le raccourci par défaut de {name}",
+  "resetTitle": "Rétablir la valeur par défaut",
+  "resetAll": "Rétablir tous les raccourcis par défaut",
+  "reserved": "{keys} sert déjà au système, au navigateur, au menu de NeuralGTR ou à la saisie. Essayez d’autres touches.",
+  "needsModifier": "{mac, select, true {Commencez par ⌘ ou ⌃, pour que la saisie ne le déclenche jamais.} other {Commencez par Ctrl, pour que la saisie ne le déclenche jamais.}}",
+  "conflict": "« {name} » utilise ces touches. Les utiliser ici à la place ? Il n’en aura plus.",
+  "keep": "Les laisser",
+  "take": "Utiliser ici",
+  "defaultUsed": "« {name} » utilise maintenant les touches par défaut. Modifiez d’abord ce raccourci."
 }

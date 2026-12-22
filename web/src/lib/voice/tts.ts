@@ -9,10 +9,13 @@
  *   was downloaded again on every page load (15-20 s on a fast line).
  * - Speech never waits for Kokoro: until it is ready (and for replies that aren't English, which
  *   Kokoro's voices can't say), the browser's own speech synthesis speaks.
+ * - In NeuralGTR Desktop a speech model the user picked speaks instead (lib/voice/local-voice.ts), in its own languages.
  * - A reply is spoken chunk by chunk while it is still being written (`createSpeaker`).
  */
 
 import { cdnUrl } from "@/lib/cdn";
+import { desktopCall } from "@/lib/desktop/desktop-bridge";
+import { localVoice, localVoiceNow, speakLocally } from "@/lib/voice/local-voice";
 import { rms } from "@/lib/voice/voice";
 
 export const KOKORO_URL = cdnUrl("npm/kokoro-js@1.2.1/dist/kokoro.web.js");
@@ -147,11 +150,14 @@ function kokoro(text: string): Promise<{ audio: Float32Array; rate: number }> {
   });
 }
 
-/** Loads Kokoro in the background (voice mode opening). Speech doesn't wait for it. */
+/** Loads the natural voice in the background (voice mode opening): the picked local model, else Kokoro here. Speech doesn't wait for it. */
 export function warmUpVoice(): void {
-  if (load.state !== "idle") return;
-  setLoad({ state: "loading" });
-  kokoro("").catch(() => setLoad({ state: "failed" }));
+  void localVoice().then(({ speakWith }) => {
+    if (speakWith) return void desktopCall("local-models:start", { id: speakWith }).catch(() => undefined);
+    if (load.state !== "idle") return;
+    setLoad({ state: "loading" });
+    kokoro("").catch(() => setLoad({ state: "failed" }));
+  });
 }
 
 let ctx: AudioContext | null = null;
@@ -219,18 +225,20 @@ export interface Speaker {
   say(text: string): void;
   /** No more chunks: resolves when everything is spoken, or at once when aborted. */
   end(): Promise<void>;
-  /** "natural" (Kokoro, measurable for barge-in) or "system". */
+  /** "natural" (a local model or Kokoro, measurable for barge-in) or "system". */
   engine: "natural" | "system";
 }
 
 /**
- * Speaks chunks in order as they come; with Kokoro the next chunk is synthesized while the
+ * Speaks chunks in order as they come; with the natural voice the next chunk is synthesized while the
  * current one plays. The engine is chosen once per reply, so one reply never switches voices.
  * `onStart` fires when the first sound plays.
  */
 export function createSpeaker({ natural, lang, signal, onStart }: { natural: boolean; lang?: string; signal: AbortSignal; onStart?: () => void }): Speaker {
   const english = !lang || lang.toLowerCase().startsWith("en");
-  const engine = natural && english && load.state === "ready" ? "natural" : "system";
+  const local = !!localVoiceNow().speakWith;
+  const engine = natural && (local || (english && load.state === "ready")) ? "natural" : "system";
+  const clipOf = local ? speakLocally : kokoro;
   let started = false;
   const start = () => {
     if (started) return;
@@ -244,7 +252,7 @@ export function createSpeaker({ natural, lang, signal, onStart }: { natural: boo
     say(text: string) {
       if (signal.aborted || !text.trim()) return;
       if (engine === "natural" && !failed) {
-        const clip = kokoro(text);
+        const clip = clipOf(text);
         clip.catch(() => {}); // handled below, in order
         chain = chain.then(async () => {
           if (signal.aborted) return;

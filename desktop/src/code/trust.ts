@@ -1,7 +1,7 @@
 /**
  * Approvals of files that come with a project and make the app run commands: its hooks (.neuralgtr/hooks.json)
  * and MCP servers (.neuralgtr/mcp.json, .mcp.json); and of every plugin, yours or a project's (plugins.ts), keyed by
- * where it lives and its folder; and of an automation's command (automation-command.ts), per automation; and of a project's custom command that runs commands (its !`…` blocks), per command. The user approves the exact file in a native dialog, here in the main process;
+ * where it lives and its folder; and of an automation's command (automation-command.ts), per automation; and of a skill an MCP server offers (mcp-skills.ts), per project, server and skill, by the digests of its files; and of a project's custom command that runs commands (its !`…` blocks), per command. The user approves the exact file in a native dialog, here in the main process;
  * the approval is stored as the file's hash per project, so any change is asked about again. "Don't run" holds
  * for that file until the app quits. docs/product/code.md#hooks, #mcp-servers
  */
@@ -15,7 +15,7 @@ import { translator } from "../i18n.js";
 
 const say = translator("desktop.dialogs", appLocale);
 
-export type TrustKind = "hooks" | "mcp" | "plugin" | "command" | "references" | "automation";
+export type TrustKind = "hooks" | "mcp" | "plugin" | "command" | "references" | "automation" | "mcp-skill";
 
 const file = () => path.join(app.getPath("userData"), "code-hooks-trust.json");
 // Hooks were stored under the bare project id before MCP servers needed approval too.
@@ -32,6 +32,9 @@ function read(): Record<string, string> {
 
 export const isTrusted = (kind: TrustKind, projectId: string, hash: string) => read()[key(kind, projectId)] === hash;
 
+/** Records what the user just allowed in a question of its own (installing a plugin), once its files are in place. */
+export const trust = (kind: TrustKind, projectId: string, hash: string): void => writeFileSync(file(), JSON.stringify({ ...read(), [key(kind, projectId)]: hash }, null, 2));
+
 export function forget(kind: TrustKind, projectId: string): void {
   const t = read();
   delete t[key(kind, projectId)];
@@ -47,7 +50,13 @@ export async function approveFile(
   kind: TrustKind,
   projectId: string,
   hash: string,
-  text: { message: string; detail: string; allow: string },
+  text: {
+    message: string;
+    detail: string;
+    allow: string;
+    /** For text too long to show: it can be allowed only after it was opened to read, and `detail` says so. */
+    read?: { label: string; open: () => Promise<void>; detail: string };
+  },
   /** The user just asked for this themself (saving an automation), so an earlier "Don't run" doesn't answer it. */
   again = false,
 ): Promise<boolean> {
@@ -58,8 +67,15 @@ export async function approveFile(
   if (!q) {
     q = (async () => {
       const win = e ? BrowserWindow.fromWebContents(e.sender) : null;
-      const opts = { type: "warning" as const, message: text.message, detail: text.detail.slice(0, 4000), buttons: [text.allow, say("dontRun")], defaultId: 1, cancelId: 1, noLink: true };
-      const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+      const ask = (detail: string, yes: string) => {
+        const opts = { type: "warning" as const, message: text.message, detail: detail.slice(0, 6000), buttons: [yes, say("dontRun")], defaultId: 1, cancelId: 1, noLink: true };
+        return win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts);
+      };
+      let r = await ask(text.detail, text.read?.label ?? text.allow);
+      if (text.read && r.response === 0) {
+        await text.read.open();
+        r = await ask(text.read.detail, text.allow);
+      }
       if (r.response === 0) writeFileSync(file(), JSON.stringify({ ...read(), [key(kind, projectId)]: hash }, null, 2));
       else declined.add(k);
       return r.response === 0;

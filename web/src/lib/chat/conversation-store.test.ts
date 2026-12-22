@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_SETTINGS, loadConversations, loadSettings, moveToProject, saveConversations, savePrivate, withBlankChat } from "./conversation-store";
+import { currentDefaults, DEFAULT_SETTINGS, loadConversations, loadSettings, moveToProject, saveConversations, savePrivate, withBlankChat } from "./conversation-store";
 
 describe("loadConversations", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -79,6 +79,12 @@ describe("savePrivate", () => {
 });
 
 describe("loadSettings", () => {
+  it("takes a changed default once, then keeps what the user picks", () => {
+    const old = currentDefaults({ mcpInChats: false, webSearch: false });
+    expect({ ...DEFAULT_SETTINGS, ...old }).toMatchObject({ mcpInChats: true, webSearch: false });
+    expect(currentDefaults({ ...old, mcpInChats: false }).mcpInChats).toBe(false);
+  });
+
   afterEach(() => vi.unstubAllGlobals());
 
   it("moves the old 256-token reply default to the new one, keeping other choices", () => {

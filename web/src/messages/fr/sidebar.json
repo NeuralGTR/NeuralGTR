@@ -1,7 +1,7 @@
 {
   "closeSidebar": "Fermer la barre latérale",
   "newChat": "Nouvelle conversation",
-  "newChatTitle": "Nouvelle conversation ({shortcut})",
+  "newChatTitle": "{shortcut, select, none {Nouvelle conversation} other {Nouvelle conversation ({shortcut})}}",
   "searchChats": "Rechercher dans les conversations",
   "scheduled": "Planifiées",
   "chats": "Conversations",
@@ -26,6 +26,9 @@
     "older": "Plus anciennes"
   },
   "donate": "Faire un don",
+  "servedOn": "Sur {name}",
+  "servedOnUnnamed": "Sur votre ordinateur",
+  "servedManage": "Gérer cette connexion",
   "settings": "Paramètres",
   "chatName": "Nom de la conversation",
   "chat": {

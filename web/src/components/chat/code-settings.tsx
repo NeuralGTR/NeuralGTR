@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState, useSyncExternalStore } from "react";
 
 import { DEFAULT_CODE_SETTINGS, STEP_LIMITS, codeSettings, onCodeSettings, resetCodeSettings, setCodeSettings, type CodeSettings } from "@/lib/agent/code-settings";
+import { TREE_LIMIT_RANGE } from "@/lib/agent/subagent-tree";
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 import { allowedMode, modesFor } from "@/lib/managed-policy";
 import { RulesEditor } from "@/components/code/rules-editor";
@@ -13,7 +14,7 @@ import { useModeText } from "@/hooks/use-mode-text";
 
 import { BrowserExtensionSettings } from "./browser-extension-settings";
 import { HooksEditor } from "./hooks-settings";
-import { McpEditor } from "./mcp-settings";
+import { McpAppsSwitch, McpEditor } from "./mcp-settings";
 import { PhonesSettings } from "./phones-settings";
 import { PluginsSettings } from "./plugins-settings";
 import { Row, Switch, input, secondaryBtn } from "./settings-controls";
@@ -119,6 +120,15 @@ export function CodeSettingsSection() {
           <StepsInput value={s.subagentSteps} onChange={(n) => set({ subagentSteps: n })} label={t("stepsPerSubagent")} />
         </Row>
       )}
+      {s.subagents && (
+        <Row title={t("subagentLimits")} hint={t("subagentLimitsHint", { min: TREE_LIMIT_RANGE.depth.min, max: TREE_LIMIT_RANGE.depth.max })} stack>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <CapInput value={s.subagentTree.depth} onChange={(depth) => set({ subagentTree: { ...s.subagentTree, depth } })} label={t("subagentLevels")} placeholder={String(DEFAULT_CODE_SETTINGS.subagentTree.depth)} />
+            <CapInput value={s.subagentTree.total} onChange={(total) => set({ subagentTree: { ...s.subagentTree, total } })} label={t("subagentCount")} placeholder={String(DEFAULT_CODE_SETTINGS.subagentTree.total)} />
+            <CapInput value={s.subagentTree.tokens} onChange={(tokens) => set({ subagentTree: { ...s.subagentTree, tokens } })} label={t("subagentTokens")} placeholder={t("eG5000000")} />
+          </div>
+        </Row>
+      )}
       <Row
         title={t("sessionsThatWorkTogether")}
         hint={t("sessionsInAProject")}
@@ -191,6 +201,7 @@ export function CodeSettingsSection() {
           <McpEditor />
         </Row>
       )}
+      {s.mcp && <McpAppsSwitch />}
       <PluginsSettings />
       <BrowserExtensionSettings />
       <PhonesSettings />

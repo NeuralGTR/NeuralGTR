@@ -4,18 +4,17 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   MAX_FOLDER_FILES,
   MAX_VIDEO_BYTES_PER_REQUEST,
-  contextOverflow,
   documentBudget,
   errorSummary,
   isZip,
   messageContent,
   pastedFiles,
   readAttachments,
-  shrinkFor,
   withVideos,
   zipEntryWanted,
   zipFiles,
 } from "@/lib/chat/attachments";
+import { contextOverflow, shrinkFor } from "@/lib/chat/fit";
 import { putFullText } from "@/lib/chat/file-store";
 import type { Attachment } from "@/types/chat";
 

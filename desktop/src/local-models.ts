@@ -8,7 +8,7 @@
  */
 
 import { randomBytes } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,6 +22,7 @@ import { appLocale } from "./app-locale.js";
 import { translator } from "./i18n.js";
 import { isAppUrl } from "./policy.js";
 import { createLocalCore, findLlamaServer } from "./local-core.js";
+import { SHARED_EXT } from "./local-custom.js";
 import { enginesIn } from "./local-engines.js";
 import { currentCatalog, watchCatalog } from "./local-catalog.js";
 import { setWorking } from "./keep-awake.js";
@@ -84,6 +85,7 @@ const core = createLocalCore({
   catalog: currentCatalog,
   working: (on) => setWorking("local-models", on),
 });
+core.sweepCache();
 const runner = core.runner;
 
 // ---- Importing Safetensors weights (local-convert.ts; docs/product/local-models.md#importing-safetensors-weights) ----
@@ -234,7 +236,7 @@ export async function installLocalModels(showWindow: () => void): Promise<void> 
 
   handle("local-models:status", async () => status());
 
-  handle("local-models:search", async (_e, a) => core.search(typeof a.query === "string" ? a.query.trim() : "", a.engine === "mlx" && mlxAvailable() ? "mlx" : "llama"));
+  handle("local-models:search", async (_e, a) => core.search(typeof a.query === "string" ? a.query.trim() : "", a.engine === "mlx" && mlxAvailable() ? "mlx" : "llama", a.job === "embed" || a.job === "speak" || a.job === "listen" ? a.job : "chat"));
 
   handle("local-models:files", async (_e, a) => core.files(a.repo as string, a.engine === "mlx" ? "mlx" : "llama"));
 
@@ -259,6 +261,11 @@ export async function installLocalModels(showWindow: () => void): Promise<void> 
     return true;
   });
 
+  handle("local-models:clear-cache", async () => {
+    await core.clearCache();
+    return status();
+  });
+
   handle("local-models:dismiss", async () => {
     core.dismiss();
     return true;
@@ -280,7 +287,7 @@ export async function installLocalModels(showWindow: () => void): Promise<void> 
   });
 
   handle("local-models:settings", async (_e, a) => {
-    await core.setSettings({ idleMinutes: a.idleMinutes, context: a.context });
+    await core.setSettings({ idleMinutes: a.idleMinutes, loadWhen: a.loadWhen, loadIn: a.loadIn, context: a.context, speakWith: a.speakWith, speakVoice: a.speakVoice, listenWith: a.listenWith, cacheGb: a.cacheGb });
     return status();
   });
 
@@ -313,6 +320,16 @@ export async function installLocalModels(showWindow: () => void): Promise<void> 
     return status();
   });
 
+  handle("local-models:set-images", async (_e, a) => {
+    await core.setImages(a.id, a.on !== false);
+    return status();
+  });
+
+  handle("local-models:get-images", async (_e, a) => {
+    await core.getImages(a.id);
+    return status();
+  });
+
   handle("local-models:start", async (_e, a) => {
     await core.start(a.id);
     return status();
@@ -323,6 +340,12 @@ export async function installLocalModels(showWindow: () => void): Promise<void> 
     return status();
   });
 
+  // NeuralGTR's own use of speech and decision models; each loads its model first (local-use.ts checks what the page sent).
+  handle("local-models:voices", async (_e, a) => core.voices(a.id));
+  handle("local-models:speak", async (_e, a) => core.speakText(a));
+  handle("local-models:transcribe", async (_e, a) => core.transcribeAudio(a));
+  handle("local-models:decide", async (_e, a) => core.decideOn(a));
+
   handle("local-models:stop", async (_e, a) => {
     await runner.stop(String(a.id));
     return status();
@@ -331,6 +354,40 @@ export async function installLocalModels(showWindow: () => void): Promise<void> 
   handle("local-models:remove", async (_e, a) => {
     await core.remove(a.id);
     return status();
+  });
+
+  // Your own models (docs/product/local-models.md#your-own-models). Files are picked and written in native dialogs here; the page
+  // names an adapter by the token it got for it.
+  handle("local-models:custom-save", async (_e, a) => {
+    const id = await core.saveCustom({ id: a.id, name: a.name, base: a.base, system: a.system, options: a.options, scale: a.scale, adapter: a.adapter });
+    return { id, status: await status() };
+  });
+
+  const pickFile = async (e: IpcMainInvokeEvent, title: string, filter: Electron.FileFilter): Promise<string | null> => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const opts: Electron.OpenDialogOptions = { title, properties: ["openFile"], filters: [filter] };
+    const got = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+    return got.canceled ? null : (got.filePaths[0] ?? null);
+  };
+
+  handle("local-models:custom-adapter", async (e) => {
+    const file = await pickFile(e, t("adapterTitle"), { name: t("addFilter"), extensions: ["gguf"] });
+    return file && core.holdAdapter(file);
+  });
+
+  handle("local-models:custom-open", async (e) => {
+    const file = await pickFile(e, t("sharedTitle"), { name: t("sharedFilter"), extensions: [SHARED_EXT] });
+    return file && core.openShared(file);
+  });
+
+  handle("local-models:custom-share", async (e, a) => {
+    const { name, data } = await core.shareCustom(a.id);
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const opts = { defaultPath: `${name.replace(/[/\\:*?"<>|]+/g, "-")}.${SHARED_EXT}`, filters: [{ name: t("sharedFilter"), extensions: [SHARED_EXT] }] };
+    const got = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
+    if (got.canceled || !got.filePath) return false;
+    await writeFile(got.filePath, data);
+    return true;
   });
 
   // Importing Safetensors weights: the page names a repository (or a link to one) and never a path; a folder is picked

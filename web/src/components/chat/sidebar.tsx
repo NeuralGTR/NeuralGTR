@@ -17,6 +17,7 @@ import {
   FolderIcon,
   HeartIcon,
   LogoLockup,
+  MonitorIcon,
   MoreIcon,
   PinIcon,
   PlusIcon,
@@ -27,6 +28,8 @@ import {
   TrashIcon,
   UsersIcon,
 } from "@/components/ui/icons";
+import { useShortcuts } from "@/hooks/use-shortcuts";
+import { SERVE_GATE } from "@/lib/pairing/serve-token";
 import type { Conversation, Project } from "@/types/chat";
 
 import { ProjectGlyph } from "./project-tile";
@@ -72,12 +75,11 @@ interface SidebarProps {
   onChats?: () => void;
   /** Receives the element Code renders its projects into while `view` is "code". */
   codeSlot?: (el: HTMLElement | null) => void;
+  /** The page is `ngtr serve`'s own: Code on that computer and nothing else (docs/product/remote.md#a-server-ngtr-serve). */
+  served?: { name: string | null } | null;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
-/** Shortcut keys are symbols, the same in every language (the rows' words are in the catalog). */
-const NEW_CHAT_KEYS = "⌘O";
-const SEARCH_KEYS = "⌘K";
 /** About the height of a chat's options menu (px): below this much room it opens upward. */
 const MENU_ROOM = 290;
 
@@ -168,8 +170,9 @@ const idleRow = "text-foreground/85 hover:bg-hover hover:text-foreground";
 
 export function Sidebar(props: SidebarProps) {
   const t = useTranslations("sidebar");
+  const keys = useShortcuts();
   // Code fills the sidebar only where it runs here (NeuralGTR Desktop, or a paired computer); in a browser the chats stay.
-  const inCode = props.view === "code" && !!props.codeSlot;
+  const inCode = props.view === "code" && (!!props.codeSlot || !!props.served);
   // Keys are written out in full so the catalog check can find them (docs/product/i18n.md#keys).
   const groupNames: Record<ChatGroup, string> = {
     pinned: t("groups.pinned"),
@@ -290,17 +293,17 @@ export function Sidebar(props: SidebarProps) {
             <button
               type="button"
               onClick={props.onNew}
-              title={t("newChatTitle", { shortcut: NEW_CHAT_KEYS })}
+              title={t("newChatTitle", { shortcut: keys.text("newChat") })}
               className="mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-hover"
             >
               <PlusIcon size={17} />
               {t("newChat")}
-              <kbd className="ml-auto hidden font-sans text-xs font-normal text-muted md:inline">{NEW_CHAT_KEYS}</kbd>
+              <kbd className="ml-auto hidden font-sans text-xs font-normal text-muted md:inline">{keys.labels("newChat").join(keys.platform.mac ? "" : "+")}</kbd>
             </button>
             <button type="button" onClick={props.onSearch} className={rowBtn}>
               <SearchIcon size={17} />
               {t("searchChats")}
-              <kbd className="ml-auto hidden font-sans text-xs text-muted md:inline">{SEARCH_KEYS}</kbd>
+              <kbd className="ml-auto hidden font-sans text-xs text-muted md:inline">{keys.labels("searchChats").join(keys.platform.mac ? "" : "+")}</kbd>
             </button>
             {props.onSchedules && (
               <button type="button" onClick={props.onSchedules} className={rowBtn}>
@@ -310,7 +313,7 @@ export function Sidebar(props: SidebarProps) {
             )}
           </>
         )}
-        {inCode && props.onChats && (
+        {inCode && props.onChats && !props.served && (
           <button
             type="button"
             onClick={props.onChats}
@@ -460,8 +463,15 @@ export function Sidebar(props: SidebarProps) {
       </div>
 
       <div className="flex flex-col gap-1 p-3">
+        {/* Which computer this is, and the page to disconnect from it. */}
+        {props.served && (
+          <a href={SERVE_GATE} title={t("servedManage")} className={`${rowBtn} text-muted hover:text-foreground`}>
+            <MonitorIcon size={17} className="shrink-0" />
+            <span className="truncate">{props.served.name ? t("servedOn", { name: props.served.name }) : t("servedOnUnnamed")}</span>
+          </a>
+        )}
         {/* Chats have Donate in their header (and the phone's More menu); Code has no header, so it's here. */}
-        {props.onDonate && props.view === "code" && (
+        {props.onDonate && props.view === "code" && !props.served && (
           <button type="button" onClick={props.onDonate} className={rowBtn}>
             <HeartIcon size={17} />
             {t("donate")}

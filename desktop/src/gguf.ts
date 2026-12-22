@@ -23,6 +23,16 @@ export interface GgufInfo {
   mtp: boolean;
   /** An embedding model: it turns text into vectors and doesn't write (llama-server runs it with `--embeddings`). */
   embed?: boolean;
+  /** A decision model, by the kind its header names: it answers typed questions with probabilities. */
+  decision?: string | null;
+  /** The one job its makers tagged it for, when that is speech: language models all look alike without it. */
+  task?: "speak" | "listen" | null;
+  /** What a second file (`mmproj`) adds to its model; missing on a model's own file. */
+  encodes?: { sees: boolean; hears: boolean; speaks: boolean };
+  /** The size of the vectors the model reads, or of the ones an encoder makes: the two must match to work together. */
+  width?: number | null;
+  /** An adapter for a model of the same architecture, and its kind ("lora"); missing on a model. */
+  adapter?: string;
 }
 
 /**
@@ -142,6 +152,21 @@ function cacheLayers(arch: string, meta: Map<string, Value>, outputs: Map<string
   return out;
 }
 
+/** The job in a file's `general.tags`: Hugging Face's names for the tasks. */
+function taskOf(tags: Value | undefined): GgufInfo["task"] {
+  if (!Array.isArray(tags)) return null;
+  return tags.includes("text-to-speech") ? "speak" : tags.includes("automatic-speech-recognition") ? "listen" : null;
+}
+
+/** What an encoder file is for. A voice model's audio encoder only takes in the voice to copy (`…_spkenc`), it doesn't hear. */
+function encodesOf(get: (key: string) => Value | undefined): GgufInfo["encodes"] {
+  const hears = get("clip.has_audio_encoder") === true && !String(get("clip.audio.projector_type") ?? "").endsWith("_spkenc");
+  const speaks = get("clip.has_gen_audio_encoder") === true;
+  // Files made before there were others don't say: they are image encoders.
+  const sees = get("clip.has_vision_encoder") === true || !(speaks || get("clip.has_audio_encoder") === true);
+  return { sees, hears, speaks };
+}
+
 /** A GGUF file's header, or null when it can't be read as one. */
 export function readGguf(file: string): GgufInfo | null {
   let fd: number;
@@ -175,12 +200,18 @@ export function readGguf(file: string): GgufInfo | null {
     if ((num(meta.get("split.count")) ?? 1) > 1) outputs.clear();
     const blocks = num(meta.get(`${arch}.block_count`)) ?? 0;
     const predict = num(meta.get(`${arch}.nextn_predict_layers`)) ?? 0;
+    const decision = meta.get(`${arch}.decision.type`);
     return {
       arch,
       trained: num(meta.get(`${arch}.context_length`)),
       cache: cacheLayers(arch, meta, outputs),
       mtp: predict > 0 && [...outputs.keys()].some((k) => k.startsWith(`blk.${blocks - predict}.`)),
       embed: isEmbedding(arch, meta.get(`${arch}.pooling_type`)),
+      decision: typeof decision === "string" ? decision : null,
+      task: taskOf(meta.get("general.tags")),
+      ...(meta.get("general.type") === "adapter" ? { adapter: String(meta.get("adapter.type")) } : {}),
+      ...(arch === "clip" ? { encodes: encodesOf((k) => meta.get(k)) } : {}),
+      width: arch === "clip" ? (["vision", "audio", "gen.audio"].map((k) => num(meta.get(`clip.${k}.projection_dim`))).find(Boolean) ?? null) : num(meta.get(`${arch}.embedding_length`)),
     };
   } catch {
     return null;

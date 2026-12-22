@@ -9,6 +9,7 @@ import { READ_OUTPUT_TOOL } from "@/lib/tools/tool-output";
 import type { MemoryOp } from "@/lib/chat/memory";
 import { modelFetch, modelPost } from "@/lib/chat/model-fetch";
 import { providerHeaders } from "@/lib/models/device-providers";
+import { isLocalModel, ownSampling } from "@/lib/models/local-label";
 import { requestFields } from "@/lib/models/model-options";
 import type { ProviderInfo } from "@/lib/models/providers";
 import { offeredModels } from "@/lib/models/model-choice";
@@ -142,6 +143,9 @@ export function chatTools(
   return policy ? all.filter((t) => !toolOff(policy, (t as { function: { name: string } }).function.name)) : all;
 }
 
+/** A model on this computer says how far it has read the prompt (llama-server's `return_progress`): the wait line shows it. */
+const progressField = (model: unknown) => (typeof model === "string" && isLocalModel(model) ? { return_progress: true } : {});
+
 /** Streams a chat completion from the proxy, parsing OpenAI-style SSE chunks. */
 export async function streamChat(
   messages: OutgoingMessage[],
@@ -152,11 +156,13 @@ export async function streamChat(
   extra: Record<string, unknown> = {},
 ): Promise<void> {
   const modelOpts = settings.modelOptions?.[settings.model];
-  const maxTokens = modelOpts?.maxTokens ?? settings.maxTokens;
+  // A model of the user's own on this computer brings settings of its own, closer to it than the app's general ones.
+  const own = ownSampling(settings.model);
+  const maxTokens = modelOpts?.maxTokens ?? own.maxTokens ?? settings.maxTokens;
   const payload = JSON.stringify({
     model: settings.model,
     messages,
-    temperature: settings.temperature,
+    temperature: own.temperature ?? settings.temperature,
     // Reasoning counts toward max_tokens, so Think mode gets its own budget on top of the reply's.
     max_tokens:
       (settings.research ? Math.max(maxTokens, RESEARCH_TOKENS) : maxTokens) +
@@ -169,6 +175,9 @@ export async function streamChat(
     ...(chatTools(settings).length ? { tools: chatTools(settings) } : {}),
     // Ask for exact token counts in a final chunk (OpenAI convention; ignored by servers without it).
     stream_options: { include_usage: true },
+    ...progressField(settings.model),
+    // OpenAI's word for it; the MLX engine then writes nothing of the chat to disk.
+    ...(settings.noStore && isLocalModel(settings.model) ? { store: false } : {}),
     // This model's own options (Settings → Models), then the caller's.
     ...requestFields(settings.model, modelOpts),
     ...extra,
@@ -184,7 +193,7 @@ export async function streamChat(
  * proxy, provider headers and SSE parsing as `streamChat`, without the chat's settings.
  */
 export async function streamCompletion(body: Record<string, unknown>, handlers: StreamHandlers, signal: AbortSignal): Promise<void> {
-  const payload = JSON.stringify({ stream: true, stream_options: { include_usage: true }, read_links: false, web_search: false, ...body });
+  const payload = JSON.stringify({ stream: true, stream_options: { include_usage: true }, read_links: false, web_search: false, ...progressField(body.model), ...body });
   await postReply(typeof body.model === "string" ? body.model : undefined, payload, handlers, signal);
 }
 

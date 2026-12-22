@@ -3,9 +3,9 @@ title: Rode modelos de IA no seu próprio computador
 description: Baixe um modelo aberto e rode-o localmente no app para desktop do NeuralGTR, para que seus chats nunca saiam do seu computador. Qual tamanho cabe e como iniciar um.
 section: models
 order: 0
-reviewed: 2026-12-11
+reviewed: 2026-12-22
 sources: docs/product/local-models.md, docs/product/local-models.md#a-local-api-for-other-apps, docs/product/providers.md
-translated: 74c9758c27de551d
+translated: f03308ded0479555
 ---
 
 Com um modelo local, o NeuralGTR responde no seu próprio computador: seus chats nunca saem dele, e tudo funciona offline. O [app para desktop](/desktop-app) baixa e roda os modelos para você com o llama.cpp.
@@ -45,9 +45,19 @@ Os modelos ficam na pasta do próprio app. Para guardá-los em outro lugar, por 
 
 **Medir velocidade**, abaixo de um modelo, mede a rapidez com que ele lê um prompt e escreve uma resposta neste computador, em tokens por segundo, para você comparar tamanhos e configurações.
 
+## Sua própria versão de um modelo
+
+Em **Seus modelos**, **Criar seu próprio modelo** dá a um modelo deste computador um nome, instruções suas e, se quiser, configurações próprias e um adaptador (um arquivo LoRA em GGUF). Ele aparece no seletor de modelos e na API local como qualquer outro, e sem adaptador não usa mais memória. **Salvar para compartilhar** o coloca em um arquivo para outra pessoa; ela precisa do mesmo modelo base, e o app oferece baixá-lo.
+
+## Fala, transcrição e decisões
+
+Alguns modelos não conversam: leem texto em voz alta, transcrevem gravações ou escolhem uma resposta e dizem quanta certeza têm. **Voz, transcrição e decisões**, nas mesmas configurações, lista boas opções. **Testar** embaixo de um deles permite usá-lo na hora, e um botão faz dele a voz ou a entrada de voz do app inteiro, então suas gravações ficam neste computador.
+
 ## MLX no Mac
 
 Em um Mac com Apple Silicon você também pode obter modelos no formato MLX: mude **Encontrar um modelo** para **MLX**. O primeiro instala o motor MLX, cerca de 450 MB. O formato normal (GGUF) é tão rápido quanto ou mais rápido na maioria dos usos.
+
+Com MLX, **Lembrar conversas no disco** (desativado no início) guarda o que o modelo leu, para um chat longo continuar mais rápido depois que ele é descarregado. Suas mensagens fazem parte desses arquivos; chats privados nunca são guardados, e **Limpar** apaga tudo.
 
 ## Pesquisa na web com um modelo local
 
@@ -66,7 +76,7 @@ Ela fica desligada até você ligá-la, escuta só neste computador e recusa pá
 ## Limites atuais
 
 - Os downloads vêm só do Hugging Face, um de cada vez.
-- A API local ainda não tem embeddings nem fala, e os modelos no motor MLX só respondem a pedidos no estilo da OpenAI nela.
+- No mecanismo MLX, os modelos só conversam: sem fala, transcrição ou adaptadores.
 
 ## Pelo celular
 

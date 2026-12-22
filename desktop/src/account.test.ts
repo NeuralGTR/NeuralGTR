@@ -51,7 +51,7 @@ async function launch({ packaged }: { packaged: boolean }) {
   const { installAccount } = await import("./account");
   const { APP_ORIGIN } = await import("./policy");
   await (await import("./keychain")).startKeychain();
-  await installAccount();
+  await installAccount(() => undefined);
   return async (channel: string, arg: unknown = {}, url = `${APP_ORIGIN}/app`): Promise<Reply> => {
     const fn = electron.handlers.get(channel);
     if (!fn) throw new Error(`No handler for ${channel}`);

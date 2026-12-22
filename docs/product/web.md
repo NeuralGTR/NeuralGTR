@@ -9,7 +9,7 @@ OpenAI-compatible APIs.
 - **Basics:** [Run it](#run-it) · [Addresses](#addresses) · [Website](#website) · [Stack](#stack) · [How it works](#how-it-works) · [Projects](#projects) · [Context](#context) · [Rules in other languages](#rules-in-other-languages)
 - **Models:** [Model picker](#model-picker) · [Model presets](#model-presets) · [Model identity](#model-identity) · [NeuralGTR products](#neuralgtr-products) · [Continue in Code](#continue-in-code) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost) · [Spending limits](#spending-limits)
 - **Replies:** [Visual answers](#visual-answers) · [Thinking in the reply](#thinking-in-the-reply) · [No em dashes](#no-em-dashes) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Quotes in messages](#quotes-in-messages) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode) · [Realtime voice](#realtime-voice)
-- **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Installing the web app](#installing-the-web-app) · [Updates](#updates) · [Loading speed](#loading-speed)
+- **Interface:** [Design](#design) · [Themes](#themes) · [Keyboard shortcuts](#keyboard-shortcuts) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Installing the web app](#installing-the-web-app) · [Updates](#updates) · [Loading speed](#loading-speed)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
 
 ## Run it
@@ -345,11 +345,17 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   every short line is about 2) can still overflow; when the server answers "request
   too big" (llama-server, OpenAI/vLLM and Anthropic wording, `contextOverflow`), the
   request is built again with excerpts cut by the reported overshoot plus a 15%
-  margin and sent again, at most twice, so the user gets an answer instead of the error.
+  margin and sent again, a few times if needed (`MAX_OVERFLOWS`), so the user gets an answer instead of the error.
 - **Images:** when the model server reports image input (llama-server with a
   vision projector, `scripts/serve/gguf.sh`), images can be attached too. They
   are scaled to at most 1024 px, sent as OpenAI `image_url` parts, and shown as
   thumbnails. Models that watch videos take short clips too ([Video](#video)).
+- <a id="images-in-a-message"></a>**Images in a message:** a pasted, dropped or picked image is also named where the
+  cursor is, as a chip: `@pasted-image-1.png`, or the file's own name as one word. So "make @pasted-image-1.png look
+  like @pasted-image-2.png" says which is which, and the model gets each picture with its name. Numbers go on through
+  the chat. Click a thumbnail to name it again; **Backspace** after a chip, or the thumbnail's ×, removes both. More than
+  8 at once are attached without being named (`lib/chat/image-mentions.ts`, `hooks/use-image-mentions.ts`; Code and
+  `ngtr` too).
 - **Think:** the **Think** (bulb) button asks the model to reason before
   answering (`chat_template_kwargs.enable_thinking`, with 4096 extra reply
   tokens). The reasoning streams into a "Thinking…" pill above the reply, folded until the person clicks it.
@@ -511,7 +517,11 @@ What the model knows besides the chat itself (`lib/chat/context.ts`):
   meter show that window. Models on your own keys use their whole window. Older turns that no longer fit are
   folded into a running summary (`/api/summary`, saved with the chat as `summary`), which goes into
   the system prompt, so facts and instructions from the start of a long chat are kept. Editing an
-  earlier message rebuilds the summary.
+  earlier message rebuilds the summary. If the model can't write the summary, the app keeps a plain one of what was
+  asked and answered (`plainSummary`).
+- **A chat doesn't stop at its limit:** if the server still says the request is too long, the app learns the real size
+  from its answer, fits the chat tighter and sends it again (`lib/chat/fit.ts`, shared with Code). Only a message that
+  can't fit at all ends with a note to pick a model with a larger window.
 - **Written ahead, so a long chat never waits:** after each reply, once the chat passes 75% of that
   budget (`summaryAhead`, `AHEAD_SHARE`), the summary is updated in the background on the helper model.
   The next message uses it as it is (`splitHistory`): turns it already covers go as the summary, even
@@ -851,6 +861,14 @@ model that started it (`replyModel` on the message while it runs).
   price. Tokens count the versions shown; the cost also counts earlier versions of a regenerated reply, since each
   was paid for (the same total the chat's [spending limit](#spending-limits) sees). The app's helper calls (titles,
   summaries, search plans) aren't counted.
+
+## Switching models in a chat
+
+Another model picked in a chat that already has replies hasn't read any of it, so a line above the message box says what
+that costs, from the [context meter](#context-meter)'s count: more waiting for a model on the user's computer, input tokens
+(with their price, when it is known) on the user's own key, more of the allowance on our models. It never blocks the switch,
+and goes once the new model has answered or the user switches back. Code sessions show the same line
+(`lib/chat/model-switch.ts`, `components/chat/model-switch-note.tsx`).
 
 ## Spending limits
 
@@ -1320,7 +1338,7 @@ slow app (`lib/chat/wait-status.ts`, `WaitLine` in `message-bubble.tsx`):
 
 | After | Our servers, GPU may be off | Our servers, answered < 100 s ago | An external provider | A model on your computer |
 | --- | --- | --- | --- | --- |
-| 2.5 s | Connecting to the model… (Reading your files… with attachments) | Working on it… (Reading your files… with attachments) | Waiting for *provider*… | Your computer is getting to work… (it loads the model first when it wasn't in use) |
+| 2.5 s | Connecting to the model… (Reading your files… with attachments) | Working on it… (Reading your files… with attachments) | Waiting for *provider*… | Loading the model on your computer…, or while it reads the prompt, Getting ready to answer… 42% (llama-server's own progress: a new chat's prompt is mostly the app's instructions and tools, and in Code the project's `AGENTS.md`); Working on it… when it answered a moment ago |
 | 7 s | Starting the GPU… (up to a minute after a quiet spell) | | | |
 | 20 s | | | *provider* is working on it… (long chats, pictures and tool steps take longer) | |
 | 30 s | Loading the model… | | | |
@@ -1362,11 +1380,13 @@ A reply that doesn't start, or breaks off, is tried again instead of ending with
 
 ## Voice input
 
-The mic button in the message box, and voice mode, turn speech into text with one of three engines, best first
+The mic button in the message box (in chats and in [Code](code.md#using-it), one component: `components/chat/mic-button.tsx`
+over `hooks/use-voice-input.ts`), and voice mode, turn speech into text with one of four engines, best first
 (`speechEngine` in `lib/voice/transcribe.ts`):
 
 | Engine | When | Where the audio goes |
 | --- | --- | --- |
+| Your transcription model | in NeuralGTR Desktop, when **Use it for voice input** is on for a local model ([local-models.md](local-models.md#speech-transcription-and-decisions)) | nowhere: the model runs on this computer |
 | Local Whisper server | `scripts/serve/whisper.sh` is running (`/api/transcribe` answers) | this machine |
 | Whisper in the browser | in NeuralGTR Desktop, in a browser without speech recognition, or after the browser's recognizer failed with `network` | nowhere: it runs in a Web Worker (`lib/voice/whisper-web.ts`) |
 | The browser's recognizer | otherwise (Chrome, Safari, Edge) | the browser vendor's speech service |
@@ -1415,7 +1435,8 @@ pure parts in `lib/voice/voice.ts`, tested in `lib/voice/voice.test.ts`):
   and q4f16 came out as noise in tests); otherwise WebAssembly q8, used only if this device
   keeps up with real time. The model is kept in the origin private file system (OPFS), because
   the Cache API refuses a file this big and the model was downloaded again on every page load.
-  Until it is ready, and for replies that aren't English, the system voice speaks.
+  Until it is ready, and for replies that aren't English, the system voice speaks. In NeuralGTR Desktop a local speech
+  model can be the natural voice instead, in the languages it knows (`lib/voice/local-voice.ts`).
 - **Waiting:** the status line says "Searching the web…" when a search runs before the reply, and the
   usual wait texts (`lib/chat/wait-status.ts`) while the model starts.
 
@@ -1436,7 +1457,7 @@ A story request in the app went from end of speech to first sound in about 12 s:
 
 ### Privacy of speech features
 
-- **Read aloud** uses the browser's `speechSynthesis`, which runs on the device.
+- **Read aloud** uses the browser's `speechSynthesis`, or the local speech model you picked in NeuralGTR Desktop; both run on the device.
 - **Voice mode's natural voice** (Kokoro-82M, Apache-2.0) runs in the browser:
   the `kokoro-js` library comes from jsDelivr and the model weights from Hugging
   Face (`onnx-community/Kokoro-82M-v1.0-ONNX`; 330 MB fp32 for WebGPU, 90 MB q8
@@ -1588,13 +1609,13 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
 - **Settings:** a large panel over the dimmed chat (Settings in the sidebar; the ✕, Esc or a click outside it returns
   to the chat). On phones it fills the screen, with a back arrow.
   - **Layout:** the section menu down the panel's left side, under the title, as one list, the most used first:
-    General, Models, Responses, Tools, Memory, Voice, Skills and Code (desktop only), then Profile, Security, Devices and Usage under **Account** when signed
+    General, Appearance, Models, Responses, Tools, Connectors, Memory, Knowledge, Voice, Skills, Code and Browser (both desktop only) and Keyboard shortcuts, then Profile, Security, Devices and Usage under **Account** when signed
     in, and Your data. On phones the menu is a scrolling row of tabs.
   - **Sections:** each starts with its name and a one-line intro. Its options sit in titled cards, the ones people change most at
     the top, and risky actions (reset, delete) in a red card last (`Group` in `components/chat/settings-controls.tsx`).
-  - **General:** a team's managed policy first (desktop), then **Look and feel** (theme: system / light / dark, each drawn as a small preview of the app, plus
-    themes from approved [plugins](code.md#plugins) in the desktop app; tips; keyboard shortcuts), **About you**
+  - **General:** a team's managed policy first (desktop), then **Look and feel** (language, tips), **About you**
     (location), **Connection** (reconnect to the model server), and **Reset**.
+  - **Appearance:** the theme ([Themes](#themes)).
   - **Models:** see [Model picker](#model-picker).
   - **Responses:** **Instructions** (system prompt), then **Replies**: **Send with** (Enter, or ⌘/Ctrl+Enter, also in
     Code), temperature, max reply length (4096 tokens by default, up to 8192).
@@ -1607,15 +1628,59 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   - **Voice:** natural voice, realtime voice, speech language.
   - **Skills:** skills in chats, your skills, the built-ins ([Skills](#skills)).
   - **Code** (desktop only): Code's defaults ([Settings](code.md#settings)).
+  - **Browser** (desktop only): the browser in Code ([The agent browser](code.md#the-agent-browser)).
+  - **Keyboard shortcuts:** every shortcut and its keys, to change ([Keyboard shortcuts](#keyboard-shortcuts)).
   - **Profile**, **Security**, **Devices**, **Usage** (signed in): the account ([accounts.md](accounts.md#in-settings)).
   - **Your data:** **Account** (what goes through it, sync), **Backups** (**export all chats** to a JSON backup;
     **import** a backup, adding only chats not already present; the account's own export), and delete all chats or the
     account.
   - **Controls:** on/off settings are switches; rows put the label on the left and the control on the right.
-- **Shortcuts** (⌘/ lists them; Ctrl on Windows/Linux): ⌘O new chat (⇧⌘O also works; browsers keep ⌘N for a new window), ⇧⌘P private chat on or off, ⌘K search,
-  ⌘B toggle sidebar, ⌘/ shortcuts, Enter to send, Shift+Enter for a new line,
-  Esc to stop a reply or close a dialog.
+- **Shortcuts:** ⌘/ (Ctrl+/ on Windows and Linux) opens the list ([Keyboard shortcuts](#keyboard-shortcuts)).
 - The view follows a streaming reply unless you scroll up; a button jumps back down.
+
+### Themes
+
+**Settings → Appearance** has **System**, **Light** and **Dark**, then six more light themes (Paper, Mist, Sage, Lavender,
+Blossom, High contrast) and seven dark ones, each drawn as a small preview of the app in its own colours. Pointing at one,
+or reaching it with the keyboard, shows the whole app in it; moving away puts the chosen one back, and a click keeps it.
+In the desktop app, themes from approved [plugins](code.md#plugins) follow the built-in ones.
+
+- The built-in themes are in `lib/built-in-themes.ts`, written in the same color tokens a plugin's theme sets
+  (`lib/theme.ts`), so there is one way a theme is applied. It is applied before the first paint, so a page never
+  flashes in another one.
+- **Contrast:** `built-in-themes.test.ts` checks every theme's text against every surface it is drawn on for WCAG AA
+  (4.5:1), so a new theme or a changed colour that is hard to read fails.
+- **System** follows the computer's light or dark setting; a named theme stays as it is.
+- The choice is kept on the device and synced with an account as its name ([sync.md](sync.md#what-syncs)). A plugin's
+  theme stays on its computer. Other windows of the desktop app change with it.
+
+### Keyboard shortcuts
+
+**Settings → Keyboard shortcuts** (⌘/, or **Help → Keyboard Shortcuts** in the desktop app) lists every shortcut.
+Click one's keys, then press the new ones; × takes a shortcut away, and a changed one can be put back, alone or all at once.
+
+| Action | Mac | Windows, Linux |
+| --- | --- | --- |
+| New chat (a new session in Code) | ⌘O | Ctrl+O |
+| Private chat on or off | ⇧⌘P | Ctrl+Shift+P |
+| Search chats (sessions in Code) | ⌘K | Ctrl+K |
+| Show or hide the sidebar | ⌘B | Ctrl+B |
+| Keyboard shortcuts | ⌘/ | Ctrl+/ |
+| Show or hide Code's terminal (desktop) | ⌃` | Ctrl+` |
+| Next, previous [session tab](code.md#session-tabs) (desktop) | ⌃Tab, ⌃⇧Tab | Ctrl+Tab, Ctrl+Shift+Tab |
+| Close, reopen a session tab (desktop) | ⌘W, ⇧⌘T | Ctrl+W, Ctrl+Shift+T |
+
+Enter, Shift+Enter and Esc keep their meaning and can't be changed here (**Settings → Responses → Send with** has the send key).
+
+- **One registry** (`lib/shortcuts.ts`): the actions, their default keys, the user's own on top, and what a key press
+  does. Pages say what an action does with `useShortcutKeys` (`hooks/use-shortcuts.ts`); tooltips and menus read the
+  keys from the same place, so they always show the ones in use.
+- **Refused keys:** a letter without a modifier (it would type), keys the system keeps, keys a browser keeps for itself
+  (in a browser), and keys of the app's own menu (in the desktop app). The recorder says which it was.
+- **Conflicts:** keys another action has are not taken silently: the list names that action and offers to move them.
+- Recording is a state machine (`components/chat/shortcut-recorder-machine.ts`).
+- The keys are kept on the device, since keyboards differ, and aren't synced. The desktop app's menu shows them
+  too (`desktop/src/shortcuts.ts` checks what the page sends).
 
 ### Phones
 
@@ -1704,7 +1769,7 @@ failing tests), captured from a desktop app with its own data folder so no one's
 Inside NeuralGTR Desktop it is the coding agent itself (`src/components/code/code-workspace.tsx`), whose
 projects take the chat list's place in the sidebar, with **← Chats** above **Code** to go back
 ([desktop.md](code.md)). There the sidebar has no **New chat** or **Search chats** rows, and
-their shortcuts act on Code: ⌘O (and File → New Chat) starts a new session in the open project (or one without a
+their shortcuts act on Code (with their default keys): ⌘O (and File → New Chat) starts a new session in the open project (or one without a
 folder), and ⌘K opens a **Search sessions** box at the top of the project list that filters sessions and projects by
 name (Esc closes it). Where the site runs the relay (`NEURALGTR_PHONE_RELAY=on`, `/api/remote`), a browser paired
 with **Full control** gets the same workspace, driving the computer's sessions over the relay
@@ -1788,7 +1853,7 @@ web/src/
     api/models/wake/route.ts POST: start our GPU server for a model (voice mode opening)
   components/chat/        chat UI (chat-app, sidebar, message-list, message-bubble,
                           markdown, composer, model-picker, settings-page, memory-settings,
-                          search-dialog, shortcuts-dialog, project-dialog,
+                          search-dialog, shortcuts-settings, project-dialog,
                           preview-panel, voice-mode, feature-tips (first-run tips),
                           visuals/ (chart, table, diagram, quiz, callout), ...)
   components/ui/          shared building blocks: icons.tsx, copy-button.tsx, modal.tsx
@@ -1842,7 +1907,7 @@ The Code screenshots (`docs/images/code-shots/changes-*.png`) are a real session
 workspace runs only there: a small sample project with two failing tests (a `slugify` function, `node --test`), the
 task "Two tests in test/ are failing. Find out why and fix them." in **Auto-edit**, then the **Changes** tab with the
 file's diff open and the left sidebar closed (so no one's own sessions or name show). Capture the window in each theme
-(**Settings → General → Appearance**) with `screencapture -x -o -l <window id>`, then `sips -Z 1600` each into
+(**Settings → Appearance**) with `screencapture -x -o -l <window id>`, then `sips -Z 1600` each into
 `web/public/site/`.
 
 ## Checks

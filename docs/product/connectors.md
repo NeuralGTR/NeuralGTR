@@ -33,7 +33,7 @@ open up; add them as custom connectors if you have your own client.
 ## Connecting one
 
 In the desktop app: **Settings → Connectors**. Search or pick a category, then **Connect**. The connector is saved
-with your own MCP servers, **Use connectors in chats** turns on, and an OAuth one opens its sign-in. **Your
+with your own MCP servers, **Use connectors in chats** (on by default) turns on if you had turned it off, and an OAuth one opens its sign-in. **Your
 connectors** lists the remote servers you have, with **Sign in** and **Remove**. A connector at the same address
 as a server you already have reuses it rather than adding a second.
 

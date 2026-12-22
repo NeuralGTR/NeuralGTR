@@ -1,9 +1,9 @@
 {
-  "title": "Tastenkürzel",
   "keys": {
     "shift": "Umschalt",
     "enter": "Enter",
-    "esc": "Esc"
+    "esc": "Esc",
+    "space": "Leertaste"
   },
   "items": {
     "newChat": "Neuer Chat",
@@ -13,6 +13,26 @@
     "shortcuts": "Tastenkürzel",
     "send": "Nachricht senden",
     "newLine": "Neue Zeile",
-    "stop": "Antwort stoppen oder Dialog schließen"
-  }
+    "stop": "Antwort stoppen oder Dialog schließen",
+    "terminal": "Terminal in Code ein- oder ausblenden",
+    "nextTab": "Nächster Sitzungstab",
+    "previousTab": "Vorheriger Sitzungstab",
+    "closeTab": "Sitzungstab schließen",
+    "reopenTab": "Zuletzt geschlossenen Tab wieder öffnen"
+  },
+  "press": "Tasten drücken…",
+  "none": "Keine",
+  "change": "Kurzbefehl für {name} ändern: {keys}",
+  "changeTitle": "Ändern",
+  "clear": "Kurzbefehl für {name} entfernen",
+  "clearTitle": "Entfernen",
+  "reset": "Standardkurzbefehl für {name} wiederherstellen",
+  "resetTitle": "Standard wiederherstellen",
+  "resetAll": "Alle Standards wiederherstellen",
+  "reserved": "{keys} wird vom System, vom Browser, vom Menü von NeuralGTR oder zum Schreiben verwendet. Versuche andere Tasten.",
+  "needsModifier": "{mac, select, true {Beginne mit ⌘ oder ⌃, damit normales Tippen nichts auslöst.} other {Beginne mit Strg, damit normales Tippen nichts auslöst.}}",
+  "conflict": "„{name}“ hat diese Tasten. Stattdessen hier verwenden? Dort gibt es dann keine mehr.",
+  "keep": "Dort lassen",
+  "take": "Hier verwenden",
+  "defaultUsed": "„{name}“ hat jetzt die Standardtasten. Ändere zuerst diesen Kurzbefehl."
 }

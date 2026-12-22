@@ -3,9 +3,9 @@ title: 桌面应用
 description: 适用于 macOS、Windows 和 Linux 的 NeuralGTR Desktop：本地模型、NeuralGTR Code、电脑访问和屏幕控制。获取方式与首次运行。
 section: apps
 order: 10
-reviewed: 2026-11-30
+reviewed: 2026-12-22
 sources: docs/product/desktop.md
-translated: a124ec17616ee8d4
+translated: 115837126d54e671
 ---
 
 NeuralGTR Desktop 是使用 NeuralGTR 的主要方式：整个工作区作为一个应用装在你的电脑上，外加浏览器做不到的那些功能。
@@ -22,6 +22,10 @@ NeuralGTR Desktop 是使用 NeuralGTR 的主要方式：整个工作区作为一
 - **[NeuralGTR Code](/code)**：在你电脑上某个文件夹里工作的编程智能体。
 - **[电脑访问与屏幕控制](/computer-access)**：经你同意后，模型可以运行命令、读写文件并使用你的应用。
 - **[你的手机和其他浏览器](/phone-and-remote)**：离开办公桌时也能跟进和引导 Code 会话。
+- **内置浏览器**：在 Code 会话旁打开任何网站，支持标签页和保存的登录；经你允许后，智能体也能使用该网站。选项在 **设置 → 浏览器** 中。
+- **Code 的标签页和窗口**：用标签页同时打开多个会话，或把其中一个移到单独的窗口。
+- **文件预览**：PDF、Word、Excel、PowerPoint、图片和文本可在应用内打开。
+- **你的外观和按键**：在 **设置 → 外观** 中选择主题，在 **设置 → 键盘快捷键** 中更改快捷键。
 - 无需账号：应用完全在你的电脑上运行。登录是可选的，登录后可使用你账号的提供商和同步。
 
 ## 首次运行

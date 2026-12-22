@@ -3,9 +3,9 @@ title: "Faire tourner des modèles d’IA sur votre propre ordinateur"
 description: "Téléchargez un modèle ouvert et faites-le tourner dans l’application de bureau, pour que vos conversations restent sur votre ordinateur. Quelle taille choisir et comment le lancer."
 section: models
 order: 0
-reviewed: 2026-12-11
+reviewed: 2026-12-22
 sources: docs/product/local-models.md, docs/product/local-models.md#a-local-api-for-other-apps, docs/product/providers.md
-translated: 74c9758c27de551d
+translated: f03308ded0479555
 ---
 
 Avec un modèle local, NeuralGTR répond sur votre propre ordinateur : vos conversations ne le quittent jamais, et tout fonctionne hors ligne. L’[application de bureau](/desktop-app) télécharge et fait tourner les modèles pour vous avec llama.cpp.
@@ -45,9 +45,19 @@ Les modèles sont enregistrés dans le dossier propre à l’application. Pour l
 
 **Mesurer la vitesse**, sous un modèle, mesure à quelle vitesse il lit une requête et écrit une réponse sur cet ordinateur, en tokens par seconde, pour comparer les tailles et les réglages.
 
+## Votre propre version d’un modèle
+
+Sous **Vos modèles**, **Créer votre modèle** donne à un modèle de cet ordinateur un nom, vos instructions et, si vous le souhaitez, ses propres réglages et un adaptateur (un fichier LoRA en GGUF). Il apparaît dans le sélecteur de modèles et l’API locale comme les autres, et n’utilise pas plus de mémoire sans adaptateur. **Enregistrer pour partager** le met dans un fichier pour quelqu’un d’autre ; il lui faut le même modèle de base, que l’app propose de télécharger.
+
+## Voix, transcription et décisions
+
+Certains modèles ne discutent pas : ils lisent un texte à voix haute, transcrivent des enregistrements ou choisissent une réponse en indiquant leur certitude. **Voix, transcription et décisions**, dans les mêmes réglages, en propose de bons. **Essayer** sous un tel modèle permet de l’utiliser tout de suite, et un interrupteur en fait la voix ou la saisie vocale de toute l’app : vos enregistrements restent sur cet ordinateur.
+
 ## MLX sur Mac
 
 Sur un Mac avec puce Apple, vous pouvez aussi obtenir des modèles au format MLX : basculez **Trouver un modèle** sur **MLX**. Le premier installe le moteur MLX, environ 450 Mo. Le format habituel (GGUF) est aussi rapide, voire plus, dans la plupart des cas.
+
+Avec MLX, **Garder les conversations sur le disque** (désactivé au départ) conserve ce que le modèle a lu, pour qu’un long chat reprenne plus vite après son déchargement. Vos messages font partie de ces fichiers ; les chats privés ne sont jamais gardés, et **Effacer** les supprime tous.
 
 ## La recherche Web avec un modèle local
 
@@ -66,7 +76,7 @@ Elle reste désactivée tant que vous ne l’activez pas, n’écoute que sur ce
 ## Limites actuelles
 
 - Les téléchargements viennent uniquement de Hugging Face, un à la fois.
-- L’API locale ne propose pas encore d’embeddings ni de parole, et les modèles du moteur MLX n’y répondent qu’aux requêtes de style OpenAI.
+- Avec le moteur MLX, les modèles ne font que discuter : pas de voix, de transcription ni d’adaptateur.
 
 ## Depuis votre téléphone
 

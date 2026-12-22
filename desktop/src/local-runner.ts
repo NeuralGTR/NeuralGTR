@@ -15,7 +15,8 @@ import { createServer, request, type IncomingMessage, type Server, type ServerRe
 import { createServer as createSocket } from "node:net";
 
 import { MessageStream, chatRequest, countFrom, errorFrom, messageFrom } from "./local-anthropic.js";
-import { NONE, idle, loaded, loading, makeRoom, transition, working, type RunEvent, type Runs } from "./local-run-machine.js";
+import { GATEWAY_PATHS, modalities, refusal, speechRequest, type LocalJob, type Runs } from "./local-jobs.js";
+import { NONE, idle, loaded, loading, makeRoom, transition, working, type RunEvent, type Runs as RunStates } from "./local-run-machine.js";
 
 /** How to start a model's engine on a port, and the memory it will take. */
 export interface Launch {
@@ -32,15 +33,25 @@ export interface Launch {
    * is ready, so the next launch uses the bundled one; the request then loads it once more on that.
    */
   onCrash?: (log: string) => void;
+  /** How strongly the engine's adapter is applied, set once it is up and before the model is ready. */
+  adapterScale?: number;
+}
+
+/** A custom model (docs/product/local-models.md#your-own-models): the model whose engine answers for it, and what it adds to a request. */
+export interface Serves {
+  runs: string;
+  apply: (path: string, body: Record<string, unknown>) => Record<string, unknown>;
 }
 
 export interface RunnerOptions {
   /** Reads what starting a model takes; throws, in words, when it can't run. */
   launch: (id: string) => Promise<Launch>;
   /** The models the gateway lists, with the context each runs with. */
-  models: () => { id: string; context: number | undefined }[];
-  /** Which engine runs a model (MLX's server answers fewer of the paths), and whether it is an embedding model. */
-  engine: (id: string) => { engine: "llama" | "mlx"; embed: boolean };
+  models: () => { id: string; context: number | undefined; images?: boolean }[];
+  /** Which engine runs a model and what it can do, which decide the paths it answers (local-jobs.ts). */
+  kind: (id: string) => Runs;
+  /** What a custom model runs on; null for a model of its own. Every id below is resolved with it. */
+  custom?: (id: string) => Serves | null;
   /** Unload a model after this long without a request, ms; 0 keeps it. */
   idleMs: () => number;
   changed: () => void;
@@ -51,9 +62,8 @@ export interface RunnerOptions {
     stopped: (log: string) => string;
     slow: () => string;
     unknown: () => string;
-    noResponses: () => string;
-    embedOnly: () => string;
-    noEmbeddings: () => string;
+    /** The model can't do what a path asks. */
+    cannot: (what: LocalJob | "responses") => string;
   };
 }
 
@@ -63,6 +73,7 @@ interface Proc {
   attempt: number;
   alias?: string;
   onCrash?: (log: string) => void;
+  adapterScale?: number;
   /** Ended by `stop`, not by itself. */
   stopped?: boolean;
   /** Stopped by itself before it was ready. */
@@ -72,25 +83,8 @@ interface Proc {
   exited: Promise<void>;
 }
 
-/**
- * What the gateway passes to a model's engine. The local API for other apps forwards the same list (local-api-rules.ts).
- */
-export const GATEWAY_PATHS = ["/v1/chat/completions", "/v1/completions", "/v1/responses", "/v1/messages", "/v1/messages/count_tokens", "/v1/embeddings"];
 const MESSAGES = new Set(["/v1/messages", "/v1/messages/count_tokens"]);
-
-/**
- * Why a model can't answer a path, or null when it can. An embedding model (started with `--embeddings`) answers only
- * embeddings and no other model does; MLX's server speaks OpenAI's chat format only, so Anthropic-style requests are
- * translated for it (local-anthropic.ts) and the Responses API isn't offered.
- */
-function refusal(path: string, m: { engine: "llama" | "mlx"; embed: boolean }): "embedOnly" | "noEmbeddings" | "noResponses" | null {
-  if (m.embed) return path === "/v1/embeddings" ? null : "embedOnly";
-  if (path === "/v1/embeddings") return "noEmbeddings";
-  return m.engine === "mlx" && path === "/v1/responses" ? "noResponses" : null;
-}
-
-/** The paths a model answers, for the local API's model list (other apps pick a model that speaks their format). */
-export const pathsFor = (m: { engine: "llama" | "mlx"; embed: boolean }) => GATEWAY_PATHS.filter((p) => refusal(p, m) === null);
+const TRANSCRIBE = "/v1/audio/transcriptions";
 
 /** A large model on a slow disk takes minutes to read. */
 const LOAD_TIMEOUT = 300_000;
@@ -111,7 +105,7 @@ function freePort(): Promise<number> {
 }
 
 export class LocalRunner {
-  private runs: Runs = NONE;
+  private runs: RunStates = NONE;
   private readonly procs = new Map<string, Proc>();
   private readonly o: RunnerOptions;
   private readonly secret = randomBytes(32).toString("base64url");
@@ -126,8 +120,14 @@ export class LocalRunner {
     this.o = o;
   }
 
+  /** The model whose engine answers for this one: itself, or a custom model's base. */
+  private runsOn(id: string): string {
+    return this.o.custom?.(id)?.runs ?? id;
+  }
+
   /** "loading" or "ready", or null when the model isn't loaded. */
-  state(id: string): "loading" | "ready" | null {
+  state(asked: string): "loading" | "ready" | null {
+    const id = this.runsOn(asked);
     return loaded(this.runs, id) ? "ready" : loading(this.runs, id) ? "loading" : null;
   }
 
@@ -139,7 +139,7 @@ export class LocalRunner {
   private dispatch(e: RunEvent): void {
     const next = transition(this.runs, e);
     if (next === this.runs) return;
-    const shown = (s: Runs) => Object.entries(s).map(([id, r]) => `${id}:${r.status}`).join();
+    const shown = (s: RunStates) => Object.entries(s).map(([id, r]) => `${id}:${r.status}`).join();
     const changed = shown(this.runs) !== shown(next);
     const wasWorking = working(this.runs);
     this.runs = next;
@@ -148,7 +148,8 @@ export class LocalRunner {
   }
 
   /** Loads a model unless it is loaded, and answers once it can take requests. */
-  async load(id: string): Promise<void> {
+  async load(asked: string): Promise<void> {
+    const id = this.runsOn(asked);
     if (!loaded(this.runs, id)) await this.claim(id, false);
   }
 
@@ -188,7 +189,7 @@ export class LocalRunner {
     const attempt = ++this.attempts;
     this.dispatch({ type: "load", id, attempt, need: launch.need, at: Date.now() });
     const child = spawn(launch.file, launch.args(port), { env: { ...launch.env, LLAMA_API_KEY: this.secret }, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
-    const proc: Proc = { child, port, attempt, alias: launch.alias, onCrash: launch.onCrash, log: "", ready: Promise.resolve(), exited: Promise.resolve() };
+    const proc: Proc = { child, port, attempt, alias: launch.alias, onCrash: launch.onCrash, adapterScale: launch.adapterScale, log: "", ready: Promise.resolve(), exited: Promise.resolve() };
     const onLog = (d: Buffer) => {
       proc.log = (proc.log + d.toString()).slice(-8000);
     };
@@ -224,6 +225,7 @@ export class LocalRunner {
         (r) => r.ok,
         () => false,
       );
+      if (ok && proc.adapterScale !== undefined) await this.setAdapter(proc, proc.adapterScale);
       if (ok) return this.dispatch({ type: "ready", id, attempt: proc.attempt, at: Date.now() });
       await Promise.race([proc.exited, new Promise((r) => setTimeout(r, 250))]);
     }
@@ -231,8 +233,23 @@ export class LocalRunner {
     throw new Error(this.o.words.slow());
   }
 
+  /** Its own strength for the adapter. Set on the engine, not in each request: not every format can say it. */
+  private async setAdapter(proc: Proc, scale: number): Promise<void> {
+    const res = await fetch(`http://127.0.0.1:${proc.port}/lora-adapters`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${this.secret}` },
+      body: JSON.stringify([{ id: 0, scale }]),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.ok) return;
+    proc.stopped = true;
+    proc.child.kill();
+    throw new Error(this.o.words.stopped(`adapter: HTTP ${res.status}`));
+  }
+
   /** Unloads a model, answering or not, and returns once its memory is free. */
-  async stop(id: string): Promise<void> {
+  async stop(asked: string): Promise<void> {
+    const id = this.runsOn(asked);
     const proc = this.procs.get(id);
     if (!proc) return;
     proc.stopped = true;
@@ -244,7 +261,8 @@ export class LocalRunner {
   }
 
   /** Unloads a model unless it is answering, for a changed setting to apply from the next request. */
-  async stopIfQuiet(id: string): Promise<void> {
+  async stopIfQuiet(asked: string): Promise<void> {
+    const id = this.runsOn(asked);
     const run = this.runs[id];
     if (run && run.status !== "stopping" && !run.active) await this.stop(id);
   }
@@ -291,23 +309,29 @@ export class LocalRunner {
     const fail = (status: number, message: string) => json(status, { type: "error", error: { type: status === 503 ? "overloaded_error" : status >= 500 ? "api_error" : "invalid_request_error", message } });
     if (!this.allowed(req)) return fail(403, "Not allowed.");
     if (req.method === "GET" && req.url === "/v1/models") {
-      return json(200, { object: "list", data: this.o.models().map((m) => ({ id: m.id, object: "model", owned_by: "local", context_length: m.context })) });
+      return json(200, { object: "list", data: this.o.models().map((m) => ({ id: m.id, object: "model", owned_by: "local", context_length: m.context, architecture: modalities(this.o.kind(m.id).jobs, !!m.images) })) });
     }
     const path = (req.url ?? "").split("?")[0];
     if (req.method !== "POST" || !GATEWAY_PATHS.includes(path)) return fail(404, "Not found.");
     let body: Buffer;
-    let asked: { model?: unknown };
+    let asked: Record<string, unknown>;
+    let form: FormData | null = null;
     try {
       body = await readBody(req);
-      asked = JSON.parse(body.toString("utf8")) as { model?: unknown };
+      if (path === TRANSCRIBE) {
+        form = await new Response(new Uint8Array(body), { headers: { "content-type": req.headers["content-type"] ?? "" } }).formData();
+        asked = { model: form.get("model") };
+      } else asked = JSON.parse(body.toString("utf8")) as Record<string, unknown>;
     } catch {
-      return fail(400, "The request isn't valid JSON, or is too large.");
+      return fail(400, path === TRANSCRIBE ? "The request isn't a form with an audio file, or is too large." : "The request isn't valid JSON, or is too large.");
     }
-    const id = typeof asked?.model === "string" ? asked.model : "";
-    if (!this.o.models().some((m) => m.id === id)) return fail(404, this.o.words.unknown());
-    const kind = this.o.engine(id);
+    const name = typeof asked?.model === "string" ? asked.model : "";
+    if (!this.o.models().some((m) => m.id === name)) return fail(404, this.o.words.unknown());
+    const kind = this.o.kind(name);
     const refused = refusal(path, kind);
-    if (refused) return fail(400, this.o.words[refused]());
+    if (refused) return fail(400, this.o.words.cannot(refused));
+    const custom = this.o.custom?.(name) ?? null;
+    const id = custom?.runs ?? name;
     const translated = kind.engine === "mlx" && MESSAGES.has(path);
     let proc: Proc;
     try {
@@ -324,19 +348,32 @@ export class LocalRunner {
     // Stopped while the model was loading: nothing left to answer.
     if (res.destroyed) return done();
     // MLX's server treats any other name as a model to fetch.
-    const model = proc.alias ?? id;
-    const sent = translated ? Buffer.from(JSON.stringify(chatRequest({ ...asked, model }, path.endsWith("/count_tokens")))) : proc.alias ? Buffer.from(JSON.stringify({ ...asked, model })) : body;
+    const model = proc.alias ?? name;
+    const own = custom?.apply ?? ((_path, b) => b);
+    let type = "application/json";
+    // The engine writes transcripts as JSON only; plain text is the other format every client can ask for.
+    const plain = form?.get("response_format") === "text";
+    if (form && plain) {
+      form.set("response_format", "json");
+      const again = new Response(form);
+      type = again.headers.get("content-type")!;
+      body = Buffer.from(await again.arrayBuffer());
+    } else if (form) type = req.headers["content-type"]!;
+    else if (path === "/v1/audio/speech") body = Buffer.from(JSON.stringify(speechRequest(asked, await this.voicesOf(proc))));
+    if (translated) body = Buffer.from(JSON.stringify(own("/v1/chat/completions", chatRequest({ ...asked, model }, path.endsWith("/count_tokens")))));
+    else if (!form && path !== "/v1/audio/speech" && (proc.alias || custom)) body = Buffer.from(JSON.stringify(own(path, { ...asked, model })));
     const up = request(
       {
         host: "127.0.0.1",
         port: proc.port,
         path: translated ? "/v1/chat/completions" : path,
         method: "POST",
-        headers: { "content-type": "application/json", "content-length": sent.length, authorization: `Bearer ${this.secret}` },
+        headers: { "content-type": type, "content-length": body.length, authorization: `Bearer ${this.secret}` },
       },
       (r) => {
         r.on("error", () => res.destroy());
-        if (translated) return void translate(r, res, id, path.endsWith("/count_tokens"));
+        if (plain && r.statusCode === 200) return void plainText(r, res);
+        if (translated) return void translate(r, res, name, path.endsWith("/count_tokens"));
         res.writeHead(r.statusCode ?? 502, { "content-type": r.headers["content-type"] ?? "application/json", "cache-control": "no-store" });
         r.pipe(res);
       },
@@ -347,7 +384,23 @@ export class LocalRunner {
       up.destroy();
       done();
     });
-    up.end(sent);
+    up.end(body);
+  }
+
+  /** The voices a loaded model names, none when it has none of its own. */
+  private async voicesOf(proc: Proc): Promise<string[]> {
+    try {
+      const res = await fetch(`http://127.0.0.1:${proc.port}/props`, { headers: { authorization: `Bearer ${this.secret}` }, signal: AbortSignal.timeout(5000) });
+      const { voices } = (await res.json()) as { voices?: unknown };
+      return Array.isArray(voices) ? voices.filter((v): v is string => typeof v === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** The voices of a model, which is loaded to read them. */
+  async voices(id: string): Promise<string[]> {
+    return this.voicesOf(await this.claim(this.runsOn(id), false));
   }
 
   /** Ends every engine and the gateway, when the app quits. */
@@ -389,6 +442,17 @@ async function translate(r: IncomingMessage, res: ServerResponse, model: string,
   const ok = status < 300 && parsed !== null;
   head(ok ? 200 : status < 300 ? 502 : status, "application/json");
   res.end(JSON.stringify(ok ? (count ? countFrom(parsed) : messageFrom(parsed, model)) : errorFrom(status, text)));
+}
+
+/** A transcript the engine answered as JSON, passed back as the text alone. */
+async function plainText(r: IncomingMessage, res: ServerResponse): Promise<void> {
+  try {
+    const { text } = JSON.parse((await readBody(r)).toString("utf8")) as { text?: unknown };
+    res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
+    res.end(typeof text === "string" ? text : "");
+  } catch {
+    res.destroy();
+  }
 }
 
 async function readBody(req: IncomingMessage): Promise<Buffer> {

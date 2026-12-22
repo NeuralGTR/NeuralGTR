@@ -1,0 +1,40 @@
+{
+  "name": "@neuralgtr/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A typed client for ngtr serve: NeuralGTR Code from your own program",
+  "license": "AGPL-3.0-only",
+  "author": "Cemal Shabinas",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "eslint . && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "dts-bundle-generator": "^10.0.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.4"
+  }
+}

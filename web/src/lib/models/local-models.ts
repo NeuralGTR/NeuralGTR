@@ -1,9 +1,12 @@
 "use client";
 
+import type { CustomInfo } from "@/lib/models/local-custom";
+import type { LocalJob } from "@/lib/models/local-jobs";
+import type { LoadSettings } from "@/lib/models/local-load";
 import { desktopBridge, desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
 import { deviceKeysReady } from "@/lib/desktop/device-keys";
 import { deviceConnections, setDeviceConnections } from "@/lib/models/device-providers";
-import { isLocalLabel, LOCAL_PREFIX, localConnectionId, localLabel } from "@/lib/models/local-label";
+import { isLocalLabel, LOCAL_PREFIX, localConnectionId, localLabel, setLocalStates, setOwnSampling } from "@/lib/models/local-label";
 import { MAX_LOCAL_CONNECTIONS, normalizeConnection, parseExternalId, type DeviceConnection } from "@/lib/models/providers";
 
 /**
@@ -47,14 +50,18 @@ export interface LocalModel {
   fit: Fit;
   /** The context it runs with here, tokens. */
   context: number;
-  /** In the picker: it should run here, or the user started it by hand once. Never an embedding model. */
+  /** In the picker: it chats, and it should run here or the user started it by hand once. */
   offered: boolean;
-  /** An embedding model: it answers `/v1/embeddings` in the local API for other apps, and can't chat. */
-  embed: boolean;
+  /** What it does (desktop/src/local-jobs.ts); one that doesn't chat is tried on its own and answers in the local API. */
+  jobs: LocalJob[];
+  /** One of the user's own, on top of another model here (lib/models/local-custom.ts). */
+  custom?: CustomInfo;
   /** How it writes ahead (docs/product/local-models.md#faster-replies); null when its engine can't. */
   drafts: "predicts" | "repeats" | null;
   /** The user turned that off. */
   slow?: boolean;
+  /** Reading images: on, turned off, its image encoder can be downloaded ("get"), or it can't (docs/product/local-models.md#images). */
+  images: "on" | "off" | "get" | null;
   running: { ready: boolean } | null;
   /**
    * The last speed check here, tokens a second (docs/product/local-models.md#speed-check), when it ran and on which
@@ -162,7 +169,9 @@ export interface LocalStatus {
   /** Null where there are none to offer (the browser). */
   engines: EnginesStatus | null;
   /** `context` 0 is automatic (desktop/src/local-rules.ts `CONTEXT_CHOICES`). */
-  settings: { idleMinutes: number; context: number };
+  /** Gigabytes of MLX conversations kept on disk (0 = none), and how many bytes they take now. */
+  cache: { gb: number; size: number };
+  settings: { idleMinutes: number; context: number; speakWith: string | null; speakVoice: string | null; listenWith: string | null } & LoadSettings;
   /** Where new downloads and imports are saved; `custom` when the user picked it (Settings → Local models). */
   folder: { path: string; custom: boolean };
   suggestions: Suggestion[];
@@ -329,7 +338,7 @@ export function withLocalConnections(list: DeviceConnection[], status: Pick<Loca
       (m): DeviceConnection =>
         // As it reads back once saved, so `syncLocalModels` sees a change only when there is one.
         normalizeConnection(
-          { id: localConnectionId(m.id), kind: "custom", label: localLabel(platform, m.name), baseUrl: gateway.url, models: [m.id], context: m.context, key: gateway.key },
+          { id: localConnectionId(m.id), kind: "custom", label: localLabel(platform, m.name), baseUrl: gateway.url, models: [m.id], context: m.context, vision: m.images === "on", key: gateway.key },
           { requireKey: false },
         ),
     );
@@ -343,6 +352,9 @@ export async function syncLocalModels(): Promise<LocalStatus | null> {
   const b = desktopBridge();
   if (!b) return null;
   const status = await desktopCall<LocalStatus>("local-models:status");
+  // The chat's wait line says a model is loading only when it is.
+  setLocalStates(Object.fromEntries(status.models.map((m) => [localLabel(b.platform, m.name), !!m.running?.ready])));
+  setOwnSampling(Object.fromEntries(status.models.flatMap((m) => (m.custom ? [[m.id, m.custom.options]] : []))));
   // Read once the keychain's list is in, so the write below can't replace it with one made from nothing.
   await deviceKeysReady();
   const cur = deviceConnections();

@@ -6,6 +6,7 @@
  */
 
 import { isMcpTool, mcpToolsFor, type McpToolInfo } from "@/lib/agent/tools";
+import type { McpAppRef } from "@/lib/tools/mcp-apps";
 import { desktopCall } from "@/lib/desktop/desktop-bridge";
 
 export { isMcpTool, type McpToolInfo };
@@ -42,9 +43,9 @@ export function forgetMcpTools(): void {
  * The tools of your servers that started, and a line for each that didn't. Waits a few seconds at most, so a
  * slow or broken server doesn't hold up a message.
  */
-export async function loadMcpTools(): Promise<{ tools: McpToolInfo[]; errors: string[] }> {
+export async function loadMcpTools(waitMs = START_WAIT_MS): Promise<{ tools: McpToolInfo[]; errors: string[] }> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), START_WAIT_MS)));
+  const late = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), waitMs)));
   try {
     const servers = await Promise.race([serverList(), late]);
     if (!servers) return { tools: [], errors: ["Your MCP servers are still starting; they'll be offered from the next message."] };
@@ -62,11 +63,14 @@ export async function loadMcpTools(): Promise<{ tools: McpToolInfo[]; errors: st
 /** OpenAI function specs, the same as Code's (the description says which server a tool is from). */
 export const mcpToolSpecs = (tools: readonly McpToolInfo[]): unknown[] => mcpToolsFor("ask", tools);
 
+/** The app a chat's call came with, and what it was called with (docs/product/code.md#mcp-apps). */
+export type McpAppCall = McpAppRef & { args: Record<string, unknown> };
+
 /** Runs one call in the desktop app (after the user's OK there when it may change something). Errors come back as the tool's text. */
-export async function runMcpTool(name: string, args: Record<string, unknown>, callId: string): Promise<{ output: string; ok: boolean; image?: string }> {
+export async function runMcpTool(name: string, args: Record<string, unknown>, callId: string): Promise<{ output: string; ok: boolean; image?: string; app?: McpAppCall }> {
   try {
-    const r = await desktopCall<{ output: string; image?: string }>("chat:mcp-call", { name, args, callId });
-    return { output: r.output, ok: true, ...(r.image ? { image: r.image } : {}) };
+    const r = await desktopCall<{ output: string; image?: string; app?: McpAppRef }>("chat:mcp-call", { name, args, callId });
+    return { output: r.output, ok: true, ...(r.image ? { image: r.image } : {}), ...(r.app ? { app: { ...r.app, args } } : {}) };
   } catch (e) {
     return { output: e instanceof Error ? e.message : String(e), ok: false };
   }

@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
+import type { McpAppRef } from "@/lib/tools/mcp-apps";
+
 /**
  * Calls from the page to NeuralGTR Desktop's main process (desktop/src/preload.cts): NeuralGTR Code's
  * projects and tools, and local models. Only inside the desktop app; `desktopBridge()` is null in a
@@ -12,6 +14,8 @@ type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
 export interface Bridge {
   platform: string;
+  /** What this window is: chats and Code, or Code sessions only (docs/product/desktop.md#windows). */
+  window?: "main" | "code";
   /** The Language setting as the page loaded (null for Automatic; desktop/src/app-locale.ts). */
   language?: string | null;
   call?: (channel: string, arg?: unknown) => Promise<Result<unknown>>;
@@ -152,6 +156,8 @@ export interface ToolRunResult {
   /** take_screenshot: the screen as a data URL, sent to the model as an image. */
   image?: string;
   /** show_artifact: the file it shared, kept in the session for the user to open (docs/product/code.md#artifacts). */
+  /** An MCP server's page for this result (docs/product/code.md#mcp-apps), for the window only. */
+  app?: McpAppRef;
   artifact?: Artifact;
 }
 

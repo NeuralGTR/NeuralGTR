@@ -1,7 +1,7 @@
 {
   "closeSidebar": "Close sidebar",
   "newChat": "New chat",
-  "newChatTitle": "New chat ({shortcut})",
+  "newChatTitle": "{shortcut, select, none {New chat} other {New chat ({shortcut})}}",
   "searchChats": "Search chats",
   "scheduled": "Scheduled",
   "chats": "Chats",
@@ -26,6 +26,9 @@
     "older": "Older"
   },
   "donate": "Donate",
+  "servedOn": "On {name}",
+  "servedOnUnnamed": "On your computer",
+  "servedManage": "Manage this connection",
   "settings": "Settings",
   "chatName": "Chat name",
   "chat": {

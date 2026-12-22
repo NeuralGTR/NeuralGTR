@@ -1,7 +1,8 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useState, type KeyboardEvent, type ReactNode, useSyncExternalStore } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
 import {
@@ -27,12 +28,17 @@ import { toolRunsState, toolRunsSummary, type ToolRunMessage } from "@/lib/chat/
 import { isMediaTool } from "@/lib/media/media";
 import { formatCost, replyUsageNote } from "@/lib/chat/chat-usage";
 import { linkCitations, stripCitations } from "@/lib/search/citations";
+import type { ReadProgress } from "@/lib/chat/sse";
+import { desktopCall } from "@/lib/desktop/desktop-bridge";
+import { sendChoice } from "@/lib/visuals/choices";
 import { modelWarm, waitStage } from "@/lib/chat/wait-status";
+import { isLocalLabel, localReady, onLocalStates } from "@/lib/models/local-label";
 import type { ChatMessage, MemoryChange } from "@/types/chat";
 
 import { AttachmentChip } from "./attachment-chip";
-import { LongText } from "./long-text";
+import { LongText, Quoted } from "./long-text";
 import { Markdown } from "./markdown";
+import type { McpAppPlace } from "./mcp-app";
 import { SearchSources, SourceList } from "./search-sources";
 
 interface MessageBubbleProps {
@@ -123,9 +129,23 @@ export function ToolRuns({ runs }: { runs: ToolRunMessage[] }) {
   );
 }
 
+const McpApp = dynamic(() => import("./mcp-app").then((m) => m.McpApp), { ssr: false });
+
+/** An MCP app in a chat (docs/product/code.md#mcp-apps): the desktop app asks about its calls, and a message it asks for goes out as the user's. */
+const CHAT_PLACE = (name: string): McpAppPlace => ({ project: "@chats", call: (tool, args) => desktopCall("chat:mcp-app-call", { name, tool, args }), say: sendChoice });
+
 /** Python GTR wrote and the browser ran, or a computer-access call the desktop app ran; the output went back to the model. */
 function CodeRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
   const t = useTranslations("chat.messageBubble");
+  if (run.tool && run.app) {
+    const { args, ...app } = run.app;
+    return (
+      <div className="flex flex-col gap-1">
+        <ComputerRunCard run={run} />
+        <McpApp name={run.tool} args={args} app={app} place={CHAT_PLACE(run.tool)} />
+      </div>
+    );
+  }
   if (run.tool) return <ComputerRunCard run={run} />;
   return (
     <details className="group/run text-sm">
@@ -369,7 +389,7 @@ function UserMessage({ message, busy, onEdit, onBranch, shared }: MessageBubbleP
           ))}
         </div>
       )}
-      {message.content && <UserText text={message.content} title={when(message.createdAt)} />}
+      {message.content && <UserText text={message.content} pictures={message.attachments?.filter((a) => a.kind === "image").map((a) => a.name)} title={when(message.createdAt)} />}
       <div
         className={`flex items-center gap-0.5 transition-opacity ${
           message.branches && message.branches.tails.length > 1
@@ -405,10 +425,12 @@ function UserMessage({ message, busy, onEdit, onBranch, shared }: MessageBubbleP
  * Your own message; a long one (a pasted document, a log) folds to its first lines with Show more
  * (docs/product/web.md#long-messages). The whole text is still what the model reads and what Copy copies.
  */
-function UserText({ text, title }: { text: string; title?: string }) {
+function UserText({ text, title, pictures }: { text: string; title?: string; pictures?: string[] }) {
   return (
     <div title={title} className="flex max-w-[85%] flex-col items-end gap-1">
-      <LongText text={text} className="rounded-3xl bg-accent-soft px-5 py-2.5 text-[16px] leading-7 break-words whitespace-pre-wrap" />
+      <LongText text={text} className="rounded-3xl bg-accent-soft px-5 py-2.5 text-[16px] leading-7 break-words whitespace-pre-wrap">
+        <Quoted text={text} pictures={pictures} />
+      </LongText>
     </div>
   );
 }
@@ -486,6 +508,7 @@ function AssistantMessage({ message, isStreaming, isLast, step, turn, busy, onRe
           provider={provider}
           files={files}
           retry={message.retry}
+          reading={message.reading}
           quiet={!message.retry && (message.search?.status === "searching" || message.search?.status === "reading")}
         />
       ) : message.content ? (
@@ -574,18 +597,21 @@ function AssistantMessage({ message, isStreaming, isLast, step, turn, busy, onRe
  * The dots, then (after a few seconds) what is going on: reading files, starting the GPU, ... (lib/chat/wait-status.ts).
  * Also used by NeuralGTR Code for a reply that hasn't started.
  */
-export function WaitLine({ provider, files, quiet, retry }: { provider?: string; files?: boolean; quiet: boolean; /** Waiting to try again (lib/chat/api-client.ts): said instead of the stage. */ retry?: string }) {
+export function WaitLine({ provider, files, quiet, retry, reading, warm: answered }: { provider?: string; files?: boolean; quiet: boolean; /** How much of the prompt a model on this computer has read. */ reading?: ReadProgress; /** The caller knows the model answered a moment ago (a Code session keeps its own record). */ warm?: boolean; /** Waiting to try again (lib/chat/api-client.ts): said instead of the stage. */ retry?: string }) {
   const tr = useTranslations("chat.messageBubble");
   const [start] = useState(() => Date.now());
-  // Whether the GPU was on when this reply was asked for (our model answered a moment ago).
-  const [warm] = useState(() => !provider && modelWarm(start));
+  // Whether the model was ready when this reply was asked for: it answered a moment ago (our GPU on, a local one loaded).
+  const [answeredLately] = useState(() => answered || (provider ? isLocalLabel(provider) && modelWarm(start, provider) : modelWarm(start)));
+  // The desktop app knows whether a local model is loaded, whoever used it last (a chat, Code, another app).
+  const ready = useSyncExternalStore(onLocalStates, () => localReady(provider), () => undefined);
+  const warm = ready ?? answeredLately;
   const [now, setNow] = useState(start);
   useEffect(() => {
     if (quiet) return;
     const t = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(t);
   }, [quiet]);
-  const stage = retry ? { title: retry } : quiet ? null : waitStage(now - start, { provider, warm, files });
+  const stage = retry ? { title: retry } : quiet ? null : waitStage(now - start, { provider, warm, files, reading });
   return (
     <div className="flex min-h-7 items-center gap-3" role="status" aria-live="polite" aria-label={stage?.title ?? tr("writing")}>
       <span className="flex items-center gap-1.5" aria-hidden>

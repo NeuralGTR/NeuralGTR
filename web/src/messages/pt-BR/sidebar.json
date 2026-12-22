@@ -1,7 +1,7 @@
 {
   "closeSidebar": "Fechar barra lateral",
   "newChat": "Novo chat",
-  "newChatTitle": "Novo chat ({shortcut})",
+  "newChatTitle": "{shortcut, select, none {Novo chat} other {Novo chat ({shortcut})}}",
   "searchChats": "Pesquisar chats",
   "scheduled": "Agendados",
   "chats": "Chats",
@@ -26,6 +26,9 @@
     "older": "Mais antigos"
   },
   "donate": "Doar",
+  "servedOn": "Em {name}",
+  "servedOnUnnamed": "No seu computador",
+  "servedManage": "Gerenciar esta conexão",
   "settings": "Configurações",
   "chatName": "Nome do chat",
   "chat": {

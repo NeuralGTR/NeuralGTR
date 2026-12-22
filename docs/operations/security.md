@@ -15,6 +15,7 @@ the service layout is in [services.md](services.md).
 - [Known gaps](#known-gaps)
 - [Modal-only hosting: one host](#modal-only-hosting-one-host)
 - [Desktop app and NeuralGTR Code](#desktop-app-and-neuralgtr-code)
+- [The built-in browser](#the-built-in-browser)
 - [Reporting a problem](#reporting-a-problem)
 
 ## What we protect, and from whom
@@ -186,6 +187,9 @@ would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are re
     `iss`/`aud`/`nonce`/expired tokens, an unverified email, no auto-linking, sign-up closed/invite/Terms, suspension,
     two-step, the admin host, link/unlink rules and rotation.
 
+- **Dependency audit (2026-12-22, before 0.6.0):** `pip-audit` no known vulnerabilities; `npm audit` 0 in the web app,
+  both extensions and the SDK, and in the desktop app only a `plist` advisory in Electron Forge's packaging tools, which
+  never ship in the app (`npm audit --omit=dev`: 0).
 - **Dependency audit (2026-12-21, before 0.5.0):** `pip-audit` no known vulnerabilities; `npm audit` 0 in the web app
   and both extensions, and in the desktop app only a `glob` advisory in Electron Forge's packaging tools, which never
   ship in the app (`npm audit --omit=dev`: 0).
@@ -281,9 +285,59 @@ agent. The boundary is not the model but the sandbox and the bridge:
   them;
 - the agent never commits; checkpoints live outside the user's repository.
 
+Three ways open the agent to another client, each failing closed, with tests of its refusals:
+
+| Way in | Who can use it | What stops others |
+| --- | --- | --- |
+| [`ngtr serve`](../product/remote.md#a-server-ngtr-serve) | A browser let in with a one-time code, or a program with the key | Loopback unless two flags say otherwise; `Host` and `Origin` checked first (another site's page, DNS rebinding); a code works once, for 5 minutes and 5 tries; tokens kept as hashes and removable |
+| [SSH and WSL](../product/remote.md#projects-over-ssh-and-in-wsl) | The user, through their own `ssh` | Host key checks untouched, no passwords, nothing forwarded; installing and opening a folder asked natively; the far side listens on a private Unix socket; what it sends back is data and can't call into this computer |
+| [`ngtr acp`](../product/code.md#in-your-editor-ngtr-acp) | The editor that started the process | Only stdin and stdout, no port; a question that is cancelled or fails is a no |
+
+None of them can answer what the app keeps for its native dialogs.
+
 Known gap: the sandbox denies reads of a list of private folders rather than allowing only
 the project, because compilers and package managers read widely; a secret kept elsewhere in the home
 folder is readable by commands (though not sendable while the network is off).
+
+**What others write runs apart from the app.** An MCP server's page and a plugin's panel run in a sandboxed frame on an origin
+of its own, under a content policy of ours, and every message from them is checked ([code.md](../product/code.md#mcp-apps)).
+A plugin's hooks run in QuickJS with no files or network. Installing a plugin runs nothing from it: the version's
+hash or the commit is checked in memory, and a native question shows what it adds before anything is written
+([code.md](../product/code.md#installing-plugins)). What an MCP server sends with an event never reaches a command,
+and a skill it offers makes every later command in that session ask ([code.md](../product/code.md#skills-from-mcp-servers)).
+
+## The built-in browser
+
+The desktop app's browser ([code.md](../product/code.md#the-agent-browser)) opens websites the user is signed in to, and an agent
+can use them. Each page is a sandboxed native view with context isolation, no preload script and no Node, in a session
+of its own.
+
+| Threat | What stops it |
+| --- | --- |
+| A hostile page tries to reach the app | No bridge exists in the page. Requests to the app's own `neuralgtr:` and other schemes are refused, and the bundled server also needs its per-launch secret header |
+| A website reaches this computer or the local network | Requests to loopback addresses are refused. Private addresses are allowed only from pages that are themselves on the local network. Names are resolved first and judged by their nearest address (`requestAllowed`); a failed check blocks the request |
+| Prompt injection: a page's text tells the agent what to do | The text is marked as untrusted. That can fail, so the real limits don't depend on the model: each site is asked about natively, and steps that may buy, send, delete or agree are asked every time |
+| A page swaps the button while the question is open | The element is found and compared again after the answer; a change means nothing is pressed |
+| A page fakes or rewrites a question | Questions are native dialogs, one at a time, and a site's words are stripped of control and direction characters and cut |
+| The agent wears the user down | A refused site isn't asked about again for a minute; **Stop** refuses every browser tool until the user resumes |
+| Secrets reach the model | Password, code and card fields are never read or typed into and are blank in screenshots; token-like parameters are hidden; there is no cookie, header, console or script tool for websites |
+| The page's own scripts fool the reader | Reading scripts run in an isolated world with their own built-ins |
+| A bad certificate | The page isn't opened and there is no way past it. Client certificates are never offered |
+| A harmful download | Held in the app's folder until the user picks a place in the system's dialog; never opened; marked as from the internet |
+| Theft of the profile | Cookies are encrypted with a key in the system's keychain. The agent's file tools and sandbox don't reach the app's data folder. It is never synced and paired devices can't reach it |
+| Import reads more than the user meant | Two native questions, a list of sites from the browser itself, values only in the main process, and a private copy that is deleted. App-bound encryption and Safari's protection are reported, not worked around |
+| An extension changes after it was approved | The app runs its own copy, made before the question. No file access and no local pages |
+
+Known gaps:
+
+- A program that already runs as the user can read the profile's files and ask the keychain, as with any browser.
+- Names are resolved before the request, so a server that changes its answer in between (DNS rebinding) could still point a
+  website at the local network. Local servers should check the `Host` header. A company proxy resolves names itself.
+- Whether a step is risky is judged by its words, role and address. A page can label a button to look harmless; the site
+  still had to be allowed first.
+- Secrets a page shows as ordinary text can be read by the agent and appear in screenshots.
+- An extension the user allows on every site can read those pages.
+- Commands an agent runs without the sandbox run as the user, and could read the profile's files like any program.
 
 ## Reporting a problem
 

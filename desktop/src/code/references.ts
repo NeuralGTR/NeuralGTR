@@ -135,14 +135,14 @@ export async function listReferences(p: { root: string; id?: string }): Promise<
   return { references: [...out.values()], notes };
 }
 
-const git = (args: string[], cwd: string, signal?: AbortSignal) =>
-  new Promise<void>((resolve, reject) => {
+export const git = (args: string[], cwd: string, signal?: AbortSignal) =>
+  new Promise<Buffer>((resolve, reject) => {
     execFile(
       "git",
       // Only https, no hooks, never a prompt: a clone of someone else's repository runs nothing.
       ["-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", `core.hooksPath=${os.devNull}`, "-c", "submodule.recurse=false", ...args],
-      { cwd, env: { ...commandEnv(process.env, cwd), GIT_TERMINAL_PROMPT: "0" }, timeout: 180_000, maxBuffer: 1_000_000, signal },
-      (err, _out, errText) => (err ? reject(new ToolError(String(errText || err.message).trim().split("\n").slice(-2).join(" ").slice(0, 300))) : resolve()),
+      { cwd, env: { ...commandEnv(process.env, cwd), GIT_TERMINAL_PROMPT: "0" }, timeout: 180_000, maxBuffer: 2_000_000, encoding: "buffer", signal },
+      (err, out, errText) => (err ? reject(new ToolError((String(errText).trim() || err.message).split("\n").slice(-2).join(" ").slice(0, 300))) : resolve(out)),
     );
   });
 

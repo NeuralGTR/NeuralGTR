@@ -1,8 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 
+import { CloudIcon, MonitorIcon } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/modal";
 import type { CloudStatus } from "@/hooks/use-cloud-sessions";
 import { canStartChoice, noticeOpen, transition, type ChoiceEffect, type ChoiceEvent, type ChoiceState, type SourceInfo } from "@/lib/cloud/cloud-choice-machine";
@@ -24,14 +25,15 @@ const quiet = "inline-flex min-h-9 items-center justify-center rounded-full bord
 
 /**
  * Where a Code session's tools run (docs/product/cloud-coding.md#sessions-on-the-cloud-computer): **Local** (this
- * computer, the default) or **Cloud**, in the message box beside the permission mode, while the session has no messages
- * yet. Cloud opens the notice first; nothing is copied until Start. A session that runs in the cloud shows the banner
- * instead (`CloudBanner`), and can't go back to this computer.
+ * computer, the default) or **Cloud**, in the message box beside the permission mode. It is picked before the first
+ * message; after that a label says where it runs, and why that stays (`WhereItRuns`). Cloud opens the notice first, which says why when it can't be used here yet;
+ * nothing is copied until Start. A session that runs in the cloud also shows the banner (`CloudBanner`).
  */
 export function CloudChoice({ session, projectId, status }: { session: CodeSession; projectId: string; status: CloudStatus }) {
   const t = useTranslations("code.cloudSession");
   const notice = useCloudNotice(session, projectId, status);
-  if (session.cloud || session.items.some((it) => it.kind === "user")) return notice.dialog;
+  const fixed = !!session.cloud || session.items.some((it) => it.kind === "user");
+  if (fixed) return <WhereItRuns cloud={!!session.cloud} />;
   return (
     <>
       <select
@@ -46,6 +48,51 @@ export function CloudChoice({ session, projectId, status }: { session: CodeSessi
       </select>
       {notice.dialog}
     </>
+  );
+}
+
+/** Where a started session runs: a label, not a picker that no longer works. Clicked, it says why it can't change. */
+function WhereItRuns({ cloud }: { cloud: boolean }) {
+  const t = useTranslations("code.cloudSession");
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  const Mark = cloud ? CloudIcon : MonitorIcon;
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        title={t("where")}
+        className="flex h-9 items-center gap-1.5 rounded-full px-2 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground max-sm:h-11"
+      >
+        <Mark size={15} />
+        {cloud ? t("cloud") : t("local")}
+      </button>
+      {open && (
+        <div role="status" className="animate-fade-up absolute bottom-full left-1/2 z-30 mb-1.5 w-64 -translate-x-1/2 rounded-2xl border border-border bg-background p-3 text-xs shadow-pop">
+          <p className="text-sm font-medium">{cloud ? t("runsInCloud") : t("runsHere")}</p>
+          <p className="mt-1 leading-relaxed text-muted">{t("fixed")}</p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -150,10 +197,10 @@ function useCloudNotice(session: CodeSession, projectId: string, status: CloudSt
   const dialog = noticeOpen(s) ? (
     <Modal open onClose={() => dispatch({ type: "close" })} title={t("title")} className="w-[min(36rem,calc(100vw-2rem))]">
       <div className="overflow-y-auto px-6 pt-2 pb-6 text-left text-sm">
-        {s.status === "loading" ? (
+        {!status.offered || !status.relay || !status.provider ? (
+          <p className="leading-6 text-muted">{t("unavailable", { reason: status.reason ?? "server" })}</p>
+        ) : s.status === "loading" ? (
           <p className="text-muted">{t("reading")}</p>
-        ) : !status.relay || !status.provider ? (
-          <p className="text-muted">{t("unavailable")}</p>
         ) : (
           <form
             className="flex flex-col gap-4"

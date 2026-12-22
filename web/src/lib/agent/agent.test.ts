@@ -4,9 +4,11 @@ import { StreamCut, type StreamHandlers } from "@/lib/chat/api-client";
 import type { Usage } from "@/lib/chat/sse";
 
 import { diffLines, diffStats, hunks, splitUnifiedDiff } from "./diff";
-import { CONTINUE_NOTE, FILE_NUDGE, MAX_STEP_RETRIES, backgroundNote, fitMessages, runAgent, sameFailures, toMessages, wantsFileNudge, type AgentItem, type Todo } from "./loop";
+import { CONTINUE_NOTE, FILE_NUDGE, MAX_STEP_RETRIES, backgroundNote, runAgent, sameFailures, toMessages, wantsFileNudge, type AgentItem, type Todo } from "./loop";
 import { BUILT_IN_AGENTS, type AgentDef } from "./agents";
-import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
+import { fitMessages, MAX_OVERFLOWS } from "@/lib/chat/fit";
+import { subagentTree } from "./subagent-tree";
+import { agentSystemPrompt, fitInstructions, subagentSystemPrompt } from "./prompt";
 import { sessionStats } from "./stats";
 import { agentReady, cleanRule, commandRule, describeCall, editingSubagentTools, needsApproval, ruleMatches, subagentTools, toolsFor, type McpToolInfo } from "./tools";
 
@@ -223,6 +225,44 @@ describe("messages", () => {
     const out = fitMessages(msgs, 6000);
     expect(out[2].content!.length).toBeLessThan(500);
     expect(out[4].content).toBe(big);
+  });
+  it("shortens this turn's earlier steps too, cutting the same ones for several steps so a server's cache still matches", () => {
+    const turn = (steps: number) => [
+      { role: "system", content: "s" },
+      { role: "user", content: "u" },
+      ...Array.from({ length: steps }, (_, i) => [
+        { role: "assistant", content: null, tool_calls: [{ id: `${i}`, type: "function" as const, function: { name: "read_file", arguments: "{}" } }] },
+        { role: "tool", content: "x".repeat(1000), tool_call_id: `${i}` },
+      ]).flat(),
+    ];
+    const cut = (steps: number) => fitMessages(turn(steps), 20_000).filter((m) => m.role === "tool" && m.content!.length < 1000).length;
+    expect(cut(15)).toBe(0);
+    const cuts = [20, 21, 22, 23, 24, 25].map(cut);
+    expect(cuts[0]).toBeGreaterThan(0);
+    expect(new Set(cuts).size).toBeLessThanOrEqual(3);
+    // The newest results stay whole, and a written file is cut inside valid JSON.
+    expect(fitMessages(turn(24), 20_000).at(-1)!.content).toHaveLength(1000);
+    const wrote = fitMessages(
+      [{ role: "user", content: "u" }, { role: "user", content: "u" }, { role: "assistant", content: null, tool_calls: [{ id: "w", type: "function", function: { name: "write_file", arguments: JSON.stringify({ path: "a.ts", content: "c".repeat(9000) }) } }] }, { role: "tool", content: "ok", tool_call_id: "w" }, { role: "assistant", content: "next" }],
+      4000,
+    )[2].tool_calls![0].function.arguments;
+    expect(JSON.parse(wrote)).toMatchObject({ path: "a.ts" });
+    expect(wrote.length).toBeLessThan(600);
+  });
+  it("cuts the middle of one result too long for the whole window", () => {
+    const out = fitMessages([{ role: "system", content: "s" }, { role: "user", content: "u" }, { role: "assistant", content: "a" }, { role: "tool", content: `START${"x".repeat(50_000)}END`, tool_call_id: "a" }], 8000);
+    expect(out[3].content!.length).toBeLessThan(8200);
+    expect(out[3].content).toMatch(/^START[\s\S]*left out[\s\S]*END$/);
+  });
+});
+
+describe("the project's instructions on a small window", () => {
+  it("are whole when they fit in a quarter of it, else their start and where to read on", () => {
+    const text = Array.from({ length: 2000 }, (_, i) => `rule ${i}`).join("\n");
+    expect(fitInstructions(text, 200_000)).toBe(text);
+    const cut = fitInstructions(text, 8000);
+    expect(cut.length).toBeLessThan(6500);
+    expect(cut).toMatch(/^rule 0\n[\s\S]*AGENTS\.md goes on/);
   });
 });
 
@@ -528,7 +568,7 @@ describe("agent loop", () => {
     expect(n).toBeLessThanOrEqual(5);
   });
 
-  it("after a context-overflow error, sends the step once more with the history compacted and fitted tighter", async () => {
+  it("after a context-overflow error, sends the step again with the history compacted and fitted tighter", async () => {
     let n = 0;
     const overflowOnce = async (_b: Record<string, unknown>, h: StreamHandlers) => {
       if (++n === 1) throw new Error("Work: prompt is too long: 210000 tokens > 200000 maximum");
@@ -542,7 +582,7 @@ describe("agent loop", () => {
     expect(r.items.filter((x) => x.kind === "assistant").map((x) => x.kind === "assistant" && x.text)).toEqual(["ok"]);
   });
 
-  it("gives up after a second overflow in the same step, and doesn't retry other errors", async () => {
+  it("keeps shortening while the prompt is too long, then says what to do; other errors aren't retried", async () => {
     for (const message of ["This model's maximum context length is 8192 tokens", "Invalid API key"]) {
       let n = 0;
       const failing = async () => {
@@ -552,9 +592,8 @@ describe("agent loop", () => {
       const { opts } = base({ complete: failing });
       const r = await runAgent(opts);
       expect(r.end).toBe("error");
-      expect(r.items.filter((x) => x.kind === "error").map((x) => x.kind === "error" && x.text)).toEqual([message]);
-      // Overflow: the step, then (after the checkpoint's own call failed too) the step once more. Other errors: once.
-      expect(n).toBe(message.startsWith("Invalid") ? 1 : 3);
+      expect(r.items.filter((x) => x.kind === "error").map((x) => x.kind === "error" && x.text)).toEqual([message.startsWith("Invalid") ? message : expect.stringContaining("larger context window")]);
+      expect(n).toBe(message.startsWith("Invalid") ? 1 : 1 + MAX_OVERFLOWS);
     }
   });
 
@@ -805,6 +844,82 @@ describe("subagents", () => {
     expect(outputs).toEqual([expect.stringMatching(/^A is here\./), expect.stringMatching(/^B is there\./)]);
   });
 
+  describe("started by a subagent", () => {
+    type Task = Extract<AgentItem, { kind: "tool" }>;
+    const tasks = (items: readonly AgentItem[] | undefined) => (items ?? []).filter((x): x is Task => x.kind === "tool" && x.name === "task");
+    const start = (prompt: string, more: Record<string, unknown> = {}) => ({ name: "task", args: { description: prompt, prompt, ...more } });
+    const names = (body: Record<string, unknown>) => ((body.tools ?? []) as { function: { name: string } }[]).map((t) => t.function.name);
+
+    it("goes two levels deep and no further, and keeps the tree in the transcript", async () => {
+      const ids: string[] = [];
+      const m = router([{ calls: [start("A")] }, { text: "done" }], {
+        A: [{ calls: [start("B")] }, { text: "A's report" }],
+        B: [{ calls: [start("C"), { name: "grep", args: { pattern: "x" } }] }, { text: "B's report" }],
+      });
+      const r = await runAgent(opts(m.complete, { exec: async (name, _a, callId) => (ids.push(callId), { output: `ran ${name}` }) }));
+      const a = tasks(r.items)[0];
+      const b = tasks(a.sub)[0];
+      expect(a).toMatchObject({ status: "done", subagent: { agent: "explore" } });
+      expect(a.subagent!.parent).toBeUndefined();
+      expect(b).toMatchObject({ status: "done", output: expect.stringContaining("B's report"), subagent: { parent: a.subagent!.id } });
+      // The third level was never offered and never ran.
+      expect(names(m.subs.get("A")!.seen[0])).toContain("task");
+      expect(names(m.subs.get("B")!.seen[0])).not.toContain("task");
+      expect(tasks(b.sub)[0]).toMatchObject({ status: "error" });
+      expect(ids).toEqual(["call1_0/call1_0/call1_1"]);
+    });
+
+    it("counts every level against one total, and stops them all at the shared token cap", async () => {
+      const counted = router([{ calls: [start("A")] }, { text: "done" }], { A: [{ calls: [start("B"), start("C")] }, { text: "A's report" }], B: [{ text: "b" }], C: [{ text: "c" }] });
+      const r = await runAgent(opts(counted.complete, { subagent: { system: SUB, tree: subagentTree({ depth: 2, total: 2, tokens: 0 }) } }));
+      expect(tasks(tasks(r.items)[0].sub)).toMatchObject([{ status: "done" }, { status: "error", output: expect.stringContaining("2 subagents were already started") }]);
+
+      const capped = router([{ calls: [start("A")] }, { calls: [start("D")] }, { text: "done" }], { A: [{ calls: [start("B")] }, { text: "never" }], B: [{ text: "b" }] });
+      const complete: typeof capped.complete = async (body, h) => capped.complete(body, { ...h, onFinish: (reason, _u, calls) => h.onFinish(reason, { prompt_tokens: 60, completion_tokens: 0, total_tokens: 60 }, calls) });
+      const c = await runAgent(opts(complete, { subagent: { system: SUB, tree: subagentTree({ depth: 2, total: 9, tokens: 100 }) } }));
+      // A (60) and B (60) went over 100: A makes no further call, and the main agent can't start another.
+      expect(capped.subs.get("A")!.seen).toHaveLength(1);
+      expect(tasks(c.items)).toMatchObject([{ output: expect.stringContaining("used their 100 tokens") }, { status: "error", output: expect.stringContaining("used their 100 tokens") }]);
+    });
+
+    it("gives a child no more than its parent: its copy of the project, its refusals, and never an editing subagent", async () => {
+      const ran: { name: string; project?: string }[] = [];
+      const approvals: string[] = [];
+      const m = router([{ calls: [start("E", { edit: true })] }, { text: "done" }], {
+        E: [{ calls: [start("R"), start("W", { edit: true })] }, { text: "edited" }],
+        R: [{ calls: [{ name: "grep", args: { pattern: "x" } }, { name: "read_file", args: { path: "secret" } }, { name: "read_terminal", args: {} }, { name: "write_file", args: { path: "a", content: "b" } }] }, { text: "read" }],
+      });
+      const r = await runAgent(
+        opts(m.complete, {
+          needsApproval: (name, args) => name === "task" && args.edit === true,
+          approve: async (t) => (approvals.push(String(t.args.prompt)), "once"),
+          exec: async (name, _a, _c, project) => (ran.push({ name, project }), { output: "" }),
+          subagent: {
+            system: SUB,
+            // The editing agent's own rule; the one it starts brings none, and must not lose it.
+            configure: (a) => (a.name === "edit" ? { blocked: (name) => (name === "read_file" ? "denied by the parent's rule" : null) } : { blocked: () => null }),
+            worktree: { open: async () => ({ project: "wt1", branch: "b" }), done: async () => ({ branch: "b", baseBranch: "main", files: [] }) },
+          },
+        }),
+      );
+      const [child, editing] = tasks(tasks(r.items)[0].sub);
+      expect(approvals).toEqual(["E"]);
+      expect(editing).toMatchObject({ status: "error", output: expect.stringContaining("only start subagents that read") });
+      expect(ran).toEqual([{ name: "grep", project: "wt1" }]);
+      expect(child.sub!.filter((x) => x.kind === "tool").map((x) => x.kind === "tool" && [x.name, x.status])).toEqual([["grep", "done"], ["read_file", "error"], ["read_terminal", "error"], ["write_file", "error"]]);
+    });
+
+    it("stops the whole tree with the main turn", async () => {
+      const abort = new AbortController();
+      const m = router([{ calls: [start("A")] }, { text: "never" }], { A: [{ calls: [start("B")] }, { text: "never" }], B: [{ calls: [{ name: "grep", args: { pattern: "x" } }] }, { text: "never" }] });
+      const r = await runAgent(opts(m.complete, { signal: abort.signal, exec: async () => (abort.abort(), { output: "" }) }));
+      expect(r.end).toBe("stopped");
+      const a = tasks(r.items)[0];
+      expect([a.status, tasks(a.sub)[0].status]).toEqual(["stopped", "stopped"]);
+      expect(m.subs.get("B")!.seen).toHaveLength(1);
+    });
+  });
+
   it("never lets a subagent edit, even if it tries", async () => {
     let executed = false;
     const m = router(
@@ -836,8 +951,8 @@ describe("subagents", () => {
   it("offers the agent's browser only where the app runs it: looking in every mode, clicking and typing asked in Ask mode", () => {
     const names = (mode: Parameters<typeof toolsFor>[0], browser?: boolean) => toolsFor(mode, { browser }).map((t) => t.function.name).filter((n) => n.startsWith("browser_"));
     expect(names("ask")).toEqual([]);
-    expect(names("ask", true)).toEqual(["browser_open", "browser_read", "browser_screenshot", "browser_console", "browser_network", "browser_performance", "browser_heap", "browser_audit", "browser_click", "browser_type"]);
-    expect(names("plan", true)).toEqual(["browser_open", "browser_read", "browser_screenshot", "browser_console", "browser_network", "browser_performance", "browser_heap", "browser_audit"]);
+    expect(names("ask", true)).toEqual(["browser_open", "browser_tabs", "browser_read", "browser_screenshot", "browser_console", "browser_network", "browser_performance", "browser_heap", "browser_audit", "browser_click", "browser_type"]);
+    expect(names("plan", true)).toEqual(["browser_open", "browser_tabs", "browser_read", "browser_screenshot", "browser_console", "browser_network", "browser_performance", "browser_heap", "browser_audit"]);
     expect(subagentTools().some((t) => t.function.name.startsWith("browser_"))).toBe(false);
     expect(editingSubagentTools().some((t) => t.function.name.startsWith("browser_"))).toBe(false);
     const rules = {};
@@ -946,7 +1061,8 @@ describe("subagents", () => {
         subagent: {
           system: SUB,
           agents,
-          configure: (a) => (configured.push(a.name), a.name === "secret" ? "Not run: a rule says no." : { model: "other-model", extra: { reasoning_effort: "high" } }),
+          // The ones the main agent asks for; a subagent's own list is looked up with its parents.
+          configure: (a, parents) => (parents.length || configured.push(a.name), a.name === "secret" ? "Not run: a rule says no." : { model: "other-model", extra: { reasoning_effort: "high" } }),
         },
       }),
     );

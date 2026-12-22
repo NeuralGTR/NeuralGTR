@@ -13,6 +13,9 @@ a server without the app.
 - [Context and memory](#context-and-memory)
 - [Loading and unloading](#loading-and-unloading)
 - [Faster replies](#faster-replies)
+- [Images](#images)
+- [Speech, transcription and decisions](#speech-transcription-and-decisions)
+- [Your own models](#your-own-models)
 - [Speed check](#speed-check)
 - [Models you already have](#models-you-already-have)
 - [A local API for other apps](#a-local-api-for-other-apps)
@@ -67,10 +70,11 @@ ignored.
 
 Choosing the size (`pickQuant`): Q4_K_M, or Q5_K_M / Q6_K / Q8_0 when that needs at most half the room that fits.
 Otherwise the best quantization that fits, otherwise the smallest. Full-precision files are used only when there is
-nothing else. Split files download as one model. A repository's image add-on and imatrix files (`mmproj` or
+nothing else. Split files download as one model. A repository's image encoder and imatrix files (`mmproj` or
 `imatrix` anywhere in the name, `notAModel`) are never offered as a size, and a file or link to one is refused: llama-server
-can't run them on their own. Such files an older build saved in `<userData>/models` as if they were models are deleted
-when the app next reads its models (`removeLeftovers`).
+can't run them on their own (an encoder comes with its model, [Images](#images)). Such files that no model uses, which an
+older build saved in `<userData>/models` as if they were models, are deleted when the app next reads its models
+(`removeLeftovers`).
 
 Downloads run in the main process (`desktop/src/local-download-machine.ts`), one at a time, only from
 `https://huggingface.co` / `hf.co`. The page names a repository and a file, never a path. A download is saved in
@@ -158,12 +162,27 @@ so while it waits). Chats, Code, automations and a paired phone all work the sam
 them, in one loopback address for every local model: the gateway (`desktop/src/local-runner.ts`, its lifecycle the pure
 machine in `local-run-machine.ts`).
 
-- **The chat's model loads when the window opens**, if it is a local one and nothing else is loaded, so the first message
-  doesn't wait for it.
+- **The chosen model loads when the window opens**, if it is a local one and nothing else is loaded, so the first message
+  doesn't wait for it. Picking another local model loads that one at once, too. **Load the model automatically** changes
+  that to only when you pick one, or only when you send a message, and **Load automatically in** keeps it to chats or to
+  Code (both by default; `web/src/lib/models/local-load.ts`). A message always loads its model.
+- **It reads a chat's instructions ahead.** Before the user's words, a chat sends about 5,000 tokens: the app's
+  instructions and the tools it offers. A local model takes seconds to read them (over 5 of the 6 seconds of a first reply on
+  a 2B model on an M4), then reuses them in every new chat. So once the model is loaded and chats are on screen, the app
+  has it read them straight away (`web/src/lib/models/read-ahead.ts`, `hooks/use-read-ahead.ts`), and again only when they
+  change: a tool turned on, another project, new memories. Chat MCP servers start then, too, since their tools are part of
+  it. The header says **Getting ready…** until that is done, and a message sent meanwhile waits for it. Nothing is saved in
+  the chat. Code's instructions are the project's own, so a Code session's first message still reads them.
+- **A loaded model stays ready.** macOS lets go of a model's GPU memory about three minutes after its last use, so the
+  next message read it all in again; llama-server is told to keep it for as long as the model stays loaded
+  (`GGML_METAL_RESIDENCY_KEEP_ALIVE_S`, `residentEnv` in `desktop/src/local-rules.ts`).
+- **The wait line says what is happening:** loading the model, only while the app says it isn't loaded (whether a chat or
+  Code used it last), or how much of the instructions and messages it has read ([Waiting](web.md#waiting)).
 - **Several at once.** Models stay loaded side by side while they fit the memory budget together. When one more doesn't,
   those not answering are unloaded, the longest unused first, and only as many as it takes. If everything in the way is
   answering, the request says so instead of cutting a reply off.
-- **Idle models are unloaded** after the time set in Settings (`<userData>/local-settings.json`); the next message loads
+- **Idle models are unloaded** after 30 minutes, or the time set under **Unload unused models** (5 minutes to an hour, or
+  never; `<userData>/local-settings.json`); the next message loads
   them again.
 - **Start** and **Stop** do it by hand. A model that may not fit is only loaded that way, and joins the picker then.
   A model you start or **Get** becomes the picked one once it runs (`startLocalModel`, `takeStartedModel` in
@@ -209,6 +228,89 @@ difference of a token or two means nothing):
 
 Editing is almost three times as fast; prose gains about a fifth; right after a long prompt the guesses cost a little
 more than they save.
+
+## Images
+
+A local model reads pictures when its **image encoder** is loaded beside it (llama.cpp calls it a vision projector,
+`mmproj`; `llamaArgs` passes `--mmproj`). Then it is marked **Images** in the picker, and chats, Code and the local API
+send it pictures like any other model that sees.
+
+- **Downloads** bring the encoder along when the repository has one and the model fits this computer as well with it as
+  without (`encoderFile`: the model's own folder first, F16 before BF16 and Q8_0). It is saved under the repository's name,
+  since most are called `mmproj-F16.gguf`, and two sizes of one model share it. Its size counts in the fit and the context.
+- **Get image input**, in **Your models** and in the picker, downloads it for a model you already had. A repository
+  without one says the model reads text only.
+- **Reads images** turns it off per model, for the memory it takes (often about 1 GB).
+- **Ollama's and LM Studio's models** use the encoder those apps have. A file you add yourself uses one in the same folder
+  when it was made for that model: both headers must name the same vector size.
+- The MLX engine reads text only here (`mlx_lm.server`), and so do models imported from Safetensors.
+- What this computer knows wins over the model catalog (`vision` on the connection), so a model without its encoder isn't
+  sent pictures because others of its family see. The local API lists it as `architecture.input_modalities`.
+
+## Speech, transcription and decisions
+
+Some models do one job other than chatting. They sit in **Your models** with a badge for it, never in the chat picker,
+and run on the bundled llama-server on every system:
+
+| Badge | What it does | Path in the local API |
+| --- | --- | --- |
+| **Speaks** | Reads text aloud | `/v1/audio/speech` |
+| **Transcribes** | Writes down speech | `/v1/audio/transcriptions` |
+| **Decides** | Answers yes or no, picks a label or gives a score, with the probability of each | `/v1/systemone` |
+| **Embeddings** | Turns text into vectors for search | `/v1/embeddings` |
+
+- **Getting one:** **Speech, transcription and decisions** lists some to start from with their size and license
+  (`SPECIALISTS` in `web/src/lib/models/local-jobs.ts`), and **Find a model** searches by job. Hugging Face has no task for
+  decision models, so those are only in the list, or added by link or file.
+- **What a model can do is read from its files** (`jobsOf` in `desktop/src/local-jobs.ts`), never from its name: the
+  header of the model and of the encoder that comes with it. A chat model whose encoder hears also answers
+  transcriptions. A speech model needs its second file, so a repository without one is refused with the reason.
+- **Try it**, on the model's row (`web/src/components/chat/local-model-try.tsx`): type a sentence and hear it, in any voice
+  the model has; record or choose a file and read it; or give a text and questions and see each answer's probability.
+- **NeuralGTR's own voice features** can use them, each by a switch under **Try it**: **Read aloud and talk with this
+  voice** ([voice mode](web.md#voice-mode) and **Read aloud**), and **Use it for voice input**
+  ([voice input](web.md#voice-input)). Without one, the small built-in engines do it. Removing the model goes back to them.
+- **In the local API**, a voice the model doesn't have is an error, except OpenAI's own names (`alloy` and the rest),
+  which many tools send by default: the model's own voice speaks then. Speech comes as `wav` (the default) or `pcm`, since
+  the engine writes no MP3.
+- The page asks the main process (`local-models:speak`, `:transcribe`, `:decide`; `desktop/src/local-use.ts` checks the
+  input), which goes through the gateway, so a model loads when it is used and is unloaded like any other. Text and
+  recordings stay on the computer and aren't kept.
+- MLX's server does none of these; its models only chat.
+
+## Your own models
+
+**Your models → Create your own model** makes a model of your own from one on this computer: a name, instructions, and
+optionally an adapter and settings. It is listed by its name in the model picker and in the local API, and answers with
+them everywhere: chats, Code, other apps and `ngtr models serve`.
+
+| Field | What it does |
+| --- | --- |
+| **Based on** | The model it runs. Any chat model here, GGUF or MLX; never another of your own |
+| **Instructions** | Come before whatever the chat or app sends as its own, and both hold. Up to 32,000 characters |
+| **Adapter (LoRA)** | A small fine-tune of that base in GGUF, with its **Strength** (0 to 2, 1 as trained). GGUF bases only |
+| **Settings** | Temperature, top P, top K, min P, repeat penalty and the longest reply, for requests that don't set them |
+
+- **In the app's chats**, its temperature and longest reply count before the app's general ones; what you set for that model
+  in **Settings → Models** counts before both. Anthropic's format always names a longest reply, so the model's isn't used there.
+- **No second copy in memory.** Without an adapter, its base's engine answers for both, so switching between them loads
+  nothing. With one it has an engine of its own. Speed, images and **Faster replies** are the base's.
+- **The adapter is copied** into `<data>/adapters` after its header is checked: a LoRA, for the base's kind of model. The copy
+  is deleted with the last model that uses it. A base that one of your own models uses can't be removed before it.
+- **Save to share** writes one `.ngtrmodel` file (a zip: `model.json` and the adapter) with the instructions, settings and
+  the base's name. The base isn't in it. **Open a shared model** shows everything in the editor before anything is saved,
+  and offers to download the base when it isn't here.
+- **From a terminal:**
+
+```bash
+ngtr models create 'Support writer' --from qwen3.5-4b --system-file support.txt --set temperature=0.4
+ngtr models create 'Our style' --from qwen3.5-4b --adapter style.gguf --strength 0.8
+ngtr models share support-writer --out support-writer.ngtrmodel
+ngtr models create --file support-writer.ngtrmodel
+```
+
+They are kept in `<data>/local-custom.json`, apart from the list of downloaded models, so a missing base never loses what
+you wrote (`desktop/src/local-custom.ts`, `web/src/lib/models/local-custom.ts`).
 
 ## Speed check
 
@@ -256,6 +358,9 @@ two formats, and a request that names a model loads it, as a chat's does
 | `POST /v1/chat/completions`, `/v1/completions`, `/v1/responses` | OpenAI-compatible |
 | `POST /v1/messages`, `/v1/messages/count_tokens` | Anthropic-style |
 | `POST /v1/embeddings` | OpenAI-compatible, from an embedding model |
+| `POST /v1/audio/speech` | OpenAI-compatible, from a speech model: `wav` or `pcm` |
+| `POST /v1/audio/transcriptions` | OpenAI-compatible (a form with `file`), from a model that transcribes: `json` or `text` |
+| `POST /v1/systemone` | llama.cpp's own format for typed questions, from a decision model |
 
 The model name is a model's id from **Your models**. Every path goes to the model's engine through the gateway
 (`refusal` in `desktop/src/local-runner.ts` says which model answers which path, in words when it can't):
@@ -268,13 +373,10 @@ The model name is a model's id from **Your models**. Every path goes to the mode
 - **Embedding models** answer `/v1/embeddings` only. A GGUF whose header says how its vectors are pooled, or whose
   architecture can only encode (BERT and its kind), is one (`embed` in `desktop/src/gguf.ts`): llama-server runs it with
   `--embeddings`, reading each input in one batch, with no more context than it was trained for. Such models show
-  **Embeddings** in **Your models**, have no speed check, and are never in the chat picker. Get one with Ollama
-  (`ollama pull nomic-embed-text`) or LM Studio and add it under **Already on this computer**
-  ([Models you already have](#models-you-already-have)); **Find a model** searches chat models only.
-- **Speech isn't offered yet** (`/v1/audio/transcriptions`, `/v1/audio/speech`): the app has no local engine for it.
-  llama.cpp's release has no Whisper server, whisper.cpp doesn't publish server builds for every system, and models that
-  read audio through llama-server need an audio projector the app doesn't download
-  ([#85](https://github.com/NeuralGTR/NeuralGTR/issues/85)).
+  **Embeddings** in **Your models**, have no speed check, and are never in the chat picker. Get one with **Find a
+  model → Embeddings**, or add the one Ollama or LM Studio has ([Models you already have](#models-you-already-have)).
+- **Models that speak, transcribe or decide** answer the paths of their job
+  ([Speech, transcription and decisions](#speech-transcription-and-decisions)).
 
 **Pointing a tool at it** is one copy: the section shows the address and the key, and two blocks to paste,
 `OPENAI_BASE_URL` / `OPENAI_API_KEY` for OpenAI-compatible tools (embeddings too) and `ANTHROPIC_BASE_URL` /
@@ -392,29 +494,48 @@ it (`.github/workflows/ci.yml`, **Local models image**); it isn't published to a
 
 ## Starting a coding tool on your local models
 
-In the desktop app, **Settings → Models → On this computer → Local API for other apps** shows the command to copy
-once the API is on. `ngtr launch <tool>` starts another coding tool on this computer with its address, key and model set to one of your
-local models, through [the local API](#a-local-api-for-other-apps) (`desktop/cli/launch.ts`; what each tool is started
-with is `desktop/cli/launch-tools.ts`, tested as one table). Nothing is written to the tool's own settings files:
-everything is in the environment and the arguments of that one run, so your setup of the tool is never changed and
-there is nothing to undo.
+In the desktop app, **Settings → Models → On this computer → Use your models in other apps** lists the tools, each
+with its command to copy (`web/src/components/chat/launch-tools-card.tsx`). `ngtr launch <tool>` starts another coding
+tool on this computer with its address, key and model set to one of your local models, through [the local
+API](#a-local-api-for-other-apps) (`desktop/cli/launch.ts`; what each tool is started with is
+`desktop/cli/launch-tools.ts`, tested as one table; the list of tools is `web/src/lib/models/launch-tools.ts`, shared
+by `ngtr` and the desktop app). Nothing is written to the tool's own settings files: everything is in the environment
+and the arguments of that one run, so your setup of the tool is never changed and there is nothing to undo. Some tools
+take a model for one run only from a file they are given by name; that file is `ngtr`'s own, in a temporary folder
+only you can read, holds the key's variable and never the key, and is deleted when the tool ends.
+
+`ngtr launch` alone shows them all to pick from with the arrow keys: the ones you have first, what each one is, and the
+model it would get. A line at the top says whether the local API is on, or how to turn it on, and a missing tool shows
+how to get it. Without a terminal to pick in, name the tool.
 
 ```bash
+ngtr launch                             # pick one from the list
 ngtr launch claude                      # Claude Code on a local model
 ngtr launch codex --model qwen3.5-9b    # Codex CLI on this model
 ngtr launch aider -- --no-auto-commits  # after --: the tool's own arguments
+ngtr launch openclaw -- "fix the tests" # OpenClaw runs one task
+ngtr launch vscode                      # VS Code here; pick the model in Chat
 ngtr launch env -- my-tool --flag       # any program that reads OPENAI_* or ANTHROPIC_* variables
 ngtr launch claude --dry-run            # print what it would run, the key shown as <key>
-ngtr launch --list                      # the tools, whether each is installed, the model each would get
+ngtr launch --list                      # the same list, printed
 ```
 
-| Tool | `ngtr launch` | What it is started with (from each tool's own documentation, checked 2026-12-18) |
+| Tool | `ngtr launch` | What it is started with (from each tool's own documentation; the first five checked 2026-12-18, the rest 2026-12-22) |
 | --- | --- | --- |
 | Claude Code | `claude` | `ANTHROPIC_BASE_URL` (without `/v1`), the key as `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_MODEL` and the opus, sonnet, haiku and subagent model variables all set to the model, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`; `ANTHROPIC_API_KEY` and the Bedrock, Vertex and Foundry switches taken out of its environment |
 | Codex CLI | `codex` | `-c` overrides: a `neuralgtr` model provider at `/v1` with `wire_api = "responses"` and the key read from `NEURALGTR_API_KEY`, and the model |
 | opencode | `opencode` | `OPENCODE_CONFIG_CONTENT`, an inline config merged over yours, with a `neuralgtr` OpenAI-compatible provider and the model (`--model` on version 1; the new format and `--standalone` on version 2, read from `opencode --version`) |
 | Aider | `aider` | `OPENAI_API_BASE`, `OPENAI_API_KEY`, `--model openai/<id>` |
 | Qwen Code | `qwen` | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` |
+| Copilot CLI | `copilot` | `COPILOT_PROVIDERS_CONFIG`, a providers file for this run used instead of `~/.copilot/providers.json`, which gets the key with a command that prints `NEURALGTR_API_KEY`; `--model neuralgtr/<id>`; `COPILOT_OFFLINE=true`, so it needs no GitHub sign-in and sends GitHub no telemetry (GitHub's own features are off for the run) |
+| Droid | `droid` | `--settings`, a file merged over your settings for this run, with the model as a custom model whose key is `${NEURALGTR_API_KEY}`; `droid -- exec "…"` works too. Droid may still ask for its own sign-in |
+| Kimi Code | `kimi` | `KIMI_MODEL_NAME`, `KIMI_MODEL_API_KEY`, `KIMI_MODEL_PROVIDER_TYPE=openai`, `KIMI_MODEL_BASE_URL`, `KIMI_MODEL_CAPABILITIES`, `KIMI_MODEL_MAX_CONTEXT_SIZE`: a provider Kimi Code keeps in memory. The older Python `kimi-cli` has the same command and doesn't read them, so it isn't started |
+| Pi | `pi` | `-e`, an extension for this run that registers a `neuralgtr` provider with the key read from `NEURALGTR_API_KEY`; `--provider neuralgtr --model <id>` |
+| oh-my-pi | `omp` | The same with `-e` and `--model neuralgtr/<id>` |
+| Poolside | `poolside` | `POOLSIDE_STANDALONE_BASE_URL`, `POOLSIDE_API_KEY`, `POOLSIDE_STANDALONE_MODEL`, `POOLSIDE_STANDALONE_CONTEXT_LENGTH`, `--model <id>` (the command is `pool`) |
+| OpenClaw | `openclaw -- "<task>"` | `agent exec --config-override`, a `neuralgtr` provider merged over your config for one task and never saved, with the key as a reference to `NEURALGTR_API_KEY`; `--model neuralgtr/<id>`. One task at a time: its chat and its Gateway take no such option |
+| DeepSeek Harness | `dsh` | `web --patch`, a config layer for this run with a `neuralgtr` provider (`apiKeyEnv`) and the model as the default; `dsh -- headless "<task>"` starts that profile instead. For this run it stands in for other providers you added on the Models page. Needs version 0.3 or later: before it, saved settings win over the layer |
+| VS Code | `vscode` | The folder you are in, with nothing added to its environment (every terminal in it would inherit the key). The [NeuralGTR extension](vscode.md#local-models-in-vs-codes-chat) lists your local models in Chat |
 | Any command | `env -- <command>` | `OPENAI_BASE_URL`, `OPENAI_API_BASE`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` and `NEURALGTR_API_KEY` |
 
 - **The API and its key.** The local API must be on (**Settings → Models → On this computer → Local API for other
@@ -433,16 +554,34 @@ ngtr launch --list                      # the tools, whether each is installed, 
   used here.
 - **The context.** When the API says a model's context, Claude Code gets `CLAUDE_CODE_MAX_CONTEXT_TOKENS` and
   `CLAUDE_CODE_MAX_OUTPUT_TOKENS` (a quarter of the window, at most 32K; Claude Code's default room for its answer leaves
-  nothing of a 32K window and it refuses every prompt), Codex `model_context_window`, and opencode the model's limits.
+  nothing of a 32K window and it refuses every prompt), Codex `model_context_window`, and every other tool that takes
+  them the model's context and that same room for its answer.
 - **The tool runs** in the folder `ngtr` was started in, with your terminal; `ngtr` waits for it and ends with its exit
   code. A tool that isn't installed is named with where to get it; `ngtr` installs nothing.
 - **Your own settings can win.** Claude Code applies the `env` block of `~/.claude/settings.json` over the environment
   it is started with; when that block sets the address, key or model, `ngtr launch` says so. Tools that only read a
-  settings file (the Continue extension, editors) aren't launched: paste the address and key from the settings section
-  into them.
+  settings file (the Continue extension, other editors) aren't launched: paste the address and key from the settings
+  section into them.
 - **Checked** (2026-12-18): Claude Code 2.1 answered through `ngtr launch claude` from a stand-in for the local API
-  (the key, the model, a 32K context). The other tools follow their documentation and are covered by the table tests;
-  they weren't installed on the computer where this was written.
+  (the key, the model, a 32K context). 2026-12-22: `ngtr launch vscode` was run with `code --version` only, and the
+  files and their clean-up with scripts standing in for Copilot CLI, Pi, OpenClaw and DeepSeek Harness. Every other tool follows its documentation
+  and is covered by the table tests; none was installed on the computer where this was written.
+
+### Tools left out
+
+`ngtr launch` never changes a tool's own settings files, and doesn't start a tool in another home folder either: it
+would lose your sign-in, history and settings there. These tools can't be given a model any other way (checked
+2026-12-22):
+
+| Tool | Why | What it would need |
+| --- | --- | --- |
+| Cline | The address of a provider is only read from its saved providers (`cline auth … --baseurl` writes them) | A variable or an option for the address of one run |
+| Muse | The address and the command that gives the key are only taken from its settings file; `-c` refuses them, and its documentation says to use separate settings and data folders | `-c`, or a variable, for the address and the key |
+| Hermes | A custom address is set in `config.yaml`; the variables it also reads are replaced by its own `~/.hermes/.env`, so a chat could go to a cloud provider while `ngtr` says it is local | An option for one run that wins over that file |
+| Claude desktop app | Another provider is set up inside the app, or by an organization | An option when the app is started |
+| ChatGPT desktop app | It reads its providers from Codex's `config.toml`; no option for one run is documented | The `-c` overrides Codex CLI has |
+
+You can still set these up yourself with the address and key from **Local API for other apps**.
 
 ## Importing Safetensors weights
 
@@ -511,11 +650,28 @@ model loads, unloads and answers like any other.
   It has no key of its own, unlike llama-server, so another program on the computer that finds its port could use it; web
   pages can't read its answers (`--allowed-origins`).
   Python files in a model's repository are never downloaded, and the server is never told to trust one.
+- **Conversations remembered on disk** (below), if you turn it on.
 - **Which to pick.** GGUF stays the recommendation: with **Faster replies** it is as fast at prose and much faster at
   edits (table above), and the same on every system. MLX is there for models that come only in its format, and for
   anyone who finds theirs faster with it. It has no speculative decoding here.
 - **Only on Macs.** MLX is Apple's framework for its own chips; there is no such engine for Windows or Linux to offer, so
   this is the one part of local models that differs by system.
+
+### Conversations remembered on disk
+
+An engine keeps what it has read in memory, and loses it when the model unloads, so a long chat or project is read again
+from the start. **Remember conversations on disk (MLX)** under **Your models** (shown once you have an MLX model; off by
+default) keeps it in files: 5, 10 or 20 GB at most, the entries used longest ago dropped first.
+
+- **What is in the files:** what the model read, your messages and memories included, readable only by your account on
+  the computer. They aren't encrypted, and deleting a chat doesn't delete them: **Clear** or turning it off does, and an
+  entry nothing has used for a week goes when the app starts.
+- **Never kept:** private chats and the app's own short questions (titles, summaries). Another app's request is left out
+  when it says `"store": false`.
+- **How it works:** `desktop/src/mlx-cache.py` is MLX's own server with its prompt cache extended: an entry is written when
+  the server drops it for room or stops, and read back when a prompt starts the same way with at least 256 more tokens
+  than memory has. The files are in `<userData>/mlx-conversations`. A damaged file is deleted and the prompt read again.
+- llama-server has nothing like it here: its prompts stay in memory only.
 
 ## The bundled llama-server
 

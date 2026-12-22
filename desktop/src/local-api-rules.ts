@@ -11,7 +11,9 @@
 import { timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 
-import { GATEWAY_PATHS } from "./local-runner.js";
+import { localKeyOk as keyOk } from "@/lib/models/local-api";
+
+import { GATEWAY_PATHS, modalities, pathsFor, type Runs } from "./local-jobs.js";
 
 export interface ApiSettings {
   on: boolean;
@@ -31,9 +33,8 @@ export interface ApiSettings {
 export const DEFAULT_PORT = 11800;
 export const DEFAULT_SETTINGS: ApiSettings = { on: false, port: DEFAULT_PORT, key: "", origins: [] };
 const MAX_ORIGINS = 20;
-const KEY = /^ngtr-local-[A-Za-z0-9_-]{43}$/;
 
-export const keyOk = (k: unknown): k is string => typeof k === "string" && KEY.test(k);
+export { keyOk };
 export const portOk = (p: unknown): p is number => typeof p === "number" && Number.isInteger(p) && p >= 1024 && p <= 65535;
 
 /** A web origin as browsers send it: scheme, host and port only, no path, no wildcard. Null for anything else. */
@@ -158,17 +159,24 @@ export function corsHeaders(origin: string | null): Record<string, string> {
   };
 }
 
-/** The models in the format the client speaks: Anthropic's when it sends `anthropic-version`, else OpenAI's. */
+/** A model other programs may name. */
+export interface ApiModel extends Runs {
+  id: string;
+  name: string;
+  context: number | undefined;
+  images?: boolean;
+}
+
 /**
- * `GET /v1/models`. OpenAI's list also says which paths each model answers (`endpoints`), so a tool, or `ngtr launch`,
+ * `GET /v1/models`, in Anthropic's format when the client sends `anthropic-version`, else OpenAI's. OpenAI's list also says which paths each model answers (`endpoints`), so a tool, or `ngtr launch`,
  * can pick a chat model that speaks its format instead of an embedding model.
  */
-export function modelList(models: { id: string; name: string; context: number | undefined; endpoints: string[] }[], anthropic: boolean): unknown {
+export function modelList(models: ApiModel[], anthropic: boolean): unknown {
   if (anthropic) {
     const data = models.map((m) => ({ type: "model", id: m.id, display_name: m.name, created_at: "1970-01-01T00:00:00Z" }));
     return { data, has_more: false, first_id: data[0]?.id ?? null, last_id: data.at(-1)?.id ?? null };
   }
-  return { object: "list", data: models.map((m) => ({ id: m.id, object: "model", owned_by: "local", context_length: m.context, endpoints: m.endpoints })) };
+  return { object: "list", data: models.map((m) => ({ id: m.id, object: "model", owned_by: "local", context_length: m.context, architecture: modalities(m.jobs, !!m.images), endpoints: pathsFor(m) })) };
 }
 
 // ---- The lifecycle ----

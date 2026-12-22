@@ -30,6 +30,7 @@ import readline from "node:readline";
 import { BrowserWindow, app, desktopCapturer, dialog, globalShortcut, screen, session, shell, systemPreferences, type Display } from "electron";
 
 import { isAppUrl } from "../policy.js";
+import { lastWindow } from "../windows.js";
 
 import { hostPath, onHost } from "./host-command.js";
 import { ToolError } from "./rules.js";
@@ -416,7 +417,7 @@ export function screenTurnEnded(): void {
   endLive();
   if (!isOn(phase)) return;
   stopScreenControl();
-  const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && isAppUrl(w.webContents.getURL()));
+  const win = lastWindow();
   if (!win) return;
   if (win.isMinimized()) win.restore();
   win.show();

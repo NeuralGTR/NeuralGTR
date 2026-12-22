@@ -11,6 +11,7 @@
 
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -46,22 +47,26 @@ import { readZip } from "./zip.js";
 import { projectFiles } from "./project-files.js";
 import { projectMap } from "./project-map.js";
 import { approvalDetail, referencesForPrompt, setReferenceApproval } from "./references.js";
-import { approveFile, forget, isTrusted } from "./trust.js";
+import { approveFile, forget, isTrusted, trust } from "./trust.js";
 import { blocks, hookNote, hooksHash, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
-import { browserTool, browserView, closeBrowser, setBrowserEmitter } from "./browser.js";
+import { browserSettings, browserTool, browserView, closeBrowser, setBrowserEmitter } from "./browser.js";
 import { parseViewOp } from "./browser-rules.js";
-import { callChatTool, callTool as callMcpTool, chatToolReadOnly, chatTools, closeConnections, listServers, projectTools, saveUserServers, setFormAsker, setServerPlace, signInServer, untrustProject, watchServersInAccount } from "./mcp-host.js";
-import { chatCallQuestion, checkFormAnswer, type FormAnswer, type FormRequest } from "./mcp.js";
+import { appCall, callChatTool, callTool as callMcpTool, chatProject, chatToolReadOnly, chatTools, closeConnections, connectedSkills, listServers, mcpSkill, openApp, projectTools, readForApp, saveUserServers, setFormAsker, setServerPlace, signInServer, untrustProject, watchServer, watchServersInAccount } from "./mcp-host.js";
+import { keepFramesInPlace, mcpAppsOn, setMcpApps } from "./mcp-apps.js";
+import { appCallQuestion, chatCallQuestion, checkFormAnswer, type FormAnswer, type FormRequest } from "./mcp.js";
 import { isTool, runHooks, runTool, turnEndHooks } from "./run-tool.js";
 import { stopLanguageServers } from "./lsp.js";
-import { loadPlugins, pluginSummary, type Plugin } from "./plugins.js";
+import { installPlugin, newestPlugin, removePlugin, updatePlugin, type Ask as AskInstall } from "./plugin-install.js";
+import { loadPlugins, pluginAdds, pluginCommand, pluginCommands, pluginSummary, type Plugin } from "./plugins.js";
 import { loadRemembered, REMEMBERABLE_EXTRAS, rememberedCommand, saveRemembered, type Remembered } from "./remembered.js";
 import { Snapshots } from "./snapshots.js";
-import { approvalHash, commandProblem, enoughFor, type AutomationCommand } from "./automation-command.js";
+import { scriptLine } from "@/lib/agent/automations";
+import { approvalHash, commandProblem, enoughFor, fitsDialog, readScript, scriptRun, type AutomationCommand } from "./automation-command.js";
+import { automationWatcher } from "./automation-watch.js";
 import { Secrets } from "./secrets.js";
 import { computerId, computerName } from "./this-computer.js";
 import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalKeys, terminalResize, terminalState, type TerminalState } from "./terminal.js";
-import { backgroundEnded, gitCommit, locate, networkOffReady, projectChecks, projectInstructions, projectRoots, sandboxAvailable, sandboxCovers, sandboxed, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
+import { backgroundEnded, backgroundRunning, gitCommit, locate, networkOffReady, projectChecks, projectInstructions, projectRoots, sandboxAvailable, sandboxCovers, sandboxed, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
 import { createWorktree, finishTaskWorktree, mergeHelper, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
@@ -105,7 +110,7 @@ function save(list: StoredProject[]): void {
   writeFileSync(file(), JSON.stringify(list, null, 2));
 }
 
-function project(id: unknown): StoredProject {
+export function project(id: unknown): StoredProject {
   const p = load().find((x) => x.id === id);
   if (!p) throw new ToolError("This project isn't open any more. Open its folder again.");
   return p;
@@ -180,6 +185,9 @@ const HOST_CHANNELS = new Set([
   "code:plugins",
   "code:mcp-tools",
   "code:mcp-call",
+  "code:mcp-skill",
+  // An MCP app's call, checked against the session's rules there and asked about here (docs/product/code.md#mcp-apps).
+  "code:mcp-app-call",
   "code:browser",
   "computer:tool",
   // Whether screen control is on (docs/product/code.md#screen-control): the host offers the screen tools only then.
@@ -188,11 +196,14 @@ const HOST_CHANNELS = new Set([
   "screen:done",
   // A secret the user typed in the window for this call becomes the session's (secrets.ts), by name only: the value never
   // goes to the agent host, which has no way to offer one or read one back.
-  // An automation's fixed command (automation-command.ts): approved by the user in a native dialog when it is saved, and
-  // run only while it is exactly what they approved.
+  // An automation's fixed command or script (automation-command.ts): approved by the user in a native dialog when it is
+  // saved, and run only while it is exactly what they approved.
   "code:automation-approve",
   "code:automation-run",
   "code:automation-forget",
+  // What the MCP servers an automation listens to say (automation-watch.ts).
+  "code:automation-watch",
+  "code:automation-events",
   "code:secret-take",
   "code:secret-forget",
   "code:abort",
@@ -274,6 +285,39 @@ async function activeHooks(e: IpcMainInvokeEvent | null, p: StoredProject): Prom
 }
 
 
+/**
+ * The question before an MCP call that may change something, in a native dialog. No question for a tool its server marks
+ * as only reading, or one the user ticked "Don't ask again" for.
+ */
+async function mcpAllowed(e: IpcMainInvokeEvent | null, name: string, readOnly: boolean, question: () => { message: string; detail: string }): Promise<boolean> {
+  if (readOnly || remembered().tools.includes(`mcp:${name}`)) return true;
+  const win = windowOf(e);
+  const opts = { type: "warning" as const, ...question(), buttons: [say("allow"), say("dontAllow")], defaultId: 1, cancelId: 1, noLink: true, checkboxLabel: say("dontAskTool"), checkboxChecked: false };
+  const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+  if (r.response !== 0) return false;
+  if (r.checkboxChecked) remember("tools", `mcp:${name}`);
+  return true;
+}
+
+/** How often an app may be told no before its calls are refused without asking, until the user opens it again. */
+const APP_DECLINES = 3;
+const declinedApps = new Map<string, number>();
+/** Apps' questions come one at a time, and only a few may wait: a page can't bury the user in dialogs. */
+const MAX_APP_QUESTIONS = 5;
+let appQuestions = 0;
+let lastAppQuestion: Promise<unknown> = Promise.resolve();
+async function inTurn<T>(ask: () => Promise<T>): Promise<T> {
+  if (appQuestions >= MAX_APP_QUESTIONS) throw new ToolError("Too many calls are waiting for the user.");
+  appQuestions++;
+  const mine = lastAppQuestion.then(ask);
+  lastAppQuestion = mine.catch(() => undefined);
+  try {
+    return await mine;
+  } finally {
+    appQuestions--;
+  }
+}
+
 /** Where a plugin's approval is kept: yours once for every project, a project's per project (a worktree shares it). */
 const pluginKey = (pl: Plugin, p: StoredProject | null) => `${pl.scope === "user" ? "user" : (p!.worktreeOf ?? p!.id)}/${pl.id}`;
 
@@ -304,11 +348,16 @@ async function pluginList(e: IpcMainInvokeEvent | null, p: StoredProject | null,
       dir: pl.dir,
       approved,
       error: pl.error,
+      adds: pluginAdds(pl),
+      source: pl.source,
       ...(approved && m ? { hooks: pl.hooks, themes: m.themes, slots: m.slots } : {}),
     });
   }
   return { plugins: out };
 }
+
+/** The plugins turned on for a project (null: only yours): their commands and panels count, nobody else's. */
+const pluginsOn = async (p: StoredProject | null): Promise<Plugin[]> => (await loadPlugins(p?.root ?? null)).filter((pl) => pl.manifest && !pl.error && isTrusted("plugin", pluginKey(pl, p), pl.hash));
 
 export function installCodeHost(): void {
   const snaps = new Snapshots(path.join(app.getPath("userData"), "snapshots"));
@@ -334,6 +383,57 @@ export function installCodeHost(): void {
     if (!pl) throw new ToolError("No such plugin.");
     forget("plugin", pluginKey(pl, p));
     return { ok: true };
+  });
+  // Installing, updating and removing (docs/product/code.md#installing-plugins): only the window's, never the agent
+  // host's or a paired device's. The question is asked here, over what was fetched and checked; a yes turns on exactly that.
+  const askPlugin =
+    (e: IpcMainInvokeEvent | null): AskInstall =>
+    async (q) => {
+      const win = windowOf(e);
+      const detail = say("pluginInstallDetail", { summary: q.summary, source: q.source });
+      const opts = {
+        type: "warning" as const,
+        message: say("pluginInstallMessage", { action: q.action, name: q.name, version: q.version, before: q.before }),
+        detail: detail.slice(0, 6000),
+        buttons: [say("pluginInstallAllow", { action: q.action }), say("cancel")],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+      };
+      return (win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)).response === 0;
+    };
+  const put = (r: { id: string; hash: string } | null) => {
+    if (r) trust("plugin", `user/${r.id}`, r.hash);
+    return { id: r?.id ?? null };
+  };
+  handle("code:plugin-install", async (e, a) => put(await installPlugin(String(a.source ?? "").slice(0, 1000), askPlugin(e))));
+  handle("code:plugin-check", async (_e, a) => ({ newest: await newestPlugin(String(a.id ?? "")) }));
+  handle("code:plugin-update", async (e, a) => put(await updatePlugin(String(a.id ?? ""), askPlugin(e))));
+  handle("code:plugin-remove", async (e, a) => {
+    const id = String(a.id ?? "");
+    const removed = await removePlugin(id, async (pl) => {
+      const win = windowOf(e);
+      const opts = {
+        type: "warning" as const,
+        message: say("pluginRemoveMessage", { name: pl.manifest?.name ?? path.basename(pl.dir) }),
+        detail: say("pluginRemoveDetail", { dir: pl.dir }),
+        buttons: [say("pluginRemoveAllow"), say("cancel")],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+      };
+      return (win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)).response === 0;
+    });
+    if (removed) forget("plugin", `user/${id}`);
+    return { removed };
+  });
+  // A panel's page, for the sandboxed frame it runs in: read again each time, so only text that is approved now.
+  handle("code:plugin-page", async (_e, a) => {
+    const pl = (await pluginsOn(a.project ? project(a.project) : null)).find((x) => x.id === a.id);
+    const slot = pl?.manifest?.slots.find((s) => s.slot === "panel" && s.id === a.panel);
+    const html = slot?.slot === "panel" ? pl?.pages.get(slot.file) : undefined;
+    if (html === undefined) throw new ToolError("This plugin isn't on, or it changed. Review it again.");
+    return { html };
   });
 
   // Folders picked in a native dialog, never paths from the page. Several may be picked at once.
@@ -752,7 +852,12 @@ export function installCodeHost(): void {
   // Skills and custom slash commands (docs/product/code.md#skills-and-slash-commands), read fresh each time.
   // Without a project (chats, Settings → Skills) only your own skills count: ~/.neuralgtr/skills and ~/.agents/skills.
   const skillHost = (a: Args): Project => (a.project ? project(a.project) : { root: path.join(app.getPath("userData"), "no-project"), network: false });
-  handle("code:custom", async (_e, a) => listCustom(skillHost(a)));
+  handle("code:custom", async (_e, a) => {
+    const p = skillHost(a);
+    const own = await listCustom(p);
+    const on = pluginCommands(await pluginsOn(a.project ? project(a.project) : null));
+    return { commands: [...own.commands, ...on], skills: [...own.skills, ...(a.project ? connectedSkills(project(a.project).id) : []).map((s) => ({ ...s, source: "mcp" as const }))] };
+  });
   handle("code:agents", async (_e, a) => listAgents(skillHost(a)));
   handle("code:skill-load", async (_e, a) => skillTool(skillHost(a), { name: String(a.name ?? ""), file: typeof a.file === "string" ? a.file : undefined }));
   handle("code:command", async (_e, a) => commandText(project(a.project), String(a.name ?? "")));
@@ -761,7 +866,14 @@ export function installCodeHost(): void {
   handle("code:command-run", async (e, a) => {
     const p = project(a.project);
     const name = String(a.name ?? "");
-    return runCommandFile(p, name, String(a.args ?? "").slice(0, 10_000), {
+    const args = String(a.args ?? "").slice(0, 10_000);
+    // `<plugin>:<command>`: a turned-on plugin's prompt; a command's own file can't have such a name.
+    if (name.includes(":")) {
+      const found = pluginCommand(await pluginsOn(p), name, args);
+      if (!found) throw new ToolError(`No command /${name}.`);
+      return found;
+    }
+    return runCommandFile(p, name, args, {
       approve: (text) =>
         approveFile(e, "command", `${p.worktreeOf ?? p.id}:${name}`, hooksHash(text), {
           message: say("commandMessage", { name }),
@@ -879,37 +991,66 @@ export function installCodeHost(): void {
     return true;
   });
 
-  // Automations that run a command (docs/product/code.md#automations-that-run-a-command).
-  const automationCommand = (a: Args): { p: StoredProject; c: AutomationCommand } => {
+  // Automations that run a command or a script (docs/product/code.md#automations-that-run-a-command).
+  const automationCommand = async (a: Args): Promise<{ p: StoredProject; c: AutomationCommand }> => {
     const p = project(a.project);
     const main = p.worktreeOf ? project(p.worktreeOf) : p;
     const automation = String(a.automation ?? "");
-    const problem = /^[\w-]{1,64}$/.test(automation) ? commandProblem(a.command) : "Unknown automation.";
+    if (!/^[\w-]{1,64}$/.test(automation)) throw new ToolError("Unknown automation.");
+    if (a.script !== undefined) {
+      // Always the project's own file, also for a run in a worktree, which may not have it.
+      const s = await readScript(main.root, a.script);
+      return { p, c: { automation, project: main.id, root: main.root, command: s.text, script: s.script } };
+    }
+    const problem = commandProblem(a.command);
     if (problem) throw new ToolError(problem);
     return { p, c: { automation, project: main.id, root: main.root, command: a.command as string } };
   };
   handle("code:automation-approve", async (e, a) => {
-    const { p, c } = automationCommand(a);
-    checkPolicy("run_command", { command: c.command });
+    const { p, c } = await automationCommand(a);
+    checkPolicy("run_command", { command: c.script ? scriptLine(c.script) : c.command });
+    if (c.script) await (await scriptRun(c.script, c.command, process.platform)).done();
     const boxed = sandboxed(p);
     if (enoughFor(c, boxed).some((h) => isTrusted("automation", c.automation, h))) return true;
+    const name = String(a.name ?? "").slice(0, 80);
+    const detail = (content: string) =>
+      c.script
+        ? say("automationScriptDetail", { script: c.script, content, folder: c.root, sandbox: boxed ? "on" : "off" })
+        : say("automationDetail", { command: content, folder: c.root, sandbox: boxed ? "on" : "off" });
+    const lines = c.command.split("\n").length;
+    // Too long to show whole: it is opened as plain text, and only then can it be allowed.
+    let copy: string | null = null;
+    const read = {
+      label: say("readItAll"),
+      detail: detail(say("openedToRead", { lines })),
+      open: async () => {
+        copy = await mkdtemp(path.join(os.tmpdir(), "neuralgtr-read-"));
+        const file = path.join(copy, "automation.txt");
+        await writeFile(file, c.command, { mode: 0o600 });
+        const err = await shell.openPath(file);
+        if (err) throw new ToolError(`Couldn't open the text to read it: ${err}`);
+      },
+    };
+    const whole = fitsDialog(c.command);
     return approveFile(
       e,
       "automation",
       c.automation,
       approvalHash(c, boxed),
       {
-        message: say("automationMessage", { name: String(a.name ?? "").slice(0, 80) }),
-        detail: say("automationDetail", { command: c.command, folder: c.root, sandbox: boxed ? "on" : "off" }),
-        allow: say("automationAllow"),
+        message: c.script ? say("automationScriptMessage", { name }) : say("automationMessage", { name }),
+        detail: detail(whole ? c.command : say("tooLongToShow", { lines })),
+        allow: c.script ? say("automationScriptAllow") : say("automationAllow"),
+        ...(whole ? {} : { read }),
       },
       true,
-    );
+    ).finally(() => copy && void rm(copy, { recursive: true, force: true }).catch(() => undefined));
   });
   handle("code:automation-run", async (e, a) => {
-    const { p, c } = automationCommand(a);
+    const { p, c } = await automationCommand(a);
+    if (c.script) checkPolicy("run_command", { command: scriptLine(c.script) });
     if (!enoughFor(c, sandboxed(p)).some((h) => isTrusted("automation", c.automation, h)))
-      throw new ToolError("This command isn't the one you approved for the automation (the command, the folder or the sandbox changed). Open the automation and save it to approve it again.");
+      throw new ToolError(`This ${c.script ? "script" : "command"} isn't the one you approved for the automation (the ${c.script ? "file" : "command"}, the folder or the sandbox changed). Open the automation and save it to approve it again.`);
     const callId = typeof a.callId === "string" ? a.callId : randomUUID();
     const ctl = new AbortController();
     running.set(callId, ctl);
@@ -917,7 +1058,12 @@ export function installCodeHost(): void {
     const timer = setTimeout(() => ctl.abort(), AUTOMATION_COMMAND_MS);
     try {
       const hooks = a.hooks === false ? [] : await activeHooks(e, p);
-      return await runTool(p, hooks, "run_command", { command: c.command, timeout_ms: 600_000 }, ctl.signal, { format: false, diagnostics: false });
+      const run = c.script ? await scriptRun(c.script, c.command, process.platform) : { command: c.command, done: async () => undefined };
+      try {
+        return await runTool(p, hooks, "run_command", { command: run.command, timeout_ms: 600_000 }, ctl.signal, { format: false, diagnostics: false });
+      } finally {
+        await run.done();
+      }
     } finally {
       clearTimeout(timer);
       running.delete(callId);
@@ -927,6 +1073,10 @@ export function installCodeHost(): void {
     forget("automation", String(a.automation ?? ""));
     return true;
   });
+  // Automations an MCP server's events start (docs/product/code.md#automations-started-by-an-mcp-server).
+  const watcher = automationWatcher((w, onChange, signal, ready) => watchServer(project(w.project), w, onChange, signal, ready));
+  handle("code:automation-watch", async (_e, a) => watcher.set(a.watches));
+  handle("code:automation-events", async () => watcher.next());
 
   // turn_end hooks, when the agent ends its turn. One that exits 2 sends its output back to the agent, which goes on.
   handle("code:hooks-turn-end", async (e, a) => {
@@ -983,6 +1133,11 @@ export function installCodeHost(): void {
       running.delete(callId);
     }
   });
+  // A skill of one of the project's MCP servers (docs/product/code.md#skills-from-mcp-servers), approved here first.
+  handle("code:mcp-skill", async (e, a) => {
+    checkPolicy("skill", { name: a.name });
+    return mcpSkill(e, project(a.project), a.name, typeof a.file === "string" && a.file ? a.file : undefined, a.present !== false);
+  });
   // Your MCP servers in chats (docs/product/code.md#mcp-servers-in-chats): no project, no hooks. A tool the server
   // doesn't mark read-only is asked about in a native dialog on every call; the page can't skip it.
   handle("chat:mcp-tools", async () => chatTools());
@@ -990,24 +1145,7 @@ export function installCodeHost(): void {
     const name = String(a.name);
     const args = (a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {}) as Args;
     checkPolicy(name, args);
-    if (!chatToolReadOnly(name) && !remembered().tools.includes(`mcp:${name}`)) {
-      const { message, detail } = chatCallQuestion(name, args);
-      const win = windowOf(e);
-      const opts = {
-        type: "warning" as const,
-        message,
-        detail,
-        buttons: [say("allow"), say("dontAllow")],
-        defaultId: 1,
-        cancelId: 1,
-        noLink: true,
-        checkboxLabel: say("dontAskTool"),
-        checkboxChecked: false,
-      };
-      const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
-      if (r.response !== 0) throw new ToolError("The user didn't allow this. Ask them what to do instead.");
-      if (r.checkboxChecked) remember("tools", `mcp:${name}`);
-    }
+    if (!(await mcpAllowed(e, name, chatToolReadOnly(name), () => chatCallQuestion(name, args)))) throw new ToolError("The user didn't allow this. Ask them what to do instead.");
     const callId = typeof a.callId === "string" ? a.callId : randomUUID();
     const ctl = new AbortController();
     running.set(callId, ctl);
@@ -1017,6 +1155,57 @@ export function installCodeHost(): void {
       running.delete(callId);
     }
   });
+  // MCP Apps (docs/product/code.md#mcp-apps): a server's own page in the conversation. The switch is one for chats and
+  // Code; changing it starts the servers again, since what they offer depends on it.
+  handle("code:mcp-apps", async (_e, a) => {
+    if (typeof a.on === "boolean" && a.on !== mcpAppsOn()) {
+      setMcpApps(a.on);
+      closeConnections();
+    }
+    return { on: mcpAppsOn() };
+  });
+  app.on("web-contents-created", (_e, contents) => keepFramesInPlace(contents));
+  const appPlace = (a: Args) => (a.project === "@chats" ? chatProject() : project(a.project));
+  // The page of a call's app, or (`read`) a resource that app asks its server for. Window only.
+  // `start`: the user asked to connect to its server first, for a conversation opened again.
+  handle("code:mcp-app", async (e, a) => {
+    if (typeof a.read === "string") return readForApp(appPlace(a), String(a.name), a.read);
+    declinedApps.delete(`${String(a.project)}:${String(a.name)}`);
+    if (a.start === true && mcpAppsOn()) await (a.project === "@chats" ? chatTools() : projectTools(e, project(a.project)));
+    return openApp(appPlace(a), String(a.name));
+  });
+  // A tool call an app makes. In a session it comes through the agent host, which has its rules; a chat's from the window.
+  const appToolCall = async (e: IpcMainInvokeEvent | null, p: ReturnType<typeof chatProject>, a: Args, hooked: StoredProject | null) => {
+    const origin = String(a.name);
+    const args = (a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {}) as Args;
+    const call = appCall(p, origin, String(a.tool));
+    checkPolicy(call.name, args);
+    const from = `${p.id}:${origin}`;
+    const allowed = await inTurn(async () => {
+      const no = declinedApps.get(from) ?? 0;
+      if (no >= APP_DECLINES) return false;
+      const ok = await mcpAllowed(e, call.name, call.readOnly, () => appCallQuestion(call.server, String(a.tool), args));
+      if (!ok) declinedApps.set(from, no + 1);
+      return ok;
+    });
+    if (!allowed) throw new ToolError("The user didn't allow this.");
+    const signal = AbortSignal.timeout(5 * 60_000);
+    if (!hooked) return call.run(args, signal);
+    const hooks = await activeHooks(e, hooked);
+    for (const r of await runHooks(hooked, hooks, "before_tool", { tool: call.name, args }, signal)) if (blocks(r)) throw new ToolError(`A hook blocked this call.\n${hookNote(r)}`);
+    const out = await call.run(args, signal);
+    await runHooks(hooked, hooks, "after_tool", { tool: call.name, args, output: JSON.stringify(out).slice(0, 20_000) }, signal);
+    return out;
+  };
+  handle("code:mcp-app-call", async (e, a) => {
+    const p = project(a.project);
+    // `find`: the name the session's rules know the tool by, and whose rules (a worktree has its project's), before
+    // anything is asked or run.
+    if (a.find === true) return { name: appCall(p, String(a.name), String(a.tool)).name, rules: p.worktreeOf ?? p.id };
+    // Hooks turned off in Settings are only turned off: the project's folder still names the call's project.
+    return appToolCall(e, p, a, a.hooks === false ? null : p);
+  });
+  handle("chat:mcp-app-call", async (e, a) => appToolCall(e, chatProject(), a, null));
   handle("code:mcp-servers", async (_e, a) => listServers(a.project ? project(a.project) : null));
   // OAuth sign-ins (docs/product/code.md#signing-in-to-mcp-servers): window only, the user clicks Sign in. The
   // server is named, its address read from the saved settings.
@@ -1049,7 +1238,8 @@ export function installCodeHost(): void {
     return true;
   });
 
-  // The agent's browser (docs/product/code.md#the-agent-browser): this computer's servers and the project's files only.
+  // The agent's browser (docs/product/code.md#the-agent-browser): the project's files, this computer's servers and websites, each new site
+  // asked about (browser.ts).
   handle("code:browser", async (_e, a) => {
     const p = project(a.project);
     const args = (a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {}) as Args;
@@ -1065,6 +1255,8 @@ export function installCodeHost(): void {
     const win = e ? BrowserWindow.fromWebContents(e.sender) : null;
     const op = parseViewOp(a);
     if (!win || !op) throw new ToolError("Not a browser panel request.");
+    // Settings → Browser: the profile and every project's sites, with no project of its own.
+    if (a.project === undefined) return browserSettings(win, op, (id) => load().find((p) => p.id === id)?.name);
     return browserView(project(a.project), win, op);
   });
 
@@ -1246,6 +1438,7 @@ export function installCodeHost(): void {
     return true;
   });
   // Background commands of a project that ended since the agent last heard (lines for the model, each once).
+  handle("code:background-list", async (_e, a) => backgroundRunning(project(a.project)));
   handle("code:background-ended", async (_e, a) => backgroundEnded(project(a.project)));
 
   handle("code:checkpoint", async (_e, a) => snaps.takeAll(projectRoots(project(a.project)), String(a.label ?? "checkpoint")));

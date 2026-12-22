@@ -4,7 +4,8 @@
     "truncated": " · 已截断",
     "video": "视频{length, select, none {} other { · {length}}}",
     "emptyZip": "{name}：其中没有文本、代码、PDF、Word 或 Excel 文件。",
-    "moreSkipped": "{first}（另有 {count, plural, other {# 个文件}}被跳过）"
+    "moreSkipped": "{first}（另有 {count, plural, other {# 个文件}}被跳过）",
+    "mention": "在消息中写入 @{name}"
   },
   "canvasPanel": {
     "canvas": "画布",
@@ -33,11 +34,11 @@
   "chatApp": {
     "loadingNeuralgtr": "正在加载 NeuralGTR",
     "openSidebar": "打开侧边栏",
-    "openSidebarB": "打开侧边栏（⌘B）",
+    "openSidebarB": "{keys, select, none {打开侧边栏} other {打开侧边栏（{keys}）}}",
     "untitled": "未命名",
     "closeSidebar": "关闭侧边栏",
     "newChat": "新对话",
-    "newChatO": "新对话（⌘O）",
+    "newChatO": "{keys, select, none {新对话} other {新对话（{keys}）}}",
     "peopleInThisChat": "此对话中的人、链接、退出",
     "shareThisChatOr": "分享此对话，或与他人一起对话",
     "shared": "已分享 · {members, number}",
@@ -48,8 +49,8 @@
     "saveChat": "保存对话",
     "turnOffPrivateChat": "关闭私密对话",
     "privateChat": "私密对话",
-    "leavePrivateChatP": "退出私密对话（⌘⇧P）",
-    "privateChatNotSaved": "私密对话：不保存，不使用记忆（⌘⇧P）",
+    "leavePrivateChatP": "{keys, select, none {退出私密对话} other {退出私密对话（{keys}）}}",
+    "privateChatNotSaved": "{keys, select, none {私密对话：不保存，不使用记忆} other {私密对话：不保存，不使用记忆（{keys}）}}",
     "private": "私密",
     "more": "更多",
     "keepItInYour": "保留在你的对话中",
@@ -182,6 +183,12 @@
     "send": "发送",
     "none": "无",
     "pickOne": "选择一项"
+  },
+  "modelSwitch": {
+    "local": "{name} 第一次参与此对话，会先通读全部内容（约 {tokens, number, compact} 个 token）。下一条回复会较晚开始。",
+    "provider": "{name} 第一次参与此对话，你的下一条消息会重新发送全部内容：使用你的密钥，约 {tokens, number, compact} 个输入 token。",
+    "priced": "{name} 第一次参与此对话，你的下一条消息会重新发送全部内容：使用你的密钥，约 {tokens, number, compact} 个输入 token（{cost}）。",
+    "ours": "{name} 第一次参与此对话，会先通读全部内容（约 {tokens, number, compact} 个 token）。这会消耗更多额度。"
   },
   "messageBubble": {
     "failed": "· {failed, number} 个失败",
@@ -618,8 +625,8 @@
   },
   "waitStatus": {
     "waitingFor": "正在等待 {provider}…",
-    "localReading": "你的电脑正在开始工作…",
-    "localReadingDetail": "如果你电脑上的模型之前没有在使用，会先加载，然后读取对话。长对话和长页面需要一点时间。",
+    "localReading": "正在准备回答… {share, number, percent}",
+    "localReadingDetail": "新对话耗时最长，因为模型会先阅读说明和工具，再阅读你的消息。之后会更快。",
     "localSlow": "你的电脑需要一些时间…",
     "localSlowDetail": "可能是内存不足。关闭其他应用或选择较小的模型会有帮助。",
     "providerWorking": "{provider} 正在处理…",
@@ -637,7 +644,9 @@
     "loading": "正在加载模型…",
     "loadingDetail": "马上就好。",
     "stillStarting": "仍在启动…",
-    "stillStartingDetail": "这比平时要久。你可以停止后重试。"
+    "stillStartingDetail": "这比平时要久。你可以停止后重试。",
+    "localLoading": "正在您的电脑上加载模型…",
+    "localLoadingDetail": "仅在一段时间未使用后需要加载，之后会在消息之间保持就绪。"
   },
   "errors": {
     "generic": "出了点问题。",
@@ -646,7 +655,8 @@
     "stalledOut": "模型停止了回答，并且在 {count, plural, other {# 次尝试}}后仍未回答。请重新发送消息，或选择另一个模型。",
     "connectionLost": "与 NeuralGTR 的连接已断开，且未能恢复。请检查网络后重新发送消息。",
     "stalledMidReply": "模型在回复中途停止了回答。",
-    "droppedMidReply": "连接在回复中途中断。"
+    "droppedMidReply": "连接在回复中途中断。",
+    "tooLong": "此消息及其文件超出了模型一次能读取的长度。请发送更短的消息或更少的文件，或选择上下文窗口更大的模型。"
   },
   "retry": {
     "minutes": "{count, number} 分钟",
@@ -815,5 +825,31 @@
       "signInButton": "登录以分享",
       "unavailable": "此服务器未开启项目共享，因此只有你能看到此项目。"
     }
+  },
+  "mcpApp": {
+    "from": "来自 {server} 的应用",
+    "notOurs": "由服务器制作，而非 NeuralGTR",
+    "reaches": "{count, plural, other {可连接到 {first} 等 # 个网站}}",
+    "reachesNothing": "无法自行连接互联网",
+    "larger": "放大",
+    "smaller": "缩小",
+    "show": "显示",
+    "hide": "隐藏",
+    "close": "关闭放大视图",
+    "asks": "来自 {server} 的应用向您提问",
+    "askLink": "来自 {server} 的应用想在您的浏览器中打开此地址：",
+    "askMessage": "来自 {server} 的应用想以您的名义发送此消息：",
+    "no": "不允许",
+    "openLink": "打开",
+    "send": "发送",
+    "onlyDesktop": "请在已连接此服务器的 NeuralGTR Desktop 中打开此对话以使用其应用。",
+    "failed": "无法显示该应用。{error}",
+    "stopped": "该应用执行了不允许的操作，已被停止。",
+    "silent": "该应用没有启动。",
+    "retry": "连接并重试",
+    "loading": "正在启动应用…",
+    "panelFrom": "{title}，来自插件 {plugin}",
+    "notOursPlugin": "由插件提供，并非 NeuralGTR",
+    "tryAgain": "重试"
   }
 }

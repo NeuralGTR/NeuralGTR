@@ -127,6 +127,8 @@ export interface ProviderConnection {
   models: string[];
   /** The context window of a model this computer runs (lib/models/local-models.ts); other connections leave it out. */
   context?: number;
+  /** Whether a model this computer runs reads images: known for sure here, so it wins over the model catalog. */
+  vision?: boolean;
 }
 
 /** Extra HTTP headers sent with every request to the provider (a gateway's own key, an org id). */
@@ -272,7 +274,7 @@ export function normalizeConnection(
     .slice(0, MAX_MODELS);
   const headers = normalizeHeaders(o.headers);
   const context = typeof o.context === "number" && Number.isInteger(o.context) && o.context > 0 && o.context <= 10_000_000 ? o.context : undefined;
-  return { id, kind, label, baseUrl, models: [...new Set(models)], ...(context ? { context } : {}), key, headers };
+  return { id, kind, label, baseUrl, models: [...new Set(models)], ...(context ? { context } : {}), ...(typeof o.vision === "boolean" ? { vision: o.vision } : {}), key, headers };
 }
 
 /** Device connections as the request header (base64url JSON; keys included). */

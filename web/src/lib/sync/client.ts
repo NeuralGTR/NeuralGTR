@@ -12,6 +12,7 @@
  * (lib/sync/code-sessions.ts) are written by the computer they run on; other devices only keep them.
  */
 
+import { currentDefaults } from "@/lib/chat/conversation-store";
 import { CODE_SESSIONS_KEY, type SyncedCodeSession } from "@/lib/sync/code-sessions";
 import type { Preferences } from "@/lib/sync/preferences";
 import { ID_PATTERN, type SyncItem, type SyncKind } from "@/lib/sync/types";
@@ -235,7 +236,8 @@ export function mergeRemote(data: LocalData, state: SyncState, remote: SyncItem[
     } else if (r.kind === "settings" && !r.deleted && JSON.stringify(syncedSettings(settings)) !== JSON.stringify(r.data)) {
       const { location: _ignored, ...remoteSettings } = r.data as Partial<ChatSettings>;
       void _ignored;
-      settings = { ...settings, ...remoteSettings };
+      // A copy from an app that didn't have today's defaults yet doesn't bring the old ones back.
+      settings = { ...settings, ...currentDefaults(remoteSettings) };
     } else if (r.kind === "preferences" && !r.deleted && preferences && JSON.stringify(preferences) !== JSON.stringify(r.data)) preferences = r.data as Preferences;
     if (
       before.conversations !== conversations ||

@@ -35,6 +35,8 @@ interface ModelPickerProps {
   placement?: "up" | "down" | "reply";
   /** In a chat: show the chat window of our hosted models (NEURALGTR_CHAT_CONTEXT); Code shows the whole one. */
   forChat?: boolean;
+  /** The page says right beside the box where the messages go: the button drops that label when its form is narrow. */
+  placeSaid?: boolean;
   /** Chats: the user's model presets (lib/models/presets.ts), listed first, and the picked one's id. */
   presets?: ModelPreset[];
   preset?: string;
@@ -71,6 +73,7 @@ export function ModelPicker({
   onConnect,
   placement = "up",
   forChat = false,
+  placeSaid = false,
   presets = [],
   preset,
   onPreset,
@@ -288,7 +291,7 @@ export function ModelPicker({
             {/* Where the chat goes, always (docs/product/web.md#model-picker): this computer, the user's provider, or our servers. */}
             {current && (
               <span
-                className={`label max-w-28 shrink-0 truncate rounded-full border border-border px-1.5 text-[11px] ${placement === "down" ? "font-normal text-muted" : ""}`}
+                className={`label max-w-28 shrink-0 truncate rounded-full border border-border px-1.5 text-[11px] ${placement === "down" ? "font-normal text-muted" : ""} ${placeSaid ? "@max-2xl:hidden" : ""}`}
                 title={isAnywhereModel(current) ? tr("anywhereTitle") : current.provider && !isLocalModel(current) ? tr("sentWithYourKey", { label: current.provider.label }) : undefined}
               >
                 {isLocalModel(current) ? tr("onThisComputer") : current.provider ? current.provider.label : tr("hosted")}

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { recognizerClass } from "@/hooks/use-dictation";
 import { track } from "@/lib/analytics/client";
 import { openMic, type Mic } from "@/lib/voice/mic";
-import { isRecognizerOutage, recognizerFailed, speechEngine, transcribeSamples, type Transcript } from "@/lib/voice/transcribe";
+import { isRecognizerOutage, recognizerFailed, speechEngine, transcribeSamples, type SpeechEngine, type Transcript } from "@/lib/voice/transcribe";
 import { createSpeaker, outputLevel, warmUpVoice, type Speaker } from "@/lib/voice/tts";
 import { createEchoGate, createEndpointer, createSentenceStream, isNonSpeech, looksUnfinished, whisperPrompt } from "@/lib/voice/voice";
 
@@ -139,7 +139,7 @@ export function useVoiceMode(options: VoiceModeOptions) {
 
   /** Records and transcribes one turn with Whisper (`engine`). `bargeAt`: the mic position where the user cut into the reply. */
   const whisperTurn = useCallback(
-    (mic: Mic, engine: "server" | "device", signal: AbortSignal, bargeAt: number | null): Promise<Transcript | null> =>
+    (mic: Mic, engine: Exclude<SpeechEngine, "browser">, signal: AbortSignal, bargeAt: number | null): Promise<Transcript | null> =>
       new Promise((resolve, reject) => {
         const ep = createEndpointer();
         const preroll = Math.round(PREROLL_S * mic.rate);
