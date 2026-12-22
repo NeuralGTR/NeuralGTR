@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BrowserWindow, dialog, safeStorage, session, shell } from "./electron";
 import { answered, ask, askThrough, type AskMessage, type Questions } from "./native";
-import { toLine } from "./serve";
+import { fromLine, toLine } from "./serve";
 
 const rect = { x: 0, y: 25, width: 1440, height: 875 };
 const screen = { id: 1, bounds: { x: 0, y: 0, width: 1440, height: 900 }, work: rect };
@@ -42,6 +42,8 @@ const EXAMPLES: { [K in keyof Questions]: { arg: Questions[K]; value: unknown } 
   "proxy.resolve": { arg: { url: "https://example.com/" }, value: { proxy: "PROXY proxy.example.com:8080; DIRECT" } },
   "screen.pictures": { arg: { of: "windows", width: 1280, height: 800 }, value: { pictures: [{ id: 42, name: "Notes", width: 640, height: 400, jpeg: "/9j/" }] } },
   "screen.overlay": { arg: { screen, paused: false, hidden: false }, value: { windows: [77] } },
+  "picture.fit": { arg: { data: new Uint8Array([137, 80, 78, 71]), side: 1024 }, value: { jpeg: new Uint8Array([255, 216]) } },
+  "pdf.draw": { arg: { data: new Uint8Array([37, 80, 68, 70]), pages: 20, side: 1600 }, value: { jpegs: [new Uint8Array([255, 216])] } },
   "screen.pointer": { arg: { x: 10.5, y: 20, click: true }, value: null },
   "screen.stop-key": { arg: { on: true }, value: null },
   "screen.ask-accessibility": { arg: {}, value: null },
@@ -51,8 +53,8 @@ let asked: AskMessage[] = [];
 /** Answers every question with this message, as the line the app writes. */
 const answerWith = (part: object) =>
   askThrough((m) => {
-    asked.push(JSON.parse(toLine(m)) as AskMessage);
-    answered(JSON.parse(JSON.stringify({ t: "answer", id: m.id, ...part })));
+    asked.push(fromLine(toLine(m)) as AskMessage);
+    answered(fromLine(toLine({ t: "answer", id: m.id, ...part } as never)));
   });
 
 beforeEach(() => {
@@ -62,7 +64,7 @@ beforeEach(() => {
 
 it("records one of each question for the Rust side", async () => {
   const rows = Object.entries(EXAMPLES).map(([what, { arg, value }]) => ({ ask: { t: "ask", id: 7, what, arg }, answer: { t: "answer", id: 7, ok: true, value } }));
-  await expect(`[\n${rows.map((r) => JSON.stringify(r)).join(",\n")}\n]\n`).toMatchFileSnapshot(path.resolve(import.meta.dirname, "../../../app/fixtures/native.json"));
+  await expect(`[\n${rows.map((r) => toLine(r as never)).join(",\n")}\n]\n`).toMatchFileSnapshot(path.resolve(import.meta.dirname, "../../../app/fixtures/native.json"));
 });
 
 describe("an answer", () => {

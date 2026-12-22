@@ -3,14 +3,17 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use everglass::Proxy;
 use ngtr_client::{Client, FromHost, Question};
 use ngtr_keychain::Keychain;
-use ngtr_protocol::{Answer, Ask, Secret};
-use serde_json::Value;
+use ngtr_protocol::{Answer, Ask, Bytes, Secret};
+use serde_json::{Value, json};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
 
+use crate::attach::Handed;
 use crate::desk::{Connect, Msg, Out, Tag};
 
 type Open = Arc<Mutex<HashMap<u64, Question>>>;
@@ -49,6 +52,15 @@ pub fn connect(client: Client, from_host: UnboundedReceiver<FromHost>, keychain:
                 let (reply, to) = (client.call::<Value>(channel, arg), to.clone());
                 on.spawn(async move { to.send(Msg::Reply(tag, reply.await.map_err(|e| e.to_string()))) });
             }
+            Out::Read { files, images, taken } => {
+                let (client, to) = (client.clone(), to.clone());
+                on.spawn(async move {
+                    let files = tokio::task::spawn_blocking(move || files.into_iter().map(handed).collect::<Vec<Value>>()).await;
+                    let arg = json!({ "files": files.unwrap_or_default(), "images": images, "taken": taken });
+                    let read = client.call::<Value>("app:read-files", Some(arg)).await;
+                    to.send(Msg::Reply(Tag::Read, read.map_err(|e| e.to_string())))
+                });
+            }
             Out::Answer(id, answer) => {
                 if let Some(q) = take(&open, id) {
                     q.answer(answer);
@@ -68,7 +80,44 @@ fn take(open: &Open, id: u64) -> Option<Question> {
     open.lock().unwrap_or_else(PoisonError::into_inner).remove(&id)
 }
 
-/// Answers the keychain's questions here, and gives the window the others.
+/// The longest side of a copied picture that is sent on: what a model gets (`MAX_IMAGE_SIDE`).
+const SIDE: u32 = 1024;
+
+fn bytes(data: &[u8]) -> Bytes {
+    Bytes {
+        base64: STANDARD.encode(data),
+    }
+}
+
+fn handed(h: Handed) -> Value {
+    match h {
+        Handed::File(path) => json!(path.to_string_lossy()),
+        // One that can't be written down is refused by the host as an unreadable picture.
+        Handed::Picture(p) => json!(bytes(
+            &ngtr_pictures::png(p.width(), p.height(), p.pixels(), SIDE).unwrap_or_default()
+        )),
+    }
+}
+
+/// Pictures and PDF pages for the host, drawn on this thread.
+fn drawn(ask: &Ask) -> Option<Answer> {
+    let data = |b: &Bytes| STANDARD.decode(&b.base64).ok();
+    Some(match ask {
+        Ask::FitPicture { data: d, side } => Answer::Jpeg {
+            jpeg: bytes(&ngtr_pictures::fit(&data(d)?, *side).ok()?),
+        },
+        Ask::DrawPdf { data: d, pages, side } => Answer::Jpegs {
+            jpegs: ngtr_pictures::pages(&data(d)?, *pages, *side)
+                .ok()?
+                .iter()
+                .map(|p| bytes(p))
+                .collect(),
+        },
+        _ => return None,
+    })
+}
+
+/// Answers the keychain's questions and draws pictures here, and gives the window the others.
 async fn questions(mut from_host: UnboundedReceiver<FromHost>, open: Open, to: Proxy<Msg>, keychain: Option<Arc<Keychain>>) {
     let mut last = 0;
     while let Some(message) = from_host.recv().await {
@@ -80,6 +129,16 @@ async fn questions(mut from_host: UnboundedReceiver<FromHost>, open: Open, to: P
                 tokio::task::spawn_blocking(move || match sealed(&q.ask, keychain.as_deref()) {
                     Ok(answer) => q.answer(answer),
                     Err(why) => q.refuse(&why),
+                });
+            }
+            Ask::FitPicture { .. } | Ask::DrawPdf { .. } => {
+                let ask = q.ask.clone();
+                tokio::spawn(async move {
+                    // A file made to break the reader ends its thread, not the app.
+                    match tokio::task::spawn_blocking(move || drawn(&ask)).await {
+                        Ok(Some(answer)) => q.answer(answer),
+                        _ => q.refuse("The file can't be read."),
+                    }
                 });
             }
             Ask::ResolveProxy { .. } => q.answer(Answer::Proxy {

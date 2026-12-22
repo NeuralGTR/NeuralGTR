@@ -3,11 +3,14 @@
 
 use std::sync::{Arc, Mutex};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use everglass::Proxy;
 use ngtr_client::State;
 use ngtr_protocol::HostView;
 use serde_json::{Value, json};
 
+use crate::attach::Handed;
 use crate::desk::{Desk, Msg, Out, Tag};
 
 /// What the window asked, and a way to say something as the host.
@@ -44,13 +47,14 @@ pub fn desk(language: &str, view: Value) -> (Desk, Stage) {
                 Out::Call(Tag::Projects, ..) => Some((Tag::Projects, projects())),
                 Out::Call(Tag::Models, ..) => Some((
                     Tag::Models,
-                    json!([{ "id": "gpt-oss-20b", "context_length": 131_072 }, { "id": "qwen3.8-27b", "context_length": 65_536 }]),
+                    json!([{ "id": "gpt-oss-20b", "context_length": 131_072 }, { "id": "qwen3.8-27b", "context_length": 65_536, "vision": true }]),
                 )),
                 Out::Call(Tag::Info, ..) => Some((Tag::Info, json!({ "sandbox": true, "platform": "linux" }))),
                 Out::Call(Tag::Settings, ..) => Some((
                     Tag::Settings,
                     json!({ "settings": { "defaultMode": "auto-edit", "computer": false } }),
                 )),
+                Out::Read { files, images, taken } => read(files, *images, taken).map(|v| (Tag::Read, v)),
                 _ => None,
             };
             if let Some((tag, value)) = reply {
@@ -60,6 +64,50 @@ pub fn desk(language: &str, view: Value) -> (Desk, Stage) {
         }) as Box<dyn Fn(Out)>
     });
     (Desk::new(language, connect), stage)
+}
+
+/// What the host makes of files: pictures by their ending, the rest as text. It takes its time with one in `/slow`.
+fn read(files: &[Handed], images: bool, taken: &[String]) -> Option<Value> {
+    let (mut all, mut mention, mut error) = (Vec::new(), Vec::new(), Value::Null);
+    for f in files {
+        let name = match f {
+            Handed::File(p) if p.starts_with("/slow") => return None,
+            Handed::File(p) => p.file_name()?.to_string_lossy().into_owned(),
+            Handed::Picture(_) => format!("pasted-image-{}.png", taken.len() + 1),
+        };
+        if name.ends_with(".png") {
+            if images {
+                all.push(picture(&name));
+                mention.push(name);
+            } else {
+                error = json!(format!("{name}: this model can't read images."));
+            }
+        } else {
+            all.push(document(&name, 2_300, false));
+        }
+    }
+    Some(json!({ "attachments": all, "mention": mention, "error": error }))
+}
+
+fn document(name: &str, size: usize, cut: bool) -> Value {
+    let kind = if name.ends_with(".pdf") { "pdf" } else { "text" };
+    json!({ "id": format!("f-{name}"), "name": name, "size": size, "kind": kind, "text": "...", "truncated": cut })
+}
+
+/// A cart with lines and a total, as far as a small picture shows.
+fn picture(name: &str) -> Value {
+    const W: u32 = 160;
+    const H: u32 = 128;
+    let ink = |x: u32, y: u32| match (x, y) {
+        (_, 0..24) => [30, 90, 200, 255],
+        (14..=110, 40..=48 | 60..=68 | 80..=88) => [170, 175, 185, 255],
+        (120..=146, 100..=112) => [210, 60, 50, 255],
+        _ => [246, 247, 250, 255],
+    };
+    let pixels: Vec<u8> = (0..H).flat_map(|y| (0..W).flat_map(move |x| ink(x, y))).collect();
+    let png = ngtr_pictures::png(W, H, &pixels, W).expect("a picture of this size");
+    json!({ "id": format!("f-{name}"), "name": name, "size": png.len(), "kind": "image", "text": "", "truncated": false,
+        "dataUrl": format!("data:image/png;base64,{}", STANDARD.encode(png)) })
 }
 
 fn projects() -> Value {
@@ -85,7 +133,8 @@ pub fn view() -> Value {
         "loaded": true, "seq": 1, "automations": [],
         "sessions": {
             "s1": session("s1", "p1", "Fix the cart total", 40, "ask", json!([
-                { "kind": "user", "id": "u1", "text": "The total is wrong when there's a discount. Can you fix it?", "at": 1 },
+                { "kind": "user", "id": "u1", "text": "The total is wrong when there's a discount, see @cart.png. Can you fix it?", "at": 1,
+                    "attachments": [picture("cart.png"), document("checkout.log", 148_000, true)] },
                 { "kind": "assistant", "id": "a1", "text": "I'll look at how the total is worked out.", "reasoning": "The user says the total is wrong with a discount.", "calls": [], "at": 2 },
                 tool("t1", "grep", json!({ "pattern": "total" }), "done", json!({ "output": "src/cart.ts:12" })),
                 tool("t2", "read_file", json!({ "path": "src/cart.ts" }), "done", json!({ "output": "export const total = ..." })),

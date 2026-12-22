@@ -1,9 +1,8 @@
 import { createId } from "@/lib/chat/conversation-store";
 import { getFullText, putFullText } from "@/lib/chat/file-store";
-import { pdfPages } from "@/lib/documents/pdf-text";
 import { focusPassages, pickExcerpts, rankPassages } from "@/lib/search/rank";
 import type { Attachment, ChatMessage } from "@/types/chat";
-import { MAX_IMAGE_SIDE, isDocument } from "@/lib/chat/attachment-content";
+import { isDocument } from "@/lib/chat/attachment-content";
 import { translator } from "@/lib/i18n/core";
 
 export { MAX_IMAGE_SIDE, codeRunText, estimateTokens, messageContent, messageText, type ContentPart } from "@/lib/chat/attachment-content";
@@ -50,48 +49,28 @@ async function officeFileText(file: File): Promise<string> {
 export const MAX_SCANNED_PAGES = 20;
 export const SCANNED_PAGE_SIDE = 1600;
 
-/** A PDF's text, or, when it has none and `images` is on, its first pages drawn as JPEGs. */
-async function readPdf(file: File, images: boolean): Promise<{ text: string; pages: string[]; numPages: number }> {
-  const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
-  try {
-    const doc = await task.promise;
-    const text = (await pdfPages(doc, MAX_FULL_CHARS)).join("\n\n");
-    const pages: string[] = [];
-    if (!text.trim() && images) {
-      for (let i = 1; i <= Math.min(doc.numPages, MAX_SCANNED_PAGES); i++) {
-        const page = await doc.getPage(i);
-        const base = page.getViewport({ scale: 1 });
-        const viewport = page.getViewport({ scale: SCANNED_PAGE_SIDE / Math.max(base.width, base.height) });
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(viewport.width);
-        canvas.height = Math.round(viewport.height);
-        await page.render({ canvas, viewport, background: "#fff" }).promise;
-        pages.push(canvas.toDataURL("image/jpeg", 0.85));
-        page.cleanup();
-      }
-    }
-    return { text, pages, numPages: doc.numPages };
-  } finally {
-    await task.destroy();
-  }
+export interface PdfRead {
+  text: string;
+  /** Its first pages as JPEG data URLs, when it has no text and pictures are wanted. */
+  pages: string[];
+  numPages: number;
 }
 
-async function imageDataUrl(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Could not read the image.");
-  ctx.fillStyle = "#fff"; // transparent PNGs get a white background in JPEG
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas.toDataURL("image/jpeg", 0.85);
+/** What reading a file needs of the place it runs in: the page (attachment-drawing.ts), or the native app's host. */
+export interface FileReading {
+  /** A picture as a JPEG data URL, at most MAX_IMAGE_SIDE on its longer side, on white. */
+  picture(file: File): Promise<string>;
+  pdf(file: File, images: boolean): Promise<PdfRead>;
+  /** Keeps a long document's whole text; left out where nothing can look it up again. */
+  keep?(id: string, text: string): Promise<void>;
 }
+
+/** The page's own, loaded with the first file that needs it. */
+const inPage: FileReading = {
+  picture: async (file) => (await import("@/lib/chat/attachment-drawing")).pictureUrl(file),
+  pdf: async (file, images) => (await import("@/lib/chat/attachment-drawing")).readPdf(file, images),
+  keep: putFullText,
+};
 
 /**
  * Videos (docs/product/web.md#video): the largest clip, the longest, and the most video one request carries.
@@ -192,7 +171,7 @@ const READ_CONCURRENCY = 4;
  */
 export async function readAttachments(
   files: Iterable<File>,
-  opts: { images?: boolean; video?: boolean; onRead: (a: Attachment) => void; onStart?: (n: number) => void; onDone?: () => void },
+  opts: { images?: boolean; video?: boolean; onRead: (a: Attachment) => void; onStart?: (n: number) => void; onDone?: () => void; reading?: FileReading },
 ): Promise<string[]> {
   const t = translator("chat");
   const errors: string[] = [];
@@ -279,8 +258,9 @@ export function folderFiles(files: File[], max = MAX_FOLDER_FILES): File[] {
  */
 async function readFile(
   file: File,
-  opts: { images?: boolean; video?: boolean } = {},
+  opts: { images?: boolean; video?: boolean; reading?: FileReading } = {},
 ): Promise<{ attachments: Attachment[]; notice?: string }> {
+  const reading = opts.reading ?? inPage;
   if (file.type.startsWith("video/")) return { attachments: [await readVideo(file, opts.video)] };
   if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} is larger than ${MAX_FILE_BYTES / 1024 / 1024} MB.`);
   const isPdf = file.type === "application/pdf" || extension(file.name) === "pdf";
@@ -288,7 +268,7 @@ async function readFile(
   if (file.type.startsWith("image/")) {
     if (!opts.images)
       throw new Error(`${file.name}: this model can't read images. Pick a model marked Images in the model picker.`);
-    return { attachments: [{ id: createId(), name: file.name, size: file.size, kind: "image", text: "", truncated: false, dataUrl: await imageDataUrl(file) }] };
+    return { attachments: [{ id: createId(), name: file.name, size: file.size, kind: "image", text: "", truncated: false, dataUrl: await reading.picture(file) }] };
   }
   const office = isOffice(file.name);
   if (!isPdf && !office && !isText(file))
@@ -296,7 +276,7 @@ async function readFile(
 
   let raw: string;
   if (isPdf) {
-    const pdf = await readPdf(file, !!opts.images);
+    const pdf = await reading.pdf(file, !!opts.images);
     if (pdf.pages.length) {
       const attachments: Attachment[] = pdf.pages.map((dataUrl, i) => ({
         id: createId(),
@@ -324,7 +304,8 @@ async function readFile(
   const truncated = raw.length > MAX_CHARS_PER_FILE;
   const id = createId();
   // The message keeps the opening; the whole text stays in this browser for document search.
-  if (truncated) await putFullText(id, raw);
+  const kept = truncated && !!reading.keep;
+  if (kept) await reading.keep!(id, raw);
   return {
     attachments: [
       {
@@ -334,7 +315,7 @@ async function readFile(
         kind: isPdf ? "pdf" : "text",
         text: truncated ? raw.slice(0, MAX_CHARS_PER_FILE) : raw,
         truncated,
-        ...(truncated ? { full: true } : {}),
+        ...(kept ? { full: true } : {}),
         ...(path ? { path } : {}),
       },
     ],

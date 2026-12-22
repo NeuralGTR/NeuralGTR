@@ -10,11 +10,12 @@ use everglass::Proxy;
 use everglass::prelude::*;
 use ngtr_client::State;
 use ngtr_protocol::{
-    Answer, Approval, Ask, Extra, HostCommand, HostView, Item as Said, MessageDialog, Mode, PlanStatus, Project, RunContext, Session,
+    Answer, Approval, Ask, HostCommand, HostView, Item as Said, MessageDialog, Mode, PlanStatus, Project, RunContext, Session,
     SessionSettings,
 };
 use serde_json::{Value, json};
 
+use crate::attach::{Attached, Handed};
 use crate::markdown::opens;
 use crate::talk::Talk;
 use crate::words::Words;
@@ -24,6 +25,12 @@ use crate::words::Words;
 pub enum Out {
     Command(HostCommand),
     Call(Tag, &'static str, Option<Value>),
+    /// Files for a message; answered with [`Tag::Read`]. `taken`: the names pictures already have.
+    Read {
+        files: Vec<Handed>,
+        images: bool,
+        taken: Vec<String>,
+    },
     /// To a question of the host's, by its number here.
     Answer(u64, Answer),
     Refuse(u64, &'static str),
@@ -41,6 +48,7 @@ pub enum Tag {
     Settings,
     /// A project was opened or made: it is chosen.
     Opened,
+    Read,
 }
 
 /// Starts the connection. What comes from the host goes to the [`Proxy`]; what the window asks goes to what it returns.
@@ -57,6 +65,15 @@ pub enum Msg {
     Search(String),
     Draft(String),
     Send,
+    /// Pick files to attach.
+    Attach,
+    Handed(Vec<PathBuf>),
+    Pasted(Pasted),
+    Held(bool),
+    /// A small picture is ready.
+    Drawn(String, Option<Image>),
+    Mention(String),
+    Remove(String),
     Stop,
     Open(Arc<str>),
     New(String),
@@ -93,7 +110,8 @@ pub struct Desk {
     computer: bool,
     pub(crate) open: Option<Arc<str>>,
     pub(crate) search: String,
-    drafts: HashMap<Arc<str>, String>,
+    pub(crate) drafts: HashMap<Arc<str>, String>,
+    pub(crate) attached: Attached,
     pub(crate) talk: Rc<Talk>,
     /// Rows the user opened.
     pub(crate) unfolded: Rc<HashSet<String>>,
@@ -111,6 +129,15 @@ pub struct Model {
     pub id: String,
     context: u64,
     listing: Value,
+    /// The model of ours that describes pictures for it, when it can't see them itself.
+    describer: Option<Value>,
+}
+
+impl Model {
+    /// Whether pictures can go with a message to it.
+    pub fn sees(&self) -> bool {
+        self.listing["vision"] == true || self.describer.is_some()
+    }
 }
 
 impl Desk {
@@ -130,6 +157,7 @@ impl Desk {
             open: None,
             search: String::new(),
             drafts: HashMap::new(),
+            attached: Attached::default(),
             talk: Rc::default(),
             unfolded: Rc::default(),
             drawer: false,
@@ -139,7 +167,7 @@ impl Desk {
         }
     }
 
-    fn out(&self, out: Out) {
+    pub(crate) fn out(&self, out: Out) {
         if let Some(link) = &self.link {
             link(out);
         }
@@ -159,8 +187,12 @@ impl Desk {
 
     /// The model the open session uses: its own, the last one picked, or the first there is.
     pub(crate) fn model(&self) -> Option<&Model> {
+        self.model_of(self.session())
+    }
+
+    pub(crate) fn model_of(&self, session: Option<&Arc<Session>>) -> Option<&Model> {
         let named = |id: &str| self.models.iter().find(|m| m.id == id);
-        match self.session().and_then(|s| s.model.as_deref()).filter(|m| !m.is_empty()) {
+        match session.and_then(|s| s.model.as_deref()).filter(|m| !m.is_empty()) {
             // One that isn't offered any more isn't swapped for another without a word.
             Some(own) => named(own),
             None => self.model.as_deref().and_then(named).or(self.models.first()),
@@ -189,7 +221,7 @@ impl Desk {
             model_info: Some(model.listing.clone()),
             context_tokens: model.context,
             platform: self.platform.clone(),
-            rest: Extra::default(),
+            rest: model.describer.iter().map(|d| ("describer".to_owned(), d.clone())).collect(),
         }))
     }
 
@@ -198,16 +230,18 @@ impl Desk {
         self.talk = Rc::default();
         self.unfolded = Rc::default();
         self.drawer = false;
-        self.refresh();
+        self.forget_pictures();
+        self.refresh(cx);
         cx.focus("message");
     }
 
-    fn refresh(&mut self) {
+    fn refresh(&mut self, cx: &mut Cx<Msg>) {
         let Some(session) = self.session().cloned() else {
             self.open = None;
             self.talk = Rc::default();
             return;
         };
+        self.draw_all(&session, cx);
         let run = self.view.running.get(&session.id);
         self.talk = Rc::new(self.talk.next(&session, run.map(|r| &**r), &self.words));
         // It is being looked at.
@@ -226,14 +260,26 @@ impl Desk {
         self.out(Out::Command(HostCommand::Set { id: id.clone(), set }));
     }
 
+    pub(crate) fn can_send(&self) -> bool {
+        let here = self.open.as_ref();
+        let words = !self.draft().trim().is_empty();
+        let more = !self.running() && !self.attached.of(here).is_empty();
+        self.state.is_live() && (words || more) && (self.running() || self.attached.reading(here) == 0)
+    }
+
     fn send(&mut self, cx: &mut Cx<Msg>) {
         let Some(id) = self.open.clone() else { return };
         let text = self.draft().trim().to_owned();
         // A draft stays where it is while it can't go out.
-        if text.is_empty() || !self.state.is_live() {
+        let attachments = self.attached.of(Some(&id)).to_vec();
+        if !self.can_send() {
             return;
         }
         if self.running() {
+            if !attachments.is_empty() || text.starts_with('/') {
+                self.attached.trouble = Some(self.words.t("code.codeWorkspace.steerLater"));
+                return;
+            }
             self.out(Out::Command(HostCommand::Steer {
                 id: id.clone(),
                 text,
@@ -247,13 +293,14 @@ impl Desk {
                 id: id.clone(),
                 text,
                 ctx,
-                attachments: Vec::new(),
+                attachments,
                 command: None,
                 goal: false,
                 run: None,
             }));
         }
         self.drafts.remove(&id);
+        self.attached.sent(&id);
         cx.reveal("end");
     }
 
@@ -282,7 +329,7 @@ impl Desk {
 
     fn replied(&mut self, tag: Tag, value: Value, cx: &mut Cx<Msg>) {
         match tag {
-            Tag::Command => {}
+            Tag::Command | Tag::Read => {}
             Tag::Info => {
                 self.sandbox = value["sandbox"] == true;
                 value["platform"].as_str().unwrap_or_default().clone_into(&mut self.platform);
@@ -290,10 +337,13 @@ impl Desk {
             Tag::Projects => self.projects = serde_json::from_value(value).unwrap_or_default(),
             Tag::Models => {
                 let read = |m: &Value| {
+                    let mut listing = m.clone();
+                    let describer = listing.as_object_mut().and_then(|m| m.remove("describer"));
                     Some(Model {
                         id: m["id"].as_str()?.to_owned(),
                         context: m["context_length"].as_u64().unwrap_or(32_768),
-                        listing: m.clone(),
+                        listing,
+                        describer: describer.filter(|d| !d.is_null()),
                     })
                 };
                 self.models = value.as_array().into_iter().flatten().filter_map(read).collect();
@@ -432,7 +482,7 @@ impl App for Desk {
                     Arc::make_mut(&mut self.view).sessions.insert(s.id.clone(), s);
                 }
                 if self.open.is_some() {
-                    self.refresh();
+                    self.refresh(cx);
                 }
             }
             Msg::State(state) => {
@@ -453,6 +503,7 @@ impl App for Desk {
                     }
                 }
             }
+            Msg::Reply(Tag::Read, read) => self.have_read(read, cx),
             Msg::Reply(tag, Ok(value)) => self.replied(tag, value, cx),
             Msg::Reply(Tag::Models, Err(error)) => {
                 let words = self
@@ -463,11 +514,26 @@ impl App for Desk {
             Msg::Reply(_, Err(error)) => self.tell(error, cx),
             Msg::Asked(id, ask) => self.asked(id, ask, cx),
             Msg::Search(s) => self.search = s,
-            Msg::Draft(s) => {
-                if let Some(id) = &self.open {
-                    self.drafts.insert(id.clone(), s);
+            Msg::Draft(s) => self.typed(s),
+            Msg::Attach => {
+                let ask = FileAsk {
+                    title: self.words.t("code.codeWorkspace.attachFiles"),
+                    what: FileKind::Many,
+                    endings: Vec::new(),
+                    folder: None,
+                };
+                cx.ask_files(ask, Msg::Handed);
+            }
+            Msg::Handed(paths) | Msg::Pasted(Pasted::Files(paths)) => self.hand(paths.into_iter().map(Handed::File).collect()),
+            Msg::Pasted(Pasted::Picture(p)) => self.hand(vec![Handed::Picture(p)]),
+            Msg::Held(on) => self.attached.held = on,
+            Msg::Drawn(id, picture) => {
+                if let Some(at) = Rc::make_mut(&mut self.attached.small).get_mut(&id) {
+                    *at = picture;
                 }
             }
+            Msg::Mention(name) => self.name(vec![name], cx),
+            Msg::Remove(id) => self.take_away(&id),
             Msg::Send => self.send(cx),
             Msg::Stop => {
                 if let Some(id) = self.open.clone() {

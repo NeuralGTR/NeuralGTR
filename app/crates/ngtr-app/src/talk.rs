@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ngtr_protocol::{Attachment, Item, Run, Session, ToolItem};
+use ngtr_protocol::{Item, Run, Session, ToolItem};
 use ngtr_session::{Activity, Row, activity, transcript};
 use ngtr_text::diff::{CONTEXT, Diff, diff};
 use ngtr_text::markdown::{Block, parse, parse_streaming};
@@ -128,10 +128,6 @@ pub fn about(w: &Words, tool: &ToolItem) -> (String, bool) {
         _ => None,
     };
     what.map_or_else(|| (call(w, tool), false), |s| (clip(s, 120), true))
-}
-
-pub fn names(files: &[Attachment]) -> String {
-    files.iter().map(|f| f.name.as_str()).collect::<Vec<_>>().join(", ")
 }
 
 fn clip(s: &str, most: usize) -> String {

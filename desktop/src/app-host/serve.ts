@@ -35,7 +35,7 @@ export function toLine(message: ServerMessage | AskMessage | Notice): string {
   });
 }
 
-const fromLine = (line: string): unknown =>
+export const fromLine = (line: string): unknown =>
   JSON.parse(line, (_key, value: unknown) => {
     const bytes = value && typeof value === "object" ? (value as { $bytes?: unknown }).$bytes : undefined;
     return typeof bytes === "string" ? new Uint8Array(Buffer.from(bytes, "base64")) : value;

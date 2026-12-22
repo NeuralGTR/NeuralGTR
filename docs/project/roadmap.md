@@ -1138,7 +1138,9 @@ fix, until the last stage. In order:
       part of the weekly update check
 - [x] **A first Code window** (2026-12-22): sessions, transcript, composer, approvals, plans and diffs, on the real host
       ([desktop-core.md](../product/desktop-core.md#the-window))
-- [ ] **The rest of the Code window:** attachments, terminal, Inspector, goals, automations, worktrees, commits, settings
+- [x] **Attachments in the Code window** (2026-12-22): picked, dropped and pasted, read by the web app's own code
+      ([desktop-core.md](../product/desktop-core.md#attachments))
+- [ ] **The rest of the Code window:** terminal, Inspector, goals, automations, worktrees, commits, settings
 - [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs
 - [ ] **The built-in browser** in the native app, which needs a web view on each system
 - [ ] **The system around it:** packages for every channel, signing, updates that carry an Electron install over with its

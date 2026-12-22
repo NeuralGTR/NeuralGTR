@@ -58,6 +58,15 @@ pub fn code(t: &Theme) -> Color {
     rgb(if t.dark { 0x17_17_17 } else { 0xf7_f7_f7 })
 }
 
+/// Behind a document's icon, and the icon on it.
+pub fn soft(t: &Theme) -> (Color, Color) {
+    if t.dark {
+        (rgb(0x30_30_30), rgb(0xff_ff_ff))
+    } else {
+        (rgb(0xf1_f1_f1), rgb(0x0d_0d_0d))
+    }
+}
+
 /// For what waits for the user.
 pub fn waiting(t: &Theme) -> Color {
     rgb(if t.dark { 0xfb_bf_24 } else { 0x92_40_0e })
@@ -101,11 +110,12 @@ pub enum Pic {
     Sidebar,
     Globe,
     Dots,
+    Close,
 }
 
 pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
     static ALL: OnceLock<Vec<Icon>> = OnceLock::new();
-    const PATHS: [(&str, f64); 12] = [
+    const PATHS: [(&str, f64); 13] = [
         ("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", 1.8),
         ("M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8ZM14 3v5h5", 1.8),
         (
@@ -127,6 +137,7 @@ pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
             1.8,
         ),
         ("M5 12h.01M12 12h.01M19 12h.01", 2.4),
+        ("M6 6l12 12M18 6L6 18", 1.8),
     ];
     let all = ALL.get_or_init(|| {
         PATHS

@@ -37,7 +37,8 @@ The agent, its tools and the server stay TypeScript and run as a separate proces
 | `ngtr-host` | Starts, watches and stops the host process |
 | `ngtr-keychain` | Seals the host's secrets with a key in the system's keychain |
 | `ngtr-session` | What the Code window shows of a session |
-| `ngtr-text` | Markdown and diffs as data |
+| `ngtr-text` | Markdown and diffs as data, and pictures named in a message |
+| `ngtr-pictures` | Makes pictures the size a model gets and draws PDF pages |
 | `ngtr-app` | The window |
 | `ngtr-follow` | A command-line program that proves the rest |
 
@@ -136,7 +137,8 @@ same handlers, and these:
 | `app:info` | The address and key for the app's own requests, and the language |
 | `app:focused { on }` | Says whether one of the app's windows is in front, so no notification is needed |
 | `app:screen { do }` | `pause`, `resume` or `stop`, from the Pause/Stop bar and Esc |
-| `code:models` | The models, with the user's connections |
+| `app:read-files { files, images, taken }` | Reads files for a message: paths, or a pasted picture's bytes. Gives `attachments`, the names to `mention` and an `error` in words |
+| `code:models` | The models, with the user's connections. `describer` is the model that describes pictures for one that can't see them |
 | `code:settings`, `code:set-settings` | Settings → Code, turned-off skills and each project's permission rules, kept in `code-settings.json` |
 | `code:stage-dropped { paths }` | Folders dropped on the window |
 
@@ -152,6 +154,7 @@ dropped refuses itself. Only a host the app started may ask: `Client::start`, fo
 | --- | --- |
 | `dialog.message`, `dialog.open`, `dialog.save` | Approvals and file pickers |
 | `keychain.available`, `keychain.seal`, `keychain.open` | Secrets ([The keychain](#the-keychain)) |
+| `picture.fit`, `pdf.draw` | A picture as a JPEG no larger than asked, a scanned PDF's pages as pictures: Node has nothing to draw with |
 | `facts`, `screen.*` | Screen control: permissions, pictures, the glow, the cursor, the bar, Esc |
 | `window.show`, `app.quit` | The app itself |
 | `open.*`, `clipboard.*`, `notify`, `beep`, `awake.*`, `proxy.resolve` | The system |
@@ -225,6 +228,17 @@ cd app && cargo run --release -p ngtr-app -- --node "$(command -v node)" --app-h
 cd app && cargo run -p ngtr-app --example sample -- --look
 ```
 
+### Attachments
+
+Files are attached as in the web app ([code.md](code.md)): with the **+** button, by dropping them on the session, or by pasting files or a
+copied picture. The host reads them with the web app's own code (`readAttachments`), so limits, types and refusals are the
+same; only drawing is Rust's (`ngtr-pictures`). A picture is named in the text where the caret is (`@shot.png`), Backspace after
+the name takes both away, and pressing the picture names it again. Files are read one lot at a time, for the session they were
+given to, and nothing is sent while one is read.
+
+Different from the web app: AVIF, HEIC and SVG pictures can't be read, the names of pictures aren't marked in the message
+field (they are in the sent message), and of a long document only the part that fits the message is kept.
+
 ## ngtr-follow
 
 A developer's tool, not shipped. It lists and follows sessions, never answering what the agent asks in one, and calls the app's
@@ -248,7 +262,7 @@ the terminal. Give it a folder of its own, never one an app is using. `--keychai
 
 `cargo test` in `app/` needs no network and no keys. Most tests replay `app/fixtures/`, which
 `web/src/lib/agent/app-fixtures.test.ts` records from the TypeScript code: whole conversations between the real host and
-client with the view after each step, every command, transcripts, activities, lists and diffs. The web tests fail when a
+client with the view after each step, every command, transcripts, activities, lists, diffs and named pictures. The web tests fail when a
 recording is out of date, so the two sides can't drift apart. After a change to the protocol or the host, record again, then
 run the Rust tests:
 
@@ -271,7 +285,7 @@ hangs or speaks another version.
 
 ## What it doesn't do yet
 
-- **The rest of Code:** attachments, the terminal, the Inspector, goals, automations, worktrees, commits, renaming, and
+- **The rest of Code:** the terminal, the Inspector, goals, automations, worktrees, commits, renaming, and
   settings. Then the rest of the app: chats, local models, sign-in and sync.
 - **Screen control, keeping the computer awake, opening files and folders, and reading the clipboard.** The window refuses
   these questions. It goes to the network directly, without the system's proxy.

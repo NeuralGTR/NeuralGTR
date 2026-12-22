@@ -4,7 +4,7 @@
  */
 
 import { EventEmitter } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -13,7 +13,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { HostConfig, ToHost } from "@/lib/agent/node/host-process";
 import type { HostCommand, HostView } from "@/lib/agent/protocol";
 
+import type { ReadFiles } from "./attachments";
+
 /** The agent host's process: it answers as host-process.ts does. */
+const models = vi.hoisted(() => [{ id: "m1" }] as object[]);
 const child = vi.hoisted(() => ({ said: [] as unknown[], now: null as null | { emit(event: string, arg: unknown): void } }));
 vi.mock("electron", async () => ({
   ...(await import("./electron")),
@@ -25,7 +28,7 @@ vi.mock("electron", async () => ({
         kill: () => true,
         postMessage: (m: ToHost & { id?: number }) => {
           child.said.push(m);
-          const value = m.t === "snapshot" ? { loaded: true, sessions: {}, running: {}, automations: [], seq: 4 } : m.t === "models" ? [{ id: "m1" }] : true;
+          const value = m.t === "snapshot" ? { loaded: true, sessions: {}, running: {}, automations: [], seq: 4 } : m.t === "models" ? models : true;
           if (typeof m.id === "number") queueMicrotask(() => p.emit("message", { t: "reply", id: m.id, ok: true, value }));
         },
       });
@@ -60,7 +63,7 @@ let lastId = 0;
 
 async function send(m: object): Promise<Line> {
   const id = ++lastId;
-  link.receive(JSON.stringify({ ...m, id }));
+  link.receive(toLine({ ...m, id } as never));
   return vi.waitFor(() => lines.find((l) => l.t === "reply" && l.id === id) ?? Promise.reject(new Error("no reply")), { timeout: 5000, interval: 2 });
 }
 const call = (channel: string, arg: unknown = {}) => send({ t: "call", channel, arg });
@@ -91,7 +94,7 @@ beforeAll(async () => {
     write(toLine(m));
     asked.push(m.what);
     const value = replies[m.what];
-    link.receive(JSON.stringify({ t: "answer", id: m.id, ...(value === undefined ? { ok: false, error: "no" } : { ok: true, value }) }));
+    link.receive(toLine({ t: "answer", id: m.id, ...(value === undefined ? { ok: false, error: "no" } : { ok: true, value }) } as never));
   });
   onWindowMessage((channel, d) => (channel === "agent:reset" ? link.restarted() : link.notice(channel, d)));
   await followLanguage(() => undefined);
@@ -139,8 +142,19 @@ describe("calls", () => {
   });
 
   it("gives the models with the app's connections, and says the app has no browser", async () => {
-    expect(await call("code:models")).toMatchObject({ ok: true, value: [{ id: "m1" }] });
+    expect(await call("code:models")).toMatchObject({ ok: true, value: [{ id: "m1", describer: null }] });
     expect(child.said[0]).toMatchObject({ t: "init", browser: false });
+  });
+
+  it("say which of ours describes pictures for one that can't see them, and never for another provider's", async () => {
+    const before = [...models];
+    models.push({ id: "eyes", vision: true }, { id: "theirs", provider: { name: "Another" } });
+    try {
+      const { value } = await call("code:models");
+      expect((value as { describer: { id: string } | null }[]).map((m) => m.describer?.id ?? null)).toEqual(["eyes", null, null]);
+    } finally {
+      models.splice(0, models.length, ...before);
+    }
   });
 
   it("answers what isn't a message when it has an id, and ignores the rest", async () => {
@@ -205,6 +219,75 @@ describe("following", () => {
     expect(await send({ t: "subscribe", since: 6 })).toMatchObject({ value: { snapshot: { seq: 4 } } });
   });
 });
+
+describe("files for a message", () => {
+  const at = (name: string, data: string | Uint8Array) => {
+    const p = path.join(base, name);
+    writeFileSync(p, data);
+    return p;
+  };
+  const read = async (files: unknown[], more: object = {}) => (await call("app:read-files", { files, images: true, taken: [], ...more })).value as ReadFiles;
+  const jpeg = new Uint8Array([255, 216, 255]);
+
+  it("are read by the web app's rules, in one go", async () => {
+    replies = { "picture.fit": { jpeg } };
+    const got = await read([at("notes.md", "# Notes"), at("My shot.png", new Uint8Array([1, 2])), at("tool.bin", new Uint8Array([0])), path.join(base, "gone.txt"), base]);
+    expect(got.attachments).toMatchObject([
+      { name: "notes.md", kind: "text", text: "# Notes", truncated: false, size: 7 },
+      { name: "My-shot.png", kind: "image", dataUrl: `data:image/jpeg;base64,${Buffer.from(jpeg).toString("base64")}` },
+    ]);
+    expect(got.mention).toEqual(["My-shot.png"]);
+    expect(got.error).toBe("gone.txt could not be read. (and 2 more files skipped)");
+  });
+
+  it("names a copied picture, past the names already there", async () => {
+    replies = { "picture.fit": { jpeg } };
+    const got = await read([new Uint8Array([9]), new Uint8Array([9])], { taken: ["pasted-image-1.png"] });
+    expect(got.mention).toEqual(["pasted-image-2.png", "pasted-image-3.png"]);
+    expect(lines.find((l) => l.t === "ask")).toMatchObject({ what: "picture.fit", arg: { side: 1024, data: { $bytes: "CQ==" } } });
+  });
+
+  it("refuse a picture no model here can see, one the app can't read, a video and a huge file", async () => {
+    const shot = at("shot.png", new Uint8Array([1]));
+    expect((await read([shot], { images: false })).error).toMatch(/can't read images/);
+    expect(asked).toEqual([]);
+    expect(await read([shot])).toEqual({ attachments: [], mention: [], error: "shot.png could not be read." });
+    expect((await read([at("clip.mp4", "x")])).error).toBe("clip.mp4: videos can be attached in chats only.");
+    const huge = at("huge.log", "");
+    truncateSync(huge, 21 * 1024 * 1024);
+    expect((await read([huge])).error).toBe("huge.log is larger than 20 MB.");
+  });
+
+  it("say that a long document was cut, since nothing keeps the rest", async () => {
+    const { attachments } = await read([at("long.txt", "a".repeat(100_001))]);
+    expect(attachments[0]).toMatchObject({ truncated: true });
+    expect(attachments[0]!.text).toHaveLength(100_000);
+    expect(attachments[0]).not.toHaveProperty("full");
+  });
+
+  it("draw a scanned PDF's pages only for a model that sees", async () => {
+    const scan = at("scan.pdf", pdf(""));
+    replies = { "pdf.draw": { jpegs: [jpeg] } };
+    expect((await read([scan], { images: false })).error).toMatch(/scanned PDF with no text/);
+    expect(asked).toEqual([]);
+    expect((await read([scan])).attachments).toMatchObject([{ name: "scan.pdf", kind: "image" }]);
+    expect((await read([at("bill.pdf", pdf("Total due 42"))])).attachments).toMatchObject([{ kind: "pdf", text: "Total due 42" }]);
+    expect((await read([at("broken.pdf", "nothing")])).error).toBe("broken.pdf could not be read.");
+  });
+});
+
+/** A one-page PDF; without words it is what a scanner makes, as far as its text goes. */
+function pdf(words: string): string {
+  const stream = words ? `BT /F1 12 Tf 10 50 Td (${words}) Tj ET` : "";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  return `%PDF-1.4\n${objects.map((o, i) => `${i + 1} 0 obj\n${o}\nendobj\n`).join("")}trailer\n<< /Size 6 /Root 1 0 R >>\n%%EOF`;
+}
 
 it("carries bytes both ways", () => {
   expect(toLine({ t: "notice", channel: "x", data: { a: new Uint8Array([1, 2]), b: Buffer.from([3]) } })).toBe('{"t":"notice","channel":"x","data":{"a":{"$bytes":"AQI="},"b":{"$bytes":"Aw=="}}}');

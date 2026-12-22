@@ -12,10 +12,12 @@ workspace = true
 [dependencies]
 # Without its `agent` part: what ships must not let a program press an approval's buttons (docs/product/desktop-core.md#what-the-host-asks).
 everglass = { workspace = true, features = ["window"] }
+base64.workspace = true
 clap.workspace = true
 ngtr-client.workspace = true
 ngtr-host.workspace = true
 ngtr-keychain.workspace = true
+ngtr-pictures.workspace = true
 ngtr-protocol.workspace = true
 ngtr-session.workspace = true
 ngtr-text.workspace = true

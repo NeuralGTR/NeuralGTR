@@ -3,16 +3,19 @@
  * (bridge-calls.ts), and a few calls of the host's own. Anything else is refused.
  */
 
+import type { ModelInfo } from "@/lib/chat/api-client";
+
 import { CALLS } from "../bridge-calls.js";
 
+import { readFiles, withDescribers } from "./attachments.js";
 import { BrowserWindow, invoke } from "./electron.js";
 import { screenAction } from "./screen-system.js";
 import type { codeSettingsIn } from "./settings.js";
 
 /** Commands, the view and the settings have their own way in. */
 const NOT_CALLS = new Set(["agent:command", "agent:snapshot", "agent:config"]);
-/** The models, which a page asks its own server for, and dropped files, whose paths the preload gives for a page's drop. */
-const ALSO = new Set(["code:models", "code:stage-dropped"]);
+/** Dropped files, whose paths the preload gives for a page's drop. */
+const ALSO = new Set(["code:stage-dropped"]);
 
 export interface AppInfo {
   /** Where the app's own requests go (door.ts). */
@@ -34,6 +37,10 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
       if (a.do !== "pause" && a.do !== "resume" && a.do !== "stop") throw new Error("Not a choice.");
       screenAction(a.do);
     },
+    /** Files the user picked, dropped or pasted, ready to go with a message. */
+    "app:read-files": readFiles,
+    /** The models, which a page asks its own server for. */
+    "code:models": async () => withDescribers((await invoke("code:models", {})) as ModelInfo[]),
     "code:settings": () => settings.get(),
     "code:set-settings": (a) => settings.change(a),
   };

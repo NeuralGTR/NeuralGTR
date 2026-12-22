@@ -1,0 +1,318 @@
+//! Files on their way into a message: picked, dropped or pasted, read by the host one lot at a time, shown above the text
+//! and named in it (`web/src/hooks/use-image-mentions.ts`, `attachment-chip.tsx`).
+
+use std::collections::{HashMap, VecDeque};
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use everglass::prelude::*;
+use ngtr_protocol::{Attachment, Item as Said, Session};
+use ngtr_text::mentions;
+use serde_json::Value;
+
+use crate::desk::{Desk, Msg, Out};
+use crate::style::{self, Pic, pic};
+use crate::words::Words;
+
+/// Something to attach, before it is read.
+#[derive(Debug, Clone)]
+pub enum Handed {
+    File(PathBuf),
+    /// A copied picture.
+    Picture(Image),
+}
+
+/// How many pixels a small picture has on its longer side: enough for 80 points on a sharp screen.
+const SMALL: u32 = 320;
+
+#[derive(Default)]
+pub(crate) struct Attached {
+    files: HashMap<Arc<str>, Vec<Attachment>>,
+    /// Being read, the first one now; the names of a lot depend on the one before.
+    lots: VecDeque<(Arc<str>, Vec<Handed>)>,
+    /// Small pictures to show, by their attachment. None: not drawn yet, or nothing that can be.
+    pub(crate) small: Rc<HashMap<String, Option<Image>>>,
+    /// Files are held over the session.
+    pub(crate) held: bool,
+    /// Why something wasn't attached, or didn't go out.
+    pub(crate) trouble: Option<String>,
+}
+
+impl Attached {
+    pub(crate) fn of(&self, id: Option<&Arc<str>>) -> &[Attachment] {
+        id.and_then(|id| self.files.get(id)).map_or(&[], Vec::as_slice)
+    }
+
+    /// How many files of this session are still being read.
+    pub(crate) fn reading(&self, id: Option<&Arc<str>>) -> usize {
+        self.lots.iter().filter(|l| Some(&l.0) == id).map(|l| l.1.len()).sum()
+    }
+
+    pub(crate) fn sent(&mut self, id: &Arc<str>) {
+        self.files.remove(id);
+        self.trouble = None;
+    }
+}
+
+pub(crate) fn pictures(files: &[Attachment]) -> impl Iterator<Item = &str> {
+    files.iter().filter(|a| a.kind == "image").map(|a| a.name.as_str())
+}
+
+impl Desk {
+    pub(crate) fn hand(&mut self, all: Vec<Handed>) {
+        let Some(id) = self.open.clone().filter(|_| !all.is_empty()) else {
+            return;
+        };
+        self.attached.trouble = None;
+        self.attached.lots.push_back((id, all));
+        if self.attached.lots.len() == 1 {
+            self.read_next();
+        }
+    }
+
+    fn read_next(&mut self) {
+        let Some((id, all)) = self.attached.lots.front() else { return };
+        let session = self.view.sessions.get(id);
+        let named = session.into_iter().flat_map(|s| &s.items).filter_map(|i| match &**i {
+            Said::User(u) => Some(&u.attachments),
+            _ => None,
+        });
+        let taken = named.flatten().chain(self.attached.of(Some(id))).map(|a| a.name.clone()).collect();
+        self.out(Out::Read {
+            files: all.clone(),
+            images: self.model_of(session).is_some_and(|m| m.sees()),
+            taken,
+        });
+    }
+
+    /// The host read a lot, or couldn't.
+    pub(crate) fn have_read(&mut self, read: Result<Value, String>, cx: &mut Cx<Msg>) {
+        let Some((id, _)) = self.attached.lots.pop_front() else { return };
+        let here = self.open.as_ref() == Some(&id);
+        let trouble = match read {
+            Ok(mut value) => {
+                let files: Vec<Attachment> = serde_json::from_value(value["attachments"].take()).unwrap_or_default();
+                let names: Vec<String> = serde_json::from_value(value["mention"].take()).unwrap_or_default();
+                self.draw(&files, cx);
+                self.attached.files.entry(id.clone()).or_default().extend(files);
+                if !names.is_empty() && here {
+                    self.name(names, cx);
+                } else if !names.is_empty() {
+                    let draft = self.drafts.entry(id).or_default();
+                    draft.push_str(&mentions::put(draft, "", &names));
+                }
+                value["error"].as_str().map(str::to_owned)
+            }
+            Err(error) => Some(error),
+        };
+        if here && trouble.is_some() {
+            self.attached.trouble = trouble;
+        }
+        self.read_next();
+    }
+
+    /// Writes the pictures' names where the caret is.
+    pub(crate) fn name(&mut self, names: Vec<String>, cx: &mut Cx<Msg>) {
+        cx.insert("message", move |before, after| mentions::put(before, after, &names));
+        cx.focus("message");
+    }
+
+    pub(crate) fn take_away(&mut self, file: &str) {
+        let Some(id) = self.open.clone() else { return };
+        let Some(all) = self.attached.files.get_mut(&id) else { return };
+        let Some(at) = all.iter().position(|a| a.id == file) else { return };
+        let gone = all.remove(at);
+        if gone.kind == "image"
+            && let Some(draft) = self.drafts.get_mut(&id)
+        {
+            *draft = mentions::remove(draft, &gone.name);
+        }
+    }
+
+    /// The text changed. Backspace after a picture's name takes the name out whole, and the picture with it;
+    /// so does deleting a text that is nothing but the name.
+    pub(crate) fn typed(&mut self, new: String) {
+        let Some(id) = self.open.clone() else { return };
+        let old = self.drafts.insert(id.clone(), new.clone()).unwrap_or_default();
+        if let Some(all) = self.attached.files.get_mut(&id) {
+            let names: Vec<&str> = pictures(all).collect();
+            if let Some(gone) = mentions::taken(&old, &new, &names).map(str::to_owned) {
+                all.retain(|a| a.name != gone);
+            }
+        }
+    }
+
+    /// Makes the small pictures that aren't there yet, on another thread.
+    pub(crate) fn draw(&mut self, files: &[Attachment], cx: &mut Cx<Msg>) {
+        for a in files.iter().filter(|a| a.kind == "image") {
+            let Some(url) = a.data_url.as_ref().filter(|_| !self.attached.small.contains_key(&a.id)) else {
+                continue;
+            };
+            Rc::make_mut(&mut self.attached.small).insert(a.id.clone(), None);
+            let (id, url) = (a.id.clone(), url.clone());
+            cx.spawn(move || Msg::Drawn(id, small(&url)));
+        }
+    }
+
+    pub(crate) fn draw_all(&mut self, session: &Session, cx: &mut Cx<Msg>) {
+        for item in &session.items {
+            if let Said::User(u) = &**item {
+                self.draw(&u.attachments, cx);
+            }
+        }
+    }
+
+    /// Another session is shown: only the pictures of messages not sent yet are kept.
+    pub(crate) fn forget_pictures(&mut self) {
+        let kept: Vec<&String> = self.attached.files.values().flatten().map(|a| &a.id).collect();
+        let small = self.attached.small.iter().filter(|(id, _)| kept.contains(id));
+        self.attached.small = Rc::new(small.map(|(id, p)| (id.clone(), p.clone())).collect());
+        self.attached.trouble = None;
+        self.attached.held = false;
+    }
+
+    /// What is attached, above the text.
+    pub(crate) fn chips(&self, t: &Theme) -> Option<El<Msg>> {
+        let files = self.attached.of(self.open.as_ref());
+        let reading = self.attached.reading(self.open.as_ref());
+        let words = (reading > 0).then(|| {
+            text(self.words.say("code.codeWorkspace.reading", &[("reading", reading.into())]))
+                .font_size(12.0)
+                .color(t.muted)
+                .role(Role::Status)
+        });
+        let small = &self.attached.small;
+        let chip = |a: &Attachment| chip(t, &self.words, a, small.get(&a.id).and_then(Option::as_ref), true).key(format!("file-{}", a.id));
+        (!files.is_empty() || reading > 0).then(|| {
+            row()
+                .key("attached")
+                .wrap()
+                .align(Align::Stretch)
+                .gap(8.0)
+                .px(6.0)
+                .py(6.0)
+                .children(files.iter().map(chip))
+                .maybe(words)
+        })
+    }
+}
+
+fn small(url: &str) -> Option<Image> {
+    let data = STANDARD.decode(url.split_once("base64,")?.1).ok()?;
+    let (w, h, pixels) = ngtr_pictures::small(&data, SMALL).ok()?;
+    Image::from_rgba(w, h, pixels)
+}
+
+/// `formatBytes` in `web/src/lib/chat/attachments.ts`.
+fn size(n: u64) -> String {
+    const K: f64 = 1024.0;
+    match n as f64 {
+        b if b < K => format!("{n} B"),
+        b if b < K * K => format!("{:.0} KB", b / K),
+        b => format!("{:.1} MB", b / K / K),
+    }
+}
+
+/// One attached file. `mine`: in the message box, where it can be taken out and a picture named.
+pub(crate) fn chip(t: &Theme, w: &Words, a: &Attachment, small: Option<&Image>, mine: bool) -> El<Msg> {
+    let name = [("name", (&a.name).into())];
+    let away = mine.then(|| {
+        let words = w.say("chat.attachmentChip.remove", &name);
+        let dot = row()
+            .center()
+            .size(20.0, 20.0)
+            .radius(10.0)
+            .fill(t.background)
+            .border(1.0, t.border)
+            .color(t.muted)
+            .child(pic(Pic::Close, 11.0));
+        row()
+            .key(format!("away-{}", a.id))
+            .absolute(Some(-8.0), Some(-8.0), None, None)
+            .min_w(24.0)
+            .min_h(24.0)
+            .p(2.0)
+            .align(Align::Start)
+            .justify(Justify::End)
+            .target()
+            .role(Role::Button)
+            .label(words.clone())
+            .tooltip(words)
+            .on_press(Msg::Remove(a.id.clone()))
+            .child(dot)
+    });
+    if a.kind == "image" {
+        let wide = if mine { 80.0 } else { 64.0 };
+        let shown = match small {
+            Some(p) => image(p).fit(Fit::Cover),
+            None => row().fill(t.surface),
+        };
+        let shown = shown.size(wide, 64.0).fixed().radius(16.0).border(1.0, t.border);
+        if !mine {
+            return shown.role(Role::Image).label(a.name.clone()).tooltip(a.name.clone());
+        }
+        let under = text(a.name.clone())
+            .font_size(11.0)
+            .line_height(1.25)
+            .color(t.muted)
+            .text_center()
+            .truncate();
+        return col()
+            .fixed()
+            .w(wide)
+            .gap(4.0)
+            .role(Role::Button)
+            .label(w.say("chat.attachmentChip.mention", &name))
+            .tooltip(w.say("chat.attachmentChip.mention", &name))
+            .on_press(Msg::Mention(a.name.clone()))
+            .child(shown)
+            .child(col().align(Align::Stretch).w(wide).child(under))
+            .maybe(away);
+    }
+    let ending = a.name.rsplit('.').next().unwrap_or_default().to_uppercase();
+    let kind = if a.kind == "pdf" {
+        "PDF".to_owned()
+    } else {
+        ending.chars().take(4).collect()
+    };
+    let cut = if a.truncated && a.extra.get("full") != Some(&Value::Bool(true)) {
+        w.t("chat.attachmentChip.truncated")
+    } else {
+        String::new()
+    };
+    let (behind, ink) = if a.kind == "pdf" { style::soft(t) } else { (t.surface, t.muted) };
+    row()
+        .max_w(256.0)
+        .p(6.0)
+        .radius(16.0)
+        .fill(t.background)
+        .border(1.0, t.border)
+        .child(
+            row()
+                .fixed()
+                .center()
+                .size(32.0, 32.0)
+                .radius(12.0)
+                .fill(behind)
+                .color(ink)
+                .child(pic(Pic::File, 16.0)),
+        )
+        .child(row().fixed().w(10.0))
+        .child(
+            col()
+                .align(Align::Stretch)
+                .child(text(a.name.clone()).font_size(13.0).line_height(1.25).weight(500.0).truncate())
+                .child(
+                    text(format!("{kind} · {}{cut}", size(a.size)))
+                        .font_size(11.0)
+                        .line_height(1.25)
+                        .color(t.muted)
+                        .truncate(),
+                ),
+        )
+        .child(row().fixed().w(8.0))
+        .maybe(away)
+}

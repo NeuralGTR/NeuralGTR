@@ -12,6 +12,7 @@ publish = false
 ngtr-client = { path = "crates/ngtr-client" }
 ngtr-keychain = { path = "crates/ngtr-keychain" }
 ngtr-host = { path = "crates/ngtr-host" }
+ngtr-pictures = { path = "crates/ngtr-pictures" }
 ngtr-protocol = { path = "crates/ngtr-protocol" }
 ngtr-session = { path = "crates/ngtr-session" }
 ngtr-text = { path = "crates/ngtr-text" }
@@ -19,10 +20,12 @@ ngtr-text = { path = "crates/ngtr-text" }
 apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
 base64 = "0.23.1"
 chacha20poly1305 = { version = "0.11.0", features = ["getrandom"] }
-everglass = { git = "https://github.com/NeuralGTR/everglass", rev = "77886d1dd81ec1234a919055672c40d28affc33d", default-features = false }
+everglass = { git = "https://github.com/NeuralGTR/everglass", rev = "65d25e79b2336ee80e4c9a5cf545fc05545c8c5e", default-features = false }
 clap = { version = "4.6.10", features = ["derive"] }
 comrak = { version = "1.4.0", default-features = false }
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
+hayro = "0.10.0"
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "tiff", "webp"] }
 indexmap = { version = "2.15.0", features = ["serde"] }
 keyring-core = "1.1.0"
 pretty_assertions = "1.4.1"

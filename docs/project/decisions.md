@@ -3913,3 +3913,10 @@ Owner's decision. It replaces [2026-11-25](#2026-11-25-neuralgtr-desktop-on-elec
 - **Geist** (SIL Open Font License 1.1, `app/crates/ngtr-app/fonts/OFL.txt`) comes with the app, about 190 KB, so the window has the same
   letters on every system. The files are the Latin and Latin Extended subsets that come with Next.js, unpacked from WOFF2; the
   extended ones are renamed "Geist Ext" and "Geist Mono Ext" so both can be loaded. Other scripts use the system's fonts.
+
+## 2026-12-22: Attachments in the native window
+
+- **The host reads the files with the web app's own code,** so limits, types and refusals can't drift. Only what a page does
+  with its canvas (making a picture smaller, drawing a scanned PDF's pages) is asked of the app, as `picture.fit` and `pdf.draw`.
+- **Crates:** `image` (MIT or Apache-2.0) reads and writes pictures; `hayro` (MIT or Apache-2.0) draws PDF pages. Both are Rust
+  all through: a file from a stranger is read without C code. A file that makes one of them panic is refused as unreadable.

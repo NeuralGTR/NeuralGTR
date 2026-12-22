@@ -1,6 +1,6 @@
 //! The questions of the app's own host, as `desktop/src/app-host/native.test.ts` recorded them, with the answers it takes.
 
-use ngtr_protocol::{Answer, Ask, ClientMessage, Picture, Secret, ServerMessage, parse_message};
+use ngtr_protocol::{Answer, Ask, Bytes, ClientMessage, Picture, Secret, ServerMessage, parse_message};
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 
@@ -50,6 +50,18 @@ fn answer(ask: &Ask, recorded: &Value) -> Answer {
                 jpeg: "/9j/".to_owned(),
             }],
         },
+        Ask::FitPicture { data, side } => {
+            assert_eq!((data.base64.as_str(), *side), ("iVBORw==", 1024));
+            Answer::Jpeg {
+                jpeg: Bytes { base64: "/9g=".to_owned() },
+            }
+        }
+        Ask::DrawPdf { data, pages, side } => {
+            assert_eq!((data.base64.as_str(), *pages, *side), ("JVBERg==", 20, 1600));
+            Answer::Jpegs {
+                jpegs: vec![Bytes { base64: "/9g=".to_owned() }],
+            }
+        }
         Ask::Overlay { screen, .. } => {
             assert!(screen.is_some());
             Answer::Windows { windows: vec![77] }
@@ -72,7 +84,7 @@ fn answer(ask: &Ask, recorded: &Value) -> Answer {
 #[test]
 fn reads_every_question_and_answers_as_the_host_takes_it() {
     let rows: Vec<Value> = serde_json::from_str(include_str!("../../../fixtures/native.json")).unwrap();
-    assert_eq!(rows.len(), 24);
+    assert_eq!(rows.len(), 26);
     for row in rows {
         let ServerMessage::Ask { id, what, arg } = parse_message(&row["ask"].to_string()).unwrap() else {
             panic!("{row}")

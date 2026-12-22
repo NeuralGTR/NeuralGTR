@@ -3,7 +3,7 @@
 use everglass::agent::Session;
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::words::Words;
-use ngtr_app::{Msg, Out};
+use ngtr_app::{Handed, Msg, Out, Tag};
 use ngtr_client::State;
 use ngtr_protocol::{Answer, Approval, Ask, HostCommand, HostView, Mode};
 use serde_json::{Value, json};
@@ -271,4 +271,194 @@ fn every_language_fits_a_phone() {
         let found = s.audit();
         assert!(found.is_empty(), "{locale}: {found:#?}");
     }
+}
+
+/// What goes out with the next message.
+fn send(s: &mut Session, stage: &Stage) -> Option<(String, Vec<String>)> {
+    s.click("#send").unwrap();
+    commands(stage).into_iter().find_map(|c| match c {
+        HostCommand::Send { text, attachments, .. } => Some((text, attachments.into_iter().map(|a| a.name).collect())),
+        _ => None,
+    })
+}
+
+fn message(s: &mut Session) -> String {
+    s.find("#message").unwrap().value.unwrap_or_default()
+}
+
+/// The empty session, with a model that sees.
+fn seeing() -> (Session, Stage) {
+    let (mut s, stage) = sample();
+    s.click("list-item \"New session\"").unwrap();
+    s.click("#model").unwrap();
+    s.click("list-box-option \"qwen3.8-27b\"").unwrap();
+    let mut view = sample::view();
+    view["sessions"]["s4"]["model"] = json!("qwen3.8-27b");
+    stage.say(Msg::View(std::sync::Arc::new(serde_json::from_value::<HostView>(view).unwrap())));
+    s.settle();
+    stage.take();
+    (s, stage)
+}
+
+#[test]
+fn files_are_picked_dropped_and_pasted_and_go_with_the_message() {
+    let (mut s, stage) = seeing();
+    s.click("#attach").unwrap();
+    s.step("files /work/notes.md, /work/shot.png").unwrap();
+    s.settle();
+    // The picture is named where the caret is, and the keyboard is back in the text.
+    assert_eq!(message(&mut s), "@shot.png ");
+    s.type_text("is wrong").unwrap();
+    s.step("drop #main = /work/plan.pdf").unwrap();
+    s.step("paste-files /work/data.csv").unwrap();
+    s.settle();
+    let look = s.look();
+    for name in ["notes.md", "shot.png", "plan.pdf", "data.csv", "CSV · 2 KB", "PDF · 2 KB"] {
+        assert!(look.contains(name), "{name} in {look}");
+    }
+    assert_eq!(
+        send(&mut s, &stage),
+        Some((
+            "@shot.png is wrong".into(),
+            ["notes.md", "shot.png", "plan.pdf", "data.csv"].map(String::from).to_vec()
+        ))
+    );
+    assert!(s.find("#attached").is_err(), "gone with the message");
+}
+
+#[test]
+fn a_copied_picture_is_pasted_and_named() {
+    let (mut s, stage) = seeing();
+    let file = std::env::temp_dir().join(format!("ngtr-paste-{}.png", std::process::id()));
+    std::fs::write(&file, s.png()).unwrap();
+    s.click("#message").unwrap();
+    let pasted = s.step(&format!("paste-picture {}", file.display()));
+    std::fs::remove_file(&file).unwrap();
+    pasted.unwrap();
+    s.settle();
+    let asked = stage.take();
+    assert!(
+        asked
+            .iter()
+            .any(|o| matches!(o, Out::Read { files, images: true, .. } if matches!(files[..], [Handed::Picture(_)])))
+    );
+    assert_eq!(message(&mut s), "@pasted-image-1.png ");
+    // Text alone isn't needed to send a file.
+    s.type_text("x").unwrap();
+    s.fill("#message", "").unwrap();
+    assert_eq!(send(&mut s, &stage), Some((String::new(), vec!["pasted-image-1.png".into()])));
+}
+
+#[test]
+fn a_picture_and_its_name_go_together() {
+    let (mut s, stage) = seeing();
+    let attach = |s: &mut Session| {
+        s.step("drop #main = /work/a.png, /work/b.png").unwrap();
+        s.settle();
+    };
+    attach(&mut s);
+    assert_eq!(message(&mut s), "@a.png @b.png ");
+    // Backspace after a name takes both.
+    s.key("backspace").unwrap();
+    assert_eq!(message(&mut s), "@a.png ");
+    assert!(s.find("button \"Remove b.png\"").is_err() && s.find("button \"Remove a.png\"").is_ok());
+    // Taking a picture out takes its name, and one can be named again.
+    s.click("button \"Write @a.png in the message\"").unwrap();
+    assert_eq!(message(&mut s), "@a.png @a.png ");
+    s.click("button \"Remove a.png\"").unwrap();
+    assert_eq!(message(&mut s), "");
+    // Deleted with other words, a name leaves its picture.
+    attach(&mut s);
+    s.type_text("differ").unwrap();
+    s.key("primary+a").unwrap();
+    s.key("backspace").unwrap();
+    assert_eq!(send(&mut s, &stage).unwrap().1, ["a.png", "b.png"]);
+}
+
+#[test]
+fn nothing_goes_out_while_a_file_is_read_and_a_late_one_reaches_its_own_session() {
+    let (mut s, stage) = seeing();
+    s.fill("#message", "look").unwrap();
+    s.step("drop #main = /slow/big.pdf").unwrap();
+    assert!(s.look().contains("Reading 1…"));
+    s.key("enter").unwrap();
+    assert!(commands(&stage).is_empty());
+    s.click("list-item \"Fix the cart total\"").unwrap();
+    assert!(!s.look().contains("Reading 1…"));
+    let big = json!({ "attachments": [{ "id": "b", "name": "big.pdf", "size": 9, "kind": "pdf", "text": "x", "truncated": false }], "mention": [], "error": null });
+    stage.say(Msg::Reply(Tag::Read, Ok(big)));
+    s.settle();
+    assert!(!s.look().contains("big.pdf"));
+    s.click("list-item \"New session\"").unwrap();
+    assert_eq!(send(&mut s, &stage), Some(("look".into(), vec!["big.pdf".into()])));
+}
+
+#[test]
+fn what_cant_be_attached_is_said() {
+    let (mut s, stage) = sample();
+    // Its model sees no pictures.
+    s.click("list-item \"New session\"").unwrap();
+    s.step("drop #main = /work/shot.png").unwrap();
+    assert!(s.look().contains("shot.png: this model can't read images."), "{}", s.look());
+    s.step("drop #main = /slow/x.txt").unwrap();
+    assert!(!s.look().contains("can't read images"), "a new try clears it");
+    stage.say(Msg::Reply(Tag::Read, Err("The host is gone.".into())));
+    s.settle();
+    assert!(s.look().contains("The host is gone."));
+    // A task that runs takes words only.
+    s.click("list-item \"Update the packages\"").unwrap();
+    s.step("drop #main = /work/notes.md").unwrap();
+    s.fill("#message", "use this").unwrap();
+    stage.take();
+    s.key("enter").unwrap();
+    assert!(commands(&stage).is_empty());
+    assert!(
+        s.look().contains("Attachments and / commands go with your next message"),
+        "{}",
+        s.look()
+    );
+    assert_eq!(message(&mut s), "use this");
+}
+
+#[test]
+fn a_model_without_eyes_gets_the_one_that_describes_for_it() {
+    let (mut s, stage) = sample();
+    let eyes = json!({ "id": "eyes", "vision": true });
+    stage.say(Msg::Reply(
+        Tag::Models,
+        Ok(json!([{ "id": "blind", "context_length": 9, "describer": eyes }, { "id": "eyes", "vision": true, "describer": null }])),
+    ));
+    s.click("list-item \"New session\"").unwrap();
+    s.step("drop #main = /work/shot.png").unwrap();
+    s.settle();
+    s.click("#send").unwrap();
+    let ctx = commands(&stage)
+        .into_iter()
+        .find_map(|c| if let HostCommand::Send { ctx, .. } = c { Some(ctx) } else { None });
+    let ctx = serde_json::to_value(ctx.unwrap()).unwrap();
+    assert_eq!((&ctx["model"], &ctx["describer"]["id"]), (&json!("blind"), &json!("eyes")));
+    assert!(ctx["modelInfo"].get("describer").is_none());
+}
+
+#[test]
+fn files_held_over_the_session_light_up_the_message_box() {
+    let (mut s, _) = seeing();
+    let plain = s.png();
+    s.step("over #main").unwrap();
+    assert!(s.png() != plain);
+    s.step("over").unwrap();
+    assert!(s.png() == plain);
+}
+
+#[test]
+fn a_sent_message_shows_its_files() {
+    let (mut s, _) = sample();
+    s.click("list-item \"Fix the cart total\"").unwrap();
+    s.settle();
+    let look = s.look();
+    assert!(
+        look.contains("image \"cart.png\"") && look.contains("LOG · 145 KB · truncated"),
+        "{look}"
+    );
+    assert!(s.find("button \"Remove checkout.log\"").is_err());
 }

@@ -1,18 +1,21 @@
 //! What the window looks like.
 
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use everglass::prelude::*;
 use ngtr_client::State;
-use ngtr_protocol::{Approval, Item as Said, Mode, PlanStatus, Project, Session, ToolItem, ToolStatus};
+use ngtr_protocol::{Approval, Attachment, Item as Said, Mode, PlanStatus, Project, Session, ToolItem, ToolStatus};
 use ngtr_session::{ListedSession, quiet_run, session_list};
 use ngtr_text::diff::{CONTEXT, Diff, LineKind, diff};
+use ngtr_text::mentions;
 use serde_json::Value;
 
+use crate::attach::{chip, pictures};
 use crate::desk::{Desk, Msg};
 use crate::markdown::{COLUMN, SIZE, blocks};
 use crate::style::{self, Pic, ROUND, change, hover, pic};
-use crate::talk::{Line, Read, about, call, doing, names};
+use crate::talk::{Line, Read, about, call, doing};
 use crate::words::Words;
 
 /// The most lines of a diff or an output that are drawn; the rest is named, never dropped without a word.
@@ -247,6 +250,8 @@ impl Desk {
             self.transcript(env)
         })
         .child(self.foot(env, phone))
+        .on_drop(Msg::Handed)
+        .on_files_over(Msg::Held)
     }
 
     fn head(&self, env: &Env, phone: bool) -> El<Msg> {
@@ -394,6 +399,7 @@ impl Desk {
     fn transcript(&self, env: &Env) -> El<Msg> {
         let (talk, words, open, theme) = (self.talk.clone(), self.words.clone(), self.unfolded.clone(), env.theme);
         let approve = self.plan_waits();
+        let small = self.attached.small.clone();
         let last = talk.rows.len();
         feed(last, 80.0, move |i| {
             let line = &talk.rows[i];
@@ -402,6 +408,7 @@ impl Desk {
                 w: &words,
                 turned: open.contains(line.id()),
                 approve: approve && i + 1 == last,
+                small: &small,
             };
             row()
                 .key(line.id())
@@ -452,7 +459,18 @@ impl Desk {
                 .key("model")
                 .max_w(if phone { 170.0 } else { 260.0 })
         };
-        let send = !self.draft().trim().is_empty() && self.state.is_live();
+        let send = self.can_send();
+        let files = self.attached.of(self.open.as_ref());
+        let sees = self.model().is_some_and(|m| m.sees());
+        let attach = w.t(if sees {
+            "code.codeWorkspace.attachImagesTextCode"
+        } else {
+            "code.codeWorkspace.attachTextCodePdf"
+        });
+        let attach = round(t, Pic::Plus, 18.0, w.t("code.codeWorkspace.attachFiles"), Msg::Attach)
+            .key("attach")
+            .size(36.0, 36.0)
+            .tooltip(attach);
         let go = if self.running() && !send {
             circle(t, w.t("code.codeWorkspace.stop"), Msg::Stop)
                 .key("stop")
@@ -470,14 +488,17 @@ impl Desk {
             .py(8.0)
             .radius(24.0)
             .fill(t.background)
-            .border(1.0, t.border)
+            .border(1.0, if self.attached.held { t.accent } else { t.border })
+            .on_paste(Msg::Pasted)
             .shadow(1.0, 4.0, everglass::Color::BLACK.with_alpha(if t.dark { 0.3 } else { 0.06 }))
+            .maybe(self.chips(t))
             .child(
                 input(self.draft())
                     .key("message")
                     .multiline()
                     .placeholder(w.t(hint))
                     .label(w.t(hint))
+                    .whole_words(pictures(files).map(|n| format!("@{n}")))
                     .on_input(Msg::Draft)
                     .on_submit(Msg::Send)
                     .font_size(SIZE)
@@ -490,6 +511,7 @@ impl Desk {
             .child(
                 row()
                     .gap(4.0)
+                    .child(attach)
                     .child(style::quiet_select(t, w.t("code.codeWorkspace.permissions"), modes, on).key("mode"))
                     .child(spacer())
                     .child(model)
@@ -502,7 +524,13 @@ impl Desk {
                 .align(Align::Stretch)
                 .gap(10.0)
                 .maybe(question)
-                .child(composer),
+                .child(composer)
+                .maybe(
+                    self.attached
+                        .trouble
+                        .as_ref()
+                        .map(|s| text(s.clone()).font_size(12.0).color(t.danger).text_center().role(Role::Alert)),
+                ),
         )
     }
 }
@@ -697,6 +725,8 @@ struct Look<'a> {
     /// The user opened it, or closed one that starts open.
     turned: bool,
     approve: bool,
+    /// The small pictures, by their attachment.
+    small: &'a HashMap<String, Option<Image>>,
 }
 
 impl Look<'_> {
@@ -705,7 +735,7 @@ impl Look<'_> {
         match line {
             Line::Item(read) => self.item(read),
             Line::Quiet { id, calls } => self.quiet(id, calls),
-            Line::Queued(words) => said(t, words.clone(), Some(w.t("code.codeWorkspace.addedBeforeTheNext"))),
+            Line::Queued(words) => said(t, words, &[], Vec::new(), Some(w.t("code.codeWorkspace.addedBeforeTheNext"))),
             Line::Working(doing) => row()
                 .role(Role::Status)
                 .child(text(doing.clone()).color(t.muted).truncate().pulse(1.6, 0.0)),
@@ -717,8 +747,11 @@ impl Look<'_> {
         match &*read.item {
             Said::User(u) if u.auto.is_some() => note(t, u.text.lines().next().unwrap_or_default()),
             Said::User(u) => {
-                let words = u.command.as_ref().unwrap_or(&u.text).clone();
-                said(t, words, (!u.attachments.is_empty()).then(|| names(&u.attachments)))
+                let words = u.command.as_ref().unwrap_or(&u.text);
+                let names: Vec<&str> = pictures(&u.attachments).collect();
+                let small = |a: &Attachment| self.small.get(&a.id).and_then(Option::as_ref);
+                let chips = u.attachments.iter().map(|a| chip(t, w, a, small(a), false)).collect();
+                said(t, words, &names, chips, None)
             }
             Said::Assistant(a) => {
                 let thought = a.reasoning.as_ref().filter(|r| !r.trim().is_empty()).map(|r| {
@@ -937,18 +970,35 @@ fn output(t: &Theme, tool: &ToolItem) -> Option<El<Msg>> {
     (!all.is_empty()).then(|| code(t, &all))
 }
 
-fn said(t: &Theme, words: String, under: Option<String>) -> El<Msg> {
-    let bubble = col()
-        .max_w(COLUMN * 0.85)
-        .px(16.0)
-        .py(9.0)
-        .radius(21.0)
-        .fill(t.surface)
-        .child(text(words).font_size(SIZE).line_height(1.55).selectable(true));
+/// A message of the user's, with the pictures it names marked, and its files above it.
+fn said(t: &Theme, words: &str, names: &[&str], files: Vec<El<Msg>>, under: Option<String>) -> El<Msg> {
+    let spans = mentions::parts(words, names).into_iter().map(|(piece, is_name)| {
+        let span = Span::new(piece);
+        if is_name { span.behind(t.accent.with_alpha(0.15)) } else { span }
+    });
+    let bubble = (!words.is_empty()).then(|| {
+        col()
+            .max_w(COLUMN * 0.85)
+            .px(16.0)
+            .py(9.0)
+            .radius(21.0)
+            .fill(t.surface)
+            .child(rich(spans.collect()).font_size(SIZE).line_height(1.55).selectable(true))
+    });
+    let files = (!files.is_empty()).then(|| {
+        row()
+            .wrap()
+            .align(Align::Stretch)
+            .justify(Justify::End)
+            .gap(8.0)
+            .max_w(COLUMN * 0.85)
+            .children(files)
+    });
     col()
         .align(Align::End)
         .gap(4.0)
-        .child(bubble)
+        .maybe(files)
+        .maybe(bubble)
         .maybe(under.map(|u| text(u).font_size(12.0).color(t.muted)))
 }
 

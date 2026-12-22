@@ -4,3 +4,4 @@
 pub mod diff;
 pub mod markdown;
 mod mend;
+pub mod mentions;

@@ -75,6 +75,10 @@ export interface Questions {
   "proxy.resolve": { url: string };
   /** Pictures of every screen, or every window, none larger than this. */
   "screen.pictures": { of: "screens" | "windows"; width: number; height: number };
+  /** A picture in any format the app reads, as a JPEG on white, its longer side at most `side`. */
+  "picture.fit": { data: Uint8Array; side: number };
+  /** A PDF's first pages as JPEGs, each with its longer side `side`. */
+  "pdf.draw": { data: Uint8Array; pages: number; side: number };
   /** The glow, the cursor and the Pause/Stop bar as they should be now; `screen: null` takes them away. */
   "screen.overlay": { screen: Screen | null; paused: boolean; hidden: boolean };
   /** NeuralGTR's cursor glides to a point of the overlay's screen, or shows a click there. */
@@ -103,6 +107,7 @@ const fields = (v: unknown): Fields => (v && typeof v === "object" && !Array.isA
 const text = (v: unknown): string => (typeof v === "string" ? v : wrong());
 const bool = (v: unknown): boolean => (typeof v === "boolean" ? v : wrong());
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : wrong());
+const bytes = (v: unknown): Uint8Array => (v instanceof Uint8Array && v.length ? v : wrong());
 const list = <T>(v: unknown, each: (x: unknown) => T): T[] => (Array.isArray(v) ? v.map(each) : wrong());
 const rectangle = (v: unknown): Rectangle => {
   const r = fields(v);
@@ -144,6 +149,8 @@ const ANSWERS = {
       return { id: num(p.id), name: text(p.name), width: num(p.width), height: num(p.height), jpeg: Buffer.from(text(p.jpeg), "base64") };
     }),
   }),
+  "picture.fit": (v) => ({ jpeg: bytes(v.jpeg) }),
+  "pdf.draw": (v) => ({ jpegs: list(v.jpegs, bytes) }),
   "screen.overlay": (v) => ({ windows: list(v.windows, num) }),
   "screen.pointer": nothing,
   "screen.stop-key": nothing,

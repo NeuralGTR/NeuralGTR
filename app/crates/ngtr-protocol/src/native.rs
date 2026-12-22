@@ -67,6 +67,12 @@ pub enum Ask {
     /// Answered with [`Answer::Pictures`].
     #[serde(rename = "screen.pictures")]
     Pictures { of: PicturesOf, width: u32, height: u32 },
+    /// A picture as a JPEG on white, its longer side at most `side`. Answered with [`Answer::Jpeg`].
+    #[serde(rename = "picture.fit")]
+    FitPicture { data: Bytes, side: u32 },
+    /// A PDF's first pages, each with its longer side `side`. Answered with [`Answer::Jpegs`].
+    #[serde(rename = "pdf.draw")]
+    DrawPdf { data: Bytes, pages: usize, side: u32 },
     /// The glow, the cursor and the Pause/Stop bar as they should be now; no screen takes them away. Answered with
     /// [`Answer::Windows`] once they are shown.
     #[serde(rename = "screen.overlay")]
@@ -169,6 +175,19 @@ pub struct Screen {
     pub work: Rectangle,
 }
 
+/// Bytes as they travel to and from the host: `{ "$bytes": "<base64>" }`.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Bytes {
+    #[serde(rename = "$bytes")]
+    pub base64: String,
+}
+
+impl std::fmt::Debug for Bytes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Bytes({} as base64)", self.base64.len())
+    }
+}
+
 /// A text that never shows in a debug print.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -226,6 +245,12 @@ pub enum Answer {
     },
     Pictures {
         pictures: Vec<Picture>,
+    },
+    Jpeg {
+        jpeg: Bytes,
+    },
+    Jpegs {
+        jpegs: Vec<Bytes>,
     },
     /// The overlay's own windows, as `ngtr-input` knows them, so that its pointer goes through them.
     Windows {

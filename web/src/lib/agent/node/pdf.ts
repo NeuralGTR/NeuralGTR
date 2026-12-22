@@ -19,22 +19,30 @@ async function load() {
 }
 let library: ReturnType<typeof load> | null = null;
 
-/**
- * A PDF's text for NeuralGTR Code's `read_file` and ngtr's `@file` (docs/product/code.md#pictures-and-pdfs): each page
- * under a `--- page n ---` line. Null when it has no text (a scan). pdf.js in Node, loaded only when a PDF is read; its
- * worker runs in this process, and nothing in the file is ever run (no scripts, no compiled functions, no fetches).
- */
-export async function pdfText(data: Uint8Array): Promise<string | null> {
+type Doc = Awaited<ReturnType<Awaited<ReturnType<typeof load>>["getDocument"]>["promise"]>;
+
+/** Opens a PDF for `read`, and closes it. Nothing in the file is ever run (no scripts, no compiled functions, no fetches). */
+export async function withPdf<T>(data: Uint8Array, read: (doc: Doc) => Promise<T>): Promise<T> {
   const pdfjs = await (library ??= load());
   // A copy: pdf.js takes the bytes it is given over.
   const task = pdfjs.getDocument({ data: new Uint8Array(data), verbosity: 0, useSystemFonts: false, disableFontFace: true, isEvalSupported: false } as Parameters<typeof pdfjs.getDocument>[0]);
   try {
-    const doc = await task.promise;
+    return await read(await task.promise);
+  } finally {
+    await task.destroy();
+  }
+}
+
+/**
+ * A PDF's text for NeuralGTR Code's `read_file` and ngtr's `@file` (docs/product/code.md#pictures-and-pdfs): each page
+ * under a `--- page n ---` line. Null when it has no text (a scan). pdf.js in Node, loaded only when a PDF is read; its
+ * worker runs in this process.
+ */
+export async function pdfText(data: Uint8Array): Promise<string | null> {
+  return withPdf(data, async (doc) => {
     const pages = await pdfPages(doc, MAX_CHARS);
     if (!pages.some(Boolean)) return null;
     const text = pages.map((p, i) => `--- page ${i + 1} of ${doc.numPages} ---\n${p || "(no text on this page)"}`).join("\n\n");
     return pages.length < doc.numPages ? `${text}\n\n(Pages ${pages.length + 1} to ${doc.numPages} aren't read: the file is too long.)` : text;
-  } finally {
-    await task.destroy();
-  }
+  });
 }

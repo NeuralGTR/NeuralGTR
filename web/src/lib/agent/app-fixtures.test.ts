@@ -3,6 +3,7 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { StreamHandlers } from "@/lib/chat/api-client";
+import { insertMentions, mentionParts, removeMention } from "@/lib/chat/image-mentions";
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 
 import { sessionActivity } from "./activity";
@@ -289,6 +290,32 @@ it("records what sessions are doing, and their order in a list", async () => {
   const latest = [...all].sort((x, y) => y.updatedAt - x.updatedAt).filter((s) => s.projectId === "p1");
   const lists = [{ sessions: all, project: "p1", open: teamOrder(latest.filter((s) => !s.archived)).map((s) => s.id), archived: latest.filter((s) => s.archived).map((s) => s.id) }];
   await expect(lines(lists)).toMatchFileSnapshot(fixture("lists.json"));
+});
+
+it("records pictures named in messages", async () => {
+  const names = ["a.png", "a.png-2", "bild-1.jpg"];
+  const cases: [text: string, at: number][] = [
+    ["", 0],
+    ["make @a.png look like @bild-1.jpg", 4],
+    ["@a.png", 6],
+    ["@a.png-2 (@a.png)", 10],
+    ["me@a.png and @a.pngs", 8],
+    ["look at @a.png, then @a.png.", 7],
+    ["a @a.png b", 2],
+    ["line\n@a.png\nnext", 5],
+    ["no names, only words", 9],
+    ["schön @bild-1.jpg・次", 7],
+  ];
+  const rows = cases.map(([text, at]) => ({
+    text,
+    names,
+    parts: mentionParts(text, names).map((p) => [p.text, !!p.name]),
+    without: removeMention(text, names[0]!),
+    // Where it is in UTF-8, as Rust counts.
+    at: Buffer.byteLength(text.slice(0, at)),
+    written: insertMentions(text, at, at, names).text,
+  }));
+  await expect(lines(rows)).toMatchFileSnapshot(fixture("mentions.json"));
 });
 
 it("records diffs", async () => {

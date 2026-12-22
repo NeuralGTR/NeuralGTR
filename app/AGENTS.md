@@ -32,15 +32,16 @@ What each part does is in [docs/product/desktop-core.md](../docs/product/desktop
 
 ```
 Cargo.toml            the workspace: versions of every dependency, lints
-fixtures/             recorded host conversations, views, transcripts, activities, lists and diffs (JSON, one row a line)
+fixtures/             recorded host conversations, views, transcripts, activities, lists, diffs and named pictures (JSON, one row a line)
 crates/
   ngtr-protocol/      agent-protocol/v1 as types: item.rs, session.rs, view.rs (HostView, apply), wire.rs, command.rs, native.rs (what the app's own host asks, and the answers)
   ngtr-client/        the client: core.rs (no I/O), state.rs (its lifecycle), driver.rs, client.rs (the handle), serve.rs (`ngtr serve`), link.rs, own.rs (questions and notices of the app's own host), error.rs
   ngtr-host/          HostProcess: starts, watches and stops the TypeScript host; app.rs (AppHost: how the app's own is started)
   ngtr-keychain/      seals the host's secrets with a key in the system's keychain
   ngtr-session/       what the Code window shows: list.rs, activity.rs, transcript.rs, changes.rs
-  ngtr-text/          markdown.rs, mend.rs (half-written text), diff.rs
-  ngtr-app/           the window: desk.rs (state and what changes it), view.rs, style.rs (colors, icons, buttons, fonts), talk.rs (the transcript, ready to draw), markdown.rs, words.rs
+  ngtr-text/          markdown.rs, mend.rs (half-written text), diff.rs, mentions.rs (pictures named in a message)
+  ngtr-pictures/      pictures made smaller and PDF pages drawn, for the host and the window
+  ngtr-app/           the window: desk.rs (state and what changes it), attach.rs (files for a message), view.rs, style.rs (colors, icons, buttons, fonts), talk.rs (the transcript, ready to draw), markdown.rs, words.rs
                       (the message catalogs), link.rs (the real host), main.rs, sample.rs (a made-up host, for tests and examples/sample.rs);
                       fonts/ (Geist and its license)
   ngtr-follow/        the command-line program: main.rs, print.rs, ask.rs (the host's questions in the terminal)

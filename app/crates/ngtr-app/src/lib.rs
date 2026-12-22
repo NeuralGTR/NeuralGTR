@@ -2,6 +2,7 @@
 //! that can be seen and pressed, and knows the host only through [`Out`] and [`Msg`], so tests use it without either a
 //! host or a screen; `link` is the real connection.
 
+mod attach;
 mod desk;
 pub mod link;
 mod markdown;
@@ -11,4 +12,5 @@ mod talk;
 mod view;
 pub mod words;
 
+pub use attach::Handed;
 pub use desk::{Connect, Desk, Msg, Out, Tag};
