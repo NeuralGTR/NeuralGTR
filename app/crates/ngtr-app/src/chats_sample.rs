@@ -37,7 +37,7 @@ pub fn start() -> Value {
         "settings": { "model": "gpt-oss-20b", "webSearch": false, "think": false, "research": false,
             "temperature": 0.7, "maxTokens": 4096, "systemPrompt": "", "autoSearch": true, "readLinks": true, "citations": false,
             "visuals": true, "codeTool": true, "computerAccess": true, "memory": true, "chatRecall": true, "location": "" },
-        "look": { "theme": "system", "look": null, "language": "auto" }, "themes": themes(),
+        "look": { "theme": "system", "look": null, "language": "auto" }, "themes": themes(), "shortcuts": shortcuts(),
         "models": [{ "id": "gpt-oss-20b", "context_length": 131_072 }, { "id": "qwen3.8-27b", "context_length": 65_536, "vision": true }],
         "modelNames": {
             "gpt-oss-20b": { "title": "gpt-oss 20B", "place": "hosted", "blurb": "Quick everyday answers with adjustable thinking", "best": ["chat"],
@@ -59,6 +59,61 @@ pub fn start() -> Value {
     all["localSetup"] = json!({ "plan": null, "state": { "status": "idle" } });
     all["makerTiles"] = makers();
     all
+}
+
+/// The keyboard shortcuts, one of them the user's own and one without keys.
+pub fn shortcuts() -> Value {
+    let mac = cfg!(target_os = "macos");
+    let (primary, shift, tab) = if mac {
+        ("\u{2318}", "\u{21e7}", "\u{21e5}")
+    } else {
+        ("Ctrl", "Shift", "Tab")
+    };
+    let control = if mac { "\u{2303}" } else { "Ctrl" };
+    let ctrl = |rest: &str| if mac { format!("ctrl+{rest}") } else { format!("mod+{rest}") };
+    let one =
+        |id: &str, keys: &str, also: &[&str], shown: &[&str]| json!({ "id": id, "keys": keys, "also": also, "shown": shown, "own": false });
+    let mut list = vec![
+        one("newChat", "mod+o", &["mod+shift+o"], &[primary, "O"]),
+        one("privateChat", "mod+shift+p", &[], &[primary, shift, "P"]),
+        one("searchChats", "mod+k", &[], &[primary, "K"]),
+        one("sidebar", "mod+b", &[], &[primary, "B"]),
+        one("shortcuts", "mod+/", &["mod+?"], &[primary, "/"]),
+        one("terminal", &ctrl("`"), &[], &[control, "`"]),
+        one("nextTab", &ctrl("tab"), &[], &[control, tab]),
+        one("previousTab", &ctrl("shift+tab"), &[], &[control, shift, tab]),
+        one("closeTab", "mod+w", &[], &[primary, "W"]),
+        one("reopenTab", "mod+shift+t", &[], &[primary, shift, "T"]),
+    ];
+    list[3] = json!({ "id": "sidebar", "keys": "mod+j", "also": [], "shown": [primary, "J"], "own": true });
+    list[9] = json!({ "id": "reopenTab", "keys": null, "also": [], "shown": [], "own": true });
+    json!({ "mac": mac, "list": list })
+}
+
+/// Two presets, one of a model that isn't there any more.
+pub fn presets() -> Value {
+    json!([
+        { "id": "r1", "name": "Recipe helper", "model": "gpt-oss-20b", "instructions": "Give amounts in grams.", "temperature": 0.3, "think": true, "knowledge": ["b1"] },
+        { "id": "r2", "name": "Contract reader", "model": "old-model" },
+    ])
+}
+
+/// How the program's updates are (`about_settings.rs`).
+pub fn update(change: Value) -> Value {
+    let mut view = json!({ "version": "0.3.0", "status": "idle", "error": null, "checkedAt": ago(5), "newer": null });
+    for (name, value) in change.as_object().into_iter().flatten() {
+        view[name] = value.clone();
+    }
+    view
+}
+
+/// Where the account is signed in.
+pub fn devices() -> Value {
+    json!([
+        { "id": "d1", "name": "NeuralGTR Desktop on macOS", "admin": false, "current": true, "used": "just now" },
+        { "id": "d2", "name": "Safari on iOS", "admin": false, "current": false, "used": "2 h ago" },
+        { "id": "d3", "name": "Chrome on Windows", "admin": true, "current": false, "used": "3 d ago" },
+    ])
 }
 
 /// The account's part of the state, in one of its ways to be.

@@ -1,6 +1,8 @@
 //! The chats recorded from the TypeScript code (`web/src/lib/workspace/headless.test.ts`), read by this one.
 
-use ngtr_chat::{Added, ChatCommand, ChatEvent, ChatHit, ChatState, Entry, Export, HubFiles, HubModel, Made, ProviderList, Sent};
+use ngtr_chat::{
+    Added, ChatCommand, ChatEvent, ChatHit, ChatState, Device, Entry, Export, HubFiles, HubModel, KeysGiven, Made, ProviderList, Sent,
+};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -85,6 +87,8 @@ fn reads_what_commands_answer() {
             "project.save" => again::<Made>(answer),
             "providers" => again::<ProviderList>(answer),
             "local.search" => again::<Vec<HubModel>>(answer),
+            "shortcut.set" | "shortcut.reset" => again::<KeysGiven>(answer),
+            "account.devices" => again::<Vec<Device>>(answer),
             "local.files" => again::<HubFiles>(answer),
             other => panic!("no type for the answer to {other}"),
         };

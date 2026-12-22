@@ -149,7 +149,6 @@ same handlers, and these:
 | `app:add-documents { base, paths }` | Reads files, or a folder, into a knowledge base |
 | `app:automations { list, draft }` | Automations in words: each one's schedule, next run and past runs, and what the schedule in the form means or what is wrong with it |
 | `app:skills { project }`, `app:skill { project, name, source }` | Every skill of a project with the built-in ones, also those turned off; and one with its instructions |
-| `app:preview { project, path, since }` | A project's file for the Files tab: its `text`, or a picture's or PDF's `data`, with a `note` when it is cut; `words` for why it isn't shown; or `unchanged` |
 | `code:models` | The models, with the user's connections. `describer` is the model that describes pictures for one that can't see them |
 | `code:settings`, `code:set-settings` | Settings → Code, turned-off skills and each project's permission rules, kept in `code-settings.json` |
 | `code:stage-dropped { paths }` | Folders dropped on the window |
@@ -370,8 +369,8 @@ model from its menu.
 ### Settings
 
 **Settings** at the foot of the chats' sidebar opens the web app's window of sections: General, Appearance, Models (models on this
-computer, your own API keys and how models are used), Responses, Tools (with the search engine), Memory, Knowledge and Your data. `chats_settings.rs` is what is open and typed, `chats_settings_view.rs` draws it; `models_settings.rs` and
-`models_settings_view.rs` are the same for Models, with `local_models.rs` and `local_models_view.rs` for On this computer; `knowledge_settings.rs` is all of Knowledge. The host keeps
+computer, your own API keys and how models are used), Responses, Tools (with the search engine), Memory, Knowledge, Keyboard shortcuts, Your data and About. `chats_settings.rs` is what is open and typed, `chats_settings_view.rs` draws it; `models_settings.rs` and
+`models_settings_view.rs` are the same for Models, with `local_models.rs` and `local_models_view.rs` for On this computer; `knowledge_settings.rs`, `presets_settings.rs`, `shortcuts_settings.rs` and `about_settings.rs` are one part each, state and drawing. The host keeps
 every setting; a change shows at once and goes back, with the reason, when the host refuses it. A provider's or search key goes to the host and is
 dropped by the window; a list says only how a key ends. The providers' logos come from the host too (`brands.ts` in `web/src/components/ui`). The built-in themes' colors come from the host (`themes` in `ChatState`), so they exist once, in
 `web/src/lib/built-in-themes.ts`, and the whole window wears the chosen one.
@@ -384,8 +383,14 @@ A search goes out once typing pauses, and an answer to earlier words is passed o
 host the paths of the files or the folder picked; the host reads them whole, by the web app's own rules, and never follows a link
 inside a folder. How many are being read and what went wrong are in the state.
 
-Not there yet: in Models, On this computer's own models, Try it, imports, Local API, Local Anywhere and the tools to launch; Your computers, Shared, Presets, the ChatGPT plan, a model's raw request fields and the
-setup file; the other sections (Connectors, Voice, Skills, Code, Browser, Keyboard shortcuts, About), tips, keeping
+**Keyboard shortcuts** sends the keys pressed to the host, which decides with the web app's own rules (`shortcut-commands.ts` in
+`web/src/lib/workspace`) whether they can be used and whose they are. The chats follow them; Code still has fixed keys.
+
+**About** shows the version and its updates. `ngtr-native` (`notice.rs`) tells the window how the updates are and answers its check and
+restart; neither reaches the host. **Manage devices** opens the account's page on the website.
+
+Not there yet: in Models, On this computer's own models, Try it, imports, Local API, Local Anywhere and the tools to launch; Your computers, Shared, the ChatGPT plan, a model's raw request fields and the
+setup file; the other sections (Connectors, Voice, Skills, Code, Browser), tips, keeping
 awake, finding the place by itself, plugins' themes and the usage statistics switch. The System theme's picture is split straight, not
 at a slant.
 
@@ -426,18 +431,12 @@ changed since the session's first checkpoint, or what isn't committed when there
 **Commit all** with the user's own message, and **Undo all changes in this session**, asked about first. Both are read again when the
 session goes on.
 
-A click on a file's name, in the list or after a turn, shows the [file](code.md#file-previews) in **Files** (`preview.rs`): text with
-its colours, Markdown, pictures and a PDF's first 20 pages, read again as the session changes it. The host reads it through the same
-`code:preview-file` as the web app's window (`app:preview`, `desktop/src/app-host/preview.ts`). Pictures and pages are drawn away from
-the window's thread, and a damaged file says that it can't be read. Nothing in a file runs, and nothing outside it is loaded.
-
 **Skills** (`skills.rs`) lists every [skill](code.md#skills-and-slash-commands) the agent can use, each with a switch, and makes,
 changes, imports, exports and deletes them. The host lists them (`app:skills`, `desktop/src/app-host/skills.ts`) and the model writes
 one through the chats' `skill.draft`. One that is turned off is neither in the `/` menu nor run.
 
-Different from the web app: no **Browser** tab and comments on lines yet; Word, Excel, PowerPoint, SVG and AVIF
-files have no preview, pictures in a Markdown file show as their description, and a locked PDF only says that it can't be read; a diff
-stops after 2,000 lines; in the overview no permission rules, plugins, sharing, exports or signing in to a server; times older than a day
+Different from the web app: no **Browser** tab, previews of files and comments on lines yet; a diff stops after 2,000
+lines; in the overview no permission rules, plugins, sharing, exports or signing in to a server; times older than a day
 are said in days, not as a date; and the panel can't be made wider.
 
 ### The terminal
@@ -601,14 +600,14 @@ hangs or speaks another version.
 ## What it doesn't do yet
 
 - **The rest of Code:** the other tabs of the Inspector, commits, renaming, and settings.
-- **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; nothing is drawn.
+- **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; it isn't drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
 - **Screen control and reading the clipboard.** The window refuses these questions.
 - **A proxy from an automatic configuration file** on macOS and Windows, which the Electron app follows.
 - **Formulas** are shown as they are written.
 - **The built-in browser.** It needs a web view. The agent isn't offered the browser tools.
-- **What belongs to the app's own window and package:** windows and their tabs, shortcuts, and the anonymous install
-  count. Their calls (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused.
+- **What belongs to the app's own window and package:** windows and their tabs, shortcuts that work outside the window, and the anonymous install
+  count. Their calls (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused by the host; the window asks `ngtr-native` for updates.
 - **Around the package:** a served update feed, package repositories, Homebrew and winget, a menu bar and tray, and coming to the front
   on a second start. The packages still carry the website's prerendered pages (about 290 MB), as the Electron app's do.
 - **Data of the Electron app.** Its sealed files and what its page stored aren't carried over yet.

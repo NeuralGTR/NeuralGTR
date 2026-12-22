@@ -19,6 +19,7 @@ import type { ContextUsage } from "@/lib/chat/context-usage";
 import type { ModelSwitch } from "@/lib/chat/model-switch";
 import type { LanguageChoice } from "@/lib/i18n/language-choice";
 import type { SchedulesState } from "@/lib/schedules/schedules-machine";
+import type { ShortcutId } from "@/lib/shortcuts";
 import type { Theme } from "@/lib/theme";
 import type { Attachment, Canvas, ChatMessage, ChatSettings, CodeRun, KnowledgeBase, Memory, Project, SharedInfo } from "@/types/chat";
 
@@ -176,10 +177,27 @@ export interface RowView {
   tools?: { words: string; failed: number; running: boolean };
 }
 
+/** What has a keyboard shortcut, in the order Settings lists them, with its keys as lib/shortcuts.ts writes them. */
+export interface ShortcutsView {
+  mac: boolean;
+  list: { id: ShortcutId; keys: string | null; also: string[]; shown: string[]; own: boolean }[];
+}
+
+/** A device the account is signed in on, the one asking first. */
+export interface DeviceView {
+  id: string;
+  name: string;
+  admin: boolean;
+  current: boolean;
+  /** When it was last used, in words. */
+  used: string;
+}
+
 /** Parts that are sent whole when they change. */
 export interface ChatParts {
   settings: ChatSettings;
   look: LookView;
+  shortcuts: ShortcutsView;
   /** The themes on offer. They never change while the app runs. */
   themes: ThemeView[];
   models: ModelInfo[];

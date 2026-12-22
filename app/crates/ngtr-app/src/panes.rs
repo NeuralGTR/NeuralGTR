@@ -10,7 +10,6 @@ use ngtr_text::diff::{RawFile, RawKind, raw_files};
 use serde_json::{Value, json};
 
 use crate::desk::{Desk, Msg, Out, Panel, Tag};
-use crate::preview::Preview;
 use crate::rows::{LETTER, can_open, counts, machine, small_button, wide};
 use crate::sidebar::{Question, Sure};
 use crate::style::{self, Pic, hover, pic};
@@ -28,10 +27,6 @@ pub enum Pane {
     Commit,
     /// Asks first.
     UndoAll,
-    /// Shows a file here, wherever it was named.
-    Show(String),
-    /// Back to the list from it.
-    Files,
 }
 
 /// What the host was asked for these tabs.
@@ -42,8 +37,6 @@ pub enum PaneAsk {
     Repo,
     Commit,
     Undo,
-    /// The file shown, by how many times one was asked for.
-    Preview(u64),
 }
 
 #[derive(Default)]
@@ -67,8 +60,6 @@ pub(crate) struct Panes {
     words: String,
     busy: bool,
     note: Option<String>,
-    pub(crate) preview: Option<Preview>,
-    pub(crate) asks: u64,
 }
 
 impl Desk {
@@ -91,10 +82,7 @@ impl Desk {
         }
         // Another project or session: nothing of the one before is shown, not even while it loads.
         if p.of.as_ref().is_none_or(|was| (&was.1, &was.2) != (&of.1, &of.2)) {
-            *p = Panes {
-                asks: p.asks,
-                ..Panes::default()
-            };
+            *p = Panes::default();
         }
         p.of = Some(of);
         self.read_pane();
@@ -106,17 +94,14 @@ impl Desk {
         self.panes_changed();
     }
 
-    pub(crate) fn ask_pane(&self, ask: PaneAsk, channel: &'static str, more: Value) {
+    fn ask_pane(&self, ask: PaneAsk, channel: &'static str, more: Value) {
         let Some((_, project, ..)) = &self.panes.of else { return };
         let mut arg = more;
         arg["project"] = project.as_str().into();
         self.out(Out::Call(Tag::Pane(ask, project.clone()), channel, Some(arg)));
     }
 
-    fn read_pane(&mut self) {
-        if self.tab == Panel::Files {
-            self.read_preview();
-        }
+    fn read_pane(&self) {
         let tool = |ask, name: &str, args: Value| self.ask_pane(ask, "code:tool", json!({ "name": name, "args": args }));
         match &self.panes.of {
             Some((Panel::Files, ..)) => tool(PaneAsk::Paths, "glob", json!({ "pattern": "**/*" })),
@@ -131,14 +116,13 @@ impl Desk {
         }
     }
 
-    pub(crate) fn pane_replied(&mut self, ask: PaneAsk, project: &str, reply: Result<Value, String>, cx: &mut Cx<Msg>) {
+    pub(crate) fn pane_replied(&mut self, ask: PaneAsk, project: &str, reply: Result<Value, String>) {
         let p = &mut self.panes;
         if p.of.as_ref().is_none_or(|of| of.1 != project) {
             return;
         }
         let output = |v: &Value| v["output"].as_str().or(v.as_str()).unwrap_or_default().to_owned();
         match (ask, reply) {
-            (PaneAsk::Preview(asked), reply) => self.preview_answered(asked, reply, cx),
             (PaneAsk::Paths, Ok(v)) => {
                 p.files = Some(Rc::new(listed(&output(&v))));
                 p.files_error = None;
@@ -171,12 +155,6 @@ impl Desk {
         match what {
             Pane::Reload => self.read_pane(),
             Pane::Filter(s) => p.filter = s,
-            Pane::Show(path) => {
-                (self.panel, self.tab) = (true, Panel::Files);
-                self.panel_changed();
-                self.show_file(path);
-            }
-            Pane::Files => p.preview = None,
             Pane::Turn(path) => p.turned = if p.turned.as_ref() == Some(&path) { None } else { Some(path) },
             Pane::Words(s) => p.words = s,
             Pane::Commit if p.busy || p.words.trim().is_empty() => {}
@@ -221,9 +199,6 @@ impl Desk {
 
     pub(crate) fn files_pane(&self, env: &Env) -> Option<El<Msg>> {
         let (t, w, p) = (&env.theme, &self.words, &self.panes);
-        if let Some(shown) = &p.preview {
-            return Some(self.preview_pane(t, shown));
-        }
         let say = |key: &str| w.t(&format!("code.filesPanel.{key}"));
         let root = &self.project_of(self.session()?)?.root;
         let files = p.files.clone();
@@ -294,12 +269,8 @@ impl Desk {
         };
         let list = files.map(|f| {
             let (t, open, finder, flat) = (*t, say("open"), say("showInFinder"), !query.is_empty());
-            let names: Vec<String> = shown
-                .iter()
-                .map(|&i| w.say("code.filesPanel.previewFile", &[("name", (&f.paths[i]).into())]))
-                .collect();
             list(shown.len(), if env.touch { 44.0 } else { 36.0 }, move |row| {
-                file(&t, &f, shown[row], flat, &open, &finder, &names[row])
+                file(&t, &f, shown[row], flat, &open, &finder)
             })
             .key("files-list")
             .role(Role::List)
@@ -471,7 +442,7 @@ fn listed(output: &str) -> Listed {
     Listed { paths, looks }
 }
 
-fn file(t: &Theme, all: &Listed, i: usize, flat: bool, open: &str, finder: &str, preview: &str) -> El<Msg> {
+fn file(t: &Theme, all: &Listed, i: usize, flat: bool, open: &str, finder: &str) -> El<Msg> {
     let path = &all.paths[i];
     let (depth, folder, _) = all.looks[i];
     let name = if flat { path } else { path.rsplit('/').next().unwrap_or(path) };
@@ -486,31 +457,13 @@ fn file(t: &Theme, all: &Listed, i: usize, flat: bool, open: &str, finder: &str,
         .role(Role::ListItem)
         .label(path.clone())
         .child(pic(if folder { Pic::Folder } else { Pic::File }, 14.0).color(t.muted))
-        .child(if folder {
-            text(name.to_owned()).mono().font_size(13.0).truncate().tooltip(path.clone()).grow()
-        } else {
-            named(path, name, preview.to_owned())
-        })
+        .child(text(name.to_owned()).mono().font_size(13.0).truncate().tooltip(path.clone()).grow())
         .when(!folder && can_open(path), |r| {
             r.child(small_button(t, open.to_owned(), Msg::OpenFile(path.clone())))
         })
         .when(!folder, |r| {
             r.child(small_button(t, finder.to_owned(), Msg::Reveal(Some(path.clone()))).key(format!("finder-{path}")))
         })
-}
-
-/// A file's name, which shows the file (`FileName` in files-panel.tsx).
-pub(crate) fn named(path: &str, name: &str, preview: String) -> El<Msg> {
-    row()
-        .key(format!("show-{path}"))
-        .grow()
-        .min_h(36.0)
-        .target()
-        .role(Role::Button)
-        .label(preview)
-        .tooltip(path.to_owned())
-        .on_press(Msg::Pane(Pane::Show(path.to_owned())))
-        .child(text(name.to_owned()).mono().font_size(13.0).truncate().grow())
 }
 
 fn body(s: String) -> El<Msg> {

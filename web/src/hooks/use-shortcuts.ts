@@ -8,8 +8,10 @@ import { keyLabels, keysFor, onShortcuts, parseOwnKeys, savedShortcuts, shortcut
 
 /** Which keys are free depends on both: read in the browser only (the app renders after mount). */
 export function currentPlatform(): Platform {
+  const bridge = desktopBridge();
+  if (bridge) return { mac: bridge.platform === "darwin", desktop: true };
   if (typeof navigator === "undefined") return { mac: false, desktop: false };
-  return { mac: /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent), desktop: desktopBridge() !== null };
+  return { mac: /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent), desktop: false };
 }
 
 /** The user's keys (lib/shortcuts.ts), and how to show an action's: `labels(id)` one per key, `text(id)` for a tooltip ("none" without one). */

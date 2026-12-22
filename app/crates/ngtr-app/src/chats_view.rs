@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use everglass::prelude::*;
 use everglass::{Color, Rule};
-use ngtr_chat::{ChatCommand, ChatHit, ChatInfo, ChatState, Message, ModelName, Place, Project, Row, Search, ToolRun};
+use ngtr_chat::{ChatCommand, ChatHit, ChatInfo, ChatState, Message, ModelName, Place, Preset, Project, Row, Search, ToolRun};
 use ngtr_text::markdown::Block;
 
 use crate::attach::{chip, pictures};
@@ -1376,6 +1376,15 @@ impl Look<'_> {
     }
 
     fn models(&self) -> Models {
+        // Only the ones whose model is there.
+        let preset = |p: &Preset| {
+            let model = self.s.model_names.get(&p.model)?.title.clone();
+            self.s
+                .models
+                .iter()
+                .any(|m| m.id == p.model)
+                .then(|| (p.id.clone(), p.name.clone(), model))
+        };
         let all = self.s.models.iter().filter_map(|m| {
             let name = self.s.model_names.get(&m.id)?.clone();
             Some(Offer {
@@ -1388,9 +1397,22 @@ impl Look<'_> {
         Models {
             all: all.collect(),
             chosen: self.s.settings.model.clone(),
+            presets: self.s.settings.presets.iter().flatten().filter_map(preset).collect(),
+            picked: self.picked_preset().map(|p| p.id.clone()),
             filter: self.c.filter.clone(),
             rank: self.c.rank,
         }
+    }
+
+    /// The preset picked, while the chat's model is still its model.
+    fn picked_preset(&self) -> Option<&Preset> {
+        let settings = &self.s.settings;
+        let picked = settings
+            .presets
+            .iter()
+            .flatten()
+            .find(|p| Some(&p.id) == settings.preset.as_ref())?;
+        (picked.model == settings.model).then_some(picked)
     }
 
     /// Which model answers, and always where it runs. As the title on phones, in the message box elsewhere.
@@ -1407,7 +1429,10 @@ impl Look<'_> {
         }
         let id = &self.s.settings.model;
         let known = self.s.model_names.get(id);
-        let words = known.map_or_else(|| id.clone(), |n| n.title.clone());
+        let words = match self.picked_preset() {
+            Some(p) => p.name.clone(),
+            None => known.map_or_else(|| id.clone(), |n| n.title.clone()),
+        };
         let place = match known.map(|n| (n.place.as_str(), &n.provider)) {
             Some(("device", _)) => w.t("chat.modelPicker.onThisComputer"),
             Some((_, Some(p))) => p.clone(),
@@ -1438,7 +1463,7 @@ impl Look<'_> {
                 .child(row().fixed().px(6.0).radius(9.0).border(1.0, t.border).color(t.muted).child(place))
                 .child(pic(Pic::Down, 14.0).color(if title { t.text } else { t.muted }))
                 .popup(if title { Side::Below } else { Side::Above }, move || {
-                    all.menu(&theme, &w, menu_name.clone(), |id| ChatCommand::Model { id, custom: false })
+                    all.menu(&theme, &w, menu_name.clone(), true, |id| ChatCommand::Model { id, custom: false })
                 }),
         )
     }
@@ -1462,6 +1487,9 @@ struct Offer {
 struct Models {
     all: Rc<[Offer]>,
     chosen: String,
+    /// The user's presets: id, name and the name of the model; and the one picked.
+    presets: Rc<[(String, String, String)]>,
+    picked: Option<String>,
     filter: String,
     rank: Option<&'static str>,
 }
@@ -1470,7 +1498,8 @@ struct Models {
 const USES: [(&str, &str); 3] = [("chat", "Chat"), ("coding", "Coding"), ("vision", "Vision")];
 
 impl Models {
-    fn menu(&self, t: &Theme, w: &Words, name: String, pick: fn(String) -> ChatCommand) -> El<Msg> {
+    /// `presets`: also the user's own.
+    fn menu(&self, t: &Theme, w: &Words, name: String, presets: bool, pick: fn(String) -> ChatCommand) -> El<Msg> {
         let typed = self.filter.trim().to_lowercase();
         let fits = |m: &&Offer| {
             let all = format!("{} {} {}", m.id, m.name.title, m.name.provider.as_deref().unwrap_or_default());
@@ -1557,6 +1586,13 @@ impl Models {
                 .child(head(words, w.t("chat.modelPicker.bestFirst")))
                 .children(ranked.iter().map(line));
         } else {
+            let fits = |p: &&(String, String, String)| typed.is_empty() || format!("{} {}", p.1, p.2).to_lowercase().contains(&typed);
+            let mut of = self.presets.iter().filter(|_| presets).filter(fits).peekable();
+            if of.peek().is_some() {
+                list = list
+                    .child(head(w.t("chat.modelPicker.presets"), w.t("chat.modelPicker.presetsHint")))
+                    .children(of.map(|p| self.preset(t, w, p)));
+            }
             for (place, words, more) in [
                 ("device", "chat.modelPicker.onThisComputer", "chat.modelPicker.privateOffline"),
                 ("provider", "chat.modelPicker.yourOwnModels", "chat.modelPicker.withYourKeys"),
@@ -1581,8 +1617,37 @@ impl Models {
             .child(list)
     }
 
+    fn preset(&self, t: &Theme, w: &Words, (id, name, model): &(String, String, String)) -> El<Msg> {
+        let on = self.picked.as_ref() == Some(id);
+        let of = w.say("chat.modelPicker.presetModel", &[("model", model.into())]);
+        row()
+            .key(format!("pick-preset-{id}"))
+            .fixed()
+            .align(Align::Start)
+            .gap(12.0)
+            .px(10.0)
+            .py(10.0)
+            .radius(12.0)
+            .target()
+            .role(Role::ListBoxOption)
+            .label(name.clone())
+            .checked(on)
+            .when(on, |r| r.fill(hover(t)))
+            .hover_fill(hover(t))
+            .on_press(run(ChatCommand::Preset { id: id.clone() }))
+            .child(
+                col()
+                    .grow()
+                    .align(Align::Stretch)
+                    .gap(2.0)
+                    .child(say(name.clone()).weight(500.0).truncate())
+                    .child(text(of).font_size(12.0).line_height(16.0 / 12.0).color(t.muted).truncate()),
+            )
+            .child(if on { pic(Pic::Check, 16.0) } else { row().fixed().w(16.0) })
+    }
+
     fn line(&self, t: &Theme, w: &Words, m: &Offer, pick: fn(String) -> ChatCommand) -> El<Msg> {
-        let on = m.id == self.chosen;
+        let on = m.id == self.chosen && self.picked.is_none();
         let n = &m.name;
         let best = (!n.best.is_empty()).then(|| {
             let words = w.say("chat.modelPicker.bestFor", &[("join", (&n.best.join(" & ")).into())]);
@@ -1985,7 +2050,7 @@ where
             action(t, Pic::Shuffle, w.t("chat.modelPicker.tryAnother"), false, act(Act::Rank(None)))
                 .key("other-model")
                 .popup(Side::Above, move || {
-                    all.menu(&theme, &words, words.t("chat.modelPicker.tryAnother"), |id| {
+                    all.menu(&theme, &words, words.t("chat.modelPicker.tryAnother"), false, |id| {
                         ChatCommand::Regenerate {
                             chat: None,
                             model: Some(id),

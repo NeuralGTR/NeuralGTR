@@ -16,7 +16,6 @@ use crate::attach::{chip, pictures};
 use crate::describe::{command_rule, describe, summary};
 use crate::desk::{Desk, Msg};
 use crate::markdown::{COLUMN, Paper, Reading, SIZE};
-use crate::panes::named;
 use crate::style::{self, Pic, change, hover, pic};
 use crate::talk::{Line, Read, drafting};
 use crate::words::Words;
@@ -993,11 +992,7 @@ impl Look<'_> {
                     .role(Role::ListItem)
                     .label(f.path.clone())
                     .child(pic(Pic::File, 14.0).color(t.muted))
-                    .child(named(
-                        &f.path,
-                        &f.path,
-                        w.say("code.filesPanel.previewFile", &[("name", (&f.path).into())]),
-                    ))
+                    .child(text(f.path.clone()).mono().font_size(13.0).truncate().grow())
                     .child(small(say(if f.created { "new" } else { "changed2" })).color(t.muted).fixed())
                     .when(can_open(&f.path), |r| {
                         r.child(small_button(t, say("open"), Msg::OpenFile(f.path.clone())))

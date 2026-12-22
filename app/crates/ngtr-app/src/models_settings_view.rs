@@ -63,6 +63,7 @@ impl Page<'_> {
         let inside = match self.models_setup().part {
             Part::Local => self.on_this_computer(),
             Part::Providers => self.providers(),
+            Part::Presets => self.presets(),
             Part::Preferences => col()
                 .align(Align::Stretch)
                 .gap(24.0)
@@ -77,6 +78,7 @@ impl Page<'_> {
         let tabs = [
             (Part::Local, "settings.models.tabs.local", Pic::Monitor),
             (Part::Providers, "settings.models.tabs.providers", Pic::Key),
+            (Part::Presets, "settings.models.tabs.presets", Pic::Book),
             (Part::Preferences, "settings.models.tabs.preferences", Pic::Sliders),
         ];
         let tab = |(part, name, p): (Part, &'static str, Pic)| {

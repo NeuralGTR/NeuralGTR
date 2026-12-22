@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     Account, Canvas, ChatEvent, Download, Extra, Knowledge, Local, LocalSetup, Look, Memory, Message, Meter, Model, ModelName, Palette,
-    Part, Project, Queued, Row, Schedules, Settings, Tile,
+    Part, Project, Queued, Row, Schedules, Settings, Shortcuts, Tile,
 };
 use crate::{TextField, is_false};
 
@@ -21,6 +21,8 @@ pub struct ChatState {
     pub messages: Vec<Arc<Message>>,
     pub settings: Arc<Settings>,
     pub look: Arc<Look>,
+    #[serde(default)]
+    pub shortcuts: Arc<Shortcuts>,
     /// The themes on offer.
     #[serde(default)]
     pub themes: Arc<Vec<Palette>>,
@@ -133,6 +135,7 @@ impl ChatState {
         match part {
             Part::Settings(v) => self.settings = v,
             Part::Look(v) => self.look = v,
+            Part::Shortcuts(v) => self.shortcuts = v,
             Part::Themes(v) => self.themes = v,
             Part::Models(v) => self.models = v,
             Part::ModelNames(v) => self.model_names = v,

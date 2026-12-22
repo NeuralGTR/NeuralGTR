@@ -7,7 +7,7 @@ import { EditIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { effortChoices } from "@/lib/models/model-options";
 import { modelTitle } from "@/lib/models/model-strengths";
-import { cleanPresets, MAX_PRESET_INSTRUCTIONS, MAX_PRESET_NAME, MAX_PRESETS, type ModelPreset } from "@/lib/models/presets";
+import { MAX_PRESET_INSTRUCTIONS, MAX_PRESET_NAME, MAX_PRESETS, removePreset, savePreset, type ModelPreset } from "@/lib/models/presets";
 import { uuid } from "@/lib/secure-context";
 import type { ChatSettings, KnowledgeBase } from "@/types/chat";
 
@@ -41,13 +41,11 @@ export function PresetsSettings({ settings, onChange, models, bases }: PresetsSe
 
   const save = () => {
     if (!draft) return;
-    const exists = presets.some((p) => p.id === draft.id);
-    const next = cleanPresets(exists ? presets.map((p) => (p.id === draft.id ? draft : p)) : [...presets, draft]);
-    onChange({ ...settings, presets: next });
+    onChange(savePreset(settings, draft));
     setDraft(null);
   };
   const remove = (id: string) => {
-    onChange({ ...settings, presets: presets.filter((p) => p.id !== id), ...(settings.preset === id ? { preset: undefined } : {}) });
+    onChange(removePreset(settings, id));
     if (draft?.id === id) setDraft(null);
   };
 

@@ -30,6 +30,7 @@ import type { ChatMessage } from "@/types/chat";
 
 import type { AccountView, ChatInfo, ChatMeter, ChatState, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, ThemeView } from "./protocol";
 import { attachmentView, chatInfo, messageView, projectView } from "./publish";
+import { shortcutsView } from "./shortcut-commands";
 
 const THEMES: ThemeView[] = BUILT_IN_THEMES.map((t) => ({ id: builtInId(t)!, base: t.base, colors: t.colors }));
 const MAKER_TILES = Object.fromEntries(MAKER_NAMES.map((m) => [m, makerTile(m, marks)]));
@@ -43,6 +44,7 @@ export const emptyState = (): ChatState => ({
   messages: [],
   settings: DEFAULT_SETTINGS,
   look: { theme: "system", look: null, language: "auto" },
+  shortcuts: { mac: false, list: [] },
   themes: THEMES,
   models: [],
   modelNames: {},
@@ -192,6 +194,7 @@ export function stateOf(w: Workspace, p: Preferences, { status, setup }: LocalPa
     messages: messages.length === before.messages.length && messages.every((m, i) => m === before.messages[i]) ? before.messages : messages,
     settings: chat.settings,
     look: { theme: p.theme, look: p.look ?? null, language: p.language ?? "auto" },
+    shortcuts: shortcutsView(),
     themes: THEMES,
     models: chat.models,
     modelNames: modelNames(chat.models, chat.settings.modelOptions),

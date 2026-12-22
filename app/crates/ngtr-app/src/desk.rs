@@ -171,8 +171,6 @@ pub enum Msg {
     Branch(Branch),
     Auto(Auto),
     Skill(Skilled),
-    /// A file to preview was drawn, for this question.
-    Previewed(u64, crate::preview::Drawn),
     /// The subagents above the message field, folded or not.
     Subagents(bool),
     /// Ends the subagent this `task` call started, and those below it.
@@ -493,7 +491,7 @@ impl Desk {
     }
 
     /// What the panel shows may be different now.
-    pub(crate) fn panel_changed(&mut self) {
+    fn panel_changed(&mut self) {
         self.overview_changed();
         self.panes_changed();
         self.skills_changed();
@@ -945,8 +943,7 @@ impl App for Desk {
                     self.tell(error, cx);
                 }
             }
-            Msg::Reply(Tag::Pane(ask, project), reply) => self.pane_replied(ask, &project, reply, cx),
-            Msg::Previewed(asked, drawn) => self.preview_drawn(asked, drawn),
+            Msg::Reply(Tag::Pane(ask, project), reply) => self.pane_replied(ask, &project, reply),
             Msg::Reply(Tag::Automation(sent), answer) => self.automation_answered(sent, answer, cx),
             Msg::Reply(Tag::Skill(ask, project), answer) => self.skill_answered(ask, &project, answer, cx),
             Msg::Reply(Tag::AutomationWords(ask), Ok(words)) => self.automation_words(ask, words),

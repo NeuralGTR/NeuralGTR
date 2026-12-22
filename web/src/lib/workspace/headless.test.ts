@@ -85,6 +85,13 @@ async function server(url: string, init: RequestInit): Promise<Response> {
             .flatMap((c) => c.models.map((m) => ({ id: externalModelId(c.id, m), context_length: c.context, provider: { id: c.id, label: c.label } }))),
         ],
       });
+    case "/api/account":
+      return Response.json({
+        sessions: [
+          { id: "d2", createdAt: 0, lastSeenAt: clock - 7_200_000, expiresAt: 0, ip: "", userAgent: "Mozilla/5.0 (iPhone) Safari/604", current: false },
+          { id: "d1", createdAt: 0, lastSeenAt: clock, expiresAt: 0, ip: "", userAgent: "NeuralGTR-Desktop/0.1.0 (Linux)", current: true },
+        ],
+      });
     case "/api/title":
       return Response.json({ title: "A trip to the coast" });
     case "/api/memory":
@@ -493,6 +500,42 @@ describe("chats without a page", () => {
     changed({ download: { status: "failed", id: 1, label: "z", error: "Not enough disk space." } });
     await until(() => w.state().localDownload.status === "failed");
     record("a download that failed");
+  });
+
+  it("records other keys for a shortcut, by the page's rules", async () => {
+    const keys = (id: string) => w.state().shortcuts.list.find((s) => s.id === id);
+    expect(keys("searchChats")).toEqual({ id: "searchChats", keys: "mod+k", also: [], shown: ["Ctrl", "K"], own: false });
+    expect(await answer({ type: "shortcut.set", id: "searchChats", keys: "f" })).toEqual({ refused: "needs-modifier", shown: ["F"] });
+    expect(await answer({ type: "shortcut.set", id: "searchChats", keys: "mod+b" })).toEqual({ other: "sidebar", shown: ["Ctrl", "B"] });
+    expect(keys("searchChats")?.keys).toBe("mod+k");
+    await w.command({ type: "shortcut.set", id: "searchChats", keys: "mod+b", take: true });
+    await until(() => keys("searchChats")?.keys === "mod+b");
+    expect(keys("sidebar")).toMatchObject({ keys: null, shown: [], own: true });
+    record("a shortcut taken");
+    expect(await answer({ type: "shortcut.reset", id: "sidebar" })).toEqual({ other: "searchChats" });
+    await w.command({ type: "shortcut.reset" });
+    await until(() => keys("sidebar")?.keys === "mod+b");
+    await expect(w.command({ type: "shortcut.set", id: "nothing", keys: "mod+j" })).rejects.toThrow("id");
+  });
+
+  it("keeps presets, and picks one", async () => {
+    const preset = { name: "Coach", model: w.state().models[0].id, instructions: "Be kind.", think: true, temperature: 9 };
+    await w.command({ type: "preset.save", preset });
+    const [made] = w.state().settings.presets!;
+    // The page's own limits.
+    expect(made).toMatchObject({ name: "Coach", temperature: 2 });
+    await w.command({ type: "preset.save", preset: { ...made, name: "Kind coach" } });
+    await w.command({ type: "preset", id: made.id });
+    expect(w.state().settings).toMatchObject({ preset: made.id, think: true, presets: [{ id: made.id, name: "Kind coach" }] });
+    await w.command({ type: "preset.remove", id: made.id });
+    expect(w.state().settings.presets).toEqual([]);
+    expect(w.state().settings.preset).toBeUndefined();
+    await expect(w.command({ type: "preset.save", preset: { name: "" } })).rejects.toThrow("preset");
+    await w.command({ type: "settings", change: { think: false } });
+  });
+
+  it("says where the account is signed in", async () => {
+    expect(await answer({ type: "account.devices" })).toMatchObject([{ name: "NeuralGTR Desktop on Linux", current: true }, { name: "Safari on iOS", current: false }]);
   });
 
   it("searches Hugging Face for models", async () => {

@@ -20,6 +20,39 @@ pub struct Settings {
     pub send_key: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preset: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub presets: Option<Vec<Preset>>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+/// What has a keyboard shortcut, in the order Settings lists them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shortcuts {
+    pub mac: bool,
+    pub list: Vec<Shortcut>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shortcut {
+    pub id: String,
+    /// `mod+shift+k`: "mod" is ⌘ on a Mac and Ctrl elsewhere, a key by the place it has on the keyboard.
+    pub keys: Option<String>,
+    /// Other keys that do the same, while the default ones are kept.
+    pub also: Vec<String>,
+    /// The caps to draw.
+    pub shown: Vec<String>,
+    /// The user's own, or taken off by them.
+    pub own: bool,
+}
+
+/// A model saved under a name of its own.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Preset {
+    pub id: String,
+    pub name: String,
+    pub model: String,
     #[serde(flatten)]
     pub extra: Extra,
 }

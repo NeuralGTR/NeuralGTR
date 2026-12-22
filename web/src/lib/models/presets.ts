@@ -61,6 +61,19 @@ export function cleanPresets(input: unknown): ModelPreset[] {
   return out;
 }
 
+/** The settings with this preset in them: changed in its place, or added at the end. */
+export function savePreset(settings: ChatSettings, preset: ModelPreset): ChatSettings {
+  const all = settings.presets ?? [];
+  return { ...settings, presets: cleanPresets(all.some((p) => p.id === preset.id) ? all.map((p) => (p.id === preset.id ? preset : p)) : [...all, preset]) };
+}
+
+/** Without it; a chat that had it picked keeps its model. */
+export const removePreset = (settings: ChatSettings, id: string): ChatSettings => ({
+  ...settings,
+  presets: settings.presets?.filter((p) => p.id !== id),
+  ...(settings.preset === id ? { preset: undefined } : {}),
+});
+
 /** The picked preset, while the chat's model is still its model (picking another model leaves it). */
 export function activePreset(settings: Pick<ChatSettings, "presets" | "preset" | "model">): ModelPreset | undefined {
   const preset = settings.presets?.find((p) => p.id === settings.preset);

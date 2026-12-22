@@ -13,6 +13,7 @@ use crate::chats::{Act, Asked};
 use crate::chats_settings::{Setting, Typed};
 use crate::desk::{Msg, Out, Tag};
 use crate::local_models::{Here, OnComputer};
+use crate::presets_settings::{Presets, Saved};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Part {
@@ -20,6 +21,7 @@ pub enum Part {
     #[default]
     Local,
     Providers,
+    Presets,
     Preferences,
 }
 
@@ -80,6 +82,7 @@ pub enum Models {
     Clear,
     /// On this computer.
     Here(Here),
+    Preset(Saved),
 }
 
 /// The form of a connection.
@@ -103,6 +106,7 @@ pub(crate) struct ModelsSetup {
     pub trouble: Option<String>,
     pub model: String,
     pub local: OnComputer,
+    pub presets: Presets,
     typed: HashMap<Slot, Typed>,
 }
 
@@ -306,6 +310,8 @@ impl ModelsSetup {
                 self.trouble = None;
                 ask(Asked::ProviderSaved, ChatCommand::ProviderRemove { id, place }, out);
             }
+            // Its own part has it (`Setup::act`).
+            Models::Preset(_) => {}
             Models::Here(what) => self.local.act(what, out, cx),
             Models::Helper(id) => set("helperModel", json!(id)),
             Models::SetUp(id) => {

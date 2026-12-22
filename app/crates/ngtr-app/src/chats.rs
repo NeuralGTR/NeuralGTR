@@ -13,10 +13,12 @@ use ngtr_protocol::Attachment;
 use ngtr_text::markdown::{Block, parse, parse_streaming};
 use serde_json::{Value, json};
 
+use crate::about_settings::{AboutApp, UPDATES};
 use crate::attach::small;
 use crate::chats_account::{SignIn, Signing};
-use crate::chats_settings::{Setting, Setup, save};
+use crate::chats_settings::{Section, Setting, Setup, save};
 use crate::desk::{Msg, Out, Tag};
+use crate::shortcuts_settings::{self, Recorder};
 use crate::style;
 
 /// What the user does here, and what came of it.
@@ -100,6 +102,10 @@ pub enum Asked {
     Added,
     /// A knowledge base was made, with the id it has.
     BaseMade,
+    /// Giving this action other keys; empty is all of them.
+    Keys(String),
+    /// Where the account is signed in.
+    Devices,
     /// The start of a sign-in, its end, or the page again.
     SignIn,
 }
@@ -155,6 +161,7 @@ pub(crate) struct Chats {
     pub blocks: Rc<HashMap<String, Parsed>>,
     pub small: Rc<HashMap<String, Option<Image>>>,
     pub setup: Setup,
+    pub about: AboutApp,
     /// The dialog that signs in, while it is open.
     pub signing: Option<Signing>,
     /// The picture of whoever is signed in, and whose it is.
@@ -233,14 +240,33 @@ impl Chats {
         (into / 60_000, now() - into)
     }
 
-    /// The keys that do something here, as `web/src/lib/shortcuts.ts` has them.
+    /// What the user's keyboard shortcuts say these keys do, by its id in `web/src/lib/shortcuts.ts`.
+    pub fn shortcut(&self, key: &Key, mods: Mods) -> Option<&str> {
+        shortcuts_settings::action(&self.state.as_ref()?.shortcuts, key, mods)
+    }
+
+    /// The keys that do something here: the user's shortcuts, and the ones the desktop app's menu always has.
     pub fn key(&self, key: &Key, mods: Mods, sidebar: bool) -> Option<Msg> {
         let state = self.state.as_ref()?;
         let run = |command| Some(Msg::Chat(Act::Do(command)));
+        let settings = |section| Some(Msg::Chat(Act::Setting(Setting::Open(Some(section)))));
+        if self.setup.keys.listening() {
+            return Recorder::pressed(key, mods);
+        }
+        match self.shortcut(key, mods) {
+            Some("newChat") => return run(ChatCommand::New { project: None }),
+            Some("privateChat") => {
+                let on = state.open.as_ref().and_then(|id| state.chats.get(id)).is_some_and(|c| c.private);
+                return run(ChatCommand::Private { on: !on });
+            }
+            Some("searchChats") => return Some(Msg::Chat(Act::Find(self.find.is_none().then(String::new)))),
+            Some("sidebar") => return Some(Msg::Sidebar(!sidebar)),
+            Some("shortcuts") => return settings(Section::Shortcuts),
+            _ => {}
+        }
         match key {
-            Key::Char('n' | 'o') if mods.primary() && !mods.shift => run(ChatCommand::New { project: None }),
-            Key::Char('k') if mods.primary() && !mods.shift => Some(Msg::Chat(Act::Find(self.find.is_none().then(String::new)))),
-            Key::Char('b') if mods.primary() => Some(Msg::Sidebar(!sidebar)),
+            Key::Char('n') if mods.primary() && !mods.shift => run(ChatCommand::New { project: None }),
+            Key::Char(',') if mods.primary() => settings(Section::General),
             Key::Escape if state.busy() => run(ChatCommand::Stop { chat: None }),
             _ => None,
         }
@@ -249,6 +275,7 @@ impl Chats {
     /// Of the host's notices, the ones about chats.
     pub fn told(&mut self, channel: &str, data: Value, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         match channel {
+            UPDATES => self.about.told(data),
             RESET => {
                 self.state = None;
                 self.ask(out);
@@ -285,6 +312,7 @@ impl Chats {
                 | Asked::LocalLinked
                 | Asked::Added
                 | Asked::BaseMade
+                | Asked::Keys(_)
         );
         // What went wrong is said where the user is.
         if of_settings || (self.setup.open.is_some() && reply.is_err() && matches!(asked, Asked::Done | Asked::Export)) {
@@ -298,7 +326,8 @@ impl Chats {
         let value = match (reply, &asked) {
             (Ok(value), _) => value,
             // A host without chats: Code is all there is.
-            (Err(_), Asked::State) => return None,
+            // About shows them when it can, as the website does.
+            (Err(_), Asked::State | Asked::Devices) => return None,
             (Err(error), Asked::Sent(chat)) => {
                 self.back(chat);
                 self.trouble = Some(error);
@@ -336,6 +365,7 @@ impl Chats {
                     _ => self.back(&chat),
                 }
             }
+            Asked::Devices => self.about.devices = serde_json::from_value(value).unwrap_or_default(),
             Asked::Read(chat) => {
                 self.reading = self.reading.saturating_sub(1);
                 let files: Vec<Attachment> = serde_json::from_value(value["attachments"].clone()).unwrap_or_default();

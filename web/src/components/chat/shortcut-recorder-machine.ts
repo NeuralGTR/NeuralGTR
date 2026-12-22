@@ -13,6 +13,14 @@ export type RecorderEvent =
   | { type: "take" }
   | { type: "cancel" };
 
+/** What giving an action these keys comes to: they can't be used, they are another action's, or they are its own now. */
+export function settle(id: ShortcutId, combo: string, own: OwnKeys, p: Platform): { why: Refusal } | { other: ShortcutId } | { save: OwnKeys } {
+  const why = refusal(id, combo, p);
+  if (why) return { why };
+  const other = usedBy(combo, own, p);
+  return other && other !== id ? { other } : { save: bind(own, id, combo, p) };
+}
+
 /** `save` holds the keys to store, when the event settled on some. */
 export function transition(s: Recorder, ev: RecorderEvent, own: OwnKeys, p: Platform): { state: Recorder; save?: OwnKeys } {
   switch (ev.type) {
@@ -28,11 +36,10 @@ export function transition(s: Recorder, ev: RecorderEvent, own: OwnKeys, p: Plat
       const combo = comboOf(ev.key, p);
       // A modifier on its own: the rest of the keys are still to come.
       if (!combo) return { state: s };
-      const why = refusal(s.id, combo, p);
-      if (why) return { state: { ...s, refused: { combo, why } } };
-      const other = usedBy(combo, own, p);
-      if (other && other !== s.id) return { state: { status: "conflict", id: s.id, combo, other } };
-      return { state: { status: "idle" }, save: bind(own, s.id, combo, p) };
+      const r = settle(s.id, combo, own, p);
+      if ("why" in r) return { state: { ...s, refused: { combo, why: r.why } } };
+      if ("other" in r) return { state: { status: "conflict", id: s.id, combo, other: r.other } };
+      return { state: { status: "idle" }, save: r.save };
     }
   }
 }

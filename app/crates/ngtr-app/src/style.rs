@@ -254,11 +254,16 @@ pub enum Pic {
     Mic,
     Scale,
     Link,
+    Keyboard,
+    /// Up and to the right: opens somewhere else.
+    Away,
+    /// The Tab key, whose sign our font lacks.
+    TabKey,
 }
 
 pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
     static ALL: OnceLock<Vec<Icon>> = OnceLock::new();
-    const PATHS: [(&str, f64); 61] = [
+    const PATHS: [(&str, f64); 64] = [
         ("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", 1.8),
         ("M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8ZM14 3v5h5", 1.8),
         (
@@ -395,6 +400,12 @@ pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
             "M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1",
             1.8,
         ),
+        (
+            "M4.5 6h15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10",
+            1.8,
+        ),
+        ("M7 17 17 7M8 7h9v9", 1.8),
+        ("M2 12h16M12.5 7l5.5 5-5.5 5M21.5 6.5v11", 1.8),
     ];
     let all = ALL.get_or_init(|| {
         PATHS
@@ -403,6 +414,14 @@ pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
             .collect()
     });
     icon(&all[p as usize], size)
+}
+
+/// Our mark (`LogoMark`), in the ink of what is around it.
+pub fn logo(size: f32) -> El<crate::Msg> {
+    static MARK: OnceLock<Icon> = OnceLock::new();
+    const PATH: &str =
+        "M50 0H112L225 188.5V0H250A50 50 0 0 1 300 50V250A50 50 0 0 1 250 300H188L75 111.5V300H50A50 50 0 0 1 0 250V50A50 50 0 0 1 50 0Z";
+    icon(MARK.get_or_init(|| Icon::filled(PATH, 300.0).expect("a path of ours")), size)
 }
 
 /// The colour of a part of code; none for what stays as it is.

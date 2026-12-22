@@ -4,6 +4,8 @@
  * answered once it has started: the reply itself comes as events. An error is the words to show.
  */
 
+import { ago, api, deviceName } from "@/lib/accounts/client";
+import type { AccountDetails } from "@/lib/accounts/types";
 import { removeChat, type Workspace } from "@/hooks/use-workspace";
 import type { useLocalSetup } from "@/hooks/use-local-setup";
 import { builtInTheme } from "@/lib/built-in-themes";
@@ -18,8 +20,8 @@ import { cleanSettings, createId, DEFAULT_SETTINGS } from "@/lib/chat/conversati
 import { getFullText } from "@/lib/chat/file-store";
 import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, shouldAskLocation } from "@/lib/chat/location";
 import { searchChats } from "@/lib/chat/search-chats";
-import { pickModel, pickPreset } from "@/lib/models/presets";
 import { MAX_SOURCES } from "@/lib/knowledge/knowledge";
+import { cleanPresets, pickModel, pickPreset, removePreset, savePreset } from "@/lib/models/presets";
 import { createSchedule, deleteSchedule, pauseSchedule, runScheduleNow } from "@/lib/schedules/client";
 import { parseScheduleInput } from "@/lib/schedules/schedules";
 import { shareApi } from "@/lib/sharing/client";
@@ -30,6 +32,8 @@ import type { Attachment, ChatSettings, MemoryCategory, Project } from "@/types/
 import { bool, list, object, oneOf, optional, text, whole, type Fields } from "./fields";
 import { localCommands } from "./local-commands";
 import { providerCommands } from "./provider-commands";
+import type { DeviceView } from "./protocol";
+import { shortcutCommands } from "./shortcut-commands";
 
 export interface Reach {
   /** The app as last rendered. Read again after `settle`. */
@@ -202,8 +206,17 @@ const COMMANDS: Record<string, Command> = {
       const p = s.presets?.find((x) => x.id === id(a));
       return p ? pickPreset(s, p) : s;
     }),
+  /** A new one has no id yet. */
+  "preset.save": (a, { now }) => {
+    const raw = object(a.preset, "preset");
+    const [preset] = cleanPresets([{ ...raw, id: raw.id ?? createId() }]);
+    if (!preset) throw new Error("Not a valid command: preset");
+    now().chat.setSettings((s) => savePreset(s, preset));
+  },
+  "preset.remove": (a, { now }) => now().chat.setSettings((s) => removePreset(s, id(a))),
   "models.refresh": (_a, { now }) => now().chat.refreshModels(),
   ...providerCommands,
+  ...shortcutCommands,
   ...localCommands,
 
   // ---- Canvas
@@ -293,6 +306,13 @@ const COMMANDS: Record<string, Command> = {
   "knowledge.use": (a, r) => r.now().chat.setChatKnowledge(chatOf(a, r).id, list(a.bases, "bases", 100).map((b) => text(b, "bases", 200))),
 
   // ---- The account
+  /** Where the account is signed in. */
+  "account.devices": async (): Promise<DeviceView[]> => {
+    const { sessions } = await api<AccountDetails>("/api/account");
+    return [...sessions]
+      .sort((a, b) => Number(b.current) - Number(a.current) || b.lastSeenAt - a.lastSeenAt)
+      .map((d) => ({ id: d.id, name: deviceName(d.userAgent), admin: d.admin === true, current: d.current, used: ago(d.lastSeenAt) }));
+  },
   "account.feature": async (a, { now }) => {
     const { features } = now();
     await features.set(oneOf(a.feature, ["providers", "sync", "schedules", "sharing"] as const, "feature"), bool(a.on, "on"));

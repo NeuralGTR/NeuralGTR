@@ -6,7 +6,7 @@
  */
 
 import { NextIntlClientProvider } from "next-intl";
-import { createContext, createElement, useEffect, useState, type ComponentProps, type ComponentType } from "react";
+import { createContext, createElement, useEffect, useState, useSyncExternalStore, type ComponentProps, type ComponentType } from "react";
 import createReconciler, { type OpaqueRoot } from "react-reconciler";
 import { ConcurrentRoot, DefaultEventPriority, NoEventPriority } from "react-reconciler/constants.js";
 
@@ -23,6 +23,7 @@ import { onDesktopEvent } from "@/lib/desktop/desktop-bridge";
 import { takeStartedModel, type DownloadState, type LocalStatus } from "@/lib/models/local-models";
 import { chooseModel } from "@/lib/models/model-choice";
 import { pickModel } from "@/lib/models/presets";
+import { onShortcuts, savedShortcuts } from "@/lib/shortcuts";
 import type { Preferences } from "@/lib/sync/preferences";
 import { messagesFor, type Locale } from "@/messages";
 
@@ -118,6 +119,8 @@ function Headless({ onRender }: Props) {
   const setup = useLocalSetup(status);
   // Drawn again as a model reads on.
   useReadAheadState();
+  // And when a shortcut gets other keys.
+  useSyncExternalStore(onShortcuts, savedShortcuts);
   useReadAhead(!chat.isStreaming, chat.settings.model, chat.models.find((m) => m.id === chat.settings.model)?.provider?.label, chat.readChatAhead);
   useEffect(() => onRender(workspace, preferences, { status, setup: { plan: setup.plan, state: setup.state } }, setup));
   return null;

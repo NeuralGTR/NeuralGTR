@@ -54,12 +54,18 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
         *mine.to.lock().expect("no test panics while it holds this") = Some(to.clone());
         to.send(Msg::View(view));
         to.send(Msg::State(State::Live { attempt: 0 }));
+        if chats.is_some() {
+            // The program around the window says how its updates are.
+            let update = crate::chats_sample::update(json!({}));
+            to.send(Msg::Notice(crate::about_settings::UPDATES.to_owned(), update));
+        }
         let asked = mine.asked;
         Box::new(move |out: Out| {
             let reply = match &out {
                 Out::Call(Tag::Chat(Asked::State), ..) => chats.clone().map(|c| (Tag::Chat(Asked::State), c)),
                 Out::Call(Tag::Chat(Asked::Providers), ..) => Some((Tag::Chat(Asked::Providers), crate::chats_sample::providers())),
                 Out::Call(Tag::Chat(Asked::Engines), ..) => Some((Tag::Chat(Asked::Engines), crate::chats_sample::engines())),
+                Out::Call(Tag::Chat(Asked::Devices), ..) => Some((Tag::Chat(Asked::Devices), crate::chats_sample::devices())),
                 Out::Call(Tag::Projects, ..) => Some((Tag::Projects, projects())),
                 Out::Call(Tag::Models, ..) => Some((
                     Tag::Models,
@@ -85,14 +91,13 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                     };
                     Some((Tag::Mentionable(*half, p.clone()), list))
                 }
-                Out::Call(Tag::Pane(ask, p), _, arg) => {
+                Out::Call(Tag::Pane(ask, p), ..) => {
                     let known = match ask {
                         PaneAsk::Paths => json!({ "output": PATHS }),
                         PaneAsk::Diff => json!(DIFF),
                         PaneAsk::Repo => json!({ "output": "On branch main" }),
                         PaneAsk::Commit => json!({ "output": "", "exitCode": 0 }),
                         PaneAsk::Undo => json!(""),
-                        PaneAsk::Preview(_) => preview(arg.as_ref().and_then(|a| a["path"].as_str()).unwrap_or_default()),
                     };
                     Some((Tag::Pane(*ask, p.clone()), known))
                 }
@@ -301,15 +306,4 @@ fn skills(ask: &SkillAsk, arg: &Value) -> Option<Value> {
         SkillAsk::Done(..) => json!(true),
         SkillAsk::Written(_) => json!({ "name": "meals", "description": "Plan meals", "body": "1. Ask about diet." }),
     })
-}
-
-/// A file of each kind, by its ending.
-fn preview(path: &str) -> Value {
-    match path.rsplit_once('.').map(|p| p.1) {
-        Some("md") => json!({ "state": "file", "kind": "markdown", "changed": 1, "note": null,
-            "text": "# Shop\n\nA small shop, with **tax** on the total.\n\n- `cart.ts` adds up\n- see [the rules](https://example.com/tax)\n\n```ts\nconst net = sum - off; // what is left once the discount is taken off, before tax\n```\n" }),
-        Some("json") => json!({ "state": "none", "words": "This file can't be previewed." }),
-        _ => json!({ "state": "file", "kind": "text", "changed": 1, "note": "Showing the first 1 MB.",
-            "text": "// Adds up a cart.\nexport const total = (sum: number, off: number) => {\n  const net = sum - off;\n  return net + tax(net);\n};\n" }),
-    }
 }

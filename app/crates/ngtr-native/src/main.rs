@@ -179,7 +179,7 @@ fn window(
     let notice = Notice::new(&language);
     let connect = {
         let inner = link::connect(client.clone(), from_host, keychain, runtime.handle().clone());
-        notice.connect(inner, to_window.clone())
+        notice.connect(inner, to_window.clone(), updates.clone())
     };
     runtime.spawn(notice.clone().follow(updates.watch(), to_window.clone()));
 

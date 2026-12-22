@@ -21,7 +21,7 @@ const MEMORIES: usize = 200;
 const ROUNDS: f64 = 12.0;
 const MOST_ROUNDS: f64 = 40.0;
 
-const SECTIONS: [(Section, Pic, &str, &str); 8] = [
+const SECTIONS: [(Section, Pic, &str, &str); 10] = [
     (
         Section::General,
         Pic::Settings,
@@ -65,10 +65,22 @@ const SECTIONS: [(Section, Pic, &str, &str); 8] = [
         "settings.page.intros.knowledge",
     ),
     (
+        Section::Shortcuts,
+        Pic::Keyboard,
+        "settings.page.sections.shortcuts",
+        "settings.page.intros.shortcuts",
+    ),
+    (
         Section::Data,
         Pic::Download,
         "settings.page.sections.data",
         "settings.page.intros.data",
+    ),
+    (
+        Section::About,
+        Pic::Info,
+        "settings.page.sections.about",
+        "settings.page.intros.about",
     ),
 ];
 
@@ -340,7 +352,9 @@ impl Page<'_> {
             Section::Tools => self.tools(),
             Section::Memory => self.memory(),
             Section::Knowledge => self.knowledge(),
+            Section::Shortcuts => self.shortcuts(),
             Section::Data => self.data(),
+            Section::About => self.about(),
         };
         let column = col()
             .grow()
@@ -1282,7 +1296,7 @@ impl Page<'_> {
     }
 
     /// `ago` in `web/src/lib/accounts/client.ts`
-    fn ago(&self, at: i64) -> String {
+    pub(crate) fn ago(&self, at: i64) -> String {
         let seconds = usize::try_from((crate::chats::now() - at) / 1000).unwrap_or_default();
         let (key, count) = match seconds {
             0..60 => return self.word("common.ago.justNow"),

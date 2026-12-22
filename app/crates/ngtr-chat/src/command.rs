@@ -8,7 +8,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::Extra;
+use crate::{Extra, is_false};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -176,6 +176,27 @@ pub enum ChatCommand {
     },
     #[serde(rename = "preset")]
     Preset { id: String },
+    /// A model under a name of its own, by [`crate::Preset`]'s names; a new one has no id yet.
+    #[serde(rename = "preset.save")]
+    PresetSave { preset: Extra },
+    #[serde(rename = "preset.remove")]
+    PresetRemove { id: String },
+    /// Gives an action these keys (`mod+shift+k`), or none: answers [`KeysGiven`].
+    #[serde(rename = "shortcut.set")]
+    ShortcutSet {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        keys: Option<String>,
+        /// Also when they are another action's, which has none then.
+        #[serde(default, skip_serializing_if = "is_false")]
+        take: bool,
+    },
+    /// Back to the default keys, of one or of all: answers [`KeysGiven`].
+    #[serde(rename = "shortcut.reset")]
+    ShortcutReset {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        id: Option<String>,
+    },
     #[serde(rename = "models.refresh")]
     ModelsRefresh,
     /// Answers [`ProviderList`].
@@ -332,6 +353,9 @@ pub enum ChatCommand {
     /// What isn't in the account yet is sent first. The chats start again without the account's.
     #[serde(rename = "account.signOut")]
     AccountSignOut,
+    /// Where the account is signed in: answers `Vec<`[`Device`]`>`.
+    #[serde(rename = "account.devices")]
+    AccountDevices,
     #[serde(rename = "account.refresh")]
     AccountRefresh,
     #[serde(rename = "sync.now")]
@@ -463,6 +487,33 @@ pub enum Place {
     Location(String),
     /// "once", or "never" to not be asked again.
     Skip(String),
+}
+
+/// What came of giving an action its keys: nothing here, and it has them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct KeysGiven {
+    /// Why they can't be used: "needs-modifier" or "reserved".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refused: Option<String>,
+    /// The action whose they are; nothing has changed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub other: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub shown: Vec<String>,
+}
+
+/// A device the account is signed in on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Device {
+    pub id: String,
+    pub name: String,
+    /// A sign-in to the admin console.
+    pub admin: bool,
+    /// The one asking.
+    pub current: bool,
+    /// When it was last used, in words.
+    pub used: String,
 }
 
 /// A skill as it is written: `name` is what is typed after the `/`.

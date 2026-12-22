@@ -481,7 +481,9 @@ fn settings_can_be_read_and_used_everywhere() {
                 "tools",
                 "memory",
                 "knowledge",
+                "shortcuts",
                 "data",
+                "about",
             ] {
                 let name = words.t(&format!("settings.page.sections.{id}"));
                 s.click(&format!("tab \"{name}\"")).unwrap();
@@ -498,6 +500,9 @@ fn settings_can_be_read_and_used_everywhere() {
                     s.click("#add-custom").unwrap();
                     s.click("#provider-advanced").unwrap();
                     let form = s.audit();
+                    s.click(&format!("tab \"{}\"", words.t("settings.models.tabs.presets"))).unwrap();
+                    s.click("#new-preset").unwrap();
+                    let form = [form, s.audit()].concat();
                     s.click(&format!("tab \"{}\"", words.t("settings.models.tabs.preferences")))
                         .unwrap();
                     s.click("#model-to-set-up").unwrap();
@@ -508,6 +513,173 @@ fn settings_can_be_read_and_used_everywhere() {
             }
         }
     }
+}
+
+fn go_to(s: &mut Session, stage: &Stage, section: &str) {
+    s.click("#to-settings").unwrap();
+    s.click(&format!("tab \"{section}\"")).unwrap();
+    stage.take();
+}
+
+#[test]
+fn a_preset_is_made_changed_picked_and_deleted() {
+    let (mut s, stage) = open(chats_sample::start());
+    go_to(&mut s, &stage, "Models");
+    s.click("tab \"Presets\"").unwrap();
+    assert!(s.look().contains("No presets yet."), "{}", s.look());
+    s.click("#new-preset").unwrap();
+    s.click("#preset-save").unwrap_err();
+    s.fill("#preset-name", "Coach").unwrap();
+    s.fill("#preset-instructions", "Be kind.").unwrap();
+    s.fill("#preset-temperature", "0.5").unwrap();
+    s.fill("#preset-maxTokens", "2000").unwrap();
+    s.click("#preset-think").unwrap();
+    s.click("list-box-option \"On\"").unwrap();
+    s.click("#choose-b2").unwrap();
+    s.click("#preset-save").unwrap();
+    let made = json!({ "name": "Coach", "model": "gpt-oss-20b", "instructions": "Be kind.", "temperature": 0.5, "maxTokens": 2000,
+        "think": true, "knowledge": ["b2"] });
+    assert_eq!(one(&stage), json!({ "type": "preset.save", "preset": made }));
+    assert!(s.find("#preset-name").is_err());
+
+    let mut chats = chats_sample::start();
+    chats["settings"]["presets"] = chats_sample::presets();
+    let (mut s, stage) = open(chats);
+    go_to(&mut s, &stage, "Models");
+    s.click("tab \"Presets\"").unwrap();
+    assert!(s.look().contains("old-model (not available now)"), "{}", s.look());
+    s.click("button \"Edit Recipe helper\"").unwrap();
+    s.fill("#preset-temperature", "").unwrap();
+    s.click("#preset-save").unwrap();
+    let kept = json!({ "id": "r1", "name": "Recipe helper", "model": "gpt-oss-20b", "instructions": "Give amounts in grams.", "think": true, "knowledge": ["b1"] });
+    assert_eq!(one(&stage), json!({ "type": "preset.save", "preset": kept }));
+    s.click("button \"Delete Contract reader\"").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "preset.remove", "id": "r2" }));
+    s.key("escape").unwrap();
+
+    // In the model menu, only the one whose model is there.
+    s.click("#model").unwrap();
+    assert!(!s.look().contains("Contract reader"), "{}", s.look());
+    s.click("#pick-preset-r1").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "preset", "id": "r1" }));
+}
+
+#[test]
+fn a_shortcut_gets_the_keys_that_are_pressed() {
+    let (mut s, stage) = open(chats_sample::start());
+    go_to(&mut s, &stage, "Keyboard shortcuts");
+    let asked = || ChatAsked::Keys("searchChats".to_owned());
+    s.click("#keys-searchChats").unwrap();
+    let waits = |s: &mut Session, id: &str| s.look().lines().any(|l| l.contains(&format!("#keys-{id} ")) && l.ends_with("on]"));
+    assert!(waits(&mut s, "searchChats"), "{}", s.look());
+    s.key("primary+t").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "shortcut.set", "id": "searchChats", "keys": "mod+t" }));
+    answer(
+        &mut s,
+        &stage,
+        asked(),
+        Ok(json!({ "refused": "reserved", "shown": ["Ctrl", "T"] })),
+    );
+    assert!(s.look().contains("Ctrl T is used by"), "{}", s.look());
+
+    // Another action's, which is asked about first.
+    s.key("primary+shift+p").unwrap();
+    assert_eq!(one(&stage)["keys"], "mod+shift+p");
+    answer(
+        &mut s,
+        &stage,
+        asked(),
+        Ok(json!({ "other": "privateChat", "shown": ["Ctrl", "Shift", "P"] })),
+    );
+    s.click("#keys-take").unwrap();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "shortcut.set", "id": "searchChats", "keys": "mod+shift+p", "take": true })
+    );
+    answer(&mut s, &stage, asked(), Ok(Value::Null));
+
+    // Esc ends the waiting and leaves Settings open.
+    s.click("#keys-newChat").unwrap();
+    s.key("escape").unwrap();
+    assert!(commands(&stage).is_empty());
+    assert!(!waits(&mut s, "newChat") && s.find("#keys-newChat").is_ok());
+
+    s.click("#clear-newChat").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "shortcut.set", "id": "newChat" }));
+    s.click("#reset-sidebar").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "shortcut.reset", "id": "sidebar" }));
+    answer(
+        &mut s,
+        &stage,
+        ChatAsked::Keys("sidebar".to_owned()),
+        Ok(json!({ "other": "newChat" })),
+    );
+    assert!(s.look().contains("has the default keys now"), "{}", s.look());
+    s.click("#keys-reset").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "shortcut.reset" }));
+}
+
+#[test]
+fn the_users_own_keys_do_what_they_say() {
+    let (mut s, stage) = open(chats_sample::start());
+    let shown = |s: &mut Session| s.find("#find-chats").is_ok();
+    // Its default keys were given up for others.
+    s.key("primary+b").unwrap();
+    assert!(shown(&mut s));
+    s.key("primary+j").unwrap();
+    assert!(!shown(&mut s));
+    s.key("primary+shift+p").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "private", "on": true }));
+    s.key("primary+shift+/").unwrap();
+    assert!(s.find("#keys-searchChats").is_ok());
+}
+
+#[test]
+fn about_says_how_the_updates_are_and_what_can_be_done() {
+    let (mut s, stage) = open(with_account(chats_sample::account("signed-in")));
+    s.click("#to-settings").unwrap();
+    stage.take();
+    s.click("tab \"About\"").unwrap();
+    let mut asked = commands(&stage);
+    assert_eq!(asked.remove(0), (ChatAsked::Devices, json!({ "type": "account.devices" })));
+    answer(&mut s, &stage, ChatAsked::Devices, Ok(chats_sample::devices()));
+    let look = s.look();
+    assert!(look.contains("Signed in on 3 devices") && look.contains("This device"), "{look}");
+
+    let calls = |stage: &Stage| -> Vec<&'static str> {
+        let call = |o| if let Out::Call(_, channel, _) = o { Some(channel) } else { None };
+        stage.take().into_iter().filter_map(call).collect()
+    };
+    let tell = |s: &mut Session, change: Value| {
+        stage.say(Msg::Notice("chat:updates".to_owned(), chats_sample::update(change)));
+        s.settle();
+        s.look()
+    };
+    let look = tell(&mut s, json!({}));
+    assert!(look.contains("Version 0.3.0") && look.contains("Checked 5 min ago"), "{look}");
+    s.click("#update").unwrap();
+    assert_eq!(calls(&stage), ["updates:check"]);
+    let look = tell(
+        &mut s,
+        json!({ "status": "downloading", "newer": { "version": "0.4.0", "url": null } }),
+    );
+    assert!(look.contains("Downloading version 0.4.0") && s.find("#update").is_err(), "{look}");
+    let look = tell(
+        &mut s,
+        json!({ "status": "error", "error": "The update server couldn't be reached." }),
+    );
+    assert!(look.contains("couldn't be reached"), "{look}");
+    let look = tell(
+        &mut s,
+        json!({ "newer": { "version": "0.4.0", "url": "https://example.test/0.4.0" } }),
+    );
+    assert!(look.contains("Version 0.4.0 is available"), "{look}");
+    s.click("#update").unwrap();
+    assert_eq!(s.opened(), ["https://example.test/0.4.0"]);
+    tell(&mut s, json!({ "status": "ready", "newer": { "version": "0.4.0", "url": null } }));
+    s.click("#update").unwrap();
+    assert_eq!(calls(&stage), ["updates:restart"]);
+    assert!(s.audit().is_empty(), "{:?}", s.audit());
 }
 
 /// Calls about the account the window made.

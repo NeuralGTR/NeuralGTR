@@ -7,6 +7,7 @@ import type { AttachmentView, ChatEventBody, ChatInfo, ChatState, MessageView, P
 const PARTS: Record<PartName, true> = {
   settings: true,
   look: true,
+  shortcuts: true,
   themes: true,
   models: true,
   modelNames: true,

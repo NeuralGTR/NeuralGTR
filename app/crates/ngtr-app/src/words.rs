@@ -451,6 +451,10 @@ mod tests {
             include_str!("chats_account.rs"),
             include_str!("local_models_view.rs"),
             include_str!("models_settings_view.rs"),
+            include_str!("knowledge_settings.rs"),
+            include_str!("presets_settings.rs"),
+            include_str!("shortcuts_settings.rs"),
+            include_str!("about_settings.rs"),
         ];
         let keys: Vec<&str> = sources
             .iter()
@@ -466,6 +470,7 @@ mod tests {
                     "settings.",
                     "account.",
                     "localModels.",
+                    "shortcuts.",
                 ]
                 .iter()
                 .any(|c| s.starts_with(c))

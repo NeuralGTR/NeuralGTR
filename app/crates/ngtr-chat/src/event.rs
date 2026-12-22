@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::{
     Account, Canvas, ChatInfo, Download, Extra, Knowledge, Local, LocalSetup, Look, Memory, Message, Meter, Model, ModelName, Palette,
-    Project, Queued, Row, Schedules, Settings, Tile,
+    Project, Queued, Row, Schedules, Settings, Shortcuts, Tile,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -60,6 +60,7 @@ pub enum TextField {
 pub enum Part {
     Settings(Arc<Settings>),
     Look(Arc<Look>),
+    Shortcuts(Arc<Shortcuts>),
     Themes(Arc<Vec<Palette>>),
     Models(Arc<Vec<Model>>),
     ModelNames(Arc<IndexMap<String, ModelName>>),
@@ -153,6 +154,7 @@ fn part<E: Error>(name: &str, ev: &mut Extra) -> Result<Part, E> {
     Ok(match name {
         "settings" => Part::Settings(take(ev, "value")?),
         "look" => Part::Look(take(ev, "value")?),
+        "shortcuts" => Part::Shortcuts(take(ev, "value")?),
         "themes" => Part::Themes(take(ev, "value")?),
         "models" => Part::Models(take(ev, "value")?),
         "modelNames" => Part::ModelNames(take(ev, "value")?),

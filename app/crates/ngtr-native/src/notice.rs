@@ -1,15 +1,19 @@
-//! Tells the user of an update, in the window's own dialog and the web app's words (`desktop.updates`).
+//! Tells the user of an update, in the window's own dialog and the web app's words (`desktop.updates`), and Settings, About how
+//! the updates are.
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use everglass::Proxy;
+use ngtr_app::about_settings::{CHECK, Newer, RESTART, UPDATES, Update, UpdateStatus};
 use ngtr_app::words::Words;
 use ngtr_app::{Connect, Msg, Out};
 use ngtr_package::VERSION;
 use ngtr_protocol::{Answer, Ask, MessageDialog, MessageKind};
-use ngtr_update::State;
+use ngtr_update::{By, State, Updates};
+use serde_json::json;
 use tokio::sync::watch;
 
 use crate::{OURS, ToWindow};
@@ -25,6 +29,38 @@ pub struct Notice {
     restart: Arc<AtomicBool>,
     /// The page of the release that has to be installed by hand.
     page: Arc<Mutex<Option<String>>>,
+    /// What About was told last.
+    about: Arc<Mutex<Update>>,
+}
+
+/// The state as About shows it; `before` knows when the server last answered.
+fn about(state: &State, before: &Update, now: i64) -> Update {
+    let newer = |version: &String, url: Option<&String>| {
+        Some(Newer {
+            version: version.clone(),
+            url: url.cloned(),
+        })
+    };
+    let (status, error, answered, newer) = match state {
+        State::Off => (UpdateStatus::Off, None, false, None),
+        State::Idle { checked } => (UpdateStatus::Idle, None, *checked, None),
+        State::Checking { .. } => (UpdateStatus::Checking, None, false, None),
+        State::Downloading { version, .. } => (UpdateStatus::Downloading, None, true, newer(version, None)),
+        State::Ready { version } => (UpdateStatus::Ready, None, false, newer(version, None)),
+        State::Available { version, page } => (UpdateStatus::Idle, None, true, newer(version, Some(page))),
+        State::Failed { why, .. } => (UpdateStatus::Error, Some(why.clone()), false, None),
+    };
+    Update {
+        version: VERSION.to_owned(),
+        status,
+        error,
+        checked_at: if answered { Some(now) } else { before.checked_at },
+        newer,
+    }
+}
+
+fn told(update: &Update) -> Msg {
+    Msg::Notice(UPDATES.to_owned(), json!(update))
 }
 
 impl Notice {
@@ -33,6 +69,13 @@ impl Notice {
             words: Arc::new(Words::new(language)),
             restart: Arc::default(),
             page: Arc::default(),
+            about: Arc::new(Mutex::new(Update {
+                version: VERSION.to_owned(),
+                status: UpdateStatus::Off,
+                error: None,
+                checked_at: None,
+                newer: None,
+            })),
         }
     }
 
@@ -62,11 +105,23 @@ impl Notice {
         })
     }
 
-    /// Tells of each new version once.
+    fn tell_about(&self, state: &State, to: &ToWindow) {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+        let mut last = self.about.lock().unwrap_or_else(PoisonError::into_inner);
+        *last = about(state, &last, now);
+        if let Some(to) = to.get() {
+            to.send(told(&last));
+        }
+    }
+
+    /// Tells About of every change, and the user of each new version once.
     pub async fn follow(self, mut states: watch::Receiver<State>, to: ToWindow) {
         let mut told = HashSet::new();
+        let first = states.borrow_and_update().clone();
+        self.tell_about(&first, &to);
         while states.changed().await.is_ok() {
             let state = states.borrow_and_update().clone();
+            self.tell_about(&state, &to);
             let (id, version) = match state {
                 State::Ready { version } => (READY, version),
                 State::Available { version, page } => {
@@ -89,18 +144,26 @@ impl Notice {
         }
     }
 
-    /// The window's connection, with its way back kept in `keep`, and the answers to this notice taken out of it.
-    pub fn connect(&self, inner: Connect, keep: ToWindow) -> Connect {
+    /// The window's connection, with its way back kept in `keep`, and what is for the updates taken out of it.
+    pub fn connect(&self, inner: Connect, keep: ToWindow, updates: Updates) -> Connect {
         let own = self.clone();
         Box::new(move |to| {
             let _ = keep.set(to.clone());
+            to.send(told(&own.about.lock().unwrap_or_else(PoisonError::into_inner)));
             let out = inner(to.clone());
             Box::new(move |o| match o {
                 Out::Answer(id @ (READY | ELSEWHERE), answer) => own.answered(id, &answer, &to),
                 Out::Answer(OURS, _) => {}
+                Out::Call(_, CHECK, _) => updates.check(By::User),
+                Out::Call(_, RESTART, _) => own.restart_now(&to),
                 o => out(o),
             })
         })
+    }
+
+    fn restart_now(&self, to: &Proxy<Msg>) {
+        self.restart.store(true, Ordering::Relaxed);
+        to.send(Msg::Asked(OURS, Ask::Quit { restart: true }));
     }
 
     fn answered(&self, id: u64, answer: &Answer, to: &Proxy<Msg>) {
@@ -108,8 +171,7 @@ impl Notice {
             return;
         }
         if id == READY {
-            self.restart.store(true, Ordering::Relaxed);
-            to.send(Msg::Asked(OURS, Ask::Quit { restart: true }));
+            self.restart_now(to);
         } else if let Some(url) = self.page.lock().unwrap_or_else(PoisonError::into_inner).clone() {
             to.send(Msg::Asked(OURS, Ask::OpenUrl { url }));
         }
@@ -119,6 +181,34 @@ impl Notice {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn about_says_the_state_and_when_the_server_answered() {
+        let start = Notice::new("en").about.lock().unwrap().clone();
+        let version = || "1.2.3".to_owned();
+        let after = |states: &[State]| {
+            let step = |(u, now): (Update, i64), s: &State| (about(s, &u, now), now + 1);
+            states.iter().fold((start.clone(), 1), step).0
+        };
+        let checking = State::Checking { by: By::User };
+        assert_eq!(after(&[State::Idle { checked: false }]).checked_at, None);
+        let found_nothing = after(&[checking.clone(), State::Idle { checked: true }]);
+        assert_eq!((found_nothing.status, found_nothing.checked_at), (UpdateStatus::Idle, Some(2)));
+        let failed = State::Failed {
+            by: By::User,
+            why: "off".into(),
+        };
+        let failed = after(&[State::Idle { checked: true }, checking, failed]);
+        assert_eq!((failed.error.as_deref(), failed.checked_at), (Some("off"), Some(1)));
+        let by_hand = State::Available {
+            version: version(),
+            page: "https://example.test".into(),
+        };
+        let url = |u: Update| u.newer.and_then(|n| n.url);
+        assert_eq!(url(after(&[by_hand])).as_deref(), Some("https://example.test"));
+        // Installed by itself: there is no page to open.
+        assert_eq!(url(after(&[State::Ready { version: version() }])), None);
+    }
 
     #[test]
     fn it_has_words_in_every_language() {

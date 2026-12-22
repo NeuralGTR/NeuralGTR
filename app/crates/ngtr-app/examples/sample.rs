@@ -3,7 +3,7 @@
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let language = std::env::var("NGTR_SAMPLE_LANGUAGE").unwrap_or_else(|_| "en".to_owned());
-    let chats = match std::env::var("NGTR_SAMPLE_CHATS").as_deref() {
+    let mut chats = match std::env::var("NGTR_SAMPLE_CHATS").as_deref() {
         Ok("start") => Some(ngtr_app::chats_sample::start()),
         Ok(status @ ("signed-in" | "waiting")) => {
             let mut chats = ngtr_app::chats_sample::start();
@@ -13,6 +13,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Ok(_) => Some(ngtr_app::chats_sample::talk()),
         Err(_) => None,
     };
+    if let Some(chats) = &mut chats {
+        chats["settings"]["presets"] = ngtr_app::chats_sample::presets();
+    }
     everglass::run(
         "NeuralGTR",
         ngtr_app::sample::desk_with(&language, ngtr_app::sample::view(), chats).0,

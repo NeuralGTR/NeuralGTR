@@ -2,6 +2,7 @@
 //! that can be seen and pressed, and knows the host only through [`Out`] and [`Msg`], so tests use it without either a
 //! host or a screen; `link` is the real connection.
 
+pub mod about_settings;
 mod attach;
 mod automations;
 mod bars;
@@ -25,9 +26,10 @@ mod models_settings;
 mod models_settings_view;
 mod overview;
 mod panes;
-mod preview;
+mod presets_settings;
 mod rows;
 pub mod sample;
+mod shortcuts_settings;
 mod sidebar;
 mod skills;
 mod slash;
@@ -52,6 +54,8 @@ pub use mention::Half;
 pub use models_settings::{Models, Part, Slot};
 pub use overview::{About, Fact};
 pub use panes::{Pane, PaneAsk};
+pub use presets_settings::Saved;
+pub use shortcuts_settings::Keys;
 pub use sidebar::{Do, Sure};
 pub use skills::{Blank, SkillAsk, Skilled, Whose};
 pub use slash::Move;
