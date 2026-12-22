@@ -511,7 +511,8 @@ consistent:
   (`scripts/pack-cli.mjs` gives it to `@neuralgtr/ngtr`), and the packaging files carry it too (Snap, AUR, Flatpak
   metainfo, the Homebrew formula and cask; `desktop/src/packaging.test.ts` checks). Change them together, in one commit that does only that:
   `Release vX.Y.Z`.
-- **Tags and releases:** that commit on `main` is tagged `vX.Y.Z`; the tag makes CI build, sign and gather every package
+- **Tags and releases:** that commit on `main` is tagged `vX.Y.Z` once CI has passed on it (the release build refuses a tag
+  on any other commit); the tag makes CI build, sign and gather every package
   and `ngtr`'s `.tgz` into a draft GitHub Release named `NeuralGTR X.Y.Z`, which the owner publishes with notes written
   for users (they are the public changelog, docs/product/web.md#changelog; docs/product/desktop.md#publishing-a-release).
   Releases are never assembled by hand. To stop a bad release, mark it **Pre-release**: the feed goes back to the one

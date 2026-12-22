@@ -5,8 +5,9 @@
 #
 # Run by hand from the Actions tab, and on pull requests that change the packaging, so a broken package is seen
 # before it merges: those builds are unsigned. A version tag (vX.Y.Z, pushed with the `Release vX.Y.Z` commit) makes the
-# release: the Mac apps signed and notarized, the Windows ones signed, ngtr packed, the Linux repositories' metadata
-# signed, and every file gathered into a draft GitHub Release for the owner to read and publish
+# release, once CI has passed on that commit: the Mac apps signed and notarized, the Windows ones signed, ngtr packed,
+# the Linux repositories' metadata signed, and every file gathered into a draft GitHub Release for the owner to read and
+# publish
 # (docs/product/desktop.md#publishing-a-release). Publishing it starts release-channels.yml.
 name: Desktop builds
 
@@ -45,8 +46,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  tested:
+    # A release is built only from a commit CI passed on `main`: nothing below starts for a tag on any other. Other builds
+    # go straight on. After CI passes, "Re-run all jobs" on this run builds the same tag.
+    name: CI passed on this commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: The tagged commit passed CI
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The newest CI run on main for this commit. A pull request's run doesn't count: it tests a merge, not the commit.
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&per_page=100" \
+            --jq '[.workflow_runs[] | select(.event != "pull_request")] | max_by(.created_at) | if . then "\(.conclusion // .status) \(.html_url)" else "missing" end')
+          echo "CI on $GITHUB_SHA: $run"
+          [ "${run%% *}" = success ] || { echo "::error::$GITHUB_REF_NAME isn't built: CI on its commit is '${run%% *}', not success. If it is still running, wait for it to pass and re-run this workflow. If it failed, fix it and release the next version."; exit 1; }
+
   build:
     name: ${{ matrix.name }}
+    needs: tested
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -197,6 +219,7 @@ jobs:
   snap:
     # snapcraft builds a core24 Snap only on Ubuntu 24.04, so it packages the app again there.
     name: Snap (x64)
+    needs: tested
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -261,6 +284,7 @@ jobs:
   ngtr:
     # ngtr's npm package, packed once here so the release carries the exact file npm gets when it is published.
     name: ngtr package
+    needs: tested
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 15

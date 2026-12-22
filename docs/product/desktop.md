@@ -545,10 +545,12 @@ the version that ran before, newest first, each with its title, day and notes as
 Releases are built, signed and gathered by CI, as large apps do; the owner writes the notes and presses **Publish**.
 
 1. Bump `version` in `desktop/package.json` and the packaging files in one `Release vX.Y.Z` commit (AGENTS.md, Versions
-   and releases), push it with its tag: `git tag vX.Y.Z && git push origin main vX.Y.Z`.
+   and releases), push it (`git push origin main`), and once CI has passed on it, tag it:
+   `git tag vX.Y.Z && git push origin vX.Y.Z`.
    Before it, turn the website comparison's **In the next release** cells for what this release ships into ticks
    (`COMPARE` in `web/src/components/site/content.ts`, docs/product/web.md#website).
-2. The tag starts **Desktop builds** (`.github/workflows/desktop-builds.yml`): every system's packages, the Mac apps
+2. The tag starts **Desktop builds** (`.github/workflows/desktop-builds.yml`), which first checks that CI passed on `main`
+   for that commit and builds nothing if it didn't (if CI was still running, choose **Re-run all jobs** once it passes): every system's packages, the Mac apps
    signed and notarized, the Windows ones signed once [signing on Windows](#signing-on-windows) is set up, ngtr packed,
    the `.rpm` files and the [Linux repositories](#linux-repositories)' metadata signed, then `scripts/release-assets.mjs`
    names every file the way the feed reads it, with `SHA256SUMS.txt`, and a **draft** release holds them all with
