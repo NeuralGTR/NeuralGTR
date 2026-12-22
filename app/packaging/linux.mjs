@@ -1,0 +1,180 @@
+// The Linux packages for this computer's processor: `node app/packaging/linux.mjs` makes the .deb, .rpm, AppImage and
+// .tar.gz. Then `linux.mjs flatpak`, `linux.mjs snap` and `linux.mjs aur` make those from the same files. Needs dpkg-deb,
+// rpmbuild and mksquashfs; those three flatpak-builder, snapcraft and makepkg. The .rpm is signed with the key named by
+// NEURALGTR_LINUX_REPO_KEY when that is set.
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+import { ABOUT, buildShared, desktop, here, ID, NAME, out, packageName, packages, pinned, PROGRAM, program, resources, run, version } from "./stage.mjs";
+
+const arch = process.arch;
+/** The installed files, as they are below /. */
+const root = path.join(out, "linux", "root");
+const files = path.join(here, "linux");
+const lib = path.join(root, "usr", "lib", PROGRAM);
+const place = (from, ...to) => {
+  const at = path.join(...to);
+  mkdirSync(path.dirname(at), { recursive: true });
+  copyFileSync(from, at);
+};
+
+async function makeRoot() {
+  buildShared();
+  rmSync(path.join(out, "linux"), { recursive: true, force: true });
+  await resources(arch, path.join(lib, "resources"));
+  copyFileSync(program(arch), path.join(lib, PROGRAM));
+  chmodSync(path.join(lib, PROGRAM), 0o755);
+  const share = path.join(root, "usr", "share");
+  mkdirSync(path.join(root, "usr", "bin"), { recursive: true });
+  symlinkSync(`../lib/${PROGRAM}/${PROGRAM}`, path.join(root, "usr", "bin", PROGRAM));
+  place(path.join(files, `${PROGRAM}.desktop`), share, "applications", `${ID}.desktop`);
+  place(path.join(files, `${ID}.metainfo.xml`), share, "metainfo", `${ID}.metainfo.xml`);
+  place(path.join(desktop, "assets", "icon-512.png"), share, "icons", "hicolor", "512x512", "apps", `${ID}.png`);
+  // Everyone may read what root installs, whatever this computer's settings are.
+  run("chmod", ["-R", "u+rwX,go+rX,go-w", root]);
+}
+
+function tar() {
+  run("tar", ["-czf", path.join(packages, packageName(arch, "tar.gz")), "--owner=0", "--group=0", `--transform=s,^\\.,${PROGRAM}-${version},S`, "-C", root, "."]);
+}
+
+function deb() {
+  const dir = path.join(out, "linux", "deb");
+  cpSync(root, dir, { recursive: true, verbatimSymlinks: true });
+  const size = Number(String(run("du", ["-sk", root], { stdio: "pipe" })).split("\t")[0]);
+  mkdirSync(path.join(dir, "DEBIAN"));
+  writeFileSync(
+    path.join(dir, "DEBIAN", "control"),
+    `Package: ${PROGRAM}
+Version: ${version.replace("-", "~")}
+Architecture: ${arch === "arm64" ? "arm64" : "amd64"}
+Maintainer: Cemal Shabinas
+Installed-Size: ${size}
+Section: utils
+Priority: optional
+Homepage: https://github.com/NeuralGTR/NeuralGTR
+Depends: libc6 (>= 2.35), libgcc-s1, libstdc++6, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libvulkan1 | libgl1
+Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal
+Description: ${NAME}
+ ${ABOUT}
+`,
+  );
+  run("chmod", ["-R", "go-w", dir]);
+  run("dpkg-deb", ["--root-owner-group", "--build", dir, path.join(packages, packageName(arch, "deb"))]);
+  rmSync(dir, { recursive: true, force: true });
+}
+
+function rpm() {
+  const dir = path.join(out, "linux", "rpm");
+  mkdirSync(dir, { recursive: true });
+  const spec = path.join(dir, "app.spec");
+  const machine = arch === "arm64" ? "aarch64" : "x86_64";
+  writeFileSync(
+    spec,
+    `Name: ${PROGRAM}
+Version: ${version.replace("-", "~")}
+Release: 1
+Summary: ${NAME}
+License: AGPL-3.0-only
+URL: https://github.com/NeuralGTR/NeuralGTR
+# Named here: the programs it carries would otherwise ask for, and offer, things of their own.
+AutoReqProv: no
+Requires: glibc >= 2.35, libgcc, libstdc++, libX11, libX11-xcb, libXcursor, libXi, libxkbcommon, libxkbcommon-x11, libwayland-client
+Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal
+%global __os_install_post %{nil}
+%global debug_package %{nil}
+%global _build_id_links none
+
+%description
+${ABOUT}
+
+%install
+cp -a ${root}/. %{buildroot}/
+
+%files
+%defattr(-,root,root)
+/usr/bin/${PROGRAM}
+/usr/lib/${PROGRAM}
+/usr/share/applications/${ID}.desktop
+/usr/share/metainfo/${ID}.metainfo.xml
+/usr/share/icons/hicolor/512x512/apps/${ID}.png
+`,
+  );
+  const file = packageName(arch, "rpm");
+  run("rpmbuild", ["-bb", "--target", machine, "--define", `_topdir ${dir}/top`, "--define", `_rpmdir ${packages}`, "--define", `_rpmfilename ${file}`, spec]);
+  rmSync(dir, { recursive: true, force: true });
+  const key = process.env.NEURALGTR_LINUX_REPO_KEY;
+  if (key) run("rpmsign", ["--define", `_gpg_name ${key}`, "--addsign", path.join(packages, file)]);
+}
+
+async function appImage() {
+  const dir = path.join(out, "linux", "AppDir");
+  cpSync(root, dir, { recursive: true, verbatimSymlinks: true });
+  symlinkSync(`usr/lib/${PROGRAM}/${PROGRAM}`, path.join(dir, "AppRun"));
+  copyFileSync(path.join(files, `${PROGRAM}.desktop`), path.join(dir, `${ID}.desktop`));
+  copyFileSync(path.join(desktop, "assets", "icon-512.png"), path.join(dir, `${ID}.png`));
+  symlinkSync(`${ID}.png`, path.join(dir, ".DirIcon"));
+  const squash = path.join(out, "linux", "app.squashfs");
+  run("mksquashfs", [dir, squash, "-root-owned", "-noappend", "-comp", "zstd", "-quiet", "-no-progress"]);
+  const file = path.join(packages, packageName(arch, "AppImage"));
+  // An AppImage is the program that mounts it, then what it mounts.
+  writeFileSync(file, readFileSync(await pinned("appimage", `linux-${arch}`)));
+  writeFileSync(file, readFileSync(squash), { flag: "a" });
+  chmodSync(file, 0o755);
+  rmSync(dir, { recursive: true, force: true });
+  rmSync(squash);
+}
+
+const needRoot = () => {
+  if (!existsSync(path.join(lib, PROGRAM))) throw new Error("Run linux.mjs without a word after it first.");
+};
+const filled = (name, to) => writeFileSync(to, readFileSync(path.join(files, name), "utf8").replaceAll("@VERSION@", version));
+
+function flatpak() {
+  needRoot();
+  const from = path.join(out, "flatpak-source");
+  rmSync(from, { recursive: true, force: true });
+  mkdirSync(from, { recursive: true });
+  cpSync(lib, path.join(from, PROGRAM), { recursive: true, verbatimSymlinks: true });
+  copyFileSync(path.join(files, `${PROGRAM}.desktop`), path.join(from, `${ID}.desktop`));
+  copyFileSync(path.join(files, `${ID}.metainfo.xml`), path.join(from, `${ID}.metainfo.xml`));
+  copyFileSync(path.join(desktop, "assets", "icon-512.png"), path.join(from, "icon-512.png"));
+  const repo = path.join(out, "flatpak", "repo");
+  run("flatpak-builder", ["--user", "--force-clean", "--install-deps-from=flathub", `--state-dir=${out}/flatpak/state`, `--repo=${repo}`, path.join(out, "flatpak", "build"), path.join(files, `${ID}.yml`)]);
+  run("flatpak", ["build-bundle", repo, path.join(packages, packageName(arch, "flatpak")), ID]);
+}
+
+function snap() {
+  needRoot();
+  const dir = path.join(out, "snap");
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  cpSync(root, path.join(dir, "root"), { recursive: true, verbatimSymlinks: true });
+  copyFileSync(path.join(desktop, "assets", "icon-512.png"), path.join(dir, "icon-512.png"));
+  filled("snapcraft.yaml", path.join(dir, "snapcraft.yaml"));
+  run("snapcraft", ["pack", "--destructive-mode", "--output", path.join(packages, packageName(arch, "snap"))], { cwd: dir });
+}
+
+/** The folder makepkg runs in, with the archive beside its PKGBUILD. */
+function aur() {
+  const dir = path.join(out, "aur");
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  filled("PKGBUILD", path.join(dir, "PKGBUILD"));
+  copyFileSync(path.join(packages, packageName(arch, "tar.gz")), path.join(dir, packageName(arch, "tar.gz")));
+  console.log(dir);
+}
+
+const more = { flatpak, snap, aur };
+const [what] = process.argv.slice(2);
+mkdirSync(packages, { recursive: true });
+if (what) {
+  if (!more[what]) throw new Error(`There is no ${what} package: ${Object.keys(more).join(", ")}, or none for the others.`);
+  more[what]();
+} else {
+  await makeRoot();
+  tar();
+  deb();
+  rpm();
+  await appImage();
+}

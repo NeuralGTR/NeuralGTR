@@ -1,0 +1,22 @@
+# The native app for Arch Linux, from linux.mjs's archive (docs/product/desktop-core.md#packages). CI builds it; it isn't in
+# the AUR. linux.mjs writes the version.
+pkgname=neuralgtr-native-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="A free AI workspace for local models, with a coding agent (the native app, in development)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/NeuralGTR/NeuralGTR"
+license=('AGPL-3.0-only')
+depends=('gcc-libs' 'glibc' 'libx11' 'libxcursor' 'libxi' 'libxkbcommon' 'libxkbcommon-x11' 'wayland' 'vulkan-icd-loader')
+optdepends=('bubblewrap: the command sandbox'
+            'git: version control'
+            'xdg-desktop-portal: file windows')
+provides=('neuralgtr-native')
+conflicts=('neuralgtr-native')
+options=('!strip' '!debug')
+source=("NeuralGTR-Native-${pkgver}-linux-${CARCH}.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  cp -a "$srcdir/neuralgtr-native-${pkgver}/usr" "$pkgdir/usr"
+}

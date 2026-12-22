@@ -1,0 +1,100 @@
+// The Windows installer, one per processor: `node app/packaging/windows.mjs x64`. Signed as desktop/forge.config.js signs:
+// with Azure Artifact Signing (AZURE_ARTIFACT_SIGNING_DLIB, AZURE_ARTIFACT_SIGNING_METADATA, WINDOWS_SIGNTOOL_PATH) or a
+// certificate file (WINDOWS_CERTIFICATE_FILE, WINDOWS_CERTIFICATE_PASSWORD, WINDOWS_SIGNTOOL_PATH); without either it isn't.
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+import { ABOUT, arches, buildShared, desktop, here, NAME, out, packageName, packages, pinned, PROGRAM, program, resources, run, version } from "./stage.mjs";
+
+const { AZURE_ARTIFACT_SIGNING_DLIB: dlib, AZURE_ARTIFACT_SIGNING_METADATA: metadata, WINDOWS_CERTIFICATE_FILE: pfx, WINDOWS_CERTIFICATE_PASSWORD: password, WINDOWS_SIGNTOOL_PATH: signtool } = process.env;
+const how =
+  dlib && metadata
+    ? ["/tr", "http://timestamp.acs.microsoft.com", "/dlib", dlib, "/dmdf", metadata]
+    : pfx
+      ? ["/tr", "http://timestamp.digicert.com", "/f", pfx, "/p", password ?? ""]
+      : null;
+if (how && !signtool) throw new Error("WINDOWS_SIGNTOOL_PATH must name the Windows SDK's signtool.exe.");
+const sign = (...files) => how && run(signtool, ["sign", "/fd", "sha256", "/td", "sha256", ...how, ...files]);
+
+/** The Windows SDK's resource compiler, for the program's icon and version. */
+function rc() {
+  const kits = path.join(process.env["ProgramFiles(x86)"], "Windows Kits", "10", "bin");
+  const found = readdirSync(kits)
+    .sort()
+    .reverse()
+    .map((v) => path.join(kits, v, "x64", "rc.exe"))
+    .find((f) => existsSync(f));
+  if (!found) throw new Error("No rc.exe: the Windows SDK is needed.");
+  return found;
+}
+
+function programResources(dir) {
+  const four = [...version.split(/[-+]/)[0].split("."), "0"].join(",");
+  const strings = { CompanyName: "NeuralGTR", FileDescription: NAME, FileVersion: version, ProductName: NAME, ProductVersion: version, LegalCopyright: "Cemal Shabinas" };
+  copyFileSync(path.join(desktop, "assets", "icon.ico"), path.join(dir, "icon.ico"));
+  const file = path.join(dir, "app.rc");
+  writeFileSync(
+    file,
+    `1 ICON "icon.ico"
+1 VERSIONINFO
+FILEVERSION ${four}
+PRODUCTVERSION ${four}
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+${Object.entries(strings).map(([k, v]) => `      VALUE "${k}", "${v}"`).join("\n")}
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
+`,
+  );
+  run(rc(), ["/nologo", "/fo", path.join(dir, "app.res"), file], { cwd: dir });
+  return path.join(dir, "app.res");
+}
+
+/** Inno Setup in a folder of ours, not installed on the computer. */
+async function inno() {
+  const dir = path.join(out, "inno");
+  const compiler = path.join(dir, "ISCC.exe");
+  if (!existsSync(compiler)) run(await pinned("inno", "win32"), ["/PORTABLE=1", "/CURRENTUSER", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", `/DIR=${dir}`]);
+  if (!existsSync(compiler)) throw new Error("Inno Setup didn't unpack.");
+  return compiler;
+}
+
+buildShared();
+mkdirSync(packages, { recursive: true });
+for (const arch of arches(["x64", "arm64"])) {
+  const dir = path.join(out, `windows-${arch}`);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const built = program(arch, [programResources(dir)]);
+  const folder = path.join(dir, "app");
+  await resources(arch, path.join(folder, version));
+  const exe = path.join(folder, `${NAME}.exe`);
+  copyFileSync(built, exe);
+  const bin = path.join(folder, version, "bin");
+  // Node has its makers' signature.
+  sign(exe, ...readdirSync(bin).filter((f) => f.endsWith(".exe") && f !== "node.exe").map((f) => path.join(bin, f)));
+  const setup = packageName(arch, "exe");
+  run(await inno(), [
+    "/Qp",
+    `/DVersion=${version}`,
+    `/DName=${NAME}`,
+    `/DAbout=${ABOUT}`,
+    `/DProgram=${PROGRAM}`,
+    `/DFrom=${folder}`,
+    `/DIcon=${path.join(desktop, "assets", "icon.ico")}`,
+    `/DArch=${arch === "arm64" ? "arm64" : "x64compatible"}`,
+    `/O${packages}`,
+    `/F${path.basename(setup, ".exe")}`,
+    path.join(here, "windows.iss"),
+  ]);
+  sign(path.join(packages, setup));
+  console.log(path.join(packages, setup));
+}

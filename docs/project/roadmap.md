@@ -1134,8 +1134,8 @@ fix, until the last stage. In order:
       ([desktop-core.md](../product/desktop-core.md#the-app-host))
 - [ ] **The app's answers:** screen pictures, the glow, staying awake, opening files and reading the clipboard on each
       system (dialogs, notifications, links and the keychain are done)
-- [ ] **Our own Node runtime** in every package, pinned by version and SHA-256 like ripgrep and llama-server, signed, and
-      part of the weekly update check
+- [x] **Our own Node runtime** (2026-12-22) in every package, pinned by version and SHA-256, and part of the weekly update check
+      ([desktop-core.md](../product/desktop-core.md#packages))
 - [x] **A first Code window** (2026-12-22): sessions, transcript, composer, approvals, plans and diffs, on the real host
       ([desktop-core.md](../product/desktop-core.md#the-window))
 - [x] **Attachments in the Code window** (2026-12-22): picked, dropped and pasted, read by the web app's own code
@@ -1143,8 +1143,12 @@ fix, until the last stage. In order:
 - [ ] **The rest of the Code window:** terminal, Inspector, goals, automations, worktrees, commits, settings
 - [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs
 - [ ] **The built-in browser** in the native app, which needs a web view on each system
-- [ ] **The system around it:** packages for every channel, signing, updates that carry an Electron install over with its
-      data, menus, tray, notifications, deep links
+- [ ] **The system around it:**
+  - [x] Packages for macOS, Windows and Linux, one running copy, and updates that verify what they install (2026-12-22;
+        [desktop-core.md](../product/desktop-core.md#packages))
+  - [ ] The update key and a served feed, signed and notarized packages, the Linux repositories, Homebrew, winget and the stores
+  - [ ] Carrying an Electron install over with its data
+  - [ ] Menus, tray, and coming to the front on a second start
 - [ ] **Parity:** a checklist of every feature, run on macOS, Windows and Linux, then a beta next to the Electron app
 - [ ] **Electron removed** once parity holds on all three
 - [ ] Sooner, in the Electron app: leave the prerendered website and docs pages (about 290 MB) out of the desktop build

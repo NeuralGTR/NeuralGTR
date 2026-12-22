@@ -93,7 +93,7 @@ jobs:
             case "$f" in desktop/native/input/*) input=true ;; esac
             case "$f" in desktop/native/sandbox-win/*) sandbox=true ;; esac
             # The native app reads its words from the web app's catalogs; the rest it takes from web/src reaches it as app/fixtures.
-            case "$f" in app/*|web/src/messages/*/code.json|web/src/messages/*/chat.json) app=true ;; esac
+            case "$f" in app/*|web/src/messages/*/code.json|web/src/messages/*/chat.json|web/src/messages/*/desktop.json) app=true ;; esac
             # The local-models image: its files, what it pins and the server's own code.
             case "$f" in deploy/local-models/*|.dockerignore|desktop/llama-server.json|desktop/scripts/fetch-llama.mjs|desktop/scripts/pinned-archive.mjs|desktop/scripts/build-cli.mjs|desktop/package-lock.json|desktop/cli/local-models.ts|desktop/src/local-core.ts|desktop/src/local-api*.ts|desktop/src/local-runner.ts) image=true ;; esac
           done <<< "$files"
@@ -326,8 +326,10 @@ jobs:
       - name: No agent mode in the app
         shell: bash
         run: |
-          tree=$(cargo tree --locked -p ngtr-app -e normal)
-          if grep everglass-agent <<< "$tree"; then exit 1; fi
+          for app in ngtr-app ngtr-native; do
+            tree=$(cargo tree --locked -p "$app" -e normal)
+            if grep everglass-agent <<< "$tree"; then exit 1; fi
+          done
 
   screen-input:
     name: Screen control input (${{ matrix.os }})

@@ -1,0 +1,38 @@
+# The native app as a Flatpak, from the folder linux.mjs packaged (docs/product/desktop-core.md#packages):
+#   node app/packaging/linux.mjs flatpak
+# The permissions are the Electron app's, for the same reasons (desktop/packaging/flatpak/com.neuralgtr.desktop.yml).
+app-id: com.neuralgtr.native
+runtime: org.freedesktop.Platform
+runtime-version: "25.08"
+sdk: org.freedesktop.Sdk
+command: neuralgtr-native
+separate-locales: false
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --filesystem=host
+  - --filesystem=/tmp
+  - --talk-name=org.freedesktop.Flatpak
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.StatusNotifierWatcher
+build-options:
+  # The programs are finished: Node's own signature of itself, and ours, stay as they were checked.
+  strip: false
+  no-debuginfo: true
+modules:
+  - name: neuralgtr-native
+    buildsystem: simple
+    sources:
+      - type: dir
+        path: ../build/flatpak-source
+    build-commands:
+      - mkdir -p /app/lib /app/bin
+      - cp -a neuralgtr-native /app/lib/neuralgtr-native
+      - ln -s /app/lib/neuralgtr-native/neuralgtr-native /app/bin/neuralgtr-native
+      - install -Dm644 com.neuralgtr.native.desktop /app/share/applications/com.neuralgtr.native.desktop
+      - install -Dm644 com.neuralgtr.native.metainfo.xml /app/share/metainfo/com.neuralgtr.native.metainfo.xml
+      - install -Dm644 icon-512.png /app/share/icons/hicolor/512x512/apps/com.neuralgtr.native.png

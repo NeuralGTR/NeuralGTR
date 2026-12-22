@@ -1,0 +1,30 @@
+# The native app as a Snap, from the folder linux.mjs packaged (docs/product/desktop-core.md#packages):
+#   node app/packaging/linux.mjs snap
+# Classic for the Electron app's reasons (desktop/packaging/snap/snapcraft.yaml). linux.mjs writes the version.
+name: neuralgtr-native
+title: NeuralGTR Native
+base: core24
+version: "@VERSION@"
+summary: A free AI workspace for local models
+description: |
+  The native NeuralGTR app, in development beside the current one. Its coding agent works in your project folders with a
+  model on your computer or any other.
+license: AGPL-3.0-only
+grade: devel
+confinement: classic
+icon: icon-512.png
+
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  neuralgtr-native:
+    command: usr/lib/neuralgtr-native/neuralgtr-native
+    desktop: usr/share/applications/com.neuralgtr.native.desktop
+
+parts:
+  neuralgtr-native:
+    plugin: dump
+    source: root
+    build-attributes: [no-patchelf]

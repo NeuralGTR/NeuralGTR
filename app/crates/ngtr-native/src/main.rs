@@ -1,0 +1,266 @@
+//! NeuralGTR's native desktop app, as it is installed (docs/product/desktop-core.md#packages): it finds its own Node and host,
+//! runs once per data folder, and puts an update in place when it ends. The window itself is `ngtr-app`'s.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+use std::error::Error;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
+
+use clap::Parser;
+use everglass::Proxy;
+use ngtr_app::{Desk, Msg, link};
+use ngtr_client::Client;
+use ngtr_host::{AppHost, HostProcess};
+use ngtr_keychain::Keychain;
+use ngtr_package::{First, NAME, Once, Package, VERSION, data_folder};
+use ngtr_protocol::Ask;
+use ngtr_update::{By, Config, Found, Ready, Restart, Updater, Updates};
+use serde_json::Value;
+use tokio::runtime::Runtime;
+
+mod notice;
+
+use notice::Notice;
+
+#[derive(Parser)]
+#[command(name = "neuralgtr-native", about = "NeuralGTR's native desktop app", version = VERSION)]
+struct Cli {
+    /// The folder for its data, by its full path. Never the Electron app's
+    #[arg(long, value_name = "FOLDER")]
+    data: Option<PathBuf>,
+    /// The language, `de` or `pt-BR`; the system's without it
+    #[arg(long, value_name = "TAG")]
+    language: Option<String>,
+    /// Node, by its full path, for a program that isn't in a package
+    #[arg(long, value_name = "PROGRAM", requires = "app_host")]
+    node: Option<PathBuf>,
+    /// The app's host, by the full path of its app-host.js, for a program that isn't in a package
+    #[arg(long, value_name = "FILE", requires = "node")]
+    app_host: Option<PathBuf>,
+    /// Open the window, wait until the host answers, and close it: 0 when it did. No secret is read or kept
+    #[arg(long)]
+    check: bool,
+    /// Install the newest version, if there is one, without opening the window
+    #[arg(long, conflicts_with = "check")]
+    update: bool,
+}
+
+/// What the app runs: its host, and the package it came in.
+struct Parts {
+    node: PathBuf,
+    host: PathBuf,
+    package: Option<Package>,
+}
+
+type Ended = Result<(), Box<dyn Error>>;
+
+fn main() -> ExitCode {
+    match run(Cli::parse()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{NAME}: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run(cli: Cli) -> Ended {
+    let parts = parts(&cli)?;
+    let data = cli
+        .data
+        .clone()
+        .or_else(data_folder)
+        .ok_or("The system doesn't say where your data goes. Use --data.")?;
+    if !data.is_absolute() {
+        return Err("--data must be a full path.".into());
+    }
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
+    let first = match runtime.block_on(Once::start(&data))? {
+        Once::First(first) => first,
+        // What the user wanted has happened, unless they asked for something else.
+        Once::Other { told: true } if !cli.check && !cli.update => return Ok(()),
+        Once::Other { .. } => return Err("It is already open. Close it first.".into()),
+    };
+    let updater = updater(&parts, &data);
+    if cli.update {
+        return update(updater, first);
+    }
+    let install = parts.package.as_ref().map(|p| p.install.clone());
+    let (update, shown) = window(&cli, parts, data, updater, first, runtime);
+    // The host has ended and the data folder is free: only now may the app's files change.
+    if let (Some((ready, restart)), Some(install)) = (update, install) {
+        let again = ready.install(restart).unwrap_or_else(|e| {
+            eprintln!("{NAME}: {e}");
+            restart.then(|| Restart::of(&install))
+        });
+        if let Some(again) = again {
+            again.start()?;
+        }
+    }
+    shown
+}
+
+fn parts(cli: &Cli) -> Result<Parts, &'static str> {
+    if let (Some(node), Some(host)) = (cli.node.clone(), cli.app_host.clone()) {
+        return Ok(Parts { node, host, package: None });
+    }
+    let package = Package::here().ok_or("Some of its files are missing. Install it again.")?;
+    Ok(Parts {
+        node: package.node(),
+        host: package.host(),
+        package: Some(package),
+    })
+}
+
+fn updater(parts: &Parts, data: &Path) -> Option<Updater> {
+    let (package, config) = (parts.package.as_ref()?, Config::built()?);
+    Updater::new(config, package.install.clone(), VERSION, data)
+        .inspect_err(|e| eprintln!("{NAME}: no updates: {e}"))
+        .ok()
+}
+
+fn update(updater: Option<Updater>, first: First) -> Ended {
+    let updater = updater.ok_or("This copy doesn't update itself.")?;
+    match updater.check(By::User)? {
+        Found::Nothing => println!("{NAME} {VERSION} is up to date."),
+        Found::Elsewhere(r) => println!("{NAME} {} is out. This copy can't install it: {}", r.version, r.page),
+        Found::Update(r) => {
+            let ready = updater.download(&r)?;
+            drop(first);
+            // Not started again: it wasn't open.
+            ready.install(false)?;
+            println!("{NAME} {} is installed.", r.version);
+        }
+    }
+    Ok(())
+}
+
+/// Shows the window until it is closed. Gives the update to install now, and whether the user wants the app back after it.
+fn window(
+    cli: &Cli,
+    parts: Parts,
+    data: PathBuf,
+    updater: Option<Updater>,
+    mut first: First,
+    runtime: Runtime,
+) -> (Option<(Ready, bool)>, Ended) {
+    let language = cli
+        .language
+        .clone()
+        .or_else(sys_locale::get_locale)
+        .unwrap_or_else(|| "en".to_owned());
+    let keychain = (!cli.check)
+        .then(|| {
+            Keychain::system(NAME)
+                .inspect_err(|e| eprintln!("{NAME}: no keychain, so secrets are kept until it closes: {e}"))
+                .ok()
+        })
+        .flatten();
+    let host = AppHost {
+        node: parts.node,
+        script: parts.host,
+        logs: data.join("logs"),
+        downloads: downloads(&data),
+        resources: parts.package.map(|p| p.resources),
+        data,
+        version: VERSION.to_owned(),
+        languages: vec![language.clone()],
+    };
+    let (client, from_host) = Client::start_own(host.process(std::env::vars_os()), HostProcess::retry(), runtime.handle());
+    let updates = {
+        let _in = runtime.enter();
+        Updates::start(updater.filter(|_| !cli.check))
+    };
+    let to_window = Arc::new(OnceLock::new());
+    let notice = Notice::new(&language);
+    let connect = {
+        let inner = link::connect(client.clone(), from_host, keychain, runtime.handle().clone());
+        notice.connect(inner, to_window.clone())
+    };
+    runtime.spawn(notice.clone().follow(updates.watch(), to_window.clone()));
+
+    let checked = Arc::new(OnceLock::new());
+    if cli.check {
+        let (client, to, result) = (client.clone(), to_window.clone(), checked.clone());
+        runtime.spawn(async move {
+            let _ = result.set(answers(&client).await);
+            close(&to).await;
+        });
+    }
+    let to = to_window.clone();
+    let forward = runtime.spawn(async move {
+        loop {
+            first.asked_forward().await;
+            if let Some(to) = to.get() {
+                to.send(Msg::Asked(OURS, Ask::ShowWindow { session: None }));
+            }
+        }
+    });
+
+    let shown = everglass::run(NAME, Desk::new(&language, connect));
+    // The host ends with the app, and gets a moment to write down what it has.
+    let _ = runtime.block_on(async { tokio::time::timeout(Duration::from_secs(6), client.close()).await });
+    forward.abort();
+    let update = updates
+        .take_ready()
+        .filter(|_| shown.is_ok())
+        .map(|ready| (ready, notice.wants_restart()));
+    // Ends what still runs, and with it lets go of the data folder.
+    runtime.shutdown_timeout(Duration::from_secs(2));
+    let shown = match checked.get() {
+        _ if shown.is_err() => shown,
+        Some(Err(why)) => Err(why.clone().into()),
+        None if cli.check => Err("The window closed before the host answered.".into()),
+        _ => shown,
+    };
+    (update, shown)
+}
+
+/// The number of a question that comes from here and not from the host. The window's answer to it goes nowhere.
+const OURS: u64 = u64::MAX;
+
+type ToWindow = Arc<OnceLock<Proxy<Msg>>>;
+
+async fn close(to: &ToWindow) {
+    // It is there once the window has begun.
+    while to.get().is_none() {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    if let Some(to) = to.get() {
+        to.send(Msg::Asked(OURS, Ask::Quit { restart: false }));
+    }
+}
+
+/// Whether the host starts, and answers as the app needs it: with its server and the user's projects.
+async fn answers(client: &Client) -> Result<(), String> {
+    let mut states = client.watch_state();
+    let all = async {
+        loop {
+            let state = states.borrow_and_update().clone();
+            if state.is_live() {
+                break;
+            }
+            if let ngtr_client::State::Failed { error } = state {
+                return Err(error.to_string());
+            }
+            states.changed().await.map_err(|_| "The connection ended.".to_owned())?;
+        }
+        let info = client.call::<Value>("app:info", None).await.map_err(|e| e.to_string())?;
+        if info["server"]["origin"].as_str().is_none() {
+            return Err(format!("The host has no server: {info}"));
+        }
+        client.call::<Value>("code:projects", None).await.map_err(|e| e.to_string())?;
+        Ok(())
+    };
+    match tokio::time::timeout(Duration::from_secs(120), all).await {
+        Ok(result) => result,
+        Err(_) => Err(format!("The host didn't answer in time: {:?}", client.state())),
+    }
+}
+
+fn downloads(data: &Path) -> PathBuf {
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
+    home.map_or_else(|| data.join("downloads"), |h| PathBuf::from(h).join("Downloads"))
+}

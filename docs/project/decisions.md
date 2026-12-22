@@ -3920,3 +3920,19 @@ Owner's decision. It replaces [2026-11-25](#2026-11-25-neuralgtr-desktop-on-elec
   with its canvas (making a picture smaller, drawing a scanned PDF's pages) is asked of the app, as `picture.fit` and `pdf.draw`.
 - **Crates:** `image` (MIT or Apache-2.0) reads and writes pictures; `hayro` (MIT or Apache-2.0) draws PDF pages. Both are Rust
   all through: a file from a stranger is read without C code. A file that makes one of them panic is refused as unreadable.
+
+## 2026-12-22: How the native app is packaged and updated
+
+- **It is "NeuralGTR Native" until it replaces the Electron app,** with an id, data folder, keychain name and feed of its own, so
+  trying it can't harm an install people use. Carrying an install over is a step of its own.
+- **Our own updater** (`ngtr-update`), not Sparkle and Squirrel: those are two more frameworks with rules of their own, and neither covers
+  Linux. Ours is one small crate for all three systems, with one signed answer and the same refusals.
+- **An update key apart from the certificates.** Every update is signed with Ed25519, so it is checked the same way on Linux, where
+  there is no certificate, and a stolen Apple or Windows certificate isn't enough. The key and feed are fixed when the app is
+  built; without them the app never updates itself. Losing the key means people have to install by hand once.
+- **On Windows, Inno Setup** (its own license, free to use and ship with) instead of Squirrel: one installer that also is the update.
+  A folder per version means the running app's files are never written to.
+- **Node 26 only, the current LTS,** from nodejs.org by SHA-256. It sets the oldest macOS to 13.5.
+- **Linux is built on Ubuntu 22.04,** so it runs from glibc 2.35 on; an older base would need a toolchain of our own.
+- **The installed program is its own crate** (`ngtr-native`), so the window can be run and tested without a package.
+- **New packages:** ureq, semver, tempfile and sys-locale (MIT or Apache-2.0), aws-lc-rs (ISC and Apache-2.0; rustls uses it already).

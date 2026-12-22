@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NeuralGTR Native
+GenericName=AI workspace
+Comment=A free AI workspace for local models, with a coding agent
+Exec=neuralgtr-native
+Icon=com.neuralgtr.native
+Categories=Utility;Development;
+StartupWMClass=NeuralGTR Native
+Terminal=false

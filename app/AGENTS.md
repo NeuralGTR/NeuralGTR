@@ -3,7 +3,7 @@
 Rules for the native desktop app (`app/`), on top of the repository's [AGENTS.md](../AGENTS.md), which always applies.
 What each part does is in [docs/product/desktop-core.md](../docs/product/desktop-core.md). Read both before changing anything here.
 
-- **Interface code lives in `crates/ngtr-app` only;** no other crate depends on a UI library. The others hold facts; words, colors
+- **Interface code lives in `crates/ngtr-app` only** (`ngtr-native` starts it and shows its update dialog); no other crate depends on a UI library. The others hold facts; words, colors
   and layout are the window's, and its words come from the web app's message catalogs (`words.rs`), never from the code.
 - **The window is [Everglass](https://github.com/NeuralGTR/everglass),** pinned to a commit in `Cargo.toml`. A flaw in the framework is
   fixed there, with its test, not worked around here. The app itself is built without its `agent` feature, so no program
@@ -24,6 +24,10 @@ What each part does is in [docs/product/desktop-core.md](../docs/product/desktop
 - **The host process gets only the environment it is given,** and is started by its full path, never looked up in `PATH`.
 - **A dialog the host asks for is the user's to answer.** Never answer one in code, and connect with `Client::start_own` only
   to a host this app started. A new question is added in `desktop/src/app-host/native.ts` and `ngtr-protocol/src/native.rs` together.
+- **The installed app is apart from the Electron one:** its own name, id, data folder, keychain name and feed (`ngtr-package`). Never read or
+  write the Electron app's.
+- **An update that isn't provably ours is refused** (`ngtr-update`, [Updates](../docs/product/desktop-core.md#updates)): signature, app, version, size and
+  SHA-256, with the feed and keys fixed at build time. Never add a way around a check, and test each refusal.
 - The serve key never goes into an error, a log or an address.
 - `unsafe` is forbidden in the workspace. Dependency versions are declared once, in `Cargo.toml`; note a new one's license in
   the decision log.
@@ -33,6 +37,8 @@ What each part does is in [docs/product/desktop-core.md](../docs/product/desktop
 ```
 Cargo.toml            the workspace: versions of every dependency, lints
 fixtures/             recorded host conversations, views, transcripts, activities, lists, diffs and named pictures (JSON, one row a line)
+packaging/            stage.mjs (what every package has), mac.mjs, windows.mjs + windows.iss, linux.mjs + linux/, pins.json (Node and the tools, by SHA-256),
+                      release.mjs (the signed feed), try.mjs (starts or updates a package); build/ is output, gitignored
 crates/
   ngtr-protocol/      agent-protocol/v1 as types: item.rs, session.rs, view.rs (HostView, apply), wire.rs, command.rs, native.rs (what the app's own host asks, and the answers)
   ngtr-client/        the client: core.rs (no I/O), state.rs (its lifecycle), driver.rs, client.rs (the handle), serve.rs (`ngtr serve`), link.rs, own.rs (questions and notices of the app's own host), error.rs
@@ -44,5 +50,8 @@ crates/
   ngtr-app/           the window: desk.rs (state and what changes it), attach.rs (files for a message), view.rs, style.rs (colors, icons, buttons, fonts), talk.rs (the transcript, ready to draw), markdown.rs, words.rs
                       (the message catalogs), link.rs (the real host), main.rs, sample.rs (a made-up host, for tests and examples/sample.rs);
                       fonts/ (Geist and its license)
+  ngtr-native/        the installed program: main.rs (options, one copy, installing an update at the end), notice.rs (the update dialog)
+  ngtr-package/       where an installed app's parts and data are; once.rs (one running copy)
+  ngtr-update/        release.rs (the signed answer), updater.rs (check, download, verify), place.rs (replacing the app), state.rs
   ngtr-follow/        the command-line program: main.rs, print.rs, ask.rs (the host's questions in the terminal)
 ```

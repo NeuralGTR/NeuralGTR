@@ -20,6 +20,8 @@ task on macOS; on Windows and Linux only its tests have run. Nothing here is shi
 - [The session models](#the-session-models)
 - [The text models](#the-text-models)
 - [The window](#the-window)
+- [Packages](#packages)
+- [Updates](#updates)
 - [ngtr-follow](#ngtr-follow)
 - [Tests](#tests)
 - [What it doesn't do yet](#what-it-doesnt-do-yet)
@@ -28,7 +30,7 @@ task on macOS; on Windows and Linux only its tests have run. Nothing here is shi
 
 The agent, its tools and the server stay TypeScript and run as a separate process. The app is one more client of
 `agent-protocol/v1` ([agent-host.md](agent-host.md#the-protocol)). `app/` is a Cargo workspace of small crates; only
-`ngtr-app` knows about an interface:
+`ngtr-app` and the program around it, `ngtr-native`, know about an interface:
 
 | Crate | What it is |
 | --- | --- |
@@ -40,6 +42,9 @@ The agent, its tools and the server stay TypeScript and run as a separate proces
 | `ngtr-text` | Markdown and diffs as data, and pictures named in a message |
 | `ngtr-pictures` | Makes pictures the size a model gets and draws PDF pages |
 | `ngtr-app` | The window |
+| `ngtr-native` | The program that is installed: the window, its package and its updates |
+| `ngtr-package` | Where an installed app's parts and data are, and that it runs once |
+| `ngtr-update` | Finds, verifies and installs a new version |
 | `ngtr-follow` | A command-line program that proves the rest |
 
 The other crates give facts, never words: the window has the words, in the user's language.
@@ -204,7 +209,7 @@ output or diff, folded lookups, thinking), approvals, plans, the permission mode
 On a narrow window the session list becomes a drawer. It has the web app's look: the same colors, icons and font, and on macOS
 it draws up to the top edge with the window's own buttons in the sidebar. Its words come from the web app's catalogs, in every language.
 
-It isn't packaged, so it is told where Node and the host are, both by their full path. Build the host first
+From a checkout it is told where Node and the host are, both by their full path ([a package](#packages) brings its own). Build the host first
 (`cd desktop && npm run web && npm run build`):
 
 ```bash
@@ -238,6 +243,82 @@ given to, and nothing is sent while one is read.
 
 Different from the web app: AVIF, HEIC and SVG pictures can't be read, the names of pictures aren't marked in the message
 field (they are in the sent message), and of a long document only the part that fits the message is kept.
+
+## Packages
+
+`ngtr-native` is the app as it is installed: `ngtr-app`'s window with what a package needs around it. It is **NeuralGTR Native**, a
+separate app beside the Electron one, with a name, id, data folder, keychain entry and update feed of its own.
+
+| | |
+| --- | --- |
+| Id | `com.neuralgtr.native` |
+| Program | `neuralgtr-native`; `NeuralGTR Native.exe` on Windows |
+| Data on macOS | `~/Library/Application Support/NeuralGTR Native` |
+| Data on Windows | `%APPDATA%\NeuralGTR Native` |
+| Data on Linux | `$XDG_CONFIG_HOME/NeuralGTR Native`, or `~/.config/NeuralGTR Native` |
+
+`app/packaging/` has one script per system. Each builds what it needs and puts the packages in `app/packaging/build/packages/`:
+
+```bash
+node app/packaging/mac.mjs arm64 x64     # .dmg to download, .zip for updates
+node app/packaging/windows.mjs x64       # the installer; arm64 too
+node app/packaging/linux.mjs             # .deb, .rpm, AppImage and .tar.gz for this processor
+node app/packaging/linux.mjs flatpak     # from the same files; snap and aur too
+```
+
+- **Every package brings its own Node,** never one from `PATH`, with the host, the web app, the agent's host, `ngtr`, the Rust helpers,
+  ripgrep and llama-server beside it. Node, the Windows installer's compiler and the AppImage runtime are pinned by version and
+  SHA-256 in `app/packaging/pins.json`; a download that doesn't match stops the build.
+- **Oldest systems:** macOS 13.5 (Node's own limit), Windows 10 1809, and Linux with glibc 2.35 (Ubuntu 22.04).
+- **On Windows** the program sits beside a folder named after its version. An installer writes the new folder whole, then
+  replaces the program, so one that stops halfway leaves the old app. It installs for one user, without an administrator, and
+  waits for the app to close instead of ending it.
+- **Signing** comes from the environment and is left out when it isn't set:
+
+| System | Variables |
+| --- | --- |
+| macOS | `APPLE_SIGN_IDENTITY`, and to notarize `APPLE_API_KEY`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` or `APPLE_KEYCHAIN_PROFILE` |
+| Windows | `WINDOWS_SIGNTOOL_PATH` with `AZURE_ARTIFACT_SIGNING_DLIB` and `AZURE_ARTIFACT_SIGNING_METADATA`, or with `WINDOWS_CERTIFICATE_FILE` and `WINDOWS_CERTIFICATE_PASSWORD` |
+| Linux | `NEURALGTR_LINUX_REPO_KEY` for the `.rpm` |
+
+The installed program takes `--data` and `--language` as [the window](#the-window) does, and `--check`, which opens the window, waits for the
+host to answer and closes it again. `try.mjs` uses it to try a package with a data folder of its own and no Node in reach:
+
+```bash
+node app/packaging/try.mjs start "/path/to/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native"
+```
+
+`.github/workflows/native-builds.yml` builds the packages, starts each one, and runs an update on macOS, Windows and Linux. It runs by
+hand and on pull requests that change the packaging, never on a release, and reads no secrets.
+
+**One running copy.** A lock in the data folder lets one copy use it. A second start tells the first through a socket (a named pipe
+on Windows) that only says "come forward", and ends. The first can't raise its window yet: Everglass has no way to.
+
+## Updates
+
+`ngtr-update` looks 10 seconds after the start and every four hours, downloads a newer version, and puts it in place when the app
+closes. Restart Now in its dialog closes the app for it and opens it again. `--update` does all of it without the window.
+
+**A build updates itself only when it was given both** `NGTR_UPDATE_FEED` (an `https` address) and `NGTR_UPDATE_KEYS` (Ed25519 public keys,
+separated by commas). Neither can be changed later by a setting, a file or the environment. No feed is served yet, so updates are off.
+
+| Installed as | How it updates |
+| --- | --- |
+| The Mac app | Unpacked beside the old one, checked, then swapped by renaming |
+| Windows | The new installer runs without a window once the app has closed |
+| AppImage | The file is replaced in one step |
+| `.deb`, `.rpm`, Flatpak, Snap, Arch, `.tar.gz` | By what installed it; the app only says that a new version is out |
+
+`release.mjs` makes the feed's answer, signed with the private key in `NGTR_UPDATE_SIGNING_KEY`, and `release.mjs key FILE` makes a pair of
+keys. A release reaches everyone over some days (seven by default); a check the user asks for doesn't wait.
+
+**What is refused,** each with a test in `crates/ngtr-update/tests/`: an answer none of the keys signed, one for another app, an older or
+equal version, a file whose size or SHA-256 isn't the signed one (checked after the download and again right before installing), and an
+address that isn't `https`. On macOS the new app must also have the right id and version and a whole signature, from the same developer as
+the app it replaces when that one has a developer's. After a refusal the app that was there is still there.
+
+**What this can't prevent:** someone who controls the network can hold back the feed, and the app then only says it couldn't check, or
+finds nothing when given an old answer. A program that already runs as the user can change the user's files, this app's too.
 
 ## ngtr-follow
 
@@ -291,7 +372,8 @@ hangs or speaks another version.
   these questions. It goes to the network directly, without the system's proxy.
 - **Formulas** are shown as they are written.
 - **The built-in browser.** It needs a web view. The agent isn't offered the browser tools.
-- **What belongs to the app's own window and package:** windows and their tabs, shortcuts, updates, and the anonymous install
-  count, which goes with updates. Their calls (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused.
-- **A runtime.** The app has to bring its own Node; `AppHost` takes its path.
+- **What belongs to the app's own window and package:** windows and their tabs, shortcuts, and the anonymous install
+  count. Their calls (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused.
+- **Around the package:** a served update feed, package repositories, Homebrew and winget, a menu bar and tray, and coming to the front
+  on a second start. The packages still carry the website's prerendered pages (about 290 MB), as the Electron app's do.
 - **Data of the Electron app.** Its sealed files and what its page stored aren't carried over yet.

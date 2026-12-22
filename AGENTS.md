@@ -237,7 +237,8 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
   gcp/billing-shutoff/ Google Cloud billing shut-off: main.py unlinks billing once the budget reports real cost, setup.sh
                       deploys it in Cloud Shell (docs/operations/hosting.md#google-cloud-billing-shut-off)
 .github/workflows/    CI: Python lint/format/tests, web lint/test/build, desktop lint/test, the extensions, the SDK; deploy.yml (the web app to Heroku after CI passes on main);
-                      desktop-builds.yml (every platform's packages; on a version tag signed, into a draft release); release-channels.yml (a published release to npm, Homebrew, winget)
+                      desktop-builds.yml (every platform's packages; on a version tag signed, into a draft release); release-channels.yml (a published release to npm, Homebrew, winget);
+                      native-builds.yml (the native app's packages, started and updated; by hand and on pull requests)
 .github/ISSUE_TEMPLATE/, DISCUSSION_TEMPLATE/, pull_request_template.md   issue forms, Discussions forms (Q&A, Ideas) and the PR checklist
 CONTRIBUTING.md, CLA.md, TRADEMARKS.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
@@ -319,6 +320,8 @@ cd desktop && npm run llama                          # the bundled llama-server 
 cd app && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked   # the native app
 cd app && cargo run -p ngtr-app --example sample                    # its window with made-up sessions (-- --look or --picture FILE without a screen)
 cd app && cargo run --release -p ngtr-app -- --node "$(command -v node)" --app-host "$PWD/../desktop/dist/app-host.js" --data <folder>   # its window on the real host (docs/product/desktop-core.md#the-window)
+node app/packaging/mac.mjs arm64                     # the native app's packages (windows.mjs, linux.mjs; docs/product/desktop-core.md#packages)
+node app/packaging/try.mjs start <program>           # that a packaged app opens and reaches its host, with a data folder of its own
 cd web && npx vitest run src/lib/agent/app-fixtures.test.ts -u   # record app/fixtures again after a protocol or host change, then run app's tests
 cd desktop && npx vitest run src/app-host/native.test.ts -u   # the same for app/fixtures/native.json, after changing what the app's host asks
 cd app && NGTR_SERVE_KEY=<key> cargo run -p ngtr-follow -- --serve http://127.0.0.1:4790 list   # the core against a real host (docs/product/desktop-core.md#ngtr-follow)
@@ -497,7 +500,8 @@ consistent:
   then `npm install <pkg>@latest`), Python and Node versions, the Docker images in `deploy/` and
   `deploy/searxng/`, GitHub Action versions, tools in `scripts/`, and the bundled llama.cpp (`desktop/llama-server.json`:
   the newest stable release's build and its archives' SHA-256, the optional GPU engines' `engines` with it, docs/product/local-models.md#the-bundled-llama-server), the bundled ripgrep
-  (`desktop/ripgrep.json`: the newest release and its archives' SHA-256, docs/product/code.md#search), and the MLX engine
+  (`desktop/ripgrep.json`: the newest release and its archives' SHA-256, docs/product/code.md#search), the native app's
+  Node and packaging tools (`app/packaging/pins.json`: the newest Node LTS and each archive's SHA-256), and the MLX engine
   (`node desktop/scripts/pin-mlx.mjs`, docs/product/local-models.md#the-mlx-engine). Then run every check (pytest, ruff,
   web lint/test/build, `npm audit`, `pip-audit`) and fix what breaks.
   - In the same run, go through the same list against the code as it is now, even if nothing changed,
@@ -644,6 +648,8 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   repositories' metadata with a throwaway key); it runs by hand, on pull requests that change the packaging, and on a
   version tag, where it signs everything and drafts the release. `.github/workflows/release-channels.yml` runs when a
   release is published (npm, Homebrew, winget; each only with its secret).
+- `.github/workflows/native-builds.yml` builds the native app's packages, starts each and tries an update; by hand and on pull requests that
+  change them, never on a release, without secrets (docs/product/desktop-core.md#packages).
 - `main` is branch-protected: **CI passed** (the last CI job: every job passed or was skipped because its area didn't
   change) and **cla** are the required checks for pull requests,
   and force-pushes and branch deletion are blocked. The owner (admin) can still

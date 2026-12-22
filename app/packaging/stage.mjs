@@ -1,0 +1,121 @@
+// The parts every package of the native app has (docs/product/desktop-core.md#packages): the program, built without
+// anything that lets another program use its window, and `resources/`: our own Node, the TypeScript host, the web app, the
+// agent's host and the helpers. mac.mjs, windows.mjs and linux.mjs put them where each system wants them.
+import { execFileSync } from "node:child_process";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { pinnedArchive } from "../../desktop/scripts/pinned-archive.mjs";
+
+export const here = path.dirname(fileURLToPath(import.meta.url));
+export const app = path.resolve(here, "..");
+export const desktop = path.resolve(app, "..", "desktop");
+/** Everything made here, and nothing else, is below it. */
+export const out = path.join(here, "build");
+export const packages = path.join(out, "packages");
+
+export const NAME = "NeuralGTR Native";
+export const PROGRAM = "neuralgtr-native";
+export const ID = "com.neuralgtr.native";
+export const ABOUT = "A free AI workspace for local models, with a coding agent. The native app, in development.";
+const cargo = readFileSync(path.join(app, "Cargo.toml"), "utf8");
+export const version = process.env.NGTR_APP_VERSION || /\[workspace\.package\]\nversion = "([^"]+)"/.exec(cargo.replaceAll("\r\n", "\n"))[1];
+
+const windows = process.platform === "win32";
+const exe = (name) => (windows ? `${name}.exe` : name);
+const TARGETS = {
+  darwin: { x64: "x86_64-apple-darwin", arm64: "aarch64-apple-darwin" },
+  linux: { x64: "x86_64-unknown-linux-gnu", arm64: "aarch64-unknown-linux-gnu" },
+  win32: { x64: "x86_64-pc-windows-msvc", arm64: "aarch64-pc-windows-msvc" },
+}[process.platform];
+
+export const run = (program, args, o = {}) => execFileSync(program, args, { stdio: "inherit", ...o });
+
+/** A package's name, `NeuralGTR-Native-0.1.0-macos-aarch64.zip`: system and processor as the app names them (ngtr-update). */
+export function packageName(arch, ending) {
+  const system = { darwin: "macos", win32: "windows", linux: "linux" }[process.platform];
+  return `NeuralGTR-Native-${version}-${system}-${arch === "arm64" ? "aarch64" : "x86_64"}.${ending}`;
+}
+
+/** The processors asked for on the command line, else this one. */
+export function arches(all = Object.keys(TARGETS)) {
+  const asked = process.argv.slice(2);
+  for (const a of asked) if (!all.includes(a)) throw new Error(`No ${process.platform} package for ${a} here; there are ${all.join(" and ")}.`);
+  return asked.length ? asked : [process.arch];
+}
+
+export async function pinned(tool, key) {
+  const pin = JSON.parse(readFileSync(path.join(here, "pins.json"), "utf8"))[tool];
+  const entry = pin.archives[key];
+  if (!entry) throw new Error(`No ${tool} is pinned for ${key}.`);
+  return pinnedArchive(pin.from + entry.file, entry);
+}
+
+/** Node itself, without npm and the rest of its archive. */
+async function node(arch, to) {
+  const file = await pinned("node", `${process.platform}-${arch}`);
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "ngtr-node-"));
+  try {
+    // By name: Git's tar on Windows can't read zips.
+    run(windows ? path.join(process.env.SystemRoot, "System32", "tar.exe") : "tar", ["-xf", file, "-C", tmp]);
+    const dir = path.join(tmp, readdirSync(tmp)[0]);
+    copyFileSync(windows ? path.join(dir, "node.exe") : path.join(dir, "bin", "node"), path.join(to, exe("node")));
+    copyFileSync(path.join(dir, "LICENSE"), path.join(to, "node-LICENSE.txt"));
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/** What is the same for every system and processor. With NGTR_SHARED_BUILT=1 it is there already (CI makes it once). */
+export function buildShared() {
+  if (process.env.NGTR_SHARED_BUILT === "1") return;
+  for (const s of ["build-main", "build-agent", "build-cli", "build-web"]) run(process.execPath, [path.join(desktop, "scripts", `${s}.mjs`)]);
+}
+
+/** The Rust helpers and the bundled tools of the Electron app, by its own scripts. */
+function buildHelpers(arch) {
+  const scripts = ["build-terminal", "build-input", "fetch-llama", "fetch-ripgrep", ...(windows ? ["build-sandbox"] : [])];
+  for (const s of scripts) run(process.execPath, [path.join(desktop, "scripts", `${s}.mjs`), arch]);
+}
+
+/** Lays out `to` as the `resources` folder that `ngtr-package` reads. */
+export async function resources(arch, to) {
+  buildHelpers(arch);
+  rmSync(to, { recursive: true, force: true });
+  const bin = path.join(to, "bin");
+  const host = path.join(to, "host");
+  for (const d of [bin, host]) mkdirSync(d, { recursive: true });
+  await node(arch, bin);
+  const helpers = ["ngtr-terminal", "ngtr-input", "rg", ...(windows ? ["ngtr-sandbox"] : [])].map(exe);
+  for (const f of [...helpers, "rg-LICENSE.txt"]) copyFileSync(path.join(desktop, "build", "bin", arch, f), path.join(bin, f));
+  cpSync(path.join(desktop, "build", "llama", arch), path.join(to, "llama"), { recursive: true });
+  for (const d of ["web", "agent-host", "cli"]) cpSync(path.join(desktop, "build", d), path.join(to, d), { recursive: true });
+  for (const f of ["app-host.js", "app-host-child.cjs"]) copyFileSync(path.join(desktop, "dist", f), path.join(host, f));
+  writeFileSync(path.join(host, "package.json"), '{ "type": "module" }\n');
+  // Never the Electron app's feed: this app updates itself, from its own (crates/ngtr-update).
+  const accountServer = process.env.NEURALGTR_ACCOUNT_SERVER?.trim() || null;
+  writeFileSync(path.join(host, "build-info.json"), JSON.stringify({ updateFeed: null, accountServer }, null, 2) + "\n");
+  copyFileSync(path.join(app, "..", "LICENSE"), path.join(to, "LICENSE.txt"));
+  if (!windows) for (const f of ["node", ...helpers]) chmodSync(path.join(bin, f), 0o755);
+  for (const f of ["bin/" + exe("node"), "llama/" + exe("llama-server"), "web/server.js", "agent-host/host.cjs", "cli/ngtr.cjs"]) {
+    if (!existsSync(path.join(to, f))) throw new Error(`The package has no ${f}.`);
+  }
+}
+
+/** Builds the program, by its full path. `link`: more for the linker. */
+export function program(arch, link = []) {
+  // With it a program could press an approval's buttons (docs/product/desktop-core.md#the-window).
+  const tree = execFileSync("cargo", ["tree", "--locked", "-p", "ngtr-native", "-e", "normal"], { cwd: app, encoding: "utf8" });
+  if (tree.includes("everglass-agent")) throw new Error("Everglass's agent part is in the app. It must not be shipped.");
+  // Half of the two would be an app that never updates, found out only later.
+  if (!process.env.NGTR_UPDATE_FEED !== !process.env.NGTR_UPDATE_KEYS) throw new Error("Set both NGTR_UPDATE_FEED and NGTR_UPDATE_KEYS, or neither.");
+  const env = { ...process.env, NGTR_APP_VERSION: version };
+  for (const name of ["NGTR_UPDATE_FEED", "NGTR_UPDATE_KEYS"]) if (!env[name]) delete env[name];
+  const flags = link.flatMap((a) => ["-C", `link-arg=${a}`]);
+  run("cargo", ["rustc", "--release", "--locked", "--target", TARGETS[arch], "-p", "ngtr-native", "--bin", "neuralgtr-native", "--", ...flags], { cwd: app, env });
+  const target = process.env.CARGO_TARGET_DIR ? path.resolve(app, process.env.CARGO_TARGET_DIR) : path.join(app, "target");
+  console.log(`updates: ${env.NGTR_UPDATE_FEED ?? "off"}`);
+  return path.join(target, TARGETS[arch], "release", exe(PROGRAM));
+}

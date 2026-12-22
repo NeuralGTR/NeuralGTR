@@ -1,0 +1,29 @@
+[package]
+name = "ngtr-native"
+description = "The native desktop app as it is installed (docs/product/desktop-core.md#packages)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "neuralgtr-native"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+# Without its `agent` part, as in ngtr-app: what ships must not let a program press an approval's buttons.
+everglass = { workspace = true, features = ["window"] }
+clap.workspace = true
+ngtr-app.workspace = true
+ngtr-client.workspace = true
+ngtr-host.workspace = true
+ngtr-keychain.workspace = true
+ngtr-package.workspace = true
+ngtr-protocol.workspace = true
+ngtr-update.workspace = true
+serde_json.workspace = true
+sys-locale.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
