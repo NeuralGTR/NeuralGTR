@@ -305,6 +305,7 @@ mod tests {
             include_str!("chats_view.rs"),
             include_str!("chats_settings_view.rs"),
             include_str!("chats_account.rs"),
+            include_str!("models_settings_view.rs"),
         ];
         let keys: Vec<&str> = sources
             .iter()

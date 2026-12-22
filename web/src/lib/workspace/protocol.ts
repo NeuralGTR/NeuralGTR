@@ -132,6 +132,8 @@ export interface ModelNameView {
   fast: boolean;
   /** Its context, price and what else is worth saying, with what each means. */
   facts: { label: string; note: string }[];
+  /** How hard it can be told to think. */
+  efforts: readonly string[];
 }
 
 /** A row of the open chat: a message, or a run of tool calls folded into one quiet line (lib/chat/tool-runs.ts). */

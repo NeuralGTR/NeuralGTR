@@ -492,11 +492,49 @@ pub enum Entry {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProviderList {
-    /// What can be connected, with each one's name and usual address.
-    pub kinds: Vec<Value>,
+    /// What can be connected.
+    pub kinds: Vec<ProviderKind>,
     pub connections: Vec<Connection>,
     /// Why the account's connections are missing from the list.
     pub error: Option<String>,
+}
+
+/// A provider that can be connected.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderKind {
+    pub kind: String,
+    pub label: String,
+    /// The usual address.
+    pub base_url: String,
+    /// Where its keys are made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keys_url: Option<String>,
+    pub editable_url: bool,
+    pub key_optional: bool,
+    pub tile: Tile,
+}
+
+/// A provider's logo on its colour. No colours is a quiet tile, no mark a plain server.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Tile {
+    pub brand: Option<Brand>,
+    pub mark: Vec<Mark>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Brand {
+    /// `#rrggbb`, behind the mark and of it.
+    pub bg: String,
+    pub fg: String,
+}
+
+/// A filled shape in a square of 24, with its opacity.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Mark {
+    pub d: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub o: Option<f64>,
 }
 
 /// A saved connection. Its key stays with the host.

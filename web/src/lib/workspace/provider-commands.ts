@@ -3,6 +3,7 @@
  * and never come back: a list says only how each key ends.
  */
 
+import { providerTile } from "@/components/ui/brands";
 import type { Workspace } from "@/hooks/use-workspace";
 import { deviceConnections } from "@/lib/models/device-providers";
 import { removeConnection, saveConnection, tryConnection, withoutConnection, type ConnectionDraft } from "@/lib/models/edit-connection";
@@ -54,7 +55,7 @@ export const providerCommands: Record<string, Command> = {
       }
     }
     return {
-      kinds: PROVIDER_KINDS.map((kind) => ({ kind, ...PROVIDERS[kind] })),
+      kinds: await Promise.all(PROVIDER_KINDS.map(async (kind) => ({ kind, ...PROVIDERS[kind], tile: await providerTile(kind) }))),
       connections: [...account.map((c) => view(c, "account")), ...deviceConnections().map((c) => view(c, "device"))],
       error,
     };

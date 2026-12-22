@@ -507,7 +507,7 @@ export function ModelsSettings({
               </div>
               {PROVIDERS[draft.kind].editableUrl &&
                 field(
-                  "Server address",
+                  t("serverAddress"),
                   <input
                     value={draft.baseUrl}
                     onChange={(e) =>
@@ -518,7 +518,7 @@ export function ModelsSettings({
                   />,
                 )}
               {field(
-                "API key",
+                t("apiKey"),
                 <input
                   type="password"
                   autoComplete="off"
@@ -538,7 +538,7 @@ export function ModelsSettings({
                 />,
               )}
               {field(
-                "Name",
+                t("name"),
                 <input
                   value={draft.label}
                   onChange={(e) =>
@@ -558,7 +558,7 @@ export function ModelsSettings({
                 </summary>
                 <div className="mt-3 flex flex-col gap-3">
                   {field(
-                    "Models to show",
+                    t("modelsToShow"),
                     <input
                       value={draft.models}
                       onChange={(e) =>
@@ -567,10 +567,10 @@ export function ModelsSettings({
                       placeholder={t("everyModelItLists2")}
                       className={input}
                     />,
-                    "Comma-separated ids. Any id works, even unlisted ones.",
+                    t("modelsToShowHint"),
                   )}
                   {field(
-                    "Extra headers",
+                    t("extraHeaders"),
                     <textarea
                       value={draft.headers}
                       onChange={(e) =>
@@ -586,7 +586,7 @@ export function ModelsSettings({
                       }
                       className={`${input} resize-y font-mono text-xs`}
                     />,
-                    "One per line, optional.",
+                    t("extraHeadersHint"),
                   )}
                 </div>
               </details>
@@ -936,8 +936,8 @@ function SpendLimitsRow({
   );
   return (
     <Row title={t("spendingLimits")} hint={t("forYourOwnKeys")}>
-      {field("chat", "Per chat")}
-      {field("day", "Per day")}
+      {field("chat", t("perChat"))}
+      {field("day", t("perDay"))}
     </Row>
   );
 }

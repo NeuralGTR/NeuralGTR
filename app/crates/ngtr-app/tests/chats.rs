@@ -352,11 +352,22 @@ fn settings_can_be_read_and_used_everywhere() {
                 s.click("#open-sidebar").unwrap();
             }
             s.click("#to-settings").unwrap();
-            for id in ["general", "appearance", "responses", "tools", "memory", "data"] {
+            for id in ["general", "models", "appearance", "responses", "tools", "memory", "data"] {
                 let name = words.t(&format!("settings.page.sections.{id}"));
                 s.click(&format!("tab \"{name}\"")).unwrap();
                 let found = s.audit();
                 assert!(found.is_empty(), "{language} {size} {id}: {found:?}");
+                if id == "models" {
+                    s.click("#add-custom").unwrap();
+                    s.click("#provider-advanced").unwrap();
+                    let form = s.audit();
+                    s.click(&format!("tab \"{}\"", words.t("settings.models.tabs.preferences")))
+                        .unwrap();
+                    s.click("#model-to-set-up").unwrap();
+                    s.click("list-box-option \"gpt-oss 20B\"").unwrap();
+                    let found = [form, s.audit()].concat();
+                    assert!(found.is_empty(), "{language} {size} {id}: {found:?}");
+                }
             }
         }
     }
@@ -425,4 +436,87 @@ fn whoever_is_signed_in_is_named_and_can_sign_out() {
     assert!(s.look().contains("isn't answering"), "{}", s.look());
     s.click("#ask-again").unwrap();
     assert_eq!(one(&stage), json!({ "type": "account.refresh" }));
+}
+
+#[test]
+fn a_provider_is_connected_with_a_key_that_is_then_forgotten() {
+    let (mut s, stage) = settings("Models");
+    let look = s.look();
+    assert!(look.contains("Garage server") || s.find("#connection-m2").is_ok(), "{look}");
+    s.fill("#provider-query", "mistr").unwrap();
+    assert!(s.find("#add-openai").is_err());
+    s.click("#add-mistral").unwrap();
+    s.fill("#provider-key", "sk-made-up-1234").unwrap();
+    assert!(!s.look().contains("sk-made-up"), "a key is never shown");
+    s.click("#provider-test").unwrap();
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(
+        (&command["type"], &command["key"]),
+        (&json!("provider.test"), &json!("sk-made-up-1234"))
+    );
+    answer(
+        &mut s,
+        &stage,
+        asked,
+        Ok(json!({ "ok": false, "error": "Mistral refused the key." })),
+    );
+    assert!(s.look().contains("Mistral refused the key."), "{}", s.look());
+    s.click("#provider-save").unwrap();
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(
+        (&command["type"], &command["kind"], &command["where"]),
+        (&json!("provider.save"), &json!("mistral"), &json!("device"))
+    );
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    assert_eq!(one(&stage), json!({ "type": "providers" }));
+    assert!(s.find("#provider-form").is_err());
+    s.click("#add-mistral").unwrap();
+    assert_eq!(s.find("#provider-key").unwrap().value.unwrap_or_default(), "");
+}
+
+#[test]
+fn a_connection_is_changed_or_removed() {
+    let (mut s, stage) = settings("Models");
+    stage.take();
+    s.click("button \"Edit Garage server\"").unwrap();
+    assert_eq!(
+        s.find("#provider-address").unwrap().value.unwrap_or_default(),
+        "https://models.example.test/v1"
+    );
+    s.click("#provider-save").unwrap();
+    let (asked, command) = commands(&stage).remove(0);
+    // An empty key keeps the one saved.
+    assert_eq!(
+        (&command["id"], &command["was"], &command["key"]),
+        (&json!("m2"), &json!("device"), &json!(""))
+    );
+    answer(&mut s, &stage, asked, Err("The keychain is locked.".to_owned()));
+    assert!(s.look().contains("The keychain is locked."), "{}", s.look());
+    s.click("#provider-cancel").unwrap();
+    s.click("button \"Remove OpenAI\"").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "provider.remove", "id": "m1", "where": "device" }));
+}
+
+#[test]
+fn how_models_are_used_is_saved_piece_by_piece() {
+    let (mut s, stage) = settings("Models");
+    s.click("tab \"Preferences\"").unwrap();
+    stage.take();
+    s.fill("#limit-day", "$2.5").unwrap();
+    s.key("enter").unwrap();
+    assert_eq!(one(&stage)["change"], json!({ "spendLimits": { "day": 2.5 } }));
+    s.fill("#limit-day", "none").unwrap();
+    s.key("enter").unwrap();
+    assert_eq!(one(&stage)["change"], json!({ "spendLimits": null }));
+    s.click("#model-to-set-up").unwrap();
+    s.click("list-box-option \"gpt-oss 20B\"").unwrap();
+    s.fill("#option-alias", "Quick").unwrap();
+    s.fill("#option-topP", "0.9").unwrap();
+    stage.take();
+    // Leaving the page saves what a field still holds, beside what was saved before.
+    s.click("tab \"API keys\"").unwrap();
+    assert_eq!(
+        one(&stage)["change"],
+        json!({ "modelOptions": { "gpt-oss-20b": { "alias": "Quick", "topP": 0.9 } } })
+    );
 }

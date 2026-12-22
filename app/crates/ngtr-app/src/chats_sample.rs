@@ -82,6 +82,20 @@ fn memories() -> Value {
     json!([one("k2", "preference", "Drinks tea, not coffee.", 30), pinned, inside])
 }
 
+/// The providers there are, with two connected.
+pub fn providers() -> Value {
+    let rows: Value = serde_json::from_str(include_str!("../../../fixtures/chat-answers.json")).unwrap_or_default();
+    let said = rows.as_array().into_iter().flatten().find(|r| r["type"] == "providers");
+    let mut list = said.map(|r| r["answer"].clone()).unwrap_or_default();
+    let mut one = list["connections"][0].clone();
+    (one["id"], one["label"]) = (json!("m1"), json!("OpenAI"));
+    let mut own = one.clone();
+    (own["id"], own["kind"], own["label"]) = (json!("m2"), json!("custom"), json!("Garage server"));
+    (own["baseUrl"], own["models"], own["keyHint"]) = (json!("https://models.example.test/v1"), json!(["qwen3.8-27b"]), json!(""));
+    list["connections"] = json!([one, own]);
+    list
+}
+
 /// The search engines there are to choose from.
 pub fn engines() -> Value {
     json!({ "kinds": {

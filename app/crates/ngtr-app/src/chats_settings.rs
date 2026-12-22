@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::chats::{Act, Asked};
 use crate::desk::{Msg, Out, Tag};
+use crate::models_settings::{Models, ModelsSetup, Was, keeps};
 
 /// The longest a reply can be set to.
 const LONGEST: i64 = 8_192;
@@ -25,6 +26,7 @@ pub enum Section {
     Tools,
     Memory,
     Data,
+    Models,
 }
 
 /// A text the user types, before it is saved.
@@ -75,6 +77,7 @@ pub enum Setting {
     /// The memory being changed; None leaves it as it was.
     Change(Option<(String, String)>),
     Changed,
+    Models(Models),
 }
 
 /// Typed text; a key among them is never printed.
@@ -106,6 +109,7 @@ pub(crate) struct Setup {
     pub category: Option<&'static str>,
     pub project: Option<String>,
     pub changing: Option<String>,
+    pub models: ModelsSetup,
 }
 
 impl Setup {
@@ -186,6 +190,7 @@ impl Setup {
                 self.saving = false;
                 self.engine_trouble = Some(error);
             }
+            (Asked::Providers | Asked::Tested | Asked::ProviderSaved, reply) => self.models.replied(asked, reply, out),
             (Asked::Added, Ok(v)) => self.added = serde_json::from_value(v).ok(),
             (_, Err(error)) => self.said = Some((true, error)),
             _ => {}
@@ -205,11 +210,24 @@ impl Setup {
         ask(Asked::Set(name), ChatCommand::Settings { change }, out);
     }
 
+    /// The models' part, with the two settings it changes a piece of and a way to change one.
+    fn of_models(&mut self, state: &ChatState, out: &dyn Fn(Out), f: impl FnOnce(&mut ModelsSetup, &Was, crate::models_settings::Set)) {
+        let was = Was {
+            options: self.value(state, "modelOptions"),
+            limits: self.value(state, "spendLimits"),
+            account: keeps(state),
+        };
+        let mut models = std::mem::take(&mut self.models);
+        f(&mut models, &was, &mut |name, value| self.set(name, value, out));
+        self.models = models;
+    }
+
     /// What was typed is saved, as leaving a field on the website does.
     fn keep_typed(&mut self, state: &ChatState, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         for field in [Field::Place, Field::Length] {
             self.act(Setting::Keep(field), state, out, cx);
         }
+        self.of_models(state, out, |models, was, set| models.keep_typed(was, set));
     }
 
     pub fn act(&mut self, setting: Setting, state: &ChatState, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
@@ -228,6 +246,9 @@ impl Setup {
                 }
                 if was.is_none() {
                     cx.focus("settings-section");
+                }
+                if section == Section::Models {
+                    self.models.load(out);
                 }
                 if section == Section::Tools {
                     ask(Asked::Engines, ChatCommand::SearchEngine, out);
@@ -324,6 +345,7 @@ impl Setup {
                 (self.saving, self.engine_trouble) = (true, None);
                 ask(Asked::EngineSaved, command, out);
             }
+            Setting::Models(what) => self.of_models(state, out, |models, was, set| models.act(what, was, out, cx, set)),
             Setting::Category(id) => self.category = Some(id),
             Setting::For(project) => self.project = project,
             Setting::Remember => {

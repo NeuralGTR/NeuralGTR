@@ -1156,6 +1156,7 @@ fix, until the last stage. In order:
   - [x] The chat screen (2026-12-22), shown once the host opens the chats ([desktop-core.md](../product/desktop-core.md#the-chats))
   - [x] Settings: General, Appearance, Responses, Tools, Memory and Your data (2026-12-22;
         [desktop-core.md](../product/desktop-core.md#settings))
+  - [x] Settings → Models: your own API keys, the helper model, spending limits and options per model (2026-12-22)
   - [x] Signing in and the account at the foot of the sidebar (2026-12-22; [desktop-core.md](../product/desktop-core.md#signing-in))
   - [ ] The other screens, area by area ([the list](#every-screen-outside-code))
   - [ ] Python in chats, connected computers' models, and the chats an Electron install already has
@@ -1191,7 +1192,7 @@ message exists (the host doesn't open the thread for them yet), or it is a call 
 | **Sharing** | Members, link, invite, leave, report | Yes, without reporting | No |
 | **Settings: General** | Language, tips, keep awake, location, model server, reset | Yes | Yes, without tips and keep awake |
 | **Settings: Appearance** | Theme, built-in themes, plugins' themes | Yes, without plugins' themes | The same |
-| **Settings: Models** | Local models (search, recommended, download, import, own models, load, try, local API, launch tools), providers, ChatGPT plan, shared models, presets, helper model, options per model, setup file | Yes, without shared models and the setup file | No |
+| **Settings: Models** | Local models (search, recommended, download, import, own models, load, try, local API, launch tools), providers, ChatGPT plan, shared models, presets, helper model, options per model, setup file | Yes, without shared models and the setup file | Providers, helper model, options per model and spending limits |
 | **Settings: Replies and Tools** | Instructions, send key, temperature, reply length, web search, search engine, citations, visuals, Python, tool rounds, computer access, screen control, remembered answers | Yes | Yes, without screen control and remembered answers |
 | **Settings: Connectors, Skills, Code, Browser** | MCP servers, skills and catalogs, Code's settings, hooks, plugins, phones, the browser's profile | The main process's calls; no built-in browser | No |
 | **Settings: Memory and Knowledge** | Memories by category and project, pin, where they are kept; bases with files and links, sync, export and import | Yes; of a long document, only what fits a message is kept | Memory |

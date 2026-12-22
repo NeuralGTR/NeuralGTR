@@ -86,6 +86,10 @@ pub enum Asked {
     /// The search engines there are.
     Engines,
     EngineSaved,
+    /// The connections there are, how a test of one went, and one saved or removed.
+    Providers,
+    Tested,
+    ProviderSaved,
     /// Chats from a backup.
     Added,
     /// The start of a sign-in, its end, or the page again.
@@ -259,7 +263,10 @@ impl Chats {
     }
 
     pub fn replied(&mut self, asked: Asked, reply: Result<Value, String>, out: &dyn Fn(Out), cx: &mut Cx<Msg>) -> Option<String> {
-        let of_settings = matches!(asked, Asked::Set(_) | Asked::Engines | Asked::EngineSaved | Asked::Added);
+        let of_settings = matches!(
+            asked,
+            Asked::Set(_) | Asked::Engines | Asked::EngineSaved | Asked::Providers | Asked::Tested | Asked::ProviderSaved | Asked::Added
+        );
         // What went wrong is said where the user is.
         if of_settings || (self.setup.open.is_some() && reply.is_err() && matches!(asked, Asked::Done | Asked::Export)) {
             self.setup.replied(&asked, reply, out);
@@ -330,7 +337,7 @@ impl Chats {
                     find.at = 0;
                 }
             }
-            Asked::Done | Asked::Set(_) | Asked::Engines | Asked::EngineSaved | Asked::Added | Asked::SignIn => {}
+            _ => {}
         }
         None
     }

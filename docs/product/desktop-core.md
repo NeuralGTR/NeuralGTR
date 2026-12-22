@@ -346,13 +346,15 @@ model from its menu.
 
 ### Settings
 
-**Settings** at the foot of the chats' sidebar opens the web app's window of sections: General, Appearance, Responses, Tools (with
-the search engine), Memory and Your data. `chats_settings.rs` is what is open and typed, `chats_settings_view.rs` draws it. The host keeps
-every setting; a change shows at once and goes back, with the reason, when the host refuses it. A search key goes to the host and is
-dropped by the window. The built-in themes' colors come from the host (`themes` in `ChatState`), so they exist once, in
+**Settings** at the foot of the chats' sidebar opens the web app's window of sections: General, Appearance, Models (your own API keys
+and how models are used), Responses, Tools (with the search engine), Memory and Your data. `chats_settings.rs` is what is open and typed, `chats_settings_view.rs` draws it; `models_settings.rs` and
+`models_settings_view.rs` are the same for Models. The host keeps
+every setting; a change shows at once and goes back, with the reason, when the host refuses it. A provider's or search key goes to the host and is
+dropped by the window; a list says only how a key ends. The providers' logos come from the host too (`brands.ts` in `web/src/components/ui`). The built-in themes' colors come from the host (`themes` in `ChatState`), so they exist once, in
 `web/src/lib/built-in-themes.ts`, and the whole window wears the chosen one.
 
-Not there yet: the other sections (Models, Connectors, Knowledge, Voice, Skills, Code, Browser, Keyboard shortcuts, About), tips, keeping
+Not there yet: in Models, On this computer, Your computers, Shared, Presets, the ChatGPT plan, a model's raw request fields and the
+setup file; the other sections (Connectors, Knowledge, Voice, Skills, Code, Browser, Keyboard shortcuts, About), tips, keeping
 awake, finding the place by itself, plugins' themes and the usage statistics switch. The System theme's picture is split straight, not
 at a slant.
 

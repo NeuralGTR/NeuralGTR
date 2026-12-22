@@ -12,7 +12,7 @@ import { contextUsage } from "@/lib/chat/context-usage";
 import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { modelSwitch } from "@/lib/chat/model-switch";
 import { chatEntries, sameTurn, toolRunsState, toolRunsSummary } from "@/lib/chat/tool-runs";
-import type { ModelOptions } from "@/lib/models/model-options";
+import { effortChoices, type ModelOptions } from "@/lib/models/model-options";
 import { bestFor, isFast, modelCard, modelTitle, STRENGTHS, strengthScore } from "@/lib/models/model-strengths";
 import { modelFacts } from "@/lib/models/model-tags";
 import { isLocalModel } from "@/lib/models/model-choice";
@@ -120,6 +120,7 @@ function modelNames(models: ModelInfo[], options: Record<string, ModelOptions>):
         ranks: Object.fromEntries(ranks),
         fast: isFast(m),
         facts: modelFacts(m, true),
+        efforts: effortChoices(m.id),
       };
       return [m.id, view];
     }),

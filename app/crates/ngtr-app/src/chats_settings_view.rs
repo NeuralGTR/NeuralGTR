@@ -21,7 +21,7 @@ const MEMORIES: usize = 200;
 const ROUNDS: f64 = 12.0;
 const MOST_ROUNDS: f64 = 40.0;
 
-const SECTIONS: [(Section, Pic, &str, &str); 6] = [
+const SECTIONS: [(Section, Pic, &str, &str); 7] = [
     (
         Section::General,
         Pic::Settings,
@@ -33,6 +33,12 @@ const SECTIONS: [(Section, Pic, &str, &str); 6] = [
         Pic::Sun,
         "settings.page.sections.appearance",
         "settings.page.intros.appearance",
+    ),
+    (
+        Section::Models,
+        Pic::Models,
+        "settings.page.sections.models",
+        "settings.page.intros.models",
     ),
     (
         Section::Responses,
@@ -155,13 +161,13 @@ pub(crate) struct Page<'a> {
 }
 
 impl Page<'_> {
-    fn setup(&self) -> &Setup {
+    pub(crate) fn setup(&self) -> &Setup {
         &self.c.setup
     }
-    fn word(&self, key: &str) -> String {
+    pub(crate) fn word(&self, key: &str) -> String {
         self.w.t(key)
     }
-    fn signed_in(&self) -> bool {
+    pub(crate) fn signed_in(&self) -> bool {
         self.s.account.status == AccountStatus::SignedIn
     }
 
@@ -322,6 +328,7 @@ impl Page<'_> {
         let groups = match on {
             Section::General => self.general(),
             Section::Appearance => self.appearance(),
+            Section::Models => self.models(),
             Section::Responses => self.responses(),
             Section::Tools => self.tools(),
             Section::Memory => self.memory(),
@@ -363,7 +370,7 @@ impl Page<'_> {
 
     // The pieces of a section, `settings-controls.tsx`.
 
-    fn group(&self, title: Option<&str>, danger: bool, rows: Vec<El<Msg>>) -> El<Msg> {
+    pub(crate) fn group(&self, title: Option<&str>, danger: bool, rows: Vec<El<Msg>>) -> El<Msg> {
         let t = self.t;
         let last = rows.len().saturating_sub(1);
         let lines = rows.into_iter().enumerate().map(|(i, r)| {
@@ -397,7 +404,7 @@ impl Page<'_> {
     }
 
     /// What a setting is at the left and its control at the right; one above the other on a phone.
-    fn line(&self, title: String, hint: Option<String>, control: El<Msg>) -> El<Msg> {
+    pub(crate) fn line(&self, title: String, hint: Option<String>, control: El<Msg>) -> El<Msg> {
         if self.narrow {
             return self.tall(title, hint, col().align(Align::Stretch).child(control));
         }
@@ -408,11 +415,11 @@ impl Page<'_> {
             .child(control.fixed())
     }
 
-    fn tall(&self, title: String, hint: Option<String>, control: El<Msg>) -> El<Msg> {
+    pub(crate) fn tall(&self, title: String, hint: Option<String>, control: El<Msg>) -> El<Msg> {
         col().align(Align::Stretch).gap(12.0).child(self.what(title, hint)).child(control)
     }
 
-    fn switch(&self, on: bool, name: String, press: Msg) -> El<Msg> {
+    pub(crate) fn switch(&self, on: bool, name: String, press: Msg) -> El<Msg> {
         let t = self.t;
         let knob = row()
             .key("knob")
@@ -442,7 +449,7 @@ impl Page<'_> {
         self.line(self.word(title), Some(self.word(hint)), switch)
     }
 
-    fn select(&self, name: String, choices: Vec<(String, Msg)>, on: usize) -> El<Msg> {
+    pub(crate) fn select(&self, name: String, choices: Vec<(String, Msg)>, on: usize) -> El<Msg> {
         let t = self.t;
         ui::select(t, name, choices, on)
             .font_size(14.0)
@@ -453,6 +460,11 @@ impl Page<'_> {
     }
 
     fn field(&self, field: Field, value: &str, name: String, hint: String) -> El<Msg> {
+        self.blank(value, name, hint).on_input(move |s| set(Setting::Type(field, Typed(s))))
+    }
+
+    /// `input`
+    pub(crate) fn blank(&self, value: &str, name: String, hint: String) -> El<Msg> {
         let t = self.t;
         input(value)
             .label(name)
@@ -464,7 +476,6 @@ impl Page<'_> {
             .radius(8.0)
             .border(1.0, t.border)
             .fill(t.background)
-            .on_input(move |s| set(Setting::Type(field, Typed(s))))
     }
 
     fn button(&self, key: &str, press: Setting) -> El<Msg> {
@@ -472,7 +483,7 @@ impl Page<'_> {
     }
 
     /// `secondaryBtn`
-    fn press(&self, words: String, press: Msg) -> El<Msg> {
+    pub(crate) fn press(&self, words: String, press: Msg) -> El<Msg> {
         let t = self.t;
         row()
             .fixed()

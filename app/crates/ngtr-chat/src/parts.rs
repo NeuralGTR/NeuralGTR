@@ -41,6 +41,9 @@ pub struct ModelName {
     pub ranks: IndexMap<String, f64>,
     pub fast: bool,
     pub facts: Vec<Fact>,
+    /// How hard it can be told to think.
+    #[serde(default)]
+    pub efforts: Vec<String>,
 }
 
 /// Something worth saying about a model, and what it means.

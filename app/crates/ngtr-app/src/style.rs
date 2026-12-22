@@ -244,11 +244,16 @@ pub enum Pic {
     Moon,
     Monitor,
     SignOut,
+    Models,
+    Key,
+    Sliders,
+    Server,
+    Fold,
 }
 
 pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
     static ALL: OnceLock<Vec<Icon>> = OnceLock::new();
-    const PATHS: [(&str, f64); 51] = [
+    const PATHS: [(&str, f64); 56] = [
         ("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", 1.8),
         ("M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8ZM14 3v5h5", 1.8),
         (
@@ -354,6 +359,20 @@ pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
             1.8,
         ),
         ("M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10", 1.8),
+        (
+            "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM14 4v16M17 8h1M17 12h1",
+            1.8,
+        ),
+        ("M4 15a4 4 0 1 0 8 0a4 4 0 1 0-8 0M10.8 12.2l9.2-9.2M17 6l3 3M14.5 8.5l2 2", 1.8),
+        (
+            "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+            1.8,
+        ),
+        (
+            "M5 4h14a1.5 1.5 0 0 1 1.5 1.5V9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 9V5.5A1.5 1.5 0 0 1 5 4ZM5 13.5h14a1.5 1.5 0 0 1 1.5 1.5v3.5A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5V15A1.5 1.5 0 0 1 5 13.5ZM7.5 7.25h.01M7.5 16.75h.01",
+            1.75,
+        ),
+        ("m6 15 6-6 6 6", 1.8),
     ];
     let all = ALL.get_or_init(|| {
         PATHS
