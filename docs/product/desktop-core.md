@@ -385,7 +385,7 @@ host the paths of the files or the folder picked; the host reads them whole, by 
 inside a folder. How many are being read and what went wrong are in the state.
 
 **Keyboard shortcuts** sends the keys pressed to the host, which decides with the web app's own rules (`shortcut-commands.ts` in
-`web/src/lib/workspace`) whether they can be used and whose they are. The chats follow them; Code still has fixed keys.
+`web/src/lib/workspace`) whether they can be used and whose they are. The chats and Code both follow them (`Desk::key`).
 
 **About** shows the version and its updates. `ngtr-native` (`notice.rs`) tells the window how the updates are and answers its check and
 restart; neither reaches the host. **Manage devices** opens the account's page on the website.
@@ -435,7 +435,7 @@ session goes on.
 A click on a file's name, in the list or after a turn, shows the [file](code.md#file-previews) in **Files** (`preview.rs`): text with
 its colours, Markdown, pictures and a PDF's first 20 pages, read again as the session changes it. The host reads it through the same
 `code:preview-file` as the web app's window (`app:preview`, `desktop/src/app-host/preview.ts`). Pictures and pages are drawn away from
-the window's thread, and a damaged file says that it can't be read. Nothing in a file runs, and nothing outside it is loaded.
+the window's thread, and a damaged file says that it can't be read. The panel is wider while a file is in it, as in the web app. Nothing in a file runs, and nothing outside it is loaded.
 
 **Skills** (`skills.rs`) lists every [skill](code.md#skills-and-slash-commands) the agent can use, each with a switch, and makes,
 changes, imports, exports and deletes them. The host lists them (`app:skills`, `desktop/src/app-host/skills.ts`) and the model writes

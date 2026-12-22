@@ -6,7 +6,7 @@ use ngtr_protocol::{Project, Session};
 use ngtr_session::{TabsEvent, display_path};
 
 use crate::desk::{Desk, Msg, Panel};
-use crate::foot::{MODES, SIDE};
+use crate::foot::MODES;
 use crate::sidebar::{Do, WIDTH, missing};
 use crate::style::{self, Pic, ROUND, hover, pic};
 
@@ -120,7 +120,7 @@ impl Desk {
             .child(self.foot(env, phone))
             .on_drop(Msg::Handed)
             .on_files_over(Msg::Held);
-        let side = self.side(env).filter(|_| docked).map(|p| p.w(SIDE));
+        let side = self.side(env).filter(|_| docked).map(|p| p.w(self.side_wide(env)));
         page.child(self.strip(env, phone))
             .child(row().grow().align(Align::Stretch).child(talk).maybe(side))
     }
@@ -382,7 +382,7 @@ impl Desk {
         let project = self.project.as_ref().and_then(|id| self.projects.iter().find(|p| p.id == *id));
         if let Some(p) = project {
             let reopen = (!self.tabs.closed.is_empty()).then(|| {
-                let keys = ui::keys_shown("primary+shift+t");
+                let keys = self.keys_of("reopenTab", "primary+shift+t");
                 let words = w.say("code.codeWorkspace.reopenTab", &[("keys", (&keys).into())]);
                 tall(style::plain_button(t, words, Msg::Tab(TabsEvent::Reopen)))
             });

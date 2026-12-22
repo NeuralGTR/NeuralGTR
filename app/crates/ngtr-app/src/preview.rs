@@ -7,7 +7,6 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use everglass::Image;
 use everglass::prelude::*;
-use ngtr_text::highlight::highlight;
 use ngtr_text::markdown::{Block, parse};
 use serde_json::{Value, json};
 
@@ -15,7 +14,7 @@ use crate::desk::{Desk, Msg};
 use crate::markdown::{Paper, SIZE};
 use crate::panes::{Pane, PaneAsk};
 use crate::rows::{can_open, small_button};
-use crate::style::{Pic, ink};
+use crate::style::{self, Pic};
 use crate::view::round;
 
 /// Longer files show without colours (`MAX_COLOURED` in text-preview.tsx).
@@ -184,6 +183,7 @@ impl Desk {
                     id: "preview",
                     how: &self.reading,
                     size: SIZE,
+                    bare: true,
                 };
                 col().align(Align::Stretch).p(16.0).child(paper.blocks(blocks))
             }
@@ -241,19 +241,7 @@ fn source(t: &Theme, name: &str, code: &str) -> El<Msg> {
     // As in a browser, the end of the last line isn't a line of its own.
     let code = code.strip_suffix('\n').unwrap_or(code);
     let language = name.rsplit_once('.').map(|(_, end)| end).filter(|_| code.len() <= COLOURED);
-    let words = match language.and_then(|l| highlight(l, code)) {
-        Some(parts) => rich(
-            parts
-                .into_iter()
-                .map(|(kind, s)| match ink(t, kind) {
-                    Some(c) => Span::new(s).color(c),
-                    None => Span::new(s),
-                })
-                .collect(),
-        ),
-        None => text(code.to_owned()),
-    };
-    words
+    style::coloured(t, language, code)
         .key("preview-text")
         .fixed()
         .mono()

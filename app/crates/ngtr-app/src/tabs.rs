@@ -66,7 +66,7 @@ impl Desk {
             "code.sessionTabs.withKeys",
             &[
                 ("label", (&w.t("code.sessionTabs.new")).into()),
-                ("keys", (&ui::keys_shown("primary+o")).into()),
+                ("keys", (&self.keys_of("newChat", "primary+o")).into()),
             ],
         );
         let options = self.tabs.active.as_ref().map(|id| {
@@ -201,12 +201,22 @@ impl Desk {
         right.off = at + 1 >= self.tabs.tabs.len();
         let mut close = Entry::new(Pic::Close, say("close"), does(TabsEvent::Close(id.clone())));
         close.line = true;
-        close.keys = mine.then_some("primary+w");
+        close.keys = mine.then(|| self.keys_of("closeTab", "primary+w"));
         let mut others = Entry::new(None, say("closeOthers"), does(TabsEvent::CloseOthers(id.clone())));
         others.off = self.tabs.tabs.len() < 2;
         let mut reopen = Entry::new(Pic::Undo, say("reopen"), does(TabsEvent::Reopen));
         reopen.off = self.tabs.closed.is_empty();
-        reopen.keys = Some("primary+shift+t");
+        reopen.keys = Some(self.keys_of("reopenTab", "primary+shift+t"));
         vec![left, right, close, others, reopen]
+    }
+
+    /// The keys an action has, as they are shown; "none" without any. `first`: what it starts with.
+    pub(crate) fn keys_of(&self, id: &str, first: &str) -> String {
+        let Some(state) = &self.chats.state else {
+            return ui::keys_shown(first);
+        };
+        let known = &state.shortcuts;
+        let shown = known.list.iter().find(|s| s.id == id).filter(|s| !s.shown.is_empty());
+        shown.map_or_else(|| "none".to_owned(), |s| s.shown.join(if known.mac { "" } else { "+" }))
     }
 }

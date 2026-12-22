@@ -5,12 +5,11 @@ use std::collections::HashMap;
 
 use everglass::prelude::*;
 use everglass::{Color, Track};
-use ngtr_text::highlight::highlight;
 use ngtr_text::markdown::{self as md, Block, Callout, Inline};
 use ngtr_text::table;
 
 use crate::desk::Msg;
-use crate::style::{self, Pic, hover, ink, pic};
+use crate::style::{self, Pic, hover, pic};
 use crate::words::Words;
 
 /// Wide enough to read, not wider.
@@ -37,6 +36,8 @@ pub struct Paper<'a> {
     pub id: &'a str,
     pub how: &'a Reading,
     pub size: f32,
+    /// Code and tables as they are, without a frame, a name and buttons: a file's preview.
+    pub bare: bool,
 }
 
 /// The room above and below a block. Of two that meet, the larger counts.
@@ -107,10 +108,23 @@ impl Paper<'_> {
             let mark = match (item.checked, start) {
                 (Some(on), _) => (if on { "☑" } else { "☐" }).to_owned(),
                 (None, Some(first)) => format!("{}.", first + i),
-                (None, None) => "•".to_owned(),
+                (None, None) => String::new(),
             };
-            let after = if start.is_some() { 4.0 } else { 9.0 };
-            let mark = text(mark).font_size(self.size).color(self.t.muted).line_height(LINE);
+            let dot = item.checked.is_none() && start.is_none();
+            let after = if dot {
+                11.0
+            } else if start.is_some() {
+                4.0
+            } else {
+                9.0
+            };
+            let mark = if dot {
+                // As large as a browser's.
+                let round = row().size(6.0, 6.0).radius(3.0).fill(self.t.muted);
+                row().h(self.size * LINE).child(round)
+            } else {
+                text(mark).font_size(self.size).color(self.t.muted).line_height(LINE)
+            };
             row()
                 .align(Align::Start)
                 .role(Role::ListItem)
@@ -219,19 +233,12 @@ impl Paper<'_> {
     fn code(&self, code: &str, language: Option<&str>) -> El<Msg> {
         let t = self.t;
         let name = language.map_or_else(|| self.w.t("chat.markdown.code"), str::to_owned);
-        let words = match language.and_then(|l| highlight(l, code)) {
-            Some(parts) => rich(
-                parts
-                    .into_iter()
-                    .map(|(kind, s)| match ink(t, kind) {
-                        Some(c) => Span::new(s).color(c),
-                        None => Span::new(s),
-                    })
-                    .collect(),
-            ),
-            None => text(code.to_owned()),
-        };
+        let words = style::coloured(t, language, code);
         let words = words.mono().font_size(13.5).line_height(1.6).selectable(true).fixed();
+        if self.bare {
+            // The bar that scrolls it is below the last line, not on it.
+            return row().scroll_x().pb(8.0).child(words);
+        }
         let words = row().scroll_x().px(16.0).py(12.0).child(words);
         self.frame(name, [self.copy(code.to_owned(), true)], words).fill(style::code(t))
     }
@@ -295,7 +302,7 @@ impl Paper<'_> {
             .gap(1.0)
             .fill(t.border)
             .children(heads.chain(cells));
-        if rows.is_empty() || names.is_empty() {
+        if self.bare || rows.is_empty() || names.is_empty() {
             return inside.border(1.0, t.border);
         }
         let shown: Vec<Vec<String>> = std::iter::once(names.clone())

@@ -610,7 +610,7 @@ pub(crate) struct Entry {
     pub on: bool,
     pub off: bool,
     pub danger: bool,
-    pub keys: Option<&'static str>,
+    pub keys: Option<String>,
     /// A hairline above it.
     pub line: bool,
 }
@@ -658,7 +658,12 @@ pub(crate) fn menu(t: &Theme, width: f32, lines: &[Entry]) -> El<Msg> {
             .on_press(e.press.clone())
             .child(e.pic.map_or_else(|| row().fixed().w(15.0), |p| pic(p, 15.0)))
             .child(text(e.words.clone()).font_size(14.0).truncate().grow())
-            .maybe(e.keys.map(|k| text(ui::keys_shown(k)).font_size(12.0).color(t.muted)))
+            .maybe(
+                e.keys
+                    .clone()
+                    .filter(|k| k != "none")
+                    .map(|k| text(k).font_size(12.0).color(t.muted)),
+            )
             .maybe(e.on.then(|| pic(Pic::Check, 15.0)));
         col().fixed().align(Align::Stretch).maybe(line).child(entry)
     });

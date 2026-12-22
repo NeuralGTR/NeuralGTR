@@ -5,7 +5,7 @@ use everglass::prelude::*;
 use ngtr_protocol::{Mode, TodoStatus};
 
 use crate::attach::pictures;
-use crate::desk::{Desk, Msg};
+use crate::desk::{Desk, Msg, Panel};
 use crate::sidebar;
 use crate::slash::Move;
 use crate::style::{self, Pic, ROUND, hover, pic};
@@ -21,18 +21,33 @@ pub(crate) const MODES: [(Mode, &str); 4] = [
 /// `MODEL_VARIANTS` in `web/src/lib/agent/agents.ts`; none is the model's own settings.
 const VARIANTS: [&str; 3] = ["", "fast", "deep"];
 
-/// The panel beside a session.
-pub(crate) const SIDE: f32 = 380.0;
+/// The panel beside a session; with a file in it, it is as wide as leaves the session [`TALK`], up to [`READING`].
+const SIDE: f32 = 380.0;
+const READING: f32 = 760.0;
+const TALK: f32 = 700.0;
 
 /// The settings get a row of their own in a field narrower than this (`@max-lg`).
 const NARROW: f32 = 512.0;
 
 impl Desk {
+    /// How wide the panel beside a session is (`inspector.tsx`).
+    pub(crate) fn side_wide(&self, env: &Env) -> f32 {
+        if self.tab == Panel::Files && self.panes.preview.is_some() {
+            (env.size.width as f32 - TALK).clamp(SIDE, READING)
+        } else {
+            SIDE
+        }
+    }
+
     pub(crate) fn foot(&self, env: &Env, phone: bool) -> El<Msg> {
         let t = &env.theme;
         let side = if env.size.width < 640.0 { 16.0 } else { 24.0 };
         let beside = if !phone && self.beside { sidebar::WIDTH } else { 0.0 };
-        let docked = if self.panel && self.wide.get() == Some(true) { SIDE } else { 0.0 };
+        let docked = if self.panel && self.wide.get() == Some(true) {
+            self.side_wide(env)
+        } else {
+            0.0
+        };
         let field = (env.size.width as f32 - beside - docked).min(768.0) - 2.0 * side;
         let fade = row()
             .absolute(Some(-24.0), Some(0.0), None, Some(0.0))

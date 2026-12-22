@@ -2206,3 +2206,49 @@ fn only_the_file_shown_now_is_drawn_and_a_damaged_one_says_so() {
         assert!(s.look().contains("This file can't be read."), "{kind}: {}", s.look());
     }
 }
+
+#[test]
+fn code_follows_the_users_own_shortcuts() {
+    let (desk, _stage) = sample::desk_with("en", sample::view(), Some(ngtr_app::chats_sample::start()));
+    let mut s = everglass::test(desk);
+    s.settle();
+    s.click("#to-code").unwrap();
+    s.settle();
+    // The sidebar is on another key, and reopening a tab has none.
+    s.key("primary+b").unwrap();
+    s.settle();
+    s.find("#close-sidebar").expect("the old key does nothing");
+    s.key("primary+j").unwrap();
+    s.settle();
+    assert!(s.find("#close-sidebar").is_err());
+    s.key("primary+w").unwrap();
+    s.settle();
+    s.key("primary+shift+t").unwrap();
+    s.settle();
+    assert!(s.find("#tab-s1").is_err(), "{}", s.look());
+    s.key("primary+/").unwrap();
+    s.settle();
+    s.find("heading \"Keyboard shortcuts\"").expect("the chats' settings");
+}
+
+#[test]
+fn the_panel_is_wider_with_a_file_in_it() {
+    let (mut s, _stage) = sample();
+    s.set("size 1280x800").unwrap();
+    s.click("#side-files").unwrap();
+    s.settle();
+    let left = |s: &mut Session| s.find("#close-panel").unwrap().rect.x1 - s.find("#side-overview").unwrap().rect.x0;
+    let narrow = left(&mut s);
+    s.click("#show-README.md").unwrap();
+    s.settle();
+    assert!((left(&mut s) - narrow - 200.0).abs() < 1.0, "580 of 1280, not 380");
+    // Its code stands there as it is, without a button to copy it.
+    let copies = |s: &mut Session| s.look().matches("button \"Copy\"").count();
+    let page = copies(&mut s);
+    s.click("#preview-back").unwrap();
+    s.click("#side-files").unwrap();
+    s.settle();
+    s.click("button \"Preview src/lib/money.ts\"").unwrap();
+    s.settle();
+    assert_eq!(page, copies(&mut s));
+}

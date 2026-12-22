@@ -1969,6 +1969,7 @@ where
                 id: &m.id,
                 how: self.how,
                 size: SIZE,
+                bare: false,
             };
             Some(paper.blocks(&said))
         } else if writing && m.reasoning.is_none() {

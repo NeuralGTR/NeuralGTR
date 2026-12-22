@@ -211,6 +211,8 @@ pub enum Msg {
     Panel(bool),
     Shell(Act),
     Chat(chats::Act),
+    /// Something the chats do, shown there.
+    InChats(Box<Msg>),
     /// A button of the dialog in front; none closes it.
     Press(Option<usize>),
     Tick,
@@ -1010,6 +1012,10 @@ impl App for Desk {
                     self.sure(sure, cx);
                 }
             }
+            Msg::InChats(what) => {
+                self.update(Msg::Chat(chats::Act::Show(true)), cx);
+                self.update(*what, cx);
+            }
             Msg::Chat(act) => {
                 let title = self.words.t("composer.attach.label");
                 with_chats(self, |chats, out| chats.act(act, title, out, cx));
@@ -1199,16 +1205,37 @@ impl App for Desk {
         if self.chats.shown() {
             return self.chats.key(key, mods, self.sidebar_shown());
         }
+        let action = match &self.chats.state {
+            Some(_) => self.chats.shortcut(key, mods),
+            // The user's own aren't known yet: the ones everybody starts with.
+            None => fixed(key, mods),
+        };
+        let terminal = self.panel && self.tab == Panel::Terminal;
+        match action {
+            Some("newChat") => return Some(Msg::NewHere),
+            Some("searchChats") => return Some(Msg::Search(Some(self.search.clone().unwrap_or_default()))),
+            Some("sidebar") => return Some(Msg::Sidebar(!self.sidebar_shown())),
+            Some("terminal") => {
+                return Some(if terminal {
+                    Msg::Panel(false)
+                } else {
+                    Msg::Tabbed(Panel::Terminal)
+                });
+            }
+            Some("nextTab") => return Some(Msg::Tab(TabsEvent::Next)),
+            Some("previousTab") => return Some(Msg::Tab(TabsEvent::Previous)),
+            Some("closeTab") => return self.open.clone().map(|id| Msg::Tab(TabsEvent::Close(id))),
+            Some("reopenTab") => return Some(Msg::Tab(TabsEvent::Reopen)),
+            // What these are about is in the chats, as in the web app's window for Code.
+            Some("privateChat" | "shortcuts") => {
+                let there = self.chats.key(key, mods, self.sidebar_shown())?;
+                return Some(Msg::InChats(Box::new(there)));
+            }
+            _ => {}
+        }
         match key {
-            // As the menu and `web/src/lib/shortcuts.ts` have them.
-            Key::Char('n' | 'o') if mods.primary() => Some(Msg::NewHere),
-            Key::Char('k') if mods.primary() => Some(Msg::Search(Some(self.search.clone().unwrap_or_default()))),
-            Key::Char('w') if mods.primary() && !mods.shift => self.open.clone().map(|id| Msg::Tab(TabsEvent::Close(id))),
-            Key::Char('t') if mods.primary() && mods.shift => Some(Msg::Tab(TabsEvent::Reopen)),
-            Key::Tab if mods.ctrl => Some(Msg::Tab(if mods.shift { TabsEvent::Previous } else { TabsEvent::Next })),
-            Key::Char('`') if mods.ctrl && self.panel && self.tab == Panel::Terminal => Some(Msg::Panel(false)),
-            Key::Char('`') if mods.ctrl => Some(Msg::Tabbed(Panel::Terminal)),
-            Key::Char('b') if mods.primary() => Some(Msg::Sidebar(!self.sidebar_shown())),
+            // The menu always has this one.
+            Key::Char('n') if mods.primary() && !mods.shift => Some(Msg::NewHere),
             Key::Escape if self.running() => Some(Msg::Stop),
             _ => None,
         }
@@ -1217,4 +1244,24 @@ impl App for Desk {
     fn view(&self, env: &Env) -> El<Msg> {
         self.window(env)
     }
+}
+
+/// The keys of `web/src/lib/shortcuts.ts`.
+fn fixed(key: &Key, mods: Mods) -> Option<&'static str> {
+    Some(match key {
+        Key::Char('o') if mods.primary() => "newChat",
+        Key::Char('k') if mods.primary() => "searchChats",
+        Key::Char('w') if mods.primary() && !mods.shift => "closeTab",
+        Key::Char('t') if mods.primary() && mods.shift => "reopenTab",
+        Key::Tab if mods.ctrl => {
+            if mods.shift {
+                "previousTab"
+            } else {
+                "nextTab"
+            }
+        }
+        Key::Char('`') if mods.ctrl => "terminal",
+        Key::Char('b') if mods.primary() => "sidebar",
+        _ => return None,
+    })
 }

@@ -1203,7 +1203,7 @@ message exists, or it is a call of the main process the window can already make.
 | **Settings: Replies and Tools** | Instructions, send key, temperature, reply length, web search, search engine, citations, visuals, Python, tool rounds, computer access, screen control, remembered answers | Yes | Yes, without screen control and remembered answers |
 | **Settings: Connectors, Skills, Code, Browser** | MCP servers, skills and catalogs, Code's settings, hooks, plugins, phones, the browser's profile | The main process's calls; no built-in browser | No |
 | **Settings: Memory and Knowledge** | Memories by category and project, pin, where they are kept; bases with files and links, sync, export and import | Yes | Yes |
-| **Settings: Shortcuts** | Every shortcut, with the user's own keys | Yes | Yes, in the chats; Code has fixed keys |
+| **Settings: Shortcuts** | Every shortcut, with the user's own keys | Yes | Yes |
 | **Settings: Account** | Profile, password, passkeys, two-step codes, devices, usage | The app server's routes; no typed messages | No |
 | **Settings: Data** | What goes through the account, sync, backup and import, delete all chats, analytics | Yes, without the analytics switch | The same |
 | **Settings: About** | Version, updates, what's new, devices | Yes | Yes |

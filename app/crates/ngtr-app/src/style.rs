@@ -441,6 +441,23 @@ pub fn ink(t: &Theme, kind: ngtr_text::highlight::Kind) -> Option<Color> {
     Some(rgb(if t.dark { dark } else { light }))
 }
 
+/// Code in its colours, remarks in italics.
+pub fn coloured(t: &Theme, language: Option<&str>, code: &str) -> El<crate::Msg> {
+    use ngtr_text::highlight::{Kind, highlight};
+    let Some(parts) = language.and_then(|l| highlight(l, code)) else {
+        return text(code.to_owned());
+    };
+    let spans = parts.into_iter().map(|(kind, s)| {
+        let s = Span::new(s);
+        let s = if kind == Kind::Remark { s.italic() } else { s };
+        match ink(t, kind) {
+            Some(c) => s.color(c),
+            None => s,
+        }
+    });
+    rich(spans.collect())
+}
+
 /// The filled button, one to a place.
 pub fn main_button(t: &Theme, words: String, press: crate::Msg) -> El<crate::Msg> {
     ui::primary(t, words, press).radius(ROUND).px(16.0).weight(500.0)
