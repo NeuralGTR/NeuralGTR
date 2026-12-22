@@ -192,6 +192,24 @@ describe("calls", () => {
     }
   });
 
+  it("gives a file to preview as text, bytes or why not, and never one outside the project", async () => {
+    const { id: project, root } = (await call("code:new-scratch")).value as { id: string; root: string };
+    const show = async (name: string, data: string | Uint8Array, more = {}) => {
+      writeFileSync(path.join(root, name), data);
+      return (await call("app:preview", { project, path: name, ...more })).value;
+    };
+    const text = await show("a.md", "# Hi");
+    expect(text).toMatchObject({ state: "file", kind: "markdown", note: null, text: "# Hi" });
+    expect((await call("app:preview", { project, path: "a.md", since: (text as { changed: number }).changed })).value).toEqual({ state: "unchanged" });
+    expect(await show("long.txt", "a".repeat(1024 * 1024 + 1))).toMatchObject({ kind: "text", note: "Showing the first 1 MB." });
+    expect(await show("a.png", new Uint8Array([1, 2]))).toMatchObject({ kind: "image", data: { $bytes: "AQI=" } });
+    expect(await show("a.docx", "PK")).toEqual({ state: "none", words: "This file can't be previewed." });
+    expect(await show("a.bin", new Uint8Array([0]))).toEqual({ state: "none", words: "This file can't be previewed." });
+    expect(await show("empty.txt", "")).toEqual({ state: "none", words: "This file is empty." });
+    expect(await call("app:preview", { project, path: "../../etc/hosts" })).toMatchObject({ ok: false });
+    await call("code:remove-project", { project });
+  });
+
   it("puts automations in words, with what a schedule being made means", async () => {
     const list = [{ id: "a1", schedule: { kind: "every", minutes: 60 }, nextAt: 1_798_000_000_000, script: "nightly.py", runs: [1_797_000_000_000] }];
     const text = expect.any(String) as string;

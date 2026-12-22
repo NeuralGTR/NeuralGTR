@@ -27,6 +27,7 @@ mod models_settings_view;
 mod overview;
 mod panes;
 mod presets_settings;
+mod preview;
 mod rows;
 pub mod sample;
 mod shortcuts_settings;

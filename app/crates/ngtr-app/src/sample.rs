@@ -91,13 +91,14 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                     };
                     Some((Tag::Mentionable(*half, p.clone()), list))
                 }
-                Out::Call(Tag::Pane(ask, p), ..) => {
+                Out::Call(Tag::Pane(ask, p), _, arg) => {
                     let known = match ask {
                         PaneAsk::Paths => json!({ "output": PATHS }),
                         PaneAsk::Diff => json!(DIFF),
                         PaneAsk::Repo => json!({ "output": "On branch main" }),
                         PaneAsk::Commit => json!({ "output": "", "exitCode": 0 }),
                         PaneAsk::Undo => json!(""),
+                        PaneAsk::Preview(_) => preview(arg.as_ref().and_then(|a| a["path"].as_str()).unwrap_or_default()),
                     };
                     Some((Tag::Pane(*ask, p.clone()), known))
                 }
@@ -306,4 +307,15 @@ fn skills(ask: &SkillAsk, arg: &Value) -> Option<Value> {
         SkillAsk::Done(..) => json!(true),
         SkillAsk::Written(_) => json!({ "name": "meals", "description": "Plan meals", "body": "1. Ask about diet." }),
     })
+}
+
+/// A file of each kind, by its ending.
+fn preview(path: &str) -> Value {
+    match path.rsplit_once('.').map(|p| p.1) {
+        Some("md") => json!({ "state": "file", "kind": "markdown", "changed": 1, "note": null,
+            "text": "# Shop\n\nA small shop, with **tax** on the total.\n\n- `cart.ts` adds up\n- see [the rules](https://example.com/tax)\n\n```ts\nconst net = sum - off; // what is left once the discount is taken off, before tax\n```\n" }),
+        Some("json") => json!({ "state": "none", "words": "This file can't be previewed." }),
+        _ => json!({ "state": "file", "kind": "text", "changed": 1, "note": "Showing the first 1 MB.",
+            "text": "// Adds up a cart.\nexport const total = (sum: number, off: number) => {\n  const net = sum - off;\n  return net + tax(net);\n};\n" }),
+    }
 }

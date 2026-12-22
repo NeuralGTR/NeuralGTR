@@ -149,6 +149,7 @@ same handlers, and these:
 | `app:add-documents { base, paths }` | Reads files, or a folder, into a knowledge base |
 | `app:automations { list, draft }` | Automations in words: each one's schedule, next run and past runs, and what the schedule in the form means or what is wrong with it |
 | `app:skills { project }`, `app:skill { project, name, source }` | Every skill of a project with the built-in ones, also those turned off; and one with its instructions |
+| `app:preview { project, path, since }` | A project's file for the Files tab: its `text`, or a picture's or PDF's `data`, with a `note` when it is cut; `words` for why it isn't shown; or `unchanged` |
 | `code:models` | The models, with the user's connections. `describer` is the model that describes pictures for one that can't see them |
 | `code:settings`, `code:set-settings` | Settings → Code, turned-off skills and each project's permission rules, kept in `code-settings.json` |
 | `code:stage-dropped { paths }` | Folders dropped on the window |
@@ -431,12 +432,18 @@ changed since the session's first checkpoint, or what isn't committed when there
 **Commit all** with the user's own message, and **Undo all changes in this session**, asked about first. Both are read again when the
 session goes on.
 
+A click on a file's name, in the list or after a turn, shows the [file](code.md#file-previews) in **Files** (`preview.rs`): text with
+its colours, Markdown, pictures and a PDF's first 20 pages, read again as the session changes it. The host reads it through the same
+`code:preview-file` as the web app's window (`app:preview`, `desktop/src/app-host/preview.ts`). Pictures and pages are drawn away from
+the window's thread, and a damaged file says that it can't be read. Nothing in a file runs, and nothing outside it is loaded.
+
 **Skills** (`skills.rs`) lists every [skill](code.md#skills-and-slash-commands) the agent can use, each with a switch, and makes,
 changes, imports, exports and deletes them. The host lists them (`app:skills`, `desktop/src/app-host/skills.ts`) and the model writes
 one through the chats' `skill.draft`. One that is turned off is neither in the `/` menu nor run.
 
-Different from the web app: no **Browser** tab, previews of files and comments on lines yet; a diff stops after 2,000
-lines; in the overview no permission rules, plugins, sharing, exports or signing in to a server; times older than a day
+Different from the web app: no **Browser** tab and comments on lines yet; Word, Excel, PowerPoint, SVG and AVIF
+files have no preview, pictures in a Markdown file show as their description, and a locked PDF only says that it can't be read; a diff
+stops after 2,000 lines; in the overview no permission rules, plugins, sharing, exports or signing in to a server; times older than a day
 are said in days, not as a date; and the panel can't be made wider.
 
 ### The terminal
