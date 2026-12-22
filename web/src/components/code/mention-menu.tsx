@@ -64,7 +64,8 @@ export function MentionMenu({
           >
             <span className="shrink-0 font-mono text-[13px]">@{path.slice(cut + 1)}</span>
             <span className="min-w-0 flex-1 truncate text-right font-mono text-xs text-muted sm:text-left" dir="rtl">
-              {o.kind === "reference" ? o.source : path.slice(0, cut + 1)}
+              {/* Cut at its start when it is long, but still read left to right: `src/`, not `/src`. */}
+              <bdi dir="ltr">{o.kind === "reference" ? o.source : path.slice(0, cut + 1)}</bdi>
             </span>
             {o.kind !== "file" && (
               <span className="shrink-0 rounded-full border border-border px-2 text-[11px] text-muted">{o.kind === "reference" ? t("reference") : t("folder")}</span>

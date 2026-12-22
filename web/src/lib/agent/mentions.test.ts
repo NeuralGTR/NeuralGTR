@@ -49,6 +49,7 @@ describe("completion", () => {
     ["@READ|ME tail", 5, "README.md", "@README.md tail", 11],
     ["@my\\ fi", 7, "my file.txt", "@my\\ file.txt ", 14],
     ["@sr", 3, "src/", "@src/", 5],
+    ["in @sr please", 6, "src/", "in @src/ please", 8],
   ])("%s completes to %s", (text, cursor, file, want, at) => {
     const start = mentionAt(text, cursor)!.start;
     expect(completeMention(text, cursor, start, file)).toEqual({ text: want, cursor: at });

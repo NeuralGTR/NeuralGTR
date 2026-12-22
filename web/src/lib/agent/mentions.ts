@@ -92,7 +92,7 @@ export function mentionOptions(query: string, files: readonly string[], referenc
 export function completeMention(text: string, cursor: number, start: number, file: string): { text: string; cursor: number } {
   const put = `@${file.replace(/ /g, "\\ ")}${file.endsWith("/") ? "" : " "}`;
   const rest = text.slice(cursor).replace(/^(?:\\ |\S)*/, "");
-  return { text: text.slice(0, start) + put + rest.replace(/^ /, ""), cursor: start + put.length };
+  return { text: text.slice(0, start) + put + (put.endsWith(" ") ? rest.replace(/^ /, "") : rest), cursor: start + put.length };
 }
 
 /** Runs a read-only project tool (read_file, list_dir) for a mention; it throws with the tool's message when it fails. */
