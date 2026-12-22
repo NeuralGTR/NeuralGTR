@@ -324,7 +324,11 @@ the web app's own code, so built-in skills, your own and the project's are the s
 answered; if the command can't run, the reason is above them. `/btw` and `/skills` open panels this window doesn't have yet, so they
 aren't offered.
 
-Not there yet: the menu for `@`, custom agents, **Local** (cloud computers), how full the model's window is, the microphone, the
+`@` opens the menu of the project's references, folders and files, at the word the caret is in ([mentions](code.md#mentions)). The
+window ranks them itself (`ngtr_text::paths`, checked against what the web app's code answers in `app/fixtures/paths.json`), and
+the host reads what a sent message names.
+
+Not there yet: custom agents, **Local** (cloud computers), how full the model's window is, the microphone, the
 goal and subagent lines, plugin prompts, and the note when a session changes model.
 
 ### The chats

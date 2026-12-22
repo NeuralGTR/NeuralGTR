@@ -48,9 +48,9 @@ impl Desk {
         )
     }
 
-    /// The field with the menu of slash commands over it, which takes no room.
+    /// The field with the menu of slash commands or mentions over it, which takes no room.
     fn with_menu(&self, t: &Theme, field: El<Msg>, phone: bool) -> El<Msg> {
-        let over = self.slash_menu(t, phone).map(|menu| {
+        let over = self.slash_menu(t, phone).or_else(|| self.mention_menu(t, phone)).map(|menu| {
             let menu = menu
                 .layer()
                 .absolute(None, Some(0.0), Some(8.0), Some(0.0))
@@ -63,11 +63,12 @@ impl Desk {
 
     /// The keys the field gives to something else.
     fn keys(&self) -> impl Fn(&Key, Mods) -> Option<Msg> + 'static {
-        let (menu, runs) = (self.slash_open(), self.running());
+        let menu = self.slash_open() || self.mention_open();
+        let (says, runs) = (self.mention_empty(), self.running());
         move |key, mods| match key {
             Key::Down if menu => Some(Msg::Slash(Move::By(1))),
             Key::Up if menu => Some(Msg::Slash(Move::By(-1))),
-            Key::Escape if menu => Some(Msg::Slash(Move::Close)),
+            Key::Escape if menu || says => Some(Msg::Slash(Move::Close)),
             Key::Tab if menu => Some(Msg::Slash(Move::Fill)),
             Key::Enter if menu && !mods.shift => Some(Msg::Slash(Move::Run)),
             // While a turn runs, Alt+Enter keeps the message for when it ends instead of adding it now.
@@ -92,6 +93,7 @@ impl Desk {
             .label(hint)
             .whole_words(pictures(files).map(|n| format!("@{n}")))
             .on_input(Msg::Draft)
+            .on_select(|r| Msg::Caret(r.end))
             .on_submit(Msg::Send)
             .on_key(self.keys())
             .font_size(15.0)

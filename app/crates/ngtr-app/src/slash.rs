@@ -53,8 +53,9 @@ enum Action {
 pub(crate) struct Slash {
     project: String,
     all: Vec<Command>,
-    at: usize,
-    closed: bool,
+    /// The row the arrow keys are at, of this menu or the one for `@`.
+    pub(crate) at: usize,
+    pub(crate) closed: bool,
     /// The session whose command the host works out now.
     asked: Option<Arc<str>>,
 }
@@ -90,9 +91,31 @@ fn matching<'a>(draft: &str, all: &'a [Command]) -> Vec<&'a Command> {
     first.chain(all.iter().filter(|c| !starts(c) && has(c))).collect()
 }
 
+impl Slash {
+    /// Moves within a menu of `count` rows.
+    pub(crate) fn go(&mut self, by: Move, count: usize, menu: &str, cx: &mut Cx<Msg>) {
+        match by {
+            Move::To(i) => self.at = i,
+            Move::By(n) => {
+                self.at = (self.at.min(count - 1) + count).saturating_add_signed(n) % count;
+                // The pointer leaving a row moves nothing, and doesn't scroll either.
+                if n != 0 {
+                    cx.reveal(format!("{menu}-{}", self.at));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 impl Desk {
+    /// The project the open session works in: its worktree, when it has one.
+    pub(crate) fn work_project(&self) -> Option<String> {
+        self.session().map(|s| s.work_project_id.as_ref().unwrap_or(&s.project_id).clone())
+    }
+
     fn offered(&self) -> Vec<&Command> {
-        let here = self.session().is_some_and(|s| s.project_id == self.slash.project);
+        let here = self.work_project().is_some_and(|p| p == self.slash.project);
         if self.slash.closed || !here {
             return Vec::new();
         }
@@ -110,7 +133,7 @@ impl Desk {
         let draft = self.draft();
         if typed(draft).is_some()
             && typed(before).is_none()
-            && let Some(project) = self.session().map(|s| s.project_id.clone())
+            && let Some(project) = self.work_project()
         {
             let arg = json!({ "project": project });
             self.out(Out::Call(Tag::Commands(project), "app:commands", Some(arg)));
@@ -131,11 +154,7 @@ impl Desk {
         let at = self.slash.at.min(count - 1);
         match by {
             Move::Close => self.slash.closed = true,
-            Move::To(i) => self.slash.at = i,
-            Move::By(n) => {
-                self.slash.at = (at + count).saturating_add_signed(n) % count;
-                cx.reveal(format!("slash-{}", self.slash.at));
-            }
+            Move::To(_) | Move::By(_) => self.slash.go(by, count, "slash", cx),
             Move::Fill => self.fill(at, cx),
             Move::Pick(i) => self.fill(i, cx),
             Move::Run => {
@@ -170,9 +189,7 @@ impl Desk {
 
     /// Asks the host what a typed command does. The words stay in the field until it has answered.
     pub(crate) fn ask_command(&mut self, id: &Arc<str>, text: String) {
-        let Some(project) = self.session().map(|s| s.work_project_id.as_ref().unwrap_or(&s.project_id).clone()) else {
-            return;
-        };
+        let Some(project) = self.work_project() else { return };
         self.slash.asked = Some(id.clone());
         let arg = json!({ "project": project, "text": text });
         self.out(Out::Call(Tag::Slash(id.clone(), text), "app:command", Some(arg)));
@@ -251,29 +268,7 @@ impl Desk {
             let small = |s: String| text(s).font_size(12.0).line_height(4.0 / 3.0).color(t.muted);
             let from = self.tag(c);
             let spoken = [format!("/{}", c.name), c.description.clone(), from.clone().unwrap_or_default()].join(" ");
-            let tag = from.map(|s| {
-                row()
-                    .fixed()
-                    .max_w(160.0)
-                    .px(8.0)
-                    .radius(10.0)
-                    .border(1.0, t.border)
-                    .child(text(s).font_size(11.0).line_height(1.5).color(t.muted).truncate())
-            });
-            row()
-                .key(format!("slash-{i}"))
-                .fixed()
-                .min_h(44.0)
-                .gap(12.0)
-                .px(12.0)
-                .py(6.0)
-                .radius(12.0)
-                .when(i == at, |r| r.fill(hover(t)))
-                .role(Role::ListBoxOption)
-                .checked(i == at)
-                .label(spoken.trim_end().to_owned())
-                .on_hover(move |on| Msg::Slash(if on { Move::To(i) } else { Move::By(0) }))
-                .on_press(Msg::Slash(Move::Pick(i)))
+            option(t, "slash", i, i == at, spoken.trim_end().to_owned())
                 .child(text(format!("/{}", c.name)).mono().font_size(13.0).fixed())
                 .maybe(c.hint.clone().filter(|_| !phone).map(|h| small(h).fixed()))
                 .child(
@@ -282,19 +277,11 @@ impl Desk {
                         .when(phone, |r| r.justify(Justify::End))
                         .child(small(c.description.clone()).truncate()),
                 )
-                .maybe(tag)
+                .maybe(from.map(|s| pill(t, s)))
         });
         Some(
-            col()
-                .key("slash-menu")
-                .align(Align::Stretch)
-                .max_h(288.0)
-                .scroll()
+            menu(t, "slash-menu")
                 .p(4.0)
-                .radius(16.0)
-                .border(1.0, t.border)
-                .fill(t.background)
-                .shadow(1.0, 3.0, everglass::Color::BLACK.with_alpha(if t.dark { 0.3 } else { 0.05 }))
                 .role(Role::ListBox)
                 .label(self.words.t("code.slashMenu.commands"))
                 .children(rows),
@@ -319,6 +306,48 @@ impl Desk {
         };
         Some(tag + &yours)
     }
+}
+
+/// The box of a menu over the message field.
+pub(crate) fn menu(t: &Theme, key: &str) -> El<Msg> {
+    col()
+        .key(key)
+        .align(Align::Stretch)
+        .max_h(288.0)
+        .scroll()
+        .radius(16.0)
+        .border(1.0, t.border)
+        .fill(t.background)
+        .shadow(1.0, 3.0, everglass::Color::BLACK.with_alpha(if t.dark { 0.3 } else { 0.05 }))
+}
+
+/// A row of it. `on`: the arrow keys are at it.
+pub(crate) fn option(t: &Theme, menu: &str, i: usize, on: bool, spoken: String) -> El<Msg> {
+    row()
+        .key(format!("{menu}-{i}"))
+        .fixed()
+        .min_h(44.0)
+        .gap(12.0)
+        .px(12.0)
+        .py(6.0)
+        .radius(12.0)
+        .when(on, |r| r.fill(hover(t)))
+        .role(Role::ListBoxOption)
+        .checked(on)
+        .label(spoken)
+        .on_hover(move |over| Msg::Slash(if over { Move::To(i) } else { Move::By(0) }))
+        .on_press(Msg::Slash(Move::Pick(i)))
+}
+
+/// What kind of thing a row is.
+pub(crate) fn pill(t: &Theme, s: String) -> El<Msg> {
+    row()
+        .fixed()
+        .max_w(160.0)
+        .px(8.0)
+        .radius(10.0)
+        .border(1.0, t.border)
+        .child(text(s).font_size(11.0).line_height(1.5).color(t.muted).truncate())
 }
 
 #[cfg(test)]

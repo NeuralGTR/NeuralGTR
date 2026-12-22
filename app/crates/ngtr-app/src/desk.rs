@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use crate::attach::{Attached, Handed};
 use crate::chats::{self, Chats};
 use crate::markdown::{Reading, opens};
+use crate::mention::{Half, Mention};
 use crate::sidebar::{Do, Question, Sure};
 use crate::slash::{Move, Slash};
 use crate::talk::Talk;
@@ -70,6 +71,8 @@ pub enum Tag {
     /// What this command, typed in this session, does.
     Slash(Arc<str>, String),
     Compacted,
+    /// What `@` can name in this project.
+    Mentionable(Half, String),
     /// This session was taken back to before a message; the answer has its words.
     Rewound(Arc<str>),
     Redone(Arc<str>),
@@ -123,8 +126,10 @@ pub enum Msg {
     OpenFolder,
     Scratch,
     Mode(Mode),
-    /// In the menu of slash commands.
+    /// In the menu of slash commands, or the one for `@`.
     Slash(Move),
+    /// Where the caret is in the message field.
+    Caret(usize),
     /// How hard the session's model thinks.
     Variant(&'static str),
     /// Sends what is typed when the turn that runs has ended.
@@ -201,6 +206,7 @@ pub struct Desk {
     pub(crate) unfolded: Rc<HashSet<String>>,
     pub(crate) reading: Rc<Reading>,
     pub(crate) slash: Slash,
+    pub(crate) mention: Mention,
     /// Why the models couldn't be listed.
     pub(crate) no_models: Option<String>,
     /// The words the last rewind of a session put into its message field.
@@ -279,6 +285,7 @@ impl Desk {
             unfolded: Rc::default(),
             reading: Rc::default(),
             slash: Slash::default(),
+            mention: Mention::default(),
             no_models: None,
             rewound: HashMap::new(),
             drawer: false,
@@ -582,6 +589,7 @@ impl Desk {
             Tag::Command | Tag::Done | Tag::Read | Tag::Terminal(..) => {}
             Tag::Commands(project) => self.have_commands(project, value),
             Tag::Slash(id, typed) => self.command_answered(&id, typed, Ok(value), cx),
+            Tag::Mentionable(half, project) => self.have_mentionable(half, &project, value),
             Tag::Compacted => {
                 if value == false {
                     self.attached.trouble = Some(self.words.t("code.codeWorkspace.compactNothing"));
@@ -837,6 +845,7 @@ impl App for Desk {
             Msg::Reply(Tag::Slash(id, typed), Err(error)) => self.command_answered(&id, typed, Err(error), cx),
             // Without the list the menu only has nothing to offer.
             Msg::Reply(Tag::Commands(_), Err(_)) => {}
+            Msg::Reply(Tag::Mentionable(half, project), Err(_)) => self.have_mentionable(half, &project, Value::Null),
             // Without the list the menu only has no editors to offer.
             Msg::Reply(Tag::Editors, Err(_)) => {}
             Msg::Reply(tag, Err(error)) => {
@@ -895,8 +904,11 @@ impl App for Desk {
                 let before = self.draft().to_owned();
                 self.typed(s);
                 self.slash_typed(&before);
+                self.mention_changed();
             }
-            Msg::Slash(by) => self.slash_moved(by, cx),
+            Msg::Caret(at) => self.mention_at(at),
+            Msg::Slash(by) if self.slash_open() => self.slash_moved(by, cx),
+            Msg::Slash(by) => self.mention_moved(by, cx),
             Msg::Attach => {
                 let ask = FileAsk {
                     title: self.words.t("code.codeWorkspace.attachFiles"),

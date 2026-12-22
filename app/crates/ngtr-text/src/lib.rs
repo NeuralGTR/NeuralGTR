@@ -6,4 +6,5 @@ pub mod highlight;
 pub mod markdown;
 mod mend;
 pub mod mentions;
+pub mod paths;
 pub mod table;

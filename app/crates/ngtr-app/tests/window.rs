@@ -469,6 +469,58 @@ fn the_slash_menu_is_moved_through_and_filled_in_from_the_keyboard() {
 }
 
 #[test]
+fn a_file_is_named_where_the_caret_is_and_a_folder_opens_the_next_menu() {
+    let (mut s, stage) = sample();
+    s.click("list-item \"Fix the cart total\"").unwrap();
+    s.fill("#message", "see  please").unwrap();
+    s.key("home").unwrap();
+    for _ in 0..4 {
+        s.key("right").unwrap();
+    }
+    stage.take();
+    s.type_text("@").unwrap();
+    s.settle();
+    let asked = stage.take();
+    for channel in ["code:files", "code:references"] {
+        let here = |o: &Out| matches!(o, Out::Call(Tag::Mentionable(..), c, Some(arg)) if *c == channel && arg["project"] == "p1");
+        assert_eq!(asked.iter().filter(|o| here(o)).count(), 1, "{channel}: {asked:?}");
+    }
+    assert!(s.find("list-box-option \"@docs Reference\"").is_ok(), "{}", s.look());
+    assert!(s.audit().is_empty(), "{:#?}", s.audit());
+    s.type_text("li").unwrap();
+    s.settle();
+    s.key("tab").unwrap();
+    s.settle();
+    assert_eq!(message(&mut s), "see @src/lib/ please");
+    assert!(s.find("list-box-option \"@src/lib/my notes.md\"").is_ok(), "{}", s.look());
+    s.type_text("my").unwrap();
+    s.settle();
+    s.key("enter").unwrap();
+    s.settle();
+    assert_eq!(message(&mut s), "see @src/lib/my\\ notes.md please");
+    assert!(s.find("#mention-menu").is_err());
+    assert!(commands(&stage).is_empty(), "nothing was sent");
+    // The caret is right after it.
+    s.type_text("and ").unwrap();
+    assert_eq!(message(&mut s), "see @src/lib/my\\ notes.md and please");
+}
+
+#[test]
+fn an_at_with_nothing_to_offer_says_why_until_it_is_closed() {
+    let (mut s, _stage) = sample();
+    s.click("list-item \"Fix the cart total\"").unwrap();
+    s.fill("#message", "@zzz").unwrap();
+    s.settle();
+    assert!(s.look().contains("No file or folder matches “zzz”"), "{}", s.look());
+    assert!(s.audit().is_empty(), "{:#?}", s.audit());
+    s.key("escape").unwrap();
+    assert!(s.find("#mention-menu").is_err());
+    s.fill("#message", "me@example.com").unwrap();
+    s.settle();
+    assert!(s.find("#mention-menu").is_err());
+}
+
+#[test]
 fn a_command_does_what_the_host_says_it_does() {
     let (_, stage) = command(
         "/test the cart",

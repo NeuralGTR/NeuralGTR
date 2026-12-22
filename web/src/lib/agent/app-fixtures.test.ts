@@ -11,6 +11,7 @@ import { DEFAULT_CODE_SETTINGS } from "./code-settings";
 import { diffLines, diffStats, hunks, newLineNumbers, splitUnifiedDiff } from "./diff";
 import { matchCommands, slashCommands, type CustomList } from "./commands";
 import { displayPath, filesByTurn } from "./files";
+import { completeMention, mentionAt, mentionOptions } from "./mentions";
 import { createHost, type HostEnv } from "./host";
 import type { AgentItem, Todo, ToolStatus } from "./loop";
 import { applyEvent, COMMAND_TYPES, emptyView, type CodeSession, type HostCommand, type HostEvent, type HostView, type RunContext, type RunView } from "./protocol";
@@ -352,6 +353,27 @@ it("records the menu of slash commands, and what it offers for what is typed", a
   const commands = slashCommands(custom);
   const drafts = ["/", "/te", "/TEST", "/find", "/tools:", "/changelog ", "test", "/zzz", "/a/b", "/-", "/é", ""];
   await expect(`${JSON.stringify({ commands, offered: drafts.map((draft) => ({ draft, names: matchCommands(draft, commands).map((c) => c.name) })) }, null, 1)}\n`).toMatchFileSnapshot(fixture("slash.json"));
+});
+
+it("records what an `@` offers, and the word it completes", async () => {
+  const files = ["src/cart.ts", "src/cart.test.ts", "src/lib/money.ts", "src/lib/my notes.md", "package.json", "README.md", "docs/übersicht.md", "a/b/c/cart/index.ts"];
+  const references = [
+    { name: "docs", source: "../docs" },
+    { name: "Cart-api", source: "github" },
+  ];
+  const typed: [string, string][] = [["@", ""], ["look at @ca", "rt.ts now"], ["(@src/li", " x"], ["me@a.b", ""], ["@a b", ""], ["@my\\ no", "tes\\ x y"], ["@a.ts#2", ""], ["@x @y", ""], ["schön・ @ü", "ber"], ["one\n@tw", "\nthree"], ["none", ""], ["@a(@b", ""]];
+  const words = typed.map(([before, after]) => {
+    const at = mentionAt(before + after, before.length);
+    const completed = !at
+      ? []
+      : ["src/cart.ts", "src/lib/", "src/lib/my notes.md"].map((name) => {
+          const done = completeMention(before + after, before.length, at.start, name);
+          return { name, text: done.text, until: done.text.slice(0, done.cursor) };
+        });
+    return { before, after, at: { until: at && before.slice(0, at.start), query: at && at.query }, completed };
+  });
+  const offered = ["", "cart", "CART", "src/", "lib", "mts", "my n", "d", "ü", "zzz"].map((query) => ({ query, rows: mentionOptions(query, files, references) }));
+  await expect(`${JSON.stringify({ files, references, words, offered }, null, 1)}\n`).toMatchFileSnapshot(fixture("paths.json"));
 });
 
 it("records the files each turn changed", async () => {

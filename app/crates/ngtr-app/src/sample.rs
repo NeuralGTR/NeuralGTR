@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use crate::attach::Handed;
 use crate::chats::Asked;
 use crate::desk::{Desk, Msg, Out, Tag};
+use crate::mention::Half;
 
 /// What the window asked, and a way to say something as the host.
 #[derive(Clone, Default)]
@@ -60,6 +61,22 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                 Out::Call(Tag::Commands(p), ..) => {
                     let menu: Value = serde_json::from_str(include_str!("../../../fixtures/slash.json")).expect("a recorded menu");
                     Some((Tag::Commands(p.clone()), menu["commands"].clone()))
+                }
+                Out::Call(Tag::Mentionable(half, p), ..) => {
+                    let list = match half {
+                        Half::Files => json!([
+                            "src/cart.ts",
+                            "src/cart.test.ts",
+                            "src/lib/money.ts",
+                            "src/lib/my notes.md",
+                            "package.json",
+                            "README.md"
+                        ]),
+                        Half::References => {
+                            json!({ "references": [{ "name": "docs", "source": "~/NeuralGTR Code/shop-docs" }], "notes": [] })
+                        }
+                    };
+                    Some((Tag::Mentionable(*half, p.clone()), list))
                 }
                 Out::Call(Tag::Info, ..) => Some((Tag::Info, json!({ "sandbox": true, "platform": "linux" }))),
                 Out::Call(Tag::Settings, ..) => Some((
