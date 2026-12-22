@@ -2,16 +2,20 @@
 
 import type { Workspace } from "@/hooks/use-workspace";
 import { ACCOUNT_FEATURES } from "@/lib/accounts/features";
-import { chatWindow } from "@/lib/chat/api-client";
+import { chatWindow, type ModelInfo } from "@/lib/chat/api-client";
 import { estimateTokens } from "@/lib/chat/attachments";
 import { chatUsage, spendState } from "@/lib/chat/chat-usage";
 import { contextUsage } from "@/lib/chat/context-usage";
 import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { modelSwitch } from "@/lib/chat/model-switch";
+import { chatEntries, sameTurn, toolRunsState, toolRunsSummary } from "@/lib/chat/tool-runs";
+import { modelTitle } from "@/lib/models/model-strengths";
+import { isLocalModel } from "@/lib/models/model-choice";
 import { initialSchedules } from "@/lib/schedules/schedules-machine";
 import type { Preferences } from "@/lib/sync/preferences";
+import type { ChatMessage } from "@/types/chat";
 
-import type { AccountView, ChatInfo, ChatMeter, ChatState, MessageView } from "./protocol";
+import type { AccountView, ChatInfo, ChatMeter, ChatState, MessageView, ModelNameView, RowView } from "./protocol";
 import { attachmentView, chatInfo, messageView, projectView } from "./publish";
 
 const NO_METER: ChatMeter = { context: { used: 0, exact: false }, usage: chatUsage([]), summarized: false, switched: null };
@@ -24,6 +28,7 @@ export const emptyState = (): ChatState => ({
   settings: DEFAULT_SETTINGS,
   look: { theme: "system", look: null, language: "auto" },
   models: [],
+  modelNames: {},
   serverError: null,
   projects: [],
   memories: [],
@@ -41,10 +46,12 @@ export const emptyState = (): ChatState => ({
     sharedProjects: false,
     sync: { status: "off", at: null, error: null, tooBig: 0, usage: null },
   },
+  rows: [],
   queue: [],
   canvas: null,
   meter: NO_METER,
   typing: null,
+  zone: 0,
   notice: null,
   streaming: [],
   replying: [],
@@ -85,6 +92,23 @@ function meterOf({ chat }: Workspace): ChatMeter {
   };
 }
 
+const modelNameView = (m: ModelInfo, alias?: string): ModelNameView => ({
+  title: modelTitle(m, alias),
+  place: isLocalModel(m) ? "device" : m.provider ? "provider" : "hosted",
+  ...(m.provider ? { provider: m.provider.label } : {}),
+});
+
+function rowsOf(messages: readonly ChatMessage[], streaming: boolean): RowView[] {
+  const place = new Map(messages.map((m, i) => [m.id, i]));
+  const entries = chatEntries(messages, streaming ? messages.at(-1)?.id : undefined);
+  return entries.map((e, i) => {
+    const turn = { joined: i > 0 && sameTurn(entries[i - 1], e), goesOn: sameTurn(e, entries[i + 1]) };
+    if (e.kind === "message") return { id: e.message.id, at: [place.get(e.message.id)!], ...turn };
+    const { failed, running } = toolRunsState(e.runs);
+    return { id: e.id, at: e.runs.map((r) => place.get(r.id)!), ...turn, tools: { words: running ?? toolRunsSummary(e.runs), failed, running: running !== null } };
+  });
+}
+
 /** `before` keeps the messages' list when none of them changed. */
 export function stateOf(w: Workspace, p: Preferences, before: ChatState): ChatState {
   const { chat } = w;
@@ -101,16 +125,19 @@ export function stateOf(w: Workspace, p: Preferences, before: ChatState): ChatSt
     settings: chat.settings,
     look: { theme: p.theme, look: p.look ?? null, language: p.language ?? "auto" },
     models: chat.models,
+    modelNames: Object.fromEntries(chat.models.map((m) => [m.id, modelNameView(m, chat.settings.modelOptions[m.id]?.alias)])),
     serverError: chat.serverError,
     projects: chat.projects.map(projectView),
     memories: chat.memories,
     knowledge: { bases, reading, error, missing, syncError },
     schedules: chat.schedules.state,
     account: accountView(w),
+    rows: rowsOf(chat.active?.messages ?? [], chat.isStreaming),
     queue: chat.queue.map((q) => ({ id: q.id, text: q.text, attachments: q.attachments.map(attachmentView) })),
     canvas: chat.canvas ?? null,
     meter: meterOf(w),
     typing: chat.sync.typing,
+    zone: -new Date().getTimezoneOffset(),
     notice: chat.sync.notice,
     streaming: [...chat.streamingIds],
     replying: [...chat.replyingIds],

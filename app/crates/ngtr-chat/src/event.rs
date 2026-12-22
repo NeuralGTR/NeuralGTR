@@ -1,10 +1,13 @@
 use std::sync::Arc;
 
+use indexmap::IndexMap;
 use serde::de::{DeserializeOwned, Error};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
-use crate::{Account, Canvas, ChatInfo, Extra, Knowledge, Look, Memory, Message, Meter, Model, Project, Queued, Schedules, Settings};
+use crate::{
+    Account, Canvas, ChatInfo, Extra, Knowledge, Look, Memory, Message, Meter, Model, ModelName, Project, Queued, Row, Schedules, Settings,
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChatEvent {
@@ -57,16 +60,19 @@ pub enum Part {
     Settings(Arc<Settings>),
     Look(Arc<Look>),
     Models(Arc<Vec<Model>>),
+    ModelNames(Arc<IndexMap<String, ModelName>>),
     ServerError(Option<String>),
     Projects(Arc<Vec<Project>>),
     Memories(Arc<Vec<Memory>>),
     Knowledge(Arc<Knowledge>),
     Schedules(Arc<Schedules>),
     Account(Arc<Account>),
+    Rows(Arc<Vec<Row>>),
     Queue(Arc<Vec<Queued>>),
     Canvas(Option<Arc<Canvas>>),
     Meter(Arc<Meter>),
     Typing(Option<String>),
+    Zone(i64),
     Notice(Option<String>),
     Streaming(Vec<String>),
     Replying(Vec<String>),
@@ -142,6 +148,8 @@ fn part<E: Error>(name: &str, ev: &mut Extra) -> Result<Part, E> {
         "settings" => Part::Settings(take(ev, "value")?),
         "look" => Part::Look(take(ev, "value")?),
         "models" => Part::Models(take(ev, "value")?),
+        "modelNames" => Part::ModelNames(take(ev, "value")?),
+        "rows" => Part::Rows(take(ev, "value")?),
         "serverError" => Part::ServerError(take(ev, "value")?),
         "projects" => Part::Projects(take(ev, "value")?),
         "memories" => Part::Memories(take(ev, "value")?),
@@ -152,6 +160,7 @@ fn part<E: Error>(name: &str, ev: &mut Extra) -> Result<Part, E> {
         "canvas" => Part::Canvas(take(ev, "value")?),
         "meter" => Part::Meter(take(ev, "value")?),
         "typing" => Part::Typing(take(ev, "value")?),
+        "zone" => Part::Zone(take(ev, "value")?),
         "notice" => Part::Notice(take(ev, "value")?),
         "streaming" => Part::Streaming(take(ev, "value")?),
         "replying" => Part::Replying(take(ev, "value")?),

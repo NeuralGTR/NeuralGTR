@@ -4,7 +4,8 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Account, Canvas, ChatEvent, Extra, Knowledge, Look, Memory, Message, Meter, Model, Part, Project, Queued, Schedules, Settings,
+    Account, Canvas, ChatEvent, Extra, Knowledge, Look, Memory, Message, Meter, Model, ModelName, Part, Project, Queued, Row, Schedules,
+    Settings,
 };
 use crate::{TextField, is_false};
 
@@ -21,6 +22,8 @@ pub struct ChatState {
     pub settings: Arc<Settings>,
     pub look: Arc<Look>,
     pub models: Arc<Vec<Model>>,
+    /// By a model's id.
+    pub model_names: Arc<IndexMap<String, ModelName>>,
     /// Why there are no models, or what failed with the last request to a server.
     pub server_error: Option<String>,
     pub projects: Arc<Vec<Project>>,
@@ -28,11 +31,14 @@ pub struct ChatState {
     pub knowledge: Arc<Knowledge>,
     pub schedules: Arc<Schedules>,
     pub account: Arc<Account>,
+    pub rows: Arc<Vec<Row>>,
     pub queue: Arc<Vec<Queued>>,
     pub canvas: Option<Arc<Canvas>>,
     pub meter: Arc<Meter>,
     /// Whose message someone else's reply is being written to, in a shared chat.
     pub typing: Option<String>,
+    /// Minutes the user's clock is ahead of UTC.
+    pub zone: i64,
     /// Something to tell the user once.
     pub notice: Option<String>,
     /// The chats text arrives in, and the ones whose turn still runs.
@@ -115,6 +121,8 @@ impl ChatState {
             Part::Settings(v) => self.settings = v,
             Part::Look(v) => self.look = v,
             Part::Models(v) => self.models = v,
+            Part::ModelNames(v) => self.model_names = v,
+            Part::Rows(v) => self.rows = v,
             Part::ServerError(v) => self.server_error = v,
             Part::Projects(v) => self.projects = v,
             Part::Memories(v) => self.memories = v,
@@ -125,6 +133,7 @@ impl ChatState {
             Part::Canvas(v) => self.canvas = v,
             Part::Meter(v) => self.meter = v,
             Part::Typing(v) => self.typing = v,
+            Part::Zone(v) => self.zone = v,
             Part::Notice(v) => self.notice = v,
             Part::Streaming(v) => self.streaming = v,
             Part::Replying(v) => self.replying = v,

@@ -30,6 +30,8 @@ let w: HeadlessWorkspace;
 let close: () => void;
 let clock = Date.UTC(2026, 0, 1);
 let folded: ChatState;
+// The recording has the zone in it.
+process.env.TZ = "UTC";
 const crashes: unknown[] = [];
 const replies: Reply[] = [];
 const kept: Record<string, unknown> = { providers: null, search: null };

@@ -102,11 +102,33 @@ export interface LookView {
   language: LanguageChoice;
 }
 
+/** How a model is named and where it runs, as the picker shows it (docs/product/web.md#model-picker). */
+export interface ModelNameView {
+  title: string;
+  place: "device" | "provider" | "hosted";
+  /** The provider's name, for one of the user's own. */
+  provider?: string;
+}
+
+/** A row of the open chat: a message, or a run of tool calls folded into one quiet line (lib/chat/tool-runs.ts). */
+export interface RowView {
+  id: string;
+  /** The messages in it, by their place. */
+  at: number[];
+  /** It goes on with the turn of the row before it: set close to it. */
+  joined: boolean;
+  /** More of the turn follows: a reply leaves its actions to the turn's last one. */
+  goesOn: boolean;
+  tools?: { words: string; failed: number; running: boolean };
+}
+
 /** Parts that are sent whole when they change. */
 export interface ChatParts {
   settings: ChatSettings;
   look: LookView;
   models: ModelInfo[];
+  /** By a model's id. */
+  modelNames: Record<string, ModelNameView>;
   /** Why there are no models, or what failed with the last request to a server. */
   serverError: string | null;
   projects: ProjectView[];
@@ -114,12 +136,15 @@ export interface ChatParts {
   knowledge: KnowledgeView;
   schedules: SchedulesState;
   account: AccountView;
-  /** Of the open chat. */
+  /** Of the open chat, as are the ones up to `meter`. */
+  rows: RowView[];
   queue: QueuedView[];
   canvas: Canvas | null;
   meter: ChatMeter;
   /** Someone else's reply being written in the open shared chat, by whose message. */
   typing: string | null;
+  /** Minutes the user's clock is ahead of UTC, for a client without time zones ("Today", "Good evening"). */
+  zone: number;
   /** Something about shared chats to tell the user once. */
   notice: string | null;
   /** Chats with text arriving, and chats whose turn is still running (tools, then the replies after them). */

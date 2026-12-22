@@ -23,6 +23,38 @@ pub struct Settings {
     pub extra: Extra,
 }
 
+/// How a model is named and where it runs, as the picker shows it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ModelName {
+    pub title: String,
+    /// "device", "provider" (the user's own) or "hosted".
+    pub place: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+}
+
+/// A row of the open chat: a message, or a run of tool calls folded into one quiet line.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Row {
+    pub id: String,
+    /// The messages in it, by their place.
+    pub at: Vec<usize>,
+    /// It goes on with the turn of the row before it: set close to it.
+    pub joined: bool,
+    /// More of the turn follows: a reply leaves its actions to the turn's last one.
+    pub goes_on: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tools: Option<RowTools>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RowTools {
+    pub words: String,
+    pub failed: usize,
+    pub running: bool,
+}
+
 /// How the app looks and reads; it follows the account.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Look {
