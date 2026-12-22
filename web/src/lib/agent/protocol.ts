@@ -255,6 +255,9 @@ export interface HostResults {
   "browser.call": BrowserCallResult;
 }
 
+/** The fields of a session that changed; null for one that was cleared. */
+export type SessionChange = { [K in keyof Omit<CodeSession, "id" | "items">]?: CodeSession[K] | null };
+
 /**
  * Events carry a `seq` that grows by one with each event the host sends. A client ignores one it already has, so a
  * client that reconnects can be sent everything after the last `seq` it saw.
@@ -262,8 +265,11 @@ export interface HostResults {
 export type HostEvent =
   | { type: "sessions.loaded"; seq: number; sessions: CodeSession[] }
   | { type: "session.put"; seq: number; session: CodeSession }
-  /** `items`: the session's items from index `from` on are replaced by these (the ones before are unchanged). */
-  | { type: "session.changed"; seq: number; id: string; change: Partial<Omit<CodeSession, "id" | "items">>; items?: { from: number; items: AgentItem[] } }
+  /**
+   * `change`: null clears a field, since JSON leaves out one that is undefined. `items`: the session's items from index
+   * `from` on are replaced by these (the ones before are unchanged).
+   */
+  | { type: "session.changed"; seq: number; id: string; change: SessionChange; items?: { from: number; items: AgentItem[] } }
   | { type: "session.deleted"; seq: number; id: string }
   | { type: "run.changed"; seq: number; id: string; run: RunView | null }
   /** The whole list of automations, after any change (a few at most, so not a delta). */
@@ -303,7 +309,9 @@ export function applyEvent(view: HostView, ev: HostEvent): HostView {
       const s = view.sessions[ev.id];
       if (!s) return { ...view, seq };
       const items = ev.items ? [...s.items.slice(0, ev.items.from), ...ev.items.items] : s.items;
-      return { ...view, seq, sessions: { ...view.sessions, [ev.id]: { ...s, ...ev.change, items } } };
+      const next = { ...s, ...ev.change, items };
+      for (const k of Object.keys(ev.change) as (keyof SessionChange)[]) if (next[k] === null) delete next[k];
+      return { ...view, seq, sessions: { ...view.sessions, [ev.id]: next as CodeSession } };
     }
     case "session.deleted": {
       const { [ev.id]: _gone, ...sessions } = view.sessions;

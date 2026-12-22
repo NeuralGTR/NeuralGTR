@@ -102,7 +102,7 @@ host runs in the desktop app's utility process, in `ngtr`, and in tests.
 | --- | --- |
 | `sessions.loaded` | the saved sessions, once |
 | `session.put` | a whole session (a new one) |
-| `session.changed` | changed fields, and the items from the first changed index on (a delta, not the whole list) |
+| `session.changed` | changed fields (null for one that was cleared), and the items from the first changed index on (a delta, not the whole list) |
 | `session.deleted` | session id |
 | `run.changed` | the running turn as clients see it (the call waiting for an answer, queued messages), or null when it ended |
 | `automations.changed` | the whole list of automations, after any change |
@@ -201,7 +201,7 @@ With the background host, each session is one JSON file in `code-sessions/` in t
 host (`web/src/lib/agent/node/file-store.ts`): written to a temporary file and renamed into place, so a crash leaves the
 previous version, and only files named by a session id are read. A running turn's **claim** is written at once rather
 than after the usual 600 ms save delay, so the desktop app can continue a turn a crash cut off
-([After a crash](code.md#after-a-crash)). Nothing is written to the project's `.neuralgtr/`,
+([After a crash](code.md#after-a-crash)). Quitting waits for the saves still held back, two seconds at most. Nothing is written to the project's `.neuralgtr/`,
 because a repo must not be able to grant itself anything. The window's IndexedDB sessions (from before the host) are
 copied over once (`sessions.import`). Automations are kept the same way in `code-automations.json`. Big tool outputs (`keepWhole`, for `read_output`) stay in the host's memory for now, so they last until the
 app quits rather than 7 days.
@@ -252,6 +252,10 @@ Code's tests run at three depths, all in `npm test` (no network, no keys):
 - **Host flows.** A client speaks `agent-protocol/v1` as JSON text to the real host, which runs replayed provider
   turns against a fake desktop app that records the tool calls it runs and the sessions it saves: an approval answered
   or declined from the client, an error turn followed by a working one, and a late client catching up to the same view.
+- **The Rust client.** `web/src/lib/agent/app-fixtures.test.ts` records real host conversations and the TypeScript client's
+  views into `app/fixtures/`; the native app's tests replay them ([desktop-core.md](desktop-core.md#tests)).
+- **The native app's host** speaks the protocol too, with questions to the app beside it
+  ([desktop-core.md](desktop-core.md#the-app-host)).
 - **Other ways in.** `desktop/cli/acp.test.ts`, `serve.test.ts`, `elsewhere-host.test.ts` and `sdk/src/index.test.ts` run
   the real host behind each one; `desktop/src/code/elsewhere.test.ts` runs the real connection over a stand-in `ssh`.
 - **Recording.** The fixtures were written by hand to each provider's documented stream format.

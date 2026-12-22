@@ -1,0 +1,45 @@
+/**
+ * What the native app may call (docs/product/desktop-core.md#what-the-app-calls): what a window of the Electron app may
+ * (bridge-calls.ts), and a few calls of the host's own. Anything else is refused.
+ */
+
+import { CALLS } from "../bridge-calls.js";
+
+import { BrowserWindow, invoke } from "./electron.js";
+import { screenAction } from "./screen-system.js";
+import type { codeSettingsIn } from "./settings.js";
+
+/** Commands, the view and the settings have their own way in. */
+const NOT_CALLS = new Set(["agent:command", "agent:snapshot", "agent:config"]);
+/** The models, which a page asks its own server for, and dropped files, whose paths the preload gives for a page's drop. */
+const ALSO = new Set(["code:models", "code:stage-dropped"]);
+
+export interface AppInfo {
+  /** Where the app's own requests go (door.ts). */
+  server: { origin: string; key: string } | null;
+  /** The language picked, null for the system's, and the one in use. */
+  language: string | null;
+  locale: string;
+}
+
+export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () => AppInfo) {
+  const own: Record<string, (a: Record<string, unknown>) => unknown> = {
+    "app:info": info,
+    /** Whether one of the app's windows is in front: no notification then (docs/product/code.md#attention). */
+    "app:focused": (a) => {
+      BrowserWindow.focused = a.on === true;
+    },
+    /** The Pause/Stop bar's buttons, and Esc while `screen.stop-key` is on. */
+    "app:screen": (a) => {
+      if (a.do !== "pause" && a.do !== "resume" && a.do !== "stop") throw new Error("Not a choice.");
+      screenAction(a.do);
+    },
+    "code:settings": () => settings.get(),
+    "code:set-settings": (a) => settings.change(a),
+  };
+  return async (channel: string, arg: unknown): Promise<unknown> => {
+    if (Object.hasOwn(own, channel)) return own[channel](arg && typeof arg === "object" ? (arg as Record<string, unknown>) : {});
+    if (!ALSO.has(channel) && (!CALLS.has(channel) || NOT_CALLS.has(channel))) throw new Error("This app can't do that.");
+    return invoke(channel, arg);
+  };
+}

@@ -1,0 +1,119 @@
+/**
+ * The native app's host (docs/product/desktop-core.md#the-app-host): everything the Electron main process does behind
+ * the window, in plain Node. The app starts it with its own Node and talks to it over stdin and stdout (serve.ts).
+ * The modules are the main process's own: scripts/build-main.mjs bundles them with electron.ts, screen-system.ts and
+ * browser.ts of this folder in place of the ones that need Electron.
+ *
+ * It trusts the program that started it as the main process trusts its own dialogs, since that program is the window
+ * and the dialogs. Nothing else can reach it: stdio has one other end, and the loopback address wants this launch's key.
+ */
+
+import path from "node:path";
+import readline from "node:readline";
+
+import type { HostConfig } from "@/lib/agent/node/host-process";
+import type { HostEvent, HostView } from "@/lib/agent/protocol";
+
+import { appLocale, chosenLanguage, followLanguage } from "../app-locale.js";
+import { EVENTS } from "../bridge-calls.js";
+import { logConsole } from "../log-file.js";
+import { syncRemotePolicy } from "../managed-policy.js";
+import { useNetwork } from "../network-electron.js";
+import { startServices, stopServices } from "../services.js";
+import { mainLogFile } from "../troubleshooting.js";
+import { envFileSettings, startWebServer, type WebServer } from "../web-server.js";
+
+import { appCalls } from "./calls.js";
+import { openDoor } from "./door.js";
+import { app, configure, invoke, onWindowMessage } from "./electron.js";
+import { askThrough, tell } from "./native.js";
+import { readOptions } from "./options.js";
+import { refresh } from "./screen-system.js";
+import { serveApp, toLine } from "./serve.js";
+import { codeSettingsIn } from "./settings.js";
+
+async function run(): Promise<void> {
+  // stdout is the connection: whatever else prints goes to stderr, which the app keeps for its error.
+  const write = process.stdout.write.bind(process.stdout);
+  process.stdout.write = process.stderr.write.bind(process.stderr);
+  configure(readOptions(process.argv.slice(2)));
+  logConsole(mainLogFile());
+
+  let server: WebServer | null = null;
+  let ending = false;
+  const end = (code: number) => {
+    if (ending) return;
+    ending = true;
+    app.emit("before-quit");
+    const stopped = stopServices();
+    server?.stop();
+    // Its processes end with it, also when this comes first (child.ts).
+    void stopped.finally(() => setImmediate(() => process.exit(code)));
+  };
+
+  let ready: () => void = () => undefined;
+  const started = new Promise<void>((resolve) => (ready = resolve));
+  let door: { origin: string; key: string } | null = null;
+  const settings = codeSettingsIn(path.join(app.getPath("userData"), "code-settings.json"), (c: HostConfig) => invoke("agent:config", c));
+
+  const call = appCalls(settings, () => ({ server: door, language: chosenLanguage(), locale: appLocale() }));
+
+  const link = serveApp(
+    {
+      view: async () => {
+        await started;
+        return (await invoke("agent:snapshot", {})) as HostView;
+      },
+      command: async (cmd) => {
+        await started;
+        return invoke("agent:command", cmd);
+      },
+      call: async (channel, arg) => {
+        await started;
+        return call(channel, arg);
+      },
+    },
+    (line) => write(`${line}\n`),
+  );
+  askThrough((m) => write(`${toLine(m)}\n`));
+  onWindowMessage((channel, data) => {
+    if (channel === "agent:event") return link.event(data as HostEvent);
+    if (channel === "agent:reset") return link.restarted();
+    if (channel === "agent:rules") {
+      const r = data as { projectId: string; rules: string[] };
+      settings.keepRules(r.projectId, r.rules);
+    }
+    if (EVENTS.has(channel)) link.notice(channel, data);
+  });
+
+  const lines = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  lines.on("line", (line) => line && link.receive(line));
+  lines.on("close", () => end(0));
+  process.stdout.on("error", () => end(0));
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => end(0));
+
+  // The order is the Electron app's (src/main.ts).
+  await followLanguage(() => undefined);
+  await useNetwork({ ...envFileSettings(), ...process.env });
+  await Promise.race([syncRemotePolicy(), new Promise((r) => setTimeout(r, 5_000))]);
+  setInterval(() => void syncRemotePolicy(), 60 * 60 * 1000).unref();
+  // Which permissions there are now: macOS applies a new Screen Recording grant only after a restart.
+  await refresh().catch((e: unknown) => console.warn(`The app didn't say what it may do: ${e instanceof Error ? e.message : String(e)}`));
+  server = await startWebServer((code) => {
+    console.error(`The bundled web app stopped (exit code ${code}).`);
+    end(1);
+  });
+  await startServices(server, {
+    showMain: () => tell("window.show", { session: null }),
+    showSession: (session) => tell("window.show", { session: session ?? null }),
+    onWork: (w) => link.notice("app:work", w),
+  });
+  await invoke("agent:config", settings.get());
+  door = await openDoor(server.answer);
+  ready();
+}
+
+run().catch((e: unknown) => {
+  console.error(e instanceof Error ? e.message : e);
+  void stopServices().finally(() => process.exit(1));
+});

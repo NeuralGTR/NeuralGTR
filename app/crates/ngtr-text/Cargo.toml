@@ -1,0 +1,17 @@
+[package]
+name = "ngtr-text"
+description = "Text models for the interface: Markdown blocks and diffs (docs/product/desktop-core.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+comrak.workspace = true
+similar.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

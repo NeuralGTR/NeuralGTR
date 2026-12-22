@@ -1,0 +1,243 @@
+# The native desktop app's core
+
+NeuralGTR Desktop is moving from Electron to a native Rust app. This page covers the part that exists, in `app/`: everything
+under the interface, and the TypeScript program behind it, in `desktop/src/app-host/`. The core starts that host, keeps its
+sessions current, and turns them into plain data an interface can draw.
+
+Status (2026-12-22): the core works against the app's own host, `ngtr host` and `ngtr serve`. There is no window yet and nothing here is
+shipped: the desktop app people install is the Electron one ([desktop.md](desktop.md)).
+
+## Contents
+
+- [How it fits together](#how-it-fits-together)
+- [The protocol types](#the-protocol-types)
+- [The client](#the-client)
+- [The host process](#the-host-process)
+- [The app host](#the-app-host)
+- [What the app calls](#what-the-app-calls)
+- [What the host asks](#what-the-host-asks)
+- [The keychain](#the-keychain)
+- [The session models](#the-session-models)
+- [The text models](#the-text-models)
+- [ngtr-follow](#ngtr-follow)
+- [Tests](#tests)
+- [What it doesn't do yet](#what-it-doesnt-do-yet)
+
+## How it fits together
+
+The agent, its tools and the server stay TypeScript and run as a separate process. The app is one more client of
+`agent-protocol/v1` ([agent-host.md](agent-host.md#the-protocol)). `app/` is a Cargo workspace of small crates, none of
+which knows about an interface:
+
+| Crate | What it is |
+| --- | --- |
+| `ngtr-protocol` | The protocol's messages and the view events fold into |
+| `ngtr-client` | The connection: catching up, commands and answers, reconnecting |
+| `ngtr-host` | Starts, watches and stops the host process |
+| `ngtr-keychain` | Seals the host's secrets with a key in the system's keychain |
+| `ngtr-session` | What the Code window shows of a session |
+| `ngtr-text` | Markdown and diffs as data |
+| `ngtr-follow` | A command-line program that proves the rest |
+
+The crates give facts, never words: the interface has the words, in the user's language.
+
+## The protocol types
+
+`HostView` is what a client knows: sessions, running turns, automations and the last event's number. `HostView::apply` folds
+one event in and says whether anything changed, as `applyEvent` does in TypeScript. Sessions and items are shared
+(`Arc`), so a copy of the view is cheap and an unchanged item is the same allocation as before.
+
+- **A newer host doesn't break an older app.** An event, item or status it doesn't know is kept as it came, and unknown
+  fields are kept beside the known ones. Something it does know but can't read is an error, never a guess.
+- **Half an emoji** (JavaScript can cut one in two, in a shortened title) becomes the replacement character.
+
+## The client
+
+```rust
+let client = Client::start(ServeConnector::new(address, &key)?, ServeConnector::retry(), &runtime);
+let mut views = client.watch_view();
+client.answer(&session, Approval::Once).await?;
+```
+
+`Client` runs as one tokio task and can be used from any thread and any executor. `view()` and `state()` give what is there
+now, `watch_view()` and `watch_state()` tell of changes; changes faster than the reader are seen as one. The view has
+everything a command changed before its answer arrives.
+
+| State | Meaning |
+| --- | --- |
+| `Connecting` | Reaching the host, or catching up |
+| `Live` | The view is current and commands go through |
+| `Lost` | No connection, with why and how long until the next try; the view stays as it was |
+| `Failed` | Not tried again until `retry()`: trying can't help, or was tried enough |
+| `Closed` | Closed by the app |
+
+After a drop it asks for the events since its last one. A host that started again gives everything anew. A command that was
+sent but not answered before a drop ends in `CommandError::Lost`, since the host may have carried it out. A message over
+the host's 32 MB limit isn't sent, because the host would drop it without a word.
+
+`ServeConnector` reaches `ngtr serve` over a WebSocket. The key travels as a subprotocol, never in the address or an error.
+
+## The host process
+
+`HostProcess` starts the host as a child process and speaks the protocol over its stdin and stdout. It gets only the
+environment the app lists, and its runtime is named by full path. Each try is a new process: three in a row, then it
+counts as failed; one that ran for a minute starts the count again. Closing the client closes the host's stdin and waits
+for it to end; after 5 seconds it is ended.
+
+| Error | When |
+| --- | --- |
+| `MissingRuntime`, `MissingHost` | The runtime or the host's file isn't there |
+| `CantStart` | The system refused to start it |
+| `Exited` | It stopped by itself: the exit code and the end of what it wrote to stderr |
+| `WrongProtocol` | It speaks another version |
+| `Silent` | No hello within 30 seconds |
+
+## The app host
+
+`desktop/src/app-host/` is what the Electron main process does behind its window, in plain Node: projects, settings, models,
+accounts, the agent's tools and the bundled server, behind one process. It is the same code, not a copy.
+`scripts/build-main.mjs` bundles the main process's modules a second time, into `dist/app-host.js`, with three files swapped:
+
+| In Electron | In the app host |
+| --- | --- |
+| `electron` | `electron.ts`: Node's own ways, and questions to the app for the rest |
+| `code/screen-system.ts` | `screen-system.ts`: pictures, permissions and the glow come from the app |
+| `code/browser.ts` | `browser.ts`: refuses, since there is no web view yet |
+
+`AppHost` in `ngtr-host` says how to start it, and `Client::start_own` connects to it:
+
+```rust
+let (client, from_host) = Client::start_own(app_host.process(std::env::vars_os()), HostProcess::retry(), &runtime);
+```
+
+- **The connection** is `agent-protocol/v1` on stdin and stdout, with questions, notices and bytes added
+  (`{ "$bytes": "<base64>" }`). A subscribe is always answered with everything.
+- **When the process that holds the sessions crashes,** the host starts it again and says hello a second time. The client
+  then asks for everything anew; its state stays `Live`.
+- **When the app ends,** however it ends, the host, the bundled server and the agent's process end too. Terminals go on, as in
+  the Electron app.
+- **One app per data folder.** The app makes sure it runs once.
+- **Requests of the app's own** (chats, uploads) go to a loopback address with a key made for this launch, both from
+  `app:info`. The key goes in the `x-neuralgtr-app` header. A request without it, with an `Origin`, or for another host name is
+  refused. The bundled server's own secret never leaves the host.
+- **Its environment** is the app's, without the variables that make Node load other code.
+
+The Electron package leaves these files out.
+
+## What the app calls
+
+`client.call(channel, arg)` takes the channels a window of the Electron app has (`desktop/src/bridge-calls.ts`), checked by the
+same handlers, and these:
+
+| Call | Does |
+| --- | --- |
+| `app:info` | The address and key for the app's own requests, and the language |
+| `app:focused { on }` | Says whether one of the app's windows is in front, so no notification is needed |
+| `app:screen { do }` | `pause`, `resume` or `stop`, from the Pause/Stop bar and Esc |
+| `code:models` | The models, with the user's connections |
+| `code:settings`, `code:set-settings` | Settings → Code, turned-off skills and each project's permission rules, kept in `code-settings.json` |
+| `code:stage-dropped { paths }` | Folders dropped on the window |
+
+What the main process tells its windows (a terminal's output, a download's progress) arrives as `FromHost::Notice`.
+`app:work` says what keeps the app running without a window.
+
+## What the host asks
+
+A question arrives as `FromHost::Question`, with an `Ask` and room for one `Answer`. There is no time limit. A question that is
+dropped refuses itself. Only a host the app started may ask: `Client::start`, for `ngtr serve`, refuses every question.
+
+| Questions | For |
+| --- | --- |
+| `dialog.message`, `dialog.open`, `dialog.save` | Approvals and file pickers |
+| `keychain.available`, `keychain.seal`, `keychain.open` | Secrets ([The keychain](#the-keychain)) |
+| `facts`, `screen.*` | Screen control: permissions, pictures, the glow, the cursor, the bar, Esc |
+| `window.show`, `app.quit` | The app itself |
+| `open.*`, `clipboard.*`, `notify`, `beep`, `awake.*`, `proxy.resolve` | The system |
+
+**No clear yes is a no.** An error, a button that isn't there or an answer of the wrong shape counts as the cancel button, with
+the checkbox unticked. A file dialog gives nothing, a keychain keeps nothing, and screen control doesn't start when the glow
+can't be shown. `dialog.message` is the user's decision: the app shows it in its own window and never answers it by itself,
+and nothing the agent reads or writes may press its buttons.
+
+## The keychain
+
+`ngtr-keychain` makes one key, keeps it in the system's keychain (the login keychain, Credential Manager, the Secret Service)
+and seals each text with it (XChaCha20-Poly1305). The host writes the sealed text to the same files as the Electron app.
+
+- A key that can't be read now, because the keychain is locked, is never replaced: that would lose every secret.
+- Without a keychain, sign-ins and keys last until the app quits, as in the Electron app.
+- Calls may wait for the user to unlock the keychain, so they never go on the thread that draws.
+- Texts the Electron app sealed can't be opened with this key. Carrying them over is part of moving installs to the native app.
+
+## The session models
+
+| Function | Gives |
+| --- | --- |
+| `session_list` | A project's sessions, latest first, helpers below the session that leads them |
+| `activity` | What a session is doing (waiting for an OK, running a tool, replying, paused, done) and whether it needs the user |
+| `transcript` | Rows: an item, or a run of lookups and commands folded into one line ([A quieter transcript](code.md#a-quieter-transcript)) |
+| `quiet_run` | How a folded line is going: failures, and the call running now |
+| `first_change`, `text_change` | What is new since the last look, so only that is drawn again |
+
+The question a session waits with is `HostView::question`, also when a subagent asks it. Queued messages are in `Run::queue`.
+
+## The text models
+
+- **Markdown** (`markdown::parse`) becomes a tree of blocks: GitHub's flavor with math, callouts and footnotes. Links and
+  pictures keep only addresses that are safe to open; raw HTML is text.
+- **While a reply streams in,** `parse_streaming` shows what its last words started as if it were finished (bold without its
+  closing marks is bold) and holds back what can't be told yet: half a link's address, a table's first line. Use `parse` once
+  the reply is done.
+- **Diffs** (`diff::diff`) come as hunks with line numbers, in one column or side by side, with the changed words of a line.
+  `parse_git_diff` reads git's own output: renames, binaries, quoted paths, and output that was cut short.
+
+## ngtr-follow
+
+A developer's tool, not shipped. It lists and follows sessions, never answering what the agent asks in one, and calls the app's
+functions.
+
+```bash
+cd app
+NGTR_SERVE_KEY=<key> cargo run -p ngtr-follow -- --serve http://127.0.0.1:4790 list
+NGTR_SERVE_KEY=<key> cargo run -p ngtr-follow -- --serve http://127.0.0.1:4790 follow <session id or its start>
+cargo run -p ngtr-follow -- --host /full/path/to/node list -- ../desktop/build/cli/ngtr.cjs host
+cargo run -p ngtr-follow -- --app-host /full/path/to/desktop/dist/app-host.js --node /full/path/to/node --data /full/path/to/a/new/folder call code:projects
+```
+
+`ngtr serve key` prints the key. With `--host` it starts a host of its own, which sees the sessions saved on disk.
+
+With `--app-host` it starts the app's own host (`npm run build` and `npm run web` in `desktop/` first) and shows its dialogs in
+the terminal. Give it a folder of its own, never one an app is using. `--keychain` lets it keep secrets, sealed with a key named
+`ngtr-follow` in your keychain.
+
+## Tests
+
+`cargo test` in `app/` needs no network and no keys. Most tests replay `app/fixtures/`, which
+`web/src/lib/agent/app-fixtures.test.ts` records from the TypeScript code: whole conversations between the real host and
+client with the view after each step, every command, transcripts, activities, lists and diffs. The web tests fail when a
+recording is out of date, so the two sides can't drift apart. After a change to the protocol or the host, record again, then
+run the Rust tests:
+
+```bash
+cd web && npx vitest run src/lib/agent/app-fixtures.test.ts -u
+```
+
+The questions are recorded the same way by `desktop/src/app-host/native.test.ts`, into `app/fixtures/native.json`:
+
+```bash
+cd desktop && npx vitest run src/app-host/native.test.ts -u
+```
+
+The other tests in `desktop/src/app-host/` write the lines the app writes to the real services, and check the refusals. The
+rest run the client against a WebSocket server on loopback, and `HostProcess` against a stand-in host that crashes,
+hangs or speaks another version.
+
+## What it doesn't do yet
+
+- **A window,** and with it the real dialogs, the glow and the pictures of the screen: the questions are answered by
+  `ngtr-follow` and by tests so far.
+- **The built-in browser.** It needs a web view. The agent isn't offered the browser tools.
+- **What belongs to the app's own window and package:** windows and their tabs, shortcuts, updates, and the anonymous install
+  count, which goes with updates. Their calls (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused.
+- **A runtime.** The app has to bring its own Node; `AppHost` takes its path.
+- **Data of the Electron app.** Its sealed files and what its page stored aren't carried over yet.

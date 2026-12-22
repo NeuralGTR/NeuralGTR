@@ -79,6 +79,9 @@ import {
 import { ToolError, resolveInside } from "./rules.js";
 import type { Project, ToolResult } from "./tools.js";
 
+/** Whether this app has the browser (the native app's host doesn't yet, src/app-host/browser.ts). */
+export const BROWSER: boolean = true;
+
 export const BROWSER_TOOLS = new Set([
   "browser_open",
   "browser_tabs",

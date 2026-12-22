@@ -1,0 +1,6 @@
+//! Text as data an interface can draw (docs/product/desktop-core.md#the-text-models): a reply's Markdown as blocks, also
+//! while it streams in, and changes to files as unified or side-by-side diffs.
+
+pub mod diff;
+pub mod markdown;
+mod mend;

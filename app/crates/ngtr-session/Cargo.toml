@@ -1,0 +1,18 @@
+[package]
+name = "ngtr-session"
+description = "What the Code window shows of a session, as plain data (docs/product/desktop-core.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngtr-protocol.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+serde.workspace = true
+serde_json.workspace = true

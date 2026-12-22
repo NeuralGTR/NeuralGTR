@@ -8,6 +8,11 @@ stores are still to come ([What is left](#what-is-left)). In a browser, the Code
 ([web.md](web.md#code-page)); inside the app it is the coding agent. Items marked *verify* must be
 checked against current sources before they are built.
 
+**Moving to a native app (2026-12-22):** the desktop app is leaving Electron for Rust and our own interface framework
+([decision](../project/decisions.md#2026-12-22-the-desktop-app-leaves-electron-for-rust)). Its core is in `app/`
+([desktop-core.md](desktop-core.md)). This page describes the Electron app, which ships until the native one matches it on
+macOS, Windows and Linux.
+
 ## Contents
 
 - [What it is](#what-it-is)
@@ -67,7 +72,8 @@ or security-boundary work, and only once profiling or a missing OS feature shows
 | Secrets | Electron `safeStorage` (Keychain on macOS) | This-device provider and search keys encrypted with it, never in the window's Local Storage ([providers.md](providers.md#where-keys-are-kept)); never in the agent's commands |
 | Local models | llama-server (C++), as `scripts/serve/gguf.sh` runs it | **as built:** MLX's server as well on Apple silicon, when asked for ([The MLX engine](local-models.md#the-mlx-engine)); llama.cpp's own release build, bundled in `resources/llama` ([The bundled llama-server](local-models.md#the-bundled-llama-server)); the user's own `llama-server` when a build from source has none |
 
-Why Electron, not Tauri or fully native: the app, its server logic and the agent are TypeScript on
+Why Electron, not Tauri or fully native (2026-11-25; replaced by the
+[2026-12-22 decision](../project/decisions.md#2026-12-22-the-desktop-app-leaves-electron-for-rust)): the app, its server logic and the agent are TypeScript on
 Node. Tauri would mean the system browser engine (Safari's on macOS: voice, OPFS, the Python runner
 re-tested) plus either a bundled Node sidecar or a Rust rewrite of the server logic. Fully native
 means building every feature again per platform. Large products with a web app (VS Code, Slack,
@@ -77,12 +83,13 @@ Discord, Notion, Figma) ship Electron and add native code where it pays. Record 
 ### Repo layout
 
 ```
-desktop/src/          main process: main.ts, menu.ts, policy.ts, preload.cts, updates.ts,
+desktop/src/          main process: main.ts, web-server.ts, services.ts, bridge-calls.ts, app-host/, menu.ts, policy.ts, preload.cts, updates.ts,
                       local-models.ts + local-rules.ts, code/ (the agent's tools, sandbox, checkpoints)
 desktop/scripts/      build-main.mjs (the main process bundle), build-web.mjs, build-info.mjs (update feed fixed at build time), release-assets.mjs (a release's files, [Publishing a release](#publishing-a-release))
 web/src/lib/agent/    agent loop, tools' schemas and permissions, system prompt, sessions, diffs (tested)
 web/src/components/code/   the Code workspace: sessions, tool cards, diffs, Inspector (overview, files, changes)
-desktop/native/       Rust, when a part needs it (nothing yet)
+desktop/native/       Rust helpers: the terminal service, screen control's input, the Windows sandbox
+app/                  the native app's core, not shipped yet (docs/product/desktop-core.md)
 ```
 
 The agent core lives in `web/src/lib/agent/` because it runs in the page; cloud coding can lift it
@@ -96,6 +103,7 @@ rule or name written once works the same in the web app, the desktop app, `ngtr`
 | Part | Built by | Output |
 | --- | --- | --- |
 | Main process and preload | `scripts/build-main.mjs` (esbuild; `electron` stays external) | `dist/main.js`, `dist/preload.cjs` |
+| The native app's host, not shipped ([desktop-core.md](desktop-core.md#the-app-host)) | `scripts/build-main.mjs` | `dist/app-host.js`, `dist/app-host-child.cjs` |
 | Agent host | `scripts/build-agent.mjs` | `build/agent-host/host.cjs` |
 | `ngtr` | `scripts/build-cli.mjs` | `build/cli/ngtr.cjs` |
 | The window and bundled server | `scripts/build-web.mjs` (the Next.js standalone build) | `build/web/` |
@@ -122,9 +130,9 @@ function for every app, `modelTitle` in `lib/models/model-strengths.ts`. Only El
 
 `desktop/` (TypeScript, Electron 45, Electron Forge 8):
 
-- `src/main.ts`: picks a free loopback port, starts the web app's standalone server
-  (`build/web/server.js`, made by `npm run web`) in a utility process, waits for it, then opens the
-  windows ([Windows](#windows)). The server's environment starts empty and gets only `PATH`, `HOME`, `TMPDIR`, `LANG`, any
+- `src/main.ts`: opens the windows ([Windows](#windows)), then starts what is behind them. `src/web-server.ts` picks a free
+  loopback port, starts the web app's standalone server (`build/web/server.js`, made by `npm run web`) in a utility process
+  and waits for it; `src/services.ts` starts the rest. The server's environment starts empty and gets only `PATH`, `HOME`, `TMPDIR`, `LANG`, any
   `NEURALGTR_*` values the app was launched with, and the desktop settings (`src/policy.ts`):
   `NEURALGTR_SURFACE=desktop`, `NEURALGTR_LOCAL_PROVIDERS=1`, `NEURALGTR_ACCOUNTS=off`, the database
   under the app's data folder, and `NEURALGTR_DESKTOP_TOKEN`.
@@ -134,7 +142,7 @@ function for every app, `modelTitle` in `lib/models/model-strengths.ts`. Only El
   `neuralgtr://app`.
 - `src/menu.ts`: the native menu bar and right-click menu. `src/preload.cts` exposes
   `window.neuralgtrDesktop`: `platform`, `call(channel, arg)` and `on(channel, fn)` for an allowlist of
-  Code and local-model channels only, and turns menu items into `neuralgtr:<command>` page events
+  channels only (`src/bridge-calls.ts`), and turns menu items into `neuralgtr:<command>` page events
   (`web/src/lib/desktop/desktop-app.ts`, `web/src/lib/desktop/desktop-bridge.ts`).
 - `src/code/`: the coding agent's tools, sandbox and checkpoints ([The coding agent](code.md)).
 - `src/local-models.ts`: local models ([Local models](local-models.md)).

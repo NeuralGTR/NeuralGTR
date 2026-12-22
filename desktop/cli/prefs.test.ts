@@ -138,6 +138,10 @@ describe("the /diff viewer", () => {
     expect(untrackedFile("n.txt", "a\nb\n")).toMatchObject({ status: "?", added: 2, rows: [{ kind: "+", text: "a", n: 1 }, { kind: "+", text: "b", n: 2 }] });
   });
 
+  it("shows the name of a file git writes in quotes", () => {
+    expect(parseUnifiedDiff(String.raw`diff --git "a/caf\303\251.txt" "b/caf\303\251.txt"` + "\nnew file mode 100644\nindex 0..1\n").map((f) => [f.path, f.status])).toEqual([["café.txt", "A"]]);
+  });
+
   it("lists the files as a tree, each folder once", () => {
     expect(fileTree(["src/b.ts", "README.md", "src/lib/a.ts", "src/a.ts"]).map((r) => `${"  ".repeat(r.depth)}${r.label}${r.file === null ? "" : `#${r.file}`}`)).toEqual(["README.md#1", "src/", "  a.ts#3", "  b.ts#0", "  lib/", "    a.ts#2"]);
   });

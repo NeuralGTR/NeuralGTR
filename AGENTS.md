@@ -204,6 +204,8 @@ web/                  Next.js: the website, the browser app (/app, /app/code), t
 desktop/              NeuralGTR Desktop (Electron + TypeScript): the main process (src/), NeuralGTR Code's tools (src/code/),
                       `ngtr` (cli/), the Rust helpers (native/), packaging/ and the scoreboard; area rules and its files:
                       desktop/AGENTS.md#layout
+app/                  The coming native desktop app (Rust; docs/product/desktop-core.md): so far its core without an interface, a Cargo
+                      workspace (its TypeScript host is desktop/src/app-host/); not shipped, the Electron app in desktop/ is; area rules and its files: app/AGENTS.md#layout
 extension/            NeuralGTR for Chrome (MV3 + TypeScript, esbuild; docs/product/browser-extension.md): src/background.ts the service worker
                       (CDP through chrome.debugger, the NeuralGTR tab group, per-site approvals in public/approve.html, links to the
                       desktop app and ngtr, the side panel's port, the page bridge); src/bridge.ts content script for paired NeuralGTR
@@ -314,6 +316,10 @@ cd desktop && npm run terminal                       # the terminal service (car
 cd desktop && npm run input                          # screen control's input helper (cargo) into build/bin/ (docs/product/code.md#screen-control)
 cd desktop && npm run ripgrep                        # the bundled ripgrep (its release, checked by SHA-256) into build/bin/ for npm start and the tests
 cd desktop && npm run llama                          # the bundled llama-server (llama.cpp's release, checked by SHA-256) into build/llama/<arch>/ for npm start
+cd app && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked   # the native app's core
+cd web && npx vitest run src/lib/agent/app-fixtures.test.ts -u   # record app/fixtures again after a protocol or host change, then run app's tests
+cd desktop && npx vitest run src/app-host/native.test.ts -u   # the same for app/fixtures/native.json, after changing what the app's host asks
+cd app && NGTR_SERVE_KEY=<key> cargo run -p ngtr-follow -- --serve http://127.0.0.1:4790 list   # the core against a real host (docs/product/desktop-core.md#ngtr-follow)
 cd desktop/native/terminal && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   # the terminal service
 cd desktop/native/input && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   # screen control's input helper
 cd desktop/native/sandbox-win && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   # the Windows sandbox (its sandbox tests run on Windows only)
@@ -614,7 +620,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   - **Python:** `uv sync --locked` (lockfile must match `pyproject.toml`),
     `ruff check`, `ruff format --check`, `pytest`.
   - **Web:** `npm ci`, `npm run lint`, `npm test` (vitest), `npm run build` (includes the TypeScript typecheck).
-  - **Desktop:** `npm ci --ignore-scripts`, `npm run lint` (eslint + typecheck), `npm test` (vitest), with the bundled ripgrep fetched first.
+  - **Desktop:** `npm ci --ignore-scripts`, `npm run lint` (eslint + typecheck), `npm test` (vitest), with the bundled ripgrep fetched first, and the main process's bundles.
   - **Browser extension:** `npm ci`, `npm run lint` (eslint + typecheck), `npm test` (vitest), `npm run build`.
   - **Local models image:** builds `deploy/local-models/Dockerfile`, runs it, and checks it runs without privileges and
     answers only with its key (only when the image's files or the server's code change).
@@ -624,6 +630,8 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
     `desktop/native/sandbox-win`, including the sandbox itself on a real Windows machine.
   - **Screen control input** (Linux, macOS, Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in
     `desktop/native/input` (key parsing, keycode tables, and the check that input only reaches the approved app).
+  - **Native app core** (Linux, macOS, Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in `app/`,
+    against the messages and views the web tests recorded in `app/fixtures/` (a change there runs the web and desktop jobs too).
   - **Terminal service** (Linux, macOS, Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in
     `desktop/native/terminal`, including a real shell in the service; the desktop job builds it before its tests.
 - `.github/workflows/deploy.yml` deploys the web app to Heroku once CI passes on a push to `main` (secret
@@ -683,6 +691,17 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   where needed (a menu instead of a row of icons, a different placement, bigger touch targets), never leave a control
   that makes no sense alone (a lone dot, a cut-off label). Check every UI change at 375px wide in the
   browser: no overflow, no clipped menus, nothing the user needs hidden.
+
+### Native app (`app/`, docs/product/desktop-core.md)
+- **More rules for this folder are in `app/AGENTS.md`**; read it before changing `app/`.
+- The desktop app is moving off Electron to Rust and our own interface framework (owner, 2026-12-22, docs/project/decisions.md).
+  The Electron app ships, and keeps getting every feature and fix, until the native one matches it on macOS, Windows and Linux.
+- The agent, its tools and the server stay TypeScript in their own process; the native app is a client of `agent-protocol/v1`.
+- A change to the protocol's types, `applyEvent`, or what `transcript.ts`, `activity.ts`, `team.ts` or `diff.ts` give is
+  made in `app/` in the same change: record the fixtures again (`app-fixtures.test.ts` fails when they are out of date), then
+  `app/`'s tests check the Rust side.
+- Behind the window the native app runs the Electron main process's own modules (`desktop/src/app-host/`): build features
+  there once, for both. What the host asks the app is taken as a no without a clear yes.
 
 ### Desktop (`desktop/`, docs/product/desktop.md)
 - **More rules for this folder are in `desktop/AGENTS.md`** (its file map, main-process lifecycles, IPC tests); read it

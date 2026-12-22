@@ -39,6 +39,7 @@ jobs:
       terminal: ${{ steps.areas.outputs.terminal }}
       input: ${{ steps.areas.outputs.input }}
       sandbox: ${{ steps.areas.outputs.sandbox }}
+      app: ${{ steps.areas.outputs.app }}
       models-image: ${{ steps.areas.outputs.models-image }}
     steps:
       - uses: actions/checkout@v7
@@ -66,13 +67,13 @@ jobs:
             files="EVERYTHING"; echo "Checking everything ($EVENT)"
           fi
           python=false web=false desktop=false extension=false vscode=false sdk=false terminal=false input=false sandbox=false
-          image=false
+          app=false image=false
           while IFS= read -r f; do
             [ -z "$f" ] && continue
             case "$f" in
               EVERYTHING|.github/workflows/ci.yml)
                 python=true web=true desktop=true extension=true vscode=true sdk=true terminal=true input=true sandbox=true
-                image=true ;;
+                app=true image=true ;;
             esac
             # Python: the package and its scripts, ruff on every .py file, and the web and desktop code its tests and
             # the prompt bridge read (scripts/app-prompts, neuralgtr/synthetic/codeagent.py).
@@ -80,21 +81,24 @@ jobs:
               neuralgtr/*|tests/*|configs/*|scripts/*|evals/*|deploy/*|pyproject.toml|uv.lock|.python-version|*.py) python=true ;;
               web/src/*|web/package.json|web/package-lock.json|desktop/src/*) python=true ;;
             esac
-            case "$f" in web/*|heroku.yml) web=true ;; esac
+            # app/fixtures is recorded by a web test (native.json by a desktop one), which checks it is current.
+            case "$f" in web/*|heroku.yml|app/fixtures/*) web=true ;; esac
             # The desktop app, ngtr and both extensions build on web/src and web's packages; the desktop tests also read evals/app
             # (the scoreboard's cases).
-            case "$f" in desktop/*|evals/app/*|web/src/*|web/package.json|web/package-lock.json) desktop=true ;; esac
+            case "$f" in desktop/*|app/fixtures/*|evals/app/*|web/src/*|web/package.json|web/package-lock.json) desktop=true ;; esac
             case "$f" in extension/*|web/src/*|web/package.json|web/package-lock.json) extension=true ;; esac
             case "$f" in vscode/*|web/src/*|web/package.json|web/package-lock.json) vscode=true ;; esac
             case "$f" in sdk/*|web/src/*|web/package.json|web/package-lock.json) sdk=true ;; esac
             case "$f" in desktop/native/terminal/*) terminal=true ;; esac
             case "$f" in desktop/native/input/*) input=true ;; esac
             case "$f" in desktop/native/sandbox-win/*) sandbox=true ;; esac
+            # The native app reads nothing outside its folder; what it takes from web/src reaches it as app/fixtures.
+            case "$f" in app/*) app=true ;; esac
             # The local-models image: its files, what it pins and the server's own code.
             case "$f" in deploy/local-models/*|.dockerignore|desktop/llama-server.json|desktop/scripts/fetch-llama.mjs|desktop/scripts/pinned-archive.mjs|desktop/scripts/build-cli.mjs|desktop/package-lock.json|desktop/cli/local-models.ts|desktop/src/local-core.ts|desktop/src/local-api*.ts|desktop/src/local-runner.ts) image=true ;; esac
           done <<< "$files"
           printf '%s\n' "python=$python" "web=$web" "desktop=$desktop" "extension=$extension" "vscode=$vscode" "sdk=$sdk" \
-            "terminal=$terminal" "input=$input" "sandbox=$sandbox" "models-image=$image" | tee -a "$GITHUB_OUTPUT"
+            "terminal=$terminal" "input=$input" "sandbox=$sandbox" "app=$app" "models-image=$image" | tee -a "$GITHUB_OUTPUT"
 
   python:
     name: Python (lint, format, tests)
@@ -180,6 +184,9 @@ jobs:
         run: node scripts/fetch-ripgrep.mjs
       - name: Unit tests
         run: npm test
+      # Fails when a module imports a part of Electron the native app's host doesn't have (src/app-host/electron.ts).
+      - name: Bundle the main process and the native app's host
+        run: node scripts/build-main.mjs
 
   extension:
     name: Browser extension (lint, typecheck, tests, build)
@@ -292,6 +299,29 @@ jobs:
       - name: Tests
         run: cargo test --locked
 
+  native-app:
+    name: Native app core (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - name: Format
+        run: cargo fmt --check
+      - name: Lint
+        run: cargo clippy --all-targets --locked -- -D warnings
+      # Replays what the TypeScript host and client recorded (app/fixtures), a WebSocket on loopback, a stand-in host process.
+      - name: Tests
+        run: cargo test --locked
+
   screen-input:
     name: Screen control input (${{ matrix.os }})
     needs: changes
@@ -377,7 +407,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [changes, python, web, desktop, extension, vscode, sdk, terminal-service, screen-input, windows-sandbox, models-image]
+    needs: [changes, python, web, desktop, extension, vscode, sdk, terminal-service, native-app, screen-input, windows-sandbox, models-image]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

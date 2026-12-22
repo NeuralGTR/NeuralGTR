@@ -12,6 +12,7 @@ work. Model versions: [model-versions.md](../models/model-versions.md) (archived
 - [Next: bring your own model](#next-bring-your-own-model-see-directionmd)
 - [Next: chats](#next-chats-see-webmd)
 - [Next: NeuralGTR Code](#next-neuralgtr-code-see-desktopmd)
+- [Next: the native desktop app](#next-the-native-desktop-app-see-desktop-coremd)
 - [To check later](#to-check-later-not-scheduled)
 - [Archived: the GTR models](#archived-the-gtr-models)
 
@@ -1119,6 +1120,30 @@ listed above are left out). Roughly in order of value for the effort.
 - [x] **The account's switches in the browser too** (2026-12-21): providers, sync, scheduled chats and shared chats, each
       turned off per browser and refused by the server ([accounts.md](../product/accounts.md#through-your-account));
       shared projects reach the account from the desktop app
+
+## Next: the native desktop app (see desktop-core.md)
+The desktop app leaves Electron for Rust and our own interface framework
+([decision](decisions.md#2026-12-22-the-desktop-app-leaves-electron-for-rust)). The Electron app ships, with every feature and
+fix, until the last stage. In order:
+- [x] **The core** (2026-12-22): the protocol client, the host process, session and text models, checked against
+      recordings of the TypeScript code; `ngtr-follow` follows a real session ([desktop-core.md](../product/desktop-core.md))
+- [ ] **The framework:** windows, text, input, accessibility and use without a screen on macOS, Windows and Linux first,
+      then iOS and Android; in its own repository
+- [x] **A host program for the app** (2026-12-22): the main process's own code without Electron: projects, models, settings,
+      tools and the server behind one process, which asks the Rust app for native dialogs, the keychain and the screen
+      ([desktop-core.md](../product/desktop-core.md#the-app-host))
+- [ ] **The app's answers:** native dialogs, screen pictures, the glow, notifications and the clipboard on each system, once
+      there is a window (the keychain is done)
+- [ ] **Our own Node runtime** in every package, pinned by version and SHA-256 like ripgrep and llama-server, signed, and
+      part of the weekly update check
+- [ ] **The Code window** in the new framework: sessions, transcript, composer, approvals, diffs, terminal, Inspector
+- [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs
+- [ ] **The built-in browser** in the native app, which needs a web view on each system
+- [ ] **The system around it:** packages for every channel, signing, updates that carry an Electron install over with its
+      data, menus, tray, notifications, deep links
+- [ ] **Parity:** a checklist of every feature, run on macOS, Windows and Linux, then a beta next to the Electron app
+- [ ] **Electron removed** once parity holds on all three
+- [ ] Sooner, in the Electron app: leave the prerendered website and docs pages (about 290 MB) out of the desktop build
 
 ## To check later (not scheduled)
 - [x] **Hardcoded English and other hardcoding** (owner, 2026-11-24): audited 2026-12-11, the list is in

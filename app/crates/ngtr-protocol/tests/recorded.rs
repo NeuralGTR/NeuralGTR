@@ -1,0 +1,135 @@
+//! The messages and views recorded from the TypeScript code (`web/src/lib/agent/app-fixtures.test.ts`), read by this one.
+
+use ngtr_protocol::{HostCommand, HostEvent, HostView, Item, ServerMessage, Unreadable, parse_message};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+fn rows(fixture: &str) -> Vec<Value> {
+    // A title cut through an emoji is in the recorded views too; here as this side shows it.
+    serde_json::from_str(&fixture.replace(r#"\ud83c""#, r#"\ufffd""#)).unwrap()
+}
+
+/// Without nulls: a field that is there but empty and one that isn't mean the same.
+fn canonical(value: Value) -> Value {
+    match value {
+        Value::Object(o) => o
+            .into_iter()
+            .filter(|(_, v)| !v.is_null())
+            .map(|(k, v)| (k, canonical(v)))
+            .collect(),
+        Value::Array(a) => a.into_iter().map(canonical).collect(),
+        other => other,
+    }
+}
+
+fn assert_same(view: &HostView, recorded: &Value, at: usize) {
+    pretty_assertions::assert_eq!(
+        canonical(serde_json::to_value(view).unwrap()),
+        canonical(recorded.clone()),
+        "row {at}"
+    );
+}
+
+#[test]
+fn folds_events_as_the_typescript_client_does() {
+    let mut view = HostView::default();
+    for (at, row) in rows(include_str!("../../../fixtures/fold.json")).into_iter().enumerate() {
+        let event = HostEvent::deserialize(&row["event"]).unwrap();
+        assert_eq!(json!(view.apply(event)), row["changed"], "row {at}");
+        assert_same(&view, &row["view"], at);
+    }
+}
+
+#[test]
+fn reads_every_message_of_a_real_session_without_losing_a_field() {
+    let mut kinds = std::collections::BTreeSet::new();
+    for row in rows(include_str!("../../../fixtures/session.json")) {
+        let Some(text) = row["host"].as_str() else { continue };
+        if let ServerMessage::Event(HostEvent::Changed { items: Some(change), .. }) = parse_message(text).unwrap() {
+            for item in &change.items {
+                assert!(!matches!(**item, Item::Other(_)), "{item:?}");
+                kinds.insert(serde_json::to_value(&**item).unwrap()["kind"].as_str().unwrap().to_owned());
+            }
+        }
+    }
+    assert_eq!(
+        kinds.into_iter().collect::<Vec<_>>(),
+        ["assistant", "checkpoint", "error", "tool", "user"]
+    );
+}
+
+#[test]
+fn writes_every_command_as_the_host_expects_it() {
+    for row in rows(include_str!("../../../fixtures/commands.json")) {
+        let command = HostCommand::deserialize(&row["cmd"]).unwrap_or_else(|e| panic!("{e}: {row}"));
+        pretty_assertions::assert_eq!(serde_json::to_value(command).unwrap(), row["cmd"]);
+    }
+}
+
+#[test]
+fn half_an_emoji_is_a_replacement_character() {
+    let hello = |s: &str| match parse_message(&format!(r#"{{"t":"hello","protocol":"{s}"}}"#)).unwrap() {
+        ServerMessage::Hello { protocol, .. } => protocol,
+        other => panic!("{other:?}"),
+    };
+    for (json, shown) in [
+        (r"a\ud83c", "a\u{fffd}"),
+        (r"\udf89 b", "\u{fffd} b"),
+        (r"\ud83c\ud83c\udf89", "\u{fffd}🎉"),
+        (r"\ud83c\udf89", "🎉"),
+        (r"\ud83cé", "\u{fffd}é"),
+        // An escaped backslash and the letters after it.
+        (r"\\ud83c", r"\ud83c"),
+        (r"\\\ud83c\n", "\\\u{fffd}\n"),
+        (r"\u0041é", "Aé"),
+    ] {
+        assert_eq!(hello(json), shown, "{json}");
+    }
+}
+
+#[test]
+fn what_is_new_in_a_newer_host_is_passed_over_but_a_broken_message_is_an_error() {
+    assert_eq!(parse_message(r#"{"t":"news","x":1}"#), Ok(ServerMessage::Other));
+    let unknown = parse_message(r#"{"t":"event","ev":{"type":"moon.risen","seq":7}}"#);
+    assert_eq!(unknown, Ok(ServerMessage::Event(HostEvent::Other { seq: 7 })));
+    let failed = parse_message(r#"{"t":"reply","id":3,"ok":false,"error":"No."}"#);
+    assert_eq!(
+        failed,
+        Ok(ServerMessage::Reply {
+            id: 3,
+            result: Err("No.".to_owned())
+        })
+    );
+
+    let odd = json!({"kind": "tool", "id": "x", "callId": 5});
+    let item = Item::deserialize(&odd).unwrap();
+    assert_eq!((&item, item.id()), (&Item::Other(odd), "x"));
+
+    for noise in ["", "(node:1) Warning: x", "[1]", "{}", r#"{"t":1}"#] {
+        assert_eq!(parse_message(noise), Err(Unreadable::NotJson), "{noise}");
+    }
+    for broken in [
+        r#"{"t":"event"}"#,
+        r#"{"t":"reply","ok":true}"#,
+        r#"{"t":"event","ev":{"type":"session.changed","seq":1,"id":"a","change":{"title":5}}}"#,
+    ] {
+        assert!(matches!(parse_message(broken), Err(Unreadable::Shape(_))), "{broken}");
+    }
+}
+
+#[test]
+fn finds_the_call_that_waits_also_inside_a_subagent() {
+    let view: HostView = serde_json::from_value(json!({
+        "loaded": true, "seq": 1, "automations": [],
+        "running": {"s": {"pending": {"toolId": "inner"}, "queue": []}},
+        "sessions": {"s": {"id": "s", "projectId": "p", "title": "", "createdAt": 0, "updatedAt": 0, "todos": [], "mode": "ask", "items": [
+            {"kind": "tool", "id": "outer", "callId": "1", "name": "task", "args": {}, "status": "running", "output": "", "sub": [
+                {"kind": "tool", "id": "inner", "callId": "2", "name": "run_command", "args": {"command": "ls"}, "status": "waiting", "output": "", "onceOnly": true},
+            ]},
+        ]}},
+    }))
+    .unwrap();
+    let question = view.question("s").unwrap();
+    assert_eq!((question.name.as_str(), question.once_only), ("run_command", true));
+    assert!(view.question("other").is_none());
+}

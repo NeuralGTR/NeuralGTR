@@ -11,67 +11,30 @@
  */
 
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  BrowserWindow,
-  Menu,
-  Tray,
-  app,
-  dialog,
-  nativeImage,
-  nativeTheme,
-  net,
-  protocol,
-  screen,
-  session,
-  shell,
-  utilityProcess,
-  type UtilityProcess,
-} from "electron";
+import { BrowserWindow, Menu, Tray, app, dialog, nativeImage, nativeTheme, protocol, screen, session, shell } from "electron";
 
-import { DESKTOP_HEADER, DESKTOP_LANGUAGE_HEADER } from "@/lib/surface";
-
-import { accountForward, installAccount, relayForward, startRelay } from "./account.js";
-import { installPlan } from "./chatgpt-plan.js";
-import { installAgentHost } from "./code/agent-host.js";
-import { startKeychain } from "./keychain.js";
-import { installElsewhere } from "./code/elsewhere-ipc.js";
-import { installFilePreview } from "./code/file-preview.js";
-import { installCodeHost, project, stopAllCommands } from "./code/host.js";
-import { useScreenControl } from "./code/screen.js";
-import { useTerminalService } from "./code/terminal-service.js";
-import { useRipgrep, useSandboxHelper } from "./code/tools.js";
-import { dockBadge, startLife, trayLabel, transition, type Life, type LifeEvent } from "./lifecycle.js";
-import { installLocalModels, stopLocalModels } from "./local-models.js";
-import { installKeepAwake, setWorking } from "./keep-awake.js";
-import { managedPolicy, syncRemotePolicy } from "./managed-policy.js";
-import { logConsole } from "./log-file.js";
-import { installAppMenu, installContextMenu } from "./menu.js";
-import { mainLogFile } from "./troubleshooting.js";
-import { networkChildEnv, useNetwork } from "./network-electron.js";
+import { appLocale, followLanguage } from "./app-locale.js";
+import { translator } from "./i18n.js";
 import { offerMoveToApplications } from "./install-place.js";
+import { dockBadge, startLife, trayLabel, transition, type Life, type LifeEvent } from "./lifecycle.js";
+import { logConsole } from "./log-file.js";
+import { syncRemotePolicy } from "./managed-policy.js";
+import { installAppMenu, installContextMenu } from "./menu.js";
+import { useNetwork } from "./network-electron.js";
+import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, permissionAllowed, squirrelEvent } from "./policy.js";
+import { startServices, stopServices } from "./services.js";
 import { installShortcuts } from "./shortcuts.js";
+import { mainLogFile } from "./troubleshooting.js";
 import { installUpdates } from "./updates.js";
+import { envFileSettings, startWebServer, type WebServer } from "./web-server.js";
 import { appWindows, type AppWindows } from "./windows.js";
 import { parseSaved, placeOn, toSave, type WindowRecord, type Windows } from "./windows-machine.js";
 
-import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv, squirrelEvent, WEB_ENV_SKIPPED } from "./policy.js";
-import { appLocale, chosenLanguage, followLanguage } from "./app-locale.js";
-import { translator } from "./i18n.js";
-
 const t = translator("desktop.app", appLocale);
-
-/** The managed policy for the bundled server (docs/product/code.md#managed-policy): read at its start. */
-const currentPolicyJson = () => {
-  const p = managedPolicy();
-  return p ? JSON.stringify(p) : "";
-};
-
 
 // neuralgtr://app behaves like an https origin: secure context (mic, storage), fetch, streaming replies.
 protocol.registerSchemesAsPrivileged([
@@ -82,8 +45,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 // The menu bar and About panel say NeuralGTR, also while developing (the packaged app has it in its bundle).
 app.setName("NeuralGTR");
 
-let server: UtilityProcess | null = null;
-let agentHost: { stop: () => void } | null = null;
+let server: WebServer | null = null;
 let quitting = false;
 /** Once the app menu is up, a language change rebuilds it (src/app-locale.ts). */
 let menuInstalled = false;
@@ -128,83 +90,6 @@ function lifeEvent(ev: LifeEvent): void {
   );
 }
 
-/** A free loopback port, picked by the OS. */
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const s = createServer();
-    s.once("error", reject);
-    s.listen(0, "127.0.0.1", () => {
-      const addr = s.address();
-      s.close(() => (addr && typeof addr === "object" ? resolve(addr.port) : reject(new Error("no port"))));
-    });
-  });
-}
-
-/** Where the built web server is: inside the app bundle when packaged, desktop/build/web while developing. */
-function serverScript(): string {
-  const dir = app.isPackaged ? path.join(process.resourcesPath, "web") : path.join(here, "..", "build", "web");
-  return path.join(dir, "server.js");
-}
-
-/**
- * Waits until the bundled server answers. It asks the smallest route there is (`/api/version`, the build id) and asks
- * again every 25 ms: the launch waits on this, and a refused loopback connection costs next to nothing.
- */
-async function waitForServer(origin: string, token: string, timeoutMs = 30_000): Promise<void> {
-  const until = Date.now() + timeoutMs;
-  while (Date.now() < until) {
-    if (!server) throw new Error(t("serverStopped"));
-    try {
-      const res = await fetch(`${origin}/api/version`, { headers: { [DESKTOP_HEADER]: token } });
-      if (res.status < 500) return;
-    } catch {
-      // not listening yet
-    }
-    await new Promise((r) => setTimeout(r, 25));
-  }
-  throw new Error(t("serverSlow"));
-}
-
-/**
- * Settings for the local server: `<userData>/neuralgtr.env`, and while developing web/.env.local too, without its
- * model servers (WEB_ENV_SKIPPED: hosted models come through the dev server). Values from the shell win.
- */
-function envFileSettings(): Record<string, string> {
-  const read = (f: string): Record<string, string> => {
-    try {
-      return parseEnvFile(readFileSync(f, "utf8"));
-    } catch {
-      return {}; // no such file
-    }
-  };
-  const web = app.isPackaged ? {} : read(path.join(here, "..", "..", "web", ".env.local"));
-  for (const k of WEB_ENV_SKIPPED) delete web[k];
-  return { ...web, ...read(path.join(app.getPath("userData"), "neuralgtr.env")) };
-}
-
-function startServer(port: number, token: string, relay: { url: string; secret: string }): UtilityProcess {
-  const script = serverScript();
-  if (!existsSync(script)) throw new Error(`The web app isn't built (${script}). Run \`npm run web\` in desktop/.`);
-  const dataDir = path.join(app.getPath("userData"), "data");
-  mkdirSync(dataDir, { recursive: true });
-  const child = utilityProcess.fork(script, [], {
-    cwd: path.dirname(script),
-    env: serverEnv({ port, token, dataDir, inherited: { ...envFileSettings(), ...process.env, ...networkChildEnv() }, managedPolicy: currentPolicyJson(), relay }),
-    serviceName: "NeuralGTR web server",
-    stdio: "pipe",
-  });
-  child.stdout?.on("data", (d: Buffer) => process.stdout.write(`[web] ${d}`));
-  child.stderr?.on("data", (d: Buffer) => process.stderr.write(`[web] ${d}`));
-  child.on("exit", (code) => {
-    server = null;
-    if (!quitting) {
-      dialog.showErrorBox(t("stopped"), t("stoppedDetail", { code: String(code) }));
-      app.quit();
-    }
-  });
-  return child;
-}
-
 function lockDown(origin: string): void {
   const ses = session.fromPartition("persist:neuralgtr");
   ses.setPermissionRequestHandler((wc, permission, callback, details) => {
@@ -233,46 +118,9 @@ function saveWindows(s: Windows): void {
   }
 }
 
-/** Serves neuralgtr://app from the local server, adding the secret header (the page never has it). */
-function serveApp(serverOrigin: string, token: string): void {
-  const ses = session.fromPartition("persist:neuralgtr");
-  ses.protocol.handle(APP_SCHEME, async (req) => {
-    const url = new URL(req.url);
-    if (url.host !== "app") return new Response("Not found", { status: 404 });
-    // Signed in to a NeuralGTR service: account requests go there instead (src/account.ts); the phone relay is the
-    // service's, signed in or not (Local Anywhere on another computer, docs/product/local-anywhere.md#on-the-other-device).
-    const forwarded = (await relayForward(req, url)) ?? (await accountForward(req, url));
-    if (forwarded) return forwarded;
-    const headers = new Headers(req.headers);
-    // Browser-managed headers make net.fetch apply CORS (fonts failed); the window is the only client
-    // here, and the secret header below is the check that matters.
-    for (const h of [...headers.keys()]) if (h === "origin" || h === "referer" || h.startsWith("sec-fetch-")) headers.delete(h);
-    headers.set("x-forwarded-host", url.host);
-    // The page's language, which its custom scheme can't keep as a cookie (app-locale.ts).
-    headers.set(DESKTOP_LANGUAGE_HEADER, chosenLanguage() ?? "auto");
-    headers.set(DESKTOP_HEADER, token);
-    const hasBody = req.method !== "GET" && req.method !== "HEAD";
-    let res: Response;
-    try {
-      res = await net.fetch(`${serverOrigin}${url.pathname}${url.search}`, {
-        method: req.method,
-        headers,
-        body: hasBody ? req.body : undefined,
-        redirect: "manual",
-        // Streams the request body (uploads) instead of buffering it.
-        ...(hasBody ? { duplex: "half" } : {}),
-      } as RequestInit);
-    } catch (err) {
-      // The page cancelled the request, or the server is restarting.
-      if (!app.isPackaged) console.warn(`[app] ${req.method} ${url.pathname} failed: ${err instanceof Error ? err.message : err}`);
-      return new Response("Bad gateway", { status: 502 });
-    }
-    const location = res.headers.get("location");
-    if (!location) return res;
-    const out = new Headers(res.headers);
-    out.set("location", rewriteLocation(location, serverOrigin));
-    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: out });
-  });
+/** Serves neuralgtr://app from the local server (src/web-server.ts): the page never has the secret header it adds. */
+function serveApp(server: WebServer): void {
+  session.fromPartition("persist:neuralgtr").protocol.handle(APP_SCHEME, (req) => (new URL(req.url).host === "app" ? server.answer(req) : new Response("Not found", { status: 404 })));
 }
 
 const looks = (dark: boolean) => ({
@@ -360,9 +208,6 @@ async function start(): Promise<void> {
   if (await offerMoveToApplications()) return;
   // While developing, the Dock shows Electron's icon unless we set ours (the packaged app has it in its bundle).
   if (!app.isPackaged && process.platform === "darwin") app.dock?.setIcon(path.join(here, "..", "assets", "icon.png"));
-  const token = randomBytes(32).toString("base64url");
-  const port = await freePort();
-  const serverOrigin = `http://127.0.0.1:${port}`;
   const origin = APP_ORIGIN;
   // The window opens now and shows the chat once everything below is ready (docs/product/desktop.md#startup).
   lockDown(origin);
@@ -381,42 +226,20 @@ async function start(): Promise<void> {
   // reads the policy once; waited on for a few seconds at most, then checked hourly.
   await Promise.race([syncRemotePolicy(), new Promise((r) => setTimeout(r, 5_000))]);
   setInterval(() => void syncRemotePolicy(), 60 * 60 * 1000).unref();
-  // The bundled server's way to the account's providers (src/account.ts), listening before the server starts.
-  server = startServer(port, token, await startRelay());
-  await waitForServer(serverOrigin, token);
-  serveApp(serverOrigin, token);
+  server = await startWebServer((code) => {
+    if (quitting) return;
+    dialog.showErrorBox(t("stopped"), t("stoppedDetail", { code: String(code) }));
+    app.quit();
+  });
+  serveApp(server);
   installAppMenu(appWins);
   menuInstalled = true;
   installShortcuts(() => installAppMenu(appWins));
-  // The Windows command sandbox (docs/product/code.md#the-sandbox-on-windows), shipped in the app's resources.
-  useSandboxHelper(app.isPackaged ? path.join(process.resourcesPath, "bin", "ngtr-sandbox.exe") : path.join(here, "..", "build", "bin", "ngtr-sandbox.exe"));
-  // ripgrep for the agent's grep tool (docs/product/code.md#search), fetched by scripts/fetch-ripgrep.mjs.
-  const rgExe = process.platform === "win32" ? "rg.exe" : "rg";
-  useRipgrep(app.isPackaged ? path.join(process.resourcesPath, "bin", rgExe) : path.join(here, "..", "build", "bin", rgExe));
-  // The terminal service (desktop/native/terminal, docs/product/code.md#terminal), built by scripts/build-terminal.mjs.
-  const terminalExe = process.platform === "win32" ? "ngtr-terminal.exe" : "ngtr-terminal";
-  useTerminalService(app.isPackaged ? path.join(process.resourcesPath, "bin", terminalExe) : path.join(here, "..", "build", "bin", terminalExe));
-  // Screen control (docs/product/code.md#screen-control); its input helper (desktop/native/input) is built by
-  // scripts/build-input.mjs.
-  const inputExe = process.platform === "win32" ? "ngtr-input.exe" : "ngtr-input";
-  useScreenControl(app.isPackaged ? path.join(process.resourcesPath, "bin", inputExe) : path.join(here, "..", "build", "bin", inputExe));
-  installCodeHost();
-  installFilePreview(project);
-  installElsewhere();
-  await startKeychain();
-  await installAccount(() => appWins.showMain());
-  await installPlan();
-  // Before the agent host, which gets the local models' address with its first message.
-  installKeepAwake();
-  await installLocalModels(() => appWins.showMain());
-  agentHost = await installAgentHost(
-    { origin: serverOrigin, token },
-    (w) => {
-      setWorking("code", w.running > 0);
-      lifeEvent({ type: "work", ...w });
-    },
-    (session) => (session ? appWins.showSession(session) : appWins.show()),
-  );
+  await startServices(server, {
+    showMain: () => appWins.showMain(),
+    showSession: (id) => (id ? appWins.showSession(id) : appWins.show()),
+    onWork: (w) => lifeEvent({ type: "work", ...w }),
+  });
   installUpdates();
   markReady();
   app.on("activate", () => appWins.restore());
@@ -437,16 +260,24 @@ if (squirrel) {
     contents.on("will-attach-webview", (event) => event.preventDefault());
   });
 
+  // Quitting waits for the services: the first quit stops them, and if they haven't when the windows are closed, the app
+  // quits again once they have.
+  let stopped: Promise<void> | null = null;
+  let canQuit = false;
   app.on("before-quit", () => {
+    if (stopped) return;
     quitting = true;
     // The windows closing now all come back at the next start.
     windows?.quit();
     // Quitting from the menu, the Dock or the tray stops running turns (decision 2 in docs/product/agent-host.md).
     if (life.status !== "quitting") lifeEvent({ type: "quit" });
-    agentHost?.stop();
-    stopAllCommands();
-    stopLocalModels();
-    server?.kill();
+    stopped = stopServices().finally(() => (canQuit = true));
+    server?.stop();
+  });
+  app.on("will-quit", (event) => {
+    if (canQuit || !stopped) return;
+    event.preventDefault();
+    void stopped.finally(() => app.quit());
   });
   // Running turns and automations keep the app going in the tray (src/lifecycle.ts decides).
   app.on("window-all-closed", () => lifeEvent({ type: "windows-closed" }));
@@ -457,7 +288,7 @@ if (squirrel) {
     .catch((err: unknown) => {
       dialog.showErrorBox(t("cantStart"), err instanceof Error ? err.message : String(err));
       quitting = true;
-      server?.kill();
+      server?.stop();
       app.quit();
     });
 }

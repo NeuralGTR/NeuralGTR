@@ -44,6 +44,7 @@ import { deviceKeysFrom, parseDeviceKeys, serializeDeviceKeys, type DeviceKeys }
 import { mainLogFile, useDiagnostics } from "../troubleshooting.js";
 import { computerId, computerName } from "./this-computer.js";
 import { anywhereFrom, approveModels, awakeKeeper, connectedNotice, loadAnywhere, saveAnywhere } from "./local-anywhere.js";
+import { BROWSER } from "./browser.js";
 import { callFromHost, callFromRemote, fromApp } from "./host.js";
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
@@ -183,11 +184,14 @@ const broadcast = (channel: string, data: unknown) => {
   for (const w of BrowserWindow.getAllWindows()) if (isAppUrl(w.webContents.getURL())) w.webContents.send(channel, data);
 };
 
+/** How long quitting waits for the agent host's last saves. */
+const CLOSE_MS = 2_000;
+
 /**
  * `onWork` hears how many turns run and automations are on; `openWindow` brings the session's window forward (a notification's
  * click). The host starts right away, so automations run from launch, before Code is opened.
  */
-export async function installAgentHost(server: { origin: string; token: string }, onWork: (w: Work) => void, openWindow: (session?: string) => void): Promise<{ stop: () => void }> {
+export async function installAgentHost(server: { origin: string; token: string }, onWork: (w: Work) => void, openWindow: (session?: string) => void): Promise<{ stop: () => Promise<void> }> {
   // Read before anything else here, so nothing below runs while they are still on their way.
   const [savedKeys, savedPhones] = await Promise.all([loadDeviceKeys(), loadPhones()]);
   let child: UtilityProcess | null = null;
@@ -424,7 +428,7 @@ export async function installAgentHost(server: { origin: string; token: string }
       }
     });
     // Session logs (docs/product/agent-host.md#session-logs) stay behind NEURALGTR_SESSION_LOG until they are the default.
-    proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers: withGateway(keys.providers), search: keys.search, phones: served(), computer: { name: computerName(), platform: process.platform }, sessionLog: process.env.NEURALGTR_SESSION_LOG === "1" });
+    proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers: withGateway(keys.providers), search: keys.search, phones: served(), computer: { name: computerName(), platform: process.platform }, sessionLog: process.env.NEURALGTR_SESSION_LOG === "1", browser: BROWSER });
     proc.postMessage({ t: "lobby", relay: lobbyRelay() });
     proc.postMessage({ t: "browser-account", key: browserKey });
     child = proc;
@@ -432,7 +436,7 @@ export async function installAgentHost(server: { origin: string; token: string }
   }
 
   const ask = (
-    msg: { t: "command"; cmd: unknown } | { t: "snapshot" } | { t: "pair"; relay: string; access: Access; use: "code" | "models"; guest?: unknown } | { t: "guest-usage" } | { t: "diagnose"; ask: unknown },
+    msg: { t: "command"; cmd: unknown } | { t: "snapshot" } | { t: "close" } | { t: "models" } | { t: "pair"; relay: string; access: Access; use: "code" | "models"; guest?: unknown } | { t: "guest-usage" } | { t: "diagnose"; ask: unknown },
   ) =>
     new Promise<Result>((resolve) => {
       const id = ++nextId;
@@ -453,6 +457,8 @@ export async function installAgentHost(server: { origin: string; token: string }
 
   handle("agent:command", async (cmd) => (typeof cmd.type === "string" ? ask({ t: "command", cmd }) : { ok: false, error: "Not a command." }));
   handle("agent:snapshot", async () => ask({ t: "snapshot" }));
+  // Not the preload's: a page asks its own server. The native app asks here (src/app-host/main.ts).
+  handle("code:models", async () => ask({ t: "models" }));
   handle("agent:config", async (config) => {
     const a = (config.settings as { attention?: { sound?: unknown; notify?: unknown } } | undefined)?.attention;
     if (a) attention = { sound: a.sound !== false, notify: a.notify !== false };
@@ -560,8 +566,11 @@ export async function installAgentHost(server: { origin: string; token: string }
   useDiagnostics((d) => ask({ t: "diagnose", ask: d }));
 
   return {
-    stop: () => {
+    stop: async () => {
       stopping = true;
+      if (!child) return;
+      // Its last saves first (host.ts holds them back 600 ms); one that doesn't answer never keeps the app from quitting.
+      await Promise.race([ask({ t: "close" }), new Promise((r) => setTimeout(r, CLOSE_MS))]);
       child?.kill();
     },
   };

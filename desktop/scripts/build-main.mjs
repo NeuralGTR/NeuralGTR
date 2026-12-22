@@ -1,5 +1,5 @@
-// Bundles the desktop main process (src/main.ts) into dist/main.js and the window's preload (src/preload.cts) into
-// dist/preload.cjs. Bundled like ngtr and the agent host, the main process imports the web app's code by its `@/`
+// Bundles the desktop main process (src/main.ts) into dist/main.js, the window's preload (src/preload.cts) into
+// dist/preload.cjs, and the native app's host (src/app-host/) into dist/app-host.js and dist/app-host-child.cjs. Bundled like ngtr and the agent host, the main process imports the web app's code by its `@/`
 // alias instead of keeping copies of it (docs/product/desktop.md#shared-code). Type checking is `npm run lint`.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,13 +25,27 @@ const common = {
   logLevel: "warning",
 };
 
-await build({
+const program = {
   ...common,
-  entryPoints: [path.join(root, "src", "main.ts")],
-  outfile: path.join(root, "dist", "main.js"),
   format: "esm",
   // Bundled CommonJS packages (undici) call require() for Node's own modules, which an ES module doesn't have.
   banner: { js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);' },
-});
+};
+await build({ ...program, entryPoints: [path.join(root, "src", "main.ts")], outfile: path.join(root, "dist", "main.js") });
 await build({ ...common, entryPoints: [path.join(root, "src", "preload.cts")], outfile: path.join(root, "dist", "preload.cjs"), format: "cjs" });
-console.log("main process -> dist/main.js, preload -> dist/preload.cjs");
+
+// The native app's host (docs/product/desktop-core.md#the-app-host): the main process's modules in plain Node, with the
+// host's own files where they need Electron. Nothing else may import it: `electron` isn't there to load.
+const appHost = path.join(root, "src", "app-host");
+const native = {
+  name: "native",
+  setup(b) {
+    b.onResolve({ filter: /^electron$/ }, () => ({ path: path.join(appHost, "electron.ts") }));
+    b.onResolve({ filter: /\/(screen-system|browser)\.js$/ }, (a) =>
+      path.resolve(a.resolveDir, a.path).startsWith(path.join(root, "src", "code") + path.sep) ? { path: path.join(appHost, `${path.basename(a.path, ".js")}.ts`) } : null,
+    );
+  },
+};
+await build({ ...program, external: [], plugins: [native], entryPoints: [path.join(appHost, "main.ts")], outfile: path.join(root, "dist", "app-host.js") });
+await build({ ...common, entryPoints: [path.join(appHost, "child.ts")], outfile: path.join(root, "dist", "app-host-child.cjs"), format: "cjs" });
+console.log("main process -> dist/main.js, preload -> dist/preload.cjs, native app's host -> dist/app-host.js");

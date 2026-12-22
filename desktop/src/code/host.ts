@@ -23,6 +23,7 @@ import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
 import { installedEditors, openInEditor } from "./editors.js";
 import { runExtraTool } from "./extras.js";
 import { SCREEN_TOOLS } from "./screen-rules.js";
+import { refresh } from "./screen-system.js";
 import { cloudSource, cloudStart, cloudStatus, cloudStop, cloudTool } from "./cloud.js";
 import { SCREEN_ACCESS, openScreenSettings, restartForScreenControl, screenPermissions, screenSettings, screenStatus, screenTool, screenTurnEnded, setScreenSettings, stopAppControl, showLiveApp, stopScreenControl } from "./screen.js";
 import { CODE_PROJECTS_FILE, EXTRA_TOOLS, SCRATCH_DIR, ToolError, addFolders, approvalText, computerPolicy, canPreview, isInside, nextScratchName, projectFolderAllowed, remoteCallAllowed } from "./rules.js";
@@ -1408,7 +1409,10 @@ export function installCodeHost(): void {
     return true;
   });
   // The window's screen control setup and settings (docs/product/code.md#screen-control). Not for the agent host.
-  handle("screen:permissions", async () => screenPermissions());
+  handle("screen:permissions", async () => {
+    await refresh();
+    return screenPermissions();
+  });
   handle("screen:open-settings", async (_e, a) => {
     if (a.pane !== "accessibility" && a.pane !== "screen-recording") throw new ToolError("Unknown settings pane.");
     await openScreenSettings(a.pane);

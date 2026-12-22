@@ -3,6 +3,8 @@
  * rows, and the changed files as a tree. Pure; tui-app.ts runs git and tui.ts draws it.
  */
 
+import { splitUnifiedDiff } from "@/lib/agent/diff";
+
 /** One row of a file's diff: kept, added or removed, with its line number (the new file's; the old one's when removed). */
 export interface ViewRow {
   kind: " " | "+" | "-";
@@ -29,53 +31,34 @@ export interface DiffView {
   focus: "files" | "diff";
 }
 
-const unquote = (p: string) => (p.startsWith('"') ? p.slice(1, -1).replace(/\\(.)/g, "$1") : p);
-
 /** `git diff` output as files: status, counts and rows. */
 export function parseUnifiedDiff(text: string): DiffFile[] {
-  const files: DiffFile[] = [];
-  let f: DiffFile | null = null;
-  let oldN = 0;
-  let newN = 0;
-  let inHunk = false;
-  for (const line of text.split("\n")) {
-    const head = /^diff --git (?:"?a\/)(.+?)"? (?:"?b\/)(.+?)"?$/.exec(line);
-    if (head) {
-      f = { path: unquote(head[2]), status: "M", added: 0, removed: 0, rows: [], binary: false };
-      files.push(f);
-      inHunk = false;
-      continue;
+  return splitUnifiedDiff(text).map(({ path, text: part, added, removed }) => {
+    const f: DiffFile = { path, status: "M", added, removed, rows: [], binary: false };
+    let oldN = 0;
+    let newN = 0;
+    let inHunk = false;
+    for (const line of part.split("\n")) {
+      const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+      if (hunk) {
+        if (f.rows.length) f.rows.push(null);
+        oldN = Number(hunk[1]);
+        newN = Number(hunk[2]);
+        inHunk = true;
+      } else if (!inHunk) {
+        if (line.startsWith("new file mode")) f.status = "A";
+        else if (line.startsWith("deleted file mode")) f.status = "D";
+        else if (line.startsWith("rename to ")) f.status = "R";
+        else if (line.startsWith("Binary files")) f.binary = true;
+      } else if (line.startsWith("+")) f.rows.push({ kind: "+", text: line.slice(1), n: newN++ });
+      else if (line.startsWith("-")) f.rows.push({ kind: "-", text: line.slice(1), n: oldN++ });
+      else if (line.startsWith(" ")) {
+        f.rows.push({ kind: " ", text: line.slice(1), n: newN++ });
+        oldN++;
+      }
     }
-    if (!f) continue;
-    const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
-    if (hunk) {
-      if (f.rows.length) f.rows.push(null);
-      oldN = Number(hunk[1]);
-      newN = Number(hunk[2]);
-      inHunk = true;
-      continue;
-    }
-    if (!inHunk) {
-      if (line.startsWith("new file mode")) f.status = "A";
-      else if (line.startsWith("deleted file mode")) f.status = "D";
-      else if (line.startsWith("rename to ")) {
-        f.status = "R";
-        f.path = unquote(line.slice(10));
-      } else if (line.startsWith("Binary files")) f.binary = true;
-      continue;
-    }
-    if (line.startsWith("+")) {
-      f.rows.push({ kind: "+", text: line.slice(1), n: newN++ });
-      f.added++;
-    } else if (line.startsWith("-")) {
-      f.rows.push({ kind: "-", text: line.slice(1), n: oldN++ });
-      f.removed++;
-    } else if (line.startsWith(" ")) {
-      f.rows.push({ kind: " ", text: line.slice(1), n: newN++ });
-      oldN++;
-    }
-  }
-  return files;
+    return f;
+  });
 }
 
 /** A new file not yet known to git, as all added. */

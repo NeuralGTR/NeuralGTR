@@ -248,14 +248,14 @@ const MAX_LINE: usize = 100_000;
 const MAX_SCROLL: i32 = 50;
 
 /// The app a point action or a key action would reach must be the one the main process approved.
-fn check(b: &mut dyn Backend, found: Option<AppInfo>, pid: Option<u32>, parent: u32) -> Result<(), String> {
+fn check(b: &mut dyn Backend, found: Option<AppInfo>, pid: Option<u32>, own: &[u32]) -> Result<(), String> {
     if !b.identifies_apps() {
         // The main process asked the user about this very action (it can't know the app here).
         return Ok(());
     }
     let pid = pid.ok_or("No approved app was named for this action.")?;
     let found = found.ok_or("There's no app window there.")?;
-    if found.pid == parent || found.pid == std::process::id() {
+    if own.contains(&found.pid) {
         return Err("That's NeuralGTR's own window: screen control can't click or type there.".into());
     }
     if found.pid != pid {
@@ -268,8 +268,8 @@ fn check(b: &mut dyn Backend, found: Option<AppInfo>, pid: Option<u32>, parent: 
 }
 
 /// The window, as it is now, if it is still there and still the approved app's (and not NeuralGTR's own).
-fn window(b: &mut dyn Backend, to: AppWindow, parent: u32) -> Result<WinInfo, String> {
-    if to.pid == parent || to.pid == std::process::id() {
+fn window(b: &mut dyn Backend, to: AppWindow, own: &[u32]) -> Result<WinInfo, String> {
+    if own.contains(&to.pid) {
         return Err("That's NeuralGTR's own window: it can't be clicked or typed into.".into());
     }
     let w = b
@@ -283,7 +283,7 @@ fn window(b: &mut dyn Backend, to: AppWindow, parent: u32) -> Result<WinInfo, St
     Ok(w)
 }
 
-fn window_at(b: &mut dyn Backend, at: AppAt, parent: u32) -> Result<(WinInfo, f64, f64), String> {
+fn window_at(b: &mut dyn Backend, at: AppAt, own: &[u32]) -> Result<(WinInfo, f64, f64), String> {
     if !(0.0..1.0).contains(&at.fx) || !(0.0..1.0).contains(&at.fy) {
         return Err("That point is outside the window.".into());
     }
@@ -293,13 +293,13 @@ fn window_at(b: &mut dyn Backend, at: AppAt, parent: u32) -> Result<(WinInfo, f6
             pid: at.pid,
             window: at.window,
         },
-        parent,
+        own,
     )?;
     let (x, y) = w.point(at.fx, at.fy);
     Ok((w, x, y))
 }
 
-fn handle(b: &mut dyn Backend, req: Request, parent: u32) -> Result<Value, String> {
+fn handle(b: &mut dyn Backend, req: Request, own: &[u32]) -> Result<Value, String> {
     match req {
         Request::Hello { prompt } => Ok(
             json!({ "backend": b.name(), "trusted": b.trusted(prompt), "identifies": b.identifies_apps(), "background": b.background() }),
@@ -319,70 +319,65 @@ fn handle(b: &mut dyn Backend, req: Request, parent: u32) -> Result<Value, Strin
                 return Err("count must be 1, 2 or 3.".into());
             }
             let found = if b.identifies_apps() { b.at(at.x, at.y, &skip)? } else { None };
-            check(b, found, pid, parent)?;
+            check(b, found, pid, own)?;
             b.click(at, button, count).map(|_| json!({}))
         }
         Request::Scroll { at, dx, dy, pid, skip } => {
             let found = if b.identifies_apps() { b.at(at.x, at.y, &skip)? } else { None };
-            check(b, found, pid, parent)?;
+            check(b, found, pid, own)?;
             b.scroll(at, dx.clamp(-MAX_SCROLL, MAX_SCROLL), dy.clamp(-MAX_SCROLL, MAX_SCROLL))
                 .map(|_| json!({}))
         }
         Request::Key { keys, pid } => {
             let combo = keys::parse(&keys)?;
             let found = if b.identifies_apps() { b.front()? } else { None };
-            check(b, found, pid, parent)?;
+            check(b, found, pid, own)?;
             b.key(&combo).map(|_| json!({}))
         }
         Request::Type { text, pid } => {
             let found = if b.identifies_apps() { b.front()? } else { None };
-            check(b, found, pid, parent)?;
+            check(b, found, pid, own)?;
             b.type_text(&text).map(|_| json!({}))
         }
         Request::Windows => {
-            let me = std::process::id();
-            let list: Vec<WinInfo> = b
-                .windows()?
-                .into_iter()
-                .filter(|w| w.app.pid != parent && w.app.pid != me)
-                .collect();
+            let list: Vec<WinInfo> = b.windows()?.into_iter().filter(|w| !own.contains(&w.app.pid)).collect();
             Ok(json!({ "windows": list }))
         }
         Request::AppClick { at, button, count } => {
             if !(1..=3).contains(&count) {
                 return Err("count must be 1, 2 or 3.".into());
             }
-            let (w, x, y) = window_at(b, at, parent)?;
+            let (w, x, y) = window_at(b, at, own)?;
             b.app_click(&w, x, y, button, count).map(|how| json!({ "how": how }))
         }
         Request::AppScroll { at, dx, dy } => {
-            let (w, x, y) = window_at(b, at, parent)?;
+            let (w, x, y) = window_at(b, at, own)?;
             b.app_scroll(&w, x, y, dx.clamp(-MAX_SCROLL, MAX_SCROLL), dy.clamp(-MAX_SCROLL, MAX_SCROLL))
                 .map(|_| json!({}))
         }
         Request::AppKey { to, keys } => {
             let combo = keys::parse(&keys)?;
-            let w = window(b, to, parent)?;
+            let w = window(b, to, own)?;
             b.app_key(&w, &combo).map(|_| json!({}))
         }
         Request::Show { to } => {
-            let w = window(b, to, parent)?;
+            let w = window(b, to, own)?;
             b.show(&w).map(|_| json!({}))
         }
         Request::AppType { to, text } => {
-            let w = window(b, to, parent)?;
+            let w = window(b, to, own)?;
             b.app_type(&w, &text).map(|_| json!({}))
         }
     }
 }
 
-fn answer(b: &mut dyn Backend, line: &str, parent: u32) -> Value {
+fn answer(b: &mut dyn Backend, line: &str, own: &[u32]) -> Value {
     if line.len() > MAX_LINE {
         return json!({ "ok": false, "error": "Request too long." });
     }
     match serde_json::from_str::<Request>(line)
         .map_err(|e| format!("Bad request: {e}"))
-        .and_then(|r| handle(b, r, parent))
+        .and_then(|r| handle(b, r, own))
     {
         Ok(Value::Object(mut m)) => {
             m.insert("ok".into(), Value::Bool(true));
@@ -418,15 +413,27 @@ fn parent_pid() -> u32 {
     win::parent_pid()
 }
 
+/// NeuralGTR's own processes, whose windows are never listed, clicked or typed into: this helper, the program that started
+/// it, and the app when that is another program (`--app <process id>`: the native app's windows aren't its host's).
+fn own_pids(mut args: impl Iterator<Item = String>, parent: u32) -> Result<Vec<u32>, String> {
+    let mut own = vec![std::process::id(), parent];
+    while let Some(arg) = args.next() {
+        // Without the app's process this helper couldn't tell its windows from others: better none at all.
+        let pid = args.next().filter(|_| arg == "--app").and_then(|pid| pid.parse().ok());
+        own.push(pid.ok_or("ngtr-input takes only `--app <process id>`.")?);
+    }
+    Ok(own)
+}
+
 fn main() {
-    let mut b = match backend() {
-        Ok(b) => b,
+    let started = own_pids(std::env::args().skip(1), parent_pid()).and_then(|own| Ok((own, backend()?)));
+    let (own, mut b) = match started {
+        Ok(started) => started,
         Err(e) => {
             println!("{}", json!({ "ok": false, "error": e }));
             std::process::exit(1);
         }
     };
-    let parent = parent_pid();
     let stdin = std::io::stdin();
     let mut out = std::io::stdout().lock();
     for line in stdin.lock().lines() {
@@ -434,7 +441,7 @@ fn main() {
         if line.trim().is_empty() {
             continue;
         }
-        let reply = answer(b.as_mut(), &line, parent);
+        let reply = answer(b.as_mut(), &line, &own);
         if writeln!(out, "{reply}").and_then(|_| out.flush()).is_err() {
             break;
         }
@@ -444,6 +451,8 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const OWN: &[u32] = &[1];
 
     /// A screen with two windows: TextEdit (pid 10) on the left half, NeuralGTR (pid 1, the parent) on the right.
     #[derive(Default)]
@@ -606,7 +615,7 @@ mod tests {
         ];
         for (line, posted) in cases {
             let mut b = Fake::default();
-            let r = answer(&mut b, line, 1);
+            let r = answer(&mut b, line, OWN);
             assert_eq!(r["ok"], json!(posted.is_some()), "{line}: {r}");
             assert_eq!(b.posted.first().map(String::as_str), *posted, "{line}");
             if posted.is_none() {
@@ -618,7 +627,7 @@ mod tests {
     #[test]
     fn lists_windows_without_neuralgtrs_own() {
         let mut b = Fake::default();
-        let r = answer(&mut b, r#"{"op":"windows"}"#, 1);
+        let r = answer(&mut b, r#"{"op":"windows"}"#, OWN);
         let names: Vec<&str> = r["windows"]
             .as_array()
             .unwrap()
@@ -633,8 +642,36 @@ mod tests {
             wayland: true,
             ..Default::default()
         };
-        assert_eq!(answer(&mut b, r#"{"op":"windows"}"#, 1)["ok"], json!(false));
-        assert_eq!(answer(&mut b, r#"{"op":"hello"}"#, 1)["background"], json!(false));
+        assert_eq!(answer(&mut b, r#"{"op":"windows"}"#, OWN)["ok"], json!(false));
+        assert_eq!(answer(&mut b, r#"{"op":"hello"}"#, OWN)["background"], json!(false));
+    }
+
+    /// The native app starts its host, and the host this helper: the windows are the app's, the parent has none.
+    #[test]
+    fn the_apps_own_windows_are_refused_when_another_program_started_the_helper() {
+        let args = |a: &[&str]| own_pids(a.iter().map(ToString::to_string).collect::<Vec<_>>().into_iter(), 1);
+        let own = args(&["--app", "11"]).unwrap();
+        let mut b = Fake::default();
+        let r = answer(&mut b, r#"{"op":"windows"}"#, &own);
+        assert_eq!(r["windows"].as_array().unwrap().len(), 1, "{r}");
+        for line in [
+            r#"{"op":"app_click","pid":11,"window":7,"fx":0,"fy":0,"button":"left"}"#,
+            r#"{"op":"app_type","pid":11,"window":7,"text":"hi"}"#,
+        ] {
+            assert_eq!(answer(&mut b, line, &own)["ok"], json!(false), "{line}");
+        }
+        let mut front = Fake {
+            front: 11,
+            ..Default::default()
+        };
+        assert_eq!(
+            answer(&mut front, r#"{"op":"type","text":"hi","pid":11}"#, &own)["ok"],
+            json!(false)
+        );
+        assert!(b.posted.is_empty() && front.posted.is_empty());
+        for bad in [&["--app"][..], &["--app", "me"], &["--other", "11"]] {
+            assert!(args(bad).is_err(), "{bad:?}");
+        }
     }
 
     #[test]
@@ -670,7 +707,7 @@ mod tests {
                 front: *front,
                 ..Default::default()
             };
-            let r = answer(&mut b, line, 1);
+            let r = answer(&mut b, line, OWN);
             assert_eq!(r["ok"], json!(*posted), "{line}: {r}");
             assert_eq!(!b.posted.is_empty(), *posted, "{line}");
             if !posted {
@@ -688,7 +725,7 @@ mod tests {
         let r = answer(
             &mut b,
             r#"{"op":"click","x":1,"y":2,"fx":0.1,"fy":0.2,"button":"right","count":2,"pid":null}"#,
-            1,
+            OWN,
         );
         assert_eq!(r["ok"], json!(true), "{r}");
         assert_eq!(b.posted, vec!["click 1 2 Right 2"]);
@@ -703,7 +740,7 @@ mod tests {
         answer(
             &mut b,
             r#"{"op":"scroll","x":1,"y":1,"dx":9999,"dy":-9999,"pid":10,"skip":[99]}"#,
-            1,
+            OWN,
         );
         assert_eq!(b.posted, vec!["scroll 50 -50"]);
     }
@@ -714,15 +751,15 @@ mod tests {
             front: 10,
             ..Default::default()
         };
-        let r = answer(&mut b, r#"{"op":"at","x":10,"y":10,"skip":[99]}"#, 1);
+        let r = answer(&mut b, r#"{"op":"at","x":10,"y":10,"skip":[99]}"#, OWN);
         assert_eq!(r["app"]["name"], json!("TextEdit"));
-        let r = answer(&mut b, r#"{"op":"hello"}"#, 1);
+        let r = answer(&mut b, r#"{"op":"hello"}"#, OWN);
         assert_eq!(
             r,
             json!({ "ok": true, "backend": "fake", "trusted": true, "identifies": true, "background": true })
         );
         // Where the system has no Screen Recording permission, recording is always allowed.
-        let r = answer(&mut b, r#"{"op":"record","prompt":true}"#, 1);
+        let r = answer(&mut b, r#"{"op":"record","prompt":true}"#, OWN);
         assert_eq!(r, json!({ "ok": true, "allowed": true }));
     }
 }

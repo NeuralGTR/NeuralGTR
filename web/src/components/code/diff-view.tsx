@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
-import { diffLines, diffStats, hunks, newLineNumbers } from "@/lib/agent/diff";
+import { diffLines, diffStats, hunks, newLineNumbers, unifiedKinds } from "@/lib/agent/diff";
 
 /**
  * An edit as a diff with line numbers: removed lines red, added green, a few lines of context. With `path`, its
@@ -46,17 +46,13 @@ export function EditDiff({ before, after, maxLines = 400, path }: { before: stri
 /** A unified diff from git, colored line by line; with `path`, its lines can be commented on like EditDiff's. */
 export function UnifiedDiff({ text, path }: { text: string; path?: string }) {
   const numbers = useMemo(() => newLineNumbers(text), [text]);
+  const lines = useMemo(() => text.split("\n"), [text]);
+  const kinds = useMemo(() => unifiedKinds(lines), [lines]);
   return (
     <pre data-code-path={path} className="overflow-x-auto font-mono text-[12px] leading-5">
-      {text.split("\n").map((l, i) => {
-        const cls =
-          l.startsWith("+") && !l.startsWith("+++")
-            ? "diff-add"
-            : l.startsWith("-") && !l.startsWith("---")
-              ? "diff-del"
-              : l.startsWith("@@")
-                ? "text-muted"
-                : "";
+      {lines.map((l, i) => {
+        const kind = kinds[i];
+        const cls = kind === "add" ? "diff-add" : kind === "del" ? "diff-del" : kind === "hunk" ? "text-muted" : "";
         return (
           <div key={i} data-line={numbers[i]} className={`min-w-max px-3 ${cls}`}>
             {l || " "}

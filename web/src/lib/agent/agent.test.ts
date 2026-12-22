@@ -176,10 +176,24 @@ describe("diff", () => {
     expect(diffStats(diffLines("", "x\ny"))).toEqual({ added: 2, removed: 0 });
   });
   it("splits git diffs by file", () => {
-    const d = "diff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n-a\n+b\ndiff --git a/y b/y\n+++ b/y\n+z\n";
+    const d = "diff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n-a\n+b\ndiff --git a/y b/y\n+++ b/y\n@@ -0,0 +1 @@\n+z\n";
     expect(splitUnifiedDiff(d).map((f) => [f.path, f.added, f.removed])).toEqual([
       ["x.ts", 1, 1],
       ["y", 1, 0],
+    ]);
+  });
+  it("tells a removed `-- x` from a header, and reads the paths git quotes", () => {
+    const d = [
+      "diff --git a/q.sql b/q.sql\n--- a/q.sql\n+++ b/q.sql\n@@ -1,2 +1,2 @@\n--- a comment\n-x\n+++ b\n+y\n",
+      String.raw`diff --git "a/caf\303\251 \\303.txt" "b/caf\303\251 \\303.txt"` + "\n" + String.raw`+++ "b/caf\303\251 \\303.txt"` + "\n@@ -1 +1 @@\n-a\n+b\n",
+      "diff --git a/my b/pic.png b/my b/pic.png\nBinary files differ\n",
+      "diff --git a/gone b/gone\ndeleted file mode 100644\n--- a/gone\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n",
+    ].join("");
+    expect(splitUnifiedDiff(d).map((f) => [f.path, f.added, f.removed])).toEqual([
+      ["q.sql", 2, 2],
+      ["café \\303.txt", 1, 1],
+      ["my b/pic.png", 0, 0],
+      ["gone", 0, 1],
     ]);
   });
 });

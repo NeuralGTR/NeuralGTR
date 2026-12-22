@@ -2849,7 +2849,8 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
 - **Desktop shell:** the app stays on Electron. Timed on an Apple silicon Mac, a warm launch shows the chat in about
   1 s, most of it Electron and Chromium starting. Tauri (Rust) starts faster but draws with each system's own web view
   (WebKit on macOS and Linux), which renders differently and, for at least one similar app (OpenCode's desktop app),
-  more slowly, which is why that app moved from Tauri to Electron. Instead the window now opens at once and the chat
+  more slowly, which is why that app moved from Tauri to Electron (corrected and replaced on 2026-12-22,
+  [below](#2026-12-22-the-desktop-app-leaves-electron-for-rust)). Instead the window now opens at once and the chat
   fills it when the bundled server answers (docs/product/desktop.md#startup).
 
 ## 2026-12-06: Official open weights for every hosted model
@@ -3854,3 +3855,48 @@ libraries we already have. A full converter would run far more code on untrusted
   key leaves this one.
 - Approvals the desktop keeps in native dialogs are asked in the server's terminal or refused, never in a page.
 - The official ACP library (Apache-2.0) is used rather than our own.
+
+## 2026-12-22: The desktop app leaves Electron for Rust
+
+Owner's decision. It replaces [2026-11-25](#2026-11-25-neuralgtr-desktop-on-electron) and the "Desktop shell" note of 2026-12-06.
+
+- **What:** NeuralGTR Desktop becomes a native Rust app whose interface is drawn by our own Rust framework, in a repository
+  of its own. The framework is meant for anyone's apps, on macOS, Windows, Linux, iOS and Android, and can be driven by an
+  AI agent without a screen.
+- **Why Electron goes:** every copy carries a browser engine and a copy of our web server to draw one window. The installed
+  app is about 730 MB (some 290 MB of that is prerendered website and docs pages the app never shows, which can go sooner),
+  and most of a launch is Electron and Chromium starting.
+- **Why our own framework:** the app needs long streaming transcripts, code and diffs, accessibility, input methods, phones
+  and use by agents in one place, and we want to decide how each works. It costs far more than taking an existing one; time
+  isn't the constraint here, quality is.
+- **What stays TypeScript:** the agent, its tools and the server (the agent and tools are about 31,000 lines), shared with
+  `ngtr` and the browser. They wait on models and commands, so Rust would win nothing there. They run as a separate process and
+  the app talks to it over `agent-protocol/v1`, like every other client. Without Electron we ship the Node runtime ourselves.
+  The website and the browser app stay React.
+- **The Electron app ships until the native one matches it** on macOS, Windows and Linux, and keeps getting features and
+  fixes. Only then is it removed.
+- **The core comes first** (`app/`, [desktop-core.md](../product/desktop-core.md)), with no interface code in it. Its tests
+  replay what the TypeScript host and client recorded, so the two can't drift.
+- **Crates:** comrak (BSD-2-Clause) reads Markdown: it has the autolinks, math, callouts and footnotes the web app shows, and
+  says whether a code block is closed, which streaming needs; pulldown-cmark has no plain-address links, and the streaming
+  parsers are young. `similar` (Apache-2.0) finds line differences. tokio, tokio-tungstenite and rustls carry the connection.
+- **Correction:** the 2026-12-06 note gave OpenCode's desktop app, which had moved from Tauri to Electron, as a reason to
+  stay on Electron. It has since moved on, from Electron to a native Rust app in its 2.6 release (2026-12-17). What the note
+  says about system web views still holds and is why Tauri isn't the answer here either.
+
+## 2026-12-22: The native app's host is the main process's own code
+
+- **What:** the TypeScript behind the native app is the Electron main process's modules, bundled a second time with a stand-in
+  for `electron` (docs/product/desktop-core.md#the-app-host). A rewrite would have been cleaner to read, but two versions of the
+  sandbox, approvals and account code would drift while both apps ship. An import from Electron that the stand-in doesn't
+  have fails the build.
+- **Native questions go to the app over the same pipe,** and no clear yes is a no. They are honoured only from a host the app
+  started: a server on another computer must never open a dialog or the keychain here.
+- **The app reaches the server through a second address with its own key,** not the server's secret, so account requests, the
+  language and redirects are handled as for the Electron window.
+- **One key in the keychain, not one entry per secret.** The host's files stay as they are and Windows' size limit doesn't
+  matter. The key is never replaced when it can't be read.
+- **Screen control is told which process is the app's.** `ngtr-input` took its parent for NeuralGTR, which isn't true with a
+  host between them: it would have let the agent click in the app's own windows.
+- **Crates:** keyring-core and its stores for macOS, Windows and the Secret Service, chacha20poly1305 and base64 (all MIT or
+  Apache-2.0).

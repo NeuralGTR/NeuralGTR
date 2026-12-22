@@ -96,7 +96,7 @@ export class RemoteSessions {
     const mark = (id: string, local: boolean | undefined) => (local ? this.#local.add(id) : this.#local.delete(id));
     if (ev.type === "sessions.loaded") for (const s of ev.sessions) mark(s.id, s.local);
     else if (ev.type === "session.put") mark(ev.session.id, ev.session.local);
-    else if (ev.type === "session.changed" && "local" in ev.change) mark(ev.id, ev.change.local);
+    else if (ev.type === "session.changed" && "local" in ev.change) mark(ev.id, ev.change.local ?? undefined);
     else if (ev.type === "session.deleted") this.#local.delete(ev.id);
   }
 

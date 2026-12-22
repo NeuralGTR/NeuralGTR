@@ -27,12 +27,13 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 
-import { BrowserWindow, app, desktopCapturer, dialog, globalShortcut, screen, session, shell, systemPreferences, type Display } from "electron";
+import { BrowserWindow, app, dialog, shell } from "electron";
 
 import { isAppUrl } from "../policy.js";
 import { lastWindow } from "../windows.js";
 
 import { hostPath, onHost } from "./host-command.js";
+import * as system from "./screen-system.js";
 import { ToolError } from "./rules.js";
 import {
   APP_TOOLS,
@@ -75,8 +76,6 @@ import { translator } from "../i18n.js";
 
 const say = translator("desktop.dialogs", appLocale);
 
-/** How long the cursor glides to a point before the click, so the user can follow it (the extension's GLIDE_MS). */
-const GLIDE_MS = 420;
 const CALL_MS = 15_000;
 /** The Wayland portal waits for the user's answer in its own dialog. */
 const START_MS = 180_000;
@@ -85,12 +84,10 @@ let binary: string | null = null;
 /** Whether Screen Recording was allowed when the app started: macOS applies a new grant only after a restart. */
 let recordingAtLaunch = false;
 
-const recordingNow = () => systemPreferences.getMediaAccessStatus("screen") === "granted";
-
 /** Set once at start: where `ngtr-input` is. */
 export function useScreenControl(file: string): void {
   binary = existsSync(file) ? file : null;
-  recordingAtLaunch = process.platform === "darwin" && recordingNow();
+  recordingAtLaunch = process.platform === "darwin" && system.recordingAllowed();
 }
 
 /**
@@ -98,6 +95,9 @@ export function useScreenControl(file: string): void {
  * copy has screen control at all (`installed`, so Settings can offer to turn it back on).
  */
 export const screenStatus = () => ({ enabled: binary !== null && screenSettings().access !== "denied", installed: binary !== null, background: backgroundPossible() });
+
+/** NeuralGTR itself: its windows are never pictured, clicked or typed into. */
+const own = (pid: number) => pid === process.pid || pid === system.appPid;
 
 /** Background app control needs a system that says which window is which: not Wayland (as `ngtr-input` decides). */
 const backgroundPossible = () => binary !== null && !(process.platform === "linux" && (process.env.XDG_SESSION_TYPE === "wayland" || !!process.env.WAYLAND_DISPLAY));
@@ -116,10 +116,10 @@ export interface ScreenPermissions {
 /** What the system lets NeuralGTR do: Accessibility to click and type, Screen Recording to take screenshots. */
 export function screenPermissions(): ScreenPermissions {
   if (process.platform !== "darwin") return { needed: false, accessibility: "granted", screenRecording: "granted" };
-  const recording = recordingNow();
+  const recording = system.recordingAllowed();
   return {
     needed: true,
-    accessibility: systemPreferences.isTrustedAccessibilityClient(false) ? "granted" : "missing",
+    accessibility: system.accessibilityAllowed() ? "granted" : "missing",
     screenRecording: !recording ? "missing" : recordingAtLaunch ? "granted" : "restart",
   };
 }
@@ -129,9 +129,10 @@ export type SettingsPane = "accessibility" | "screen-recording";
 /** Opens the pane in System Settings, with NeuralGTR already listed there (the system adds it on its first request). */
 export async function openScreenSettings(pane: SettingsPane): Promise<void> {
   if (process.platform !== "darwin") return;
+  await system.refresh();
   const perms = screenPermissions();
   if ((pane === "accessibility" ? perms.accessibility : perms.screenRecording) === "missing") await resetStaleGrant(pane);
-  if (pane === "accessibility") systemPreferences.isTrustedAccessibilityClient(true);
+  if (pane === "accessibility") await system.askAccessibility();
   else await requestRecording();
   await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?Privacy_${pane === "accessibility" ? "Accessibility" : "ScreenCapture"}`);
 }
@@ -157,16 +158,10 @@ async function requestRecording(): Promise<void> {
  * Clears this app's own entry for a permission it doesn't have, before asking again. macOS ties a grant to the app's
  * signature, so after an update with a new one (every ad hoc build, docs/product/code.md#screen-control) System
  * Settings still shows NeuralGTR switched on while the new build counts as not allowed, and switching it on again does
- * nothing. Reset, the request adds a fresh entry that works. Only our own bundle id (read from the running app's
- * Info.plist; none outside a .app bundle) and only a permission that is missing, so a working grant is never touched.
+ * nothing. Reset, the request adds a fresh entry that works. Only our own bundle id (none outside a .app bundle) and only a permission that is missing, so a working grant is never touched.
  */
 async function resetStaleGrant(pane: SettingsPane): Promise<void> {
-  let id: string | undefined;
-  try {
-    id = /<key>CFBundleIdentifier<\/key>\s*<string>([\w.-]+)<\/string>/.exec(readFileSync(path.join(path.dirname(process.execPath), "..", "Info.plist"), "utf8"))?.[1];
-  } catch {
-    return;
-  }
+  const id = system.bundleId();
   if (!id) return;
   await new Promise<void>((done) => {
     const p = spawn("/usr/bin/tccutil", ["reset", pane === "accessibility" ? "Accessibility" : "ScreenCapture", id], { stdio: "ignore" });
@@ -243,7 +238,7 @@ class Helper {
   private chain: Promise<unknown> = Promise.resolve();
 
   constructor(file: string) {
-    this.proc = spawn(file, [], { stdio: ["pipe", "pipe", "pipe"], env: {} });
+    this.proc = spawn(file, ["--app", String(system.appPid)], { stdio: ["pipe", "pipe", "pipe"], env: {} });
     readline.createInterface({ input: this.proc.stdout }).on("line", (line) => {
       let r: Reply;
       try {
@@ -282,84 +277,12 @@ class Helper {
   }
 }
 
-// ── The overlay and the bar ───────────────────────────────────────────────────────────────────────────────────────
-
-const BLUE = "47, 107, 255";
-
-const OVERLAY_HTML = `<!doctype html><meta charset="utf-8"><style>
-html,body{margin:0;height:100%;overflow:hidden;background:transparent}
-#glow{position:fixed;inset:0;box-shadow:inset 0 0 0 3px rgba(${BLUE},.9),inset 0 0 40px 10px rgba(${BLUE},.38);animation:b 2.4s ease-in-out infinite}
-body.paused #glow{animation:none;box-shadow:inset 0 0 0 3px rgba(240,160,40,.9),inset 0 0 32px 8px rgba(240,160,40,.3)}
-@keyframes b{50%{box-shadow:inset 0 0 0 2px rgba(${BLUE},.6),inset 0 0 22px 4px rgba(${BLUE},.22)}}
-#cur{position:fixed;left:0;top:0;display:flex;align-items:flex-start;gap:4px;transition:transform ${GLIDE_MS}ms cubic-bezier(.22,.8,.3,1);will-change:transform}
-#cur span{margin-top:16px;font:600 11px/1 system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;background:#2f6bff;border-radius:999px;padding:4px 7px;box-shadow:0 1px 3px rgba(0,0,0,.3)}
-#rip{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid rgba(${BLUE},.9);opacity:0;box-sizing:border-box}
-@media (prefers-reduced-motion: reduce){#glow{animation:none}#cur{transition:none}}
-</style><div id="glow"></div><div id="rip"></div><div id="cur"><svg viewBox="0 0 24 24" width="22" height="22" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))"><path d="M4 2.5 19.5 12l-6.6 1.6 3.9 7-2.9 1.5-3.8-7.1L5 19.4Z" fill="#2f6bff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><span>NeuralGTR</span></div>
-<script>
-const cur=document.getElementById("cur"),rip=document.getElementById("rip");
-const at=(x,y)=>cur.style.transform="translate("+(x-4)+"px,"+(y-2.5)+"px)";
-cur.style.transition="none";at(innerWidth/2,innerHeight/2);void cur.offsetWidth;cur.style.transition="";
-window.ngtrMove=(x,y)=>at(x,y);
-window.ngtrRipple=(x,y)=>{rip.style.left=x+"px";rip.style.top=y+"px";rip.animate([{opacity:1,transform:"scale(.3)"},{opacity:0,transform:"scale(1.4)"}],{duration:500,easing:"ease-out"})};
-window.ngtrPaused=(p)=>document.body.classList.toggle("paused",p);
-</script>`;
-
-/** The bar's buttons are plain links the main process catches (no script, no preload in that window). */
-const ACTION = "https://neuralgtr.invalid/";
-
-function barHtml(paused: boolean): string {
-  const link = "color:#fff;text-decoration:none;font-weight:600;padding:5px 10px;border-radius:7px;background:rgba(255,255,255,.14)";
-  return `<!doctype html><meta charset="utf-8"><body style="margin:0;background:transparent;font:13px system-ui,-apple-system,'Segoe UI',sans-serif;user-select:none">
-<div style="display:flex;align-items:center;gap:10px;height:40px;padding:0 6px 0 14px;border-radius:12px;background:rgba(20,24,36,.92);color:#fff;box-sizing:border-box">
-<span style="width:8px;height:8px;border-radius:50%;background:${paused ? "#f0a028" : "#2f6bff"}"></span>
-<span style="flex:1;white-space:nowrap">${paused ? "Screen control paused" : "NeuralGTR is using your screen"}</span>
-<a href="${ACTION}${paused ? "resume" : "pause"}" style="${link}">${paused ? "Resume" : "Pause"}</a>
-<a href="${ACTION}stop" style="${link};background:#d64545">Stop</a>
-<span style="opacity:.6;font-size:11px;padding-right:6px">Esc</span></div></body>`;
-}
-
-const html = (s: string) => `data:text/html;charset=utf-8,${encodeURIComponent(s)}`;
-
-/** A window of the overlay or the bar: no Node, no navigation, no permissions, kept out of screenshots. */
-function chromeWindow(bounds: Electron.Rectangle, clickable: boolean): BrowserWindow {
-  const ses = session.fromPartition("screen-control");
-  ses.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
-  ses.setPermissionCheckHandler(() => false);
-  const w = new BrowserWindow({
-    ...bounds,
-    show: false,
-    frame: false,
-    transparent: true,
-    hasShadow: false,
-    resizable: false,
-    movable: false,
-    minimizable: false,
-    maximizable: false,
-    fullscreenable: false,
-    focusable: false,
-    skipTaskbar: true,
-    enableLargerThanScreen: true,
-    webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, spellcheck: false, backgroundThrottling: false },
-  });
-  w.setAlwaysOnTop(true, "screen-saver");
-  // skipTransformProcessType: without it macOS's process type is switched, which hides every NeuralGTR window and the
-  // Dock icon for a moment each time an overlay is made (the app seemed to vanish when screen control started).
-  w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
-  w.setContentProtection(true);
-  if (!clickable) w.setIgnoreMouseEvents(true);
-  w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  return w;
-}
-
 // ── The session ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 let phase: ScreenPhase = { kind: "off" };
 let helper: Helper | null = null;
 /** False on Wayland: every action is asked about. */
 let identifies = true;
-let overlay: BrowserWindow | null = null;
-let bar: BrowserWindow | null = null;
 let shot: Shot | null = null;
 let idle: ReturnType<typeof setTimeout> | null = null;
 const resumers: { resolve: () => void; reject: (e: Error) => void }[] = [];
@@ -375,8 +298,7 @@ function send(e: ScreenEvent): void {
   }
   if (isPaused(was) !== isPaused(phase)) {
     const p = isPaused(phase);
-    void bar?.loadURL(html(barHtml(p)));
-    void overlay?.webContents.executeJavaScript(`ngtrPaused(${p})`).catch(() => {});
+    system.overlay.pause(p);
     if (!p) for (const r of resumers.splice(0)) r.resolve();
   }
 }
@@ -384,12 +306,11 @@ function send(e: ScreenEvent): void {
 function teardown(): void {
   helper?.kill();
   helper = null;
-  for (const w of [overlay, bar]) if (w && !w.isDestroyed()) w.destroy();
-  overlay = bar = null;
+  system.overlay.close();
   shot = null;
   if (idle) clearTimeout(idle);
   idle = null;
-  if (globalShortcut.isRegistered("Escape")) globalShortcut.unregister("Escape");
+  system.stopKey(null);
   for (const r of resumers.splice(0)) r.reject(new ToolError(STOPPED));
 }
 
@@ -423,43 +344,6 @@ export function screenTurnEnded(): void {
   win.show();
   if (process.platform === "darwin") app.focus({ steal: true });
   win.focus();
-}
-
-function stopKey(): void {
-  if (!globalShortcut.isRegistered("Escape")) globalShortcut.register("Escape", stopScreenControl);
-}
-
-function primaryFirst(): Display[] {
-  const main = screen.getPrimaryDisplay();
-  return [main, ...screen.getAllDisplays().filter((d) => d.id !== main.id)];
-}
-
-/** Puts the overlay and the bar on a screen (made the first time). */
-function showChrome(d: Display): void {
-  if (!overlay || overlay.isDestroyed()) {
-    overlay = chromeWindow(d.bounds, false);
-    void overlay.loadURL(html(OVERLAY_HTML)).then(() => overlay?.showInactive());
-  } else overlay.setBounds(d.bounds);
-  const width = 380;
-  const at = { x: Math.round(d.workArea.x + (d.workArea.width - width) / 2), y: d.workArea.y + 10, width, height: 40 };
-  if (!bar || bar.isDestroyed()) {
-    bar = chromeWindow(at, true);
-    // Pause, Resume and Stop are links; nothing else may load here.
-    bar.webContents.on("will-navigate", (ev, url) => {
-      ev.preventDefault();
-      const what = url.startsWith(ACTION) ? url.slice(ACTION.length) : "";
-      if (what === "pause" || what === "resume" || what === "stop") send({ type: what });
-    });
-    void bar.loadURL(html(barHtml(false))).then(() => bar?.showInactive());
-  } else bar.setBounds(at);
-  // A window can't be placed over the menu bar on macOS when it is made; it can be moved there after.
-  overlay.setBounds(d.bounds);
-}
-
-/** The overlay's window id as the input helper knows it (skipped when it looks for the app under a point). */
-function overlayId(): number[] {
-  const id = Number(overlay && !overlay.isDestroyed() ? overlay.getMediaSourceId().split(":")[1] : NaN);
-  return Number.isFinite(id) ? [id] : [];
 }
 
 const DENIED =
@@ -501,7 +385,7 @@ async function start(): Promise<void> {
   }
   helper = h;
   send({ type: "start" });
-  stopKey();
+  system.stopKey(stopScreenControl);
 }
 
 function touch(): void {
@@ -522,7 +406,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The app's own coordinates → the helper's: physical pixels on Windows and X11, the same points on macOS. */
 function helperPoint(p: { x: number; y: number }, s: Shot): { x: number; y: number } {
-  if (process.platform === "win32") return screen.dipToScreenPoint(p);
+  if (process.platform === "win32") return system.toPhysical(p);
   if (process.platform === "linux") return { x: p.x * s.scaleFactor, y: p.y * s.scaleFactor };
   return p;
 }
@@ -532,26 +416,22 @@ async function front(): Promise<ScreenApp | null> {
 }
 
 async function screenshot(display: number | null): Promise<ToolResult> {
-  const all = primaryFirst();
+  const all = system.displays();
   const d = all[display ?? 0];
   if (!d) throw new ToolError(`There ${all.length === 1 ? "is 1 screen" : `are ${all.length} screens`}: display ${all.length === 1 ? "0" : `0 to ${all.length - 1}`}.`);
   const inFront = await front();
   if (inFront) {
-    const why = refusal(inFront, "screenshot", inFront.pid === process.pid);
+    const why = refusal(inFront, "screenshot", own(inFront.pid));
     if (why) throw new ToolError(why);
   }
-  showChrome(d);
+  await system.overlay.show(d, (what) => send({ type: what }));
   const size = shotSize(d.bounds);
   // The glow and the bar stay out of the picture (content protection where the system has it, hidden for a moment too).
-  const chrome = [overlay, bar].filter((w): w is BrowserWindow => !!w && !w.isDestroyed());
-  for (const w of chrome) {
-    if (process.platform === "linux") w.hide();
-    else w.setOpacity(0);
-  }
+  await system.overlay.hide(true);
   await wait(90);
   try {
     // Without the Screen Recording permission macOS gives no sources and Electron rejects ("Failed to get sources").
-    const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size }).catch(() => []);
+    const sources = await system.sources("screen", size).catch(() => []);
     const src = sources.find((s) => s.display_id === String(d.id)) ?? sources[display ?? 0] ?? sources[0];
     if (!src || src.thumbnail.isEmpty()) {
       // Screen Recording was taken away (or not applied yet) since screen control started: show the setup again.
@@ -567,11 +447,7 @@ async function screenshot(display: number | null): Promise<ToolResult> {
       image,
     };
   } finally {
-    for (const w of chrome) {
-      if (w.isDestroyed()) continue;
-      if (process.platform === "linux") w.showInactive();
-      else w.setOpacity(1);
-    }
+    await system.overlay.hide(false);
   }
 }
 
@@ -585,7 +461,7 @@ async function allow(target: ScreenApp | null, a: ScreenAction): Promise<boolean
     return true;
   }
   if (!target) throw new ToolError("There's no app window there. Take a new screenshot.");
-  const why = refusal(target, "input", target.pid === process.pid);
+  const why = refusal(target, "input", own(target.pid));
   if (why) throw new ToolError(why);
   const key = appKey(target);
   if (!screenSettings().ask || approved(phase, key)) return false;
@@ -603,16 +479,16 @@ async function act(a: Exclude<ScreenAction, { kind: "screenshot" }>): Promise<To
     const p = toScreen(s, a.x, a.y);
     const hp = helperPoint(p.global, s);
     const point = { x: hp.x, y: hp.y, fx: p.fraction.x, fy: p.fraction.y };
-    const target = identifies ? ((await h.call({ op: "at", ...point, skip: overlayId() })).app as ScreenApp | null) : null;
+    const target = identifies ? ((await h.call({ op: "at", ...point, skip: system.overlay.ids() })).app as ScreenApp | null) : null;
     await allow(target, a);
     // The cursor glides there first, so the user sees where it will click.
-    void overlay?.webContents.executeJavaScript(`ngtrMove(${p.local.x},${p.local.y})`).catch(() => {});
-    await wait(GLIDE_MS);
+    system.overlay.move(p.local);
+    await wait(system.GLIDE_MS);
     await unpaused();
     const pid = target?.pid ?? null;
-    if (a.kind === "click") await h.call({ op: "click", ...point, button: a.button, count: a.count, pid, skip: overlayId() });
-    else await h.call({ op: "scroll", ...point, dx: a.dx, dy: a.dy, pid, skip: overlayId() });
-    if (a.kind === "click") void overlay?.webContents.executeJavaScript(`ngtrRipple(${p.local.x},${p.local.y})`).catch(() => {});
+    if (a.kind === "click") await h.call({ op: "click", ...point, button: a.button, count: a.count, pid, skip: system.overlay.ids() });
+    else await h.call({ op: "scroll", ...point, dx: a.dx, dy: a.dy, pid, skip: system.overlay.ids() });
+    if (a.kind === "click") system.overlay.ripple(p.local);
     const name = target ? ` in ${target.name}` : "";
     return {
       output:
@@ -634,11 +510,11 @@ async function act(a: Exclude<ScreenAction, { kind: "screenshot" }>): Promise<To
   }
   // Esc is the stop key while screen control runs; the model's own Esc goes through to the app.
   const escape = /^(esc|escape)$/i.test(a.keys);
-  if (escape) globalShortcut.unregister("Escape");
+  if (escape) system.stopKey(null);
   try {
     await h.call({ op: "key", keys: a.keys, pid });
   } finally {
-    if (escape && isOn(phase)) stopKey();
+    if (escape && isOn(phase)) system.stopKey(stopScreenControl);
   }
   return { output: `Pressed ${a.keys}${target ? ` in ${target.name}` : ""}.` };
 }
@@ -684,12 +560,12 @@ const NO_BACKGROUND = "Background app control isn't available on this system (Wa
 /** The apps' windows, front to back; NeuralGTR's own are never among them (the helper leaves them out too). */
 async function appWindows(h: Helper): Promise<AppWindow[]> {
   const list = ((await h.call({ op: "windows" })).windows as AppWindow[] | undefined) ?? [];
-  return list.filter((w) => w.pid !== process.pid);
+  return list.filter((w) => !own(w.pid));
 }
 
 /** May the model use this app? Refused apps throw; with "Ask before using each app" on, it is asked about once. */
 async function allowApp(w: AppWindow, action: "input" | "screenshot"): Promise<void> {
-  const why = refusal(w, action, w.pid === process.pid);
+  const why = refusal(w, action, own(w.pid));
   if (why) throw new ToolError(why);
   const key = appKey(w);
   if (!screenSettings().ask || bgApproved.has(key)) return;
@@ -698,11 +574,11 @@ async function allowApp(w: AppWindow, action: "input" | "screenshot"): Promise<v
 }
 
 /** One window's picture at most `width` wide, as the system has it even when other windows cover it; null if not shared. */
-async function captureWindow(w: AppWindow, width: number): Promise<Electron.NativeImage | null> {
+async function captureWindow(w: AppWindow, width: number): Promise<system.Picture | null> {
   const size = shotSize({ x: 0, y: 0, width: w.width, height: w.height });
   const scale = Math.min(1, width / size.width);
   const thumbnailSize = { width: Math.round(size.width * scale), height: Math.round(size.height * scale) };
-  const sources = await desktopCapturer.getSources({ types: ["window"], thumbnailSize, fetchWindowIcons: false }).catch(() => []);
+  const sources = await system.sources("window", thumbnailSize).catch(() => []);
   // Sources are "window:<id>:<n>"; on X11 the id can be the window manager's frame, so the title is the fallback.
   const byId = sources.find((s) => s.id.split(":")[1] === String(w.window));
   const byTitle = w.title ? sources.filter((s) => s.name === w.title) : [];
@@ -946,6 +822,7 @@ async function appTool(name: string, args: Record<string, unknown>): Promise<Too
 export function screenTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
   const run = async (): Promise<ToolResult> => {
     if (!binary) throw new ToolError("Screen control isn't installed in this copy of NeuralGTR.");
+    await system.refresh();
     if (screenSettings().access === "denied") throw new ToolError(DENIED);
     if (APP_TOOLS.has(name)) return appTool(name, args);
     const a = parseScreenCall(name, args);

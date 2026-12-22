@@ -1105,6 +1105,34 @@ describe("after a crash", () => {
     expect(t.view().sessions.s1.claim).toBeUndefined();
   });
 
+  it("tells a client on the wire that a field was cleared", async () => {
+    const t = setup([{ text: "ok" }]);
+    let far: HostView = emptyView();
+    t.host.subscribe((ev) => (far = applyEvent(far, JSON.parse(JSON.stringify(ev)) as HostEvent)));
+    await t.host.handle({ type: "session.create", session: session() });
+    t.hold();
+    void t.host.handle({ type: "session.send", id: "s1", text: "hi", ctx });
+    await vi.waitFor(() => expect(far.sessions.s1.claim).toBeDefined());
+    t.release();
+    await vi.waitFor(() => expect(far.running.s1).toBeUndefined());
+    expect("claim" in far.sessions.s1).toBe(false);
+  });
+
+  it("saves what the delay held back when the app quits, and nothing the ending does to the turn", async () => {
+    const t = setup([{ text: "too late" }]);
+    await t.host.handle({ type: "session.create", session: session() });
+    t.hold();
+    void t.host.handle({ type: "session.send", id: "s1", text: "hi", ctx });
+    await vi.waitFor(() => expect(t.bodies).toHaveLength(1));
+    await t.host.handle({ type: "session.set", id: "s1", set: { title: "just typed" } });
+    await t.host.close();
+    const kept = t.saved.get("s1");
+    expect(kept).toMatchObject({ title: "just typed", claim: expect.anything() });
+    t.release();
+    await vi.waitFor(() => expect(t.view().running.s1).toBeUndefined());
+    expect(t.saved.get("s1")).toBe(kept);
+  });
+
   const crashed = (attempts: number, over: Partial<CodeSession> = {}) =>
     session({
       claim: { ctx, attempts },
@@ -1119,7 +1147,6 @@ describe("after a crash", () => {
   it("continues a turn the app stopped in the middle of, with running calls marked stopped and the agent told", async () => {
     const t = setup([{ text: "Checked; carrying on." }], { recover: true, store: { loadAll: async () => [crashed(0)], put: async () => undefined, delete: async () => undefined } });
     await t.host.load();
-    await tick(); console.log(JSON.stringify(t.view().sessions.s1.items.map((x) => ({ k: x.kind, n: (x as { name?: string }).name, s: (x as { status?: string }).status, o: (x as { output?: string; text?: string }).output ?? (x as { text?: string }).text }))));
     await vi.waitFor(() => expect(t.bodies).toHaveLength(1));
     await vi.waitFor(() => expect(t.view().running.s1).toBeUndefined());
     const s = t.view().sessions.s1;

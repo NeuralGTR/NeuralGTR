@@ -1,0 +1,13 @@
+//! What the Code window shows, worked out from a [`HostView`](ngtr_protocol::HostView) (docs/product/desktop-core.md#the-session-models):
+//! the session list, a session's transcript rows, what it is doing, and what changed since the last look. Pure functions
+//! over plain data. They give facts, never words: the interface has the words, in the user's language.
+
+mod activity;
+mod changes;
+mod list;
+mod transcript;
+
+pub use activity::{Activity, activity};
+pub use changes::{TextChange, first_change, text_change};
+pub use list::{ListedSession, session_list};
+pub use transcript::{Row, Working, quiet_run, transcript};

@@ -46,6 +46,7 @@ import {
   type HostEvent,
   type HostResults,
   type HostView,
+  type SessionChange,
   type RewindRestore,
   type RunContext,
   type RunView,
@@ -153,6 +154,11 @@ export interface AgentHost {
    * are older than the host keeps: then the client takes a `snapshot` instead.
    */
   since(seq: number): HostEvent[] | null;
+  /**
+   * Before the program ends: writes what the save delay still holds back, then saves nothing more, so what the ending
+   * does to a running turn isn't kept and the turn can go on at the next start.
+   */
+  close(): Promise<void>;
 }
 
 /**
@@ -265,6 +271,8 @@ export function createHost(env: HostEnv): AgentHost {
   const endings = new Map<string, string[]>();
   const listeners = new Set<(ev: HostEvent) => void>();
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const writes = new Set<Promise<void>>();
+  let closing = false;
   const mcpErrorsShown = new Map<string, string>();
   // Problems with a project's references.json, shown once each (docs/product/code.md#references).
   const referenceNotesShown = new Set<string>();
@@ -293,15 +301,22 @@ export function createHost(env: HostEnv): AgentHost {
     for (const fn of listeners) fn(full);
   };
 
+  /** Streaming flags aren't saved: a reloaded session isn't running. */
+  const stored = (s: CodeSession): CodeSession => ({ ...s, items: s.items.map((it) => (it.kind === "assistant" ? { ...it, streaming: false } : it)) });
   const save = (id: string) => {
     clearTimeout(saveTimers.get(id));
     saveTimers.delete(id);
     const s = sessions.get(id);
-    // Streaming flags aren't saved: a reloaded session isn't running.
-    if (s) void env.store.put({ ...s, items: s.items.map((it) => (it.kind === "assistant" ? { ...it, streaming: false } : it)) }).catch(() => undefined);
+    if (!s || closing) return;
+    const write = env.store
+      .put(stored(s))
+      .catch(() => undefined)
+      .finally(() => writes.delete(write));
+    writes.add(write);
   };
   const persist = (id: string) => {
     clearTimeout(saveTimers.get(id));
+    if (closing) return;
     saveTimers.set(
       id,
       setTimeout(() => save(id), 600),
@@ -345,7 +360,8 @@ export function createHost(env: HostEnv): AgentHost {
     const next = { ...s, ...change, updatedAt: Date.now() };
     sessions.set(id, next);
     const from = items ? firstChange(s.items, items) : 0;
-    emit({ type: "session.changed", id, change: { ...rest, updatedAt: next.updatedAt }, ...(items ? { items: { from, items: items.slice(from) } } : {}) });
+    const sent = Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v ?? null])) as SessionChange;
+    emit({ type: "session.changed", id, change: { ...sent, updatedAt: next.updatedAt }, ...(items ? { items: { from, items: items.slice(from) } } : {}) });
     persist(id);
   };
 
@@ -1801,6 +1817,16 @@ export function createHost(env: HostEnv): AgentHost {
       // Kept events run from recent[0].seq to seq without gaps.
       if (!recent.length || after < recent[0].seq - 1) return null;
       return recent.slice(after - recent[0].seq + 1);
+    },
+    async close() {
+      if (closing) return;
+      closing = true;
+      const unsaved = [...saveTimers.keys()].flatMap((id) => sessions.get(id) ?? []);
+      for (const timer of saveTimers.values()) clearTimeout(timer);
+      saveTimers.clear();
+      // After the writes already on their way, so an older one can't land last.
+      await Promise.all(writes);
+      await Promise.all(unsaved.map((s) => env.store.put(stored(s)).catch(() => undefined)));
     },
     snapshot: () => ({
       loaded,

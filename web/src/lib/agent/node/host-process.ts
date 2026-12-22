@@ -52,9 +52,13 @@ export interface HostConfig {
 
 /** Main process -> host. */
 export type ToHost =
-  | { t: "init"; origin: string; token: string; dir: string; providers: string | null; search?: string | null; phones: PhonePairing[]; sessionLog?: boolean; /** This computer, as a browser using its models sees it. */ computer?: { name: string; platform: string } }
+  | { t: "init"; origin: string; token: string; dir: string; providers: string | null; search?: string | null; phones: PhonePairing[]; sessionLog?: boolean; /** This computer, as a browser using its models sees it. */ computer?: { name: string; platform: string }; /** false: this app has no browser for the agent. */ browser?: boolean }
   | { t: "command"; id: number; cmd: HostCommand }
   | { t: "snapshot"; id: number }
+  /** The app is quitting: answered once every session is written. */
+  | { t: "close"; id: number }
+  /** The models the bundled server offers with the app's connections, for an app whose window isn't a page. */
+  | { t: "models"; id: number }
   | { t: "config"; config: HostConfig }
   /** `search`: the page's search backend header (lib/search/backends.ts), for the web tools. */
   | { t: "providers"; value: string | null; search?: string | null }
@@ -164,7 +168,7 @@ export function startHostProcess(port: Port): void {
       recover: true,
       automations: automationStore(path.join(m.dir, "code-automations.json")),
       workspaces: workspaceStore(path.join(m.dir, WORKSPACES_FILE)),
-      browser: true,
+      browser: m.browser !== false,
       // The agent's session and worktree tools (docs/product/code.md#session-and-worktree-tools).
       worktrees: true,
       // The user's own browser, through the extension (docs/product/browser-extension.md): the app's port is the first.
@@ -249,6 +253,10 @@ export function startHostProcess(port: Port): void {
           await host.load();
           return host.snapshot();
         });
+      case "close":
+        return reply(m.id, async () => host?.close());
+      case "models":
+        return reply(m.id, () => fetchModels());
       case "diagnose":
         return reply(m.id, () => diagnose(host?.snapshot() ?? null, m.ask));
     }

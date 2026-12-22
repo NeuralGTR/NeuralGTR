@@ -107,18 +107,60 @@ export function diffStats(lines: DiffLine[]): {
   return { added, removed };
 }
 
+/**
+ * What each line of a unified diff is; null for headers and unchanged lines. Only lines inside a hunk are added or
+ * removed: there `--- x` is the removed line `-- x`, not a header.
+ */
+export function unifiedKinds(lines: readonly string[]): ("add" | "del" | "hunk" | null)[] {
+  let inHunk = false;
+  return lines.map((l) => {
+    if (l.startsWith("diff --git ")) inHunk = false;
+    else if (l.startsWith("@@ ")) {
+      inHunk = true;
+      return "hunk";
+    }
+    return !inHunk ? null : l.startsWith("+") ? "add" : l.startsWith("-") ? "del" : null;
+  });
+}
+
+const ESCAPES: Record<string, string> = { a: "\x07", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v" };
+
+/** Git writes a path with unusual characters in quotes, its bytes as `\303\251`. */
+function unquotePath(name: string): string {
+  if (!/^".*"$/.test(name)) return name;
+  return name.slice(1, -1).replace(/\\(?:([0-7]{3}(?:\\[0-7]{3})*)|(.))/g, (_, bytes: string | undefined, char: string) =>
+    bytes ? new TextDecoder().decode(Uint8Array.from(bytes.split("\\"), (b) => parseInt(b, 8))) : (ESCAPES[char] ?? char),
+  );
+}
+
+/** The path of one file's part of a git diff: from the lines that name one path, else from `diff --git a/x b/x`. */
+function diffPath(lines: readonly string[]): string {
+  const hunk = lines.findIndex((l) => l.startsWith("@@ "));
+  const headers = hunk < 0 ? lines : lines.slice(0, hunk);
+  // Git ends a name that has spaces with a tab.
+  const after = (start: string) => {
+    const line = headers.find((l) => l.startsWith(start));
+    return line === undefined ? null : unquotePath(line.slice(start.length).replace(/\t$/, ""));
+  };
+  const side = (start: string, prefix: string) => {
+    const name = after(start);
+    return name?.startsWith(prefix) ? name.slice(prefix.length) : null;
+  };
+  const named = side("+++ ", "b/") ?? after("rename to ") ?? after("copy to ") ?? side("--- ", "a/");
+  if (named !== null) return named;
+  // No other line names it (a mode change, a binary): both halves are the same path, so the middle is known.
+  const names = lines[0].slice("diff --git ".length);
+  const b = unquotePath(names.slice(Math.floor(names.length / 2) + 1));
+  return b.startsWith("b/") ? b.slice(2) : names;
+}
+
 /** Files in a unified diff (git diff output), with their part of the text. */
 export function splitUnifiedDiff(diff: string): { path: string; text: string; added: number; removed: number }[] {
   const parts = diff.split(/^(?=diff --git )/m).filter((p) => p.startsWith("diff --git "));
   return parts.map((text) => {
-    const m = /^diff --git a\/(.+?) b\/(.+)$/m.exec(text);
-    let added = 0;
-    let removed = 0;
-    for (const line of text.split("\n")) {
-      if (line.startsWith("+") && !line.startsWith("+++")) added++;
-      else if (line.startsWith("-") && !line.startsWith("---")) removed++;
-    }
-    return { path: m?.[2] ?? "?", text, added, removed };
+    const lines = text.split("\n");
+    const kinds = unifiedKinds(lines);
+    return { path: diffPath(lines), text, added: kinds.filter((k) => k === "add").length, removed: kinds.filter((k) => k === "del").length };
   });
 }
 

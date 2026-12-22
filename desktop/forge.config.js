@@ -74,7 +74,7 @@ export default {
     // icon.png: the tray icon while Code turns run with no window (src/main.ts); icon-512.png: the menu icon of the
     // AUR package (packaging/aur).
     extraResource: ["build/web", "build/agent-host", "build/cli", "assets/icon.png", "assets/icon-512.png", "assets/trayTemplate.png", "assets/trayTemplate@2x.png"],
-    ignore: [/^\/(src|scripts|build|out|assets|native|packaging)\//, /^\/(tsconfig\.json|eslint\.config\.js|vitest\.config\.ts|forge\.config\.js)$/, /\.map$/],
+    ignore: [/^\/(src|scripts|build|out|assets|native|packaging)\//, /^\/dist\/app-host/ /* the native app's, docs/product/desktop-core.md#the-app-host */, /^\/(tsconfig\.json|eslint\.config\.js|vitest\.config\.ts|forge\.config\.js)$/, /\.map$/],
     extendInfo: {
       NSMicrophoneUsageDescription: "NeuralGTR uses the microphone when you talk to it (voice input and voice mode).",
       NSLocationUsageDescription: "NeuralGTR uses your location only when you turn it on in Settings, for local answers.",

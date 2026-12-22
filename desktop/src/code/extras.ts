@@ -4,9 +4,10 @@
  * dialog first (all but `notify`, which only shows text the user can dismiss); this file does the work.
  */
 
-import { Notification, clipboard, desktopCapturer, screen, shell } from "electron";
+import { Notification, clipboard, shell } from "electron";
 
 import { ToolError, clip, openableUrl } from "./rules.js";
+import { displays, refresh, sources } from "./screen-system.js";
 import type { ToolResult } from "./tools.js";
 
 /** Notifications per minute, so a looping model can't flood the screen. */
@@ -31,11 +32,14 @@ export async function runExtraTool(name: string, a: Record<string, unknown>): Pr
       return { output: `Copied ${a.text.length} characters to the clipboard.` };
     }
     case "take_screenshot": {
-      const display = screen.getPrimaryDisplay();
-      const scale = Math.min(1, 1600 / display.size.width);
-      const size = { width: Math.round(display.size.width * scale), height: Math.round(display.size.height * scale) };
-      const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size });
-      const shot = sources.find((s) => s.display_id === String(display.id)) ?? sources[0];
+      await refresh();
+      const display = displays()[0];
+      if (!display) throw new ToolError("No screenshot: there is no screen.");
+      const { width, height } = display.bounds;
+      const scale = Math.min(1, 1600 / width);
+      const size = { width: Math.round(width * scale), height: Math.round(height * scale) };
+      const all = await sources("screen", size);
+      const shot = all.find((s) => s.display_id === String(display.id)) ?? all[0];
       if (!shot || shot.thumbnail.isEmpty())
         throw new ToolError("No screenshot: allow NeuralGTR under System Settings → Privacy & Security → Screen Recording, then try again.");
       const image = `data:image/jpeg;base64,${shot.thumbnail.toJPEG(70).toString("base64")}`;

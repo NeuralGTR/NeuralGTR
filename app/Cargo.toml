@@ -1,0 +1,45 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+ngtr-client = { path = "crates/ngtr-client" }
+ngtr-keychain = { path = "crates/ngtr-keychain" }
+ngtr-host = { path = "crates/ngtr-host" }
+ngtr-protocol = { path = "crates/ngtr-protocol" }
+ngtr-session = { path = "crates/ngtr-session" }
+ngtr-text = { path = "crates/ngtr-text" }
+
+apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
+base64 = "0.23.1"
+chacha20poly1305 = { version = "0.11.0", features = ["getrandom"] }
+clap = { version = "4.6.10", features = ["derive"] }
+comrak = { version = "1.4.0", default-features = false }
+futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
+indexmap = { version = "2.15.0", features = ["serde"] }
+keyring-core = "1.1.0"
+pretty_assertions = "1.4.1"
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+similar = "3.3.0"
+thiserror = "2.0.21"
+tokio = { version = "1.55.0", features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }
+tokio-tungstenite = { version = "0.30.0", features = ["rustls-tls-native-roots"] }
+
+windows-native-keyring-store = { version = "1.1.0", default-features = false }
+zbus-secret-service-keyring-store = { version = "1.0.1", features = ["rt-async-io-crypto-rust"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

@@ -3176,7 +3176,8 @@ itself, so the screen tools go only to a model that reads images (`vision` in th
 The input itself goes through `ngtr-input` (`desktop/native/input`), a small Rust helper that ships with the app. The main
 process asks it which app is under the point (or has the keyboard), checks that app (and asks about it, if that's on), then sends the
 action with that app's process id. The helper checks again right before it posts that the same app is still there, and
-refuses if it isn't.
+refuses if it isn't. NeuralGTR's own windows are those of the program that started the helper and of the one named with
+`--app <process id>`.
 
 **While it runs** the screen's edges glow and a NeuralGTR cursor glides to each point before the click, with a ripple
 where it lands, as the [browser extension](browser-extension.md) does in a tab. A bar at the top of the screen offers

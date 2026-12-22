@@ -18,6 +18,7 @@ const e = vi.hoisted(() => ({
   answer: { response: 0, checkboxChecked: false },
   asked: [] as string[],
   awake: 0,
+  killed: 0,
 }));
 
 vi.mock("electron", () => {
@@ -36,7 +37,7 @@ vi.mock("electron", () => {
       fork: () => {
         const p = new EventEmitter();
         e.host = { emit: (n, m) => void p.emit(n, m), got: [] };
-        return Object.assign(p, { stdout: null, stderr: null, kill: () => true, postMessage: (m: Record<string, unknown>) => void e.host!.got.push(m) });
+        return Object.assign(p, { stdout: null, stderr: null, kill: () => (e.killed++, true), postMessage: (m: Record<string, unknown>) => void e.host!.got.push(m) });
       },
     },
     shell: stub,
@@ -55,6 +56,8 @@ vi.mock("electron", () => {
 const resources = Object.getOwnPropertyDescriptor(process, "resourcesPath");
 let work: { sharing: boolean } | null = null;
 
+let stop: () => Promise<void> = async () => undefined;
+
 /** A launch of the app with what userData holds. */
 async function launch() {
   e.handlers.clear();
@@ -62,7 +65,7 @@ async function launch() {
   const { installAgentHost } = await import("./agent-host");
   const { APP_ORIGIN } = await import("../policy");
   await (await import("../keychain")).startKeychain();
-  await installAgentHost({ origin: "http://127.0.0.1:9", token: "t" }, (w) => (work = w), () => undefined);
+  ({ stop } = await installAgentHost({ origin: "http://127.0.0.1:9", token: "t" }, (w) => (work = w), () => undefined));
   return async (channel: string, arg: unknown = {}, url = `${APP_ORIGIN}/app`) => (await e.handlers.get(channel)!({ senderFrame: { url }, sender: {} }, arg)) as { ok: boolean; value?: unknown; error?: string };
 }
 
@@ -185,5 +188,29 @@ describe("Local Anywhere in the main process", () => {
     const call = await launch();
     await call("anywhere:set", bad);
     expect((await call("anywhere:get")).value).toEqual({ on: false, awake: false, trust: "ask" });
+  });
+});
+
+describe("quitting", () => {
+  it.each([
+    ["once the sessions are written", true],
+    ["after two seconds when the host doesn't answer", false],
+  ])("ends the agent's process %s", async (_, answers) => {
+    await launch();
+    vi.useFakeTimers();
+    try {
+      e.killed = 0;
+      const stopped = stop();
+      const asked = e.host!.got.at(-1)!;
+      expect(asked.t).toBe("close");
+      await vi.advanceTimersByTimeAsync(1_900);
+      expect(e.killed).toBe(0);
+      if (answers) e.host!.emit("message", { t: "reply", id: asked.id, ok: true, value: null });
+      else await vi.advanceTimersByTimeAsync(100);
+      await stopped;
+      expect(e.killed).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
