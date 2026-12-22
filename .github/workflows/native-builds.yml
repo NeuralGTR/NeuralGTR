@@ -1,5 +1,5 @@
 # The native app's packages (docs/product/desktop-core.md#packages): built on each system for each processor, started there,
-# and on three of them updated from one version to the next. By hand from the Actions tab, and on pull requests that change
+# and updated from one version to the next where the app does that itself. By hand from the Actions tab, and on pull requests that change
 # how it is packaged. Never on a release: the app people install is the Electron one (desktop-builds.yml).
 #
 # Nothing here is signed for users, and no secret is read. The update feed and key are for this run only.
@@ -70,9 +70,9 @@ jobs:
         include:
           - { name: "macOS (arm64, x64)", os: macos-latest, script: mac, arches: arm64 x64, update: arm64 }
           - { name: Windows (x64), os: windows-latest, script: windows, arches: x64, update: x64 }
-          - { name: Windows (arm64), os: windows-11-arm, script: windows, arches: arm64 }
+          - { name: Windows (arm64), os: windows-11-arm, script: windows, arches: arm64, update: arm64 }
           - { name: Linux (x64), os: ubuntu-22.04, script: linux, arches: "", update: "yes" }
-          - { name: Linux (arm64), os: ubuntu-24.04-arm, script: linux, arches: "" }
+          - { name: Linux (arm64), os: ubuntu-24.04-arm, script: linux, arches: "", update: "yes" }
     defaults:
       run:
         shell: bash
