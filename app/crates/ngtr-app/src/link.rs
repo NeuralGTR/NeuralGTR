@@ -124,10 +124,8 @@ async fn questions(mut from_host: UnboundedReceiver<FromHost>, open: Open, to: P
         let q = match message {
             FromHost::Question(q) => q,
             FromHost::Notice { channel, data } => {
-                if channel == "code:terminal"
-                    && let Ok(said) = serde_json::from_value(data)
-                {
-                    to.send(Msg::ShellSaid(said));
+                if !to.send(Msg::Notice(channel, data)) {
+                    return;
                 }
                 continue;
             }

@@ -11,7 +11,7 @@ use everglass::prelude::*;
 use ngtr_client::State;
 use ngtr_protocol::{
     Answer, Approval, Ask, HostCommand, HostView, Item as Said, MessageDialog, Mode, PlanStatus, Project, RunContext, Session,
-    SessionSettings, TerminalEvent,
+    SessionSettings,
 };
 use serde_json::{Value, json};
 
@@ -64,7 +64,8 @@ pub enum Msg {
     State(State),
     Reply(Tag, Result<Value, String>),
     Asked(u64, Ask),
-    ShellSaid(TerminalEvent),
+    /// What the host tells its window, on this channel.
+    Notice(String, Value),
     // From the user.
     Search(String),
     Draft(String),
@@ -518,7 +519,14 @@ impl App for Desk {
             }
             Msg::Reply(Tag::Read, read) => self.have_read(read, cx),
             Msg::Reply(Tag::Terminal(id, does), reply) => self.shell_replied(&id, does, reply, cx),
-            Msg::ShellSaid(said) => self.shell_said(said),
+            // The other channels belong to parts the window doesn't have yet, or to a newer host.
+            Msg::Notice(channel, data) => {
+                if channel == "code:terminal"
+                    && let Ok(said) = serde_json::from_value(data)
+                {
+                    self.shell_said(said);
+                }
+            }
             Msg::Reply(tag, Ok(value)) => self.replied(tag, value, cx),
             Msg::Reply(Tag::Models, Err(error)) => {
                 let words = self

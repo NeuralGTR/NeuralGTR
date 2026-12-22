@@ -593,6 +593,16 @@ fn escape_in_a_program_stops_no_task() {
 }
 
 #[test]
+fn a_notice_the_window_doesnt_know_changes_nothing() {
+    let (mut s, stage) = shell();
+    let before = s.look();
+    stage.say(Msg::Notice("code:something-new".into(), json!({ "project": 3 })));
+    stage.say(Msg::Notice("code:terminal".into(), json!({ "not": "a terminal" })));
+    s.settle();
+    assert_eq!(s.look(), before);
+}
+
+#[test]
 fn a_terminal_is_told_its_size() {
     let (mut s, stage) = shell();
     let sizes = |stage: &Stage| -> Vec<(u64, u64)> {

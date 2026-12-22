@@ -73,9 +73,7 @@ pub fn desk(language: &str, view: Value) -> (Desk, Stage) {
 fn shell(to: &Proxy<Msg>, project: &str, channel: &str, arg: Option<&Value>) -> Option<Value> {
     let say = |added: &str, busy: bool, screen: Value| {
         let said = json!({ "project": project, "added": added, "busy": busy, "alive": channel != "code:terminal-close", "cwd": "/home/sam/shop/src", "code": null, "screen": screen });
-        to.send(Msg::ShellSaid(
-            serde_json::from_value(said).expect("a notice as the host writes it"),
-        ));
+        to.send(Msg::Notice("code:terminal".to_owned(), said));
     };
     let vim = |mode: &str| {
         let mut lines = vec![

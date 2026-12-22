@@ -4,18 +4,34 @@
 use serde_json::Value;
 
 macro_rules! catalogs {
-    ($($locale:literal),*) => {
-        const CATALOGS: &[(&str, [(&str, &str); 2])] = &[$((
-            $locale,
-            [
-                ("code", include_str!(concat!("../../../../web/src/messages/", $locale, "/code.json"))),
-                ("chat", include_str!(concat!("../../../../web/src/messages/", $locale, "/chat.json"))),
-            ],
-        )),*];
+    ([$($locale:literal),*], $names:tt) => {
+        const CATALOGS: &[(&str, &[(&str, &str)])] = &[$(($locale, catalogs!(@files $locale, $names))),*];
+    };
+    (@files $locale:literal, [$($name:literal),*]) => {
+        &[$(($name, include_str!(concat!("../../../../web/src/messages/", $locale, "/", $name, ".json")))),*]
     };
 }
-// The first is the fallback.
-catalogs!("en", "de", "fr", "es", "pt-BR", "ja", "zh-Hans");
+// The first language is the fallback. The catalogs of the app's own screens; the website's and the console's stay out.
+catalogs!(
+    ["en", "de", "fr", "es", "pt-BR", "ja", "zh-Hans"],
+    [
+        "account",
+        "chat",
+        "code",
+        "common",
+        "composer",
+        "desktop",
+        "errors",
+        "localModels",
+        "pairing",
+        "settings",
+        "share",
+        "shortcuts",
+        "sidebar",
+        "ui",
+        "updates"
+    ]
+);
 
 #[derive(Debug, Clone)]
 pub enum Arg {
