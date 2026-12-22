@@ -3,7 +3,7 @@
 use everglass::agent::Session;
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::words::Words;
-use ngtr_app::{Does, Handed, Msg, Out, Tag};
+use ngtr_app::{Does, Fact, Handed, Msg, Out, Tag};
 use ngtr_client::State;
 use ngtr_protocol::{Answer, Approval, Ask, HostCommand, HostView, Mode};
 use serde_json::{Value, json};
@@ -11,6 +11,8 @@ use serde_json::{Value, json};
 fn open(view: Value) -> (Session, Stage) {
     let (desk, stage) = sample::desk("en", view);
     let mut s = everglass::test(desk);
+    // The panel beside the first session comes once the window's size is known.
+    s.wait(0.1);
     s.settle();
     stage.take();
     (s, stage)
@@ -18,6 +20,18 @@ fn open(view: Value) -> (Session, Stage) {
 
 fn sample() -> (Session, Stage) {
     open(sample::view())
+}
+
+/// Without the panel, for what happens in a narrower window.
+fn alone() -> (Session, Stage) {
+    let (mut s, stage) = sample();
+    s.click("#close-panel").unwrap();
+    (s, stage)
+}
+
+fn orders(stage: &Stage) -> Vec<Out> {
+    let sent = stage.take().into_iter();
+    sent.filter(|o| matches!(o, Out::Order(..))).collect()
 }
 
 fn commands(stage: &Stage) -> Vec<HostCommand> {
@@ -333,7 +347,7 @@ fn a_rewind_brings_the_words_back_and_redo_takes_them_away() {
     s.key("escape").unwrap();
     s.click("#rewind-u1").unwrap();
     s.click("menu-item \"Files and conversation\"").unwrap();
-    let sent = stage.take();
+    let sent = orders(&stage);
     let [Out::Order(tag, HostCommand::Rewind { id, item_id, restore, .. })] = &sent[..] else {
         panic!("one order")
     };
@@ -348,7 +362,7 @@ fn a_rewind_brings_the_words_back_and_redo_takes_them_away() {
     stage.say(Msg::View(std::sync::Arc::new(serde_json::from_value::<HostView>(view).unwrap())));
     s.settle();
     s.click("button \"Redo\"").unwrap();
-    let sent = stage.take();
+    let sent = orders(&stage);
     let [Out::Order(tag, HostCommand::Redo { .. })] = &sent[..] else {
         panic!("one order")
     };
@@ -431,7 +445,7 @@ fn command(typed: &str, answer: Result<Value, String>) -> (Session, Stage) {
 
 #[test]
 fn the_slash_menu_is_moved_through_and_filled_in_from_the_keyboard() {
-    let (mut s, stage) = sample();
+    let (mut s, stage) = alone();
     s.click("list-item \"Fix the cart total\"").unwrap();
     s.click("#message").unwrap();
     s.type_text("/").unwrap();
@@ -638,7 +652,7 @@ fn a_host_that_is_gone_is_said_with_a_way_back() {
         error: ngtr_client::LinkError::Dropped,
     }));
     s.settle();
-    assert!(s.find("button \"Delete\"").is_err(), "its questions went with it");
+    assert!(!s.look().contains("dialog \""), "its questions went with it");
     s.click("button \"Retry\"").unwrap();
     assert!(matches!(stage.take()[..], [Out::Retry]));
 }
@@ -648,10 +662,11 @@ fn it_passes_the_audit_everywhere() {
     for title in ["Fix the cart total", "Update the packages", "Search in notes", "New session"] {
         let (mut s, _) = sample();
         s.click(&format!("list-item \"{title}\"")).unwrap();
+        s.click("#close-panel").unwrap();
         let found = s.audit_everywhere();
         assert!(found.is_empty(), "{title}: {found:#?}");
     }
-    let (mut s, stage) = sample();
+    let (mut s, stage) = alone();
     ask(&mut s, &stage, 1, "dialog.message", delete_dialog());
     let found = s.audit_everywhere();
     assert!(found.is_empty(), "{found:#?}");
@@ -662,6 +677,7 @@ fn every_language_fits_a_phone() {
     for locale in Words::locales() {
         let mut s = everglass::test(sample::desk(locale, sample::view()).0);
         s.click("list-item \"Update the packages\"").unwrap();
+        s.click("#close-panel").unwrap();
         s.set("size 375x740, touch").unwrap();
         let found = s.audit();
         assert!(found.is_empty(), "{locale}: {found:#?}");
@@ -1052,20 +1068,179 @@ fn the_terminal_passes_the_audit_everywhere() {
     for locale in Words::locales() {
         let mut s = everglass::test(sample::desk(locale, sample::view()).0);
         s.click("list-item \"Update the packages\"").unwrap();
-        s.click("#toggle-panel").unwrap();
+        s.key("ctrl+`").unwrap();
         s.set("size 375x740, touch").unwrap();
         let found = s.audit();
         assert!(found.is_empty(), "{locale}: {found:#?}");
     }
 }
 
-/// The tabs in the row, the shown one in brackets.
+/// The first session in a window with room for the panel.
+fn beside() -> (Session, Stage) {
+    let (mut s, stage) = sample();
+    s.set("size 1400x3000").unwrap();
+    s.settle();
+    s.click("list-item \"Update the packages, Waiting for your OK\"").unwrap();
+    s.settle();
+    stage.take();
+    s.click("list-item \"Fix the cart total\"").unwrap();
+    s.settle();
+    (s, stage)
+}
+
+#[test]
+fn the_overview_is_beside_a_session_only_where_there_is_room() {
+    let (mut s, stage) = beside();
+    assert!(s.find("tab \"Overview\"").unwrap().checked == Some(true));
+    // Closed, it is there again for the next session, whose project is asked about once.
+    s.click("#close-panel").unwrap();
+    assert!(s.find("#panel").is_err());
+    stage.take();
+    s.click("list-item \"Search in notes, Plan ready for review\"").unwrap();
+    s.settle();
+    assert!(s.find("#panel").is_ok());
+    let asked = stage.take();
+    for channel in ["code:instructions", "code:hooks", "code:mcp-servers", "code:background-list"] {
+        let here = |o: &Out| matches!(o, Out::Call(Tag::Fact(..), c, Some(a)) if *c == channel && a["project"] == "p2");
+        assert_eq!(asked.iter().filter(|o| here(o)).count(), 1, "{channel}");
+    }
+    let (mut s, stage) = alone();
+    s.set("size 800x700").unwrap();
+    s.settle();
+    s.click("list-item \"Fix the cart total\"").unwrap();
+    assert!(s.find("#panel").is_err());
+    assert!(!stage.take().iter().any(|o| matches!(o, Out::Call(Tag::Fact(..), ..))));
+}
+
+#[test]
+fn the_overview_shows_the_session_and_changes_it() {
+    let (mut s, stage) = beside();
+    let look = s.look();
+    for words in [
+        "Done",
+        "gpt-oss-20b",
+        "Found: read before every task",
+        "A git repository",
+        "None of yours",
+        "Files saved",
+        "of 131,072 tokens",
+    ] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    stage.take();
+    s.click("radio-button \"Plan\"").unwrap();
+    s.click("switch \"Computer access\"").unwrap();
+    s.click("switch \"Show on other devices\"").unwrap();
+    s.fill("#session-name", " Cart ").unwrap();
+    s.key("enter").unwrap();
+    let set: Vec<_> = commands(&stage)
+        .into_iter()
+        .map(|c| {
+            if let HostCommand::Set { set, .. } = c {
+                set
+            } else {
+                panic!("{c:?}")
+            }
+        })
+        .collect();
+    let [mode, computer, local, title] = &set[..] else {
+        panic!("{set:?}")
+    };
+    assert_eq!(mode.mode, Some(Mode::Plan));
+    assert_eq!((computer.computer, local.local), (Some(false), Some(true)));
+    assert_eq!(title.title.as_deref(), Some("Cart"));
+    // Without Enter it is kept a moment after the last letter, once.
+    s.fill("#session-name", "Total").unwrap();
+    s.wait(3.0);
+    let kept = commands(&stage);
+    assert!(
+        matches!(&kept[..], [HostCommand::Set { set, .. }] if set.title.as_deref() == Some("Total")),
+        "{kept:?}"
+    );
+    s.click("#overview-delete").unwrap();
+    assert!(commands(&stage).is_empty(), "it is asked about first");
+}
+
+#[test]
+fn the_panel_is_under_the_tabs_and_leaves_the_message_row_its_room() {
+    let (mut s, stage) = sample();
+    s.set("size 1100x740").unwrap();
+    s.settle();
+    s.click("list-item \"Update the packages, Waiting for your OK\"").unwrap();
+    s.settle();
+    let [panel, tabs, head] = ["#panel", "tab \"Update the packages\"", "#side-overview"].map(|w| s.find(w).unwrap().rect);
+    assert!(panel.y0 >= tabs.y1 && head.y0 >= tabs.y1, "{panel:?} {tabs:?}");
+    s.type_text("go on").unwrap();
+    s.settle();
+    for button in ["#later", "#stop", "#send"] {
+        assert!(s.find(button).unwrap().rect.x1 < panel.x0, "{button}");
+    }
+    stage.take();
+}
+
+#[test]
+fn a_session_already_open_at_the_start_has_its_panel_too() {
+    let (mut s, _) = sample();
+    assert!(s.find("#panel").is_ok());
+}
+
+#[test]
+fn the_projects_own_hooks_and_servers_can_be_asked_about_again() {
+    let (mut s, stage) = beside();
+    let theirs = |what: &str| json!({ "user": [], "project": { what: [{ "name": "db", "event": "after_tool", "command": "npx", "args": ["db"] }], "error": null, "trusted": true } });
+    stage.say(Msg::Reply(Tag::Fact(Fact::Hooks, "p1".into()), Ok(theirs("hooks"))));
+    stage.say(Msg::Reply(Tag::Fact(Fact::Servers, "p1".into()), Ok(theirs("servers"))));
+    // Of another project, come too late.
+    stage.say(Msg::Reply(
+        Tag::Fact(Fact::Git, "p2".into()),
+        Ok(json!({ "output": "not a git repository" })),
+    ));
+    s.settle();
+    let look = s.look();
+    assert!(
+        look.contains("after_tool: npx") && look.contains("db: npx db") && look.contains("A git repository"),
+        "{look}"
+    );
+    stage.take();
+    s.click("button \"Ask again before they run\"").unwrap();
+    s.click("button \"Restart servers\"").unwrap();
+    let asked = stage.take();
+    let to = |channel: &str| {
+        asked
+            .iter()
+            .any(|o| matches!(o, Out::Call(_, c, Some(a)) if *c == channel && a["project"] == "p1"))
+    };
+    assert!(
+        to("code:hooks-untrust") && to("code:mcp-restart") && !to("code:mcp-untrust"),
+        "{asked:?}"
+    );
+}
+
+#[test]
+fn the_overview_passes_the_audit_everywhere() {
+    let (mut s, _) = beside();
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:#?}");
+    for locale in Words::locales() {
+        let mut s = everglass::test(sample::desk(locale, sample::view()).0);
+        s.wait(0.1);
+        s.set("size 375x740, touch").unwrap();
+        assert!(s.find("#overview").is_ok());
+        let found = s.audit();
+        assert!(found.is_empty(), "{locale}: {found:#?}");
+    }
+}
+
+/// The tabs of sessions, the shown one in brackets, without the panel's own.
 fn tabs(s: &mut Session) -> Vec<String> {
     let look = s.look();
     look.lines()
         .filter_map(|l| {
             let l = l.trim_start();
             let name = l.strip_prefix("tab \"")?.split('"').next()?.to_owned();
+            if l.contains("#side-") {
+                return None;
+            }
             Some(if l.ends_with("on]") { format!("[{name}]") } else { name })
         })
         .collect()
@@ -1267,7 +1442,7 @@ fn an_archived_session_leaves_the_list_and_its_tab() {
 
 #[test]
 fn the_sidebar_closes_and_comes_back() {
-    let (mut s, _) = sample();
+    let (mut s, _) = alone();
     s.click("#close-sidebar").unwrap();
     assert!(s.find("#sidebar").is_err());
     s.click("#open-sidebar").unwrap();

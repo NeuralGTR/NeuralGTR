@@ -143,3 +143,29 @@ fn finds_where_a_transcript_and_a_text_went_on() {
     assert_eq!(text_change("Hé", "Héllo"), TextChange::Added("llo"));
     assert_eq!(text_change("Héllo", "Hé"), TextChange::Replaced);
 }
+
+#[test]
+fn a_sessions_figures_are_the_web_apps() {
+    #[derive(Deserialize)]
+    struct Case {
+        items: Vec<Arc<Item>>,
+        stats: Value,
+        parts: Value,
+    }
+    for case in read::<Case>(include_str!("../../../fixtures/stats.json")) {
+        let s = ngtr_session::stats(&case.items);
+        let ours = json!({
+            "turns": s.turns, "toolCalls": s.tool_calls, "reads": s.reads, "edits": s.edits, "filesChanged": s.files_changed,
+            "commands": s.commands, "failedCommands": s.failed_commands, "subagents": s.subagents, "errors": s.errors,
+            "startedAt": s.started_at, "subagentTokens": s.subagent_tokens, "tokens": s.tokens(),
+            "usage": { "input": s.input, "output": s.output, "cached": s.cached },
+        });
+        pretty_assertions::assert_eq!(ours, case.stats);
+        let parts: Vec<Value> = s
+            .parts
+            .iter()
+            .map(|(part, tokens)| json!({ "part": part, "tokens": tokens }))
+            .collect();
+        pretty_assertions::assert_eq!(Value::from(parts), case.parts);
+    }
+}

@@ -21,6 +21,9 @@ pub(crate) const MODES: [(Mode, &str); 4] = [
 /// `MODEL_VARIANTS` in `web/src/lib/agent/agents.ts`; none is the model's own settings.
 const VARIANTS: [&str; 3] = ["", "fast", "deep"];
 
+/// The panel beside a session.
+pub(crate) const SIDE: f32 = 380.0;
+
 /// The settings get a row of their own in a field narrower than this (`@max-lg`).
 const NARROW: f32 = 512.0;
 
@@ -29,7 +32,8 @@ impl Desk {
         let t = &env.theme;
         let side = if env.size.width < 640.0 { 16.0 } else { 24.0 };
         let beside = if !phone && self.beside { sidebar::WIDTH } else { 0.0 };
-        let field = (env.size.width as f32 - beside).min(768.0) - 2.0 * side;
+        let docked = if self.panel && self.wide.get() == Some(true) { SIDE } else { 0.0 };
+        let field = (env.size.width as f32 - beside - docked).min(768.0) - 2.0 * side;
         let fade = row()
             .absolute(Some(-24.0), Some(0.0), None, Some(0.0))
             .h(24.0)
@@ -211,27 +215,32 @@ impl Desk {
     /// Where a task's messages go, or what keeps one from going.
     fn under(&self, t: &Theme) -> El<Msg> {
         let w = &self.words;
-        let say = |key: &str| w.t(&format!("code.codeWorkspace.{key}"));
         let line = |s: String| text(s).font_size(12.0).line_height(4.0 / 3.0).color(t.muted).text_center();
         let line = if let Some(wrong) = &self.attached.trouble {
             line(wrong.clone()).color(t.danger).role(Role::Alert)
         } else if let Some(error) = &self.no_models {
             line(w.say("code.codeWorkspace.modelsUnavailable", &[("modelError", error.into())]))
-        } else if let Some(m) = self.model() {
-            line(match m.place() {
-                _ if !m.ready() => say("thisModelIsnT"),
-                None => say("destination.ours"),
-                Some(place) if is_here(place) => say("destination.local"),
-                Some(place) => w.say("code.codeWorkspace.destination.provider", &[("provider", place.into())]),
-            })
         } else {
-            line(say("pickAModelTo"))
+            line(self.destination())
         };
         col().align(Align::Stretch).px(8.0).child(line.key("where"))
     }
 
+    /// Where the task and the code it reads go.
+    pub(crate) fn destination(&self) -> String {
+        let w = &self.words;
+        let say = |key: &str| w.t(&format!("code.codeWorkspace.{key}"));
+        let Some(m) = self.model() else { return say("pickAModelTo") };
+        match m.place() {
+            _ if !m.ready() => say("thisModelIsnT"),
+            None => say("destination.ours"),
+            Some(place) if is_here(place) => say("destination.local"),
+            Some(place) => w.say("code.codeWorkspace.destination.provider", &[("provider", place.into())]),
+        }
+    }
+
     /// The agent's own list of what is to do.
-    fn tasks(&self, t: &Theme) -> Option<El<Msg>> {
+    pub(crate) fn task_lines(&self, t: &Theme) -> Option<Vec<El<Msg>>> {
         let all = &self.session()?.todos;
         let tasks = all.iter().map(|task| {
             let dot = row().fixed().size(8.0, 8.0).radius(4.0);
@@ -248,7 +257,11 @@ impl Desk {
                 _ => words,
             })
         });
-        (!all.is_empty()).then(|| {
+        (!all.is_empty()).then(|| tasks.collect())
+    }
+
+    fn tasks(&self, t: &Theme) -> Option<El<Msg>> {
+        self.task_lines(t).map(|tasks| {
             col()
                 .align(Align::Stretch)
                 .px(12.0)

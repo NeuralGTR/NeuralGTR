@@ -414,6 +414,34 @@ pub fn button(t: &Theme, words: String, press: crate::Msg) -> El<crate::Msg> {
         .hover_fill(hover(t))
 }
 
+/// A switch, 40 by 24 (`Switch` in inspector.tsx), in a box that a finger can hit.
+pub fn switch(t: &Theme, on: bool, name: String, press: crate::Msg) -> El<crate::Msg> {
+    let knob = row()
+        .key("knob")
+        .size(20.0, 20.0)
+        .radius(10.0)
+        .fill(t.background)
+        .motion(Spring::snappy());
+    let pill = row()
+        .fixed()
+        .size(40.0, 24.0)
+        .px(2.0)
+        .radius(12.0)
+        .fill(if on { t.accent } else { t.border })
+        .justify(if on { Justify::End } else { Justify::Start })
+        .child(knob);
+    row()
+        .fixed()
+        .center()
+        .radius(12.0)
+        .target()
+        .role(Role::Switch)
+        .label(name)
+        .checked(on)
+        .on_press(press)
+        .child(pill)
+}
+
 /// A button that is only words.
 pub fn plain_button(t: &Theme, words: String, press: crate::Msg) -> El<crate::Msg> {
     button(t, words, press).border(0.0, t.border).color(t.muted)

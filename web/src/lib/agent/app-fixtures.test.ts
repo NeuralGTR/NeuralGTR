@@ -11,6 +11,7 @@ import { DEFAULT_CODE_SETTINGS } from "./code-settings";
 import { diffLines, diffStats, hunks, newLineNumbers, splitUnifiedDiff } from "./diff";
 import { matchCommands, slashCommands, type CustomList } from "./commands";
 import { displayPath, filesByTurn } from "./files";
+import { contextParts, sessionStats } from "./stats";
 import { completeMention, mentionAt, mentionOptions } from "./mentions";
 import { createHost, type HostEnv } from "./host";
 import type { AgentItem, Todo, ToolStatus } from "./loop";
@@ -374,6 +375,37 @@ it("records what an `@` offers, and the word it completes", async () => {
   });
   const offered = ["", "cart", "CART", "src/", "lib", "mts", "my n", "d", "ü", "zzz"].map((query) => ({ query, rows: mentionOptions(query, files, references) }));
   await expect(`${JSON.stringify({ files, references, words, offered }, null, 1)}\n`).toMatchFileSnapshot(fixture("paths.json"));
+});
+
+it("records what a session did and what fills its model's window", async () => {
+  const edit = (path: string) => ({ edit: { path, before: "x", after: "y" } });
+  const step = (id: string, text: string, input: number, over: object = {}) => ({ ...said(id, text), usage: { input, output: 20, cached: 10 }, ...over }) as AgentItem;
+  const call = [{ id: "c", name: "read_file", arguments: "{}" }];
+  const work: AgentItem[] = [
+    typed("u1", "Größe prüfen 👍"),
+    step("a1", "Looking.", 3000, { reasoning: "old thoughts", calls: call }),
+    tool("t1", "read_file", "done", { path: "a.ts", n: 1, deep: { x: [true, null, "é\n"] } }, { output: "1\tconst a = 1;" }),
+    tool("t2", "run_command", "done", { command: "npm test" }, { output: "failed", exitCode: 1 }),
+    tool("t3", "run_command", "denied", { command: "rm -rf x" }),
+    tool("t4", "run_command", "error", { command: "nope" }),
+    tool("t5", "edit_file", "done", { path: "a.ts" }, edit("a.ts")),
+    tool("t6", "task", "done", { prompt: "look" }, { output: "found", sub: [step("s1", "x", 500), tool("s2", "task", "done", {}, { sub: [step("s3", "y", 100)] })] }),
+    tool("t7", "web_search", "done", { query: "tax" }, { output: "results" }),
+    tool("t8", "computer_screenshot", "done", {}, { image: "data:image/png;base64,AA" }),
+    { kind: "error", id: "e1", text: "The provider is down." } as AgentItem,
+  ];
+  const picture = { id: "p", name: "a.png", size: 1, truncated: false, kind: "image", text: "", dataUrl: "data:image/png;base64,AA" };
+  const doc = { id: "d", name: "a.txt", size: 10, truncated: false, kind: "text", text: "some words" };
+  const more: AgentItem[] = [
+    { ...typed("n", "a note"), auto: "hook" } as AgentItem,
+    { ...typed("u2", "and this"), attachments: [picture, doc] } as AgentItem,
+    step("a2", "Done.", 0, { reasoning: "new thoughts", calls: call }),
+  ];
+  const summary = { kind: "compaction", id: "k", at: 5, status: "done", steps: 11, text: " What was done. " } as unknown as AgentItem;
+  const long = typed("l", `${"a".repeat(1000)}ü${"b".repeat(1200)}`);
+  const cases: AgentItem[][] = [[], work, [...work, ...more], [...work, summary, ...more], [long, long, long, long, long, summary, ...more], [summary, step("a", "x", 9000)], [{ ...summary, status: "running" } as AgentItem, typed("u", "hi")]];
+  const rows = cases.map((items) => ({ items, stats: sessionStats(items), parts: contextParts(items) }));
+  await expect(lines(rows)).toMatchFileSnapshot(fixture("stats.json"));
 });
 
 it("records the files each turn changed", async () => {

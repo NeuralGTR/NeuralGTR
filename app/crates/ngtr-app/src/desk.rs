@@ -20,6 +20,7 @@ use crate::attach::{Attached, Handed};
 use crate::chats::{self, Chats};
 use crate::markdown::{Reading, opens};
 use crate::mention::{Half, Mention};
+use crate::overview::{About, Fact, Facts};
 use crate::sidebar::{Do, Question, Sure};
 use crate::slash::{Move, Slash};
 use crate::talk::Talk;
@@ -44,6 +45,13 @@ pub enum Out {
     Refuse(u64, &'static str),
     /// Connect again now.
     Retry,
+}
+
+/// The tabs of the panel at the right (`InspectorTab` in inspector.tsx).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Panel {
+    Overview,
+    Terminal,
 }
 
 /// Which call a reply is to.
@@ -71,6 +79,10 @@ pub enum Tag {
     /// What this command, typed in this session, does.
     Slash(Arc<str>, String),
     Compacted,
+    /// Something about this project, for the overview.
+    Fact(Fact, String),
+    /// The project's hooks or servers are asked about again before they run.
+    Forgot(Fact),
     /// What `@` can name in this project.
     Mentionable(Half, String),
     /// This session was taken back to before a message; the answer has its words.
@@ -128,6 +140,12 @@ pub enum Msg {
     Mode(Mode),
     /// In the menu of slash commands, or the one for `@`.
     Slash(Move),
+    /// The window was drawn for the first time, with a session already open.
+    Fits,
+    /// A tab of the panel at the right.
+    Tabbed(Panel),
+    /// In its overview.
+    About(About),
     /// Where the caret is in the message field.
     Caret(usize),
     /// How hard the session's model thinks.
@@ -218,6 +236,10 @@ pub struct Desk {
     /// Whether there is no room for a sidebar beside the session.
     pub(crate) phone: std::cell::Cell<bool>,
     pub(crate) panel: bool,
+    pub(crate) tab: Panel,
+    /// The window has room for the panel beside a session, as last drawn.
+    pub(crate) wide: std::cell::Cell<Option<bool>>,
+    pub(crate) facts: Facts,
     pub(crate) terminals: Terminals,
     pub(crate) chats: Chats,
     /// The host's dialogs, the first in front, with its box ticked or not.
@@ -233,7 +255,7 @@ pub struct Model {
     pub id: String,
     /// What it is called.
     pub title: String,
-    context: u64,
+    pub(crate) context: u64,
     listing: Value,
     /// The model of ours that describes pictures for it, when it can't see them itself.
     describer: Option<Value>,
@@ -292,6 +314,9 @@ impl Desk {
             beside: true,
             phone: std::cell::Cell::new(false),
             panel: false,
+            tab: Panel::Overview,
+            wide: std::cell::Cell::new(None),
+            facts: Facts::default(),
             terminals: Terminals::default(),
             chats: Chats::default(),
             asked: VecDeque::new(),
@@ -376,6 +401,11 @@ impl Desk {
         self.talk = Rc::default();
         self.unfolded = Rc::default();
         self.forget_pictures();
+        // Each session starts with its overview beside it where there is room, as in the web app.
+        (self.panel, self.tab) = (self.wide.get() == Some(true), Panel::Overview);
+        if self.wide.get().is_none() {
+            cx.after(0.0, Msg::Fits);
+        }
         self.refresh(cx);
         self.open_shell();
     }
@@ -407,6 +437,7 @@ impl Desk {
         self.draw_all(&session, cx);
         let run = self.view.running.get(&session.id);
         self.talk = Rc::new(self.talk.next(&session, run.map(|r| &**r)));
+        self.overview_changed();
         // It is being looked at.
         if session.unread == Some(true) {
             self.set(
@@ -590,6 +621,8 @@ impl Desk {
             Tag::Commands(project) => self.have_commands(project, value),
             Tag::Slash(id, typed) => self.command_answered(&id, typed, Ok(value), cx),
             Tag::Mentionable(half, project) => self.have_mentionable(half, &project, value),
+            Tag::Fact(fact, project) => self.have_fact(fact, &project, value, cx),
+            Tag::Forgot(fact) => self.forgot(fact),
             Tag::Compacted => {
                 if value == false {
                     self.attached.trouble = Some(self.words.t("code.codeWorkspace.compactNothing"));
@@ -843,6 +876,7 @@ impl App for Desk {
             Msg::Reply(Tag::Models, Err(error)) => self.no_models = Some(error),
             Msg::Reply(Tag::Removed(id), Err(error)) => self.kept(id, error, cx),
             Msg::Reply(Tag::Slash(id, typed), Err(error)) => self.command_answered(&id, typed, Err(error), cx),
+            Msg::Reply(Tag::Fact(fact, project), Err(_)) => self.have_fact(fact, &project, Value::Null, cx),
             // Without the list the menu only has nothing to offer.
             Msg::Reply(Tag::Commands(_), Err(_)) => {}
             Msg::Reply(Tag::Mentionable(half, project), Err(_)) => self.have_mentionable(half, &project, Value::Null),
@@ -1036,11 +1070,22 @@ impl App for Desk {
             Msg::Sidebar(on) => self.show_sidebar(on),
             Msg::Panel(on) => {
                 self.panel = on;
+                self.overview_changed();
                 self.open_shell();
                 if !on {
                     cx.focus("message");
                 }
             }
+            Msg::Fits => {
+                self.panel |= self.wide.get() == Some(true);
+                self.overview_changed();
+            }
+            Msg::Tabbed(tab) => {
+                (self.panel, self.tab) = (true, tab);
+                self.overview_changed();
+                self.open_shell();
+            }
+            Msg::About(what) => self.about(what, cx),
             Msg::Shell(act) => self.shell(act, cx),
             Msg::Press(button) => self.press(button),
             Msg::Tick => {
@@ -1075,7 +1120,8 @@ impl App for Desk {
             Key::Char('w') if mods.primary() && !mods.shift => self.open.clone().map(|id| Msg::Tab(TabsEvent::Close(id))),
             Key::Char('t') if mods.primary() && mods.shift => Some(Msg::Tab(TabsEvent::Reopen)),
             Key::Tab if mods.ctrl => Some(Msg::Tab(if mods.shift { TabsEvent::Previous } else { TabsEvent::Next })),
-            Key::Char('`') if mods.ctrl => Some(Msg::Panel(!self.panel)),
+            Key::Char('`') if mods.ctrl && self.panel && self.tab == Panel::Terminal => Some(Msg::Panel(false)),
+            Key::Char('`') if mods.ctrl => Some(Msg::Tabbed(Panel::Terminal)),
             Key::Char('b') if mods.primary() => Some(Msg::Sidebar(!self.sidebar_shown())),
             Key::Escape if self.running() => Some(Msg::Stop),
             _ => None,

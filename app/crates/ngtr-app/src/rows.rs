@@ -588,63 +588,10 @@ impl Look<'_> {
             .maybe((!self.running).then(|| self.rewind(&u.id, checkpoint)))
     }
 
-    /// **Rewind** under a message: what to put back, in a small menu.
+    /// **Rewind** under a message.
     fn rewind(&self, id: &str, checkpoint: bool) -> El<Msg> {
-        let (t, w) = (*self.t, self.w.clone());
-        let name = w.t("code.rewindMenu.rewind");
         let shown = self.over == Some(id);
-        let item = id.to_owned();
-        let menu = move || {
-            let all = [
-                (RewindRestore::All, "all", true),
-                (RewindRestore::Conversation, "conversation", false),
-                (RewindRestore::Files, "files", true),
-            ];
-            let say = |key: &str| w.t(&format!("code.rewindMenu.options.{key}"));
-            let options = all.into_iter().filter(|o| checkpoint || !o.2).map(|(restore, key, _)| {
-                col()
-                    .align(Align::Start)
-                    .gap(2.0)
-                    .px(12.0)
-                    .py(8.0)
-                    .radius(8.0)
-                    .hover_fill(hover(&t))
-                    .role(Role::MenuItem)
-                    .label(say(key))
-                    .on_press(Msg::Rewind(item.clone(), restore))
-                    .child(plain(say(key)).weight(500.0))
-                    .child(small(say(&format!("{key}Detail"))).color(t.muted))
-            });
-            let none = (!checkpoint).then(|| padded(small(w.t("code.rewindMenu.noCheckpointWasSaved")).color(t.muted)));
-            col()
-                .align(Align::Stretch)
-                .w(288.0)
-                .p(4.0)
-                .radius(12.0)
-                .border(1.0, t.border)
-                .fill(t.background)
-                .shadow(8.0, 24.0, everglass::Color::BLACK.with_alpha(0.12))
-                .role(Role::Menu)
-                .label(w.t("code.rewindMenu.rewind"))
-                .children(options)
-                .maybe(none)
-        };
-        row()
-            .key(format!("rewind-{id}"))
-            .gap(4.0)
-            .h(28.0)
-            .px(8.0)
-            .radius(14.0)
-            .target()
-            .color(self.t.muted)
-            .hover_fill(hover(self.t))
-            .role(Role::Button)
-            .label(name.clone())
-            .tooltip(self.w.t("code.rewindMenu.goBackToBefore"))
-            .opacity(if shown { 1.0 } else { 0.0 })
-            .popup(Side::Below, menu)
-            .child(pic(Pic::Undo, 13.0))
-            .child(small(name))
+        rewind_menu(self.t, self.w, id, checkpoint).opacity(if shown { 1.0 } else { 0.0 })
     }
 
     /// One quiet line: a picture and a few words, that opens to `inside` when there is more.
@@ -1125,6 +1072,64 @@ fn kind(name: &str) -> Pic {
         "task" | "ask_user" => Pic::Sparkle,
         _ => Pic::File,
     }
+}
+
+/// **Rewind**: what to put back, in a small menu.
+pub(crate) fn rewind_menu(t: &Theme, w: &Rc<Words>, id: &str, checkpoint: bool) -> El<Msg> {
+    let (t, w) = (*t, w.clone());
+    let name = w.t("code.rewindMenu.rewind");
+    let hint = w.t("code.rewindMenu.goBackToBefore");
+    let item = id.to_owned();
+    let menu = move || {
+        let all = [
+            (RewindRestore::All, "all", true),
+            (RewindRestore::Conversation, "conversation", false),
+            (RewindRestore::Files, "files", true),
+        ];
+        let say = |key: &str| w.t(&format!("code.rewindMenu.options.{key}"));
+        let options = all.into_iter().filter(|o| checkpoint || !o.2).map(|(restore, key, _)| {
+            col()
+                .align(Align::Start)
+                .gap(2.0)
+                .px(12.0)
+                .py(8.0)
+                .radius(8.0)
+                .hover_fill(hover(&t))
+                .role(Role::MenuItem)
+                .label(say(key))
+                .on_press(Msg::Rewind(item.clone(), restore))
+                .child(plain(say(key)).weight(500.0))
+                .child(small(say(&format!("{key}Detail"))).color(t.muted))
+        });
+        let none = (!checkpoint).then(|| padded(small(w.t("code.rewindMenu.noCheckpointWasSaved")).color(t.muted)));
+        col()
+            .align(Align::Stretch)
+            .w(288.0)
+            .p(4.0)
+            .radius(12.0)
+            .border(1.0, t.border)
+            .fill(t.background)
+            .shadow(8.0, 24.0, everglass::Color::BLACK.with_alpha(0.12))
+            .role(Role::Menu)
+            .label(w.t("code.rewindMenu.rewind"))
+            .children(options)
+            .maybe(none)
+    };
+    row()
+        .key(format!("rewind-{id}"))
+        .gap(4.0)
+        .h(28.0)
+        .px(8.0)
+        .radius(14.0)
+        .target()
+        .color(t.muted)
+        .hover_fill(hover(&t))
+        .role(Role::Button)
+        .label(name.clone())
+        .tooltip(hint)
+        .popup(Side::Below, menu)
+        .child(pic(Pic::Undo, 13.0))
+        .child(small(name))
 }
 
 #[cfg(test)]

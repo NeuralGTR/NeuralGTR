@@ -5,8 +5,8 @@ use ngtr_client::State;
 use ngtr_protocol::{Project, Session};
 use ngtr_session::{TabsEvent, display_path};
 
-use crate::desk::{Desk, Msg};
-use crate::foot::MODES;
+use crate::desk::{Desk, Msg, Panel};
+use crate::foot::{MODES, SIDE};
 use crate::sidebar::{Do, WIDTH, missing};
 use crate::style::{self, Pic, ROUND, hover, pic};
 
@@ -17,6 +17,7 @@ impl Desk {
         // Beside the session where there is room for both, over it where there isn't.
         let docked = env.size.width >= 1024.0;
         self.phone.set(phone);
+        self.wide.set(Some(docked));
         if self.chats.shown() {
             return self.whole(t, self.chats_page(env), None, None);
         }
@@ -25,8 +26,7 @@ impl Desk {
             .h_full()
             .align(Align::Stretch)
             .when(!phone && self.beside, |r| r.child(self.sidebar(env, false)))
-            .child(self.main(env, phone))
-            .maybe(self.side(env).filter(|_| docked).map(|p| p.w(380.0)));
+            .child(self.main(env, phone, docked));
         let over = self.side(env).filter(|_| !docked).map(|p| {
             row()
                 .key("over")
@@ -99,61 +99,74 @@ impl Desk {
         ui::dialog(t, m.message.clone(), Msg::Press(None), inside).key(format!("asked-{id}"))
     }
 
-    fn main(&self, env: &Env, phone: bool) -> El<Msg> {
+    fn main(&self, env: &Env, phone: bool, docked: bool) -> El<Msg> {
         let t = &env.theme;
-        let page = col()
-            .key("main")
-            .grow()
-            .h_full()
-            .align(Align::Stretch)
-            .child(match self.session() {
-                Some(_) => self.strip(env, phone),
-                None => self.bare(env, phone),
-            })
-            .maybe(self.session().map(|s| self.head(env, s, phone)))
-            .maybe(self.trouble(t));
+        let page = col().key("main").grow().h_full().align(Align::Stretch);
         let Some(session) = self.session() else {
-            return page.child(self.welcome(t));
+            return page.child(self.bare(env, phone)).maybe(self.trouble(t)).child(self.welcome(t));
         };
         let empty = self.talk.rows.is_empty();
         let project = self.project_of(session);
-        page.child(if empty {
-            self.first(t, session, project, phone)
-        } else {
-            self.transcript(env)
-        })
-        .child(self.foot(env, phone))
-        .on_drop(Msg::Handed)
-        .on_files_over(Msg::Held)
+        let talk = col()
+            .key("session")
+            .grow()
+            .align(Align::Stretch)
+            .child(self.head(env, session, phone))
+            .maybe(self.trouble(t))
+            .child(if empty {
+                self.first(t, session, project, phone)
+            } else {
+                self.transcript(env)
+            })
+            .child(self.foot(env, phone))
+            .on_drop(Msg::Handed)
+            .on_files_over(Msg::Held);
+        let side = self.side(env).filter(|_| docked).map(|p| p.w(SIDE));
+        page.child(self.strip(env, phone))
+            .child(row().grow().align(Align::Stretch).child(talk).maybe(side))
     }
 
-    /// The panel at the right: the terminal so far.
+    /// The panel at the right (`inspector.tsx`), with the tabs this window has so far.
     fn side(&self, env: &Env) -> Option<El<Msg>> {
         let t = &env.theme;
-        let terminal = self.terminal(t).filter(|_| self.panel)?;
+        self.session().filter(|_| self.panel)?;
+        let inside = match self.tab {
+            Panel::Overview => self.overview(t),
+            Panel::Terminal => self.terminal(t),
+        };
         let w = &self.words;
-        let name = w.say("code.inspector.tabs", &[("tab", "terminal".into())]);
-        let tab = row()
-            .gap(6.0)
-            .h(36.0)
-            .px(12.0)
-            .radius(ROUND)
-            .fill(hover(t))
-            .child(pic(Pic::Terminal, 16.0))
-            .child(text(name.clone()).font_size(14.0).weight(500.0).truncate().role(Role::Heading));
+        let tabs = [
+            (Panel::Overview, "overview", Pic::Info),
+            (Panel::Terminal, "terminal", Pic::Terminal),
+        ];
+        let tabs = tabs.into_iter().map(|(tab, id, icon)| {
+            let name = w.say("code.inspector.tabs", &[("tab", id.into())]);
+            let on = self.tab == tab;
+            row()
+                .key(format!("side-{id}"))
+                .center()
+                .gap(6.0)
+                .h(36.0)
+                .min_w(36.0)
+                .radius(ROUND)
+                .role(Role::Tab)
+                .checked(on)
+                .label(name.clone())
+                .tooltip(name.clone())
+                .target()
+                .on_press(Msg::Tabbed(tab))
+                .when(on, |r| r.px(12.0).fill(hover(t)))
+                .when(!on, |r| r.fixed().color(t.muted).hover_fill(hover(t)))
+                .child(pic(icon, 16.0))
+                .maybe(on.then(|| text(name).font_size(14.0).weight(500.0).truncate()))
+        });
+        let name = w.t("code.inspector.inspector");
+        let tabs = row().grow().gap(2.0).role(Role::TabList).label(name.clone()).children(tabs);
         let close = round(t, Pic::Close, 17.0, w.t("code.inspector.closeInspector"), Msg::Panel(false))
             .key("close-panel")
             .size(36.0, 36.0);
-        let head = row()
-            .fixed()
-            .h(TOP)
-            .px(12.0)
-            .gap(4.0)
-            .moves_window()
-            .child(tab)
-            .child(spacer())
-            .child(close);
-        let inside = col().grow().align(Align::Stretch).child(head).child(ui::divider(t)).child(terminal);
+        let head = row().fixed().h(TOP).px(12.0).gap(4.0).moves_window().child(tabs).child(close);
+        let inside = col().grow().align(Align::Stretch).child(head).child(ui::divider(t)).maybe(inside);
         let edge = row().fixed().w(1.0).fill(t.border);
         Some(
             row()
@@ -161,7 +174,7 @@ impl Desk {
                 .fixed()
                 .align(Align::Stretch)
                 .fill(t.background)
-                .role(Role::Group)
+                .role(Role::Complementary)
                 .label(name)
                 .child(edge)
                 .child(inside),

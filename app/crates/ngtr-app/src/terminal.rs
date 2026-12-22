@@ -10,7 +10,7 @@ use ngtr_protocol::{Project, TerminalEvent, TerminalScreen, TerminalSnapshot};
 use ngtr_session::terminal::{Held, KEPT, Row, at_cursor, clean, key_bytes, push_history, rows, short_cwd, trim_output};
 use serde_json::{Value, json};
 
-use crate::desk::{Desk, Msg, Out, Tag};
+use crate::desk::{Desk, Msg, Out, Panel, Tag};
 use crate::style::{ROUND, hover};
 
 /// What a call to the terminal was for.
@@ -92,7 +92,11 @@ impl Desk {
 
     /// Starts the shell of the project in front, when its panel is there, or finds it as it is.
     pub(crate) fn open_shell(&mut self) {
-        let Some(id) = self.at().map(|p| Arc::<str>::from(p.id.as_str())).filter(|_| self.panel) else {
+        let Some(id) = self
+            .at()
+            .map(|p| Arc::<str>::from(p.id.as_str()))
+            .filter(|_| self.panel && self.tab == Panel::Terminal)
+        else {
             return;
         };
         if self.state.is_live() && self.terminals.shells.get(&id).is_none_or(|s| s.now.is_none()) {
@@ -108,6 +112,7 @@ impl Desk {
             shell.told = None;
         }
         self.open_shell();
+        self.forget_facts();
     }
 
     pub(crate) fn shell_replied(&mut self, id: &Arc<str>, does: Does, reply: Result<Value, String>, cx: &mut Cx<Msg>) {

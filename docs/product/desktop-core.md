@@ -379,15 +379,28 @@ given to, and nothing is sent while one is read.
 Different from the web app: AVIF, HEIC and SVG pictures can't be read, the names of pictures aren't marked in the message
 field (they are in the sent message), and of a long document only the part that fits the message is kept.
 
+### The Inspector
+
+The panel at the right of a session: beside it from 1024 px, where every session opens with it, and over it in a narrower window. The
+button at the right of the header opens and closes it. It has two of the web app's tabs so far, **Overview** and **Terminal**.
+
+**Overview** (`overview.rs`) shows what the session is doing, what runs now, its permission mode, the project (folder, sandbox,
+network, computer access, other devices, `AGENTS.md`, git, hooks, MCP servers), its name and figures, what fills the model's
+window, the task list, the checkpoints and **Delete session**. The figures are worked out by `ngtr-session/src/stats.rs`, checked
+against recordings of `web/src/lib/agent/stats.ts`, and only when the session's items change.
+
+Different from the web app: no **Files**, **Changes**, **Browser** and **Skills** tabs yet; in the overview no agent team, permission
+rules, plugins, sharing, exports or signing in to a server; times older than a day are said in days, not as a date; and the panel
+can't be made wider.
+
 ### The terminal
 
-The button at the right of the session's header, or **⌃`**, opens the panel at the right with the project's terminal, over the
-session where the window is narrow. It is the same shell as everywhere else ([code.md](code.md#terminal)): the app's host runs it in the
+The panel's **Terminal** tab, or **⌃`**, shows the project's terminal. It is the same shell as everywhere else ([code.md](code.md#terminal)): the app's host runs it in the
 terminal service, and it goes on when the panel is closed or the app quits. The window shows its output, gives it lines or, while a
 full-screen program runs, every key, and tells it how many letters fit. What it makes of output and keys follows
 `web/src/lib/agent/terminal.ts` (`ngtr-session/src/terminal.rs`, checked against recordings).
 
-Different from the web app: the panel has only this tab so far, it can't be made wider, and its shortcut can't be changed.
+Different from the web app: its shortcut can't be changed.
 
 ## Packages
 

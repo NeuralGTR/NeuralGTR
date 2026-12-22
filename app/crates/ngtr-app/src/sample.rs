@@ -14,6 +14,7 @@ use crate::attach::Handed;
 use crate::chats::Asked;
 use crate::desk::{Desk, Msg, Out, Tag};
 use crate::mention::Half;
+use crate::overview::Fact;
 
 /// What the window asked, and a way to say something as the host.
 #[derive(Clone, Default)]
@@ -52,8 +53,8 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
         Box::new(move |out: Out| {
             let reply = match &out {
                 Out::Call(Tag::Chat(Asked::State), ..) => chats.clone().map(|c| (Tag::Chat(Asked::State), c)),
-                Out::Call(Tag::Chat(Asked::Engines), ..) => Some((Tag::Chat(Asked::Engines), crate::chats_sample::engines())),
                 Out::Call(Tag::Chat(Asked::Providers), ..) => Some((Tag::Chat(Asked::Providers), crate::chats_sample::providers())),
+                Out::Call(Tag::Chat(Asked::Engines), ..) => Some((Tag::Chat(Asked::Engines), crate::chats_sample::engines())),
                 Out::Call(Tag::Projects, ..) => Some((Tag::Projects, projects())),
                 Out::Call(Tag::Models, ..) => Some((
                     Tag::Models,
@@ -78,6 +79,16 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                         }
                     };
                     Some((Tag::Mentionable(*half, p.clone()), list))
+                }
+                Out::Call(Tag::Fact(fact, p), ..) => {
+                    let known = match fact {
+                        Fact::Instructions => json!("# shop"),
+                        Fact::Git => json!({ "output": "On branch main" }),
+                        Fact::Hooks => json!({ "user": [], "userError": null, "project": null }),
+                        Fact::Servers => json!({ "user": [], "userError": null, "project": null }),
+                        Fact::Background => json!([]),
+                    };
+                    Some((Tag::Fact(*fact, p.clone()), known))
                 }
                 Out::Call(Tag::Info, ..) => Some((Tag::Info, json!({ "sandbox": true, "platform": "linux" }))),
                 Out::Call(Tag::Settings, ..) => Some((
