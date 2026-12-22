@@ -1,119 +1,331 @@
-//! A reply's blocks as elements.
+//! A reply's blocks as elements, with the sizes and distances of the web app (`.prose-chat` in `globals.css`,
+//! `components/chat/markdown.tsx`).
+
+use std::collections::HashMap;
 
 use everglass::prelude::*;
-use ngtr_text::markdown::{self as md, Block, Inline};
+use everglass::{Color, Track};
+use ngtr_text::highlight::highlight;
+use ngtr_text::markdown::{self as md, Block, Callout, Inline};
+use ngtr_text::table;
 
 use crate::desk::Msg;
-use crate::style;
+use crate::style::{self, Pic, hover, ink, pic};
+use crate::words::Words;
 
 /// Wide enough to read, not wider.
 pub const COLUMN: f32 = 720.0;
-/// The size of a message's words, and the height of its lines.
-pub const SIZE: f32 = 15.0;
-const LINE: f32 = 1.8;
+/// The size of a reply's words.
+pub const SIZE: f32 = 16.0;
+const LINE: f32 = 1.75;
 
-pub fn blocks(t: &Theme, all: &[Block]) -> El<Msg> {
-    col().align(Align::Stretch).gap(14.0).children(all.iter().map(|b| block(t, b)))
+/// What the user did with the replies they read.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Reading {
+    /// What was copied a moment ago.
+    pub copied: Option<String>,
+    /// The column a table is in the order of, and whether it goes up.
+    pub sorted: HashMap<String, (usize, bool)>,
 }
 
-fn block(t: &Theme, b: &Block) -> El<Msg> {
+/// What a reply is drawn with.
+#[derive(Clone, Copy)]
+pub struct Paper<'a> {
+    pub t: &'a Theme,
+    pub w: &'a Words,
+    /// The message, so that its tables are its own.
+    pub id: &'a str,
+    pub how: &'a Reading,
+    pub size: f32,
+}
+
+/// The room above and below a block. Of two that meet, the larger counts.
+fn room(b: &Block, size: f32) -> (f32, f32) {
     match b {
-        Block::Paragraph(line) => words(t, line).font_size(SIZE).line_height(LINE),
-        Block::Heading { level, content } => words(t, content)
-            .font_size([22.0, 18.5, 16.5][usize::from((*level).clamp(1, 3)) - 1])
-            .weight(600.0)
-            .line_height(1.35)
-            .role(Role::Heading),
-        Block::Code { text: code, language, .. } => {
-            let name = language
-                .as_deref()
-                .filter(|l| !l.is_empty())
-                .map(|l| text(l).font_size(12.0).color(t.muted));
-            col()
-                .align(Align::Stretch)
-                .gap(6.0)
-                .px(14.0)
-                .py(12.0)
-                .radius(12.0)
-                .fill(style::code(t))
-                .border(1.0, t.border)
-                .maybe(name)
-                .child(
-                    row().scroll_x().child(
-                        text(code.trim_end_matches('\n'))
-                            .mono()
-                            .font_size(13.0)
-                            .line_height(1.6)
-                            .selectable(true),
-                    ),
-                )
+        Block::Heading { level, .. } => {
+            let own = size * heading(*level);
+            (own * 1.4, own * 0.5)
         }
-        // Formulas are shown as they are written until there is something here that draws them.
-        Block::Math { tex, .. } | Block::Html(tex) => text(tex.clone()).mono().font_size(13.0).selectable(true),
-        Block::Quote(inside) => row()
+        Block::Code { .. } | Block::Table { .. } | Block::Callout { .. } => (16.0, 16.0),
+        Block::Rule => (size * 1.5, size * 1.5),
+        _ => (size * 0.85, size * 0.85),
+    }
+}
+
+fn heading(level: u8) -> f32 {
+    match level {
+        0 | 1 => 1.5,
+        2 => 1.25,
+        3 => 1.1,
+        _ => 1.0,
+    }
+}
+
+impl Paper<'_> {
+    pub fn blocks(&self, all: &[Block]) -> El<Msg> {
+        let mut above = 0.0_f32;
+        col().align(Align::Stretch).children(all.iter().enumerate().map(|(i, b)| {
+            let (top, bottom) = room(b, self.size);
+            let gap = if i == 0 { 0.0 } else { above.max(top) };
+            above = bottom;
+            self.block(b).margin(gap, 0.0, 0.0, 0.0)
+        }))
+    }
+
+    fn block(&self, b: &Block) -> El<Msg> {
+        let (t, size) = (self.t, self.size);
+        match b {
+            Block::Paragraph(line) => words(t, line).font_size(size).line_height(LINE),
+            Block::Heading { level, content } => words(t, content)
+                .font_size(size * heading(*level))
+                .weight(600.0)
+                .line_height(1.35)
+                .role(Role::Heading),
+            Block::Code { text, language, .. } => self.code(text.trim_end_matches('\n'), language.as_deref().filter(|l| !l.is_empty())),
+            // Formulas are shown as they are written until there is something here that draws them.
+            Block::Math { tex, .. } | Block::Html(tex) => text(tex.clone()).mono().font_size(13.5).selectable(true),
+            Block::Quote(inside) => row()
+                .align(Align::Stretch)
+                .gap(size)
+                .child(row().fixed().w(2.0).fill(t.border))
+                .child(self.blocks(inside).grow().color(t.muted)),
+            Block::Callout { kind, title, blocks } => self.callout(*kind, title.as_deref(), blocks),
+            Block::List { start, items, tight } => self.list(*start, items, *tight),
+            Block::Table { head, rows, .. } => self.table(head, rows),
+            Block::Footnote { name, blocks: inside } => row()
+                .align(Align::Start)
+                .gap(8.0)
+                .color(t.muted)
+                .child(text(format!("[{name}]")).fixed())
+                .child(self.blocks(inside).grow()),
+            Block::Rule => ui::divider(t),
+        }
+    }
+
+    fn list(&self, start: Option<usize>, items: &[md::ListItem], tight: bool) -> El<Msg> {
+        let line = |(i, item): (usize, &md::ListItem)| {
+            let mark = match (item.checked, start) {
+                (Some(on), _) => (if on { "☑" } else { "☐" }).to_owned(),
+                (None, Some(first)) => format!("{}.", first + i),
+                (None, None) => "•".to_owned(),
+            };
+            let after = if start.is_some() { 4.0 } else { 9.0 };
+            let mark = text(mark).font_size(self.size).color(self.t.muted).line_height(LINE);
+            row()
+                .align(Align::Start)
+                .role(Role::ListItem)
+                .child(row().fixed().min_w(self.size * 1.5).justify(Justify::End).pe(after).child(mark))
+                .child(self.blocks(&item.blocks).grow())
+        };
+        col()
             .align(Align::Stretch)
-            .gap(12.0)
-            .child(row().fixed().w(2.0).fill(t.border))
-            .child(blocks(t, inside).grow().color(t.muted)),
-        Block::Callout { title, blocks: inside, .. } => col()
+            .gap(self.size * if tight { 0.25 } else { 0.85 })
+            .role(Role::List)
+            .children(items.iter().enumerate().map(line))
+    }
+
+    fn callout(&self, kind: Callout, title: Option<&str>, inside: &[Block]) -> El<Msg> {
+        let t = self.t;
+        let (name, mark, bar) = match kind {
+            Callout::Note => ("note", "i", 0x2a_78_d6),
+            Callout::Tip => ("tip", "✓", 0x1b_af_7a),
+            Callout::Important => ("important", "!", 0x62_50_d6),
+            Callout::Warning => ("warning", "!", 0xed_a1_00),
+            Callout::Caution => ("caution", "!", 0xd0_3b_3b),
+        };
+        let bar = style::rgb(bar);
+        let title = title.map_or_else(|| self.w.say("chat.callout.title", &[("kind", name.into())]), str::to_owned);
+        let mark = text(mark.to_owned())
+            .font_size(10.0)
+            .weight(600.0)
+            .color(Color::WHITE)
+            .allow(everglass::Rule::Contrast, "the mark of a callout, whose name is beside it");
+        row()
             .align(Align::Stretch)
-            .gap(8.0)
-            .p(12.0)
-            .radius(10.0)
+            .radius(12.0)
             .border(1.0, t.border)
             .fill(t.surface)
-            .maybe(title.as_ref().map(|s| text(s.clone()).bold()))
-            .child(blocks(t, inside)),
-        Block::List { start, items, tight } => {
-            let line = |(i, item): (usize, &md::ListItem)| {
-                let mark = match (item.checked, start) {
-                    (Some(on), _) => (if on { "☑" } else { "☐" }).to_owned(),
-                    (None, Some(first)) => format!("{}.", first + i),
-                    (None, None) => "•".to_owned(),
-                };
-                row()
-                    .align(Align::Start)
+            .clip()
+            .role(Role::Note)
+            .label(title.clone())
+            .child(row().fixed().w(3.0).fill(bar))
+            .child(
+                col()
+                    .align(Align::Stretch)
+                    .grow()
                     .gap(4.0)
-                    .role(Role::ListItem)
-                    .child(text(mark).fixed().min_w(20.0).font_size(SIZE).color(t.muted).line_height(LINE))
-                    .child(blocks(t, &item.blocks).grow())
-            };
-            col()
-                .align(Align::Stretch)
-                .gap(if *tight { 4.0 } else { 10.0 })
-                .role(Role::List)
-                .children(items.iter().enumerate().map(line))
-        }
-        Block::Table { head, rows, .. } => {
-            let cell = |c: &Vec<Inline>, first: bool| {
-                let it = words(t, c).font_size(14.0);
-                row()
-                    .align(Align::Start)
-                    .px(10.0)
-                    .py(8.0)
-                    .when(first, |r| r.fill(t.surface))
-                    .border(0.5, t.border)
-                    .child(if first { it.weight(600.0) } else { it })
-            };
-            let cells = head
-                .iter()
-                .map(|c| cell(c, true))
-                .chain(rows.iter().flatten().map(|c| cell(c, false)));
-            grid(head.len().max(1))
-                .align(Align::Stretch)
-                .radius(10.0)
-                .border(1.0, t.border)
-                .clip()
-                .children(cells)
-        }
-        Block::Footnote { name, blocks: inside } => row()
-            .align(Align::Start)
-            .gap(8.0)
-            .color(t.muted)
-            .child(text(format!("[{name}]")).fixed())
-            .child(blocks(t, inside).grow()),
-        Block::Rule => ui::divider(t),
+                    .px(16.0)
+                    .py(12.0)
+                    .child(
+                        row()
+                            .gap(8.0)
+                            .child(row().fixed().size(16.0, 16.0).radius(8.0).fill(bar).center().child(mark))
+                            .child(text(title).font_size(14.0).weight(600.0)),
+                    )
+                    .child(self.blocks(inside)),
+            )
     }
+
+    /// The frame of code and tables: what it is at the left, what can be done with it at the right.
+    fn frame(&self, name: String, tools: impl IntoIterator<Item = El<Msg>>, inside: El<Msg>) -> El<Msg> {
+        let t = self.t;
+        col()
+            .align(Align::Stretch)
+            // Inside its edge, which a filled cell would cover.
+            .p(1.0)
+            .radius(16.0)
+            .border(1.0, t.border)
+            .clip()
+            .child(
+                row()
+                    .justify(Justify::Between)
+                    .gap(8.0)
+                    .px(12.0)
+                    .py(4.0)
+                    .color(t.muted)
+                    .child(text(name).mono().font_size(12.0).line_height(4.0 / 3.0).truncate())
+                    .child(row().fixed().gap(4.0).children(tools)),
+            )
+            .child(ui::divider(t))
+            .child(inside)
+    }
+
+    fn tool(&self, what: Option<Pic>, words: Option<String>, name: String, press: Msg) -> El<Msg> {
+        let t = self.t;
+        row()
+            .center()
+            .gap(6.0)
+            .px(8.0)
+            .py(2.0)
+            .min_h(24.0)
+            .radius(10.0)
+            .target()
+            .role(Role::Button)
+            .label(name.clone())
+            .tooltip(name)
+            .hover_fill(hover(t))
+            .on_press(press)
+            .maybe(what.map(|p| pic(p, 15.0)))
+            .maybe(words.map(|s| text(s).font_size(12.0).line_height(4.0 / 3.0)))
+    }
+
+    fn copy(&self, all: String, named: bool) -> El<Msg> {
+        let done = self.how.copied.as_ref() == Some(&all);
+        let name = self.w.t(if done { "ui.copyButton.copied" } else { "chat.dataTable.copy" });
+        let what = if done { Pic::Check } else { Pic::Copy };
+        self.tool(Some(what), named.then(|| name.clone()), name, Msg::Copy(all))
+    }
+
+    fn code(&self, code: &str, language: Option<&str>) -> El<Msg> {
+        let t = self.t;
+        let name = language.map_or_else(|| self.w.t("chat.markdown.code"), str::to_owned);
+        let words = match language.and_then(|l| highlight(l, code)) {
+            Some(parts) => rich(
+                parts
+                    .into_iter()
+                    .map(|(kind, s)| match ink(t, kind) {
+                        Some(c) => Span::new(s).color(c),
+                        None => Span::new(s),
+                    })
+                    .collect(),
+            ),
+            None => text(code.to_owned()),
+        };
+        let words = words.mono().font_size(13.5).line_height(1.6).selectable(true);
+        let words = row().scroll_x().px(16.0).py(12.0).child(words);
+        self.frame(name, [self.copy(code.to_owned(), true)], words).fill(style::code(t))
+    }
+
+    fn table(&self, head: &[Vec<Inline>], rows: &[Vec<Vec<Inline>>]) -> El<Msg> {
+        let (t, w) = (self.t, self.w);
+        let plain = |r: &[Vec<Inline>]| r.iter().map(|c| said(c).trim().to_owned()).collect::<Vec<_>>();
+        let names = plain(head);
+        let data: Vec<Vec<String>> = rows.iter().map(|r| plain(r)).collect();
+        let numeric: Vec<bool> = (0..names.len()).map(|i| table::is_numeric(&data, i)).collect();
+        let key = format!("{}-{}", self.id, names.join("|"));
+        let sorted = self.how.sorted.get(&key).copied();
+        let order = sorted.map_or_else(|| (0..rows.len()).collect(), |(at, up)| table::order(&data, at, up));
+
+        let wide = |i: usize| {
+            let cell = |r: &Vec<String>| r.get(i).map_or(0, |c| c.chars().count());
+            let most = data.iter().map(cell).max().unwrap_or(0).max(names[i].chars().count() + 2);
+            // Room is shared by what the columns say, as a browser does, and none is squeezed by a long one.
+            #[expect(clippy::cast_precision_loss, reason = "a few hundred letters")]
+            Track::Share(most.clamp(4, 60) as f32 * 8.0 + 24.0)
+        };
+        let columns: Vec<Track> = (0..names.len()).map(wide).collect();
+        let cell = |inside: El<Msg>, i: usize| {
+            let end = numeric.get(i).copied().unwrap_or(false);
+            row()
+                .align(Align::Start)
+                .justify(if end { Justify::End } else { Justify::Start })
+                .px(self.size * 0.74)
+                .py(self.size * 0.416)
+                .fill(t.background)
+                .child(inside)
+        };
+        let letters = |c: &[Inline]| words(t, c).font_size(self.size * 0.925).line_height(LINE);
+        let heads = head.iter().enumerate().map(|(i, c)| {
+            let here = sorted.filter(|s| s.0 == i).map(|s| s.1);
+            // Numbers start with the largest.
+            let up = !numeric[i];
+            let next = match here {
+                None => Some((i, up)),
+                Some(now) if now == up => Some((i, !up)),
+                Some(_) => None,
+            };
+            let arrow = pic(if here == Some(true) { Pic::Less } else { Pic::Down }, 12.0).opacity(if here.is_some() { 1.0 } else { 0.0 });
+            let name = letters(c).weight(600.0).selectable(false);
+            let (first, second) = if numeric[i] { (arrow, name) } else { (name, arrow) };
+            cell(row().gap(4.0).child(first).child(second), i)
+                .fill(t.surface)
+                .hover_fill(hover(t))
+                .target()
+                .role(Role::ColumnHeader)
+                .label(names[i].clone())
+                .sorted(here)
+                .on_press(Msg::Sort(key.clone(), next))
+        });
+        let cells = order
+            .iter()
+            .flat_map(|&r| rows[r].iter().enumerate().map(|(i, c)| cell(letters(c), i)));
+        // The lines between the cells are what is behind them.
+        let inside = grid_of(&columns)
+            .align(Align::Stretch)
+            .gap(1.0)
+            .fill(t.border)
+            .children(heads.chain(cells));
+        if rows.is_empty() || names.is_empty() {
+            return inside.border(1.0, t.border);
+        }
+        let shown: Vec<Vec<String>> = std::iter::once(names.clone())
+            .chain(order.iter().map(|&i| data[i].clone()))
+            .collect();
+        let count = rows.len().into();
+        let name = w.say(
+            "chat.dataTable.table",
+            &[("filtered", "false".into()), ("shown", count), ("rows", rows.len().into())],
+        );
+        let csv = self.tool(
+            None,
+            Some(w.t("chat.dataTable.csv")),
+            w.t("chat.dataTable.downloadCsv"),
+            Msg::Save("table.csv".to_owned(), table::csv(&shown)),
+        );
+        self.frame(name, [self.copy(table::tsv(&shown), false), csv], inside)
+    }
+}
+
+/// The words of a line without their looks.
+fn said(line: &[Inline]) -> String {
+    line.iter()
+        .map(|part| match part {
+            Inline::Text(s) | Inline::Code(s) | Inline::Math { tex: s, .. } => s.clone(),
+            Inline::Emphasis(i) | Inline::Strong(i) | Inline::Strikethrough(i) | Inline::Link { content: i, .. } => said(i),
+            Inline::LineBreak => "\n".to_owned(),
+            Inline::Image { .. } | Inline::FootnoteMark(_) => String::new(),
+        })
+        .collect()
 }
 
 fn words(t: &Theme, line: &[Inline]) -> El<Msg> {

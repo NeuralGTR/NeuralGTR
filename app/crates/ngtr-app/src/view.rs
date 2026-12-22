@@ -1,26 +1,15 @@
 //! What the window looks like.
 
-use std::collections::HashMap;
-use std::rc::Rc;
-
 use everglass::prelude::*;
 use ngtr_client::State;
-use ngtr_protocol::{Approval, Attachment, Item as Said, Mode, PlanStatus, Project, Session, ToolItem, ToolStatus};
-use ngtr_session::{TabsEvent, display_path, quiet_run};
-use ngtr_text::diff::{CONTEXT, Diff, LineKind, diff};
-use ngtr_text::mentions;
-use serde_json::Value;
+use ngtr_protocol::{Mode, Project, Session};
+use ngtr_session::{TabsEvent, display_path};
 
-use crate::attach::{chip, pictures};
+use crate::attach::pictures;
 use crate::desk::{Desk, Msg};
-use crate::markdown::{COLUMN, SIZE, blocks};
+use crate::markdown::{COLUMN, SIZE};
 use crate::sidebar::{Do, WIDTH, missing};
-use crate::style::{self, Pic, ROUND, change, hover, pic};
-use crate::talk::{Line, Read, about, call};
-use crate::words::Words;
-
-/// The most lines of a diff or an output that are drawn; the rest is named, never dropped without a word.
-const MOST: usize = 400;
+use crate::style::{self, Pic, ROUND, hover, pic};
 
 impl Desk {
     pub(crate) fn window(&self, env: &Env) -> El<Msg> {
@@ -487,42 +476,9 @@ impl Desk {
             )
     }
 
-    fn transcript(&self, env: &Env) -> El<Msg> {
-        let (talk, words, open, theme) = (self.talk.clone(), self.words.clone(), self.unfolded.clone(), env.theme);
-        let approve = self.plan_waits();
-        let small = self.attached.small.clone();
-        let last = talk.rows.len();
-        feed(last, 80.0, move |i| {
-            let line = &talk.rows[i];
-            let look = Look {
-                t: &theme,
-                w: &words,
-                turned: open.contains(line.id()),
-                approve: approve && i + 1 == last,
-                small: &small,
-            };
-            row()
-                .key(line.id())
-                .fixed()
-                .justify(Justify::Center)
-                .px(20.0)
-                .py(if i == 0 { 14.0 } else { 7.0 })
-                .child(col().align(Align::Stretch).grow().max_w(COLUMN).child(look.line(line)))
-        })
-        .key("transcript")
-        .role(Role::Log)
-        .grow()
-        .stick_to_end()
-    }
-
     fn foot(&self, env: &Env, phone: bool) -> El<Msg> {
         let t = &env.theme;
         let w = &self.words;
-        let question = self
-            .open
-            .as_ref()
-            .and_then(|id| self.view.question(id))
-            .map(|tool| approval(t, w, tool));
         let mode = self.session().map_or(Mode::Ask, |s| s.mode.clone());
         let hint = match (self.running(), &mode) {
             (true, _) => "code.codeWorkspace.addToTheTask",
@@ -613,8 +569,8 @@ impl Desk {
                 .grow()
                 .max_w(COLUMN + 24.0)
                 .align(Align::Stretch)
-                .gap(10.0)
-                .maybe(question)
+                .gap(8.0)
+                .maybe(self.redo_line(t))
                 .child(composer)
                 .maybe(
                     self.attached
@@ -622,6 +578,39 @@ impl Desk {
                         .as_ref()
                         .map(|s| text(s.clone()).font_size(12.0).color(t.danger).text_center().role(Role::Alert)),
                 ),
+        )
+    }
+}
+
+impl Desk {
+    /// Above the message field after a rewind: **Redo** puts back what it took.
+    fn redo_line(&self, t: &Theme) -> Option<El<Msg>> {
+        let count = usize::try_from(self.session()?.redo?).ok().filter(|n| *n > 0)?;
+        let name = self.words.t("code.rewindMenu.redo");
+        let redo = row()
+            .fixed()
+            .gap(4.0)
+            .min_h(32.0)
+            .px(12.0)
+            .radius(16.0)
+            .target()
+            .hover_fill(hover(t))
+            .role(Role::Button)
+            .label(name.clone())
+            .disabled(self.running())
+            .on_press(Msg::Redo)
+            .child(pic(Pic::Redo, 13.0))
+            .child(text(name).font_size(14.0).weight(500.0));
+        let said = self.words.say("code.rewindMenu.redoLine", &[("count", count.into())]);
+        Some(
+            row()
+                .gap(12.0)
+                .px(12.0)
+                .py(8.0)
+                .radius(12.0)
+                .border(1.0, t.border)
+                .child(text(said).font_size(14.0).line_height(10.0 / 7.0).color(t.muted).grow())
+                .child(redo),
         )
     }
 }
@@ -690,412 +679,4 @@ fn circle(t: &Theme, name: String, press: Msg) -> El<Msg> {
         .label(name.clone())
         .tooltip(name)
         .on_press(press)
-}
-
-/// The call that waits for the user's OK, with all of what it would do.
-fn approval(t: &Theme, w: &Words, tool: &ToolItem) -> El<Msg> {
-    let arg = |k: &str| tool.args.get(k).and_then(Value::as_str);
-    let command = matches!(tool.name.as_str(), "run_command" | "start_background");
-    let ask = match tool.name.as_str() {
-        "run_command" | "start_background" => "code.toolCard.ask.command",
-        "write_file" => "code.toolCard.ask.writeFile",
-        "delete_file" => "code.toolCard.ask.deleteFile",
-        "move_file" => "code.toolCard.ask.moveFile",
-        "git_commit" => "code.toolCard.ask.commit",
-        "git_branch" => "code.toolCard.ask.branch",
-        "generate_image" => "code.toolCard.ask.image",
-        "generate_video" => "code.toolCard.ask.video",
-        "task" => "code.toolCard.ask.task",
-        _ => "code.toolCard.ask.edit",
-    };
-    let shown = match (tool.name.as_str(), arg("command"), arg("old_string"), arg("content")) {
-        (_, Some(c), _, _) if command => code(t, c),
-        ("edit_file", _, Some(before), _) => changes(t, w, &diff(before, arg("new_string").unwrap_or_default(), CONTEXT)),
-        ("write_file", _, _, Some(after)) => changes(t, w, &diff("", after, CONTEXT)),
-        // Everything it was given: what isn't known here must be seen before it is allowed.
-        _ => code(t, &serde_json::to_string_pretty(&tool.args).unwrap_or_default()),
-    };
-    let edits = matches!(tool.name.as_str(), "edit_file" | "write_file" | "multi_edit" | "move_file");
-    col()
-        .key("approval")
-        .align(Align::Stretch)
-        .gap(10.0)
-        .p(16.0)
-        .radius(20.0)
-        .fill(t.background)
-        .border(1.0, t.accent)
-        .role(Role::Group)
-        .label(w.t("code.activity.waitingOk"))
-        .child(text(w.t(ask)).font_size(SIZE).weight(500.0))
-        .when(!command, |c| c.child(text(call(w, tool)).color(t.muted).font_size(13.5)))
-        .child(col().align(Align::Stretch).max_h(260.0).scroll().child(shown))
-        .maybe(tool.notice.as_ref().map(|n| text(n.clone()).color(t.muted).font_size(13.5)))
-        .child(
-            row()
-                .wrap()
-                .justify(Justify::End)
-                .gap(8.0)
-                .child(style::plain_button(t, w.t("code.toolCard.decline"), Msg::Answer(Approval::Deny)).key("decline"))
-                .when(edits && !tool.once_only, |r| {
-                    r.child(
-                        style::button(t, w.t("code.toolCard.allowAllEdits"), Msg::Answer(Approval::Always))
-                            .tooltip(w.t("code.toolCard.switchThisSessionTo")),
-                    )
-                })
-                .child(
-                    style::main_button(
-                        t,
-                        w.t(if command { "code.toolCard.run" } else { "code.toolCard.allow" }),
-                        Msg::Answer(Approval::Once),
-                    )
-                    .key("allow"),
-                ),
-        )
-}
-
-fn code(t: &Theme, s: &str) -> El<Msg> {
-    let lines = s.lines().count();
-    let shown = if lines > MOST {
-        s.lines().take(MOST).collect::<Vec<_>>().join("\n") + "\n…"
-    } else {
-        s.trim_end().to_owned()
-    };
-    col()
-        .align(Align::Stretch)
-        .px(12.0)
-        .py(10.0)
-        .radius(10.0)
-        .fill(style::code(t))
-        .child(text(shown).mono().font_size(12.5).line_height(1.6).selectable(true))
-}
-
-fn changes(t: &Theme, w: &Words, d: &Diff) -> El<Msg> {
-    let (added, removed) = style::changed(t);
-    let mut all: Vec<_> = d.hunks.iter().flat_map(|h| &h.lines).collect();
-    // The end of a file that ends in a new line.
-    if all.last().is_some_and(|l| matches!(l.kind, LineKind::Same) && l.text.is_empty()) {
-        all.pop();
-    }
-    let left = all.len().saturating_sub(MOST);
-    let mono = |s: String| text(s).mono().font_size(12.5).line_height(1.6);
-    let lines = all.into_iter().take(MOST).map(|l| {
-        let (sign, behind) = match l.kind {
-            LineKind::Added => ("+", Some(added)),
-            LineKind::Removed => ("-", Some(removed)),
-            LineKind::Same => (" ", None),
-        };
-        let number = l.new.or(l.old).map(|n| n.to_string()).unwrap_or_default();
-        row()
-            .align(Align::Start)
-            .gap(8.0)
-            .px(12.0)
-            .when(behind.is_some(), |r| r.fill(behind.unwrap_or(t.surface)))
-            .child(
-                mono(number)
-                    .color(if behind.is_some() { t.text } else { t.muted })
-                    .fixed()
-                    .min_w(28.0),
-            )
-            .child(mono(format!("{sign} {}", l.text)).grow())
-    });
-    let none = d
-        .hunks
-        .is_empty()
-        .then(|| text(w.t("code.diffView.noChanges")).color(t.muted).px(12.0));
-    let more = (left > 0).then(|| text(w.t("code.diffView.moreChangesNotShown")).color(t.muted).px(12.0));
-    col()
-        .align(Align::Stretch)
-        .py(8.0)
-        .fill(style::code(t))
-        .children(lines)
-        .maybe(none)
-        .maybe(more)
-}
-
-/// What the rows of a transcript are drawn with.
-struct Look<'a> {
-    t: &'a Theme,
-    w: &'a Rc<Words>,
-    /// The user opened it, or closed one that starts open.
-    turned: bool,
-    approve: bool,
-    /// The small pictures, by their attachment.
-    small: &'a HashMap<String, Option<Image>>,
-}
-
-impl Look<'_> {
-    fn line(&self, line: &Line) -> El<Msg> {
-        let (t, w) = (self.t, self.w);
-        match line {
-            Line::Item(read) => self.item(read),
-            Line::Quiet { id, calls } => self.quiet(id, calls),
-            Line::Queued(words) => said(t, words, &[], Vec::new(), Some(w.t("code.codeWorkspace.addedBeforeTheNext"))),
-            Line::Working(doing) => row()
-                .role(Role::Status)
-                .child(text(doing.clone()).color(t.muted).truncate().pulse(1.6, 0.0)),
-        }
-    }
-
-    fn item(&self, read: &Read) -> El<Msg> {
-        let (t, w) = (self.t, self.w);
-        match &*read.item {
-            Said::User(u) if u.auto.is_some() => note(t, u.text.lines().next().unwrap_or_default()),
-            Said::User(u) => {
-                let words = u.command.as_ref().unwrap_or(&u.text);
-                let names: Vec<&str> = pictures(&u.attachments).collect();
-                let small = |a: &Attachment| self.small.get(&a.id).and_then(Option::as_ref);
-                let chips = u.attachments.iter().map(|a| chip(t, w, a, small(a), false)).collect();
-                said(t, words, &names, chips, None)
-            }
-            Said::Assistant(a) => {
-                let thought = a.reasoning.as_ref().filter(|r| !r.trim().is_empty()).map(|r| {
-                    let inside = self.turned.then(|| {
-                        text(r.trim().to_owned())
-                            .color(t.muted)
-                            .font_size(13.5)
-                            .line_height(1.5)
-                            .selectable(true)
-                    });
-                    self.fold(&a.id, None, w.t("code.codeWorkspace.thinking"), None, inside)
-                });
-                col().align(Align::Stretch).gap(8.0).maybe(thought).child(blocks(t, &read.blocks))
-            }
-            Said::Tool(tool) => self.tool(tool, read),
-            Said::Plan(p) => {
-                let mut card = col()
-                    .align(Align::Stretch)
-                    .gap(12.0)
-                    .p(18.0)
-                    .radius(18.0)
-                    .border(1.0, t.border)
-                    .child(
-                        text(w.t("code.codeWorkspace.plan"))
-                            .font_size(12.5)
-                            .weight(500.0)
-                            .color(t.muted)
-                            .role(Role::Heading),
-                    )
-                    .child(blocks(t, &read.blocks));
-                if self.approve {
-                    let approve = style::main_button(t, w.t("code.codeWorkspace.approveAndStart"), Msg::ApprovePlan).key("approve");
-                    card = card.child(
-                        row()
-                            .wrap()
-                            .gap(10.0)
-                            .child(approve)
-                            .child(text(w.t("code.codeWorkspace.orReplyBelowTo")).color(t.muted)),
-                    );
-                } else if p.status == PlanStatus::Approved {
-                    card = card.child(text(w.t("code.codeWorkspace.approved")).color(t.muted));
-                }
-                card
-            }
-            Said::Compaction(c) => note(
-                t,
-                &if c.status == "running" {
-                    w.t("code.codeWorkspace.summarizingEarlierWorkTo")
-                } else {
-                    w.say(
-                        "code.codeWorkspace.earlierWorkSummarizedTo",
-                        &[("steps", usize::try_from(c.steps).unwrap_or(0).into())],
-                    )
-                },
-            ),
-            Said::Error(e) => row()
-                .align(Align::Start)
-                .px(14.0)
-                .py(10.0)
-                .radius(12.0)
-                .border(1.0, t.danger.with_alpha(0.4))
-                .role(Role::Alert)
-                .child(text(e.text.clone()).color(t.danger).selectable(true).grow()),
-            Said::Checkpoint(_) | Said::Other(_) => row(),
-        }
-    }
-
-    /// A quiet line that opens to more.
-    fn fold(&self, id: &str, what: Option<Pic>, words: String, end: Option<El<Msg>>, inside: Option<El<Msg>>) -> El<Msg> {
-        let t = self.t;
-        let line = row()
-            .key(format!("fold-{id}"))
-            .gap(8.0)
-            .min_h(28.0)
-            .target()
-            .role(Role::Button)
-            .label(words.clone())
-            .checked(self.turned)
-            .color(t.muted)
-            .on_press(Msg::Toggle(id.to_owned()))
-            .maybe(what.map(|p| pic(p, 15.0)))
-            .child(text(words).truncate())
-            .maybe(end)
-            .child(pic(if self.turned { Pic::Down } else { Pic::Next }, 12.0));
-        let inside = inside.map(|i| {
-            row()
-                .align(Align::Stretch)
-                .gap(14.0)
-                .px(7.0)
-                .child(row().fixed().w(1.0).fill(t.border))
-                .child(i.grow())
-        });
-        col().align(Align::Stretch).gap(6.0).child(row().child(line)).maybe(inside)
-    }
-
-    fn quiet(&self, id: &str, calls: &[Read]) -> El<Msg> {
-        let (t, w) = (self.t, self.w);
-        let items: Vec<_> = calls.iter().map(|r| r.item.clone()).collect();
-        let tools: Vec<&ToolItem> = calls
-            .iter()
-            .filter_map(|r| if let Said::Tool(tool) = &*r.item { Some(&**tool) } else { None })
-            .collect();
-        let how = quiet_run(&items);
-        let words = match (how.running, &tools[..]) {
-            (Some(tool), _) => call(w, tool),
-            (None, [only]) => about(w, only).0,
-            (None, _) => w.say("code.toolCard.stepCount", &[("count", calls.len().into())]),
-        };
-        let failed = (how.failed > 0).then(|| {
-            text(w.say("code.codeWorkspace.failed", &[("failed", how.failed.into())]))
-                .color(t.danger)
-                .fixed()
-        });
-        let inside = self.turned.then(|| {
-            col().align(Align::Stretch).gap(10.0).children(tools.iter().map(|tool| {
-                let (what, exact) = about(w, tool);
-                let what = text(what).font_size(if exact { 12.5 } else { 13.5 }).truncate();
-                let line = row()
-                    .gap(8.0)
-                    .color(t.muted)
-                    .child(pic(kind(tool), 14.0))
-                    .child(if exact { what.mono() } else { what })
-                    .label(call(w, tool));
-                col().align(Align::Stretch).gap(6.0).child(line).maybe(output(t, tool))
-            }))
-        });
-        let what = match &tools[..] {
-            [only] => kind(only),
-            _ if tools.iter().any(|t| matches!(kind(t), Pic::Terminal)) => Pic::Terminal,
-            _ => Pic::Search,
-        };
-        self.fold(id, Some(what), words, failed, inside)
-    }
-
-    /// A change to a file, or anything else worth a card. Changes start open.
-    fn tool(&self, tool: &ToolItem, read: &Read) -> El<Msg> {
-        let (t, w) = (self.t, self.w);
-        let (green, red) = change(t);
-        let edits = !read.diffs.is_empty();
-        let open = self.turned != edits;
-        let state = match tool.status {
-            ToolStatus::Waiting => Some(("code.toolCard.status.waiting", style::waiting(t))),
-            ToolStatus::Running => Some(("code.toolCard.status.running", t.muted)),
-            ToolStatus::Error => Some(("code.toolCard.status.failed", t.danger)),
-            ToolStatus::Denied => Some(("code.toolCard.status.declined", t.muted)),
-            ToolStatus::Stopped => Some(("code.toolCard.status.stopped", t.muted)),
-            ToolStatus::Done | ToolStatus::Other(_) => None,
-        };
-        let sum = |f: fn(&Diff) -> usize| read.diffs.iter().map(|d| f(&d.1)).sum::<usize>();
-        let (added, removed) = (sum(|d| d.added), sum(|d| d.removed));
-        let (what, exact) = about(w, tool);
-        let what = text(what).font_size(if exact { 13.0 } else { 14.0 }).truncate().grow();
-        let line = row()
-            .key(format!("fold-{}", tool.id))
-            .gap(10.0)
-            .min_h(40.0)
-            .px(14.0)
-            .target()
-            .role(Role::Button)
-            .label(call(w, tool))
-            .checked(open)
-            .hover_fill(t.surface)
-            .on_press(Msg::Toggle(tool.id.clone()))
-            .child(pic(kind(tool), 15.0).color(t.muted))
-            .child(if exact { what.mono() } else { what })
-            .when(edits, |r| {
-                r.child(text(format!("+{added}")).mono().font_size(12.0).color(green).fixed())
-                    .child(text(format!("-{removed}")).mono().font_size(12.0).color(red).fixed())
-            })
-            .maybe(state.map(|(words, ink)| text(w.t(words)).font_size(12.5).color(ink).fixed()))
-            .child(pic(if open { Pic::Down } else { Pic::Next }, 13.0).color(t.muted));
-        let files = read.diffs.iter().map(|(path, d)| {
-            // One file is named above already.
-            let name = (read.diffs.len() > 1).then(|| text(path.clone()).mono().font_size(12.0).color(t.muted).px(14.0).py(8.0));
-            col().align(Align::Stretch).maybe(name).child(changes(t, w, d))
-        });
-        let steps = tool.sub.iter().filter_map(|s| match &**s {
-            Said::Tool(step) => Some(text(call(w, step)).font_size(13.5).color(t.muted).px(14.0).py(3.0)),
-            _ => None,
-        });
-        col()
-            .align(Align::Stretch)
-            .radius(12.0)
-            .border(1.0, t.border)
-            .clip()
-            .child(line)
-            .when(open, |c| {
-                c.child(ui::divider(t))
-                    .children(steps)
-                    .children(files)
-                    .maybe(if edits { None } else { output(t, tool) })
-            })
-    }
-}
-
-fn kind(tool: &ToolItem) -> Pic {
-    match tool.name.as_str() {
-        "run_command" | "start_background" | "run_terminal" | "read_output" | "read_background" | "read_terminal" => Pic::Terminal,
-        "edit_file" | "multi_edit" | "write_file" | "apply_patch" => Pic::Edit,
-        "read_file" | "read_files" | "outline" | "delete_file" | "move_file" | "show_artifact" => Pic::File,
-        "list_dir" => Pic::Folder,
-        "grep" | "glob" | "search_sessions" => Pic::Search,
-        "web_search" | "fetch_url" => Pic::Globe,
-        _ => Pic::Dots,
-    }
-}
-
-fn output(t: &Theme, tool: &ToolItem) -> Option<El<Msg>> {
-    let script = tool.args.get("command").and_then(Value::as_str).filter(|c| c.contains('\n'));
-    let all = [script, Some(tool.output.as_str())]
-        .into_iter()
-        .flatten()
-        .filter(|s| !s.trim().is_empty())
-        .collect::<Vec<_>>()
-        .join("\n\n");
-    (!all.is_empty()).then(|| code(t, &all))
-}
-
-/// A message of the user's, with the pictures it names marked, and its files above it.
-fn said(t: &Theme, words: &str, names: &[&str], files: Vec<El<Msg>>, under: Option<String>) -> El<Msg> {
-    let spans = mentions::parts(words, names).into_iter().map(|(piece, is_name)| {
-        let span = Span::new(piece);
-        if is_name { span.behind(t.accent.with_alpha(0.15)) } else { span }
-    });
-    let bubble = (!words.is_empty()).then(|| {
-        col()
-            .max_w(COLUMN * 0.85)
-            .px(16.0)
-            .py(9.0)
-            .radius(21.0)
-            .fill(t.surface)
-            .child(rich(spans.collect()).font_size(SIZE).line_height(1.55).selectable(true))
-    });
-    let files = (!files.is_empty()).then(|| {
-        row()
-            .wrap()
-            .align(Align::Stretch)
-            .justify(Justify::End)
-            .gap(8.0)
-            .max_w(COLUMN * 0.85)
-            .children(files)
-    });
-    col()
-        .align(Align::End)
-        .gap(4.0)
-        .maybe(files)
-        .maybe(bubble)
-        .maybe(under.map(|u| text(u).font_size(12.0).color(t.muted)))
-}
-
-fn note(t: &Theme, words: &str) -> El<Msg> {
-    text(words.to_owned()).font_size(13.5).color(t.muted)
 }

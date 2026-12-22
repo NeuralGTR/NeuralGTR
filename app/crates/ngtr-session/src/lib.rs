@@ -4,6 +4,7 @@
 
 mod activity;
 mod changes;
+mod files;
 mod list;
 mod search;
 mod tabs;
@@ -12,6 +13,7 @@ mod transcript;
 
 pub use activity::{Activity, activity};
 pub use changes::{TextChange, first_change, text_change};
+pub use files::{ChangedFile, files_by_turn};
 pub use list::{ListedSession, session_list};
 pub use search::{HitField, SessionHit, display_path, search_sessions, session_files};
 pub use tabs::{MAX_TABS, Tabs, TabsEvent};

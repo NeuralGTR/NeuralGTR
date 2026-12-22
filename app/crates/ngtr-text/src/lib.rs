@@ -2,6 +2,8 @@
 //! while it streams in, and changes to files as unified or side-by-side diffs.
 
 pub mod diff;
+pub mod highlight;
 pub mod markdown;
 mod mend;
 pub mod mentions;
+pub mod table;

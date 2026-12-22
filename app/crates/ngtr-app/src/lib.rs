@@ -3,9 +3,11 @@
 //! host or a screen; `link` is the real connection.
 
 mod attach;
+mod describe;
 mod desk;
 pub mod link;
 mod markdown;
+mod rows;
 pub mod sample;
 mod sidebar;
 mod style;

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use ngtr_protocol::{HostView, Item, Run, Session};
-use ngtr_session::{Activity, Row, TextChange, activity, first_change, quiet_run, session_list, text_change, transcript};
+use ngtr_session::{Activity, Row, TextChange, activity, files_by_turn, first_change, quiet_run, session_list, text_change, transcript};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -33,6 +33,25 @@ fn a_transcript_folds_into_the_same_rows() {
             })
             .collect();
         pretty_assertions::assert_eq!(rows, case.rows, "{:?}", case.items);
+    }
+}
+
+#[test]
+fn turns_changed_these_files() {
+    #[derive(Deserialize)]
+    struct Case {
+        items: Vec<Arc<Item>>,
+        turns: Vec<Value>,
+    }
+    for case in read::<Case>(include_str!("../../../fixtures/turn-files.json")) {
+        let turns: Vec<Value> = files_by_turn(&case.items)
+            .into_iter()
+            .map(|(end, files)| {
+                let files: Vec<_> = files.iter().map(|f| json!({"path": f.path, "created": f.created})).collect();
+                json!({"end": end, "files": files})
+            })
+            .collect();
+        pretty_assertions::assert_eq!(turns, case.turns, "{:?}", case.items);
     }
 }
 

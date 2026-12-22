@@ -24,7 +24,10 @@ fn commands(stage: &Stage) -> Vec<HostCommand> {
     stage
         .take()
         .into_iter()
-        .filter_map(|o| if let Out::Command(c) = o { Some(c) } else { None })
+        .filter_map(|o| match o {
+            Out::Command(c) | Out::Order(_, c) => Some(c),
+            _ => None,
+        })
         .collect()
 }
 
@@ -166,18 +169,192 @@ fn a_new_session_is_the_hosts_kind_and_open_at_once() {
 #[test]
 fn quiet_work_folds_and_opens() {
     let (mut s, _) = sample();
+    s.set("size 1100x1600").unwrap();
     s.click("list-item \"Fix the cart total\"").unwrap();
     assert!(!s.look().contains("1 failing"));
-    s.click("button \"3 steps\"").unwrap();
-    assert!(s.look().contains("1 failing"));
+    s.click("button \"Ran 1 command, read 1 file, searched once\"").unwrap();
+    s.click("button \"npm test\"").unwrap();
+    assert!(s.look().contains("1 failing"), "{}", s.look());
     // A change to a file is open to begin with.
     let look = s.look();
     assert!(
-        look.contains("+   const net = sum - off;") && look.contains("-   sum + tax(sum) - off;"),
+        look.contains("  const net = sum - off;") && look.contains("  sum + tax(sum) - off;"),
         "{look}"
     );
-    s.click("#fold-t4").unwrap();
+    s.click("#fold-card-t4").unwrap();
     assert!(!s.look().contains("const net = sum - off;"), "{}", s.look());
+}
+
+/// The sample with other items in one of its sessions, all of it in the window.
+fn with_items(id: &str, title: &str, items: Value) -> (Session, Stage) {
+    let mut view = sample::view();
+    view["sessions"][id]["items"] = items;
+    let (mut s, stage) = open(view);
+    s.set("size 1100x1600").unwrap();
+    s.click(&format!("list-item \"{title}\"")).unwrap();
+    stage.take();
+    (s, stage)
+}
+
+fn row_of(s: &mut Session, label: &str) -> f64 {
+    s.find(&format!("label \"{label}\"")).unwrap().rect.y0
+}
+
+#[test]
+fn code_and_tables_are_copied_sorted_and_saved() {
+    let table = "| Day | Sold |\n| --- | --- |\n| Mon | 9 |\n| Tue | 100 |\n| Wed | 20 |";
+    let (mut s, _) = with_items(
+        "s4",
+        "New session",
+        json!([{ "kind": "assistant", "id": "a", "text": table, "calls": [], "at": 1 }]),
+    );
+    s.click("button \"Copy\"").unwrap();
+    assert_eq!(s.copied(), "Day\tSold\nMon\t9\nTue\t100\nWed\t20");
+    assert!(s.look().contains("button \"Copied\""));
+    s.wait(2.0);
+    assert!(!s.look().contains("button \"Copied\""), "it says so for a moment only");
+
+    let order = |s: &mut Session| {
+        s.settle();
+        let mut days = ["Mon", "Tue", "Wed"];
+        days.sort_by(|a, b| row_of(s, a).total_cmp(&row_of(s, b)));
+        days.join(" ")
+    };
+    assert_eq!(order(&mut s), "Mon Tue Wed");
+    for days in ["Tue Wed Mon", "Mon Wed Tue", "Mon Tue Wed"] {
+        s.click("column-header \"Sold\"").unwrap();
+        assert_eq!(order(&mut s), days, "the largest first, then the smallest, then as it was written");
+    }
+
+    let file = std::env::temp_dir().join(format!("ngtr-table-{}.csv", std::process::id()));
+    s.click("button \"Download CSV\"").unwrap();
+    s.step(&format!("files {}", file.display())).unwrap();
+    s.settle();
+    let mut saved = std::fs::read_to_string(&file);
+    for _ in 0..50 {
+        if saved.is_ok() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        saved = std::fs::read_to_string(&file);
+    }
+    std::fs::remove_file(&file).unwrap();
+    assert!(saved.unwrap().contains("Day,Sold"));
+}
+
+#[test]
+fn a_turns_files_are_named_opened_and_shown_where_they_are() {
+    let change = |id: &str, path: &str, before: Value| json!({ "kind": "tool", "id": id, "callId": id, "name": "write_file", "args": { "path": path }, "status": "done", "output": "", "edit": { "path": path, "before": before, "after": "new" } });
+    let said = |id: &str| json!({ "kind": "assistant", "id": id, "text": "Done.", "calls": [], "at": 2 });
+    let user = |id: &str| json!({ "kind": "user", "id": id, "text": "Go on", "at": 1 });
+    let (mut s, stage) = with_items(
+        "s4",
+        "New session",
+        json!([
+            user("u1"),
+            change("t1", "src/old.rs", json!("was")),
+            said("a1"),
+            user("u2"),
+            change("t2", "site/page.html", json!("")),
+            said("a2")
+        ]),
+    );
+    let look = s.look();
+    assert!(look.contains("1 file saved in ~/notes"), "{look}");
+    s.click("button \"Open\"").unwrap();
+    s.click("button \"Show in Finder\"").unwrap();
+    s.click("button \"Show folder\"").unwrap();
+    let page = json!({ "project": "p2", "path": "site/page.html" });
+    assert_eq!(
+        calls(&stage),
+        [
+            ("code:open", page.clone()),
+            ("code:reveal", page),
+            ("code:reveal", json!({ "project": "p2" }))
+        ]
+    );
+    // The earlier turn's are one line, and code isn't opened, only shown.
+    s.click("button \"1 file changed: old.rs\"").unwrap();
+    assert_eq!(s.look().matches("button \"Open\"").count(), 1);
+    assert_eq!(s.look().matches("button \"Show in Finder\"").count(), 2);
+}
+
+#[test]
+fn an_offered_answer_is_sent_while_the_question_is_open() {
+    let asks = json!({ "kind": "tool", "id": "q", "callId": "q", "name": "ask_user", "args": { "question": "Which one?", "choices": ["Red", "Blue"] }, "status": "done", "output": "" });
+    let (mut s, stage) = with_items("s4", "New session", json!([asks]));
+    s.click("button \"Blue\"").unwrap();
+    let sent = commands(&stage);
+    assert!(
+        matches!(&sent[..], [HostCommand::Send { id, text, .. }] if &**id == "s4" && text == "Blue"),
+        "{sent:?}"
+    );
+    // Once answered, it is only a record.
+    let (mut s, stage) = with_items(
+        "s4",
+        "New session",
+        json!([asks, { "kind": "user", "id": "u", "text": "Blue", "at": 2 }]),
+    );
+    let _ = s.click("button \"Red\"");
+    assert!(commands(&stage).is_empty());
+}
+
+#[test]
+fn a_command_can_be_allowed_for_good_only_when_one_rule_covers_it() {
+    let call = |command: &str| json!([{ "kind": "tool", "id": "w1", "callId": "w1", "name": "run_command", "args": { "command": command }, "status": "waiting", "output": "" }]);
+    let (mut s, stage) = with_items("s2", "Update the packages", call("npm test -- --watch"));
+    assert!(s.look().contains("Always allow “npm test”"), "{}", s.look());
+    s.click("#always").unwrap();
+    assert!(matches!(
+        &commands(&stage)[..],
+        [HostCommand::Answer {
+            approval: Approval::Always,
+            ..
+        }]
+    ));
+    // What it would do can't be folded away while it is asked about.
+    s.click("#fold-card-w1").unwrap();
+    assert!(s.look().matches("npm test -- --watch").count() >= 2, "{}", s.look());
+    let (mut s, _) = with_items("s2", "Update the packages", call("npm test && rm -rf /"));
+    assert!(s.find("#allow").is_ok() && s.find("#always").is_err());
+}
+
+#[test]
+fn a_rewind_brings_the_words_back_and_redo_takes_them_away() {
+    let items = json!([
+        { "kind": "checkpoint", "id": "c", "snapshot": "x", "label": "Before", "at": 1 },
+        { "kind": "user", "id": "u1", "text": "Make it blue", "at": 1 },
+        { "kind": "user", "id": "u2", "text": "Now red", "at": 2 },
+    ]);
+    let (mut s, stage) = with_items("s4", "New session", items);
+    s.click("#rewind-u2").unwrap();
+    // No files were kept before this one, so only the conversation can go back.
+    assert_eq!(s.look().matches("menu-item").count(), 1, "{}", s.look());
+    s.key("escape").unwrap();
+    s.click("#rewind-u1").unwrap();
+    s.click("menu-item \"Files and conversation\"").unwrap();
+    let sent = stage.take();
+    let [Out::Order(tag, HostCommand::Rewind { id, item_id, restore, .. })] = &sent[..] else {
+        panic!("one order")
+    };
+    assert_eq!((&**id, &**item_id, *restore), ("s4", "u1", Some(ngtr_protocol::RewindRestore::All)));
+    assert_eq!(message(&mut s), "", "nothing is put in the field before the host has done it");
+    stage.say(Msg::Reply(tag.clone(), Ok(json!("Make it blue"))));
+    s.settle();
+    assert_eq!(message(&mut s), "Make it blue");
+
+    let mut view = sample::view();
+    view["sessions"]["s4"]["redo"] = json!(1);
+    stage.say(Msg::View(std::sync::Arc::new(serde_json::from_value::<HostView>(view).unwrap())));
+    s.settle();
+    s.click("button \"Redo\"").unwrap();
+    let sent = stage.take();
+    let [Out::Order(tag, HostCommand::Redo { .. })] = &sent[..] else {
+        panic!("one order")
+    };
+    stage.say(Msg::Reply(tag.clone(), Ok(json!(true))));
+    s.settle();
+    assert_eq!(message(&mut s), "");
 }
 
 #[test]
@@ -453,6 +630,7 @@ fn files_held_over_the_session_light_up_the_message_box() {
 #[test]
 fn a_sent_message_shows_its_files() {
     let (mut s, _) = sample();
+    s.set("size 1100x1600").unwrap();
     s.click("list-item \"Fix the cart total\"").unwrap();
     s.settle();
     let look = s.look();

@@ -188,7 +188,7 @@ impl Words {
         }
     }
 
-    fn number(&self, n: i64) -> String {
+    pub fn number(&self, n: i64) -> String {
         let digits = n.unsigned_abs().to_string();
         let (between, from) = match self.locale {
             "de" | "pt-BR" => (".", 4),

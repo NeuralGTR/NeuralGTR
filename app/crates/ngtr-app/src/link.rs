@@ -43,11 +43,14 @@ pub fn connect(client: Client, from_host: UnboundedReceiver<FromHost>, keychain:
         });
         let open = Open::default();
         on.spawn(questions(from_host, open.clone(), to.clone(), keychain.map(Arc::new)));
+        let (orders, answers, runs) = (client.clone(), to.clone(), on.clone());
+        let order = move |tag, cmd| {
+            let (reply, to) = (orders.command::<Value>(cmd), answers.clone());
+            runs.spawn(async move { to.send(Msg::Reply(tag, reply.await.map_err(|e| e.to_string()))) });
+        };
         Box::new(move |out| match out {
-            Out::Command(cmd) => {
-                let (reply, to) = (client.command::<Value>(cmd), to.clone());
-                on.spawn(async move { to.send(Msg::Reply(Tag::Command, reply.await.map_err(|e| e.to_string()))) });
-            }
+            Out::Command(cmd) => order(Tag::Command, cmd),
+            Out::Order(tag, cmd) => order(tag, cmd),
             Out::Call(tag, channel, arg) => {
                 let (reply, to) = (client.call::<Value>(channel, arg), to.clone());
                 on.spawn(async move { to.send(Msg::Reply(tag, reply.await.map_err(|e| e.to_string()))) });

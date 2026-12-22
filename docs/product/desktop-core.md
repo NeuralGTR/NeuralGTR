@@ -252,8 +252,7 @@ The question a session waits with is `HostView::question`, also when a subagent 
 ## The window
 
 `ngtr-app` draws NeuralGTR Code with [Everglass](https://github.com/NeuralGTR/everglass), our interface framework. So far it has the
-projects and their sessions ([below](#sessions-and-tabs)), the transcript (Markdown, tool calls that open to their
-output or diff, folded lookups, thinking), approvals, plans, the permission mode, the model, and adding to a running task.
+projects and their sessions ([below](#sessions-and-tabs)), [the transcript](#the-transcript), approvals, plans, the permission mode, the model, and adding to a running task.
 On a narrow window the session list becomes a drawer. It has the web app's look: the same colors, icons and font, and on macOS
 it draws up to the top edge with the window's own buttons in the sidebar. Its words come from the web app's catalogs, in every language.
 
@@ -294,6 +293,24 @@ Different from the web app: open tabs aren't kept for the next start, a tab can'
 change tabs on macOS yet, the middle mouse button doesn't close one, and a project's menu has no **Import a session** or
 **Automations**. **Chats**, **Open on another computer**, **Donate**, **Settings** and **Sign in** come with their screens. A
 worktree is named in the header, without its menu to merge or remove it, and running local models aren't shown there.
+
+### The transcript
+
+It is drawn as the web app draws it, from the same words and sizes (`rows.rs`, `markdown.rs`):
+
+- **Replies** are Markdown: code in colors with **Copy**, tables that sort by a column and copy or save as CSV, callouts and
+  links. Lookups and commands fold into one line that says what they did ("Ran 1 command, read 1 file"), and every other call is
+  a card that opens to its diff, output or subagent's steps.
+- **Approvals** are on the card of the call that waits, with all it would do; the card can't be folded while it is asked about.
+  **Always allow** names the exact rule and shows only for a command one rule covers, as in the web app.
+- **Questions** offer their choices as buttons while they are open, and a plan waits with **Approve and start**.
+- **Files** a turn created or changed are listed under it, with **Open** for pages, pictures, PDFs and texts and **Show in
+  Finder** for all. Earlier turns' are folded into a line.
+- **Rewind** under a message puts back the files, the conversation or both. The message's words go into the field once the host has
+  done it, and **Redo** above the field undoes it.
+
+Not there yet: the Canvas, Preview and chart buttons, a table's filter, formulas drawn as formulas, previews of files and pages,
+and the card for typing a secret. Code colors are our own reading of the common languages, and can differ in detail.
 
 ### Attachments
 

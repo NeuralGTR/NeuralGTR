@@ -9,7 +9,7 @@ import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 import { sessionActivity } from "./activity";
 import { DEFAULT_CODE_SETTINGS } from "./code-settings";
 import { diffLines, diffStats, hunks, newLineNumbers, splitUnifiedDiff } from "./diff";
-import { displayPath } from "./files";
+import { displayPath, filesByTurn } from "./files";
 import { createHost, type HostEnv } from "./host";
 import type { AgentItem, Todo, ToolStatus } from "./loop";
 import { applyEvent, COMMAND_TYPES, emptyView, type CodeSession, type HostCommand, type HostEvent, type HostView, type RunContext, type RunView } from "./protocol";
@@ -18,7 +18,9 @@ import { searchSessions } from "./session-search";
 import { transition, type SessionTabs, type TabsEvent } from "./session-tabs";
 import { cleanTerminalText, pushHistory, shortCwd, terminalKeyBytes, trimOutput } from "./terminal";
 import { teamOrder } from "./team";
-import { lookupsState, transcriptEntries } from "./transcript";
+import { commandRule, describeCall } from "./tools";
+import { lookupsState, lookupsSummary, transcriptEntries } from "./transcript";
+import { cellNumber, isNumericColumn, sortRows, tableCsv, tableTsv } from "@/lib/visuals/visuals";
 import { parseClientMessage, serveHost, type ClientMessage, type ServerMessage } from "./wire";
 
 /**
@@ -255,6 +257,96 @@ it("records transcripts as rows", async () => {
     rows: transcriptEntries(items).map((e) => (e.kind === "item" ? { item: e.index } : { quiet: e.id, calls: e.tools.map((t) => t.id), failed: lookupsState(e.tools).failed, running: lookupsState(e.tools).running !== null })),
   }));
   await expect(lines(rows)).toMatchFileSnapshot(fixture("transcripts.json"));
+});
+
+it("records the line of every tool call, and of a run of them", async () => {
+  const patch = "*** Begin Patch\n*** Update File: a.ts\n@@\n-x\n+y\n*** Add File: b.ts\n+z\n*** End Patch";
+  const calls: [string, Record<string, unknown>][] = [
+    ["read_file", { path: "src/a.ts" }], ["read_file", {}], ["read_files", { files: [{ path: "a" }, { path: "b" }] }], ["read_files", { files: [{ path: "a" }] }], ["read_files", {}],
+    ["outline", { path: "a.ts" }], ["generate_image", { prompt: " a  red\nfox " }], ["generate_image", {}], ["generate_video", { prompt: "x".repeat(80) }],
+    ["show_artifact", { title: "Report", path: "r.html" }], ["show_artifact", { path: "r.html" }], ["list_dir", {}], ["list_dir", { path: "src" }], ["glob", { pattern: "**/*.ts" }], ["grep", { pattern: "total(" }],
+    ["git_status", {}], ["git_diff", {}], ["edit_file", { path: "a.ts" }], ["write_file", { path: "a.ts" }], ["run_command", { command: "npm test\necho done" }], ["update_todos", {}], ["propose_plan", {}],
+    ["search_sessions", { query: "tax" }], ["task", { description: "look" }], ["task", {}], ["task", { edit: true }], ["task", { edit: true, description: "fix" }], ["multi_edit", { path: "a.ts" }], ["team_board", {}],
+    ["message_session", { to: "s2" }], ["wait_for_sessions", {}], ["start_helper", {}], ["start_helper", { description: "tests" }], ["merge_helper", { session: "s2" }], ["rename_session", { title: "T" }],
+    ["list_worktrees", {}], ["create_worktree", { move: true }], ["create_worktree", {}], ["move_to_worktree", { worktree: "w" }], ["remove_worktree", { worktree: "w" }], ["run_script", { script: "x" }],
+    ["apply_patch", { patch }], ["apply_patch", { patch: "--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@" }], ["apply_patch", { patch: "--- /dev/null\n+++ b/n.ts\t2026" }], ["apply_patch", {}],
+    ["move_file", { from: "a", to: "b" }], ["delete_file", { path: "a" }], ["git_log", {}], ["git_blame", { path: "a", start: 3 }], ["git_blame", { path: "a" }],
+    ["reference", { name: "lib", path: "src", pattern: "x" }], ["reference", { name: "lib" }], ["skill", { name: "pdf" }], ["skill", { name: "pdf", file: "a.md" }],
+    ["git_branch", { name: "b", create: true }], ["git_branch", { name: "b" }], ["git_branch", {}], ["git_commit", { message: "Fix\n\nmore" }], ["start_background", { command: "npm run dev" }],
+    ["read_background", { id: "b1" }], ["stop_background", { id: "b1" }], ["read_terminal", {}], ["request_secret", { name: "KEY" }], ["ask_user", { question: "Which?" }], ["ask_user", {}],
+    ["browser_open", { url: "http://localhost" }], ["browser_tabs", { action: "show" }], ["browser_tabs", { action: "close" }], ["browser_tabs", {}], ["browser_read", {}], ["browser_screenshot", {}], ["browser_console", {}],
+    ["browser_network", { id: 4 }], ["browser_network", {}], ["browser_performance", {}], ["browser_heap", {}], ["browser_audit", {}], ["browser_click", { text: "Save" }], ["browser_click", { ref: 7 }], ["browser_click", { selector: "#a" }],
+    ["browser_type", { ref: "e1" }], ["browser_type", { selector: "#a" }], ["web_search", { query: "rust" }], ["fetch_url", { url: "https://a.b/c" }], ["mcp__notes__find", {}], ["mcp__notes", {}],
+    ["run_terminal", { command: "ls" }], ["read_computer_file", { path: "/a" }], ["list_computer_dir", { path: "/" }], ["write_computer_file", { path: "/a" }], ["open_url", { url: "u" }], ["read_clipboard", {}], ["write_clipboard", {}], ["take_screenshot", {}], ["notify", { title: "Hi" }],
+    ["app_list", {}], ["app_open", { app: "Notes" }], ["app_open", {}], ["app_screenshot", { app: "Notes" }], ["app_click", { app: "Notes", clicks: 2 }], ["app_scroll", { direction: "down", app: "Notes" }], ["app_type", { text: "a\n b", app: "Notes" }], ["app_key", { keys: "cmd+s", app: "Notes" }],
+    ["screen_screenshot", {}], ["screen_click", { x: 3, y: 4, button: "right" }], ["screen_click", { clicks: 3 }], ["screen_scroll", { direction: "up", x: 1, y: 2 }], ["screen_type", { text: "y".repeat(70) }], ["screen_key", { keys: "esc" }],
+    ["user_browser_tabs", { action: "open", url: "https://a.b/c?d" }], ["user_browser_tabs", { action: "close" }], ["user_browser_tabs", { action: "focus" }], ["user_browser_tabs", {}], ["user_browser_navigate", { url: "https://a.b/c" }], ["user_browser_navigate", {}],
+    ["user_browser_snapshot", {}], ["user_browser_find", { query: "q" }], ["user_browser_read", {}], ["user_browser_screenshot", {}], ["user_browser_click", { ref: "e2" }], ["user_browser_click", { x: 1, y: 2 }], ["user_browser_type", { ref: "e2" }], ["user_browser_select", { value: "v" }],
+    ["user_browser_press", { keys: "Enter" }], ["user_browser_scroll", {}], ["user_browser_hover", { ref: "e2" }], ["user_browser_wait", { text: "ok" }], ["user_browser_wait", {}], ["user_browser_eval", {}], ["user_browser_console", {}], ["user_browser_network", {}], ["new_tool", {}],
+  ];
+  const runs = [
+    ...calls.map((c) => [c]),
+    ...["npm test -- -u", " ls  -la", "ls", "cargo\tbuild --release", "a && b", "echo $HOME", "cat x > y", "a\nb", "(x)", ""].map((command) => [["run_command", { command }]]),
+    calls,
+    calls.slice(0, 20),
+    [["grep", {}], ["glob", {}]], [["grep", {}], ["git_log", {}], ["skill", {}]], [["update_todos", {}], ["update_todos", {}], ["update_todos", {}]], [["read_output", {}], ["read_terminal", {}]], [["mcp__a__b", {}], ["new_tool", {}]],
+  ] as [string, Record<string, unknown>][][];
+  const cases = runs.map((run) => {
+    const all = run.map(([name, args], i) => tool(`t${i}`, name, "done", args) as Extract<AgentItem, { kind: "tool" }>);
+    return { calls: all, each: all.map((t) => describeCall(t.name, t.args)), summary: lookupsSummary(all), rule: typeof run[0][1].command === "string" ? commandRule(run[0][1].command) : null };
+  });
+  await expect(lines(cases)).toMatchFileSnapshot(fixture("calls.json"));
+});
+
+it("records tables: which columns are numbers, their order, and as text", async () => {
+  const cells = ["", "-", "—", "Cart", "109.00", "1,234", "$5.2", "$ 5", "-3%", "−4", "12 ms", "~10", "<= 3", ">2", "1.2k", "3M", "2B", "100 – 10", "1.", ".5", "1.2.3", "v2", "7 people", "5 apples", "€9", "+3", "12°C", "1 2"];
+  const rows = [["item 10", "3", "a,b"], ["item 2", "12%", 'say "x"'], ["Item 1", "-", "one\n\ttwo"], ["", "$1.5", ""], ["zeta", "3", " x "], ["ABC", "", "q"]];
+  const data = { head: ["Name", "Cost", "Note"], rows };
+  // The rows' places after sorting: each row carries its own.
+  const order = (col: number, dir: "asc" | "desc") => sortRows(rows.map((r, i) => [...r, String(i)]), col, dir).map((r) => Number(r[3]));
+  const recorded = {
+    cells: cells.map((c) => [c, cellNumber(c)]),
+    rows,
+    numeric: [0, 1, 2].map((c) => isNumericColumn(rows, c)),
+    orders: [0, 1, 2].flatMap((c) => (["asc", "desc"] as const).map((dir) => ({ column: c, up: dir === "asc", order: order(c, dir) }))),
+    csv: tableCsv(data),
+    tsv: tableTsv(data),
+    head: data.head,
+  };
+  await expect(`${JSON.stringify(recorded, null, 1)}\n`).toMatchFileSnapshot(fixture("tables.json"));
+});
+
+it("records how code is coloured", async () => {
+  const samples: [string, string][] = [
+    ["ts", 'const net = sum - discount;\nreturn net + tax(net);'],
+    ["ts", '// why\nimport { a } from "./a";\nexport async function load() {\n  const x = await a.get("k", 12);\n  return x ?? null;\n}'],
+    ["json", '{\n  "name": "shop",\n  "port": 3000,\n  "open": true\n}'],
+    ["python", '# hi\ndef total(items):\n    return sum(items) * 1.2'],
+    ["bash", 'cd web && npm install # once\necho "done"'],
+    ["rust", 'fn main() {\n    let n = 3;\n    // look\n    println!("{}", n);\n}'],
+    ["sql", "SELECT name FROM users WHERE id = 7 -- one"],
+    ["diff", "@@ -1 +1 @@\n-old\n+new\n same"],
+    ["html", '<a href="x">go</a><!-- end -->'],
+    ["go", 'func add(a int) int {\n\treturn a + 1 // more\n}'],
+  ];
+  const { createLowlight, common } = await import("lowlight");
+  const low = createLowlight(common);
+  type Node = { type: string; value?: string; children?: Node[]; properties?: { className?: string[] } };
+  const parts = (n: Node, look: string): [string, string][] => (n.type === "text" ? [[look, n.value ?? ""]] : (n.children ?? []).flatMap((c) => parts(c, c.properties?.className?.join(" ") ?? look)));
+  await expect(lines(samples.map(([language, code]) => ({ language, code, parts: parts(low.highlight(language, code) as Node, "") })))).toMatchFileSnapshot(fixture("code.json"));
+});
+
+it("records the files each turn changed", async () => {
+  const edit = (path: string, before: string, after: string) => ({ edit: { path, before, after } });
+  const cases: AgentItem[][] = [
+    [],
+    [typed("u", "hi"), said("a", "Hello.")],
+    [typed("u", "fix"), tool("e1", "edit_file", "done", { path: "a.ts" }, edit("a.ts", "x", "y")), tool("w1", "write_file", "done", { path: "b.ts" }, edit("b.ts", "", "z")), tool("e2", "edit_file", "done", {}, edit("b.ts", "z", "zz")), said("a", "Done.")],
+    [typed("u1", "one"), tool("w1", "write_file", "done", { path: "a" }, edit("", "", "z")), typed("u2", "two"), tool("e1", "edit_file", "error", { path: "b" }, edit("b", "x", "y")), typed("u3", "three"), tool("w2", "write_file", "done", {}, edit("c", "", ""))],
+    [typed("u1", "one"), tool("e1", "edit_file", "done", {}, edit("a", "", "y")), { ...typed("s", "also"), steer: true } as AgentItem, { ...typed("n", "note"), auto: "hook" } as AgentItem, tool("p", "apply_patch", "done", {}, { edit: { path: "b", before: "", after: "1" }, edits: [{ path: "b", before: "", after: "1" }, { path: "c", before: "1", after: "" }] })],
+  ];
+  const turns = cases.map((items) => ({ items, turns: [...filesByTurn(items)].map(([end, files]) => ({ end, files })) }));
+  await expect(lines(turns)).toMatchFileSnapshot(fixture("turn-files.json"));
 });
 
 it("records what sessions are doing, and their order in a list", async () => {

@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ngtr_protocol::{Item, Run, Session, ToolItem};
-use ngtr_session::{Activity, Row, activity, transcript};
+use ngtr_protocol::{Drafting, Item, Run, Session};
+use ngtr_session::{Activity, ChangedFile, Row, files_by_turn, transcript};
 use ngtr_text::diff::{CONTEXT, Diff, diff};
 use ngtr_text::markdown::{Block, parse, parse_streaming};
 use serde_json::Value;
@@ -20,23 +20,29 @@ pub struct Talk {
 }
 
 pub enum Line {
-    /// An item as itself.
-    Item(Read),
+    /// An item as itself. `checkpoint`: the project's files were kept just before it.
+    Item { read: Read, checkpoint: bool },
     /// Lookups and commands, folded into one line.
     Quiet { id: String, calls: Vec<Read> },
-    /// Typed while the agent works, and not taken yet.
-    Queued(String),
-    /// What it is doing now.
-    Working(String),
+    /// What the turn that ended with this item changed; earlier turns are folded.
+    Files {
+        end: String,
+        id: String,
+        files: Vec<ChangedFile>,
+        folded: bool,
+    },
+    /// Typed while the agent works, and not taken yet. `later`: it waits for the end of the turn.
+    Queued { id: String, text: String, later: bool },
+    /// The agent works, and has nothing to show for it now.
+    Working,
 }
 
 impl Line {
     pub fn id(&self) -> &str {
         match self {
-            Line::Item(r) => r.item.id(),
-            Line::Quiet { id, .. } => id,
-            Line::Queued(_) => "queued",
-            Line::Working(_) => "working",
+            Line::Item { read, .. } => read.item.id(),
+            Line::Quiet { id, .. } | Line::Files { id, .. } | Line::Queued { id, .. } => id,
+            Line::Working => "working",
         }
     }
 }
@@ -54,6 +60,7 @@ impl Read {
             Item::Assistant(a) if a.is_streaming() => parse_streaming(&a.text),
             Item::Assistant(a) => parse(&a.text),
             Item::Plan(p) => parse(&p.plan),
+            Item::Compaction(c) => parse(&c.text),
             _ => Vec::new(),
         };
         let diffs = match &**item {
@@ -74,7 +81,7 @@ impl Read {
 
 impl Talk {
     /// The same session a moment later, or another one.
-    pub fn next(&self, session: &Session, run: Option<&Run>, words: &Words) -> Talk {
+    pub fn next(&self, session: &Session, run: Option<&Run>) -> Talk {
         let mut read = HashMap::new();
         let mut get = |item: &Arc<Item>| {
             let known = self.read.get(item.id()).filter(|r| Arc::ptr_eq(&r.item, item)).cloned();
@@ -83,26 +90,55 @@ impl Talk {
             it
         };
         let mut rows = Vec::new();
-        // What waits for an OK is shown with its question, below the transcript.
-        let asked = run.and_then(|r| r.pending.as_ref()).map(|p| p.tool_id.as_str());
+        let last = session.items.last().map(|i| i.id());
+        let turns = files_by_turn(&session.items);
+        let newest = turns.last().map(|t| t.0);
+        // A turn's files show under the row it ends with, once it has ended.
+        let files = |end: &str, rows: &mut Vec<Line>| {
+            let here = turns.iter().find(|t| t.0 == end);
+            if let Some((_, files)) = here.filter(|_| run.is_none() || last != Some(end)) {
+                rows.push(Line::Files {
+                    end: end.to_owned(),
+                    id: format!("files-{end}"),
+                    files: files.clone(),
+                    folded: newest != Some(end),
+                });
+            }
+        };
         for row in transcript(&session.items) {
             match row {
-                Row::Item { item, .. } if shows(&item) && asked != Some(item.id()) => rows.push(Line::Item(get(&item))),
-                Row::Item { .. } => {}
-                Row::Quiet { calls } => rows.push(Line::Quiet {
-                    id: calls.first().map_or("", |c| c.id()).to_owned(),
-                    calls: calls.iter().map(&mut get).collect(),
-                }),
+                Row::Item { item, index } => {
+                    if shows(&item) {
+                        let before = index.checked_sub(1).map(|i| &*session.items[i]);
+                        rows.push(Line::Item {
+                            read: get(&item),
+                            checkpoint: matches!(before, Some(Item::Checkpoint(_))),
+                        });
+                    }
+                    files(item.id(), &mut rows);
+                }
+                Row::Quiet { calls } => {
+                    rows.push(Line::Quiet {
+                        id: calls.first().map_or("", |c| c.id()).to_owned(),
+                        calls: calls.iter().map(&mut get).collect(),
+                    });
+                    files(calls.last().map_or("", |c| c.id()), &mut rows);
+                }
             }
         }
         if let Some(run) = run {
-            if asked.is_none() {
-                rows.push(Line::Working(doing(words, &activity(session, Some(run)))));
-            }
             rows.extend(run.queue.iter().filter_map(|i| match &**i {
-                Item::User(u) => Some(Line::Queued(u.text.clone())),
+                Item::User(u) => Some(Line::Queued {
+                    id: u.id.clone(),
+                    text: u.text.clone(),
+                    later: u.queued,
+                }),
                 _ => None,
             }));
+            let speaks = matches!(session.items.last().map(|i| &**i), Some(Item::Assistant(_) | Item::Compaction(_)));
+            if run.pending.is_none() && !speaks {
+                rows.push(Line::Working);
+            }
         }
         Talk { rows, read }
     }
@@ -112,22 +148,14 @@ impl Talk {
 fn shows(item: &Item) -> bool {
     match item {
         Item::Checkpoint(_) | Item::Other(_) => false,
-        Item::Assistant(a) => !a.text.trim().is_empty() || a.reasoning.as_deref().is_some_and(|r| !r.trim().is_empty()),
+        Item::Assistant(a) => {
+            let thinks = a.reasoning.as_deref().is_some_and(|r| !r.trim().is_empty());
+            a.is_streaming() || thinks || !a.text.trim().is_empty() || !a.retries.is_empty()
+        }
+        // Nothing was lost, so there is nothing to tell.
+        Item::Compaction(c) => c.status != "failed",
         _ => true,
     }
-}
-
-/// What a call was about, for a line whose icon says what was done with it: a path, a command, a search.
-pub fn about(w: &Words, tool: &ToolItem) -> (String, bool) {
-    let arg = |k: &str| tool.args.get(k).and_then(Value::as_str).filter(|s| !s.is_empty());
-    let what = match tool.name.as_str() {
-        "read_file" | "outline" | "edit_file" | "multi_edit" | "write_file" | "delete_file" | "list_dir" => arg("path"),
-        "run_command" | "start_background" | "run_terminal" => arg("command").and_then(|c| c.lines().next()),
-        "grep" | "glob" => arg("pattern"),
-        "fetch_url" => arg("url"),
-        _ => None,
-    };
-    what.map_or_else(|| (call(w, tool), false), |s| (clip(s, 120), true))
 }
 
 fn clip(s: &str, most: usize) -> String {
@@ -138,11 +166,23 @@ fn clip(s: &str, most: usize) -> String {
     }
 }
 
-/// A tool call in a few words (`toolActivity` in `web/src/lib/agent/activity.ts`).
-pub fn call(w: &Words, tool: &ToolItem) -> String {
-    call_named(w, &tool.name, &tool.args)
+/// The call a reply writes now, and how much of it there is.
+pub fn drafting(w: &Words, d: &Drafting) -> (String, String) {
+    let path = [("path", d.path.as_deref().filter(|p| !p.is_empty()).unwrap_or("none").into())];
+    let say = |key: &str, args: &[_]| w.say(&format!("code.codeWorkspace.drafting.{key}"), args);
+    let words = match d.name.as_str() {
+        "write_file" => say("write", &path),
+        "edit_file" => say("edit", &path),
+        "run_command" => say("command", &[]),
+        "task" => say("task", &[]),
+        name => say("other", &[("name", name.into())]),
+    };
+    let letters = i64::try_from(d.chars).unwrap_or(i64::MAX);
+    let value = w.number(letters);
+    (words, w.say("code.codeWorkspace.characters", &[("value", (&value).into())]))
 }
 
+/// A tool call in a few words (`toolActivity` in `web/src/lib/agent/activity.ts`).
 fn call_named(w: &Words, name: &str, args: &ngtr_protocol::Extra) -> String {
     let arg = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or_default();
     let path = arg("path");

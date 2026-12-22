@@ -26,3 +26,4 @@ uuid.workspace = true
 
 [dev-dependencies]
 everglass = { workspace = true, features = ["agent"] }
+pretty_assertions.workspace = true

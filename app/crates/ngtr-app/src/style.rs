@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 use everglass::prelude::*;
 use everglass::{Color, FontUse};
 
-const fn rgb(hex: u32) -> Color {
+pub(crate) const fn rgb(hex: u32) -> Color {
     Color::from_rgba8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8, 255)
 }
 
@@ -93,7 +93,7 @@ pub fn pill_ink(t: &Theme) -> Color {
 
 /// The ink of added and removed lines, for the counts.
 pub fn change(t: &Theme) -> (Color, Color) {
-    (rgb(if t.dark { 0x4a_de_80 } else { 0x15_80_3d }), t.danger)
+    (rgb(0x16_a3_4a), t.danger)
 }
 
 /// Behind added and removed lines.
@@ -125,7 +125,6 @@ pub enum Pic {
     Plus,
     Up,
     Down,
-    Next,
     Sidebar,
     Globe,
     Dots,
@@ -141,11 +140,20 @@ pub enum Pic {
     Forward,
     Check,
     Less,
+    Copy,
+    Bulb,
+    Info,
+    Refresh,
+    Collapse,
+    Bubble,
+    Book,
+    Sparkle,
+    Redo,
 }
 
 pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
     static ALL: OnceLock<Vec<Icon>> = OnceLock::new();
-    const PATHS: [(&str, f64); 24] = [
+    const PATHS: [(&str, f64); 32] = [
         ("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", 1.8),
         ("M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8ZM14 3v5h5", 1.8),
         (
@@ -157,7 +165,6 @@ pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
         ("M12 5v14M5 12h14", 1.8),
         ("M12 19V5M5 12l7-7 7 7", 2.2),
         ("M6 9l6 6 6-6", 2.0),
-        ("M9 6l6 6-6 6", 2.0),
         (
             "M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM9 4v16",
             1.8,
@@ -185,6 +192,27 @@ pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
         ("M5 12h14M12 5l7 7-7 7", 1.8),
         ("M5 12.5l4.5 4.5L19 7.5", 2.2),
         ("M6 15l6-6 6 6", 2.0),
+        (
+            "M11.5 9h7a2.5 2.5 0 0 1 2.5 2.5v7a2.5 2.5 0 0 1-2.5 2.5h-7a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 11.5 9ZM5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5",
+            1.8,
+        ),
+        (
+            "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3Z",
+            1.8,
+        ),
+        ("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 11v5M12 8h.01", 1.8),
+        ("M20 11a8 8 0 0 0-14.9-3.5M4 4v4h4M4 13a8 8 0 0 0 14.9 3.5M20 20v-4h-4", 1.8),
+        ("M14 10l6-6M14 10V5.5M14 10h4.5M10 14l-6 6M10 14v4.5M10 14H5.5", 1.8),
+        ("M20 12a8 8 0 0 1-11.8 7L4 20l1-4.2A8 8 0 1 1 20 12ZM8.5 12h7", 1.8),
+        (
+            "M5 19.5V5.5A2.5 2.5 0 0 1 7.5 3H19v14H7.5A2.5 2.5 0 0 0 5 19.5 1.5 1.5 0 0 0 6.5 21H19v-4",
+            1.8,
+        ),
+        (
+            "M11 4.5 12.6 9a2 2 0 0 0 1.2 1.2l4.5 1.6-4.5 1.6a2 2 0 0 0-1.2 1.2L11 19.1l-1.6-4.5a2 2 0 0 0-1.2-1.2l-4.5-1.6 4.5-1.6A2 2 0 0 0 9.4 9ZM19 3v4M17 5h4",
+            1.8,
+        ),
+        ("m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13", 1.8),
     ];
     let all = ALL.get_or_init(|| {
         PATHS
@@ -193,6 +221,23 @@ pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
             .collect()
     });
     icon(&all[p as usize], size)
+}
+
+/// The colour of a part of code; none for what stays as it is.
+pub fn ink(t: &Theme, kind: ngtr_text::highlight::Kind) -> Option<Color> {
+    use ngtr_text::highlight::Kind;
+    let (light, dark) = match kind {
+        Kind::Plain => return None,
+        Kind::Removed => return Some(t.danger),
+        Kind::Keyword => (0xc2_18_5b, 0xf4_72_b6),
+        Kind::Text | Kind::Added => (0x2e7d32, 0x86efac),
+        Kind::Number => (0xb4_53_09, 0xfd_ba_74),
+        Kind::Remark => (0x8a_89_84, 0x8f_8e_89),
+        Kind::Name => (0x1d_4e_d8, 0x93_c5_fd),
+        Kind::Type => (0x7c_3a_ed, 0xc4_b5_fd),
+        Kind::Field => (0x0e_74_90, 0x67_e8_f9),
+    };
+    Some(rgb(if t.dark { dark } else { light }))
 }
 
 /// The filled button, one to a place.

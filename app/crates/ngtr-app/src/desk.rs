@@ -10,14 +10,14 @@ use everglass::Proxy;
 use everglass::prelude::*;
 use ngtr_client::State;
 use ngtr_protocol::{
-    Answer, Approval, Ask, HostCommand, HostView, Item as Said, MessageDialog, Mode, PlanStatus, Project, RunContext, Session,
-    SessionSettings,
+    Answer, Approval, Ask, HostCommand, HostView, Item as Said, MessageDialog, Mode, PlanStatus, Project, RewindRestore, RunContext,
+    Session, SessionSettings,
 };
 use ngtr_session::{Tabs, TabsEvent, session_list};
 use serde_json::{Value, json};
 
 use crate::attach::{Attached, Handed};
-use crate::markdown::opens;
+use crate::markdown::{Reading, opens};
 use crate::sidebar::{Do, Question, Sure};
 use crate::talk::Talk;
 use crate::terminal::{Act, Does, Terminals};
@@ -27,6 +27,8 @@ use crate::words::Words;
 #[derive(Debug)]
 pub enum Out {
     Command(HostCommand),
+    /// A command whose answer matters.
+    Order(Tag, HostCommand),
     Call(Tag, &'static str, Option<Value>),
     /// Files for a message; answered with [`Tag::Read`]. `taken`: the names pictures already have.
     Read {
@@ -61,6 +63,9 @@ pub enum Tag {
     /// The worktree of this session was removed, so the session can go.
     Removed(Arc<str>),
     Read,
+    /// This session was taken back to before a message; the answer has its words.
+    Rewound(Arc<str>),
+    Redone(Arc<str>),
     /// Of the terminal of this project.
     Terminal(Arc<str>, Does),
 }
@@ -115,6 +120,24 @@ pub enum Msg {
     ApprovePlan,
     Archive(Arc<str>, bool),
     Toggle(String),
+    /// Puts these words on the clipboard.
+    Copy(String),
+    /// Copied long enough ago to stop saying so.
+    CopiedAWhileAgo(String),
+    /// A table in the order of a column, going up or not; none is as it was written.
+    Sort(String, Option<(usize, bool)>),
+    /// Saves a file of this name with these words where the user says.
+    Save(String, String),
+    Write(Option<PathBuf>, String),
+    Saved(Result<(), String>),
+    /// Shows a file of the project where it is, or the project's folder.
+    Reveal(Option<String>),
+    OpenFile(String),
+    /// Back to before this message.
+    Rewind(String, RewindRestore),
+    Redo,
+    /// An answer the agent offered.
+    Choose(String),
     Sidebar(bool),
     /// The panel at the right.
     Panel(bool),
@@ -161,6 +184,9 @@ pub struct Desk {
     pub(crate) talk: Rc<Talk>,
     /// Rows the user opened.
     pub(crate) unfolded: Rc<HashSet<String>>,
+    pub(crate) reading: Rc<Reading>,
+    /// The words the last rewind of a session put into its message field.
+    rewound: HashMap<Arc<str>, String>,
     /// The sidebar over the window, where there is no room beside it.
     pub(crate) drawer: bool,
     /// The sidebar beside the session.
@@ -220,6 +246,8 @@ impl Desk {
             attached: Attached::default(),
             talk: Rc::default(),
             unfolded: Rc::default(),
+            reading: Rc::default(),
+            rewound: HashMap::new(),
             drawer: false,
             beside: true,
             phone: std::cell::Cell::new(false),
@@ -337,7 +365,7 @@ impl Desk {
         };
         self.draw_all(&session, cx);
         let run = self.view.running.get(&session.id);
-        self.talk = Rc::new(self.talk.next(&session, run.map(|r| &**r), &self.words));
+        self.talk = Rc::new(self.talk.next(&session, run.map(|r| &**r)));
         // It is being looked at.
         if session.unread == Some(true) {
             self.set(
@@ -398,6 +426,60 @@ impl Desk {
         cx.reveal("end");
     }
 
+    /// A command about the open session, with its project.
+    fn here(&self, make: impl FnOnce(Arc<str>, Project) -> HostCommand) -> Option<HostCommand> {
+        let session = self.session()?;
+        Some(make(session.id.clone(), self.project_of(session)?.clone()))
+    }
+
+    fn with_file(&self, channel: &'static str, path: Option<String>) {
+        let Some(project) = self.session().map(|s| s.project_id.clone()) else {
+            return;
+        };
+        let mut arg = json!({ "project": project });
+        if let Some(path) = path {
+            arg["path"] = path.into();
+        }
+        self.out(Out::Call(Tag::Done, channel, Some(arg)));
+    }
+
+    /// Puts the files, the conversation or both back to before a message. Its words come with the host's answer.
+    fn rewind(&self, item_id: String, restore: RewindRestore) {
+        let make = |id, project| HostCommand::Rewind {
+            id,
+            item_id,
+            project,
+            restore: Some(restore),
+        };
+        if let Some(id) = self.open.clone().filter(|_| !self.running())
+            && let Some(cmd) = self.here(make)
+        {
+            self.out(Out::Order(Tag::Rewound(id), cmd));
+        }
+    }
+
+    /// Answers the agent's open question with one of the answers it offered.
+    fn choose(&mut self, text: String, cx: &mut Cx<Msg>) {
+        let open = self.session().and_then(|s| s.items.last());
+        let asks = open.is_some_and(|i| matches!(&**i, Said::Tool(t) if t.name == "ask_user"));
+        let Some(id) = self.open.clone().filter(|_| asks && !self.running()) else {
+            return;
+        };
+        let Some(ctx) = self.context() else {
+            return self.tell(self.words.t("code.codeWorkspace.pickAModelTo"), cx);
+        };
+        self.out(Out::Command(HostCommand::Send {
+            id,
+            text,
+            ctx,
+            attachments: Vec::new(),
+            command: None,
+            goal: false,
+            run: None,
+        }));
+        cx.reveal("end");
+    }
+
     fn start_session(&mut self, project: String, worktree: Option<&Project>, cx: &mut Cx<Msg>) {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -440,6 +522,22 @@ impl Desk {
     fn replied(&mut self, tag: Tag, value: Value, cx: &mut Cx<Msg>) {
         match tag {
             Tag::Command | Tag::Done | Tag::Read | Tag::Terminal(..) => {}
+            Tag::Rewound(id) => {
+                if let Some(words) = value.as_str().filter(|s| !s.is_empty()) {
+                    self.rewound.insert(id.clone(), words.to_owned());
+                    self.drafts.insert(id, words.to_owned());
+                }
+                cx.focus("message");
+            }
+            Tag::Redone(id) => {
+                // The message a rewind put in the field is back in the transcript, so it leaves the field.
+                if self.rewound.remove(&id).is_some_and(|r| self.drafts.get(&id) == Some(&r)) {
+                    self.drafts.remove(&id);
+                }
+                if value == false {
+                    self.tell(self.words.t("code.codeWorkspace.redoFilesNotBack"), cx);
+                }
+            }
             Tag::Editors => {
                 let read = |e: &Value| Some((e["id"].as_str()?.to_owned(), e["name"].as_str()?.to_owned()));
                 self.editors = value.as_array().into_iter().flatten().filter_map(read).collect();
@@ -773,6 +871,49 @@ impl App for Desk {
                     all.insert(id);
                 }
             }
+            Msg::Copy(words) => {
+                cx.copy(words.clone());
+                Rc::make_mut(&mut self.reading).copied = Some(words.clone());
+                cx.after(1.5, Msg::CopiedAWhileAgo(words));
+            }
+            Msg::CopiedAWhileAgo(words) => {
+                let reading = Rc::make_mut(&mut self.reading);
+                reading.copied.take_if(|c| *c == words);
+            }
+            Msg::Sort(table, by) => {
+                let sorted = &mut Rc::make_mut(&mut self.reading).sorted;
+                match by {
+                    Some(by) => sorted.insert(table, by),
+                    None => sorted.remove(&table),
+                };
+            }
+            Msg::Save(name, words) => {
+                let ask = FileAsk {
+                    title: name.clone(),
+                    what: FileKind::Save(name),
+                    endings: Vec::new(),
+                    folder: None,
+                };
+                cx.ask_files(ask, move |paths| Msg::Write(paths.into_iter().next(), words));
+            }
+            Msg::Write(None, _) => {}
+            Msg::Write(Some(path), words) => cx.spawn(move || Msg::Saved(std::fs::write(path, words).map_err(|e| e.to_string()))),
+            Msg::Saved(done) => {
+                if let Err(e) = done {
+                    self.tell(e, cx);
+                }
+            }
+            Msg::Reveal(path) => self.with_file("code:reveal", path),
+            Msg::OpenFile(path) => self.with_file("code:open", Some(path)),
+            Msg::Rewind(item, restore) => self.rewind(item, restore),
+            Msg::Redo => {
+                if let Some(id) = self.open.clone()
+                    && let Some(cmd) = self.here(|id, project| HostCommand::Redo { id, project })
+                {
+                    self.out(Out::Order(Tag::Redone(id), cmd));
+                }
+            }
+            Msg::Choose(answer) => self.choose(answer, cx),
             Msg::Sidebar(on) => self.show_sidebar(on),
             Msg::Panel(on) => {
                 self.panel = on;
