@@ -24,6 +24,8 @@ const cargo = readFileSync(path.join(app, "Cargo.toml"), "utf8");
 export const version = process.env.NGTR_APP_VERSION || /\[workspace\.package\]\nversion = "([^"]+)"/.exec(cargo.replaceAll("\r\n", "\n"))[1];
 
 const windows = process.platform === "win32";
+// From Git Bash, `tar` would be Git's, which reads neither zips nor `D:`. Also for the Electron app's scripts run from here.
+if (windows) process.env.PATH = `${path.join(process.env.SystemRoot, "System32")};${process.env.PATH}`;
 const exe = (name) => (windows ? `${name}.exe` : name);
 const TARGETS = {
   darwin: { x64: "x86_64-apple-darwin", arm64: "aarch64-apple-darwin" },
@@ -58,8 +60,7 @@ async function node(arch, to) {
   const file = await pinned("node", `${process.platform}-${arch}`);
   const tmp = mkdtempSync(path.join(os.tmpdir(), "ngtr-node-"));
   try {
-    // By name: Git's tar on Windows can't read zips.
-    run(windows ? path.join(process.env.SystemRoot, "System32", "tar.exe") : "tar", ["-xf", file, "-C", tmp]);
+    run("tar", ["-xf", file, "-C", tmp]);
     const dir = path.join(tmp, readdirSync(tmp)[0]);
     copyFileSync(windows ? path.join(dir, "node.exe") : path.join(dir, "bin", "node"), path.join(to, exe("node")));
     copyFileSync(path.join(dir, "LICENSE"), path.join(to, "node-LICENSE.txt"));
