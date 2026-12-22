@@ -1,0 +1,18 @@
+[package]
+name = "ngtr-system"
+description = "What the host asks of the computer without a window: staying awake, opening files, the proxy (docs/product/desktop-core.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[target.'cfg(windows)'.dependencies]
+keepawake.workspace = true
+opener = { workspace = true, features = ["reveal"] }
+windows-registry.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus.workspace = true

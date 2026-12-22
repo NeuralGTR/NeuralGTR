@@ -41,6 +41,7 @@ The agent, its tools and the server stay TypeScript and run as a separate proces
 | `ngtr-keychain` | Seals the host's secrets with a key in the system's keychain |
 | `ngtr-chat` | Chats, settings and the account: their state, events and commands |
 | `ngtr-session` | What the Code window shows of a session |
+| `ngtr-system` | What the host asks of the computer without a window |
 | `ngtr-text` | Markdown and diffs as data, and pictures named in a message |
 | `ngtr-pictures` | Makes pictures the size a model gets and draws PDF pages |
 | `ngtr-app` | The window |
@@ -461,6 +462,21 @@ node app/packaging/try.mjs start "/path/to/NeuralGTR Native.app/Contents/MacOS/n
 `.github/workflows/native-builds.yml` builds the packages, starts each one, and runs an update on macOS, Windows and Linux. It runs by
 hand and on pull requests that change the packaging, never on a release, and reads no secrets.
 
+### What the system does for it
+
+`ngtr-system` answers what the host asks of the computer when no window is needed, before the window sees the question:
+
+| | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| Staying awake while something runs | `caffeinate` | The system's execution state | GNOME's session, the desktop's power service, or the portal |
+| Opening a file or folder | `open` | The shell | `xdg-open` |
+| Showing it in its folder | `open -R` | The shell | The file manager over D-Bus, or its folder is opened |
+| The system's proxy | `scutil` | Internet Settings | The portal; on KDE its own settings |
+
+Only full paths to something that is there are opened. However many parts of the host want the computer awake, one lock is held, and
+the system ends it with the app, even after a crash. A proxy that comes from an automatic configuration file is used on Linux only
+(through the portal); elsewhere it has to be set in the [network settings](../operations/corporate-networks.md).
+
 **One running copy.** A lock in the data folder lets one copy use it. A second start tells the first through a socket (a named pipe
 on Windows) that only says "come forward", and ends. The first can't raise its window yet: Everglass has no way to.
 
@@ -551,8 +567,8 @@ hangs or speaks another version.
 - **Chats on the real host.** Their screen is there ([The chats](#the-chats)), but the host doesn't open them yet.
 - **The screens for local models and the rest of Settings.** What is behind them is written and tested; nothing is drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
-- **Screen control, keeping the computer awake, opening files and folders, and reading the clipboard.** The window refuses
-  these questions. It goes to the network directly, without the system's proxy.
+- **Screen control and reading the clipboard.** The window refuses these questions.
+- **A proxy from an automatic configuration file** on macOS and Windows, which the Electron app follows.
 - **Formulas** are shown as they are written.
 - **The built-in browser.** It needs a web view. The agent isn't offered the browser tools.
 - **What belongs to the app's own window and package:** windows and their tabs, shortcuts, and the anonymous install

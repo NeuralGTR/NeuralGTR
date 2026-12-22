@@ -12,6 +12,7 @@ on:
       - app/packaging/**
       - app/crates/ngtr-native/**
       - app/crates/ngtr-package/**
+      - app/crates/ngtr-system/**
       - app/crates/ngtr-update/**
       - .github/workflows/native-builds.yml
 

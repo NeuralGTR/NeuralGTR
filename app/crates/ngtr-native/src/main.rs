@@ -21,6 +21,7 @@ use serde_json::Value;
 use tokio::runtime::Runtime;
 
 mod notice;
+mod system;
 
 use notice::Notice;
 
@@ -169,6 +170,7 @@ fn window(
         languages: vec![language.clone()],
     };
     let (client, from_host) = Client::start_own(host.process(std::env::vars_os()), HostProcess::retry(), runtime.handle());
+    let from_host = system::answering(&client, from_host, runtime.handle());
     let updates = {
         let _in = runtime.enter();
         Updates::start(updater.filter(|_| !cli.check))

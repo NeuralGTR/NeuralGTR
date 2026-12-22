@@ -18,6 +18,7 @@ ngtr-package = { path = "crates/ngtr-package" }
 ngtr-pictures = { path = "crates/ngtr-pictures" }
 ngtr-protocol = { path = "crates/ngtr-protocol" }
 ngtr-session = { path = "crates/ngtr-session" }
+ngtr-system = { path = "crates/ngtr-system" }
 ngtr-text = { path = "crates/ngtr-text" }
 ngtr-update = { path = "crates/ngtr-update" }
 
@@ -32,7 +33,9 @@ futures-util = { version = "0.3.34", default-features = false, features = ["sink
 hayro = "0.10.0"
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "tiff", "webp"] }
 indexmap = { version = "2.15.0", features = ["serde"] }
+keepawake = "0.6.1"
 keyring-core = "1.1.0"
+opener = "0.9.0"
 pretty_assertions = "1.4.1"
 rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 semver = "1.0.28"
@@ -48,6 +51,9 @@ ureq = { version = "3.6.0", default-features = false, features = ["platform-veri
 unicode-width = "0.2.3"
 uuid = { version = "1.24.0", features = ["v4"] }
 windows-native-keyring-store = { version = "1.1.0", default-features = false }
+windows-registry = "0.101.0"
+# Not 6: it has no blocking calls, and the window and the keychain build 5 anyway.
+zbus = "5.19.0"
 zbus-secret-service-keyring-store = { version = "1.0.1", features = ["rt-async-io-crypto-rust"] }
 
 [workspace.lints.rust]

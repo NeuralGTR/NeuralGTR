@@ -23,6 +23,7 @@ ngtr-host.workspace = true
 ngtr-keychain.workspace = true
 ngtr-package.workspace = true
 ngtr-protocol.workspace = true
+ngtr-system.workspace = true
 ngtr-update.workspace = true
 serde_json.workspace = true
 sys-locale.workspace = true

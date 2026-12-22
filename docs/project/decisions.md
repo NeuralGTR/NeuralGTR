@@ -3964,4 +3964,7 @@ Owner's decision. It replaces [2026-11-25](#2026-11-25-neuralgtr-desktop-on-elec
   bring GCC's libatomic and libgomp (GPL-3.0 with the GCC runtime exception): Node and llama-server don't start without them, a slim
   system lacks them, and an AppImage can't ask for them. Node is only told, with patchelf, to look beside itself.
 - **The installed program is its own crate** (`ngtr-native`), so the window can be run and tested without a package.
+- **What the system does for the app** (`ngtr-system`) goes through the system's own programs and D-Bus, so our code stays free of
+  `unsafe`. Only Windows needs packages for it: keepawake and opener (MIT) and windows-registry (MIT or Apache-2.0). keepawake isn't
+  used on Linux, where it doesn't ask GNOME. zbus stays on 5, which has blocking calls and is built for the window anyway.
 - **New packages:** ureq, semver, tempfile and sys-locale (MIT or Apache-2.0), aws-lc-rs (ISC and Apache-2.0; rustls uses it already).

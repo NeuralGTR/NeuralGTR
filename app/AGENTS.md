@@ -46,12 +46,13 @@ crates/
   ngtr-keychain/      seals the host's secrets with a key in the system's keychain
   ngtr-chat/          chat-protocol/v1: state.rs (ChatState, apply), event.rs, message.rs, parts.rs (settings, projects, the account, ...), command.rs (every command, and the answers)
   ngtr-session/       what the Code window shows: list.rs, tabs.rs (open tabs), search.rs (finding past work, shown paths), activity.rs, transcript.rs, changes.rs, stats.rs (a session's figures), terminal.rs (its output and keys)
+  ngtr-system/        awake.rs (keeping the computer awake), files.rs (opening and showing them), proxy.rs (the system's proxy)
   ngtr-text/          markdown.rs, mend.rs (half-written text), diff.rs, highlight.rs (what each part of a piece of code is), table.rs (sorting and copying tables), mentions.rs (pictures named in a message)
   ngtr-pictures/      pictures made smaller and PDF pages drawn, for the host and the window
   ngtr-app/           the window: desk.rs (state and what changes it), attach.rs (files for a message), overview.rs (the Inspector's first tab), panes.rs (its files and changes), chats.rs + chats_view.rs (the chats: state, and how they look), chats_settings.rs + chats_settings_view.rs (Settings), models_settings.rs + models_settings_view.rs (its Models), chats_account.rs (signing in, and the account's row), chats_sample.rs (made-up ones), terminal.rs (the project's terminal), view.rs, foot.rs (the message field and its row, tasks, Redo), slash.rs (its menu of slash commands and what one does), mention.rs (its menu for `@`), sidebar.rs (projects, their menus and sessions), tabs.rs (the session tabs), style.rs (colors, icons, buttons, fonts), talk.rs (the transcript, ready to draw), rows.rs (its rows: messages, calls, approvals, files), describe.rs (a call and a run of lookups in words), markdown.rs (replies as blocks, with their code and tables), words.rs
                       (the message catalogs), link.rs (the real host), sample.rs (a made-up host, for tests and examples/sample.rs);
                       fonts/ (Geist and its license)
-  ngtr-native/        the installed program: main.rs (options, one copy, installing an update at the end), notice.rs (the update dialog)
+  ngtr-native/        the installed program: main.rs (options, one copy, installing an update at the end), notice.rs (the update dialog), system.rs (the host's questions `ngtr-system` answers)
   ngtr-package/       where an installed app's parts and data are; once.rs (one running copy)
   ngtr-update/        release.rs (the signed answer), updater.rs (check, download, verify), place.rs (replacing the app), state.rs
   ngtr-follow/        the command-line program: main.rs, print.rs, ask.rs (the host's questions in the terminal)
