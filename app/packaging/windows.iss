@@ -43,7 +43,7 @@ Type: filesandordirs; Name: "{app}\{#Version}"
 Type: dirifempty; Name: "{app}"
 
 [Code]
-function Program: String;
+function AppFile: String;
 begin
   Result := ExpandConstant('{app}\{#Name}.exe');
 end;
@@ -54,9 +54,9 @@ var
   F: TFileStream;
 begin
   Result := False;
-  if FileExists(Program) then
+  if FileExists(AppFile) then
     try
-      F := TFileStream.Create(Program, fmOpenReadWrite);
+      F := TFileStream.Create(AppFile, fmOpenReadWrite);
       F.Free;
     except
       Result := True;
