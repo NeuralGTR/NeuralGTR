@@ -1,5 +1,5 @@
-//! The proxy the user set in the system's own settings, which Node doesn't read. Automatic configuration (a PAC file) is
-//! followed on Linux, where the portal does it.
+//! The proxy the user set in the system's own settings, which Node doesn't read. The file an organization's network may set it
+//! with (a PAC file) is a program from the network: the system runs it, never this app.
 
 /// Which proxy the system uses for this address, the way Chromium writes it: `PROXY host:port`, `HTTPS host:port`,
 /// `SOCKS5 host:port` or `DIRECT`. An unreadable setting is `DIRECT`.
@@ -26,20 +26,65 @@ fn server(host: &str, port: &str) -> Option<String> {
 mod system {
     use std::collections::HashMap;
     use std::process::Command;
+    use std::time::Duration;
 
     use super::server;
+    use crate::ask::ask;
 
-    pub fn proxy(_url: &str) -> Option<String> {
-        let said = Command::new("/usr/sbin/scutil").arg("--proxy").output().ok()?;
-        read(&String::from_utf8_lossy(&said.stdout))
+    const WAIT: Duration = Duration::from_secs(5);
+
+    pub fn proxy(url: &str) -> Option<String> {
+        let said = ask(Command::new("/usr/sbin/scutil").arg("--proxy"), Vec::new(), WAIT)?;
+        let said = String::from_utf8_lossy(&said);
+        // One that can't be reached or read leaves what is set by hand.
+        files(&said)
+            .iter()
+            .find_map(|file| of_file(fetch(file)?, url))
+            .or_else(|| read(&said))
     }
 
-    pub fn read(said: &str) -> Option<String> {
-        let settings: HashMap<&str, &str> = said
-            .lines()
+    fn settings(said: &str) -> HashMap<&str, &str> {
+        said.lines()
             .filter_map(|l| l.split_once(" : "))
             .map(|(k, v)| (k.trim(), v.trim()))
-            .collect();
+            .collect()
+    }
+
+    /// Where the automatic files are, the one the network offers first.
+    fn files(said: &str) -> Vec<String> {
+        let settings = settings(said);
+        let on = |key: &str| settings.get(key) == Some(&"1");
+        let found = on("ProxyAutoDiscoveryEnable").then(|| "http://wpad/wpad.dat".to_owned());
+        let set = settings.get("ProxyAutoConfigURLString").filter(|_| on("ProxyAutoConfigEnable"));
+        found.into_iter().chain(set.map(|s| (*s).to_owned())).collect()
+    }
+
+    fn fetch(file: &str) -> Option<Vec<u8>> {
+        let mut curl = Command::new("/usr/bin/curl");
+        // -q: the user's own settings for curl may send it elsewhere.
+        curl.args(["-q", "--silent", "--fail", "--location", "--noproxy", "*", "--max-time", "4"]);
+        curl.args(["--proto", "=http,https,file", "--proto-redir", "=http,https", "--url", file]);
+        ask(&mut curl, Vec::new(), WAIT)
+    }
+
+    /// What this file says. Nothing when it isn't one.
+    fn of_file(file: Vec<u8>, url: &str) -> Option<String> {
+        let mut run = Command::new("/usr/bin/osascript");
+        run.args(["-l", "JavaScript", "-e", include_str!("script.js"), url]);
+        let said = String::from_utf8(ask(&mut run, file, WAIT)?).ok()?;
+        let mut said = said.trim_end_matches('\n').split(' ');
+        let word = match said.next()? {
+            "None" => return Some("DIRECT".to_owned()),
+            "HTTP" | "HTTPS" => "PROXY",
+            "SOCKS" => "SOCKS5",
+            _ => return None,
+        };
+        Some(format!("{word} {}", server(said.next()?, said.next()?)?))
+    }
+
+    /// What is set by hand.
+    fn read(said: &str) -> Option<String> {
+        let settings = settings(said);
         [("HTTPS", "PROXY"), ("SOCKS", "SOCKS5")].into_iter().find_map(|(kind, word)| {
             let get = |what: &str| settings.get(format!("{kind}{what}").as_str()).copied();
             (get("Enable")? == "1").then_some(())?;
@@ -49,7 +94,51 @@ mod system {
 
     #[cfg(test)]
     mod tests {
-        use super::read;
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        use super::{fetch, files, of_file, read};
+
+        const FILE: &str = "function FindProxyForURL(url, host) {
+            if (shExpMatch(host, '*.internal')) return 'DIRECT';
+            return 'PROXY proxy.example.com:3128; DIRECT';
+        }";
+
+        #[test]
+        fn what_an_automatic_file_says() {
+            let of = |file: &str, url: &str| of_file(file.as_bytes().to_vec(), url);
+            assert_eq!(of(FILE, "https://example.com/").unwrap(), "PROXY proxy.example.com:3128");
+            assert_eq!(of(FILE, "https://a.internal/").unwrap(), "DIRECT");
+            assert_eq!(of("<html>Sign in</html>", "https://example.com/"), None);
+            assert_eq!(of("function FindProxyForURL() { while (true) {} }", "https://example.com/"), None);
+        }
+
+        #[test]
+        fn an_automatic_file_is_fetched() {
+            let web = TcpListener::bind("127.0.0.1:0").unwrap();
+            let at = web.local_addr().unwrap();
+            std::thread::spawn(move || {
+                for status in ["200 OK", "404 Not Found"] {
+                    let (mut c, _) = web.accept().unwrap();
+                    let _ = c.read(&mut [0; 4096]).unwrap();
+                    write!(c, "HTTP/1.1 {status}\r\nContent-Length: 4\r\nConnection: close\r\n\r\nfile").unwrap();
+                }
+            });
+            assert_eq!(fetch(&format!("http://{at}/proxy.pac")).unwrap(), b"file");
+            assert_eq!(fetch(&format!("http://{at}/proxy.pac")), None);
+            assert_eq!(fetch("ftp://127.0.0.1/proxy.pac"), None);
+        }
+
+        #[test]
+        fn where_the_automatic_files_are() {
+            let set = "  ProxyAutoConfigEnable : 1\n  ProxyAutoConfigURLString : http://a.example/p.pac\n";
+            assert_eq!(files(set), ["http://a.example/p.pac"]);
+            assert_eq!(files(&set.replace("Enable : 1", "Enable : 0")), Vec::<String>::new());
+            assert_eq!(
+                files(&format!("{set}  ProxyAutoDiscoveryEnable : 1\n")),
+                ["http://wpad/wpad.dat", "http://a.example/p.pac"]
+            );
+        }
 
         #[test]
         fn what_scutil_says() {
@@ -66,14 +155,66 @@ mod system {
 
 #[cfg(windows)]
 mod system {
-    use windows_registry::CURRENT_USER;
+    use std::net::ToSocketAddrs;
+    use std::os::windows::process::CommandExt;
+    use std::path::PathBuf;
+    use std::process::Command;
+    use std::sync::mpsc::channel;
+    use std::thread;
+    use std::time::Duration;
 
-    pub fn proxy(_url: &str) -> Option<String> {
-        let key = CURRENT_USER
-            .open(r"Software\Microsoft\Windows\CurrentVersion\Internet Settings")
-            .ok()?;
+    use windows_registry::{CURRENT_USER, Key};
+
+    use crate::ask::ask;
+
+    const SETTINGS: &str = r"Software\Microsoft\Windows\CurrentVersion\Internet Settings";
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    pub fn proxy(url: &str) -> Option<String> {
+        let key = CURRENT_USER.open(SETTINGS).ok()?;
+        if automatic(&key)
+            && let Some(found) = of_windows(url)
+        {
+            return Some(found);
+        }
         (key.get_u32("ProxyEnable").ok()? == 1).then_some(())?;
         read(&key.get_string("ProxyServer").ok()?)
+    }
+
+    /// Whether a file decides: one set by its address, or one the network offers.
+    fn automatic(key: &Key) -> bool {
+        const DETECT: u8 = 8;
+        if key.get_string("AutoConfigURL").is_ok_and(|a| !a.trim().is_empty()) {
+            return true;
+        }
+        // Windows looks for one unless told not to, and asking it takes a moment, so it is only asked where there is one.
+        let detects = key
+            .open("Connections")
+            .and_then(|k| k.get_value("DefaultConnectionSettings"))
+            .is_ok_and(|v| v.get(8).is_some_and(|flags| flags & DETECT != 0));
+        detects && offered()
+    }
+
+    fn offered() -> bool {
+        let (say, heard) = channel();
+        thread::spawn(move || say.send(("wpad", 80).to_socket_addrs().is_ok_and(|mut a| a.next().is_some())));
+        heard.recv_timeout(Duration::from_secs(2)).unwrap_or(false)
+    }
+
+    /// Windows' own answer, for which it fetches the file and runs it.
+    fn of_windows(url: &str) -> Option<String> {
+        const ASK: &str = "$u = [Uri]$env:NGTR_URL; $p = [Net.WebRequest]::GetSystemWebProxy().GetProxy($u); \
+                           if (!$p -or $p -eq $u) { 'DIRECT' } else { \"$($p.Scheme)://$($p.Host):$($p.Port)\" }";
+        let root = PathBuf::from(std::env::var_os("SystemRoot")?);
+        let mut run = Command::new(root.join(r"System32\WindowsPowerShell\v1.0\powershell.exe"));
+        run.args(["-NoProfile", "-NonInteractive", "-Command", ASK])
+            .env("NGTR_URL", url)
+            .creation_flags(CREATE_NO_WINDOW);
+        let said = String::from_utf8(ask(&mut run, Vec::new(), Duration::from_secs(15))?).ok()?;
+        match said.trim() {
+            "DIRECT" => Some("DIRECT".to_owned()),
+            found => read(found),
+        }
     }
 
     /// `host:port` for everything, or `http=host:port;https=host:port;socks=host:port`.
@@ -102,7 +243,38 @@ mod system {
 
     #[cfg(test)]
     mod tests {
-        use super::read;
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        use super::{CURRENT_USER, SETTINGS, proxy, read};
+
+        /// Changes this user's own proxy setting for a moment, so only a machine nobody uses runs it (.github/workflows/ci.yml).
+        #[test]
+        #[ignore = "changes the user's proxy setting"]
+        fn an_automatic_file_is_followed() {
+            const FILE: &str = "function FindProxyForURL(url, host) {
+                return host == 'example.com' ? 'PROXY proxy.example.com:3128' : 'DIRECT'; }";
+            let web = TcpListener::bind("127.0.0.1:0").unwrap();
+            let at = web.local_addr().unwrap();
+            std::thread::spawn(move || {
+                for c in web.incoming() {
+                    let mut c = c.unwrap();
+                    let _ = c.read(&mut [0; 4096]);
+                    let kind = "application/x-ns-proxy-autoconfig";
+                    let size = FILE.len();
+                    let _ = write!(
+                        c,
+                        "HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nContent-Length: {size}\r\nConnection: close\r\n\r\n{FILE}"
+                    );
+                }
+            });
+            let key = CURRENT_USER.create(SETTINGS).unwrap();
+            key.set_string("AutoConfigURL", format!("http://{at}/proxy.pac")).unwrap();
+            let found = (proxy("https://example.com/"), proxy("https://other.example/"));
+            key.remove_value("AutoConfigURL").unwrap();
+            assert_eq!(found.0.as_deref(), Some("PROXY proxy.example.com:3128"));
+            assert_eq!(found.1.as_deref(), Some("DIRECT"));
+        }
 
         #[test]
         fn what_the_settings_hold() {

@@ -3,6 +3,8 @@
 //!
 //! The system's own programs are started by their full path where they have one, never looked up in `PATH`.
 
+#[cfg(any(windows, target_os = "macos"))]
+mod ask;
 mod awake;
 mod files;
 mod proxy;

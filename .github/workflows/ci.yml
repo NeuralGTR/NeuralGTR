@@ -322,6 +322,10 @@ jobs:
       # and uses the window without a screen.
       - name: Tests
         run: cargo test --locked
+      # Sets this machine's own proxy file for a moment, so it isn't among the tests above.
+      - name: Windows follows an automatic proxy file
+        if: runner.os == 'Windows'
+        run: cargo test --locked -p ngtr-system -- --ignored an_automatic_file_is_followed
       # What ships must not let a program press an approval's buttons (docs/product/desktop-core.md#the-window).
       - name: No agent mode in the app
         shell: bash

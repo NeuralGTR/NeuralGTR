@@ -527,11 +527,14 @@ hand and on pull requests that change the packaging, never on a release, and rea
 | Staying awake while something runs | `caffeinate` | The system's execution state | GNOME's session, the desktop's power service, or the portal |
 | Opening a file or folder | `open` | The shell | `xdg-open` |
 | Showing it in its folder | `open -R` | The shell | The file manager over D-Bus, or its folder is opened |
-| The system's proxy | `scutil` | Internet Settings | The portal; on KDE its own settings |
+| The system's proxy | `scutil`; an automatic file through CFNetwork | Internet Settings; an automatic file through .NET | The portal; on KDE its own settings |
 
 Only full paths to something that is there are opened. However many parts of the host want the computer awake, one lock is held, and
-the system ends it with the app, even after a crash. A proxy that comes from an automatic configuration file is used on Linux only
-(through the portal); elsewhere it has to be set in the [network settings](../operations/corporate-networks.md).
+the system ends it with the app, even after a crash.
+
+An automatic configuration file (PAC) is a program that may come from the network, so the system runs it in a process of its own, which
+is ended when it takes too long. One that can't be used leaves the proxy that is set by hand. KDE's automatic file isn't followed: there
+it has to be set in the [network settings](../operations/corporate-networks.md).
 
 **One running copy.** A lock in the data folder lets one copy use it. A second start tells the first through a socket (a named pipe
 on Windows) that only says "come forward", and ends. The first can't raise its window yet: Everglass has no way to.
@@ -622,7 +625,6 @@ hangs or speaks another version.
 - **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; it isn't drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
 - **Screen control and reading the clipboard.** The window refuses these questions.
-- **A proxy from an automatic configuration file** on macOS and Windows, which the Electron app follows.
 - **Formulas** are shown as they are written.
 - **The built-in browser.** It needs a web view. The agent isn't offered the browser tools.
 - **What belongs to the app's own window and package:** windows and their tabs, shortcuts that work outside the window, and the anonymous install
