@@ -14,6 +14,7 @@ use ngtr_text::markdown::{Block, parse, parse_streaming};
 use serde_json::{Value, json};
 
 use crate::attach::small;
+use crate::chats_account::{SignIn, Signing};
 use crate::chats_settings::{Setting, Setup, save};
 use crate::desk::{Msg, Out, Tag};
 use crate::style;
@@ -64,6 +65,7 @@ pub enum Act {
     Filter(String),
     Rank(Option<&'static str>),
     Setting(Setting),
+    SignIn(SignIn),
     /// The user picked where a chat's file goes.
     Save(Vec<PathBuf>, String),
 }
@@ -86,6 +88,8 @@ pub enum Asked {
     EngineSaved,
     /// Chats from a backup.
     Added,
+    /// The start of a sign-in, its end, or the page again.
+    SignIn,
 }
 
 /// A message on its way.
@@ -139,6 +143,10 @@ pub(crate) struct Chats {
     pub blocks: Rc<HashMap<String, Parsed>>,
     pub small: Rc<HashMap<String, Option<Image>>>,
     pub setup: Setup,
+    /// The dialog that signs in, while it is open.
+    pub signing: Option<Signing>,
+    /// The picture of whoever is signed in, and whose it is.
+    pub face: Option<(String, Image)>,
 }
 
 pub(crate) fn now() -> i64 {
@@ -257,6 +265,10 @@ impl Chats {
             self.setup.replied(&asked, reply, out);
             return None;
         }
+        if asked == Asked::SignIn {
+            self.signing_answered(reply.err());
+            return None;
+        }
         let value = match (reply, &asked) {
             (Ok(value), _) => value,
             // A host without chats: Code is all there is.
@@ -318,7 +330,7 @@ impl Chats {
                     find.at = 0;
                 }
             }
-            Asked::Done | Asked::Set(_) | Asked::Engines | Asked::EngineSaved | Asked::Added => {}
+            Asked::Done | Asked::Set(_) | Asked::Engines | Asked::EngineSaved | Asked::Added | Asked::SignIn => {}
         }
         None
     }
@@ -516,6 +528,7 @@ impl Chats {
                     find.at = at;
                 }
             }
+            Act::SignIn(what) => self.sign_in(what, out),
             Act::Setting(setting) => {
                 if let Some(state) = &self.state {
                     self.setup.act(setting, state, out, cx);
@@ -541,6 +554,10 @@ impl Chats {
     /// Reads the replies that are new or longer, and makes the small pictures of files.
     fn changed(&mut self, cx: &mut Cx<Msg>) {
         let Some(state) = &self.state else { return };
+        self.face = crate::chats_account::kept(self.face.take(), &state.account);
+        if state.account.status == ngtr_chat::AccountStatus::SignedIn {
+            self.signing = None;
+        }
         let writing = state.busy();
         let last = state.messages.last().map(|m| m.id.clone());
         let mut next = HashMap::new();

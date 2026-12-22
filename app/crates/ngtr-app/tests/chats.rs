@@ -361,3 +361,68 @@ fn settings_can_be_read_and_used_everywhere() {
         }
     }
 }
+
+/// Calls about the account the window made.
+fn account_calls(stage: &Stage) -> Vec<(&'static str, Option<Value>)> {
+    let call = |o| match o {
+        Out::Call(Tag::Chat(ChatAsked::SignIn), channel, arg) => Some((channel, arg)),
+        _ => None,
+    };
+    stage.take().into_iter().filter_map(call).collect()
+}
+
+fn with_account(account: Value) -> Value {
+    let mut chats = chats_sample::start();
+    chats["account"] = account;
+    chats
+}
+
+#[test]
+fn signing_in_opens_the_browser_at_once_and_says_to_finish_there() {
+    let (mut s, stage) = open(with_account(chats_sample::account("signed-out")));
+    s.click("#sign-in").unwrap();
+    assert_eq!(account_calls(&stage), [("account:sign-in", Some(json!({})))]);
+    let (mut s, stage) = open(with_account(chats_sample::account("waiting")));
+    s.click("#sign-in").unwrap();
+    assert!(account_calls(&stage).is_empty(), "the browser is open already");
+    let look = s.look();
+    assert!(look.contains("neuralgtr.example") && !look.contains("<strong>"), "{look}");
+    s.click("#reopen").unwrap();
+    s.click("#cancel-sign-in").unwrap();
+    assert_eq!(account_calls(&stage), [("account:reopen", None), ("account:cancel", None)]);
+    assert!(s.find("#sign-in-dialog").is_err());
+}
+
+#[test]
+fn a_sign_in_that_fails_says_why_and_another_server_can_be_typed() {
+    let mut account = chats_sample::account("signed-out");
+    account["host"] = json!("");
+    let (mut s, stage) = open(with_account(account));
+    s.click("#sign-in").unwrap();
+    assert!(account_calls(&stage).is_empty(), "there is no address yet");
+    s.fill("#server", "nowhere").unwrap();
+    s.click("#sign-in-go").unwrap();
+    assert_eq!(account_calls(&stage), [("account:sign-in", Some(json!({ "server": "nowhere" })))]);
+    answer(
+        &mut s,
+        &stage,
+        ChatAsked::SignIn,
+        Err("Give the service's https address.".to_owned()),
+    );
+    assert!(s.look().contains("Give the service's https address."), "{}", s.look());
+}
+
+#[test]
+fn whoever_is_signed_in_is_named_and_can_sign_out() {
+    let (mut s, stage) = open(with_account(chats_sample::account("signed-in")));
+    s.click("#account").unwrap();
+    assert!(s.look().contains("sam@example.test"), "{}", s.look());
+    s.click("menu-item \"Sign out\"").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "account.signOut" }));
+    let mut account = chats_sample::account("signed-out");
+    account["unanswered"] = json!("sam@example.test");
+    let (mut s, stage) = open(with_account(account));
+    assert!(s.look().contains("isn't answering"), "{}", s.look());
+    s.click("#ask-again").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "account.refresh" }));
+}

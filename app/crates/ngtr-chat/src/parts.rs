@@ -263,6 +263,9 @@ pub struct Account {
     pub host: String,
     pub mode: Option<String>,
     pub user: Option<User>,
+    /// The email the app is signed in with while the service doesn't say who that is: nothing syncs until it answers.
+    #[serde(default)]
+    pub unanswered: Option<String>,
     pub error: Option<String>,
     /// Without a keychain a sign-in lasts until the app quits.
     pub keychain: bool,
@@ -281,6 +284,7 @@ impl Default for Account {
             host: String::new(),
             mode: None,
             user: None,
+            unanswered: None,
             error: None,
             keychain: true,
             announcement: String::new(),
@@ -296,6 +300,16 @@ pub struct User {
     pub id: String,
     pub email: String,
     pub name: String,
+    #[serde(default)]
+    pub picture: Option<Blend>,
+}
+
+/// An account's picture: a colour all over, a light one on one side and a deep one opposite.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Blend {
+    pub colors: [String; 3],
+    /// Where the light side is, in degrees.
+    pub angle: u16,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

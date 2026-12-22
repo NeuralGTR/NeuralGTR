@@ -1,5 +1,6 @@
 /** What the app keeps, as `chat-protocol/v1` shows it (protocol.ts). */
 
+import { avatarBlend } from "@/lib/accounts/avatar";
 import type { Workspace } from "@/hooks/use-workspace";
 import { ACCOUNT_FEATURES } from "@/lib/accounts/features";
 import { BUILT_IN_THEMES, builtInId } from "@/lib/built-in-themes";
@@ -46,6 +47,7 @@ export const emptyState = (): ChatState => ({
     host: "",
     mode: null,
     user: null,
+    unanswered: null,
     error: null,
     keychain: true,
     announcement: "",
@@ -72,7 +74,8 @@ function accountView({ account, features, sharedProjectsOn, chat }: Workspace): 
     status: features.app?.status === "waiting" ? "waiting" : !info ? "loading" : info.user ? "signed-in" : "signed-out",
     host: features.host,
     mode: info?.mode ?? null,
-    user: info?.user ? { id: info.user.id, email: info.user.email, name: info.user.name } : null,
+    user: info?.user ? { id: info.user.id, email: info.user.email, name: info.user.name, picture: avatarBlend(info.user.id) } : null,
+    unanswered: features.app?.status === "signed-in" && info && !info.user ? features.app.user.email : null,
     error: features.error ?? (features.app?.status === "signed-out" ? features.app.error : null) ?? account.error,
     keychain: features.app?.keychain !== false,
     announcement: info?.announcement ?? "",

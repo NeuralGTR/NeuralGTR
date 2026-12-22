@@ -24,12 +24,25 @@ function hash(text: string): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
+/** The blend of an account's picture, for a client that draws it itself. */
+export interface AvatarBlend {
+  /** The colour all over, the light one and the deep one opposite it. */
+  colors: readonly [string, string, string];
+  /** Where the light side sits, on a ring around the middle, in degrees. */
+  angle: number;
+}
+
+export function avatarBlend(id: string): AvatarBlend {
+  const h = hash(id);
+  // The angle is the rest of the hash, as one of 360 degrees.
+  return { colors: BLENDS[h % BLENDS.length], angle: Math.floor(h / BLENDS.length) % 360 };
+}
+
 /** The CSS `background` of an account's picture, `size` pixels across. */
 export function avatarBackground(id: string, size: number): string {
-  const h = hash(id);
-  const [base, light, deep] = BLENDS[h % BLENDS.length];
-  // Where the light side sits, on a ring around the middle: the rest of the hash, as one of 360 degrees.
-  const angle = ((Math.floor(h / BLENDS.length) % 360) * Math.PI) / 180;
+  const blend = avatarBlend(id);
+  const [base, light, deep] = blend.colors;
+  const angle = (blend.angle * Math.PI) / 180;
   const x = 37.5 * Math.cos(angle);
   const y = 37.5 * Math.sin(angle);
   const glow = (colour: string, dx: number, dy: number, radius: number) =>

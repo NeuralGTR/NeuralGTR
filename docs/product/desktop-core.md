@@ -356,6 +356,16 @@ Not there yet: the other sections (Models, Connectors, Knowledge, Voice, Skills,
 awake, finding the place by itself, plugins' themes and the usage statistics switch. The System theme's picture is split straight, not
 at a slant.
 
+### Signing in
+
+**Sign in** at the foot of the sidebar opens the browser on the service at once, and a dialog says to finish there, with the page again,
+**Cancel** and, when it failed, why and another server's address. The sign-in is the main process's own; the window only asks for it
+(`account:sign-in`, `account:reopen`, `account:cancel`) and never sees a token. Signed in, the row has the account's picture (worked out
+by `avatarBlend` in `web/src/lib/accounts/avatar.ts`, drawn by the window), its name and **Sign out**. While the service doesn't answer,
+the row says so and offers to try again. `chats_account.rs` is all of it.
+
+Not there yet: the **Admin** label and the link to the admin console, and the account's own page in Settings.
+
 ### Attachments
 
 Files are attached as in the web app ([code.md](code.md)): with the **+** button, by dropping them on the session, or by pasting files or a
@@ -516,7 +526,7 @@ hangs or speaks another version.
 - **The rest of Code:** the other tabs of the Inspector, goals, automations, worktrees, commits, renaming, and
   settings.
 - **Chats on the real host.** Their screen is there ([The chats](#the-chats)), but the host doesn't open them yet.
-- **The screens for local models, the rest of Settings, and sign-in.** What is behind them is written and tested; nothing is drawn.
+- **The screens for local models and the rest of Settings.** What is behind them is written and tested; nothing is drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
 - **Screen control, keeping the computer awake, opening files and folders, and reading the clipboard.** The window refuses
   these questions. It goes to the network directly, without the system's proxy.

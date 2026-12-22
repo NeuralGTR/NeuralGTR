@@ -4,6 +4,7 @@
 
 mod attach;
 mod chats;
+mod chats_account;
 pub mod chats_sample;
 mod chats_settings;
 mod chats_settings_view;
@@ -27,6 +28,7 @@ pub mod words;
 
 pub use attach::Handed;
 pub use chats::{Act as ChatAct, Asked as ChatAsked};
+pub use chats_account::SignIn;
 pub use chats_settings::{Field, Section, Setting, Typed};
 pub use desk::{Connect, Desk, Msg, Out, Tag};
 pub use mention::Half;

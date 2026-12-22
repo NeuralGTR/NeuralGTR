@@ -5,6 +5,7 @@
  * `applyChatEvent`, and commands (commands.ts). Only the open chat's messages cross, and never a provider's key.
  */
 
+import type { AvatarBlend } from "@/lib/accounts/avatar";
 import type { Strength } from "@/lib/models/model-strengths";
 import type { AccountFeature } from "@/lib/accounts/features";
 import type { AccountsMode, PublicUser } from "@/lib/accounts/types";
@@ -76,7 +77,9 @@ export interface AccountView {
   /** The service's address, as the user sees it. */
   host: string;
   mode: AccountsMode | null;
-  user: Pick<PublicUser, "id" | "email" | "name"> | null;
+  user: (Pick<PublicUser, "id" | "email" | "name"> & { picture: AvatarBlend }) | null;
+  /** The email the app is signed in with while the service doesn't say who that is: nothing syncs until it answers. */
+  unanswered: string | null;
   /** Why the last sign-in or check failed. */
   error: string | null;
   /** The system has a keychain; without one a sign-in lasts until the app quits. */

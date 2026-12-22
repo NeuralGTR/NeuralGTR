@@ -49,11 +49,22 @@ pub fn start() -> Value {
         "projects": [{ "id": "p1", "name": "New kitchen", "instructions": "", "files": [] }],
         "knowledge": { "bases": [], "reading": {}, "error": null, "missing": 0, "syncError": null },
         "schedules": { "status": "off" },
-        "account": { "status": "signed-out", "host": "", "mode": null, "user": null, "error": null, "keychain": true, "announcement": "",
+        "account": { "status": "signed-out", "host": "neuralgtr.example", "mode": null, "user": null, "error": null, "keychain": true, "announcement": "",
             "off": [], "sharedProjects": false, "sync": { "status": "off", "at": null, "error": null, "tooBig": 0, "usage": null } },
         "meter": { "context": { "used": 0, "exact": false }, "usage": { "replies": 0, "input": 0, "output": 0, "estimated": false, "cost": null, "unpriced": 0 },
             "summarized": false, "switched": null, "total": null, "rows": [["Model", "gpt-oss 20B"], ["Runs on", "NeuralGTR servers"], ["Messages", "0"], ["Longest reply", "8,192 tokens"]] },
     })
+}
+
+/// The account's part of the state, in one of its ways to be.
+pub fn account(status: &str) -> Value {
+    let mut a = start()["account"].clone();
+    a["status"] = json!(status);
+    if status == "signed-in" {
+        a["user"] = json!({ "id": "u1", "email": "sam@example.test", "name": "Sam Rivera",
+            "picture": { "colors": ["#5b8cff", "#8fe3ff", "#7a5cff"], "angle": 220 } });
+    }
+    a
 }
 
 /// Our own themes, from the recording of the real ones.

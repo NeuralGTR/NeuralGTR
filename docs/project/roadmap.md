@@ -1156,6 +1156,7 @@ fix, until the last stage. In order:
   - [x] The chat screen (2026-12-22), shown once the host opens the chats ([desktop-core.md](../product/desktop-core.md#the-chats))
   - [x] Settings: General, Appearance, Responses, Tools, Memory and Your data (2026-12-22;
         [desktop-core.md](../product/desktop-core.md#settings))
+  - [x] Signing in and the account at the foot of the sidebar (2026-12-22; [desktop-core.md](../product/desktop-core.md#signing-in))
   - [ ] The other screens, area by area ([the list](#every-screen-outside-code))
   - [ ] Python in chats, connected computers' models, and the chats an Electron install already has
 - [ ] **The built-in browser** in the native app, which needs a web view on each system
@@ -1177,7 +1178,7 @@ message exists (the host doesn't open the thread for them yet), or it is a call 
 
 | Area | What it has | Behind | Screen |
 | --- | --- | --- | --- |
-| **Sidebar** | New chat, search, pinned, projects, chats by day, rename, pin, move, export, share, delete, drag to pin, account menu | Yes | Yes, without sharing, dragging and the account menu |
+| **Sidebar** | New chat, search, pinned, projects, chats by day, rename, pin, move, export, share, delete, drag to pin, account menu | Yes | Yes, without sharing and dragging |
 | **Chat** | Messages, streaming, thinking, tool runs in one line, search sources, stop, regenerate (with another model), continue, edit, versions, copy, quotes, long messages folded, memory changes | Yes | Yes, without quotes and folding long messages |
 | **Side questions** and **Continue in Code** | Asking about a quote beside the chat; a chat's task handed to a Code session | No | No |
 | **Answers drawn** | Tables, charts, diagrams, callouts, choices, quizzes, flashcards, HTML and SVG previews, formulas, MCP pages, pictures and videos made | The text and files | No |
@@ -1198,7 +1199,7 @@ message exists (the host doesn't open the thread for them yet), or it is a call 
 | **Settings: Account** | Profile, password, passkeys, two-step codes, devices, usage | The app server's routes; no typed messages | No |
 | **Settings: Data** | What goes through the account, sync, backup and import, delete all chats, analytics | Yes, without the analytics switch | The same |
 | **Settings: About** | Version, updates, what's new, troubleshooting | The main process's calls; updates with packaging | No |
-| **Signing in** | Through the browser, waiting, cancel, sign out, another server | Yes | No |
+| **Signing in** | Through the browser, waiting, cancel, sign out, another server | Yes | Yes |
 | **Other computers** | Local Anywhere: their models here, and this one's there | This one's there | No |
 | **First start and notes** | Welcome, one-click local setup, tips, update banner, announcement, donate | Local setup and the announcement | No |
 | **System** | Menus, tray, shortcuts, several windows, deep links | No | No |

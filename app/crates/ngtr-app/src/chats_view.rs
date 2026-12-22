@@ -5,11 +5,12 @@ use std::rc::Rc;
 
 use everglass::prelude::*;
 use everglass::{Color, Rule};
-use ngtr_chat::{AccountStatus, ChatCommand, ChatHit, ChatInfo, ChatState, Message, ModelName, Place, Project, Row, Search, ToolRun};
+use ngtr_chat::{ChatCommand, ChatHit, ChatInfo, ChatState, Message, ModelName, Place, Project, Row, Search, ToolRun};
 use ngtr_text::markdown::Block;
 
 use crate::attach::{chip, pictures};
 use crate::chats::{Act, Chats, file, words_of};
+use crate::chats_account;
 use crate::chats_settings::{Section, Setting};
 use crate::chats_settings_view::Page;
 use crate::desk::{Desk, Msg};
@@ -54,11 +55,11 @@ fn keys(letter: char) -> String {
 }
 
 /// The box of the chat's menus.
-fn menu(t: &Theme, name: String, wide: f32) -> El<Msg> {
+pub(crate) fn menu(t: &Theme, name: String, wide: f32) -> El<Msg> {
     ui::menu(t).label(name).w(wide).p(6.0).radius(12.0).fill(t.background)
 }
 
-fn menu_line(t: &Theme, p: Pic, words: String, press: Msg) -> El<Msg> {
+pub(crate) fn menu_line(t: &Theme, p: Pic, words: String, press: Msg) -> El<Msg> {
     row()
         .gap(10.0)
         .px(10.0)
@@ -152,6 +153,8 @@ impl Desk {
                         .on_dismiss(Msg::Sidebar(false)),
                 )
         });
+        let signing = self.chats.signing.as_ref();
+        let signing = signing.and_then(|s| chats_account::dialog(t, &self.words, &state.account, s, env.size.width));
         let settings = Page {
             t,
             w: &self.words,
@@ -167,6 +170,7 @@ impl Desk {
             .maybe(drawer)
             .maybe(look.finding())
             .maybe(settings.draw())
+            .maybe(signing)
     }
 }
 
@@ -333,32 +337,29 @@ impl Look<'_> {
             .child(tops)
             .child(list)
             .child(
-                col().fixed().align(Align::Stretch).gap(4.0).p(12.0).child(
-                    side_row(
-                        t,
-                        Pic::Settings,
-                        w.t("sidebar.settings"),
-                        None,
-                        act(Act::Setting(Setting::Open(Some(Section::General)))),
+                col()
+                    .fixed()
+                    .align(Align::Stretch)
+                    .gap(4.0)
+                    .p(12.0)
+                    .child(
+                        side_row(
+                            t,
+                            Pic::Settings,
+                            w.t("sidebar.settings"),
+                            None,
+                            act(Act::Setting(Setting::Open(Some(Section::General)))),
+                        )
+                        .key("to-settings"),
                     )
-                    .key("to-settings"),
-                ),
-            )
-            .maybe(self.account());
+                    .maybe(chats_account::row_of(t, w, &self.s.account, self.c.face.as_ref().map(|f| &f.1))),
+            );
         row()
             .fixed()
             .w(280.0)
             .align(Align::Stretch)
             .child(column)
             .child(row().fixed().w(1.0).fill(t.border))
-    }
-
-    /// Who is signed in, when someone is. Signing in belongs to Settings, which the native app doesn't have yet.
-    fn account(&self) -> Option<El<Msg>> {
-        let a = &self.s.account;
-        let user = a.user.as_ref().filter(|_| a.status == AccountStatus::SignedIn)?;
-        let name = if user.name.is_empty() { &user.email } else { &user.name };
-        Some(row().fixed().px(24.0).min_h(52.0).child(say(name.clone()).truncate().grow()))
     }
 
     fn project(&self, p: &Project, count: usize, open: bool) -> El<Msg> {
