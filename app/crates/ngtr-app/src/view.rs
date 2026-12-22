@@ -19,7 +19,7 @@ impl Desk {
         self.phone.set(phone);
         self.wide.set(Some(docked));
         if self.chats.shown() {
-            return self.whole(t, self.chats_page(env), None, None);
+            return self.whole(t, self.chats_page(env), [None, None, None]);
         }
         let page = row()
             .w_full()
@@ -56,18 +56,17 @@ impl Desk {
                         .on_dismiss(Msg::Sidebar(false)),
                 )
         });
-        self.whole(t, page, drawer, over)
+        self.whole(t, page, [drawer, over, self.automations_dialog(env)])
     }
 
     /// The page with what lies over it, whichever page it is.
-    fn whole(&self, t: &Theme, page: El<Msg>, drawer: Option<El<Msg>>, over: Option<El<Msg>>) -> El<Msg> {
+    fn whole(&self, t: &Theme, page: El<Msg>, over: [Option<El<Msg>>; 3]) -> El<Msg> {
         stack()
             .w_full()
             .h_full()
             .fill(t.background)
             .child(page)
-            .maybe(drawer)
-            .maybe(over)
+            .children(over.into_iter().flatten())
             .maybe(self.sure_dialog(t))
             .maybe(self.asked.front().map(|_| self.dialog(t)))
             .maybe(self.said.as_ref().map(|s| ui::toast(t, s.clone())))

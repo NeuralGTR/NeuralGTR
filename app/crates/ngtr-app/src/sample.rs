@@ -109,6 +109,9 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                     Tag::Settings,
                     json!({ "settings": { "defaultMode": "auto-edit", "computer": false } }),
                 )),
+                Out::Call(Tag::AutomationWords(ask), _, arg) => {
+                    Some((Tag::AutomationWords(*ask), automation_words(arg.as_ref().unwrap_or(&Value::Null))))
+                }
                 Out::Call(Tag::Editors, ..) => Some((Tag::Editors, json!([{ "id": "code", "name": "VS Code" }]))),
                 Out::Call(Tag::Worktree(p), ..) => Some((
                     Tag::Worktree(p.clone()),
@@ -258,4 +261,20 @@ pub fn view() -> Value {
         },
         "running": { "s2": { "pending": { "toolId": "w1" }, "queue": [] } },
     })
+}
+
+/// `app:automations`, for any schedule the same.
+fn automation_words(arg: &Value) -> Value {
+    let list = arg["list"].as_array().into_iter().flatten().map(|a| {
+        let runs = a["runs"].as_array().map_or(0, Vec::len);
+        let next = a["nextAt"].is_number().then_some("Wed 9:00 AM");
+        let script = a["script"].as_str().map(|s| format!("bash {s}"));
+        let words = json!({ "schedule": "Weekdays at 09:00", "next": next, "script": script, "runs": vec!["Dec 21, 2026, 9:00 AM"; runs] });
+        (a["id"].as_str().unwrap_or_default().to_owned(), words)
+    });
+    let draft = (!arg["draft"].is_null()).then(|| match arg["draft"]["minutes"].as_u64() {
+        Some(n) if n < 15 => json!({ "error": "An automation runs at most every 15 minutes." }),
+        _ => json!({ "words": "Weekdays at 09:00", "runs": ["Wednesday, December 23 at 9:00 AM", "Thursday, December 24 at 9:00 AM", "Friday, December 25 at 9:00 AM"] }),
+    });
+    json!({ "list": list.collect::<serde_json::Map<_, _>>(), "draft": draft, "days": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "timeZone": "Europe/Berlin" })
 }

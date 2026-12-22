@@ -436,6 +436,47 @@ pub fn button(t: &Theme, words: String, press: crate::Msg) -> El<crate::Msg> {
         .hover_fill(hover(t))
 }
 
+/// A field to type in (`input` in `web/src/components/chat/settings-controls.tsx`).
+pub fn blank(t: &Theme, value: &str, name: String, hint: String) -> El<crate::Msg> {
+    input(value)
+        .label(name)
+        .placeholder(hint)
+        .font_size(14.0)
+        .line_height(20.0 / 14.0)
+        .px(14.0)
+        .py(10.0)
+        .radius(8.0)
+        .border(1.0, t.border)
+        .fill(t.background)
+        .target()
+}
+
+/// `secondaryBtn`, beside it.
+pub fn outline(t: &Theme, words: String, press: crate::Msg) -> El<crate::Msg> {
+    row()
+        .fixed()
+        .center()
+        .min_h(38.0)
+        .px(16.0)
+        .radius(ROUND)
+        .border(1.0, t.border)
+        .fill(t.background)
+        .hover_fill(hover(t))
+        .target()
+        .on_press(press)
+        .child(text(words).font_size(14.0).line_height(20.0 / 14.0).truncate())
+}
+
+/// One of a list, as wide as a field.
+pub fn pick(t: &Theme, name: String, choices: Vec<(String, crate::Msg)>, on: usize) -> El<crate::Msg> {
+    ui::select(t, name, choices, on)
+        .font_size(14.0)
+        .radius(8.0)
+        .px(14.0)
+        .min_h(38.0)
+        .fill(t.background)
+}
+
 /// The square of **Stop** (`StopIcon`, whose square is 10 of its 24).
 pub fn stop(size: f32) -> El<crate::Msg> {
     row().fixed().size(size, size).radius(f64::from(size) / 5.0)

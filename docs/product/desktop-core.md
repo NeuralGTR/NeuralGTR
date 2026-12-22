@@ -146,6 +146,7 @@ same handlers, and these:
 | `app:focused { on }` | Says whether one of the app's windows is in front, so no notification is needed |
 | `app:screen { do }` | `pause`, `resume` or `stop`, from the Pause/Stop bar and Esc |
 | `app:read-files { files, images, taken }` | Reads files for a message: paths, or a pasted picture's bytes. Gives `attachments`, the names to `mention` and an `error` in words |
+| `app:automations { list, draft }` | Automations in words: each one's schedule, next run and past runs, and what the schedule in the form means or what is wrong with it |
 | `code:models` | The models, with the user's connections. `describer` is the model that describes pictures for one that can't see them |
 | `code:settings`, `code:set-settings` | Settings → Code, turned-off skills and each project's permission rules, kept in `code-settings.json` |
 | `code:stage-dropped { paths }` | Folders dropped on the window |
@@ -293,11 +294,19 @@ the first project's latest session. Which tabs are open, what a search finds and
 code (`ngtr-session/src/tabs.rs` and `search.rs`, checked against recordings). Deleting a session and removing a project are asked about first.
 
 Different from the web app: open tabs aren't kept for the next start, a tab can't move to a window of its own, **Ctrl+Tab** doesn't
-change tabs on macOS yet, the middle mouse button doesn't close one, and a project's menu has no **Import a session** or
-**Automations**. **Chats**, **Open on another computer**, **Donate**, **Settings** and **Sign in** come with their screens. A
+change tabs on macOS yet, the middle mouse button doesn't close one, and a project's menu has no **Import a
+session**. **Chats**, **Open on another computer**, **Donate**, **Settings** and **Sign in** come with their screens. A
 worktree is named in the header, and opens the same menu as in the web app (`worktree.rs`): how far its branch is, merging it back and
 removing it, which is asked about, and again when changes in it would be lost. A session whose worktree is gone is shown with its
 project, and never runs there. Running local models aren't shown there yet.
+
+### Automations
+
+A project's menu opens its automations (`automations.rs`), as [in the web app](code.md#automations): the list with each one's runs, and
+the form to make or change one. The host checks and saves them, and asks in a dialog before a command or a script is kept. The window
+asks the host to put them in words (`app:automations`, `web/src/lib/agent/automation-words.ts`): a schedule, when it runs next, and what
+is wrong with one being typed, so cron, time zones and dates are read by the web app's own code. Different from the web app: the time
+is typed as `HH:MM` without a clock to pick from, and the time zone and the MCP server have no list of suggestions.
 
 ### The transcript
 
@@ -574,7 +583,7 @@ hangs or speaks another version.
 
 ## What it doesn't do yet
 
-- **The rest of Code:** the other tabs of the Inspector, automations, commits, renaming, and settings.
+- **The rest of Code:** the other tabs of the Inspector, commits, renaming, and settings.
 - **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; nothing is drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
 - **Screen control and reading the clipboard.** The window refuses these questions.

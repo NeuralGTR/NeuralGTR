@@ -172,6 +172,18 @@ describe("calls", () => {
     await call("code:remove-project", { project });
   });
 
+  it("puts automations in words, with what a schedule being made means", async () => {
+    const list = [{ id: "a1", schedule: { kind: "every", minutes: 60 }, nextAt: 1_798_000_000_000, script: "nightly.py", runs: [1_797_000_000_000] }];
+    const text = expect.any(String) as string;
+    expect((await call("app:automations", { list, draft: { kind: "daily", time: "09:00", days: [] } })).value).toEqual({
+      list: { a1: { schedule: text, next: text, script: "python3 nightly.py", runs: [text] } },
+      draft: { words: text, runs: [text, text, text] },
+      days: Array(7).fill(text),
+      timeZone: text,
+    });
+    expect((await call("app:automations", { list: [], draft: { kind: "cron", expression: "nonsense", timeZone: "UTC" } })).value).toMatchObject({ draft: { error: text } });
+  });
+
   it("answers what isn't a message when it has an id, and ignores the rest", async () => {
     expect(await send({ t: "nonsense" })).toMatchObject({ ok: false, error: "Not a protocol message." });
     link.receive("not json");

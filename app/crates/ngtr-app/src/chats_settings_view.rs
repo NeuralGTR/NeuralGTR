@@ -457,53 +457,23 @@ impl Page<'_> {
     }
 
     pub(crate) fn select(&self, name: String, choices: Vec<(String, Msg)>, on: usize) -> El<Msg> {
-        let t = self.t;
-        ui::select(t, name, choices, on)
-            .font_size(14.0)
-            .radius(8.0)
-            .px(14.0)
-            .min_h(38.0)
-            .fill(t.background)
+        style::pick(self.t, name, choices, on)
     }
 
     fn field(&self, field: Field, value: &str, name: String, hint: String) -> El<Msg> {
         self.blank(value, name, hint).on_input(move |s| set(Setting::Type(field, Typed(s))))
     }
 
-    /// `input`
     pub(crate) fn blank(&self, value: &str, name: String, hint: String) -> El<Msg> {
-        let t = self.t;
-        input(value)
-            .label(name)
-            .placeholder(hint)
-            .font_size(14.0)
-            .line_height(20.0 / 14.0)
-            .px(14.0)
-            .py(10.0)
-            .radius(8.0)
-            .border(1.0, t.border)
-            .fill(t.background)
+        style::blank(self.t, value, name, hint)
     }
 
     fn button(&self, key: &str, press: Setting) -> El<Msg> {
         self.press(self.word(key), set(press))
     }
 
-    /// `secondaryBtn`
     pub(crate) fn press(&self, words: String, press: Msg) -> El<Msg> {
-        let t = self.t;
-        row()
-            .fixed()
-            .center()
-            .min_h(38.0)
-            .px(16.0)
-            .radius(style::ROUND)
-            .border(1.0, t.border)
-            .fill(t.background)
-            .hover_fill(hover(t))
-            .target()
-            .on_press(press)
-            .child(say(words).truncate())
+        style::outline(self.t, words, press)
     }
 
     /// The question before something is deleted, in place of the button that asks it.

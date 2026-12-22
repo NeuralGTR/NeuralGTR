@@ -3,6 +3,7 @@
  * (bridge-calls.ts), and a few calls of the host's own. Anything else is refused.
  */
 
+import { automationWords } from "@/lib/agent/automation-words";
 import type { ModelInfo } from "@/lib/chat/api-client";
 
 import { CALLS } from "../bridge-calls.js";
@@ -43,6 +44,8 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     /** The `/` menu of a project, and what a typed command does. */
     "app:commands": commandsOf,
     "app:command": commandAction,
+    /** Automations' schedules and times in words, and what a schedule being made means. */
+    "app:automations": (a) => automationWords(a),
     /** The models, which a page asks its own server for. */
     "code:models": async () => withDescribers((await invoke("code:models", {})) as ModelInfo[]),
     "code:settings": () => settings.get(),

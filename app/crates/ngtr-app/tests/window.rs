@@ -3,7 +3,7 @@
 use everglass::agent::Session;
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::words::Words;
-use ngtr_app::{Branch, Does, Fact, Handed, Msg, Out, PaneAsk, Tag};
+use ngtr_app::{Branch, Does, Fact, Handed, Msg, Out, PaneAsk, Sent, Tag};
 use ngtr_client::State;
 use ngtr_protocol::{Answer, Approval, Ask, HostCommand, HostView, Mode};
 use serde_json::{Value, json};
@@ -1254,6 +1254,161 @@ fn the_context_meter_counts_the_session_and_the_draft() {
     }
     assert!(s.find("label \"Last reply\"").is_err());
     assert_eq!(s.audit(), []);
+}
+
+/// The dialog of the first project, which has one automation with two runs.
+fn automations() -> (Session, Stage) {
+    let mut view = sample::view();
+    let project = json!({ "id": "p1", "name": "shop", "root": "/home/sam/shop", "network": true, "addedAt": 1 });
+    let ran = json!({ "at": 2, "status": "failed", "note": "The server didn't answer." });
+    view["automations"] = json!([
+        { "id": "a1", "name": "Nightly tests", "prompt": "Run the tests", "script": "scripts/nightly.sh", "mode": "ask", "enabled": true,
+            "ctx": { "project": project, "model": "gpt-oss-20b" }, "schedule": { "kind": "daily", "time": "09:00", "days": [1, 2, 3, 4, 5] },
+            "createdAt": 1, "nextAt": 9, "lastRun": ran, "history": [ran, { "at": 1, "status": "done", "sessionId": "s2", "branch": "ngtr/run-1" }],
+            "runs": { "day": "2026-12-21", "count": 1 } },
+        { "id": "a2", "name": "Of another project", "prompt": "x", "mode": "ask", "enabled": true, "ctx": { "project": { "id": "p2" } },
+            "schedule": { "kind": "every", "minutes": 60 }, "createdAt": 1, "nextAt": 9, "lastRun": null },
+    ]);
+    let (mut s, stage) = open(view);
+    s.click("#options-p1").unwrap();
+    s.click("menu-item \"Automations\"").unwrap();
+    s.settle();
+    stage.take();
+    (s, stage)
+}
+
+/// What was sent to be saved.
+fn saved(stage: &Stage) -> Value {
+    match &commands(stage)[..] {
+        [HostCommand::SaveAutomation { automation }] => automation.clone(),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_projects_automations_are_listed_with_their_runs() {
+    let (mut s, stage) = automations();
+    let look = s.look();
+    for words in [
+        "Automations in shop",
+        "Weekdays at 09:00 · next Wed 9:00 AM",
+        "$ bash scripts/nightly.sh",
+    ] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    assert!(!look.contains("Of another project"), "{look}");
+    assert!(!look.contains("The server didn't answer."), "folded at first");
+    s.click("#runs").unwrap();
+    s.settle();
+    let look = s.look();
+    assert!(look.contains("The server didn't answer.") && look.contains("ngtr/run-1"), "{look}");
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:#?}");
+    // Turned off, all the rest of it stays.
+    s.click("switch \"Nightly tests on\"").unwrap();
+    let sent = saved(&stage);
+    assert_eq!(
+        (&sent["id"], &sent["enabled"], &sent["mode"]),
+        (&json!("a1"), &json!(false), &json!("ask"))
+    );
+    assert_eq!(
+        (&sent["script"], &sent["ctx"]["model"]),
+        (&json!("scripts/nightly.sh"), &json!("gpt-oss-20b"))
+    );
+    stage.say(Msg::Reply(Tag::Automation(Sent::Else), Err("The host is busy.".to_owned())));
+    s.settle();
+    s.find("alert \"The host is busy.\"").unwrap();
+    // A run's session, while it is kept.
+    s.click("#open-run").unwrap();
+    s.settle();
+    assert!(s.find("#automations").is_err());
+    s.find("tab \"Update the packages\"").unwrap();
+}
+
+#[test]
+fn deleting_an_automation_is_asked_about() {
+    let (mut s, stage) = automations();
+    s.click("#delete").unwrap();
+    s.settle();
+    assert_eq!(commands(&stage), []);
+    s.click("#sure").unwrap();
+    assert_eq!(commands(&stage), [HostCommand::DeleteAutomation { id: "a1".to_owned() }]);
+}
+
+#[test]
+fn an_automation_is_made_in_the_form() {
+    let (mut s, stage) = automations();
+    s.click("#new-automation").unwrap();
+    s.settle();
+    assert!(s.look().contains("Thursday, December 24 at 9:00 AM"), "{}", s.look());
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:#?}");
+    s.fill("#automation-name", "Check for updates").unwrap();
+    s.fill("#automation-prompt", "Look for new versions").unwrap();
+    s.click("radio-button \"A command\"").unwrap();
+    s.settle();
+    s.fill("#automation-command", "npm outdated").unwrap();
+    s.click("#day-3").unwrap();
+    s.settle();
+    s.fill("#schedule-time", "18:30").unwrap();
+    s.click("#automation-save").unwrap();
+    let sent = saved(&stage);
+    assert_eq!(sent["schedule"], json!({ "kind": "daily", "time": "18:30", "days": [1, 2, 4, 5] }));
+    assert_eq!(
+        (&sent["name"], &sent["command"]),
+        (&json!("Check for updates"), &json!("npm outdated"))
+    );
+    assert_eq!((&sent["ctx"]["project"]["id"], &sent["mode"]), (&json!("p1"), &json!("auto-edit")));
+    assert!(sent.get("script").is_none() && sent.get("id").is_none(), "{sent}");
+    // The host says what is wrong, and what was typed stays.
+    stage.say(Msg::Reply(Tag::Automation(Sent::Saved), Err("You said no.".to_owned())));
+    s.settle();
+    let (said, dialog) = (s.find("alert \"You said no.\"").unwrap().rect, s.find("#automations").unwrap().rect);
+    assert!(said.y0 > dialog.y0 && said.y1 < dialog.y1, "in sight: {said:?} in {dialog:?}");
+    assert_eq!(s.find("#automation-name").unwrap().value.as_deref(), Some("Check for updates"));
+    s.click("#automation-save").unwrap();
+    stage.say(Msg::Reply(Tag::Automation(Sent::Saved), Ok(json!({ "id": "a3" }))));
+    s.settle();
+    s.find("#new-automation").unwrap();
+}
+
+#[test]
+fn every_kind_of_schedule_has_its_fields() {
+    let (mut s, stage) = automations();
+    s.click("#edit").unwrap();
+    s.settle();
+    s.click("radio-button \"Every so many minutes\"").unwrap();
+    s.settle();
+    s.fill("#schedule-minutes", "5").unwrap();
+    s.settle();
+    assert!(s.look().contains("at most every 15 minutes."), "{}", s.look());
+    let now = |s: &mut Session| {
+        s.settle();
+        stage.take();
+        s.click("#automation-save").unwrap();
+        let sent = saved(&stage);
+        stage.say(Msg::Reply(Tag::Automation(Sent::Saved), Err("No.".to_owned())));
+        s.settle();
+        assert_eq!((&sent["id"], &sent["script"]), (&json!("a1"), &json!("scripts/nightly.sh")));
+        sent["schedule"].clone()
+    };
+    assert_eq!(now(&mut s), json!({ "kind": "every", "minutes": 5 }));
+    s.click("radio-button \"On a cron schedule\"").unwrap();
+    s.settle();
+    s.fill("#schedule-expression", "0 8 * * 1").unwrap();
+    assert_eq!(
+        now(&mut s),
+        json!({ "kind": "cron", "expression": "0 8 * * 1", "timeZone": "Europe/Berlin" })
+    );
+    s.click("radio-button \"When an MCP server changes\"").unwrap();
+    s.settle();
+    s.fill("#schedule-server", "docs").unwrap();
+    s.settle();
+    s.fill("#schedule-uri", "file:///a").unwrap();
+    assert_eq!(
+        now(&mut s),
+        json!({ "kind": "event", "server": "docs", "on": "resource", "uri": "file:///a" })
+    );
 }
 
 /// The open session in a worktree of its own.

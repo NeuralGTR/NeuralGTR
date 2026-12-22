@@ -17,6 +17,7 @@ use ngtr_session::{Tabs, TabsEvent, session_list};
 use serde_json::{Value, json};
 
 use crate::attach::{Attached, Handed};
+use crate::automations::{Auto, Automations, Sent};
 use crate::bars::Bars;
 use crate::chats::{self, Chats};
 use crate::markdown::{Reading, opens};
@@ -76,6 +77,9 @@ pub enum Tag {
     Changed,
     /// A worktree was made for a new session of this project.
     Worktree(String),
+    Automation(Sent),
+    /// The words of the automations shown, by how many times they were asked for.
+    AutomationWords(u64),
     /// What was asked about this worktree.
     Branch(String, Branch),
     /// The worktree of this session was removed, so the session can go.
@@ -161,6 +165,7 @@ pub enum Msg {
     Pane(Pane),
     /// The worktree of the open session.
     Branch(Branch),
+    Auto(Auto),
     /// The subagents above the message field, folded or not.
     Subagents(bool),
     /// Ends the subagent this `task` call started, and those below it.
@@ -262,6 +267,7 @@ pub struct Desk {
     pub(crate) panes: Panes,
     pub(crate) bars: Bars,
     pub(crate) trees: Trees,
+    pub(crate) automations: Automations,
     pub(crate) terminals: Terminals,
     pub(crate) chats: Chats,
     /// The host's dialogs, the first in front, with its box ticked or not.
@@ -342,6 +348,7 @@ impl Desk {
             panes: Panes::default(),
             bars: Bars::default(),
             trees: Trees::default(),
+            automations: Automations::default(),
             terminals: Terminals::default(),
             chats: Chats::default(),
             asked: VecDeque::new(),
@@ -412,7 +419,11 @@ impl Desk {
 
     /// What a turn needs (`ctx` in `web/src/components/code/code-workspace.tsx`).
     pub(crate) fn context(&self) -> Option<Box<RunContext>> {
-        let project = self.project_of(self.session()?)?.clone();
+        self.context_in(self.project_of(self.session()?)?)
+    }
+
+    pub(crate) fn context_in(&self, project: &Project) -> Option<Box<RunContext>> {
+        let project = project.clone();
         let model = self.model()?;
         Some(Box::new(RunContext {
             sandbox: self.sandboxed(&project),
@@ -425,7 +436,7 @@ impl Desk {
         }))
     }
 
-    fn show(&mut self, id: Arc<str>, cx: &mut Cx<Msg>) {
+    pub(crate) fn show(&mut self, id: Arc<str>, cx: &mut Cx<Msg>) {
         self.drawer = false;
         if self.search.as_deref() == Some("") {
             self.search = None;
@@ -667,7 +678,7 @@ impl Desk {
             // Goes to the chats before it comes here.
             Tag::Chat(_) | Tag::Pane(..) => {}
             // False when it had just ended, which the session shows.
-            Tag::SubagentStopped(_) | Tag::Branch(..) => {}
+            Tag::SubagentStopped(_) | Tag::Branch(..) | Tag::Automation(_) | Tag::AutomationWords(_) => {}
             Tag::Command | Tag::Done | Tag::Read | Tag::Terminal(..) => {}
             Tag::Commands(project) => self.have_commands(project, value),
             Tag::Slash(id, typed) => self.command_answered(&id, typed, Ok(value), cx),
@@ -880,6 +891,7 @@ impl App for Desk {
                 }
                 self.keep_tabs(cx);
                 self.begin(cx);
+                self.automations_in_words();
                 if self.open.is_some() {
                     self.refresh(cx);
                 }
@@ -924,6 +936,8 @@ impl App for Desk {
                 }
             }
             Msg::Reply(Tag::Pane(ask, project), reply) => self.pane_replied(ask, &project, reply),
+            Msg::Reply(Tag::Automation(sent), answer) => self.automation_answered(sent, answer, cx),
+            Msg::Reply(Tag::AutomationWords(ask), Ok(words)) => self.automation_words(ask, words),
             Msg::Reply(Tag::Branch(id, act), answer) => self.branch_answered(id, act, answer, cx),
             Msg::Reply(tag, Ok(value)) => self.replied(tag, value, cx),
             Msg::Reply(Tag::SubagentStopped(id), Err(_)) => self.bars.not_stopped(id),
@@ -1142,6 +1156,7 @@ impl App for Desk {
             Msg::About(what) => self.about(what, cx),
             Msg::Pane(what) => self.pane(what),
             Msg::Branch(act) => self.branch(act),
+            Msg::Auto(what) => self.auto(what, cx),
             Msg::Subagents(on) => self.bars.open = on,
             Msg::StopSubagent(call) => self.stop_subagent(call),
             Msg::Shell(act) => self.shell(act, cx),

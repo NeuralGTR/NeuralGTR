@@ -18,6 +18,9 @@ import { Choices, NextRuns, RunHistory } from "./automation-fields";
 const DAYS = [0, 1, 2, 3, 4, 5, 6].map((d) => new Date(Date.UTC(2026, 10, 1 + d)));
 const primaryBtn = "rounded-full bg-foreground px-4 py-2 text-sm font-medium whitespace-nowrap text-background disabled:opacity-50";
 
+/** What went wrong is said above the form, which may be scrolled past it. */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
+
 type First = "nothing" | "command" | "script";
 type Draft = { id?: string; name: string; prompt: string; first: First; command: string; script: string; mode: AutomationInput["mode"]; schedule: Schedule; enabled: boolean; worktree: boolean };
 const blank = (): Draft => ({ name: "", prompt: "", first: "nothing", command: "", script: "", mode: "auto-edit", schedule: { kind: "daily", time: "09:00", days: [1, 2, 3, 4, 5] }, enabled: true, worktree: false });
@@ -105,7 +108,7 @@ export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open:
         </p>
         {!ctx && <p className="text-sm text-danger">{t("pickAModelFirst")}</p>}
         {error && (
-          <p role="alert" className="text-sm text-danger">
+          <p ref={intoView} role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}

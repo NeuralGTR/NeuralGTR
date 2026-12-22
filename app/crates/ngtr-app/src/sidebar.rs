@@ -10,6 +10,7 @@ use ngtr_protocol::{HostCommand, Project, Session, SessionSettings};
 use ngtr_session::{HitField, ListedSession, SessionHit, TabsEvent, search_sessions, session_list};
 use serde_json::{Value, json};
 
+use crate::automations::Auto;
 use crate::desk::{Desk, Msg, Out, Tag};
 use crate::style::{self, Pic, ROUND, hover, pic};
 use crate::talk::doing;
@@ -43,6 +44,7 @@ pub enum Sure {
     UndoAll(Arc<str>),
     /// A worktree, by its id; with `true` its uncommitted changes too.
     Worktree(String, bool),
+    Automation(String),
 }
 
 pub(crate) struct Question {
@@ -150,6 +152,7 @@ impl Desk {
         let force = matches!(sure, Sure::Discard(_));
         match sure {
             Sure::UndoAll(id) => self.undo_all(id),
+            Sure::Automation(id) => self.delete_automation(id),
             Sure::Worktree(id, force) => self.branch_call(id, Branch::Remove, force),
             Sure::RemoveProject(id) => {
                 let of_it: Vec<Arc<str>> = self
@@ -470,6 +473,8 @@ impl Desk {
             let on = is(p, "sandbox");
             all.push(Entry::new(Pic::Shield, say("sandboxForCommands"), of(Do::Sandbox(!on))).on(on));
         }
+        let automations = Msg::Auto(Auto::Open(Some(p.id.clone())));
+        all.push(Entry::new(Pic::Clock, say("automations"), automations));
         let mut remove = Entry::new(Pic::Trash, say("removeProject"), of(Do::Remove));
         remove.danger = true;
         all.push(remove);

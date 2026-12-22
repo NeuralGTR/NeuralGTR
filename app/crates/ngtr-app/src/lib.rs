@@ -3,6 +3,7 @@
 //! host or a screen; `link` is the real connection.
 
 mod attach;
+mod automations;
 mod bars;
 mod chats;
 mod chats_account;
@@ -36,6 +37,7 @@ pub mod words;
 mod worktree;
 
 pub use attach::Handed;
+pub use automations::{Auto, Change, First, Sent};
 pub use chats::{Act as ChatAct, Asked as ChatAsked};
 pub use chats_account::SignIn;
 pub use chats_settings::{Field, Section, Setting, Typed};
