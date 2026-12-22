@@ -401,6 +401,8 @@ node app/packaging/linux.mjs flatpak     # from the same files; snap and aur too
 - **Oldest systems:** macOS 13.5 (Node's own limit), Windows 10 1809, and Linux with glibc 2.35 (Ubuntu 22.04), on
   arm64 glibc 2.39 (Ubuntu 24.04), which the bundled llama-server needs there.
 - **On Linux** the packages also bring `libatomic` (Node needs it) and `libgomp` (llama-server does), since not every desktop has them.
+  Under X11 it uses the system's `libxkbcommon-x11`, which has to match its `libxkbcommon`: the `.deb`, `.rpm` and Arch packages ask
+  for it, while the AppImage, the Snap and the archive need it to be there.
 - **On Windows** the program sits beside a folder named after its version. An installer writes the new folder whole, then
   replaces the program, so one that stops halfway leaves the old app. It installs for one user, without an administrator, and
   waits for the app to close instead of ending it.

@@ -175,7 +175,7 @@ jobs:
           path: app/packaging/build/packages
       - name: Tools
         run: |
-          sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder xvfb dbus-x11 mesa-vulkan-drivers
+          sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder xvfb dbus-x11 mesa-vulkan-drivers libxkbcommon-x11-0
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           sudo snap install snapcraft --classic
           mkdir -p app/packaging/build/linux/root
