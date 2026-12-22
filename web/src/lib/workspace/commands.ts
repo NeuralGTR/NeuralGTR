@@ -20,14 +20,16 @@ import { cleanSettings, createId, DEFAULT_SETTINGS } from "@/lib/chat/conversati
 import { getFullText } from "@/lib/chat/file-store";
 import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, shouldAskLocation } from "@/lib/chat/location";
 import { searchChats } from "@/lib/chat/search-chats";
+import { translator } from "@/lib/i18n/core";
 import { MAX_SOURCES } from "@/lib/knowledge/knowledge";
 import { cleanPresets, pickModel, pickPreset, removePreset, savePreset } from "@/lib/models/presets";
 import { createSchedule, deleteSchedule, pauseSchedule, runScheduleNow } from "@/lib/schedules/client";
 import { parseScheduleInput } from "@/lib/schedules/schedules";
-import { shareApi } from "@/lib/sharing/client";
+import { shareApi, shareUrl } from "@/lib/sharing/client";
 import { avatarBlend } from "@/lib/accounts/avatar";
 import { linkCode, unlinkCode } from "@/lib/chat/projects";
 import { projectShareApi } from "@/lib/sharing/projects";
+import { REPORT_REASONS } from "@/lib/sharing/types";
 import { runOutputTool } from "@/lib/tools/tool-output";
 import type { Attachment, ChatSettings, MemoryCategory, Project } from "@/types/chat";
 
@@ -342,8 +344,24 @@ const COMMANDS: Record<string, Command> = {
   },
   "account.refresh": (_a, { now }) => now().account.refresh(),
   "sync.now": (_a, { now }) => now().chat.accountSync.syncNow(),
-  share: async (a, r) => ({ shared: await r.now().chat.sync.share(chatOf(a, r).id) }),
+  /** With `project`, everyone in the chat's shared project gets it. */
+  share: async (a, r) => {
+    const c = chatOf(a, r);
+    const { chat } = r.now();
+    const shared = a.project ? chat.projects.find((p) => p.id === c.projectId)?.shared?.id : undefined;
+    // Its project may have stopped being shared while the button was there: then nobody gets it.
+    if (a.project && !shared) return { shared: null };
+    return { shared: await chat.sync.share(c.id, shared) };
+  },
   "share.stop": (a, r) => r.now().chat.sync.stopSharing(chatOf(a, r).id),
+  "share.leave": (a, r) => r.now().chat.sync.leave(chatOf(a, r).id),
+  /** To the admins of the service it is shared on. */
+  "share.report": async (a, r) => {
+    const reason = oneOf(a.reason, REPORT_REASONS, "reason");
+    const { shared } = chatOf(a, r);
+    if (!shared) throw new Error(translator("errors")("sharing.cantReport"));
+    await shareApi.report({ chatId: shared.id }, reason, String(a.details ?? "").slice(0, 2000));
+  },
   "share.link": async (a, r) => {
     const { sync } = r.now().chat;
     const c = chatOf(a, r);
@@ -352,7 +370,7 @@ const COMMANDS: Record<string, Command> = {
   },
   "share.people": async (a, r) => {
     const { shared } = chatOf(a, r);
-    return shared ? shareApi.get(shared.id).then(({ messages: _said, ...rest }) => (void _said, { ...rest, members: rest.members.map(withPicture) })) : null;
+    return shared ? shareApi.get(shared.id).then(({ messages: _said, ...rest }) => (void _said, { ...rest, members: rest.members.map(withPicture), ...(rest.link ? { url: shareUrl(rest.link, r.now().features.app?.server) } : {}) })) : null;
   },
   "share.invite": async (a, r) => {
     const shared = await r.now().chat.sync.share(chatOf(a, r).id);

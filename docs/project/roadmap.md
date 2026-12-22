@@ -1186,7 +1186,7 @@ message exists, or it is a call of the main process the window can already make.
 
 | Area | What it has | Behind | Screen |
 | --- | --- | --- | --- |
-| **Sidebar** | New chat, search, pinned, projects, chats by day, rename, pin, move, export, share, delete, drag to pin, account menu | Yes | Yes, without sharing and dragging |
+| **Sidebar** | New chat, search, pinned, projects, chats by day, rename, pin, move, export, share, delete, drag to pin, account menu | Yes | Yes, without dragging |
 | **Chat** | Messages, streaming, thinking, tool runs in one line, search sources, stop, regenerate (with another model), continue, edit, versions, copy, quotes, long messages folded, memory changes | Yes | Yes, without quotes and folding long messages |
 | **Side questions** and **Continue in Code** | Asking about a quote beside the chat; a chat's task handed to a Code session | No | No |
 | **Answers drawn** | Tables, charts, diagrams, callouts, choices, quizzes, flashcards, HTML and SVG previews, formulas, MCP pages, pictures and videos made | The text and files | No |
@@ -1194,9 +1194,9 @@ message exists, or it is a call of the main process the window can already make.
 | **Canvas** | A document beside the chat: edit, ask for a change, undo, copy, download, preview | Yes | No |
 | **Python in chats** | Runs in the page, from a CDN | No: not offered to the model | No |
 | **Voice** | Dictation, read aloud, voice mode, realtime voice | No: needs the microphone and speaker | No |
-| **Projects** | Page with chats, Code sessions, instructions, files, knowledge, memories; icon and color; sharing | Yes | No |
+| **Projects** | Page with chats, Code sessions, instructions, files, knowledge, memories; icon and color; sharing | Yes | Yes |
 | **Scheduled chats** | List, new, pause, run now, delete | Yes | No |
-| **Sharing** | Members, link, invite, leave, report | Yes, without reporting | No |
+| **Sharing** | Members, link, invite, leave, report | Yes | Yes |
 | **Settings: General** | Language, tips, keep awake, location, model server, reset | Yes | Yes, without tips and keep awake |
 | **Settings: Appearance** | Theme, built-in themes, plugins' themes | Yes, without plugins' themes | The same |
 | **Settings: Models** | Local models (search, recommended, download, import, own models, load, try, local API, launch tools), providers, ChatGPT plan, shared models, presets, helper model, options per model, setup file | Yes, without shared models and the setup file | Local models (without own models, imports, trying one, the local API and launch tools), providers, presets, helper model, options per model and spending limits |

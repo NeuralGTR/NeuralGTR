@@ -455,6 +455,9 @@ mod tests {
             include_str!("presets_settings.rs"),
             include_str!("shortcuts_settings.rs"),
             include_str!("about_settings.rs"),
+            include_str!("projects_view.rs"),
+            include_str!("project_dialog.rs"),
+            include_str!("share_view.rs"),
         ];
         let keys: Vec<&str> = sources
             .iter()
@@ -481,7 +484,9 @@ mod tests {
         for locale in Words::locales() {
             let words = Words::new(locale);
             for key in &keys {
-                assert_ne!(words.t(key), **key, "{locale}");
+                // `projects_view.rs` names its own without what they all start with.
+                let whole = format!("chat.projectHome.{key}");
+                assert!(words.t(key) != **key || words.t(&whole) != whole, "{locale}: {key}");
             }
         }
     }

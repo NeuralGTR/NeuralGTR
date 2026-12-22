@@ -364,8 +364,20 @@ branching, exporting and private chats. Words the user typed stay in the field w
 The chats show only when the host has them, so until its `main.ts` opens them the window is Code alone. **Chats** in Code's sidebar and **Code**
 in the chats' go from one to the other. `NGTR_SAMPLE_CHATS=start` (or `talk`) shows them with made-up chats in `examples/sample.rs`.
 
-Not there yet: sharing, scheduled chats, reading aloud, voice, the canvas button, a project's own page, dragging chats, and adding a
-model from its menu.
+A new chat in a project is the project's page (`projects.rs`, `projects_view.rs`), as [in the web app](web.md#projects): its name and
+description edited in place, and its chats, instructions, files, memory and Code folder in tabs, with who is in it beside them. A
+session of its Code folder on this computer opens in Code. `project_dialog.rs` makes a project and changes its look. Files dropped on
+the page go to the project while its Files are open, otherwise to the message.
+
+**Share** in a chat's header and on a project's page opens the web app's share dialog (`share.rs`, `share_view.rs`): inviting by
+account email, who has access, a chat's read-only link, reporting, and leaving or ending it, asked about in place. It shows where the
+account's server offers sharing; signed out, a project's page offers to sign in first. An answer that comes after its dialog was
+closed is dropped, and an error shows in the dialog that asked. `NGTR_SAMPLE_CHATS=project` (or `others`, a project shared by somebody
+else) shows them with made-up data.
+
+Not there yet: scheduled chats, reading aloud, voice, the canvas button, dragging chats, a chat's knowledge bases in the message
+field, and adding a model from its menu. Solid lines stand where the web app has dashed ones, and a hint in an empty field or line is
+darker than there, so it can be read.
 
 ### Settings
 

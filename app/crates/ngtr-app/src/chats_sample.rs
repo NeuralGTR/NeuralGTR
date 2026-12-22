@@ -143,7 +143,7 @@ pub fn account(status: &str) -> Value {
     a["status"] = json!(status);
     if status == "signed-in" {
         a["user"] = json!({ "id": "u1", "email": "sam@example.test", "name": "Sam Rivera",
-            "picture": { "colors": ["#5b8cff", "#8fe3ff", "#7a5cff"], "angle": 220 } });
+            "picture": { "colors": ["#6bbf4b", "#f3ee8b", "#16967a"], "angle": 250 } });
     }
     a
 }
@@ -276,4 +276,57 @@ pub fn talk() -> Value {
             ["Last reply", "42 tokens · 42/s"], ["This chat", "0 in · 170 out"]],
     });
     all
+}
+
+/// A project's page, signed in where projects can be shared: one of the user's own, and one of somebody else.
+pub fn project() -> Value {
+    let mut all = start();
+    all["account"] = account("signed-in");
+    (all["account"]["sharing"], all["account"]["sharedProjects"]) = (json!(true), json!(true));
+    let file = |id: &str, name: &str, size: u64, chars: u64| json!({ "id": id, "name": name, "size": size, "kind": "text", "chars": chars, "truncated": false });
+    all["projects"] = json!([
+        { "id": "p1", "name": "New kitchen", "description": "Plans, quotes and measurements for the summer.", "icon": "bulb", "color": "orange",
+            "instructions": "Give sizes in centimeters. We cook a lot and have two children, so nothing sharp at their height.",
+            "files": [file("f1", "Floor plan.pdf", 482_133, 12_400), file("f2", "Quotes.csv", 3_120, 3_050)], "knowledge": ["b1"], "updatedAt": ago(40),
+            "code": [{ "computer": "mac", "computerName": "Sam's Mac", "project": "p-shop", "name": "kitchen-planner" }] },
+        { "id": "p2", "name": "Book club", "icon": "book", "color": "teal", "instructions": "", "files": [], "updatedAt": ago(3 * DAY),
+            "shared": { "id": "sp2", "role": "member", "ownerName": "Robin Vale", "members": 3 } },
+    ]);
+    let titles = [
+        (
+            "Which worktop lasts",
+            "Quartz takes heat less well than granite, but never needs sealing.",
+        ),
+        ("Lights over the island", "Three pendants, 60 cm apart."),
+        ("Where the sink goes", "Under the window, if the drain can move 40 cm."),
+        ("Oven at eye height", "Yes: 90 cm from the floor to its lower edge."),
+        ("Colors that go with oak", "Warm white, sage or a deep blue."),
+        ("What the builder needs", "The plan, the socket list and a start date."),
+    ];
+    for (n, (title, last)) in titles.into_iter().enumerate() {
+        let id = format!("k{n}");
+        all["chats"][&id] =
+            json!({ "id": id, "title": title, "updatedAt": ago((n as u64 + 1) * DAY + 60), "projectId": "p1", "last": last });
+    }
+    all["chats"]["c2"]["last"] = json!("The kitchen is 3.2 by 4.1 meters.");
+    all["chats"]["h1"] = json!({ "id": "h1", "title": "New chat", "updatedAt": ago(0), "projectId": "p1", "empty": true });
+    all["chats"]["h2"] = json!({ "id": "h2", "title": "New chat", "updatedAt": ago(0), "projectId": "p2", "empty": true });
+    all["codeSessions"] = json!([{ "id": "cs1", "title": "Draw the island to scale", "updatedAt": ago(2 * DAY), "computer": "mac", "computerName": "Sam's Mac", "folder": "kitchen-planner" }]);
+    all["open"] = json!("h1");
+    all
+}
+
+/// Who is in the other project of `project`, and in the chat that is shared.
+pub fn people() -> Value {
+    let one = |id: &str, name: &str, email: &str, role: &str, colors: [&str; 3], angle: u32| json!({ "id": id, "name": name, "email": email, "role": role, "picture": { "colors": colors, "angle": angle } });
+    json!({ "members": [
+        one("u2", "Robin Vale", "robin@example.test", "owner", ["#ff8a5b", "#ffd36e", "#f2547d"], 102),
+        one("u1", "Sam Rivera", "sam@example.test", "member", ["#6bbf4b", "#f3ee8b", "#16967a"], 250),
+        one("u3", "Alex Moreno", "alex@example.test", "member", ["#ffb52e", "#fff0a3", "#ff7a45"], 231),
+    ] })
+}
+
+/// This computer, as `code:info` says it.
+pub fn computer() -> Value {
+    json!({ "sandbox": true, "platform": "darwin", "computer": { "id": "mac", "name": "Sam's Mac" } })
 }

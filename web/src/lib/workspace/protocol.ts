@@ -94,6 +94,8 @@ export interface AccountView {
   /** The service's message to everyone, or "". */
   announcement: string;
   off: AccountFeature[];
+  /** Chats can be shared, once signed in; and projects too. */
+  sharing: boolean;
   sharedProjects: boolean;
   sync: { status: "off" | "idle" | "syncing" | "error"; at: number | null; error: string | null; tooBig: number; usage: { items: number; bytes: number } | null };
 }

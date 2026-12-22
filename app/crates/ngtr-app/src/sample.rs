@@ -16,6 +16,8 @@ use crate::desk::{Desk, Msg, Out, Tag};
 use crate::mention::Half;
 use crate::overview::Fact;
 use crate::panes::PaneAsk;
+use crate::projects::Ask as ProjectAsk;
+use crate::share::Ask as ShareAsk;
 use crate::skills::SkillAsk;
 
 const PATHS: &str = "README.md\npackage.json\nsrc\nsrc/cart.test.ts\nsrc/cart.ts\nsrc/lib\nsrc/lib/money.ts\nsrc/lib/my notes.md";
@@ -66,6 +68,13 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                 Out::Call(Tag::Chat(Asked::Providers), ..) => Some((Tag::Chat(Asked::Providers), crate::chats_sample::providers())),
                 Out::Call(Tag::Chat(Asked::Engines), ..) => Some((Tag::Chat(Asked::Engines), crate::chats_sample::engines())),
                 Out::Call(Tag::Chat(Asked::Devices), ..) => Some((Tag::Chat(Asked::Devices), crate::chats_sample::devices())),
+                Out::Call(tag @ Tag::Chat(Asked::Project(ask)), ..) => match ask {
+                    ProjectAsk::People(_) => Some((tag.clone(), crate::chats_sample::people())),
+                    ProjectAsk::Computer => Some((tag.clone(), crate::chats_sample::computer())),
+                    ProjectAsk::Folders => Some((tag.clone(), projects())),
+                    ProjectAsk::Files(_) | ProjectAsk::Made(_) => None,
+                },
+                Out::Call(tag @ Tag::Chat(Asked::Share(_, ShareAsk::People)), ..) => Some((tag.clone(), crate::chats_sample::people())),
                 Out::Call(Tag::Projects, ..) => Some((Tag::Projects, projects())),
                 Out::Call(Tag::Models, ..) => Some((
                     Tag::Models,

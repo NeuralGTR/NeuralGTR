@@ -18,6 +18,8 @@ use crate::attach::small;
 use crate::chats_account::{SignIn, Signing};
 use crate::chats_settings::{Section, Setting, Setup, save};
 use crate::desk::{Msg, Out, Tag};
+use crate::projects::{self, Projects};
+use crate::share::{self, Share, Sharing};
 use crate::shortcuts_settings::{self, Recorder};
 use crate::style;
 
@@ -68,6 +70,9 @@ pub enum Act {
     Rank(Option<&'static str>),
     Setting(Setting),
     SignIn(SignIn),
+    /// On a project's page or in its dialog, and in the dialog that shares.
+    Project(projects::Do),
+    Share(Share),
     /// The user picked where a chat's file goes.
     Save(Vec<PathBuf>, String),
 }
@@ -108,6 +113,9 @@ pub enum Asked {
     Devices,
     /// The start of a sign-in, its end, or the page again.
     SignIn,
+    Project(projects::Ask),
+    /// About what is shared, by which opening of its dialog.
+    Share(u32, share::Ask),
 }
 
 /// A message on its way.
@@ -162,6 +170,10 @@ pub(crate) struct Chats {
     pub small: Rc<HashMap<String, Option<Image>>>,
     pub setup: Setup,
     pub about: AboutApp,
+    pub projects: Projects,
+    pub sharing: Option<Sharing>,
+    /// How many times the dialog that shares was opened.
+    pub shared: u32,
     /// The dialog that signs in, while it is open.
     pub signing: Option<Signing>,
     /// The picture of whoever is signed in, and whose it is.
@@ -286,7 +298,7 @@ impl Chats {
                     (Some(state), Ok(event)) => {
                         state.apply(event);
                         self.setup.told(state);
-                        self.changed(cx);
+                        self.changed(out, cx);
                     }
                     (None, Ok(event)) => self.early.push(event),
                     // One that can't be read would leave the state wrong without a word: the whole of it again.
@@ -323,6 +335,14 @@ impl Chats {
             self.signing_answered(reply.err());
             return None;
         }
+        let (asked, reply) = match asked {
+            Asked::Project(ask) => return self.projects.replied(ask, reply, out),
+            Asked::Share(at, ask) => {
+                self.share_answered(at, &ask, reply, out);
+                return None;
+            }
+            asked => (asked, reply),
+        };
         let value = match (reply, &asked) {
             (Ok(value), _) => value,
             // A host without chats: Code is all there is.
@@ -347,7 +367,7 @@ impl Chats {
                         state.apply(event);
                     }
                     self.state = Some(state);
-                    self.changed(cx);
+                    self.changed(out, cx);
                 }
                 Err(error) => return Some(error.to_string()),
             },
@@ -585,6 +605,8 @@ impl Chats {
                 }
             }
             Act::SignIn(what) => self.sign_in(what, out),
+            Act::Project(what) => self.project(what, out, cx),
+            Act::Share(what) => self.share(what, out, cx),
             Act::Setting(setting) => {
                 if let Some(state) = &self.state {
                     self.setup.act(setting, state, out, cx);
@@ -608,8 +630,9 @@ impl Chats {
     }
 
     /// Reads the replies that are new or longer, and makes the small pictures of files.
-    fn changed(&mut self, cx: &mut Cx<Msg>) {
+    fn changed(&mut self, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         let Some(state) = &self.state else { return };
+        self.projects.follow(state, out);
         self.face = crate::chats_account::kept(self.face.take(), &state.account);
         if state.account.status == ngtr_chat::AccountStatus::SignedIn {
             self.signing = None;

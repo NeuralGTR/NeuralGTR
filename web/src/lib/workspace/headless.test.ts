@@ -419,6 +419,10 @@ describe("chats without a page", () => {
     await expect(w.command({ type: "settings", change: { __proto__x: 1 } })).rejects.toThrow("Not a setting");
     await expect(w.command({ type: "send", text: "x", chat: "another" })).rejects.toThrow("Another chat");
     await expect(w.command({ type: "open", id: "gone" })).rejects.toThrow("isn't there");
+    // Said as sent, a report nobody got would be believed.
+    const id = w.state().open ?? "";
+    await expect(w.command({ type: "share.report", id, reason: "boring", details: "" })).rejects.toThrow("reason");
+    await expect(w.command({ type: "share.report", id, reason: "spam", details: "" })).rejects.toThrow("can't be reported");
   });
 
   it("asks for a place before a message that needs one", async () => {

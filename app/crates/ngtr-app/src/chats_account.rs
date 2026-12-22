@@ -1,16 +1,18 @@
 //! Signing in from the chats, and the account at the foot of their sidebar: `account-menu.tsx` and `desktop-sign-in.tsx`
 //! in `web/src/components/account`. The sign-in itself is the main process's own (`desktop/src/account.ts`), in the browser.
 
+use std::cell::RefCell;
+
+use everglass::Image;
 use everglass::prelude::*;
-use everglass::{Color, Image};
 use ngtr_chat::{Account, AccountStatus, Blend, ChatCommand, User};
 use serde_json::json;
 
 use crate::chats::{Act, Asked, Chats};
 use crate::chats_view::{menu, menu_line, say, tiny};
 use crate::desk::{Msg, Out, Tag};
+use crate::project_dialog::{Frame, trouble};
 use crate::style::{self, Pic, hover};
-use crate::view::round;
 use crate::words::Words;
 
 /// The dialog, while it is open.
@@ -124,6 +126,25 @@ pub(crate) fn face(blend: &Blend) -> Option<Image> {
     Image::from_rgba(SIDE, SIDE, pixels)
 }
 
+/// [`face`], drawn once: it is shown in lists that are drawn again and again.
+pub(crate) fn portrait(blend: &Blend) -> Option<Image> {
+    thread_local! {
+        static DRAWN: RefCell<Vec<(Blend, Image)>> = const { RefCell::new(Vec::new()) };
+    }
+    DRAWN.with_borrow_mut(|all| {
+        if let Some(known) = all.iter().find(|x| x.0 == *blend) {
+            return Some(known.1.clone());
+        }
+        let new = face(blend)?;
+        // Enough for everyone in a project.
+        if all.len() >= 40 {
+            all.remove(0);
+        }
+        all.push((blend.clone(), new.clone()));
+        Some(new)
+    })
+}
+
 fn go(what: SignIn) -> Msg {
     Msg::Chat(Act::SignIn(what))
 }
@@ -201,23 +222,14 @@ fn person(t: &Theme, w: &Words, user: &User, face: Option<&Image>) -> El<Msg> {
 }
 
 /// The dialog that says to finish in the browser, or asks where to sign in.
-pub(crate) fn dialog(t: &Theme, w: &Words, a: &Account, s: &Signing, wide: f64) -> Option<El<Msg>> {
+pub(crate) fn dialog(t: &Theme, w: &Words, a: &Account, s: &Signing, size: (f64, f64)) -> Option<El<Msg>> {
     let word = |key: &str| w.t(key);
     let waiting = a.status == AccountStatus::Waiting;
     if a.status == AccountStatus::SignedIn {
         return None;
     }
     let ghost = |key: &str, press| style::plain_button(t, w.t(key), go(press));
-    let trouble = s.error.as_ref().or(a.error.as_ref()).filter(|_| !waiting).map(|e| {
-        let words = say(e.clone()).color(t.danger);
-        row()
-            .role(Role::Alert)
-            .px(14.0)
-            .py(10.0)
-            .radius(8.0)
-            .border(1.0, t.danger)
-            .child(words.grow())
-    });
+    let trouble = s.error.as_ref().or(a.error.as_ref()).filter(|_| !waiting).map(|e| trouble(t, e));
     let body = |words: El<Msg>| words.font_size(14.0).line_height(24.0 / 14.0).color(t.muted);
     let ends = || row().gap(8.0).wrap().justify(Justify::End);
     let signs = word("account.desktopSignIn.signInWithBrowser");
@@ -299,44 +311,14 @@ pub(crate) fn dialog(t: &Theme, w: &Words, a: &Account, s: &Signing, wide: f64) 
     } else {
         "account.desktopSignIn.signInToNeuralgtr"
     });
-    let close = w.say("ui.modal.close", &[("value", (&title.to_lowercase()).into())]);
-    let head = row()
-        .fixed()
-        .gap(8.0)
-        .ps(24.0)
-        .pe(20.0)
-        .pt(20.0)
-        .pb(4.0)
-        .child(
-            text(title.clone())
-                .font_size(18.0)
-                .line_height(28.0 / 18.0)
-                .weight(600.0)
-                .role(Role::Heading)
-                .grow(),
-        )
-        .child(round(t, Pic::Close, 16.0, close, go(SignIn::Close)).size(32.0, 32.0));
-    let card = col()
-        .key("sign-in-dialog")
-        .role(Role::Dialog)
-        .label(title)
-        .fixed()
-        .w((wide - 32.0).min(512.0) as f32)
-        .align(Align::Stretch)
-        .radius(16.0)
-        .border(1.0, t.border)
-        .fill(t.background)
-        .shadow(8.0, 24.0, Color::BLACK.with_alpha(if t.dark { 0.4 } else { 0.08 }))
-        .on_dismiss(go(SignIn::Close))
-        .child(head)
-        .child(inside.px(24.0).pt(8.0).pb(24.0));
-    Some(
-        row()
-            .key("sign-in-behind")
-            .layer()
-            .absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-            .center()
-            .fill(Color::BLACK.with_alpha(if t.dark { 0.6 } else { 0.35 }))
-            .child(card),
-    )
+    let frame = Frame {
+        key: "sign-in-dialog",
+        title,
+        wide: 512.0,
+        close: go(SignIn::Close),
+        size,
+        t,
+        w,
+    };
+    Some(frame.around(inside.px(24.0).pt(8.0).pb(24.0), None))
 }

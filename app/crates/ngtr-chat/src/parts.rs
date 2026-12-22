@@ -339,6 +339,9 @@ pub struct Account {
     pub announcement: String,
     /// What the user keeps out of the account: "providers", "sync", "schedules", "sharing".
     pub off: Vec<String>,
+    /// Chats can be shared, once signed in; and projects too.
+    #[serde(default)]
+    pub sharing: bool,
     pub shared_projects: bool,
     pub sync: Sync,
 }
@@ -355,6 +358,7 @@ impl Default for Account {
             keychain: true,
             announcement: String::new(),
             off: Vec::new(),
+            sharing: false,
             shared_projects: false,
             sync: Sync::default(),
         }

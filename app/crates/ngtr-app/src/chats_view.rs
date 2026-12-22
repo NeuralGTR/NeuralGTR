@@ -6,6 +6,7 @@ use std::rc::Rc;
 use everglass::prelude::*;
 use everglass::{Color, Rule};
 use ngtr_chat::{ChatCommand, ChatHit, ChatInfo, ChatState, Message, ModelName, Place, Preset, Project, Row, Search, ToolRun};
+use ngtr_protocol::HostView;
 use ngtr_text::markdown::Block;
 
 use crate::attach::{chip, pictures};
@@ -16,6 +17,9 @@ use crate::chats_settings_view::Page;
 use crate::desk::{Desk, Msg};
 use crate::markdown::{Paper, Reading, SIZE};
 use crate::meter::meter;
+use crate::projects::{Do, Tab, home};
+use crate::projects_view::glyph;
+use crate::share::{Share, What};
 use crate::style::{self, Pic, hover, pic, soft};
 use crate::view::{round, top};
 use crate::words::Words;
@@ -28,10 +32,10 @@ const SMALL: f32 = 14.0;
 /// The height of a line of small text, as a share of its size (`text-sm`).
 const LINE: f32 = 20.0 / 14.0;
 
-fn act(a: Act) -> Msg {
+pub(crate) fn act(a: Act) -> Msg {
     Msg::Chat(a)
 }
-fn run(c: ChatCommand) -> Msg {
+pub(crate) fn run(c: ChatCommand) -> Msg {
     Msg::Chat(Act::Do(c))
 }
 
@@ -44,6 +48,10 @@ pub(crate) fn tiny(t: &Theme, words: impl Into<String>) -> El<Msg> {
 /// `.label`
 fn label(t: &Theme, words: impl Into<String>) -> El<Msg> {
     text(words).font_size(12.5).line_height(1.4).color(t.muted)
+}
+
+fn share_chat(c: &ChatInfo) -> Msg {
+    act(Act::Share(Share::Open(What::Chat(c.id.clone()))))
 }
 
 /// A key with the system's modifier, as the sidebar shows it.
@@ -133,7 +141,9 @@ impl Desk {
             s: state,
             narrow: env.size.width < 768.0,
             side: self.sidebar_shown(),
+            code: &self.view,
         };
+        let size = (env.size.width, env.size.height);
         let page = row()
             .w_full()
             .h_full()
@@ -155,36 +165,32 @@ impl Desk {
                 )
         });
         let signing = self.chats.signing.as_ref();
-        let signing = signing.and_then(|s| chats_account::dialog(t, &self.words, &state.account, s, env.size.width));
-        let settings = Page {
-            t,
-            w: &self.words,
-            c: &self.chats,
-            s: state,
-            narrow: look.narrow,
-            size: (env.size.width, env.size.height),
-        };
+        let signing = signing.and_then(|s| chats_account::dialog(t, &self.words, &state.account, s, size));
         stack()
             .w_full()
             .h_full()
             .child(page)
             .maybe(drawer)
             .maybe(look.finding())
-            .maybe(settings.draw())
+            .maybe(look.settings(env).draw())
+            .maybe(look.project_dialog(size))
+            .maybe(look.share_dialog(size))
             .maybe(signing)
     }
 }
 
-struct Look<'a> {
-    t: &'a Theme,
-    w: &'a Rc<Words>,
-    c: &'a Chats,
-    how: &'a Rc<Reading>,
-    s: &'a ChatState,
+pub(crate) struct Look<'a> {
+    pub(crate) t: &'a Theme,
+    pub(crate) w: &'a Rc<Words>,
+    pub(crate) c: &'a Chats,
+    pub(crate) how: &'a Rc<Reading>,
+    pub(crate) s: &'a ChatState,
     /// Under `md`: the sidebar is a drawer.
-    narrow: bool,
+    pub(crate) narrow: bool,
     /// The sidebar is there.
-    side: bool,
+    pub(crate) side: bool,
+    /// Code's sessions, which a project's page lists.
+    pub(crate) code: &'a HostView,
 }
 
 const GROUPS: [&str; 6] = [
@@ -197,6 +203,17 @@ const GROUPS: [&str; 6] = [
 ];
 
 impl Look<'_> {
+    pub(crate) fn settings(&self, env: &Env) -> Page<'_> {
+        Page {
+            t: self.t,
+            w: self.w,
+            c: self.c,
+            s: self.s,
+            narrow: self.narrow,
+            size: (env.size.width, env.size.height),
+        }
+    }
+
     fn open(&self) -> Option<&ChatInfo> {
         self.s.chats.get(self.s.open.as_ref()?).map(|c| &**c)
     }
@@ -239,7 +256,21 @@ impl Look<'_> {
                     .px(12.0)
                     .pt(8.0)
                     .pb(6.0)
-                    .child(label(t, w.t("sidebar.projects.heading")).role(Role::Heading)),
+                    .child(label(t, w.t("sidebar.projects.heading")).role(Role::Heading).grow())
+                    .child(
+                        row()
+                            .key("new-project")
+                            .fixed()
+                            .min_h(24.0)
+                            .margin(-4.0, 0.0, -4.0, 0.0)
+                            .px(6.0)
+                            .target()
+                            .role(Role::Button)
+                            .label(w.t("sidebar.projects.new"))
+                            .tooltip(w.t("sidebar.projects.newTitle"))
+                            .on_press(act(Act::Project(Do::New(None))))
+                            .child(label(t, w.t("sidebar.projects.new"))),
+                    ),
             );
         if self.s.projects.is_empty() {
             list = list.child(tiny(t, w.t("sidebar.projects.empty")).px(12.0).fixed());
@@ -369,8 +400,9 @@ impl Look<'_> {
         let mine = self.open().is_some_and(|c| c.project_id.as_ref() == Some(&p.id));
         let words = w.say("sidebar.projects.toggle", &[("project", (&p.name).into())]);
         let over = self.c.over.as_ref() == Some(&p.id);
-        let glyph = match (over, open) {
-            (false, _) => pic(Pic::Folder, 17.0),
+        let options = w.say("sidebar.projects.edit", &[("project", (&p.name).into())]);
+        let mark = match (over, open) {
+            (false, _) => glyph(p, 16.0),
             (true, true) => pic(Pic::Down, 14.0),
             (true, false) => pic(Pic::Next, 14.0),
         };
@@ -393,7 +425,7 @@ impl Look<'_> {
                     .label(words)
                     .checked(open)
                     .on_press(act(Act::Fold(p.id.clone())))
-                    .child(glyph),
+                    .child(mark),
             )
             .child(
                 row()
@@ -407,12 +439,17 @@ impl Look<'_> {
                     .on_press(run(ChatCommand::New {
                         project: Some(p.id.clone()),
                     }))
-                    .child(say(p.name.clone()).weight(if mine { 500.0 } else { 400.0 }).truncate().grow())
+                    .child(say(p.name.clone()).weight(if mine { 500.0 } else { 400.0 }).truncate())
                     .maybe(p.shared.as_ref().map(|_| pic(Pic::Users, 13.0).color(t.muted)))
-                    .maybe((count > 0).then(|| tiny(t, count.to_string()).fixed())),
+                    .child(spacer())
+                    .maybe((count > 0 && !over && !self.narrow).then(|| tiny(t, count.to_string()).fixed())),
             )
-            // Where the web app has a project's options.
-            .child(row().fixed().w(32.0))
+            .child(
+                round(t, Pic::Dots, 16.0, options, act(Act::Project(Do::Edit(p.id.clone()))))
+                    .key(format!("edit-{}", p.id))
+                    .size(32.0, 32.0)
+                    .opacity(if over || self.narrow { 1.0 } else { 0.0 }),
+            )
     }
 
     fn chat(&self, c: &ChatInfo) -> El<Msg> {
@@ -475,6 +512,7 @@ impl Look<'_> {
         let (t, w) = (*self.t, self.w.clone());
         let name = w.say("sidebar.chat.options", &[("title", (&c.title).into())]);
         let (picking, sure) = (self.c.picking, self.c.sure);
+        let sharing = self.s.account.sharing;
         let projects: Vec<(String, String)> = self.s.projects.iter().map(|p| (p.id.clone(), p.name.clone())).collect();
         let c = c.clone();
         let title = name.clone();
@@ -514,7 +552,8 @@ impl Look<'_> {
                         .child(ui::divider(t))
                         .children(others.map(|p| menu_line(t, Pic::Folder, p.1.clone(), to(Some(p.0.clone())))))
                         .maybe(none)
-                        .maybe(out);
+                        .maybe(out)
+                        .child(line(Pic::Plus, "sidebar.chat.newProject", act(Act::Project(Do::New(Some(id()))))));
                 }
                 let role = c.shared.as_ref().map_or("none", |s| s.role.as_str());
                 let pin = w.say("sidebar.chat.pin", &[("pinned", if c.pinned { "true" } else { "false" }.into())]);
@@ -529,8 +568,16 @@ impl Look<'_> {
                 } else {
                     line(Pic::Trash, "common.actions.delete", act(Act::Sure(true))).stays_open()
                 };
+                let share = (!c.private && sharing).then(|| {
+                    let words = w.say(
+                        "sidebar.chat.share",
+                        &[("shared", if c.shared.is_some() { "true" } else { "false" }.into())],
+                    );
+                    menu_line(t, Pic::Share, words, act(Act::Share(Share::Open(What::Chat(id())))))
+                });
                 all.child(pin)
                     .maybe(rename)
+                    .maybe(share)
                     .child(
                         line(Pic::Folder, "sidebar.chat.moveToProject", act(Act::Picking(true)))
                             .stays_open()
@@ -552,7 +599,15 @@ impl Look<'_> {
             .child(self.head(env))
             .maybe(self.offline())
             .maybe(self.notice());
-        let page = if empty {
+        let page = if let Some(p) = home(self.s) {
+            let (head, panels) = (self.project_head(p, env.class() == SizeClass::Compact), self.project_panels(env, p));
+            // On phones the message box is at the bottom, in reach of a thumb.
+            if env.class() == SizeClass::Compact {
+                page.child(head).child(panels).child(self.foot(env))
+            } else {
+                page.child(head).child(self.foot(env)).child(panels)
+            }
+        } else if empty {
             let (start, ideas) = (self.start(), self.ideas());
             // On phones the greeting is in the middle and the message box at the bottom, in reach of a thumb.
             if env.class() == SizeClass::Compact {
@@ -565,9 +620,17 @@ impl Look<'_> {
         } else {
             page.child(self.talk(env)).child(self.foot(env))
         };
+        // On a project's page under its files they are for the project.
+        let files = home(self.s).is_some() && self.c.projects.tab == Tab::Files;
         page.fill(t.background)
-            .on_drop(|paths| act(Act::Handed(paths)))
-            .on_files_over(|on| act(Act::Held(on)))
+            .on_drop(move |paths| {
+                act(if files {
+                    Act::Project(Do::Handed(paths))
+                } else {
+                    Act::Handed(paths)
+                })
+            })
+            .on_files_over(move |on| act(if files { Act::Project(Do::Held(on)) } else { Act::Held(on) }))
     }
 
     fn head(&self, env: &Env) -> El<Msg> {
@@ -633,6 +696,23 @@ impl Look<'_> {
                 run(ChatCommand::Keep),
             )
         });
+        let share = self.sharable().map(|c| {
+            let button = match &c.shared {
+                Some(s) => {
+                    let words = w.say("chat.chatApp.shared", &[("members", (s.members as usize).into())]);
+                    pill(Pic::Users, words, w.t("chat.chatApp.peopleInThisChat"), share_chat(c))
+                        .fill(soft(t).0)
+                        .color(soft(t).1)
+                }
+                None => pill(
+                    Pic::Share,
+                    w.t("chat.chatApp.share"),
+                    w.t("chat.chatApp.shareThisChatOr"),
+                    share_chat(c),
+                ),
+            };
+            button.px(12.0).key("share-chat")
+        });
         let name = if private {
             w.t("chat.chatApp.turnOffPrivateChat")
         } else {
@@ -655,9 +735,15 @@ impl Look<'_> {
             .maybe(beside)
             .maybe(project)
             .child(spacer())
+            .maybe(share)
             .maybe(keep)
             .child(on)
             .maybe(new)
+    }
+
+    /// The open chat, where it can be shared.
+    fn sharable(&self) -> Option<&ChatInfo> {
+        self.open().filter(|c| !c.private && self.s.account.sharing)
     }
 
     /// On phones the model is the title, and what else there is sits in one menu.
@@ -669,6 +755,7 @@ impl Look<'_> {
         let saved = private && !self.s.messages.is_empty();
         let project = self.open().filter(|c| !c.empty).and_then(|c| c.project_id.as_ref());
         let project = project.and_then(|id| self.s.projects.iter().find(|p| p.id == *id)).cloned();
+        let share = self.sharable().cloned();
         let more = row()
             .key("more")
             .fixed()
@@ -691,14 +778,28 @@ impl Look<'_> {
                 });
                 let keep = saved.then(|| two_lines(t, Pic::Save, hint("saveChat"), hint("keepItInYour"), false, run(ChatCommand::Keep)));
                 let on = run(ChatCommand::Private { on: !private });
-                menu(t, hint("more"), 260.0).maybe(project).maybe(keep).child(two_lines(
-                    t,
-                    Pic::Incognito,
-                    hint("privateChat"),
-                    hint("notSavedNoMemory"),
-                    private,
-                    on,
-                ))
+                let share = share.as_ref().map(|c| {
+                    let (icon, words) = match &c.shared {
+                        Some(s) => {
+                            let members = [("members", (s.members as usize).into())];
+                            (Pic::Users, w.say("chat.chatApp.shared", &members))
+                        }
+                        None => (Pic::Share, hint("share")),
+                    };
+                    menu_line(t, icon, words, share_chat(c))
+                });
+                menu(t, hint("more"), 260.0)
+                    .maybe(share)
+                    .maybe(project)
+                    .maybe(keep)
+                    .child(two_lines(
+                        t,
+                        Pic::Incognito,
+                        hint("privateChat"),
+                        hint("notSavedNoMemory"),
+                        private,
+                        on,
+                    ))
             });
         let on = private.then(|| {
             let press = run(ChatCommand::Private { on: false });
@@ -1078,7 +1179,11 @@ impl Look<'_> {
             .child(self.composer(env))
             .maybe(trouble)
             .maybe(under);
-        let column = self.within(column, if self.narrow { 12.0 } else { 24.0 });
+        let column = if home(self.s).is_some() && !self.narrow {
+            self.broad(column).pb(8.0)
+        } else {
+            self.within(column, if self.narrow { 12.0 } else { 24.0 })
+        };
         col().fixed().align(Align::Stretch).child(column).child(row().h(8.0))
     }
 

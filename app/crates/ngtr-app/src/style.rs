@@ -259,11 +259,18 @@ pub enum Pic {
     Away,
     /// The Tab key, whose sign our font lacks.
     TabKey,
+    Chart,
+    Canvas,
+    Heart,
+    Flag,
+    Share,
+    Lock,
+    Upload,
 }
 
 pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
     static ALL: OnceLock<Vec<Icon>> = OnceLock::new();
-    const PATHS: [(&str, f64); 64] = [
+    const PATHS: [(&str, f64); 71] = [
         ("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", 1.8),
         ("M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8ZM14 3v5h5", 1.8),
         (
@@ -406,6 +413,22 @@ pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
         ),
         ("M7 17 17 7M8 7h9v9", 1.8),
         ("M2 12h16M12.5 7l5.5 5-5.5 5M21.5 6.5v11", 1.8),
+        ("M5 20v-7M12 20V4M19 20V9", 1.8),
+        (
+            "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM13 4v16M16 9h2M16 13h2",
+            1.8,
+        ),
+        (
+            "M12 20s-7.5-4.6-9.2-9.4A4.9 4.9 0 0 1 12 6.6a4.9 4.9 0 0 1 9.2 4C19.5 15.4 12 20 12 20Z",
+            1.8,
+        ),
+        ("M5 21V4M5 4h11l-2 4 2 4H5", 1.8),
+        ("M12 15V3M7 8l5-5 5 5M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6", 1.8),
+        (
+            "M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2ZM8 11V8a4 4 0 0 1 8 0v3",
+            1.8,
+        ),
+        ("M12 15V4M7 9l5-5 5 5M5 20h14", 1.8),
     ];
     let all = ALL.get_or_init(|| {
         PATHS

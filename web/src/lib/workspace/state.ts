@@ -67,6 +67,7 @@ export const emptyState = (): ChatState => ({
     keychain: true,
     announcement: "",
     off: [],
+    sharing: false,
     sharedProjects: false,
     sync: { status: "off", at: null, error: null, tooBig: 0, usage: null },
   },
@@ -85,7 +86,7 @@ export const emptyState = (): ChatState => ({
   replying: [],
 });
 
-function accountView({ account, features, sharedProjectsOn, chat }: Workspace): AccountView {
+function accountView({ account, features, sharingOn, sharedProjectsOn, chat }: Workspace): AccountView {
   const { info } = account;
   const s = chat.accountSync;
   return {
@@ -99,6 +100,7 @@ function accountView({ account, features, sharedProjectsOn, chat }: Workspace): 
     keychain: features.app?.keychain !== false,
     announcement: info?.announcement ?? "",
     off: ACCOUNT_FEATURES.filter((f) => features.off(f)),
+    sharing: sharingOn,
     sharedProjects: sharedProjectsOn,
     sync: { status: s.status, at: s.lastSyncedAt, error: s.error, tooBig: s.tooBig, usage: s.usage },
   };

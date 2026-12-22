@@ -216,7 +216,7 @@ pub(crate) fn small(url: &str) -> Option<Image> {
 }
 
 /// `formatBytes` in `web/src/lib/chat/attachments.ts`.
-fn size(n: u64) -> String {
+pub(crate) fn size(n: u64) -> String {
     const K: f64 = 1024.0;
     match n as f64 {
         b if b < K => format!("{n} B"),

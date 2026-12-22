@@ -227,7 +227,7 @@ fn it_passes_the_audit_everywhere() {
 #[test]
 fn every_language_fits_a_phone() {
     for locale in Words::locales() {
-        for chats in [chats_sample::start(), chats_sample::talk()] {
+        for chats in [chats_sample::start(), chats_sample::talk(), chats_sample::project()] {
             let mut s = everglass::test(sample::desk_with(locale, sample::view(), Some(chats)).0);
             s.settle();
             s.set("size 375x740, touch").unwrap();
@@ -1018,4 +1018,233 @@ fn a_computer_without_an_engine_or_models_says_what_to_do() {
     answer(&mut s, &stage, asked, Err("That link isn't a GGUF file.".to_owned()));
     assert!(s.look().contains("That link isn't a GGUF file."), "{}", s.look());
     assert_eq!(s.find("#model-link").unwrap().value.unwrap_or_default(), "https://huggingface.co/x");
+}
+
+/// The `type`s of what the window told the chats.
+fn kinds(stage: &Stage) -> Vec<String> {
+    let kind = |c: (ChatAsked, Value)| c.1["type"].as_str().unwrap_or_default().to_owned();
+    commands(stage).into_iter().map(kind).collect()
+}
+
+#[test]
+fn a_project_is_renamed_and_told_what_to_do_on_its_page() {
+    let (mut s, stage) = open(chats_sample::project());
+    s.click("#rename-project-in-place").unwrap();
+    s.fill("#rename-project", "  Kitchen, at last ").unwrap();
+    s.key("Enter").unwrap();
+    let said = one(&stage);
+    assert_eq!(
+        (&said["type"], &said["id"], &said["name"]),
+        (&json!("project.save"), &json!("p1"), &json!("Kitchen, at last"))
+    );
+    assert!(said.get("instructions").is_none(), "only what changed: {said}");
+
+    // Escape puts the old words back.
+    s.click("#describe-project-in-place").unwrap();
+    s.fill("#describe-project", "Something else").unwrap();
+    s.key("Escape").unwrap();
+    assert!(commands(&stage).is_empty());
+
+    s.click("tab \"Instructions\"").unwrap();
+    s.fill("#project-instructions", "Use inches.").unwrap();
+    s.click("#save-instructions").unwrap();
+    assert_eq!(one(&stage)["instructions"], "Use inches.");
+    s.fill("#project-instructions", "Use feet.").unwrap();
+    s.click("#discard-instructions").unwrap();
+    assert!(commands(&stage).is_empty());
+}
+
+#[test]
+fn a_projects_files_and_facts_are_kept_with_it() {
+    let (mut s, stage) = open(chats_sample::project());
+    s.click("tab \"Files\"").unwrap();
+    let ask = ChatAsked::Project(ngtr_app::ProjectAsk::Files("p1".to_owned()));
+    let read = json!({ "attachments": [{ "id": "f9", "name": "Sockets.txt" }], "error": "Photo.raw could not be read." });
+    answer(&mut s, &stage, ask, Ok(read));
+    let said = one(&stage);
+    assert_eq!(
+        (&said["type"], &said["id"], &said["files"][0]["id"]),
+        (&json!("project.files.add"), &json!("p1"), &json!("f9"))
+    );
+    s.find("\"Photo.raw could not be read.\"").unwrap();
+
+    s.click("tab \"Memory\"").unwrap();
+    s.fill("#project-memory", "The floor is oak.").unwrap();
+    s.key("Enter").unwrap();
+    let said = one(&stage);
+    assert_eq!(
+        (&said["type"], &said["project"], &said["category"]),
+        (&json!("memory.add"), &json!("p1"), &json!("project"))
+    );
+}
+
+#[test]
+fn a_projects_chats_are_found_by_title_and_by_what_was_said() {
+    let (mut s, stage) = open(chats_sample::project());
+    s.fill("#find-in-project", "pendants").unwrap();
+    assert!(s.find("#in-project-c2").is_err());
+    s.click("#in-project-k1").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "open", "id": "k1" }));
+}
+
+#[test]
+fn a_project_is_made_for_a_chat_that_then_moves_into_it() {
+    let (mut s, stage) = open(chats_sample::project());
+    s.click("#new-project").unwrap();
+    s.key("Enter").unwrap();
+    assert!(commands(&stage).is_empty(), "it needs a name");
+    s.fill("#project-name", "Garden").unwrap();
+    s.click("#icon-heart").unwrap();
+    s.click("#color-green").unwrap();
+    s.click("#project-save").unwrap();
+    let (asked, said) = commands(&stage).remove(0);
+    assert_eq!(
+        (&said["name"], &said["icon"], &said["color"]),
+        (&json!("Garden"), &json!("heart"), &json!("green"))
+    );
+    assert_eq!(asked, ChatAsked::Project(ngtr_app::ProjectAsk::Made(None)));
+    let made = ChatAsked::Project(ngtr_app::ProjectAsk::Made(Some("c5".to_owned())));
+    answer(&mut s, &stage, made, Ok(json!({ "id": "p9" })));
+    assert_eq!(one(&stage), json!({ "type": "move", "id": "c5", "project": "p9" }));
+}
+
+#[test]
+fn a_project_is_deleted_only_after_a_second_press_and_by_its_owner() {
+    let (mut s, stage) = open(chats_sample::project());
+    s.click("#project-settings").unwrap();
+    s.click("#project-delete").unwrap();
+    assert!(commands(&stage).is_empty());
+    s.click("#project-delete-yes").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "project.delete", "id": "p1" }));
+
+    let mut others = chats_sample::project();
+    others["open"] = json!("h2");
+    let (mut s, _) = open(others);
+    s.click("#project-settings").unwrap();
+    assert!(s.find("#project-delete").is_err());
+}
+
+#[test]
+fn someone_is_invited_and_a_refusal_is_said_where_it_was_asked() {
+    let (mut s, stage) = open(chats_sample::project());
+    s.click("#share-project").unwrap();
+    assert_eq!(kinds(&stage), ["project.people"]);
+    s.fill("#invite-email", "alex@example.test").unwrap();
+    s.key("Enter").unwrap();
+    s.key("Enter").unwrap();
+    let mut all = commands(&stage);
+    assert_eq!(all.len(), 1, "a second Enter asks nothing while the first is on its way: {all:?}");
+    let (asked, said) = all.remove(0);
+    assert_eq!(said, json!({ "type": "project.invite", "id": "p1", "email": "alex@example.test" }));
+    answer(&mut s, &stage, asked.clone(), Err("No account has this address.".to_owned()));
+    s.find("\"No account has this address.\"").unwrap();
+    s.key("Enter").unwrap();
+    let asked = commands(&stage).remove(0).0;
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    assert_eq!(s.find("#invite-email").unwrap().value.unwrap_or_default(), "");
+    assert_eq!(kinds(&stage), ["project.people"]);
+}
+
+#[test]
+fn an_answer_to_a_dialog_that_was_closed_is_not_the_next_ones() {
+    let (mut s, stage) = open(chats_sample::project());
+    s.click("#share-project").unwrap();
+    stage.take();
+    s.fill("#invite-email", "alex@example.test").unwrap();
+    s.key("Enter").unwrap();
+    let late = commands(&stage).remove(0).0;
+    s.click("#share-done").unwrap();
+    s.click("#share-project").unwrap();
+    answer(&mut s, &stage, late, Err("Too late.".to_owned()));
+    assert!(s.find("\"Too late.\"").is_err());
+}
+
+#[test]
+fn a_shared_chat_is_reported_with_a_reason_and_ends_after_a_second_press() {
+    let mut chats = chats_sample::project();
+    chats["open"] = json!("c4");
+    let (mut s, stage) = open(chats);
+    s.click("#share-chat").unwrap();
+    stage.take();
+    s.click("#end-sharing").unwrap();
+    assert!(commands(&stage).is_empty());
+    s.click("#end-sharing-yes").unwrap();
+    let (asked, said) = commands(&stage).remove(0);
+    assert_eq!(said, json!({ "type": "share.stop", "id": "c4" }));
+    answer(&mut s, &stage, asked, Err("The server is off.".to_owned()));
+
+    s.click("#report").unwrap();
+    s.click("#reason-spam").unwrap();
+    s.fill("#report-details", " Ads. ").unwrap();
+    s.click("#send-report").unwrap();
+    let (asked, said) = commands(&stage).remove(0);
+    assert_eq!(
+        said,
+        json!({ "type": "share.report", "id": "c4", "reason": "spam", "details": "Ads." })
+    );
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    s.click("#report-done").unwrap();
+    assert!(s.find("#report-dialog").is_err());
+}
+
+#[test]
+fn sharing_is_not_offered_where_the_server_has_none() {
+    let mut chats = chats_sample::project();
+    (chats["account"]["sharing"], chats["account"]["sharedProjects"]) = (json!(false), json!(false));
+    let (mut s, stage) = open(chats.clone());
+    assert!(s.find("#share-project").is_err());
+    assert!(s.find("#share-chat").is_err());
+    assert!(!kinds(&stage).contains(&"project.people".to_owned()));
+    // Signed out where it has: the button signs in.
+    chats["account"] = chats_sample::account("signed-out");
+    chats["account"]["sharedProjects"] = json!(true);
+    let (mut s, _) = open(chats);
+    s.click("#share-project").unwrap();
+    s.find("#sign-in-dialog").unwrap();
+}
+
+/// The project page's tabs and the dialogs, each opened by these presses.
+fn project_screens() -> Vec<(&'static str, Vec<&'static str>)> {
+    vec![
+        ("h1", vec![]),
+        ("h1", vec!["tab \"Instructions\""]),
+        ("h1", vec!["tab \"Files\""]),
+        ("h1", vec!["tab \"Memory\""]),
+        ("h1", vec!["tab \"Code\""]),
+        ("h2", vec![]),
+        ("h1", vec!["#project-settings"]),
+        ("h2", vec!["#share-project"]),
+        ("c4", vec!["#share-chat"]),
+        ("c4", vec!["#share-chat", "#report"]),
+    ]
+}
+
+#[test]
+fn a_projects_page_and_dialogs_can_be_read_and_used_everywhere() {
+    let mut wrong = Vec::new();
+    for (chat, presses) in project_screens() {
+        let mut chats = chats_sample::project();
+        chats["open"] = json!(chat);
+        let (mut s, _) = open(chats);
+        for press in &presses {
+            s.click(press).unwrap();
+        }
+        let of = |f| format!("{chat} {presses:?}: {f:?}");
+        wrong.extend(s.audit_everywhere().into_iter().map(of));
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_projects_dialogs_fit_a_phone_in_every_language() {
+    for locale in Words::locales() {
+        for press in ["#project-settings", "#share-project"] {
+            let mut s = everglass::test(sample::desk_with(locale, sample::view(), Some(chats_sample::project())).0);
+            s.settle();
+            s.set("size 375x740, touch").unwrap();
+            s.click(press).unwrap();
+            let found = s.audit();
+            assert!(found.is_empty(), "{locale} {press}: {found:#?}");
+        }
+    }
 }

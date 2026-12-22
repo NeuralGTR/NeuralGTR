@@ -373,9 +373,25 @@ pub enum ChatCommand {
     SyncNow,
     /// Shares a chat with other accounts.
     #[serde(rename = "share")]
-    Share { id: String },
+    Share {
+        id: String,
+        /// With everyone in the chat's project, which is shared itself.
+        #[serde(default, skip_serializing_if = "crate::is_false")]
+        project: bool,
+    },
     #[serde(rename = "share.stop")]
     ShareStop { id: String },
+    /// Leaves a chat somebody else shared; the copy here goes.
+    #[serde(rename = "share.leave")]
+    ShareLeave { id: String },
+    /// To the admins of the service the chat is shared on. The reasons are `REPORT_REASONS` in `web/src/lib/sharing/types.ts`.
+    #[serde(rename = "share.report")]
+    ShareReport {
+        id: String,
+        reason: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        details: String,
+    },
     /// Turns the chat's read-only link on or off.
     #[serde(rename = "share.link")]
     ShareLink { id: String, on: bool },
@@ -518,6 +534,9 @@ pub struct KeysGiven {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct People {
     pub members: Vec<Member>,
+    /// The address of a chat's read-only link, for its owner, while it is on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
     #[serde(flatten)]
     pub extra: Extra,
 }
