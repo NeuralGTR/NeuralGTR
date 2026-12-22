@@ -202,6 +202,11 @@ async function redeem(code: string, clientId: string, verifier: string, port: nu
   }
 }
 
+/** Without the page there is nothing to wait for. */
+function openPage(attempt: number, url: string): void {
+  shell.openExternal(url).catch(() => dispatch({ type: "failed", attempt, error: "planFailed" }));
+}
+
 function listen(attempt: number): void {
   stopListening();
   const verifier = randomBytes(32).toString("base64url");
@@ -245,7 +250,7 @@ function listen(attempt: number): void {
     const url = authorizeUrl({ clientId: host.clientId, hostId: host.hostId, port: address.port, state: secret, nonce, challenge });
     const timer = setTimeout(() => dispatch({ type: "failed", attempt, error: "planTimedOut" }), WAIT_MS);
     listening = { attempt, server: http, timer, url };
-    void shell.openExternal(url);
+    openPage(attempt, url);
   });
 }
 
@@ -389,7 +394,7 @@ export async function installPlan(): Promise<void> {
     return ok();
   });
   handle("plan:reopen", () => {
-    if (listening) void shell.openExternal(listening.url);
+    if (listening) openPage(listening.attempt, listening.url);
     return ok();
   });
   handle("plan:cancel", () => {

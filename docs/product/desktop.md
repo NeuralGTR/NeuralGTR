@@ -103,7 +103,7 @@ rule or name written once works the same in the web app, the desktop app, `ngtr`
 | Part | Built by | Output |
 | --- | --- | --- |
 | Main process and preload | `scripts/build-main.mjs` (esbuild; `electron` stays external) | `dist/main.js`, `dist/preload.cjs` |
-| The native app's host, not shipped ([desktop-core.md](desktop-core.md#the-app-host)) | `scripts/build-main.mjs` | `dist/app-host.js`, `dist/app-host-child.cjs` |
+| The native app's host, not shipped ([desktop-core.md](desktop-core.md#the-app-host)) | `scripts/build-main.mjs` | `dist/app-host.js`, `dist/app-host-child.cjs`, `dist/app-host-chats.cjs` |
 | Agent host | `scripts/build-agent.mjs` | `build/agent-host/host.cjs` |
 | `ngtr` | `scripts/build-cli.mjs` | `build/cli/ngtr.cjs` |
 | The window and bundled server | `scripts/build-web.mjs` (the Next.js standalone build) | `build/web/` |

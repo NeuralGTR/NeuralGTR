@@ -275,6 +275,11 @@ async function redeem(server: string, code: string, verifier: string): Promise<{
   }
 }
 
+/** Without the page there is nothing to wait for. */
+function openPage(attempt: number, url: string): void {
+  shell.openExternal(url).catch(() => dispatch({ type: "failed", attempt, error: "The app couldn't open your browser. Try again." }));
+}
+
 function listen(attempt: number, server: string): void {
   stopListening();
   const verifier = randomBytes(32).toString("base64url");
@@ -313,7 +318,7 @@ function listen(attempt: number, server: string): void {
     const url = linkPageUrl(server, { port: address.port, state, challenge, name: hostname().replace(/\.local$/, "") });
     const timer = setTimeout(() => dispatch({ type: "failed", attempt, error: "Signing in took too long. Try again." }), WAIT_MS);
     listening = { attempt, server: http, timer, url };
-    void shell.openExternal(url);
+    openPage(attempt, url);
   });
 }
 
@@ -638,7 +643,7 @@ export async function installAccount(show: () => void): Promise<void> {
   });
   /** Opens the same /link page again (the person closed the tab). */
   handle("account:reopen", () => {
-    if (listening) void shell.openExternal(listening.url);
+    if (listening) openPage(listening.attempt, listening.url);
     return view();
   });
   /** One of Settings → Your data's switches (web/src/lib/accounts/features.ts). */

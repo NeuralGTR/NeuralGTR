@@ -1179,7 +1179,7 @@ fix, until the last stage. In order:
 
 ### Every screen outside Code
 What the current desktop app has, and where the native one is (2026-12-22). **Behind**: the app's host answers it and a typed
-message exists (the host doesn't open the thread for them yet), or it is a call of the main process the window can already make. **Screen**: it is drawn in the native window.
+message exists, or it is a call of the main process the window can already make. **Screen**: it is drawn in the native window.
 
 | Area | What it has | Behind | Screen |
 | --- | --- | --- | --- |

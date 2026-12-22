@@ -16,6 +16,8 @@ const electron = vi.hoisted(() => ({
   userData: "",
   packaged: true,
   opened: [] as string[],
+  /** There is a browser to open. */
+  browser: true,
   /** The service, as the main process's net.fetch reaches it: offline unless a test answers. */
   fetch: (() => Promise.reject(new Error("offline"))) as (url: string, init?: RequestInit) => Promise<Response>,
 }));
@@ -35,7 +37,7 @@ vi.mock("electron", () => ({
     encryptStringAsync: async (s: string) => Buffer.from(s).reverse(),
     decryptStringAsync: async (b: Buffer) => ({ result: Buffer.from(b).reverse().toString(), shouldReEncrypt: false }),
   },
-  shell: { openExternal: async (url: string) => void electron.opened.push(url) },
+  shell: { openExternal: async (url: string) => (electron.browser ? void electron.opened.push(url) : Promise.reject(new Error("no browser"))) },
   net: { fetch: (url: string, init?: RequestInit) => electron.fetch(url, init) },
   BrowserWindow: { getAllWindows: () => [], fromWebContents: () => null, getFocusedWindow: () => null },
   dialog: {},
@@ -68,6 +70,7 @@ function saveSignIn(server: string) {
 beforeEach(() => {
   electron.userData = mkdtempSync(path.join(os.tmpdir(), "ngtr-account-"));
   electron.opened = [];
+  electron.browser = true;
   electron.fetch = () => Promise.reject(new Error("offline"));
 });
 afterEach(() => rmSync(electron.userData, { recursive: true, force: true }));
@@ -113,6 +116,13 @@ describe("signing in to another server", () => {
     else expect(r.error).toMatch(/https address/);
     await invoke("account:cancel");
   });
+});
+
+it("says so when the browser can't be opened, instead of waiting for it", async () => {
+  electron.browser = false;
+  const invoke = await launch({ packaged: true });
+  await invoke("account:sign-in", { server: "https://neuralgtr.example" });
+  await vi.waitFor(async () => expect(await invoke("account:status")).toMatchObject({ value: { status: "signed-out", error: expect.stringContaining("your browser") } }));
 });
 
 describe("the relay to the service's hosted models (docs/product/desktop.md#hosted-models)", () => {

@@ -9,7 +9,7 @@ use crate::HostProcess;
 pub struct AppHost {
     /// Node, by its full path.
     pub node: PathBuf,
-    /// `app-host.js`, with `app-host-child.cjs` beside it.
+    /// `app-host.js`, with `app-host-child.cjs` and `app-host-chats.cjs` beside it.
     pub script: PathBuf,
     /// Where the app keeps its data; made when it isn't there.
     pub data: PathBuf,

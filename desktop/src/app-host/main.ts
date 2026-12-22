@@ -24,6 +24,7 @@ import { mainLogFile } from "../troubleshooting.js";
 import { envFileSettings, startWebServer, type WebServer } from "../web-server.js";
 
 import { appCalls } from "./calls.js";
+import { openChats } from "./chats.js";
 import { openDoor } from "./door.js";
 import { app, configure, invoke, onWindowMessage } from "./electron.js";
 import { askThrough, tell } from "./native.js";
@@ -38,14 +39,18 @@ async function run(): Promise<void> {
   process.stdout.write = process.stderr.write.bind(process.stderr);
   configure(readOptions(process.argv.slice(2)));
   logConsole(mainLogFile());
+  // Electron logs these and goes on; Node alone would end every session over one.
+  process.on("unhandledRejection", (e) => console.error("Nobody waited for this:", e));
 
   let server: WebServer | null = null;
+  let chats: ReturnType<typeof openChats> | null = null;
   let ending = false;
   const end = (code: number) => {
     if (ending) return;
     ending = true;
     app.emit("before-quit");
-    const stopped = stopServices();
+    // The chats first keep what they haven't yet.
+    const stopped = Promise.allSettled([chats?.stop(), stopServices()]);
     server?.stop();
     // Its processes end with it, also when this comes first (child.ts).
     void stopped.finally(() => setImmediate(() => process.exit(code)));
@@ -70,13 +75,14 @@ async function run(): Promise<void> {
       },
       call: async (channel, arg) => {
         await started;
-        return call(channel, arg);
+        return chats ? chats.call(channel, arg) : call(channel, arg);
       },
     },
     (line) => write(`${line}\n`),
   );
   askThrough((m) => write(`${toLine(m)}\n`));
   onWindowMessage((channel, data) => {
+    chats?.event(channel, data);
     if (channel === "agent:event") return link.event(data as HostEvent);
     if (channel === "agent:reset") return link.restarted();
     if (channel === "agent:rules") {
@@ -110,6 +116,7 @@ async function run(): Promise<void> {
   });
   await invoke("agent:config", settings.get());
   door = await openDoor(server.answer);
+  chats = openChats({ door, settings, call, notice: link.notice });
   ready();
 }
 

@@ -169,8 +169,8 @@ signed in) is kept by the web app's own hooks. The host runs them in a worker th
 | The thread, and what starts it | `web/src/lib/workspace/worker.ts`, `desktop/src/app-host/workspace.ts` |
 | The Rust side | `app/crates/ngtr-chat` |
 
-`desktop/src/app-host/chats.ts` joins it to the host. The host's `main.ts` doesn't open it yet, so the calls below are refused
-until it does.
+`desktop/src/app-host/chats.ts` joins it to the host, and `scripts/build-main.mjs` bundles the thread into
+`dist/app-host-chats.cjs`, which must be beside `app-host.js`. When the thread can't start, the calls below are refused and Code works on.
 
 The window uses four names on the connection it has:
 
@@ -574,7 +574,6 @@ hangs or speaks another version.
 
 - **The rest of Code:** the other tabs of the Inspector, automations, worktrees, commits, renaming, and
   settings.
-- **Chats on the real host.** Their screen is there ([The chats](#the-chats)), but the host doesn't open them yet.
 - **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; nothing is drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
 - **Screen control and reading the clipboard.** The window refuses these questions.

@@ -102,7 +102,7 @@ export async function resources(arch, to) {
   writeFileSync(path.join(host, "build-info.json"), JSON.stringify({ updateFeed: null, accountServer }, null, 2) + "\n");
   copyFileSync(path.join(app, "..", "LICENSE"), path.join(to, "LICENSE.txt"));
   if (!windows) for (const f of ["node", ...helpers]) chmodSync(path.join(bin, f), 0o755);
-  for (const f of ["bin/" + exe("node"), "llama/" + exe("llama-server"), "host/app-host.js", "host/app-host-child.cjs", "web/server.js", "agent-host/host.cjs", "cli/ngtr.cjs"]) {
+  for (const f of ["bin/" + exe("node"), "llama/" + exe("llama-server"), "host/app-host.js", "host/app-host-child.cjs", "host/app-host-chats.cjs", "web/server.js", "agent-host/host.cjs", "cli/ngtr.cjs"]) {
     if (!existsSync(path.join(to, f))) throw new Error(`The package has no ${f}.`);
   }
 }

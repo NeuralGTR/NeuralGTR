@@ -235,7 +235,7 @@ async fn close(to: &ToWindow) {
     }
 }
 
-/// Whether the host starts, and answers as the app needs it: with its server and the user's projects.
+/// Whether the host starts, and answers as the app needs it: with its server, the user's projects and the chats.
 async fn answers(client: &Client) -> Result<(), String> {
     let mut states = client.watch_state();
     let all = async {
@@ -254,6 +254,7 @@ async fn answers(client: &Client) -> Result<(), String> {
             return Err(format!("The host has no server: {info}"));
         }
         client.call::<Value>("code:projects", None).await.map_err(|e| e.to_string())?;
+        client.call::<Value>("chat:state", None).await.map_err(|e| e.to_string())?;
         Ok(())
     };
     match tokio::time::timeout(Duration::from_secs(120), all).await {
