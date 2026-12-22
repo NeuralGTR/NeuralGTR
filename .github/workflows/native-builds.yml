@@ -67,7 +67,7 @@ jobs:
         # Linux on the oldest system that runs it: a program runs on the C library it was built with, and newer. llama.cpp's
         # arm64 build needs Ubuntu 24.04's, its x64 one runs from 22.04 on.
         include:
-          - { name: macOS (arm64, x64), os: macos-latest, script: mac, arches: arm64 x64, update: arm64 }
+          - { name: "macOS (arm64, x64)", os: macos-latest, script: mac, arches: arm64 x64, update: arm64 }
           - { name: Windows (x64), os: windows-latest, script: windows, arches: x64, update: x64 }
           - { name: Windows (arm64), os: windows-11-arm, script: windows, arches: arm64 }
           - { name: Linux (x64), os: ubuntu-22.04, script: linux, arches: "", update: "yes" }
