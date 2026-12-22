@@ -319,7 +319,7 @@ cd desktop && npm run ripgrep                        # the bundled ripgrep (its 
 cd desktop && npm run llama                          # the bundled llama-server (llama.cpp's release, checked by SHA-256) into build/llama/<arch>/ for npm start
 cd app && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked   # the native app
 cd app && cargo run -p ngtr-app --example sample                    # its window with made-up sessions (-- --look or --picture FILE without a screen)
-cd app && cargo run --release -p ngtr-app -- --node "$(command -v node)" --app-host "$PWD/../desktop/dist/app-host.js" --data <folder>   # its window on the real host (docs/product/desktop-core.md#the-window)
+cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --app-host "$PWD/../desktop/dist/app-host.js" --data <folder>   # its window on the real host (docs/product/desktop-core.md#the-window)
 node app/packaging/mac.mjs arm64                     # the native app's packages (windows.mjs, linux.mjs; docs/product/desktop-core.md#packages)
 node app/packaging/try.mjs start <program>           # that a packaged app opens and reaches its host, with a data folder of its own
 cd web && npx vitest run src/lib/agent/app-fixtures.test.ts -u   # record app/fixtures again after a protocol or host change, then run app's tests

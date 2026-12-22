@@ -2783,10 +2783,8 @@ name = "ngtr-app"
 version = "0.1.0"
 dependencies = [
  "base64",
- "clap",
  "everglass",
  "ngtr-client",
- "ngtr-host",
  "ngtr-keychain",
  "ngtr-pictures",
  "ngtr-protocol",

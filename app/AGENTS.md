@@ -49,7 +49,7 @@ crates/
   ngtr-text/          markdown.rs, mend.rs (half-written text), diff.rs, mentions.rs (pictures named in a message)
   ngtr-pictures/      pictures made smaller and PDF pages drawn, for the host and the window
   ngtr-app/           the window: desk.rs (state and what changes it), attach.rs (files for a message), terminal.rs (the project's terminal), view.rs, sidebar.rs (projects, their menus and sessions), tabs.rs (the session tabs), style.rs (colors, icons, buttons, fonts), talk.rs (the transcript, ready to draw), markdown.rs, words.rs
-                      (the message catalogs), link.rs (the real host), main.rs, sample.rs (a made-up host, for tests and examples/sample.rs);
+                      (the message catalogs), link.rs (the real host), sample.rs (a made-up host, for tests and examples/sample.rs);
                       fonts/ (Geist and its license)
   ngtr-native/        the installed program: main.rs (options, one copy, installing an update at the end), notice.rs (the update dialog)
   ngtr-package/       where an installed app's parts and data are; once.rs (one running copy)

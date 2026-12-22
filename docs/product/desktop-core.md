@@ -261,14 +261,15 @@ From a checkout it is told where Node and the host are, both by their full path 
 (`cd desktop && npm run web && npm run build`):
 
 ```bash
-cd app && cargo run --release -p ngtr-app -- --node "$(command -v node)" --app-host "$PWD/../desktop/dist/app-host.js" --data ~/ngtr-native
+cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --app-host "$PWD/../desktop/dist/app-host.js" --data "$HOME/ngtr-native"
 ```
 
 | Option | Meaning |
 | --- | --- |
 | `--data FOLDER` | Where it keeps its data. Use a folder of its own, never the Electron app's; only one copy opens it at a time |
-| `--keychain` | Seal secrets with a key in the system's keychain, named "NeuralGTR (native)". Without it none are kept |
 | `--language TAG` | The language, instead of the system's |
+
+Its secrets are sealed with a key in the system's keychain, named "NeuralGTR Native".
 
 - **Approvals** show all a call would do: the command, the diff, or everything a tool was given. They are answered by
   pressing a button; no key typed for the message field answers one.
