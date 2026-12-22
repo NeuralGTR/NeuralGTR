@@ -419,6 +419,9 @@ export function createLocalCore(o: CoreOptions) {
       const disk = cacheGb ? diskCacheEnv({ dir: cacheDir(), bytes: cacheGb * 1e9, model: `${m.path}:${m.size}` }) : null;
       return { ...common, file: python, args: (port) => mlxArgs({ model: m.path, port, ctx: p.ctx, disk: !!disk }), env: { ...env, ...MLX_ENV, ...disk }, alias: "default_model" };
     }
+    // What the model itself lacks is said first: an engine wouldn't help.
+    const does = jobs(m);
+    if (needsEncoder(does) && !p.encoder) throw new Error(t("needsEncoder", { name: m.name }));
     // A GPU engine when one is in use; if it stops while loading, the bundled one from then on.
     const gpu = o.engines?.current() ?? null;
     const bin = gpu?.file ?? o.llamaServer();
@@ -429,8 +432,6 @@ export function createLocalCore(o: CoreOptions) {
           o.changed();
         }
       : undefined;
-    const does = jobs(m);
-    if (needsEncoder(does) && !p.encoder) throw new Error(t("needsEncoder", { name: m.name }));
     // A model that doesn't chat gets no more context than it was trained for: past that its positions mean nothing.
     const only = does.includes("chat") ? null : does[0];
     const ctx = only ? Math.min(p.ctx, infoOf(m)?.trained ?? p.ctx) : p.ctx;
