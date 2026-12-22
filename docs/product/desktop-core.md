@@ -15,6 +15,7 @@ task on macOS; on Windows and Linux only its tests have run. Nothing here is shi
 - [The host process](#the-host-process)
 - [The app host](#the-app-host)
 - [What the app calls](#what-the-app-calls)
+- [Chats, settings and accounts](#chats-settings-and-accounts)
 - [What the host asks](#what-the-host-asks)
 - [The keychain](#the-keychain)
 - [The session models](#the-session-models)
@@ -38,6 +39,7 @@ The agent, its tools and the server stay TypeScript and run as a separate proces
 | `ngtr-client` | The connection: catching up, commands and answers, reconnecting |
 | `ngtr-host` | Starts, watches and stops the host process |
 | `ngtr-keychain` | Seals the host's secrets with a key in the system's keychain |
+| `ngtr-chat` | Chats, settings and the account: their state, events and commands |
 | `ngtr-session` | What the Code window shows of a session |
 | `ngtr-text` | Markdown and diffs as data, and pictures named in a message |
 | `ngtr-pictures` | Makes pictures the size a model gets and draws PDF pages |
@@ -149,6 +151,52 @@ same handlers, and these:
 
 What the main process tells its windows (a terminal's output, a download's progress) arrives as `FromHost::Notice`.
 `app:work` says what keeps the app running without a window.
+
+## Chats, settings and accounts
+
+Everything outside Code (chats, projects, memories, knowledge, settings, providers, sync, sharing, scheduled chats and who is
+signed in) is kept by the web app's own hooks. The host runs them in a worker thread, without a page
+([why](../project/decisions.md#2026-12-22-the-native-apps-chats-are-the-web-apps-own-code-run-without-a-page)):
+
+| Part | Where |
+| --- | --- |
+| What the page and the native app both run | `web/src/hooks/use-workspace.ts` |
+| React without a page, the state and its events | `web/src/lib/workspace/headless.ts`, `state.ts`, `publish.ts` |
+| The messages, `chat-protocol/v1` | `web/src/lib/workspace/protocol.ts` |
+| What a client may ask, each checked where it enters | `web/src/lib/workspace/commands.ts`, `provider-commands.ts` |
+| What the hooks find in place of a page | `web/src/lib/workspace/page/` |
+| The thread, and what starts it | `web/src/lib/workspace/worker.ts`, `desktop/src/app-host/workspace.ts` |
+| The Rust side | `app/crates/ngtr-chat` |
+
+`desktop/src/app-host/chats.ts` joins it to the host. The host's `main.ts` doesn't open it yet, so the calls below are refused
+until it does.
+
+The window uses four names on the connection it has:
+
+| Name | What it is |
+| --- | --- |
+| `chat:state` (call) | Everything as it is now: a `ChatState` |
+| `chat:event` (notice) | What changed, numbered; `ChatState::apply` folds it in |
+| `chat:reset` (notice) | The chats started again. Ask for the state anew, and pass over events until it is there |
+| `chat:command` (call) | A `ChatCommand`: `{ "type": "send", "text": "Hi" }` |
+
+- **Only the open chat's messages cross.** The list has titles, times and marks. An attachment comes without its text, which
+  `attachment.text` gives. Text that streams comes as what was added, at most 30 times a second.
+- **A command is answered when it is done,** or, for one that starts a reply, when the reply has started. What it changed has
+  been told before its answer. An error is the words to show.
+- **A message may be asked about first.** `send` answers `ask: "place"` when it needs to know where the user is and no place is
+  set; the window asks and sends again with the answer.
+- **Signing in or out starts the thread again,** as it loads the page again in the Electron app. So does a crash: what was
+  kept is there, and a command that wasn't answered is refused with a note to look whether it was done. After three quick
+  failures the host stops trying and says so.
+- **Signing in** is the main process's (`account:sign-in`, `account:reopen`, `account:cancel`), and so are local models
+  (`local-models:*`). Sign out with the `account.signOut` command, which sends what isn't in the account yet first.
+- **Everything is kept in `chats.db`** in the data folder, which only the user can read. Provider and search keys are in the
+  keychain. A client is told how a key ends, never the key.
+- **The page it stands for can reach only the app's own server.** Any other address is refused, as the window's policy does.
+- **Code's settings have one home,** the host's `code-settings.json`. Sync reads and changes them through the thread.
+
+What it can't do yet is in [the roadmap's list](../project/roadmap.md#every-screen-outside-code).
 
 ## What the host asks
 
@@ -357,6 +405,16 @@ The questions are recorded the same way by `desktop/src/app-host/native.test.ts`
 cd desktop && npx vitest run src/app-host/native.test.ts -u
 ```
 
+Chats are recorded by `web/src/lib/workspace/headless.test.ts`, which runs the real hooks against a made-up server, into
+`app/fixtures/chats.json` and `chat-answers.json`; `chat-commands.json` beside them has one of every command, written by hand:
+
+```bash
+cd web && npx vitest run src/lib/workspace -u
+```
+
+`desktop/src/app-host/workspace.test.ts` bundles the thread and runs it through the real loopback address: a reply, a sign-in,
+a stop and a second start.
+
 The window's tests (`ngtr-app/tests/window.rs`) press and type in it without a screen or a host, and audit every session at
 several sizes, in both themes and in every language.
 
@@ -367,7 +425,10 @@ hangs or speaks another version.
 ## What it doesn't do yet
 
 - **The rest of Code:** the terminal, the Inspector, goals, automations, worktrees, commits, renaming, and
-  settings. Then the rest of the app: chats, local models, sign-in and sync.
+  settings.
+- **The screens for chats, local models, settings, sign-in and sync.** What is behind them is written and tested, but the
+  host doesn't open it yet, and nothing is drawn.
+- **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
 - **Screen control, keeping the computer awake, opening files and folders, and reading the clipboard.** The window refuses
   these questions. It goes to the network directly, without the system's proxy.
 - **Formulas** are shown as they are written.

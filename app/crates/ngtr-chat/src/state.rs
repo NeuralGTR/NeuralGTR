@@ -1,0 +1,148 @@
+use std::sync::Arc;
+
+use indexmap::IndexMap;
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    Account, Canvas, ChatEvent, Extra, Knowledge, Look, Memory, Message, Meter, Model, Part, Project, Queued, Schedules, Settings,
+};
+use crate::{TextField, is_false};
+
+/// Everything a client knows. Cheap to clone; what an event doesn't change stays the same `Arc`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatState {
+    /// The last event in it.
+    pub seq: u64,
+    pub chats: IndexMap<String, Arc<ChatInfo>>,
+    /// The chat shown, whose messages these are.
+    pub open: Option<String>,
+    pub messages: Vec<Arc<Message>>,
+    pub settings: Arc<Settings>,
+    pub look: Arc<Look>,
+    pub models: Arc<Vec<Model>>,
+    /// Why there are no models, or what failed with the last request to a server.
+    pub server_error: Option<String>,
+    pub projects: Arc<Vec<Project>>,
+    pub memories: Arc<Vec<Memory>>,
+    pub knowledge: Arc<Knowledge>,
+    pub schedules: Arc<Schedules>,
+    pub account: Arc<Account>,
+    pub queue: Arc<Vec<Queued>>,
+    pub canvas: Option<Arc<Canvas>>,
+    pub meter: Arc<Meter>,
+    /// Whose message someone else's reply is being written to, in a shared chat.
+    pub typing: Option<String>,
+    /// Something to tell the user once.
+    pub notice: Option<String>,
+    /// The chats text arrives in, and the ones whose turn still runs.
+    pub streaming: Vec<String>,
+    pub replying: Vec<String>,
+}
+
+/// A chat in the list.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatInfo {
+    pub id: String,
+    pub title: String,
+    pub updated_at: i64,
+    /// Nothing said yet: not listed.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub empty: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub pinned: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub private: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub knowledge: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared: Option<SharedInfo>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedInfo {
+    pub id: String,
+    pub role: String,
+    pub members: u32,
+    pub owner_name: String,
+    pub link_on: bool,
+}
+
+impl ChatState {
+    /// Folds an event in, as `applyChatEvent` does; false when it was in already.
+    pub fn apply(&mut self, event: ChatEvent) -> bool {
+        if event.seq() <= self.seq {
+            return false;
+        }
+        self.seq = event.seq();
+        match event {
+            ChatEvent::Chat { chat, .. } => {
+                self.chats.insert(chat.id.clone(), chat);
+            }
+            ChatEvent::Gone { id, .. } => {
+                self.chats.shift_remove(&id);
+            }
+            ChatEvent::Messages { open, messages, .. } => {
+                self.open = open;
+                self.messages = messages;
+            }
+            ChatEvent::Message { at, message, .. } => match self.messages.get_mut(at) {
+                Some(m) => *m = message,
+                None => self.messages.push(message),
+            },
+            ChatEvent::Text { at, field, add, .. } => {
+                if let Some(m) = self.messages.get_mut(at).map(Arc::make_mut) {
+                    match field {
+                        TextField::Content => m.content.push_str(&add),
+                        TextField::Reasoning => m.reasoning.get_or_insert_default().push_str(&add),
+                    }
+                }
+            }
+            ChatEvent::Part { part, .. } => self.put(*part),
+            ChatEvent::Other { .. } => {}
+        }
+        true
+    }
+
+    fn put(&mut self, part: Part) {
+        match part {
+            Part::Settings(v) => self.settings = v,
+            Part::Look(v) => self.look = v,
+            Part::Models(v) => self.models = v,
+            Part::ServerError(v) => self.server_error = v,
+            Part::Projects(v) => self.projects = v,
+            Part::Memories(v) => self.memories = v,
+            Part::Knowledge(v) => self.knowledge = v,
+            Part::Schedules(v) => self.schedules = v,
+            Part::Account(v) => self.account = v,
+            Part::Queue(v) => self.queue = v,
+            Part::Canvas(v) => self.canvas = v,
+            Part::Meter(v) => self.meter = v,
+            Part::Typing(v) => self.typing = v,
+            Part::Notice(v) => self.notice = v,
+            Part::Streaming(v) => self.streaming = v,
+            Part::Replying(v) => self.replying = v,
+            Part::Other => {}
+        }
+    }
+
+    /// The chats to list, the newest first. Pinned ones and projects' are among them.
+    pub fn listed(&self) -> Vec<&Arc<ChatInfo>> {
+        let mut chats: Vec<_> = self.chats.values().filter(|c| !c.empty && !c.private).collect();
+        chats.sort_by_key(|c| std::cmp::Reverse(c.updated_at));
+        chats
+    }
+
+    /// The open chat's turn is running: Stop is shown, and a message sent now waits.
+    pub fn busy(&self) -> bool {
+        self.open
+            .as_ref()
+            .is_some_and(|id| self.replying.contains(id) || self.streaming.contains(id))
+    }
+}

@@ -1,0 +1,118 @@
+/** What the app keeps, as `chat-protocol/v1` shows it (protocol.ts). */
+
+import type { Workspace } from "@/hooks/use-workspace";
+import { ACCOUNT_FEATURES } from "@/lib/accounts/features";
+import { chatWindow } from "@/lib/chat/api-client";
+import { estimateTokens } from "@/lib/chat/attachments";
+import { chatUsage, spendState } from "@/lib/chat/chat-usage";
+import { contextUsage } from "@/lib/chat/context-usage";
+import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
+import { modelSwitch } from "@/lib/chat/model-switch";
+import { initialSchedules } from "@/lib/schedules/schedules-machine";
+import type { Preferences } from "@/lib/sync/preferences";
+
+import type { AccountView, ChatInfo, ChatMeter, ChatState, MessageView } from "./protocol";
+import { attachmentView, chatInfo, messageView, projectView } from "./publish";
+
+const NO_METER: ChatMeter = { context: { used: 0, exact: false }, usage: chatUsage([]), summarized: false, switched: null };
+
+export const emptyState = (): ChatState => ({
+  seq: 0,
+  chats: {},
+  open: null,
+  messages: [],
+  settings: DEFAULT_SETTINGS,
+  look: { theme: "system", look: null, language: "auto" },
+  models: [],
+  serverError: null,
+  projects: [],
+  memories: [],
+  knowledge: { bases: [], reading: {}, error: null, missing: 0, syncError: null },
+  schedules: initialSchedules,
+  account: {
+    status: "loading",
+    host: "",
+    mode: null,
+    user: null,
+    error: null,
+    keychain: true,
+    announcement: "",
+    off: [],
+    sharedProjects: false,
+    sync: { status: "off", at: null, error: null, tooBig: 0, usage: null },
+  },
+  queue: [],
+  canvas: null,
+  meter: NO_METER,
+  typing: null,
+  notice: null,
+  streaming: [],
+  replying: [],
+});
+
+function accountView({ account, features, sharedProjectsOn, chat }: Workspace): AccountView {
+  const { info } = account;
+  const s = chat.accountSync;
+  return {
+    // The app's own sign-in says first; the session follows once the service has answered.
+    status: features.app?.status === "waiting" ? "waiting" : !info ? "loading" : info.user ? "signed-in" : "signed-out",
+    host: features.host,
+    mode: info?.mode ?? null,
+    user: info?.user ? { id: info.user.id, email: info.user.email, name: info.user.name } : null,
+    error: features.error ?? (features.app?.status === "signed-out" ? features.app.error : null) ?? account.error,
+    keychain: features.app?.keychain !== false,
+    announcement: info?.announcement ?? "",
+    off: ACCOUNT_FEATURES.filter((f) => features.off(f)),
+    sharedProjects: sharedProjectsOn,
+    sync: { status: s.status, at: s.lastSyncedAt, error: s.error, tooBig: s.tooBig, usage: s.usage },
+  };
+}
+
+function meterOf({ chat }: Workspace): ChatMeter {
+  if (!chat.active) return NO_METER;
+  const { messages, summary, id } = chat.active;
+  const model = chat.models.find((m) => m.id === chat.settings.model);
+  const context = contextUsage(messages, summary ? estimateTokens(summary.text) : 0);
+  const last = messages.findLast((m) => m.role === "assistant" && m.stats)?.stats;
+  const spend = model?.pricing ? spendState(chat.conversations, id, chat.settings.spendLimits, Date.now()) : null;
+  return {
+    context,
+    contextLength: chatWindow(model),
+    usage: chatUsage(messages),
+    ...(spend ? { spend: { chat: spend.chat, day: spend.day, reached: spend.reached?.kind ?? null } } : {}),
+    summarized: !!summary,
+    switched: chat.isStreaming ? null : modelSwitch(last?.model, model, context.used),
+  };
+}
+
+/** `before` keeps the messages' list when none of them changed. */
+export function stateOf(w: Workspace, p: Preferences, before: ChatState): ChatState {
+  const { chat } = w;
+  const chats: Record<string, ChatInfo> = {};
+  for (const c of chat.conversations) chats[c.id] = chatInfo(c);
+  if (chat.active?.private) chats[chat.active.id] = chatInfo(chat.active);
+  const messages: MessageView[] = (chat.active?.messages ?? []).map(messageView);
+  const { bases, reading, error, missing, syncError } = chat.knowledge;
+  return {
+    seq: before.seq,
+    chats,
+    open: chat.active?.id ?? null,
+    messages: messages.length === before.messages.length && messages.every((m, i) => m === before.messages[i]) ? before.messages : messages,
+    settings: chat.settings,
+    look: { theme: p.theme, look: p.look ?? null, language: p.language ?? "auto" },
+    models: chat.models,
+    serverError: chat.serverError,
+    projects: chat.projects.map(projectView),
+    memories: chat.memories,
+    knowledge: { bases, reading, error, missing, syncError },
+    schedules: chat.schedules.state,
+    account: accountView(w),
+    queue: chat.queue.map((q) => ({ id: q.id, text: q.text, attachments: q.attachments.map(attachmentView) })),
+    canvas: chat.canvas ?? null,
+    meter: meterOf(w),
+    typing: chat.sync.typing,
+    notice: chat.sync.notice,
+    streaming: [...chat.streamingIds],
+    replying: [...chat.replyingIds],
+  };
+}

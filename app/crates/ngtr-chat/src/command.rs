@@ -1,0 +1,526 @@
+//! What a client asks (`web/src/lib/workspace/commands.ts`). Each is answered once it is done, or, for one that starts a
+//! reply, once the reply has started. A refusal is the words to show. Without a `chat`, a command about the open chat
+//! is for whichever is open when it arrives.
+
+use std::fmt;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::Extra;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum ChatCommand {
+    /// Shows a chat.
+    #[serde(rename = "open")]
+    Open { id: String },
+    /// Shows an empty chat, in a project or not.
+    #[serde(rename = "new")]
+    New {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        project: Option<String>,
+    },
+    /// Makes the empty chat shown a private one, or an ordinary one again.
+    #[serde(rename = "private")]
+    Private { on: bool },
+    /// Saves the private chat shown.
+    #[serde(rename = "keep")]
+    Keep,
+    /// Answers [`Sent`]; the reply comes as events. `attachments` as `app:read-files` gave them.
+    #[serde(rename = "send")]
+    Send {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chat: Option<String>,
+        text: String,
+        #[serde(default)]
+        attachments: Vec<Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        place: Option<Place>,
+    },
+    /// Stops the reply being written.
+    #[serde(rename = "stop")]
+    Stop {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chat: Option<String>,
+    },
+    /// Sends a waiting message now.
+    #[serde(rename = "queue.now")]
+    QueueNow { id: String },
+    #[serde(rename = "queue.remove")]
+    QueueRemove { id: String },
+    /// Writes the last reply again, with another model if one is named.
+    #[serde(rename = "regenerate")]
+    Regenerate {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chat: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        model: Option<String>,
+    },
+    /// Goes on with a reply that was cut off.
+    #[serde(rename = "continue")]
+    Continue {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chat: Option<String>,
+    },
+    /// Sends one of the user's messages again with other words, as a new version.
+    #[serde(rename = "edit")]
+    Edit {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chat: Option<String>,
+        id: String,
+        text: String,
+    },
+    /// Shows another version of a message.
+    #[serde(rename = "version")]
+    Version {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chat: Option<String>,
+        id: String,
+        to: usize,
+    },
+    #[serde(rename = "rename")]
+    Rename { id: String, title: String },
+    #[serde(rename = "pin")]
+    Pin { id: String, on: bool },
+    /// Into a project, or out of all of them.
+    #[serde(rename = "move")]
+    Move {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        project: Option<String>,
+    },
+    /// A shared chat ends for everyone if the user owns it; otherwise they leave it. Asked about first.
+    #[serde(rename = "delete")]
+    Delete { id: String },
+    /// Asked about first.
+    #[serde(rename = "delete.all")]
+    DeleteAll,
+    /// Answers `Vec<`[`ChatHit`]`>`.
+    #[serde(rename = "search")]
+    Search { query: String },
+    /// A chat as Markdown: answers [`Export`].
+    #[serde(rename = "export")]
+    Export { id: String },
+    /// Every chat in one file: answers [`Export`].
+    #[serde(rename = "backup")]
+    Backup,
+    /// Adds a backup's chats: answers [`Added`].
+    #[serde(rename = "backup.add")]
+    BackupAdd { text: String },
+    /// The transcript as it is shown: answers `Vec<`[`Entry`]`>`.
+    #[serde(rename = "entries")]
+    Entries,
+    /// Answers `Option<String>`.
+    #[serde(rename = "attachment.text")]
+    AttachmentText { id: String },
+    /// A picture or video the model made, as a `data:` address: answers `Option<String>`.
+    #[serde(rename = "media")]
+    Media { id: String },
+    /// The whole of a cut tool result, a page at a time.
+    #[serde(rename = "output")]
+    Output {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        offset: Option<usize>,
+    },
+    #[serde(rename = "notice.seen")]
+    NoticeSeen,
+    /// From a shared chat.
+    #[serde(rename = "message.remove")]
+    MessageRemove {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chat: Option<String>,
+        id: String,
+    },
+    /// The skills a chat can use.
+    #[serde(rename = "skills")]
+    Skills,
+    /// One skill with its instructions.
+    #[serde(rename = "skill")]
+    Skill { name: String },
+    /// Only the settings that change, by their own names; null puts an optional one back to unset.
+    #[serde(rename = "settings")]
+    Settings { change: Extra },
+    /// Every setting as it was at first, but the model.
+    #[serde(rename = "settings.reset")]
+    SettingsReset,
+    /// What isn't given stays; `look: Some(None)` takes the named theme off.
+    #[serde(rename = "look")]
+    Look {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        theme: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none", with = "given")]
+        look: Option<Option<String>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        language: Option<String>,
+    },
+    /// `custom` keeps a name the user typed in the list.
+    #[serde(rename = "model")]
+    Model {
+        id: String,
+        #[serde(default, skip_serializing_if = "crate::is_false")]
+        custom: bool,
+    },
+    #[serde(rename = "preset")]
+    Preset { id: String },
+    #[serde(rename = "models.refresh")]
+    ModelsRefresh,
+    /// Answers [`ProviderList`].
+    #[serde(rename = "providers")]
+    Providers,
+    #[serde(rename = "provider.save")]
+    ProviderSave(ProviderDraft),
+    /// Answers [`ProviderTest`].
+    #[serde(rename = "provider.test")]
+    ProviderTest(ProviderDraft),
+    #[serde(rename = "provider.remove")]
+    ProviderRemove {
+        id: String,
+        #[serde(rename = "where")]
+        place: Kept,
+    },
+    /// What the chats search the web with.
+    #[serde(rename = "search.engine")]
+    SearchEngine,
+    /// No kind is NeuralGTR's own search. No key keeps the one saved.
+    #[serde(rename = "search.engine.set")]
+    SearchEngineSet {
+        kind: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        url: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        key: Option<Key>,
+        account: bool,
+    },
+    /// Opens a document beside the chat, or a new version of it.
+    #[serde(rename = "canvas")]
+    Canvas {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chat: Option<String>,
+        doc: CanvasDoc,
+    },
+    /// What the user typed in it.
+    #[serde(rename = "canvas.write")]
+    CanvasWrite {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chat: Option<String>,
+        content: String,
+    },
+    #[serde(rename = "canvas.show")]
+    CanvasShow {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chat: Option<String>,
+        on: bool,
+    },
+    #[serde(rename = "canvas.undo")]
+    CanvasUndo {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chat: Option<String>,
+    },
+    #[serde(rename = "canvas.remove")]
+    CanvasRemove {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chat: Option<String>,
+    },
+    /// The model changes it as asked, or only the part given.
+    #[serde(rename = "canvas.edit")]
+    CanvasEdit {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chat: Option<String>,
+        instruction: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        range: Option<Range>,
+    },
+    #[serde(rename = "memory.add")]
+    MemoryAdd {
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        category: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        project: Option<String>,
+    },
+    /// What isn't given stays; `project: Some(None)` is every chat.
+    #[serde(rename = "memory.change")]
+    MemoryChange {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        category: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pinned: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none", with = "given")]
+        project: Option<Option<String>>,
+    },
+    #[serde(rename = "memory.delete")]
+    MemoryDelete { id: String },
+    /// Asked about first.
+    #[serde(rename = "memory.clear")]
+    MemoryClear,
+    /// A new one without an id: answers [`Made`].
+    #[serde(rename = "project.save")]
+    ProjectSave(ProjectDraft),
+    /// As `app:read-files` gave them.
+    #[serde(rename = "project.files.add")]
+    ProjectFilesAdd { id: String, files: Vec<Value> },
+    #[serde(rename = "project.files.remove")]
+    ProjectFilesRemove { id: String, file: String },
+    /// Its chats stay. Asked about first.
+    #[serde(rename = "project.delete")]
+    ProjectDelete { id: String },
+    #[serde(rename = "project.share")]
+    ProjectShare { id: String },
+    #[serde(rename = "project.unshare")]
+    ProjectUnshare { id: String },
+    #[serde(rename = "project.people")]
+    ProjectPeople { id: String },
+    #[serde(rename = "project.invite")]
+    ProjectInvite { id: String, email: String },
+    #[serde(rename = "project.uninvite")]
+    ProjectUninvite { id: String, user: String },
+    /// Answers [`Made`].
+    #[serde(rename = "knowledge.create")]
+    KnowledgeCreate { name: String },
+    #[serde(rename = "knowledge.rename")]
+    KnowledgeRename { id: String, name: String },
+    #[serde(rename = "knowledge.remove")]
+    KnowledgeRemove { id: String },
+    /// Whether the account keeps it too.
+    #[serde(rename = "knowledge.sync")]
+    KnowledgeSync { id: String, on: bool },
+    /// Reads a page into it.
+    #[serde(rename = "knowledge.link")]
+    KnowledgeLink { id: String, url: String },
+    #[serde(rename = "knowledge.source.remove")]
+    KnowledgeSourceRemove { id: String, source: String },
+    /// The bases a chat searches.
+    #[serde(rename = "knowledge.use")]
+    KnowledgeUse { id: String, bases: Vec<String> },
+    #[serde(rename = "account.feature")]
+    AccountFeature { feature: String, on: bool },
+    /// What isn't in the account yet is sent first. The chats start again without the account's.
+    #[serde(rename = "account.signOut")]
+    AccountSignOut,
+    #[serde(rename = "account.refresh")]
+    AccountRefresh,
+    #[serde(rename = "sync.now")]
+    SyncNow,
+    /// Shares a chat with other accounts.
+    #[serde(rename = "share")]
+    Share { id: String },
+    #[serde(rename = "share.stop")]
+    ShareStop { id: String },
+    /// Turns the chat's read-only link on or off.
+    #[serde(rename = "share.link")]
+    ShareLink { id: String, on: bool },
+    #[serde(rename = "share.people")]
+    SharePeople { id: String },
+    #[serde(rename = "share.invite")]
+    ShareInvite { id: String, email: String },
+    #[serde(rename = "share.uninvite")]
+    ShareUninvite { id: String, user: String },
+    /// `ScheduleInput` in `web/src/lib/schedules/schedules.ts`.
+    #[serde(rename = "schedule.add")]
+    ScheduleAdd { schedule: Value },
+    #[serde(rename = "schedule.pause")]
+    SchedulePause { id: String, on: bool },
+    #[serde(rename = "schedule.run")]
+    ScheduleRun { id: String },
+    #[serde(rename = "schedule.delete")]
+    ScheduleDelete { id: String },
+    #[serde(rename = "schedules.refresh")]
+    SchedulesRefresh,
+}
+
+/// A key or token on its way to the host, which keeps it: never printed.
+#[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Key(pub String);
+
+impl fmt::Debug for Key {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(if self.0.is_empty() { "Key(none)" } else { "Key(…)" })
+    }
+}
+
+/// Where a connection or a key is kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kept {
+    Account,
+    /// The system's keychain.
+    Device,
+}
+
+/// A message needs to know where the user is and no place is set: what they answered.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Place {
+    Location(String),
+    /// "once", or "never" to not be asked again.
+    Skip(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Range {
+    pub start: usize,
+    pub end: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CanvasDoc {
+    pub content: String,
+    /// Its first heading or line, when not given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// "markdown", or a programming language.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+}
+
+/// A provider's form.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderDraft {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub kind: String,
+    pub label: String,
+    pub base_url: String,
+    /// Empty keeps the one saved.
+    pub key: Key,
+    /// Separated by commas; empty lists what the provider says it has.
+    pub models: String,
+    /// One `Name: value` a line. Secret too: some carry a key.
+    pub headers: Key,
+    #[serde(rename = "where")]
+    pub place: Kept,
+    /// Where the one being changed is kept now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub was: Option<Kept>,
+}
+
+/// What isn't given stays as it is.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ProjectDraft {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instructions: Option<String>,
+    /// The knowledge bases its chats search.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub knowledge: Option<Vec<String>>,
+}
+
+// ── Answers ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sent {
+    pub sent: bool,
+    /// "place": ask the user where they are, then send again with a [`Place`].
+    pub ask: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChatHit {
+    pub id: String,
+    pub title: String,
+    /// The text around the first match; none when only the title matched.
+    pub snippet: Option<Snippet>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Snippet {
+    pub before: String,
+    #[serde(rename = "match")]
+    pub found: String,
+    pub after: String,
+}
+
+/// A file to save: its name and text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Export {
+    pub name: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Added {
+    pub found: usize,
+    pub added: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Made {
+    pub id: String,
+}
+
+/// A line of the transcript.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Entry {
+    #[serde(rename_all = "camelCase")]
+    Message { message: String, same_turn: bool },
+    /// Tool results in a row, as one line that says in words what they did.
+    #[serde(rename_all = "camelCase")]
+    Tools {
+        id: String,
+        tools: Vec<String>,
+        summary: String,
+        state: Value,
+        same_turn: bool,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProviderList {
+    /// What can be connected, with each one's name and usual address.
+    pub kinds: Vec<Value>,
+    pub connections: Vec<Connection>,
+    /// Why the account's connections are missing from the list.
+    pub error: Option<String>,
+}
+
+/// A saved connection. Its key stays with the host.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Connection {
+    pub id: String,
+    pub kind: String,
+    pub label: String,
+    pub base_url: String,
+    pub models: Vec<String>,
+    #[serde(rename = "where")]
+    pub place: Kept,
+    /// How its key ends.
+    pub key_hint: String,
+    pub header_names: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProviderTest {
+    pub ok: bool,
+    #[serde(default)]
+    pub models: Vec<String>,
+    pub error: Option<String>,
+}
+
+/// `Some(None)` is a null that was given, apart from a field that is missing.
+mod given {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(v: &Option<Option<String>>, s: S) -> Result<S::Ok, S::Error> {
+        v.as_ref().and_then(Option::as_ref).serialize(s)
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Option<String>>, D::Error> {
+        Option::deserialize(d).map(Some)
+    }
+}

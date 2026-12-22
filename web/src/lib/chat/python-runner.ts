@@ -45,6 +45,12 @@ export interface RunResult {
   unavailable?: boolean;
 }
 
+/**
+ * Whether Python can run here: it needs a browser's worker, which also holds it in. Without one (the native app's host,
+ * docs/product/desktop-core.md#chats-settings-and-accounts) the tool isn't offered.
+ */
+export const pythonRuns = () => typeof Worker !== "undefined";
+
 export function runPython(code: string, signal?: AbortSignal): Promise<RunResult> {
   worker ??= new Worker(URL.createObjectURL(new Blob([WORKER], { type: "text/javascript" })), { type: "module" });
   const w = worker;

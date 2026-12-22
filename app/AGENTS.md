@@ -17,7 +17,7 @@ What each part does is in [docs/product/desktop-core.md](../docs/product/desktop
 - **`crates/ngtr-protocol` follows the TypeScript types,** field by field. What it doesn't know it keeps or passes over
   (`Other`, `extra`), so a newer host never breaks an older app; what it knows but can't read is an error, never a guess.
 - **Tests replay `fixtures/`,** recorded by `web/src/lib/agent/app-fixtures.test.ts` and, for the app host's questions
-  (`native.json`), `desktop/src/app-host/native.test.ts`. Never edit a fixture by hand: add the
+  (`native.json`), `desktop/src/app-host/native.test.ts`, and for chats (`chats.json`) `web/src/lib/workspace/headless.test.ts`. Never edit a fixture by hand: add the
   case there and record again. A Rust-only test is for what the TypeScript side doesn't have.
 - **Lifecycles** follow [web/AGENTS.md](../web/AGENTS.md#lifecycles-are-state-machines): one enum, one pure `transition`, a
   driver at the edge.
@@ -44,6 +44,7 @@ crates/
   ngtr-client/        the client: core.rs (no I/O), state.rs (its lifecycle), driver.rs, client.rs (the handle), serve.rs (`ngtr serve`), link.rs, own.rs (questions and notices of the app's own host), error.rs
   ngtr-host/          HostProcess: starts, watches and stops the TypeScript host; app.rs (AppHost: how the app's own is started)
   ngtr-keychain/      seals the host's secrets with a key in the system's keychain
+  ngtr-chat/          chat-protocol/v1: state.rs (ChatState, apply), event.rs, message.rs, parts.rs (settings, projects, the account, ...), command.rs (every command, and the answers)
   ngtr-session/       what the Code window shows: list.rs, activity.rs, transcript.rs, changes.rs
   ngtr-text/          markdown.rs, mend.rs (half-written text), diff.rs, mentions.rs (pictures named in a message)
   ngtr-pictures/      pictures made smaller and PDF pages drawn, for the host and the window

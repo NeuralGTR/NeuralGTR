@@ -76,7 +76,7 @@ import { readAhead, readAheadEnded } from "@/lib/models/read-ahead";
 import { helperModel } from "@/lib/models/model-options";
 import { track } from "@/lib/analytics/client";
 import { outgoing, withSpeakers } from "@/lib/chat/outgoing";
-import { runPython } from "@/lib/chat/python-runner";
+import { pythonRuns, runPython } from "@/lib/chat/python-runner";
 import { isComputerTool, runComputerTool, stopComputerTool } from "@/lib/desktop/computer";
 import { accountHasExtension, browserState, desktopBrowserStatus, runBrowserTool } from "@/lib/browser/client";
 import { browserNotConnectedPrompt, isUserBrowserTool } from "@/lib/browser/tools";
@@ -748,6 +748,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
         const sendSettings = {
           noStore: !!conv?.private,
           ...settings,
+          codeTool: settings.codeTool && pythonRuns(),
           computerAccess: computerOn(settings, conv),
           browserTools: browserOn(conv),
           managedPolicy: currentPolicy(),
@@ -1100,6 +1101,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
       const offered = () =>
         chatTools({
           ...settings,
+          codeTool: settings.codeTool && pythonRuns(),
           computerAccess: set.computer,
           browserTools: set.browser,
           memoryTools: set.memory,
@@ -1234,7 +1236,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
         result = await complete(convId, [...next, ...steers], { noSearch: !steers.length, model });
       }
       // A python block at the end of the reply instead of a tool call (models without tool calling).
-      for (; settings.codeTool && !toolOff(currentPolicy(), "run_python") && !result.toolCalls.length && pythonRounds < MAX_CODE_ROUNDS && !result.aborted; pythonRounds++) {
+      for (; settings.codeTool && pythonRuns() && !toolOff(currentPolicy(), "run_python") && !result.toolCalls.length && pythonRounds < MAX_CODE_ROUNDS && !result.aborted; pythonRounds++) {
         const code = codeToRun(result.reply);
         if (!code) break;
         const run: ChatMessage = {
@@ -1604,6 +1606,9 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
     serverError,
     refreshModels,
     isStreaming,
+    /** Every chat text is streaming into, and every one with a turn running. */
+    streamingIds,
+    replyingIds,
     /** A turn is running (or someone else's reply in a shared chat): new messages are queued. */
     busy,
     queue: queue.filter((q) => q.convId === activeId),

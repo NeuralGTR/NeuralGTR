@@ -2,12 +2,14 @@
 
 import { useCallback, useState } from "react";
 
-import { useDesktopAccount } from "@/hooks/use-desktop-account";
+import { useDesktopAccount, type DesktopAccount } from "@/hooks/use-desktop-account";
 import { api } from "@/lib/accounts/client";
 import type { AccountFeature, AccountFeatures } from "@/lib/accounts/features";
 import type { SessionInfo } from "@/lib/accounts/types";
 
 export interface AccountFeaturesControl {
+  /** NeuralGTR Desktop's own sign-in; null in a browser and until its first answer. */
+  app: DesktopAccount | null;
   /** The app or browser is signed in, so the switches mean something. */
   signedIn: boolean;
   where: "app" | "browser";
@@ -52,6 +54,7 @@ export function useAccountFeatures(info: SessionInfo | null, refresh: () => Prom
     [app, setFeature, refresh],
   );
   return {
+    app,
     signedIn,
     where: app ? "app" : "browser",
     host: URL.canParse(server) ? new URL(server).host : server,

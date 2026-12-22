@@ -36,7 +36,9 @@ export async function POST(request: Request) {
       const models = await providerModels({ ...conn, models: [] }, AbortSignal.timeout(10_000));
       return Response.json({ ok: true, models: models.map((m) => m.id).slice(0, 300) });
     } catch (e) {
-      return Response.json({ ok: false, error: e instanceof Error ? e.message : String(e) });
+      // fetch's own words ("fetch failed", "aborted due to timeout") say nothing to the user.
+      const noAnswer = (e instanceof TypeError && e.message === "fetch failed") || (e instanceof DOMException && e.name === "TimeoutError");
+      return Response.json({ ok: false, error: noAnswer ? errorText("providers.noAnswer") : e instanceof Error ? e.message : String(e) });
     }
   });
 }

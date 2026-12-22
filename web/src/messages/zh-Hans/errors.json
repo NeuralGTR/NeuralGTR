@@ -126,6 +126,7 @@
     "hostNotFound": "找不到 {host}。",
     "modelGone": "此模型的提供商已不再连接。请选择另一个模型，或在设置 → 模型中重新添加。",
     "noSearchEngine": "你的账号已不再有搜索引擎。",
+    "noAnswer": "此地址没有响应。请检查地址，并确认服务器正在运行。",
     "noSuch": "没有这个提供商。",
     "notConnected": "该提供商已不再连接。",
     "notInAccount": "此提供商已不在你的账号中。",

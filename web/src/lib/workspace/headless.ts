@@ -1,0 +1,181 @@
+/**
+ * The app's chats, settings and account running without a page (docs/product/desktop-core.md#chats-settings-and-accounts):
+ * the same hooks as the page's (hooks/use-workspace.ts), rendered by React into nothing, told to the native app as
+ * `chat-protocol/v1` (protocol.ts). The caller gives this process what a page has first: storage, `fetch` for the app's
+ * own server and the desktop bridge (desktop/src/app-host/page/).
+ */
+
+import { NextIntlClientProvider } from "next-intl";
+import { createContext, createElement, useEffect, type ComponentProps, type ComponentType } from "react";
+import createReconciler, { type OpaqueRoot } from "react-reconciler";
+import { ConcurrentRoot, DefaultEventPriority, NoEventPriority } from "react-reconciler/constants.js";
+
+import { useIsClient } from "@/hooks/use-is-client";
+import { useLinkedWorkspaces } from "@/hooks/use-linked-workspaces";
+import { useLocalModels } from "@/hooks/use-local-models";
+import { usePreferences } from "@/hooks/use-preferences";
+import { useReadAhead } from "@/hooks/use-read-ahead";
+import { useWorkspace, type Workspace } from "@/hooks/use-workspace";
+import { startLocale } from "@/lib/i18n/core";
+import { formats, ignoreTimeZoneFallback } from "@/lib/i18n/formats";
+import { chooseModel } from "@/lib/models/model-choice";
+import type { Preferences } from "@/lib/sync/preferences";
+import { messagesFor, type Locale } from "@/messages";
+
+import { runCommand } from "./commands";
+import type { ChatEvent, ChatState } from "./protocol";
+import { chatEvents } from "./publish";
+import { emptyState, stateOf } from "./state";
+
+/** Nothing is drawn, so nothing is ever made: React only runs the hooks. */
+let priority: number = NoEventPriority;
+const nothing = () => undefined;
+const never = () => {
+  throw new Error("There is no page to draw on.");
+};
+const React = createReconciler({
+  rendererPackageName: "neuralgtr-headless",
+  rendererVersion: "1",
+  extraDevToolsConfig: null,
+  supportsMutation: true,
+  supportsPersistence: false,
+  supportsHydration: false,
+  isPrimaryRenderer: true,
+  supportsMicrotasks: true,
+  scheduleMicrotask: queueMicrotask,
+  scheduleTimeout: setTimeout,
+  cancelTimeout: clearTimeout,
+  noTimeout: -1,
+  getRootHostContext: () => null,
+  getChildHostContext: (parent: null) => parent,
+  getPublicInstance: (i: never) => i,
+  prepareForCommit: () => null,
+  resetAfterCommit: nothing,
+  preparePortalMount: nothing,
+  clearContainer: nothing,
+  shouldSetTextContent: () => false,
+  createInstance: never,
+  createTextInstance: never,
+  appendInitialChild: nothing,
+  finalizeInitialChildren: () => false,
+  getInstanceFromNode: () => null,
+  beforeActiveInstanceBlur: nothing,
+  afterActiveInstanceBlur: nothing,
+  prepareScopeUpdate: nothing,
+  getInstanceFromScope: () => null,
+  detachDeletedInstance: nothing,
+  setCurrentUpdatePriority: (p: number) => void (priority = p),
+  getCurrentUpdatePriority: () => priority,
+  resolveUpdatePriority: () => priority || DefaultEventPriority,
+  NotPendingTransition: null,
+  HostTransitionContext: createContext(null) as never,
+  resetFormInstance: nothing,
+  requestPostPaintCallback: nothing,
+  shouldAttemptEagerTransition: () => false,
+  trackSchedulerEvent: nothing,
+  resolveEventType: () => null,
+  resolveEventTimeStamp: () => -1.1,
+  maySuspendCommit: () => false,
+  maySuspendCommitOnUpdate: () => false,
+  maySuspendCommitInSyncRender: () => false,
+  preloadInstance: () => true,
+  startSuspendingCommit: () => null,
+  suspendInstance: nothing,
+  suspendOnActiveViewTransition: nothing,
+  waitForCommitToBeReady: () => null,
+  getSuspendedCommitReason: () => null,
+} as unknown as Parameters<typeof createReconciler>[0]);
+
+/** Its children are given as an argument, which its type doesn't know. */
+const IntlProvider = NextIntlClientProvider as ComponentType<Omit<ComponentProps<typeof NextIntlClientProvider>, "children">>;
+
+interface Props {
+  onRender: (w: Workspace, p: Preferences) => void;
+}
+
+function Headless({ onRender }: Props) {
+  const isClient = useIsClient();
+  const workspace = useWorkspace();
+  const preferences = usePreferences();
+  const { chat } = workspace;
+  // What the page does beside the hooks above in the desktop app (components/chat/chat-app.tsx).
+  useLinkedWorkspaces(chat.projects, chat.memories, isClient);
+  useLocalModels("chat", chat.settings.model, () => chat.setSettings((s) => ({ ...s, model: chooseModel(chat.models, "", false) })));
+  useReadAhead(!chat.isStreaming, chat.settings.model, chat.models.find((m) => m.id === chat.settings.model)?.provider?.label, chat.readChatAhead);
+  useEffect(() => onRender(workspace, preferences));
+  return null;
+}
+
+export interface HeadlessWorkspace {
+  /** What there is now. */
+  state(): ChatState;
+  /** Does what a client asks; rejects with the words to show. */
+  command(cmd: unknown): Promise<unknown>;
+  stop(): void;
+}
+
+/** Text arrives many times a second: a client hears of it this often at most. */
+const EVERY_MS = 33;
+
+export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => void, crashed: (e: unknown) => void): Promise<HeadlessWorkspace> {
+  await startLocale(locale);
+  const messages = messagesFor(locale);
+  let told: ChatState = emptyState();
+  let now: Workspace | null = null;
+  let preferences: Preferences | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const publish = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    if (!now || !preferences) return;
+    const next = stateOf(now, preferences, told);
+    let { seq } = told;
+    const events = chatEvents(told, next).map((ev) => ({ ...ev, seq: ++seq }));
+    told = { ...next, seq };
+    events.forEach(emit);
+  };
+  const onRender = (w: Workspace, p: Preferences) => {
+    now = w;
+    preferences = p;
+    timer ??= setTimeout(publish, EVERY_MS);
+  };
+
+  const root: OpaqueRoot = React.createContainer({} as never, ConcurrentRoot, null, false, null, "", crashed, crashed, console.error, nothing, null);
+  /** Renders what changed at once, effects too, so what comes next sees it. */
+  const settle = () => {
+    const app = createElement(IntlProvider, { locale, messages, formats, onError: ignoreTimeZoneFallback }, createElement(Headless, { onRender }));
+    React.updateContainerSync(app, root, null, nothing);
+    React.flushSyncWork();
+    React.flushPassiveEffects();
+  };
+  const latest = (): Workspace => {
+    if (!now) throw new Error("The chats aren't running.");
+    return now;
+  };
+  settle();
+  publish();
+
+  return {
+    state: () => {
+      publish();
+      return told;
+    },
+    async command(cmd) {
+      try {
+        return await runCommand(cmd, { now: latest, settle });
+      } finally {
+        if (now) settle();
+        // Everything the command changed is told before its answer.
+        publish();
+      }
+    },
+    stop() {
+      if (timer) clearTimeout(timer);
+      now = null;
+      React.updateContainerSync(null, root, null, nothing);
+      React.flushSyncWork();
+      React.flushPassiveEffects();
+    },
+  };
+}

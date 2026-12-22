@@ -1,0 +1,348 @@
+//! What comes whole when it changes (`ChatParts` in `web/src/lib/workspace/protocol.ts`).
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::{Attachment, Extra, SharedInfo, is_false};
+
+/// The settings, as saved. The ones the app draws have a field; the rest are in `extra` under their own names, and a
+/// change is sent as only what changes ([`ChatCommand::Settings`](crate::ChatCommand::Settings)).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    pub model: String,
+    pub web_search: bool,
+    pub think: bool,
+    pub research: bool,
+    /// "enter" or "mod-enter".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub send_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preset: Option<String>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+/// How the app looks and reads; it follows the account.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Look {
+    /// "system", "light" or "dark".
+    pub theme: String,
+    /// One of our own themes on top of it, by id.
+    pub look: Option<String>,
+    /// "auto", or a language of the app. It takes effect at the next start.
+    pub language: String,
+}
+
+impl Default for Look {
+    fn default() -> Look {
+        Look {
+            theme: "system".to_owned(),
+            look: None,
+            language: "auto".to_owned(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Model {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_length: Option<u64>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub vision: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub video: bool,
+    /// The user's own connection that serves it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<Value>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Project {
+    pub id: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default)]
+    pub instructions: String,
+    #[serde(default)]
+    pub files: Vec<Attachment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared: Option<SharedInfoOfProject>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedInfoOfProject {
+    pub id: String,
+    pub role: String,
+    pub owner_name: String,
+    pub members: u32,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Memory {
+    pub id: String,
+    pub text: String,
+    pub created_at: i64,
+    /// "identity", "preference", "work", "project", "relationship" or "other".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub pinned: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<String>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Knowledge {
+    pub bases: Vec<KnowledgeBase>,
+    /// Documents being read, by base.
+    pub reading: indexmap::IndexMap<String, u32>,
+    pub error: Option<String>,
+    /// Documents whose text is still on its way from the account.
+    pub missing: u32,
+    pub sync_error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct KnowledgeBase {
+    pub id: String,
+    pub name: String,
+    pub sources: Vec<KnowledgeSource>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub sync: bool,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct KnowledgeSource {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub chars: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+/// Scheduled chats: "off" where the service doesn't offer them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Schedules {
+    /// "off", "loading", "ready" or "failed".
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub schedules: Vec<Schedule>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+impl Default for Schedules {
+    fn default() -> Schedules {
+        Schedules {
+            status: "off".to_owned(),
+            schedules: Vec::new(),
+            error: None,
+            extra: Extra::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Schedule {
+    pub id: String,
+    pub chat_id: String,
+    pub title: String,
+    pub prompt: String,
+    pub model: String,
+    pub search: bool,
+    pub cadence: Value,
+    pub paused: bool,
+    pub next_run_at: Option<i64>,
+    pub last_error: String,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AccountStatus {
+    /// Until the first answer.
+    #[default]
+    Loading,
+    SignedOut,
+    /// The browser is open, for the user to approve there.
+    Waiting,
+    SignedIn,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Account {
+    pub status: AccountStatus,
+    /// The service's address, as the user sees it.
+    pub host: String,
+    pub mode: Option<String>,
+    pub user: Option<User>,
+    pub error: Option<String>,
+    /// Without a keychain a sign-in lasts until the app quits.
+    pub keychain: bool,
+    /// The service's message to everyone.
+    pub announcement: String,
+    /// What the user keeps out of the account: "providers", "sync", "schedules", "sharing".
+    pub off: Vec<String>,
+    pub shared_projects: bool,
+    pub sync: Sync,
+}
+
+impl Default for Account {
+    fn default() -> Account {
+        Account {
+            status: AccountStatus::Loading,
+            host: String::new(),
+            mode: None,
+            user: None,
+            error: None,
+            keychain: true,
+            announcement: String::new(),
+            off: Vec::new(),
+            shared_projects: false,
+            sync: Sync::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct User {
+    pub id: String,
+    pub email: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Sync {
+    /// "off", "idle", "syncing" or "error".
+    pub status: String,
+    pub at: Option<i64>,
+    pub error: Option<String>,
+    /// Chats too long to be kept in the account.
+    pub too_big: u32,
+    pub usage: Option<SyncUsage>,
+}
+
+impl Default for Sync {
+    fn default() -> Sync {
+        Sync {
+            status: "off".to_owned(),
+            at: None,
+            error: None,
+            too_big: 0,
+            usage: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SyncUsage {
+    pub items: u64,
+    pub bytes: u64,
+}
+
+/// A message waiting for the reply being written.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Queued {
+    pub id: String,
+    pub text: String,
+    pub attachments: Vec<Attachment>,
+}
+
+/// The document beside the chat.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Canvas {
+    pub title: String,
+    pub language: String,
+    pub content: String,
+    /// Earlier contents, the oldest first.
+    pub versions: Vec<String>,
+    pub open: bool,
+}
+
+/// The composer's figures for the open chat.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Meter {
+    pub context: ContextUsed,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub context_length: Option<u64>,
+    pub usage: Usage,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spend: Option<Spend>,
+    /// The older turns go as a summary.
+    pub summarized: bool,
+    /// The next message goes to another model than the last reply's.
+    pub switched: Option<Switched>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct ContextUsed {
+    pub used: f64,
+    pub exact: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct Usage {
+    pub replies: u32,
+    pub input: f64,
+    pub output: f64,
+    pub estimated: bool,
+    /// US dollars; none when no reply had a price.
+    pub cost: Option<f64>,
+    pub unpriced: u32,
+}
+
+/// US dollars on the user's own keys.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Spend {
+    pub chat: f64,
+    pub day: f64,
+    /// The limit that is reached: "chat" or "day".
+    pub reached: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Switched {
+    /// "local", "provider" or "ours".
+    #[serde(rename = "where")]
+    pub place: String,
+    pub tokens: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<f64>,
+}
+
+impl SharedInfo {
+    pub fn is_owner(&self) -> bool {
+        self.role == "owner"
+    }
+}

@@ -1,0 +1,45 @@
+/** The chats' thread (workspace.ts) in the running host: its two calls, what it may call itself, and Code's settings, which have one home. */
+
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { appLocale, chosenLanguage } from "../app-locale.js";
+import { CALLS } from "../bridge-calls.js";
+
+import { app, invoke } from "./electron.js";
+import type { codeSettingsIn } from "./settings.js";
+import { openWorkspace } from "./workspace.js";
+
+type Call = (channel: string, arg: unknown) => Promise<unknown>;
+
+export function openChats(o: { door: { origin: string; key: string }; settings: ReturnType<typeof codeSettingsIn>; call: Call; notice: (channel: string, data: unknown) => void }) {
+  const workspace = openWorkspace({
+    script: path.join(path.dirname(fileURLToPath(import.meta.url)), "app-host-chats.cjs"),
+    data: () => ({
+      file: path.join(app.getPath("userData"), "chats.db"),
+      door: o.door,
+      platform: process.platform,
+      locale: appLocale(),
+      language: chosenLanguage(),
+      languages: app.getPreferredSystemLanguages(),
+    }),
+    // What the app's window may call, but Code's settings, which go through `code`.
+    call: async (channel, arg) => {
+      if (!CALLS.has(channel) || channel === "agent:config") throw new Error("Chats can't do that.");
+      return invoke(channel, arg);
+    },
+    notice: o.notice,
+    code: { get: () => ({ settings: o.settings.get().settings, skillsOff: o.settings.get().skillsOff }), change: (c) => o.settings.change(c) },
+  });
+  return {
+    async call(channel: string, arg: unknown): Promise<unknown> {
+      if (channel === "chat:state") return workspace.state();
+      if (channel === "chat:command") return workspace.command(arg);
+      const answer = await o.call(channel, arg);
+      if (channel === "code:set-settings") workspace.codeChanged();
+      return answer;
+    },
+    event: workspace.event,
+    stop: workspace.stop,
+  };
+}

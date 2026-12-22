@@ -1,0 +1,160 @@
+use std::sync::Arc;
+
+use serde::de::{DeserializeOwned, Error};
+use serde::{Deserialize, Deserializer};
+use serde_json::Value;
+
+use crate::{Account, Canvas, ChatInfo, Extra, Knowledge, Look, Memory, Message, Meter, Model, Project, Queued, Schedules, Settings};
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ChatEvent {
+    Chat {
+        seq: u64,
+        chat: Arc<ChatInfo>,
+    },
+    Gone {
+        seq: u64,
+        id: String,
+    },
+    /// The chat shown, or its messages, changed as a whole.
+    Messages {
+        seq: u64,
+        open: Option<String>,
+        messages: Vec<Arc<Message>>,
+    },
+    /// The message at `at` is this one now; one past the end is a new one.
+    Message {
+        seq: u64,
+        at: usize,
+        message: Arc<Message>,
+    },
+    /// Text arrived at the end of a message.
+    Text {
+        seq: u64,
+        at: usize,
+        field: TextField,
+        add: String,
+    },
+    Part {
+        seq: u64,
+        part: Box<Part>,
+    },
+    /// A newer host's event: only its place in the order is known.
+    Other {
+        seq: u64,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TextField {
+    Content,
+    Reasoning,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Part {
+    Settings(Arc<Settings>),
+    Look(Arc<Look>),
+    Models(Arc<Vec<Model>>),
+    ServerError(Option<String>),
+    Projects(Arc<Vec<Project>>),
+    Memories(Arc<Vec<Memory>>),
+    Knowledge(Arc<Knowledge>),
+    Schedules(Arc<Schedules>),
+    Account(Arc<Account>),
+    Queue(Arc<Vec<Queued>>),
+    Canvas(Option<Arc<Canvas>>),
+    Meter(Arc<Meter>),
+    Typing(Option<String>),
+    Notice(Option<String>),
+    Streaming(Vec<String>),
+    Replying(Vec<String>),
+    /// A newer host's.
+    Other,
+}
+
+impl ChatEvent {
+    pub fn seq(&self) -> u64 {
+        match self {
+            ChatEvent::Chat { seq, .. }
+            | ChatEvent::Gone { seq, .. }
+            | ChatEvent::Messages { seq, .. }
+            | ChatEvent::Message { seq, .. }
+            | ChatEvent::Text { seq, .. }
+            | ChatEvent::Part { seq, .. }
+            | ChatEvent::Other { seq } => *seq,
+        }
+    }
+}
+
+fn take<T: DeserializeOwned, E: Error>(ev: &mut Extra, key: &str) -> Result<T, E> {
+    let v = ev.remove(key).unwrap_or(Value::Null);
+    T::deserialize(v).map_err(|e| E::custom(format!("{key}: {e}")))
+}
+
+/// By hand, so a known event that can't be read is an error (the state would go wrong unnoticed) and only an unknown
+/// one is passed over.
+impl<'de> Deserialize<'de> for ChatEvent {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let mut ev = Extra::deserialize(d)?;
+        let seq = take(&mut ev, "seq")?;
+        let kind: String = take(&mut ev, "type")?;
+        Ok(match kind.as_str() {
+            "chat" => ChatEvent::Chat {
+                seq,
+                chat: take(&mut ev, "chat")?,
+            },
+            "chat.gone" => ChatEvent::Gone {
+                seq,
+                id: take(&mut ev, "id")?,
+            },
+            "messages" => ChatEvent::Messages {
+                seq,
+                open: take(&mut ev, "open")?,
+                messages: take(&mut ev, "messages")?,
+            },
+            "message" => ChatEvent::Message {
+                seq,
+                at: take(&mut ev, "at")?,
+                message: take(&mut ev, "message")?,
+            },
+            "text" => ChatEvent::Text {
+                seq,
+                at: take(&mut ev, "at")?,
+                field: take(&mut ev, "field")?,
+                add: take(&mut ev, "add")?,
+            },
+            "part" => {
+                let name: String = take(&mut ev, "name")?;
+                ChatEvent::Part {
+                    seq,
+                    part: Box::new(part(&name, &mut ev)?),
+                }
+            }
+            _ => ChatEvent::Other { seq },
+        })
+    }
+}
+
+fn part<E: Error>(name: &str, ev: &mut Extra) -> Result<Part, E> {
+    Ok(match name {
+        "settings" => Part::Settings(take(ev, "value")?),
+        "look" => Part::Look(take(ev, "value")?),
+        "models" => Part::Models(take(ev, "value")?),
+        "serverError" => Part::ServerError(take(ev, "value")?),
+        "projects" => Part::Projects(take(ev, "value")?),
+        "memories" => Part::Memories(take(ev, "value")?),
+        "knowledge" => Part::Knowledge(take(ev, "value")?),
+        "schedules" => Part::Schedules(take(ev, "value")?),
+        "account" => Part::Account(take(ev, "value")?),
+        "queue" => Part::Queue(take(ev, "value")?),
+        "canvas" => Part::Canvas(take(ev, "value")?),
+        "meter" => Part::Meter(take(ev, "value")?),
+        "typing" => Part::Typing(take(ev, "value")?),
+        "notice" => Part::Notice(take(ev, "value")?),
+        "streaming" => Part::Streaming(take(ev, "value")?),
+        "replying" => Part::Replying(take(ev, "value")?),
+        _ => Part::Other,
+    })
+}

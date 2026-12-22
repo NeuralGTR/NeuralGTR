@@ -1,0 +1,178 @@
+/**
+ * What the native app knows of chats, settings and the account (docs/product/desktop-core.md#chats-settings-and-accounts):
+ * `chat-protocol/v1`. The web app's own code keeps the state (hooks/use-workspace.ts) and runs in the app's host without
+ * a page (headless.ts); this is how it crosses to a client: one snapshot, then numbered events that fold into it with
+ * `applyChatEvent`, and commands (commands.ts). Only the open chat's messages cross, and never a provider's key.
+ */
+
+import type { AccountFeature } from "@/lib/accounts/features";
+import type { AccountsMode, PublicUser } from "@/lib/accounts/types";
+import type { ModelInfo } from "@/lib/chat/api-client";
+import type { ChatUsage } from "@/lib/chat/chat-usage";
+import type { ContextUsage } from "@/lib/chat/context-usage";
+import type { ModelSwitch } from "@/lib/chat/model-switch";
+import type { LanguageChoice } from "@/lib/i18n/language-choice";
+import type { SchedulesState } from "@/lib/schedules/schedules-machine";
+import type { Theme } from "@/lib/theme";
+import type { Attachment, Canvas, ChatMessage, ChatSettings, CodeRun, KnowledgeBase, Memory, Project, SharedInfo } from "@/types/chat";
+
+export const CHAT_PROTOCOL = "chat-protocol/v1";
+
+/** A chat in the list: everything but what was said. */
+export interface ChatInfo {
+  id: string;
+  title: string;
+  updatedAt: number;
+  /** Nothing said yet: not listed. */
+  empty?: boolean;
+  pinned?: boolean;
+  private?: boolean;
+  projectId?: string;
+  knowledge?: string[];
+  shared?: SharedInfo;
+}
+
+/** An attached file without its text, which is asked for (`attachment.text`) when it is opened. */
+export type AttachmentView = Omit<Attachment, "text"> & { chars: number };
+
+/** A message as a client draws it: attachments without their text, versions as "2 of 3". */
+export type MessageView = Omit<ChatMessage, "attachments" | "branches"> & {
+  attachments?: AttachmentView[];
+  versions?: { index: number; count: number };
+  codeRun?: CodeRun;
+};
+
+export type ProjectView = Omit<Project, "files"> & { files: AttachmentView[] };
+
+/** A message waiting for the reply being written. */
+export interface QueuedView {
+  id: string;
+  text: string;
+  attachments: AttachmentView[];
+}
+
+/** The composer's figures for the open chat (docs/product/web.md#context). */
+export interface ChatMeter {
+  context: ContextUsage;
+  contextLength?: number;
+  usage: ChatUsage;
+  /** Dollars the user's own keys have spent, with the limits set. Only for a model with a price. */
+  spend?: { chat: number; day: number; reached: "chat" | "day" | null };
+  /** The older turns go as a summary. */
+  summarized: boolean;
+  /** The next message goes to another model than the last reply's. */
+  switched: ModelSwitch | null;
+}
+
+/** Who is signed in, and how the account's parts are doing. */
+export interface AccountView {
+  /** `loading` until the first answer. */
+  status: "loading" | "signed-out" | "waiting" | "signed-in";
+  /** The service's address, as the user sees it. */
+  host: string;
+  mode: AccountsMode | null;
+  user: Pick<PublicUser, "id" | "email" | "name"> | null;
+  /** Why the last sign-in or check failed. */
+  error: string | null;
+  /** The system has a keychain; without one a sign-in lasts until the app quits. */
+  keychain: boolean;
+  /** The service's message to everyone, or "". */
+  announcement: string;
+  off: AccountFeature[];
+  sharedProjects: boolean;
+  sync: { status: "off" | "idle" | "syncing" | "error"; at: number | null; error: string | null; tooBig: number; usage: { items: number; bytes: number } | null };
+}
+
+export interface KnowledgeView {
+  bases: KnowledgeBase[];
+  /** Documents being read, per base. */
+  reading: Record<string, number>;
+  error: string | null;
+  /** Documents whose text is still on its way from the account. */
+  missing: number;
+  syncError: string | null;
+}
+
+/** How the app looks and reads, which follow the account (docs/product/sync.md#what-syncs). */
+export interface LookView {
+  theme: Theme;
+  /** One of our own themes on top of light or dark (lib/built-in-themes.ts), by id. */
+  look: string | null;
+  /** The language picked; it takes effect at the next start. */
+  language: LanguageChoice;
+}
+
+/** Parts that are sent whole when they change. */
+export interface ChatParts {
+  settings: ChatSettings;
+  look: LookView;
+  models: ModelInfo[];
+  /** Why there are no models, or what failed with the last request to a server. */
+  serverError: string | null;
+  projects: ProjectView[];
+  memories: Memory[];
+  knowledge: KnowledgeView;
+  schedules: SchedulesState;
+  account: AccountView;
+  /** Of the open chat. */
+  queue: QueuedView[];
+  canvas: Canvas | null;
+  meter: ChatMeter;
+  /** Someone else's reply being written in the open shared chat, by whose message. */
+  typing: string | null;
+  /** Something about shared chats to tell the user once. */
+  notice: string | null;
+  /** Chats with text arriving, and chats whose turn is still running (tools, then the replies after them). */
+  streaming: string[];
+  replying: string[];
+}
+
+export interface ChatState extends ChatParts {
+  /** The number of the last event that is in it. */
+  seq: number;
+  /** In no order: a client sorts by `updatedAt`. */
+  chats: Record<string, ChatInfo>;
+  open: string | null;
+  messages: MessageView[];
+}
+
+export type PartName = keyof ChatParts;
+export type PartEvent = { [K in PartName]: { type: "part"; name: K; value: ChatParts[K] } }[PartName];
+
+export type ChatEventBody =
+  | { type: "chat"; chat: ChatInfo }
+  | { type: "chat.gone"; id: string }
+  /** The chat shown, or its messages, changed as a whole. */
+  | { type: "messages"; open: string | null; messages: MessageView[] }
+  /** The message at `at` is this one now; one past the end is a new one. */
+  | { type: "message"; at: number; message: MessageView }
+  /** Text arrived at the end of a message's reply or thinking. */
+  | { type: "text"; at: number; field: "content" | "reasoning"; add: string }
+  | PartEvent;
+export type ChatEvent = ChatEventBody & { seq: number };
+
+export function applyChatEvent(s: ChatState, ev: ChatEvent): ChatState {
+  if (ev.seq <= s.seq) return s;
+  const next = { ...s, seq: ev.seq };
+  switch (ev.type) {
+    case "chat":
+      return { ...next, chats: { ...s.chats, [ev.chat.id]: ev.chat } };
+    case "chat.gone": {
+      const { [ev.id]: _gone, ...chats } = s.chats;
+      void _gone;
+      return { ...next, chats };
+    }
+    case "messages":
+      return { ...next, open: ev.open, messages: ev.messages };
+    case "message":
+      return { ...next, messages: ev.at < s.messages.length ? s.messages.with(ev.at, ev.message) : [...s.messages, ev.message] };
+    case "text": {
+      const m = s.messages[ev.at];
+      return m ? { ...next, messages: s.messages.with(ev.at, { ...m, [ev.field]: (m[ev.field] ?? "") + ev.add }) } : next;
+    }
+    case "part":
+      return { ...next, [ev.name]: ev.value };
+    default:
+      return next;
+  }
+}

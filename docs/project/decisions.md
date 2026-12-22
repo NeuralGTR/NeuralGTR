@@ -3914,6 +3914,23 @@ Owner's decision. It replaces [2026-11-25](#2026-11-25-neuralgtr-desktop-on-elec
   letters on every system. The files are the Latin and Latin Extended subsets that come with Next.js, unpacked from WOFF2; the
   extended ones are renamed "Geist Ext" and "Geist Mono Ext" so both can be loaded. Other scripts use the system's fonts.
 
+## 2026-12-22: The native app's chats are the web app's own code, run without a page
+
+- **The chat loop isn't a library:** it is React hooks (`use-chat.ts` and the ones for sync, sharing, schedules and knowledge),
+  which the live website runs too. Taking it apart to share it would have risked every user's chats for an app that isn't
+  shipped, and a second version in Rust would have drifted. So the app's host runs the same hooks in a worker thread, with
+  React rendering into nothing and a small stand-in for what a page has: storage, requests to the app's own server, and the
+  main process's calls ([desktop-core.md](../product/desktop-core.md#chats-settings-and-accounts)).
+- **What it costs:** React in the host (about 7 MB of bundle with every language, one more thread) and a stand-in to keep. A
+  page feature the hooks start to use must be added there; its tests run the real hooks and fail when one is missing.
+- **The window gets its own protocol, `chat-protocol/v1`,** with a snapshot, numbered events and checked commands, not the
+  hooks' own shapes. The hooks can be taken apart later without the Rust side noticing.
+- **Kept in one SQLite file** (`node:sqlite`) that only the user can read. Provider keys stay in the keychain; the window hears
+  only how a key ends.
+- **Refused rather than half done:** Python in chats. Its interpreter comes from a CDN and is held in by the browser, and Node
+  has no such wall. It needs the command sandbox first.
+- **Packages:** react-reconciler and its types (MIT), for development only: the website doesn't load them.
+
 ## 2026-12-22: Attachments in the native window
 
 - **The host reads the files with the web app's own code,** so limits, types and refusals can't drift. Only what a page does

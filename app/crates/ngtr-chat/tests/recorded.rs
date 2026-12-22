@@ -1,0 +1,115 @@
+//! The chats recorded from the TypeScript code (`web/src/lib/workspace/headless.test.ts`), read by this one.
+
+use ngtr_chat::{Added, ChatCommand, ChatEvent, ChatHit, ChatState, Entry, Export, Made, ProviderList, Sent};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+fn rows(fixture: &str) -> Vec<Value> {
+    serde_json::from_str(fixture).unwrap()
+}
+
+/// Without nulls, false and empty lists where one side leaves them out, and with every number as one kind.
+fn canonical(value: Value) -> Value {
+    match value {
+        Value::Object(o) => {
+            let mut fields: Vec<_> = o
+                .into_iter()
+                .filter(|(_, v)| !v.is_null() && *v != json!(false) && *v != json!([]))
+                .map(|(k, v)| (k, canonical(v)))
+                .collect();
+            fields.sort_by(|a, b| a.0.cmp(&b.0));
+            fields.into_iter().collect()
+        }
+        Value::Array(a) => a.into_iter().map(canonical).collect(),
+        Value::Number(n) => json!(n.as_f64()),
+        other => other,
+    }
+}
+
+#[test]
+fn folds_a_whole_session_of_chats_as_the_typescript_client_does() {
+    let rows = rows(include_str!("../../../fixtures/chats.json"));
+    let mut state = ChatState::deserialize(&rows[0]["state"]).unwrap();
+    for row in rows {
+        for event in row["events"].as_array().unwrap() {
+            let event = ChatEvent::deserialize(event).unwrap();
+            assert!(!matches!(event, ChatEvent::Other { .. }));
+            assert!(state.apply(event.clone()));
+            assert!(!state.apply(event), "an event counts once");
+        }
+        pretty_assertions::assert_eq!(
+            canonical(serde_json::to_value(&state).unwrap()),
+            canonical(row["state"].clone()),
+            "{}",
+            row["did"]
+        );
+        // Read whole, as a client that joins now gets it.
+        let joined = ChatState::deserialize(&row["state"]).unwrap();
+        assert_eq!(canonical(json!(joined)), canonical(row["state"].clone()));
+    }
+    assert!(state.listed().is_empty() && !state.busy());
+}
+
+#[test]
+fn has_every_command_and_writes_it_as_the_host_reads_it() {
+    for row in rows(include_str!("../../../fixtures/chat-commands.json")) {
+        let command = ChatCommand::deserialize(&row).unwrap_or_else(|e| panic!("{e}: {row}"));
+        pretty_assertions::assert_eq!(serde_json::to_value(command).unwrap(), row);
+    }
+    let reset = ChatCommand::Look {
+        theme: None,
+        look: Some(None),
+        language: None,
+    };
+    assert_eq!(json!(reset), json!({ "type": "look", "look": null }));
+}
+
+/// Read and written again, so a field under another name shows.
+fn again<T: DeserializeOwned + Serialize>(answer: &Value) -> Value {
+    json!(T::deserialize(answer).unwrap_or_else(|e| panic!("{e}: {answer}")))
+}
+
+#[test]
+fn reads_what_commands_answer() {
+    for row in rows(include_str!("../../../fixtures/chat-answers.json")) {
+        let answer = &row["answer"];
+        let read = match row["type"].as_str().unwrap() {
+            "send" => again::<Sent>(answer),
+            "entries" => again::<Vec<Entry>>(answer),
+            "search" => again::<Vec<ChatHit>>(answer),
+            "export" => again::<Export>(answer),
+            "backup.add" => again::<Added>(answer),
+            "project.save" => again::<Made>(answer),
+            "providers" => again::<ProviderList>(answer),
+            other => panic!("no type for the answer to {other}"),
+        };
+        pretty_assertions::assert_eq!(canonical(read), canonical(answer.clone()), "{}", row["type"]);
+    }
+}
+
+#[test]
+fn passes_over_what_a_newer_host_adds_and_refuses_what_it_should_know() {
+    let mut state = ChatState::default();
+    for ev in [
+        json!({ "seq": 1, "type": "moon" }),
+        json!({ "seq": 2, "type": "part", "name": "moon", "value": 1 }),
+    ] {
+        assert!(state.apply(ChatEvent::deserialize(ev).unwrap()));
+    }
+    assert_eq!(
+        state,
+        ChatState {
+            seq: 2,
+            ..ChatState::default()
+        }
+    );
+    assert!(ChatEvent::deserialize(json!({ "seq": 3, "type": "text", "at": 0, "field": "content" })).is_err());
+}
+
+#[test]
+fn a_key_is_never_printed() {
+    let command: ChatCommand =
+        serde_json::from_value(json!({ "type": "search.engine.set", "kind": "exa", "key": "made-up", "account": false })).unwrap();
+    assert!(!format!("{command:?}").contains("made-up"));
+}

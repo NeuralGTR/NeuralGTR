@@ -33,22 +33,26 @@ import {
   setDeviceConnections,
 } from "@/lib/models/device-providers";
 import {
+  headerText,
+  removeConnection,
+  saveConnection,
+  tryConnection,
+  withoutConnection,
+  type ConnectionDraft,
+} from "@/lib/models/edit-connection";
+import {
   effortChoices,
   parseExtra,
   type ModelOptions,
 } from "@/lib/models/model-options";
 import {
-  deleteAccountConnection,
   listAccountConnections,
-  saveAccountConnection,
-  testConnection,
   type TestResult,
 } from "@/lib/models/provider-api";
 import {
   ConnectionError,
   isExternalModel,
   MAX_CONNECTIONS,
-  normalizeConnection,
   PROVIDER_KINDS,
   PROVIDERS,
   type AccountConnection,
@@ -100,17 +104,7 @@ interface ModelsSettingsProps {
   bases?: KnowledgeBase[];
 }
 
-interface Draft {
-  id?: string;
-  kind: ProviderKind;
-  label: string;
-  baseUrl: string;
-  key: string;
-  models: string;
-  headers: string;
-  where: "account" | "device";
-  /** Where the connection being edited is kept now (moving it removes it there). */
-  was?: "account" | "device";
+interface Draft extends ConnectionDraft {
   keyHint?: string;
   headerNames?: string[];
 }
@@ -124,11 +118,6 @@ const blank = (kind: ProviderKind, signedIn: boolean): Draft => ({
   headers: "",
   where: signedIn ? "account" : "device",
 });
-
-const headerText = (h: Record<string, string> | undefined) =>
-  Object.entries(h ?? {})
-    .map(([k, v]) => `${k}: ${v}`)
-    .join("\n");
 
 export function ModelsSettings({
   settings,
@@ -194,47 +183,16 @@ export function ModelsSettings({
     setError(null);
     setBusy(true);
     try {
-      const fields = {
-        id: draft.id,
-        kind: draft.kind,
-        label: draft.label,
-        baseUrl: draft.baseUrl,
-        key: draft.key,
-        models: draft.models,
-      };
-      const editing = draft.was === draft.where;
-      if (draft.where === "device") {
-        const c = normalizeConnection(
-          { ...fields, headers: draft.headers },
-          { requireKey: !PROVIDERS[draft.kind].keyOptional && !editing },
-        );
-        const old = device.find((d) => d.id === c.id);
-        // An edit without retyping the key keeps the saved one.
-        const next: DeviceConnection = { ...c, key: c.key || old?.key || "" };
-        saveDevice(
-          old
-            ? device.map((d) => (d.id === c.id ? next : d))
-            : [...device, next],
-        );
-        if (draft.was === "account" && draft.id) {
-          await deleteAccountConnection(draft.id);
-          setAccount((l) => l.filter((a) => a.id !== draft.id));
-        }
-      } else {
-        const keepHeaders = editing && !draft.headers.trim();
-        const saved = await saveAccountConnection({
-          ...fields,
-          headers: draft.headers,
-          keepHeaders,
-        });
+      const saved = await saveConnection(draft);
+      setDevice(deviceConnections());
+      if (saved)
         setAccount((l) =>
           l.some((a) => a.id === saved.id)
             ? l.map((a) => (a.id === saved.id ? saved : a))
             : [...l, saved],
         );
-        if (draft.was === "device")
-          saveDevice(device.filter((d) => d.id !== saved.id));
-      }
+      else if (draft.was === "account")
+        setAccount((l) => l.filter((a) => a.id !== draft.id));
       setDraft(null);
       setTest(null);
       onModelsChanged();
@@ -252,24 +210,10 @@ export function ModelsSettings({
   const remove = async (id: string, where: "account" | "device") => {
     setError(null);
     try {
-      if (where === "account") {
-        await deleteAccountConnection(id);
-        setAccount((l) => l.filter((a) => a.id !== id));
-      } else saveDevice(device.filter((d) => d.id !== id));
-      // Options and the helper choice of its models go with it.
-      const prefix = `ext:${id}:`;
-      const modelOptions = Object.fromEntries(
-        Object.entries(settings.modelOptions).filter(
-          ([m]) => !m.startsWith(prefix),
-        ),
-      );
-      onChange({
-        ...settings,
-        modelOptions,
-        helperModel: settings.helperModel.startsWith(prefix)
-          ? ""
-          : settings.helperModel,
-      });
+      await removeConnection(id, where);
+      setDevice(deviceConnections());
+      if (where === "account") setAccount((l) => l.filter((a) => a.id !== id));
+      onChange(withoutConnection(settings, id));
       onModelsChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -280,22 +224,7 @@ export function ModelsSettings({
     if (!draft) return;
     setTest(null);
     setBusy(true);
-    const old =
-      draft.was === "device"
-        ? device.find((d) => d.id === draft.id)
-        : undefined;
-    setTest(
-      await testConnection({
-        connection: {
-          id: draft.id,
-          kind: draft.kind,
-          label: draft.label,
-          baseUrl: draft.baseUrl,
-          key: draft.key || old?.key || "",
-          headers: draft.headers || headerText(old?.headers),
-        },
-      }),
-    );
+    setTest(await tryConnection(draft));
     setBusy(false);
   };
 

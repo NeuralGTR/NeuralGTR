@@ -30,7 +30,6 @@ import { ShareDialog } from "@/components/share/share-dialog";
 import { AccountMenu, SignupNudge } from "@/components/account/account-menu";
 import { NUDGE_KEY, NUDGE_NEVER, nudgeAfterSend, nudgeLater } from "@/lib/accounts/client";
 import { settingsLink, withoutSettingsLink, type GoogleResult } from "@/lib/accounts/settings-link";
-import { analyticsBlocked, setAnalyticsChoice } from "@/lib/analytics/client";
 import { estimateTokens } from "@/lib/chat/attachments";
 import { contextUsage } from "@/lib/chat/context-usage";
 import { chatUsage, spendState } from "@/lib/chat/chat-usage";
@@ -54,10 +53,8 @@ import { conversationToMarkdown, downloadFile, fileSlug } from "@/lib/chat/chat-
 import { markSeen, normalizeSeen, type TipId } from "@/lib/feature-tips";
 import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, shouldAskLocation } from "@/lib/chat/location";
 import { closePreview, usePreview } from "@/lib/visuals/preview";
-import { useAccount } from "@/hooks/use-account";
-import { useAccountFeatures } from "@/hooks/use-account-features";
 import { useWhatsNew } from "@/hooks/use-whats-new";
-import { useChat } from "@/hooks/use-chat";
+import { removeChat, useWorkspace } from "@/hooks/use-workspace";
 import { useIsClient } from "@/hooks/use-is-client";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useMenuShortcuts, useShortcutKeys, useShortcuts } from "@/hooks/use-shortcuts";
@@ -243,34 +240,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
     const id = window.requestIdleCallback(load, { timeout: 5000 });
     return () => window.cancelIdleCallback(id);
   }, [codeOpened, bridge, remoteOn]);
-  const account = useAccount();
-  // Each can be turned off for this app or browser (Settings → Your data).
-  const features = useAccountFeatures(account.info, account.refresh);
-  const sharingOn = !!account.info && account.info.mode !== "off" && !features.off("sharing");
-  const user = account.info?.user ?? null;
+  const { account, features, user, me, sharingOn, sharedProjectsOn, chat } = useWorkspace();
   const { refresh: refreshAccount } = account;
-  const me = useMemo(() => (user ? { id: user.id, name: user.name || user.email.split("@")[0] } : null), [user]);
-  // Projects shared with other accounts (docs/product/sharing.md#shared-projects), where the account server offers them.
-  const sharedProjectsOn = !!account.info && account.info.mode !== "off" && !features.off("sharing") && account.info.sharedProjects === true;
-  const chat = useChat(me, { sharedProjects: sharedProjectsOn, off: features.off });
-  // Analytics turned off on another device (the synced setting) turns them off in this browser too, never on.
-  useEffect(() => {
-    if (chat.settings.analytics === false && !analyticsBlocked()) void setAnalyticsChoice(false);
-  }, [chat.settings.analytics]);
-  // The desktop app signed in with sync on: this computer's Code sessions go to the account (docs/product/sync.md#code-sessions).
-  const syncCode = bridge && !!me && !features.off("sync");
-  useEffect(() => {
-    if (!syncCode) return;
-    let stop: (() => void) | null = null;
-    let left = false;
-    void import("@/lib/agent/session-sync").then((m) => {
-      if (!left) stop = m.syncOwnCodeSessions();
-    });
-    return () => {
-      left = true;
-      stop?.();
-    };
-  }, [syncCode]);
   // Sharing (docs/product/sharing.md): which chat the share dialog is for, and what is being reported.
   const [shareFor, setShareFor] = useState<string | null>(null);
   const [shareProject, setShareProject] = useState<string | null>(null);
@@ -780,13 +751,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 }
               : undefined
           }
-          onDelete={(id) => {
-            // A shared chat: the owner deletes it for everyone, a member leaves it.
-            const c = chat.conversations.find((x) => x.id === id);
-            if (c?.shared?.role === "owner") void chat.sync.stopSharing(id).then(() => chat.deleteChat(id));
-            else if (c?.shared) void chat.sync.leave(id);
-            else chat.deleteChat(id);
-          }}
+          onDelete={(id) => void removeChat(chat, id)}
           onRename={chat.renameChat}
           onTogglePin={chat.togglePin}
           onMove={chat.moveChat}

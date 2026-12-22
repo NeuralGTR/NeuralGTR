@@ -126,6 +126,7 @@
     "hostNotFound": "Não foi possível encontrar {host}.",
     "modelGone": "O provedor deste modelo não está mais conectado. Escolha outro modelo ou adicione-o de novo em Configurações → Modelos.",
     "noSearchEngine": "Sua conta não tem mais um mecanismo de busca.",
+    "noAnswer": "Nada responde neste endereço. Confira o endereço e se o servidor está em execução.",
     "noSuch": "Esse provedor não existe.",
     "notConnected": "Esse provedor não está mais conectado.",
     "notInAccount": "Este provedor não está mais na sua conta.",
