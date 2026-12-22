@@ -380,7 +380,7 @@ it("records what an `@` offers, and the word it completes", async () => {
 
 it("records the tree of a session's subagents", async () => {
   const usage = (id: string, input: number) => ({ ...said(id, "x"), usage: { input, output: 5 } }) as AgentItem;
-  const task = (id: string, status: string, args: object, over: object = {}) => tool(id, "task", status, args, { subagent: { id: `s-${id}`, agent: "explore" }, ...over });
+  const task = (id: string, status: Parameters<typeof tool>[2], args: Parameters<typeof tool>[3], over: object = {}) => tool(id, "task", status, args, { subagent: { id: `s-${id}`, agent: "explore" }, ...over });
   const inside = [usage("i1", 100), tool("i2", "read_file", "done", { path: "a.ts" }), task("i3", "running", { description: "Deeper" }, { sub: [usage("i4", 7), tool("i5", "grep", "running", { pattern: "tax" })] }), tool("i6", "read_file", "running", { path: "b.ts" })];
   const behind = (status: string) => ({ background: { status }, sub: [usage("b1", 10)] });
   const items: AgentItem[] = [
@@ -391,7 +391,7 @@ it("records the tree of a session's subagents", async () => {
     { ...typed("n", "a note"), auto: "hook" } as AgentItem,
     task("t3", "running", { description: "", prompt: `${"é".repeat(119)}👍 more` }, { sub: inside }),
     task("t4", "running", { description: "Thinking" }),
-    ...["waiting", "error", "denied", "stopped"].map((s, i) => task(`e${i}`, s, {})),
+    ...(["waiting", "error", "denied", "stopped"] as const).map((s, i) => task(`e${i}`, s, {})),
     task("t5", "done", { description: "Was in the background" }, behind("done")),
     tool("t6", "task", "running", { description: "No agent yet" }),
   ];
