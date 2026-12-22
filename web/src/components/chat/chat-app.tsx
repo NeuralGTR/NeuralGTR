@@ -31,8 +31,8 @@ import { AccountMenu, SignupNudge } from "@/components/account/account-menu";
 import { NUDGE_KEY, NUDGE_NEVER, nudgeAfterSend, nudgeLater } from "@/lib/accounts/client";
 import { settingsLink, withoutSettingsLink, type GoogleResult } from "@/lib/accounts/settings-link";
 import { estimateTokens } from "@/lib/chat/attachments";
+import { chatContextInfo } from "@/lib/chat/context-info";
 import { contextUsage } from "@/lib/chat/context-usage";
-import { chatUsage, spendState } from "@/lib/chat/chat-usage";
 import { useLocalModels } from "@/hooks/use-local-models";
 import { ModelSwitchNote } from "@/components/chat/model-switch-note";
 import { modelSwitch } from "@/lib/chat/model-switch";
@@ -44,7 +44,7 @@ import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop/desktop-app";
 import { activePreset, pickModel, pickPreset } from "@/lib/models/presets";
 import { externalModelId } from "@/lib/models/providers";
 import { identityBlock } from "@/lib/models/identity";
-import { isAnywhereModel, waitLabel } from "@/lib/models/anywhere";
+import { waitLabel } from "@/lib/models/anywhere";
 import { modelTitle } from "@/lib/models/model-strengths";
 import { schedulesOffered } from "@/lib/schedules/schedules-machine";
 import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/chat/canvas";
@@ -62,7 +62,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { useVoiceMode } from "@/hooks/use-voice-mode";
 import { useRealtimeVoice } from "@/hooks/use-realtime-voice";
 import { REALTIME_MODEL, REALTIME_VOICES, type RealtimeVoice } from "@/lib/voice/realtime-request";
-import type { Conversation, Project, SpendLimits } from "@/types/chat";
+import type { Project } from "@/types/chat";
 
 import { ActionMenu } from "./action-menu";
 import { DonateDialog } from "./donate-dialog";
@@ -658,18 +658,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
       modEnter={chat.settings.sendKey === "mod-enter"}
       context={
         currentModel
-          ? {
-              ...usage,
-              contextLength: chatWindow(currentModel),
-              model: modelTitle(currentModel, chat.settings.modelOptions[currentModel.id]?.alias),
-              where: isAnywhereModel(currentModel) ? currentModel.provider!.label : currentModel.provider ? `${currentModel.provider.label}, your key` : "NeuralGTR servers",
-              messages: messages.length,
-              summarized: !!chat.active?.summary,
-              lastReply: lastStats ? { tokens: lastStats.tokens, perSecond: lastStats.ms > 0 ? (lastStats.tokens / lastStats.ms) * 1000 : 0 } : undefined,
-              maxReply: chat.settings.modelOptions[currentModel.id]?.maxTokens ?? chat.settings.maxTokens,
-              chat: chatUsage(messages),
-              limits: currentModel.pricing && chat.activeId ? spendRows(chat.conversations, chat.activeId, chat.settings.spendLimits) : undefined,
-            }
+          ? chatContextInfo(chat.active, currentModel, usage, chat.settings, chat.conversations)
           : undefined
       }
       disabled={!!chat.serverError && chat.models.length === 0}
@@ -1318,14 +1307,4 @@ function ChatView({ initialView }: { initialView: AppView }) {
       <ReportDialog open={reportFor !== null} onClose={() => setReportFor(null)} target={reportFor ?? {}} />
     </div>
   );
-}
-
-/** The context card's spending-limit rows: each limit set, with what is spent against it. */
-function spendRows(conversations: Conversation[], convId: string, limits: SpendLimits | undefined) {
-  if (!limits?.chat && !limits?.day) return undefined;
-  const s = spendState(conversations, convId, limits, Date.now());
-  return [
-    ...(limits.chat ? [{ kind: "chat" as const, spent: s.chat, limit: limits.chat }] : []),
-    ...(limits.day ? [{ kind: "day" as const, spent: s.day, limit: limits.day }] : []),
-  ];
 }

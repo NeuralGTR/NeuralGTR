@@ -160,7 +160,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       steer.ts (queued messages that join a running reply between tool rounds),
                       side-question.ts + side-question-machine.ts (quotes from a reply, side questions, the long-message fold; also in Code, components/chat/long-text.tsx),
                       checkpoint.ts (the structured summary format + prompt, shared with Code compaction),
-                      context-usage.ts (context meter count; components/chat/context-meter.tsx), chat-usage.ts (tokens and cost per reply and chat), loop-guard.ts (ends looping replies), tool-runs.ts (a run of tool calls as one quiet line, like Code's),
+                      context-usage.ts (context meter count; components/chat/context-meter.tsx), context-info.ts (the meter's figures and lines, shared with the native app), chat-usage.ts (tokens and cost per reply and chat), loop-guard.ts (ends looping replies), tool-runs.ts (a run of tool calls as one quiet line, like Code's),
                       wait-status.ts (what a slow reply start says); model-switch.ts (what another model picked mid-chat has to read again); attachments.ts (reading files; attachment-drawing.ts, loaded when needed, draws pictures and PDF pages in a page) + attachment-content.ts (messages as model content, no PDF code: the agent loop and ngtr use it), image-describe.ts (our vision model describes images for our text-only models), attachment-text.ts (attached files vs typed text:
                       links and queries only from the typed part), file-store.ts (whole text of big attachments in IndexedDB, searched
                       in full), retrieval.ts (hybrid BM25 + embedding document search); canvas.ts (side editor the model edits);
@@ -173,7 +173,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       NEURALGTR_RESEARCH_MODELS, docs/product/web.md#research-models),
                       catalog.ts (models.dev catalog: windows, prices, vision of external models; server side lib/server/catalog.ts,
                       NEURALGTR_MODEL_CATALOG_URL, docs/product/providers.md#model-catalog),
-                      model-tags.ts (picker families + tags), model-strengths.ts (picker names, blurbs and "Best for chat/coding/vision" ranks,
+                      model-tags.ts (picker families, tags and the line of facts), model-strengths.ts (picker names, blurbs and "Best for chat/coding/vision" ranks,
                       docs/product/web.md#best-for), model-servers.ts (routing rules for NEURALGTR_API_URLS);
                       bring your own model (docs/product/providers.md): providers.ts (types, presets incl. DeepSeek/Gemini/xAI, validation),
                       device-providers.ts (keys kept in the browser), edit-connection.ts (adding, changing, testing and removing a connection, on this device or in the account), model-options.ts (per-model options, helper model), provider-api.ts,

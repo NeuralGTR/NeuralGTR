@@ -4,8 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { BoltIcon, CheckIcon, ChevronDownIcon, ImageIcon, KeyIcon, MonitorIcon, ShuffleIcon, VideoIcon } from "@/components/ui/icons";
-import { chatWindow, type ModelInfo } from "@/lib/chat/api-client";
-import { priceLabel, shortTokens } from "@/lib/models/catalog";
+import type { ModelInfo } from "@/lib/chat/api-client";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { takeStartedModel } from "@/lib/models/local-models";
 import { isLocalModel } from "@/lib/models/model-choice";
@@ -13,7 +12,7 @@ import { isAnywhereModel } from "@/lib/models/anywhere";
 import { customModelId, type ModelOptions } from "@/lib/models/model-options";
 import type { ModelPreset } from "@/lib/models/presets";
 import { bestFor, isFast, modelCard, modelTitle, rankedFor, rankedStrengths, type Strength } from "@/lib/models/model-strengths";
-import { isGtrFineTune, modelFamily, modelTags } from "@/lib/models/model-tags";
+import { isGtrFineTune, modelFacts, modelFamily, modelTags } from "@/lib/models/model-tags";
 
 import { LocalOffer } from "./local-model-offer";
 
@@ -118,8 +117,6 @@ export function ModelPicker({
     };
   }, [open]);
 
-  // Chats fit history into the chat window of our hosted models; Code uses the whole window.
-  const windowOf = (m: ModelInfo) => (forChat ? chatWindow(m) : m.context_length);
   const nameOf = (id: string) => modelTitle({ id }, options[id]?.alias);
   const q = filter.trim().toLowerCase();
   const shown = q ? models.filter((m) => `${m.id} ${nameOf(m.id)} ${m.provider?.label ?? ""}`.toLowerCase().includes(q)) : models;
@@ -160,15 +157,9 @@ export function ModelPicker({
   const row = (m: ModelInfo) => {
     const card = modelCard(m);
     const top = tops.get(m.id);
-    // The quiet facts line: the plain tags that say something (the usual "No content filter" and "Not fine-tuned" go to the
-    // tooltip), then the context size.
+    // The tags it leaves out go to the tooltip.
     const tags = modelTags(m);
-    const facts = [
-      ...tags.filter((t) => t.id !== "unfiltered" && t.id !== "notTuned"),
-      ...(windowOf(m) ? [{ label: shortTokens(windowOf(m)!), note: tr("remembersAbout", { tokens: windowOf(m)!, where: forChat ? "chat" : "session" }) }] : []),
-      // External models: the provider's price, from the model catalog (lib/models/catalog.ts).
-      ...(m.pricing ? [priceLabel(m.pricing)] : []),
-    ];
+    const facts = modelFacts(m, forChat);
     const allTags = tags.map((t) => `${t.label}: ${t.note}`).join("\n");
     return (
       <li key={m.id}>

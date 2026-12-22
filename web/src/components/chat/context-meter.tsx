@@ -1,33 +1,10 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
-import { formatCost, type ChatUsage } from "@/lib/chat/chat-usage";
+import { chatTotal, contextRows, type ContextInfo } from "@/lib/chat/context-info";
 import { contextShare } from "@/lib/chat/context-usage";
-
-export interface ContextInfo {
-  /** Tokens the chat takes now (lib/chat/context-usage.ts). */
-  used: number;
-  /** `used` is the server's own count, not an estimate. */
-  exact: boolean;
-  contextLength?: number;
-  /** The model's display name. */
-  model: string;
-  /** Where the chat goes: "NeuralGTR servers" or the provider's name. */
-  where: string;
-  messages: number;
-  /** Older turns are folded into a summary (lib/chat/context.ts). */
-  summarized: boolean;
-  /** The last reply: its length and speed. */
-  lastReply?: { tokens: number; perSecond: number };
-  /** Longest reply allowed (Settings → Responses or the model's own option). */
-  maxReply: number;
-  /** Every reply in this chat added up (docs/product/web.md#usage-and-cost). */
-  chat?: ChatUsage;
-  /** Spending limits set for your own keys, with what is spent against each (docs/product/web.md#spending-limits). */
-  limits?: { kind: "chat" | "day"; spent: number; limit: number }[];
-}
 
 /**
  * A small ring in the composer showing how full the model's context window is; clicking it opens
@@ -36,7 +13,6 @@ export interface ContextInfo {
  */
 export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number }) {
   const t = useTranslations("chat.contextMeter");
-  const format = useFormatter();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -65,25 +41,11 @@ export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number
   const r = 7;
   const c = 2 * Math.PI * r;
   const spent = info.chat;
-  // The chat's running total beside the ring: its cost on your own keys, else its tokens (hosted models have no price).
-  const total = spent?.cost != null ? formatCost(spent.cost) : spent?.replies ? t("rows.tokensShort", { count: format.number(spent.input + spent.output, { notation: "compact" }) }) : null;
+  const total = chatTotal(spent);
   const ring = info.contextLength ? t("rows.labelFull", { pct }) : t("rows.label");
   const label = total ? t("rows.labelWithTotal", { ring, total }) : ring;
 
-  const rows: [string, string][] = [
-    [t("rows.model"), info.model],
-    [t("rows.runsOn"), info.where],
-    [t("rows.messages"), format.number(info.messages)],
-    [t("rows.longestReply"), t("rows.tokens", { count: info.maxReply, about: "false" })],
-  ];
-  if (info.lastReply)
-    rows.push([t("rows.lastReply"), t("rows.lastReplyValue", { count: info.lastReply.tokens, perSecond: info.lastReply.perSecond ? Math.round(info.lastReply.perSecond) : 0 })]);
-  if (draft) rows.push([t("rows.draft"), t("rows.tokens", { count: draft, about: String(!info.exact) })]);
-  if (spent?.replies) {
-    rows.push([t("rows.thisChat"), t("rows.thisChatValue", { input: spent.input, output: spent.output, about: String(!!spent.estimated) })]);
-    if (spent.cost !== null) rows.push([t("rows.cost"), t("rows.costValue", { cost: formatCost(spent.cost), unpriced: spent.unpriced ?? 0 })]);
-  }
-  for (const l of info.limits ?? []) rows.push([l.kind === "chat" ? t("rows.chatLimit") : t("rows.dayLimit"), t("rows.limitValue", { spent: formatCost(l.spent), limit: formatCost(l.limit) })]);
+  const rows = contextRows(info, draft);
 
   return (
     <div ref={ref} className="shrink-0">

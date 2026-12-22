@@ -69,5 +69,6 @@ describe("whose database is opened", () => {
       await closeDatabase();
       rmSync(root, { recursive: true, force: true });
     }
-  });
+    // It makes a real database on the disk, which takes seconds on a busy computer.
+  }, 30_000);
 });

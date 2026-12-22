@@ -5,11 +5,14 @@ import { ACCOUNT_FEATURES } from "@/lib/accounts/features";
 import { chatWindow, type ModelInfo } from "@/lib/chat/api-client";
 import { estimateTokens } from "@/lib/chat/attachments";
 import { chatUsage, spendState } from "@/lib/chat/chat-usage";
+import { chatContextInfo, chatTotal, contextRows } from "@/lib/chat/context-info";
 import { contextUsage } from "@/lib/chat/context-usage";
 import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { modelSwitch } from "@/lib/chat/model-switch";
 import { chatEntries, sameTurn, toolRunsState, toolRunsSummary } from "@/lib/chat/tool-runs";
-import { modelTitle } from "@/lib/models/model-strengths";
+import type { ModelOptions } from "@/lib/models/model-options";
+import { bestFor, isFast, modelCard, modelTitle, STRENGTHS, strengthScore } from "@/lib/models/model-strengths";
+import { modelFacts } from "@/lib/models/model-tags";
 import { isLocalModel } from "@/lib/models/model-choice";
 import { initialSchedules } from "@/lib/schedules/schedules-machine";
 import type { Preferences } from "@/lib/sync/preferences";
@@ -18,7 +21,7 @@ import type { ChatMessage } from "@/types/chat";
 import type { AccountView, ChatInfo, ChatMeter, ChatState, MessageView, ModelNameView, RowView } from "./protocol";
 import { attachmentView, chatInfo, messageView, projectView } from "./publish";
 
-const NO_METER: ChatMeter = { context: { used: 0, exact: false }, usage: chatUsage([]), summarized: false, switched: null };
+const NO_METER: ChatMeter = { context: { used: 0, exact: false }, usage: chatUsage([]), summarized: false, switched: null, total: null, rows: [] };
 
 export const emptyState = (): ChatState => ({
   seq: 0,
@@ -79,24 +82,42 @@ function meterOf({ chat }: Workspace): ChatMeter {
   if (!chat.active) return NO_METER;
   const { messages, summary, id } = chat.active;
   const model = chat.models.find((m) => m.id === chat.settings.model);
+  const usage = chatUsage(messages);
   const context = contextUsage(messages, summary ? estimateTokens(summary.text) : 0);
   const last = messages.findLast((m) => m.role === "assistant" && m.stats)?.stats;
   const spend = model?.pricing ? spendState(chat.conversations, id, chat.settings.spendLimits, Date.now()) : null;
   return {
     context,
     contextLength: chatWindow(model),
-    usage: chatUsage(messages),
+    usage,
     ...(spend ? { spend: { chat: spend.chat, day: spend.day, reached: spend.reached?.kind ?? null } } : {}),
     summarized: !!summary,
     switched: chat.isStreaming ? null : modelSwitch(last?.model, model, context.used),
+    total: chatTotal(usage),
+    rows: model ? contextRows(chatContextInfo(chat.active, model, context, chat.settings, chat.conversations), 0) : [],
   };
 }
 
-const modelNameView = (m: ModelInfo, alias?: string): ModelNameView => ({
-  title: modelTitle(m, alias),
-  place: isLocalModel(m) ? "device" : m.provider ? "provider" : "hosted",
-  ...(m.provider ? { provider: m.provider.label } : {}),
-});
+function modelNames(models: ModelInfo[], options: Record<string, ModelOptions>): Record<string, ModelNameView> {
+  const best = bestFor(models);
+  return Object.fromEntries(
+    models.map((m) => {
+      const card = modelCard(m);
+      const ranks = STRENGTHS.map((s) => [s.id, strengthScore(m, s.id)] as const).filter(([, n]) => n > 0);
+      const view: ModelNameView = {
+        title: modelTitle(m, options[m.id]?.alias),
+        place: isLocalModel(m) ? "device" : m.provider ? "provider" : "hosted",
+        ...(m.provider ? { provider: m.provider.label } : {}),
+        ...(card ? { blurb: card.blurb } : {}),
+        best: best.get(m.id) ?? [],
+        ranks: Object.fromEntries(ranks),
+        fast: isFast(m),
+        facts: modelFacts(m, true),
+      };
+      return [m.id, view];
+    }),
+  );
+}
 
 function rowsOf(messages: readonly ChatMessage[], streaming: boolean): RowView[] {
   const place = new Map(messages.map((m, i) => [m.id, i]));
@@ -125,7 +146,7 @@ export function stateOf(w: Workspace, p: Preferences, before: ChatState): ChatSt
     settings: chat.settings,
     look: { theme: p.theme, look: p.look ?? null, language: p.language ?? "auto" },
     models: chat.models,
-    modelNames: Object.fromEntries(chat.models.map((m) => [m.id, modelNameView(m, chat.settings.modelOptions[m.id]?.alias)])),
+    modelNames: modelNames(chat.models, chat.settings.modelOptions),
     serverError: chat.serverError,
     projects: chat.projects.map(projectView),
     memories: chat.memories,

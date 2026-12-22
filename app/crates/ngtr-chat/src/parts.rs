@@ -1,5 +1,6 @@
 //! What comes whole when it changes (`ChatParts` in `web/src/lib/workspace/protocol.ts`).
 
+use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -31,6 +32,22 @@ pub struct ModelName {
     pub place: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
+    /// One line on what it is good at.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blurb: Option<String>,
+    /// The uses it ranks highest for of the models on offer: "chat", "coding", "vision".
+    pub best: Vec<String>,
+    /// How it ranks for each of them it has a rank for.
+    pub ranks: IndexMap<String, f64>,
+    pub fast: bool,
+    pub facts: Vec<Fact>,
+}
+
+/// Something worth saying about a model, and what it means.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Fact {
+    pub label: String,
+    pub note: String,
 }
 
 /// A row of the open chat: a message, or a run of tool calls folded into one quiet line.
@@ -335,6 +352,10 @@ pub struct Meter {
     pub summarized: bool,
     /// The next message goes to another model than the last reply's.
     pub switched: Option<Switched>,
+    /// What the chat came to so far, in words.
+    pub total: Option<String>,
+    /// The meter's card: what each line is, and its value.
+    pub rows: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]

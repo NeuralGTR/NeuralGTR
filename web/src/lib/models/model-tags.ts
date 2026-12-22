@@ -1,5 +1,7 @@
-import type { ModelInfo } from "@/lib/chat/api-client";
+import { chatWindow, type ModelInfo } from "@/lib/chat/api-client";
 import { translator } from "@/lib/i18n/core";
+
+import { priceLabel, shortTokens } from "./catalog";
 
 /**
  * What the model picker says about each model (docs/product/web.md#model-picker): which family it is in,
@@ -43,5 +45,20 @@ export function modelTags(m: ModelInfo): ModelTag[] {
     tuned
       ? { id: "fineTuned", label: t("modelTags.fineTuned"), note: t("modelTags.fineTunedNote") }
       : { id: "notTuned", label: t("modelTags.notTuned"), note: gtr ? t("modelTags.fromScratch") : t("modelTags.asShipped") },
+  ];
+}
+
+/**
+ * The picker's quiet line of facts: the plain tags that say something (the usual "No content filter" and "Not fine-tuned"
+ * are left out), the context (chats fit into the chat window of our hosted models; Code uses the whole one) and the price.
+ */
+export function modelFacts(m: ModelInfo, forChat: boolean): { label: string; note: string }[] {
+  const t = translator("chat");
+  const tokens = forChat ? chatWindow(m) : m.context_length;
+  return [
+    ...modelTags(m).filter((x) => x.id !== "unfiltered" && x.id !== "notTuned"),
+    ...(tokens ? [{ label: shortTokens(tokens), note: t("modelPicker.remembersAbout", { tokens, where: forChat ? "chat" : "session" }) }] : []),
+    // External models: the provider's price, from the model catalog (lib/models/catalog.ts).
+    ...(m.pricing ? [priceLabel(m.pricing)] : []),
   ];
 }

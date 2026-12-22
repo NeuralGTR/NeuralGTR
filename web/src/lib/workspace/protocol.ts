@@ -5,6 +5,7 @@
  * `applyChatEvent`, and commands (commands.ts). Only the open chat's messages cross, and never a provider's key.
  */
 
+import type { Strength } from "@/lib/models/model-strengths";
 import type { AccountFeature } from "@/lib/accounts/features";
 import type { AccountsMode, PublicUser } from "@/lib/accounts/types";
 import type { ModelInfo } from "@/lib/chat/api-client";
@@ -62,6 +63,10 @@ export interface ChatMeter {
   summarized: boolean;
   /** The next message goes to another model than the last reply's. */
   switched: ModelSwitch | null;
+  /** What the chat came to so far, in words. */
+  total: string | null;
+  /** The meter's card: what each line is, and its value. */
+  rows: [string, string][];
 }
 
 /** Who is signed in, and how the account's parts are doing. */
@@ -108,6 +113,15 @@ export interface ModelNameView {
   place: "device" | "provider" | "hosted";
   /** The provider's name, for one of the user's own. */
   provider?: string;
+  /** One line on what it is good at, for a model we know. */
+  blurb?: string;
+  /** What it ranks highest at of the models on offer, in words. */
+  best: string[];
+  /** How it ranks for each use it has a rank for (lib/models/model-strengths.ts). */
+  ranks: Partial<Record<Strength, number>>;
+  fast: boolean;
+  /** Its context, price and what else is worth saying, with what each means. */
+  facts: { label: string; note: string }[];
 }
 
 /** A row of the open chat: a message, or a run of tool calls folded into one quiet line (lib/chat/tool-runs.ts). */

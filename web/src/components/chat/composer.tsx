@@ -39,7 +39,8 @@ import { withQuestion } from "@/lib/chat/side-question";
 
 import { ActionMenu } from "./action-menu";
 import { AttachmentChip } from "./attachment-chip";
-import { ContextMeter, type ContextInfo } from "./context-meter";
+import type { ContextInfo } from "@/lib/chat/context-info";
+import { ContextMeter } from "./context-meter";
 import { MentionBackdrop } from "./mention-backdrop";
 import { MicButton } from "./mic-button";
 
