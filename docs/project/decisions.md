@@ -3960,6 +3960,8 @@ Owner's decision. It replaces [2026-11-25](#2026-11-25-neuralgtr-desktop-on-elec
   A folder per version means the running app's files are never written to.
 - **Node 26 only, the current LTS,** from nodejs.org by SHA-256. It sets the oldest macOS to 13.5.
 - **Linux is built on Ubuntu 22.04,** so it runs from glibc 2.35 on; an older base would need a toolchain of our own. The arm64
-  packages are built on 24.04, since llama.cpp's arm64 build runs on nothing older.
+  packages are built on 24.04, since llama.cpp's arm64 build runs on nothing older. They
+  bring GCC's libatomic and libgomp (GPL-3.0 with the GCC runtime exception): Node and llama-server don't start without them, a slim
+  system lacks them, and an AppImage can't ask for them. Node is only told, with patchelf, to look beside itself.
 - **The installed program is its own crate** (`ngtr-native`), so the window can be run and tested without a package.
 - **New packages:** ureq, semver, tempfile and sys-locale (MIT or Apache-2.0), aws-lc-rs (ISC and Apache-2.0; rustls uses it already).

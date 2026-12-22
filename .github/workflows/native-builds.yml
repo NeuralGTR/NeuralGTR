@@ -98,7 +98,7 @@ jobs:
         # The last three are for its window: a screen, and a graphics card in software.
         run: |
           rustup target add "$(uname -m)-unknown-linux-gnu"
-          sudo apt-get update && sudo apt-get install -y rpm squashfs-tools xvfb mesa-vulkan-drivers libxkbcommon-x11-0
+          sudo apt-get update && sudo apt-get install -y rpm squashfs-tools patchelf libatomic1 libgomp1 xvfb mesa-vulkan-drivers libxkbcommon-x11-0
       - name: Build the packages
         run: node app/packaging/${{ matrix.script }}.mjs ${{ matrix.arches }}
 

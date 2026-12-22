@@ -1,6 +1,6 @@
 // The Linux packages for this computer's processor: `node app/packaging/linux.mjs` makes the .deb, .rpm, AppImage and
-// .tar.gz. Then `linux.mjs flatpak`, `linux.mjs snap` and `linux.mjs aur` make those from the same files. Needs dpkg-deb,
-// rpmbuild and mksquashfs; those three flatpak-builder, snapcraft and makepkg. The .rpm is signed with the key named by
+// .tar.gz. Then `linux.mjs flatpak`, `linux.mjs snap` and `linux.mjs aur` make those from the same files. Needs Debian
+// or Ubuntu with rpmbuild, mksquashfs, patchelf, libatomic1 and libgomp1; those three flatpak-builder, snapcraft and makepkg. The .rpm is signed with the key named by
 // NEURALGTR_LINUX_REPO_KEY when that is set.
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -20,10 +20,25 @@ const place = (from, ...to) => {
   copyFileSync(from, at);
 };
 
+/**
+ * Two libraries a desktop may not have, without which nothing starts: Node needs libatomic, llama-server libgomp. An AppImage
+ * or an archive can't ask for them, so every package brings them. llama-server looks beside itself; Node is told to.
+ */
+function ownLibraries(resources) {
+  const system = `/usr/lib/${arch === "arm64" ? "aarch64" : "x86_64"}-linux-gnu`;
+  const bin = path.join(resources, "bin");
+  copyFileSync(path.join(system, "libatomic.so.1"), path.join(bin, "libatomic.so.1"));
+  copyFileSync(path.join(system, "libgomp.so.1"), path.join(resources, "llama", "libgomp.so.1"));
+  copyFileSync("/usr/share/doc/libgomp1/copyright", path.join(bin, "gcc-libraries-LICENSE.txt"));
+  run("patchelf", ["--set-rpath", "$ORIGIN", path.join(bin, "node")]);
+  run(path.join(bin, "node"), ["--version"]);
+}
+
 async function makeRoot() {
   buildShared();
   rmSync(path.join(out, "linux"), { recursive: true, force: true });
   await resources(arch, path.join(lib, "resources"));
+  ownLibraries(path.join(lib, "resources"));
   copyFileSync(program(arch), path.join(lib, PROGRAM));
   chmodSync(path.join(lib, PROGRAM), 0o755);
   const share = path.join(root, "usr", "share");
@@ -55,7 +70,7 @@ Installed-Size: ${size}
 Section: utils
 Priority: optional
 Homepage: https://github.com/NeuralGTR/NeuralGTR
-Depends: libc6 (>= ${glibc}), libgcc-s1, libstdc++6 (>= ${libstdcxx}), libgomp1, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libvulkan1 | libgl1
+Depends: libc6 (>= ${glibc}), libgcc-s1, libstdc++6 (>= ${libstdcxx}), libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libvulkan1 | libgl1
 Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal
 Description: ${NAME}
  ${ABOUT}
@@ -81,7 +96,7 @@ License: AGPL-3.0-only
 URL: https://github.com/NeuralGTR/NeuralGTR
 # Named here: the programs it carries would otherwise ask for, and offer, things of their own.
 AutoReqProv: no
-Requires: glibc >= ${glibc}, libgcc, libstdc++ >= ${libstdcxx}, libgomp, libX11, libX11-xcb, libXcursor, libXi, libxkbcommon, libxkbcommon-x11, libwayland-client
+Requires: glibc >= ${glibc}, libgcc, libstdc++ >= ${libstdcxx}, libX11, libX11-xcb, libXcursor, libXi, libxkbcommon, libxkbcommon-x11, libwayland-client
 Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal
 %global __os_install_post %{nil}
 %global debug_package %{nil}
@@ -154,7 +169,10 @@ function snap() {
   cpSync(root, path.join(dir, "root"), { recursive: true, verbatimSymlinks: true });
   copyFileSync(path.join(desktop, "assets", "icon-512.png"), path.join(dir, "icon-512.png"));
   filled("snapcraft.yaml", path.join(dir, "snapcraft.yaml"));
-  run("snapcraft", ["pack", "--destructive-mode", "--output", path.join(packages, packageName(arch, "snap"))], { cwd: dir });
+  // It writes only below the folder it runs in.
+  const file = packageName(arch, "snap");
+  run("snapcraft", ["pack", "--destructive-mode", "--output", file], { cwd: dir });
+  copyFileSync(path.join(dir, file), path.join(packages, file));
 }
 
 /** The folder makepkg runs in, with the archive beside its PKGBUILD. */
