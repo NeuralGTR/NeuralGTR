@@ -3,6 +3,7 @@
 //! host or a screen; `link` is the real connection.
 
 mod attach;
+mod bars;
 mod chats;
 mod chats_account;
 pub mod chats_sample;

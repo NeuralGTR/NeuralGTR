@@ -12,6 +12,7 @@ import { diffLines, diffStats, hunks, newLineNumbers, splitUnifiedDiff, unifiedK
 import { matchCommands, slashCommands, type CustomList } from "./commands";
 import { displayPath, filesByTurn, folderEntries } from "./files";
 import { contextParts, sessionStats } from "./stats";
+import { subagentNodes, workingCount } from "./subagent-view";
 import { completeMention, mentionAt, mentionOptions } from "./mentions";
 import { createHost, type HostEnv } from "./host";
 import type { AgentItem, Todo, ToolStatus } from "./loop";
@@ -375,6 +376,28 @@ it("records what an `@` offers, and the word it completes", async () => {
   });
   const offered = ["", "cart", "CART", "src/", "lib", "mts", "my n", "d", "ü", "zzz"].map((query) => ({ query, rows: mentionOptions(query, files, references) }));
   await expect(`${JSON.stringify({ files, references, words, offered }, null, 1)}\n`).toMatchFileSnapshot(fixture("paths.json"));
+});
+
+it("records the tree of a session's subagents", async () => {
+  const usage = (id: string, input: number) => ({ ...said(id, "x"), usage: { input, output: 5 } }) as AgentItem;
+  const task = (id: string, status: string, args: object, over: object = {}) => tool(id, "task", status, args, { subagent: { id: `s-${id}`, agent: "explore" }, ...over });
+  const inside = [usage("i1", 100), tool("i2", "read_file", "done", { path: "a.ts" }), task("i3", "running", { description: "Deeper" }, { sub: [usage("i4", 7), tool("i5", "grep", "running", { pattern: "tax" })] }), tool("i6", "read_file", "running", { path: "b.ts" })];
+  const behind = (status: string) => ({ background: { status }, sub: [usage("b1", 10)] });
+  const items: AgentItem[] = [
+    typed("u1", "first"),
+    task("t1", "done", { description: "Ended before this message" }),
+    task("t2", "done", { description: "Still going\n  in the   background" }, behind("running")),
+    typed("u2", "second"),
+    { ...typed("n", "a note"), auto: "hook" } as AgentItem,
+    task("t3", "running", { description: "", prompt: `${"é".repeat(119)}👍 more` }, { sub: inside }),
+    task("t4", "running", { description: "Thinking" }),
+    ...["waiting", "error", "denied", "stopped"].map((s, i) => task(`e${i}`, s, {})),
+    task("t5", "done", { description: "Was in the background" }, behind("done")),
+    tool("t6", "task", "running", { description: "No agent yet" }),
+  ];
+  const cases = [[], items.slice(1, 3), items];
+  const rows = cases.map((items) => ({ items, nodes: subagentNodes(items), working: workingCount(subagentNodes(items)) }));
+  await expect(lines(rows)).toMatchFileSnapshot(fixture("subagents.json"));
 });
 
 it("records what a session did and what fills its model's window", async () => {

@@ -183,7 +183,7 @@ pub fn drafting(w: &Words, d: &Drafting) -> (String, String) {
 }
 
 /// A tool call in a few words (`toolActivity` in `web/src/lib/agent/activity.ts`).
-fn call_named(w: &Words, name: &str, args: &ngtr_protocol::Extra) -> String {
+pub(crate) fn call_named(w: &Words, name: &str, args: &ngtr_protocol::Extra) -> String {
     let arg = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or_default();
     let path = arg("path");
     match name {
@@ -235,6 +235,11 @@ pub fn doing(w: &Words, a: &Activity) -> String {
         Activity::Paused { open, total } => w.say("code.activity.paused", &[("open", (*open).into()), ("total", (*total).into())]),
         Activity::Done => w.t("code.activity.done"),
         Activity::Compacting => w.t("code.activity.compacting"),
+        Activity::Tool {
+            name,
+            args,
+            subagent: true,
+        } => w.say("code.activity.subagent", &[("what", (&call_named(w, name, args)).into())]),
         Activity::Tool { name, args, .. } => call_named(w, name, args),
         Activity::Drafting { tool, path } => match tool.as_str() {
             "write_file" => w.say(

@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use ngtr_protocol::{HostView, Item, Run, Session};
 use ngtr_session::{
-    Activity, Row, TextChange, activity, files_by_turn, first_change, folders, quiet_run, session_list, text_change, transcript,
+    Activity, Row, SubagentNode, TextChange, activity, files_by_turn, first_change, folders, quiet_run, session_list, subagents,
+    text_change, transcript, working,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -184,4 +185,39 @@ fn a_sessions_figures_are_the_web_apps() {
             .collect();
         pretty_assertions::assert_eq!(Value::from(parts), case.parts);
     }
+}
+
+#[test]
+fn the_tree_of_subagents_is_the_same() {
+    #[derive(Deserialize)]
+    struct Case {
+        items: Vec<Arc<Item>>,
+        nodes: Value,
+        working: usize,
+    }
+    fn ours(nodes: &[SubagentNode]) -> Value {
+        let one = |n: &SubagentNode| {
+            json!({
+                "id": n.id, "title": n.title, "agent": n.agent, "state": n.state.name(), "background": n.background,
+                "doing": n.doing.is_some(), "steps": n.steps, "tokens": n.tokens, "children": ours(&n.children),
+            })
+        };
+        nodes.iter().map(one).collect()
+    }
+    /// The words for what one does are the window's.
+    fn without_words(nodes: &mut Value) {
+        for n in nodes.as_array_mut().unwrap() {
+            n["doing"] = json!(!n["doing"].is_null());
+            without_words(&mut n["children"]);
+        }
+    }
+    let mut most = 0;
+    for mut case in read::<Case>(include_str!("../../../fixtures/subagents.json")) {
+        let nodes = subagents(&case.items);
+        without_words(&mut case.nodes);
+        pretty_assertions::assert_eq!(ours(&nodes), case.nodes);
+        assert_eq!(working(&nodes), case.working);
+        most = most.max(case.working);
+    }
+    assert_eq!(most, 4, "every level is counted");
 }

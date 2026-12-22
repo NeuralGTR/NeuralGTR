@@ -334,8 +334,11 @@ the host reads what a sent message names.
 The ring shows how full the model's window is, the message being typed included, and opens a card with the figures (`meter.rs`, the
 same one in the chats). Different from the web app: the card opens over the ring, not above the whole field.
 
-Not there yet: custom agents, **Local** (cloud computers), the microphone, the goal and subagent lines, plugin prompts, and the
-note when a session changes model.
+Above it (`bars.rs`) are the goal and where it stands, how many subagents are at work, opening to their tree (what each does, its steps
+and tokens, and **Stop** for one), and after a change of model what the new one has to read first. The overview shows the tree too.
+
+Not there yet: custom agents, **Local** (cloud computers), the microphone, plugin prompts, and the line that says a usage limit is
+near (the limits are in Settings, which the window doesn't have for Code yet).
 
 ### The chats
 
@@ -406,7 +409,7 @@ changed since the session's first checkpoint, or what isn't committed when there
 session goes on.
 
 Different from the web app: no **Browser** and **Skills** tabs, previews of files and comments on lines yet; a diff stops after 2,000
-lines; in the overview no agent team, permission rules, plugins, sharing, exports or signing in to a server; times older than a day
+lines; in the overview no permission rules, plugins, sharing, exports or signing in to a server; times older than a day
 are said in days, not as a date; and the panel can't be made wider.
 
 ### The terminal
@@ -569,7 +572,7 @@ hangs or speaks another version.
 
 ## What it doesn't do yet
 
-- **The rest of Code:** the other tabs of the Inspector, goals, automations, worktrees, commits, renaming, and
+- **The rest of Code:** the other tabs of the Inspector, automations, worktrees, commits, renaming, and
   settings.
 - **Chats on the real host.** Their screen is there ([The chats](#the-chats)), but the host doesn't open them yet.
 - **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; nothing is drawn.

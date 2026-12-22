@@ -436,6 +436,11 @@ pub fn button(t: &Theme, words: String, press: crate::Msg) -> El<crate::Msg> {
         .hover_fill(hover(t))
 }
 
+/// The square of **Stop** (`StopIcon`, whose square is 10 of its 24).
+pub fn stop(size: f32) -> El<crate::Msg> {
+    row().fixed().size(size, size).radius(f64::from(size) / 5.0)
+}
+
 /// A switch, 40 by 24 (`Switch` in inspector.tsx), in a box that a finger can hit.
 pub fn switch(t: &Theme, on: bool, name: String, press: crate::Msg) -> El<crate::Msg> {
     let knob = row()

@@ -156,7 +156,14 @@ impl Words {
             Arg::Text(s) => s.parse().ok(),
         };
         match (kind, number) {
-            (Some("number"), Some(n)) => out.push_str(&self.number(n)),
+            (Some("number"), Some(n)) => {
+                let short = parts.next() == Some("compact");
+                out.push_str(&if short {
+                    self.compact(usize::try_from(n).unwrap_or_default())
+                } else {
+                    self.number(n)
+                });
+            }
             (Some("plural"), Some(n)) => {
                 let cases = cases(parts.next().unwrap_or_default());
                 let wanted = [

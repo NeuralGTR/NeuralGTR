@@ -9,13 +9,12 @@ use ngtr_session::{Stats, activity, display_path, stats};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::describe::describe;
 use crate::desk::{Desk, Msg, Out, Panel, Tag};
 use crate::foot::MODES;
 use crate::rows::rewind_menu;
 use crate::sidebar::Do;
 use crate::style::{self, Pic, hover, pic};
-use crate::talk::doing;
+use crate::talk::{call_named, doing};
 
 /// How often the commands in the background are read again while there are any.
 const EVERY: f64 = 3.0;
@@ -248,6 +247,7 @@ impl Desk {
         let project = self.project_of(session);
         let sections = [
             Some(self.status(t)),
+            self.subagents_section(t),
             self.running_now(t),
             Some(self.permissions(t)),
             project.map(|p| self.about_project(t, p)),
@@ -316,6 +316,10 @@ impl Desk {
         section(t, self.say("status"), [line, under])
     }
 
+    fn subagents_section(&self, t: &Theme) -> Option<El<Msg>> {
+        Some(section(t, self.say("subagents"), [self.subagent_tree(t)?]))
+    }
+
     /// The calls being run, commands in the background and helper sessions. Nothing there: nothing shown.
     fn running_now(&self, t: &Theme) -> Option<El<Msg>> {
         let session = self.session()?;
@@ -342,7 +346,7 @@ impl Desk {
         let calls = calls.map(|c| {
             line(
                 Pic::Terminal,
-                lines().child(body(describe(&self.words, &c.name, &c.args)).truncate()),
+                lines().child(body(call_named(&self.words, &c.name, &c.args)).truncate()),
             )
             .key(c.id.clone())
         });

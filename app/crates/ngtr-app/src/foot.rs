@@ -45,8 +45,11 @@ impl Desk {
                 .max_w(768.0 - 2.0 * side)
                 .align(Align::Stretch)
                 .gap(8.0)
+                .maybe(self.goal_bar(t))
+                .maybe(self.subagents_bar(t))
                 .maybe(self.redo_line(t))
                 .maybe(self.tasks(t))
+                .maybe(self.switch_note(t))
                 .child(self.with_menu(t, self.field(t, field), phone))
                 .child(self.under(t)),
         )
@@ -212,7 +215,7 @@ impl Desk {
             all.push(add("later", Pic::Clock, 16.0, "sendWhenThisTurn", "sendWhenThisTurn2", Msg::Later));
             all.push(add("send", Pic::Up, 17.0, "addToTheTask2", "addToTheTask3", Msg::Send));
         }
-        let square = row().fixed().size(9.0, 9.0).radius(2.0).fill(t.on_accent);
+        let square = style::stop(5.8).fill(t.on_accent);
         all.push(circle(t, say("stop"), Msg::Stop).key("stop").child(square));
         all
     }

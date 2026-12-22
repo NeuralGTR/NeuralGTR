@@ -17,6 +17,7 @@ use ngtr_session::{Tabs, TabsEvent, session_list};
 use serde_json::{Value, json};
 
 use crate::attach::{Attached, Handed};
+use crate::bars::Bars;
 use crate::chats::{self, Chats};
 use crate::markdown::{Reading, opens};
 use crate::mention::{Half, Mention};
@@ -93,6 +94,8 @@ pub enum Tag {
     /// This session was taken back to before a message; the answer has its words.
     Rewound(Arc<str>),
     Redone(Arc<str>),
+    /// This subagent was asked to stop.
+    SubagentStopped(String),
     Chat(chats::Asked),
     /// Of the terminal of this project.
     Terminal(Arc<str>, Does),
@@ -153,6 +156,10 @@ pub enum Msg {
     About(About),
     /// In its files or changes.
     Pane(Pane),
+    /// The subagents above the message field, folded or not.
+    Subagents(bool),
+    /// Ends the subagent this `task` call started, and those below it.
+    StopSubagent(String),
     /// Where the caret is in the message field.
     Caret(usize),
     /// How hard the session's model thinks.
@@ -248,6 +255,7 @@ pub struct Desk {
     pub(crate) wide: std::cell::Cell<Option<bool>>,
     pub(crate) facts: Facts,
     pub(crate) panes: Panes,
+    pub(crate) bars: Bars,
     pub(crate) terminals: Terminals,
     pub(crate) chats: Chats,
     /// The host's dialogs, the first in front, with its box ticked or not.
@@ -264,7 +272,7 @@ pub struct Model {
     /// What it is called.
     pub title: String,
     pub(crate) context: u64,
-    listing: Value,
+    pub(crate) listing: Value,
     /// The model of ours that describes pictures for it, when it can't see them itself.
     describer: Option<Value>,
 }
@@ -326,6 +334,7 @@ impl Desk {
             wide: std::cell::Cell::new(None),
             facts: Facts::default(),
             panes: Panes::default(),
+            bars: Bars::default(),
             terminals: Terminals::default(),
             chats: Chats::default(),
             asked: VecDeque::new(),
@@ -409,6 +418,7 @@ impl Desk {
         }
         self.talk = Rc::default();
         self.unfolded = Rc::default();
+        self.bars = Bars::default();
         self.forget_pictures();
         // Each session starts with its overview beside it where there is room, as in the web app.
         (self.panel, self.tab) = (self.wide.get() == Some(true), Panel::Overview);
@@ -632,6 +642,8 @@ impl Desk {
         match tag {
             // Goes to the chats before it comes here.
             Tag::Chat(_) | Tag::Pane(..) => {}
+            // False when it had just ended, which the session shows.
+            Tag::SubagentStopped(_) => {}
             Tag::Command | Tag::Done | Tag::Read | Tag::Terminal(..) => {}
             Tag::Commands(project) => self.have_commands(project, value),
             Tag::Slash(id, typed) => self.command_answered(&id, typed, Ok(value), cx),
@@ -889,6 +901,7 @@ impl App for Desk {
             }
             Msg::Reply(Tag::Pane(ask, project), reply) => self.pane_replied(ask, &project, reply),
             Msg::Reply(tag, Ok(value)) => self.replied(tag, value, cx),
+            Msg::Reply(Tag::SubagentStopped(id), Err(_)) => self.bars.not_stopped(id),
             Msg::Reply(Tag::Models, Err(error)) => self.no_models = Some(error),
             Msg::Reply(Tag::Removed(id), Err(error)) => self.kept(id, error, cx),
             Msg::Reply(Tag::Slash(id, typed), Err(error)) => self.command_answered(&id, typed, Err(error), cx),
@@ -1103,6 +1116,8 @@ impl App for Desk {
             }
             Msg::About(what) => self.about(what, cx),
             Msg::Pane(what) => self.pane(what),
+            Msg::Subagents(on) => self.bars.open = on,
+            Msg::StopSubagent(call) => self.stop_subagent(call),
             Msg::Shell(act) => self.shell(act, cx),
             Msg::Press(button) => self.press(button),
             Msg::Tick => {

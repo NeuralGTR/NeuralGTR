@@ -1146,7 +1146,8 @@ fix, until the last stage. In order:
       ([desktop-core.md](../product/desktop-core.md#sessions-and-tabs))
 - [x] **The Code window's transcript as the web app has it** (2026-12-22): cards, files of each turn, approvals in place, rewinding
       ([desktop-core.md](../product/desktop-core.md#the-transcript))
-- [x] **The Code window's message field as the web app has it** (2026-12-22): its row, model names, and messages for later
+- [x] **The Code window's message field as the web app has it** (2026-12-22): its row, model names, and messages for later, the context meter, the goal,
+      subagents and a change of model
       ([desktop-core.md](../product/desktop-core.md#the-message-field))
 - [x] **The Inspector's overview, files and changes in the Code window** (2026-12-22): status, permissions, project, figures,
       checkpoints, the project's files, diffs, committing and undoing

@@ -1256,6 +1256,107 @@ fn the_context_meter_counts_the_session_and_the_draft() {
     assert_eq!(s.audit(), []);
 }
 
+/// A running session with one subagent under another, and one that ended.
+fn with_subagents() -> Value {
+    let task = |id: &str, status: &str, title: &str, sub: Value| {
+        json!({ "kind": "tool", "id": id, "callId": id, "name": "task", "status": status, "args": { "description": title },
+            "subagent": { "id": id, "agent": "explore" }, "sub": sub, "output": "" })
+    };
+    let grep = json!({ "kind": "tool", "id": "g", "callId": "g", "name": "read_file", "status": "running",
+        "args": { "path": "src/tax.ts" }, "output": "" });
+    let mut view = sample::view();
+    let items = view["sessions"]["s1"]["items"].as_array_mut().unwrap();
+    items.push(json!({ "kind": "user", "id": "more", "text": "Look everywhere", "at": 5 }));
+    let below = task("t2", "running", "Read the tax rules", json!([grep]));
+    items.push(task("t1", "running", "Find where tax is used", json!([below])));
+    items.push(task("t3", "done", "List the tests", json!([])));
+    view["running"]["s1"] = json!({ "pending": null, "queue": [] });
+    view
+}
+
+#[test]
+fn subagents_are_shown_as_a_tree_and_can_be_stopped() {
+    let (mut s, stage) = open(with_subagents());
+    s.set("size 1000x900").unwrap();
+    s.settle();
+    s.find("button \"2 subagents working\"").unwrap();
+    assert!(s.find("#subagent-tree").is_err(), "folded at first");
+    // The overview has the same tree.
+    s.find("heading \"Subagents\"").unwrap();
+    s.find("button \"Stop “Read the tax rules”\"").unwrap();
+    s.click("#close-panel").unwrap();
+    s.settle();
+    s.click("#subagents").unwrap();
+    s.settle();
+    let look = s.look();
+    for words in [
+        "Find where tax is used",
+        "Read the tax rules",
+        "List the tests",
+        "1 step",
+        "\"Reading src/tax.ts\"",
+        "Subagent: Reading src/tax.ts",
+    ] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    let left = |s: &mut Session, name: &str| s.find(&format!("label \"{name}\"")).unwrap().rect.x0;
+    assert!(left(&mut s, "Read the tax rules") > left(&mut s, "Find where tax is used"));
+    // Only one at work can be stopped.
+    assert!(s.find("button \"Stop “List the tests”\"").is_err());
+    stage.take();
+    s.click("button \"Stop “Read the tax rules”\"").unwrap();
+    s.settle();
+    let stop = HostCommand::StopSubagent {
+        id: "s1".into(),
+        tool_id: "t2".to_owned(),
+    };
+    assert_eq!(commands(&stage), [stop]);
+    s.find("label \"Stopping\"").unwrap();
+    assert!(s.click("button \"Stop “Read the tax rules”\"").is_err(), "asked once");
+    stage.say(Msg::Reply(Tag::SubagentStopped("t2".to_owned()), Err("gone".to_owned())));
+    s.settle();
+    assert!(s.look().contains("It couldn't be stopped."), "{}", s.look());
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:#?}");
+}
+
+#[test]
+fn the_goal_says_where_it_stands() {
+    let said = |status: &str, reason: Value| {
+        let mut view = sample::view();
+        view["sessions"]["s1"]["goal"] =
+            json!({ "status": status, "objective": "Every test passes", "round": 3, "quiet": 0, "reason": reason });
+        let (mut s, _stage) = open(view);
+        let look = s.look();
+        assert!(look.contains("Every test passes"), "{look}");
+        assert_eq!(s.audit(), []);
+        look
+    };
+    assert!(said("working", Value::Null).contains("Turn 3 of 10"));
+    assert!(said("checking", Value::Null).contains("Checking the goal after turn 3"));
+    assert!(said("done", json!("All 12 pass.")).contains("Met after 3 turns: All 12 pass."));
+    assert!(said("blocked", json!("It needs a key.")).contains("Ended after 3 turns: It needs a key. Send /goal again"));
+}
+
+/// Another model has to read all of the session again, which costs time, allowance or money.
+#[test]
+fn changing_the_model_says_what_it_costs() {
+    let mut view = sample::view();
+    let items = view["sessions"]["s1"]["items"].as_array_mut().unwrap();
+    for i in items.iter_mut().filter(|i| i["kind"] == "assistant") {
+        i["model"] = json!("gpt-oss-20b");
+    }
+    let (mut s, _stage) = open(view.clone());
+    assert!(!s.look().contains("is new to this chat"), "the same model goes on");
+    view["sessions"]["s1"]["model"] = json!("qwen3.8-27b");
+    let (mut s, _stage) = open(view.clone());
+    let ours = "Qwen3.8 27B is new to this chat, so it reads all of it first (about 1.2K tokens). That uses more of your allowance.";
+    assert!(s.look().contains(ours), "{}", s.look());
+    view["running"]["s1"] = json!({ "pending": null, "queue": [] });
+    let (mut s, _stage) = open(view);
+    assert!(!s.look().contains("is new to this chat"), "it is answering already");
+}
+
 /// What the panel's files and changes asked, without the project.
 fn pane_calls(stage: &Stage) -> Vec<(PaneAsk, &'static str, Value)> {
     let calls = stage.take().into_iter().filter_map(|o| match o {
