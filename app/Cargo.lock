@@ -1347,7 +1347,7 @@ dependencies = [
 [[package]]
 name = "everglass"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=25009e6ad5785ac08b71ce78f67af108ea29276e#25009e6ad5785ac08b71ce78f67af108ea29276e"
+source = "git+https://github.com/NeuralGTR/everglass?rev=77886d1dd81ec1234a919055672c40d28affc33d#77886d1dd81ec1234a919055672c40d28affc33d"
 dependencies = [
  "everglass-agent",
  "everglass-core",
@@ -1357,7 +1357,7 @@ dependencies = [
 [[package]]
 name = "everglass-agent"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=25009e6ad5785ac08b71ce78f67af108ea29276e#25009e6ad5785ac08b71ce78f67af108ea29276e"
+source = "git+https://github.com/NeuralGTR/everglass?rev=77886d1dd81ec1234a919055672c40d28affc33d#77886d1dd81ec1234a919055672c40d28affc33d"
 dependencies = [
  "base64 0.22.1",
  "everglass-core",
@@ -1369,7 +1369,7 @@ dependencies = [
 [[package]]
 name = "everglass-core"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=25009e6ad5785ac08b71ce78f67af108ea29276e#25009e6ad5785ac08b71ce78f67af108ea29276e"
+source = "git+https://github.com/NeuralGTR/everglass?rev=77886d1dd81ec1234a919055672c40d28affc33d#77886d1dd81ec1234a919055672c40d28affc33d"
 dependencies = [
  "accesskit",
  "epaint_default_fonts",
@@ -1384,7 +1384,7 @@ dependencies = [
 [[package]]
 name = "everglass-paint"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=25009e6ad5785ac08b71ce78f67af108ea29276e#25009e6ad5785ac08b71ce78f67af108ea29276e"
+source = "git+https://github.com/NeuralGTR/everglass?rev=77886d1dd81ec1234a919055672c40d28affc33d#77886d1dd81ec1234a919055672c40d28affc33d"
 dependencies = [
  "everglass-core",
  "glifo",
@@ -1397,7 +1397,7 @@ dependencies = [
 [[package]]
 name = "everglass-window"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=25009e6ad5785ac08b71ce78f67af108ea29276e#25009e6ad5785ac08b71ce78f67af108ea29276e"
+source = "git+https://github.com/NeuralGTR/everglass?rev=77886d1dd81ec1234a919055672c40d28affc33d#77886d1dd81ec1234a919055672c40d28affc33d"
 dependencies = [
  "accesskit_winit",
  "arboard",
@@ -1405,6 +1405,7 @@ dependencies = [
  "everglass-paint",
  "kurbo",
  "notify-rust",
+ "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
  "pollster 0.4.0",
  "rfd",

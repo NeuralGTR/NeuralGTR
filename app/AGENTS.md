@@ -10,6 +10,10 @@ What each part does is in [docs/product/desktop-core.md](../docs/product/desktop
   can press an approval's buttons; tests and the sample have it. CI checks this.
 - **Look at a change to the window** with the sample (`cargo run -p ngtr-app --example sample -- --look`, `--picture FILE`), and keep
   `tests/window.rs`' audit clean: every session, window size, theme and language.
+- **The window looks like the web app:** black, white and neutral greys, hairlines rather than boxes, round buttons, Geist
+  ([web.md](../docs/product/web.md#design)). Colors, icons and buttons come from `style.rs`, which follows the web app's
+  `globals.css` and `icons.tsx`: change them together. Before a change to the look is done, put its picture beside the web
+  app's own screen, in light, dark and at phone width; a clean audit doesn't say that it looks right.
 - **`crates/ngtr-protocol` follows the TypeScript types,** field by field. What it doesn't know it keeps or passes over
   (`Other`, `extra`), so a newer host never breaks an older app; what it knows but can't read is an error, never a guess.
 - **Tests replay `fixtures/`,** recorded by `web/src/lib/agent/app-fixtures.test.ts` and, for the app host's questions
@@ -36,7 +40,8 @@ crates/
   ngtr-keychain/      seals the host's secrets with a key in the system's keychain
   ngtr-session/       what the Code window shows: list.rs, activity.rs, transcript.rs, changes.rs
   ngtr-text/          markdown.rs, mend.rs (half-written text), diff.rs
-  ngtr-app/           the window: desk.rs (state and what changes it), view.rs, talk.rs (the transcript, ready to draw), markdown.rs, words.rs
-                      (the message catalogs), link.rs (the real host), main.rs, sample.rs (a made-up host, for tests and examples/sample.rs)
+  ngtr-app/           the window: desk.rs (state and what changes it), view.rs, style.rs (colors, icons, buttons, fonts), talk.rs (the transcript, ready to draw), markdown.rs, words.rs
+                      (the message catalogs), link.rs (the real host), main.rs, sample.rs (a made-up host, for tests and examples/sample.rs);
+                      fonts/ (Geist and its license)
   ngtr-follow/        the command-line program: main.rs, print.rs, ask.rs (the host's questions in the terminal)
 ```

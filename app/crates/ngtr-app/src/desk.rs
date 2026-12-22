@@ -406,6 +406,18 @@ fn endings(filters: Vec<ngtr_protocol::FileFilter>) -> Vec<String> {
 impl App for Desk {
     type Msg = Msg;
 
+    fn theme(&self, dark: bool) -> Theme {
+        crate::style::theme(dark)
+    }
+
+    fn fonts(&self) -> Vec<(everglass::FontUse, Vec<u8>)> {
+        crate::style::fonts()
+    }
+
+    fn merged_title_bar(&self) -> bool {
+        true
+    }
+
     fn start(&mut self, cx: &mut Cx<Msg>) {
         self.link = self.connect.take().map(|connect| connect(cx.proxy()));
     }

@@ -170,12 +170,14 @@ fn quiet_work_folds_and_opens() {
     assert!(!s.look().contains("1 failing"));
     s.click("button \"3 steps\"").unwrap();
     assert!(s.look().contains("1 failing"));
-    s.click("#fold-t4").unwrap();
+    // A change to a file is open to begin with.
     let look = s.look();
     assert!(
         look.contains("+   const net = sum - off;") && look.contains("-   sum + tax(sum) - off;"),
         "{look}"
     );
+    s.click("#fold-t4").unwrap();
+    assert!(!s.look().contains("const net = sum - off;"), "{}", s.look());
 }
 
 #[test]

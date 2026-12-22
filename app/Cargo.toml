@@ -19,7 +19,7 @@ ngtr-text = { path = "crates/ngtr-text" }
 apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
 base64 = "0.23.1"
 chacha20poly1305 = { version = "0.11.0", features = ["getrandom"] }
-everglass = { git = "https://github.com/NeuralGTR/everglass", rev = "25009e6ad5785ac08b71ce78f67af108ea29276e", default-features = false }
+everglass = { git = "https://github.com/NeuralGTR/everglass", rev = "77886d1dd81ec1234a919055672c40d28affc33d", default-features = false }
 clap = { version = "4.6.10", features = ["derive"] }
 comrak = { version = "1.4.0", default-features = false }
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }

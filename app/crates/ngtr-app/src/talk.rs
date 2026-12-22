@@ -83,9 +83,11 @@ impl Talk {
             it
         };
         let mut rows = Vec::new();
+        // What waits for an OK is shown with its question, below the transcript.
+        let asked = run.and_then(|r| r.pending.as_ref()).map(|p| p.tool_id.as_str());
         for row in transcript(&session.items) {
             match row {
-                Row::Item { item, .. } if shows(&item) => rows.push(Line::Item(get(&item))),
+                Row::Item { item, .. } if shows(&item) && asked != Some(item.id()) => rows.push(Line::Item(get(&item))),
                 Row::Item { .. } => {}
                 Row::Quiet { calls } => rows.push(Line::Quiet {
                     id: calls.first().map_or("", |c| c.id()).to_owned(),
@@ -94,7 +96,9 @@ impl Talk {
             }
         }
         if let Some(run) = run {
-            rows.push(Line::Working(doing(words, &activity(session, Some(run)))));
+            if asked.is_none() {
+                rows.push(Line::Working(doing(words, &activity(session, Some(run)))));
+            }
             rows.extend(run.queue.iter().filter_map(|i| match &**i {
                 Item::User(u) => Some(Line::Queued(u.text.clone())),
                 _ => None,
@@ -111,6 +115,19 @@ fn shows(item: &Item) -> bool {
         Item::Assistant(a) => !a.text.trim().is_empty() || a.reasoning.as_deref().is_some_and(|r| !r.trim().is_empty()),
         _ => true,
     }
+}
+
+/// What a call was about, for a line whose icon says what was done with it: a path, a command, a search.
+pub fn about(w: &Words, tool: &ToolItem) -> (String, bool) {
+    let arg = |k: &str| tool.args.get(k).and_then(Value::as_str).filter(|s| !s.is_empty());
+    let what = match tool.name.as_str() {
+        "read_file" | "outline" | "edit_file" | "multi_edit" | "write_file" | "delete_file" | "list_dir" => arg("path"),
+        "run_command" | "start_background" | "run_terminal" => arg("command").and_then(|c| c.lines().next()),
+        "grep" | "glob" => arg("pattern"),
+        "fetch_url" => arg("url"),
+        _ => None,
+    };
+    what.map_or_else(|| (call(w, tool), false), |s| (clip(s, 120), true))
 }
 
 pub fn names(files: &[Attachment]) -> String {

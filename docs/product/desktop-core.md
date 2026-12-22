@@ -198,7 +198,8 @@ The question a session waits with is `HostView::question`, also when a subagent 
 `ngtr-app` draws NeuralGTR Code with [Everglass](https://github.com/NeuralGTR/everglass), our interface framework. So far it has the
 projects and their sessions, search, new and archived sessions, the transcript (Markdown, tool calls that open to their
 output or diff, folded lookups, thinking), approvals, plans, the permission mode, the model, and adding to a running task.
-On a narrow window the session list becomes a drawer. Its words come from the web app's catalogs, in every language.
+On a narrow window the session list becomes a drawer. It has the web app's look: the same colors, icons and font, and on macOS
+it draws up to the top edge with the window's own buttons in the sidebar. Its words come from the web app's catalogs, in every language.
 
 It isn't packaged, so it is told where Node and the host are, both by their full path. Build the host first
 (`cd desktop && npm run web && npm run build`):

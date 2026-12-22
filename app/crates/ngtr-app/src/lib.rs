@@ -6,6 +6,7 @@ mod desk;
 pub mod link;
 mod markdown;
 pub mod sample;
+mod style;
 mod talk;
 mod view;
 pub mod words;

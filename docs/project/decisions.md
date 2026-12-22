@@ -3908,3 +3908,8 @@ Owner's decision. It replaces [2026-11-25](#2026-11-25-neuralgtr-desktop-on-elec
 - **The app is built without the framework's agent part.** An agent that could use the window could approve its own
   commands. CI fails if that part gets into the app's own dependencies.
 - **Crates:** uuid (MIT or Apache-2.0) names new sessions; the rest comes with Everglass.
+- **The look** is the web app's, not one of its own: the first version had Everglass's default colors and font and didn't look
+  like NeuralGTR. `style.rs` holds the web app's tokens and icons.
+- **Geist** (SIL Open Font License 1.1, `app/crates/ngtr-app/fonts/OFL.txt`) comes with the app, about 190 KB, so the window has the same
+  letters on every system. The files are the Latin and Latin Extended subsets that come with Next.js, unpacked from WOFF2; the
+  extended ones are renamed "Geist Ext" and "Geist Mono Ext" so both can be loaded. Other scripts use the system's fonts.
