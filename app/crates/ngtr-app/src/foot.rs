@@ -47,7 +47,7 @@ impl Desk {
                 .gap(8.0)
                 .maybe(self.redo_line(t))
                 .maybe(self.tasks(t))
-                .child(self.with_menu(t, self.field(t, field < NARROW), phone))
+                .child(self.with_menu(t, self.field(t, field), phone))
                 .child(self.under(t)),
         )
     }
@@ -81,7 +81,8 @@ impl Desk {
         }
     }
 
-    fn field(&self, t: &Theme, narrow: bool) -> El<Msg> {
+    fn field(&self, t: &Theme, wide: f32) -> El<Msg> {
+        let narrow = wide < NARROW;
         let w = &self.words;
         let say = |key: &str| w.t(&format!("code.codeWorkspace.{key}"));
         let hint = say(match (self.running(), self.session().map(|s| &s.mode)) {
@@ -119,7 +120,11 @@ impl Desk {
         } else {
             row.child(attach).children(self.settings(t))
         };
-        let row = row.child(spacer()).child(self.models_menu(t)).children(self.buttons(t));
+        let row = row
+            .child(spacer())
+            .maybe(self.session_meter(t, narrow))
+            .child(self.models_menu(t))
+            .children(self.buttons(t));
         col()
             .align(Align::Stretch)
             .px(16.0)

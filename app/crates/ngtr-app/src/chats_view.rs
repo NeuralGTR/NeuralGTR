@@ -15,6 +15,7 @@ use crate::chats_settings::{Section, Setting};
 use crate::chats_settings_view::Page;
 use crate::desk::{Desk, Msg};
 use crate::markdown::{Paper, Reading, SIZE};
+use crate::meter::meter;
 use crate::style::{self, Pic, hover, pic, soft};
 use crate::view::{round, top};
 use crate::words::Words;
@@ -1366,7 +1367,7 @@ impl Look<'_> {
                     .child(plus)
                     .children(on)
                     .child(spacer())
-                    .maybe(self.meter())
+                    .maybe(meter(self.t, self.w, self.s.meter.clone(), self.narrow))
                     .maybe(self.model(false).filter(|_| !phone))
                     .maybe(wait)
                     .child(go),
@@ -1441,144 +1442,11 @@ impl Look<'_> {
                 }),
         )
     }
-
-    /// How full the model's context window is, and what the chat came to (`ContextMeter`).
-    fn meter(&self) -> Option<El<Msg>> {
-        let (t, w) = (self.t, self.w);
-        let m = self.s.meter.clone();
-        if m.rows.is_empty() {
-            return None;
-        }
-        let used = m.context.used.max(0.0);
-        let share = m.context_length.map_or(0.0, |all| used / all as f64);
-        let percent = (share.min(1.0) * 100.0).round() as usize;
-        let tone = match share {
-            s if s >= 0.9 => t.danger,
-            s if s >= 0.7 => t.text,
-            _ => t.muted,
-        };
-        let ring = if m.context_length.is_some() {
-            w.say("chat.contextMeter.rows.labelFull", &[("pct", percent.into())])
-        } else {
-            w.t("chat.contextMeter.rows.label")
-        };
-        let name = match &m.total {
-            Some(total) => w.say(
-                "chat.contextMeter.rows.labelWithTotal",
-                &[("ring", (&ring).into()), ("total", total.into())],
-            ),
-            None => ring,
-        };
-        let drawn = share.min(1.0).max(if used > 0.0 { 0.04 } else { 0.0 });
-        let mark = stack()
-            .fixed()
-            .size(18.0, 18.0)
-            .maybe(arc(1.0).map(|i| icon(&i, 18.0).color(t.border)))
-            .maybe(arc(drawn).map(|i| icon(&i, 18.0).color(tone)));
-        let (theme, words) = (*t, self.w.clone());
-        let total = m.total.clone();
-        Some(
-            row()
-                .key("meter")
-                .fixed()
-                .center()
-                .gap(6.0)
-                .h(36.0)
-                .min_w(32.0)
-                .px(if total.is_some() { 8.0 } else { 0.0 })
-                .radius(18.0)
-                .hover_fill(hover(t))
-                .target()
-                .role(Role::Button)
-                .label(name.clone())
-                .tooltip(name)
-                .child(mark)
-                .maybe(total.filter(|_| !self.narrow || m.usage.cost.is_some()).map(|s| tiny(t, s)))
-                .popup(Side::Above, move || {
-                    let (t, w) = (&theme, &words);
-                    let say_ = |key: &str, args: &[_]| w.say(&format!("chat.contextMeter.{key}"), args);
-                    let about = if m.context.exact { "false" } else { "true" };
-                    let small = |s: String| text(s).font_size(12.0).line_height(16.0 / 12.0);
-                    let note = |key: &str| {
-                        text(w.t(&format!("chat.contextMeter.{key}")))
-                            .font_size(11.0)
-                            .line_height(16.0 / 11.0)
-                            .color(t.muted)
-                    };
-                    let of = match m.context_length {
-                        Some(all) => {
-                            let args = [
-                                ("about", about.into()),
-                                ("used", (used as usize).into()),
-                                ("total", (all as usize).into()),
-                            ];
-                            say_("ofTokens", &args)
-                        }
-                        None => say_("tokensThisModelDoesn", &[("about", about.into()), ("used", (used as usize).into())]),
-                    };
-                    let part = (share.min(1.0) as f32).max(if used > 0.0 { 0.02 } else { 0.0 });
-                    let bar = m.context_length.map(|_| {
-                        let done = row()
-                            .h(6.0)
-                            .w_part(part)
-                            .radius(3.0)
-                            .fill(if share >= 0.9 { t.danger } else { t.text });
-                        row().h(6.0).radius(3.0).clip().fill(t.surface).child(done)
-                    });
-                    let line = |(what, value): &(String, String)| {
-                        row()
-                            .gap(12.0)
-                            .child(small(what.clone()).color(t.muted).fixed())
-                            .child(spacer())
-                            .child(small(value.clone()).truncate())
-                    };
-                    let title = row()
-                        .gap(12.0)
-                        .child(say(w.t("chat.contextMeter.contextWindow")).weight(500.0).grow())
-                        .maybe(m.context_length.map(|_| say(format!("{percent}%")).color(tone)));
-                    let price = (m.usage.replies > 0).then(|| {
-                        note(if m.usage.cost.is_some() {
-                            "costIsForYour"
-                        } else {
-                            "tokensOfThisChat"
-                        })
-                    });
-                    ui::menu(t)
-                        .role(Role::Dialog)
-                        .label(w.t("chat.contextMeter.contextAndModelDetails"))
-                        .w(304.0)
-                        .p(16.0)
-                        .gap(12.0)
-                        .radius(16.0)
-                        .fill(t.background)
-                        .child(col().align(Align::Stretch).gap(2.0).child(title).child(small(of).color(t.muted)))
-                        .maybe(bar)
-                        .child(ui::divider(t))
-                        .child(col().align(Align::Stretch).gap(6.0).children(m.rows.iter().map(line)))
-                        .maybe(price)
-                        .maybe(m.summarized.then(|| note("thisChatOutgrewThe")))
-                }),
-        )
-    }
 }
 
 /// Words the web app sets paler than its quiet ones, for what is said better elsewhere on the row.
 fn faint(words: El<Msg>) -> El<Msg> {
     words.allow(Rule::Contrast, "the model menu's side notes are as pale as the web app's")
-}
-
-/// Part of a circle from its top, clockwise, as the context meter's.
-fn arc(share: f64) -> Option<Icon> {
-    if share <= 0.0 {
-        return None;
-    }
-    if share >= 0.999 {
-        return Icon::lines("M9 2a7 7 0 1 1 0 14a7 7 0 1 1 0-14", 18.0, 2.25);
-    }
-    let turn = share * std::f64::consts::TAU;
-    let (x, y) = (9.0 + 7.0 * turn.sin(), 9.0 - 7.0 * turn.cos());
-    let far = i32::from(share > 0.5);
-    Icon::lines(&format!("M9 2A7 7 0 {far} 1 {x:.3} {y:.3}"), 18.0, 2.25)
 }
 
 /// A model that can be picked.

@@ -17,6 +17,7 @@ mod local_models;
 mod local_models_view;
 mod markdown;
 mod mention;
+mod meter;
 mod models_settings;
 mod models_settings_view;
 mod overview;

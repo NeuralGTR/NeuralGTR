@@ -87,9 +87,11 @@ pub(crate) struct Facts {
     background: Vec<Command>,
     /// A look at the commands in the background is on its way.
     looking: bool,
-    /// What the figures were worked out from.
+    /// What the commands in the background were last asked for.
     of: Option<(Arc<str>, usize, bool)>,
     stats: Stats,
+    /// What the figures were worked out from.
+    counted: Option<(Arc<str>, usize, bool)>,
     /// A name being typed for a session, and how often it changed.
     title: Option<(Arc<str>, String)>,
     typed: u32,
@@ -100,24 +102,31 @@ impl Desk {
         self.panel && self.tab == Panel::Overview
     }
 
+    pub(crate) fn session_stats(&self) -> &Stats {
+        &self.facts.stats
+    }
+
     /// After every change of the session or the panel: works out again only what may be different.
     pub(crate) fn overview_changed(&mut self) {
+        let Some(session) = self.session().cloned() else { return };
+        let of = Some((session.id.clone(), session.items.len(), self.running()));
+        // The message field shows them too.
+        if self.facts.counted != of {
+            self.facts.stats = stats(&session.items);
+            self.facts.counted.clone_from(&of);
+        }
         if !self.overview_shown() {
             return;
         }
-        let Some(session) = self.session().cloned() else { return };
-        let of = Some((session.id.clone(), session.items.len(), self.running()));
         let news = self.facts.of != of;
-        if news {
-            self.facts.stats = stats(&session.items);
-            self.facts.of = of;
-        }
+        self.facts.of = of;
         let Some(project) = self.work_project() else { return };
         if self.facts.project != project {
             self.facts = Facts {
                 project,
                 of: self.facts.of.take(),
                 stats: std::mem::take(&mut self.facts.stats),
+                counted: self.facts.counted.take(),
                 title: self.facts.title.take(),
                 typed: self.facts.typed,
                 ..Facts::default()

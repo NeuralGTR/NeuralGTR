@@ -331,8 +331,11 @@ aren't offered.
 window ranks them itself (`ngtr_text::paths`, checked against what the web app's code answers in `app/fixtures/paths.json`), and
 the host reads what a sent message names.
 
-Not there yet: custom agents, **Local** (cloud computers), how full the model's window is, the microphone, the
-goal and subagent lines, plugin prompts, and the note when a session changes model.
+The ring shows how full the model's window is, the message being typed included, and opens a card with the figures (`meter.rs`, the
+same one in the chats). Different from the web app: the card opens over the ring, not above the whole field.
+
+Not there yet: custom agents, **Local** (cloud computers), the microphone, the goal and subagent lines, plugin prompts, and the
+note when a session changes model.
 
 ### The chats
 

@@ -1230,6 +1230,32 @@ fn a_session_without_checkpoints_lists_everything_uncommitted() {
     assert!(s.look().contains("Uncommitted changes"), "{}", s.look());
 }
 
+/// The ring in the message field counts the session and what is being typed.
+#[test]
+fn the_context_meter_counts_the_session_and_the_draft() {
+    let (mut s, _stage) = alone();
+    let full = |s: &mut Session| s.find("#meter").unwrap().name;
+    assert_eq!(full(&mut s), "Context 1% full");
+    s.fill("#message", &"word ".repeat(2621)).unwrap();
+    s.settle();
+    assert_eq!(full(&mut s), "Context 3% full");
+    s.click("#meter").unwrap();
+    s.settle();
+    s.find("dialog \"Context and model details\"").unwrap();
+    for words in [
+        "about 4,428 of 131,072 tokens",
+        "gpt-oss-20b",
+        "NeuralGTR servers",
+        "8,192 tokens",
+        "Your draft",
+        "about 3,276 tokens",
+    ] {
+        s.find(&format!("label \"{words}\"")).unwrap_or_else(|e| panic!("{words}: {e}"));
+    }
+    assert!(s.find("label \"Last reply\"").is_err());
+    assert_eq!(s.audit(), []);
+}
+
 /// What the panel's files and changes asked, without the project.
 fn pane_calls(stage: &Stage) -> Vec<(PaneAsk, &'static str, Value)> {
     let calls = stage.take().into_iter().filter_map(|o| match o {
