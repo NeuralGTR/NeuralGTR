@@ -43,7 +43,7 @@ jobs:
         working-directory: desktop
       - run: for s in main agent cli web; do node "scripts/build-$s.mjs"; done
         working-directory: desktop
-      - run: tar -czf shared.tar.gz desktop/dist/app-host.js desktop/dist/app-host-child.cjs desktop/build/web desktop/build/agent-host desktop/build/cli
+      - run: tar -czf shared.tar.gz desktop/dist/app-host* desktop/build/web desktop/build/agent-host desktop/build/cli
       # One key for all systems of this run. It signs nothing outside of it.
       - run: node app/packaging/release.mjs key update-key.pem > update-key.pub
       - uses: actions/upload-artifact@v7
@@ -63,13 +63,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Linux on the oldest system there is a runner for: a program runs on the C library it was built with, and newer.
+        # Linux on the oldest system that runs it: a program runs on the C library it was built with, and newer. llama.cpp's
+        # arm64 build needs Ubuntu 24.04's, its x64 one runs from 22.04 on.
         include:
           - { name: macOS (arm64, x64), os: macos-latest, script: mac, arches: arm64 x64, update: arm64 }
           - { name: Windows (x64), os: windows-latest, script: windows, arches: x64, update: x64 }
           - { name: Windows (arm64), os: windows-11-arm, script: windows, arches: arm64 }
           - { name: Linux (x64), os: ubuntu-22.04, script: linux, arches: "", update: "yes" }
-          - { name: Linux (arm64), os: ubuntu-22.04-arm, script: linux, arches: "" }
+          - { name: Linux (arm64), os: ubuntu-24.04-arm, script: linux, arches: "" }
     defaults:
       run:
         shell: bash

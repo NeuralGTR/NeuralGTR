@@ -92,14 +92,16 @@ export async function resources(arch, to) {
   for (const f of [...helpers, "rg-LICENSE.txt"]) copyFileSync(path.join(desktop, "build", "bin", arch, f), path.join(bin, f));
   cpSync(path.join(desktop, "build", "llama", arch), path.join(to, "llama"), { recursive: true });
   for (const d of ["web", "agent-host", "cli"]) cpSync(path.join(desktop, "build", d), path.join(to, d), { recursive: true });
-  for (const f of ["app-host.js", "app-host-child.cjs"]) copyFileSync(path.join(desktop, "dist", f), path.join(host, f));
+  // The host and the programs it starts from beside it.
+  const dist = path.join(desktop, "dist");
+  for (const f of readdirSync(dist).filter((f) => /^app-host(-child|-chats)?\.c?js$/.test(f))) copyFileSync(path.join(dist, f), path.join(host, f));
   writeFileSync(path.join(host, "package.json"), '{ "type": "module" }\n');
   // Never the Electron app's feed: this app updates itself, from its own (crates/ngtr-update).
   const accountServer = process.env.NEURALGTR_ACCOUNT_SERVER?.trim() || null;
   writeFileSync(path.join(host, "build-info.json"), JSON.stringify({ updateFeed: null, accountServer }, null, 2) + "\n");
   copyFileSync(path.join(app, "..", "LICENSE"), path.join(to, "LICENSE.txt"));
   if (!windows) for (const f of ["node", ...helpers]) chmodSync(path.join(bin, f), 0o755);
-  for (const f of ["bin/" + exe("node"), "llama/" + exe("llama-server"), "web/server.js", "agent-host/host.cjs", "cli/ngtr.cjs"]) {
+  for (const f of ["bin/" + exe("node"), "llama/" + exe("llama-server"), "host/app-host.js", "host/app-host-child.cjs", "web/server.js", "agent-host/host.cjs", "cli/ngtr.cjs"]) {
     if (!existsSync(path.join(to, f))) throw new Error(`The package has no ${f}.`);
   }
 }

@@ -327,7 +327,8 @@ node app/packaging/linux.mjs flatpak     # from the same files; snap and aur too
 - **Every package brings its own Node,** never one from `PATH`, with the host, the web app, the agent's host, `ngtr`, the Rust helpers,
   ripgrep and llama-server beside it. Node, the Windows installer's compiler and the AppImage runtime are pinned by version and
   SHA-256 in `app/packaging/pins.json`; a download that doesn't match stops the build.
-- **Oldest systems:** macOS 13.5 (Node's own limit), Windows 10 1809, and Linux with glibc 2.35 (Ubuntu 22.04).
+- **Oldest systems:** macOS 13.5 (Node's own limit), Windows 10 1809, and Linux with glibc 2.35 (Ubuntu 22.04), on
+  arm64 glibc 2.39 (Ubuntu 24.04), which the bundled llama-server needs there.
 - **On Windows** the program sits beside a folder named after its version. An installer writes the new folder whole, then
   replaces the program, so one that stops halfway leaves the old app. It installs for one user, without an administrator, and
   waits for the app to close instead of ending it.

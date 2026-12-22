@@ -8,6 +8,8 @@ import path from "node:path";
 import { ABOUT, buildShared, desktop, here, ID, NAME, out, packageName, packages, pinned, PROGRAM, program, resources, run, version } from "./stage.mjs";
 
 const arch = process.arch;
+/** The oldest C and C++ libraries it runs with: those of the system CI builds it on, and that the pinned llama-server needs. */
+const [glibc, libstdcxx] = arch === "arm64" ? ["2.39", "14"] : ["2.35", "12"];
 /** The installed files, as they are below /. */
 const root = path.join(out, "linux", "root");
 const files = path.join(here, "linux");
@@ -53,7 +55,7 @@ Installed-Size: ${size}
 Section: utils
 Priority: optional
 Homepage: https://github.com/NeuralGTR/NeuralGTR
-Depends: libc6 (>= 2.35), libgcc-s1, libstdc++6, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libvulkan1 | libgl1
+Depends: libc6 (>= ${glibc}), libgcc-s1, libstdc++6 (>= ${libstdcxx}), libgomp1, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libvulkan1 | libgl1
 Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal
 Description: ${NAME}
  ${ABOUT}
@@ -79,7 +81,7 @@ License: AGPL-3.0-only
 URL: https://github.com/NeuralGTR/NeuralGTR
 # Named here: the programs it carries would otherwise ask for, and offer, things of their own.
 AutoReqProv: no
-Requires: glibc >= 2.35, libgcc, libstdc++, libX11, libX11-xcb, libXcursor, libXi, libxkbcommon, libxkbcommon-x11, libwayland-client
+Requires: glibc >= ${glibc}, libgcc, libstdc++ >= ${libstdcxx}, libgomp, libX11, libX11-xcb, libXcursor, libXi, libxkbcommon, libxkbcommon-x11, libwayland-client
 Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal
 %global __os_install_post %{nil}
 %global debug_package %{nil}
