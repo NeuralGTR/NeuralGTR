@@ -6,8 +6,8 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::{
-    Account, Canvas, ChatInfo, Extra, Knowledge, Look, Memory, Message, Meter, Model, ModelName, Palette, Project, Queued, Row, Schedules,
-    Settings,
+    Account, Canvas, ChatInfo, Download, Extra, Knowledge, Local, LocalSetup, Look, Memory, Message, Meter, Model, ModelName, Palette,
+    Project, Queued, Row, Schedules, Settings, Tile,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -69,6 +69,10 @@ pub enum Part {
     Knowledge(Arc<Knowledge>),
     Schedules(Arc<Schedules>),
     Account(Arc<Account>),
+    Local(Option<Arc<Local>>),
+    LocalDownload(Arc<Download>),
+    LocalSetup(Arc<LocalSetup>),
+    MakerTiles(Arc<IndexMap<String, Tile>>),
     Rows(Arc<Vec<Row>>),
     Queue(Arc<Vec<Queued>>),
     Canvas(Option<Arc<Canvas>>),
@@ -159,6 +163,10 @@ fn part<E: Error>(name: &str, ev: &mut Extra) -> Result<Part, E> {
         "knowledge" => Part::Knowledge(take(ev, "value")?),
         "schedules" => Part::Schedules(take(ev, "value")?),
         "account" => Part::Account(take(ev, "value")?),
+        "local" => Part::Local(take(ev, "value")?),
+        "localDownload" => Part::LocalDownload(take(ev, "value")?),
+        "localSetup" => Part::LocalSetup(take(ev, "value")?),
+        "makerTiles" => Part::MakerTiles(take(ev, "value")?),
         "queue" => Part::Queue(take(ev, "value")?),
         "canvas" => Part::Canvas(take(ev, "value")?),
         "meter" => Part::Meter(take(ev, "value")?),

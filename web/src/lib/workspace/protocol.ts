@@ -6,6 +6,10 @@
  */
 
 import type { AvatarBlend } from "@/lib/accounts/avatar";
+import type { TileView } from "@/components/ui/brands";
+import type { Specialist } from "@/lib/models/local-jobs";
+import type { DownloadState, FoundModel, LocalModel, LocalStatus, SearchResult, Suggestion } from "@/lib/models/local-models";
+import type { SetupPlan, SetupState } from "@/lib/models/local-setup-machine";
 import type { Strength } from "@/lib/models/model-strengths";
 import type { AccountFeature } from "@/lib/accounts/features";
 import type { AccountsMode, PublicUser } from "@/lib/accounts/types";
@@ -136,6 +140,30 @@ export interface ModelNameView {
   efforts: readonly string[];
 }
 
+/** Whose model it is (`makerTiles`), where we can tell. */
+export type Made<T> = T & { maker?: string };
+
+/**
+ * The models that run on this computer (docs/product/local-models.md), as Settings shows them: `LocalStatus` without the
+ * gateway's address and key, which stay in the host.
+ */
+export interface LocalView extends Omit<LocalStatus, "gateway" | "download" | "models" | "found" | "suggestions" | "better"> {
+  /** `reading`: it reads the open chat ahead, and how far it is. */
+  models: Made<LocalModel & { reading?: { share: number | null } }>[];
+  found: Made<FoundModel>[];
+  suggestions: Made<Suggestion>[];
+  /** Models for one job that aren't here yet. */
+  specialists: Made<Specialist>[];
+}
+
+/** The best setup for this computer: what it would be, and how far setting it up is. */
+export interface LocalSetupView {
+  plan: SetupPlan | null;
+  state: SetupState;
+}
+
+export type LocalFound = Made<SearchResult>[];
+
 /** A row of the open chat: a message, or a run of tool calls folded into one quiet line (lib/chat/tool-runs.ts). */
 export interface RowView {
   id: string;
@@ -164,6 +192,13 @@ export interface ChatParts {
   knowledge: KnowledgeView;
   schedules: SchedulesState;
   account: AccountView;
+  /** Null until the host has looked. */
+  local: LocalView | null;
+  /** The download that runs or failed; on its own, as it changes many times while it runs. */
+  localDownload: Made<DownloadState>;
+  localSetup: LocalSetupView;
+  /** The makers' logos, by name. They never change while the app runs. */
+  makerTiles: Record<string, TileView>;
   /** Of the open chat, as are the ones up to `meter`. */
   rows: RowView[];
   queue: QueuedView[];

@@ -6,12 +6,14 @@
 
 mod command;
 mod event;
+mod local;
 mod message;
 mod parts;
 mod state;
 
 pub use command::*;
 pub use event::{ChatEvent, Part, TextField};
+pub use local::*;
 pub use message::*;
 pub use parts::*;
 pub use state::{ChatInfo, ChatState, SharedInfo};

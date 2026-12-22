@@ -17,10 +17,10 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * In NeuralGTR Desktop: local models appear in the model picker (lib/models/local-models.ts). The chat's chosen one is
  * loaded when the window opens and when the user picks another, so a message doesn't wait for it, as far as Settings
  * says so for this `place`; one that was unloaded after a while without use is loaded by the next message.
- * `onGone` runs when the chosen one was deleted, for the chat to pick another.
+ * `onGone` runs when the chosen one was deleted, for the chat to pick another; `onStatus` hears each new list.
  */
-export function useLocalModels(place: "chat" | "code", model: string, onGone: () => void): void {
-  const latest = useRef({ model, onGone });
+export function useLocalModels(place: "chat" | "code", model: string, onGone: () => void, onStatus?: (s: LocalStatus) => void): void {
+  const latest = useRef({ model, onGone, onStatus });
   /** The chosen model already looked at: each is loaded ahead once, not again after it was unloaded. */
   const ahead = useRef<string | null>(null);
   const status = useRef<LocalStatus | null>(null);
@@ -35,13 +35,14 @@ export function useLocalModels(place: "chat" | "code", model: string, onGone: ()
     if (id && loadsAhead(s.settings, place, opening, s.models.some((m) => m.running))) desktopCall("local-models:start", { id }).catch(() => undefined);
   }, [place]);
   useEffect(() => {
-    latest.current = { model, onGone };
+    latest.current = { model, onGone, onStatus };
     if (status.current) look(status.current);
-  }, [model, onGone, look]);
+  }, [model, onGone, onStatus, look]);
   useEffect(
     () =>
       watchLocalModels((s) => {
         status.current = s;
+        latest.current.onStatus?.(s);
         if (localGone(s, latest.current.model)) return latest.current.onGone();
         look(s);
       }),

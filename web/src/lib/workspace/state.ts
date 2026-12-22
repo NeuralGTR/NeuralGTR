@@ -1,5 +1,7 @@
 /** What the app keeps, as `chat-protocol/v1` shows it (protocol.ts). */
 
+import { makerTile } from "@/components/ui/brands";
+import * as marks from "@/components/ui/brand-marks";
 import { avatarBlend } from "@/lib/accounts/avatar";
 import type { Workspace } from "@/hooks/use-workspace";
 import { ACCOUNT_FEATURES } from "@/lib/accounts/features";
@@ -13,17 +15,24 @@ import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { modelSwitch } from "@/lib/chat/model-switch";
 import { chatEntries, sameTurn, toolRunsState, toolRunsSummary } from "@/lib/chat/tool-runs";
 import { effortChoices, type ModelOptions } from "@/lib/models/model-options";
-import { bestFor, isFast, modelCard, modelTitle, STRENGTHS, strengthScore } from "@/lib/models/model-strengths";
+import { SPECIALISTS } from "@/lib/models/local-jobs";
+import type { LocalStatus } from "@/lib/models/local-models";
+import { localConnectionId } from "@/lib/models/local-label";
+import { SETUP_IDLE } from "@/lib/models/local-setup-machine";
+import { externalModelId } from "@/lib/models/providers";
+import { readAheadState, readingOf } from "@/lib/models/read-ahead";
+import { bestFor, isFast, MAKER_NAMES, makerFromName, modelCard, modelTitle, STRENGTHS, strengthScore } from "@/lib/models/model-strengths";
 import { modelFacts } from "@/lib/models/model-tags";
 import { isLocalModel } from "@/lib/models/model-choice";
 import { initialSchedules } from "@/lib/schedules/schedules-machine";
 import type { Preferences } from "@/lib/sync/preferences";
 import type { ChatMessage } from "@/types/chat";
 
-import type { AccountView, ChatInfo, ChatMeter, ChatState, MessageView, ModelNameView, RowView, ThemeView } from "./protocol";
+import type { AccountView, ChatInfo, ChatMeter, ChatState, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, ThemeView } from "./protocol";
 import { attachmentView, chatInfo, messageView, projectView } from "./publish";
 
 const THEMES: ThemeView[] = BUILT_IN_THEMES.map((t) => ({ id: builtInId(t)!, base: t.base, colors: t.colors }));
+const MAKER_TILES = Object.fromEntries(MAKER_NAMES.map((m) => [m, makerTile(m, marks)]));
 
 const NO_METER: ChatMeter = { context: { used: 0, exact: false }, usage: chatUsage([]), summarized: false, switched: null, total: null, rows: [] };
 
@@ -55,6 +64,10 @@ export const emptyState = (): ChatState => ({
     sharedProjects: false,
     sync: { status: "off", at: null, error: null, tooBig: 0, usage: null },
   },
+  local: null,
+  localDownload: { status: "idle" },
+  localSetup: { plan: null, state: SETUP_IDLE },
+  makerTiles: MAKER_TILES,
   rows: [],
   queue: [],
   canvas: null,
@@ -127,6 +140,26 @@ function modelNames(models: ModelInfo[], options: Record<string, ModelOptions>):
   );
 }
 
+export const made = <T extends object>(x: T, name: string): Made<T> => {
+  const maker = makerFromName(name);
+  return maker ? { ...x, maker } : x;
+};
+
+function localView({ gateway: _key, download: _own, better: _plan, ...s }: LocalStatus): LocalView {
+  void [_key, _own, _plan];
+  const ahead = readAheadState();
+  return {
+    ...s,
+    models: s.models.map((m) => {
+      const reading = readingOf(ahead, externalModelId(localConnectionId(m.id), m.id));
+      return made(reading ? { ...m, reading } : m, m.repo ?? m.name);
+    }),
+    found: s.found.map((f) => made(f, f.name)),
+    suggestions: s.suggestions.map((x) => made(x, x.repo)),
+    specialists: SPECIALISTS.filter((x) => !s.models.some((m) => m.repo === x.repo)).map((x) => made(x, x.name)),
+  };
+}
+
 function rowsOf(messages: readonly ChatMessage[], streaming: boolean): RowView[] {
   const place = new Map(messages.map((m, i) => [m.id, i]));
   const entries = chatEntries(messages, streaming ? messages.at(-1)?.id : undefined);
@@ -138,8 +171,14 @@ function rowsOf(messages: readonly ChatMessage[], streaming: boolean): RowView[]
   });
 }
 
+/** What runs on this computer, for {@link stateOf}. */
+export interface LocalPart {
+  status: LocalStatus | null;
+  setup: LocalSetupView;
+}
+
 /** `before` keeps the messages' list when none of them changed. */
-export function stateOf(w: Workspace, p: Preferences, before: ChatState): ChatState {
+export function stateOf(w: Workspace, p: Preferences, { status, setup }: LocalPart, before: ChatState): ChatState {
   const { chat } = w;
   const chats: Record<string, ChatInfo> = {};
   for (const c of chat.conversations) chats[c.id] = chatInfo(c);
@@ -162,6 +201,10 @@ export function stateOf(w: Workspace, p: Preferences, before: ChatState): ChatSt
     knowledge: { bases, reading, error, missing, syncError },
     schedules: chat.schedules.state,
     account: accountView(w),
+    local: status && localView(status),
+    localDownload: status && status.download.status !== "idle" ? made(status.download, status.download.label) : { status: "idle" },
+    localSetup: setup,
+    makerTiles: MAKER_TILES,
     rows: rowsOf(chat.active?.messages ?? [], chat.isStreaming),
     queue: chat.queue.map((q) => ({ id: q.id, text: q.text, attachments: q.attachments.map(attachmentView) })),
     canvas: chat.canvas ?? null,

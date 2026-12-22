@@ -6,26 +6,30 @@
  */
 
 import { NextIntlClientProvider } from "next-intl";
-import { createContext, createElement, useEffect, type ComponentProps, type ComponentType } from "react";
+import { createContext, createElement, useEffect, useState, type ComponentProps, type ComponentType } from "react";
 import createReconciler, { type OpaqueRoot } from "react-reconciler";
 import { ConcurrentRoot, DefaultEventPriority, NoEventPriority } from "react-reconciler/constants.js";
 
+import { useLocalSetup } from "@/hooks/use-local-setup";
 import { useIsClient } from "@/hooks/use-is-client";
 import { useLinkedWorkspaces } from "@/hooks/use-linked-workspaces";
 import { useLocalModels } from "@/hooks/use-local-models";
 import { usePreferences } from "@/hooks/use-preferences";
-import { useReadAhead } from "@/hooks/use-read-ahead";
+import { useReadAhead, useReadAheadState } from "@/hooks/use-read-ahead";
 import { useWorkspace, type Workspace } from "@/hooks/use-workspace";
 import { startLocale } from "@/lib/i18n/core";
 import { formats, ignoreTimeZoneFallback } from "@/lib/i18n/formats";
+import { onDesktopEvent } from "@/lib/desktop/desktop-bridge";
+import { takeStartedModel, type DownloadState, type LocalStatus } from "@/lib/models/local-models";
 import { chooseModel } from "@/lib/models/model-choice";
+import { pickModel } from "@/lib/models/presets";
 import type { Preferences } from "@/lib/sync/preferences";
 import { messagesFor, type Locale } from "@/messages";
 
 import { runCommand } from "./commands";
 import type { ChatEvent, ChatState } from "./protocol";
 import { chatEvents } from "./publish";
-import { emptyState, stateOf } from "./state";
+import { emptyState, stateOf, type LocalPart } from "./state";
 
 /** Nothing is drawn, so nothing is ever made: React only runs the hooks. */
 let priority: number = NoEventPriority;
@@ -89,8 +93,10 @@ const React = createReconciler({
 /** Its children are given as an argument, which its type doesn't know. */
 const IntlProvider = NextIntlClientProvider as ComponentType<Omit<ComponentProps<typeof NextIntlClientProvider>, "children">>;
 
+type LocalSetup = ReturnType<typeof useLocalSetup>;
+
 interface Props {
-  onRender: (w: Workspace, p: Preferences) => void;
+  onRender: (w: Workspace, p: Preferences, local: LocalPart, setup: LocalSetup) => void;
 }
 
 function Headless({ onRender }: Props) {
@@ -100,9 +106,20 @@ function Headless({ onRender }: Props) {
   const { chat } = workspace;
   // What the page does beside the hooks above in the desktop app (components/chat/chat-app.tsx).
   useLinkedWorkspaces(chat.projects, chat.memories, isClient);
-  useLocalModels("chat", chat.settings.model, () => chat.setSettings((s) => ({ ...s, model: chooseModel(chat.models, "", false) })));
+  const [status, setStatus] = useState<LocalStatus | null>(null);
+  useLocalModels("chat", chat.settings.model, () => chat.setSettings((s) => ({ ...s, model: chooseModel(chat.models, "", false) })), setStatus);
+  useEffect(() => onDesktopEvent("local-models:progress", (d) => setStatus((s) => s && { ...s, download: d as DownloadState })), []);
+  // A model the user just started becomes the chat's once it runs, as in the picker (components/chat/model-picker.tsx).
+  const { models, setSettings } = chat;
+  useEffect(() => {
+    const started = takeStartedModel(models);
+    if (started) setSettings((s) => (s.model === started ? s : pickModel(s, started)));
+  }, [models, setSettings]);
+  const setup = useLocalSetup(status);
+  // Drawn again as a model reads on.
+  useReadAheadState();
   useReadAhead(!chat.isStreaming, chat.settings.model, chat.models.find((m) => m.id === chat.settings.model)?.provider?.label, chat.readChatAhead);
-  useEffect(() => onRender(workspace, preferences));
+  useEffect(() => onRender(workspace, preferences, { status, setup: { plan: setup.plan, state: setup.state } }, setup));
   return null;
 }
 
@@ -123,21 +140,22 @@ export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => vo
   let told: ChatState = emptyState();
   let now: Workspace | null = null;
   let preferences: Preferences | null = null;
+  let local: LocalPart | null = null;
+  let setup: LocalSetup | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const publish = () => {
     if (timer) clearTimeout(timer);
     timer = null;
-    if (!now || !preferences) return;
-    const next = stateOf(now, preferences, told);
+    if (!now || !preferences || !local) return;
+    const next = stateOf(now, preferences, local, told);
     let { seq } = told;
     const events = chatEvents(told, next).map((ev) => ({ ...ev, seq: ++seq }));
     told = { ...next, seq };
     events.forEach(emit);
   };
-  const onRender = (w: Workspace, p: Preferences) => {
-    now = w;
-    preferences = p;
+  const onRender = (w: Workspace, p: Preferences, l: LocalPart, s: LocalSetup) => {
+    [now, preferences, local, setup] = [w, p, l, s];
     timer ??= setTimeout(publish, EVERY_MS);
   };
 
@@ -163,7 +181,7 @@ export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => vo
     },
     async command(cmd) {
       try {
-        return await runCommand(cmd, { now: latest, settle });
+        return await runCommand(cmd, { now: latest, settle, setup: () => setup! });
       } finally {
         if (now) settle();
         // Everything the command changed is told before its answer.

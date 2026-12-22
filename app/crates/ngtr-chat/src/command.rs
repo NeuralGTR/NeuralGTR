@@ -341,6 +341,80 @@ pub enum ChatCommand {
     ScheduleDelete { id: String },
     #[serde(rename = "schedules.refresh")]
     SchedulesRefresh,
+
+    /// Hugging Face's models for what is typed: a list of [`HubModel`](crate::HubModel).
+    #[serde(rename = "local.search")]
+    LocalSearch { query: String, engine: String, job: String },
+    /// Answers [`HubFiles`](crate::HubFiles).
+    #[serde(rename = "local.files")]
+    LocalFiles { repo: String, engine: String },
+    /// Downloads a model and starts it, at the size that suits this computer unless a file is named. Answered once it
+    /// runs; how the download goes is in `local_download`.
+    #[serde(rename = "local.get")]
+    LocalGet {
+        repo: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        file: Option<String>,
+        engine: String,
+    },
+    /// Downloads the file a link names: [`Got`](crate::Got).
+    #[serde(rename = "local.link")]
+    LocalLink { url: String },
+    #[serde(rename = "local.cancel")]
+    LocalCancel,
+    /// The failed download was seen.
+    #[serde(rename = "local.dismiss")]
+    LocalDismiss,
+    /// Adds a model another app downloaded, and starts it.
+    #[serde(rename = "local.use")]
+    LocalUse { id: String },
+    #[serde(rename = "local.start")]
+    LocalStart { id: String },
+    #[serde(rename = "local.stop")]
+    LocalStop { id: String },
+    #[serde(rename = "local.remove")]
+    LocalRemove { id: String },
+    /// Measures how fast it is here.
+    #[serde(rename = "local.speed")]
+    LocalSpeed { id: String },
+    /// Whether it writes ahead.
+    #[serde(rename = "local.fast")]
+    LocalFast { id: String, on: bool },
+    /// Whether it reads images.
+    #[serde(rename = "local.images")]
+    LocalImages { id: String, on: bool },
+    #[serde(rename = "local.images.get")]
+    LocalImagesGet { id: String },
+    /// Only what changes, under its name in [`LocalSettings`](crate::LocalSettings) or `cacheGb`.
+    #[serde(rename = "local.settings")]
+    LocalSettings { change: Extra },
+    /// Asks for a file with the app's own dialog, and adds it.
+    #[serde(rename = "local.file")]
+    LocalFile,
+    #[serde(rename = "local.folder")]
+    LocalFolder {
+        #[serde(rename = "do")]
+        what: FolderDo,
+    },
+    #[serde(rename = "local.cache.clear")]
+    LocalCacheClear,
+    /// Installs (or updates) Apple's engine, or removes it.
+    #[serde(rename = "local.mlx")]
+    LocalMlx { on: bool },
+    /// Using none goes back to the bundled engine.
+    #[serde(rename = "local.engine")]
+    LocalEngine {
+        #[serde(rename = "do")]
+        what: EngineDo,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+    },
+    /// **Set it up**: answered at once, then `local_setup` says how it goes.
+    #[serde(rename = "local.setup")]
+    LocalSetup {
+        #[serde(rename = "do")]
+        what: SetupDo,
+    },
 }
 
 /// A key or token on its way to the host, which keeps it: never printed.
@@ -596,4 +670,28 @@ mod given {
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Option<String>>, D::Error> {
         Option::deserialize(d).map(Some)
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FolderDo {
+    Choose,
+    Default,
+    Show,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum EngineDo {
+    Install,
+    Use,
+    Remove,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SetupDo {
+    Start,
+    NotNow,
+    Close,
 }

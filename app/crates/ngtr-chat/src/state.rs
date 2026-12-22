@@ -4,8 +4,8 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Account, Canvas, ChatEvent, Extra, Knowledge, Look, Memory, Message, Meter, Model, ModelName, Palette, Part, Project, Queued, Row,
-    Schedules, Settings,
+    Account, Canvas, ChatEvent, Download, Extra, Knowledge, Local, LocalSetup, Look, Memory, Message, Meter, Model, ModelName, Palette,
+    Part, Project, Queued, Row, Schedules, Settings, Tile,
 };
 use crate::{TextField, is_false};
 
@@ -34,6 +34,16 @@ pub struct ChatState {
     pub knowledge: Arc<Knowledge>,
     pub schedules: Arc<Schedules>,
     pub account: Arc<Account>,
+    /// The models on this computer; none until the host has looked.
+    #[serde(default)]
+    pub local: Option<Arc<Local>>,
+    #[serde(default)]
+    pub local_download: Arc<Download>,
+    #[serde(default)]
+    pub local_setup: Arc<LocalSetup>,
+    /// The model makers' logos, by name.
+    #[serde(default)]
+    pub maker_tiles: Arc<IndexMap<String, Tile>>,
     pub rows: Arc<Vec<Row>>,
     pub queue: Arc<Vec<Queued>>,
     pub canvas: Option<Arc<Canvas>>,
@@ -133,6 +143,10 @@ impl ChatState {
             Part::Knowledge(v) => self.knowledge = v,
             Part::Schedules(v) => self.schedules = v,
             Part::Account(v) => self.account = v,
+            Part::Local(v) => self.local = v,
+            Part::LocalDownload(v) => self.local_download = v,
+            Part::LocalSetup(v) => self.local_setup = v,
+            Part::MakerTiles(v) => self.maker_tiles = v,
             Part::Queue(v) => self.queue = v,
             Part::Canvas(v) => self.canvas = v,
             Part::Meter(v) => self.meter = v,

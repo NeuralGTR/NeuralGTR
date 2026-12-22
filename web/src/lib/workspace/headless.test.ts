@@ -3,6 +3,9 @@ import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import type { DownloadState, LocalModel, LocalStatus, RepoFiles, SearchResult, Suggestion } from "@/lib/models/local-models";
+import { decodeDeviceConnections, externalModelId, PROVIDERS_HEADER } from "@/lib/models/providers";
+
 import type { HeadlessWorkspace } from "./headless";
 import { becomePage } from "./page/page";
 import { applyChatEvent, type ChatEvent, type ChatState } from "./protocol";
@@ -72,7 +75,16 @@ async function server(url: string, init: RequestInit): Promise<Response> {
     case "/api/auth/session":
       return Response.json({ mode: "optional", user: null, announcement: "" });
     case "/api/models":
-      return Response.json({ data: [{ id: "small-model", context_length: 32_000 }, { id: "large-model", context_length: 128_000, vision: true }] });
+      return Response.json({
+        data: [
+          { id: "small-model", context_length: 32_000 },
+          { id: "large-model", context_length: 128_000, vision: true },
+          // The connections a request brings, as the server lists them.
+          ...decodeDeviceConnections(new Headers(init.headers).get(PROVIDERS_HEADER))
+            .filter((c) => c.kind === "custom")
+            .flatMap((c) => c.models.map((m) => ({ id: externalModelId(c.id, m), context_length: c.context, provider: { id: c.id, label: c.label } }))),
+        ],
+      });
     case "/api/title":
       return Response.json({ title: "A trip to the coast" });
     case "/api/memory":
@@ -87,6 +99,7 @@ async function server(url: string, init: RequestInit): Promise<Response> {
 
 async function main(channel: string, arg: unknown): Promise<unknown> {
   const a = arg as { name?: string; value?: string | null };
+  if (channel.startsWith("local-models:")) return localMain(channel, (arg ?? {}) as object);
   switch (channel) {
     case "agent:providers-get":
       return { keychain: true, providers: kept.providers, search: kept.search };
@@ -99,6 +112,76 @@ async function main(channel: string, arg: unknown): Promise<unknown> {
       return { servers: [] };
     default:
       throw new Error(`Not in this test: ${channel} ${a?.name ?? ""}`);
+  }
+}
+
+/** A computer with no model yet, and what its main process does with one (desktop/src/local-models.ts). */
+const GATEWAY_KEY = "made-up-gateway-key";
+const fits = { level: "fits", need: 9e9, memory: 24 * 1024 ** 3, gpu: false, diskShort: false } as const;
+const small: LocalModel = {
+  id: "Qwen3.5-9B-Q4_K_M", name: "Qwen3.5 9B", path: "/models/Qwen3.5-9B-Q4_K_M.gguf", size: 5_680_000_000, managed: true, repo: "ggml-org/Qwen3.5-9B-GGUF", quant: "Q4_K_M",
+  engine: "llama", fit: fits, context: 65_536, offered: true, jobs: ["chat"], drafts: "predicts", images: "get", running: null,
+};
+const top: Suggestion = {
+  repo: "ggml-org/Qwen3.5-9B-GGUF", name: "Qwen3.5 9B", quant: "Q4_K_M", size: 5_680_000_000, fit: fits, recommended: true, top: true, rank: 60, added: "2026-11-20",
+  score: { date: "2026-12-10", code: { passed: 9, of: 12 }, chat: { passed: 17, of: 18 } },
+};
+let local: LocalStatus = {
+  server: "/app/llama-server",
+  hardware: { platform: "linux", arch: "x64", memory: 32 * 1024 ** 3, cpus: 16, gpu: { name: "RTX 4090", vram: 24 * 1024 ** 3, unified: false }, freeDisk: 212e9 },
+  gateway: { url: "http://127.0.0.1:41000/v1", key: GATEWAY_KEY },
+  models: [],
+  found: [{ id: "ollama:gemma4", name: "gemma4:12b", size: 7_600_000_000, app: "Ollama", engine: "llama", fit: { ...fits, level: "tight" } }],
+  mlx: { available: false, installed: false, outdated: false },
+  engines: { offer: { engine: "cuda-13", gpu: "RTX 4090" }, using: null, failed: null, engines: [{ name: "cuda-13", gpu: "nvidia", size: 640_000_000, installed: false, outdated: false, devices: [] }] },
+  cache: { gb: 0, size: 0 },
+  settings: { idleMinutes: 15, context: 0, speakWith: null, speakVoice: null, listenWith: null, loadWhen: "message", loadIn: "both" },
+  folder: { path: "/home/sam/models", custom: false },
+  suggestions: [top],
+  better: null,
+  catalogUpdated: "2026-12-20",
+  download: { status: "idle" },
+};
+const changed = (now: Partial<LocalStatus>) => {
+  local = { ...local, ...now };
+  listeners.get("local-models:changed")!(null);
+};
+/** Ends the download that runs: what it got, or null when it failed or was cancelled. */
+let downloaded: ((id: string | null) => void) | null = null;
+async function localMain(channel: string, a: { id?: string; on?: boolean; name?: string; query?: string }): Promise<unknown> {
+  const set = (m: Partial<LocalModel>) => changed({ models: local.models.map((x) => (x.id === a.id ? { ...x, ...m } : x)) });
+  switch (channel.replace("local-models:", "")) {
+    case "status":
+      return local;
+    case "install-engine":
+      changed({ engines: { ...local.engines!, using: "cuda-13", engines: [{ ...local.engines!.engines[0], installed: true }] } });
+      return local;
+    case "download":
+      changed({ download: { status: "downloading", id: 1, label: "Qwen3.5 9B", quant: "Q4_K_M", done: 0, total: small.size } });
+      return { id: await new Promise<string | null>((resolve) => (downloaded = resolve)), status: local };
+    case "start":
+      if (a.id === "broken") throw new Error("llama-server stopped: out of memory");
+      set({ running: { ready: true } });
+      return local;
+    case "speed":
+      set({ speed: { read: 2100, write: 74, at: "2026-12-22T10:00:00.000Z", engine: "cuda-13" } });
+      return local;
+    case "stop":
+      set({ running: null });
+      return local;
+    case "set-fast":
+      set({ slow: !a.on });
+      return local;
+    case "search":
+      if (a.query === "down") throw new Error("Hugging Face answered 503");
+      return [
+        { repo: "bartowski/gemma-4-12b-it-GGUF", engine: "llama", downloads: 48_210, likes: 90, gated: false, params: 12.2e9, updated: "2026-12-01", size: 7_600_000_000, fit: fits },
+        { repo: "someone/locked-GGUF", engine: "llama", downloads: 12, likes: 0, gated: true, params: null, updated: null, size: null, fit: null },
+      ] satisfies SearchResult[];
+    case "files":
+      return { repo: "bartowski/gemma-4-12b-it-GGUF", engine: "llama", gated: false, pick: "a-Q4_K_M.gguf", quants: [{ quant: "Q4_K_M", file: "a-Q4_K_M.gguf", parts: 1, size: 7_600_000_000, fit: fits }, { quant: "F16", file: "a-F16-1.gguf", parts: 2, size: 24_400_000_000, fit: { ...fits, level: "too-big", need: 27e9 } }] } satisfies RepoFiles;
+    default:
+      throw new Error(`Not in this test: ${channel}`);
   }
 }
 
@@ -128,16 +211,18 @@ async function answer(cmd: { type: string } & Record<string, unknown>): Promise<
 
 const recorded: { did: string; events: unknown[]; state: ChatState }[] = [];
 let before: ChatState;
+/** Three of the makers' logos are enough to record: they are long, and in every state. */
+const few = (s: ChatState): ChatState => ({ ...s, makerTiles: Object.fromEntries(["Qwen", "Google", "DeepSeek"].map((m) => [m, s.makerTiles[m]])) });
 /** Writes down what a client is told between two moments of the test; the clock moves on. */
 function record(did: string): void {
-  const state = JSON.parse(JSON.stringify(w.state())) as ChatState;
+  const state = few(JSON.parse(JSON.stringify(w.state())) as ChatState);
   // Told as one step, so how often the timer fired meanwhile doesn't show.
   let { seq } = before;
   const events = chatEvents(before, state).map((ev) => ({ ...ev, seq: ++seq }));
   before = { ...state, seq };
   recorded.push({ did, events, state: before });
   // What was really sent adds up to the same.
-  expect(JSON.parse(JSON.stringify(folded))).toEqual(state);
+  expect(few(JSON.parse(JSON.stringify(folded)) as ChatState)).toEqual(state);
   clock += 60_000;
 }
 
@@ -168,7 +253,8 @@ beforeAll(async () => {
   });
   const { startWorkspace } = await import("./headless");
   const { emptyState } = await import("./state");
-  folded = before = emptyState();
+  folded = emptyState();
+  before = few(folded);
   recorded.push({ did: "nothing", events: [], state: before });
   w = await startWorkspace("en", (ev: ChatEvent) => (folded = applyChatEvent(folded, JSON.parse(JSON.stringify(ev)) as ChatEvent)), (e) => crashes.push(e));
   close = () => {
@@ -371,6 +457,53 @@ describe("chats without a page", () => {
     expect(JSON.stringify([list, w.state(), folded])).not.toContain(KEY);
     await w.command({ type: "provider.remove", id: list.connections[0].id, where: "device" });
     expect(await w.command({ type: "providers" })).toMatchObject({ connections: [] });
+  });
+
+  it("sets up the best model for this computer, step by step, and picks it for the chat", async () => {
+    expect(w.state().localSetup.plan).toMatchObject({ kind: "first", engine: "cuda-13", model: { name: "Qwen3.5 9B" } });
+    await w.command({ type: "local.setup", do: "start" });
+    await until(() => downloaded);
+    local = { ...local, download: { ...local.download, done: 2_100_000_000 } as DownloadState };
+    listeners.get("local-models:progress")!(local.download);
+    await until(() => (w.state().localDownload as { done?: number }).done === 2_100_000_000 && w.state().localSetup.state.status === "working");
+    expect(w.state()).toMatchObject({ localDownload: { done: 2_100_000_000, maker: "Qwen" }, localSetup: { state: { step: "download" } } });
+    record("a model on its way");
+    changed({ download: { status: "idle" }, models: [small], suggestions: [] });
+    downloaded!(small.id);
+    await until(() => w.state().localSetup.state.status === "done");
+    expect(w.state().localSetup.state).toMatchObject({ speed: { read: 2100, write: 74 } });
+    await until(() => w.state().settings.model.includes(small.id));
+    expect(w.state().local?.models).toMatchObject([{ maker: "Qwen", running: { ready: true } }]);
+    record("a model of its own");
+    await w.command({ type: "local.setup", do: "close" });
+    expect(w.state().localSetup.state.status).toBe("idle");
+  });
+
+  it("changes a model on this computer, and says what went wrong", async () => {
+    await w.command({ type: "local.fast", id: small.id, on: false });
+    await until(() => w.state().local?.models[0].slow);
+    await w.command({ type: "local.stop", id: small.id });
+    await until(() => !w.state().local?.models[0].running);
+    await expect(w.command({ type: "local.start", id: "broken" })).rejects.toThrow("out of memory");
+    downloaded = null;
+    const cancelled = w.command({ type: "local.link", url: "https://huggingface.co/x/y/resolve/main/z.gguf" });
+    await until(() => downloaded);
+    downloaded!(null);
+    expect(await cancelled).toEqual({ got: false });
+    changed({ download: { status: "failed", id: 1, label: "z", error: "Not enough disk space." } });
+    await until(() => w.state().localDownload.status === "failed");
+    record("a download that failed");
+  });
+
+  it("searches Hugging Face for models", async () => {
+    expect(await answer({ type: "local.search", query: "gemma" })).toMatchObject([{ maker: "Google" }, { gated: true }]);
+    await answer({ type: "local.files", repo: "bartowski/gemma-4-12b-it-GGUF" });
+    await expect(w.command({ type: "local.search", query: "down" })).rejects.toThrow("503");
+    await expect(w.command({ type: "local.search", query: "x", engine: "other" })).rejects.toThrow("engine");
+  });
+
+  it("never tells the app the gateway's key", () => {
+    expect(JSON.stringify([w.state(), folded, recorded, answers])).not.toContain(GATEWAY_KEY);
   });
 
   it("starts again when the app signs in", async () => {

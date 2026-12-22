@@ -127,6 +127,7 @@ const MAKERS: [RegExp, string][] = [
   [/kimi/i, "Moonshot"],
   [/granite/i, "IBM"],
 ];
+export const MAKER_NAMES: readonly string[] = [...new Set(MAKERS.map(([, name]) => name))];
 export function makerFromName(name: string): string | undefined {
   return MAKERS.find(([re]) => re.test(name))?.[1];
 }

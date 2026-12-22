@@ -5,6 +5,7 @@
  */
 
 import { removeChat, type Workspace } from "@/hooks/use-workspace";
+import type { useLocalSetup } from "@/hooks/use-local-setup";
 import { builtInTheme } from "@/lib/built-in-themes";
 import { parseLanguage, saveLanguage } from "@/lib/i18n/language-choice";
 import { loadCustomTheme, loadTheme, saveThemes } from "@/lib/theme";
@@ -25,11 +26,14 @@ import { runOutputTool } from "@/lib/tools/tool-output";
 import type { Attachment, ChatSettings, MemoryCategory, Project } from "@/types/chat";
 
 import { bool, list, object, oneOf, optional, text, whole, type Fields } from "./fields";
+import { localCommands } from "./local-commands";
 import { providerCommands } from "./provider-commands";
 
 export interface Reach {
   /** The app as last rendered. Read again after `settle`. */
   now(): Workspace;
+  /** **Set it up** for a model on this computer. */
+  setup(): ReturnType<typeof useLocalSetup>;
   /** Renders what was changed, so `now` has it. */
   settle(): void;
 }
@@ -191,6 +195,7 @@ const COMMANDS: Record<string, Command> = {
     }),
   "models.refresh": (_a, { now }) => now().chat.refreshModels(),
   ...providerCommands,
+  ...localCommands,
 
   // ---- Canvas
   canvas: (a, r) => {

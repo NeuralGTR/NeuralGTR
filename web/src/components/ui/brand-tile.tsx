@@ -4,25 +4,9 @@ import { useEffect, useState } from "react";
 
 import type { ProviderKind } from "@/lib/models/providers";
 
-import { PROVIDER_BRANDS, WHITE, type Brand } from "./brands";
-import { APP_PATHS, MAKER_PATHS, PATHS } from "./provider-logos";
+import { MAKER_BRANDS, makerMark, PROVIDER_BRANDS, type Brand, type Mark } from "./brands";
+import { PATHS } from "./provider-logos";
 
-const MAKER_BRANDS: Record<string, Brand | undefined> = {
-  Qwen: { bg: "#615ced", fg: WHITE },
-  Google: { bg: "#3186ff", fg: WHITE },
-  Mistral: PROVIDER_BRANDS.mistral,
-  OpenAI: PROVIDER_BRANDS.openai,
-  DeepSeek: PROVIDER_BRANDS.deepseek,
-  Meta: { bg: "#0866ff", fg: WHITE },
-  Microsoft: { bg: "#00a4ef", fg: WHITE },
-  "Hugging Face": { bg: "#ffd21e", fg: "#0d0d0d" },
-  "Z.ai": { bg: "#1f63ec", fg: WHITE },
-  Moonshot: { bg: "#16191e", fg: WHITE },
-  IBM: { bg: "#0f62fe", fg: WHITE },
-  Nous: { bg: "#3c3c3c", fg: WHITE },
-  NeuralGTR: { bg: "#0d0d0d", fg: WHITE },
-};
-type Mark = { d: string; o?: number }[];
 const marks = (paths: string[] | undefined): Mark | undefined => paths?.map((d) => ({ d }));
 
 // The rest of the marks (brand-marks.ts) load the first time a tile shows (docs/product/web.md#loading-speed); until
@@ -80,8 +64,7 @@ export function BrandTile({ kind, maker, size = 36, className = "" }: { kind?: P
   const m = useMoreMarks();
   const brand = (kind && PROVIDER_BRANDS[kind]) || (maker ? MAKER_BRANDS[maker] : undefined);
   const mark =
-    (kind && (marks(PATHS[kind]) ?? m?.PROVIDER_MARKS[kind])) ||
-    (maker ? (marks(MAKER_PATHS[maker]) ?? (maker === "DeepSeek" ? marks(PATHS.deepseek) : undefined) ?? (maker === "Hugging Face" ? APP_PATHS["Hugging Face"] : undefined) ?? m?.MAKER_MARKS[maker]) : undefined);
+    (kind && (marks(PATHS[kind]) ?? m?.PROVIDER_MARKS[kind])) || (maker ? makerMark(maker, m ?? undefined) : undefined);
   return <Tile mark={mark} brand={mark || kind === "custom" ? brand : undefined} size={size} className={className} label={kind === "custom" ? "</>" : undefined} />;
 }
 

@@ -100,7 +100,7 @@ never sends a path), **Show** opens the folder in Finder or Explorer, and **Use 
 ## Best setup for this computer
 
 Picking a model, its size and the engine to run it with is the hard part for most people, so the page does it for them
-(`setupPlan` in `web/src/lib/models/local-setup-machine.ts`, the card in `web/src/components/chat/local-setup-card.tsx`):
+(`setupPlan` in `web/src/lib/models/local-setup-machine.ts`, run by `web/src/hooks/use-local-setup.ts`, the card in `web/src/components/chat/local-setup-card.tsx`):
 
 - **With no model to chat with yet**, the card shows the top recommendation for this computer: the highest-ranked model
   on the list that fits its memory and GPU, at the size `pickQuant` chooses.

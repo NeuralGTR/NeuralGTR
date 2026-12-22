@@ -1,6 +1,6 @@
 import type { ProviderKind } from "@/lib/models/providers";
 
-import { PATHS } from "./provider-logos";
+import { APP_PATHS, MAKER_PATHS, PATHS } from "./provider-logos";
 
 /** A brand's tile colour and the mark's colour on it (the makers' own colours, as in LobeHub Icons' avatars). */
 export type Brand = { bg: string; fg: string };
@@ -49,13 +49,42 @@ export const PROVIDER_BRANDS: Record<ProviderKind, Brand | undefined> = {
   lmstudio: { bg: "#f97316", fg: WHITE },
 };
 
+export const MAKER_BRANDS: Record<string, Brand | undefined> = {
+  Qwen: { bg: "#615ced", fg: WHITE },
+  Google: { bg: "#3186ff", fg: WHITE },
+  Mistral: PROVIDER_BRANDS.mistral,
+  OpenAI: PROVIDER_BRANDS.openai,
+  DeepSeek: PROVIDER_BRANDS.deepseek,
+  Meta: { bg: "#0866ff", fg: WHITE },
+  Microsoft: { bg: "#00a4ef", fg: WHITE },
+  "Hugging Face": { bg: "#ffd21e", fg: "#0d0d0d" },
+  "Z.ai": { bg: "#1f63ec", fg: WHITE },
+  Moonshot: { bg: "#16191e", fg: WHITE },
+  IBM: { bg: "#0f62fe", fg: WHITE },
+  Nous: { bg: "#3c3c3c", fg: WHITE },
+  NeuralGTR: { bg: "#0d0d0d", fg: WHITE },
+};
+export type Mark = { d: string; o?: number }[];
+type More = typeof import("./brand-marks");
+
+/** A model maker's mark; without `more` (brand-marks.ts, loaded when needed) only the few the website shows too. */
+export function makerMark(maker: string, more?: More): Mark | undefined {
+  const paths = MAKER_PATHS[maker] ?? (maker === "DeepSeek" ? PATHS.deepseek : undefined);
+  return paths?.map((d) => ({ d })) ?? (maker === "Hugging Face" ? APP_PATHS["Hugging Face"] : undefined) ?? more?.MAKER_MARKS[maker];
+}
+
 /** What a provider's tile is made of, for a client that draws it itself: no colours is the quiet tile, no mark the plain server. */
 export interface TileView {
   brand: Brand | null;
-  mark: { d: string; o?: number }[];
+  mark: Mark;
 }
 
 export async function providerTile(kind: ProviderKind): Promise<TileView> {
   const mark = PATHS[kind]?.map((d) => ({ d })) ?? (await import("./brand-marks")).PROVIDER_MARKS[kind];
   return { brand: (mark || kind === "custom" ? PROVIDER_BRANDS[kind] : undefined) ?? null, mark: mark ?? [] };
+}
+
+export function makerTile(maker: string, more: More): TileView {
+  const mark = makerMark(maker, more);
+  return { brand: (mark && MAKER_BRANDS[maker]) ?? null, mark: mark ?? [] };
 }
