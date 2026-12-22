@@ -384,16 +384,22 @@ field (they are in the sent message), and of a long document only the part that 
 ### The Inspector
 
 The panel at the right of a session: beside it from 1024 px, where every session opens with it, and over it in a narrower window. The
-button at the right of the header opens and closes it. It has two of the web app's tabs so far, **Overview** and **Terminal**.
+button at the right of the header opens and closes it. It has four of the web app's tabs so far: **Overview**, **Files**, **Changes**
+and **Terminal**.
 
 **Overview** (`overview.rs`) shows what the session is doing, what runs now, its permission mode, the project (folder, sandbox,
 network, computer access, other devices, `AGENTS.md`, git, hooks, MCP servers), its name and figures, what fills the model's
 window, the task list, the checkpoints and **Delete session**. The figures are worked out by `ngtr-session/src/stats.rs`, checked
 against recordings of `web/src/lib/agent/stats.ts`, and only when the session's items change.
 
-Different from the web app: no **Files**, **Changes**, **Browser** and **Skills** tabs yet; in the overview no agent team, permission
-rules, plugins, sharing, exports or signing in to a server; times older than a day are said in days, not as a date; and the panel
-can't be made wider.
+**Files** (`panes.rs`) lists the project with a filter, and opens a file or shows it in its folder. **Changes** has every file
+changed since the session's first checkpoint, or what isn't committed when there is none, each with its diff as git wrote it,
+**Commit all** with the user's own message, and **Undo all changes in this session**, asked about first. Both are read again when the
+session goes on.
+
+Different from the web app: no **Browser** and **Skills** tabs, previews of files and comments on lines yet; a diff stops after 2,000
+lines; in the overview no agent team, permission rules, plugins, sharing, exports or signing in to a server; times older than a day
+are said in days, not as a date; and the panel can't be made wider.
 
 ### The terminal
 

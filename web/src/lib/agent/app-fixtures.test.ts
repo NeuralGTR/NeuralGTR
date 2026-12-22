@@ -8,9 +8,9 @@ import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 
 import { sessionActivity } from "./activity";
 import { DEFAULT_CODE_SETTINGS } from "./code-settings";
-import { diffLines, diffStats, hunks, newLineNumbers, splitUnifiedDiff } from "./diff";
+import { diffLines, diffStats, hunks, newLineNumbers, splitUnifiedDiff, unifiedKinds } from "./diff";
 import { matchCommands, slashCommands, type CustomList } from "./commands";
-import { displayPath, filesByTurn } from "./files";
+import { displayPath, filesByTurn, folderEntries } from "./files";
 import { contextParts, sessionStats } from "./stats";
 import { completeMention, mentionAt, mentionOptions } from "./mentions";
 import { createHost, type HostEnv } from "./host";
@@ -419,6 +419,8 @@ it("records the files each turn changed", async () => {
   ];
   const turns = cases.map((items) => ({ items, turns: [...filesByTurn(items)].map(([end, files]) => ({ end, files })) }));
   await expect(lines(turns)).toMatchFileSnapshot(fixture("turn-files.json"));
+  const listed = [[], ["a.txt"], ["index.html", "src", "src/a.js", "src/lib", "src/lib/b.js", "empty", "docs/x/y.md"]];
+  await expect(lines(listed.map((paths) => ({ paths, folders: [...folderEntries(paths)].sort() })))).toMatchFileSnapshot(fixture("folders.json"));
 });
 
 it("records what sessions are doing, and their order in a list", async () => {
@@ -564,7 +566,7 @@ it("records diffs", async () => {
     // Content that looks like headers, a path git quotes, a binary (no line of its own names it) and a rename.
     "diff --git a/q.sql b/q.sql\n--- a/q.sql\n+++ b/q.sql\n@@ -1,3 +1,2 @@\n a\n--- a comment\n-x\n+++ b\ndiff --git \"a/caf\\303\\251 \\\"x\\\".txt\" \"b/caf\\303\\251 \\\"x\\\".txt\"\n--- \"a/caf\\303\\251 \\\"x\\\".txt\"\n+++ \"b/caf\\303\\251 \\\"x\\\".txt\"\n@@ -1 +1 @@\n-a\n+b\ndiff --git a/my b/pic.png b/my b/pic.png\nnew file mode 100644\nBinary files /dev/null and b/my b/pic.png differ\ndiff --git a/old name.rs b/new.rs\nsimilarity index 100%\nrename from old name.rs\nrename to new.rs\n",
   ];
-  const parsed = git.map((text) => ({ text, files: splitUnifiedDiff(text).map(({ path, added, removed }) => ({ path, added, removed })), numbers: newLineNumbers(text).map((n) => n ?? null) }));
+  const parsed = git.map((text) => ({ text, files: splitUnifiedDiff(text).map(({ path, text, added, removed }) => ({ path, added, removed, kinds: unifiedKinds(text.split("\n")) })), numbers: newLineNumbers(text).map((n) => n ?? null) }));
   await expect(lines(parsed)).toMatchFileSnapshot(fixture("git-diffs.json"));
 });
 

@@ -274,6 +274,59 @@ pub fn parse_git_diff(text: &str) -> Vec<FileDiff> {
     files
 }
 
+/// What a line of git's output is, for its color.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RawKind {
+    /// A header, or a line that is the same.
+    Plain,
+    Hunk,
+    Added,
+    Removed,
+}
+
+/// One file's part of a `git diff` as git wrote it (`splitUnifiedDiff` and `unifiedKinds` in diff.ts).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RawFile {
+    pub path: String,
+    pub added: usize,
+    pub removed: usize,
+    pub lines: Vec<(RawKind, String)>,
+}
+
+pub fn raw_files(text: &str) -> Vec<RawFile> {
+    let mut starts: Vec<usize> = text.match_indices("diff --git ").map(|(i, _)| i).collect();
+    starts.retain(|&i| i == 0 || text.as_bytes()[i - 1] == b'\n');
+    let ends = starts.iter().skip(1).copied().chain([text.len()]);
+    starts
+        .iter()
+        .zip(ends)
+        .map(|(&start, end)| {
+            let part = &text[start..end];
+            let mut inside = false;
+            let lines = part.split('\n').map(|l| {
+                let kind = match l.as_bytes().first() {
+                    _ if l.starts_with("@@ ") => {
+                        inside = true;
+                        RawKind::Hunk
+                    }
+                    Some(b'+') if inside => RawKind::Added,
+                    Some(b'-') if inside => RawKind::Removed,
+                    _ => RawKind::Plain,
+                };
+                (kind, l.to_owned())
+            });
+            let lines: Vec<_> = lines.collect();
+            let count = |kind| lines.iter().filter(|l| l.0 == kind).count();
+            RawFile {
+                path: parse_git_diff(part).pop().map(|f| f.path).unwrap_or_default(),
+                added: count(RawKind::Added),
+                removed: count(RawKind::Removed),
+                lines,
+            }
+        })
+        .collect()
+}
+
 struct Header<'a> {
     old_start: usize,
     old_lines: usize,

@@ -23,7 +23,7 @@ use crate::words::Words;
 /// The most lines of a diff or an output that are drawn; the rest is named, never dropped without a word.
 const MOST: usize = 400;
 /// How wide one of a machine's letters is at 12 pixels.
-const LETTER: f32 = 7.25;
+pub(crate) const LETTER: f32 = 7.25;
 /// The size of the user's own words.
 const OWN: f32 = 15.0;
 /// Why a line's number may be a little pale.
@@ -119,12 +119,12 @@ fn plain(words: String) -> El<Msg> {
 }
 
 /// Letters of a machine, as many to a line as fit.
-fn machine(words: String) -> El<Msg> {
+pub(crate) fn machine(words: String) -> El<Msg> {
     text(words).mono().font_size(12.0).line_height(5.0 / 3.0)
 }
 
 /// How many letters wide a line is; those of East Asian scripts and emoji take two.
-fn wide(line: &str) -> usize {
+pub(crate) fn wide(line: &str) -> usize {
     line.chars()
         .map(|c| match c {
             '\t' => 8,
@@ -153,7 +153,7 @@ fn cut(s: &str) -> String {
 }
 
 /// A small button that is only words, at the end of a file's line.
-fn small_button(t: &Theme, words: String, press: Msg) -> El<Msg> {
+pub(crate) fn small_button(t: &Theme, words: String, press: Msg) -> El<Msg> {
     row()
         .fixed()
         .center()
@@ -170,7 +170,7 @@ fn small_button(t: &Theme, words: String, press: Msg) -> El<Msg> {
 }
 
 /// The lines a change adds and takes away, as numbers.
-fn counts(t: &Theme, added: usize, removed: usize) -> El<Msg> {
+pub(crate) fn counts(t: &Theme, added: usize, removed: usize) -> El<Msg> {
     let (green, red) = change(t);
     let number = |s: String| text(s).mono().font_size(12.0).fixed();
     row()
@@ -1054,7 +1054,7 @@ fn steps(tool: &ToolItem) -> impl Iterator<Item = &ToolItem> {
 }
 
 /// Pages, pictures, PDFs and texts: what **Open** offers, never a script or an app. The host decides again.
-fn can_open(path: &str) -> bool {
+pub(crate) fn can_open(path: &str) -> bool {
     let end = path.rsplit_once('.').map_or(String::new(), |(_, e)| e.to_ascii_lowercase());
     matches!(
         end.as_str(),

@@ -3,7 +3,7 @@
 use everglass::agent::Session;
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::words::Words;
-use ngtr_app::{Does, Fact, Handed, Msg, Out, Tag};
+use ngtr_app::{Does, Fact, Handed, Msg, Out, PaneAsk, Tag};
 use ngtr_client::State;
 use ngtr_protocol::{Answer, Approval, Ask, HostCommand, HostView, Mode};
 use serde_json::{Value, json};
@@ -1214,6 +1214,126 @@ fn the_projects_own_hooks_and_servers_can_be_asked_about_again() {
         to("code:hooks-untrust") && to("code:mcp-restart") && !to("code:mcp-untrust"),
         "{asked:?}"
     );
+}
+
+/// What the panel's files and changes asked, without the project.
+fn pane_calls(stage: &Stage) -> Vec<(PaneAsk, &'static str, Value)> {
+    let calls = stage.take().into_iter().filter_map(|o| match o {
+        Out::Call(Tag::Pane(ask, _), channel, Some(mut a)) => {
+            assert_eq!(a.as_object_mut().unwrap().remove("project"), Some(json!("p1")));
+            Some((ask, channel, a))
+        }
+        _ => None,
+    });
+    calls.collect()
+}
+
+#[test]
+fn the_files_tab_lists_filters_and_opens() {
+    let (mut s, stage) = sample();
+    s.click("#side-files").unwrap();
+    s.settle();
+    let glob = json!({ "name": "glob", "args": { "pattern": "**/*" } });
+    assert_eq!(pane_calls(&stage), [(PaneAsk::Paths, "code:tool", glob)]);
+    assert!(s.look().contains("Project folder · 6 files"), "{}", s.look());
+    let left = |s: &mut Session, name: &str| s.find(&format!("label \"{name}\"")).unwrap().rect.x0;
+    assert!(left(&mut s, "money.ts") > left(&mut s, "cart.test.ts"));
+    s.fill("#files-filter", "MONEY").unwrap();
+    s.settle();
+    let look = s.look();
+    assert!(
+        look.contains("label \"src/lib/money.ts\"") && !look.contains("package.json"),
+        "{look}"
+    );
+    s.click("#finder-src/lib/money.ts").unwrap();
+    assert_eq!(
+        calls(&stage),
+        [("code:reveal", json!({ "project": "p1", "path": "src/lib/money.ts" }))]
+    );
+    s.fill("#files-filter", "nothing like it").unwrap();
+    s.settle();
+    assert!(s.look().contains("No files match."));
+    stage.say(Msg::Reply(Tag::Pane(PaneAsk::Paths, "p1".into()), Err("No such folder.".into())));
+    s.settle();
+    assert!(s.look().contains("No such folder."));
+}
+
+#[test]
+fn the_changes_tab_shows_commits_and_undoes() {
+    let mut view = sample::view();
+    let items = view["sessions"]["s1"]["items"].as_array_mut().unwrap();
+    items.insert(
+        0,
+        json!({ "kind": "checkpoint", "id": "c1", "snapshot": "first", "label": "Before", "at": 1 }),
+    );
+    let (mut s, stage) = open(view);
+    s.click("#side-changes").unwrap();
+    s.settle();
+    let asked = pane_calls(&stage);
+    assert!(
+        matches!(asked[..], [(PaneAsk::Diff, "code:diff-since", _), (PaneAsk::Repo, "code:tool", _)]),
+        "{asked:?}"
+    );
+    assert!(s.look().contains("Every file changed in this session · 2 files"), "{}", s.look());
+    let line = "+  const net = sum - off;";
+    assert!(!s.look().contains(&format!("{line}\"")));
+    s.click("button \"src/cart.ts\"").unwrap();
+    assert!(s.look().contains(&format!("{line}\"")), "{}", s.look());
+    s.click("button \"src/cart.ts\"").unwrap();
+    assert!(!s.look().contains(&format!("{line}\"")));
+    // Nothing is committed without a message.
+    assert!(s.click("#commit").is_err() || pane_calls(&stage).is_empty());
+    s.fill("#commit-message", "Discount first").unwrap();
+    s.click("#commit").unwrap();
+    s.settle();
+    let asked = pane_calls(&stage);
+    assert_eq!(asked[0], (PaneAsk::Commit, "code:commit", json!({ "message": "Discount first" })));
+    assert_eq!(asked[1].0, PaneAsk::Diff, "read again");
+    assert!(s.look().contains("Committed."), "{}", s.look());
+    assert_eq!(s.find("#commit-message").unwrap().value.as_deref(), Some(""));
+    // Asked about first.
+    s.click("#undo-all").unwrap();
+    assert!(orders(&stage).is_empty());
+    s.click("#sure").unwrap();
+    let sent = orders(&stage);
+    let [
+        Out::Order(
+            _,
+            HostCommand::Rewind {
+                item_id, restore: None, ..
+            },
+        ),
+    ] = &sent[..]
+    else {
+        panic!("{sent:?}")
+    };
+    assert_eq!(item_id, "c1");
+}
+
+#[test]
+fn a_worktrees_files_are_opened_in_the_worktree() {
+    let mut view = sample::view();
+    view["sessions"]["s1"]["workProjectId"] = json!("p2");
+    let (mut s, stage) = open(view);
+    s.click("#side-files").unwrap();
+    s.settle();
+    stage.take();
+    s.click("#files-folder").unwrap();
+    assert_eq!(calls(&stage), [("code:reveal", json!({ "project": "p2" }))]);
+}
+
+#[test]
+fn the_files_and_changes_pass_the_audit_everywhere() {
+    for tab in ["#side-files", "#side-changes"] {
+        let (mut s, _) = sample();
+        s.click(tab).unwrap();
+        s.settle();
+        if tab == "#side-changes" {
+            s.click("button \"src/cart.ts\"").unwrap();
+        }
+        let found = s.audit_everywhere();
+        assert!(found.is_empty(), "{tab}: {found:#?}");
+    }
 }
 
 #[test]

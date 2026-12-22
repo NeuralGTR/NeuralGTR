@@ -1,0 +1,5 @@
+[
+{"paths":[],"folders":[]},
+{"paths":["a.txt"],"folders":[]},
+{"paths":["index.html","src","src/a.js","src/lib","src/lib/b.js","empty","docs/x/y.md"],"folders":["src","src/lib"]}
+]

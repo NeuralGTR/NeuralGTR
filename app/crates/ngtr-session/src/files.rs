@@ -1,5 +1,6 @@
 //! The files each turn created or changed (`filesByTurn` in `web/src/lib/agent/files.ts`).
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use ngtr_protocol::Item;
@@ -53,4 +54,11 @@ pub fn files_by_turn(items: &[Arc<Item>]) -> Vec<(&str, Vec<ChangedFile>)> {
         }
     }
     out
+}
+
+/// The folders in a list of paths that has some of them on lines of their own (`folderEntries` in files.ts).
+pub fn folders(paths: &[String]) -> HashSet<&str> {
+    let listed: HashSet<&str> = paths.iter().map(String::as_str).collect();
+    let above = paths.iter().flat_map(|p| p.match_indices('/').map(|(i, _)| &p[..i]));
+    above.filter(|d| listed.contains(d)).collect()
 }

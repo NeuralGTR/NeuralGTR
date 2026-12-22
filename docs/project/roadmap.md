@@ -1148,7 +1148,8 @@ fix, until the last stage. In order:
       ([desktop-core.md](../product/desktop-core.md#the-transcript))
 - [x] **The Code window's message field as the web app has it** (2026-12-22): its row, model names, and messages for later
       ([desktop-core.md](../product/desktop-core.md#the-message-field))
-- [x] **The Inspector's overview in the Code window** (2026-12-22): status, permissions, project, figures, checkpoints
+- [x] **The Inspector's overview, files and changes in the Code window** (2026-12-22): status, permissions, project, figures,
+      checkpoints, the project's files, diffs, committing and undoing
       ([desktop-core.md](../product/desktop-core.md#the-inspector))
 - [ ] **The rest of the Code window:** the field's context meter, the transcript's previews, formulas and secrets, the Inspector's other tabs, goals, automations, worktrees, commits, settings
 - [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs

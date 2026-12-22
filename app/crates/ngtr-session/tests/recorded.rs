@@ -4,7 +4,9 @@
 use std::sync::Arc;
 
 use ngtr_protocol::{HostView, Item, Run, Session};
-use ngtr_session::{Activity, Row, TextChange, activity, files_by_turn, first_change, quiet_run, session_list, text_change, transcript};
+use ngtr_session::{
+    Activity, Row, TextChange, activity, files_by_turn, first_change, folders, quiet_run, session_list, text_change, transcript,
+};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -52,6 +54,20 @@ fn turns_changed_these_files() {
             })
             .collect();
         pretty_assertions::assert_eq!(turns, case.turns, "{:?}", case.items);
+    }
+}
+
+#[test]
+fn folders_are_told_from_files() {
+    #[derive(Deserialize)]
+    struct Case {
+        paths: Vec<String>,
+        folders: Vec<String>,
+    }
+    for case in read::<Case>(include_str!("../../../fixtures/folders.json")) {
+        let mut found: Vec<_> = folders(&case.paths).into_iter().collect();
+        found.sort_unstable();
+        assert_eq!(found, case.folders);
     }
 }
 

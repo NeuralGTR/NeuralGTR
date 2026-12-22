@@ -1,7 +1,7 @@
 //! Diffs, against what the TypeScript code gave for the same texts (`web/src/lib/agent/app-fixtures.test.ts`), and git's
 //! less common output.
 
-use ngtr_text::diff::{CONTEXT, FileChange, Line, LineKind, changed_words, diff, parse_git_diff};
+use ngtr_text::diff::{CONTEXT, FileChange, Line, LineKind, RawKind, changed_words, diff, parse_git_diff, raw_files};
 use serde_json::{Value, json};
 
 fn read(fixture: &str) -> Vec<Value> {
@@ -53,7 +53,21 @@ fn git_output_gives_the_same_files_and_numbers() {
             .iter()
             .map(|f| json!({"path": f.path, "added": f.diff.added, "removed": f.diff.removed}))
             .collect();
-        assert_eq!(json!(shown), case["files"]);
+        let mut wanted = case["files"].clone();
+        let raw = raw_files(case["text"].as_str().unwrap()).into_iter().map(|f| {
+            let kinds = f.lines.iter().map(|(kind, _)| match kind {
+                RawKind::Plain => Value::Null,
+                RawKind::Hunk => json!("hunk"),
+                RawKind::Added => json!("add"),
+                RawKind::Removed => json!("del"),
+            });
+            json!({"path": f.path, "added": f.added, "removed": f.removed, "kinds": kinds.collect::<Vec<_>>()})
+        });
+        assert_eq!(json!(raw.collect::<Vec<_>>()), wanted);
+        for f in wanted.as_array_mut().unwrap() {
+            f.as_object_mut().unwrap().remove("kinds");
+        }
+        assert_eq!(json!(shown), wanted);
         // The TypeScript code numbers the nothing after the last line break too.
         let text = case["text"].as_str().unwrap();
         let wanted: Vec<_> = text

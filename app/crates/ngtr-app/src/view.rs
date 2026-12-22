@@ -132,11 +132,15 @@ impl Desk {
         self.session().filter(|_| self.panel)?;
         let inside = match self.tab {
             Panel::Overview => self.overview(t),
+            Panel::Files => self.files_pane(env),
+            Panel::Changes => Some(self.changes_pane(env)),
             Panel::Terminal => self.terminal(t),
         };
         let w = &self.words;
         let tabs = [
             (Panel::Overview, "overview", Pic::Info),
+            (Panel::Files, "files", Pic::Folder),
+            (Panel::Changes, "changes", Pic::Branch),
             (Panel::Terminal, "terminal", Pic::Terminal),
         ];
         let tabs = tabs.into_iter().map(|(tab, id, icon)| {

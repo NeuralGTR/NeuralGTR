@@ -38,6 +38,8 @@ pub enum Sure {
     Delete(Arc<str>),
     /// Its worktree has changes that aren't committed.
     Discard(Arc<str>),
+    /// Every change of the session.
+    UndoAll(Arc<str>),
 }
 
 pub(crate) struct Question {
@@ -144,6 +146,7 @@ impl Desk {
     pub(crate) fn sure(&mut self, sure: Sure, cx: &mut Cx<Msg>) {
         let force = matches!(sure, Sure::Discard(_));
         match sure {
+            Sure::UndoAll(id) => self.undo_all(id),
             Sure::RemoveProject(id) => {
                 let of_it: Vec<Arc<str>> = self
                     .view

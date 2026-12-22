@@ -14,7 +14,7 @@ mod transcript;
 
 pub use activity::{Activity, activity};
 pub use changes::{TextChange, first_change, text_change};
-pub use files::{ChangedFile, files_by_turn};
+pub use files::{ChangedFile, files_by_turn, folders};
 pub use list::{ListedSession, session_list};
 pub use search::{HitField, SessionHit, display_path, search_sessions, session_files};
 pub use stats::{Stats, stats};

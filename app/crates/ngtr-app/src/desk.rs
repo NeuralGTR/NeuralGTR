@@ -21,6 +21,7 @@ use crate::chats::{self, Chats};
 use crate::markdown::{Reading, opens};
 use crate::mention::{Half, Mention};
 use crate::overview::{About, Fact, Facts};
+use crate::panes::{Pane, PaneAsk, Panes};
 use crate::sidebar::{Do, Question, Sure};
 use crate::slash::{Move, Slash};
 use crate::talk::Talk;
@@ -51,6 +52,8 @@ pub enum Out {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Panel {
     Overview,
+    Files,
+    Changes,
     Terminal,
 }
 
@@ -81,6 +84,8 @@ pub enum Tag {
     Compacted,
     /// Something about this project, for the overview.
     Fact(Fact, String),
+    /// For the panel's files or changes, of this project.
+    Pane(PaneAsk, String),
     /// The project's hooks or servers are asked about again before they run.
     Forgot(Fact),
     /// What `@` can name in this project.
@@ -146,6 +151,8 @@ pub enum Msg {
     Tabbed(Panel),
     /// In its overview.
     About(About),
+    /// In its files or changes.
+    Pane(Pane),
     /// Where the caret is in the message field.
     Caret(usize),
     /// How hard the session's model thinks.
@@ -240,6 +247,7 @@ pub struct Desk {
     /// The window has room for the panel beside a session, as last drawn.
     pub(crate) wide: std::cell::Cell<Option<bool>>,
     pub(crate) facts: Facts,
+    pub(crate) panes: Panes,
     pub(crate) terminals: Terminals,
     pub(crate) chats: Chats,
     /// The host's dialogs, the first in front, with its box ticked or not.
@@ -317,6 +325,7 @@ impl Desk {
             tab: Panel::Overview,
             wide: std::cell::Cell::new(None),
             facts: Facts::default(),
+            panes: Panes::default(),
             terminals: Terminals::default(),
             chats: Chats::default(),
             asked: VecDeque::new(),
@@ -429,6 +438,12 @@ impl Desk {
         }
     }
 
+    /// What the panel shows may be different now.
+    fn panel_changed(&mut self) {
+        self.overview_changed();
+        self.panes_changed();
+    }
+
     fn refresh(&mut self, cx: &mut Cx<Msg>) {
         let Some(session) = self.session().cloned() else {
             self.talk = Rc::default();
@@ -437,7 +452,7 @@ impl Desk {
         self.draw_all(&session, cx);
         let run = self.view.running.get(&session.id);
         self.talk = Rc::new(self.talk.next(&session, run.map(|r| &**r)));
-        self.overview_changed();
+        self.panel_changed();
         // It is being looked at.
         if session.unread == Some(true) {
             self.set(
@@ -527,7 +542,7 @@ impl Desk {
     }
 
     fn with_file(&self, channel: &'static str, path: Option<String>) {
-        let Some(project) = self.session().map(|s| s.project_id.clone()) else {
+        let Some(project) = self.work_project() else {
             return;
         };
         let mut arg = json!({ "project": project });
@@ -616,7 +631,7 @@ impl Desk {
     fn replied(&mut self, tag: Tag, value: Value, cx: &mut Cx<Msg>) {
         match tag {
             // Goes to the chats before it comes here.
-            Tag::Chat(_) => {}
+            Tag::Chat(_) | Tag::Pane(..) => {}
             Tag::Command | Tag::Done | Tag::Read | Tag::Terminal(..) => {}
             Tag::Commands(project) => self.have_commands(project, value),
             Tag::Slash(id, typed) => self.command_answered(&id, typed, Ok(value), cx),
@@ -872,6 +887,7 @@ impl App for Desk {
                     self.tell(error, cx);
                 }
             }
+            Msg::Reply(Tag::Pane(ask, project), reply) => self.pane_replied(ask, &project, reply),
             Msg::Reply(tag, Ok(value)) => self.replied(tag, value, cx),
             Msg::Reply(Tag::Models, Err(error)) => self.no_models = Some(error),
             Msg::Reply(Tag::Removed(id), Err(error)) => self.kept(id, error, cx),
@@ -1070,7 +1086,7 @@ impl App for Desk {
             Msg::Sidebar(on) => self.show_sidebar(on),
             Msg::Panel(on) => {
                 self.panel = on;
-                self.overview_changed();
+                self.panel_changed();
                 self.open_shell();
                 if !on {
                     cx.focus("message");
@@ -1078,14 +1094,15 @@ impl App for Desk {
             }
             Msg::Fits => {
                 self.panel |= self.wide.get() == Some(true);
-                self.overview_changed();
+                self.panel_changed();
             }
             Msg::Tabbed(tab) => {
                 (self.panel, self.tab) = (true, tab);
-                self.overview_changed();
+                self.panel_changed();
                 self.open_shell();
             }
             Msg::About(what) => self.about(what, cx),
+            Msg::Pane(what) => self.pane(what),
             Msg::Shell(act) => self.shell(act, cx),
             Msg::Press(button) => self.press(button),
             Msg::Tick => {
