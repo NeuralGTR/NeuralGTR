@@ -190,7 +190,16 @@ impl Setup {
                 self.saving = false;
                 self.engine_trouble = Some(error);
             }
-            (Asked::Providers | Asked::Tested | Asked::ProviderSaved, reply) => self.models.replied(asked, reply, out),
+            (
+                Asked::Providers
+                | Asked::Tested
+                | Asked::ProviderSaved
+                | Asked::Local(_)
+                | Asked::LocalFound(_)
+                | Asked::LocalFiles(_)
+                | Asked::LocalLinked,
+                reply,
+            ) => self.models.replied(asked, reply, out),
             (Asked::Added, Ok(v)) => self.added = serde_json::from_value(v).ok(),
             (_, Err(error)) => self.said = Some((true, error)),
             _ => {}

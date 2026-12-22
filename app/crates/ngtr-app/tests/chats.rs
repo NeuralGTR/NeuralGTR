@@ -358,6 +358,10 @@ fn settings_can_be_read_and_used_everywhere() {
                 let found = s.audit();
                 assert!(found.is_empty(), "{language} {size} {id}: {found:?}");
                 if id == "models" {
+                    s.click("#more-ways").unwrap();
+                    let here = s.audit();
+                    assert!(here.is_empty(), "{language} {size} {id}: {here:?}");
+                    s.click(&format!("tab \"{}\"", words.t("settings.models.tabs.providers"))).unwrap();
                     s.click("#add-custom").unwrap();
                     s.click("#provider-advanced").unwrap();
                     let form = s.audit();
@@ -441,6 +445,7 @@ fn whoever_is_signed_in_is_named_and_can_sign_out() {
 #[test]
 fn a_provider_is_connected_with_a_key_that_is_then_forgotten() {
     let (mut s, stage) = settings("Models");
+    s.click("tab \"API keys\"").unwrap();
     let look = s.look();
     assert!(look.contains("Garage server") || s.find("#connection-m2").is_ok(), "{look}");
     s.fill("#provider-query", "mistr").unwrap();
@@ -477,6 +482,7 @@ fn a_provider_is_connected_with_a_key_that_is_then_forgotten() {
 #[test]
 fn a_connection_is_changed_or_removed() {
     let (mut s, stage) = settings("Models");
+    s.click("tab \"API keys\"").unwrap();
     stage.take();
     s.click("button \"Edit Garage server\"").unwrap();
     assert_eq!(
@@ -519,4 +525,192 @@ fn how_models_are_used_is_saved_piece_by_piece() {
         one(&stage)["change"],
         json!({ "modelOptions": { "gpt-oss-20b": { "alias": "Quick", "topP": 0.9 } } })
     );
+}
+
+/// The host says a part of its state anew.
+fn part(s: &mut Session, stage: &Stage, seq: u64, name: &str, value: Value) {
+    event(s, stage, json!({ "seq": seq, "type": "part", "name": name, "value": value }));
+}
+
+#[test]
+fn a_model_is_found_and_its_size_picked() {
+    let (mut s, stage) = settings("Models");
+    s.fill("#find-model", "qwen").unwrap();
+    s.settle();
+    s.wait(1.0);
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(
+        command,
+        json!({ "type": "local.search", "query": "qwen", "engine": "llama", "job": "chat" })
+    );
+    // An answer to words that are no longer there is passed over.
+    s.fill("#find-model", "qwen coder").unwrap();
+    s.wait(1.0);
+    let (newer, _) = commands(&stage).remove(0);
+    let found = |repo: &str| json!([{ "repo": repo, "downloads": 48_210, "gated": false, "params": 9.0e9, "size": 5.7e9, "fit": null }]);
+    answer(&mut s, &stage, newer, Ok(found("unsloth/Coder-9B-GGUF")));
+    answer(&mut s, &stage, asked, Ok(found("old/Old-GGUF")));
+    let look = s.look();
+    assert!(
+        look.contains("Coder-9B-GGUF") && look.contains("48K downloads") && !look.contains("Old-GGUF"),
+        "{look}"
+    );
+    s.click("#sizes-unsloth/Coder-9B-GGUF").unwrap();
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(command["type"], "local.files");
+    let fit = json!({ "level": "too-big", "need": 40e9, "memory": 25e9, "gpu": true, "diskShort": true });
+    let files = json!({ "repo": "unsloth/Coder-9B-GGUF", "gated": false, "pick": "q4.gguf",
+        "quants": [{ "quant": "Q4_K_M", "file": "q4.gguf", "parts": 2, "size": 5.7e9, "fit": fit }] });
+    answer(&mut s, &stage, asked, Ok(files));
+    let look = s.look();
+    for words in ["Best here", "2 files", "May not fit", "Not enough free disk space for it."] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    s.click("#get-q4.gguf").unwrap();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "local.get", "repo": "unsloth/Coder-9B-GGUF", "file": "q4.gguf", "engine": "llama" })
+    );
+}
+
+#[test]
+fn a_search_that_fails_or_finds_nothing_says_so() {
+    let (mut s, stage) = settings("Models");
+    s.fill("#find-model", "zzz").unwrap();
+    s.wait(1.0);
+    let (asked, _) = commands(&stage).remove(0);
+    assert!(s.look().contains("Searching…"));
+    answer(&mut s, &stage, asked, Err("Hugging Face didn't answer in time.".to_owned()));
+    assert!(
+        s.look().contains("Couldn't search: Hugging Face didn't answer in time."),
+        "{}",
+        s.look()
+    );
+    s.click("#job-speak").unwrap();
+    s.wait(1.0);
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(command["job"], "speak");
+    answer(&mut s, &stage, asked, Ok(json!([])));
+    assert!(s.look().contains("No models found for “zzz”."), "{}", s.look());
+}
+
+#[test]
+fn a_model_is_started_changed_and_removed_after_a_question() {
+    let (mut s, stage) = settings("Models");
+    s.click("#run-gpt-oss-20b-local").unwrap();
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(command, json!({ "type": "local.start", "id": "gpt-oss-20b-local" }));
+    // One thing at a time.
+    assert!(s.find("#run-qwen3.8-9b").unwrap().disabled);
+    answer(&mut s, &stage, asked, Err("There isn't enough memory for it.".to_owned()));
+    assert!(s.look().contains("There isn't enough memory for it."), "{}", s.look());
+    s.click("#fast-qwen3.8-9b").unwrap();
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(command, json!({ "type": "local.fast", "id": "qwen3.8-9b", "on": false }));
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    s.click("#idle").unwrap();
+    s.click("list-box-option \"Never\"").unwrap();
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(command, json!({ "type": "local.settings", "change": { "idleMinutes": 0 } }));
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+
+    s.click("#remove-qwen3.8-9b").unwrap();
+    assert!(commands(&stage).is_empty(), "nothing is deleted before a yes");
+    assert!(
+        s.look().contains("Delete Qwen3.8 9B? The downloaded file is removed."),
+        "{}",
+        s.look()
+    );
+    s.key("escape").unwrap();
+    assert!(s.find("#sure").is_err() && s.find("#find-model").is_ok(), "only the question goes");
+    s.click("#remove-gpt-oss-20b-local").unwrap();
+    assert!(s.look().contains("The file stays where it is."), "{}", s.look());
+    s.click("#sure").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "local.remove", "id": "gpt-oss-20b-local" }));
+}
+
+#[test]
+fn a_download_says_how_far_it_is_and_why_it_failed() {
+    let (mut s, stage) = settings("Models");
+    let down = json!({ "status": "downloading", "id": 1, "label": "Qwen3.8 14B", "quant": "Q4_K_M", "done": 2.31e9, "total": 9.0e9 });
+    part(&mut s, &stage, 1, "localDownload", down);
+    assert!(s.look().contains("Qwen3.8 14B Q4_K_M: 2.3 of 9 GB"), "{}", s.look());
+    assert!(s.find("#get-ggml-org/Qwen3.8-4B-GGUF").unwrap().disabled);
+    assert!(s.audit().is_empty(), "{:?}", s.audit());
+    s.click("#download-cancel").unwrap();
+    assert_eq!(one(&stage)["type"], "local.cancel");
+    let failed = json!({ "status": "failed", "id": 1, "label": "Qwen3.8 14B", "error": "The disk is full." });
+    part(&mut s, &stage, 2, "localDownload", failed);
+    let look = s.look();
+    assert!(
+        look.contains("Couldn't download Qwen3.8 14B") && look.contains("The disk is full."),
+        "{look}"
+    );
+    s.click("#download-dismiss").unwrap();
+    assert_eq!(one(&stage)["type"], "local.dismiss");
+}
+
+#[test]
+fn the_best_setup_is_offered_and_followed_to_its_end() {
+    let (mut s, stage) = settings("Models");
+    let model = chats_sample::local()["suggestions"][0].clone();
+    let plan = json!({ "kind": "better", "model": model, "engine": null });
+    let at = |state: Value| json!({ "plan": plan, "state": state });
+    part(&mut s, &stage, 1, "localSetup", at(json!({ "status": "idle" })));
+    assert!(s.look().contains("Qwen3.8 14B at Q4_K_M, a 9 GB download"), "{}", s.look());
+    s.click("#set-up").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "local.setup", "do": "start" }));
+    let working = json!({ "status": "working", "attempt": 1, "model": model, "engine": null, "step": "download" });
+    part(&mut s, &stage, 2, "localSetup", at(working));
+    assert!(
+        s.look().contains("Downloading Qwen3.8 14B…") && s.find("#set-up").is_err(),
+        "{}",
+        s.look()
+    );
+    let failed = json!({ "status": "failed", "attempt": 1, "model": model, "step": "download", "error": "No connection." });
+    part(&mut s, &stage, 3, "localSetup", at(failed));
+    assert!(s.look().contains("Setting it up stopped: No connection.") && s.look().contains("Try again"));
+    let done = json!({ "status": "done", "attempt": 2, "model": model, "speed": { "read": 512.0, "write": 33.4 } });
+    part(&mut s, &stage, 4, "localSetup", json!({ "plan": null, "state": done }));
+    assert!(
+        s.look().contains("It reads 512 and writes 33.4 tokens a second here."),
+        "{}",
+        s.look()
+    );
+    s.click("#setup-close").unwrap();
+    assert_eq!(one(&stage)["do"], "close");
+}
+
+#[test]
+fn a_computer_without_an_engine_or_models_says_what_to_do() {
+    let (mut s, stage) = settings("Models");
+    let mut local = chats_sample::local();
+    local["server"] = Value::Null;
+    local["models"] = json!([]);
+    local["hardware"] = json!({ "platform": "linux", "memory": 17_179_869_184_u64, "gpu": { "name": "RTX 4070", "vram": 12_884_901_888_u64, "unified": false }, "freeDisk": null });
+    local["engines"] = json!({ "offer": { "engine": "CUDA", "gpu": "RTX 4070" }, "using": null, "failed": { "name": "CUDA", "log": "one\ntwo\nthree" },
+        "engines": [{ "name": "CUDA", "size": 1.2e9, "installed": false, "outdated": false }] });
+    part(&mut s, &stage, 1, "local", local);
+    let look = s.look();
+    for words in [
+        "This computer: 16 GB of memory, RTX 4070 with 12 GB",
+        "Install llama.cpp so llama-server is on your PATH",
+        "Get CUDA for RTX 4070 (1.2 GB)",
+        "CUDA stopped while loading a model, so models run on the built-in engine again: two three",
+        "No models downloaded yet.",
+    ] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    assert!(s.audit().is_empty(), "{:?}", s.audit());
+    s.click("#engine-get").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "local.engine", "do": "install", "name": "CUDA" }));
+    // A link that is refused is kept, to be put right.
+    s.click("#more-ways").unwrap();
+    s.fill("#model-link", "https://huggingface.co/x").unwrap();
+    s.key("enter").unwrap();
+    let (asked, command) = commands(&stage).pop().unwrap();
+    assert_eq!(command, json!({ "type": "local.link", "url": "https://huggingface.co/x" }));
+    answer(&mut s, &stage, asked, Err("That link isn't a GGUF file.".to_owned()));
+    assert!(s.look().contains("That link isn't a GGUF file."), "{}", s.look());
+    assert_eq!(s.find("#model-link").unwrap().value.unwrap_or_default(), "https://huggingface.co/x");
 }

@@ -217,7 +217,8 @@ impl Page<'_> {
                 .absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
                 .center()
                 .fill(Color::BLACK.with_alpha(0.4))
-                .child(card),
+                .child(card)
+                .maybe(self.local_question()),
         )
     }
 
@@ -427,19 +428,25 @@ impl Page<'_> {
             .radius(10.0)
             .fill(t.background)
             .motion(Spring::snappy());
-        row()
+        let pill = row()
             .fixed()
             .size(44.0, 24.0)
             .px(2.0)
+            .radius(12.0)
+            .fill(if on { t.accent } else { t.border })
+            .justify(if on { Justify::End } else { Justify::Start })
+            .child(knob);
+        // A finger's room is around the pill: given to the pill itself, it stretches it.
+        row()
+            .fixed()
+            .center()
             .radius(12.0)
             .target()
             .role(Role::Switch)
             .label(name)
             .checked(on)
-            .fill(if on { t.accent } else { t.border })
-            .justify(if on { Justify::End } else { Justify::Start })
             .on_press(press)
-            .child(knob)
+            .child(pill)
     }
 
     /// A switch over one of the chats' settings. `label` names it when the title alone wouldn't.

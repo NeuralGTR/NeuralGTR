@@ -18,6 +18,12 @@ const CONNECTIONS: usize = 20;
 
 /// A provider's logo on its colour, 36 across.
 fn tile(t: &Theme, kind: &str, tile: Option<&Tile>) -> El<Msg> {
+    tile_of(t, kind, tile, 36.0)
+}
+
+/// `BrandTile`: a provider's or a maker's mark on its colour.
+pub(crate) fn tile_of(t: &Theme, kind: &str, tile: Option<&Tile>, size: f32) -> El<Msg> {
+    let inner = (size * 0.5).round();
     let brand = tile.and_then(|t| t.brand.as_ref());
     let colour = |c: &String| style::hex(Some(c));
     let (behind, ink) = match brand.and_then(|b| Some((colour(&b.bg)?, colour(&b.fg)?))) {
@@ -28,16 +34,16 @@ fn tile(t: &Theme, kind: &str, tile: Option<&Tile>) -> El<Msg> {
     let inside = if kind == "custom" {
         text("</>").font_size(11.0).weight(600.0)
     } else if marks.is_empty() {
-        pic(Pic::Server, 18.0).color(t.muted)
+        pic(Pic::Server, inner).color(t.muted)
     } else {
-        let mark = |m: &ngtr_chat::Mark| Icon::filled(&m.d, 24.0).map(|i| icon(&i, 18.0).color(ink.with_alpha(m.o.unwrap_or(1.0) as f32)));
-        stack().size(18.0, 18.0).children(marks.iter().filter_map(mark))
+        let mark = |m: &ngtr_chat::Mark| Icon::filled(&m.d, 24.0).map(|i| icon(&i, inner).color(ink.with_alpha(m.o.unwrap_or(1.0) as f32)));
+        stack().size(inner, inner).children(marks.iter().filter_map(mark))
     };
     row()
         .fixed()
         .center()
-        .size(36.0, 36.0)
-        .radius(11.0)
+        .size(size, size)
+        .radius(f64::from((size * 0.3).round()))
         .fill(behind)
         .border(1.0, t.text.with_alpha(0.1))
         .color(ink)
@@ -55,6 +61,7 @@ impl Page<'_> {
 
     pub(crate) fn models(&self) -> Vec<El<Msg>> {
         let inside = match self.models_setup().part {
+            Part::Local => self.on_this_computer(),
             Part::Providers => self.providers(),
             Part::Preferences => col()
                 .align(Align::Stretch)
@@ -68,6 +75,7 @@ impl Page<'_> {
     fn parts(&self) -> El<Msg> {
         let t = self.t;
         let tabs = [
+            (Part::Local, "settings.models.tabs.local", Pic::Monitor),
             (Part::Providers, "settings.models.tabs.providers", Pic::Key),
             (Part::Preferences, "settings.models.tabs.preferences", Pic::Sliders),
         ];
@@ -90,7 +98,8 @@ impl Page<'_> {
                 .maybe((!self.narrow).then(|| pic(p, 15.0)))
                 .child(say(self.word(name)).weight(if on { 500.0 } else { 400.0 }))
         };
-        row()
+        // Never a row that scrolls sideways: two a row on phones.
+        grid(if self.narrow { 2 } else { tabs.len() })
             .role(Role::TabList)
             .label(self.word("settings.models.tabs.label"))
             .gap(4.0)

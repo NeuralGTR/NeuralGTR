@@ -90,6 +90,12 @@ pub enum Asked {
     Providers,
     Tested,
     ProviderSaved,
+    /// Something of this name about the models on this computer.
+    Local(String),
+    /// Hugging Face's models, by which try; the sizes of this repository; a link's file.
+    LocalFound(u32),
+    LocalFiles(String),
+    LocalLinked,
     /// Chats from a backup.
     Added,
     /// The start of a sign-in, its end, or the page again.
@@ -265,7 +271,17 @@ impl Chats {
     pub fn replied(&mut self, asked: Asked, reply: Result<Value, String>, out: &dyn Fn(Out), cx: &mut Cx<Msg>) -> Option<String> {
         let of_settings = matches!(
             asked,
-            Asked::Set(_) | Asked::Engines | Asked::EngineSaved | Asked::Providers | Asked::Tested | Asked::ProviderSaved | Asked::Added
+            Asked::Set(_)
+                | Asked::Engines
+                | Asked::EngineSaved
+                | Asked::Providers
+                | Asked::Tested
+                | Asked::ProviderSaved
+                | Asked::Local(_)
+                | Asked::LocalFound(_)
+                | Asked::LocalFiles(_)
+                | Asked::LocalLinked
+                | Asked::Added
         );
         // What went wrong is said where the user is.
         if of_settings || (self.setup.open.is_some() && reply.is_err() && matches!(asked, Asked::Done | Asked::Export)) {

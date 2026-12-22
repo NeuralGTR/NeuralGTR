@@ -200,6 +200,67 @@ impl Words {
         format!("{whole}{point}{}", tenths.abs() % 10)
     }
 
+    /// A number as the website writes one that may have a tenth: "7", "5.7", "1,204".
+    pub fn amount(&self, n: f64) -> String {
+        let tenths = (n * 10.0).round();
+        if tenths % 10.0 == 0.0 {
+            self.number((tenths / 10.0) as i64)
+        } else {
+            self.tenth(n)
+        }
+    }
+
+    /// A share of the whole.
+    pub fn percent(&self, share: f64) -> String {
+        let n = self.number((share * 100.0).round() as i64);
+        match self.locale {
+            "de" | "es" => format!("{n}\u{a0}%"),
+            "fr" => format!("{n}\u{202f}%"),
+            _ => format!("{n}%"),
+        }
+    }
+
+    /// A count in few characters, as `Intl.NumberFormat` writes it with `notation: "compact"`.
+    pub fn compact(&self, n: usize) -> String {
+        let n = n as f64;
+        let units: &[(f64, &str)] = match self.locale {
+            // German has no short word for thousands.
+            "de" => &[(1e6, "\u{a0}Mio.")],
+            "fr" => &[(1e6, "\u{a0}M"), (1e3, "\u{a0}k")],
+            "es" => &[(1e6, "\u{a0}M"), (1e3, "\u{a0}mil")],
+            "pt-BR" => &[(1e6, "\u{a0}mi"), (1e3, "\u{a0}mil")],
+            "ja" | "zh-Hans" => &[(1e4, "\u{4e07}")],
+            _ => &[(1e6, "M"), (1e3, "K")],
+        };
+        let Some((unit, name)) = units.iter().find(|u| n >= u.0) else {
+            return self.number(n as i64);
+        };
+        let part = n / unit;
+        // Two digits that count, as long as that leaves none out before the point.
+        let part = if part < 10.0 {
+            self.amount(part)
+        } else {
+            self.number(part.round() as i64)
+        };
+        format!("{part}{name}")
+    }
+
+    /// The day of an ISO time, in digits.
+    pub fn short_date(&self, iso: &str) -> String {
+        let day = iso.split('T').next().unwrap_or_default();
+        let parts: Vec<&str> = day.split('-').collect();
+        let [y, m, d] = parts[..] else { return day.to_owned() };
+        let (yy, m1, d1) = (y.get(2..).unwrap_or(y), m.trim_start_matches('0'), d.trim_start_matches('0'));
+        match self.locale {
+            "de" => format!("{d}.{m}.{yy}"),
+            "fr" | "pt-BR" => format!("{d}/{m}/{y}"),
+            "es" => format!("{d1}/{m1}/{yy}"),
+            "ja" => format!("{y}/{m}/{d}"),
+            "zh-Hans" => format!("{y}/{m1}/{d1}"),
+            _ => format!("{m1}/{d1}/{yy}"),
+        }
+    }
+
     pub fn number(&self, n: i64) -> String {
         let digits = n.unsigned_abs().to_string();
         let (between, from) = match self.locale {
@@ -293,6 +354,41 @@ mod tests {
         );
     }
 
+    #[test]
+    fn numbers_read_as_the_browser_writes_them() {
+        // From `Intl` in Node, in the order of `CATALOGS`.
+        let compact = [
+            "48K",
+            "48.210",
+            "48\u{a0}k",
+            "48\u{a0}mil",
+            "48\u{a0}mil",
+            "4.8\u{4e07}",
+            "4.8\u{4e07}",
+        ];
+        let percent = ["42%", "42\u{a0}%", "42\u{202f}%", "42\u{a0}%", "42%", "42%", "42%"];
+        let date = [
+            "12/2/26",
+            "02.12.26",
+            "02/12/2026",
+            "2/12/26",
+            "02/12/2026",
+            "2026/12/02",
+            "2026/12/2",
+        ];
+        for (i, locale) in Words::locales().enumerate() {
+            let w = Words::new(locale);
+            assert_eq!(w.compact(48_210), compact[i], "{locale}");
+            assert_eq!(w.percent(0.42), percent[i], "{locale}");
+            assert_eq!(w.short_date("2026-12-02T10:00:00.000Z"), date[i], "{locale}");
+        }
+        let w = Words::new("en");
+        assert_eq!(
+            [w.amount(7.0), w.amount(5.68), w.compact(1_240), w.compact(12)],
+            ["7", "5.7", "1.2K", "12"]
+        );
+    }
+
     /// Every message this crate names is in every language, and none is left with a hole in it.
     #[test]
     fn every_language_has_the_words_the_window_uses() {
@@ -305,15 +401,26 @@ mod tests {
             include_str!("chats_view.rs"),
             include_str!("chats_settings_view.rs"),
             include_str!("chats_account.rs"),
+            include_str!("local_models_view.rs"),
             include_str!("models_settings_view.rs"),
         ];
         let keys: Vec<&str> = sources
             .iter()
             .flat_map(|s| s.split('"'))
             .filter(|s| {
-                ["code.", "chat.", "sidebar.", "composer.", "common.", "ui.", "settings.", "account."]
-                    .iter()
-                    .any(|c| s.starts_with(c))
+                [
+                    "code.",
+                    "chat.",
+                    "sidebar.",
+                    "composer.",
+                    "common.",
+                    "ui.",
+                    "settings.",
+                    "account.",
+                    "localModels.",
+                ]
+                .iter()
+                .any(|c| s.starts_with(c))
             })
             .filter(|s| !s.contains([' ', '/', '{']) && !s.ends_with('.'))
             .collect();

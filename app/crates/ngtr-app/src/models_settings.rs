@@ -12,10 +12,13 @@ use serde_json::{Map, Value, json};
 use crate::chats::{Act, Asked};
 use crate::chats_settings::{Setting, Typed};
 use crate::desk::{Msg, Out, Tag};
+use crate::local_models::{Here, OnComputer};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Part {
+    /// On this computer.
     #[default]
+    Local,
     Providers,
     Preferences,
 }
@@ -75,6 +78,8 @@ pub enum Models {
     SetUp(String),
     Effort(Option<String>),
     Clear,
+    /// On this computer.
+    Here(Here),
 }
 
 /// The form of a connection.
@@ -97,6 +102,7 @@ pub(crate) struct ModelsSetup {
     pub form: Option<Form>,
     pub trouble: Option<String>,
     pub model: String,
+    pub local: OnComputer,
     typed: HashMap<Slot, Typed>,
 }
 
@@ -174,7 +180,7 @@ impl ModelsSetup {
                 Some(form) => (form.busy, form.trouble) = (false, Some(error)),
                 None => self.trouble = Some(error),
             },
-            _ => {}
+            (asked, reply) => self.local.replied(asked, reply),
         }
     }
 
@@ -300,6 +306,7 @@ impl ModelsSetup {
                 self.trouble = None;
                 ask(Asked::ProviderSaved, ChatCommand::ProviderRemove { id, place }, out);
             }
+            Models::Here(what) => self.local.act(what, out, cx),
             Models::Helper(id) => set("helperModel", json!(id)),
             Models::SetUp(id) => {
                 self.keep_typed(was, set);

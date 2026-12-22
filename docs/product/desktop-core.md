@@ -349,14 +349,18 @@ model from its menu.
 
 ### Settings
 
-**Settings** at the foot of the chats' sidebar opens the web app's window of sections: General, Appearance, Models (your own API keys
-and how models are used), Responses, Tools (with the search engine), Memory and Your data. `chats_settings.rs` is what is open and typed, `chats_settings_view.rs` draws it; `models_settings.rs` and
-`models_settings_view.rs` are the same for Models. The host keeps
+**Settings** at the foot of the chats' sidebar opens the web app's window of sections: General, Appearance, Models (models on this
+computer, your own API keys and how models are used), Responses, Tools (with the search engine), Memory and Your data. `chats_settings.rs` is what is open and typed, `chats_settings_view.rs` draws it; `models_settings.rs` and
+`models_settings_view.rs` are the same for Models, with `local_models.rs` and `local_models_view.rs` for On this computer. The host keeps
 every setting; a change shows at once and goes back, with the reason, when the host refuses it. A provider's or search key goes to the host and is
 dropped by the window; a list says only how a key ends. The providers' logos come from the host too (`brands.ts` in `web/src/components/ui`). The built-in themes' colors come from the host (`themes` in `ChatState`), so they exist once, in
 `web/src/lib/built-in-themes.ts`, and the whole window wears the chosen one.
 
-Not there yet: in Models, On this computer, Your computers, Shared, Presets, the ChatGPT plan, a model's raw request fields and the
+**On this computer** has the computer's memory and GPU, the engines, the best setup, the running download, your models and their
+settings, what other apps downloaded, the recommended ones and the search of Hugging Face ([local-models.md](local-models.md)).
+A search goes out once typing pauses, and an answer to earlier words is passed over. Deleting asks first.
+
+Not there yet: in Models, On this computer's own models, Try it, imports, Local API, Local Anywhere and the tools to launch; Your computers, Shared, Presets, the ChatGPT plan, a model's raw request fields and the
 setup file; the other sections (Connectors, Knowledge, Voice, Skills, Code, Browser, Keyboard shortcuts, About), tips, keeping
 awake, finding the place by itself, plugins' themes and the usage statistics switch. The System theme's picture is split straight, not
 at a slant.
@@ -565,7 +569,7 @@ hangs or speaks another version.
 - **The rest of Code:** the other tabs of the Inspector, goals, automations, worktrees, commits, renaming, and
   settings.
 - **Chats on the real host.** Their screen is there ([The chats](#the-chats)), but the host doesn't open them yet.
-- **The screens for local models and the rest of Settings.** What is behind them is written and tested; nothing is drawn.
+- **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; nothing is drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
 - **Screen control and reading the clipboard.** The window refuses these questions.
 - **A proxy from an automatic configuration file** on macOS and Windows, which the Electron app follows.

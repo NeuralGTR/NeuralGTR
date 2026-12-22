@@ -32,7 +32,7 @@ pub fn start() -> Value {
         .into_iter()
         .map(|c| (c["id"].as_str().unwrap_or_default().to_owned(), c))
         .collect();
-    json!({
+    let mut all = json!({
         "seq": 0, "chats": chats, "open": null, "messages": [], "rows": [], "queue": [], "canvas": null, "typing": null, "zone": 0,
         "settings": { "model": "gpt-oss-20b", "webSearch": false, "think": false, "research": false,
             "temperature": 0.7, "maxTokens": 4096, "systemPrompt": "", "autoSearch": true, "readLinks": true, "citations": false,
@@ -53,7 +53,12 @@ pub fn start() -> Value {
             "off": [], "sharedProjects": false, "sync": { "status": "off", "at": null, "error": null, "tooBig": 0, "usage": null } },
         "meter": { "context": { "used": 0, "exact": false }, "usage": { "replies": 0, "input": 0, "output": 0, "estimated": false, "cost": null, "unpriced": 0 },
             "summarized": false, "switched": null, "total": null, "rows": [["Model", "gpt-oss 20B"], ["Runs on", "NeuralGTR servers"], ["Messages", "0"], ["Longest reply", "8,192 tokens"]] },
-    })
+    });
+    all["local"] = local();
+    all["localDownload"] = json!({ "status": "idle" });
+    all["localSetup"] = json!({ "plan": null, "state": { "status": "idle" } });
+    all["makerTiles"] = makers();
+    all
 }
 
 /// The account's part of the state, in one of its ways to be.
@@ -65,6 +70,55 @@ pub fn account(status: &str) -> Value {
             "picture": { "colors": ["#5b8cff", "#8fe3ff", "#7a5cff"], "angle": 220 } });
     }
     a
+}
+
+/// The models on this computer, as the host says them (made up).
+pub fn local() -> Value {
+    const GB: f64 = 1e9;
+    let fit = |level: &str, need: f64| json!({ "level": level, "need": need * GB, "memory": 25.8 * GB, "gpu": true, "diskShort": false });
+    let suggestion = |repo: &str, name: &str, size: f64, need: f64, top: bool, chat: Option<u32>| {
+        json!({ "repo": repo, "name": name, "quant": "Q4_K_M", "size": size * GB, "fit": fit("fits", need), "recommended": true, "top": top,
+            "maker": "Qwen", "score": chat.map(|c| json!({ "date": "2026-12-09", "code": { "passed": 9, "of": 12 }, "chat": { "passed": c, "of": 14 } })) })
+    };
+    let model = |id: &str, name: &str, size: f64| {
+        json!({ "id": id, "name": name, "path": format!("/models/{id}.gguf"), "size": size * GB, "managed": true, "maker": "Qwen", "quant": "Q4_K_M",
+            "engine": "llama", "fit": fit("fits", 8.0), "context": 65_536, "jobs": ["chat"], "drafts": "repeats", "images": null, "running": null })
+    };
+    let mut running = model("qwen3.8-9b", "Qwen3.8 9B", 5.7);
+    running["running"] = json!({ "ready": true });
+    running["images"] = json!("on");
+    running["speed"] = json!({ "read": 612.4, "write": 41.8, "at": "2026-12-19T10:00:00.000Z", "engine": "bundled" });
+    let mut big = model("gpt-oss-20b-local", "gpt-oss 20B", 12.1);
+    big["maker"] = Value::Null;
+    big["managed"] = json!(false);
+    big["app"] = json!("Ollama");
+    big["images"] = json!("get");
+    big["fit"] = fit("tight", 18.0);
+    let mut voice = model("kokoro-82m", "Kokoro 82M", 0.4);
+    voice["jobs"] = json!(["speak"]);
+    voice["drafts"] = Value::Null;
+    voice["maker"] = Value::Null;
+    json!({
+        "server": "/opt/llama-server",
+        "hardware": { "platform": "darwin", "memory": 34_359_738_368_u64, "gpu": { "name": "Apple M4 Pro", "vram": 25.8 * GB, "unified": true }, "freeDisk": 212.0 * GB },
+        "models": [running, big, voice],
+        "found": [{ "id": "f1", "name": "llama3.3:8b", "size": 4.9 * GB, "app": "Ollama", "engine": "llama", "fit": fit("fits", 7.0) }],
+        "mlx": { "available": true, "installed": false, "outdated": false }, "engines": null, "cache": { "gb": 10, "size": 0 },
+        "settings": { "idleMinutes": 15, "context": 0, "loadWhen": "pick", "loadIn": "both", "speakWith": null, "listenWith": null },
+        "folder": { "path": "/Users/sam/Library/Application Support/NeuralGTR/models", "custom": false },
+        "suggestions": [
+            suggestion("ggml-org/Qwen3.8-14B-GGUF", "Qwen3.8 14B", 9.0, 12.0, true, Some(12)),
+            suggestion("ggml-org/Qwen3.8-4B-GGUF", "Qwen3.8 4B", 2.7, 5.0, false, Some(9)),
+            suggestion("ggml-org/Qwen3.8-1.7B-GGUF", "Qwen3.8 1.7B", 1.3, 3.0, false, None),
+        ],
+        "specialists": [{ "repo": "ggml-org/Qwen3-Embedding-0.6B-GGUF", "name": "Qwen3 Embedding 0.6B", "job": "embed", "size": 0.6 * GB, "license": "Apache-2.0", "maker": "Qwen" }],
+    })
+}
+
+/// The makers' marks, from the same recording as the themes.
+fn makers() -> Value {
+    let rows: Value = serde_json::from_str(include_str!("../../../fixtures/chats.json")).unwrap_or_default();
+    rows[0]["state"]["makerTiles"].clone()
 }
 
 /// Our own themes, from the recording of the real ones.
