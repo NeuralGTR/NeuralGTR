@@ -87,7 +87,7 @@ describe("the Homebrew tap", () => {
     expect(cask).toMatch(/^\s*arch arm: "arm64", intel: "x64"$/m);
     expect(cask).toContain(`sha256 arm:   "${a}",`);
     expect(cask).toContain(`intel: "${b}"`);
-    expect(cask).toContain('url "https://github.com/NeuralGTR/NeuralGTR/releases/download/v#{version}/NeuralGTR-darwin-#{arch}-#{version}.zip",');
+    expect(cask).toContain('url "https://github.com/NeuralGTR/NeuralGTR/releases/download/v#{version}/NeuralGTR-darwin-#{arch}-#{version}.zip"\n');
     expect(cask).not.toContain("universal");
     expect(readFileSync(path.join(dir, "tap", "Formula", "ngtr.rb"), "utf8")).toContain(`sha256 "${c}"`);
     rmSync(dir, { recursive: true, force: true });

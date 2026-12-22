@@ -37,10 +37,10 @@ cask = cask
   .replace(/^(\s*version )"[^"]+"$/m, `$1"${version}"`)
   // The checksum line(s) and the url, whether they are the universal app's or already one per processor.
   .replace(
-    /^([ \t]*)sha256 [\s\S]*?\n\s*?([ \t]*)url "[^"]+",/m,
+    /^([ \t]*)sha256 [\s\S]*?\n\s*?([ \t]*)url "[^"]+"/m,
     (_m, i, j) =>
       `${i}sha256 arm:   "${sum(`NeuralGTR-darwin-arm64-${version}.zip`)}",\n${i}       intel: "${sum(`NeuralGTR-darwin-x64-${version}.zip`)}"\n\n` +
-      `${j}url "https://github.com/NeuralGTR/NeuralGTR/releases/download/v#{version}/NeuralGTR-darwin-#{arch}-#{version}.zip",`,
+      `${j}url "https://github.com/NeuralGTR/NeuralGTR/releases/download/v#{version}/NeuralGTR-darwin-#{arch}-#{version}.zip"`,
   );
 
 for (const [dir, name, text] of [["Formula", "ngtr.rb", formula], ["Casks", "neuralgtr.rb", cask]]) {
