@@ -69,6 +69,8 @@ line: an organization id, a gateway's own key). **Test connection** lists the pr
 
 Model ids are `ext:<connection id>:<model id>`. The picker shows them in a group per connection,
 with a filter box when the list is long; the composer shows the provider's name next to the model.
+A chosen model of a connection kept on this device stays chosen while its server can't be reached, or while the keychain is
+still being read as the app opens: a chat never moves to another model, and another server, because of that.
 
 **Any model id can be typed.** In the picker's box, type an id the provider doesn't list (a new
 release, a fine-tune, `org/model:free`) and pick "Use … with *connection*". Typed ids are kept in

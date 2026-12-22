@@ -16,8 +16,7 @@ import { useLocalModels } from "@/hooks/use-local-models";
 import { useSessionTabs } from "@/hooks/use-session-tabs";
 import { useShortcutKeys, useShortcuts } from "@/hooks/use-shortcuts";
 import { useElsewhere } from "@/lib/elsewhere/link";
-import { localModelOf } from "@/lib/models/local-models";
-import { onDeviceConnections } from "@/lib/models/device-providers";
+import { keepsModel, onDeviceConnections } from "@/lib/models/device-providers";
 import { chooseModel } from "@/lib/models/model-choice";
 import { withCustomModels, type ModelOptions } from "@/lib/models/model-options";
 import { imageDescriber } from "@/lib/chat/image-describe";
@@ -181,7 +180,7 @@ export function CodeWorkspace({
         (list) => {
           setModels(list);
           setModelError(null);
-          setModelState((cur) => chooseModel(list, cur || readModel(), !cur, "code", isRemoteCode() ? undefined : (id) => localModelOf(id) !== null));
+          setModelState((cur) => chooseModel(list, cur || readModel(), !cur, "code", isRemoteCode() ? undefined : keepsModel));
         },
         (e: Error) => setModelError(e.message),
       );

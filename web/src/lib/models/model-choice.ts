@@ -35,8 +35,9 @@ const DEFAULTS: Record<"chat" | "code", RegExp[]> = { chat: [/^qwen4-35b/, /^qwe
  * The user's own external models (docs/product/providers.md) are never picked for them: a chat goes to
  * another company only when someone chose that model, so with only those listed the choice is left
  * to the user ("").
- * `keep` holds on to a saved choice that isn't listed right now: in the desktop app a local model stays the choice
- * before the local models have been read (the app just opened), instead of the chat quietly moving to another model.
+ * `keep` holds on to a saved choice that isn't listed right now (`keepsModel` in device-providers.ts): a model of the
+ * user's own connections whose server is off, or a local one before the local models have been read, instead of the
+ * chat quietly moving to another model.
  */
 export function chooseModel(list: ModelInfo[], current: string, firstLoad: boolean, place: "chat" | "code" = "chat", keep?: (id: string) => boolean): string {
   const saved = list.find((m) => m.id === current);

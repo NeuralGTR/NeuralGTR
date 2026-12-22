@@ -1,5 +1,7 @@
-import { deviceKey, LOCAL_KEYS, onDeviceKeysLoaded, storeDeviceKey } from "@/lib/desktop/device-keys";
-import { decodeDeviceConnections, encodeDeviceConnections, normalizeConnection, PROVIDERS_HEADER, type DeviceConnection } from "@/lib/models/providers";
+import { desktopBridge } from "@/lib/desktop/desktop-bridge";
+import { deviceKey, deviceKeysLoading, LOCAL_KEYS, onDeviceKeysLoaded, storeDeviceKey } from "@/lib/desktop/device-keys";
+import { localConnectionId } from "@/lib/models/local-label";
+import { decodeDeviceConnections, encodeDeviceConnections, normalizeConnection, parseExternalId, PROVIDERS_HEADER, type DeviceConnection } from "@/lib/models/providers";
 import { searchHeaders } from "@/lib/search/device-search";
 
 /**
@@ -40,6 +42,17 @@ export function setDeviceConnections(list: DeviceConnection[]): void {
     }
   });
   for (const fn of listeners) fn();
+}
+
+/**
+ * Whether a chosen model stays chosen though the model list hasn't got it (`keep` of `chooseModel`): its connection is
+ * still here and only its server is off, or the keychain is still being read. In the desktop app also a local model,
+ * listed only once the local models have been read.
+ */
+export function keepsModel(id: string): boolean {
+  const ext = parseExternalId(id);
+  if (!ext) return false;
+  return (desktopBridge() !== null && ext.connectionId === localConnectionId(ext.model)) || deviceKeysLoading() || deviceConnections().some((c) => c.id === ext.connectionId);
 }
 
 /** Called when this device's connections change, or are first read from the desktop keychain (the model list refreshes). */

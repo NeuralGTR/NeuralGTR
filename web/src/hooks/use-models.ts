@@ -4,10 +4,8 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 import { fetchModels, type ModelInfo } from "@/lib/chat/api-client";
-import { desktopBridge } from "@/lib/desktop/desktop-bridge";
 import { anywhereModels } from "@/lib/models/anywhere";
-import { onDeviceConnections } from "@/lib/models/device-providers";
-import { localModelOf } from "@/lib/models/local-models";
+import { keepsModel, onDeviceConnections } from "@/lib/models/device-providers";
 import { chooseModel } from "@/lib/models/model-choice";
 import { takePick } from "@/lib/models/picked";
 import { withCustomModels } from "@/lib/models/model-options";
@@ -43,10 +41,8 @@ export function useModels(customModels: ChatSettings["customModels"], setSetting
     if (list.length) modelsLoaded.current = true;
     const picked = list.length ? takePick() : null;
     setSettings((s) => {
-      // In the desktop app a chosen local model stays chosen until the list of local models is in.
-      const keep = desktopBridge() ? (id: string) => localModelOf(id) !== null : undefined;
       const all = withCustomModels(list, s.customModels);
-      const model = picked && all.some((m) => m.id === picked) ? picked : chooseModel(all, s.model, firstLoad, "chat", keep);
+      const model = picked && all.some((m) => m.id === picked) ? picked : chooseModel(all, s.model, firstLoad, "chat", keepsModel);
       return model === s.model ? s : { ...s, model };
     });
   }, [setSettings, t]);

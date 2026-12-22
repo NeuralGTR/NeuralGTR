@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { encodeDeviceConnections, normalizeConnection } from "@/lib/models/providers";
+import { chooseModel } from "@/lib/models/model-choice";
+import { encodeDeviceConnections, externalModelId, normalizeConnection } from "@/lib/models/providers";
 
 import { transition, type DeviceKeysState } from "./device-keys";
 
@@ -55,6 +56,21 @@ describe("This-device keys in NeuralGTR Desktop", () => {
     expect(main.kept.providers).not.toBeNull();
     expect(main.kept.search).not.toBeNull();
     expect(localStorage.map.size).toBe(0);
+  });
+
+  it("keep the chat's model while they are read and while its server is off, until its connection is removed", async () => {
+    const id = externalModelId(conn.id, "claude-x");
+    const { call } = mainProcess(true, { providers: encodeDeviceConnections([conn]), search: null });
+    vi.stubGlobal("window", { localStorage: storage(), neuralgtrDesktop: { call } });
+    const providers = await import("@/lib/models/device-providers");
+    const served = [{ id: "qwen4-35b-a3b" }];
+    const chosen = () => chooseModel(served, id, true, "chat", providers.keepsModel);
+
+    expect(chosen()).toBe(id);
+    await (await import("./device-keys")).deviceKeysReady();
+    expect(chosen()).toBe(id);
+    providers.setDeviceConnections([]);
+    expect(chosen()).toBe("qwen4-35b-a3b");
   });
 
   it("saves changes to the keychain only", async () => {

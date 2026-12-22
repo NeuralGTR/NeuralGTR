@@ -109,6 +109,9 @@ export function deviceKey(name: DeviceKeyName): string | null | undefined {
   return s.status === "local" ? undefined : s.status === "keychain" ? s.keys[name] : null;
 }
 
+/** Whether the keychain is still being read, so the keys aren't known yet. */
+export const deviceKeysLoading = (): boolean => typeof window !== "undefined" && current().status === "loading";
+
 /** Saves the key in header form, or runs `local` where it lives in browser storage. */
 export function storeDeviceKey(name: DeviceKeyName, value: string | null, local: () => void): void {
   const s = current();
