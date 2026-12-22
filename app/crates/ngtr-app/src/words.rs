@@ -1,0 +1,290 @@
+//! The words of the interface, from the web app's own catalogs (`web/src/messages`, docs/product/i18n.md): ICU messages with
+//! arguments, numbers, plurals and choices, which is all the catalogs use.
+
+use serde_json::Value;
+
+macro_rules! catalogs {
+    ($($locale:literal),*) => {
+        const CATALOGS: &[(&str, [(&str, &str); 2])] = &[$((
+            $locale,
+            [
+                ("code", include_str!(concat!("../../../../web/src/messages/", $locale, "/code.json"))),
+                ("chat", include_str!(concat!("../../../../web/src/messages/", $locale, "/chat.json"))),
+            ],
+        )),*];
+    };
+}
+// The first is the fallback.
+catalogs!("en", "de", "fr", "es", "pt-BR", "ja", "zh-Hans");
+
+#[derive(Debug, Clone)]
+pub enum Arg {
+    Text(String),
+    Number(i64),
+}
+impl From<&str> for Arg {
+    fn from(s: &str) -> Self {
+        Arg::Text(s.to_owned())
+    }
+}
+impl From<&String> for Arg {
+    fn from(s: &String) -> Self {
+        Arg::Text(s.clone())
+    }
+}
+impl From<usize> for Arg {
+    fn from(n: usize) -> Self {
+        Arg::Number(i64::try_from(n).unwrap_or(i64::MAX))
+    }
+}
+impl Arg {
+    fn plain(&self) -> String {
+        match self {
+            Arg::Text(s) => s.clone(),
+            Arg::Number(n) => n.to_string(),
+        }
+    }
+}
+
+pub struct Words {
+    locale: &'static str,
+    catalogs: Vec<(&'static str, Value)>,
+}
+
+impl Words {
+    pub fn locales() -> impl Iterator<Item = &'static str> {
+        CATALOGS.iter().map(|c| c.0)
+    }
+
+    /// The language that fits a tag of the system's (`de-AT`, `pt_PT`, `zh-CN`) best.
+    pub fn pick(tag: &str) -> &'static str {
+        let tag = tag.replace('_', "-").to_lowercase();
+        let first = |t: &str| t.split('-').next().unwrap_or_default().to_owned();
+        let exact = Words::locales().find(|l| l.to_lowercase() == tag);
+        exact
+            .or_else(|| Words::locales().find(|l| first(&l.to_lowercase()) == first(&tag)))
+            .unwrap_or(CATALOGS[0].0)
+    }
+
+    pub fn new(tag: &str) -> Words {
+        let locale = Words::pick(tag);
+        let (_, files) = CATALOGS.iter().find(|c| c.0 == locale).unwrap_or(&CATALOGS[0]);
+        let read = |(name, text): &(&'static str, &str)| (*name, serde_json::from_str(text).expect("a catalog the web app's tests read"));
+        Words {
+            locale,
+            catalogs: files.iter().map(read).collect(),
+        }
+    }
+
+    /// A message by its full name, `code.toolCard.exit`. An unknown one shows its name, as on the website.
+    pub fn say(&self, key: &str, args: &[(&str, Arg)]) -> String {
+        let (catalog, path) = key.split_once('.').unwrap_or((key, ""));
+        let found = self.catalogs.iter().find(|c| c.0 == catalog);
+        let message = found
+            .and_then(|(_, v)| path.split('.').try_fold(v, |v, part| v.get(part)))
+            .and_then(Value::as_str);
+        message.map_or_else(|| key.to_owned(), |m| self.format(m, args))
+    }
+
+    pub fn t(&self, key: &str) -> String {
+        self.say(key, &[])
+    }
+
+    fn format(&self, message: &str, args: &[(&str, Arg)]) -> String {
+        let chars: Vec<char> = message.chars().collect();
+        let mut out = String::new();
+        self.write(&chars, args, None, &mut out);
+        out
+    }
+
+    fn write(&self, m: &[char], args: &[(&str, Arg)], count: Option<i64>, out: &mut String) {
+        let mut i = 0;
+        while i < m.len() {
+            match m[i] {
+                // '' is an apostrophe; '{...' is text up to the next one.
+                '\'' if m.get(i + 1) == Some(&'\'') => {
+                    out.push('\'');
+                    i += 1;
+                }
+                '\'' if matches!(m.get(i + 1), Some('{' | '}')) || (count.is_some() && m.get(i + 1) == Some(&'#')) => {
+                    i += 1;
+                    while i < m.len() && m[i] != '\'' {
+                        out.push(m[i]);
+                        i += 1;
+                    }
+                }
+                '#' if count.is_some() => out.push_str(&self.number(count.unwrap_or_default())),
+                '{' => {
+                    let end = closing(m, i);
+                    self.argument(&m[i + 1..end], args, count, out);
+                    i = end;
+                }
+                c => out.push(c),
+            }
+            i += 1;
+        }
+    }
+
+    fn argument(&self, inside: &[char], args: &[(&str, Arg)], count: Option<i64>, out: &mut String) {
+        let text: String = inside.iter().collect();
+        let mut parts = text.splitn(3, ',').map(str::trim);
+        let name = parts.next().unwrap_or_default();
+        let kind = parts.next();
+        let Some(arg) = args.iter().find(|a| a.0 == name).map(|a| &a.1) else {
+            // Better a hole one can see than a wrong sentence.
+            out.push_str(&format!("{{{name}}}"));
+            return;
+        };
+        let number = match arg {
+            Arg::Number(n) => Some(*n),
+            Arg::Text(s) => s.parse().ok(),
+        };
+        match (kind, number) {
+            (Some("number"), Some(n)) => out.push_str(&self.number(n)),
+            (Some("plural"), Some(n)) => {
+                let cases = cases(parts.next().unwrap_or_default());
+                let wanted = [
+                    format!("={n}"),
+                    if self.is_one(n) { "one" } else { "other" }.to_owned(),
+                    "other".to_owned(),
+                ];
+                let case = wanted.iter().find_map(|w| cases.iter().find(|c| c.0 == *w));
+                self.write(case.map_or(&[], |c| &c.1), args, Some(n), out);
+            }
+            (Some("select"), _) => {
+                let cases = cases(parts.next().unwrap_or_default());
+                let wanted = arg.plain();
+                let case = cases
+                    .iter()
+                    .find(|c| c.0 == wanted)
+                    .or_else(|| cases.iter().find(|c| c.0 == "other"));
+                self.write(case.map_or(&[], |c| &c.1), args, count, out);
+            }
+            _ => out.push_str(&arg.plain()),
+        }
+    }
+
+    fn is_one(&self, n: i64) -> bool {
+        match self.locale {
+            "ja" | "zh-Hans" => false,
+            "fr" | "pt-BR" => n == 0 || n == 1,
+            _ => n == 1,
+        }
+    }
+
+    fn number(&self, n: i64) -> String {
+        let digits = n.unsigned_abs().to_string();
+        let (between, from) = match self.locale {
+            "de" | "pt-BR" => (".", 4),
+            // Spanish groups from five digits on.
+            "es" => (".", 5),
+            "fr" => ("\u{202f}", 4),
+            _ => (",", 4),
+        };
+        let mut out = if n < 0 { "-".to_owned() } else { String::new() };
+        for (i, d) in digits.chars().enumerate() {
+            if i > 0 && digits.len() >= from && (digits.len() - i).is_multiple_of(3) {
+                out.push_str(between);
+            }
+            out.push(d);
+        }
+        out
+    }
+}
+
+/// Where the brace that opens at `from` closes.
+fn closing(m: &[char], from: usize) -> usize {
+    let mut depth = 0;
+    let mut i = from;
+    while i < m.len() {
+        match m[i] {
+            '\'' if matches!(m.get(i + 1), Some('{' | '}')) => {
+                i += 1;
+                while i < m.len() && m[i] != '\'' {
+                    i += 1;
+                }
+            }
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return i;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    m.len()
+}
+
+/// `one {...} other {...}`
+fn cases(text: &str) -> Vec<(String, Vec<char>)> {
+    let m: Vec<char> = text.chars().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while let Some(open) = m[i..].iter().position(|c| *c == '{').map(|p| p + i) {
+        let end = closing(&m, open);
+        let name: String = m[i..open].iter().collect();
+        out.push((name.trim().to_owned(), m[open + 1..end].to_vec()));
+        i = (end + 1).min(m.len());
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn messages_read_as_on_the_website() {
+        let en = Words::new("en-GB");
+        assert_eq!(en.say("code.toolCard.stepCount", &[("count", 1.into())]), "1 step");
+        assert_eq!(en.say("code.toolCard.stepCount", &[("count", 1200.into())]), "1,200 steps");
+        assert_eq!(
+            en.say("code.activity.paused", &[("open", 2.into()), ("total", 5.into())]),
+            "Paused, 2 of 5 steps left"
+        );
+        assert_eq!(
+            en.say("code.codeWorkspace.drafting.write", &[("path", "none".into())]),
+            "Writing a file…"
+        );
+        assert_eq!(
+            en.say("code.codeWorkspace.drafting.write", &[("path", "a.ts".into())]),
+            "Writing a.ts…"
+        );
+        assert_eq!(
+            en.t("code.codeWorkspace.destination.ours"),
+            "Sends your task and the code it reads to NeuralGTR's model servers."
+        );
+        let de = Words::new("de_AT");
+        assert_eq!(de.number(1_234_567), "1.234.567");
+        assert_eq!(
+            (Words::pick("pt-PT"), Words::pick("zh-CN"), Words::pick("ko")),
+            ("pt-BR", "zh-Hans", "en")
+        );
+    }
+
+    /// Every message this crate names is in every language, and none is left with a hole in it.
+    #[test]
+    fn every_language_has_the_words_the_window_uses() {
+        let sources = [
+            include_str!("desk.rs"),
+            include_str!("view.rs"),
+            include_str!("talk.rs"),
+            include_str!("markdown.rs"),
+        ];
+        let keys: Vec<&str> = sources
+            .iter()
+            .flat_map(|s| s.split('"'))
+            .filter(|s| (s.starts_with("code.") || s.starts_with("chat.")) && !s.contains([' ', '/', '{']))
+            .collect();
+        assert!(keys.len() > 30, "{keys:?}");
+        for locale in Words::locales() {
+            let words = Words::new(locale);
+            for key in &keys {
+                assert_ne!(words.t(key), **key, "{locale}");
+            }
+        }
+    }
+}

@@ -3900,3 +3900,11 @@ Owner's decision. It replaces [2026-11-25](#2026-11-25-neuralgtr-desktop-on-elec
   host between them: it would have let the agent click in the app's own windows.
 - **Crates:** keyring-core and its stores for macOS, Windows and the Secret Service, chacha20poly1305 and base64 (all MIT or
   Apache-2.0).
+
+## 2026-12-22: The native window on Everglass
+
+- **What:** our interface framework is [Everglass](https://github.com/NeuralGTR/everglass) (MIT or Apache-2.0, so any project can use
+  it), public by the owner's decision. The app pins it to a commit: it has no releases yet, and an interface shouldn't change under us.
+- **The app is built without the framework's agent part.** An agent that could use the window could approve its own
+  commands. CI fails if that part gets into the app's own dependencies.
+- **Crates:** uuid (MIT or Apache-2.0) names new sessions; the rest comes with Everglass.

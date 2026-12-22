@@ -92,8 +92,8 @@ jobs:
             case "$f" in desktop/native/terminal/*) terminal=true ;; esac
             case "$f" in desktop/native/input/*) input=true ;; esac
             case "$f" in desktop/native/sandbox-win/*) sandbox=true ;; esac
-            # The native app reads nothing outside its folder; what it takes from web/src reaches it as app/fixtures.
-            case "$f" in app/*) app=true ;; esac
+            # The native app reads its words from the web app's catalogs; the rest it takes from web/src reaches it as app/fixtures.
+            case "$f" in app/*|web/src/messages/*/code.json|web/src/messages/*/chat.json) app=true ;; esac
             # The local-models image: its files, what it pins and the server's own code.
             case "$f" in deploy/local-models/*|.dockerignore|desktop/llama-server.json|desktop/scripts/fetch-llama.mjs|desktop/scripts/pinned-archive.mjs|desktop/scripts/build-cli.mjs|desktop/package-lock.json|desktop/cli/local-models.ts|desktop/src/local-core.ts|desktop/src/local-api*.ts|desktop/src/local-runner.ts) image=true ;; esac
           done <<< "$files"
@@ -300,11 +300,11 @@ jobs:
         run: cargo test --locked
 
   native-app:
-    name: Native app core (${{ matrix.os }})
+    name: Native app (${{ matrix.os }})
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -318,9 +318,16 @@ jobs:
         run: cargo fmt --check
       - name: Lint
         run: cargo clippy --all-targets --locked -- -D warnings
-      # Replays what the TypeScript host and client recorded (app/fixtures), a WebSocket on loopback, a stand-in host process.
+      # Replays what the TypeScript host and client recorded (app/fixtures), a WebSocket on loopback, a stand-in host process,
+      # and uses the window without a screen.
       - name: Tests
         run: cargo test --locked
+      # What ships must not let a program press an approval's buttons (docs/product/desktop-core.md#the-window).
+      - name: No agent mode in the app
+        shell: bash
+        run: |
+          tree=$(cargo tree --locked -p ngtr-app -e normal)
+          if grep everglass-agent <<< "$tree"; then exit 1; fi
 
   screen-input:
     name: Screen control input (${{ matrix.os }})

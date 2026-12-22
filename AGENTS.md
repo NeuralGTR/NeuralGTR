@@ -204,7 +204,7 @@ web/                  Next.js: the website, the browser app (/app, /app/code), t
 desktop/              NeuralGTR Desktop (Electron + TypeScript): the main process (src/), NeuralGTR Code's tools (src/code/),
                       `ngtr` (cli/), the Rust helpers (native/), packaging/ and the scoreboard; area rules and its files:
                       desktop/AGENTS.md#layout
-app/                  The coming native desktop app (Rust; docs/product/desktop-core.md): so far its core without an interface, a Cargo
+app/                  The coming native desktop app (Rust; docs/product/desktop-core.md): its core and a first Code window on Everglass, a Cargo
                       workspace (its TypeScript host is desktop/src/app-host/); not shipped, the Electron app in desktop/ is; area rules and its files: app/AGENTS.md#layout
 extension/            NeuralGTR for Chrome (MV3 + TypeScript, esbuild; docs/product/browser-extension.md): src/background.ts the service worker
                       (CDP through chrome.debugger, the NeuralGTR tab group, per-site approvals in public/approve.html, links to the
@@ -316,7 +316,9 @@ cd desktop && npm run terminal                       # the terminal service (car
 cd desktop && npm run input                          # screen control's input helper (cargo) into build/bin/ (docs/product/code.md#screen-control)
 cd desktop && npm run ripgrep                        # the bundled ripgrep (its release, checked by SHA-256) into build/bin/ for npm start and the tests
 cd desktop && npm run llama                          # the bundled llama-server (llama.cpp's release, checked by SHA-256) into build/llama/<arch>/ for npm start
-cd app && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked   # the native app's core
+cd app && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked   # the native app
+cd app && cargo run -p ngtr-app --example sample                    # its window with made-up sessions (-- --look or --picture FILE without a screen)
+cd app && cargo run --release -p ngtr-app -- --node "$(command -v node)" --app-host "$PWD/../desktop/dist/app-host.js" --data <folder>   # its window on the real host (docs/product/desktop-core.md#the-window)
 cd web && npx vitest run src/lib/agent/app-fixtures.test.ts -u   # record app/fixtures again after a protocol or host change, then run app's tests
 cd desktop && npx vitest run src/app-host/native.test.ts -u   # the same for app/fixtures/native.json, after changing what the app's host asks
 cd app && NGTR_SERVE_KEY=<key> cargo run -p ngtr-follow -- --serve http://127.0.0.1:4790 list   # the core against a real host (docs/product/desktop-core.md#ngtr-follow)
@@ -630,8 +632,8 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
     `desktop/native/sandbox-win`, including the sandbox itself on a real Windows machine.
   - **Screen control input** (Linux, macOS, Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in
     `desktop/native/input` (key parsing, keycode tables, and the check that input only reaches the approved app).
-  - **Native app core** (Linux, macOS, Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in `app/`,
-    against the messages and views the web tests recorded in `app/fixtures/` (a change there runs the web and desktop jobs too).
+  - **Native app** (Linux, macOS, Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in `app/`, its window
+    without a screen too, that no agent mode is in what ships, and the core against the messages and views the web tests recorded in `app/fixtures/` (a change there runs the web and desktop jobs too).
   - **Terminal service** (Linux, macOS, Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in
     `desktop/native/terminal`, including a real shell in the service; the desktop job builds it before its tests.
 - `.github/workflows/deploy.yml` deploys the web app to Heroku once CI passes on a push to `main` (secret

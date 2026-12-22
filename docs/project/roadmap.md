@@ -1128,15 +1128,17 @@ fix, until the last stage. In order:
 - [x] **The core** (2026-12-22): the protocol client, the host process, session and text models, checked against
       recordings of the TypeScript code; `ngtr-follow` follows a real session ([desktop-core.md](../product/desktop-core.md))
 - [ ] **The framework:** windows, text, input, accessibility and use without a screen on macOS, Windows and Linux first,
-      then iOS and Android; in its own repository
+      then iOS and Android; in its own repository, [Everglass](https://github.com/NeuralGTR/everglass)
 - [x] **A host program for the app** (2026-12-22): the main process's own code without Electron: projects, models, settings,
       tools and the server behind one process, which asks the Rust app for native dialogs, the keychain and the screen
       ([desktop-core.md](../product/desktop-core.md#the-app-host))
-- [ ] **The app's answers:** native dialogs, screen pictures, the glow, notifications and the clipboard on each system, once
-      there is a window (the keychain is done)
+- [ ] **The app's answers:** screen pictures, the glow, staying awake, opening files and reading the clipboard on each
+      system (dialogs, notifications, links and the keychain are done)
 - [ ] **Our own Node runtime** in every package, pinned by version and SHA-256 like ripgrep and llama-server, signed, and
       part of the weekly update check
-- [ ] **The Code window** in the new framework: sessions, transcript, composer, approvals, diffs, terminal, Inspector
+- [x] **A first Code window** (2026-12-22): sessions, transcript, composer, approvals, plans and diffs, on the real host
+      ([desktop-core.md](../product/desktop-core.md#the-window))
+- [ ] **The rest of the Code window:** attachments, terminal, Inspector, goals, automations, worktrees, commits, settings
 - [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs
 - [ ] **The built-in browser** in the native app, which needs a web view on each system
 - [ ] **The system around it:** packages for every channel, signing, updates that carry an Electron install over with its

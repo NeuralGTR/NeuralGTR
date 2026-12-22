@@ -1,11 +1,11 @@
-# The native desktop app's core
+# The native desktop app
 
-NeuralGTR Desktop is moving from Electron to a native Rust app. This page covers the part that exists, in `app/`: everything
-under the interface, and the TypeScript program behind it, in `desktop/src/app-host/`. The core starts that host, keeps its
-sessions current, and turns them into plain data an interface can draw.
+NeuralGTR Desktop is moving from Electron to a native Rust app. This page covers the parts that exist: the core in `app/`, a
+first window for NeuralGTR Code, and the TypeScript program behind them, in `desktop/src/app-host/`. The core starts that
+host, keeps its sessions current, and turns them into plain data the window draws.
 
-Status (2026-12-22): the core works against the app's own host, `ngtr host` and `ngtr serve`. There is no window yet and nothing here is
-shipped: the desktop app people install is the Electron one ([desktop.md](desktop.md)).
+Status (2026-12-22): the core works against the app's own host, `ngtr host` and `ngtr serve`. The window runs a whole Code
+task on macOS; on Windows and Linux only its tests have run. Nothing here is shipped: the desktop app people install is the Electron one ([desktop.md](desktop.md)).
 
 ## Contents
 
@@ -19,6 +19,7 @@ shipped: the desktop app people install is the Electron one ([desktop.md](deskto
 - [The keychain](#the-keychain)
 - [The session models](#the-session-models)
 - [The text models](#the-text-models)
+- [The window](#the-window)
 - [ngtr-follow](#ngtr-follow)
 - [Tests](#tests)
 - [What it doesn't do yet](#what-it-doesnt-do-yet)
@@ -26,8 +27,8 @@ shipped: the desktop app people install is the Electron one ([desktop.md](deskto
 ## How it fits together
 
 The agent, its tools and the server stay TypeScript and run as a separate process. The app is one more client of
-`agent-protocol/v1` ([agent-host.md](agent-host.md#the-protocol)). `app/` is a Cargo workspace of small crates, none of
-which knows about an interface:
+`agent-protocol/v1` ([agent-host.md](agent-host.md#the-protocol)). `app/` is a Cargo workspace of small crates; only
+`ngtr-app` knows about an interface:
 
 | Crate | What it is |
 | --- | --- |
@@ -37,9 +38,10 @@ which knows about an interface:
 | `ngtr-keychain` | Seals the host's secrets with a key in the system's keychain |
 | `ngtr-session` | What the Code window shows of a session |
 | `ngtr-text` | Markdown and diffs as data |
+| `ngtr-app` | The window |
 | `ngtr-follow` | A command-line program that proves the rest |
 
-The crates give facts, never words: the interface has the words, in the user's language.
+The other crates give facts, never words: the window has the words, in the user's language.
 
 ## The protocol types
 
@@ -191,6 +193,37 @@ The question a session waits with is `HostView::question`, also when a subagent 
 - **Diffs** (`diff::diff`) come as hunks with line numbers, in one column or side by side, with the changed words of a line.
   `parse_git_diff` reads git's own output: renames, binaries, quoted paths, and output that was cut short.
 
+## The window
+
+`ngtr-app` draws NeuralGTR Code with [Everglass](https://github.com/NeuralGTR/everglass), our interface framework. So far it has the
+projects and their sessions, search, new and archived sessions, the transcript (Markdown, tool calls that open to their
+output or diff, folded lookups, thinking), approvals, plans, the permission mode, the model, and adding to a running task.
+On a narrow window the session list becomes a drawer. Its words come from the web app's catalogs, in every language.
+
+It isn't packaged, so it is told where Node and the host are, both by their full path. Build the host first
+(`cd desktop && npm run web && npm run build`):
+
+```bash
+cd app && cargo run --release -p ngtr-app -- --node "$(command -v node)" --app-host "$PWD/../desktop/dist/app-host.js" --data ~/ngtr-native
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--data FOLDER` | Where it keeps its data. Use a folder of its own, never the Electron app's; only one copy opens it at a time |
+| `--keychain` | Seal secrets with a key in the system's keychain, named "NeuralGTR (native)". Without it none are kept |
+| `--language TAG` | The language, instead of the system's |
+
+- **Approvals** show all a call would do: the command, the diff, or everything a tool was given. They are answered by
+  pressing a button; no key typed for the message field answers one.
+- **The host's dialogs** are shown by the window. Closing one, or losing the host, never counts as a yes, and a ticked box
+  counts only with a button. What the window can't do yet is refused.
+- **No program can use the shipped window.** Everglass can be driven by an AI agent without a screen, which would let it
+  approve its own commands, so the app is built without that part. Tests and the sample have it:
+
+```bash
+cd app && cargo run -p ngtr-app --example sample -- --look
+```
+
 ## ngtr-follow
 
 A developer's tool, not shipped. It lists and follows sessions, never answering what the agent asks in one, and calls the app's
@@ -228,14 +261,20 @@ The questions are recorded the same way by `desktop/src/app-host/native.test.ts`
 cd desktop && npx vitest run src/app-host/native.test.ts -u
 ```
 
+The window's tests (`ngtr-app/tests/window.rs`) press and type in it without a screen or a host, and audit every session at
+several sizes, in both themes and in every language.
+
 The other tests in `desktop/src/app-host/` write the lines the app writes to the real services, and check the refusals. The
 rest run the client against a WebSocket server on loopback, and `HostProcess` against a stand-in host that crashes,
 hangs or speaks another version.
 
 ## What it doesn't do yet
 
-- **A window,** and with it the real dialogs, the glow and the pictures of the screen: the questions are answered by
-  `ngtr-follow` and by tests so far.
+- **The rest of Code:** attachments, the terminal, the Inspector, goals, automations, worktrees, commits, renaming, and
+  settings. Then the rest of the app: chats, local models, sign-in and sync.
+- **Screen control, keeping the computer awake, opening files and folders, and reading the clipboard.** The window refuses
+  these questions. It goes to the network directly, without the system's proxy.
+- **Formulas** are shown as they are written.
 - **The built-in browser.** It needs a web view. The agent isn't offered the browser tools.
 - **What belongs to the app's own window and package:** windows and their tabs, shortcuts, updates, and the anonymous install
   count, which goes with updates. Their calls (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused.

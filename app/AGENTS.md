@@ -3,8 +3,13 @@
 Rules for the native desktop app (`app/`), on top of the repository's [AGENTS.md](../AGENTS.md), which always applies.
 What each part does is in [docs/product/desktop-core.md](../docs/product/desktop-core.md). Read both before changing anything here.
 
-- **No interface code in these crates,** and no dependency on a UI library. They hold facts; words, colors and layout are the
-  interface's, and its words come from the message catalogs.
+- **Interface code lives in `crates/ngtr-app` only;** no other crate depends on a UI library. The others hold facts; words, colors
+  and layout are the window's, and its words come from the web app's message catalogs (`words.rs`), never from the code.
+- **The window is [Everglass](https://github.com/NeuralGTR/everglass),** pinned to a commit in `Cargo.toml`. A flaw in the framework is
+  fixed there, with its test, not worked around here. The app itself is built without its `agent` feature, so no program
+  can press an approval's buttons; tests and the sample have it. CI checks this.
+- **Look at a change to the window** with the sample (`cargo run -p ngtr-app --example sample -- --look`, `--picture FILE`), and keep
+  `tests/window.rs`' audit clean: every session, window size, theme and language.
 - **`crates/ngtr-protocol` follows the TypeScript types,** field by field. What it doesn't know it keeps or passes over
   (`Other`, `extra`), so a newer host never breaks an older app; what it knows but can't read is an error, never a guess.
 - **Tests replay `fixtures/`,** recorded by `web/src/lib/agent/app-fixtures.test.ts` and, for the app host's questions
@@ -31,5 +36,7 @@ crates/
   ngtr-keychain/      seals the host's secrets with a key in the system's keychain
   ngtr-session/       what the Code window shows: list.rs, activity.rs, transcript.rs, changes.rs
   ngtr-text/          markdown.rs, mend.rs (half-written text), diff.rs
+  ngtr-app/           the window: desk.rs (state and what changes it), view.rs, talk.rs (the transcript, ready to draw), markdown.rs, words.rs
+                      (the message catalogs), link.rs (the real host), main.rs, sample.rs (a made-up host, for tests and examples/sample.rs)
   ngtr-follow/        the command-line program: main.rs, print.rs, ask.rs (the host's questions in the terminal)
 ```
