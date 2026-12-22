@@ -1644,10 +1644,7 @@ fn the_files_tab_lists_filters_and_opens() {
     s.fill("#files-filter", "MONEY").unwrap();
     s.settle();
     let look = s.look();
-    assert!(
-        look.contains("label \"src/lib/money.ts\"") && !look.contains("package.json"),
-        "{look}"
-    );
+    assert!(look.contains("#show-src/lib/money.ts") && !look.contains("package.json"), "{look}");
     s.click("#finder-src/lib/money.ts").unwrap();
     assert_eq!(
         calls(&stage),
@@ -2116,4 +2113,96 @@ fn the_panel_is_about_the_project_itself_once_a_sessions_worktree_is_gone() {
         })
         .collect();
     assert!(of.len() >= 3 && of.iter().all(|p| p == "p1"), "{of:?}");
+}
+
+/// The answers to the file shown, by what was asked: its path and the time it had.
+fn previews(stage: &Stage) -> Vec<(PaneAsk, Value)> {
+    let all = stage.take().into_iter().filter_map(|o| match o {
+        Out::Call(Tag::Pane(ask @ PaneAsk::Preview(_), _), "app:preview", Some(arg)) => Some((ask, arg)),
+        _ => None,
+    });
+    all.collect()
+}
+
+#[test]
+fn a_file_is_shown_in_the_files_tab_and_the_list_comes_back_as_it_was() {
+    let (mut s, stage) = sample();
+    s.click("#side-files").unwrap();
+    s.fill("#files-filter", "money").unwrap();
+    s.settle();
+    stage.take();
+    s.click("button \"Preview src/lib/money.ts\"").unwrap();
+    s.settle();
+    let asked = previews(&stage);
+    assert_eq!(asked[0].1, json!({ "project": "p1", "path": "src/lib/money.ts", "since": null }));
+    let look = s.look();
+    assert!(
+        look.contains("export const total") && look.contains("Showing the first 1 MB."),
+        "{look}"
+    );
+    let code = s.find("#preview-text").unwrap().rect;
+    assert!(
+        (code.y1 - code.y0 - 5.0 * 20.0).abs() < 1.0,
+        "long lines go on, they don't wrap: {code:?}"
+    );
+    assert!(s.audit_everywhere().is_empty(), "{:?}", s.audit_everywhere());
+    s.click("#preview-back").unwrap();
+    s.settle();
+    s.find("button \"Preview src/lib/money.ts\"").expect("the filter is still on");
+    assert!(s.find("button \"Preview package.json\"").is_err());
+}
+
+#[test]
+fn a_file_named_after_a_turn_opens_in_the_panel() {
+    let (mut s, _stage) = sample();
+    s.click("#toggle-panel").unwrap();
+    s.click("button \"Preview src/cart.ts\"").unwrap();
+    s.settle();
+    s.find("group \"Preview of src/cart.ts\"").unwrap();
+}
+
+#[test]
+fn markdown_is_a_page_and_what_cant_be_shown_says_so() {
+    let (mut s, _stage) = sample();
+    s.click("#side-files").unwrap();
+    s.settle();
+    s.click("button \"Preview README.md\"").unwrap();
+    s.settle();
+    s.find("heading \"Shop\"").unwrap();
+    assert!(s.audit_everywhere().is_empty(), "{:?}", s.audit_everywhere());
+    s.click("#preview-back").unwrap();
+    s.click("button \"Preview package.json\"").unwrap();
+    s.settle();
+    assert!(s.look().contains("This file can't be previewed."));
+}
+
+#[test]
+fn only_the_file_shown_now_is_drawn_and_a_damaged_one_says_so() {
+    let (mut s, stage) = sample();
+    s.click("#side-files").unwrap();
+    s.settle();
+    s.click("button \"Preview README.md\"").unwrap();
+    s.settle();
+    let first = previews(&stage).remove(0).0;
+    s.click("#preview-back").unwrap();
+    s.click("button \"Preview src/lib/money.ts\"").unwrap();
+    s.settle();
+    let now = previews(&stage).remove(0).0;
+    let say = |ask, v: Value| stage.say(Msg::Reply(Tag::Pane(ask, "p1".into()), Ok(v)));
+    say(
+        first,
+        json!({ "state": "file", "kind": "text", "changed": 1, "text": "of the one before" }),
+    );
+    say(now, json!({ "state": "unchanged" }));
+    s.settle();
+    let look = s.look();
+    assert!(look.contains("export const total") && !look.contains("of the one before"), "{look}");
+    for kind in ["image", "pdf"] {
+        say(
+            now,
+            json!({ "state": "file", "kind": kind, "changed": 2, "data": { "$bytes": "AAEC" } }),
+        );
+        s.settle();
+        assert!(s.look().contains("This file can't be read."), "{kind}: {}", s.look());
+    }
 }

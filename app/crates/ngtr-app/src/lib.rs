@@ -25,6 +25,7 @@ mod models_settings;
 mod models_settings_view;
 mod overview;
 mod panes;
+mod preview;
 mod rows;
 pub mod sample;
 mod sidebar;

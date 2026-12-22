@@ -10,6 +10,7 @@ import { CALLS } from "../bridge-calls.js";
 
 import { readFiles, withDescribers } from "./attachments.js";
 import { BrowserWindow, invoke } from "./electron.js";
+import { previewFile } from "./preview.js";
 import { screenAction } from "./screen-system.js";
 import type { codeSettingsIn } from "./settings.js";
 import { skillOf, skillsOf } from "./skills.js";
@@ -42,6 +43,8 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     },
     /** Files the user picked, dropped or pasted, ready to go with a message. */
     "app:read-files": readFiles,
+    /** A project's file, to be shown in the Files tab. */
+    "app:preview": previewFile,
     /** The `/` menu of a project, and what a typed command does. */
     "app:commands": (a) => commandsOf(a, new Set(settings.get().skillsOff)),
     "app:command": (a) => commandAction(a, new Set(settings.get().skillsOff)),

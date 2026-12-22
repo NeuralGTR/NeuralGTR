@@ -231,7 +231,7 @@ impl Paper<'_> {
             ),
             None => text(code.to_owned()),
         };
-        let words = words.mono().font_size(13.5).line_height(1.6).selectable(true);
+        let words = words.mono().font_size(13.5).line_height(1.6).selectable(true).fixed();
         let words = row().scroll_x().px(16.0).py(12.0).child(words);
         self.frame(name, [self.copy(code.to_owned(), true)], words).fill(style::code(t))
     }
