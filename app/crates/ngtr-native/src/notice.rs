@@ -10,7 +10,6 @@ use ngtr_app::{Connect, Msg, Out};
 use ngtr_package::VERSION;
 use ngtr_protocol::{Answer, Ask, MessageDialog, MessageKind};
 use ngtr_update::State;
-use serde_json::Value;
 use tokio::sync::watch;
 
 use crate::{OURS, ToWindow};
@@ -19,15 +18,9 @@ use crate::{OURS, ToWindow};
 const READY: u64 = OURS - 1;
 const ELSEWHERE: u64 = OURS - 2;
 
-macro_rules! catalogs {
-    ($($locale:literal),*) => {
-        [$(($locale, include_str!(concat!("../../../../web/src/messages/", $locale, "/desktop.json")))),*]
-    };
-}
-
 #[derive(Clone)]
 pub struct Notice {
-    words: Arc<Value>,
+    words: Arc<Words>,
     /// The user pressed "Restart Now".
     restart: Arc<AtomicBool>,
     /// The page of the release that has to be installed by hand.
@@ -36,13 +29,8 @@ pub struct Notice {
 
 impl Notice {
     pub fn new(language: &str) -> Self {
-        let locale = Words::pick(language);
-        let text = catalogs!("en", "de", "fr", "es", "pt-BR", "ja", "zh-Hans")
-            .into_iter()
-            .find(|c| c.0 == locale);
-        let all: Value = text.and_then(|(_, t)| serde_json::from_str(t).ok()).unwrap_or_default();
         Self {
-            words: Arc::new(all["updates"].clone()),
+            words: Arc::new(Words::new(language)),
             restart: Arc::default(),
             page: Arc::default(),
         }
@@ -54,8 +42,10 @@ impl Notice {
     }
 
     fn say(&self, key: &str, name: &str) -> String {
-        let text = self.words[key].as_str().unwrap_or(key);
-        text.replace("{name}", name).replace("{version}", VERSION).replace("''", "'")
+        self.words.say(
+            &format!("desktop.updates.{key}"),
+            &[("name", name.into()), ("version", VERSION.into())],
+        )
     }
 
     fn dialog(&self, message: &str, detail: &str, button: &str, name: &str) -> Ask {
@@ -145,7 +135,7 @@ mod tests {
                 for text in [&m.message, &m.detail, &m.buttons[0], &m.buttons[1]] {
                     assert!(!text.contains('{') && !text.is_empty(), "{locale}: {text}");
                 }
-                assert!(m.buttons[0] != button, "{locale} has no word for {button}");
+                assert!(!m.buttons[0].contains(button), "{locale} has no word for {button}");
             }
         }
     }
