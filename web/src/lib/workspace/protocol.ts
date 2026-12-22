@@ -30,6 +30,8 @@ export interface ChatInfo {
   id: string;
   title: string;
   updatedAt: number;
+  /** The start of what was said last, of a project's chats: its page shows it. */
+  last?: string;
   /** Nothing said yet: not listed. */
   empty?: boolean;
   pinned?: boolean;
@@ -193,6 +195,20 @@ export interface DeviceView {
   used: string;
 }
 
+/** A Code session of a linked folder on one of the account's computers. */
+export interface CodeSessionView {
+  id: string;
+  title: string;
+  updatedAt: number;
+  /** The computer's id and name, and the folder's name there. */
+  computer: string;
+  computerName: string;
+  folder: string;
+}
+
+export const AGO_UNITS = ["second", "minute", "hour", "day", "week", "month", "year"] as const;
+export type AgoView = Record<(typeof AGO_UNITS)[number], string[]>;
+
 /** Parts that are sent whole when they change. */
 export interface ChatParts {
   settings: ChatSettings;
@@ -206,6 +222,10 @@ export interface ChatParts {
   /** Why there are no models, or what failed with the last request to a server. */
   serverError: string | null;
   projects: ProjectView[];
+  /** Code sessions kept in the account, of folders linked to a project. */
+  codeSessions: CodeSessionView[];
+  /** How long ago in words, for a client without them: by unit, then by how many. */
+  ago: AgoView;
   memories: Memory[];
   knowledge: KnowledgeView;
   schedules: SchedulesState;

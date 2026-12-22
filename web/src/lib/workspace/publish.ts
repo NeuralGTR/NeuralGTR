@@ -2,7 +2,9 @@
 
 import type { Attachment, ChatMessage, Conversation, Project } from "@/types/chat";
 
-import type { AttachmentView, ChatEventBody, ChatInfo, ChatState, MessageView, PartEvent, PartName, ProjectView } from "./protocol";
+import type { SyncedCodeSession } from "@/lib/sync/code-sessions";
+
+import type { AttachmentView, CodeSessionView, ChatEventBody, ChatInfo, ChatState, MessageView, PartEvent, PartName, ProjectView } from "./protocol";
 
 const PARTS: Record<PartName, true> = {
   settings: true,
@@ -13,6 +15,8 @@ const PARTS: Record<PartName, true> = {
   modelNames: true,
   serverError: true,
   projects: true,
+  codeSessions: true,
+  ago: true,
   memories: true,
   knowledge: true,
   schedules: true,
@@ -56,12 +60,28 @@ export const messageView = once((m: ChatMessage): MessageView => {
   };
 });
 
+export const codeSessionView = once((s: SyncedCodeSession): CodeSessionView => ({
+  id: s.id,
+  title: s.title,
+  updatedAt: s.updatedAt,
+  computer: s.computer.id,
+  computerName: s.computer.name,
+  folder: s.project,
+}));
+
 export const projectView = once((p: Project): ProjectView => ({ ...p, files: p.files.map(attachmentView) }));
+
+/** The start of what was said last, on one line, never ending in half an emoji. */
+export function lastText(c: Pick<Conversation, "messages">): string {
+  const said = c.messages.findLast((m) => m.content.trim())?.content ?? "";
+  return said.trimStart().slice(0, 2000).replace(/\s+/g, " ").trim().slice(0, 200).replace(/[\uD800-\uDBFF]$/, "");
+}
 
 export const chatInfo = once((c: Conversation): ChatInfo => ({
   id: c.id,
   title: c.title,
   updatedAt: c.updatedAt,
+  ...(c.projectId && c.messages.length ? { last: lastText(c) } : {}),
   ...(c.messages.length ? {} : { empty: true }),
   ...(c.pinned ? { pinned: true } : {}),
   ...(c.private ? { private: true } : {}),

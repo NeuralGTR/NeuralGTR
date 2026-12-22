@@ -11,6 +11,26 @@ fn ago(minutes: u64) -> u64 {
 }
 const DAY: u64 = 24 * 60;
 
+/// As the host has them in English.
+fn ago_words() -> Value {
+    let most = [
+        ("second", 59),
+        ("minute", 60),
+        ("hour", 24),
+        ("day", 7),
+        ("week", 5),
+        ("month", 12),
+        ("year", 30),
+    ];
+    let words = |unit: &str, n: u32| match (unit, n) {
+        ("second", 0) => "now".to_owned(),
+        (_, 1) => format!("1 {unit} ago"),
+        _ => format!("{n} {unit}s ago"),
+    };
+    let all = most.map(|(unit, most)| (unit.to_owned(), json!((0..=most).map(|n| words(unit, n)).collect::<Vec<_>>())));
+    all.into_iter().collect::<serde_json::Map<_, _>>().into()
+}
+
 /// The app when it has just been opened: some chats, none of them shown (a `ChatState` as JSON).
 pub fn start() -> Value {
     let chat = |id: &str, title: &str, minutes: u64| json!({ "id": id, "title": title, "updatedAt": ago(minutes) });
@@ -47,6 +67,7 @@ pub fn start() -> Value {
         },
         "serverError": null, "memories": memories(), "notice": null, "streaming": [], "replying": [],
         "projects": [{ "id": "p1", "name": "New kitchen", "instructions": "", "files": [] }],
+        "codeSessions": [], "ago": ago_words(),
         "knowledge": knowledge(),
         "schedules": { "status": "off" },
         "account": { "status": "signed-out", "host": "neuralgtr.example", "mode": null, "user": null, "error": null, "keychain": true, "announcement": "",

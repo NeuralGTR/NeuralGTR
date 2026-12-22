@@ -6,8 +6,8 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::{
-    Account, Canvas, ChatInfo, Download, Extra, Knowledge, Local, LocalSetup, Look, Memory, Message, Meter, Model, ModelName, Palette,
-    Project, Queued, Row, Schedules, Settings, Shortcuts, Tile,
+    Account, Canvas, ChatInfo, CodeSession, Download, Extra, Knowledge, Local, LocalSetup, Look, Memory, Message, Meter, Model, ModelName,
+    Palette, Project, Queued, Row, Schedules, Settings, Shortcuts, Tile,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -66,6 +66,8 @@ pub enum Part {
     ModelNames(Arc<IndexMap<String, ModelName>>),
     ServerError(Option<String>),
     Projects(Arc<Vec<Project>>),
+    CodeSessions(Arc<Vec<CodeSession>>),
+    Ago(Arc<IndexMap<String, Vec<String>>>),
     Memories(Arc<Vec<Memory>>),
     Knowledge(Arc<Knowledge>),
     Schedules(Arc<Schedules>),
@@ -161,6 +163,8 @@ fn part<E: Error>(name: &str, ev: &mut Extra) -> Result<Part, E> {
         "rows" => Part::Rows(take(ev, "value")?),
         "serverError" => Part::ServerError(take(ev, "value")?),
         "projects" => Part::Projects(take(ev, "value")?),
+        "codeSessions" => Part::CodeSessions(take(ev, "value")?),
+        "ago" => Part::Ago(take(ev, "value")?),
         "memories" => Part::Memories(take(ev, "value")?),
         "knowledge" => Part::Knowledge(take(ev, "value")?),
         "schedules" => Part::Schedules(take(ev, "value")?),

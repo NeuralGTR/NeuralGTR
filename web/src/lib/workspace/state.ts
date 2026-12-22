@@ -3,6 +3,7 @@
 import { makerTile } from "@/components/ui/brands";
 import * as marks from "@/components/ui/brand-marks";
 import { avatarBlend } from "@/lib/accounts/avatar";
+import { projectCodeSessions } from "@/lib/chat/projects";
 import type { Workspace } from "@/hooks/use-workspace";
 import { ACCOUNT_FEATURES } from "@/lib/accounts/features";
 import { BUILT_IN_THEMES, builtInId } from "@/lib/built-in-themes";
@@ -29,7 +30,8 @@ import type { Preferences } from "@/lib/sync/preferences";
 import type { ChatMessage } from "@/types/chat";
 
 import type { AccountView, ChatInfo, ChatMeter, ChatState, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, ThemeView } from "./protocol";
-import { attachmentView, chatInfo, messageView, projectView } from "./publish";
+import { agoWords } from "./ago";
+import { attachmentView, chatInfo, codeSessionView, messageView, projectView } from "./publish";
 import { shortcutsView } from "./shortcut-commands";
 
 const THEMES: ThemeView[] = BUILT_IN_THEMES.map((t) => ({ id: builtInId(t)!, base: t.base, colors: t.colors }));
@@ -50,6 +52,8 @@ export const emptyState = (): ChatState => ({
   modelNames: {},
   serverError: null,
   projects: [],
+  codeSessions: [],
+  ago: agoWords("en"),
   memories: [],
   knowledge: { bases: [], reading: {}, error: null, missing: 0, syncError: null },
   schedules: initialSchedules,
@@ -200,6 +204,8 @@ export function stateOf(w: Workspace, p: Preferences, { status, setup }: LocalPa
     modelNames: modelNames(chat.models, chat.settings.modelOptions),
     serverError: chat.serverError,
     projects: chat.projects.map(projectView),
+    codeSessions: chat.projects.flatMap((x) => projectCodeSessions(x, chat.codeSessions)).map(codeSessionView),
+    ago: agoWords(),
     memories: chat.memories,
     knowledge: { bases, reading, error, missing, syncError },
     schedules: chat.schedules.state,

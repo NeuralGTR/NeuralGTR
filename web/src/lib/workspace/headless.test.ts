@@ -6,6 +6,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { DownloadState, LocalModel, LocalStatus, RepoFiles, SearchResult, Suggestion } from "@/lib/models/local-models";
 import { decodeDeviceConnections, externalModelId, PROVIDERS_HEADER } from "@/lib/models/providers";
 
+import { formatter } from "@/lib/i18n/core";
+
 import type { HeadlessWorkspace } from "./headless";
 import { becomePage } from "./page/page";
 import { applyChatEvent, type ChatEvent, type ChatState } from "./protocol";
@@ -384,7 +386,20 @@ describe("chats without a page", () => {
     await answer({ type: "export", id: first });
     const { text } = (await w.command({ type: "backup" })) as { text: string };
     expect(await answer({ type: "backup.add", text })).toMatchObject({ added: 0 });
+    // What the project's page shows: the last words of its chats, and "3 days ago" as the page writes it.
+    expect(w.state().chats[first].last).toBe(w.state().messages.findLast((m) => m.content.trim())!.content.replace(/\s+/g, " ").trim().slice(0, 200));
+    const now = new Date();
+    for (const [unit, n, ms] of [["minute", 5, 60_000], ["hour", 23, 3_600_000], ["day", 1, 86_400_000], ["week", 3, 604_800_000]] as const) {
+      expect(w.state().ago[unit][n]).toBe(formatter("en").relativeTime(new Date(now.getTime() - n * ms), now));
+    }
+    await w.command({ type: "project.save", id: project, icon: "book", color: "blue", description: " By the sea " });
+    await w.command({ type: "project.code.link", id: project, computer: "m1", computerName: "Desk", project: "w1", name: "shop" });
+    const [made] = w.state().projects;
+    expect(made).toMatchObject({ name: "Holiday", icon: "book", color: "blue", description: "By the sea", instructions: "Be brief.", code: [{ computer: "m1", name: "shop" }] });
     record("organized");
+    await w.command({ type: "project.save", id: project, icon: null, color: null, description: "" });
+    await w.command({ type: "project.code.unlink", id: project, computer: "m1" });
+    for (const gone of ["icon", "color", "description", "code"] as const) expect(w.state().projects[0][gone]).toBeUndefined();
     await w.command({ type: "new" });
     await w.command({ type: "private", on: true });
     const hidden = w.state().open!;

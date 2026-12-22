@@ -17,6 +17,8 @@ let current: Locale = DEFAULT_LOCALE;
  * a process runs in. Set it once that language's catalogs are loaded (`loadLocale`): the app's provider in the browser,
  * the extension's pages, ngtr. Never set it on the server, where requests in different languages share the module.
  */
+export const currentLocale = (): Locale => current;
+
 export function setCurrentLocale(locale: Locale) {
   current = locale;
 }

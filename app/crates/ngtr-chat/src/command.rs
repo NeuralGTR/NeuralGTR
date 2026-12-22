@@ -302,6 +302,17 @@ pub enum ChatCommand {
     /// Its chats stay. Asked about first.
     #[serde(rename = "project.delete")]
     ProjectDelete { id: String },
+    /// A Code folder on a computer: its sessions follow the project.
+    #[serde(rename = "project.code.link", rename_all = "camelCase")]
+    ProjectCodeLink {
+        id: String,
+        computer: String,
+        computer_name: String,
+        project: String,
+        name: String,
+    },
+    #[serde(rename = "project.code.unlink")]
+    ProjectCodeUnlink { id: String, computer: String },
     #[serde(rename = "project.share")]
     ProjectShare { id: String },
     #[serde(rename = "project.unshare")]
@@ -503,6 +514,28 @@ pub struct KeysGiven {
     pub shown: Vec<String>,
 }
 
+/// Who a project or a chat is shared with.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct People {
+    pub members: Vec<Member>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Member {
+    pub id: String,
+    pub name: String,
+    /// Only its owner sees it; empty for everyone else.
+    #[serde(default)]
+    pub email: String,
+    /// "owner" or "member".
+    pub role: String,
+    pub picture: crate::Blend,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
 /// A device the account is signed in on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Device {
@@ -574,10 +607,12 @@ pub struct ProjectDraft {
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub icon: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub color: Option<String>,
+    /// `Some(None)` is the plain folder.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "given")]
+    pub icon: Option<Option<String>>,
+    /// `Some(None)` is no color.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "given")]
+    pub color: Option<Option<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instructions: Option<String>,
     /// The knowledge bases its chats search.

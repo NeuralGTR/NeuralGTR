@@ -4,8 +4,8 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Account, Canvas, ChatEvent, Download, Extra, Knowledge, Local, LocalSetup, Look, Memory, Message, Meter, Model, ModelName, Palette,
-    Part, Project, Queued, Row, Schedules, Settings, Shortcuts, Tile,
+    Account, Canvas, ChatEvent, CodeSession, Download, Extra, Knowledge, Local, LocalSetup, Look, Memory, Message, Meter, Model, ModelName,
+    Palette, Part, Project, Queued, Row, Schedules, Settings, Shortcuts, Tile,
 };
 use crate::{TextField, is_false};
 
@@ -32,6 +32,9 @@ pub struct ChatState {
     /// Why there are no models, or what failed with the last request to a server.
     pub server_error: Option<String>,
     pub projects: Arc<Vec<Project>>,
+    pub code_sessions: Arc<Vec<CodeSession>>,
+    /// How long ago in words, by unit ("second" to "year"), then by how many.
+    pub ago: Arc<IndexMap<String, Vec<String>>>,
     pub memories: Arc<Vec<Memory>>,
     pub knowledge: Arc<Knowledge>,
     pub schedules: Arc<Schedules>,
@@ -68,6 +71,9 @@ pub struct ChatInfo {
     pub id: String,
     pub title: String,
     pub updated_at: i64,
+    /// The start of what was said last, of a project's chats.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last: Option<String>,
     /// Nothing said yet: not listed.
     #[serde(default, skip_serializing_if = "is_false")]
     pub empty: bool,
@@ -142,6 +148,8 @@ impl ChatState {
             Part::Rows(v) => self.rows = v,
             Part::ServerError(v) => self.server_error = v,
             Part::Projects(v) => self.projects = v,
+            Part::CodeSessions(v) => self.code_sessions = v,
+            Part::Ago(v) => self.ago = v,
             Part::Memories(v) => self.memories = v,
             Part::Knowledge(v) => self.knowledge = v,
             Part::Schedules(v) => self.schedules = v,

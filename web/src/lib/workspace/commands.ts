@@ -25,6 +25,8 @@ import { cleanPresets, pickModel, pickPreset, removePreset, savePreset } from "@
 import { createSchedule, deleteSchedule, pauseSchedule, runScheduleNow } from "@/lib/schedules/client";
 import { parseScheduleInput } from "@/lib/schedules/schedules";
 import { shareApi } from "@/lib/sharing/client";
+import { avatarBlend } from "@/lib/accounts/avatar";
+import { linkCode, unlinkCode } from "@/lib/chat/projects";
 import { projectShareApi } from "@/lib/sharing/projects";
 import { runOutputTool } from "@/lib/tools/tool-output";
 import type { Attachment, ChatSettings, MemoryCategory, Project } from "@/types/chat";
@@ -43,6 +45,9 @@ export interface Reach {
   /** Renders what was changed, so `now` has it. */
   settle(): void;
 }
+
+/** People with the picture their account has, for a client that draws it itself. */
+const withPicture = <T extends { id: string }>(m: T) => ({ ...m, picture: avatarBlend(m.id) });
 
 export type Command = (a: Fields, r: Reach) => unknown;
 
@@ -256,7 +261,7 @@ const COMMANDS: Record<string, Command> = {
     const made: Project = {
       ...(was ?? { id: createId(), instructions: "", files: [], createdAt: Date.now() }),
       name: text(a.name ?? was?.name, "name", 200).trim(),
-      ...(a.description === undefined ? {} : { description: String(a.description).slice(0, 500) }),
+      ...(a.description === undefined ? {} : { description: String(a.description ?? "").trim().slice(0, 200) || undefined }),
       ...(a.icon === undefined ? {} : { icon: (a.icon ?? undefined) as Project["icon"] }),
       ...(a.color === undefined ? {} : { color: (a.color ?? undefined) as Project["color"] }),
       ...(a.instructions === undefined ? {} : { instructions: String(a.instructions).slice(0, 100_000) }),
@@ -271,12 +276,24 @@ const COMMANDS: Record<string, Command> = {
     r.now().chat.updateProject(project(a, r).id, (p) => ({ ...p, files: [...p.files, ...files] }));
   },
   "project.files.remove": (a, r) => r.now().chat.updateProject(project(a, r).id, (p) => ({ ...p, files: p.files.filter((f) => f.id !== a.file) })),
-  "project.delete": (a, r) => r.now().chat.deleteProject(project(a, r).id),
+  /** One you share stops being shared for everyone first; when that fails it stays, and shared. */
+  "project.delete": async (a, r) => {
+    const p = project(a, r);
+    const { chat, me } = r.now();
+    if (p.shared?.role === "owner" && me) await chat.projectShares.unshare(p.id, me.id);
+    chat.deleteProject(p.id);
+  },
+  /** A Code folder on a computer: its sessions follow the project. */
+  "project.code.link": (a, r) => {
+    const link = { computer: text(a.computer, "computer", 200), computerName: text(a.computerName, "computerName", 200), project: text(a.project, "project", 200), name: text(a.name, "name", 200) };
+    r.now().chat.updateProject(project(a, r).id, (p) => linkCode(p, link));
+  },
+  "project.code.unlink": (a, r) => r.now().chat.updateProject(project(a, r).id, (p) => unlinkCode(p, text(a.computer, "computer", 200))),
   "project.share": async (a, r) => ({ shared: await r.now().chat.projectShares.share(project(a, r).id) }),
   "project.unshare": (a, r) => r.now().chat.projectShares.unshare(project(a, r).id, r.now().me?.id ?? ""),
   "project.people": async (a, r) => {
     const shared = project(a, r).shared;
-    return shared ? projectShareApi.get(shared.id) : null;
+    return shared ? projectShareApi.get(shared.id).then((d) => ({ members: d.members.map(withPicture) })) : null;
   },
   "project.invite": async (a, r) => {
     const shared = await r.now().chat.projectShares.share(project(a, r).id);
@@ -335,7 +352,7 @@ const COMMANDS: Record<string, Command> = {
   },
   "share.people": async (a, r) => {
     const { shared } = chatOf(a, r);
-    return shared ? shareApi.get(shared.id).then(({ messages: _said, ...rest }) => (void _said, rest)) : null;
+    return shared ? shareApi.get(shared.id).then(({ messages: _said, ...rest }) => (void _said, { ...rest, members: rest.members.map(withPicture) })) : null;
   },
   "share.invite": async (a, r) => {
     const shared = await r.now().chat.sync.share(chatOf(a, r).id);

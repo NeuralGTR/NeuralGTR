@@ -169,10 +169,40 @@ pub struct Project {
     pub instructions: String,
     #[serde(default)]
     pub files: Vec<Attachment>,
+    /// The knowledge bases its chats search.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub knowledge: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub code: Vec<CodeLink>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shared: Option<SharedInfoOfProject>,
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+/// A Code session of a linked folder on one of the account's computers.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CodeSession {
+    pub id: String,
+    pub title: String,
+    pub updated_at: i64,
+    /// The computer's id and name, and the folder's name there.
+    pub computer: String,
+    pub computer_name: String,
+    pub folder: String,
+}
+
+/// A Code project on a computer, linked to a project of the chats.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CodeLink {
+    pub computer: String,
+    pub computer_name: String,
+    pub project: String,
+    pub name: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
