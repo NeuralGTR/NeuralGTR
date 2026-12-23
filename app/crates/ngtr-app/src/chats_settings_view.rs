@@ -21,7 +21,7 @@ const MEMORIES: usize = 200;
 const ROUNDS: f64 = 12.0;
 const MOST_ROUNDS: f64 = 40.0;
 
-const SECTIONS: [(Section, Pic, &str, &str); 11] = [
+const SECTIONS: [(Section, Pic, &str, &str); 12] = [
     (
         Section::General,
         Pic::Settings,
@@ -69,6 +69,12 @@ const SECTIONS: [(Section, Pic, &str, &str); 11] = [
         Pic::Book,
         "settings.page.sections.knowledge",
         "settings.page.intros.knowledge",
+    ),
+    (
+        Section::Skills,
+        Pic::File,
+        "settings.page.sections.skills",
+        "settings.page.intros.skills",
     ),
     (
         Section::Shortcuts,
@@ -243,7 +249,8 @@ impl Page<'_> {
                 .fill(Color::BLACK.with_alpha(0.4))
                 .child(card)
                 .maybe(self.own_dialog())
-                .maybe(self.local_question()),
+                .maybe(self.local_question())
+                .maybe(self.skill_question()),
         )
     }
 
@@ -360,6 +367,7 @@ impl Page<'_> {
             Section::Memory => self.memory(),
             Section::Knowledge => self.knowledge(),
             Section::Connectors => self.connectors(),
+            Section::Skills => self.skills(),
             Section::Shortcuts => self.shortcuts(),
             Section::Data => self.data(),
             Section::About => self.about(),

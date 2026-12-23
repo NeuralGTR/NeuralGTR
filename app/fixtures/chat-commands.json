@@ -131,5 +131,8 @@
   { "type": "connectors.dismiss" },
   { "type": "connectors.place", "name": "notion", "place": "account-signin" },
   { "type": "connectors.signIn", "name": "notion", "out": false },
-  { "type": "connectors.apps", "on": true }
+  { "type": "connectors.apps", "on": true },
+  { "type": "skills.all" },
+  { "type": "skills.text", "name": "summarize", "from": "chat" },
+  { "type": "skills.on", "name": "translate", "on": false }
 ]

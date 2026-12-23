@@ -656,6 +656,7 @@
     "refresh": "Actualiser",
     "remove": "Retirer {value}",
     "removeTheCatalogAnd": "Retirer le catalogue et ses compétences",
+    "removed": "Supprimé.",
     "summaryPending": "La version {version} attend votre approbation.",
     "summaryUpToDate": "À jour. {count, plural, one {# compétence} other {# compétences}}.",
     "addedProblems": "Ajouté avec des problèmes : {error}",

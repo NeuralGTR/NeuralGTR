@@ -124,7 +124,7 @@ export function SkillCatalogs({ onChange }: { onChange: () => void }) {
                     if (!window.confirm(t("confirmRemove", { count: c.skills.length }))) return;
                     void act(c.url, async () => {
                       await desktopCall("code:catalog-remove", { url: c.url });
-                      return "Removed.";
+                      return t("removed");
                     });
                   }}
                 >

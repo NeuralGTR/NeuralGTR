@@ -12,6 +12,7 @@ use crate::desk::{Desk, Msg, Out, Panel, Tag};
 use crate::sidebar::{Question, Sure};
 use crate::style::{self, Pic, hover, pic};
 use crate::view::round;
+use crate::words::Words;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Skilled {
@@ -82,7 +83,8 @@ struct Skill {
     source: Whose,
 }
 
-struct Draft {
+/// One being made or changed, here or in Settings (`skills_settings.rs`).
+pub(crate) struct Draft {
     scope: Whose,
     text: SkillText,
     /// The one being changed.
@@ -92,6 +94,81 @@ struct Draft {
     ask: String,
     writing: bool,
     not_written: Option<String>,
+}
+
+impl Draft {
+    /// `previous` is the one being changed, `customizes` the built-in one it replaces.
+    pub fn new(scope: Whose, text: SkillText, previous: Option<String>, customizes: Option<String>) -> Self {
+        Self {
+            scope,
+            text,
+            previous,
+            customizes,
+            ask: String::new(),
+            writing: false,
+            not_written: None,
+        }
+    }
+
+    pub fn change(&mut self, part: Blank, to: String) {
+        match part {
+            Blank::Name => self.text.name = to,
+            Blank::Description => self.text.description = to,
+            Blank::Body => self.text.body = to,
+            Blank::Ask => self.ask = to,
+        }
+    }
+
+    /// Has this model write what was asked for; not twice at once.
+    pub fn write(&mut self, model: &str, at: &str) -> Option<ChatCommand> {
+        if self.writing || model.is_empty() || self.ask.trim().is_empty() {
+            return None;
+        }
+        (self.writing, self.not_written) = (true, None);
+        Some(ChatCommand::SkillDraft {
+            model: model.to_owned(),
+            request: self.ask.trim().to_owned(),
+            at: at.to_owned(),
+            current: Some(self.text.clone()),
+        })
+    }
+
+    pub fn written(&mut self, answer: Result<Value, String>) {
+        self.writing = false;
+        match answer.and_then(|v| serde_json::from_value::<SkillText>(v).map_err(|e| e.to_string())) {
+            Ok(made) => {
+                // One that is changed or replaces another keeps its name.
+                let keep = (self.previous.is_some() || self.customizes.is_some()) && !self.text.name.is_empty();
+                let name = if keep { std::mem::take(&mut self.text.name) } else { made.name };
+                self.text = SkillText { name, ..made };
+                self.ask.clear();
+            }
+            Err(e) => self.not_written = Some(e),
+        }
+    }
+
+    /// Its name, and what `code:skill-save` takes.
+    pub fn save(&self) -> (String, Value) {
+        let mut arg = json!(self.text);
+        arg["scope"] = json!(self.scope.id());
+        if let Some(previous) = &self.previous {
+            arg["previous"] = json!(previous);
+        }
+        (self.text.name.clone(), arg)
+    }
+}
+
+/// The form to make or change one (`SkillEditor`).
+pub(crate) struct Form<'a> {
+    pub t: &'a Theme,
+    pub w: &'a Words,
+    pub draft: &'a Draft,
+    pub error: Option<&'a String>,
+    /// There is a model that can write it.
+    pub model: bool,
+    /// For chats, from Settings: no place to choose, and other examples.
+    pub chat: bool,
+    pub act: fn(Skilled) -> Msg,
 }
 
 pub(crate) struct Skills {
@@ -229,24 +306,15 @@ impl Desk {
                 None => s.scope = scope,
             },
             Skilled::Change(part, to) => {
-                let Some(d) = &mut s.draft else { return };
-                match part {
-                    Blank::Name => d.text.name = to,
-                    Blank::Description => d.text.description = to,
-                    Blank::Body => d.text.body = to,
-                    Blank::Ask => d.ask = to,
+                if let Some(d) = &mut s.draft {
+                    d.change(part, to);
                 }
             }
             Skilled::Write => self.write_skill(),
             Skilled::Save => {
                 let Some(d) = &s.draft else { return };
-                let mut arg = json!(d.text);
-                arg["scope"] = json!(d.scope.id());
-                if let Some(previous) = &d.previous {
-                    arg["previous"] = json!(previous);
-                }
-                let done = SkillAsk::Done("saved", d.text.name.clone());
-                self.ask_skill(done, "code:skill-save", arg);
+                let (name, arg) = d.save();
+                self.ask_skill(SkillAsk::Done("saved", name), "code:skill-save", arg);
             }
             Skilled::Back => s.draft = None,
         }
@@ -259,32 +327,15 @@ impl Desk {
 
     fn open_skill(&mut self, scope: Whose, text: SkillText, previous: Option<String>, customizes: Option<String>, cx: &mut Cx<Msg>) {
         self.skills.forms += 1;
-        self.skills.draft = Some(Draft {
-            scope,
-            text,
-            previous,
-            customizes,
-            ask: String::new(),
-            writing: false,
-            not_written: None,
-        });
+        self.skills.draft = Some(Draft::new(scope, text, previous, customizes));
         cx.reveal("skill-title");
     }
 
     fn write_skill(&mut self) {
         let Some(model) = self.model().map(|m| m.id.clone()) else { return };
         let form = self.skills.forms;
-        let Some(d) = &mut self.skills.draft else { return };
-        if d.writing || d.ask.trim().is_empty() {
+        let Some(command) = self.skills.draft.as_mut().and_then(|d| d.write(&model, "code")) else {
             return;
-        }
-        d.writing = true;
-        d.not_written = None;
-        let command = ChatCommand::SkillDraft {
-            model,
-            request: d.ask.trim().to_owned(),
-            at: "code".to_owned(),
-            current: Some(d.text.clone()),
         };
         self.ask_skill(SkillAsk::Written(form), COMMAND, json!(command));
     }
@@ -296,19 +347,8 @@ impl Desk {
         let s = &mut self.skills;
         match (ask, answer) {
             (SkillAsk::Written(form), answer) => {
-                let Some(d) = s.draft.as_mut().filter(|_| s.forms == form) else {
-                    return;
-                };
-                d.writing = false;
-                match answer.and_then(|v| serde_json::from_value::<SkillText>(v).map_err(|e| e.to_string())) {
-                    Ok(made) => {
-                        // One that is changed or replaces another keeps its name.
-                        let keep = (d.previous.is_some() || d.customizes.is_some()) && !d.text.name.is_empty();
-                        let name = if keep { std::mem::take(&mut d.text.name) } else { made.name };
-                        d.text = SkillText { name, ..made };
-                        d.ask.clear();
-                    }
-                    Err(e) => d.not_written = Some(e),
+                if let Some(d) = s.draft.as_mut().filter(|_| s.forms == form) {
+                    d.written(answer);
                 }
             }
             (SkillAsk::List, Ok(all)) => s.all = serde_json::from_value(all).unwrap_or_default(),
@@ -355,7 +395,18 @@ impl Desk {
     pub(crate) fn skills_pane(&self, env: &Env) -> El<Msg> {
         let (t, s) = (&env.theme, &self.skills);
         if let Some(d) = &s.draft {
-            return self.skill_form(t, d);
+            return Form {
+                t,
+                w: &self.words,
+                draft: d,
+                error: s.error.as_ref(),
+                model: self.model().is_some(),
+                chat: false,
+                act,
+            }
+            .draw()
+            .grow()
+            .scroll();
         }
         let say = |key: &str| self.skill_t(key);
         let new = row()
@@ -508,9 +559,17 @@ impl Desk {
             .maybe(delete)
             .maybe(switch)
     }
+}
 
-    fn skill_form(&self, t: &Theme, d: &Draft) -> El<Msg> {
-        let say = |key: &str| self.skill_t(key);
+impl Form<'_> {
+    fn say(&self, key: &str) -> String {
+        self.w.t(&format!("code.skillsPanel.{key}"))
+    }
+
+    pub fn draw(&self) -> El<Msg> {
+        let (t, d, act) = (self.t, self.draft, self.act);
+        let say = |key: &str| self.say(key);
+        let hint = |code: &'static str, chat: &'static str| if self.chat { chat } else { code };
         let field = |key: &str, value: &str, name: &str, hint: &str, part: Blank| {
             style::blank(t, value, say(name), say(hint))
                 .key(key.to_owned())
@@ -521,34 +580,47 @@ impl Desk {
         };
         let named = |name: &str, field: El<Msg>| col().fixed().align(Align::Stretch).gap(4.0).child(small(t, say(name))).child(field);
         let title = match (&d.previous, &d.customizes) {
-            (Some(p), _) => self.words.say("code.skillsPanel.edit3", &[("previous", p.into())]),
-            (_, Some(name)) => self.skill_say("customize", name),
+            (Some(p), _) => self.w.say("code.skillsPanel.edit3", &[("previous", p.into())]),
+            (_, Some(name)) => self.w.say("code.skillsPanel.customize", &[("name", name.into())]),
             _ => say("newSkill"),
         };
-        let name = field("skill-name", &d.text.name, "nameWhatYouType", "release", Blank::Name).mono();
+        let name = field(
+            "skill-name",
+            &d.text.name,
+            "nameWhatYouType",
+            hint("release", "mealPlan"),
+            Blank::Name,
+        )
+        .mono();
         let about = field(
             "skill-description",
             &d.text.description,
             "descriptionTheAgentReads",
-            "cutAReleaseBump",
+            hint("cutAReleaseBump", "planAWeekOf"),
             Blank::Description,
         );
-        let text = field("skill-body", &d.text.body, "instructions", "n1ReadChangelogMd", Blank::Body)
-            .multiline()
-            .mono()
-            .font_size(13.0)
-            .line_height(20.0 / 13.0)
-            .min_h(236.0);
+        let text = field(
+            "skill-body",
+            &d.text.body,
+            "instructions",
+            hint("n1ReadChangelogMd", "n1AskAboutDiet"),
+            Blank::Body,
+        )
+        .multiline()
+        .mono()
+        .font_size(13.0)
+        .line_height(20.0 / 13.0)
+        .min_h(236.0);
         let scopes = [
             (Whose::Project, "thisProjectNeuralgtrSkills"),
             (Whose::User, "allMyProjectsNeuralgtr"),
         ];
         let choices = scopes.map(|(f, name)| (say(name), act(Skilled::Scope(f)))).to_vec();
-        let to = d.previous.is_none().then(|| {
+        let to = (d.previous.is_none() && !self.chat).then(|| {
             let pick = style::pick(t, say("saveTo"), choices, usize::from(d.scope == Whose::User));
             named("saveTo", pick.key("skill-scope").radius(12.0).px(12.0).color(t.muted))
         });
-        let error = self.skills.error.clone();
+        let error = self.error.cloned();
         let buttons = row()
             .fixed()
             .justify(Justify::End)
@@ -563,20 +635,18 @@ impl Desk {
             .child(style::main_button(t, say("save"), act(Skilled::Save)).key("skill-save").min_h(36.0));
         col()
             .key("skill-form")
-            .grow()
             .align(Align::Stretch)
-            .scroll()
             .gap(12.0)
             .p(16.0)
             .child(body(title).key("skill-title").weight(500.0))
-            .maybe(self.model().map(|_| self.skill_writer(t, d)))
+            .maybe(self.model.then(|| self.writer()))
             .child(named("nameWhatYouType", name))
             .child(named("descriptionTheAgentReads", about))
             .maybe(to)
             .child(
                 col()
                     .grow()
-                    .min_h(256.0)
+                    .min_h(if self.chat { 276.0 } else { 256.0 })
                     .align(Align::Stretch)
                     .gap(4.0)
                     .child(small(t, say("instructions")))
@@ -587,13 +657,14 @@ impl Desk {
     }
 
     /// Where the model writes it from what the user asks for.
-    fn skill_writer(&self, t: &Theme, d: &Draft) -> El<Msg> {
-        let say = |key: &str| self.skill_t(key);
+    fn writer(&self) -> El<Msg> {
+        let (t, d, act) = (self.t, self.draft, self.act);
+        let say = |key: &str| self.say(key);
         let has = !(d.text.body.trim().is_empty() && d.text.description.trim().is_empty());
         let (name, hint, go) = if has {
             ("askAiToChange", "eGAlsoAsk", "changeIt")
         } else {
-            ("describeItAndLet", "eGCutA", "writeIt")
+            ("describeItAndLet", if self.chat { "eGPlanA" } else { "eGCutA" }, "writeIt")
         };
         let ask = style::blank(t, &d.ask, say(name), say(hint))
             .key("skill-ask")
@@ -603,8 +674,8 @@ impl Desk {
             .py(8.0)
             .min_h(58.0)
             .disabled(d.writing)
-            .on_key(|key, mods| (*key == Key::Enter && mods.primary()).then(|| act(Skilled::Write)))
-            .on_input(|s| act(Skilled::Change(Blank::Ask, s)));
+            .on_key(move |key, mods| (*key == Key::Enter && mods.primary()).then(|| act(Skilled::Write)))
+            .on_input(move |s| act(Skilled::Change(Blank::Ask, s)));
         let state = say(if d.writing { "writing" } else { "youCanEditEverything" });
         let write = edged(t, say(if d.writing { "writing" } else { go }), act(Skilled::Write))
             .key("skill-write")

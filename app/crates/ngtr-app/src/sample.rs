@@ -19,6 +19,7 @@ use crate::panes::PaneAsk;
 use crate::projects::Ask as ProjectAsk;
 use crate::share::Ask as ShareAsk;
 use crate::skills::SkillAsk;
+use crate::skills_settings::SkillsAsk;
 
 const PATHS: &str = "README.md\npackage.json\nsrc\nsrc/cart.test.ts\nsrc/cart.ts\nsrc/lib\nsrc/lib/money.ts\nsrc/lib/my notes.md";
 const DIFF: &str = "diff --git a/src/cart.ts b/src/cart.ts\nindex 1a2b3c4..5d6e7f8 100644\n--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1,3 +1,5 @@\n-export const total = (sum: number, off: number) =>\n-  sum + tax(sum) - off;\n+export const total = (sum: number, off: number) => {\n+  const net = sum - off;\n+  return net + tax(net);\n+};\n \ndiff --git a/src/lib/money.ts b/src/lib/money.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/lib/money.ts\n@@ -0,0 +1 @@\n+export const round = (n: number) => Math.round(n * 100) / 100;\n";
@@ -66,6 +67,18 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
             let reply = match &out {
                 Out::Call(Tag::Chat(Asked::State), ..) => chats.clone().map(|c| (Tag::Chat(Asked::State), c)),
                 Out::Call(Tag::Chat(Asked::Providers), ..) => Some((Tag::Chat(Asked::Providers), crate::chats_sample::providers())),
+                Out::Call(tag @ Tag::Chat(Asked::Skills(ask)), _, arg) => match ask {
+                    SkillsAsk::All => Some((tag.clone(), crate::chats_sample::skills())),
+                    SkillsAsk::Catalogs => Some((tag.clone(), crate::chats_sample::catalogs())),
+                    SkillsAsk::Text(_) => {
+                        let name = arg.as_ref().map(|a| a["name"].clone());
+                        Some((
+                            tag.clone(),
+                            json!({ "name": name, "description": "What it is for", "body": "1. Ask who it is for." }),
+                        ))
+                    }
+                    _ => None,
+                },
                 Out::Call(Tag::Chat(Asked::Engines), ..) => Some((Tag::Chat(Asked::Engines), crate::chats_sample::engines())),
                 Out::Call(Tag::Chat(Asked::Devices), ..) => Some((Tag::Chat(Asked::Devices), crate::chats_sample::devices())),
                 Out::Call(tag @ Tag::Chat(Asked::Project(ask)), ..) => match ask {

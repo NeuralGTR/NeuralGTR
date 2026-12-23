@@ -1477,10 +1477,14 @@ impl Page<'_> {
     /// The question before something is removed, over the page.
     pub(crate) fn local_question(&self) -> Option<El<Msg>> {
         let Question(words, yes, press) = &**self.on().sure.as_ref()?;
+        Some(self.question(words.clone(), yes.clone(), press.clone(), here(Here::Sure(None))))
+    }
+
+    pub(crate) fn question(&self, words: String, yes: String, does: Msg, not: Msg) -> El<Msg> {
         let t = self.t;
-        let no = style::button(t, self.word("settings.models.cancel"), here(Here::Sure(None)));
-        let yes = style::main_button(t, yes.clone(), press.clone()).key("sure");
+        let no = style::button(t, self.word("settings.models.cancel"), not.clone());
+        let yes = style::main_button(t, yes, does).key("sure");
         let buttons = row().wrap().justify(Justify::End).gap(8.0).child(no).child(yes);
-        Some(ui::dialog(t, words.clone(), here(Here::Sure(None)), buttons).key("local-sure"))
+        ui::dialog(t, words, not, buttons).key("local-sure")
     }
 }

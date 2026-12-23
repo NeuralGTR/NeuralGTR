@@ -1798,3 +1798,130 @@ fn a_connector_signs_in_moves_to_the_account_and_goes() {
     s.click("#dismiss-failed").unwrap();
     assert_eq!(one(&stage), json!({ "type": "connectors.dismiss" }));
 }
+
+/// The host's own calls from Settings, Skills, with the question each answer is to.
+fn skill_calls(stage: &Stage) -> Vec<(ChatAsked, &'static str, Value)> {
+    let call = |o| match o {
+        Out::Call(Tag::Chat(asked @ ChatAsked::Skills(_)), channel, arg) => Some((asked, channel, arg.unwrap_or_default())),
+        _ => None,
+    };
+    stage.take().into_iter().filter_map(call).collect()
+}
+
+fn skill_call(stage: &Stage) -> (ChatAsked, &'static str, Value) {
+    let mut all = skill_calls(stage);
+    assert_eq!(all.len(), 1, "{all:?}");
+    all.remove(0)
+}
+
+#[test]
+fn a_skill_for_chats_is_written_by_the_model_and_saved_as_ones_own() {
+    let (mut s, stage) = settings("Skills");
+    s.click("#new-skill").unwrap();
+    assert!(s.find("#skill-scope").is_err(), "there is no project to save it to");
+    s.fill("#skill-ask", "Plan my meals").unwrap();
+    s.click("#skill-write").unwrap();
+    let (asked, _, command) = skill_call(&stage);
+    assert_eq!(
+        (&command["type"], &command["request"], &command["where"]),
+        (&json!("skill.draft"), &json!("Plan my meals"), &json!("chat"))
+    );
+    answer(&mut s, &stage, asked, Err("The model is away.".to_owned()));
+    s.find("alert \"The model is away.\"").unwrap();
+    s.click("#skill-write").unwrap();
+    let (asked, ..) = skill_call(&stage);
+    let written = json!({ "name": "meals", "description": "Plan meals", "body": "1. Ask about diet." });
+    answer(&mut s, &stage, asked, Ok(written));
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    s.click("#skill-save").unwrap();
+    let (asked, channel, arg) = skill_call(&stage);
+    let is = json!({ "name": "meals", "description": "Plan meals", "body": "1. Ask about diet.", "scope": "user" });
+    assert_eq!((channel, arg), ("code:skill-save", is));
+    answer(&mut s, &stage, asked.clone(), Err("A skill's name has no spaces.".to_owned()));
+    s.find("alert \"A skill's name has no spaces.\"").unwrap();
+    s.find("#skill-save").expect("what was typed stays");
+    answer(&mut s, &stage, asked, Ok(json!({ "name": "meals" })));
+    s.find("#new-skill").expect("back at the list");
+    assert!(s.look().contains("Saved /meals."));
+}
+
+#[test]
+fn skills_are_turned_off_customized_and_deleted_after_a_yes() {
+    let (mut s, stage) = settings("Skills");
+    let look = s.look();
+    assert!(
+        look.contains("/summarize") && look.contains("/review"),
+        "for chats and for Code: {look}"
+    );
+    assert!(look.contains("Replaced by your own skill of this name."));
+    assert_eq!(s.find("switch \"translate on\"").unwrap().checked, Some(false));
+    s.click("switch \"proofread on\"").unwrap();
+    let (asked, _, command) = skill_call(&stage);
+    assert_eq!(command, json!({ "type": "skills.on", "name": "proofread", "on": false }));
+    assert_eq!(s.find("switch \"proofread on\"").unwrap().checked, Some(false));
+    // What the host refuses goes back to what is so.
+    answer(&mut s, &stage, asked, Err("It can't be saved.".to_owned()));
+    assert_eq!(s.find("switch \"proofread on\"").unwrap().checked, Some(true));
+    s.find("alert \"It can't be saved.\"").unwrap();
+    stage.take();
+    s.click("button \"Customize proofread\"").unwrap();
+    s.settle();
+    assert_eq!(
+        skill_call(&stage).2,
+        json!({ "type": "skills.text", "name": "proofread", "from": "chat" })
+    );
+    s.click("#skill-save").unwrap();
+    let (_, _, saved) = skill_call(&stage);
+    assert_eq!((&saved["name"], saved.get("previous")), (&json!("proofread"), None), "a copy");
+    s.click("#skill-back").unwrap();
+    s.click("button \"Delete deck\"").unwrap();
+    assert!(skill_calls(&stage).is_empty(), "asked about first");
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    s.click("#sure").unwrap();
+    let (asked, channel, arg) = skill_call(&stage);
+    assert_eq!((channel, arg), ("code:skill-delete", json!({ "name": "deck", "scope": "user" })));
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    assert!(s.look().contains("Deleted deck."));
+    // A closed file window is no news.
+    s.click("#import-zip").unwrap();
+    let (asked, ..) = skill_calls(&stage).pop().unwrap();
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    assert!(!s.look().contains("Imported."));
+}
+
+#[test]
+fn a_catalog_of_skills_is_added_updated_and_removed_after_a_yes() {
+    let (mut s, stage) = settings("Skills");
+    let look = s.look();
+    assert!(look.contains("Up to date. 2 skills.") && look.contains("Version 4 is waiting for your approval."));
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    s.fill("#catalog-address", " https://new.example/index.json ").unwrap();
+    s.click("#add-catalog").unwrap();
+    let (asked, channel, arg) = skill_call(&stage);
+    assert_eq!(
+        (channel, arg),
+        ("code:catalog-add", json!({ "url": "https://new.example/index.json" }))
+    );
+    let _ = s.click("button \"Review update\"");
+    assert!(skill_calls(&stage).is_empty(), "one at a time");
+    answer(&mut s, &stage, asked, Err("That address has no catalog.".to_owned()));
+    s.find("alert \"That address has no catalog.\"").unwrap();
+    assert!(s.find("#catalog-address").unwrap().value.is_some_and(|v| v.contains("new.example")));
+    stage.take();
+    s.click("button \"Review update\"").unwrap();
+    let (asked, ..) = skill_call(&stage);
+    let done = json!({ "url": "https://example.org/skills/index.json", "name": "", "version": "4", "skills": ["notes"] });
+    answer(&mut s, &stage, asked, Ok(done));
+    assert!(s.look().contains("Updated to 4."));
+    stage.take();
+    s.click("button \"Remove Example team\"").unwrap();
+    assert!(s.look().contains("Remove this catalog and the 2 skills it installed?"));
+    s.click("#sure").unwrap();
+    let (asked, channel, _) = skill_call(&stage);
+    assert_eq!(channel, "code:catalog-remove");
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    assert!(s.look().contains("Removed."));
+}

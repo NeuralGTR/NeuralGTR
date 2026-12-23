@@ -14,6 +14,7 @@ use crate::desk::{Msg, Out, Tag};
 use crate::knowledge_settings::{Books, Shelf};
 use crate::models_settings::{Models, ModelsSetup, Was, keeps};
 use crate::shortcuts_settings::{Keys, Recorder};
+use crate::skills_settings::{Able, Skills, writer};
 
 /// The longest a reply can be set to.
 const LONGEST: i64 = 8_192;
@@ -32,6 +33,7 @@ pub enum Section {
     Models,
     Knowledge,
     Connectors,
+    Skills,
     Shortcuts,
     About,
 }
@@ -87,6 +89,7 @@ pub enum Setting {
     Models(Models),
     Knowledge(Shelf),
     Connectors(Plug),
+    Skills(Able),
     Keys(Keys),
     /// Asks the program around the window, about its updates.
     Program(&'static str),
@@ -124,6 +127,7 @@ pub(crate) struct Setup {
     pub models: ModelsSetup,
     pub books: Books,
     pub plugs: Plugs,
+    pub skills: Skills,
     pub keys: Recorder,
 }
 
@@ -217,6 +221,7 @@ impl Setup {
                 reply,
             ) => self.models.replied(asked, reply, out, cx),
             (Asked::Keys(id), reply) => self.said = self.keys.replied(id, reply).map(|e| (true, e)),
+            (Asked::Skills(ask), reply) => self.skills.replied(ask, reply, out, cx),
             (Asked::SignedIn(name), reply) => self.plugs.signed(name, reply),
             (Asked::BaseMade, Ok(v)) => self.books.made(&v),
             (Asked::Added, Ok(v)) => self.added = serde_json::from_value(v).ok(),
@@ -278,6 +283,7 @@ impl Setup {
                     self.changing = None;
                     self.keys = Recorder::default();
                     self.plugs = Plugs::default();
+                    self.skills = Skills::default();
                 }
                 if was.is_none() {
                     cx.focus("settings-section");
@@ -287,6 +293,9 @@ impl Setup {
                 }
                 if section == Section::Connectors {
                     Plugs::load(out);
+                }
+                if section == Section::Skills {
+                    Skills::load(out);
                 }
                 if section == Section::About && state.account.status == AccountStatus::SignedIn {
                     ask(Asked::Devices, ChatCommand::AccountDevices, out);
@@ -396,6 +405,7 @@ impl Setup {
                 let working = matches!(state.connectors.state, Connecting::Working { .. });
                 self.plugs.act(what, &state.connector_directory, working, out, cx);
             }
+            Setting::Skills(what) => self.skills.act(what, writer(state), out, cx),
             Setting::Keys(what) => {
                 self.said = None;
                 self.keys.act(what, out, cx);

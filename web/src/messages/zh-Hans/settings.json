@@ -656,6 +656,7 @@
     "refresh": "刷新",
     "remove": "移除 {value}",
     "removeTheCatalogAnd": "移除此目录及其技能",
+    "removed": "已移除。",
     "summaryPending": "版本 {version} 正在等待你批准。",
     "summaryUpToDate": "已是最新。{count, plural, one {# 个技能} other {# 个技能}}。",
     "addedProblems": "已添加，但有问题：{error}",

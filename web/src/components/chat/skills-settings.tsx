@@ -91,7 +91,7 @@ export function SkillsSettings({ settings, set }: { settings: ChatSettings; set:
     run(async () => {
       const name = desktop ? (await saveSkill(undefined, { ...d, scope: "user" })).name : saveBrowserSkill(d);
       setDraft(null);
-      return `Saved /${name}.`;
+      return code("saved", { name: `/${name}` });
     });
   const remove = (s: SkillInfo) => {
     if (!window.confirm(t("confirmDelete", { name: s.name }))) return;

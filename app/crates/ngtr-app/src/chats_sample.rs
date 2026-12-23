@@ -56,7 +56,7 @@ pub fn start() -> Value {
         "seq": 0, "chats": chats, "open": null, "messages": [], "rows": [], "queue": [], "canvas": null, "typing": null, "zone": 0,
         "settings": { "model": "gpt-oss-20b", "webSearch": false, "think": false, "research": false,
             "temperature": 0.7, "maxTokens": 4096, "systemPrompt": "", "autoSearch": true, "readLinks": true, "citations": false,
-            "visuals": true, "codeTool": true, "computerAccess": true, "memory": true, "chatRecall": true, "mcpInChats": true, "location": "" },
+            "visuals": true, "codeTool": true, "computerAccess": true, "memory": true, "chatRecall": true, "mcpInChats": true, "skills": true, "location": "" },
         "look": { "theme": "system", "look": null, "language": "auto" }, "themes": themes(), "shortcuts": shortcuts(),
         "models": [{ "id": "gpt-oss-20b", "context_length": 131_072 }, { "id": "qwen3.8-27b", "context_length": 65_536, "vision": true }],
         "modelNames": {
@@ -247,6 +247,23 @@ pub fn connectors() -> Value {
     let rows: Value = serde_json::from_str(include_str!("../../../fixtures/chats.json")).unwrap_or_default();
     let three = rows.as_array().into_iter().flatten().find(|r| r["did"] == "three connectors");
     three.map(|r| r["state"]["connectors"].clone()).unwrap_or_default()
+}
+
+/// Every skill as `skills.all` gives them, one of the user's own in a built-in one's place and one turned off.
+pub fn skills() -> Value {
+    let rows: Value = serde_json::from_str(include_str!("../../../fixtures/chat-answers.json")).unwrap_or_default();
+    let all = rows.as_array().into_iter().flatten().find(|r| r["type"] == "skills.all");
+    let mut all = all.map(|r| r["answer"].clone()).unwrap_or_default();
+    all["off"] = json!(["translate"]);
+    all
+}
+
+/// Two catalogs, one with an update that waits.
+pub fn catalogs() -> Value {
+    json!([
+        { "url": "https://skills.example.com/index.json", "name": "Example team", "version": "1.2.0", "skills": ["deck", "report"] },
+        { "url": "https://example.org/skills/index.json", "name": "", "version": "3", "skills": ["notes"], "pending": "4" },
+    ])
 }
 
 /// What never changes, like the makers' marks, from the same recording.

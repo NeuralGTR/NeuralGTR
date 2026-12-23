@@ -548,6 +548,40 @@ pub enum ChatCommand {
     /// Whether MCP servers may show pages of their own.
     #[serde(rename = "connectors.apps")]
     ConnectorsApps { on: bool },
+    /// Every skill outside a project: answers [`SkillsAll`].
+    #[serde(rename = "skills.all")]
+    SkillsAll,
+    /// One as it is written: answers [`SkillText`].
+    #[serde(rename = "skills.text")]
+    SkillsText { name: String, from: SkillFrom },
+    /// In chats and in Code.
+    #[serde(rename = "skills.on")]
+    SkillsOn { name: String, on: bool },
+}
+
+/// Whose a skill is outside a project: the user's own, or built in for chats or for Code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SkillFrom {
+    Own,
+    Chat,
+    Code,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillLine {
+    pub name: String,
+    pub description: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SkillsAll {
+    pub own: Vec<SkillLine>,
+    pub chat: Vec<SkillLine>,
+    pub code: Vec<SkillLine>,
+    /// The names of those turned off.
+    pub off: Vec<String>,
 }
 
 /// What is being connected.

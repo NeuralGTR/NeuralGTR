@@ -656,6 +656,7 @@
     "refresh": "更新",
     "remove": "{value} を削除",
     "removeTheCatalogAnd": "カタログとそのスキルを削除",
+    "removed": "削除しました。",
     "summaryPending": "バージョン {version} があなたの承認を待っています。",
     "summaryUpToDate": "最新です。{count, plural, one {# 個のスキル} other {# 個のスキル}}。",
     "addedProblems": "追加しましたが、問題があります：{error}",

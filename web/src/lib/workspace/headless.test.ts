@@ -12,7 +12,7 @@ import { formatter } from "@/lib/i18n/core";
 
 import type { HeadlessWorkspace } from "./headless";
 import { becomePage } from "./page/page";
-import { applyChatEvent, type ChatEvent, type ChatState } from "./protocol";
+import { applyChatEvent, type ChatEvent, type ChatState, type SkillsAll } from "./protocol";
 import { chatEvents } from "./publish";
 
 /**
@@ -133,6 +133,10 @@ async function main(channel: string, arg: unknown): Promise<unknown> {
       return { status: "signed-out", server: "https://example.test", error: null };
     case "chat:mcp-tools":
       return { servers: [] };
+    case "code:custom":
+      return { commands: [], skills: [{ name: "summarize", description: "In three lines", source: "user" }, { name: "deck", description: "", source: "user" }, { name: "ship", description: "", source: "project" }] };
+    case "code:skill-get":
+      return { name: a.name, description: "", source: "user", body: "1. Ask who it is for.", files: ["SKILL.md"] };
     case "code:mcp-apps":
       return { on: (mcp.apps = (arg as { on?: boolean }).on ?? mcp.apps) };
     case "code:mcp-servers":
@@ -675,6 +679,20 @@ describe("chats without a page", () => {
     await expect(w.command({ type: "connectors.connect", id: "github" })).rejects.toThrow("token");
     await expect(w.command({ type: "connectors.connect", id: "nobody" })).rejects.toThrow("id");
     expect(JSON.stringify([w.state(), folded, recorded])).not.toContain(TOKEN);
+  });
+
+  it("lists every skill, turns one off for chats and Code, and gives one as it is written", async () => {
+    const all = (await answer({ type: "skills.all" })) as SkillsAll;
+    expect(all.own.map((s) => s.name)).toEqual(["summarize", "deck"]);
+    expect([all.chat.some((s) => s.name === "translate"), all.code.some((s) => s.name === "review"), all.off]).toEqual([true, true, []]);
+    await w.command({ type: "skills.on", name: "translate", on: false });
+    expect(await w.command({ type: "skills.all" })).toMatchObject({ off: ["translate"] });
+    expect(await w.command({ type: "skills" })).not.toContainEqual(expect.objectContaining({ name: "translate" }));
+    await w.command({ type: "skills.on", name: "translate", on: true });
+    expect(await w.command({ type: "skills.all" })).toMatchObject({ off: [] });
+    expect(await answer({ type: "skills.text", name: "deck", from: "own" })).toEqual({ name: "deck", description: "", body: "1. Ask who it is for." });
+    expect(await w.command({ type: "skills.text", name: "summarize", from: "chat" }), "the built-in one, not the user's own").toMatchObject({ description: "Summarize a text, page or file" });
+    await expect(w.command({ type: "skills.text", name: "review", from: "chat" })).rejects.toThrow("name");
   });
 
   it("records other keys for a shortcut, by the page's rules", async () => {

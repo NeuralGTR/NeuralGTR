@@ -213,6 +213,18 @@ export interface ConnectorOffer extends Pick<Connector, "id" | "name" | "auth" |
   tile: TileView;
 }
 
+export interface SkillLine {
+  name: string;
+  description: string;
+}
+/** What `skills.all` answers: the user's own skills, those built in for chats and for Code, and the names turned off. */
+export interface SkillsAll {
+  own: SkillLine[];
+  chat: SkillLine[];
+  code: SkillLine[];
+  off: string[];
+}
+
 /** The local API for other apps. Its key stays in the host until the user asks to see or copy it (`local.api.key`). */
 export interface LocalApiView extends Omit<ApiStatus, "key"> {
   /** As they show until then, with the key covered. */

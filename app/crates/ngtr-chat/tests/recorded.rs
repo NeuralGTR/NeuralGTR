@@ -2,7 +2,7 @@
 
 use ngtr_chat::{
     Adapter, Added, Canvas, ChatCommand, ChatEvent, ChatHit, ChatState, CustomDraft, Decision, Device, Entry, Export, HubFiles, HubModel,
-    KeysGiven, Made, ProviderList, Schedules, Sent,
+    KeysGiven, Made, ProviderList, Schedules, Sent, SkillText, SkillsAll,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -93,6 +93,8 @@ fn reads_what_commands_answer() {
             "local.files" => again::<HubFiles>(answer),
             "local.custom.open" => again::<Option<CustomDraft>>(answer),
             "local.custom.adapter" => again::<Option<Adapter>>(answer),
+            "skills.all" => again::<SkillsAll>(answer),
+            "skills.text" => again::<SkillText>(answer),
             "local.decide" => again::<Vec<Decision>>(answer),
             other => panic!("no type for the answer to {other}"),
         };
