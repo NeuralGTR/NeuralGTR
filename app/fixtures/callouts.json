@@ -1,0 +1,9 @@
+[
+{"text":"[!NOTE] Mind the gap.\nAnd the step.\n\nThen go on.","quoted":"> [!NOTE]\n> Mind the gap.\n> And the step.\n\nThen go on."},
+{"text":"First.\n[!warning]\nIt is hot.","quoted":"First.\n\n> [!WARNING]\n> It is hot."},
+{"text":"[!TIP]\n[!NOTE]\nOnly the last counts.","quoted":"> [!NOTE]\n> Only the last counts."},
+{"text":"[!TIP] One\n> already quoted","quoted":"> [!TIP]\n> One\n> already quoted"},
+{"text":"```md\n[!NOTE] left alone\n```\n[!CAUTION] not this one","quoted":"```md\n[!NOTE] left alone\n```\n\n> [!CAUTION]\n> not this one"},
+{"text":"> [!NOTE]\n> as it should be","quoted":"> [!NOTE]\n> as it should be"},
+{"text":"[!OTHER] is no kind, and a [!NOTE] inside a line is none.","quoted":"[!OTHER] is no kind, and a [!NOTE] inside a line is none."}
+]

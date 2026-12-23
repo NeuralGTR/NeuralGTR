@@ -8,13 +8,14 @@ use std::rc::Rc;
 use everglass::kurbo::{Affine, BezPath, Point, Stroke, StrokeOpts, stroke};
 use everglass::prelude::*;
 use everglass::{Color, Pen, Track};
-use ngtr_text::markdown::Block;
+use ngtr_text::markdown::{Block, parse};
 use ngtr_text::table;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::desk::{Desk, Msg, Out, Tag};
 use crate::markdown::Paper;
+use crate::quiz::{Answering, Deck, Flashcards, Quiz, REPLY, Sitting, Turning};
 use crate::style::{self, Pic, hover, pic};
 
 const WIDE: f64 = 640.0;
@@ -140,6 +141,10 @@ pub enum Drawn {
     Asked,
     Chart(Rc<Chart>),
     Choices(Rc<Choices>),
+    Quiz(Rc<Quiz>),
+    Flashcards(Rc<Flashcards>),
+    /// A whole reply, once a quiz in it is a block of its own.
+    Reply(Rc<Vec<Block>>),
     /// It can't be drawn, and why.
     Wrong(String),
 }
@@ -151,6 +156,9 @@ impl Drawn {
         enum Answer {
             Chart { chart: Box<Chart> },
             Choices { choices: Choices },
+            Quiz { quiz: Quiz },
+            Flashcards { flashcards: Flashcards },
+            Reply { text: String },
             Wrong { error: String },
         }
         match answer.and_then(|v| serde_json::from_value(v).map_err(|e| e.to_string())) {
@@ -163,6 +171,9 @@ impl Drawn {
                 Drawn::Chart(Rc::from(chart))
             }
             Ok(Answer::Choices { choices }) => Drawn::Choices(Rc::new(choices)),
+            Ok(Answer::Quiz { quiz }) => Drawn::Quiz(Rc::new(quiz)),
+            Ok(Answer::Flashcards { flashcards }) => Drawn::Flashcards(Rc::new(flashcards)),
+            Ok(Answer::Reply { text }) => Drawn::Reply(Rc::new(parse(&text))),
             Ok(Answer::Wrong { error }) | Err(error) => Drawn::Wrong(error),
         }
     }
@@ -181,6 +192,9 @@ pub enum Visual {
     Pick(String, String),
     /// The user's own answer, as it is typed.
     Own(String, String),
+    Quiz(String, Answering),
+    /// With how many cards there are.
+    Deck(String, Turning, usize),
 }
 
 #[derive(Debug, Clone)]
@@ -200,6 +214,8 @@ pub struct Visuals {
     pub(crate) columns: HashMap<String, usize>,
     picked: HashMap<String, Vec<String>>,
     own: HashMap<String, String>,
+    quizzes: HashMap<String, Sitting>,
+    decks: HashMap<String, Deck>,
 }
 
 fn key(kind: &str, source: &str) -> String {
@@ -213,7 +229,8 @@ pub(crate) fn column_key(table: &str, at: usize) -> String {
 /// Fences that are drawn here once they are whole.
 fn kind(language: Option<&str>) -> Option<&'static str> {
     let l = language?;
-    ["chart", "choices"].into_iter().find(|k| l.eq_ignore_ascii_case(k))
+    let known = ["chart", "choices", "quiz", "flashcards"].into_iter();
+    known.chain([REPLY]).find(|k| l.eq_ignore_ascii_case(k))
 }
 
 /// The columns a table can be drawn by (`chartableColumns` in `web/src/lib/visuals/visuals.ts`).
@@ -238,7 +255,8 @@ impl Desk {
                 } => {
                     if let Some(kind) = kind(language.as_deref()) {
                         let source = text.trim_end_matches('\n');
-                        self.draw_visual(key(kind, source), || json!({ "kind": kind, "source": source }));
+                        let ask = || json!({ "kind": kind.trim_start_matches('\0'), "source": source });
+                        self.draw_visual(key(kind, source), ask);
                     }
                 }
                 Block::Quote(inside) | Block::Callout { blocks: inside, .. } | Block::Footnote { blocks: inside, .. } => {
@@ -259,7 +277,17 @@ impl Desk {
     }
 
     pub(crate) fn visual_drawn(&mut self, key: String, answer: Result<Value, String>) {
-        Rc::make_mut(&mut self.reading).visuals.drawn.insert(key, Drawn::read(answer));
+        let mut drawn = Drawn::read(answer);
+        if key.starts_with(REPLY) {
+            // What the host couldn't read is shown as it was written.
+            if let Drawn::Wrong(_) = drawn {
+                drawn = Drawn::Reply(Rc::new(parse(&key[REPLY.len() + 1..])));
+            }
+            if let Drawn::Reply(blocks) = &drawn {
+                self.draw_visuals(blocks);
+            }
+        }
+        Rc::make_mut(&mut self.reading).visuals.drawn.insert(key, drawn);
     }
 
     pub(crate) fn visual(&mut self, what: Visual) {
@@ -293,6 +321,8 @@ impl Desk {
             Visual::Own(key, words) => {
                 mine.own.insert(key, words);
             }
+            Visual::Quiz(key, what) => mine.quizzes.entry(key).or_default().go(what),
+            Visual::Deck(key, what, count) => mine.decks.entry(key).or_default().go(what, count),
         }
     }
 }
@@ -454,12 +484,25 @@ impl Paper<'_> {
     pub(crate) fn visual(&self, language: Option<&str>, source: &str, closed: bool) -> Option<El<Msg>> {
         let kind = kind(language).filter(|_| !self.bare)?;
         let key = key(kind, source);
-        let drawn = self.how.visuals.drawn.get(&key).filter(|_| closed);
+        let visuals = &self.how.visuals;
+        let drawn = visuals.drawn.get(&key).filter(|_| closed);
         Some(match (drawn, kind) {
+            (Some(Drawn::Quiz(q)), _) => self.quiz(&key, q, visuals.quizzes.get(&key).unwrap_or(&Sitting::default())),
+            (Some(Drawn::Flashcards(c)), _) => self.flashcards(&key, c, visuals.decks.get(&key).unwrap_or(&Deck::default())),
+            (Some(Drawn::Reply(blocks)), _) => self.blocks(blocks),
+            (_, REPLY) => self.no_quiz("quiz", None, source),
             (Some(Drawn::Chart(c)), _) => self.chart(&key, c),
             (Some(Drawn::Choices(c)), _) => self.choices(&key, c),
             (Some(Drawn::Wrong(why)), "chart") => self.not_a_chart(Some(why), source),
             (None | Some(Drawn::Asked), "chart") => self.not_a_chart(None, source),
+            // A question may come as a quiz of one.
+            (other, "quiz" | "flashcards") => {
+                let why = match other {
+                    Some(Drawn::Wrong(why)) => Some(why.as_str()),
+                    _ => None,
+                };
+                self.no_quiz(kind, why, source)
+            }
             (other, _) => {
                 let words = match other {
                     Some(Drawn::Wrong(why)) => why.clone(),
@@ -477,7 +520,7 @@ impl Paper<'_> {
         })
     }
 
-    fn quiet(&self, words: String) -> El<Msg> {
+    pub(crate) fn quiet(&self, words: String) -> El<Msg> {
         text(words).font_size(14.0).line_height(10.0 / 7.0).color(self.t.muted)
     }
 

@@ -21,10 +21,25 @@ const ASKS: Record<string, unknown>[] = [
   write("choices", { question: "Which one next?", options: ["Tests", { label: "Docs", description: "The guide and the README" }] }),
   write("choices", { question: "Which of these?", options: ["Tests", "Docs", "Types"], multi: true }),
   { kind: "table", head: ["Day", "Sold", "Price"], rows: Array.from({ length: 10 }, (_, i) => [`Day ${i + 1}`, String(((i + 1) * 7) % 11), `$${i + 4}`]), column: 1 },
+  write("quiz", { title: "Tables", questions: [{ question: "What is 3 x 4?", options: ["7", "12", "34"], answer: "B", explanation: "Three fours." }, { question: "Which are even?", options: ["2", "3", "4"], answer: ["A", "C"] }] }),
+  write("flashcards", { title: "Capitals", cards: [{ front: "France", back: "Paris" }, { front: "Peru", back: "Lima" }, { front: "Kenya", back: "Nairobi" }] }),
+  write("quiz", { questions: [{ question: "Which way?", options: ["Left", "Right"], answer: "A" }], multi: false }),
+  { kind: "quiz", source: "{" },
+  { kind: "reply", source: "Here you go.\n\n**1. What is 3 x 4?**\nA) 7\nB) 12\nAnswer: B\n\n**2. What is 2 x 5?**\nA) 10\nB) 25\nAnswer: A\n\nTell me how it went." },
+  { kind: "reply", source: "**Front:** France\n**Back:** Paris\n\n**Front:** Peru\n**Back:** Lima\n\n**Front:** Kenya\n**Back:** Nairobi" },
+  { kind: "reply", source: "Two ways to go:\n\nBy train\nA) slow\nB) cheap\n\nBy plane\nA) fast\nB) dear" },
 ];
 
 it("gives the native app what it draws", async () => {
   const all = ASKS.map((ask) => ({ ask, value: visualOf(ask) }));
-  expect(all.map((a) => a.value.kind)).toEqual(["chart", "chart", "chart", "chart", "chart", "wrong", "choices", "choices", "chart"]);
+  expect(all.map((a) => a.value.kind)).toEqual(["chart", "chart", "chart", "chart", "chart", "wrong", "choices", "choices", "chart", "quiz", "flashcards", "choices", "wrong", "reply", "reply", "reply"]);
+  // The last is two lists, not a quiz: it stays as it was written.
+  expect(all.at(-1)!.value).toEqual({ kind: "reply", text: ASKS.at(-1)!.source });
+  // What the app asks about next: the blocks those replies have now.
+  for (const { value } of [...all]) {
+    const [, kind, source] = (value.kind === "reply" && value.text.match(/```(quiz|flashcards)\n(.*)\n```/)) || [];
+    if (kind) all.push({ ask: { kind, source }, value: visualOf({ kind, source }) });
+  }
+  expect(all.slice(ASKS.length).map((a) => a.value.kind)).toEqual(["quiz", "flashcards"]);
   await expect(JSON.stringify(all, null, 1) + "\n").toMatchFileSnapshot(path.join(import.meta.dirname, "../../../app/fixtures/visuals.json"));
 });

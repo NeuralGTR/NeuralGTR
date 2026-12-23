@@ -354,13 +354,14 @@ Once a chart or a question is written to its end, the window asks the host to re
 `desktop/src/app-host/visuals.ts`), once for each. The host gives a chart as shapes on a sheet of 640 by 300 with its numbers in
 words (`web/src/lib/visuals/chart-drawing.ts`), which the web app draws too, so a chart is the same in both. It turns into a table,
 and is copied and saved as CSV or saved as SVG. A table of more than 8 rows has a filter, and one with numbers is drawn by a column.
-A question's answers can be pressed in the last reply of a chat; in a session it is a record, as in the web app.
+A question's answers can be pressed in the last reply of a chat; in a session it is a record, as in the web app. **Quizzes and
+flashcards** (`quiz.rs`) are answered in both. One that a model wrote as lettered text is held back while it is written, so no answer
+is seen early, and then the host reads the whole reply and puts it into its block. A callout written without its `>` is one.
 
 Different from the web app: what the pointer is over is said in a tooltip without highlighting it, and points of a scatter chart and
 slices of a pie say nothing (their numbers are in the table).
 
-Not there yet: the Canvas and Preview buttons in Code, formulas drawn as formulas, Mermaid diagrams and SVG illustrations, quizzes and
-flashcards, pictures, and previews of files and pages. Code colors are our own reading of the common languages, and can differ in detail.
+Not there yet: the Canvas and Preview buttons in Code, formulas drawn as formulas, Mermaid diagrams and SVG illustrations, pictures, and previews of files and pages. Code colors are our own reading of the common languages, and can differ in detail.
 
 ### The message field
 
@@ -389,7 +390,7 @@ Above it (`bars.rs`) are the goal and where it stands, how many subagents are at
 and tokens, and **Stop** for one), and after a change of model what the new one has to read first. The overview shows the tree too.
 
 A started session says it runs on this computer (**Local**). Not there yet: custom agents, the choice of a cloud computer before
-the first message, the microphone, plugin prompts, and the line that says a usage limit is
+the first message, the microphone, and the line that says a usage limit is
 near.
 
 ### Menus and the tray
@@ -552,7 +553,9 @@ button at the right of the header opens and closes it. It has five of the web ap
 
 **Overview** (`overview.rs`) shows what the session is doing, what runs now, its permission mode, the project (folder, sandbox,
 network, computer access, other devices, `AGENTS.md`, git, hooks, MCP servers), its name and figures, what fills the model's
-window, the task list, the checkpoints and **Delete session**. The figures are worked out by `ngtr-session/src/stats.rs`, checked
+window, the task list, the checkpoints and **Delete session**. A remote MCP server that wants a sign-in is signed in to there.
+What turned-on plugins add is there too (`plugged.rs`), with the project's own plugins and whether they are on; their buttons are
+over an empty message field. The figures are worked out by `ngtr-session/src/stats.rs`, checked
 against recordings of `web/src/lib/agent/stats.ts`, and only when the session's items change.
 
 **Files** (`panes.rs`) lists the project with a filter, and opens a file or shows it in its folder. **Changes** has every file
@@ -585,7 +588,7 @@ one through the chats' `skill.draft`. One that is turned off is neither in the `
 
 Different from the web app: no **Browser** tab and comments on lines yet; SVG and AVIF
 files have no preview, a workbook's row numbers scroll away with its columns, pictures in a Markdown file show as their description, and a locked PDF only says that it can't be read; a diff
-stops after 2,000 lines; in the overview no plugins or signing in to a server; times older than a day
+stops after 2,000 lines; in the overview no pages of plugins; times older than a day
 are said in days, not as a date; and the panel can't be made wider.
 
 ### The terminal
@@ -818,7 +821,7 @@ hangs or speaks another version.
 
 ## What it doesn't do yet
 
-- **The rest of Code:** the Inspector's **Browser** tab, plugins and signing in to MCP servers in its overview, and what the
+- **The rest of Code:** the Inspector's **Browser** tab, plugins' own pages, and what the
   [transcript](#visual-answers) and the [Inspector](#the-inspector) list as missing.
 - **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; it isn't drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).

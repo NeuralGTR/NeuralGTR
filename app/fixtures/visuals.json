@@ -2162,5 +2162,191 @@
     ]
    }
   }
+ },
+ {
+  "ask": {
+   "kind": "quiz",
+   "source": "{\"title\":\"Tables\",\"questions\":[{\"question\":\"What is 3 x 4?\",\"options\":[\"7\",\"12\",\"34\"],\"answer\":\"B\",\"explanation\":\"Three fours.\"},{\"question\":\"Which are even?\",\"options\":[\"2\",\"3\",\"4\"],\"answer\":[\"A\",\"C\"]}]}"
+  },
+  "value": {
+   "kind": "quiz",
+   "quiz": {
+    "title": "Tables",
+    "questions": [
+     {
+      "question": "What is 3 x 4?",
+      "options": [
+       "7",
+       "12",
+       "34"
+      ],
+      "answers": [
+       1
+      ],
+      "explanation": "Three fours."
+     },
+     {
+      "question": "Which are even?",
+      "options": [
+       "2",
+       "3",
+       "4"
+      ],
+      "answers": [
+       0,
+       2
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "ask": {
+   "kind": "flashcards",
+   "source": "{\"title\":\"Capitals\",\"cards\":[{\"front\":\"France\",\"back\":\"Paris\"},{\"front\":\"Peru\",\"back\":\"Lima\"},{\"front\":\"Kenya\",\"back\":\"Nairobi\"}]}"
+  },
+  "value": {
+   "kind": "flashcards",
+   "flashcards": {
+    "title": "Capitals",
+    "cards": [
+     {
+      "front": "France",
+      "back": "Paris"
+     },
+     {
+      "front": "Peru",
+      "back": "Lima"
+     },
+     {
+      "front": "Kenya",
+      "back": "Nairobi"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "ask": {
+   "kind": "quiz",
+   "source": "{\"questions\":[{\"question\":\"Which way?\",\"options\":[\"Left\",\"Right\"],\"answer\":\"A\"}],\"multi\":false}"
+  },
+  "value": {
+   "kind": "choices",
+   "choices": {
+    "question": "Which way?",
+    "options": [
+     {
+      "label": "Left"
+     },
+     {
+      "label": "Right"
+     }
+    ],
+    "multi": false,
+    "other": true
+   }
+  }
+ },
+ {
+  "ask": {
+   "kind": "quiz",
+   "source": "{"
+  },
+  "value": {
+   "kind": "wrong",
+   "error": "The quiz is not valid JSON."
+  }
+ },
+ {
+  "ask": {
+   "kind": "reply",
+   "source": "Here you go.\n\n**1. What is 3 x 4?**\nA) 7\nB) 12\nAnswer: B\n\n**2. What is 2 x 5?**\nA) 10\nB) 25\nAnswer: A\n\nTell me how it went."
+  },
+  "value": {
+   "kind": "reply",
+   "text": "Here you go.\n\n```quiz\n{\"questions\":[{\"question\":\"What is 3 x 4?\",\"options\":[\"7\",\"12\"],\"answers\":[1],\"explanation\":\"3 x 4 = 12.\"},{\"question\":\"What is 2 x 5?\",\"options\":[\"10\",\"25\"],\"answers\":[0],\"explanation\":\"2 x 5 = 10.\"}]}\n```\n\nTell me how it went."
+  }
+ },
+ {
+  "ask": {
+   "kind": "reply",
+   "source": "**Front:** France\n**Back:** Paris\n\n**Front:** Peru\n**Back:** Lima\n\n**Front:** Kenya\n**Back:** Nairobi"
+  },
+  "value": {
+   "kind": "reply",
+   "text": "\n\n```flashcards\n{\"cards\":[{\"front\":\"France\",\"back\":\"Paris\"},{\"front\":\"Peru\",\"back\":\"Lima\"},{\"front\":\"Kenya\",\"back\":\"Nairobi\"}]}\n```\n\n"
+  }
+ },
+ {
+  "ask": {
+   "kind": "reply",
+   "source": "Two ways to go:\n\nBy train\nA) slow\nB) cheap\n\nBy plane\nA) fast\nB) dear"
+  },
+  "value": {
+   "kind": "reply",
+   "text": "Two ways to go:\n\nBy train\nA) slow\nB) cheap\n\nBy plane\nA) fast\nB) dear"
+  }
+ },
+ {
+  "ask": {
+   "kind": "quiz",
+   "source": "{\"questions\":[{\"question\":\"What is 3 x 4?\",\"options\":[\"7\",\"12\"],\"answers\":[1],\"explanation\":\"3 x 4 = 12.\"},{\"question\":\"What is 2 x 5?\",\"options\":[\"10\",\"25\"],\"answers\":[0],\"explanation\":\"2 x 5 = 10.\"}]}"
+  },
+  "value": {
+   "kind": "quiz",
+   "quiz": {
+    "questions": [
+     {
+      "question": "What is 3 x 4?",
+      "options": [
+       "7",
+       "12"
+      ],
+      "answers": [
+       1
+      ],
+      "explanation": "3 x 4 = 12."
+     },
+     {
+      "question": "What is 2 x 5?",
+      "options": [
+       "10",
+       "25"
+      ],
+      "answers": [
+       0
+      ],
+      "explanation": "2 x 5 = 10."
+     }
+    ]
+   }
+  }
+ },
+ {
+  "ask": {
+   "kind": "flashcards",
+   "source": "{\"cards\":[{\"front\":\"France\",\"back\":\"Paris\"},{\"front\":\"Peru\",\"back\":\"Lima\"},{\"front\":\"Kenya\",\"back\":\"Nairobi\"}]}"
+  },
+  "value": {
+   "kind": "flashcards",
+   "flashcards": {
+    "cards": [
+     {
+      "front": "France",
+      "back": "Paris"
+     },
+     {
+      "front": "Peru",
+      "back": "Lima"
+     },
+     {
+      "front": "Kenya",
+      "back": "Nairobi"
+     }
+    ]
+   }
+  }
  }
 ]

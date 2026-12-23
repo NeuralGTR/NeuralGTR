@@ -1,6 +1,7 @@
 //! The Inspector's first tab (`Overview` in `components/code/inspector.tsx`): what the session is doing, what it may
 //! do, its project and its figures.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use everglass::prelude::*;
@@ -11,8 +12,10 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::code_share::Linking;
+use crate::connectors_settings::Signing;
 use crate::desk::{Desk, Msg, Out, Panel, Tag};
 use crate::foot::MODES;
+use crate::plugged::Plug;
 use crate::rows::rewind_menu;
 use crate::rules::{self, Change, Draft};
 use crate::sidebar::Do;
@@ -48,6 +51,11 @@ pub enum About {
     /// Asks again before the project's hooks run, or its servers start.
     Forget(Fact),
     Restart,
+    /// Signs in to this MCP server, or out of it.
+    SignIn(String, bool),
+    Plugin(Plug),
+    /// Fills in a plugin's prompt.
+    Prompt(String),
     /// Goes to the message a checkpoint was saved for.
     Jump(String),
     /// The project's permission rules.
@@ -77,6 +85,10 @@ struct Extra {
     command: String,
     args: Vec<String>,
     url: Option<String>,
+    #[serde(rename = "needsSignIn")]
+    needs_sign_in: bool,
+    #[serde(rename = "signedIn")]
+    signed_in: bool,
 }
 #[derive(Deserialize)]
 struct Command {
@@ -91,6 +103,8 @@ pub(crate) struct Facts {
     git: Option<bool>,
     hooks: Option<Extras>,
     servers: Option<Extras>,
+    /// How signing in to a server goes, by its name.
+    signing: HashMap<String, Signing>,
     background: Vec<Command>,
     rules: Vec<CodeRule>,
     rule: Draft,
@@ -238,6 +252,16 @@ impl Desk {
                 };
                 self.out(Out::Call(Tag::Forgot(fact), channel, Some(json!({ "project": project }))));
             }
+            About::SignIn(name, sign_out) => {
+                self.facts.signing.insert(name.clone(), Signing::Waiting);
+                let arg = json!({ "project": project, "name": name, "signOut": sign_out });
+                self.out(Out::Call(Tag::SigningIn(project, name), "code:mcp-sign-in", Some(arg)));
+            }
+            About::Plugin(what) => self.plug(what),
+            About::Prompt(words) => {
+                self.drafts.insert(id, words);
+                cx.focus("message");
+            }
             About::Restart => self.out(Out::Call(Tag::Done, "code:mcp-restart", Some(json!({ "project": project })))),
             About::Rule(what) => {
                 let mut arg = json!({ "project": project });
@@ -269,6 +293,21 @@ impl Desk {
         self.ask_fact(fact);
     }
 
+    pub(crate) fn signed_in(&mut self, project: &str, name: String, answer: Result<Value, String>) {
+        if self.facts.project != project {
+            return;
+        }
+        match answer {
+            Ok(_) => {
+                self.facts.signing.remove(&name);
+                self.ask_fact(Fact::Servers);
+            }
+            Err(error) => {
+                self.facts.signing.insert(name, Signing::Failed(error));
+            }
+        }
+    }
+
     pub(crate) fn overview(&self, t: &Theme) -> Option<El<Msg>> {
         let session = self.session()?;
         let project = self.shown_project(session);
@@ -282,9 +321,12 @@ impl Desk {
             self.tasks_section(t),
             Some(self.checkpoints(t)),
             Some(self.project_rules(t)),
-            Some(self.last(t, &session.id)),
         ];
-        let inside = col().align(Align::Stretch).children(sections.into_iter().flatten());
+        let inside = col()
+            .align(Align::Stretch)
+            .children(sections.into_iter().flatten())
+            .children(self.plugin_sections(t))
+            .child(self.last(t, &session.id));
         Some(col().key("overview").grow().align(Align::Stretch).scroll().child(inside))
     }
 
@@ -563,6 +605,8 @@ impl Desk {
             let runs = || [std::slice::from_ref(&s.command), &s.args[..]].concat().join(" ");
             code(format!("{}: {}", s.name, s.url.clone().unwrap_or_else(runs)))
         });
+        let trusted_ones = theirs.into_iter().filter(|p| p.trusted).flat_map(|p| &p.all);
+        let sign_ins = all.user.iter().chain(trusted_ones).filter_map(|s| self.signing_in(t, s));
         let any = !own.is_empty() || theirs.is_some_and(|p| !p.all.is_empty());
         let links = row()
             .wrap()
@@ -579,11 +623,37 @@ impl Desk {
             .child(body(words).color(t.muted))
             .maybe(error.map(|e| body(e).color(t.danger)))
             .children(lines)
+            .children(sign_ins)
             .when(any, |c| c.child(links))
     }
 
-    fn link(&self, t: &Theme, key: &str, what: About) -> El<Msg> {
-        let words = self.say(key);
+    /// A remote server that wants a sign-in, or has one (`McpSignIn` in `mcp-settings.tsx`).
+    fn signing_in(&self, t: &Theme, s: &Extra) -> Option<El<Msg>> {
+        if s.url.is_none() || !(s.needs_sign_in || s.signed_in) {
+            return None;
+        }
+        let say = |key: &str| self.words.t(&format!("settings.mcp.{key}"));
+        let signing = self.facts.signing.get(&s.name);
+        let press =
+            |key: &str, out: bool| Self::underlined(t, say(key), About::SignIn(s.name.clone(), out)).key(format!("sign-{}", s.name));
+        let state = match signing {
+            Some(Signing::Waiting) => vec![small(say("finishSigningInIn")).color(t.muted).role(Role::Status)],
+            _ if s.signed_in => vec![small(say("signedIn")).color(t.muted), press("signOut", true)],
+            _ => vec![small(say("needsYouToSign")).color(t.danger), press("signIn", false)],
+        };
+        let failed = match signing {
+            Some(Signing::Failed(error)) => Some(small(error.clone()).color(t.danger).role(Role::Alert)),
+            _ => None,
+        };
+        let line = row().wrap().gap(8.0).child(small(s.name.clone()).mono()).children(state);
+        Some(col().align(Align::Stretch).child(line).maybe(failed))
+    }
+
+    pub(crate) fn link(&self, t: &Theme, key: &str, what: About) -> El<Msg> {
+        Self::underlined(t, self.say(key), what)
+    }
+
+    fn underlined(t: &Theme, words: String, what: About) -> El<Msg> {
         row()
             .align_self(Align::Start)
             .role(Role::Button)
@@ -836,10 +906,10 @@ fn trusted(p: &Theirs) -> crate::words::Arg {
     (if p.trusted { "true" } else { "false" }).into()
 }
 
-fn body(s: String) -> El<Msg> {
+pub(crate) fn body(s: String) -> El<Msg> {
     text(s).font_size(14.0).line_height(10.0 / 7.0)
 }
-fn small(s: String) -> El<Msg> {
+pub(crate) fn small(s: String) -> El<Msg> {
     text(s).font_size(12.0).line_height(4.0 / 3.0)
 }
 fn mono(s: String) -> El<Msg> {
@@ -850,7 +920,7 @@ fn code(s: String) -> El<Msg> {
 }
 
 /// A titled block with a line under it (`section.tsx`).
-fn section(t: &Theme, title: String, inside: impl IntoIterator<Item = El<Msg>>) -> El<Msg> {
+pub(crate) fn section(t: &Theme, title: String, inside: impl IntoIterator<Item = El<Msg>>) -> El<Msg> {
     let name = small(title.to_uppercase())
         .weight(500.0)
         .color(t.muted)

@@ -1,30 +1,59 @@
 /**
- * Visual answers for the native app (docs/product/desktop-core.md#visual-answers): a chart or a question a model wrote, or
- * the column of a table, read by the web app's own code. A chart comes back as shapes, with its numbers already in words.
+ * Visual answers for the native app (docs/product/desktop-core.md#visual-answers): a chart, a question, a quiz or cards a
+ * model wrote, or the column of a table, read by the web app's own code. A chart comes back as shapes, with its numbers already in words.
  */
 
 import { chartToDraw, type ChartToDraw } from "@/lib/visuals/chart-drawing";
 import { parseChart } from "@/lib/visuals/chart";
-import { parseChoices, type Choices } from "@/lib/visuals/choices";
-import { tableChart } from "@/lib/visuals/visuals";
+import { parseChoices, quizQuestionAsChoices, type Choices } from "@/lib/visuals/choices";
+import { parseFlashcards, parseQuiz, splitTextFlashcards, splitTextQuiz, type Flashcards, type Quiz } from "@/lib/visuals/quiz";
+import { quoteBareCallouts, tableChart } from "@/lib/visuals/visuals";
 
 /** Longer than any chart worth reading, and short enough to answer at once. */
 const LONGEST = 200_000;
 
-export type Visual = { kind: "chart"; chart: ChartToDraw } | { kind: "choices"; choices: Choices } | { kind: "wrong"; error: string };
+export type Visual =
+  | { kind: "chart"; chart: ChartToDraw }
+  | { kind: "choices"; choices: Choices }
+  | { kind: "quiz"; quiz: Quiz }
+  | { kind: "flashcards"; flashcards: Flashcards }
+  | { kind: "reply"; text: string }
+  | { kind: "wrong"; error: string };
 
 const chart = (source: string): Visual => {
   const read = parseChart(source);
   return read.ok ? { kind: "chart", chart: chartToDraw(read.spec) } : { kind: "wrong", error: read.error };
 };
 
+const fence = (kind: string, value: unknown) => `\`\`\`${kind}\n${JSON.stringify(value)}\n\`\`\``;
+
+/** A whole reply with a quiz or cards written as lettered text put into the block they were meant to be (`Markdown` in markdown.tsx). */
+function reply(text: string): string {
+  const quiz = splitTextQuiz(text);
+  if (quiz?.quiz) return [quiz.before, fence("quiz", quiz.quiz), quiz.after].map(quoteBareCallouts).join("\n\n");
+  const cards = splitTextFlashcards(text);
+  if (cards?.cards) return [cards.before, fence("flashcards", cards.cards), cards.after].map(quoteBareCallouts).join("\n\n");
+  return quoteBareCallouts(text);
+}
+
 export function visualOf(a: Record<string, unknown>): Visual {
   const source = typeof a.source === "string" ? a.source : "";
   const row = (r: unknown) => (Array.isArray(r) ? r.map(String) : []);
   if (source.length > LONGEST) throw new Error("Too long to draw.");
   if (a.kind === "chart") return chart(source);
-  if (a.kind === "choices") {
-    const read = parseChoices(source);
+  if (a.kind === "reply") return { kind: "reply", text: reply(source) };
+  if (a.kind === "flashcards") {
+    const read = parseFlashcards(source);
+    return read.ok ? { kind: "flashcards", flashcards: read.value } : { kind: "wrong", error: read.error };
+  }
+  // Some models write a question to the user as a quiz of one.
+  const asked = a.kind === "quiz" ? quizQuestionAsChoices(`\`\`\`quiz\n${source}\n\`\`\``).match(/^```choices\n(.*)\n```$/)?.[1] : undefined;
+  if (a.kind === "quiz" && !asked) {
+    const read = parseQuiz(source);
+    return read.ok ? { kind: "quiz", quiz: read.value } : { kind: "wrong", error: read.error };
+  }
+  if (a.kind === "choices" || asked) {
+    const read = parseChoices(asked ?? source);
     return read.ok ? { kind: "choices", choices: read.value } : { kind: "wrong", error: read.error };
   }
   if (a.kind === "table") {

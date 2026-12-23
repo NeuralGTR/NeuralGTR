@@ -4,6 +4,8 @@
 //! Raw HTML is given as text, and a link or picture only with an address that is safe to open. Fenced blocks the app draws
 //! (`chart`, `mermaid`, `quiz`, ...) are [`Block::Code`] with that language; drawing them is the interface's.
 
+use std::borrow::Cow;
+
 use comrak::nodes::{AlertType, AstNode, ListType, NodeValue, TableAlignment};
 use comrak::{Arena, Options, parse_document};
 
@@ -111,14 +113,61 @@ const DOLLAR: char = '\u{FDD0}';
 
 /// The blocks of a finished text.
 pub fn parse(text: &str) -> Vec<Block> {
-    read(text)
+    read(&quote_bare_callouts(text))
 }
 
 /// The blocks of a text that is still being written: what its last words started is shown as if it were finished (bold
 /// without its closing `**` is bold), and what can't be told yet (half a link's address, a table's first line) is held
 /// back until it can. The whole text goes in each time.
 pub fn parse_streaming(text: &str) -> Vec<Block> {
-    read(&mend(text))
+    read(&mend(&quote_bare_callouts(text)))
+}
+
+/// A callout written without its `>` becomes one (`quoteBareCallouts` in `web/src/lib/visuals/visuals.ts`): its marker's
+/// paragraph is quoted, code is left alone, and markers with nothing between them are one, of the last kind.
+fn quote_bare_callouts(text: &str) -> Cow<'_, str> {
+    if !text.contains("[!") {
+        return Cow::Borrowed(text);
+    }
+    fn marker(line: &str) -> Option<(String, &str)> {
+        let (kind, rest) = line.trim_start().strip_prefix("[!")?.split_once(']')?;
+        let kind = kind.to_ascii_uppercase();
+        let known = ["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"].contains(&kind.as_str());
+        known.then(|| (kind, rest.trim_start()))
+    }
+    let mut out: Vec<Cow<'_, str>> = Vec::new();
+    let mut fence: Option<&str> = None;
+    let mut quoting = false;
+    for line in text.split('\n') {
+        let start = line.trim_start();
+        let mark = ['`', '~']
+            .into_iter()
+            .map(|c| &start[..start.len() - start.trim_start_matches(c).len()])
+            .find(|m| m.len() >= 3);
+        if let Some(mark) = mark.filter(|_| fence.is_none_or(|f| start.starts_with(f))) {
+            fence = if fence.is_some() { None } else { Some(mark) };
+        }
+        if fence.is_some() || mark.is_some() {
+            quoting = false;
+            out.push(line.into());
+        } else if let Some((kind, rest)) = marker(line) {
+            let last = out.last().map_or("", |l| &**l);
+            if quoting && last.starts_with("> [!") && last.ends_with(']') {
+                out.pop();
+            } else if !last.trim().is_empty() && !last.starts_with('>') {
+                out.push("".into());
+            }
+            out.push(format!("> [!{kind}]").into());
+            if !rest.is_empty() {
+                out.push(format!("> {rest}").into());
+            }
+            quoting = true;
+        } else {
+            quoting = quoting && !line.trim().is_empty() && !line.starts_with('>');
+            out.push(if quoting { format!("> {line}").into() } else { line.into() });
+        }
+    }
+    Cow::Owned(out.join("\n"))
 }
 
 pub(crate) fn options() -> Options<'static> {

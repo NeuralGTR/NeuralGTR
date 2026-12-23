@@ -152,6 +152,7 @@ impl Desk {
             .border(1.0, if self.attached.held { t.accent } else { t.border })
             .on_paste(Msg::Pasted)
             .shadow(1.0, 3.0, everglass::Color::BLACK.with_alpha(if t.dark { 0.3 } else { 0.05 }))
+            .maybe(self.plugin_prompts(t))
             .maybe(self.chips(t))
             .child(words)
             .when(narrow, |c| {

@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use everglass::prelude::*;
 use ngtr_chat::{ChatCommand, SideQuestion, SideStatus};
-use ngtr_text::markdown::{Block, parse, parse_streaming};
+use ngtr_text::markdown::Block;
 
 use crate::chats::{Act, Asked};
 use crate::chats_view::{act, run, say};
@@ -209,12 +209,6 @@ impl Desk {
 
 /// The answer as it is read so far.
 pub(crate) fn read(side: Option<&SideQuestion>) -> Rc<Vec<Block>> {
-    let parse = |s: &SideQuestion| {
-        if s.status == SideStatus::Asking {
-            parse_streaming(&s.answer)
-        } else {
-            parse(&s.answer)
-        }
-    };
+    let parse = |s: &SideQuestion| crate::quiz::read(&s.answer, s.status == SideStatus::Asking);
     Rc::new(side.map(parse).unwrap_or_default())
 }

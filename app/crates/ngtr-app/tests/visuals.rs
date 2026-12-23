@@ -83,7 +83,7 @@ fn a_chart_that_cant_be_drawn_says_why_and_shows_what_was_written() {
 
 #[test]
 fn every_kind_is_drawn_without_a_flaw() {
-    let all: String = (0..8).map(fence).collect();
+    let all: String = (0..8).chain(9..13).map(fence).collect();
     let (mut s, _stage) = open(view(&all, false));
     for set in ["dark on", "text 1.5", "size 375x2400"] {
         s.set(set).unwrap();
@@ -135,4 +135,106 @@ fn a_question_in_a_session_is_only_a_record() {
     stage.take();
     let _ = s.click("button \"Tests\"");
     assert!(stage.take().is_empty());
+}
+
+#[test]
+fn a_quiz_is_answered_question_by_question_and_scored() {
+    let (mut s, _stage) = open(view(&fence(9), false));
+    assert!(s.look().contains("1 / 2") && !s.look().contains("Three fours"), "{}", s.look());
+    assert!(s.find("#quiz-next").unwrap().disabled, "nothing is picked");
+    s.click("#option-0").unwrap();
+    // One answer: another takes its place.
+    s.click("#option-2").unwrap();
+    assert_eq!(s.find("#option-0").unwrap().checked, Some(false));
+    s.click("#quiz-next").unwrap();
+    assert!(s.look().contains("Not quite. Three fours."), "{}", s.look());
+    assert!(s.look().contains("0 correct so far"));
+    s.click("#quiz-next").unwrap();
+    assert!(s.look().contains("Select all that apply."));
+    // Several answers: only all of them, and no other, are right.
+    s.click("#option-0").unwrap();
+    s.click("#option-2").unwrap();
+    s.click("#quiz-next").unwrap();
+    assert!(s.look().contains("Correct."), "{}", s.look());
+    s.click("#quiz-next").unwrap();
+    let look = s.look();
+    assert!(
+        look.contains("1 of 2 correct (50%)") && look.contains("Your answer: 34 · Correct: 12"),
+        "{look}"
+    );
+    s.click("button \"Try again\"").unwrap();
+    assert!(s.look().contains("1 / 2") && s.find("#quiz-next").unwrap().disabled);
+}
+
+#[test]
+fn cards_are_turned_and_the_ones_not_known_come_again() {
+    let (mut s, _stage) = open(view(&fence(10), false));
+    assert!(s.look().contains("France") && !s.look().contains("Paris"));
+    assert!(s.find("#card-back").unwrap().disabled);
+    for known in [true, false, true] {
+        s.click("#card").unwrap();
+        s.click(if known { "button \"Got it\"" } else { "button \"Still learning\"" })
+            .unwrap();
+    }
+    assert!(s.look().contains("2 of 3 known"), "{}", s.look());
+    s.click("#cards-rest").unwrap();
+    let look = s.look();
+    assert!(look.contains("Peru") && look.contains("1 / 1"), "{look}");
+    s.click("#card-show").unwrap();
+    s.click("button \"Got it\"").unwrap();
+    assert!(s.look().contains("3 of 3 known") && s.find("#cards-rest").is_err());
+    s.click("button \"Start over\"").unwrap();
+    assert!(s.look().contains("1 / 3") && s.look().contains("France"));
+    // Shuffled, each card is still there once.
+    s.click("button \"Shuffle\"").unwrap();
+    let mut seen = Vec::new();
+    for _ in 0..3 {
+        seen.push(["France", "Peru", "Kenya"].into_iter().find(|c| s.look().contains(c)).unwrap());
+        s.click("#card").unwrap();
+        s.click("button \"Got it\"").unwrap();
+    }
+    seen.sort_unstable();
+    assert_eq!(seen, ["France", "Kenya", "Peru"]);
+}
+
+#[test]
+fn a_question_written_as_a_quiz_of_one_is_a_question() {
+    let (mut s, _stage) = open(view(&fence(11), false));
+    let look = s.look();
+    assert!(
+        look.contains("group \"Which way?\"") && look.contains("Left") && s.find("#quiz-next").is_err(),
+        "{look}"
+    );
+    let (mut s, _stage) = open(view(&fence(12), false));
+    assert!(s.look().contains("The quiz is not valid JSON."));
+}
+
+#[test]
+fn a_quiz_in_lettered_text_hides_its_answers_until_it_is_one() {
+    let written = |at: usize| recorded()[at]["ask"]["source"].as_str().unwrap().to_owned();
+    let quiz = written(13);
+    let half = &quiz[..quiz.find("**2.").unwrap()];
+    let (mut s, stage) = open(view(half, true));
+    let look = s.look();
+    assert!(
+        look.contains("Here you go.") && look.contains("Writing quiz…") && !look.contains("Answer: B"),
+        "{look}"
+    );
+    assert_eq!(asked(&stage), 0);
+    let (mut s, _stage) = open(view(&quiz, false));
+    let look = s.look();
+    assert!(
+        look.contains("Here you go.") && look.contains("What is 3 x 4?") && look.contains("Tell me how it went."),
+        "{look}"
+    );
+    assert!(look.contains("1 / 2") && !look.contains("Answer: B"), "{look}");
+    let (mut s, _stage) = open(view(&written(14), false));
+    assert!(s.look().contains("1 / 3") && !s.look().contains("Paris"), "{}", s.look());
+    // Two lists with letters are only that.
+    let (mut s, _stage) = open(view(&written(15), false));
+    assert!(s.look().contains("cheap") && s.look().contains("dear"), "{}", s.look());
+    // One question alone is an example, which the host isn't asked about.
+    let (mut s, stage) = open(view("Which?\nA) 1\nB) 2\nAnswer: A", false));
+    assert!(s.look().contains("Answer: A"));
+    assert_eq!(asked(&stage), 0);
 }

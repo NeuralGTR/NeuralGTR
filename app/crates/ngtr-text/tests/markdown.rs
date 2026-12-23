@@ -209,3 +209,14 @@ fn what_was_shown_stays_while_more_comes() {
         }
     }
 }
+
+#[test]
+fn a_callout_without_its_quote_marks_is_one_as_in_the_web_app() {
+    let rows: Vec<serde_json::Value> = serde_json::from_str(include_str!("../../../fixtures/callouts.json")).unwrap();
+    for row in rows {
+        let (text, quoted) = (row["text"].as_str().unwrap(), row["quoted"].as_str().unwrap());
+        assert_eq!(parse(text), parse(quoted), "{text}");
+    }
+    let first = parse("[!NOTE] Mind the gap.");
+    assert!(matches!(&first[..], [Block::Callout { .. }]), "{first:?}");
+}

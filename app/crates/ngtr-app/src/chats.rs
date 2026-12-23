@@ -10,7 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use everglass::prelude::*;
 use ngtr_chat::{COMMAND, ChatCommand, ChatEvent, ChatHit, ChatState, EVENT, Export, Extra, Message, Place, RESET, STATE, Sent, Tip};
 use ngtr_protocol::Attachment;
-use ngtr_text::markdown::{Block, parse, parse_streaming};
+use ngtr_text::markdown::Block;
 use serde_json::{Value, json};
 
 use crate::about_settings::{AboutApp, UPDATES};
@@ -890,13 +890,7 @@ impl Chats {
         {
             let open = writing && last.as_ref() == Some(&m.id);
             let known = self.blocks.get(&m.id).filter(|b| b.0 == m.content.len() && b.1 == open);
-            let read = || {
-                (
-                    m.content.len(),
-                    open,
-                    Rc::new(if open { parse_streaming(&m.content) } else { parse(&m.content) }),
-                )
-            };
+            let read = || (m.content.len(), open, Rc::new(crate::quiz::read(&m.content, open)));
             next.insert(m.id.clone(), known.cloned().unwrap_or_else(read));
         }
         self.blocks = Rc::new(next);

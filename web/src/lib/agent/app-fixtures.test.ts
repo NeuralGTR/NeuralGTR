@@ -24,7 +24,7 @@ import { cleanTerminalText, pushHistory, shortCwd, terminalKeyBytes, trimOutput 
 import { teamOrder } from "./team";
 import { commandRule, describeCall } from "./tools";
 import { lookupsState, lookupsSummary, transcriptEntries } from "./transcript";
-import { cellNumber, isNumericColumn, sortRows, tableCsv, tableTsv } from "@/lib/visuals/visuals";
+import { cellNumber, isNumericColumn, quoteBareCallouts, sortRows, tableCsv, tableTsv } from "@/lib/visuals/visuals";
 import { parseClientMessage, serveHost, type ClientMessage, type ServerMessage } from "./wire";
 
 /**
@@ -630,4 +630,17 @@ it("records session tabs, search and shown paths", async () => {
   const paths = ["/Users/sam", "/Users/sam/shop", "/home/sam/a b", "/Users/", "/Users//x", "/homes/sam", "C:\\Users\\Sam\\shop", "D:\\work", "/srv/home/sam", ""];
   const rows = [...tabs, { what: "sessions", sessions: plain(sessions) }, ...search, ...paths.map((p) => ({ what: "path", in: p, out: displayPath(p) }))];
   await expect(lines(rows)).toMatchFileSnapshot(fixture("sidebar.json"));
+});
+
+it("records callouts written without their >", async () => {
+  const texts = [
+    "[!NOTE] Mind the gap.\nAnd the step.\n\nThen go on.",
+    "First.\n[!warning]\nIt is hot.",
+    "[!TIP]\n[!NOTE]\nOnly the last counts.",
+    "[!TIP] One\n> already quoted",
+    "```md\n[!NOTE] left alone\n```\n[!CAUTION] not this one",
+    "> [!NOTE]\n> as it should be",
+    "[!OTHER] is no kind, and a [!NOTE] inside a line is none.",
+  ];
+  await expect(lines(texts.map((text) => ({ text, quoted: quoteBareCallouts(text) })))).toMatchFileSnapshot(fixture("callouts.json"));
 });

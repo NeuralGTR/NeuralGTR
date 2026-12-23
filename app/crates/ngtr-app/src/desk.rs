@@ -22,11 +22,14 @@ use crate::bars::Bars;
 use crate::chats::{self, Chats};
 use crate::chats_settings::{Section, Setting, Typed};
 use crate::code_share::{Link, Linking};
+use crate::joins::JoinAsk;
 use crate::life::Life;
 use crate::markdown::{Reading, opens};
 use crate::mention::{Half, Mention};
 use crate::overview::{About, Fact, Facts};
 use crate::panes::{Pane, PaneAsk, Panes};
+use crate::plugged::Plugged;
+use crate::plugins_settings::PlugAsk;
 use crate::secret::{Offer, Secret};
 use crate::sidebar::{Do, Question, Sure};
 use crate::skills::{SkillAsk, Skilled, Skills};
@@ -110,6 +113,11 @@ pub enum Tag {
     Pane(PaneAsk, String),
     /// The project's hooks or servers are asked about again before they run.
     Forgot(Fact),
+    /// The plugins of this project.
+    Plugins(String),
+    PluginOff,
+    /// Signing in to, or out of, this MCP server of this project.
+    SigningIn(String, String),
     /// A chart or a question of a reply, by its key.
     Visual(String),
     /// A secret for the call of this id.
@@ -310,6 +318,7 @@ pub struct Desk {
     /// The window has room for the panel beside a session, as last drawn.
     pub(crate) wide: std::cell::Cell<Option<bool>>,
     pub(crate) facts: Facts,
+    pub(crate) plugged: Plugged,
     /// The dialog of a session's read-only link, and how often one was asked about.
     pub(crate) linked: Option<Link>,
     pub(crate) link_asks: u32,
@@ -397,6 +406,7 @@ impl Desk {
             tab: Panel::Overview,
             wide: std::cell::Cell::new(None),
             facts: Facts::default(),
+            plugged: Plugged::default(),
             linked: None,
             link_asks: 0,
             secret: Rc::default(),
@@ -543,6 +553,7 @@ impl Desk {
 
     /// What the panel shows may be different now.
     pub(crate) fn panel_changed(&mut self) {
+        self.plugins_changed();
         self.overview_changed();
         self.panes_changed();
         self.skills_changed();
@@ -756,6 +767,8 @@ impl Desk {
             | Tag::Secret(_)
             | Tag::Visual(_)
             | Tag::Rule(_)
+            | Tag::Plugins(_)
+            | Tag::SigningIn(..)
             | Tag::Automation(_)
             | Tag::AutomationWords(_)
             | Tag::Skill(..) => {}
@@ -765,6 +778,7 @@ impl Desk {
             Tag::Mentionable(half, project) => self.have_mentionable(half, &project, value),
             Tag::Fact(fact, project) => self.have_fact(fact, &project, value, cx),
             Tag::Forgot(fact) => self.forgot(fact),
+            Tag::PluginOff => self.read_plugins(false),
             Tag::Compacted => {
                 if value == false {
                     self.attached.trouble = Some(self.words.t("code.codeWorkspace.compactNothing"));
@@ -1067,7 +1081,11 @@ impl App for Desk {
             }
             Msg::Reply(Tag::Chat(chats::Asked::HandedOff), Ok(answer)) => self.handed_off(answer, cx),
             Msg::Reply(Tag::Chat(asked), reply) => {
-                if let Some(error) = with_chats(self, |chats, out| chats.replied(asked, reply, out, cx)) {
+                if matches!(asked, chats::Asked::Join(JoinAsk::Plugin(PlugAsk::Off | PlugAsk::Done(_)))) {
+                    self.read_plugins(false);
+                }
+                let trouble = with_chats(self, |chats, out| chats.replied(asked, reply, out, cx));
+                if let Some(error) = trouble {
                     self.tell(error, cx);
                 }
                 self.look_up_link();
@@ -1080,6 +1098,8 @@ impl App for Desk {
             Msg::Reply(Tag::Visual(key), answer) => self.visual_drawn(key, answer),
             Msg::Reply(Tag::Secret(of), answer) => self.secret_given(&of, answer.map(|_| ())),
             Msg::Reply(Tag::Link(at), answer) => self.link_answered(at, answer),
+            Msg::Reply(Tag::Plugins(project), answer) => self.have_plugins(&project, answer.unwrap_or_default()),
+            Msg::Reply(Tag::SigningIn(project, name), answer) => self.signed_in(&project, name, answer),
             Msg::Reply(Tag::Rule(project), answer) => self.rules_changed(&project, answer),
             Msg::Reply(Tag::Branch(id, act), answer) => self.branch_answered(id, act, answer, cx),
             Msg::Reply(tag, Ok(value)) => self.replied(tag, value, cx),

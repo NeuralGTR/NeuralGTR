@@ -2510,3 +2510,86 @@ fn a_secret_goes_to_the_commands_alone_and_only_for_the_call_that_asked() {
         }]
     ));
 }
+
+/// Every call sent to this channel, with what it said.
+fn asked(stage: &Stage, channel: &str) -> Vec<Value> {
+    let calls = stage.take().into_iter().filter_map(|o| match o {
+        Out::Call(_, c, Some(arg)) if c == channel => Some(arg),
+        _ => None,
+    });
+    calls.collect()
+}
+
+#[test]
+fn plugins_add_to_the_overview_and_the_message_field_and_the_projects_are_turned_on_by_the_host() {
+    let (mut s, stage) = beside();
+    s.click("list-item \"Search in notes, Plan ready for review\"").unwrap();
+    s.settle();
+    let look = s.look();
+    for words in ["heading \"How we work\"", "one file each"] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    // Yours are in Settings; what a plugin that is off or broken would add isn't here.
+    let own = look.split("Project plugins").nth(1).expect("the project's own");
+    assert!(!own.contains("Team notes") && own.contains("Not turned on"), "{own}");
+    assert!(own.contains("Can't be used: plugin.json isn't valid JSON."), "{own}");
+    stage.take();
+    s.click("#plugins-review").unwrap();
+    assert_eq!(asked(&stage, "code:plugins"), [json!({ "project": "p2", "ask": true })]);
+    s.click("#plugin-off-lint").unwrap();
+    assert_eq!(asked(&stage, "code:plugin-forget"), [json!({ "project": "p2", "id": "lint" })]);
+    stage.say(Msg::Reply(Tag::PluginOff, Ok(json!({ "ok": true }))));
+    s.settle();
+    assert_eq!(asked(&stage, "code:plugins"), [json!({ "project": "p2", "ask": false })]);
+    // A button fills in its prompt, and is gone while there is one.
+    s.click("button \"Write a note\"").unwrap();
+    s.settle();
+    let field = s.find("#message").unwrap();
+    assert_eq!(field.value.as_deref(), Some("Write a note about what changed."));
+    assert!(s.find("button \"Write a note\"").is_err());
+    // An answer for the project that was open before is not this one's.
+    stage.say(Msg::Reply(Tag::Plugins("p1".into()), Ok(json!({ "plugins": [] }))));
+    s.settle();
+    assert!(s.look().contains("Project plugins"));
+}
+
+#[test]
+fn a_server_that_wants_a_sign_in_is_signed_in_to_from_the_overview() {
+    let (mut s, stage) = beside();
+    s.click("list-item \"Search in notes, Plan ready for review\"").unwrap();
+    s.settle();
+    stage.take();
+    assert!(s.look().contains("Needs you to sign in"));
+    s.click("#sign-issues").unwrap();
+    assert_eq!(
+        asked(&stage, "code:mcp-sign-in"),
+        [json!({ "project": "p2", "name": "issues", "signOut": false })]
+    );
+    assert!(s.look().contains("Finish signing in in your browser…"));
+    let say = |answer| stage.say(Msg::Reply(Tag::SigningIn("p2".into(), "issues".into()), answer));
+    say(Err("The sign-in was closed.".into()));
+    s.settle();
+    let look = s.look();
+    assert!(
+        look.contains("The sign-in was closed.") && look.contains("Needs you to sign in"),
+        "{look}"
+    );
+    s.click("#sign-issues").unwrap();
+    stage.take();
+    say(Ok(json!(true)));
+    s.settle();
+    assert_eq!(asked(&stage, "code:mcp-servers"), [json!({ "project": "p2" })]);
+    assert!(!s.look().contains("The sign-in was closed."));
+    s.click("#sign-wiki").unwrap();
+    assert_eq!(asked(&stage, "code:mcp-sign-in")[0]["signOut"], true);
+    // One the project's file names counts only once the user approved that file.
+    let theirs = |trusted: bool| {
+        json!({ "user": [], "project": { "error": null, "trusted": trusted, "servers": [
+            { "type": "http", "name": "theirs", "url": "https://mcp.example", "needsSignIn": true }] } })
+    };
+    for trusted in [false, true] {
+        stage.say(Msg::Reply(Tag::Fact(Fact::Servers, "p2".into()), Ok(theirs(trusted))));
+        s.settle();
+        assert_eq!(s.find("#sign-theirs").is_ok(), trusted);
+    }
+}

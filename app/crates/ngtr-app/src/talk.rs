@@ -8,7 +8,7 @@ use std::sync::Arc;
 use ngtr_protocol::{Drafting, Item, Run, Session};
 use ngtr_session::{Activity, ChangedFile, Row, files_by_turn, transcript};
 use ngtr_text::diff::{CONTEXT, Diff, diff};
-use ngtr_text::markdown::{Block, parse, parse_streaming};
+use ngtr_text::markdown::{Block, parse};
 use serde_json::Value;
 
 use crate::words::Words;
@@ -57,8 +57,7 @@ pub struct Read {
 impl Read {
     fn new(item: &Arc<Item>) -> Read {
         let blocks = match &**item {
-            Item::Assistant(a) if a.is_streaming() => parse_streaming(&a.text),
-            Item::Assistant(a) => parse(&a.text),
+            Item::Assistant(a) => crate::quiz::read(&a.text, a.is_streaming()),
             Item::Plan(p) => parse(&p.plan),
             Item::Compaction(c) => parse(&c.text),
             _ => Vec::new(),

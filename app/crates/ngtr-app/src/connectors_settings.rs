@@ -48,7 +48,7 @@ pub enum Plug {
 }
 
 /// How a sign-in the user started from a connector's row goes.
-enum Signing {
+pub(crate) enum Signing {
     Waiting,
     Failed(String),
 }

@@ -162,11 +162,19 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                     };
                     Some((Tag::Pane(*ask, p.clone()), known))
                 }
+                Out::Call(Tag::Plugins(p), ..) => Some((Tag::Plugins(p.clone()), plugins(p))),
                 Out::Call(Tag::Fact(fact, p), ..) => {
                     let known = match fact {
                         Fact::Instructions => json!("# shop"),
                         Fact::Git => json!({ "output": "On branch main" }),
                         Fact::Hooks => json!({ "user": [], "userError": null, "project": null }),
+                        Fact::Servers if p == "p2" => json!({
+                            "user": [
+                                { "type": "http", "name": "issues", "url": "https://mcp.example/issues", "needsSignIn": true },
+                                { "type": "http", "name": "wiki", "url": "https://mcp.example/wiki", "signedIn": true }
+                            ],
+                            "userError": null, "project": null
+                        }),
                         Fact::Servers => json!({ "user": [], "userError": null, "project": null }),
                         Fact::Background => json!([]),
                         Fact::Rules => json!([
@@ -402,4 +410,19 @@ fn preview(path: &str) -> Value {
         _ => json!({ "state": "file", "kind": "text", "changed": 1, "note": "Showing the first 1 MB.",
             "text": "// Adds up a cart.\nexport const total = (sum: number, off: number) => {\n  const net = sum - off;\n  return net + tax(net);\n};\n" }),
     }
+}
+
+/// As `code:plugins` answers: the second project has some.
+fn plugins(project: &str) -> Value {
+    let all = json!([
+        { "id": "notes", "scope": "user", "name": "Team notes", "dir": "/plugins/notes", "approved": true, "slots": [
+            { "slot": "composer", "label": "Write a note", "prompt": "Write a note about what changed." },
+            { "slot": "inspector", "title": "How we work", "markdown": "Notes go in **docs/**, one file each." },
+            { "slot": "panel", "id": "board", "title": "Board", "file": "board.html", "place": "inspector" }
+        ] },
+        { "id": "lint", "scope": "project", "name": "Lint", "dir": "/notes/.neuralgtr/plugins/lint", "approved": true, "slots": [] },
+        { "id": "dusk", "scope": "project", "name": "Dusk", "dir": "/notes/.neuralgtr/plugins/dusk", "approved": false },
+        { "id": "old", "scope": "project", "name": "Old", "dir": "/notes/.neuralgtr/plugins/old", "approved": false, "error": "plugin.json isn't valid JSON." }
+    ]);
+    json!({ "plugins": if project == "p2" { all } else { json!([]) } })
 }
