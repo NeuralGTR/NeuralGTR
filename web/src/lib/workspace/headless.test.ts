@@ -218,7 +218,7 @@ async function main(channel: string, arg: unknown): Promise<unknown> {
     case "agent:snapshot":
       return { sessions: { s1: SESSION } };
     case "code:projects":
-      return [{ id: "p1", root: "/home/sam/shop" }, { id: "w1", root: "/home/sam/wt", worktreeOf: "p1" }, { id: "p2", root: "/home/sam/other" }];
+      return [{ id: "p1", name: "shop", root: "/home/sam/shop", addedAt: 1 }, { id: "w1", name: "wt", root: "/home/sam/wt", addedAt: 3, worktreeOf: "p1" }, { id: "p2", name: "other", root: "/home/sam/other", addedAt: 2 }];
     case "code:hooks":
       return { user: hooks, userError: "It isn't valid JSON.", project: null };
     case "code:hooks-save-user":
@@ -614,6 +614,25 @@ describe("chats without a page", () => {
     await w.command({ type: "memory.clear" });
     expect(w.state().memories).toEqual([]);
     record("memories");
+  });
+
+  it("hands a chat's task over to Code", async () => {
+    const id = w.state().open!;
+    await w.command({ type: "handoff.open", id });
+    await until(() => w.state().handoff?.projects);
+    expect(w.state().handoff).toMatchObject({ via: "menu", project: null, include: true, busy: false, error: null, projects: [{ name: "other" }, { name: "shop" }] });
+    // Nothing starts without a project.
+    expect(await w.command({ type: "handoff.start", goal: "Write it down" })).toBeNull();
+    await w.command({ type: "handoff.project", id: "p1" });
+    record("handoff");
+    const go = (await answer({ type: "handoff.start", goal: "Write it down" })) as { project: string; text: string };
+    expect(go.project).toBe("p1");
+    expect(go.text).toMatch(/^Write it down\n\nContext from the chat/);
+    expect(w.state().handoff).toBeNull();
+    await w.command({ type: "handoff.open", id });
+    await w.command({ type: "handoff.cancel" });
+    expect(w.state().handoff).toBeNull();
+    record("handoff closed");
   });
 
   it("tells quotes from the user's own words, and which messages are long", async () => {

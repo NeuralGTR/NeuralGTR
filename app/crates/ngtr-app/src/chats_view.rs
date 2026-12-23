@@ -173,13 +173,18 @@ impl Desk {
         })
     }
 
-    /// Settings and signing in, which open over Code as they do over the chats.
+    /// Settings, signing in and Continue in Code, which open over Code as they do over the chats.
     pub(crate) fn chats_over(&self, env: &Env) -> Vec<El<Msg>> {
         let Some(look) = self.look(env) else { return Vec::new() };
         let size = (env.size.width, env.size.height);
         let signing = self.chats.signing.as_ref();
         let signing = signing.and_then(|s| chats_account::dialog(look.t, look.w, &look.s.account, s, size));
-        look.settings(env).draw().into_iter().chain(signing).collect()
+        look.settings(env)
+            .draw()
+            .into_iter()
+            .chain(signing)
+            .chain(look.handoff_dialog(size))
+            .collect()
     }
 
     /// The foot of both sidebars: Settings, and the account.
@@ -240,6 +245,7 @@ impl Desk {
             .maybe(look.share_dialog(size))
             .maybe(look.schedules_dialog(size))
             .maybe(look.bases_dialog(env))
+            .maybe(look.handoff_dialog(size))
             .maybe(signing)
     }
 }
@@ -721,6 +727,11 @@ impl Look<'_> {
                             .child(pic(Pic::Next, 14.0).color(t.muted)),
                     )
                     .child(line(Pic::Download, "sidebar.chat.export", run(ChatCommand::Export { id: id() })))
+                    .maybe(
+                        c.shared
+                            .is_none()
+                            .then(|| line(Pic::Code, "sidebar.chat.continueInCode", run(ChatCommand::HandOff { id: id() }))),
+                    )
                     .child(delete.color(t.danger))
             })
     }

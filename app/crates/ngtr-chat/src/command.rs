@@ -648,6 +648,21 @@ pub enum ChatCommand {
     },
     #[serde(rename = "computers.remove")]
     ForgetComputer { id: String },
+    /// Opens **Continue in Code** for a chat. What is in it is the state's `handoff`.
+    #[serde(rename = "handoff.open")]
+    HandOff { id: String },
+    #[serde(rename = "handoff.include")]
+    HandoffInclude { on: bool },
+    #[serde(rename = "handoff.project")]
+    HandoffProject { id: String },
+    /// Asks for a folder with the system's picker.
+    #[serde(rename = "handoff.folder")]
+    HandoffFolder,
+    #[serde(rename = "handoff.cancel")]
+    HandoffCancel,
+    /// Answers a [`HandedOff`](crate::HandedOff), or nothing while it can't start.
+    #[serde(rename = "handoff.start")]
+    HandoffStart { goal: String },
     /// Answers [`Anywhere`](crate::Anywhere).
     #[serde(rename = "anywhere")]
     Anywhere,

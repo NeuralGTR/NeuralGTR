@@ -23,6 +23,7 @@ mod describe;
 mod desk;
 mod devices_settings;
 mod foot;
+mod handoff;
 mod joins;
 mod knowledge_settings;
 mod life;

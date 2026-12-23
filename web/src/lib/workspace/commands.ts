@@ -44,6 +44,7 @@ import { codeCommands } from "./code-commands";
 import { deviceCommands } from "./device-commands";
 import { connectorCommands } from "./connector-commands";
 import { computerCommands } from "./computers";
+import { handoffCommands, type Handoff } from "./handoff-commands";
 import { sessionLinkCommands } from "./session-link-commands";
 import { shareCommands } from "./share-commands";
 import { skillCommands } from "./skill-commands";
@@ -61,6 +62,8 @@ export interface Reach {
   api(): ReturnType<typeof useLocalApi>;
   /** The connectors, and whether MCP servers may show pages of their own. */
   connectors(): { list: ReturnType<typeof useConnectors>; apps: ReturnType<typeof useMcpApps> };
+  /** The **Continue in Code** dialog. */
+  handoff(): Handoff;
   /** Renders what was changed, so `now` has it. */
   settle(): void;
 }
@@ -259,6 +262,7 @@ const COMMANDS: Record<string, Command> = {
   ...deviceCommands,
   ...skillCommands,
   ...shareCommands,
+  ...handoffCommands,
   ...sessionLinkCommands,
   ...computerCommands,
 

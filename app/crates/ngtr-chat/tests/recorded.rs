@@ -2,7 +2,7 @@
 
 use ngtr_chat::{
     Adapter, Added, Anywhere, BrowserLink, Canvas, ChatCommand, ChatEvent, ChatHit, ChatState, CodeHooks, CodeServers, CustomDraft,
-    Decision, Device, Entry, Export, HubFiles, HubModel, KeysGiven, Made, ModelShares, OtherComputer, PairLink, Phones, Plugin,
+    Decision, Device, Entry, Export, HandedOff, HubFiles, HubModel, KeysGiven, Made, ModelShares, OtherComputer, PairLink, Phones, Plugin,
     ProviderList, Schedules, Sent, SessionLink, SkillOffer, SkillText, SkillsAll, VoiceChoices,
 };
 use serde::de::DeserializeOwned;
@@ -101,6 +101,7 @@ fn reads_what_commands_answer() {
             "code.phones" => again::<Phones>(answer),
             "anywhere" => again::<Anywhere>(answer),
             "computers" => again::<Vec<OtherComputer>>(answer),
+            "handoff.start" => again::<Option<HandedOff>>(answer),
             "session-link.share" => again::<Option<SessionLink>>(answer),
             "model-shares" => again::<ModelShares>(answer),
             "voice.choices" => again::<VoiceChoices>(answer),

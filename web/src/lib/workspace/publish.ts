@@ -29,6 +29,7 @@ const PARTS: Record<PartName, true> = {
   localApi: true,
   connectors: true,
   computers: true,
+  handoff: true,
   code: true,
   connectorDirectory: true,
   makerTiles: true,

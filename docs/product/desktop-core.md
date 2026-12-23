@@ -446,6 +446,11 @@ else) shows them with made-up data.
 it now, pausing it, opening its chat and deleting it, asked about in place. It shows where the account's service runs them; signed out
 it offers to sign in. How often each runs, and when next, comes from the host in words (`web/src/lib/workspace/beside.ts`).
 
+**Continue in Code** ([web.md](web.md#continue-in-code); `handoff.rs`, `web/src/lib/workspace/handoff-commands.ts`) opens from a chat's menu or when
+the model suggests it, over Code too. The dialog's state is the web app's own, in the host; the window keeps the goal while it is typed.
+**Start in Code** answers with the project and the first message, and the window makes the session and sends it. Without a model to run
+it the message waits in the field. `NGTR_SAMPLE_CHATS=handoff` shows it.
+
 The **canvas** (`canvas.rs`) is a document or code beside the chat, opened from the **+** menu, under a reply, or on a code block. What
 is typed stays until the host has it, so an older text never replaces it; an edit is asked for the selection, or for the whole text
 without one. On a phone it covers the chat. In a window without room for both it takes the chat's place, where the web app

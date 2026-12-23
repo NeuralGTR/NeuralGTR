@@ -51,6 +51,11 @@ impl Attached {
         self.lots.iter().filter(|l| Some(&l.0) == id).map(|l| l.1.len()).sum()
     }
 
+    /// A new session starts with these.
+    pub(crate) fn start_with(&mut self, id: &Arc<str>, files: Vec<Attachment>) {
+        self.files.insert(id.clone(), files);
+    }
+
     pub(crate) fn sent(&mut self, id: &Arc<str>) {
         self.files.remove(id);
         self.trouble = None;

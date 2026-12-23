@@ -214,7 +214,12 @@ fn the_sidebar_closes_and_leaves_its_buttons_in_the_header() {
 
 #[test]
 fn it_passes_the_audit_everywhere() {
-    for chats in [chats_sample::start(), chats_sample::talk(), chats_sample::quotes()] {
+    for chats in [
+        chats_sample::start(),
+        chats_sample::talk(),
+        chats_sample::quotes(),
+        chats_sample::handoff(),
+    ] {
         let found = open(chats).0.audit_everywhere();
         assert!(found.is_empty(), "{found:#?}");
     }
@@ -249,6 +254,61 @@ fn knowledge_is_picked_in_the_message_field() {
     assert!(found.is_empty(), "{found:#?}");
     s.click("#knowledge-done").unwrap();
     assert!(s.find("#choose-b2").is_err());
+}
+
+#[test]
+fn a_chats_task_goes_on_in_code() {
+    let (mut s, stage) = open(chats_sample::handoff());
+    s.click("#handoff-in-p2").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "handoff.project", "id": "p2" }));
+    s.click("#handoff-include").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "handoff.include", "on": false }));
+    s.fill("#handoff-goal", "  ").unwrap();
+    assert!(s.find("#handoff-start").unwrap().disabled);
+    s.fill("#handoff-goal", "Write it down").unwrap();
+    // What the host tells meanwhile leaves the typed goal alone.
+    let mut dialog = chats_sample::handoff()["handoff"].take();
+    dialog["include"] = json!(false);
+    event(
+        &mut s,
+        &stage,
+        json!({ "seq": 1, "type": "part", "name": "handoff", "value": dialog }),
+    );
+    assert_eq!(s.find("#handoff-goal").unwrap().value.as_deref(), Some("Write it down"));
+    s.click("#handoff-start").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "handoff.start", "goal": "Write it down" }));
+    event(
+        &mut s,
+        &stage,
+        json!({ "seq": 2, "type": "part", "name": "handoff", "value": null }),
+    );
+    let go = json!({ "project": "p1", "text": "Write it down\n\nContext", "attachments": [] });
+    answer(&mut s, &stage, ChatAsked::HandedOff, Ok(go));
+    let sent: Vec<_> = stage
+        .take()
+        .into_iter()
+        .filter_map(|o| if let Out::Command(c) = o { Some(json!(c)) } else { None })
+        .collect();
+    assert_eq!(
+        (&sent[0]["type"], &sent[0]["session"]["projectId"]),
+        (&json!("session.create"), &json!("p1")),
+        "{sent:?}"
+    );
+    assert_eq!(
+        (&sent[1]["type"], &sent[1]["text"]),
+        (&json!("session.send"), &json!("Write it down\n\nContext")),
+        "{sent:?}"
+    );
+    assert!(s.find("#handoff").is_err(), "{}", s.look());
+}
+
+#[test]
+fn a_task_for_a_project_that_is_gone_starts_nothing() {
+    let (mut s, stage) = open(chats_sample::talk());
+    let go = json!({ "project": "gone", "text": "Write it down", "attachments": [] });
+    answer(&mut s, &stage, ChatAsked::HandedOff, Ok(go));
+    assert!(s.look().contains("open in Code any more"), "{}", s.look());
+    assert!(!stage.take().iter().any(|o| matches!(o, Out::Command(_))));
 }
 
 #[test]
@@ -325,6 +385,7 @@ fn every_language_fits_a_phone() {
             chats_sample::start(),
             chats_sample::talk(),
             chats_sample::quotes(),
+            chats_sample::handoff(),
             chats_sample::project(),
         ] {
             let mut s = everglass::test(sample::desk_with(locale, sample::view(), Some(chats)).0);

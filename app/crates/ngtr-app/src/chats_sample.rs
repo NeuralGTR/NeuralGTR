@@ -414,6 +414,15 @@ pub fn quotes() -> Value {
     all
 }
 
+/// **Continue in Code** for the open chat.
+pub fn handoff() -> Value {
+    let mut all = talk();
+    let folder = |id: &str, name: &str| json!({ "id": id, "name": name, "root": format!("/Users/sam/dev/{name}") });
+    all["handoff"] = json!({ "id": "h1", "via": "menu", "goal": "Why is the sky blue?", "include": true, "messages": 4, "files": 1, "busy": false,
+        "projects": [folder("p1", "shop"), folder("p2", "notes")], "project": "p1", "error": null });
+    all
+}
+
 /// A project's page, signed in where projects can be shared: one of the user's own, and one of somebody else.
 pub fn project() -> Value {
     let mut all = start();

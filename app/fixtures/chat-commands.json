@@ -162,5 +162,11 @@
 {"type":"computers"},
 {"type":"computers.check","id":"anywhere0000abcd"},
 {"type":"computers.join","link":"https://example.test/pair/models#made-up"},
-{"type":"computers.remove","id":"anywhere0000abcd"}
+{"type":"computers.remove","id":"anywhere0000abcd"},
+{"type":"handoff.open","id":"c1"},
+{"type":"handoff.include","on":false},
+{"type":"handoff.project","id":"p1"},
+{"type":"handoff.folder"},
+{"type":"handoff.cancel"},
+{"type":"handoff.start","goal":"Fix the total"}
 ]

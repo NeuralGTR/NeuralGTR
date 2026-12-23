@@ -6,6 +6,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let language = std::env::var("NGTR_SAMPLE_LANGUAGE").unwrap_or_else(|_| "en".to_owned());
     let mut chats = match std::env::var("NGTR_SAMPLE_CHATS").as_deref() {
         Ok("start") => Some(ngtr_app::chats_sample::start()),
+        Ok("handoff") => Some(ngtr_app::chats_sample::handoff()),
         Ok("quotes") => Some(ngtr_app::chats_sample::quotes()),
         Ok("project") => Some(ngtr_app::chats_sample::project()),
         Ok("others") => {

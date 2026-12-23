@@ -70,6 +70,9 @@ pub enum Act {
     /// The dialog with the knowledge bases of the chat, and one of them pressed.
     Bases(bool),
     Base(String),
+    /// What Code should do, in **Continue in Code**, and starting it there.
+    Goal(String),
+    HandOff,
     /// Which rows of the chat can be seen, and going to its end.
     Seen(std::ops::Range<usize>),
     ToEnd,
@@ -116,6 +119,8 @@ pub enum Asked {
     Export,
     /// The skills the menu over the message field offers.
     Offers,
+    /// The session **Continue in Code** makes.
+    HandedOff,
     /// These words.
     Found(String),
     /// A setting that was changed, by its name.
@@ -226,6 +231,8 @@ pub(crate) struct Chats {
     pub closed: Option<String>,
     /// The dialog that picks the chat's knowledge.
     pub bases: bool,
+    /// The goal in **Continue in Code**, and the request it is of.
+    pub goal: Option<(String, String)>,
     /// The end of the chat is out of sight.
     pub above: bool,
     /// What a chat is held over.
@@ -544,6 +551,17 @@ impl Chats {
             }
             Act::Slash(by) => self.slash_moved(by, cx),
             Act::Bases(on) => self.bases = on,
+            Act::Goal(words) => {
+                if let Some(goal) = &mut self.goal {
+                    goal.1 = words;
+                }
+            }
+            Act::HandOff => {
+                if let Some((_, goal)) = self.goal.clone() {
+                    let start = json!(ChatCommand::HandoffStart { goal });
+                    out(Out::Call(Tag::Chat(Asked::HandedOff), COMMAND, Some(start)));
+                }
+            }
             Act::Base(id) => {
                 let Some(chat) = self.state.as_ref().and_then(|s| s.chats.get(s.open.as_ref()?)) else {
                     return;
@@ -806,6 +824,11 @@ impl Chats {
         let Some(state) = &self.state else { return };
         self.projects.follow(state, out);
         self.drawing.follow(state);
+        // What was typed stays as long as the dialog is of the same request.
+        self.goal = state.handoff.as_ref().map(|h| match self.goal.take() {
+            Some(goal) if goal.0 == h.id => goal,
+            _ => (h.id.clone(), h.goal.clone()),
+        });
         self.face = crate::chats_account::kept(self.face.take(), &state.account);
         if state.account.status == ngtr_chat::AccountStatus::SignedIn {
             self.signing = None;

@@ -98,6 +98,23 @@ export interface ChatMeter {
   searched: string;
 }
 
+/** The open **Continue in Code** dialog (docs/product/web.md#continue-in-code). */
+export interface HandoffView {
+  /** Another one is another request, whose goal takes the place of what was typed. */
+  id: string;
+  via: "menu" | "tool";
+  goal: string;
+  include: boolean;
+  /** How many of the chat's messages go along, with how many files. */
+  messages: number;
+  files: number;
+  /** Null while they are read. */
+  projects: { id: string; name: string; root: string }[] | null;
+  project: string | null;
+  busy: boolean;
+  error: string | null;
+}
+
 /** Who is signed in, and how the account's parts are doing. */
 export interface AccountView {
   /** `loading` until the first answer. */
@@ -448,6 +465,8 @@ export interface ChatParts {
   localApi: LocalApiView | null;
   connectors: ConnectorsView;
   computers: ComputersView;
+  /** Null while it is closed. */
+  handoff: HandoffView | null;
   code: CodeView;
   /** The connectors on offer. They never change while the app runs. */
   connectorDirectory: ConnectorOffer[];

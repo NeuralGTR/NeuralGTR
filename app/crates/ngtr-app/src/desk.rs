@@ -1072,6 +1072,7 @@ impl App for Desk {
                     self.shell_said(said);
                 }
             }
+            Msg::Reply(Tag::Chat(chats::Asked::HandedOff), Ok(answer)) => self.handed_off(answer, cx),
             Msg::Reply(Tag::Chat(asked), reply) => {
                 if let Some(error) = with_chats(self, |chats, out| chats.replied(asked, reply, out, cx)) {
                     self.tell(error, cx);

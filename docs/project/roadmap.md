@@ -1191,7 +1191,8 @@ message exists, or it is a call of the main process the window can already make.
 | --- | --- | --- | --- |
 | **Sidebar** | New chat, search, pinned, projects, chats by day, rename, pin, move, export, share, delete, drag into projects and Pinned, account menu | Yes | Yes |
 | **Chat** | Messages, streaming, thinking, tool runs in one line, search sources, stop, regenerate (with another model), continue, edit, versions, copy, quotes, long messages folded, memory changes | Yes | Yes |
-| **Side questions** and **Continue in Code** | Asking about a quote beside the chat; a chat's task handed to a Code session | No | No |
+| **Continue in Code** | A chat's task handed to a Code session, from its menu or by the model | Yes | Yes |
+| **Side questions** | Asking beside a Code session, about a selected part of it or with `/btw` | No | No |
 | **Answers drawn** | Tables, charts, diagrams, callouts, choices, quizzes, flashcards, HTML and SVG previews, formulas, MCP pages, pictures and videos made | The text and files | No |
 | **Composer** | Text, files, folders, pictures, paste and drop, model picker, Think, Search, Research, skills, knowledge, private chat, queue, context meter, cost, spending limit, model-switch note, place question | Yes | Yes |
 | **Canvas** | A document beside the chat: edit, ask for a change, undo, copy, download, preview | Yes | Yes, without running a page |
