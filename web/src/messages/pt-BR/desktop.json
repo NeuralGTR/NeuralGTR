@@ -252,7 +252,16 @@
     "pluginInstallAllow": "{action, select, update {Atualizar} other {Instalar e ativar}}",
     "pluginRemoveMessage": "Remover o plugin {name}?",
     "pluginRemoveDetail": "A pasta dele é excluída, com as mudanças que você fez nela:\n{dir}",
-    "pluginRemoveAllow": "Remover"
+    "pluginRemoveAllow": "Remover",
+    "carryMessage": "Copiar seus projetos e sessões do Code do outro app NeuralGTR?",
+    "carryDetail": "Seus projetos, as sessões e os pontos de verificação deles e suas automações são copiados. Nada muda no outro app. As automações chegam desativadas para não serem executadas duas vezes. Conversas, configurações, sua conta e suas chaves ainda não são copiadas.",
+    "carryCopy": "Copiar",
+    "carryNot": "Não copiar",
+    "carryFailed": "Não foi possível copiar nada.",
+    "carryFailedDetail": "Os dados do outro app continuam como estavam. Verifique se há espaço livre suficiente no disco. Você verá esta pergunta de novo na próxima vez que abrir o app.",
+    "carrySome": "{count, plural, one {# item não pôde ser lido e não foi copiado.} other {# itens não puderam ser lidos e não foram copiados.}}",
+    "carrySomeDetail": "Todo o resto está aqui. O outro app ainda tem tudo. O registro diz o que falta.",
+    "carryOk": "OK"
   },
   "computer": {
     "runMessage": "Executar este comando no seu computador?",

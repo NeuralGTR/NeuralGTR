@@ -14,7 +14,7 @@ use ngtr_app::{Desk, Msg, link};
 use ngtr_client::Client;
 use ngtr_host::{AppHost, HostProcess};
 use ngtr_keychain::Keychain;
-use ngtr_package::{First, NAME, Once, Package, VERSION, data_folder};
+use ngtr_package::{First, NAME, Once, Package, VERSION, data_folder, electron_data_folder};
 use ngtr_protocol::Ask;
 use ngtr_update::{By, Config, Found, Ready, Restart, Updater, Updates};
 use serde_json::Value;
@@ -31,6 +31,9 @@ struct Cli {
     /// The folder for its data, by its full path. Never the Electron app's
     #[arg(long, value_name = "FOLDER")]
     data: Option<PathBuf>,
+    /// The Electron app's data folder, to offer a copy of it. It is found without this, unless --data is given
+    #[arg(long, value_name = "FOLDER")]
+    electron_data: Option<PathBuf>,
     /// The language, `de` or `pt-BR`; the system's without it
     #[arg(long, value_name = "TAG")]
     language: Option<String>,
@@ -159,6 +162,12 @@ fn window(
                 .ok()
         })
         .flatten();
+    // A trial with a folder of its own has nothing to do with the user's installed app.
+    let electron_data = cli
+        .electron_data
+        .clone()
+        .or_else(|| electron_data_folder().filter(|_| cli.data.is_none()))
+        .filter(|f| !cli.check && f.is_absolute() && f.is_dir());
     let host = AppHost {
         node: parts.node,
         script: parts.host,
@@ -168,6 +177,7 @@ fn window(
         data,
         version: VERSION.to_owned(),
         languages: vec![language.clone()],
+        electron_data,
     };
     let (client, from_host) = Client::start_own(host.process(std::env::vars_os()), HostProcess::retry(), runtime.handle());
     let from_host = system::answering(&client, from_host, runtime.handle());

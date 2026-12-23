@@ -21,6 +21,8 @@ pub struct AppHost {
     pub version: String,
     /// The system's languages, the preferred one first.
     pub languages: Vec<String>,
+    /// The Electron app's data folder, for the host to offer a copy of it. It only reads there.
+    pub electron_data: Option<PathBuf>,
 }
 
 impl AppHost {
@@ -37,6 +39,9 @@ impl AppHost {
         }
         give("--version", self.version.clone().into());
         give("--languages", self.languages.join(",").into());
+        if let Some(electron) = &self.electron_data {
+            give("--electron-data", electron.clone().into());
+        }
         HostProcess {
             runtime: self.node.clone(),
             script: Some(self.script.clone()),

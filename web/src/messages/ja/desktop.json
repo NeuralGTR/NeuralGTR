@@ -252,7 +252,16 @@
     "pluginInstallAllow": "{action, select, update {更新} other {インストールしてオンにする}}",
     "pluginRemoveMessage": "プラグイン {name} を削除しますか？",
     "pluginRemoveDetail": "フォルダーは、その中で行った変更も含めて削除されます:\n{dir}",
-    "pluginRemoveAllow": "削除"
+    "pluginRemoveAllow": "削除",
+    "carryMessage": "もう一つの NeuralGTR アプリから Code のプロジェクトとセッションをコピーしますか？",
+    "carryDetail": "プロジェクト、そのセッションとチェックポイント、オートメーションをコピーします。もう一つのアプリは何も変わりません。オートメーションは二重に実行されないよう、オフの状態で入ります。チャット、設定、アカウント、キーはまだコピーされません。",
+    "carryCopy": "コピー",
+    "carryNot": "コピーしない",
+    "carryFailed": "何もコピーできませんでした。",
+    "carryFailedDetail": "もう一つのアプリのデータは元のままです。ディスクに十分な空き容量があるか確認してください。次回の起動時にもう一度確認します。",
+    "carrySome": "{count, plural, other {# 件を読み取れず、コピーしませんでした。}}",
+    "carrySomeDetail": "ほかはすべてここにあります。もう一つのアプリにはすべて残っています。足りないものはログに書かれています。",
+    "carryOk": "OK"
   },
   "computer": {
     "runMessage": "このコマンドをコンピューターで実行しますか？",

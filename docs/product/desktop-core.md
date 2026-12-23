@@ -22,6 +22,7 @@ task on macOS; on Windows and Linux only its tests have run. Nothing here is shi
 - [The text models](#the-text-models)
 - [The window](#the-window)
 - [Packages](#packages)
+- [From the Electron app](#from-the-electron-app)
 - [Updates](#updates)
 - [ngtr-follow](#ngtr-follow)
 - [Tests](#tests)
@@ -293,6 +294,7 @@ cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --ap
 | --- | --- |
 | `--data FOLDER` | Where it keeps its data. Use a folder of its own, never the Electron app's; only one copy opens it at a time |
 | `--language TAG` | The language, instead of the system's |
+| `--electron-data FOLDER` | The Electron app's data, to [offer a copy of it](#from-the-electron-app). With `--data` it isn't looked for |
 
 Its secrets are sealed with a key in the system's keychain, named "NeuralGTR Native".
 
@@ -339,14 +341,17 @@ It is drawn as the web app draws it, from the same words and sizes (`rows.rs`, `
   a card that opens to its diff, output or subagent's steps.
 - **Approvals** are on the card of the call that waits, with all it would do; the card can't be folded while it is asked about.
   **Always allow** names the exact rule and shows only for a command one rule covers, as in the web app.
+- **[Secrets](code.md#secrets)** have the same masked box as in the web app (`secret.rs`). The value goes to the host's
+  `code:secret-offer` alone and is dropped from the window once the host has it, or once nothing asks for it; the call is
+  allowed only while it is still the one that waits. It is never in a draft, a picture of the window or an error.
 - **Questions** offer their choices as buttons while they are open, and a plan waits with **Approve and start**.
 - **Files** a turn created or changed are listed under it, with **Open** for pages, pictures, PDFs and texts and **Show in
   Finder** for all. Earlier turns' are folded into a line.
 - **Rewind** under a message puts back the files, the conversation or both. The message's words go into the field once the host has
   done it, and **Redo** above the field undoes it.
 
-Not there yet: the Canvas, Preview and chart buttons, a table's filter, formulas drawn as formulas, previews of files and pages,
-and the card for typing a secret. Code colors are our own reading of the common languages, and can differ in detail.
+Not there yet: the Canvas, Preview and chart buttons, a table's filter, formulas drawn as formulas, and previews of files
+and pages. Code colors are our own reading of the common languages, and can differ in detail.
 
 ### The message field
 
@@ -627,6 +632,27 @@ it has to be set in the [network settings](../operations/corporate-networks.md).
 **One running copy.** A lock in the data folder lets one copy use it. A second start tells the first through a socket (a named pipe
 on Windows) that only says "come forward", and ends. The first can't raise its window yet: Everglass has no way to.
 
+## From the Electron app
+
+On its first start, before there are any projects, the native app offers to copy what NeuralGTR Code keeps as files in the Electron app's
+data folder (`desktop/src/app-host/carry.ts`). It only reads there, also while the Electron app runs, and both can be used side by side.
+
+| Copied | How |
+| --- | --- |
+| Projects | As they are, with the sandbox on where it was on |
+| Sessions | Without the mark of a running turn, so the Electron app's turn isn't run a second time here |
+| Checkpoints | So a copied session can still be rewound |
+| Automations | Turned off, so none runs in both apps |
+
+- **Not copied on purpose:** remembered approvals, trusted hooks, screen control's permission, paired phones and browsers, and the
+  computer's id. The app asks again.
+- **Not copied yet:** chats, settings, memories and knowledge bases, which the Electron window keeps in Chromium's own storage, and the
+  account and keys, which are sealed so that only the Electron app opens them. A backup made there (Settings → Data) can be imported here.
+- **What can't be read** is left out, the user is told how many items, and the log names them. If the projects can't be read or the disk
+  is full, the app says so and asks again at the next start.
+- **A session's worktree is shared:** it is a folder in `~/NeuralGTR Code`, not in either app's data, so removing it in one app removes it for
+  the other.
+
 ## Updates
 
 `ngtr-update` looks 10 seconds after the start and every four hours, downloads a newer version, and puts it in place when the app
@@ -718,4 +744,4 @@ hangs or speaks another version.
 - **What belongs to the app's own window and package:** windows and their tabs, shortcuts that work outside the window, and the anonymous install
   count. Their calls (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused by the host; the window asks `ngtr-native` for updates.
 - **Around the package:** a served update feed, package repositories, Homebrew and winget. The packages still carry the website's prerendered pages (about 290 MB), as the Electron app's do.
-- **Data of the Electron app.** Its sealed files and what its page stored aren't carried over yet.
+- **The rest of the Electron app's data:** chats, settings, the account and keys ([why](#from-the-electron-app)).

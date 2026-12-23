@@ -1155,7 +1155,7 @@ fix, until the last stage. In order:
 - [x] **The Inspector's overview, files and changes in the Code window** (2026-12-22): status, permissions, project, figures,
       checkpoints, the project's files, diffs, committing and undoing
       ([desktop-core.md](../product/desktop-core.md#the-inspector))
-- [ ] **The rest of the Code window:** the transcript's previews, formulas and secrets, the Inspector's Browser tab, previews of Office files, commits, settings
+- [ ] **The rest of the Code window:** the transcript's previews and formulas, the Inspector's Browser tab, previews of Office files, commits, settings
 - [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs
   - [x] **What's behind chats, settings and the account** (2026-12-22): the web app's own code runs in a thread for the app's
         host, with typed messages for the window ([desktop-core.md](../product/desktop-core.md#chats-settings-and-accounts))
@@ -1172,7 +1172,9 @@ fix, until the last stage. In order:
   - [x] Packages for macOS, Windows and Linux, one running copy, and updates that verify what they install (2026-12-22;
         [desktop-core.md](../product/desktop-core.md#packages))
   - [ ] The update key and a served feed, signed and notarized packages, the Linux repositories, Homebrew, winget and the stores
-  - [ ] Carrying an Electron install over with its data
+  - [x] Carrying an Electron install over: Code's projects, sessions, checkpoints and automations (2026-12-23;
+        [desktop-core.md](../product/desktop-core.md#from-the-electron-app))
+  - [ ] Carrying an Electron install over: chats, settings, the account and sealed keys
   - [x] Menus, tray, going on without the window, and coming to the front on a second start (2026-12-23;
         [desktop-core.md](../product/desktop-core.md#menus-and-the-tray))
 - [ ] **Parity:** a checklist of every feature, run on macOS, Windows and Linux, then a beta next to the Electron app
@@ -1214,7 +1216,7 @@ message exists, or it is a call of the main process the window can already make.
 | **Signing in** | Through the browser, waiting, cancel, sign out, another server | Yes | Yes |
 | **Other computers** | Local Anywhere: their models here, and this one's there | This one's there | No |
 | **First start and notes** | Welcome, one-click local setup, tips, update banner, announcement, donate | Local setup and the announcement | No |
-| **System** | Menus, tray, shortcuts, several windows, deep links | No | No |
+| **System** | Menus, tray, shortcuts that work outside the window, several windows, deep links | Menus and tray | Menus and tray |
 
 ## To check later (not scheduled)
 - [x] **Hardcoded English and other hardcoding** (owner, 2026-11-24): audited 2026-12-11, the list is in

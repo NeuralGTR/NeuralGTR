@@ -3970,3 +3970,11 @@ Owner's decision. It replaces [2026-11-25](#2026-11-25-neuralgtr-desktop-on-elec
 - **An automatic proxy file is run by the system** (CFNetwork through `osascript`, .NET through PowerShell, the portal on Linux), not
   by a JavaScript engine of ours or the host's Node: it may come from an untrusted network, and Node's `vm` is no sandbox.
 - **New packages:** ureq, semver, tempfile and sys-locale (MIT or Apache-2.0), aws-lc-rs (ISC and Apache-2.0; rustls uses it already).
+
+## 2026-12-23: What the native app copies from the Electron app
+
+- **A copy, never a move, and only when asked.** Both apps stay usable until the native one replaces the other, so the first start offers a
+  copy, and the other app's folder is only read.
+- **Nothing may run twice.** A session's `claim` makes a host continue its turn, and an automation runs in every app that has it on. The
+  first is left out and the second is turned off.
+- **Permissions aren't copied.** They were given to another program, and asking again costs little.

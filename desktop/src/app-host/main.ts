@@ -24,6 +24,7 @@ import { mainLogFile } from "../troubleshooting.js";
 import { envFileSettings, startWebServer, type WebServer } from "../web-server.js";
 
 import { appCalls } from "./calls.js";
+import { offerToCarry } from "./carry.js";
 import { openChats } from "./chats.js";
 import { openDoor } from "./door.js";
 import { app, configure, invoke, onWindowMessage } from "./electron.js";
@@ -37,7 +38,8 @@ async function run(): Promise<void> {
   // stdout is the connection: whatever else prints goes to stderr, which the app keeps for its error.
   const write = process.stdout.write.bind(process.stdout);
   process.stdout.write = process.stderr.write.bind(process.stderr);
-  configure(readOptions(process.argv.slice(2)));
+  const options = readOptions(process.argv.slice(2));
+  configure(options);
   logConsole(mainLogFile());
   // Electron logs these and goes on; Node alone would end every session over one.
   process.on("unhandledRejection", (e) => console.error("Nobody waited for this:", e));
@@ -100,6 +102,7 @@ async function run(): Promise<void> {
 
   // The order is the Electron app's (src/main.ts).
   await followLanguage(() => undefined);
+  if (options.electronData) await offerToCarry(options.electronData, options.data);
   await useNetwork({ ...envFileSettings(), ...process.env });
   await Promise.race([syncRemotePolicy(), new Promise((r) => setTimeout(r, 5_000))]);
   setInterval(() => void syncRemotePolicy(), 60 * 60 * 1000).unref();

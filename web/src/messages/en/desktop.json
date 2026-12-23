@@ -252,7 +252,16 @@
     "pluginInstallAllow": "{action, select, update {Update} other {Install and turn on}}",
     "pluginRemoveMessage": "Remove the plugin {name}?",
     "pluginRemoveDetail": "Its folder is deleted, with any changes you made in it:\n{dir}",
-    "pluginRemoveAllow": "Remove"
+    "pluginRemoveAllow": "Remove",
+    "carryMessage": "Copy your Code projects and sessions from the other NeuralGTR app?",
+    "carryDetail": "Your projects, their sessions and checkpoints, and your automations are copied. Nothing changes in the other app. Automations arrive turned off, so they don't run twice. Chats, settings, your account and your keys aren't copied yet.",
+    "carryCopy": "Copy",
+    "carryNot": "Don't Copy",
+    "carryFailed": "Nothing could be copied.",
+    "carryFailedDetail": "The other app's data is as it was. Check that there is enough free space on the disk. You'll be asked again at the next start.",
+    "carrySome": "{count, plural, one {# item couldn't be read and wasn't copied.} other {# items couldn't be read and weren't copied.}}",
+    "carrySomeDetail": "Everything else is here. The other app still has it all. The log names what is missing.",
+    "carryOk": "OK"
   },
   "computer": {
     "runMessage": "Run this command on your computer?",

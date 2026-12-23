@@ -76,7 +76,7 @@ beforeAll(async () => {
   const resources = path.join(base, "resources");
   mkdirSync(path.join(resources, "agent-host"), { recursive: true });
   writeFileSync(path.join(resources, "agent-host", "host.cjs"), "");
-  configure({ data, logs: path.join(data, "logs"), downloads: base, resources, version: "1.2.3", languages: ["en-US"] });
+  configure({ data, logs: path.join(data, "logs"), downloads: base, resources, version: "1.2.3", languages: ["en-US"], electronData: null });
   const write = (line: string) => {
     expect(line).not.toContain("\n");
     lines.push(JSON.parse(line) as Line);

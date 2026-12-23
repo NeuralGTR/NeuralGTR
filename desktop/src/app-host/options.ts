@@ -12,15 +12,17 @@ export interface Options {
   /** The packaged app's resources (the web app, the agent host, the bundled programs); null when run from this repository. */
   resources: string | null;
   version: string;
+  /** The Electron app's data folder, to offer a copy of it (carry.ts); null without one. */
+  electronData: string | null;
   /** The system's languages, the preferred one first ("de-DE"). */
   languages: string[];
 }
 
 export function readOptions(args: string[]): Options {
   const text = { type: "string" } as const;
-  const { values } = parseArgs({ args, options: { data: text, logs: text, downloads: text, resources: text, version: text, languages: text } });
+  const { values } = parseArgs({ args, options: { data: text, logs: text, downloads: text, resources: text, version: text, languages: text, "electron-data": text } });
   for (const [name, v] of Object.entries(values)) {
-    if (["data", "logs", "downloads", "resources"].includes(name) && !path.isAbsolute(v)) throw new Error(`--${name} must be a full path.`);
+    if (["data", "logs", "downloads", "resources", "electron-data"].includes(name) && !path.isAbsolute(v)) throw new Error(`--${name} must be a full path.`);
   }
   if (!values.data) throw new Error("--data must say where the app keeps its data.");
   if (!values.version || !/^\d+\.\d+\.\d+/.test(values.version)) throw new Error("--version must be the app's version.");
@@ -30,6 +32,7 @@ export function readOptions(args: string[]): Options {
     downloads: path.resolve(values.downloads ?? path.join(os.homedir(), "Downloads")),
     resources: values.resources ? path.resolve(values.resources) : null,
     version: values.version,
+    electronData: values["electron-data"] ? path.resolve(values["electron-data"]) : null,
     languages: (values.languages ?? "").split(",").filter(Boolean),
   };
 }

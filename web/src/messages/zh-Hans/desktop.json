@@ -252,7 +252,16 @@
     "pluginInstallAllow": "{action, select, update {更新} other {安装并启用}}",
     "pluginRemoveMessage": "移除插件 {name}？",
     "pluginRemoveDetail": "其文件夹将被删除，包括你在其中所做的更改：\n{dir}",
-    "pluginRemoveAllow": "移除"
+    "pluginRemoveAllow": "移除",
+    "carryMessage": "要从另一个 NeuralGTR 应用复制 Code 项目和会话吗？",
+    "carryDetail": "将复制你的项目及其会话和检查点，以及你的自动化。另一个应用不会有任何改变。自动化复制后处于关闭状态，以免运行两次。聊天、设置、你的账户和密钥暂时不会复制。",
+    "carryCopy": "复制",
+    "carryNot": "不复制",
+    "carryFailed": "未能复制任何内容。",
+    "carryFailedDetail": "另一个应用的数据保持原样。请检查磁盘是否有足够的可用空间。下次启动时会再次询问你。",
+    "carrySome": "{count, plural, other {有 # 项无法读取，未复制。}}",
+    "carrySomeDetail": "其他内容都在这里。另一个应用仍保留全部内容。日志中写明了缺少什么。",
+    "carryOk": "好"
   },
   "computer": {
     "runMessage": "在你的电脑上运行此命令吗？",

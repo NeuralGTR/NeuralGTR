@@ -90,6 +90,11 @@ pub fn data_folder() -> Option<PathBuf> {
     data_in(|name| std::env::var_os(name))
 }
 
+/// Where the Electron app keeps its data, beside ours. Only for reading: the app that is installed goes on using it.
+pub fn electron_data_folder() -> Option<PathBuf> {
+    Some(data_folder()?.with_file_name("NeuralGTR"))
+}
+
 fn data_in(env: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     let full = |name: &str| env(name).map(PathBuf::from).filter(|p| p.is_absolute());
     let parent = if cfg!(target_os = "macos") {

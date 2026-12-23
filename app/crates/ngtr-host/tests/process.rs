@@ -187,6 +187,7 @@ fn the_apps_own_host_gets_the_environment_without_what_loads_code() {
         resources: None,
         version: "1.2.3".to_owned(),
         languages: vec!["de-DE".to_owned(), "en".to_owned()],
+        electron_data: None,
     };
     let env = ["PATH", "HOME", "NODE_OPTIONS", "node_path", "NODE_EXTRA_CA_CERTS"].map(|k| (k.into(), "x".into()));
     let host = app.process(env);
@@ -212,10 +213,20 @@ fn the_apps_own_host_gets_the_environment_without_what_loads_code() {
     assert_eq!(
         AppHost {
             resources: Some("/res".into()),
+            electron_data: Some("/electron".into()),
             ..app
         }
         .process([])
-        .args[6..8],
-        ["--resources", "/res"]
+        .args[6..],
+        [
+            "--resources",
+            "/res",
+            "--version",
+            "1.2.3",
+            "--languages",
+            "de-DE,en",
+            "--electron-data",
+            "/electron"
+        ]
     );
 }
