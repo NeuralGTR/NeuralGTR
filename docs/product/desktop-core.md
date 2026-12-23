@@ -369,7 +369,29 @@ large as the web app's and growing with the system's text size. One that is wron
 lines of its own says why. In a sentence it stands on the line of the words; one too long for a narrow window gets a line of its
 own that scrolls. It is read out and copied as it was written.
 
-Not there yet: the Canvas and Preview buttons in Code, Mermaid diagrams, HTML inside an SVG illustration, and previews of files and pages. Code colors are our own reading of the common languages, and can differ in detail.
+##### Diagrams
+
+**Mermaid** needs a browser to measure its words. When a reply has a diagram, the window asks the host for a page
+(`desktop/src/app-host/diagrams.ts`), opens it a point large in the system's web view (`diagrams.rs`), and gets each diagram back as a
+picture for the light and one for the dark theme. The window draws those itself, so they scroll and lie under menus like the rest of a
+reply. Diagrams are drawn one at a time and once each, and the page is gone when none waits.
+
+A diagram's text comes from a model, so the page is treated as a stranger's:
+
+- its Content-Security-Policy lets it run only its own script and load nothing: no network, no frames, no forms
+- Mermaid is part of the app and runs in its `strict` mode, which a diagram can't change
+- the text is sent to the page as a message and is never part of its HTML
+- the web view may go nowhere, open nothing and download nothing, and keeps nothing
+- the window takes messages only from the page itself, and only the answer it waits for. What comes back is read as a picture
+
+One that takes more than 20 seconds is given up, and the next gets a new page. A broken diagram shows its source and what is wrong.
+Where there is no web view, the source is shown with a note.
+
+Different from the web app: the words are part of the drawing, not HTML, so those in a state diagram stand at the left of their boxes,
+and a diagram that asks for HTML in its words shows its source. **On Linux** diagrams show their source for now: WebKitGTK would have to be on every
+computer for the app to start at all, and Wayland has no web view yet.
+
+Not there yet: the Canvas and Preview buttons in Code, HTML inside an SVG illustration, and previews of files and pages. Code colors are our own reading of the common languages, and can differ in detail.
 
 ### The message field
 

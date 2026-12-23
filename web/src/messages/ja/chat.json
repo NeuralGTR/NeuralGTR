@@ -526,6 +526,7 @@
     "downloadSvg": "SVG をダウンロード",
     "drawing": "描いています",
     "diagram2": "図",
+    "cantDraw": "このコンピューターでは図を描画できません。これは図のソースです。",
     "diagramError": "図のエラー：{value}",
     "diagram3": "図",
     "illustration2": "イラスト"

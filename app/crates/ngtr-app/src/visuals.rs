@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 use std::panic::catch_unwind;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use everglass::kurbo::{Affine, BezPath, Point, Shape as _, Stroke, StrokeOpts, stroke};
 use everglass::prelude::*;
@@ -187,6 +188,8 @@ pub struct Illustration {
     dark: Option<Image>,
     /// How wide it asks to be; none when it takes all there is.
     wide: Option<f32>,
+    /// The file to save, when its source isn't one: in the light and in the dark theme.
+    files: Option<[Arc<str>; 2]>,
     ems: Option<Ems>,
 }
 
@@ -207,6 +210,18 @@ impl Illustration {
             light,
             dark,
             wide,
+            files: None,
+            ems: None,
+        })
+    }
+
+    /// A diagram, as the page drew it for each theme.
+    pub(crate) fn of_diagram([light, dark]: [crate::diagrams::Sheet; 2]) -> Result<Self, String> {
+        Ok(Self {
+            light: Image::decode(&light.png)?,
+            dark: Some(Image::decode(&dark.png)?),
+            wide: Some(light.width),
+            files: Some([light.svg.into(), dark.svg.into()]),
             ems: None,
         })
     }
@@ -370,6 +385,9 @@ fn kind(language: Option<&str>, source: &str) -> Option<&'static str> {
     if l.eq_ignore_ascii_case("svg") || ((l.is_empty() || l.eq_ignore_ascii_case("xml")) && marked()) {
         return Some("svg");
     }
+    if l.eq_ignore_ascii_case("mermaid") || l.eq_ignore_ascii_case("mmd") {
+        return Some("mermaid");
+    }
     let known = ["chart", "choices", "quiz", "flashcards"].into_iter();
     known.chain([REPLY]).find(|k| l.eq_ignore_ascii_case(k))
 }
@@ -436,6 +454,9 @@ impl Desk {
         }
         let mine = &mut Rc::make_mut(&mut self.reading).visuals;
         mine.drawn.insert(key.clone(), Drawn::Asked);
+        if let Some(source) = key.strip_prefix("mermaid\0") {
+            return self.diagrams.add(source);
+        }
         if key.starts_with("svg\0") {
             return mine.waiting.push((key, None));
         }
@@ -476,6 +497,9 @@ impl Desk {
     }
 
     pub(crate) fn visual_drawn(&mut self, key: String, answer: Result<Value, String>) {
+        if key == crate::diagrams::PAGE {
+            return self.diagrams.page_came(answer);
+        }
         let mut drawn = Drawn::read(answer);
         if let Drawn::Shapes(f) = &drawn {
             let mine = &mut Rc::make_mut(&mut self.reading).visuals;
@@ -700,7 +724,7 @@ impl Paper<'_> {
             (Some(Drawn::Quiz(q)), _) => self.quiz(&key, q, visuals.quizzes.get(&key).unwrap_or(&Sitting::default())),
             (Some(Drawn::Flashcards(c)), _) => self.flashcards(&key, c, visuals.decks.get(&key).unwrap_or(&Deck::default())),
             (Some(Drawn::Reply(blocks)), _) => self.blocks(blocks),
-            (drawn, "svg") => self.illustration(&key, drawn, source),
+            (drawn, "svg" | "mermaid") => self.illustration(&key, drawn, source),
             (_, REPLY) => self.no_quiz("quiz", None, source),
             (Some(Drawn::Chart(c)), _) => self.chart(&key, c),
             (Some(Drawn::Choices(c)), _) => self.choices(&key, c),
@@ -814,15 +838,34 @@ impl Paper<'_> {
         let quiet = |s: String| row().px(16.0).py(12.0).child(self.quiet(s));
         let open = self.how.visuals.as_table.contains(key);
         let mut wrong = false;
+        let diagram = key.starts_with("mermaid\0");
+        // The first word says which kind it is (`DiagramBlock` in diagram-block.tsx).
+        let name = if diagram {
+            let first = source.split_whitespace().next().unwrap_or("diagram");
+            let label = first
+                .strip_suffix(|c: char| c.is_ascii_digit())
+                .and_then(|l| l.strip_suffix("-v"))
+                .unwrap_or(first);
+            w.say("chat.diagramBlock.diagram", &[("label", label.into())])
+        } else {
+            say("illustration")
+        };
         let inside = match drawn {
             Some(Drawn::Svg(d)) => {
                 let image = d.dark.as_ref().filter(|_| t.dark).unwrap_or(&d.light);
-                let shown = everglass::image(image).label(say("illustration2"));
+                let shown = everglass::image(image).label(say(if diagram { "diagram3" } else { "illustration2" }));
                 let shown = match d.wide {
-                    Some(wide) => row().justify(Justify::Center).child(shown.max_w(wide)),
+                    // Smaller where there is less room, never larger than it is.
+                    Some(wide) => row()
+                        .justify(Justify::Center)
+                        .child(col().align(Align::Stretch).grow().max_w(wide).child(shown)),
                     None => col().align(Align::Stretch).child(shown),
                 };
                 col().align(Align::Stretch).scroll().max_h(1200.0).child(shown.p(16.0))
+            }
+            Some(Drawn::Wrong(why)) if why.is_empty() => {
+                wrong = true;
+                quiet(w.t("chat.diagramBlock.cantDraw"))
             }
             Some(Drawn::Wrong(why)) => {
                 wrong = true;
@@ -830,7 +873,11 @@ impl Paper<'_> {
                 let words = w.say("chat.diagramBlock.diagramError", &[("value", why.into())]);
                 row().px(16.0).py(12.0).child(self.quiet(words).color(t.danger))
             }
-            _ => quiet(format!("{} {}…", say("drawing"), say("illustration"))),
+            _ => quiet(format!(
+                "{} {}…",
+                say("drawing"),
+                say(if diagram { "diagram2" } else { "illustration" })
+            )),
         };
         let done = matches!(drawn, Some(Drawn::Svg(_)));
         let code = (wrong || (open && done)).then(|| {
@@ -839,19 +886,26 @@ impl Paper<'_> {
             let code = col().align(Align::Stretch).scroll().max_h(320.0).fill(style::code(t)).child(code);
             col().align(Align::Stretch).child(ui::divider(t)).child(code)
         });
+        let file = match drawn {
+            Some(Drawn::Svg(Illustration {
+                files: Some([light, dark]),
+                ..
+            })) => if t.dark { dark } else { light }.to_string(),
+            _ => source.to_owned(),
+        };
         let save = done.then(|| {
             self.tool(
                 None,
                 Some(say("svg")),
                 say("downloadSvg"),
-                Msg::Save("diagram.svg".to_owned(), source.to_owned()),
+                Msg::Save("diagram.svg".to_owned(), file),
             )
         });
         let tools = std::iter::once(self.turned(say("code"), open, Visual::Flip(key.to_owned())))
             .chain(save)
             .chain([self.copy(source.to_owned(), false)]);
         let inside = col().align(Align::Stretch).child(inside).maybe(code);
-        self.frame(say("illustration"), None, tools, inside)
+        self.frame(name, None, tools, inside)
     }
 
     /// The chart of a table's column, inside the table's frame.

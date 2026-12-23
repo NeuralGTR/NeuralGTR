@@ -9,6 +9,7 @@ import { parseChoices, quizQuestionAsChoices, type Choices } from "@/lib/visuals
 import { parseFlashcards, parseQuiz, splitTextFlashcards, splitTextQuiz, type Flashcards, type Quiz } from "@/lib/visuals/quiz";
 import { quoteBareCallouts, tableChart } from "@/lib/visuals/visuals";
 
+import { drawer, type Drawer } from "./diagrams.js";
 import { formula, type Formula } from "./formula.js";
 
 /** Longer than any chart worth reading, and short enough to answer at once. */
@@ -22,6 +23,8 @@ export type Visual =
   | { kind: "quiz"; quiz: Quiz }
   | { kind: "flashcards"; flashcards: Flashcards }
   | { kind: "math"; formula: Formula }
+  /** The page that draws diagrams, which the window opens once it has one to draw. */
+  | Drawer
   | { kind: "reply"; text: string }
   | { kind: "wrong"; error: string };
 
@@ -48,6 +51,7 @@ export function visualOf(a: Record<string, unknown>): Visual {
   const source = typeof a.source === "string" ? a.source : "";
   const row = (r: unknown) => (Array.isArray(r) ? r.map(String) : []);
   if (source.length > LONGEST) throw new Error("Too long to draw.");
+  if (a.kind === "drawer") return drawer();
   if (a.kind === "chart") return chart(source, a.at);
   if (a.kind === "math") {
     try {

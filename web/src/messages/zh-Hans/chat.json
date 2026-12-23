@@ -526,6 +526,7 @@
     "downloadSvg": "下载 SVG",
     "drawing": "正在绘制",
     "diagram2": "图示",
+    "cantDraw": "此电脑无法绘制图表。以下是图表的源代码。",
     "diagramError": "图示错误：{value}",
     "diagram3": "图示",
     "illustration2": "插图"

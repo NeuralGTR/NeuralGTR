@@ -25,6 +25,7 @@ mod connectors_settings;
 mod describe;
 mod desk;
 mod devices_settings;
+mod diagrams;
 mod first;
 mod foot;
 mod handoff;

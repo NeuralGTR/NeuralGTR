@@ -526,6 +526,7 @@
     "downloadSvg": "SVG herunterladen",
     "drawing": "Zeichnet",
     "diagram2": "Diagramm",
+    "cantDraw": "Diagramme können auf diesem Computer nicht gezeichnet werden. Das ist der Quelltext des Diagramms.",
     "diagramError": "Diagrammfehler: {value}",
     "diagram3": "Diagramm",
     "illustration2": "Illustration"

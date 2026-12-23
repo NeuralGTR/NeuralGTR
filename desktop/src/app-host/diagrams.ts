@@ -1,0 +1,97 @@
+/**
+ * The page that draws Mermaid diagrams for the native app (docs/product/desktop-core.md#diagrams). Mermaid needs a browser to
+ * measure its words, so the window opens this page in the system's web view, too small to be seen, and gets each diagram back
+ * as a picture. A diagram's text comes from a model: the page reaches no network and has no frames, and the text is never part
+ * of the page itself.
+ */
+
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export type Drawer = { kind: "drawer"; page: string; parts: string[] };
+
+/** Mermaid, compressed and as text (scripts/build-main.mjs puts it beside the host). */
+const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "app-host-mermaid.txt");
+/** Told to the page in pieces: a page may be 2 MB at most on Windows. */
+const PIECE = 400_000;
+
+/** What runs in the page. It is written out as text, so it uses nothing from around it. */
+/* v8 ignore start */
+function run(nonce: string): void {
+  type Mermaid = { initialize(o: object): void; render(id: string, text: string, room: Element): Promise<{ svg: string }> };
+  const say = (m: object) => (window as unknown as { ipc: { postMessage(s: string): void } }).ipc.postMessage(JSON.stringify(m));
+  const room = document.getElementById("room")!;
+  const parts: string[] = [];
+  let count = 0;
+
+  async function load() {
+    const packed = Uint8Array.from(atob(parts.splice(0).join("")), (c) => c.charCodeAt(0));
+    const script = document.createElement("script");
+    script.nonce = nonce;
+    script.textContent = await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    document.head.append(script);
+    say({ loaded: true });
+  }
+
+  async function picture(text: string, dark: boolean) {
+    const mermaid = (window as unknown as { mermaid: Mermaid }).mermaid;
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: dark ? "dark" : "default",
+      securityLevel: "strict",
+      suppressErrorRendering: true,
+      // Words as shapes of the drawing: HTML in one can't be made a picture.
+      htmlLabels: false,
+      flowchart: { htmlLabels: false },
+      secure: ["secure", "securityLevel", "startOnLoad", "maxTextSize", "maxEdges", "suppressErrorRendering", "htmlLabels"],
+    });
+    room.innerHTML = (await mermaid.render(`d${++count}`, text, room)).svg;
+    const svg = room.querySelector("svg")!;
+    const box = svg.viewBox.baseVal;
+    const width = Math.max(1, Math.ceil(box?.width || svg.getBoundingClientRect().width));
+    const height = Math.max(1, Math.ceil(box?.height || svg.getBoundingClientRect().height));
+    svg.setAttribute("width", String(width));
+    svg.setAttribute("height", String(height));
+    const words = new XMLSerializer().serializeToString(svg);
+    const image = new Image();
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(words)}`;
+    await image.decode();
+    const by = Math.min(2, 4096 / width, 4096 / height);
+    const sheet = document.createElement("canvas");
+    sheet.width = Math.max(1, Math.round(width * by));
+    sheet.height = Math.max(1, Math.round(height * by));
+    sheet.getContext("2d")!.drawImage(image, 0, 0, sheet.width, sheet.height);
+    return { width, svg: words, png: sheet.toDataURL("image/png").split(",")[1] };
+  }
+
+  const why = (e: unknown) => String((e as Error)?.message ?? e);
+  addEventListener("everglass", (e) => {
+    const m = JSON.parse(String((e as CustomEvent).detail)) as { part?: string; load?: true; id?: number; text?: string };
+    if (typeof m.part === "string") parts.push(m.part);
+    else if (m.load) load().catch((e) => say({ failed: why(e) }));
+    else if (typeof m.text === "string") {
+      const { id, text } = m;
+      (async () => say({ id, light: await picture(text, false), dark: await picture(text, true) }))()
+        .catch((e) => say({ id, error: why(e) }))
+        .finally(() => room.replaceChildren());
+    }
+  });
+  say({ ready: true });
+}
+/* v8 ignore stop */
+
+export function drawerPage(): string {
+  const nonce = randomBytes(18).toString("base64");
+  const policy = `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><title>Diagrams</title>
+<style>html,body{margin:0;overflow:hidden}#room{position:absolute;top:0;left:0;width:800px}</style></head>
+<body><div id="room"></div><script nonce="${nonce}">(${run.toString()})(${JSON.stringify(nonce)});</script></body></html>`;
+}
+
+export function drawer(): Drawer {
+  if (!existsSync(FILE)) throw new Error("This build can't draw diagrams.");
+  const packed = readFileSync(FILE, "utf8");
+  return { kind: "drawer", page: drawerPage(), parts: packed.match(new RegExp(`.{1,${PIECE}}`, "gs")) ?? [] };
+}

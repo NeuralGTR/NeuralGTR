@@ -4024,6 +4024,19 @@ resolver that loads no file or address, so only pictures written into the SVG it
 Everglass, because Everglass's own SVG support draws no words. AVIF stays without a preview:
 `image` reads it only through a C library.
 
+## 2026-12-23: A page nobody sees draws the native app's diagrams
+
+Mermaid (MIT) works only in a browser. A web view for each diagram would lie in front of menus, change its size while scrolling on
+Windows and Linux, and keep a browser running for every diagram in a long session. So one page, there only while something waits, turns
+diagrams into pictures, and the window draws them ([desktop-core.md](../product/desktop-core.md#diagrams)). Mermaid ships with
+the host instead of coming from jsDelivr as in the web app, so the page needs no network at all; it is told to the page in pieces,
+since a page can be 2 MB at most on Windows. Both have the same version, which a test checks.
+
+This turns on Everglass's `web` feature on macOS and Windows. It brings `wry` (MIT or Apache-2.0) and, on macOS, `option-ext`
+(MPL-2.0, which may be combined with the AGPL). On Linux it stays off: the program would link to WebKitGTK and not start without it,
+which every package would have to bring, and it shows nothing on Wayland. That is to be solved before the native app replaces the
+Electron one.
+
 ## 2026-12-23: Formulas in the native app come from MathJax
 
 The web app lays formulas out with KaTeX, whose output is HTML that only a browser can place. MathJax (Apache-2.0, with its TeX font)

@@ -210,6 +210,8 @@ pub enum Msg {
     /// A picture in the Markdown file shown, for this question, by the address the file gives it.
     Pictured(u64, String, Option<crate::markdown::Drawing>),
     /// An illustration in a reply, by its key.
+    /// What the page that draws diagrams did, or didn't in time.
+    Diagram(crate::diagrams::Heard),
     Illustrated(String, Result<crate::visuals::Illustration, String>),
     /// The subagents above the message field, folded or not.
     Subagents(bool),
@@ -315,6 +317,7 @@ pub struct Desk {
     /// Rows the user opened.
     pub(crate) unfolded: Rc<HashSet<String>>,
     pub(crate) reading: Rc<Reading>,
+    pub(crate) diagrams: crate::diagrams::Diagrams,
     pub(crate) slash: Slash,
     pub(crate) mention: Mention,
     /// Why the models couldn't be listed.
@@ -410,6 +413,7 @@ impl Desk {
             talk: Rc::default(),
             unfolded: Rc::default(),
             reading: Rc::default(),
+            diagrams: crate::diagrams::Diagrams::default(),
             slash: Slash::default(),
             mention: Mention::default(),
             no_models: None,
@@ -1123,6 +1127,7 @@ impl App for Desk {
             Msg::Reply(Tag::Pane(ask, project), reply) => self.pane_replied(ask, &project, reply, cx),
             Msg::Previewed(asked, drawn) => self.preview_drawn(asked, drawn),
             Msg::Pictured(asked, name, image) => self.pictured(asked, name, image),
+            Msg::Diagram(heard) => self.diagram(heard, cx),
             Msg::Illustrated(key, drawn) => self.illustrated(key, drawn),
             Msg::Reply(Tag::Automation(sent), answer) => self.automation_answered(sent, answer, cx),
             Msg::Reply(Tag::Skill(ask, project), answer) => self.skill_answered(ask, &project, answer, cx),
@@ -1413,6 +1418,7 @@ impl App for Desk {
             Msg::Quiet => self.said = None,
         }
         self.illustrate(cx);
+        self.draw_diagrams(cx);
     }
 
     fn key(&self, key: &Key, mods: Mods) -> Option<Msg> {
@@ -1449,7 +1455,8 @@ impl App for Desk {
     }
 
     fn view(&self, env: &Env) -> El<Msg> {
-        self.window(env)
+        // The page has to be on screen to draw, whatever else is.
+        self.window(env).maybe(self.drawing_page())
     }
 }
 

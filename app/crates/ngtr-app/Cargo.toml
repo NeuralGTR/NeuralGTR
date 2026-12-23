@@ -25,6 +25,10 @@ serde_json.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread"] }
 uuid.workspace = true
 
+# The page that draws diagrams. Not on Linux yet: there it would need WebKitGTK on every computer to start at all.
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+everglass = { workspace = true, features = ["web"] }
+
 [dev-dependencies]
 everglass = { workspace = true, features = ["agent"] }
 pretty_assertions.workspace = true

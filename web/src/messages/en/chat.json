@@ -526,6 +526,7 @@
     "downloadSvg": "Download SVG",
     "drawing": "Drawing",
     "diagram2": "diagram",
+    "cantDraw": "Diagrams can't be drawn on this computer. This is the diagram's source.",
     "diagramError": "Diagram error: {value}",
     "diagram3": "Diagram",
     "illustration2": "Illustration"

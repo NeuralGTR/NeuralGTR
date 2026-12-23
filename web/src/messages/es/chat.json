@@ -526,6 +526,7 @@
     "downloadSvg": "Descargar SVG",
     "drawing": "Dibujando",
     "diagram2": "diagrama",
+    "cantDraw": "No se pueden dibujar diagramas en este ordenador. Este es el código del diagrama.",
     "diagramError": "Error en el diagrama: {value}",
     "diagram3": "Diagrama",
     "illustration2": "Ilustración"
