@@ -4023,3 +4023,10 @@ Apache-2.0), which Everglass uses for its pictures, draws SVG with its words as 
 resolver that loads no file or address, so only pictures written into the SVG itself show. Drawing happens in `ngtr-pictures`, not in
 Everglass, because Everglass's own SVG support draws no words. AVIF stays without a preview:
 `image` reads it only through a C library.
+
+## 2026-12-23: Formulas in the native app come from MathJax
+
+The web app lays formulas out with KaTeX, whose output is HTML that only a browser can place. MathJax (Apache-2.0, with its TeX font)
+gives the same letters as SVG shapes in Node, a few milliseconds each, so the app's host makes them and the window draws them like any
+other SVG. It is bundled into the host only: the web app stays with KaTeX, which is smaller to load. Line breaking inside a formula is
+off, since it gives several drawings for one.

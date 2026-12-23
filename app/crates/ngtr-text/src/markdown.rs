@@ -110,6 +110,8 @@ pub enum Inline {
 const DEEPEST: usize = 64;
 /// Stands for a single `$` while parsing, since prices aren't math. A code point no text may use.
 const DOLLAR: char = '\u{FDD0}';
+/// Follows each `\[` while parsing: a formula that starts with it was in brackets, not in dollars.
+const BRACKET: char = '\u{FDD1}';
 
 /// The blocks of a finished text.
 pub fn parse(text: &str) -> Vec<Block> {
@@ -192,7 +194,7 @@ fn read(text: &str) -> Vec<Block> {
     blocks(parse_document(&arena, &text, &options()), 0)
 }
 
-/// Replaces each `$` that stands alone.
+/// Replaces each `$` that stands alone, and marks each `\[`.
 fn hide_dollars(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut before = '\0';
@@ -200,34 +202,77 @@ fn hide_dollars(text: &str) -> String {
     while let Some(c) = chars.next() {
         let alone = c == '$' && !matches!(before, '$' | '\\') && chars.peek() != Some(&'$');
         out.push(if alone { DOLLAR } else { c });
+        if c == '[' && before == '\\' {
+            out.push(BRACKET);
+        }
         before = c;
     }
     out
 }
 
 fn shown(text: &str) -> String {
-    text.replace(DOLLAR, "$")
+    text.replace(DOLLAR, "$").replace(BRACKET, "")
 }
 
 fn blocks<'a>(parent: &'a AstNode<'a>, depth: usize) -> Vec<Block> {
     if depth > DEEPEST {
         return Vec::new();
     }
-    parent.children().filter_map(|node| block(node, depth + 1)).collect()
+    let mut all = Vec::new();
+    for node in parent.children() {
+        if matches!(node.data().value, NodeValue::Paragraph) {
+            paragraph(inlines(node, depth + 1), &mut all);
+        } else {
+            all.extend(block(node, depth + 1));
+        }
+    }
+    all
+}
+
+/// A formula in `\[ \]` stands on lines of its own, wherever in a paragraph it was written.
+fn paragraph(line: Vec<Inline>, all: &mut Vec<Block>) {
+    let mut words: Vec<Inline> = Vec::new();
+    let end = |words: &mut Vec<Inline>, all: &mut Vec<Block>| {
+        let blank = |i: &Inline| matches!(i, Inline::LineBreak) || matches!(i, Inline::Text(s) if s.trim().is_empty());
+        while words.last().is_some_and(blank) {
+            words.pop();
+        }
+        if !words.is_empty() {
+            if let Some(Inline::Text(s)) = words.last_mut() {
+                s.truncate(s.trim_end().len());
+            }
+            all.push(Block::Paragraph(std::mem::take(words)));
+        }
+    };
+    for part in line {
+        match part {
+            Inline::Math { tex, display: true } => {
+                end(&mut words, all);
+                let tex = tex.trim().to_owned();
+                all.push(Block::Math { tex, closed: true });
+            }
+            // What follows a formula starts a line.
+            Inline::Text(s) if words.is_empty() && matches!(all.last(), Some(Block::Math { .. })) => {
+                let s = s.trim_start();
+                if !s.is_empty() {
+                    words.push(Inline::Text(s.to_owned()));
+                }
+            }
+            Inline::LineBreak if words.is_empty() => {}
+            part => words.push(part),
+        }
+    }
+    end(&mut words, all);
 }
 
 fn block<'a>(node: &'a AstNode<'a>, depth: usize) -> Option<Block> {
     Some(match &node.data().value {
         NodeValue::Paragraph => {
-            let mut content = inlines(node, depth);
-            match content.as_mut_slice() {
-                [] => return None,
-                [Inline::Math { tex, display: true }] => Block::Math {
-                    tex: std::mem::take(tex).trim().to_owned(),
-                    closed: true,
-                },
-                _ => Block::Paragraph(content),
+            let content = inlines(node, depth);
+            if content.is_empty() {
+                return None;
             }
+            Block::Paragraph(content)
         }
         NodeValue::Heading(h) => Block::Heading {
             level: h.level,
@@ -323,7 +368,8 @@ fn inline<'a>(node: &'a AstNode<'a>, depth: usize, out: &mut Vec<Inline>) {
         NodeValue::Strikethrough(_) => Inline::Strikethrough(inner()),
         NodeValue::Math(m) => Inline::Math {
             tex: shown(&m.literal),
-            display: m.display_math,
+            // In dollars on one line it is part of the line, as in the web app.
+            display: m.literal.starts_with(BRACKET),
         },
         NodeValue::FootnoteReference(f) => Inline::FootnoteMark(f.name.clone()),
         NodeValue::Link(l) => match safe(&l.url) {

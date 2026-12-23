@@ -231,7 +231,7 @@ fn a_quiz_in_lettered_text_hides_its_answers_until_it_is_one() {
     let (mut s, _stage) = open(view(&written(14), false));
     assert!(s.look().contains("1 / 3") && !s.look().contains("Paris"), "{}", s.look());
     // Two lists with letters are only that.
-    let (mut s, _stage) = open(view(&written(15), false));
+    let (mut s, _stage) = open(view(&written(18), false));
     assert!(s.look().contains("cheap") && s.look().contains("dear"), "{}", s.look());
     // One question alone is an example, which the host isn't asked about.
     let (mut s, stage) = open(view("Which?\nA) 1\nB) 2\nAnswer: A", false));
@@ -280,4 +280,40 @@ fn an_illustration_keeps_its_own_size_and_a_broken_one_says_why_with_its_code() 
     s.settle();
     let look = s.look();
     assert!(look.contains("Diagram error: ") && look.contains("<rect"), "{look}");
+}
+
+#[test]
+fn a_formula_on_its_own_line_is_drawn_at_the_size_of_the_text() {
+    let tex = |at: usize| recorded()[at]["ask"]["source"].as_str().unwrap().to_owned();
+    let reply = format!("So:\n\n$$\n{}\n$$\n\n\\({}\\)\n", tex(15), tex(16));
+    let (mut s, stage) = open(view(&reply, false));
+    s.settle();
+    assert_eq!(asked(&stage), 2);
+    let size = |s: &mut Session, at: usize| s.find(&format!("image \"{}\"", tex(at))).unwrap().rect;
+    let of = |at: usize, what: &str| recorded()[at]["value"]["formula"][what].as_f64().unwrap();
+    let block = size(&mut s, 15);
+    let line = size(&mut s, 16);
+    let em = block.width() / of(15, "width");
+    assert!(em > 17.0 && em < 21.0, "letters a little larger than the text's: {em}");
+    assert!((line.height() - of(16, "height") * em).abs() < 1.5, "{line:?}");
+    assert!(block.x0 > line.x0 + 20.0, "one is in the middle, the other where a line starts");
+    assert!(s.audit_everywhere().is_empty(), "{:?}", s.audit_everywhere());
+    s.set("text 1.5").unwrap();
+    assert!(
+        (size(&mut s, 15).width() / block.width() - 1.5).abs() < 0.02,
+        "it grows with the text"
+    );
+    // One that is wrong stays as it was written, and says why.
+    let (mut s, _stage) = open(view(&format!("$$\n{}\n$$\n", tex(17)), false));
+    s.settle();
+    s.step(&format!("hover label \"{}\"", tex(17))).unwrap();
+    s.wait(1.0);
+    assert!(s.look().contains("Missing close brace"), "{}", s.look());
+}
+
+#[test]
+fn half_a_formula_isnt_read_yet() {
+    let (mut s, stage) = open(view("So:\n\n$$\n\\frac{a", true));
+    s.settle();
+    assert_eq!(asked(&stage), 0);
 }

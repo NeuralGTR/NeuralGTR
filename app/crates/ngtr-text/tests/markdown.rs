@@ -220,3 +220,24 @@ fn a_callout_without_its_quote_marks_is_one_as_in_the_web_app() {
     let first = parse("[!NOTE] Mind the gap.");
     assert!(matches!(&first[..], [Block::Callout { .. }]), "{first:?}");
 }
+
+#[test]
+fn a_formula_stands_where_the_web_app_puts_it() {
+    let math = |tex: &str| Block::Math {
+        tex: tex.into(),
+        closed: true,
+    };
+    let words = |s: &str| Block::Paragraph(vec![Inline::Text(s.into())]);
+    assert_eq!(parse("\\[ x^2 \\]"), [math("x^2")]);
+    assert_eq!(parse("So \\[x\\] and on."), [words("So"), math("x"), words("and on.")]);
+    assert_eq!(parse("- one\n  \\[x\\]\n").len(), 1);
+    // Brackets that are no formula are only that.
+    assert_eq!(parse("a \\[b"), [words("a [b")]);
+    for line in ["$$x$$", "\\(x\\)"] {
+        let blocks = parse(line);
+        assert!(
+            matches!(&blocks[..], [Block::Paragraph(l)] if matches!(&l[..], [Inline::Math { display: false, .. }])),
+            "{blocks:?}"
+        );
+    }
+}

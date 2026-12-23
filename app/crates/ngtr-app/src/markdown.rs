@@ -1,6 +1,7 @@
 //! A reply's blocks as elements, with the sizes and distances of the web app (`.prose-chat` in `globals.css`,
 //! `components/chat/markdown.tsx`).
 
+use std::cell::Cell;
 use std::collections::HashMap;
 
 use everglass::prelude::*;
@@ -10,7 +11,7 @@ use ngtr_text::table;
 
 use crate::desk::Msg;
 use crate::style::{self, Pic, hover, pic};
-use crate::visuals::{self, Column, Visual, Visuals};
+use crate::visuals::{self, Column, Visual, Visuals, lone_formula};
 use crate::words::Words;
 
 /// Wide enough to read, not wider.
@@ -28,6 +29,8 @@ pub struct Reading {
     pub sorted: HashMap<String, (usize, bool)>,
     /// The charts and questions in them.
     pub visuals: Visuals,
+    /// How much larger the user has the system's text, which formulas grow with.
+    pub scale: Cell<f32>,
     /// The pictures of the Markdown file shown, by the address the file gives them, and how wide each asks to be.
     pub pictures: HashMap<String, Drawing>,
 }
@@ -104,6 +107,7 @@ impl Paper<'_> {
         let (t, size) = (self.t, self.size);
         match b {
             Block::Paragraph(line) if self.bare && pictures(line).is_some() => self.pictures(&pictures(line).unwrap_or_default()),
+            Block::Paragraph(line) if lone_formula(line).is_some() => self.formula(lone_formula(line).unwrap_or_default(), false),
             Block::Paragraph(line) => words(t, line).font_size(size).line_height(LINE),
             Block::Heading { level, content } => words(t, content)
                 .font_size(size * heading(*level))
@@ -114,8 +118,8 @@ impl Paper<'_> {
                 let (code, language) = (text.trim_end_matches('\n'), language.as_deref().filter(|l| !l.is_empty()));
                 self.visual(language, code, *closed).unwrap_or_else(|| self.code(code, language))
             }
-            // Formulas are shown as they are written until there is something here that draws them.
-            Block::Math { tex, .. } | Block::Html(tex) => text(tex.clone()).mono().font_size(13.5).selectable(true),
+            Block::Math { tex, .. } => self.formula(tex, true),
+            Block::Html(tex) => text(tex.clone()).mono().font_size(13.5).selectable(true),
             Block::Quote(inside) => row()
                 .align(Align::Stretch)
                 .gap(size)

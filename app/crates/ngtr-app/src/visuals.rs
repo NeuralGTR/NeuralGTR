@@ -9,7 +9,7 @@ use std::rc::Rc;
 use everglass::kurbo::{Affine, BezPath, Point, Stroke, StrokeOpts, stroke};
 use everglass::prelude::*;
 use everglass::{Color, Image, Pen, Track};
-use ngtr_text::markdown::{Block, parse};
+use ngtr_text::markdown::{Block, Inline, parse};
 use ngtr_text::table;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -145,24 +145,42 @@ pub struct Illustration {
     dark: Option<Image>,
     /// How wide it asks to be; none when it takes all there is.
     wide: Option<f32>,
+    /// How wide and high a formula is, in ems of its letters.
+    ems: Option<(f32, f32)>,
 }
 
 impl Illustration {
     /// Takes a while; a drawing may also stop its reader halfway.
-    fn draw(source: &str) -> Result<Self, String> {
+    fn draw(source: &str, room: f32) -> Result<Self, String> {
         // `inlineDocument` in `web/src/lib/visuals/preview.ts`.
         let one = |ink| {
             let d =
-                catch_unwind(|| ngtr_pictures::svg(source, ROOM, ink)).unwrap_or_else(|_| Err(ngtr_pictures::Unreadable.to_string()))?;
+                catch_unwind(|| ngtr_pictures::svg(source, room, ink)).unwrap_or_else(|_| Err(ngtr_pictures::Unreadable.to_string()))?;
             let image = Image::from_rgba(d.width, d.height, d.pixels).ok_or_else(|| ngtr_pictures::Unreadable.to_string())?;
             Ok::<_, String>((image, d.wide))
         };
         let (light, wide) = one("#0d0d0d")?;
         let follows = source.to_ascii_lowercase().contains("currentcolor");
         let dark = if follows { Some(one("#ececec")?.0) } else { None };
-        Ok(Self { light, dark, wide })
+        Ok(Self {
+            light,
+            dark,
+            wide,
+            ems: None,
+        })
     }
 }
+
+/// `Formula` in `desktop/src/app-host/formula.ts`.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Shapes {
+    svg: String,
+    width: f32,
+    height: f32,
+}
+
+/// KaTeX's letters are this much larger than the text around them.
+const LETTERS: f32 = 1.21;
 
 /// What came of asking the host for one.
 #[derive(Debug, Clone, PartialEq)]
@@ -175,6 +193,8 @@ pub enum Drawn {
     /// A whole reply, once a quiz in it is a block of its own.
     Reply(Rc<Vec<Block>>),
     Svg(Illustration),
+    /// A formula the host read, which isn't drawn yet.
+    Shapes(Shapes),
     /// It can't be drawn, and why.
     Wrong(String),
 }
@@ -189,6 +209,7 @@ impl Drawn {
             Quiz { quiz: Quiz },
             Flashcards { flashcards: Flashcards },
             Reply { text: String },
+            Math { formula: Shapes },
             Wrong { error: String },
         }
         match answer.and_then(|v| serde_json::from_value(v).map_err(|e| e.to_string())) {
@@ -200,6 +221,7 @@ impl Drawn {
                 }
                 Drawn::Chart(Rc::from(chart))
             }
+            Ok(Answer::Math { formula }) => Drawn::Shapes(formula),
             Ok(Answer::Choices { choices }) => Drawn::Choices(Rc::new(choices)),
             Ok(Answer::Quiz { quiz }) => Drawn::Quiz(Rc::new(quiz)),
             Ok(Answer::Flashcards { flashcards }) => Drawn::Flashcards(Rc::new(flashcards)),
@@ -247,7 +269,7 @@ pub struct Visuals {
     quizzes: HashMap<String, Sitting>,
     decks: HashMap<String, Deck>,
     /// Illustrations nobody began to draw yet.
-    waiting: Vec<String>,
+    waiting: Vec<(String, Option<Shapes>)>,
 }
 
 fn key(kind: &str, source: &str) -> String {
@@ -256,6 +278,18 @@ fn key(kind: &str, source: &str) -> String {
 
 pub(crate) fn column_key(table: &str, at: usize) -> String {
     format!("column\0{at}\0{table}")
+}
+
+fn math_key(tex: &str, display: bool) -> String {
+    key(if display { "math-block" } else { "math" }, tex)
+}
+
+/// The formula a line is, when there is nothing else in it.
+pub(crate) fn lone_formula(line: &[Inline]) -> Option<&str> {
+    match line {
+        [Inline::Math { tex, .. }] => Some(tex),
+        _ => None,
+    }
 }
 
 /// Fences that are drawn here once they are whole.
@@ -299,6 +333,12 @@ impl Desk {
                         self.draw_visual(key(kind, source), ask);
                     }
                 }
+                Block::Math { tex, closed: true } => self.draw_formula(tex, true),
+                Block::Paragraph(line) => {
+                    if let Some(tex) = lone_formula(line) {
+                        self.draw_formula(tex, false);
+                    }
+                }
                 Block::Quote(inside) | Block::Callout { blocks: inside, .. } | Block::Footnote { blocks: inside, .. } => {
                     self.draw_visuals(inside)
                 }
@@ -308,6 +348,11 @@ impl Desk {
         }
     }
 
+    fn draw_formula(&mut self, tex: &str, display: bool) {
+        let ask = || json!({ "kind": "math", "source": tex, "display": display });
+        self.draw_visual(math_key(tex, display), ask);
+    }
+
     fn draw_visual(&mut self, key: String, ask: impl FnOnce() -> Value) {
         if self.reading.visuals.drawn.contains_key(&key) {
             return;
@@ -315,7 +360,7 @@ impl Desk {
         let mine = &mut Rc::make_mut(&mut self.reading).visuals;
         mine.drawn.insert(key.clone(), Drawn::Asked);
         if key.starts_with("svg\0") {
-            return mine.waiting.push(key);
+            return mine.waiting.push((key, None));
         }
         self.out(Out::Call(Tag::Visual(key), "app:visual", Some(ask())));
     }
@@ -325,9 +370,16 @@ impl Desk {
         if self.reading.visuals.waiting.is_empty() {
             return;
         }
-        for key in std::mem::take(&mut Rc::make_mut(&mut self.reading).visuals.waiting) {
+        for (key, formula) in std::mem::take(&mut Rc::make_mut(&mut self.reading).visuals.waiting) {
             cx.spawn(move || {
-                let drawn = Illustration::draw(&key[4..]);
+                let drawn = match formula {
+                    // Sharp up to half as large again as usual.
+                    Some(f) => Illustration::draw(&f.svg, f.width * LETTERS * 16.0 * 1.5).map(|of| Illustration {
+                        ems: Some((f.width, f.height)),
+                        ..of
+                    }),
+                    None => Illustration::draw(&key[4..], ROOM),
+                };
                 Msg::Illustrated(key, drawn)
             });
         }
@@ -340,6 +392,10 @@ impl Desk {
 
     pub(crate) fn visual_drawn(&mut self, key: String, answer: Result<Value, String>) {
         let mut drawn = Drawn::read(answer);
+        if let Drawn::Shapes(f) = &drawn {
+            let mine = &mut Rc::make_mut(&mut self.reading).visuals;
+            mine.waiting.push((key.clone(), Some(f.clone())));
+        }
         if key.starts_with(REPLY) {
             // What the host couldn't read is shown as it was written.
             if let Drawn::Wrong(_) = drawn {
@@ -581,6 +637,32 @@ impl Paper<'_> {
                     .child(words)
             }
         })
+    }
+
+    /// A formula on lines of its own. Until it is drawn, and when it can't be, it stands there as it was written.
+    pub(crate) fn formula(&self, tex: &str, display: bool) -> El<Msg> {
+        let t = self.t;
+        let drawn = self.how.visuals.drawn.get(&math_key(tex, display)).filter(|_| !self.bare);
+        let line = |inside: El<Msg>| {
+            let inside = row().fixed().child(inside);
+            let line = row().scroll_x().py(self.size * 0.25);
+            line.justify(if display { Justify::Center } else { Justify::Start }).child(inside)
+        };
+        match drawn {
+            Some(Drawn::Svg(f)) => {
+                let (wide, high) = f.ems.unwrap_or_default();
+                let em = self.size * LETTERS * self.how.scale.get();
+                let image = f.dark.as_ref().filter(|_| t.dark).unwrap_or(&f.light);
+                line(everglass::image(image).size(wide * em, high * em).label(tex.to_owned()))
+            }
+            other => {
+                let words = text(tex.to_owned()).mono().font_size(13.5).selectable(true);
+                match other {
+                    Some(Drawn::Wrong(why)) => words.color(t.danger).tooltip(why.clone()),
+                    _ => words,
+                }
+            }
+        }
     }
 
     pub(crate) fn quiet(&self, words: String) -> El<Msg> {

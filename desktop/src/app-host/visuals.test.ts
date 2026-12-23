@@ -27,12 +27,15 @@ const ASKS: Record<string, unknown>[] = [
   { kind: "quiz", source: "{" },
   { kind: "reply", source: "Here you go.\n\n**1. What is 3 x 4?**\nA) 7\nB) 12\nAnswer: B\n\n**2. What is 2 x 5?**\nA) 10\nB) 25\nAnswer: A\n\nTell me how it went." },
   { kind: "reply", source: "**Front:** France\n**Back:** Paris\n\n**Front:** Peru\n**Back:** Lima\n\n**Front:** Kenya\n**Back:** Nairobi" },
+  { kind: "math", source: "\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}", display: true },
+  { kind: "math", source: "x^2 + y_1", display: false },
+  { kind: "math", source: "\\frac{a", display: true },
   { kind: "reply", source: "Two ways to go:\n\nBy train\nA) slow\nB) cheap\n\nBy plane\nA) fast\nB) dear" },
 ];
 
 it("gives the native app what it draws", async () => {
   const all = ASKS.map((ask) => ({ ask, value: visualOf(ask) }));
-  expect(all.map((a) => a.value.kind)).toEqual(["chart", "chart", "chart", "chart", "chart", "wrong", "choices", "choices", "chart", "quiz", "flashcards", "choices", "wrong", "reply", "reply", "reply"]);
+  expect(all.map((a) => a.value.kind)).toEqual(["chart", "chart", "chart", "chart", "chart", "wrong", "choices", "choices", "chart", "quiz", "flashcards", "choices", "wrong", "reply", "reply", "math", "math", "wrong", "reply"]);
   // The last is two lists, not a quiz: it stays as it was written.
   expect(all.at(-1)!.value).toEqual({ kind: "reply", text: ASKS.at(-1)!.source });
   // What the app asks about next: the blocks those replies have now.
@@ -42,4 +45,29 @@ it("gives the native app what it draws", async () => {
   }
   expect(all.slice(ASKS.length).map((a) => a.value.kind)).toEqual(["quiz", "flashcards"]);
   await expect(JSON.stringify(all, null, 1) + "\n").toMatchFileSnapshot(path.join(import.meta.dirname, "../../../app/fixtures/visuals.json"));
+});
+
+it("draws a formula as shapes, with where its line is, and says what is wrong with one", () => {
+  const math = (source: string, display = false) => visualOf({ kind: "math", source, display });
+  const x = math("x");
+  if (x.kind !== "math") throw new Error("not drawn");
+  // Half an em or so, on the line.
+  expect(x.formula.width).toBeCloseTo(0.572, 2);
+  expect(x.formula.depth).toBeLessThan(0.05);
+  const sum = math("x + y = z");
+  if (sum.kind !== "math") throw new Error("not drawn");
+  expect(sum.formula.width).toBeGreaterThan(4);
+  expect(sum.formula.svg.match(/<svg/g)).toHaveLength(1);
+  const [inline, display] = [math("\\sum_{i=1}^n i"), math("\\sum_{i=1}^n i", true)];
+  if (inline.kind !== "math" || display.kind !== "math") throw new Error("not drawn");
+  expect(display.formula.height).toBeGreaterThan(inline.formula.height * 1.5);
+  expect(display.formula.depth).toBeGreaterThan(0.5);
+  for (const f of ["\\begin{pmatrix}a & b\\\\c & d\\end{pmatrix}", "\\mathbb{R} \\ne \\boldsymbol{\\alpha}", "\\begin{aligned}a &= 1\\\\b &= 2\\end{aligned}", "\\cancel{x} \\color{red}{y}"]) expect(math(f, true).kind, f).toBe("math");
+  expect(math("\\nope")).toEqual({ kind: "wrong", error: "Undefined control sequence \\nope" });
+  // What one defines is gone after it, and one that never ends is stopped.
+  expect(math("\\newcommand{\\mine}{z}\\mine").kind).toBe("math");
+  expect(math("\\mine").kind).toBe("wrong");
+  expect(math("\\def\\a{\\a\\a}\\a").kind).toBe("wrong");
+  // No address in one is ever drawn.
+  expect(math("\\href{https://example.com}{x}").kind).toBe("wrong");
 });

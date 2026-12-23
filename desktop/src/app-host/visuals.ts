@@ -1,5 +1,5 @@
 /**
- * Visual answers for the native app (docs/product/desktop-core.md#visual-answers): a chart, a question, a quiz or cards a
+ * Visual answers for the native app (docs/product/desktop-core.md#visual-answers): a chart, a question, a quiz, cards or a formula a
  * model wrote, or the column of a table, read by the web app's own code. A chart comes back as shapes, with its numbers already in words.
  */
 
@@ -9,6 +9,8 @@ import { parseChoices, quizQuestionAsChoices, type Choices } from "@/lib/visuals
 import { parseFlashcards, parseQuiz, splitTextFlashcards, splitTextQuiz, type Flashcards, type Quiz } from "@/lib/visuals/quiz";
 import { quoteBareCallouts, tableChart } from "@/lib/visuals/visuals";
 
+import { formula, type Formula } from "./formula.js";
+
 /** Longer than any chart worth reading, and short enough to answer at once. */
 const LONGEST = 200_000;
 
@@ -17,6 +19,7 @@ export type Visual =
   | { kind: "choices"; choices: Choices }
   | { kind: "quiz"; quiz: Quiz }
   | { kind: "flashcards"; flashcards: Flashcards }
+  | { kind: "math"; formula: Formula }
   | { kind: "reply"; text: string }
   | { kind: "wrong"; error: string };
 
@@ -41,6 +44,13 @@ export function visualOf(a: Record<string, unknown>): Visual {
   const row = (r: unknown) => (Array.isArray(r) ? r.map(String) : []);
   if (source.length > LONGEST) throw new Error("Too long to draw.");
   if (a.kind === "chart") return chart(source);
+  if (a.kind === "math") {
+    try {
+      return { kind: "math", formula: formula(source, a.display === true) };
+    } catch (e) {
+      return { kind: "wrong", error: e instanceof Error ? e.message : String(e) };
+    }
+  }
   if (a.kind === "reply") return { kind: "reply", text: reply(source) };
   if (a.kind === "flashcards") {
     const read = parseFlashcards(source);

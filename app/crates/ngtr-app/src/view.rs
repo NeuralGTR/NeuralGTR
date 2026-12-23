@@ -13,6 +13,7 @@ use crate::style::{self, Pic, ROUND, hover, pic};
 impl Desk {
     pub(crate) fn window(&self, env: &Env) -> El<Msg> {
         let t = &env.theme;
+        self.reading.scale.set(env.text_scale);
         let phone = env.class() == SizeClass::Compact;
         // Beside the session where there is room for both, over it where there isn't.
         let docked = env.size.width >= 1024.0;
