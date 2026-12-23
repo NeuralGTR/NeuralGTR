@@ -30,6 +30,18 @@ const TALK: f32 = 700.0;
 const NARROW: f32 = 512.0;
 
 impl Desk {
+    /// How wide the transcript's column is, and the message field under it.
+    pub(crate) fn column(&self, env: &Env) -> f32 {
+        let side = if env.size.width < 640.0 { 16.0 } else { 24.0 };
+        let beside = if !self.phone.get() && self.beside { sidebar::WIDTH } else { 0.0 };
+        let docked = if self.panel && self.wide.get() == Some(true) {
+            self.side_wide(env)
+        } else {
+            0.0
+        };
+        (env.size.width as f32 - beside - docked).min(768.0) - 2.0 * side
+    }
+
     /// How wide the panel beside a session is (`inspector.tsx`).
     pub(crate) fn side_wide(&self, env: &Env) -> f32 {
         if self.tab == Panel::Files && self.panes.preview.is_some() {
@@ -42,13 +54,7 @@ impl Desk {
     pub(crate) fn foot(&self, env: &Env, phone: bool) -> El<Msg> {
         let t = &env.theme;
         let side = if env.size.width < 640.0 { 16.0 } else { 24.0 };
-        let beside = if !phone && self.beside { sidebar::WIDTH } else { 0.0 };
-        let docked = if self.panel && self.wide.get() == Some(true) {
-            self.side_wide(env)
-        } else {
-            0.0
-        };
-        let field = (env.size.width as f32 - beside - docked).min(768.0) - 2.0 * side;
+        let field = self.column(env);
         let fade = row()
             .absolute(Some(-24.0), Some(0.0), None, Some(0.0))
             .h(24.0)

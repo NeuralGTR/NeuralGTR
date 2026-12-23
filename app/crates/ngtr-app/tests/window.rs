@@ -2296,3 +2296,18 @@ fn a_started_session_says_where_it_runs_and_why_that_stays() {
     s.find("label \"Picked before a session's first message. Start a new session to change it.\"")
         .unwrap();
 }
+
+#[test]
+fn a_long_message_leaves_room_beside_it_however_narrow_the_window() {
+    let long = "word ".repeat(80);
+    for size in ["size 1280x800", "size 1100x720", "size 375x812"] {
+        let (mut s, _) = with_items("s4", "New session", json!([{ "kind": "user", "id": "u1", "text": long, "at": 1 }]));
+        s.set(size).unwrap();
+        s.settle();
+        let field = s.find("#where").unwrap().rect;
+        let said = s.find(&format!("label \"{}\"", long.trim())).unwrap().rect;
+        // Its padding is 16 at each side; the line under the field is 8 narrower at each.
+        let (bubble, column) = (said.width() + 32.0, field.width() + 16.0);
+        assert!(bubble <= column * 0.85 + 1.0, "{size}: {bubble} of {column}");
+    }
+}

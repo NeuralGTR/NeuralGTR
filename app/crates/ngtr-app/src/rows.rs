@@ -52,6 +52,8 @@ struct Look<'a> {
     root: &'a str,
     /// The user's text size.
     scale: f32,
+    /// How wide the lines may be.
+    column: f32,
     /// The message whose rewind menu shows, for the pointer is over it.
     over: Option<&'a str>,
 }
@@ -76,6 +78,7 @@ impl Desk {
         let over = if env.touch { None } else { self.over.clone() };
         let (always, scale) = (env.touch, env.text_scale);
         let side = if env.size.width < 640.0 { 16.0 } else { 24.0 };
+        let column = self.column(env);
         let count = talk.rows.len();
         feed(count, 80.0, move |i| {
             let line = &talk.rows[i];
@@ -91,6 +94,7 @@ impl Desk {
                 running,
                 root: &root,
                 scale,
+                column,
                 over: if always { Some(line.id()) } else { over.as_deref() },
             };
             row()
@@ -327,7 +331,7 @@ impl Look<'_> {
                     .gap(4.0)
                     .child(
                         col()
-                            .max_w(COLUMN * 0.85)
+                            .max_w(self.column * 0.85)
                             .px(16.0)
                             .py(10.0)
                             .radius(24.0)
@@ -499,7 +503,7 @@ impl Look<'_> {
                 .align(Align::Stretch)
                 .justify(Justify::End)
                 .gap(8.0)
-                .max_w(COLUMN * 0.85)
+                .max_w(self.column * 0.85)
                 .children(u.attachments.iter().map(|a| chip(t, w, a, small_of(a), None)))
         });
         let words = u.command.as_ref().unwrap_or(&u.text);
@@ -536,7 +540,7 @@ impl Look<'_> {
         let folded = long && !self.is_turned(&fold);
         let bubble = (!words.is_empty()).then(|| {
             let b = col()
-                .max_w(COLUMN * 0.85)
+                .max_w(self.column * 0.85)
                 .px(16.0)
                 .py(10.0)
                 .radius(24.0)
