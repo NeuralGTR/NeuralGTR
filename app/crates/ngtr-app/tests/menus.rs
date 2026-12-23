@@ -21,12 +21,34 @@ fn an_item_does_what_its_key_does_where_the_user_is() {
         s.settle();
         format!("{:?}", stage.take())
     };
-    for (item, key) in [("File > New Chat", "primary+o"), ("File > New Private Chat", "primary+shift+p")] {
+    for (item, key) in [
+        ("File > New Chat", "primary+o"),
+        ("File > New Chat", "primary+n"),
+        ("File > New Private Chat", "primary+shift+p"),
+    ] {
         let by_menu = sent(&mut s, &format!("choose {item}"));
         assert!(by_menu.contains("chat:command"), "{by_menu}");
         assert_eq!(by_menu, sent(&mut s, &format!("key {key}")), "{item}");
     }
     assert!(menus(&mut s).contains("File > Reopen Closed Tab (disabled)"), "tabs are Code's");
+    for (item, key, shown) in [
+        ("File > Search Chats…", "primary+k", "Search chats"),
+        ("Help > Keyboard Shortcuts", "primary+/", "Keyboard shortcuts"),
+    ] {
+        let at_first = s.look();
+        s.step(&format!("choose {item}")).unwrap();
+        s.settle();
+        let by_menu = s.look();
+        assert!(by_menu != at_first && by_menu.contains(shown), "{by_menu}");
+        s.key("escape").unwrap();
+        s.settle();
+        s.key(key).unwrap();
+        s.settle();
+        assert_eq!(by_menu, s.look(), "{item}");
+        s.key("escape").unwrap();
+        s.settle();
+    }
+    stage.take();
     s.step("choose File > Open Code").unwrap();
     s.settle();
     assert!(s.find("#to-chats").is_ok(), "{}", s.look());

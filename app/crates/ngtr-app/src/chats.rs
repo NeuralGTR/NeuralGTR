@@ -17,7 +17,7 @@ use crate::about_settings::{AboutApp, UPDATES};
 use crate::attach::small;
 use crate::canvas::{Draw, Drawing};
 use crate::chats_account::{SignIn, Signing};
-use crate::chats_settings::{Section, Setting, Setup, save};
+use crate::chats_settings::{Setting, Setup, save};
 use crate::desk::{Msg, Out, Tag};
 use crate::projects::{self, Projects};
 use crate::schedules::{Plan, Planning};
@@ -278,29 +278,20 @@ impl Chats {
         shortcuts_settings::action(&self.state.as_ref()?.shortcuts, key, mods)
     }
 
-    /// The keys that do something here: the user's shortcuts, and the ones the desktop app's menu always has.
+    /// The keys that do something here: the user's shortcuts, and the ones the desktop app's menu always has. What each does is
+    /// [`Chats::does`], as in the menu.
     pub fn key(&self, key: &Key, mods: Mods, sidebar: bool) -> Option<Msg> {
         let state = self.state.as_ref()?;
-        let run = |command| Some(Msg::Chat(Act::Do(command)));
-        let settings = |section| Some(Msg::Chat(Act::Setting(Setting::Open(Some(section)))));
         if self.setup.keys.listening() {
             return Recorder::pressed(key, mods);
         }
-        match self.shortcut(key, mods) {
-            Some("newChat") => return run(ChatCommand::New { project: None }),
-            Some("privateChat") => {
-                let on = state.open.as_ref().and_then(|id| state.chats.get(id)).is_some_and(|c| c.private);
-                return run(ChatCommand::Private { on: !on });
-            }
-            Some("searchChats") => return Some(Msg::Chat(Act::Find(self.find.is_none().then(String::new)))),
-            Some("sidebar") => return Some(Msg::Sidebar(!sidebar)),
-            Some("shortcuts") => return settings(Section::Shortcuts),
-            _ => {}
+        if let Some(does) = self.shortcut(key, mods).and_then(|action| self.does(action, sidebar)) {
+            return Some(does);
         }
         match key {
-            Key::Char('n') if mods.primary() && !mods.shift => run(ChatCommand::New { project: None }),
-            Key::Char(',') if mods.primary() => settings(Section::General),
-            Key::Escape if state.busy() => run(ChatCommand::Stop { chat: None }),
+            Key::Char('n') if mods.primary() && !mods.shift => self.does("newChat", sidebar),
+            Key::Char(',') if mods.primary() => self.does("settings", sidebar),
+            Key::Escape if state.busy() => Some(Msg::Chat(Act::Do(ChatCommand::Stop { chat: None }))),
             _ => None,
         }
     }
