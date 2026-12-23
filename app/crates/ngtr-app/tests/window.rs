@@ -1854,6 +1854,7 @@ fn calls(stage: &Stage) -> Vec<(&'static str, Value)> {
 #[test]
 fn a_projects_menu_asks_the_host() {
     for (item, channel, arg) in [
+        ("Import a session…", "app:session-open", json!({ "project": "p1" })),
         ("Show in Finder", "code:reveal", json!({ "project": "p1" })),
         ("Open in VS Code", "code:open-editor", json!({ "project": "p1", "editor": "code" })),
         ("Add folders…", "code:add-folder", json!({ "project": "p1" })),
@@ -2329,4 +2330,31 @@ fn the_cards_of_the_message_field_open_above_all_of_it() {
     s.settle();
     let (button, menu) = (s.find("#tab-options").unwrap().rect, s.find("#popup").unwrap().rect);
     assert!((button.x1 - menu.x1).abs() < 1.0, "{button:?} {menu:?}");
+}
+
+#[test]
+fn a_session_is_saved_as_a_file_and_one_from_a_file_opens() {
+    let (mut s, stage) = sample();
+    s.wait(0.5);
+    for (button, strip) in [("#overview-save", false), ("#overview-save-clean", true)] {
+        stage.take();
+        s.click(button).unwrap();
+        let sent = stage.take();
+        let [Out::Call(Tag::Done, "app:session-save", Some(arg))] = &sent[..] else {
+            panic!("{sent:?}")
+        };
+        assert_eq!(*arg, json!({ "id": "s1", "strip": strip }), "{button}");
+    }
+
+    // Nothing was picked: the session stays.
+    stage.say(Msg::Reply(Tag::Imported, Ok(Value::Null)));
+    s.settle();
+    assert_eq!(s.find("#s1").unwrap().checked, Some(true));
+    stage.say(Msg::Reply(Tag::Imported, Ok(json!("s4"))));
+    s.settle();
+    assert_eq!(s.find("#s4").unwrap().checked, Some(true));
+    // Why a file can't be one is said.
+    stage.say(Msg::Reply(Tag::Imported, Err("The session in this file is damaged.".into())));
+    s.settle();
+    assert!(s.look().contains("The session in this file is damaged."));
 }

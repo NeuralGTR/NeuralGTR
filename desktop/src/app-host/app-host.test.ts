@@ -17,7 +17,7 @@ import type { ReadFiles } from "./attachments";
 
 /** The agent host's process: it answers as host-process.ts does. */
 const models = vi.hoisted(() => [{ id: "m1" }] as object[]);
-const child = vi.hoisted(() => ({ said: [] as unknown[], now: null as null | { emit(event: string, arg: unknown): void } }));
+const child = vi.hoisted(() => ({ said: [] as unknown[], sessions: {} as Record<string, unknown>, now: null as null | { emit(event: string, arg: unknown): void } }));
 vi.mock("electron", async () => ({
   ...(await import("./electron")),
   utilityProcess: {
@@ -28,7 +28,7 @@ vi.mock("electron", async () => ({
         kill: () => true,
         postMessage: (m: ToHost & { id?: number }) => {
           child.said.push(m);
-          const value = m.t === "snapshot" ? { loaded: true, sessions: {}, running: {}, automations: [], seq: 4 } : m.t === "models" ? models : true;
+          const value = m.t === "snapshot" ? { loaded: true, sessions: child.sessions, running: {}, automations: [], seq: 4 } : m.t === "models" ? models : true;
           if (typeof m.id === "number") queueMicrotask(() => p.emit("message", { t: "reply", id: m.id, ok: true, value }));
         },
       });
@@ -208,6 +208,43 @@ describe("calls", () => {
     expect(await show("empty.txt", "")).toEqual({ state: "none", words: "This file is empty." });
     expect(await call("app:preview", { project, path: "../../etc/hosts" })).toMatchObject({ ok: false });
     await call("code:remove-project", { project });
+  });
+
+  it("saves a session as a file, whole or fit to share, and makes a new session from one", async () => {
+    const { id: project, root } = (await call("code:new-scratch")).value as { id: string; root: string };
+    const said = `Look in ${root}/a.ts, key sk-abcdefghijklmnopqrst`;
+    child.sessions = { s1: { id: "s1", projectId: project, title: "Fix it", createdAt: 1, updatedAt: 2, items: [{ kind: "user", id: "u1", text: said }], todos: [], mode: "ask", lead: "s0" } };
+    try {
+      const file = path.join(base, "saved.json");
+      replies["dialog.save"] = { path: file };
+      expect(await call("app:session-save", { id: "s1", strip: true })).toMatchObject({ ok: true, value: true });
+      expect(readFileSync(file, "utf8")).toContain("Look in <project>/a.ts, key [secret]");
+      expect(readFileSync(file, "utf8")).not.toContain(root);
+      // Without a word about it the copy is the clean one.
+      await call("app:session-save", { id: "s1" });
+      expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ stripped: true });
+      await call("app:session-save", { id: "s1", strip: false });
+      expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ stripped: false, session: { items: [{ text: said }] } });
+      expect(await call("app:session-save", { id: "constructor" })).toMatchObject({ ok: false });
+      replies["dialog.save"] = { path: null };
+      expect(await call("app:session-save", { id: "s1" })).toMatchObject({ ok: true, value: false });
+
+      replies["dialog.open"] = { paths: [file] };
+      const made = (await call("app:session-open", { project })).value;
+      const command = (child.said as { t: string; cmd?: HostCommand }[]).findLast((m) => m.cmd?.type === "session.create")?.cmd;
+      expect(command).toMatchObject({ session: { id: made, projectId: project, title: "Fix it", items: [{ text: said }] } });
+      expect(command).not.toHaveProperty("session.lead");
+      writeFileSync(file, "{}");
+      expect(await call("app:session-open", { project })).toMatchObject({ ok: false, error: "This isn't a NeuralGTR Code session file." });
+      replies["dialog.open"] = { paths: [path.join(base, "gone.json")] };
+      expect(await call("app:session-open", { project })).toMatchObject({ ok: false, error: "Couldn't read gone.json." });
+      expect(await call("app:session-open", { project: "nobody's" })).toMatchObject({ ok: false });
+      replies["dialog.open"] = { paths: [] };
+      expect(await call("app:session-open", { project })).toMatchObject({ ok: true, value: null });
+    } finally {
+      child.sessions = {};
+      await call("code:remove-project", { project });
+    }
   });
 
   it("asks before it makes a bug report, and knows no other troubleshooting than the menu's", async () => {

@@ -88,6 +88,8 @@ pub enum Tag {
     AutomationWords(u64),
     /// What was asked about this worktree.
     Branch(String, Branch),
+    /// A session was made from a file: its id, or null when none was picked.
+    Imported,
     /// The worktree of this session was removed, so the session can go.
     Removed(Arc<str>),
     Read,
@@ -741,6 +743,13 @@ impl Desk {
                     self.start_session(project, Some(&wt), cx);
                 }
             }
+            Tag::Imported => {
+                // The host told of the session before it answered.
+                let made = value.as_str().and_then(|id| self.view.sessions.get_key_value(id));
+                if let Some(id) = made.map(|(id, _)| id.clone()) {
+                    self.show(id, cx);
+                }
+            }
             Tag::Removed(id) => {
                 self.out(Out::Call(Tag::Projects, "code:projects", None));
                 self.delete(id, cx);
@@ -983,7 +992,7 @@ impl App for Desk {
             Msg::Reply(Tag::Read, read) => self.have_read(read, cx),
             Msg::Reply(Tag::Terminal(id, does), reply) => self.shell_replied(&id, does, reply, cx),
             // The other channels belong to parts the window doesn't have yet, or to a newer host.
-            Msg::Notice(channel, data) if channel.starts_with("chat:") => {
+            Msg::Notice(channel, data) if channel.starts_with("chat:") || channel.starts_with("phone:") => {
                 with_chats(self, |chats, out| chats.told(&channel, data, out, cx))
             }
             Msg::Notice(channel, data) if channel == "app:work" => {

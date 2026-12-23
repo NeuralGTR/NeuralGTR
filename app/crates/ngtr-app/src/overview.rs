@@ -46,6 +46,8 @@ pub enum About {
     Restart,
     /// Goes to the message a checkpoint was saved for.
     Jump(String),
+    /// Saves the session as a file; with `true` without secrets, file contents and paths, fit to share.
+    Save(bool),
 }
 
 /// `HookList` and `McpServerList` in sessions.ts.
@@ -227,6 +229,10 @@ impl Desk {
                 self.out(Out::Call(Tag::Forgot(fact), channel, Some(json!({ "project": project }))));
             }
             About::Restart => self.out(Out::Call(Tag::Done, "code:mcp-restart", Some(json!({ "project": project })))),
+            About::Save(strip) => {
+                let arg = json!({ "id": id, "strip": strip });
+                self.out(Out::Call(Tag::Done, "app:session-save", Some(arg)));
+            }
             About::Jump(checkpoint) => {
                 let items = self.session().map(|s| &s.items[..]).unwrap_or_default();
                 let at = items.iter().position(|i| i.id() == checkpoint);
@@ -728,23 +734,32 @@ impl Desk {
     }
 
     fn last(&self, t: &Theme, id: &Arc<str>) -> El<Msg> {
-        let words = self.say("deleteSession");
-        let delete = row()
-            .key("overview-delete")
-            .align_self(Align::Start)
-            .min_h(36.0)
-            .gap(8.0)
-            .px(12.0)
-            .radius(18.0)
-            .color(t.danger)
-            .hover_fill(hover(t))
-            .target()
-            .role(Role::Button)
-            .label(words.clone())
-            .on_press(Msg::Delete(id.clone()))
-            .child(pic(Pic::Trash, 14.0))
-            .child(body(words));
-        col().align(Align::Stretch).px(16.0).py(16.0).child(delete)
+        let button = |key: &str, p: Pic, words: &str, press: Msg| {
+            let words = self.say(words);
+            row()
+                .key(key)
+                .min_w(0.0)
+                .min_h(36.0)
+                .gap(8.0)
+                .px(12.0)
+                .radius(18.0)
+                .hover_fill(hover(t))
+                .target()
+                .role(Role::Button)
+                .label(words.clone())
+                .on_press(press)
+                .child(pic(p, 14.0))
+                .child(body(words).min_w(0.0))
+        };
+        let save = |key, words, hint, strip| button(key, Pic::Download, words, Msg::About(About::Save(strip))).tooltip(self.say(hint));
+        col()
+            .align(Align::Stretch)
+            .gap(4.0)
+            .px(16.0)
+            .py(16.0)
+            .child(row().child(save("overview-save", "exportSession", "theWholeSessionTo", false)))
+            .child(row().child(save("overview-save-clean", "exportToShareNo", "secretsFileContentsAnd", true)))
+            .child(row().child(button("overview-delete", Pic::Trash, "deleteSession", Msg::Delete(id.clone())).color(t.danger)))
     }
 
     /// `ago` in `web/src/lib/agent/stats.ts`, with days in place of a date.

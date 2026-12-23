@@ -23,6 +23,8 @@ pub(crate) const WIDTH: f32 = 280.0;
 #[derive(Debug, Clone, PartialEq)]
 pub enum Do {
     Worktree,
+    /// A new session from a file someone exported.
+    Import,
     Reveal,
     Editor(String),
     Find(String),
@@ -92,6 +94,7 @@ impl Desk {
         };
         match what {
             Do::Worktree => call(Tag::Worktree(id.clone()), "code:worktree-create", json!({})),
+            Do::Import => call(Tag::Imported, "app:session-open", json!({})),
             Do::Reveal => call(Tag::Done, "code:reveal", json!({})),
             Do::Editor(editor) => call(Tag::Done, "code:open-editor", json!({ "editor": editor })),
             Do::Find(folder) => {
@@ -456,6 +459,7 @@ impl Desk {
         let of = |what: Do| Msg::Project(p.id.clone(), what);
         let mut all = vec![
             Entry::new(Pic::Branch, say("newSessionInA"), of(Do::Worktree)),
+            Entry::new(Pic::Upload, say("importASession"), of(Do::Import)),
             Entry::new(Pic::Folder, say("showInFinder"), of(Do::Reveal)),
         ];
         all.extend(self.editors.iter().take(3).map(|(id, name)| {
