@@ -149,6 +149,7 @@ same handlers, and these:
 | `app:add-documents { base, paths }` | Reads files, or a folder, into a knowledge base |
 | `app:automations { list, draft }` | Automations in words: each one's schedule, next run and past runs, and what the schedule in the form means or what is wrong with it |
 | `app:skills { project }`, `app:skill { project, name, source }` | Every skill of a project with the built-in ones, also those turned off; and one with its instructions |
+| `app:troubleshoot { do }` | An item of Help → Troubleshooting: `logs`, `report`, `profile` or `heap`; what it asks and says comes as the host's dialogs |
 | `app:preview { project, path, since }` | A project's file for the Files tab: its `text`, or a picture's or PDF's `data`, with a `note` when it is cut; `words` for why it isn't shown; or `unchanged` |
 | `code:models` | The models, with the user's connections. `describer` is the model that describes pictures for one that can't see them |
 | `code:settings`, `code:set-settings` | Settings → Code, turned-off skills and each project's permission rules, kept in `code-settings.json` |
@@ -335,6 +336,11 @@ and the card for typing a secret. Code colors are our own reading of the common 
 The field and its row are the web app's: the permission mode, **Normal**, **Fast** or **Deep**, the model by its name, and under the
 field where the task goes, or why it can't. The agent's task list is above it. While a turn runs, **Enter** adds a message before the
 next step and **Alt+Enter** (or the clock) keeps it until the turn ends, and **Stop** is always there.
+
+**The Mac's menu bar** (`menus.rs`) has the items, words and keys of the [Electron app's](desktop.md#native-feel), the user's own keys
+included. An item does what its key does, in the chats or in Code, whichever is in front, and is grey when that is nothing. Missing until
+Everglass has them: **Edit**, zoom, full screen, minimize, **Close Window**, and **Settings** and **Check for Updates** in the menu with the
+app's name; **New Window** comes with a second window. Windows and Linux show no menu bar.
 
 Typing `/` opens the menu of slash commands ([code.md](code.md#skills-and-slash-commands)) over the field, with the keys of the web
 app's. The host lists them and works out what a typed one does (`app:commands` and `app:command`, `desktop/src/app-host/slash.ts`) with
@@ -643,6 +649,6 @@ hangs or speaks another version.
 - **The built-in browser.** It needs a web view. The agent isn't offered the browser tools.
 - **What belongs to the app's own window and package:** windows and their tabs, shortcuts that work outside the window, and the anonymous install
   count. Their calls (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused by the host; the window asks `ngtr-native` for updates.
-- **Around the package:** a served update feed, package repositories, Homebrew and winget, a menu bar and tray, and coming to the front
+- **Around the package:** a served update feed, package repositories, Homebrew and winget, a tray, the rest of the Mac's menu bar, and coming to the front
   on a second start. The packages still carry the website's prerendered pages (about 290 MB), as the Electron app's do.
 - **Data of the Electron app.** Its sealed files and what its page stored aren't carried over yet.

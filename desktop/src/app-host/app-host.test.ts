@@ -210,6 +210,12 @@ describe("calls", () => {
     await call("code:remove-project", { project });
   });
 
+  it("asks before it makes a bug report, and knows no other troubleshooting than the menu's", async () => {
+    expect(await call("app:troubleshoot", { do: "report" })).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(lines).toContainEqual(expect.objectContaining({ what: "dialog.message", arg: expect.objectContaining({ message: "Save a bug report" }) as unknown })));
+    for (const item of ["constructor", "", 1]) expect(await call("app:troubleshoot", { do: item })).toMatchObject({ ok: false });
+  });
+
   it("puts automations in words, with what a schedule being made means", async () => {
     const list = [{ id: "a1", schedule: { kind: "every", minutes: 60 }, nextAt: 1_798_000_000_000, script: "nightly.py", runs: [1_797_000_000_000] }];
     const text = expect.any(String) as string;

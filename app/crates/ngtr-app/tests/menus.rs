@@ -1,0 +1,79 @@
+//! The Mac's menu bar (`src/menus.rs`). Other systems show none.
+#![cfg(target_os = "macos")]
+
+use everglass::agent::Session;
+use ngtr_app::{Out, chats_sample, sample};
+
+fn menus(s: &mut Session) -> String {
+    let look = s.look();
+    look.lines().find(|l| l.starts_with("menus ")).unwrap_or_default().to_owned()
+}
+
+#[test]
+fn an_item_does_what_its_key_does_where_the_user_is() {
+    let (desk, stage) = sample::desk_with("en", sample::view(), Some(chats_sample::start()));
+    let mut s = everglass::test(desk);
+    s.settle();
+    stage.take();
+    let sent = |s: &mut Session, step: &str| {
+        s.step(step).unwrap();
+        s.settle();
+        format!("{:?}", stage.take())
+    };
+    for (item, key) in [("File > New Chat", "primary+o"), ("File > New Private Chat", "primary+shift+p")] {
+        let by_menu = sent(&mut s, &format!("choose {item}"));
+        assert!(by_menu.contains("chat:command"), "{by_menu}");
+        assert_eq!(by_menu, sent(&mut s, &format!("key {key}")), "{item}");
+    }
+    assert!(menus(&mut s).contains("File > Close Tab (disabled)"), "tabs are Code's");
+    s.step("choose File > Open Code").unwrap();
+    s.settle();
+    assert!(s.find("#to-chats").is_ok(), "{}", s.look());
+    stage.take();
+    let new = sent(&mut s, "choose File > New Chat");
+    assert!(!new.contains("chat:command"), "{new}");
+    s.step("choose File > New Private Chat").unwrap();
+    s.settle();
+    assert!(s.find("#to-code").is_ok(), "{}", s.look());
+}
+
+#[test]
+fn it_shows_the_users_own_keys_and_none_while_new_ones_are_asked() {
+    let (desk, _) = sample::desk_with("en", sample::view(), Some(chats_sample::start()));
+    let mut s = everglass::test(desk);
+    s.settle();
+    let keys = |s: &mut Session| format!("{:?}", s.app().menus());
+    let bar = keys(&mut s);
+    assert!(bar.contains("primary+j") && bar.contains("ctrl+tab"), "{bar}");
+    assert!(!bar.contains("primary+shift+t") && !bar.contains("mod+"), "{bar}");
+    s.step("choose Help > Keyboard Shortcuts").unwrap();
+    s.settle();
+    s.click("#keys-sidebar").unwrap();
+    s.settle();
+    assert!(!keys(&mut s).contains("primary+"), "{}", keys(&mut s));
+}
+
+#[test]
+fn troubleshooting_is_the_hosts() {
+    let (desk, stage) = sample::desk("en", sample::view());
+    let mut s = everglass::test(desk);
+    s.settle();
+    stage.take();
+    s.step("choose Help > Troubleshooting > Save Bug Report…").unwrap();
+    let out = stage.take();
+    assert!(
+        matches!(&out[..], [Out::Call(_, "app:troubleshoot", Some(a))] if a["do"] == "report"),
+        "{out:?}"
+    );
+}
+
+#[test]
+fn every_language_has_the_words() {
+    for language in ngtr_app::words::Words::locales() {
+        let (desk, _) = sample::desk(language, sample::view());
+        let mut s = everglass::test(desk);
+        s.settle();
+        let bar = menus(&mut s);
+        assert!(!bar.is_empty() && !bar.contains("desktop."), "{language}: {bar}");
+    }
+}

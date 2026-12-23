@@ -87,6 +87,7 @@ export function installAppMenu(windows: Pick<AppWindows, "command" | "newWindow"
       : { label: t("window"), submenu: [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, ...tabItems] },
     {
       role: "help",
+      label: t("help"),
       submenu: [
         pageShortcut(t("shortcuts"), "shortcuts", "shortcuts"),
         { type: "separator" },

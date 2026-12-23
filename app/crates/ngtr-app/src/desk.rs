@@ -213,6 +213,8 @@ pub enum Msg {
     Chat(chats::Act),
     /// Something the chats do, shown there.
     InChats(Box<Msg>),
+    /// An item of Help → Troubleshooting (`desktop/src/troubleshooting.ts`).
+    Troubleshoot(&'static str),
     /// A button of the dialog in front; none closes it.
     Press(Option<usize>),
     Tick,
@@ -888,6 +890,10 @@ impl App for Desk {
         true
     }
 
+    fn menus(&self) -> Vec<Menu<Msg>> {
+        if cfg!(target_os = "macos") { self.menu_bar() } else { Vec::new() }
+    }
+
     fn start(&mut self, cx: &mut Cx<Msg>) {
         self.link = self.connect.take().map(|connect| connect(cx.proxy()));
     }
@@ -1016,6 +1022,7 @@ impl App for Desk {
                 self.update(Msg::Chat(chats::Act::Show(true)), cx);
                 self.update(*what, cx);
             }
+            Msg::Troubleshoot(what) => self.out(Out::Call(Tag::Done, "app:troubleshoot", Some(json!({ "do": what })))),
             Msg::Chat(act) => {
                 let title = self.words.t("composer.attach.label");
                 with_chats(self, |chats, out| chats.act(act, title, out, cx));
@@ -1216,9 +1223,6 @@ impl App for Desk {
         };
         let terminal = self.panel && self.tab == Panel::Terminal;
         match action {
-            Some("newChat") => return Some(Msg::NewHere),
-            Some("searchChats") => return Some(Msg::Search(Some(self.search.clone().unwrap_or_default()))),
-            Some("sidebar") => return Some(Msg::Sidebar(!self.sidebar_shown())),
             Some("terminal") => {
                 return Some(if terminal {
                     Msg::Panel(false)
@@ -1226,17 +1230,8 @@ impl App for Desk {
                     Msg::Tabbed(Panel::Terminal)
                 });
             }
-            Some("nextTab") => return Some(Msg::Tab(TabsEvent::Next)),
-            Some("previousTab") => return Some(Msg::Tab(TabsEvent::Previous)),
-            Some("closeTab") => return self.open.clone().map(|id| Msg::Tab(TabsEvent::Close(id))),
-            Some("reopenTab") => return Some(Msg::Tab(TabsEvent::Reopen)),
-            Some("shortcuts") => return self.chats.key(key, mods, self.sidebar_shown()),
-            // A private chat is one of the chats.
-            Some("privateChat") => {
-                let there = self.chats.key(key, mods, self.sidebar_shown())?;
-                return Some(Msg::InChats(Box::new(there)));
-            }
-            _ => {}
+            Some(action) => return self.does(action),
+            None => {}
         }
         match key {
             // The menu always has this one.

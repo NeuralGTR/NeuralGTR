@@ -7,6 +7,7 @@ import { automationWords } from "@/lib/agent/automation-words";
 import type { ModelInfo } from "@/lib/chat/api-client";
 
 import { CALLS } from "../bridge-calls.js";
+import { troubleshoot } from "../troubleshooting.js";
 
 import { readFiles, withDescribers } from "./attachments.js";
 import { BrowserWindow, invoke } from "./electron.js";
@@ -40,6 +41,10 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     "app:screen": (a) => {
       if (a.do !== "pause" && a.do !== "resume" && a.do !== "stop") throw new Error("Not a choice.");
       screenAction(a.do);
+    },
+    /** Help → Troubleshooting. */
+    "app:troubleshoot": (a) => {
+      if (!troubleshoot(a.do)) throw new Error("Not a choice.");
     },
     /** Files the user picked, dropped or pasted, ready to go with a message. */
     "app:read-files": readFiles,

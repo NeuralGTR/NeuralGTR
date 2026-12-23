@@ -117,13 +117,27 @@ async function heapSnapshot(): Promise<void> {
   shell.showItemInFolder(String(r.value));
 }
 
+const ITEMS = {
+  logs: async () => void (await shell.openPath(app.getPath("logs"))),
+  report: bugReport,
+  profile: cpuProfile,
+  heap: heapSnapshot,
+};
+
+/** Does what an item says, asking and telling in dialogs. False when there is no such item. */
+export function troubleshoot(item: unknown): boolean {
+  if (typeof item !== "string" || !Object.hasOwn(ITEMS, item)) return false;
+  void ITEMS[item as keyof typeof ITEMS]().catch((e: unknown) => failed(t("failed"), e instanceof Error ? e.message : String(e)));
+  return true;
+}
+
 export function troubleshootingItems(): MenuItemConstructorOptions[] {
-  const run = (f: () => Promise<void>) => () => void f().catch((e: unknown) => failed(t("failed"), e instanceof Error ? e.message : String(e)));
+  const run = (item: keyof typeof ITEMS) => () => void troubleshoot(item);
   return [
-    { label: t("showLogs"), click: () => void shell.openPath(app.getPath("logs")) },
-    { label: t("saveBugReport"), click: run(bugReport) },
+    { label: t("showLogs"), click: run("logs") },
+    { label: t("saveBugReport"), click: run("report") },
     { type: "separator" },
-    { label: t("profileMenu"), click: run(cpuProfile) },
-    { label: t("heapMenu"), click: run(heapSnapshot) },
+    { label: t("profileMenu"), click: run("profile") },
+    { label: t("heapMenu"), click: run("heap") },
   ];
 }
