@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { CloseIcon } from "@/components/ui/icons";
-import { cleanTarget, formatStatement, parseStatement, type Effect } from "@/lib/agent/policy";
+import { parseStatement, withRule, type Effect } from "@/lib/agent/policy";
 
 /**
  * An ordered list of permission rules (lib/agent/policy.ts) with a field to add one at the end: a project's in the
@@ -18,10 +18,9 @@ export function RulesEditor({ rules, onChange, empty }: { rules: readonly string
   const [error, setError] = useState(false);
   const add = () => {
     if (!draft.trim()) return;
-    const target = cleanTarget(draft);
-    if (!target) return setError(true);
-    const rule = formatStatement({ effect, target });
-    onChange([...rules.filter((r) => r !== rule), rule]);
+    const next = withRule(rules, effect, draft);
+    if (!next) return setError(true);
+    onChange(next);
     setDraft("");
   };
   return (

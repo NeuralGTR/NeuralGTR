@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use crate::attach::Handed;
 use crate::chats::Asked;
+use crate::code_settings::CodingAsk;
 use crate::desk::{Desk, Msg, Out, Tag};
 use crate::mention::Half;
 use crate::overview::Fact;
@@ -79,6 +80,12 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                     }
                     _ => None,
                 },
+                Out::Call(tag @ Tag::Chat(Asked::Coding(CodingAsk::Hooks)), ..) => {
+                    Some((tag.clone(), crate::chats_sample::coded("code.hooks")))
+                }
+                Out::Call(tag @ Tag::Chat(Asked::Coding(CodingAsk::Servers | CodingAsk::SignIns)), ..) => {
+                    Some((tag.clone(), crate::chats_sample::coded("code.mcp")))
+                }
                 Out::Call(Tag::Chat(Asked::Engines), ..) => Some((Tag::Chat(Asked::Engines), crate::chats_sample::engines())),
                 Out::Call(Tag::Chat(Asked::Devices), ..) => Some((Tag::Chat(Asked::Devices), crate::chats_sample::devices())),
                 Out::Call(tag @ Tag::Chat(Asked::Project(ask)), ..) => match ask {

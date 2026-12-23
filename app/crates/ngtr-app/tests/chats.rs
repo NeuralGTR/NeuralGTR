@@ -4,6 +4,8 @@ use everglass::agent::Session;
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::words::Words;
 use ngtr_app::{ChatAsked, Msg, Out, Tag, chats_sample};
+use ngtr_chat::ChatCommand;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 fn open(chats: Value) -> (Session, Stage) {
@@ -492,6 +494,7 @@ fn settings_can_be_read_and_used_everywhere() {
                 "tools",
                 "memory",
                 "knowledge",
+                "code",
                 "shortcuts",
                 "data",
                 "about",
@@ -1797,6 +1800,173 @@ fn a_connector_signs_in_moves_to_the_account_and_goes() {
     assert!(found.is_empty(), "{found:?}");
     s.click("#dismiss-failed").unwrap();
     assert_eq!(one(&stage), json!({ "type": "connectors.dismiss" }));
+}
+
+#[test]
+fn how_code_works_is_set_a_switch_or_a_number_at_a_time() {
+    let (mut s, stage) = settings("Code");
+    let change = |stage: &Stage| {
+        let one = one(stage);
+        assert_eq!(one["type"], "code.set");
+        one["change"].clone()
+    };
+    s.click("#code-mode").unwrap();
+    s.click("list-box-option \"Full auto\"").unwrap();
+    assert_eq!(change(&stage), json!({ "defaultMode": "full-auto" }));
+    s.click("#code-checkpoints").unwrap();
+    assert_eq!(change(&stage), json!({ "checkpoints": false }));
+    s.click("#code-sound").unwrap();
+    assert_eq!(change(&stage), json!({ "attention": { "sound": false, "notify": true } }));
+    s.fill("#code-Instructions", "Be brief").unwrap();
+    let said = commands(&stage);
+    assert_eq!(said.last().unwrap().1["change"], json!({ "instructions": "Be brief" }));
+    // A number is saved by Enter, or by going on to something else.
+    s.fill("#code-Steps", "1x20").unwrap();
+    assert!(commands(&stage).is_empty());
+    s.key("Enter").unwrap();
+    assert_eq!(change(&stage), json!({ "maxSteps": 120.0 }));
+    assert_eq!(
+        s.find("#code-Steps").unwrap().value.as_deref(),
+        Some("120"),
+        "until the host says it"
+    );
+    s.fill("#code-Dollars", "2.5.0").unwrap();
+    s.click("#code-web").unwrap();
+    let both: Vec<_> = commands(&stage).into_iter().map(|c| c.1["change"].clone()).collect();
+    let limits = json!({ "turnTokens": 0.0, "sessionTokens": 0.0, "sessionCost": 2.5 });
+    assert_eq!(both, [json!({ "limits": limits }), json!({ "web": false })]);
+    s.fill("#code-Levels", "3").unwrap();
+    s.fill("#code-Direct", "github,  docs ,").unwrap();
+    assert_eq!(change(&stage)["subagentTree"]["depth"], 3.0);
+    s.click("tab \"General\"").unwrap();
+    assert_eq!(change(&stage), json!({ "mcpDirect": ["github", "docs"] }), "leaving saves it");
+    s.click("tab \"Code\"").unwrap();
+    s.click("#reset-code").unwrap();
+    assert_eq!(commands(&stage).last().unwrap().1, json!({ "type": "code.reset" }));
+
+    // What depends on a switch goes with it, and a team's policy leaves some modes out.
+    let mut off = chats_sample::code();
+    for name in ["subagents", "codeMode", "hooks", "mcp"] {
+        off["settings"][name] = json!(false);
+    }
+    off["modes"] = json!(["ask", "plan"]);
+    part(&mut s, &stage, 1, "code", off);
+    for id in [
+        "code-SubagentSteps",
+        "code-Levels",
+        "code-Direct",
+        "add-hook",
+        "add-server",
+        "mcp-apps",
+    ] {
+        assert!(s.find(&format!("#{id}")).is_err(), "{id}");
+    }
+    s.click("#code-mode").unwrap();
+    assert!(s.find("list-box-option \"Full auto\"").is_err());
+}
+
+#[test]
+fn a_permission_rule_is_added_refused_and_removed() {
+    let (mut s, stage) = settings("Code");
+    s.fill("#rule-to-add", "rm; ls").unwrap();
+    s.click("#rule-effect").unwrap();
+    s.click("list-box-option \"Deny\"").unwrap();
+    s.click("#add-rule").unwrap();
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(command, json!({ "type": "code.rule", "effect": "deny", "target": "rm; ls" }));
+    answer(&mut s, &stage, asked, Err("A rule is a command.".to_owned()));
+    s.find("alert \"A rule is a command.\"").unwrap();
+    s.fill("#rule-to-add", "rm *").unwrap();
+    assert!(s.find("alert \"A rule is a command.\"").is_err());
+    s.key("Enter").unwrap();
+    let (asked, _) = asked_for(&stage);
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    assert_eq!(s.find("#rule-to-add").unwrap().value.unwrap_or_default(), "");
+    s.click("button \"Remove allow command(npm test)\"").unwrap();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "code.rule.remove", "rule": "allow command(npm test)" })
+    );
+    let mut none = chats_sample::code();
+    none["rules"] = json!([]);
+    part(&mut s, &stage, 1, "code", none);
+    assert!(s.look().contains("None. Add one, e.g. Deny git push *."));
+}
+
+#[test]
+fn hooks_are_written_and_saved_together() {
+    let (mut s, stage) = settings("Code");
+    assert!(s.find("#save-hooks").is_err(), "nothing has changed");
+    s.click("#example-hook-1").unwrap();
+    assert!(s.find("#hook-1-tools").is_err(), "the end of a turn is no tool's");
+    s.fill("#hook-1-timeout", "90 s").unwrap();
+    s.click("#hook-0-when").unwrap();
+    s.click("list-box-option \"Before a tool\"").unwrap();
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    s.click("#save-hooks").unwrap();
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(command["type"], "code.hooks.save");
+    assert_eq!(
+        (&command["rows"][0]["event"], &command["rows"][1]),
+        (
+            &json!("before_tool"),
+            &json!({ "event": "turn_end", "tools": "", "command": "npm test --silent", "timeout": "90" })
+        )
+    );
+    answer(&mut s, &stage, asked.clone(), Err("Hook 1 has no command.".to_owned()));
+    s.find("alert \"Hook 1 has no command.\"").unwrap();
+    s.click("#hook-1-remove").unwrap();
+    s.click("#save-hooks").unwrap();
+    let (asked, command) = asked_for(&stage);
+    answer(
+        &mut s,
+        &stage,
+        asked,
+        Ok(json!({ "rows": command["rows"], "error": null, "examples": [] })),
+    );
+    assert!(s.look().contains("Saved. Hooks apply from the next tool call."));
+    assert!(s.find("#save-hooks").is_err());
+}
+
+#[test]
+fn an_mcp_server_is_added_and_signed_in_to_and_its_secrets_are_not_printed() {
+    let (mut s, stage) = settings("Code");
+    s.click("#add-server").unwrap();
+    s.fill("#server-3-name", "my docs!").unwrap();
+    s.fill("#server-3-secrets", "KEY=for-a-program").unwrap();
+    s.click("#server-3-kind").unwrap();
+    s.click("list-box-option \"Remote URL\"").unwrap();
+    assert_eq!(
+        s.find("#server-3-secrets").unwrap().value.unwrap_or_default(),
+        "",
+        "it was for a program"
+    );
+    s.fill("#server-3-url", "https://docs.example/mcp?key=made-up").unwrap();
+    s.fill("#server-3-secrets", "X-Key: made-up").unwrap();
+    s.click("#save-mcp").unwrap();
+    let command = one(&stage);
+    assert!(!format!("{:?}", ChatCommand::deserialize(&command).unwrap()).contains("made-up"));
+    assert_eq!(
+        command["rows"][3],
+        json!({ "name": "mydocs", "type": "http", "command": "", "args": "", "url": "https://docs.example/mcp?key=made-up", "secrets": "X-Key: made-up" })
+    );
+    // Only one that is saved can sign in; what is being edited stays when it has.
+    assert!(s.find("#sign-mydocs").is_err());
+    s.click("#sign-tracker").unwrap();
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(command, json!({ "type": "connectors.signIn", "name": "tracker", "out": false }));
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(command, json!({ "type": "code.mcp" }));
+    let mut now = chats_sample::coded("code.mcp");
+    now["remote"][1]["signedIn"] = json!(true);
+    now["remote"][1]["needsSignIn"] = json!(false);
+    answer(&mut s, &stage, asked, Ok(now));
+    s.find("button \"Sign out\"").unwrap();
+    s.find("#server-3-url").unwrap();
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
 }
 
 /// The host's own calls from Settings, Skills, with the question each answer is to.

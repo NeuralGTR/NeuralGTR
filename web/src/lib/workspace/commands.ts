@@ -37,6 +37,7 @@ import type { Attachment, ChatSettings, MemoryCategory, Project } from "@/types/
 
 import { quickInstruction } from "./beside";
 import { bool, list, object, oneOf, optional, text, whole, type Fields } from "./fields";
+import { codeCommands } from "./code-commands";
 import { connectorCommands } from "./connector-commands";
 import { skillCommands } from "./skill-commands";
 import { localCommands } from "./local-commands";
@@ -235,6 +236,7 @@ const COMMANDS: Record<string, Command> = {
   ...shortcutCommands,
   ...localCommands,
   ...connectorCommands,
+  ...codeCommands,
   ...skillCommands,
 
   // ---- Canvas

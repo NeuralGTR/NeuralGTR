@@ -82,6 +82,7 @@ pub fn start() -> Value {
     all["localImport"] = json!({ "status": "idle" });
     all["localApi"] = api();
     all["connectors"] = connectors();
+    all["code"] = code();
     all["connectorDirectory"] = first("connectorDirectory");
     all["makerTiles"] = first("makerTiles");
     all
@@ -240,6 +241,24 @@ fn recorded(part: &str) -> Value {
 /// The local API, answering.
 pub fn api() -> Value {
     recorded("localApi")
+}
+
+/// Settings for Code as they start, with two permission rules.
+pub fn code() -> Value {
+    let mut code = recorded("code");
+    let rules = [("deny", "command(git push *)"), ("allow", "command(npm test)")];
+    let rules = rules.map(|(effect, target)| json!({ "rule": format!("{effect} {target}"), "effect": effect, "target": target }));
+    code["rules"] = json!(rules);
+    code
+}
+
+/// What the host answers about the user's hooks and MCP servers.
+pub fn coded(asked: &str) -> Value {
+    let rows: Value = serde_json::from_str(include_str!("../../../fixtures/chat-answers.json")).unwrap_or_default();
+    let row = rows.as_array().into_iter().flatten().find(|r| r["type"] == asked);
+    let mut answer = row.map(|r| r["answer"].clone()).unwrap_or_default();
+    answer["error"] = Value::Null;
+    answer
 }
 
 /// Three connectors, one that wants a sign-in.

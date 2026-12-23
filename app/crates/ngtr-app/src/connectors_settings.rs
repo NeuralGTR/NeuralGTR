@@ -259,7 +259,7 @@ impl Page<'_> {
     }
 
     /// Whether MCP servers may show pages of their own (`McpAppsSwitch`).
-    fn mcp_apps(&self) -> El<Msg> {
+    pub(crate) fn mcp_apps(&self) -> El<Msg> {
         let apps = &self.s.connectors.apps;
         let name = self.word("settings.mcp.apps");
         let hint = apps.error.is_none().then(|| self.word("settings.mcp.appsHint"));
@@ -340,7 +340,7 @@ impl Page<'_> {
         col()
             .align(Align::Stretch)
             .child(col().align(Align::Stretch).gap(4.0).child(head).maybe(kept))
-            .maybe(c.signs_in.then(|| self.signing_in(c)))
+            .maybe(c.signs_in.then(|| self.signing_in(&c.name, c.signed_in, c.needs_sign_in)))
     }
 
     /// Where it is kept.
@@ -369,22 +369,22 @@ impl Page<'_> {
     }
 
     /// `McpSignIn`
-    fn signing_in(&self, c: &Connector) -> El<Msg> {
+    pub(crate) fn signing_in(&self, name: &str, signed_in: bool, needs_sign_in: bool) -> El<Msg> {
         let t = self.t;
-        let signing = self.setup().plugs.signing.iter().find(|s| s.0 == c.name).map(|s| &s.1);
+        let signing = self.setup().plugs.signing.iter().find(|s| s.0 == name).map(|s| &s.1);
         let press = |words: String, out: bool| {
-            let press = go(Plug::SignIn(c.name.clone(), out));
-            self.underlined(words, 12.0, press).key(format!("sign-{}", c.name)).color(t.muted)
+            let press = go(Plug::SignIn(name.to_owned(), out));
+            self.underlined(words, 12.0, press).key(format!("sign-{name}")).color(t.muted)
         };
         let mut all = Vec::new();
         if matches!(signing, Some(Signing::Waiting)) {
             all.push(small(t, self.word("settings.mcp.finishSigningInIn")).role(Role::Status));
-        } else if c.signed_in {
+        } else if signed_in {
             all.push(small(t, self.word("settings.mcp.signedIn")));
             all.push(press(self.word("settings.mcp.signOut"), true));
         } else {
             let mut words = self.word("settings.mcp.signIn");
-            if c.needs_sign_in {
+            if needs_sign_in {
                 all.push(small(t, self.word("settings.mcp.needsYouToSign")).color(t.danger));
             } else {
                 words += &self.word("settings.mcp.ifTheServerUses");

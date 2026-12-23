@@ -5,6 +5,12 @@
  * `applyChatEvent`, and commands (commands.ts). Only the open chat's messages cross, and never a provider's key.
  */
 
+import type { CodeSettings } from "@/lib/agent/code-settings";
+import type { EditorSetup } from "@/lib/agent/editor-setup";
+import type { HookRow } from "@/lib/agent/hook-rows";
+import type { McpRow } from "@/lib/agent/mcp-rows";
+import type { Effect } from "@/lib/agent/policy";
+import type { Mode } from "@/lib/agent/tools";
 import type { AvatarBlend } from "@/lib/accounts/avatar";
 import type { TileView } from "@/components/ui/brands";
 import type { Specialist } from "@/lib/models/local-jobs";
@@ -225,6 +231,35 @@ export interface SkillsAll {
   off: string[];
 }
 
+/** Settings → Code (lib/agent/code-settings.ts), with what a client needs to show them. */
+export interface CodeView {
+  settings: CodeSettings;
+  /** The permission modes the team's policy allows, and the one new sessions start in under it. */
+  modes: Mode[];
+  mode: Mode;
+  /** The user's own rules, read. */
+  rules: { rule: string; effect: Effect; target: string }[];
+  steps: { min: number; max: number };
+  depth: { min: number; max: number };
+  defaults: { depth: number; total: number };
+  /** For using Code in another editor: how ngtr is installed, and what each editor wants. */
+  install: string;
+  editors: EditorSetup[];
+}
+/** The user's hooks and MCP servers for Code as the editors have them, and why a file couldn't be read. */
+export interface CodeHooks {
+  rows: HookRow[];
+  error: string | null;
+  examples: HookRow[];
+}
+export interface CodeServers {
+  rows: McpRow[];
+  /** The saved remote ones, which can sign in, by name and address. */
+  remote: { name: string; url: string; signedIn: boolean; needsSignIn: boolean }[];
+  error: string | null;
+  examples: McpRow[];
+}
+
 /** The local API for other apps. Its key stays in the host until the user asks to see or copy it (`local.api.key`). */
 export interface LocalApiView extends Omit<ApiStatus, "key"> {
   /** As they show until then, with the key covered. */
@@ -311,6 +346,7 @@ export interface ChatParts {
   /** null until it was read. */
   localApi: LocalApiView | null;
   connectors: ConnectorsView;
+  code: CodeView;
   /** The connectors on offer. They never change while the app runs. */
   connectorDirectory: ConnectorOffer[];
   /** The makers' logos, by name. They never change while the app runs. */

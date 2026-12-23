@@ -150,6 +150,14 @@ export function teamStatements(policy: ManagedPolicy | null): Statement[] {
   ];
 }
 
+/** The rules with one more at the end, or null when what was typed can't be one. One that is there already moves. */
+export function withRule(rules: readonly string[], effect: Effect, typed: string): string[] | null {
+  const target = cleanTarget(typed);
+  if (!target) return null;
+  const rule = formatStatement({ effect, target });
+  return [...rules.filter((r) => r !== rule), rule];
+}
+
 /** Rules kept as text ("allow command(npm test)"), read; ones that don't parse are left out. */
 export const readStatements = (texts: readonly string[]): Statement[] => texts.flatMap((t) => parseStatement(t) ?? []);
 

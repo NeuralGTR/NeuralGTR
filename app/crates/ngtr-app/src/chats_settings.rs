@@ -9,6 +9,7 @@ use ngtr_chat::{AccountStatus, Added, COMMAND, ChatCommand, ChatState, Connectin
 use serde_json::{Value, json};
 
 use crate::chats::{Act, Asked};
+use crate::code_settings::{Coding, CodingAsk, Codings, tell};
 use crate::connectors_settings::{Plug, Plugs};
 use crate::desk::{Msg, Out, Tag};
 use crate::knowledge_settings::{Books, Shelf};
@@ -34,6 +35,7 @@ pub enum Section {
     Knowledge,
     Connectors,
     Skills,
+    Code,
     Shortcuts,
     About,
 }
@@ -90,6 +92,7 @@ pub enum Setting {
     Knowledge(Shelf),
     Connectors(Plug),
     Skills(Able),
+    Code(Coding),
     Keys(Keys),
     /// Asks the program around the window, about its updates.
     Program(&'static str),
@@ -128,6 +131,7 @@ pub(crate) struct Setup {
     pub books: Books,
     pub plugs: Plugs,
     pub skills: Skills,
+    pub code: Codings,
     pub keys: Recorder,
 }
 
@@ -222,7 +226,13 @@ impl Setup {
             ) => self.models.replied(asked, reply, out, cx),
             (Asked::Keys(id), reply) => self.said = self.keys.replied(id, reply).map(|e| (true, e)),
             (Asked::Skills(ask), reply) => self.skills.replied(ask, reply, out, cx),
-            (Asked::SignedIn(name), reply) => self.plugs.signed(name, reply),
+            (Asked::Coding(asked), reply) => self.said = self.code.replied(*asked, reply).map(|e| (true, e)),
+            (Asked::SignedIn(name), reply) => {
+                self.plugs.signed(name, reply);
+                if self.open == Some(Section::Code) {
+                    tell(CodingAsk::SignIns, ChatCommand::CodeMcp, out);
+                }
+            }
             (Asked::BaseMade, Ok(v)) => self.books.made(&v),
             (Asked::Added, Ok(v)) => self.added = serde_json::from_value(v).ok(),
             (_, Err(error)) => self.said = Some((true, error)),
@@ -266,6 +276,7 @@ impl Setup {
         }
         self.of_models(state, out, |models, was, set| models.keep_typed(was, set));
         self.books.keep_typed(out);
+        self.code.keep_typed(&state.code.settings, out);
     }
 
     pub fn act(&mut self, setting: Setting, state: &ChatState, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
@@ -284,6 +295,7 @@ impl Setup {
                     self.keys = Recorder::default();
                     self.plugs = Plugs::default();
                     self.skills = Skills::default();
+                    self.code = Codings::default();
                 }
                 if was.is_none() {
                     cx.focus("settings-section");
@@ -296,6 +308,11 @@ impl Setup {
                 }
                 if section == Section::Skills {
                     Skills::load(out);
+                }
+                if section == Section::Code && was != Some(section) {
+                    Codings::load(out);
+                    // Whether servers may show pages of their own is among the connectors.
+                    Plugs::load(out);
                 }
                 if section == Section::About && state.account.status == AccountStatus::SignedIn {
                     ask(Asked::Devices, ChatCommand::AccountDevices, out);
@@ -406,6 +423,10 @@ impl Setup {
                 self.plugs.act(what, &state.connector_directory, working, out, cx);
             }
             Setting::Skills(what) => self.skills.act(what, writer(state), out, cx),
+            Setting::Code(what) => {
+                self.said = None;
+                self.code.act(what, &state.code.settings, out, cx);
+            }
             Setting::Keys(what) => {
                 self.said = None;
                 self.keys.act(what, out, cx);

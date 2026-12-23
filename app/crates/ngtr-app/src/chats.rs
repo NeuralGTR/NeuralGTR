@@ -116,6 +116,7 @@ pub enum Asked {
     /// A sign-in to this connector, or out of it.
     SignedIn(String),
     Skills(crate::skills_settings::SkillsAsk),
+    Coding(crate::code_settings::CodingAsk),
     /// Giving this action other keys; empty is all of them.
     Keys(String),
     /// Where the account is signed in.
@@ -344,6 +345,7 @@ impl Chats {
                 | Asked::BaseMade
                 | Asked::SignedIn(_)
                 | Asked::Skills(_)
+                | Asked::Coding(_)
                 | Asked::Keys(_)
         );
         // What went wrong is said where the user is.

@@ -98,6 +98,7 @@
     "exampleRunTheTests": "示例：运行测试",
     "exampleFormatEdits": "示例：格式化修改",
     "saveHooks": "保存钩子",
+    "fileError": "~/.neuralgtr/hooks.json：{error} 在这里保存会替换它。",
     "events": {
       "afterTool": "工具调用之后",
       "beforeTool": "工具调用之前",

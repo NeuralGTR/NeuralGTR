@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { McpServerInput, McpServerView } from "@/lib/agent/sessions";
+import type { CodeHook, McpServerInput, McpServerView } from "@/lib/agent/sessions";
 import type { ApiStatus } from "@/lib/models/local-api-status";
 import type { DownloadState, ImportView, LocalModel, LocalStatus, RepoFiles, SearchResult, Suggestion } from "@/lib/models/local-models";
 import { decodeDeviceConnections, externalModelId, PROVIDERS_HEADER } from "@/lib/models/providers";
@@ -12,7 +12,7 @@ import { formatter } from "@/lib/i18n/core";
 
 import type { HeadlessWorkspace } from "./headless";
 import { becomePage } from "./page/page";
-import { applyChatEvent, type ChatEvent, type ChatState, type SkillsAll } from "./protocol";
+import { applyChatEvent, type ChatEvent, type ChatState, type CodeHooks, type CodeServers, type SkillsAll } from "./protocol";
 import { chatEvents } from "./publish";
 
 /**
@@ -115,6 +115,7 @@ const mcp: { apps: boolean; servers: McpServerView[]; saved: McpServerInput[] } 
   saved: [],
 };
 const TOKEN = "made-up-token";
+let hooks: CodeHook[] = [{ event: "after_tool", tools: ["edit_file"], command: "npx eslint", timeout: 30 }];
 
 async function main(channel: string, arg: unknown): Promise<unknown> {
   const a = arg as { name?: string; value?: string | null };
@@ -137,6 +138,10 @@ async function main(channel: string, arg: unknown): Promise<unknown> {
       return { commands: [], skills: [{ name: "summarize", description: "In three lines", source: "user" }, { name: "deck", description: "", source: "user" }, { name: "ship", description: "", source: "project" }] };
     case "code:skill-get":
       return { name: a.name, description: "", source: "user", body: "1. Ask who it is for.", files: ["SKILL.md"] };
+    case "code:hooks":
+      return { user: hooks, userError: "It isn't valid JSON.", project: null };
+    case "code:hooks-save-user":
+      return (hooks = (arg as { hooks: CodeHook[] }).hooks);
     case "code:mcp-apps":
       return { on: (mcp.apps = (arg as { on?: boolean }).on ?? mcp.apps) };
     case "code:mcp-servers":
@@ -679,6 +684,38 @@ describe("chats without a page", () => {
     await expect(w.command({ type: "connectors.connect", id: "github" })).rejects.toThrow("token");
     await expect(w.command({ type: "connectors.connect", id: "nobody" })).rejects.toThrow("id");
     expect(JSON.stringify([w.state(), folded, recorded])).not.toContain(TOKEN);
+  });
+
+  it("changes Code's settings, its rules, hooks and MCP servers", async () => {
+    const start = w.state().code;
+    await w.command({ type: "code.set", change: { maxSteps: 4000, subagents: false, limits: { sessionCost: 2.5 } } });
+    expect(w.state().code.settings).toMatchObject({ maxSteps: 300, subagents: false, limits: { turnTokens: 0, sessionCost: 2.5 } });
+    await w.command({ type: "code.rule", effect: "deny", target: "git push *" });
+    await w.command({ type: "code.rule", effect: "allow", target: "npm test" });
+    await w.command({ type: "code.rule", effect: "deny", target: "git push *" });
+    expect(w.state().code.rules.map((r) => r.rule), "one that is there moves to the end").toEqual(["allow command(npm test)", "deny command(git push *)"]);
+    await expect(w.command({ type: "code.rule", effect: "allow", target: "*" })).rejects.toThrow("A rule is a");
+    record("Code's settings");
+    await w.command({ type: "code.rule.remove", rule: "allow command(npm test)" });
+    expect(w.state().code.rules).toHaveLength(1);
+    await w.command({ type: "code.reset" });
+    expect(w.state().code).toEqual(start);
+
+    const h = (await answer({ type: "code.hooks" })) as CodeHooks;
+    expect(h).toMatchObject({ rows: [{ event: "after_tool", tools: "edit_file", command: "npx eslint", timeout: "30" }], error: "~/.neuralgtr/hooks.json: It isn't valid JSON. Saving here replaces it." });
+    const back = await w.command({ type: "code.hooks.save", rows: [...h.rows, { event: "turn_end", tools: "x", command: " npm test ", timeout: "" }, { event: "turn_end", command: " " }] });
+    expect(hooks.at(-1)).toEqual({ event: "turn_end", command: "npm test" });
+    expect((back as CodeHooks).rows).toHaveLength(2);
+
+    const m = (await answer({ type: "code.mcp" })) as CodeServers;
+    expect(m.rows[0]).toEqual({ name: "files", type: "stdio", command: "npx", args: "files-server", url: "", secrets: "FILES_KEY" });
+    const more = { name: "docs", type: "http", command: "", args: "", url: " https://docs.example/mcp ", secrets: `X-Key: ${TOKEN}` };
+    const saved = (await w.command({ type: "code.mcp.save", rows: [...m.rows, more, { ...more, name: " " }] })) as CodeServers;
+    expect(mcp.saved.find((s) => s.name === "files")).toMatchObject({ args: ["files-server"], env: { FILES_KEY: null } });
+    expect(mcp.saved.find((s) => s.name === "docs")).toMatchObject({ url: "https://docs.example/mcp", headers: { "X-Key": TOKEN } });
+    expect(saved.remote.at(-1)).toMatchObject({ name: "docs", url: "https://docs.example/mcp" });
+    expect(saved.rows.find((r) => r.name === "docs")?.secrets, "a value is never given back").toBe("X-Key");
+    await expect(w.command({ type: "code.mcp.save", rows: [{ name: "x", type: "ftp" }] })).rejects.toThrow("type");
   });
 
   it("lists every skill, turns one off for chats and Code, and gives one as it is written", async () => {

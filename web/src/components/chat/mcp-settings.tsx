@@ -5,43 +5,11 @@ import { useEffect, useState } from "react";
 
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { useMcpApps } from "@/hooks/use-connectors";
-import { loadMcpServers, saveMcpServers, signInMcp, type McpServerInput, type McpServerView } from "@/lib/agent/sessions";
-import { parseSecrets } from "@/lib/connectors/secrets";
+import { MCP_EXAMPLES, mcpInput, mcpRow, type McpRow } from "@/lib/agent/mcp-rows";
+import { loadMcpServers, saveMcpServers, signInMcp, type McpServerView } from "@/lib/agent/sessions";
 import { forgetMcpTools } from "@/lib/tools/mcp-tools";
 
 import { input, Row as SettingRow, secondaryBtn, Switch } from "./settings-controls";
-
-/**
- * One row of the editor. `secrets` holds env (local) or header (remote) lines: `KEY=value` sets a value, a bare
- * `KEY` keeps the one already stored (the desktop app never sends stored values back).
- */
-type Row = { name: string; type: "stdio" | "http"; command: string; args: string; url: string; secrets: string };
-
-const toRow = (s: McpServerView): Row => ({
-  name: s.name,
-  type: s.type,
-  command: s.command ?? "",
-  args: (s.args ?? []).map((a) => (/[\s"]/.test(a) ? JSON.stringify(a) : a)).join(" "),
-  url: s.url ?? "",
-  secrets: (s.type === "stdio" ? s.envKeys : s.headerKeys).join("\n"),
-});
-
-/** Splits an args line on spaces, keeping "quoted parts" together. */
-export function splitArgs(line: string): string[] {
-  const out: string[] = [];
-  for (const m of line.matchAll(/"((?:[^"\\]|\\.)*)"|(\S+)/g)) out.push(m[1] !== undefined ? m[1].replace(/\\(.)/g, "$1") : m[2]);
-  return out;
-}
-
-const toInput = (r: Row): McpServerInput =>
-  r.type === "stdio"
-    ? { name: r.name.trim(), type: "stdio", command: r.command.trim(), args: splitArgs(r.args), env: parseSecrets(r.secrets, false) }
-    : { name: r.name.trim(), type: "http", url: r.url.trim(), headers: parseSecrets(r.secrets, true) };
-
-const EXAMPLES: { id: "local" | "remote"; row: Row }[] = [
-  { id: "local", row: { name: "filesystem", type: "stdio", command: "npx", args: "-y @modelcontextprotocol/server-filesystem .", url: "", secrets: "" } },
-  { id: "remote", row: { name: "remote", type: "http", command: "", args: "", url: "https://example.com/mcp", secrets: "Authorization: Bearer YOUR_TOKEN" } },
-];
 
 type SignIn = { status: "idle" } | { status: "waiting" } | { status: "failed"; error: string };
 
@@ -110,7 +78,7 @@ export function McpAppsSwitch() {
  */
 export function McpEditor() {
   const t = useTranslations("settings.mcp");
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [rows, setRows] = useState<McpRow[] | null>(null);
   const [saved, setSaved] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -124,7 +92,7 @@ export function McpEditor() {
         if (!live) return;
         setViews(l.user);
         if (reload) return;
-        const r = l.user.map(toRow);
+        const r = l.user.map(mcpRow);
         setRows(r);
         setSaved(JSON.stringify(r));
         if (l.userError) setError(t("fileError", { error: l.userError }));
@@ -138,12 +106,12 @@ export function McpEditor() {
 
   if (!rows) return <p className="text-sm text-muted">{t("loading")}</p>;
   const dirty = JSON.stringify(rows) !== saved;
-  const change = (i: number, c: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...c } : r)));
+  const change = (i: number, c: Partial<McpRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...c } : r)));
   const save = async () => {
     setError(null);
     setNote(null);
     try {
-      const back = (await saveMcpServers(rows.filter((r) => r.name.trim()).map(toInput))).map(toRow);
+      const back = (await saveMcpServers(rows.filter((r) => r.name.trim()).map(mcpInput))).map(mcpRow);
       // Chats list the servers again on their next message (lib/tools/mcp-tools.ts).
       forgetMcpTools();
       setRows(back);
@@ -170,7 +138,7 @@ export function McpEditor() {
             />
             <select
               value={r.type}
-              onChange={(e) => change(i, { type: e.target.value as Row["type"], secrets: "" })}
+              onChange={(e) => change(i, { type: e.target.value as McpRow["type"], secrets: "" })}
               aria-label={t("mcpServerKind", { n: i + 1 })}
               className="shrink-0 rounded-lg border border-border bg-background px-2.5 py-2 text-sm outline-none focus:border-muted"
             >
@@ -240,7 +208,7 @@ export function McpEditor() {
         >
           <PlusIcon size={15} /> {t("addServer")}
         </button>
-        {EXAMPLES.map((ex) => (
+        {MCP_EXAMPLES.map((ex) => (
           <button key={ex.id} type="button" onClick={() => setRows([...rows, ex.row])} className={secondaryBtn}>
             {ex.id === "local" ? t("examples.local") : t("examples.remote")}
           </button>

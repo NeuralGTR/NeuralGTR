@@ -14,6 +14,8 @@ import { useLocalSetup } from "@/hooks/use-local-setup";
 import { useIsClient } from "@/hooks/use-is-client";
 import { useLinkedWorkspaces } from "@/hooks/use-linked-workspaces";
 import { useConnectors, useMcpApps } from "@/hooks/use-connectors";
+import { codeSettings, onCodeSettings } from "@/lib/agent/code-settings";
+import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 import { useLocalApi } from "@/hooks/use-local-api";
 import { useLocalImport, useLocalModels } from "@/hooks/use-local-models";
 import { usePreferences } from "@/hooks/use-preferences";
@@ -128,10 +130,12 @@ function Headless({ onRender }: Props) {
   const apps = useMcpApps();
   // Drawn again as a model reads on.
   useReadAheadState();
+  useSyncExternalStore(onCodeSettings, codeSettings);
+  const { policy } = useManagedPolicy();
   // And when a shortcut gets other keys.
   useSyncExternalStore(onShortcuts, savedShortcuts);
   useReadAhead(!chat.isStreaming, chat.settings.model, chat.models.find((m) => m.id === chat.settings.model)?.provider?.label, chat.readChatAhead);
-  useEffect(() => onRender(workspace, preferences, { status, setup: { plan: setup.plan, state: setup.state }, importing, api: api.api, connectors: { ...list, apps } }, setup, api, { list, apps }));
+  useEffect(() => onRender(workspace, preferences, { status, setup: { plan: setup.plan, state: setup.state }, importing, api: api.api, connectors: { ...list, apps }, policy }, setup, api, { list, apps }));
   return null;
 }
 

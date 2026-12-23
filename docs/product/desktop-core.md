@@ -205,6 +205,10 @@ The window uses four names on the connection it has:
 - **Skills** outside a project ([web.md](web.md#skills)) are answered, not kept in the state: `skills.all` lists them,
   `skills.text` gives one as it is written, `skills.on` turns one on or off for chats and Code. The window saves, imports and exports
   them, and changes catalogs, with the main process's own calls (`code:skill-*`, `code:catalog-*`), which ask in its dialogs.
+- **Code's settings** ([code.md](code.md#settings)) are in `code`, with the permission modes the team's policy allows, the user's own
+  rules as they are read, and what **Use Code in your editor** gives to copy. `code.set` changes only what it names, `code.rule` adds a rule or says why it can't
+  be one, `code.reset` puts all of it back. The user's hooks and MCP servers for every project are answered (`code.hooks`, `code.mcp`) as rows of
+  text fields and saved whole (`code.hooks.save`, `code.mcp.save`); of what is secret in a server, only the names are given.
 - **Everything is kept in `chats.db`** in the data folder, which only the user can read. Provider and search keys are in the
   keychain. A client is told how a key ends, never the key.
 - **The page it stands for can reach only the app's own server.** Any other address is refused, as the window's policy does.
@@ -408,7 +412,7 @@ darker than there, so it can be read.
 
 **Settings** at the foot of the chats' sidebar opens the web app's window of sections: General, Appearance, Models (models on this
 computer, your own API keys and how models are used), Responses, Tools (with the search engine), Connectors, Skills (with the catalogs), Memory, Knowledge, Keyboard shortcuts, Your data and About. `chats_settings.rs` is what is open and typed, `chats_settings_view.rs` draws it; `models_settings.rs` and
-`models_settings_view.rs` are the same for Models, with `local_models.rs` and `local_models_view.rs` for On this computer (`own_models.rs`, `local_import.rs` and `local_api_settings.rs` are parts of it); `connectors_settings.rs`, `skills_settings.rs`, `knowledge_settings.rs`, `presets_settings.rs`, `shortcuts_settings.rs` and `about_settings.rs` are one part each, state and drawing. The host keeps
+`models_settings_view.rs` are the same for Models, with `local_models.rs` and `local_models_view.rs` for On this computer (`own_models.rs`, `local_import.rs` and `local_api_settings.rs` are parts of it); `connectors_settings.rs`, `skills_settings.rs`, `code_settings.rs` (its hooks and MCP servers in `code_lists_settings.rs`), `knowledge_settings.rs`, `presets_settings.rs`, `shortcuts_settings.rs` and `about_settings.rs` are one part each, state and drawing. The host keeps
 every setting; a change shows at once and goes back, with the reason, when the host refuses it. A provider's or search key goes to the host and is
 dropped by the window; a list says only how a key ends. The providers' logos come from the host too (`brands.ts` in `web/src/components/ui`). The built-in themes' colors come from the host (`themes` in `ChatState`), so they exist once, in
 `web/src/lib/built-in-themes.ts`, and the whole window wears the chosen one.
@@ -436,7 +440,7 @@ are dropped by the window. The sign-in opens in the browser, from the host.
 restart; neither reaches the host. **Manage devices** opens the account's page on the website.
 
 Not there yet: in Models, Try it for models that speak or transcribe (it needs sound), Local Anywhere, Your computers, Shared, the ChatGPT plan, a model's raw request fields and the
-setup file; the other sections (Voice, Code, Browser), tips, keeping
+setup file; plugins, the browser extension and phones in Code; the other sections (Voice, Browser), tips, keeping
 awake, finding the place by itself, plugins' themes and the usage statistics switch. The System theme's picture is split straight, not
 at a slant.
 

@@ -8,7 +8,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{ConnectorPlace, CustomSave, Extra, Question, is_false};
+use crate::{ConnectorPlace, CustomSave, Effect, Extra, HookRow, McpRow, Question, is_false};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -557,6 +557,27 @@ pub enum ChatCommand {
     /// In chats and in Code.
     #[serde(rename = "skills.on")]
     SkillsOn { name: String, on: bool },
+    /// Changes Code's settings: only what is in `change`.
+    #[serde(rename = "code.set")]
+    CodeSet { change: Extra },
+    #[serde(rename = "code.reset")]
+    CodeReset,
+    /// Adds a permission rule after the others, or refuses it with the words to show.
+    #[serde(rename = "code.rule")]
+    CodeRule { effect: Effect, target: String },
+    #[serde(rename = "code.rule.remove")]
+    CodeRuleRemove { rule: String },
+    /// Answers [`CodeHooks`](crate::CodeHooks), as saving them does.
+    #[serde(rename = "code.hooks")]
+    CodeHooks,
+    /// Every hook as it should be.
+    #[serde(rename = "code.hooks.save")]
+    CodeHooksSave { rows: Vec<HookRow> },
+    /// Answers [`CodeServers`](crate::CodeServers), as saving them does.
+    #[serde(rename = "code.mcp")]
+    CodeMcp,
+    #[serde(rename = "code.mcp.save")]
+    CodeMcpSave { rows: Vec<McpRow> },
 }
 
 /// Whose a skill is outside a project: the user's own, or built in for chats or for Code.

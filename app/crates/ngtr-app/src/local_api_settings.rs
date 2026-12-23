@@ -66,7 +66,7 @@ pub(crate) struct ApiForm {
     pages: Option<String>,
     trouble: Option<String>,
     all: bool,
-    copied: Option<String>,
+    pub copied: Option<String>,
     copies: u32,
 }
 
@@ -127,6 +127,11 @@ impl ApiForm {
 
 fn go(what: Api) -> Msg {
     here(Here::Api(what))
+}
+
+/// Copies this, and says so at the button of this id.
+pub(crate) fn copy(id: &str, words: &str) -> Msg {
+    go(Api::Copy(id.to_owned(), words.to_owned()))
 }
 
 impl Page<'_> {

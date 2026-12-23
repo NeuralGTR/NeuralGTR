@@ -1,8 +1,8 @@
 //! The chats recorded from the TypeScript code (`web/src/lib/workspace/headless.test.ts`), read by this one.
 
 use ngtr_chat::{
-    Adapter, Added, Canvas, ChatCommand, ChatEvent, ChatHit, ChatState, CustomDraft, Decision, Device, Entry, Export, HubFiles, HubModel,
-    KeysGiven, Made, ProviderList, Schedules, Sent, SkillText, SkillsAll,
+    Adapter, Added, Canvas, ChatCommand, ChatEvent, ChatHit, ChatState, CodeHooks, CodeServers, CustomDraft, Decision, Device, Entry,
+    Export, HubFiles, HubModel, KeysGiven, Made, ProviderList, Schedules, Sent, SkillText, SkillsAll,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -93,6 +93,8 @@ fn reads_what_commands_answer() {
             "local.files" => again::<HubFiles>(answer),
             "local.custom.open" => again::<Option<CustomDraft>>(answer),
             "local.custom.adapter" => again::<Option<Adapter>>(answer),
+            "code.hooks" => again::<CodeHooks>(answer),
+            "code.mcp" => again::<CodeServers>(answer),
             "skills.all" => again::<SkillsAll>(answer),
             "skills.text" => again::<SkillText>(answer),
             "local.decide" => again::<Vec<Decision>>(answer),

@@ -4,32 +4,10 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { HOOK_EVENTS, HOOK_EXAMPLES, hookOf, hookRow, type HookRow } from "@/lib/agent/hook-rows";
 import { loadHooks, saveUserHooks, type CodeHook } from "@/lib/agent/sessions";
 
 import { input, secondaryBtn } from "./settings-controls";
-
-const EVENTS: CodeHook["event"][] = ["after_tool", "before_tool", "turn_end"];
-
-const EXAMPLES: CodeHook[] = [
-  { event: "after_tool", tools: ["edit_file", "write_file", "multi_edit"], command: 'npx --no-install eslint "$NEURALGTR_FILE"' },
-  { event: "turn_end", command: "npm test --silent" },
-];
-
-type Row = { event: CodeHook["event"]; tools: string; command: string; timeout: string };
-const toRow = (h: CodeHook): Row => ({ event: h.event, tools: (h.tools ?? []).join(", "), command: h.command, timeout: h.timeout ? String(h.timeout) : "" });
-const toHook = (r: Row): CodeHook => {
-  const tools = r.tools
-    .split(/[\s,]+/)
-    .map((t) => t.trim())
-    .filter(Boolean);
-  const timeout = Number(r.timeout);
-  return {
-    event: r.event,
-    command: r.command.trim(),
-    ...(tools.length && r.event !== "turn_end" ? { tools } : {}),
-    ...(r.timeout.trim() && timeout > 0 ? { timeout } : {}),
-  };
-};
 
 /**
  * Your hooks in Settings → Code (docs/product/code.md#hooks): saved to ~/.neuralgtr/hooks.json, used in every
@@ -38,7 +16,7 @@ const toHook = (r: Row): CodeHook => {
 export function HooksEditor() {
   const t = useTranslations("settings.hooks");
   const eventLabels: Record<CodeHook["event"], string> = { after_tool: t("events.afterTool"), before_tool: t("events.beforeTool"), turn_end: t("events.turnEnd") };
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [rows, setRows] = useState<HookRow[] | null>(null);
   const [saved, setSaved] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -48,26 +26,26 @@ export function HooksEditor() {
     void loadHooks().then(
       (h) => {
         if (!live) return;
-        const r = h.user.map(toRow);
+        const r = h.user.map(hookRow);
         setRows(r);
         setSaved(JSON.stringify(r));
-        if (h.userError) setError(`~/.neuralgtr/hooks.json: ${h.userError} Saving here replaces it.`);
+        if (h.userError) setError(t("fileError", { error: h.userError }));
       },
       (e: unknown) => live && (setRows([]), setError(e instanceof Error ? e.message : String(e))),
     );
     return () => {
       live = false;
     };
-  }, []);
+  }, [t]);
 
   if (!rows) return <p className="text-sm text-muted">{t("loading")}</p>;
   const dirty = JSON.stringify(rows) !== saved;
-  const change = (i: number, c: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...c } : r)));
+  const change = (i: number, c: Partial<HookRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...c } : r)));
   const save = async () => {
     setError(null);
     setNote(null);
     try {
-      const back = (await saveUserHooks(rows.filter((r) => r.command.trim()).map(toHook))).map(toRow);
+      const back = (await saveUserHooks(rows.filter((r) => r.command.trim()).map(hookOf))).map(hookRow);
       setRows(back);
       setSaved(JSON.stringify(back));
       setNote(t("savedNote"));
@@ -88,7 +66,7 @@ export function HooksEditor() {
               aria-label={t("hookWhen", { n: i + 1 })}
               className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 py-2 text-sm outline-none focus:border-muted"
             >
-              {EVENTS.map((ev) => (
+              {HOOK_EVENTS.map((ev) => (
                 <option key={ev} value={ev}>
                   {eventLabels[ev]}
                 </option>
@@ -137,8 +115,8 @@ export function HooksEditor() {
         >
           <PlusIcon size={15} /> {t("addHook")}
         </button>
-        {EXAMPLES.map((ex) => (
-          <button key={ex.command} type="button" onClick={() => setRows([...rows, toRow(ex)])} className={secondaryBtn}>
+        {HOOK_EXAMPLES.map((ex) => (
+          <button key={ex.command} type="button" onClick={() => setRows([...rows, hookRow(ex)])} className={secondaryBtn}>
             {ex.event === "turn_end" ? t("exampleRunTheTests") : t("exampleFormatEdits")}
           </button>
         ))}

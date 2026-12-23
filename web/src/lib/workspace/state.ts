@@ -26,6 +26,8 @@ import { localConnectionId } from "@/lib/models/local-label";
 import type { Connectors, useMcpApps } from "@/hooks/use-connectors";
 import { IDLE } from "@/lib/connectors/connect-machine";
 import { connectorFor, CONNECTORS } from "@/lib/connectors/directory";
+import { codeSettings, DEFAULT_CODE_SETTINGS } from "@/lib/agent/code-settings";
+import type { ManagedPolicy } from "@/lib/managed-policy";
 import { SETUP_IDLE } from "@/lib/models/local-setup-machine";
 import { externalModelId } from "@/lib/models/providers";
 import { readAheadState, readingOf } from "@/lib/models/read-ahead";
@@ -39,6 +41,7 @@ import type { AccountView, ChatInfo, ConnectorOffer, ConnectorsView, ChatMeter, 
 import { agoWords } from "./ago";
 import { canvasView, NO_SCHEDULES, schedulesView } from "./beside";
 import { attachmentView, chatInfo, codeSessionView, messageView, projectView } from "./publish";
+import { codeView } from "./code-commands";
 import { shortcutsView } from "./shortcut-commands";
 
 const THEMES: ThemeView[] = BUILT_IN_THEMES.map((t) => ({ id: builtInId(t)!, base: t.base, colors: t.colors }));
@@ -85,6 +88,7 @@ export const emptyState = (): ChatState => ({
   localImport: { status: "idle" },
   localApi: null,
   connectors: { servers: null, loadError: null, state: IDLE, placing: null, placeError: null, apps: { on: null, error: null } },
+  code: codeView(DEFAULT_CODE_SETTINGS, null),
   connectorDirectory: CONNECTOR_OFFERS,
   makerTiles: MAKER_TILES,
   rows: [],
@@ -239,11 +243,12 @@ export interface LocalPart {
   setup: LocalSetupView;
   importing: ImportView;
   api: ApiStatus | null;
+  policy: ManagedPolicy | null;
   connectors: Connectors & { apps: Pick<ReturnType<typeof useMcpApps>, "on" | "error"> };
 }
 
 /** `before` keeps the messages' list when none of them changed. */
-export function stateOf(w: Workspace, p: Preferences, { status, setup, importing, api, connectors }: LocalPart, before: ChatState): ChatState {
+export function stateOf(w: Workspace, p: Preferences, { status, setup, importing, api, connectors, policy }: LocalPart, before: ChatState): ChatState {
   const { chat } = w;
   const chats: Record<string, ChatInfo> = {};
   for (const c of chat.conversations) chats[c.id] = chatInfo(c);
@@ -275,6 +280,7 @@ export function stateOf(w: Workspace, p: Preferences, { status, setup, importing
     localImport: importing,
     localApi: api && apiView(api),
     connectors: connectorsView(connectors),
+    code: codeView(codeSettings(), policy),
     connectorDirectory: CONNECTOR_OFFERS,
     makerTiles: MAKER_TILES,
     rows: rowsOf(chat.active?.messages ?? [], chat.isStreaming),

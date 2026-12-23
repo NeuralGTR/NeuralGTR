@@ -98,6 +98,7 @@
     "exampleRunTheTests": "例：テストを実行",
     "exampleFormatEdits": "例：編集を整形",
     "saveHooks": "フックを保存",
+    "fileError": "~/.neuralgtr/hooks.json：{error} ここで保存すると置き換えられます。",
     "events": {
       "afterTool": "ツールの後",
       "beforeTool": "ツールの前",

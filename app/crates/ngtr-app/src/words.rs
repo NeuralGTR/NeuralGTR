@@ -456,6 +456,8 @@ mod tests {
             include_str!("models_settings_view.rs"),
             include_str!("knowledge_settings.rs"),
             include_str!("connectors_settings.rs"),
+            include_str!("code_settings.rs"),
+            include_str!("code_lists_settings.rs"),
             include_str!("presets_settings.rs"),
             include_str!("shortcuts_settings.rs"),
             include_str!("about_settings.rs"),

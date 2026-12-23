@@ -74,17 +74,27 @@ impl Page<'_> {
     }
 
     fn parts(&self) -> El<Msg> {
-        let t = self.t;
         let tabs = [
             (Part::Local, "settings.models.tabs.local", Pic::Monitor),
             (Part::Providers, "settings.models.tabs.providers", Pic::Key),
             (Part::Presets, "settings.models.tabs.presets", Pic::Book),
             (Part::Preferences, "settings.models.tabs.preferences", Pic::Sliders),
         ];
-        let tab = |(part, name, p): (Part, &'static str, Pic)| {
+        let tabs = tabs.map(|(part, name, p)| {
             let on = self.models_setup().part == part;
+            (name.to_owned(), self.word(name), Some(p), on, go(Models::Part(part)))
+        });
+        self.segments(self.word("settings.models.tabs.label"), tabs.into())
+    }
+
+    /// Tabs inside a section (`Tabs`): of each its key, words and picture, whether it is open, and what opens it.
+    pub(crate) fn segments(&self, name: String, tabs: Vec<(String, String, Option<Pic>, bool, Msg)>) -> El<Msg> {
+        let t = self.t;
+        // Never a row that scrolls sideways: two a row on phones.
+        let across = if self.narrow { 2 } else { tabs.len() };
+        let tab = |(key, words, p, on, press): (String, String, Option<Pic>, bool, Msg)| {
             row()
-                .key(name)
+                .key(key)
                 .grow()
                 .center()
                 .gap(6.0)
@@ -92,23 +102,22 @@ impl Page<'_> {
                 .radius(12.0)
                 .target()
                 .role(Role::Tab)
-                .label(self.word(name))
+                .label(words.clone())
                 .checked(on)
-                .on_press(go(Models::Part(part)))
+                .on_press(press)
                 .color(if on { t.text } else { t.muted })
                 .when(on, |r| r.fill(t.background).shadow(1.0, 3.0, Color::BLACK.with_alpha(0.1)))
-                .maybe((!self.narrow).then(|| pic(p, 15.0)))
-                .child(say(self.word(name)).weight(if on { 500.0 } else { 400.0 }))
+                .maybe(p.filter(|_| !self.narrow).map(|p| pic(p, 15.0)))
+                .child(say(words).weight(if on { 500.0 } else { 400.0 }))
         };
-        // Never a row that scrolls sideways: two a row on phones.
-        grid(if self.narrow { 2 } else { tabs.len() })
+        grid(across)
             .role(Role::TabList)
-            .label(self.word("settings.models.tabs.label"))
+            .label(name)
             .gap(4.0)
             .p(4.0)
             .radius(16.0)
             .fill(t.surface)
-            .children(tabs.map(tab))
+            .children(tabs.into_iter().map(tab))
     }
 
     fn providers(&self) -> El<Msg> {

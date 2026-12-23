@@ -98,6 +98,7 @@
     "exampleRunTheTests": "Beispiel: Tests ausführen",
     "exampleFormatEdits": "Beispiel: Änderungen formatieren",
     "saveHooks": "Hooks speichern",
+    "fileError": "~/.neuralgtr/hooks.json: {error} Speichern hier ersetzt sie.",
     "events": {
       "afterTool": "Nach einem Werkzeug",
       "beforeTool": "Vor einem Werkzeug",

@@ -21,7 +21,7 @@ const MEMORIES: usize = 200;
 const ROUNDS: f64 = 12.0;
 const MOST_ROUNDS: f64 = 40.0;
 
-const SECTIONS: [(Section, Pic, &str, &str); 12] = [
+const SECTIONS: [(Section, Pic, &str, &str); 13] = [
     (
         Section::General,
         Pic::Settings,
@@ -76,6 +76,7 @@ const SECTIONS: [(Section, Pic, &str, &str); 12] = [
         "settings.page.sections.skills",
         "settings.page.intros.skills",
     ),
+    (Section::Code, Pic::Code, "settings.page.sections.code", "settings.page.intros.code"),
     (
         Section::Shortcuts,
         Pic::Keyboard,
@@ -368,6 +369,7 @@ impl Page<'_> {
             Section::Knowledge => self.knowledge(),
             Section::Connectors => self.connectors(),
             Section::Skills => self.skills(),
+            Section::Code => self.code(),
             Section::Shortcuts => self.shortcuts(),
             Section::Data => self.data(),
             Section::About => self.about(),
