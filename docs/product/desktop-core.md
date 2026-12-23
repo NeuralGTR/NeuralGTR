@@ -573,7 +573,7 @@ against recordings of `web/src/lib/agent/stats.ts`, and only when the session's 
 
 Lines selected in a diff, there or in the transcript, can be [commented on](code.md#commenting-on-code) (`comment.rs`): **Comment** puts
 them into the message field with their place in the file, **Side question** asks about them beside the session. The two buttons stay until
-something else is selected or the message is written on; a press on an empty place doesn't put them away.
+something else is selected, the message is written on or a press lands anywhere else.
 
 **Files** (`panes.rs`) lists the project with a filter, and opens a file or shows it in its folder. **Changes** has every file
 changed since the session's first checkpoint, or what isn't committed when there is none, each with its diff as git wrote it,
