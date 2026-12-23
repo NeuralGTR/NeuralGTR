@@ -17,6 +17,7 @@ use crate::describe::{command_rule, describe, summary};
 use crate::desk::{Desk, Msg};
 use crate::markdown::{COLUMN, Paper, Reading, SIZE};
 use crate::panes::named;
+use crate::secret::{self, Secret};
 use crate::style::{self, Pic, change, hover, pic};
 use crate::talk::{Line, Read, drafting};
 use crate::words::Words;
@@ -56,12 +57,13 @@ struct Look<'a> {
     column: f32,
     /// The message whose rewind menu shows, for the pointer is over it.
     over: Option<&'a str>,
+    secret: &'a Secret,
 }
 
 impl Desk {
     pub(crate) fn transcript(&self, env: &Env) -> El<Msg> {
         let (talk, words, open, theme) = (self.talk.clone(), self.words.clone(), self.unfolded.clone(), env.theme);
-        let (small, how) = (self.attached.small.clone(), self.reading.clone());
+        let (small, how, secret) = (self.attached.small.clone(), self.reading.clone(), self.secret.clone());
         let session = self.session();
         let last = session.and_then(|s| s.items.last());
         let asked = session
@@ -96,6 +98,7 @@ impl Desk {
                 scale,
                 column,
                 over: if always { Some(line.id()) } else { over.as_deref() },
+                secret: &secret,
             };
             row()
                 .key(line.id())
@@ -406,6 +409,7 @@ impl Look<'_> {
                     .maybe(drafts)
             }
             Said::Tool(tool) if tool.name == "ask_user" && tool.status == ToolStatus::Done => self.ask(tool),
+            Said::Tool(tool) if self.asked == Some(&tool.id) && secret::asks(tool) => secret::card(t, w, tool, self.secret),
             Said::Tool(tool) => {
                 // A call inside a script waits: it is what is asked about, on a card of its own.
                 let waits = |s: &&std::sync::Arc<Said>| matches!(&***s, Said::Tool(i) if i.status == ToolStatus::Waiting);

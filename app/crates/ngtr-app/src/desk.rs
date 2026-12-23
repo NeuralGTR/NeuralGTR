@@ -20,13 +20,14 @@ use crate::attach::{Attached, Handed};
 use crate::automations::{Auto, Automations, Sent};
 use crate::bars::Bars;
 use crate::chats::{self, Chats};
-use crate::chats_settings::{Section, Setting};
+use crate::chats_settings::{Section, Setting, Typed};
 use crate::code_share::{Link, Linking};
 use crate::life::Life;
 use crate::markdown::{Reading, opens};
 use crate::mention::{Half, Mention};
 use crate::overview::{About, Fact, Facts};
 use crate::panes::{Pane, PaneAsk, Panes};
+use crate::secret::{Offer, Secret};
 use crate::sidebar::{Do, Question, Sure};
 use crate::skills::{SkillAsk, Skilled, Skills};
 use crate::slash::{Move, Slash};
@@ -42,11 +43,14 @@ pub enum Out {
     /// A command whose answer matters.
     Order(Tag, HostCommand),
     Call(Tag, &'static str, Option<Value>),
-    /// Files for a message; answered with [`Tag::Read`]. `taken`: the names pictures already have.
+    /// A secret for the commands of a session.
+    Offer(Tag, Offer),
+    /// Files for a message; answered to `to`. `taken`: the names pictures already have.
     Read {
         files: Vec<Handed>,
         images: bool,
         taken: Vec<String>,
+        to: Tag,
     },
     /// To a question of the host's, by its number here.
     Answer(u64, Answer),
@@ -105,6 +109,8 @@ pub enum Tag {
     Pane(PaneAsk, String),
     /// The project's hooks or servers are asked about again before they run.
     Forgot(Fact),
+    /// A secret for the call of this id.
+    Secret(String),
     /// The read-only link of a session, for the asking of this number.
     Link(u32),
     /// A permission rule of this project was added or taken out.
@@ -197,6 +203,9 @@ pub enum Msg {
     ApprovePlan,
     Archive(Arc<str>, bool),
     Toggle(String),
+    /// Typed in the masked box of the call that waits for a secret, and given to it.
+    Secret(Typed),
+    GiveSecret,
     /// The dialog of the session's read-only link.
     Linking(Linking),
     /// Puts these words on the clipboard.
@@ -297,6 +306,7 @@ pub struct Desk {
     /// The dialog of a session's read-only link, and how often one was asked about.
     pub(crate) linked: Option<Link>,
     pub(crate) link_asks: u32,
+    pub(crate) secret: Rc<Secret>,
     pub(crate) panes: Panes,
     pub(crate) bars: Bars,
     pub(crate) trees: Trees,
@@ -382,6 +392,7 @@ impl Desk {
             facts: Facts::default(),
             linked: None,
             link_asks: 0,
+            secret: Rc::default(),
             panes: Panes::default(),
             bars: Bars::default(),
             trees: Trees::default(),
@@ -530,6 +541,7 @@ impl Desk {
     }
 
     fn refresh(&mut self, cx: &mut Cx<Msg>) {
+        self.secret_changed();
         let Some(session) = self.session().cloned() else {
             self.talk = Rc::default();
             return;
@@ -721,6 +733,7 @@ impl Desk {
             Tag::SubagentStopped(_)
             | Tag::Branch(..)
             | Tag::Link(_)
+            | Tag::Secret(_)
             | Tag::Rule(_)
             | Tag::Automation(_)
             | Tag::AutomationWords(_)
@@ -1045,6 +1058,7 @@ impl App for Desk {
             Msg::Reply(Tag::Automation(sent), answer) => self.automation_answered(sent, answer, cx),
             Msg::Reply(Tag::Skill(ask, project), answer) => self.skill_answered(ask, &project, answer, cx),
             Msg::Reply(Tag::AutomationWords(ask), Ok(words)) => self.automation_words(ask, words),
+            Msg::Reply(Tag::Secret(of), answer) => self.secret_given(&of, answer.map(|_| ())),
             Msg::Reply(Tag::Link(at), answer) => self.link_answered(at, answer),
             Msg::Reply(Tag::Rule(project), answer) => self.rules_changed(&project, answer),
             Msg::Reply(Tag::Branch(id, act), answer) => self.branch_answered(id, act, answer, cx),
@@ -1285,6 +1299,8 @@ impl App for Desk {
             }
             Msg::About(what) => self.about(what, cx),
             Msg::Linking(what) => self.linking(what),
+            Msg::Secret(typed) => self.secret_typed(typed),
+            Msg::GiveSecret => self.give_secret(),
             Msg::Pane(what) => self.pane(what),
             Msg::Branch(act) => self.branch(act),
             Msg::Auto(what) => self.auto(what, cx),

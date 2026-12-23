@@ -55,13 +55,18 @@ pub fn connect(client: Client, from_host: UnboundedReceiver<FromHost>, keychain:
                 let (reply, to) = (client.call::<Value>(channel, arg), to.clone());
                 on.spawn(async move { to.send(Msg::Reply(tag, reply.await.map_err(|e| e.to_string()))) });
             }
-            Out::Read { files, images, taken } => {
+            Out::Offer(tag, o) => {
+                let arg = json!({ "session": o.session, "callId": o.call, "name": o.name, "value": o.value });
+                let (reply, to) = (client.call::<Value>("code:secret-offer", Some(arg)), to.clone());
+                on.spawn(async move { to.send(Msg::Reply(tag, reply.await.map_err(|e| e.to_string()))) });
+            }
+            Out::Read { files, images, taken, to: tag } => {
                 let (client, to) = (client.clone(), to.clone());
                 on.spawn(async move {
                     let files = tokio::task::spawn_blocking(move || files.into_iter().map(handed).collect::<Vec<Value>>()).await;
                     let arg = json!({ "files": files.unwrap_or_default(), "images": images, "taken": taken });
                     let read = client.call::<Value>("app:read-files", Some(arg)).await;
-                    to.send(Msg::Reply(Tag::Read, read.map_err(|e| e.to_string())))
+                    to.send(Msg::Reply(tag, read.map_err(|e| e.to_string())))
                 });
             }
             Out::Answer(id, answer) => {

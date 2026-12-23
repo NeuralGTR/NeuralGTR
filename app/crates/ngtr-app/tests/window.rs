@@ -2425,3 +2425,88 @@ fn a_projects_permission_rules_are_added_refused_and_removed_in_the_overview() {
         "{asked:?}"
     );
 }
+
+/// The session that waits, asking for a secret in this call.
+fn asking(id: &str) -> Value {
+    let mut view = sample::view();
+    let args = json!({ "name": "NPM_TOKEN", "reason": "To publish the package." });
+    view["sessions"]["s2"]["items"] = json!([{ "kind": "tool", "id": id, "callId": format!("call-{id}"), "name": "request_secret",
+        "args": args, "status": "waiting", "output": "" }]);
+    view["running"]["s2"]["pending"]["toolId"] = json!(id);
+    view
+}
+
+#[test]
+fn a_secret_goes_to_the_commands_alone_and_only_for_the_call_that_asked() {
+    const VALUE: &str = "npm_made-up-token";
+    let (mut s, stage) = open(asking("w1"));
+    s.click("list-item \"Update the packages\"").unwrap();
+    let show = |s: &mut Session, view: Value| {
+        stage.say(Msg::View(std::sync::Arc::new(serde_json::from_value::<HostView>(view).unwrap())));
+        s.settle();
+    };
+    let given = |stage: &Stage| {
+        let sent = stage.take();
+        assert!(!format!("{sent:?}").contains(VALUE), "never printed");
+        match &sent[..] {
+            [Out::Offer(Tag::Secret(of), offer)] => (of.clone(), offer.clone()),
+            _ => panic!("{sent:?}"),
+        }
+    };
+    assert!(
+        s.look().contains("The agent needs NPM_TOKEN") && s.look().contains("To publish the package."),
+        "{}",
+        s.look()
+    );
+    assert!(s.find("#allow").is_err() && s.find("#always").is_err(), "only a value answers it");
+    stage.take();
+    s.click("#secret").unwrap();
+    s.key("enter").unwrap();
+    assert!(stage.take().is_empty(), "nothing typed is nothing to give");
+
+    s.fill("#secret", VALUE).unwrap();
+    assert!(!s.look().contains(VALUE), "{}", s.look());
+    s.key("enter").unwrap();
+    let (of, offer) = given(&stage);
+    assert_eq!(
+        (offer.session.as_str(), offer.call.as_str(), offer.name.as_str()),
+        ("s2", "call-w1", "NPM_TOKEN")
+    );
+    assert_eq!(offer.value.0, VALUE);
+    let _ = s.click("#give-secret");
+    assert!(stage.take().is_empty(), "once, and not allowed before the host has it");
+    stage.say(Msg::Reply(Tag::Secret(of), Err("That is too short.".into())));
+    s.settle();
+    assert!(
+        s.look().contains("That is too short.") && commands(&stage).is_empty(),
+        "{}",
+        s.look()
+    );
+
+    s.click("#give-secret").unwrap();
+    let (of, _) = given(&stage);
+    stage.say(Msg::Reply(Tag::Secret(of.clone()), Ok(json!(true))));
+    s.settle();
+    assert!(matches!(&commands(&stage)[..], [HostCommand::Answer { id, approval: Approval::Once }] if &**id == "s2"));
+
+    // Another call waits by the time the host has it: that one isn't answered, and nothing typed is left for it.
+    s.fill("#secret", VALUE).unwrap();
+    s.click("#give-secret").unwrap();
+    let (of, _) = given(&stage);
+    show(&mut s, asking("w2"));
+    stage.take();
+    stage.say(Msg::Reply(Tag::Secret(of), Ok(json!(true))));
+    s.settle();
+    assert!(commands(&stage).is_empty());
+    s.click("#secret").unwrap();
+    s.key("enter").unwrap();
+    assert!(stage.take().is_empty(), "the box is empty");
+    s.click("#decline").unwrap();
+    assert!(matches!(
+        &commands(&stage)[..],
+        [HostCommand::Answer {
+            approval: Approval::Deny,
+            ..
+        }]
+    ));
+}
