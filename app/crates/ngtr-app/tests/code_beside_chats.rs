@@ -69,3 +69,29 @@ fn a_model_is_picked_in_code_from_the_menu_the_chats_have() {
         "{sent:?}"
     );
 }
+
+#[test]
+fn the_model_menu_in_code_is_searched_and_leads_to_adding_models() {
+    let (mut s, stage) = open();
+    s.click("#to-code").unwrap();
+    s.wait(0.5);
+    s.click("#model").unwrap();
+    s.settle();
+    s.click("#filter-models").unwrap();
+    s.type_text("qwen3.8").unwrap();
+    s.settle();
+    assert_eq!(s.look().matches("list-box-option \"").count(), 1, "{}", s.look());
+    for button in ["#add-local-model", "#add-api-key"] {
+        if s.find(button).is_err() {
+            s.click("#model").unwrap();
+            s.settle();
+        }
+        stage.take();
+        s.click(button).unwrap();
+        s.settle();
+        assert!(s.find("heading \"Models\"").is_ok(), "{button}: {}", s.look());
+        s.key("escape").unwrap();
+        s.settle();
+        assert!(s.find("#message").is_ok(), "back in Code: {}", s.look());
+    }
+}

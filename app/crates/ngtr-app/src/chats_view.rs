@@ -1598,6 +1598,7 @@ impl Look<'_> {
             picked: self.picked_preset().map(|p| p.id.clone()),
             filter: self.c.filter.clone(),
             rank: self.c.rank,
+            adds: false,
         }
     }
 
@@ -1637,7 +1638,11 @@ impl Look<'_> {
         };
         let place = text(place).font_size(11.0).line_height(1.4).truncate().max_w(112.0);
         let name = w.say("chat.modelPicker.model", &[("label", (&words).into())]);
-        let (theme, all, w, menu_name) = (*t, self.models(), self.w.clone(), name.clone());
+        let all = Models {
+            adds: true,
+            ..self.models()
+        };
+        let (theme, w, menu_name) = (*t, self.w.clone(), name.clone());
         let words = say(words).font_size(size).truncate();
         Some(
             row()
@@ -1715,6 +1720,8 @@ impl Desk {
             picked: None,
             filter: self.chats.filter.clone(),
             rank: self.chats.rank,
+            // They are added in Settings, which the chats bring.
+            adds: self.chats.state.is_some(),
         };
         let name = w.say("chat.modelPicker.model", &[("label", (&words).into())]);
         let (theme, w, menu_name) = (*t, w.clone(), name.clone());
@@ -1765,6 +1772,8 @@ struct Models {
     picked: Option<String>,
     filter: String,
     rank: Option<&'static str>,
+    /// More can be added from here: the picker of a message field has it, the one under a reply only lists them.
+    adds: bool,
 }
 
 /// The picker says these three the same in every language.
@@ -1790,7 +1799,7 @@ impl Models {
                 .child(small(words).weight(500.0).color(t.muted).grow().role(Role::Heading))
                 .child(faint(small(more).color(t.muted.with_alpha(0.7))))
         };
-        let field = (self.all.len() > 12).then(|| {
+        let field = (self.adds || self.all.len() > 12).then(|| {
             let field = input(&self.filter)
                 .key("filter-models")
                 .placeholder(w.t("chat.modelPicker.searchModels"))
@@ -1888,6 +1897,46 @@ impl Models {
             .maybe(field)
             .maybe(chips)
             .child(list)
+            .maybe(self.adds.then(|| Self::adding(t, w)))
+    }
+
+    /// The buttons at its foot, wherever the list is scrolled to. Both lead to Settings, Models.
+    fn adding(t: &Theme, w: &Words) -> El<Msg> {
+        let button = |key: &str, p: Pic, words: &str, hint: &str| {
+            let words = w.t(words);
+            row()
+                .key(key)
+                .share(1.0)
+                .min_w(0.0)
+                .center()
+                .gap(6.0)
+                .min_h(36.0)
+                .px(10.0)
+                .radius(12.0)
+                .fill(t.surface)
+                .color(t.text.with_alpha(0.85))
+                .hover_fill(hover(t))
+                .target()
+                .role(Role::Button)
+                .label(words.clone())
+                .tooltip(w.t(hint))
+                .on_press(act(Act::Setting(Setting::Open(Some(Section::Models)))))
+                .child(pic(p, 15.0))
+                .child(text(words).font_size(13.0).weight(500.0).truncate())
+        };
+        let local = button(
+            "add-local-model",
+            Pic::Monitor,
+            "chat.modelPicker.addLocal",
+            "chat.modelPicker.addLocalHint",
+        );
+        let hint = "chat.modelPicker.openaiAnthropicDeepseekGemini";
+        let key = button("add-api-key", Pic::Key, "chat.modelPicker.addApiKey", hint);
+        col()
+            .fixed()
+            .align(Align::Stretch)
+            .child(ui::divider(t))
+            .child(row().p(8.0).gap(6.0).child(local).child(key))
     }
 
     fn preset(&self, t: &Theme, w: &Words, (id, name, model): &(String, String, String)) -> El<Msg> {
