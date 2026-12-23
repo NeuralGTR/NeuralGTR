@@ -1638,7 +1638,7 @@ fn the_files_tab_lists_filters_and_opens() {
     s.settle();
     let glob = json!({ "name": "glob", "args": { "pattern": "**/*" } });
     assert_eq!(pane_calls(&stage), [(PaneAsk::Paths, "code:tool", glob)]);
-    assert!(s.look().contains("Project folder · 6 files"), "{}", s.look());
+    assert!(s.look().contains("Project folder · 9 files"), "{}", s.look());
     let left = |s: &mut Session, name: &str| s.find(&format!("label \"{name}\"")).unwrap().rect.x0;
     assert!(left(&mut s, "money.ts") > left(&mut s, "cart.test.ts"));
     s.fill("#files-filter", "MONEY").unwrap();
