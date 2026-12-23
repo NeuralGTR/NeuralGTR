@@ -186,6 +186,8 @@ pub enum Msg {
     /// Other lines of a diff are selected.
     Picked(crate::comment::Picked),
     Lines(crate::comment::WithLines),
+    /// A press outside the diff with this key.
+    Unpick(String),
     Scratch,
     Mode(Mode),
     /// In the menu of slash commands, or the one for `@`.
@@ -1247,6 +1249,7 @@ impl App for Desk {
             Msg::SideToAgent => self.side_to_agent(cx),
             Msg::Picked(p) => self.picked(p, cx),
             Msg::Lines(what) => self.with_lines(what, cx),
+            Msg::Unpick(key) => self.unpick_in(&key, cx),
             Msg::OpenFolder => self.out(Out::Call(Tag::Opened, "code:add-project", None)),
             Msg::Scratch => self.out(Out::Call(Tag::Opened, "code:new-scratch", None)),
             Msg::Mode(mode) => {

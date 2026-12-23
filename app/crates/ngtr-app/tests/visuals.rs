@@ -312,6 +312,66 @@ fn a_formula_on_its_own_line_is_drawn_at_the_size_of_the_text() {
 }
 
 #[test]
+fn a_formula_in_a_sentence_stands_on_its_line() {
+    let tex = |at: usize| recorded()[at]["ask"]["source"].as_str().unwrap().to_owned();
+    let short = tex(16);
+    let reply = format!("Take \\({short}\\) twice.\n\n## With \\({short}\\)\n\n| a | b |\n|---|---|\n| **\\({short}\\)** | 1 |\n");
+    let (mut s, stage) = open(view(&reply, false));
+    s.settle();
+    assert_eq!(asked(&stage), 1, "the same one is asked for once");
+    let look = s.look();
+    // Read out and copied as it was written.
+    assert!(look.contains(&format!("Take {short} twice.")), "{look}");
+    assert!(look.contains(&format!("With {short}")), "{look}");
+    let drawn = s.png();
+    assert!(s.audit_everywhere().is_empty(), "{:?}", s.audit_everywhere());
+    // Until the host has answered, it is there as it was written.
+    let (desk, stage) = sample::desk_with("en", view(&reply, false), None);
+    stage.visuals.lock().unwrap().clear();
+    let mut s = everglass::test(desk);
+    s.set("size 1100x2400").unwrap();
+    s.settle();
+    s.click("list-item \"Update the packages\"").unwrap();
+    s.wait(0.5);
+    s.settle();
+    assert!(s.look().contains(&format!("Take {short} twice.")));
+    assert!(s.png() != drawn, "drawn, not written");
+}
+
+#[test]
+fn a_formula_too_long_for_a_sentence_scrolls_on_a_line_of_its_own() {
+    let long = recorded().iter().rfind(|r| r["ask"]["kind"] == "math").unwrap()["ask"]["source"].clone();
+    let long = long.as_str().unwrap();
+    let (mut s, _stage) = open(view(&format!("So here \\({long}\\) it holds.\n"), false));
+    s.settle();
+    let at = |s: &mut Session, what: &str| s.find(what).unwrap().rect;
+    let formula = at(&mut s, &format!("image \"{long}\""));
+    assert!(s.look().contains("\"it holds.\""), "no room before it");
+    assert!(at(&mut s, "label \"So here\"").y1 <= formula.y0 && formula.y1 <= at(&mut s, "label \"it holds.\"").y0);
+    assert!(s.audit_everywhere().is_empty(), "{:?}", s.audit_everywhere());
+}
+
+#[test]
+fn what_the_host_says_is_bold_is_bold() {
+    let picture = |bold: bool| {
+        let (desk, stage) = sample::desk_with("en", view(&fence(2), false), None);
+        let mut all = recorded();
+        let shapes = all[2]["value"]["chart"]["shapes"].as_array_mut().unwrap();
+        let total = shapes.iter_mut().find(|s| s["bold"] == true).expect("the total of a donut");
+        total["bold"] = json!(bold);
+        *stage.visuals.lock().unwrap() = all;
+        let mut s = everglass::test(desk);
+        s.set("size 1100x2400").unwrap();
+        s.settle();
+        s.click("list-item \"Update the packages\"").unwrap();
+        s.wait(0.5);
+        s.settle();
+        s.png()
+    };
+    assert!(picture(true) != picture(false));
+}
+
+#[test]
 fn half_a_formula_isnt_read_yet() {
     let (mut s, stage) = open(view("So:\n\n$$\n\\frac{a", true));
     s.settle();

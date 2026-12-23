@@ -110,9 +110,28 @@ impl Paper<'_> {
         match b {
             Block::Paragraph(line) if self.bare && pictures(line).is_some() => self.pictures(&pictures(line).unwrap_or_default()),
             Block::Paragraph(line) if lone_formula(line).is_some() => self.formula(lone_formula(line).unwrap_or_default(), false),
-            Block::Paragraph(line) => words(t, line).font_size(size).line_height(LINE),
-            Block::Heading { level, content } => words(t, content)
-                .font_size(size * heading(*level))
+            Block::Paragraph(line) if line.iter().any(|p| self.long(p)) => {
+                let parts = line
+                    .chunk_by(|a, b| !self.long(a) && !self.long(b))
+                    .map(|part| match lone_formula(part) {
+                        Some(tex) => self.formula(tex, false),
+                        None => {
+                            // A line starts and ends with its words, not with the room around the formula.
+                            let mut part = part.to_vec();
+                            if let Some(Inline::Text(s)) = part.first_mut() {
+                                *s = s.trim_start().to_owned();
+                            }
+                            if let Some(Inline::Text(s)) = part.last_mut() {
+                                s.truncate(s.trim_end().len());
+                            }
+                            self.words(&part, size).line_height(LINE)
+                        }
+                    });
+                col().align(Align::Stretch).children(parts.collect::<Vec<_>>())
+            }
+            Block::Paragraph(line) => self.words(line, size).line_height(LINE),
+            Block::Heading { level, content } => self
+                .words(content, size * heading(*level))
                 .weight(600.0)
                 .line_height(1.35)
                 .role(Role::Heading),
@@ -359,7 +378,7 @@ impl Paper<'_> {
                 .fill(t.background)
                 .child(inside)
         };
-        let letters = |c: &[Inline]| words(t, c).font_size(self.size * 0.925).line_height(LINE);
+        let letters = |c: &[Inline]| self.words(c, self.size * 0.925).line_height(LINE);
         let heads = head.iter().enumerate().map(|(i, c)| {
             let here = sorted.filter(|s| s.0 == i).map(|s| s.1);
             // Numbers start with the largest.
@@ -517,26 +536,29 @@ fn said(line: &[Inline]) -> String {
         .collect()
 }
 
-fn words(t: &Theme, line: &[Inline]) -> El<Msg> {
-    let mut spans = Vec::new();
-    add(t, line, &|s| s, &mut spans);
-    rich(spans).selectable(true).on_link(Msg::Link)
-}
+impl Paper<'_> {
+    fn words(&self, line: &[Inline], size: f32) -> El<Msg> {
+        let mut spans = Vec::new();
+        self.add(line, size, &|s| s, &mut spans);
+        rich(spans).font_size(size).selectable(true).on_link(Msg::Link)
+    }
 
-fn add(t: &Theme, line: &[Inline], look: &dyn Fn(Span) -> Span, out: &mut Vec<Span>) {
-    for part in line {
-        match part {
-            Inline::Text(s) => out.push(look(Span::new(s.clone()))),
-            Inline::Code(s) => out.push(look(Span::new(s.clone()).mono().chip_like(chip(t)))),
-            Inline::Math { tex: s, .. } => out.push(look(Span::new(s.clone()).mono())),
-            Inline::Emphasis(inside) => add(t, inside, &|s| look(s.italic()), out),
-            Inline::Strong(inside) => add(t, inside, &|s| look(s.bold()), out),
-            Inline::Strikethrough(inside) => add(t, inside, &|s| look(s.strike()), out),
-            Inline::Link { href, content } if opens(href) => add(t, content, &|s| look(s.link(href.clone())), out),
-            Inline::Link { content, .. } => add(t, content, look, out),
-            Inline::Image { alt, src } => out.push(look(Span::new(if alt.is_empty() { src.clone() } else { alt.clone() }).italic())),
-            Inline::FootnoteMark(name) => out.push(look(Span::new(format!("[{name}]")))),
-            Inline::LineBreak => out.push(Span::new("\n")),
+    /// How a part of the text looks inside emphasis and links is up to what is around it.
+    fn add(&self, line: &[Inline], size: f32, look: &dyn Fn(Span) -> Span, out: &mut Vec<Span>) {
+        for part in line {
+            match part {
+                Inline::Text(s) => out.push(look(Span::new(s.clone()))),
+                Inline::Code(s) => out.push(look(Span::new(s.clone()).mono().chip_like(chip(self.t)))),
+                Inline::Math { tex: s, .. } => out.push(look(self.formula_in(s, size))),
+                Inline::Emphasis(inside) => self.add(inside, size, &|s| look(s.italic()), out),
+                Inline::Strong(inside) => self.add(inside, size, &|s| look(s.bold()), out),
+                Inline::Strikethrough(inside) => self.add(inside, size, &|s| look(s.strike()), out),
+                Inline::Link { href, content } if opens(href) => self.add(content, size, &|s| look(s.link(href.clone())), out),
+                Inline::Link { content, .. } => self.add(content, size, look, out),
+                Inline::Image { alt, src } => out.push(look(Span::new(if alt.is_empty() { src.clone() } else { alt.clone() }).italic())),
+                Inline::FootnoteMark(name) => out.push(look(Span::new(format!("[{name}]")))),
+                Inline::LineBreak => out.push(Span::new("\n")),
+            }
         }
     }
 }

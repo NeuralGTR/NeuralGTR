@@ -9,7 +9,7 @@ use ngtr_session::{display_path, folders};
 use ngtr_text::diff::{RawFile, RawKind, raw_files};
 use serde_json::{Value, json};
 
-use crate::comment::{Piece, bar};
+use crate::comment::{Piece, bar, let_go};
 use crate::desk::{Desk, Msg, Out, Panel, Tag};
 use crate::preview::Preview;
 use crate::rows::{LETTER, can_open, counts, small_button};
@@ -481,11 +481,12 @@ impl Desk {
             .child(lines);
         let picked = self.reading.picked.as_ref();
         let room = self.side_wide(env).min(env.size.width as f32);
-        col()
+        let diff = col()
             .align(Align::Stretch)
             .fill(t.surface)
             .child(row().scroll_x().child(inside))
-            .maybe(bar(t, &self.words, picked, &key, 12.0, room, scale))
+            .maybe(bar(t, &self.words, picked, &key, 12.0, room, scale));
+        let_go(diff, picked, &key)
     }
 }
 

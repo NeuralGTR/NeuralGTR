@@ -165,6 +165,14 @@ pub(crate) fn bar(t: &Theme, w: &Words, on: Option<&Picked>, key: &str, before: 
     )
 }
 
+/// Around a diff and its bar: a press anywhere else puts the bar away, as on a page.
+pub(crate) fn let_go(diff: El<Msg>, on: Option<&Picked>, key: &str) -> El<Msg> {
+    match on {
+        Some(p) if p.key == key => diff.on_press_outside(Msg::Unpick(key.to_owned())),
+        _ => diff,
+    }
+}
+
 /// How tall a line of a diff is; the editor's lines are whole pixels.
 pub(crate) fn line_height(scale: f32) -> f32 {
     (20.0 * scale).round()
@@ -185,6 +193,13 @@ impl Desk {
             self.unpick(cx);
         }
         std::rc::Rc::make_mut(&mut self.reading).picked = Some(p);
+    }
+
+    /// The one in this diff, unless another was selected meanwhile.
+    pub(crate) fn unpick_in(&mut self, key: &str, cx: &mut Cx<Msg>) {
+        if self.reading.picked.as_ref().is_some_and(|p| p.key == key) {
+            self.unpick(cx);
+        }
     }
 
     /// Nothing is selected any more.

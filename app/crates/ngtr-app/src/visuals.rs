@@ -62,6 +62,8 @@ pub enum Shape {
         words: String,
         #[serde(default)]
         turned: bool,
+        #[serde(default)]
+        bold: bool,
     },
 }
 
@@ -185,8 +187,7 @@ pub struct Illustration {
     dark: Option<Image>,
     /// How wide it asks to be; none when it takes all there is.
     wide: Option<f32>,
-    /// How wide and high a formula is, in ems of its letters.
-    ems: Option<(f32, f32)>,
+    ems: Option<Ems>,
 }
 
 impl Illustration {
@@ -211,12 +212,24 @@ impl Illustration {
     }
 }
 
+/// How large a formula is, in ems of its letters; `depth` is how much of its height is below the line.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct Ems {
+    width: f32,
+    height: f32,
+    depth: f32,
+}
+
+/// A wider formula has a line of its own that scrolls, for a narrow window can't break it.
+const LONG: f32 = 16.0;
+
 /// `Formula` in `desktop/src/app-host/formula.ts`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Shapes {
     svg: String,
     width: f32,
     height: f32,
+    depth: f32,
 }
 
 /// KaTeX's letters are this much larger than the text around them.
@@ -388,15 +401,25 @@ impl Desk {
                     }
                 }
                 Block::Math { tex, closed: true } => self.draw_formula(tex, true),
-                Block::Paragraph(line) => {
-                    if let Some(tex) = lone_formula(line) {
-                        self.draw_formula(tex, false);
-                    }
-                }
+                Block::Paragraph(line) | Block::Heading { content: line, .. } => self.draw_formulas(line),
+                Block::Table { head, rows, .. } => head.iter().chain(rows.iter().flatten()).for_each(|c| self.draw_formulas(c)),
                 Block::Quote(inside) | Block::Callout { blocks: inside, .. } | Block::Footnote { blocks: inside, .. } => {
                     self.draw_visuals(inside)
                 }
                 Block::List { items, .. } => items.iter().for_each(|i| self.draw_visuals(&i.blocks)),
+                _ => {}
+            }
+        }
+    }
+
+    /// Those inside a sentence.
+    fn draw_formulas(&mut self, line: &[Inline]) {
+        for part in line {
+            match part {
+                Inline::Math { tex, .. } => self.draw_formula(tex, false),
+                Inline::Emphasis(i) | Inline::Strong(i) | Inline::Strikethrough(i) | Inline::Link { content: i, .. } => {
+                    self.draw_formulas(i)
+                }
                 _ => {}
             }
         }
@@ -433,7 +456,11 @@ impl Desk {
                 let drawn = match formula {
                     // Sharp up to half as large again as usual.
                     Some(f) => Illustration::draw(&f.svg, f.width * LETTERS * 16.0 * 1.5).map(|of| Illustration {
-                        ems: Some((f.width, f.height)),
+                        ems: Some(Ems {
+                            width: f.width,
+                            height: f.height,
+                            depth: f.depth,
+                        }),
                         ..of
                     }),
                     None => Illustration::draw(&key[4..], ROOM),
@@ -610,6 +637,7 @@ fn sheet(p: &mut Pen<'_>, shapes: &[Shape]) {
                 align,
                 words,
                 turned,
+                bold,
             } => {
                 let align = match align.as_str() {
                     "start" => Align::Start,
@@ -621,14 +649,16 @@ fn sheet(p: &mut Pen<'_>, shapes: &[Shape]) {
                 let ink = colour(&t, ink);
                 // Given by its baseline; placed by its middle.
                 let up = f64::from(*size) * 0.36;
-                if *turned {
-                    let turn = Affine::translate((x * by, y * by)) * Affine::rotate(-std::f64::consts::FRAC_PI_2);
-                    p.moved(turn, |p| {
-                        p.words(Point::new(0.0, -up * by), align, letters, ink, words);
-                    });
-                } else {
-                    p.words(Point::new(x * by, (y - up) * by), align, letters, ink, words);
-                }
+                p.weight(if *bold { 600.0 } else { 400.0 }, |p| {
+                    if *turned {
+                        let turn = Affine::translate((x * by, y * by)) * Affine::rotate(-std::f64::consts::FRAC_PI_2);
+                        p.moved(turn, |p| {
+                            p.words(Point::new(0.0, -up * by), align, letters, ink, words);
+                        });
+                    } else {
+                        p.words(Point::new(x * by, (y - up) * by), align, letters, ink, words);
+                    }
+                });
             }
         }
     }
@@ -712,10 +742,10 @@ impl Paper<'_> {
         };
         match drawn {
             Some(Drawn::Svg(f)) => {
-                let (wide, high) = f.ems.unwrap_or_default();
+                let ems = f.ems.unwrap_or_default();
                 let em = self.size * LETTERS * self.how.scale.get();
                 let image = f.dark.as_ref().filter(|_| t.dark).unwrap_or(&f.light);
-                line(everglass::image(image).size(wide * em, high * em).label(tex.to_owned()))
+                line(everglass::image(image).size(ems.width * em, ems.height * em).label(tex.to_owned()))
             }
             other => {
                 let words = text(tex.to_owned()).mono().font_size(13.5).selectable(true);
@@ -725,6 +755,29 @@ impl Paper<'_> {
                 }
             }
         }
+    }
+
+    /// A formula in a sentence whose letters are this large.
+    pub(crate) fn formula_in(&self, tex: &str, size: f32) -> Span {
+        match self.how.visuals.drawn.get(&math_key(tex, false)).filter(|_| !self.bare) {
+            Some(Drawn::Svg(f)) => {
+                let (ems, em) = (f.ems.unwrap_or_default(), size * LETTERS);
+                let image = f.dark.as_ref().filter(|_| self.t.dark).unwrap_or(&f.light).clone();
+                let room = everglass::Size::new(f64::from(ems.width * em), f64::from(ems.height * em));
+                Span::drawn(tex, room, f64::from(ems.depth * em), move |pen| {
+                    pen.image(&image, pen.size.to_rect());
+                })
+            }
+            Some(Drawn::Wrong(_)) => Span::new(tex).mono().color(self.t.danger),
+            _ => Span::new(tex).mono(),
+        }
+    }
+
+    /// A formula that is too long to stand in a sentence.
+    pub(crate) fn long(&self, part: &Inline) -> bool {
+        let Inline::Math { tex, .. } = part else { return false };
+        let drawn = self.how.visuals.drawn.get(&math_key(tex, false)).filter(|_| !self.bare);
+        matches!(drawn, Some(Drawn::Svg(Illustration { ems: Some(e), .. })) if e.width > LONG)
     }
 
     pub(crate) fn quiet(&self, words: String) -> El<Msg> {

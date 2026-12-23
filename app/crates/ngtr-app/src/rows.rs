@@ -14,7 +14,7 @@ use ngtr_text::mentions;
 use serde_json::Value;
 
 use crate::attach::{chip, pictures};
-use crate::comment::{Piece, bar, line_height};
+use crate::comment::{Piece, bar, let_go, line_height};
 use crate::describe::{command_rule, describe, summary};
 use crate::desk::{Desk, Msg};
 use crate::markdown::{COLUMN, Paper, Reading, SIZE};
@@ -788,13 +788,15 @@ impl Look<'_> {
         let more = (all > MOST).then(|| machine(w.t("code.diffView.moreChangesNotShown")).color(t.muted).px(12.0).py(4.0));
         // The card's border is around it.
         let room = self.column - 2.0;
-        col()
+        let picked = self.how.picked.as_ref();
+        let diff = col()
             .align(Align::Stretch)
             .role(Role::Group)
             .label(said)
             .child(row().scroll_x().child(lines))
             .maybe(more)
-            .maybe(bar(t, w, self.how.picked.as_ref(), &place.key, BEFORE, room, self.scale))
+            .maybe(bar(t, w, picked, &place.key, BEFORE, room, self.scale));
+        let_go(diff, picked, &place.key)
     }
 
     /// What an open card shows.

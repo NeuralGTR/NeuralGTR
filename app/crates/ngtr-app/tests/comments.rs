@@ -99,6 +99,22 @@ fn a_caret_alone_offers_nothing_and_typing_puts_the_bar_away() {
 }
 
 #[test]
+fn a_press_elsewhere_puts_the_bar_away_and_does_what_it_does() {
+    let (mut s, _stage) = open();
+    select(&mut s);
+    s.click("#message").unwrap();
+    s.settle();
+    assert!(s.find("#selection-bar").is_err());
+    s.type_text("Here").unwrap();
+    assert_eq!(message(&mut s), "Here", "the field has the keyboard");
+    // A press in the diff itself only moves what is selected.
+    select(&mut s);
+    s.key("shift+up").unwrap();
+    s.settle();
+    assert!(s.find("#selection-bar").is_ok());
+}
+
+#[test]
 fn lines_in_the_changes_tab_are_commented_on_too() {
     let (desk, stage) = sample::desk("en", sample::view());
     let mut s = everglass::test(desk);

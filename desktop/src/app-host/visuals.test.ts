@@ -44,6 +44,10 @@ it("gives the native app what it draws", async () => {
     if (kind) all.push({ ask: { kind, source }, value: visualOf({ kind, source }) });
   }
   expect(all.slice(ASKS.length).map((a) => a.value.kind)).toEqual(["quiz", "flashcards"]);
+  // Wider than a phone.
+  const long = { kind: "math", source: "a_1 + a_2 + a_3 + a_4 + a_5 + a_6 + a_7 + a_8 + a_9 + a_{10} + a_{11} + a_{12} = 0", display: false };
+  all.push({ ask: long, value: visualOf(long) });
+  expect(all.at(-1)!.value.kind).toBe("math");
   // A chart again, with the pointer over its second label.
   const over = [0, 1, 8].map((i) => ({ ...ASKS[i], at: 1 }));
   all.push(...over.map((ask) => ({ ask, value: visualOf(ask) })));

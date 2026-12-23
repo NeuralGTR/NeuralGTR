@@ -364,10 +364,12 @@ An **SVG illustration** is drawn by the app itself (`svg.rs` in `ngtr-pictures`)
 in the room there is, in the color of the text around it, with the system's fonts. Nothing in one runs, and nothing it names outside
 itself is loaded.
 
-A **formula** on lines of its own is turned into shapes by the host (`desktop/src/app-host/formula.ts`, MathJax) and drawn the same way, as
-large as the web app's and growing with the system's text size. One that is wrong stays as it was written, in red, and says why.
+A **formula**, in a sentence or on lines of its own, is turned into shapes by the host (`desktop/src/app-host/formula.ts`, MathJax) and drawn the same way, as
+large as the web app's and growing with the system's text size. One that is wrong stays as it was written, in red, and one on
+lines of its own says why. In a sentence it stands on the line of the words; one too long for a narrow window gets a line of its
+own that scrolls. It is read out and copied as it was written.
 
-Not there yet: the Canvas and Preview buttons in Code, formulas inside a sentence (they show as written), Mermaid diagrams, HTML inside an SVG illustration, and previews of files and pages. Code colors are our own reading of the common languages, and can differ in detail.
+Not there yet: the Canvas and Preview buttons in Code, Mermaid diagrams, HTML inside an SVG illustration, and previews of files and pages. Code colors are our own reading of the common languages, and can differ in detail.
 
 ### The message field
 
