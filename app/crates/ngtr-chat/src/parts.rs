@@ -277,8 +277,33 @@ pub struct Schedules {
     pub schedules: Vec<Schedule>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// None until the service has said them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limits: Option<ScheduleLimits>,
+    /// The models that can run on one: not those reached only from this computer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub models: Vec<String>,
+    /// The time zone here, by its name, and Sunday to Saturday.
+    #[serde(default)]
+    pub tz: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub days: Vec<String>,
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduleLimits {
+    pub schedules: usize,
+    pub runs_per_day: usize,
+}
+
+impl Schedules {
+    /// Whether the app offers them: only once the service said it runs them.
+    pub fn offered(&self) -> bool {
+        self.status == "ready" || (self.status == "failed" && self.limits.is_some())
+    }
 }
 
 impl Default for Schedules {
@@ -287,6 +312,10 @@ impl Default for Schedules {
             status: "off".to_owned(),
             schedules: Vec::new(),
             error: None,
+            limits: None,
+            models: Vec::new(),
+            tz: String::new(),
+            days: Vec::new(),
             extra: Extra::new(),
         }
     }
@@ -302,6 +331,11 @@ pub struct Schedule {
     pub model: String,
     pub search: bool,
     pub cadence: Value,
+    /// The time zone its hours are in.
+    pub tz: String,
+    /// "Every day at 08:00", and "Fri, Jan 2, 08:00 AM", in the user's language.
+    pub often: String,
+    pub next: Option<String>,
     pub paused: bool,
     pub next_run_at: Option<i64>,
     pub last_error: String,
@@ -426,9 +460,13 @@ pub struct Canvas {
     pub title: String,
     pub language: String,
     pub content: String,
-    /// Earlier contents, the oldest first.
-    pub versions: Vec<String>,
+    /// How many of the model's edits can be undone.
+    pub versions: usize,
     pub open: bool,
+    /// What it is called as a file.
+    pub file: String,
+    /// The quick edits it offers: "grammar", "bugs", ...
+    pub quick: Vec<String>,
 }
 
 /// The composer's figures for the open chat.

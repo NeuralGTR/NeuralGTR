@@ -184,6 +184,7 @@ impl Desk {
                     how: &self.reading,
                     size: SIZE,
                     bare: true,
+                    canvas: false,
                 };
                 col().align(Align::Stretch).p(16.0).child(paper.blocks(blocks))
             }

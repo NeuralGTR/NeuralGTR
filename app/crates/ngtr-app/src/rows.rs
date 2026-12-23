@@ -306,6 +306,7 @@ impl Look<'_> {
             how: self.how,
             size,
             bare: false,
+            canvas: false,
         }
     }
 

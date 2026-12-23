@@ -380,6 +380,20 @@ describe("chats without a page", () => {
     await w.command({ type: "model", id: "large-model" });
     await w.command({ type: "canvas", doc: { content: "# Packing\nTowel" } });
     expect(w.state()).toMatchObject({ canvas: { title: "Packing", open: true }, settings: { model: "large-model", temperature: 0.2 } });
+    // Typing in it and asking for an edit right after: the model is given what was typed.
+    void w.command({ type: "canvas.write", content: "# Packing\nTowel, hat", title: "The list" });
+    const editing = next();
+    const edited = w.command({ type: "canvas.edit", quick: "shorter" });
+    const editor = await editing;
+    expect(JSON.stringify(editor.body.messages)).toContain("Towel, hat");
+    expect(JSON.stringify(editor.body.messages)).toContain("half as long");
+    editor.say("```markdown\n# Packing\nHat\n```");
+    editor.end();
+    await edited;
+    await idle();
+    expect(w.state().canvas).toEqual({ title: "The list", language: "markdown", content: "# Packing\nHat", open: true, versions: 1, file: "the-list.md", quick: ["grammar", "shorter", "longer", "simpler"] });
+    await w.command({ type: "canvas.undo" });
+    expect(w.state().canvas).toMatchObject({ content: "# Packing\nTowel, hat", versions: 0 });
     expect(w.state().chats[first]).toMatchObject({ title: "The sea", pinned: true, projectId: project });
     expect(await answer({ type: "search", query: "tides" })).toMatchObject([{ id: first, snippet: { match: "tides" } }]);
     await answer({ type: "search", query: "sea" });

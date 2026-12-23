@@ -183,6 +183,8 @@ export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => vo
       return told;
     },
     async command(cmd) {
+      // The one before may still be finishing: what it changed counts for this one.
+      if (now) settle();
       try {
         return await runCommand(cmd, { now: latest, settle, setup: () => setup! });
       } finally {

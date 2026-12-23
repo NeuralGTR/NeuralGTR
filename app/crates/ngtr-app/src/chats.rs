@@ -15,10 +15,12 @@ use serde_json::{Value, json};
 
 use crate::about_settings::{AboutApp, UPDATES};
 use crate::attach::small;
+use crate::canvas::{Draw, Drawing};
 use crate::chats_account::{SignIn, Signing};
 use crate::chats_settings::{Section, Setting, Setup, save};
 use crate::desk::{Msg, Out, Tag};
 use crate::projects::{self, Projects};
+use crate::schedules::{Plan, Planning};
 use crate::share::{self, Share, Sharing};
 use crate::shortcuts_settings::{self, Recorder};
 use crate::style;
@@ -73,6 +75,9 @@ pub enum Act {
     /// On a project's page or in its dialog, and in the dialog that shares.
     Project(projects::Do),
     Share(Share),
+    /// In the dialog of scheduled chats, and in the canvas.
+    Plan(Plan),
+    Canvas(Draw),
     /// The user picked where a chat's file goes.
     Save(Vec<PathBuf>, String),
 }
@@ -116,6 +121,10 @@ pub enum Asked {
     Project(projects::Ask),
     /// About what is shared, by which opening of its dialog.
     Share(u32, share::Ask),
+    /// A change to a scheduled chat, by which opening of their dialog, and whether it was a new one.
+    Planned(u32, bool),
+    /// An edit of this chat's canvas.
+    Drawn(String),
 }
 
 /// A message on its way.
@@ -174,6 +183,10 @@ pub(crate) struct Chats {
     pub sharing: Option<Sharing>,
     /// How many times the dialog that shares was opened.
     pub shared: u32,
+    /// The dialog of scheduled chats, while it is open, and how many times it was opened.
+    pub planning: Option<Planning>,
+    pub planned: u32,
+    pub drawing: Drawing,
     /// The dialog that signs in, while it is open.
     pub signing: Option<Signing>,
     /// The picture of whoever is signed in, and whose it is.
@@ -341,6 +354,14 @@ impl Chats {
                 self.share_answered(at, &ask, reply, out);
                 return None;
             }
+            Asked::Planned(at, saved) => {
+                self.plan_answered(at, saved, reply);
+                return None;
+            }
+            Asked::Drawn(chat) => {
+                self.canvas_answered(&chat, reply);
+                return None;
+            }
             asked => (asked, reply),
         };
         let value = match (reply, &asked) {
@@ -445,6 +466,7 @@ impl Chats {
                     ChatCommand::Open { .. } | ChatCommand::New { .. } => {
                         self.code = false;
                         self.trouble = None;
+                        self.planning = None;
                         self.editing = Rc::default();
                         cx.focus("message");
                     }
@@ -607,6 +629,8 @@ impl Chats {
             Act::SignIn(what) => self.sign_in(what, out),
             Act::Project(what) => self.project(what, out, cx),
             Act::Share(what) => self.share(what, out, cx),
+            Act::Plan(what) => self.plan(what, out, cx),
+            Act::Canvas(what) => self.draw_canvas(what, out, cx),
             Act::Setting(setting) => {
                 if let Some(state) = &self.state {
                     self.setup.act(setting, state, out, cx);
@@ -633,6 +657,7 @@ impl Chats {
     fn changed(&mut self, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         let Some(state) = &self.state else { return };
         self.projects.follow(state, out);
+        self.drawing.follow(state);
         self.face = crate::chats_account::kept(self.face.take(), &state.account);
         if state.account.status == ngtr_chat::AccountStatus::SignedIn {
             self.signing = None;

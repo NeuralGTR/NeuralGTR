@@ -376,7 +376,16 @@ account's server offers sharing; signed out, a project's page offers to sign in 
 closed is dropped, and an error shows in the dialog that asked. `NGTR_SAMPLE_CHATS=project` (or `others`, a project shared by somebody
 else) shows them with made-up data.
 
-Not there yet: scheduled chats, reading aloud, voice, the canvas button, dragging chats, a chat's knowledge bases in the message
+**Scheduled** in the sidebar opens the web app's list of [scheduled chats](web.md#scheduled-chats) (`schedules.rs`): making one, running
+it now, pausing it, opening its chat and deleting it, asked about in place. It shows where the account's service runs them; signed out
+it offers to sign in. How often each runs, and when next, comes from the host in words (`web/src/lib/workspace/beside.ts`).
+
+The **canvas** (`canvas.rs`) is a document or code beside the chat, opened from the **+** menu, under a reply, or on a code block. What
+is typed stays until the host has it, so an older text never replaces it; an edit is asked for the selection, or for the whole text
+without one. On a phone it covers the chat. In a window without room for both it takes the chat's place, where the web app
+cuts off the chat's buttons. `NGTR_SAMPLE_CHATS=canvas` (or `canvas-code`) shows it with a made-up document.
+
+Not there yet: reading aloud, voice, running a canvas's page, dragging chats, a chat's knowledge bases in the message
 field, and adding a model from its menu. Solid lines stand where the web app has dashed ones, and a hint in an empty field or line is
 darker than there, so it can be read.
 

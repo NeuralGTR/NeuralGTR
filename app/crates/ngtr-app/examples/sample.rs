@@ -1,5 +1,6 @@
 //! The window with made-up sessions and no host: `cargo run -p ngtr-app --example sample -- --look`, or `--agent`, `--picture`.
-//! `NGTR_SAMPLE_CHATS=start` or `talk` shows the chats, empty or with one open; `project` or `others` a project's page, `signed-in` or `waiting` the account so.
+//! `NGTR_SAMPLE_CHATS=start` or `talk` shows the chats, empty or with one open; `project` or `others` a project's page, `signed-in` (with
+//! scheduled chats) or `waiting` the account so, `canvas` or `canvas-code` a document or code beside the chat.
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let language = std::env::var("NGTR_SAMPLE_LANGUAGE").unwrap_or_else(|_| "en".to_owned());
@@ -14,6 +15,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Ok(status @ ("signed-in" | "waiting")) => {
             let mut chats = ngtr_app::chats_sample::start();
             chats["account"] = ngtr_app::chats_sample::account(status);
+            if status == "signed-in" {
+                chats["schedules"] = ngtr_app::chats_sample::schedules();
+            }
+            Some(chats)
+        }
+        Ok(kind @ ("canvas" | "canvas-code")) => {
+            let mut chats = ngtr_app::chats_sample::talk();
+            chats["canvas"] = ngtr_app::chats_sample::canvas(kind == "canvas-code");
             Some(chats)
         }
         Ok(_) => Some(ngtr_app::chats_sample::talk()),

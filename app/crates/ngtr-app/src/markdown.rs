@@ -38,6 +38,8 @@ pub struct Paper<'a> {
     pub size: f32,
     /// Code and tables as they are, without a frame, a name and buttons: a file's preview.
     pub bare: bool,
+    /// There is a canvas that code can be opened in.
+    pub canvas: bool,
 }
 
 /// The room above and below a block. Of two that meet, the larger counts.
@@ -240,7 +242,17 @@ impl Paper<'_> {
             return row().scroll_x().pb(8.0).child(words);
         }
         let words = row().scroll_x().px(16.0).py(12.0).child(words);
-        self.frame(name, [self.copy(code.to_owned(), true)], words).fill(style::code(t))
+        let canvas = self.canvas.then(|| {
+            let put = crate::canvas::put(code.to_owned(), Some(language.unwrap_or("text").to_owned()));
+            self.tool(
+                None,
+                Some(self.w.t("chat.markdown.canvas")),
+                self.w.t("chat.markdown.openInCanvasTo"),
+                put,
+            )
+        });
+        self.frame(name, canvas.into_iter().chain([self.copy(code.to_owned(), true)]), words)
+            .fill(style::code(t))
     }
 
     fn table(&self, head: &[Vec<Inline>], rows: &[Vec<Vec<Inline>>]) -> El<Msg> {

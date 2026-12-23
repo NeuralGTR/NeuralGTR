@@ -25,12 +25,12 @@ import { readAheadState, readingOf } from "@/lib/models/read-ahead";
 import { bestFor, isFast, MAKER_NAMES, makerFromName, modelCard, modelTitle, STRENGTHS, strengthScore } from "@/lib/models/model-strengths";
 import { modelFacts } from "@/lib/models/model-tags";
 import { isLocalModel } from "@/lib/models/model-choice";
-import { initialSchedules } from "@/lib/schedules/schedules-machine";
 import type { Preferences } from "@/lib/sync/preferences";
 import type { ChatMessage } from "@/types/chat";
 
 import type { AccountView, ChatInfo, ChatMeter, ChatState, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, ThemeView } from "./protocol";
 import { agoWords } from "./ago";
+import { canvasView, NO_SCHEDULES, schedulesView } from "./beside";
 import { attachmentView, chatInfo, codeSessionView, messageView, projectView } from "./publish";
 import { shortcutsView } from "./shortcut-commands";
 
@@ -56,7 +56,7 @@ export const emptyState = (): ChatState => ({
   ago: agoWords("en"),
   memories: [],
   knowledge: { bases: [], reading: {}, error: null, missing: 0, syncError: null },
-  schedules: initialSchedules,
+  schedules: NO_SCHEDULES,
   account: {
     status: "loading",
     host: "",
@@ -210,7 +210,7 @@ export function stateOf(w: Workspace, p: Preferences, { status, setup }: LocalPa
     ago: agoWords(),
     memories: chat.memories,
     knowledge: { bases, reading, error, missing, syncError },
-    schedules: chat.schedules.state,
+    schedules: schedulesView(chat.schedules.state, chat.models),
     account: accountView(w),
     local: status && localView(status),
     localDownload: status && status.download.status !== "idle" ? made(status.download, status.download.label) : { status: "idle" },
@@ -218,7 +218,7 @@ export function stateOf(w: Workspace, p: Preferences, { status, setup }: LocalPa
     makerTiles: MAKER_TILES,
     rows: rowsOf(chat.active?.messages ?? [], chat.isStreaming),
     queue: chat.queue.map((q) => ({ id: q.id, text: q.text, attachments: q.attachments.map(attachmentView) })),
-    canvas: chat.canvas ?? null,
+    canvas: chat.canvas ? canvasView(chat.canvas) : null,
     meter: meterOf(w),
     typing: chat.sync.typing,
     zone: -new Date().getTimezoneOffset(),

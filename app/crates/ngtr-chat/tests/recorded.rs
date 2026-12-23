@@ -1,7 +1,8 @@
 //! The chats recorded from the TypeScript code (`web/src/lib/workspace/headless.test.ts`), read by this one.
 
 use ngtr_chat::{
-    Added, ChatCommand, ChatEvent, ChatHit, ChatState, Device, Entry, Export, HubFiles, HubModel, KeysGiven, Made, ProviderList, Sent,
+    Added, Canvas, ChatCommand, ChatEvent, ChatHit, ChatState, Device, Entry, Export, HubFiles, HubModel, KeysGiven, Made, ProviderList,
+    Schedules, Sent,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -120,4 +121,14 @@ fn a_key_is_never_printed() {
     let command: ChatCommand =
         serde_json::from_value(json!({ "type": "search.engine.set", "kind": "exa", "key": "made-up", "account": false })).unwrap();
     assert!(!format!("{command:?}").contains("made-up"));
+}
+
+#[test]
+fn reads_scheduled_chats_and_the_canvas() {
+    let rows: Value = serde_json::from_str(include_str!("../../../fixtures/beside.json")).unwrap();
+    for (name, offered) in [("off", false), ("loading", false), ("ready", true), ("failed", true)] {
+        assert_eq!(canonical(again::<Schedules>(&rows[name])), canonical(rows[name].clone()));
+        assert_eq!(Schedules::deserialize(&rows[name]).unwrap().offered(), offered, "{name}");
+    }
+    assert_eq!(canonical(again::<Canvas>(&rows["canvas"])), canonical(rows["canvas"].clone()));
 }

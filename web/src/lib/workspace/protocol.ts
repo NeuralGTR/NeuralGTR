@@ -18,7 +18,8 @@ import type { ChatUsage } from "@/lib/chat/chat-usage";
 import type { ContextUsage } from "@/lib/chat/context-usage";
 import type { ModelSwitch } from "@/lib/chat/model-switch";
 import type { LanguageChoice } from "@/lib/i18n/language-choice";
-import type { SchedulesState } from "@/lib/schedules/schedules-machine";
+import type { Schedule } from "@/lib/schedules/schedules";
+import type { Limits, SchedulesState } from "@/lib/schedules/schedules-machine";
 import type { ShortcutId } from "@/lib/shortcuts";
 import type { Theme } from "@/lib/theme";
 import type { Attachment, Canvas, ChatMessage, ChatSettings, CodeRun, KnowledgeBase, Memory, Project, SharedInfo } from "@/types/chat";
@@ -230,7 +231,7 @@ export interface ChatParts {
   ago: AgoView;
   memories: Memory[];
   knowledge: KnowledgeView;
-  schedules: SchedulesState;
+  schedules: SchedulesView;
   account: AccountView;
   /** Null until the host has looked. */
   local: LocalView | null;
@@ -242,7 +243,7 @@ export interface ChatParts {
   /** Of the open chat, as are the ones up to `meter`. */
   rows: RowView[];
   queue: QueuedView[];
-  canvas: Canvas | null;
+  canvas: CanvasView | null;
   meter: ChatMeter;
   /** Someone else's reply being written in the open shared chat, by whose message. */
   typing: string | null;
@@ -253,6 +254,34 @@ export interface ChatParts {
   /** Chats with text arriving, and chats whose turn is still running (tools, then the replies after them). */
   streaming: string[];
   replying: string[];
+}
+
+/** A scheduled chat, with how often and when next in words. */
+export interface ScheduleView extends Schedule {
+  often: string;
+  next: string | null;
+}
+
+/** Scheduled chats: "off" where the service doesn't offer them. */
+export interface SchedulesView {
+  status: SchedulesState["status"];
+  error?: string;
+  limits?: Limits | null;
+  schedules: ScheduleView[];
+  /** The models that can run on one: not those reached only from this computer. */
+  models: string[];
+  /** The time zone here, by its name, and Sunday to Saturday, for the form of a new one. */
+  tz: string;
+  days: string[];
+}
+
+/** The document beside the chat; its earlier versions only as how many there are. */
+export interface CanvasView extends Omit<Canvas, "versions"> {
+  versions: number;
+  /** What it is called as a file. */
+  file: string;
+  /** The quick edits it offers, by the ids `canvas.edit` takes. */
+  quick: string[];
 }
 
 export interface ChatState extends ChatParts {

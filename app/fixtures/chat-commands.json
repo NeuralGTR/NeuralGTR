@@ -46,7 +46,7 @@
 {"type":"search.engine"},
 {"type":"search.engine.set","kind":"searxng","url":"https://search.example.test","key":"k","account":false},
 {"type":"canvas","chat":"c1","doc":{"content":"# A","title":"A","language":"markdown"}},
-{"type":"canvas.write","chat":"c1","content":"# B"},
+{"type":"canvas.write","chat":"c1","content":"# B","title":"B"},
 {"type":"canvas.show","chat":"c1","on":false},
 {"type":"canvas.undo","chat":"c1"},
 {"type":"canvas.remove","chat":"c1"},

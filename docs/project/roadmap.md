@@ -1191,11 +1191,11 @@ message exists, or it is a call of the main process the window can already make.
 | **Side questions** and **Continue in Code** | Asking about a quote beside the chat; a chat's task handed to a Code session | No | No |
 | **Answers drawn** | Tables, charts, diagrams, callouts, choices, quizzes, flashcards, HTML and SVG previews, formulas, MCP pages, pictures and videos made | The text and files | No |
 | **Composer** | Text, files, folders, pictures, paste and drop, model picker, Think, Search, Research, skills, knowledge, private chat, queue, context meter, cost, spending limit, model-switch note, place question | Yes | Yes, without skills, knowledge, the spending limit and the model-switch note |
-| **Canvas** | A document beside the chat: edit, ask for a change, undo, copy, download, preview | Yes | No |
+| **Canvas** | A document beside the chat: edit, ask for a change, undo, copy, download, preview | Yes | Yes, without running a page |
 | **Python in chats** | Runs in the page, from a CDN | No: not offered to the model | No |
 | **Voice** | Dictation, read aloud, voice mode, realtime voice | No: needs the microphone and speaker | No |
 | **Projects** | Page with chats, Code sessions, instructions, files, knowledge, memories; icon and color; sharing | Yes | Yes |
-| **Scheduled chats** | List, new, pause, run now, delete | Yes | No |
+| **Scheduled chats** | List, new, pause, run now, delete | Yes | Yes |
 | **Sharing** | Members, link, invite, leave, report | Yes | Yes |
 | **Settings: General** | Language, tips, keep awake, location, model server, reset | Yes | Yes, without tips and keep awake |
 | **Settings: Appearance** | Theme, built-in themes, plugins' themes | Yes, without plugins' themes | The same |

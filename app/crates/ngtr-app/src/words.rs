@@ -458,6 +458,8 @@ mod tests {
             include_str!("projects_view.rs"),
             include_str!("project_dialog.rs"),
             include_str!("share_view.rs"),
+            include_str!("schedules.rs"),
+            include_str!("canvas.rs"),
         ];
         let keys: Vec<&str> = sources
             .iter()

@@ -70,16 +70,42 @@ pub fn start() -> Value {
         "codeSessions": [], "ago": ago_words(),
         "knowledge": knowledge(),
         "schedules": { "status": "off" },
-        "account": { "status": "signed-out", "host": "neuralgtr.example", "mode": null, "user": null, "error": null, "keychain": true, "announcement": "",
+        "account": { "status": "signed-out", "host": "neuralgtr.example", "mode": "optional", "user": null, "error": null, "keychain": true, "announcement": "",
             "off": [], "sharedProjects": false, "sync": { "status": "off", "at": null, "error": null, "tooBig": 0, "usage": null } },
         "meter": { "context": { "used": 0, "exact": false }, "usage": { "replies": 0, "input": 0, "output": 0, "estimated": false, "cost": null, "unpriced": 0 },
             "summarized": false, "switched": null, "total": null, "rows": [["Model", "gpt-oss 20B"], ["Runs on", "NeuralGTR servers"], ["Messages", "0"], ["Longest reply", "8,192 tokens"]] },
     });
+    all["account"]["sharing"] = json!(true);
     all["local"] = local();
     all["localDownload"] = json!({ "status": "idle" });
     all["localSetup"] = json!({ "plan": null, "state": { "status": "idle" } });
     all["makerTiles"] = makers();
     all
+}
+
+/// Two scheduled chats, one of them paused after it failed.
+pub fn schedules() -> Value {
+    let one = |id: &str, chat: &str, title: &str, often: &str, next: Value, error: &str| {
+        json!({ "id": id, "chatId": chat, "title": title, "prompt": "What happened?", "model": "gpt-oss-20b", "search": next != Value::Null,
+            "cadence": { "kind": "daily", "hour": 8 }, "tz": "Europe/Lisbon", "often": often, "paused": next == Value::Null, "next": next,
+            "nextRunAt": null, "lastError": error, "createdAt": 1 })
+    };
+    json!({ "status": "ready", "limits": { "schedules": 10, "runsPerDay": 24 }, "tz": "Europe/Lisbon", "models": ["gpt-oss-20b"],
+        "days": ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+        "schedules": [
+            one("s1", "c3", "Morning news", "Every day at 08:00", json!("Fri, Jan 1, 08:00 AM"), ""),
+            one("s2", "gone", "Tides this week", "Every Monday at 09:00", Value::Null, "The model isn't available any more."),
+        ] })
+}
+
+/// A document beside the open chat, or code.
+pub fn canvas(code: bool) -> Value {
+    if code {
+        return json!({ "title": "ratio.py", "language": "python", "content": "def ratio(a, b):\n    return (a / b) ** 4\n\nprint(ratio(700, 400))\n",
+            "versions": 0, "open": true, "file": "ratio-py.py", "quick": ["bugs", "comments", "logs", "cleanUp"] });
+    }
+    json!({ "title": "Why the sky is blue", "language": "markdown", "content": "# Why the sky is blue\n\nSunlight is a mix of every color. Air scatters **blue** light about nine times more than red.\n\n- Violet: 400 nm\n- Red: 700 nm\n",
+        "versions": 2, "open": true, "file": "why-the-sky-is-blue.md", "quick": ["grammar", "shorter", "longer", "simpler"] })
 }
 
 /// The keyboard shortcuts, one of them the user's own and one without keys.

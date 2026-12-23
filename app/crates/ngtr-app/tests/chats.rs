@@ -1248,3 +1248,214 @@ fn a_projects_dialogs_fit_a_phone_in_every_language() {
         }
     }
 }
+
+/// The chats of someone signed in, who has scheduled chats.
+fn scheduled() -> Value {
+    let mut chats = with_account(chats_sample::account("signed-in"));
+    chats["schedules"] = chats_sample::schedules();
+    chats
+}
+
+#[test]
+fn a_scheduled_chat_is_made_with_what_was_chosen() {
+    let (mut s, stage) = open(scheduled());
+    s.click("#to-schedules").unwrap();
+    assert_eq!(kinds(&stage), ["schedules.refresh"]);
+    s.click("#new-schedule").unwrap();
+    // Nothing to ask yet.
+    assert!(s.click("#schedule-save").is_err());
+    s.fill("#schedule-ask", " The tides ").unwrap();
+    s.click("combo-box \"How often: Every day\"").unwrap();
+    s.click("list-box-option \"Once a week\"").unwrap();
+    s.click("combo-box \"On: Monday\"").unwrap();
+    s.click("list-box-option \"Friday\"").unwrap();
+    s.click("#schedule-search").unwrap();
+    stage.take();
+    s.click("#schedule-save").unwrap();
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(
+        command,
+        json!({ "type": "schedule.add", "schedule": { "title": "", "prompt": "The tides", "model": "gpt-oss-20b", "search": false,
+            "cadence": { "kind": "weekly", "hour": 8, "weekday": 5 } } })
+    );
+    // One at a time, and a refusal keeps what was typed.
+    assert!(s.click("#schedule-save").is_err());
+    answer(&mut s, &stage, asked, Err("That's as many as there can be.".to_owned()));
+    assert!(s.look().contains("That's as many as there can be."));
+    assert_eq!(s.find("#schedule-ask").unwrap().value.as_deref(), Some(" The tides "));
+    s.click("#schedule-save").unwrap();
+    let (asked, _) = commands(&stage).remove(0);
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    assert!(s.find("#schedule-ask").is_err() && s.find("#new-schedule").is_ok());
+}
+
+#[test]
+fn a_scheduled_chat_is_run_paused_opened_and_deleted_after_a_question() {
+    let (mut s, stage) = open(scheduled());
+    s.click("#to-schedules").unwrap();
+    s.click("#new-schedule").unwrap();
+    s.fill("#schedule-ask", "The tides").unwrap();
+    stage.take();
+    s.click("#run-s1").unwrap();
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(command, json!({ "type": "schedule.run", "id": "s1" }));
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    // The new one being written is not what was done.
+    assert!(s.find("#schedule-ask").is_ok());
+    // The paused one doesn't run, and its chat is not there.
+    assert!(s.click("#run-s2").is_err() && s.find("#open-s2").is_err());
+    s.click("#pause-s2").unwrap();
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(command, json!({ "type": "schedule.pause", "id": "s2", "on": false }));
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    s.click("#delete-s2").unwrap();
+    assert!(commands(&stage).is_empty() && s.look().contains("Its chat stays."));
+    s.click("#delete-yes-s2").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "schedule.delete", "id": "s2" }));
+    s.click("#open-s1").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "open", "id": "c3" }));
+    assert!(s.find("#schedules").is_err());
+}
+
+#[test]
+fn scheduled_chats_ask_for_an_account_and_say_when_the_service_is_silent() {
+    let (mut s, stage) = open(chats_sample::start());
+    s.click("#to-schedules").unwrap();
+    assert!(s.look().contains("Sign in to use them.") && s.audit().is_empty());
+    s.click("#schedules-sign-in").unwrap();
+    assert_eq!(account_calls(&stage)[0].0, "account:sign-in");
+    let mut silent = chats_sample::start();
+    silent["account"]["unanswered"] = json!("sam@example.test");
+    let (mut s, _) = open(silent);
+    s.click("#to-schedules").unwrap();
+    assert!(s.look().contains("neuralgtr.example isn't answering"), "{}", s.look());
+    // Signed in to a service that runs none: there is no row.
+    let (mut s, _) = open(with_account(chats_sample::account("signed-in")));
+    assert!(s.find("#to-schedules").is_err());
+}
+
+fn with_canvas(code: bool) -> Value {
+    let mut chats = chats_sample::talk();
+    chats["canvas"] = chats_sample::canvas(code);
+    chats
+}
+
+#[test]
+fn the_canvas_is_written_in_and_edited_where_it_is_selected() {
+    let mut chats = with_canvas(false);
+    chats["canvas"]["content"] = json!("\u{1f30a} Tides");
+    let (mut s, stage) = open(chats);
+    s.fill("#canvas-title", "Tides").unwrap();
+    assert_eq!(
+        commands(&stage).pop().unwrap().1,
+        json!({ "type": "canvas.write", "chat": "c3", "title": "Tides" })
+    );
+    // The host hasn't answered: what was typed stays, and an older text of its own doesn't replace it.
+    s.click("#canvas-text").unwrap();
+    s.key("end").unwrap();
+    s.key("!").unwrap();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "canvas.write", "chat": "c3", "content": "\u{1f30a} Tides!" })
+    );
+    let mut late = chats_sample::canvas(false);
+    late["content"] = json!("\u{1f30a} Tides");
+    part(&mut s, &stage, 1, "canvas", late.clone());
+    assert_eq!(s.find("#canvas-text").unwrap().value.as_deref(), Some("\u{1f30a} Tides!"));
+    // A wave is two of JavaScript's characters: the host is told where it starts there.
+    s.key("shift+left").unwrap();
+    s.key("shift+left").unwrap();
+    assert!(s.look().contains("Selection: 2 characters"), "{}", s.look());
+    s.fill("#canvas-ask", "Louder").unwrap();
+    stage.take();
+    s.key("enter").unwrap();
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(
+        command,
+        json!({ "type": "canvas.edit", "chat": "c3", "instruction": "Louder", "range": { "start": 7, "end": 9 } })
+    );
+    answer(&mut s, &stage, asked.clone(), Err("The model returned no edit.".to_owned()));
+    assert!(s.look().contains("The model returned no edit."));
+    assert_eq!(s.find("#canvas-ask").unwrap().value.as_deref(), Some("Louder"));
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    assert_eq!(s.find("#canvas-ask").unwrap().value.as_deref(), Some(""));
+    assert!(s.find("#canvas-whole").is_err());
+    // While the model writes, its text is there and nothing can be typed.
+    late["content"] = json!("# Tides");
+    part(&mut s, &stage, 2, "canvas", late);
+    part(&mut s, &stage, 3, "streaming", json!(["c3"]));
+    assert_eq!(s.find("#canvas-text").unwrap().value.as_deref(), Some("# Tides"));
+    stage.take();
+    let _ = s.fill("#canvas-text", "No");
+    assert!(commands(&stage).is_empty());
+    s.click("#canvas-stop").unwrap();
+    assert_eq!(one(&stage)["type"], "stop");
+}
+
+#[test]
+fn the_canvas_is_opened_read_undone_and_closed() {
+    let (mut s, stage) = open(chats_sample::talk());
+    s.click("#tools").unwrap();
+    s.click("menu-item \"Canvas\"").unwrap();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "canvas", "chat": "c3", "doc": { "content": "", "title": "Untitled" } })
+    );
+    s.click("#to-canvas-m7").unwrap();
+    let put = one(&stage);
+    assert!(put["doc"]["content"].as_str().unwrap().starts_with("About **9.4 times**"), "{put}");
+    part(&mut s, &stage, 1, "canvas", chats_sample::canvas(false));
+    s.click("#canvas-read").unwrap();
+    assert!(s.find("#canvas-text").is_err() && s.find("heading \"Why the sky is blue\"").is_ok());
+    s.click("#quick-shorter").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "canvas.edit", "chat": "c3", "quick": "shorter" }));
+    s.click("#canvas-undo").unwrap();
+    s.click("#canvas-close").unwrap();
+    assert_eq!(kinds(&stage), ["canvas.undo", "canvas.show"]);
+    // In a window with no room for both, it is in the chat's place, and the sidebar stays.
+    s.set("size 1280x860").unwrap();
+    assert!(s.find("#canvas").is_ok() && s.find("#message").is_ok());
+    s.set("size 900x860").unwrap();
+    assert!(s.find("#canvas").is_ok() && s.find("#message").is_err() && s.find("#new-chat").is_ok());
+    // Code has no reading view, and nothing to undo yet.
+    let (mut s, _) = open(with_canvas(true));
+    assert!(s.find("#canvas-read").is_err() && s.click("#canvas-undo").is_err());
+}
+
+#[test]
+fn scheduled_chats_and_the_canvas_can_be_read_and_used_everywhere() {
+    let mut wrong = Vec::new();
+    for (chats, to) in [
+        (scheduled(), &["#to-schedules", "#new-schedule"][..]),
+        (scheduled(), &["#to-schedules", "#delete-s1"]),
+        (with_canvas(false), &[]),
+        (with_canvas(false), &["#canvas-read"]),
+        (with_canvas(true), &["#tools"]),
+    ] {
+        let (mut s, _) = open(chats);
+        s.set("size 1280x860").unwrap();
+        for press in to {
+            s.click(press).unwrap();
+        }
+        wrong.extend(s.audit_everywhere().into_iter().map(|f| format!("{to:?}: {f:?}")));
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn scheduled_chats_and_the_canvas_fit_a_phone_in_every_language() {
+    for language in Words::locales() {
+        for (chats, to) in [
+            (scheduled(), &["#open-sidebar", "#to-schedules", "#new-schedule"][..]),
+            (with_canvas(false), &[]),
+        ] {
+            let mut s = everglass::test(sample::desk_with(language, sample::view(), Some(chats)).0);
+            s.set("size 375x812").unwrap();
+            for press in to {
+                s.click(press).unwrap();
+            }
+            let found = s.audit();
+            assert!(found.is_empty(), "{language} {to:?}: {found:?}");
+        }
+    }
+}

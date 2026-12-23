@@ -24,7 +24,7 @@ import { translator } from "@/lib/i18n/core";
 import { MAX_SOURCES } from "@/lib/knowledge/knowledge";
 import { cleanPresets, pickModel, pickPreset, removePreset, savePreset } from "@/lib/models/presets";
 import { createSchedule, deleteSchedule, pauseSchedule, runScheduleNow } from "@/lib/schedules/client";
-import { parseScheduleInput } from "@/lib/schedules/schedules";
+import { parseScheduleInput, zoneName } from "@/lib/schedules/schedules";
 import { shareApi, shareUrl } from "@/lib/sharing/client";
 import { avatarBlend } from "@/lib/accounts/avatar";
 import { linkCode, unlinkCode } from "@/lib/chat/projects";
@@ -33,6 +33,7 @@ import { REPORT_REASONS } from "@/lib/sharing/types";
 import { runOutputTool } from "@/lib/tools/tool-output";
 import type { Attachment, ChatSettings, MemoryCategory, Project } from "@/types/chat";
 
+import { quickInstruction } from "./beside";
 import { bool, list, object, oneOf, optional, text, whole, type Fields } from "./fields";
 import { localCommands } from "./local-commands";
 import { providerCommands } from "./provider-commands";
@@ -234,13 +235,23 @@ const COMMANDS: Record<string, Command> = {
     const title = typeof doc.title === "string" && doc.title ? doc.title.slice(0, 200) : canvasTitle(content, language);
     openChat(a, r).setCanvas((c) => (c ? { ...withVersion(c, content), title, language, open: true } : { title, language, content, versions: [], open: true }));
   },
-  "canvas.write": (a, r) => openChat(a, r).setCanvas((c) => c && { ...c, content: typeof a.content === "string" ? a.content.slice(0, MAX_TEXT) : c.content }),
+  "canvas.write": (a, r) =>
+    openChat(a, r).setCanvas(
+      (c) =>
+        c && {
+          ...c,
+          ...(typeof a.title === "string" ? { title: a.title.slice(0, 200) } : {}),
+          ...(typeof a.content === "string" ? { content: a.content.slice(0, MAX_TEXT) } : {}),
+        },
+    ),
   "canvas.show": (a, r) => openChat(a, r).setCanvas((c) => c && { ...c, open: bool(a.on, "on") }),
   "canvas.undo": (a, r) => openChat(a, r).setCanvas((c) => c && undo(c)),
   "canvas.remove": (a, r) => openChat(a, r).setCanvas(() => undefined),
   "canvas.edit": async (a, r) => {
     const range = optional(a.range, (v) => object(v, "range"));
-    const error = await openChat(a, r).editCanvas(text(a.instruction, "instruction", 20_000), range && { start: whole(range.start, "start"), end: whole(range.end, "end") });
+    const chat = openChat(a, r);
+    const quick = a.quick === undefined ? undefined : chat.canvas && quickInstruction(chat.canvas, text(a.quick, "quick", 40));
+    const error = await chat.editCanvas(quick ?? text(a.instruction, "instruction", 20_000), range && { start: whole(range.start, "start"), end: whole(range.end, "end") });
     if (error) throw new Error(error);
   },
 
@@ -383,7 +394,8 @@ const COMMANDS: Record<string, Command> = {
 
   // ---- Scheduled chats
   "schedule.add": async (a, { now }) => {
-    const input = parseScheduleInput(a.schedule);
+    // A new one gets a chat of its own, and the hours are the user's.
+    const input = parseScheduleInput({ chatId: createId(), tz: zoneName(), ...object(a.schedule, "schedule") });
     if (typeof input === "string") throw new Error(input);
     await createSchedule(input);
     now().chat.schedules.refresh();

@@ -238,7 +238,10 @@ pub enum ChatCommand {
     CanvasWrite {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         chat: Option<String>,
-        content: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        content: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
     },
     #[serde(rename = "canvas.show")]
     CanvasShow {
@@ -256,12 +259,15 @@ pub enum ChatCommand {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         chat: Option<String>,
     },
-    /// The model changes it as asked, or only the part given.
+    /// The model changes it as asked, or only the part given (in UTF-16 units). `quick` is one of the edits it offers.
     #[serde(rename = "canvas.edit")]
     CanvasEdit {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         chat: Option<String>,
-        instruction: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        instruction: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quick: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         range: Option<Range>,
     },
@@ -401,7 +407,7 @@ pub enum ChatCommand {
     ShareInvite { id: String, email: String },
     #[serde(rename = "share.uninvite")]
     ShareUninvite { id: String, user: String },
-    /// `ScheduleInput` in `web/src/lib/schedules/schedules.ts`.
+    /// `ScheduleInput` in `web/src/lib/schedules/schedules.ts`; without a `chatId` it gets a new chat, without a `tz` the user's.
     #[serde(rename = "schedule.add")]
     ScheduleAdd { schedule: Value },
     #[serde(rename = "schedule.pause")]
