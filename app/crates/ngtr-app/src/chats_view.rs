@@ -5,23 +5,27 @@ use std::rc::Rc;
 
 use everglass::prelude::*;
 use everglass::{Color, Rule};
-use ngtr_chat::{ChatCommand, ChatHit, ChatInfo, ChatState, Message, ModelName, Place, Preset, Project, Row, Search, ToolRun};
+use ngtr_chat::{ChatCommand, ChatHit, ChatInfo, ChatState, Message, ModelName, Place, Preset, Project, Quoted, Row, Search, ToolRun};
 use ngtr_protocol::HostView;
 use ngtr_text::markdown::Block;
 
-use crate::attach::{chip, pictures};
+use crate::attach::{Handed, chip, pictures};
 use crate::canvas::Draw;
-use crate::chats::{Act, Chats, file, words_of};
+use crate::chats::{Act, Chats, Onto, file, handed, words_of};
 use crate::chats_account;
 use crate::chats_settings::{Section, Setting};
 use crate::chats_settings_view::Page;
 use crate::desk::{Desk, Msg};
+use crate::foot::menu_over;
 use crate::markdown::{Paper, Reading, SIZE};
 use crate::meter::meter;
+use crate::presets_settings::Choice;
+use crate::project_dialog::Frame;
 use crate::projects::{Do, Tab, home};
 use crate::projects_view::glyph;
 use crate::schedules::{Plan, offered};
 use crate::share::{Share, What};
+use crate::slash::{Move, offers};
 use crate::style::{self, Pic, hover, pic, soft};
 use crate::view::{round, top};
 use crate::words::Words;
@@ -31,6 +35,8 @@ const COLUMN: f32 = 768.0;
 /// The top row, `h-16`.
 const TOP: f32 = 64.0;
 const SMALL: f32 = 14.0;
+/// How much of a long message is seen, `max-h-56`.
+const FOLDED: f32 = 224.0;
 /// The height of a line of small text, as a share of its size (`text-sm`).
 const LINE: f32 = 20.0 / 14.0;
 
@@ -233,6 +239,7 @@ impl Desk {
             .maybe(look.project_dialog(size))
             .maybe(look.share_dialog(size))
             .maybe(look.schedules_dialog(size))
+            .maybe(look.bases_dialog(env))
             .maybe(signing)
     }
 }
@@ -306,6 +313,8 @@ impl Look<'_> {
             .align(Align::Stretch)
             .grow()
             .scroll()
+            .takes(|c| onto(&c.what, Onto::List))
+            .on_carry(|c| act(Act::Carry(c.map(|_| Onto::List))))
             .px(12.0)
             .py(8.0)
             .child(
@@ -330,7 +339,8 @@ impl Look<'_> {
                             .child(label(t, w.t("sidebar.projects.new"))),
                     ),
             );
-        if self.s.projects.is_empty() {
+        let dragging = self.c.carried.is_some();
+        if self.s.projects.is_empty() && !dragging {
             list = list.child(tiny(t, w.t("sidebar.projects.empty")).px(12.0).fixed());
         }
         for p in self.s.projects.iter() {
@@ -340,13 +350,13 @@ impl Look<'_> {
                 .map(|c| &***c)
                 .collect();
             let open = self.c.unfolded.contains(&p.id);
-            list = list.child(self.project(p, inside.len(), open));
+            let mut part = self.drop_on(Onto::Project(p.id.clone())).child(self.project(p, inside.len(), open));
             if open {
                 let rows = inside.iter().map(|c| self.chat(c));
                 let none = inside
                     .is_empty()
                     .then(|| side_row(t, Pic::Plus, w.t("sidebar.newChat"), None, begin(Some(p.id.clone()))).color(t.muted));
-                list = list.child(
+                part = part.child(
                     row()
                         .fixed()
                         .align(Align::Stretch)
@@ -362,21 +372,47 @@ impl Look<'_> {
                         .child(col().grow().align(Align::Stretch).children(rows).maybe(none)),
                 );
             }
+            list = list.child(part);
+        }
+        if dragging {
+            let line = row()
+                .gap(12.0)
+                .px(12.0)
+                .py(8.0)
+                .child(pic(Pic::Plus, 15.0))
+                .child(say(w.t("sidebar.projects.dropNew")).grow());
+            list = list.child(self.drop_box(Onto::NewProject).margin(4.0, 0.0, 0.0, 0.0).child(line));
         }
         let loose: Vec<&ChatInfo> = started.iter().map(|c| &***c).filter(|c| !known(c)).collect();
-        if loose.is_empty() {
+        let pinned = loose.iter().any(|c| self.group(c) == 0);
+        let head = |name: String| {
+            let name = label(t, name).role(Role::Heading);
+            row().fixed().px(12.0).pb(6.0).child(name)
+        };
+        if dragging && !pinned {
+            let line = row()
+                .gap(8.0)
+                .px(12.0)
+                .pb(8.0)
+                .child(pic(Pic::Pin, 13.0))
+                .child(tiny(t, w.t("sidebar.dropToPin")).grow());
+            let part = self.drop_box(Onto::Pinned).margin(20.0, 0.0, 0.0, 0.0);
+            list = list.child(part.child(head(w.t(GROUPS[0]))).child(line));
+        }
+        if dragging && !loose.iter().any(|c| self.group(c) > 0) {
+            let line = tiny(t, w.t("sidebar.dropToChats")).px(12.0).pb(8.0);
+            let part = self.drop_box(Onto::Chats).margin(20.0, 0.0, 0.0, 0.0);
+            list = list.child(part.child(head(w.t("sidebar.chats"))).child(line));
+        }
+        if loose.is_empty() && !dragging {
             list = list.child(tiny(t, w.t("sidebar.empty")).px(12.0).py(12.0).fixed());
         }
         for (g, name) in GROUPS.iter().enumerate() {
             let mut of = loose.iter().filter(|c| self.group(c) == g).peekable();
             if of.peek().is_some() {
-                let head = row()
-                    .fixed()
-                    .px(12.0)
-                    .pt(20.0)
-                    .pb(6.0)
-                    .child(label(t, w.t(name)).role(Role::Heading));
-                list = list.child(head).children(of.map(|c| self.chat(c)));
+                let part = self.drop_on(if g == 0 { Onto::Pinned } else { Onto::Chats });
+                let part = part.margin(20.0, 0.0, 0.0, 0.0).key(format!("chats-{g}"));
+                list = list.child(part.child(head(w.t(name))).children(of.map(|c| self.chat(c))));
             }
         }
 
@@ -454,6 +490,43 @@ impl Look<'_> {
             .align(Align::Stretch)
             .child(column)
             .child(row().fixed().w(1.0).fill(t.border))
+    }
+
+    /// A part of the sidebar a chat can be let go on (`DropTarget`).
+    fn drop_on(&self, place: Onto) -> El<Msg> {
+        let lit = self.c.carried.as_ref() == Some(&place);
+        let key = match &place {
+            Onto::List => "onto-list".to_owned(),
+            Onto::Project(id) => format!("onto-{id}"),
+            Onto::NewProject => "onto-new".to_owned(),
+            Onto::Pinned => "onto-pinned".to_owned(),
+            Onto::Chats => "onto-chats".to_owned(),
+        };
+        let (takes, over) = (place.clone(), place);
+        col()
+            .key(key)
+            .fixed()
+            .align(Align::Stretch)
+            .radius(8.0)
+            .takes(move |c| onto(&c.what, takes.clone()))
+            .on_carry(move |c| act(Act::Carry(c.map(|_| over.clone()))))
+            // Behind the rows, so that they stay where they are.
+            .maybe(lit.then(|| {
+                row()
+                    .absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                    .radius(8.0)
+                    .fill(self.t.accent.with_alpha(0.1))
+                    .border(1.0, self.t.accent.with_alpha(0.4))
+            }))
+    }
+
+    /// A box that is only there while a chat is carried.
+    fn drop_box(&self, place: Onto) -> El<Msg> {
+        let t = self.t;
+        let lit = self.c.carried.as_ref() == Some(&place);
+        self.drop_on(place)
+            .border(1.0, if lit { t.accent.with_alpha(0.6) } else { t.border })
+            .color(if lit { t.text } else { t.muted })
     }
 
     fn project(&self, p: &Project, count: usize, open: bool) -> El<Msg> {
@@ -541,6 +614,8 @@ impl Look<'_> {
         let id = c.id.clone();
         row()
             .key(format!("chat-{}", c.id))
+            // On a phone its menu moves it.
+            .when(!self.narrow, |r| r.carries(format!("chat:{}", c.id)))
             .fixed()
             .min_h(36.0)
             .radius(8.0)
@@ -689,8 +764,14 @@ impl Look<'_> {
                 act(if files {
                     Act::Project(Do::Handed(paths))
                 } else {
-                    Act::Handed(paths)
+                    Act::Handed(handed(paths))
                 })
+            })
+            .on_paste(|p| {
+                act(Act::Handed(match p {
+                    Pasted::Files(paths) => handed(paths),
+                    Pasted::Picture(p) => vec![Handed::Picture(p)],
+                }))
             })
             .on_files_over(move |on| act(if files { Act::Project(Do::Held(on)) } else { Act::Held(on) }))
     }
@@ -1152,9 +1233,11 @@ impl Look<'_> {
         let wide = self.room(env) - if narrow { 32.0 } else { 48.0 };
         let shared = self.open().is_some_and(|c| c.shared.is_some());
         let last = messages.last().map(|m| m.id.clone());
-        let count = rows.len();
-        feed(count, 90.0, move |i| {
-            let r = &rows[i];
+        let feed = feed(rows.len() + 1, 90.0, move |i| {
+            // The space under the chat is a row of its own, so it is known when its end can be seen.
+            let Some(r) = rows.get(i) else {
+                return row().key("end").fixed().h(36.0);
+            };
             let line = Line {
                 t: &theme,
                 w: &words,
@@ -1213,12 +1296,36 @@ impl Look<'_> {
                             .child(inside),
                     ),
                 )
-                .when(i + 1 == count, |c| c.child(row().fixed().h(36.0)))
         })
         .key("talk")
         .role(Role::Log)
-        .grow()
+        .w_full()
+        .h_full()
         .stick_to_end()
+        .on_rows(|seen| act(Act::Seen(seen)));
+        let t = self.t;
+        let down = self.c.above.then(|| {
+            round(
+                t,
+                Pic::ArrowDown,
+                16.0,
+                self.w.t("chat.messageList.scrollToLatestMessage"),
+                act(Act::ToEnd),
+            )
+            .key("to-end")
+            .size(36.0, 36.0)
+            .color(t.text)
+            .fill(t.background)
+            .border(1.0, t.border)
+            .shadow(8.0, 24.0, Color::BLACK.with_alpha(if t.dark { 0.45 } else { 0.12 }))
+        });
+        let down = down.map(|d| {
+            row()
+                .absolute(None, Some(0.0), Some(12.0), Some(0.0))
+                .justify(Justify::Center)
+                .child(d)
+        });
+        stack().grow().w_full().child(feed).maybe(down)
     }
 
     fn foot(&self, env: &Env) -> El<Msg> {
@@ -1249,7 +1356,8 @@ impl Look<'_> {
             .maybe(self.place())
             .maybe(typing)
             .maybe(self.queue())
-            .child(self.composer(env))
+            .maybe(self.switched())
+            .child(menu_over(self.skills_menu(env), self.composer(env)))
             .maybe(trouble)
             .maybe(under);
         let column = if home(self.s).is_some() && !self.narrow {
@@ -1314,6 +1422,75 @@ impl Look<'_> {
         )
     }
 
+    /// Another model was picked in this chat, and hasn't answered yet (`model-switch-note.tsx`).
+    fn switched(&self) -> Option<El<Msg>> {
+        let s = self.s.meter.switched.as_ref()?;
+        let name = self
+            .s
+            .model_names
+            .get(&self.s.settings.model)
+            .map(|n| n.title.clone())
+            .unwrap_or_default();
+        let (key, cost) = match (s.place.as_str(), s.cost.filter(|c| *c > 0.0)) {
+            ("provider", Some(cost)) => ("priced", money(cost)),
+            (place, _) => (place, String::new()),
+        };
+        let args = [
+            ("name", (&name).into()),
+            ("tokens", (s.tokens as usize).into()),
+            ("cost", (&cost).into()),
+        ];
+        let said = self.w.say(&format!("chat.modelSwitch.{key}"), &args);
+        Some(row().key("switched").px(8.0).role(Role::Status).child(tiny(self.t, said).grow()))
+    }
+
+    fn skills_menu(&self, env: &Env) -> Option<El<Msg>> {
+        let phone = env.class() == SizeClass::Compact;
+        offers(self.t, self.w, &self.c.offered(), self.c.offer, phone, |by| act(Act::Slash(by)))
+    }
+
+    /// Which knowledge bases this chat searches (`KnowledgePicker`).
+    fn bases_dialog(&self, env: &Env) -> Option<El<Msg>> {
+        let (t, w) = (self.t, self.w);
+        let chat = self.open().filter(|_| self.c.bases)?;
+        let word = |key: &str| w.t(&format!("chat.knowledge.{key}"));
+        let all = &self.s.knowledge.bases;
+        let project = self.s.projects.iter().find(|p| chat.project_id.as_ref() == Some(&p.id));
+        let rows: Vec<_> = all
+            .iter()
+            .map(|b| {
+                let from = project.is_some_and(|p| p.knowledge.contains(&b.id));
+                Choice::of(b, chat.knowledge.contains(&b.id), from)
+            })
+            .collect();
+        let frame = Frame {
+            key: "chat-knowledge",
+            title: word("title"),
+            wide: 512.0,
+            close: act(Act::Bases(false)),
+            size: (env.size.width, env.size.height),
+            t,
+            w,
+        };
+        let (none, manage) = (all.is_empty(), act(Act::Setting(Setting::Open(Some(Section::Knowledge)))));
+        let list = (!none).then(|| self.settings(env).knowledge_choices(rows, &|id| act(Act::Base(id))));
+        let buttons = row()
+            .justify(Justify::Between)
+            .gap(8.0)
+            .child(style::outline(t, word(if none { "make" } else { "manage" }), manage).key("manage-knowledge"))
+            .child(style::main_button(t, word("done"), act(Act::Bases(false))).key("knowledge-done"));
+        let page = col()
+            .align(Align::Stretch)
+            .gap(16.0)
+            .px(24.0)
+            .pt(4.0)
+            .pb(20.0)
+            .child(say(word(if none { "none" } else { "intro" })).color(t.muted))
+            .maybe(list)
+            .child(buttons);
+        Some(frame.around(page, None))
+    }
+
     fn queue(&self) -> Option<El<Msg>> {
         let (t, w) = (self.t, self.w);
         let line = |(i, q): (usize, &ngtr_chat::Queued)| {
@@ -1357,7 +1534,7 @@ impl Look<'_> {
         let (t, w) = (self.t, self.w);
         let phone = env.class() == SizeClass::Compact;
         // `@max-md`: the box itself is narrow, on a phone or beside the canvas.
-        let tight = phone || self.room(env) - 48.0 < 448.0;
+        let tight = phone || self.room(env) - 48.0 < 448.0 * env.text_scale;
         let round = if tight { 40.0 } else { 36.0 };
         let busy = self.s.busy();
         let draft = self.c.draft();
@@ -1435,6 +1612,29 @@ impl Look<'_> {
                 .child(pic(*p, 17.0))
                 .when(!tight, |r| r.child(say(w.t(words)).weight(500.0)))
         });
+        let bases = &self.s.meter.bases;
+        let searched = (!bases.is_empty()).then(|| self.s.meter.searched.clone());
+        let chip = searched.as_ref().map(|names| {
+            let words = match &bases[..] {
+                [one] => one.clone(),
+                all => w.say("composer.chips.knowledge", &[("count", all.len().into())]),
+            };
+            row()
+                .key("tool-knowledge")
+                .gap(6.0)
+                .h(round)
+                .px(if tight { 11.0 } else { 12.0 })
+                .radius(20.0)
+                .fill(soft(t).0)
+                .color(soft(t).1)
+                .target()
+                .role(Role::Button)
+                .label(w.say("composer.chips.knowledgeLabel", &[("names", names.into())]))
+                .tooltip(names.clone())
+                .on_press(act(Act::Bases(true)))
+                .child(pic(Pic::Book, 17.0))
+                .when(!tight, |r| r.child(say(words).weight(500.0).truncate().max_w(160.0)))
+        });
         let (theme, words) = (*t, self.w.clone());
         let (paper, paper_on) = self.canvas_line();
         let plus = row()
@@ -1474,6 +1674,14 @@ impl Look<'_> {
                         Some(paper.clone().unwrap_or_else(|| words.t("composer.tools.canvasHint"))),
                         Some(paper_on),
                         act(Act::Canvas(Draw::Toggle(words.t("chat.chatApp.untitled")))),
+                    ))
+                    .child(action_line(
+                        t,
+                        Pic::Book,
+                        words.t("composer.tools.knowledge"),
+                        Some(searched.clone().unwrap_or_else(|| words.t("composer.tools.knowledgeHint"))),
+                        None,
+                        act(Act::Bases(true)),
                     ))
             });
 
@@ -1532,6 +1740,7 @@ impl Look<'_> {
         } else {
             "composer.placeholder.default"
         };
+        let offering = !self.c.offered().is_empty();
         let mod_enter = set.send_key.as_deref() == Some("mod-enter");
         let field = input(draft.map_or("", |d| &d.text))
             .key("message")
@@ -1547,7 +1756,17 @@ impl Look<'_> {
             .px(20.0)
             .pt(16.0)
             .pb(4.0)
-            .on_key(move |key, mods| (mod_enter && *key == Key::Enter && mods.primary()).then(|| act(Act::Send)));
+            .on_key(move |key, mods| {
+                let menu = |by| Some(act(Act::Slash(by)));
+                match key {
+                    Key::Down if offering => menu(Move::By(1)),
+                    Key::Up if offering => menu(Move::By(-1)),
+                    Key::Escape if offering => menu(Move::Close),
+                    Key::Tab | Key::Enter if offering && !mods.shift => menu(Move::Fill),
+                    Key::Enter if mod_enter && mods.primary() => Some(act(Act::Send)),
+                    _ => None,
+                }
+            });
         let field = if mod_enter { field } else { field.on_submit(act(Act::Send)) };
         col()
             .align(Align::Stretch)
@@ -1563,6 +1782,7 @@ impl Look<'_> {
                     .px(if tight { 10.0 } else { 12.0 })
                     .child(plus)
                     .children(on)
+                    .maybe(chip)
                     .child(spacer())
                     .maybe(meter(self.t, self.w, self.s.meter.clone(), tight))
                     .maybe(self.model(false).filter(|_| !phone))
@@ -1661,7 +1881,8 @@ impl Look<'_> {
                 .child(if title {
                     words.weight(500.0)
                 } else {
-                    words.color(t.muted).max_w(128.0)
+                    // Its beginning stays readable beside the chips.
+                    words.color(t.muted).max_w(128.0).min_w(32.0)
                 })
                 .child(row().fixed().px(6.0).radius(9.0).border(1.0, t.border).color(t.muted).child(place))
                 .child(pic(Pic::Down, 14.0).color(if title { t.text } else { t.muted }))
@@ -2248,15 +2469,58 @@ where
             (_, true) => Some("chat.messageBubble.scheduled"),
             _ => None,
         };
+        let fold = format!("long-{}", m.id);
+        let open = !m.long || (self.open)(&fold);
         let bubble = (!m.content.is_empty()).then(|| {
-            let words = text(m.content.clone()).font_size(16.0).line_height(1.75).selectable(true);
-            col()
-                .max_w(self.wide * 0.85)
-                .px(20.0)
-                .py(10.0)
-                .radius(24.0)
-                .fill(soft(t).0)
-                .child(words)
+            let words = |s: &str| {
+                let words = text(s.to_owned()).font_size(16.0).line_height(1.75).selectable(true);
+                words.when(!open, |w| w.allow(Rule::Spills, "the rest shows with Show more"))
+            };
+            let part = |p: &Quoted| {
+                if p.quote {
+                    row()
+                        .align(Align::Stretch)
+                        .gap(12.0)
+                        .role(Role::Blockquote)
+                        .child(row().fixed().w(2.0).fill(t.text.with_alpha(0.3)))
+                        .child(words(&p.text).color(t.muted))
+                } else {
+                    words(&p.text)
+                }
+            };
+            let bubble = col().max_w(self.wide * 0.85).px(20.0).py(10.0).radius(24.0).fill(soft(t).0);
+            let bubble = if m.quoted.is_empty() {
+                bubble.child(words(&m.content))
+            } else {
+                bubble.align(Align::Start).gap(8.0).children(m.quoted.iter().map(part))
+            };
+            if open {
+                return bubble;
+            }
+            // Its beginning, going out at the bottom: `max-h-56` and its mask.
+            let fade = row()
+                .absolute(None, Some(0.0), Some(0.0), Some(0.0))
+                .h(FOLDED * 0.4)
+                .gradient(90.0, [(0.0, t.background.with_alpha(0.0)), (1.0, t.background)]);
+            stack().max_w(self.wide * 0.85).max_h(FOLDED).clip().child(bubble).child(fade)
+        });
+        let more = (m.long && !m.content.is_empty()).then(|| {
+            let words = w.t(if open { "chat.longText.showLess" } else { "chat.longText.showMore" });
+            row()
+                .key(fold.clone())
+                .gap(4.0)
+                .min_h(36.0)
+                .px(12.0)
+                .radius(18.0)
+                .color(t.muted)
+                .hover_fill(hover(t))
+                .target()
+                .role(Role::Button)
+                .label(words.clone())
+                .expanded(open)
+                .on_press(act(Act::Fold(fold.clone())))
+                .child(label(t, words))
+                .child(pic(if open { Pic::Less } else { Pic::Down }, 12.0))
         });
         let versions = self.versions(m);
         let seen = self.over || self.narrow || versions.is_some();
@@ -2271,6 +2535,7 @@ where
             .maybe(note.map(|n| tiny(t, w.t(n)).px(4.0)))
             .maybe(files)
             .maybe(bubble)
+            .maybe(more)
             .child(
                 row()
                     .gap(2.0)
@@ -2442,7 +2707,7 @@ where
                 .fill(t.surface)
                 .child(words.color(t.muted))
         });
-        Some(col().align(Align::Stretch).gap(8.0).child(row().child(head)).maybe(inside))
+        Some(col().align(Align::Stretch).gap(8.0).pb(3.0).child(row().child(head)).maybe(inside))
     }
 
     fn knowledge(&self, m: &Message) -> Option<El<Msg>> {
@@ -2587,4 +2852,10 @@ fn money(dollars: f64) -> String {
         d if d < 1.0 => format!("${d:.3}"),
         d => format!("${d:.2}"),
     }
+}
+
+/// What letting go of what is carried does there; only a chat is taken.
+fn onto(what: &str, place: Onto) -> Option<Msg> {
+    let id = what.strip_prefix("chat:")?;
+    Some(act(Act::Dropped(id.to_owned(), place)))
 }

@@ -3,7 +3,7 @@
 use ngtr_chat::{
     Adapter, Added, Anywhere, BrowserLink, Canvas, ChatCommand, ChatEvent, ChatHit, ChatState, CodeHooks, CodeServers, CustomDraft,
     Decision, Device, Entry, Export, HubFiles, HubModel, KeysGiven, Made, ModelShares, OtherComputer, PairLink, Phones, Plugin,
-    ProviderList, Schedules, Sent, SessionLink, SkillText, SkillsAll, VoiceChoices,
+    ProviderList, Schedules, Sent, SessionLink, SkillOffer, SkillText, SkillsAll, VoiceChoices,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -105,6 +105,7 @@ fn reads_what_commands_answer() {
             "model-shares" => again::<ModelShares>(answer),
             "voice.choices" => again::<VoiceChoices>(answer),
             "pair" => again::<PairLink>(answer),
+            "skills" => again::<Vec<SkillOffer>>(answer),
             "skills.all" => again::<SkillsAll>(answer),
             "skills.text" => again::<SkillText>(answer),
             "local.decide" => again::<Vec<Decision>>(answer),

@@ -5,8 +5,7 @@ import { useEffect, useState } from "react";
 
 import type { SlashCommand } from "@/lib/agent/commands";
 import { onSkillsOff } from "@/lib/agent/skill-settings";
-import { selectKey } from "@/lib/i18n/core";
-import { chatSkills } from "@/lib/tools/skill-tools";
+import { chatSkills, skillCommand } from "@/lib/tools/skill-tools";
 import { onBrowserSkills } from "@/lib/tools/skill-store";
 
 /** The chat composer's / menu: the skills a chat can use (lib/tools/skill-tools.ts), kept current. Empty when off. */
@@ -19,15 +18,7 @@ export function useChatSkills(on: boolean): SlashCommand[] | undefined {
     const load = () =>
       void chatSkills().then((list) => {
         if (!live) return;
-        setItems(
-          list.map((s) => ({
-            name: s.name,
-            description: s.description,
-            hint: t("skillHint", { name: s.source === "built-in" ? selectKey(s.name) : "" }),
-            kind: "skill" as const,
-            source: s.source,
-          })),
-        );
+        setItems(list.map((s) => skillCommand(s, t)));
       });
     load();
     // Skills saved in the desktop app's folders may change outside the page; read them again on focus.

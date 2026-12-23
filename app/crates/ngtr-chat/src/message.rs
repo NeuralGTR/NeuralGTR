@@ -61,8 +61,20 @@ pub struct Message {
     /// Who wrote it, in a shared chat.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub author: Option<Author>,
+    /// The user's own, when it quotes something: its quotes and own words, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quoted: Vec<Quoted>,
+    /// The user's own, when it is long enough to show only its beginning.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub long: bool,
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Quoted {
+    pub quote: bool,
+    pub text: String,
 }
 
 /// An attached file. Its text is asked for with [`ChatCommand::AttachmentText`](crate::ChatCommand::AttachmentText).

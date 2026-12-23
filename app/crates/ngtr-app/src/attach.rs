@@ -85,6 +85,7 @@ impl Desk {
             files: all.clone(),
             images: self.model_of(session).is_some_and(|m| m.sees()),
             taken,
+            to: crate::desk::Tag::Read,
         });
     }
 

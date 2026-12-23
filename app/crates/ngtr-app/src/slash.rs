@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::desk::{Desk, Msg, Out, Tag};
 use crate::style::hover;
+use crate::words::Words;
 
 /// They open panels this window doesn't have yet.
 const NOT_YET: [&str; 2] = ["skills", "btw"];
@@ -75,13 +76,13 @@ pub enum Move {
 }
 
 /// What is typed after the `/`, while it is still a command's name (`matchCommands` in commands.ts).
-fn typed(draft: &str) -> Option<&str> {
+pub(crate) fn typed(draft: &str) -> Option<&str> {
     let is_name = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | ':' | '-');
     draft.strip_prefix('/').filter(|q| q.chars().all(is_name))
 }
 
 /// The commands for what is typed: those that start with it, then those that have it in their name or description.
-fn matching<'a>(draft: &str, all: &'a [Command]) -> Vec<&'a Command> {
+pub(crate) fn matching<'a>(draft: &str, all: &'a [Command]) -> Vec<&'a Command> {
     let Some(q) = typed(draft).map(str::to_lowercase) else {
         return Vec::new();
     };
@@ -266,50 +267,56 @@ impl Desk {
     }
 
     pub(crate) fn slash_menu(&self, t: &Theme, phone: bool) -> Option<El<Msg>> {
-        let all = self.offered();
-        let at = self.slash.at.min(all.len().checked_sub(1)?);
-        let rows = all.iter().enumerate().map(|(i, c)| {
-            let small = |s: String| text(s).font_size(12.0).line_height(4.0 / 3.0).color(t.muted);
-            let from = self.tag(c);
-            let spoken = [format!("/{}", c.name), c.description.clone(), from.clone().unwrap_or_default()].join(" ");
-            option(t, "slash", i, i == at, spoken.trim_end().to_owned())
-                .child(text(format!("/{}", c.name)).mono().font_size(13.0).fixed())
-                .maybe(c.hint.clone().filter(|_| !phone).map(|h| small(h).fixed()))
-                .child(
-                    row()
-                        .grow()
-                        .when(phone, |r| r.justify(Justify::End))
-                        .child(small(c.description.clone()).truncate()),
-                )
-                .maybe(from.map(|s| pill(t, s)))
-        });
-        Some(
-            menu(t, "slash-menu")
-                .p(4.0)
-                .role(Role::ListBox)
-                .label(self.words.t("code.slashMenu.commands"))
-                .children(rows),
-        )
+        offers(t, &self.words, &self.offered(), self.slash.at, phone, Msg::Slash)
     }
+}
 
-    /// Where a command comes from (`tag` in slash-menu.tsx).
-    fn tag(&self, c: &Command) -> Option<String> {
-        let from = c.name.split(':').next().unwrap_or_default();
-        let source = c.source.as_deref();
-        let tag = match (source, c.kind.as_str()) {
-            (Some("plugin"), _) => format!("Plugin · {from}"),
-            (Some("mcp"), _) => format!("MCP · {from}"),
-            (_, "command") => "Command".to_owned(),
-            (Some("project" | "user"), "skill") => "Skill".to_owned(),
-            _ => return None,
-        };
-        let yours = if source == Some("user") {
-            self.words.t("code.slashMenu.yours")
-        } else {
-            String::new()
-        };
-        Some(tag + &yours)
-    }
+/// The menu of these commands, for Code and the chats, with what a move in it says.
+pub(crate) fn offers(t: &Theme, w: &Words, all: &[&Command], at: usize, phone: bool, says: fn(Move) -> Msg) -> Option<El<Msg>> {
+    let at = at.min(all.len().checked_sub(1)?);
+    let rows = all.iter().enumerate().map(|(i, c)| {
+        let small = |s: String| text(s).font_size(12.0).line_height(4.0 / 3.0).color(t.muted);
+        let from = tag(w, c);
+        let spoken = [format!("/{}", c.name), c.description.clone(), from.clone().unwrap_or_default()].join(" ");
+        option(t, "slash", i, i == at, spoken.trim_end().to_owned())
+            .on_hover(move |over| says(if over { Move::To(i) } else { Move::By(0) }))
+            .on_press(says(Move::Pick(i)))
+            .child(text(format!("/{}", c.name)).mono().font_size(13.0).fixed())
+            .maybe(c.hint.clone().filter(|_| !phone).map(|h| small(h).fixed()))
+            .child(
+                row()
+                    .grow()
+                    .when(phone, |r| r.justify(Justify::End))
+                    .child(small(c.description.clone()).truncate()),
+            )
+            .maybe(from.map(|s| pill(t, s)))
+    });
+    Some(
+        menu(t, "slash-menu")
+            .p(4.0)
+            .role(Role::ListBox)
+            .label(w.t("code.slashMenu.commands"))
+            .children(rows),
+    )
+}
+
+/// Where a command comes from (`tag` in slash-menu.tsx).
+fn tag(w: &Words, c: &Command) -> Option<String> {
+    let from = c.name.split(':').next().unwrap_or_default();
+    let source = c.source.as_deref();
+    let tag = match (source, c.kind.as_str()) {
+        (Some("plugin"), _) => format!("Plugin · {from}"),
+        (Some("mcp"), _) => format!("MCP · {from}"),
+        (_, "command") => "Command".to_owned(),
+        (Some("project" | "user"), "skill") => "Skill".to_owned(),
+        _ => return None,
+    };
+    let yours = if source == Some("user") {
+        w.t("code.slashMenu.yours")
+    } else {
+        String::new()
+    };
+    Some(tag + &yours)
 }
 
 /// The box of a menu over the message field.

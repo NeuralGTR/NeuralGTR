@@ -616,6 +616,22 @@ describe("chats without a page", () => {
     record("memories");
   });
 
+  it("tells quotes from the user's own words, and which messages are long", async () => {
+    const r = await send("> Tides are slow\n\nWhy?");
+    expect(w.state().messages.at(-2)).toMatchObject({ quoted: [{ quote: true, text: "Tides are slow" }, { quote: false, text: "Why?" }] });
+    expect(w.state().messages.at(-2)!.long).toBeUndefined();
+    r.say("The moon is far.");
+    r.end();
+    await idle();
+    // A quote alone asks about it, as from the page's box; a long message shows its beginning only.
+    const again = await send(`> The moon is far.${"\n> and slow".repeat(20)}`);
+    expect(w.state().messages.at(-2)).toMatchObject({ long: true, quoted: [{ quote: true }, { quote: false, text: "Explain this part." }] });
+    again.say("Because.");
+    again.end();
+    await idle();
+    record("quotes");
+  });
+
   it("keeps documents, searches them for a chat, and passes them on as a file", async () => {
     const { id } = (await w.command({ type: "knowledge.create", name: "Manuals" })) as { id: string };
     const file = { id: "doc1", name: "kettle.txt", size: 40, kind: "text", text: "The kettle descales with citric acid.", truncated: false };
@@ -623,6 +639,7 @@ describe("chats without a page", () => {
     expect(w.state().knowledge).toMatchObject({ error: null, bases: [{ name: "Manuals", sources: [{ name: "kettle.txt", chars: 37 }] }] });
     await w.command({ type: "new" });
     await w.command({ type: "knowledge.use", id: w.state().open, bases: [id] });
+    expect(w.state().meter.bases).toEqual(["Manuals"]);
     const r = await send("How do I descale the kettle?");
     expect(JSON.stringify(r.body.messages)).toContain("citric acid");
     r.say("With citric acid.");
@@ -898,6 +915,11 @@ describe("chats without a page", () => {
     await w.command({ type: "skills.on", name: "translate", on: false });
     expect(await w.command({ type: "skills.all" })).toMatchObject({ off: ["translate"] });
     expect(await w.command({ type: "skills" })).not.toContainEqual(expect.objectContaining({ name: "translate" }));
+    const offered = (await answer({ type: "skills" })) as { name: string; hint?: string; source: string }[];
+    expect(offered).toContainEqual(expect.objectContaining({ name: "summarize", source: "user", hint: "the task" }));
+    await w.command({ type: "settings", change: { skills: false } });
+    expect(await w.command({ type: "skills" })).toEqual([]);
+    await w.command({ type: "settings", change: { skills: true } });
     await w.command({ type: "skills.on", name: "translate", on: true });
     expect(await w.command({ type: "skills.all" })).toMatchObject({ off: [] });
     expect(await answer({ type: "skills.text", name: "deck", from: "own" })).toEqual({ name: "deck", description: "", body: "1. Ask who it is for." });

@@ -60,7 +60,12 @@ pub fn connect(client: Client, from_host: UnboundedReceiver<FromHost>, keychain:
                 let (reply, to) = (client.call::<Value>("code:secret-offer", Some(arg)), to.clone());
                 on.spawn(async move { to.send(Msg::Reply(tag, reply.await.map_err(|e| e.to_string()))) });
             }
-            Out::Read { files, images, taken, to: tag } => {
+            Out::Read {
+                files,
+                images,
+                taken,
+                to: tag,
+            } => {
                 let (client, to) = (client.clone(), to.clone());
                 on.spawn(async move {
                     let files = tokio::task::spawn_blocking(move || files.into_iter().map(handed).collect::<Vec<Value>>()).await;

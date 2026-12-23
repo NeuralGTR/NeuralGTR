@@ -15,10 +15,12 @@ import { contextUsage } from "@/lib/chat/context-usage";
 import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { modelSwitch } from "@/lib/chat/model-switch";
 import { chatEntries, sameTurn, toolRunsState, toolRunsSummary } from "@/lib/chat/tool-runs";
+import { basesFor } from "@/lib/knowledge/knowledge";
 import { effortChoices, type ModelOptions } from "@/lib/models/model-options";
 import { ADAPTER_SCALE, CUSTOM_OPTIONS, MAX_CUSTOM_NAME, MAX_CUSTOM_SYSTEM, OPTION_NAMES } from "@/lib/models/local-custom";
 import { SPECIALISTS } from "@/lib/models/local-jobs";
-import { translator } from "@/lib/i18n/core";
+import { formatter, translator } from "@/lib/i18n/core";
+import { activePreset } from "@/lib/models/presets";
 import { INSTALL_NGTR, LAUNCH_PICKER, launchCommandOf, LISTED_TOOLS } from "@/lib/models/launch-tools";
 import { apiEnv, maskedKey, type ApiStatus } from "@/lib/models/local-api-status";
 import type { ImportView, LocalStatus } from "@/lib/models/local-models";
@@ -49,7 +51,7 @@ const THEMES: ThemeView[] = BUILT_IN_THEMES.map((t) => ({ id: builtInId(t)!, bas
 const CONNECTOR_OFFERS: ConnectorOffer[] = CONNECTORS.map(({ id, name, auth, category, token }) => ({ id, name, auth, category, makeToken: token?.url ?? null, tile: connectorTile(id, marks) }));
 const MAKER_TILES = Object.fromEntries(MAKER_NAMES.map((m) => [m, makerTile(m, marks)]));
 
-const NO_METER: ChatMeter = { context: { used: 0, exact: false }, usage: chatUsage([]), summarized: false, switched: null, total: null, rows: [] };
+const NO_METER: ChatMeter = { context: { used: 0, exact: false }, usage: chatUsage([]), summarized: false, switched: null, total: null, rows: [], bases: [], searched: "" };
 
 export const emptyState = (): ChatState => ({
   seq: 0,
@@ -127,7 +129,10 @@ function accountView({ account, features, sharingOn, sharedProjectsOn, chat }: W
 }
 
 function meterOf({ chat }: Workspace): ChatMeter {
-  if (!chat.active) return NO_METER;
+  const project = chat.projects.find((p) => p.id === chat.active?.projectId);
+  const bases = basesFor(chat.knowledge.bases, chat.active ?? undefined, project, activePreset(chat.settings)).map((b) => b.name);
+  const searched = formatter().list(bases, "unit");
+  if (!chat.active) return { ...NO_METER, bases, searched };
   const { messages, summary, id } = chat.active;
   const model = chat.models.find((m) => m.id === chat.settings.model);
   const usage = chatUsage(messages);
@@ -143,6 +148,8 @@ function meterOf({ chat }: Workspace): ChatMeter {
     switched: chat.isStreaming ? null : modelSwitch(last?.model, model, context.used),
     total: chatTotal(usage),
     rows: model ? contextRows(chatContextInfo(chat.active, model, context, chat.settings, chat.conversations), 0) : [],
+    bases,
+    searched,
   };
 }
 

@@ -63,6 +63,10 @@ export type MessageView = Omit<ChatMessage, "attachments" | "branches"> & {
   attachments?: AttachmentView[];
   versions?: { index: number; count: number };
   codeRun?: CodeRun;
+  /** The user's own message, when it quotes something: its quotes and own words, in order. */
+  quoted?: { quote: boolean; text: string }[];
+  /** The user's own message, when it is long enough to show only its beginning. */
+  long?: true;
 };
 
 export type ProjectView = Omit<Project, "files"> & { files: AttachmentView[] };
@@ -89,6 +93,9 @@ export interface ChatMeter {
   total: string | null;
   /** The meter's card: what each line is, and its value. */
   rows: [string, string][];
+  /** The names of the knowledge bases the next message searches, and all of them as words. */
+  bases: string[];
+  searched: string;
 }
 
 /** Who is signed in, and how the account's parts are doing. */

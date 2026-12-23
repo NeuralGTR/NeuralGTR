@@ -72,6 +72,7 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
         Box::new(move |out: Out| {
             let reply = match &out {
                 Out::Call(Tag::Chat(Asked::State), ..) => chats.clone().map(|c| (Tag::Chat(Asked::State), c)),
+                Out::Call(Tag::Chat(Asked::Offers), ..) => Some((Tag::Chat(Asked::Offers), crate::chats_sample::answered("skills"))),
                 Out::Call(Tag::Chat(Asked::Providers), ..) => Some((Tag::Chat(Asked::Providers), crate::chats_sample::providers())),
                 Out::Call(tag @ Tag::Chat(Asked::Skills(ask)), _, arg) => match ask {
                     SkillsAsk::All => Some((tag.clone(), crate::chats_sample::skills())),
@@ -185,7 +186,7 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                     Tag::Worktree(p.clone()),
                     json!({ "id": "w9", "name": "shop", "root": "/home/sam/NeuralGTR Code/.worktrees/shop-1", "network": true, "addedAt": 3, "worktreeOf": p, "branch": "ngtr/session-1" }),
                 )),
-                Out::Read { files, images, taken } => read(files, *images, taken).map(|v| (Tag::Read, v)),
+                Out::Read { files, images, taken, to } => read(files, *images, taken).map(|v| (to.clone(), v)),
                 Out::Call(Tag::Terminal(project, does), channel, arg) => {
                     shell(&to, project, channel, arg.as_ref()).map(|v| (Tag::Terminal(project.clone(), *does), v))
                 }

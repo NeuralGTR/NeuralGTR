@@ -13,7 +13,7 @@ import type { useLocalSetup } from "@/hooks/use-local-setup";
 import { builtInTheme } from "@/lib/built-in-themes";
 import { parseLanguage, saveLanguage } from "@/lib/i18n/language-choice";
 import { loadCustomTheme, loadTheme, saveThemes } from "@/lib/theme";
-import { loadChatSkill, chatSkills } from "@/lib/tools/skill-tools";
+import { loadChatSkill, chatSkills, skillCommand } from "@/lib/tools/skill-tools";
 import { canvasTitle, undo, withVersion } from "@/lib/chat/canvas";
 import { backupJson, conversationToMarkdown, fileSlug, parseBackup } from "@/lib/chat/chat-export";
 import { chatEntries, sameTurn, toolRunsState, toolRunsSummary } from "@/lib/chat/tool-runs";
@@ -21,6 +21,7 @@ import { draftSkill } from "@/lib/chat/api-client";
 import { cleanSettings, createId, DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { getFullText } from "@/lib/chat/file-store";
 import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, shouldAskLocation } from "@/lib/chat/location";
+import { withQuestion } from "@/lib/chat/side-question";
 import { searchChats } from "@/lib/chat/search-chats";
 import { translator } from "@/lib/i18n/core";
 import { MAX_SOURCES } from "@/lib/knowledge/knowledge";
@@ -146,7 +147,7 @@ const COMMANDS: Record<string, Command> = {
       // The message is sent with the settings it is rendered with.
       r.settle();
     } else if (shouldAskLocation(chat.settings.location, said)) return { sent: false, ask: "place" };
-    void r.now().chat.send(said, files);
+    void r.now().chat.send(withQuestion(said), files);
     return { sent: true };
   },
   stop: (a, r) => openChat(a, r).stop(),
@@ -192,7 +193,8 @@ const COMMANDS: Record<string, Command> = {
   output: (a) => runOutputTool({ id: id(a), ...(a.offset === undefined ? {} : { offset: whole(a.offset, "offset") }) }),
   "notice.seen": (_a, { now }) => now().chat.sync.dismissNotice(),
   "message.remove": (a, r) => r.now().chat.sync.removeMessage(openChat(a, r).activeId!, id(a)),
-  skills: () => chatSkills(),
+  /** What the message field's / menu offers; nothing while skills are off. */
+  skills: async (_a, { now }) => (now().chat.settings.skills ? (await chatSkills()).map((s) => skillCommand(s, translator("composer"))) : []),
   skill: (a) => loadChatSkill(text(a.name, "name", 200)),
   /** Written by the model from what the user asks for; nothing is saved. */
   "skill.draft": (a) => {

@@ -78,15 +78,7 @@ impl Desk {
 
     /// The field with the menu of slash commands or mentions over it, which takes no room.
     fn with_menu(&self, t: &Theme, field: El<Msg>, phone: bool) -> El<Msg> {
-        let over = self.slash_menu(t, phone).or_else(|| self.mention_menu(t, phone)).map(|menu| {
-            let menu = menu
-                .layer()
-                .absolute(None, Some(0.0), Some(8.0), Some(0.0))
-                .allow(everglass::Rule::Spills, "a menu over the field, held by a box without height");
-            row().h(0.0).child(menu)
-        });
-        // Keys, so the keyboard stays in the field when something appears above it.
-        col().key("composer").align(Align::Stretch).maybe(over).child(field.key("field"))
+        menu_over(self.slash_menu(t, phone).or_else(|| self.mention_menu(t, phone)), field)
     }
 
     /// The keys the field gives to something else.
@@ -394,4 +386,17 @@ fn circle(t: &Theme, name: String, press: Msg) -> El<Msg> {
         .label(name.clone())
         .tooltip(name)
         .on_press(press)
+}
+
+/// The field with a menu over it, which takes no room.
+pub(crate) fn menu_over(menu: Option<El<Msg>>, field: El<Msg>) -> El<Msg> {
+    let over = menu.map(|menu| {
+        let menu = menu
+            .layer()
+            .absolute(None, Some(0.0), Some(8.0), Some(0.0))
+            .allow(everglass::Rule::Spills, "a menu over the field, held by a box without height");
+        row().h(0.0).child(menu)
+    });
+    // Keys, so the keyboard stays in the field when something appears above it.
+    col().key("composer").align(Align::Stretch).maybe(over).child(field.key("field"))
 }

@@ -672,6 +672,18 @@ pub enum SkillFrom {
     Code,
 }
 
+/// A skill as the message field's `/` menu shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillOffer {
+    pub name: String,
+    pub description: String,
+    /// What to write after its name, or "".
+    pub hint: String,
+    pub kind: String,
+    /// "built-in" or "user".
+    pub source: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkillLine {
     pub name: String,

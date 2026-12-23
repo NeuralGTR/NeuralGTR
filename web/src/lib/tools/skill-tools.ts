@@ -12,10 +12,11 @@
  * with any model; `/name` puts the instructions in the request directly.
  */
 
-import type { BuiltInSkill, SkillInfo } from "@/lib/agent/commands";
+import type { BuiltInSkill, SkillInfo, SlashCommand } from "@/lib/agent/commands";
 import { skillsOff } from "@/lib/agent/skill-settings";
 import { BROWSER_SKILL_BODY } from "@/lib/browser/tools";
 import { desktopBridge, desktopCall } from "@/lib/desktop/desktop-bridge";
+import { selectKey } from "@/lib/i18n/core";
 
 import { browserSkills } from "./skill-store";
 
@@ -60,6 +61,15 @@ export async function chatSkills(): Promise<SkillInfo[]> {
   const built = CHAT_SKILLS.filter((b) => !names.has(b.name)).map(({ name, description, source }) => ({ name, description, source }));
   return [...built, ...own].filter((s) => !off.has(s.name));
 }
+
+/** A skill as the message field's / menu shows it; `t` reads the `composer` messages. */
+export const skillCommand = (s: SkillInfo, t: (key: "skillHint", values: { name: string }) => string): SlashCommand => ({
+  name: s.name,
+  description: s.description,
+  hint: t("skillHint", { name: s.source === "built-in" ? selectKey(s.name) : "" }),
+  kind: "skill",
+  source: s.source,
+});
 
 /** A skill's instructions (and, in the desktop app, a file from its folder). Throws for an unknown or turned-off skill. */
 export async function loadChatSkill(name: string, file?: string): Promise<string> {

@@ -2,7 +2,7 @@
 //! host keeps them, by the rules of `web/src/lib/models/presets.ts`.
 
 use everglass::prelude::*;
-use ngtr_chat::{ChatCommand, Extra, Preset};
+use ngtr_chat::{ChatCommand, Extra, KnowledgeBase, Preset};
 use serde_json::{Value, json};
 
 use crate::chats::Asked;
@@ -335,7 +335,7 @@ impl Page<'_> {
         let chosen = f.bases();
         let knowledge = (!bases.is_empty()).then(|| {
             let on = |id: &str| chosen.iter().any(|c| c == id);
-            let rows = bases.iter().map(|b| (b.id.as_str(), b.name.as_str(), b.sources.len(), on(&b.id)));
+            let rows = bases.iter().map(|b| Choice::of(b, on(&b.id), false));
             named("knowledge", self.knowledge_choices(rows.collect(), &|id| go(Saved::Base(id))))
         });
 
@@ -372,38 +372,76 @@ impl Page<'_> {
     }
 
     /// The user's knowledge bases to tick (`KnowledgeChoices`): each one's id, name, documents, and whether it is ticked.
-    pub(crate) fn knowledge_choices(&self, bases: Vec<(&str, &str, usize, bool)>, press: &dyn Fn(String) -> Msg) -> El<Msg> {
+    pub(crate) fn knowledge_choices(&self, bases: Vec<Choice>, press: &dyn Fn(String) -> Msg) -> El<Msg> {
         let t = self.t;
-        let rows = bases.into_iter().enumerate().map(|(i, (id, name, documents, on))| {
-            let edge = (i > 0).then(|| ui::divider(t));
-            let documents = self.w.say("chat.knowledge.documents", &[("count", documents.into())]);
-            let tick = row()
-                .fixed()
-                .center()
-                .size(16.0, 16.0)
-                .radius(3.0)
-                .border(1.0, if on { t.accent } else { t.muted })
-                .when(on, |r| r.fill(t.accent).color(t.on_accent).child(pic(Pic::Check, 12.0)));
-            let line = row()
-                .key(format!("choose-{id}"))
-                .min_h(48.0)
-                .gap(12.0)
-                .px(12.0)
-                .py(8.0)
-                .role(Role::CheckBox)
-                .label(format!("{name} {documents}"))
-                .checked(on)
-                .on_press(press(id.to_owned()))
-                .child(tick)
-                .child(
-                    col()
-                        .grow()
-                        .align(Align::Stretch)
-                        .child(say(name.to_owned()).truncate())
-                        .child(small(t, documents)),
-                );
-            col().align(Align::Stretch).maybe(edge).child(line)
-        });
+        let rows = bases.into_iter().enumerate().map(
+            |(
+                i,
+                Choice {
+                    id,
+                    name,
+                    documents,
+                    on,
+                    locked,
+                },
+            )| {
+                let edge = (i > 0).then(|| ui::divider(t));
+                let documents = if locked {
+                    self.w.t("chat.knowledge.fromProject")
+                } else {
+                    self.w.say("chat.knowledge.documents", &[("count", documents.into())])
+                };
+                let tick = row()
+                    .fixed()
+                    .center()
+                    .size(16.0, 16.0)
+                    .radius(3.0)
+                    .border(1.0, if on { t.accent } else { t.muted })
+                    .when(on, |r| r.fill(t.accent).color(t.on_accent).child(pic(Pic::Check, 12.0)));
+                let line = row()
+                    .key(format!("choose-{id}"))
+                    .min_h(48.0)
+                    .gap(12.0)
+                    .px(12.0)
+                    .py(8.0)
+                    .role(Role::CheckBox)
+                    .label(format!("{name} {documents}"))
+                    .checked(on)
+                    .on_press(press(id.to_owned()))
+                    .disabled(locked)
+                    .child(tick)
+                    .child(
+                        col()
+                            .grow()
+                            .align(Align::Stretch)
+                            .child(say(name.to_owned()).truncate())
+                            .child(small(t, documents)),
+                    );
+                col().align(Align::Stretch).maybe(edge).child(line)
+            },
+        );
         col().align(Align::Stretch).radius(12.0).border(1.0, t.border).children(rows)
+    }
+}
+
+/// A knowledge base to tick. `locked`: the project of the chat adds it already.
+pub(crate) struct Choice<'a> {
+    id: &'a str,
+    name: &'a str,
+    documents: usize,
+    on: bool,
+    locked: bool,
+}
+
+impl<'a> Choice<'a> {
+    pub fn of(b: &'a KnowledgeBase, on: bool, locked: bool) -> Self {
+        let documents = b.sources.len();
+        Choice {
+            id: &b.id,
+            name: &b.name,
+            documents,
+            on: on || locked,
+            locked,
+        }
     }
 }

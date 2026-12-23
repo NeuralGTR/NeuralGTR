@@ -381,7 +381,7 @@ pub fn talk() -> Value {
     ]);
     all["rows"] = json!([
         { "id": "m1", "at": [0], "joined": false, "goesOn": false },
-        { "id": "m2", "at": [1], "joined": true, "goesOn": false },
+        { "id": "m2", "at": [1], "joined": false, "goesOn": false },
         { "id": "m3", "at": [2], "joined": false, "goesOn": false },
         { "id": "m5", "at": [4, 5], "joined": false, "goesOn": true, "tools": { "words": "Ran Python, searched the web", "failed": 0, "running": false } },
         { "id": "m7", "at": [6], "joined": true, "goesOn": false },
@@ -392,6 +392,25 @@ pub fn talk() -> Value {
         "rows": [["Model", "gpt-oss 20B"], ["Runs on", "NeuralGTR servers"], ["Messages", "7"], ["Longest reply", "8,192 tokens"],
             ["Last reply", "42 tokens · 42/s"], ["This chat", "0 in · 170 out"]],
     });
+    all
+}
+
+/// A chat with a quote and a long message in it, another model picked, and knowledge to search.
+pub fn quotes() -> Value {
+    let mut all = talk();
+    let long = "The kitchen is 3.2 by 4.1 meters, with the window on the long side and the door across from it. ".repeat(16);
+    all["messages"][0]["content"] = json!("> Air scatters blue light more than red.\n\nWhy is that?");
+    all["messages"][0]["quoted"] = json!([
+        { "quote": true, "text": "Air scatters blue light more than red." }, { "quote": false, "text": "Why is that?" }]);
+    all["messages"][2]["content"] = json!(long);
+    all["messages"][2]["long"] = json!(true);
+    all["meter"]["switched"] = json!({ "where": "local", "tokens": 12_400 });
+    all["meter"]["bases"] = json!(["Kitchen manuals", "Contracts"]);
+    all["meter"]["searched"] = json!("Kitchen manuals, Contracts");
+    all["chats"]["c3"]["knowledge"] = json!(["b2"]);
+    all["chats"]["c3"]["projectId"] = json!("p1");
+    all["projects"][0]["knowledge"] = json!(["b1"]);
+    all["settings"]["model"] = json!("qwen3.8-27b");
     all
 }
 

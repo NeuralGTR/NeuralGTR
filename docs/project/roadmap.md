@@ -1189,11 +1189,11 @@ message exists, or it is a call of the main process the window can already make.
 
 | Area | What it has | Behind | Screen |
 | --- | --- | --- | --- |
-| **Sidebar** | New chat, search, pinned, projects, chats by day, rename, pin, move, export, share, delete, drag to pin, account menu | Yes | Yes, without dragging |
-| **Chat** | Messages, streaming, thinking, tool runs in one line, search sources, stop, regenerate (with another model), continue, edit, versions, copy, quotes, long messages folded, memory changes | Yes | Yes, without quotes and folding long messages |
+| **Sidebar** | New chat, search, pinned, projects, chats by day, rename, pin, move, export, share, delete, drag into projects and Pinned, account menu | Yes | Yes |
+| **Chat** | Messages, streaming, thinking, tool runs in one line, search sources, stop, regenerate (with another model), continue, edit, versions, copy, quotes, long messages folded, memory changes | Yes | Yes |
 | **Side questions** and **Continue in Code** | Asking about a quote beside the chat; a chat's task handed to a Code session | No | No |
 | **Answers drawn** | Tables, charts, diagrams, callouts, choices, quizzes, flashcards, HTML and SVG previews, formulas, MCP pages, pictures and videos made | The text and files | No |
-| **Composer** | Text, files, folders, pictures, paste and drop, model picker, Think, Search, Research, skills, knowledge, private chat, queue, context meter, cost, spending limit, model-switch note, place question | Yes | Yes, without skills, knowledge, the spending limit and the model-switch note |
+| **Composer** | Text, files, folders, pictures, paste and drop, model picker, Think, Search, Research, skills, knowledge, private chat, queue, context meter, cost, spending limit, model-switch note, place question | Yes | Yes |
 | **Canvas** | A document beside the chat: edit, ask for a change, undo, copy, download, preview | Yes | Yes, without running a page |
 | **Python in chats** | Runs in the page, from a CDN | No: not offered to the model | No |
 | **Voice** | Dictation, read aloud, voice mode, realtime voice | No: needs the microphone and speaker | No |
@@ -1202,7 +1202,7 @@ message exists, or it is a call of the main process the window can already make.
 | **Sharing** | Members, link, invite, leave, report | Yes | Yes |
 | **Settings: General** | Language, tips, keep awake, location, model server, reset | Yes | Yes, without tips and keep awake |
 | **Settings: Appearance** | Theme, built-in themes, plugins' themes | Yes, without plugins' themes | The same |
-| **Settings: Models** | Local models (search, recommended, download, import, own models, load, try, local API, launch tools), providers, ChatGPT plan, shared models, presets, helper model, options per model, setup file | Yes, without shared models and the setup file | Local models (without trying one that speaks or transcribes), Local Anywhere, providers, the ChatGPT plan, shared models, your other computers, presets, helper model, options per model and spending limits |
+| **Settings: Models** | Local models (search, recommended, download, import, own models, load, try, local API, launch tools), providers, ChatGPT plan, shared models, presets, helper model, options per model, setup file | Yes, without the setup file | Local models (without trying one that speaks or transcribes), Local Anywhere, providers, the ChatGPT plan, shared models, your other computers, presets, helper model, options per model and spending limits |
 | **Settings: Replies and Tools** | Instructions, send key, temperature, reply length, web search, search engine, citations, visuals, Python, tool rounds, computer access, screen control, remembered answers | Yes | Yes, without screen control and remembered answers |
 | **Settings: Connectors** | Your connectors, where each is kept, signing in, the directory, a server of your own | Yes | Yes |
 | **Settings: Skills** | Your skills, the built-in ones, the form with the model's help, catalogs | Yes | Yes |
@@ -1214,7 +1214,7 @@ message exists, or it is a call of the main process the window can already make.
 | **Settings: Data** | What goes through the account, sync, backup and import, delete all chats, analytics | Yes, without the analytics switch | The same |
 | **Settings: About** | Version, updates, what's new, devices | Yes | Yes |
 | **Signing in** | Through the browser, waiting, cancel, sign out, another server | Yes | Yes |
-| **Other computers** | Local Anywhere: their models here, and this one's there | This one's there | No |
+| **Other computers** | Local Anywhere: their models here, and this one's there | Yes | Yes, in Settings: Models |
 | **First start and notes** | Welcome, one-click local setup, tips, update banner, announcement, donate | Local setup and the announcement | No |
 | **System** | Menus, tray, shortcuts that work outside the window, several windows, deep links | Menus and tray | Menus and tray |
 

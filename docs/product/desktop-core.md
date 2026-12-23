@@ -411,6 +411,11 @@ the sidebar with search, projects, pins and dates; a new chat with its starters;
 message field with files, tools, thinking, the context ring and the model menu; editing, trying again with another model, stopping,
 branching, exporting and private chats. Words the user typed stay in the field when sending fails, with the reason above it.
 
+A quote and a long message come marked from the host (`quoted`, `long` in `publish.ts`), so the window has no rules of its own for them.
+Typing `/` offers the chat's skills in the menu Code has (`offers` in `slash.rs`), and the + menu opens the dialog that picks which
+[knowledge](web.md#knowledge-bases) the chat searches. Chats are dragged into a project, onto Pinned and out again (`Onto` in `chats.rs`);
+on a phone their menu does it. Files and pictures can be dropped on the page or pasted.
+
 The chats show only when the host has them, so until its `main.ts` opens them the window is Code alone. **Chats** in Code's sidebar and **Code**
 in the chats' go from one to the other. `NGTR_SAMPLE_CHATS=start` (or `talk`) shows them with made-up chats in `examples/sample.rs`.
 

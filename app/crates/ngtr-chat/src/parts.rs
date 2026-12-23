@@ -491,6 +491,9 @@ pub struct Meter {
     pub total: Option<String>,
     /// The meter's card: what each line is, and its value.
     pub rows: Vec<(String, String)>,
+    /// The names of the knowledge bases the next message searches, and all of them as words.
+    pub bases: Vec<String>,
+    pub searched: String,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]

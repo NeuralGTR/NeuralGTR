@@ -214,7 +214,7 @@ fn the_sidebar_closes_and_leaves_its_buttons_in_the_header() {
 
 #[test]
 fn it_passes_the_audit_everywhere() {
-    for chats in [chats_sample::start(), chats_sample::talk()] {
+    for chats in [chats_sample::start(), chats_sample::talk(), chats_sample::quotes()] {
         let found = open(chats).0.audit_everywhere();
         assert!(found.is_empty(), "{found:#?}");
     }
@@ -227,9 +227,106 @@ fn it_passes_the_audit_everywhere() {
 }
 
 #[test]
+fn a_quote_and_a_long_message_are_drawn_as_such() {
+    let (mut s, stage) = open(chats_sample::quotes());
+    s.step("scroll #talk -4000").unwrap();
+    s.find("blockquote").unwrap();
+    s.click("#long-m3").unwrap();
+    assert!(s.look().contains("Show less"));
+    assert!(s.look().contains("Qwen3.8 27B is new to this chat"), "{}", s.look());
+    assert!(commands(&stage).is_empty());
+}
+
+#[test]
+fn knowledge_is_picked_in_the_message_field() {
+    let (mut s, stage) = open(chats_sample::quotes());
+    s.click("#tool-knowledge").unwrap();
+    let locked = s.find("#choose-b1").unwrap();
+    assert!(locked.disabled && locked.name.contains("From the project"), "{locked:?}");
+    s.click("#choose-b2").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "knowledge.use", "id": "c3", "bases": [] }));
+    let found = s.audit();
+    assert!(found.is_empty(), "{found:#?}");
+    s.click("#knowledge-done").unwrap();
+    assert!(s.find("#choose-b2").is_err());
+}
+
+#[test]
+fn a_slash_offers_the_chats_skills() {
+    let (mut s, stage) = open(chats_sample::talk());
+    s.fill("#message", "/").unwrap();
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(command, json!({ "type": "skills" }));
+    let skill = |name: &str| json!({ "name": name, "description": "Does it", "hint": "the task", "kind": "skill", "source": "built-in" });
+    answer(&mut s, &stage, asked, Ok(json!([skill("explain"), skill("research")])));
+    assert!(s.audit().is_empty(), "{:#?}", s.audit());
+    s.key("down").unwrap();
+    s.key("enter").unwrap();
+    assert_eq!(typed(&mut s), "/research ");
+    assert!(s.find("#slash-menu").is_err());
+    assert!(commands(&stage).is_empty(), "nothing is sent yet");
+    s.fill("#message", "/ex").unwrap();
+    s.key("escape").unwrap();
+    assert!(s.find("#slash-menu").is_err());
+    assert_eq!(typed(&mut s), "/ex", "Escape only closes the menu");
+}
+
+#[test]
+fn a_long_chat_goes_to_its_end_with_a_press() {
+    let (mut s, _) = open(chats_sample::quotes());
+    s.click("#long-m3").unwrap();
+    s.set("size 900x600").unwrap();
+    s.step("scroll #talk -4000").unwrap();
+    s.settle();
+    s.click("#to-end").unwrap();
+    s.settle();
+    assert!(s.find("#to-end").is_err(), "{}", s.look());
+}
+
+#[test]
+fn chats_are_dragged_into_projects_pinned_and_out_again() {
+    let (mut s, stage) = open(chats_sample::start());
+    s.step("carry #chat-c3 to #onto-p1").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "move", "id": "c3", "project": "p1" }));
+    s.find("#chat-c2").expect("the project opens");
+    s.step("carry #chat-c5 to #chats-0").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "pin", "id": "c5", "on": true }));
+    s.step("carry #chat-c2 to #chats-0").unwrap();
+    let both: Vec<Value> = commands(&stage).into_iter().map(|c| c.1).collect();
+    assert_eq!(both[0]["type"], "move");
+    assert_eq!(both[0]["project"], Value::Null);
+    assert_eq!(both[1], json!({ "type": "pin", "id": "c2", "on": true }));
+    // Where it is already, nothing is asked.
+    s.step("carry #chat-c1 to #chats-0").unwrap();
+    assert!(commands(&stage).is_empty());
+}
+
+#[test]
+fn files_and_pictures_are_pasted_into_a_chat() {
+    let (_, stage) = {
+        let (mut s, stage) = open(chats_sample::talk());
+        s.click("#message").unwrap();
+        s.step("paste-files /tmp/notes.txt").unwrap();
+        (s, stage)
+    };
+    let asked = stage.take();
+    assert!(
+        asked
+            .iter()
+            .any(|o| matches!(o, Out::Read { files, to: Tag::Chat(ChatAsked::Read(chat)), .. } if files.len() == 1 && chat == "c3")),
+        "{asked:?}"
+    );
+}
+
+#[test]
 fn every_language_fits_a_phone() {
     for locale in Words::locales() {
-        for chats in [chats_sample::start(), chats_sample::talk(), chats_sample::project()] {
+        for chats in [
+            chats_sample::start(),
+            chats_sample::talk(),
+            chats_sample::quotes(),
+            chats_sample::project(),
+        ] {
             let mut s = everglass::test(sample::desk_with(locale, sample::view(), Some(chats)).0);
             s.settle();
             s.set("size 375x740, touch").unwrap();

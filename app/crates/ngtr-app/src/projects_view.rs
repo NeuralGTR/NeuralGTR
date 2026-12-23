@@ -11,6 +11,7 @@ use crate::chats_account::{self, SignIn};
 use crate::chats_view::{Look, act, run, say};
 use crate::desk::Msg;
 use crate::knowledge_settings::small;
+use crate::presets_settings::Choice;
 use crate::projects::{Do, Tab, chats_of, memories_of};
 use crate::share::{Share, What};
 use crate::style::{self, Pic, hover, pic, rgb};
@@ -820,9 +821,7 @@ impl Look<'_> {
             .maybe(trouble);
         let bases = &self.s.knowledge.bases;
         let bases = (!bases.is_empty()).then(|| {
-            let rows = bases
-                .iter()
-                .map(|b| (b.id.as_str(), b.name.as_str(), b.sources.len(), p.knowledge.contains(&b.id)));
+            let rows = bases.iter().map(|b| Choice::of(b, p.knowledge.contains(&b.id), false));
             col()
                 .align(Align::Stretch)
                 .gap(8.0)

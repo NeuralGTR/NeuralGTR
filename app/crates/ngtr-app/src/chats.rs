@@ -14,7 +14,7 @@ use ngtr_text::markdown::{Block, parse, parse_streaming};
 use serde_json::{Value, json};
 
 use crate::about_settings::{AboutApp, UPDATES};
-use crate::attach::small;
+use crate::attach::{Handed, small};
 use crate::canvas::{Draw, Drawing};
 use crate::chats_account::{SignIn, Signing};
 use crate::chats_settings::{Setting, Setup, save};
@@ -23,6 +23,7 @@ use crate::projects::{self, Projects};
 use crate::schedules::{Plan, Planning};
 use crate::share::{self, Share, Sharing};
 use crate::shortcuts_settings::{self, Recorder};
+use crate::slash::{Command, Move, matching, typed};
 use crate::style;
 
 /// What the user does here, and what came of it.
@@ -36,7 +37,7 @@ pub enum Act {
     /// One of the start page's.
     Suggest(String),
     Attach,
-    Handed(Vec<PathBuf>),
+    Handed(Vec<Handed>),
     Remove(String),
     /// Names a picture in the message.
     Mention(String),
@@ -64,6 +65,17 @@ pub enum Act {
     Drawn(String, Option<Image>),
     /// What is looked for in the chats; None closes the search.
     Find(Option<String>),
+    /// In the menu of skills over the message field.
+    Slash(Move),
+    /// The dialog with the knowledge bases of the chat, and one of them pressed.
+    Bases(bool),
+    Base(String),
+    /// Which rows of the chat can be seen, and going to its end.
+    Seen(std::ops::Range<usize>),
+    ToEnd,
+    /// A chat is held over this place, or no longer is; or it was let go there.
+    Carry(Option<Onto>),
+    Dropped(String, Onto),
     /// Up or down in what was found, or onto one.
     Along(isize),
     Point(usize),
@@ -82,6 +94,17 @@ pub enum Act {
     Save(Vec<PathBuf>, String),
 }
 
+/// Where a chat can be let go in the sidebar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Onto {
+    /// Between the places: nothing happens.
+    List,
+    Project(String),
+    NewProject,
+    Pinned,
+    Chats,
+}
+
 /// Which question an answer is to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Asked {
@@ -91,6 +114,8 @@ pub enum Asked {
     Sent(String),
     Read(String),
     Export,
+    /// The skills the menu over the message field offers.
+    Offers,
     /// These words.
     Found(String),
     /// A setting that was changed, by its name.
@@ -195,6 +220,16 @@ pub(crate) struct Chats {
     pub planning: Option<Planning>,
     pub planned: u32,
     pub drawing: Drawing,
+    /// The menu of skills: what it offers, the row it is at, and the draft it was closed over.
+    pub offers: Vec<Command>,
+    pub offer: usize,
+    pub closed: Option<String>,
+    /// The dialog that picks the chat's knowledge.
+    pub bases: bool,
+    /// The end of the chat is out of sight.
+    pub above: bool,
+    /// What a chat is held over.
+    pub carried: Option<Onto>,
     /// The dialog that signs in, while it is open.
     pub signing: Option<Signing>,
     /// The picture of whoever is signed in, and whose it is.
@@ -207,6 +242,10 @@ pub(crate) fn now() -> i64 {
 }
 
 /// A file of a message, as the window draws files.
+pub(crate) fn handed(paths: Vec<PathBuf>) -> Vec<Handed> {
+    paths.into_iter().map(Handed::File).collect()
+}
+
 pub(crate) fn file(a: &ngtr_chat::Attachment) -> Option<Attachment> {
     let mut v = serde_json::to_value(a).ok()?;
     v["text"] = json!("");
@@ -427,6 +466,7 @@ impl Chats {
                     save(&export.name, export.text, cx);
                 }
             }
+            Asked::Offers => self.offers = serde_json::from_value(value).unwrap_or_default(),
             Asked::Found(words) => {
                 // An answer to what was typed before is late.
                 if let Some(find) = self.find.as_mut().filter(|f| f.words == words) {
@@ -492,7 +532,70 @@ impl Chats {
                 self.rank = None;
                 say(command);
             }
-            Act::Draft(text) => self.drafts.entry(self.here()).or_default().text = text,
+            Act::Draft(text) => {
+                let draft = self.drafts.entry(self.here()).or_default();
+                let before = std::mem::replace(&mut draft.text, text);
+                // The list is read again each time the menu opens.
+                let opens = typed(&draft.text).is_some() && typed(&before).is_none();
+                (self.offer, self.closed) = (0, None);
+                if opens {
+                    out(Out::Call(Tag::Chat(Asked::Offers), COMMAND, Some(json!(ChatCommand::Skills))));
+                }
+            }
+            Act::Slash(by) => self.slash_moved(by, cx),
+            Act::Bases(on) => self.bases = on,
+            Act::Base(id) => {
+                let Some(chat) = self.state.as_ref().and_then(|s| s.chats.get(s.open.as_ref()?)) else {
+                    return;
+                };
+                let mut bases = chat.knowledge.clone();
+                if bases.contains(&id) {
+                    bases.retain(|b| *b != id);
+                } else {
+                    bases.push(id);
+                }
+                say(ChatCommand::KnowledgeUse {
+                    id: chat.id.clone(),
+                    bases,
+                });
+            }
+            Act::Seen(rows) => {
+                // The last row is the space under the chat.
+                self.above = self.state.as_ref().is_some_and(|s| rows.end <= s.rows.len());
+            }
+            Act::ToEnd => {
+                if let Some(state) = &self.state {
+                    cx.reveal_row("talk", state.rows.len());
+                }
+            }
+            Act::Carry(over) => self.carried = over,
+            Act::Dropped(id, onto) => {
+                self.carried = None;
+                let Some(chat) = self.state.as_ref().and_then(|s| s.chats.get(&id)) else {
+                    return;
+                };
+                let to = |project| ChatCommand::Move { id: id.clone(), project };
+                match onto {
+                    Onto::List => {}
+                    Onto::Project(p) => {
+                        if chat.project_id.as_ref() != Some(&p) {
+                            say(to(Some(p.clone())));
+                        }
+                        Rc::make_mut(&mut self.unfolded).insert(p);
+                    }
+                    Onto::NewProject => self.project(projects::Do::New(Some(id)), out, cx),
+                    // Out of its project too, so it is seen there.
+                    Onto::Pinned | Onto::Chats => {
+                        let on = onto == Onto::Pinned;
+                        if chat.project_id.is_some() {
+                            say(to(None));
+                        }
+                        if chat.pinned != on {
+                            say(ChatCommand::Pin { id: id.clone(), on });
+                        }
+                    }
+                }
+            }
             Act::Send => {
                 if self.can_send() {
                     let chat = self.here();
@@ -525,9 +628,10 @@ impl Chats {
                     endings: Vec::new(),
                     folder: None,
                 };
-                cx.ask_files(ask, |paths| Msg::Chat(Act::Handed(paths)));
+                cx.ask_files(ask, |paths| Msg::Chat(Act::Handed(handed(paths))));
             }
-            Act::Handed(paths) if !paths.is_empty() => {
+            Act::Handed(paths) if paths.is_empty() => {}
+            Act::Handed(files) => {
                 let chat = self.here();
                 let said = self
                     .state
@@ -535,15 +639,20 @@ impl Chats {
                     .flat_map(|s| &s.messages)
                     .flat_map(|m| &m.attachments)
                     .map(|a| &a.name);
-                let taken: Vec<&String> = said
+                let taken = said
                     .chain(self.draft().into_iter().flat_map(|d| &d.files).map(|f| &f.name))
+                    .cloned()
                     .collect();
-                let arg = json!({ "files": paths, "images": self.sees(), "taken": taken });
+                let images = self.sees();
                 self.reading += 1;
                 self.trouble = None;
-                out(Out::Call(Tag::Chat(Asked::Read(chat)), "app:read-files", Some(arg)));
+                out(Out::Read {
+                    files,
+                    images,
+                    taken,
+                    to: Tag::Chat(Asked::Read(chat)),
+                });
             }
-            Act::Handed(_) => {}
             Act::Remove(id) => {
                 if let Some(d) = self.drafts.get_mut(&self.here()) {
                     d.files.retain(|f| f.id != id);
@@ -659,6 +768,37 @@ impl Chats {
                 Rc::make_mut(&mut self.small).insert(id, picture);
             }
         }
+    }
+
+    /// The skills for what is typed, while the menu is open.
+    pub fn offered(&self) -> Vec<&Command> {
+        let draft = self.draft().map_or("", |d| &d.text);
+        if self.closed.as_deref() == Some(draft) {
+            return Vec::new();
+        }
+        matching(draft, &self.offers)
+    }
+
+    fn slash_moved(&mut self, by: Move, cx: &mut Cx<Msg>) {
+        let offered = self.offered();
+        let Some(last) = offered.len().checked_sub(1) else { return };
+        let at = match by {
+            Move::Close => return self.closed = self.draft().map(|d| d.text.clone()),
+            Move::To(i) => return self.offer = i,
+            Move::By(0) => return,
+            Move::By(n) => {
+                self.offer = (self.offer.min(last) + last + 1).saturating_add_signed(n) % (last + 1);
+                return cx.reveal(format!("slash-{}", self.offer));
+            }
+            Move::Pick(i) => i,
+            Move::Fill | Move::Run => self.offer,
+        };
+        let text = format!("/{} ", offered[at.min(last)].name);
+        let end = text.len();
+        self.drafts.entry(self.here()).or_default().text = text;
+        self.offer = 0;
+        cx.focus("message");
+        cx.select("message", end..end);
     }
 
     /// Reads the replies that are new or longer, and makes the small pictures of files.

@@ -1,5 +1,6 @@
 /** From one state to the next as the fewest events (protocol.ts), told by identity: what didn't change is the same object. */
 
+import { isLongMessage, quoteParts } from "@/lib/chat/side-question";
 import type { Attachment, ChatMessage, Conversation, Project } from "@/types/chat";
 
 import type { SyncedCodeSession } from "@/lib/sync/code-sessions";
@@ -59,8 +60,12 @@ export const attachmentView = once((a: Attachment): AttachmentView => {
 
 export const messageView = once((m: ChatMessage): MessageView => {
   const { attachments, branches, ...rest } = m;
+  const mine = m.role === "user" && !m.codeRun;
+  const parts = mine && m.content.includes(">") ? quoteParts(m.content) : [];
   return {
     ...rest,
+    ...(parts.some((p) => p.quote) ? { quoted: parts } : {}),
+    ...(mine && isLongMessage(m.content) ? { long: true as const } : {}),
     ...(attachments ? { attachments: attachments.map(attachmentView) } : {}),
     ...(branches ? { versions: { index: branches.index, count: branches.tails.length } } : {}),
   };
