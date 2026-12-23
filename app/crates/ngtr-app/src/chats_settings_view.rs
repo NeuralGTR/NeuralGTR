@@ -260,6 +260,7 @@ impl Page<'_> {
                 .maybe(self.skill_question())
                 .maybe(self.guest_question())
                 .maybe(self.share_question())
+                .maybe(self.computer_question())
                 .maybe(self.pair_dialog())
                 .maybe(self.plan_welcome()),
         )

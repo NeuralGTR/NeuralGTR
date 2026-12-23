@@ -1,11 +1,12 @@
 //! What connects to this computer, in Settings: Code's plugins (`plugins_settings.rs`), the user's browser and paired devices
 //! (`devices_settings.rs`), Local Anywhere (`anywhere_settings.rs`), and the dialog with a pairing link
 //! (`web/src/components/chat/pair-dialog.tsx`), which the last two share. And what this app connects to: a ChatGPT plan
-//! (`plan_settings.rs`) and the connections shared with other accounts (`shares_settings.rs`).
+//! (`plan_settings.rs`), the connections shared with other accounts (`shares_settings.rs`) and the user's other computers
+//! (`computers_settings.rs`).
 
 use everglass::Image;
 use everglass::prelude::*;
-use ngtr_chat::{Access, ChatCommand, Invite, Key, PairLink};
+use ngtr_chat::{Access, ChatCommand, ChatState, Invite, Key, PairLink};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -14,6 +15,7 @@ use crate::chats::{Act, Asked};
 use crate::chats_settings::{Section, Setting, ask};
 use crate::chats_settings_view::Page;
 use crate::chats_view::say;
+use crate::computers_settings::Computed;
 use crate::desk::{Msg, Out, Tag};
 use crate::devices_settings::{BrowserPart, Linked, Phoned, Phoning};
 use crate::local_api_settings::copy;
@@ -38,6 +40,7 @@ pub enum Join {
     /// One of the plan's calls to the main process.
     Plan(&'static str),
     Shares(crate::shares_settings::Sharing),
+    Computer(crate::computers_settings::Computing),
     Pair(For),
     /// The code of this try can't be used any more.
     Expired(u32),
@@ -57,6 +60,10 @@ pub enum JoinAsk {
     /// A change to Local Anywhere, or to who uses it.
     Reach,
     Plan,
+    /// The account's computers that are on.
+    Computers,
+    /// A change to those used here.
+    Computer,
     /// The shares; whether a new one was asked for.
     Shares(bool),
     Pair(u32),
@@ -92,6 +99,7 @@ pub(crate) struct Joins {
     pub sharing: Sharing,
     pub plan: Plan,
     pub shares: Shares,
+    pub computers: Computed,
     pairing: Pairing,
     tries: u32,
 }
@@ -163,7 +171,7 @@ impl Joins {
         }
     }
 
-    pub fn act(&mut self, what: Join, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
+    pub fn act(&mut self, what: Join, state: &ChatState, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         match what {
             Join::Plugin(what) => self.plugins.act(what, out),
             Join::Browser(what) => self.browser.act(what, out),
@@ -171,6 +179,7 @@ impl Joins {
             Join::Reach(what) => self.sharing.act(what, out, cx),
             Join::Plan(channel) => self.plan.act(channel, out),
             Join::Shares(what) => self.shares.act(what, out, cx),
+            Join::Computer(what) => self.computers.act(what, state, out, cx),
             Join::Pair(whom) => {
                 if matches!(self.pairing, Pairing::Starting(_) | Pairing::Showing(..)) {
                     return;
@@ -214,6 +223,7 @@ impl Joins {
             JoinAsk::Phones | JoinAsk::Phone => self.phones.replied(asked, reply),
             JoinAsk::Anywhere | JoinAsk::Reach => self.sharing.replied(asked, reply, out),
             JoinAsk::Plan => self.plan.replied(reply, out),
+            JoinAsk::Computers | JoinAsk::Computer => self.computers.replied(asked, reply),
             JoinAsk::Shares(made) => self.shares.replied(*made, reply),
             JoinAsk::Pair(at) => {
                 let Pairing::Starting(whom) = &self.pairing else { return };

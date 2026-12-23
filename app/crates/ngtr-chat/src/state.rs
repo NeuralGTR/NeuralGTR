@@ -4,8 +4,9 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Account, Canvas, ChatEvent, Code, CodeSession, ConnectorOffer, Connectors, Download, Extra, Import, Knowledge, Local, LocalApi,
-    LocalSetup, Look, Memory, Message, Meter, Model, ModelName, Palette, Part, Project, Queued, Row, Schedules, Settings, Shortcuts, Tile,
+    Account, Canvas, ChatEvent, Code, CodeSession, Computers, ConnectorOffer, Connectors, Download, Extra, Import, Knowledge, Local,
+    LocalApi, LocalSetup, Look, Memory, Message, Meter, Model, ModelName, Palette, Part, Project, Queued, Row, Schedules, Settings,
+    Shortcuts, Tile,
 };
 use crate::{TextField, is_false};
 
@@ -53,6 +54,9 @@ pub struct ChatState {
     pub local_api: Option<Arc<LocalApi>>,
     #[serde(default)]
     pub connectors: Arc<Connectors>,
+    /// The other computers whose models are used here.
+    #[serde(default)]
+    pub computers: Arc<Computers>,
     /// Settings for Code.
     #[serde(default)]
     pub code: Arc<Code>,
@@ -173,6 +177,7 @@ impl ChatState {
             Part::LocalImport(v) => self.local_import = v,
             Part::LocalApi(v) => self.local_api = v,
             Part::Connectors(v) => self.connectors = v,
+            Part::Computers(v) => self.computers = v,
             Part::Code(v) => self.code = v,
             Part::ConnectorDirectory(v) => self.connector_directory = v,
             Part::MakerTiles(v) => self.maker_tiles = v,

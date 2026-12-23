@@ -620,6 +620,22 @@ pub enum ChatCommand {
     RemoveFromShare { id: String, user: String },
     #[serde(rename = "model-shares.leave")]
     LeaveShare { id: String },
+    /// Your computers are shown: each is asked for its models. Answers the account's that are on, as
+    /// [`OtherComputer`](crate::OtherComputer)s. How connecting and asking goes is in the state.
+    #[serde(rename = "computers")]
+    Computers,
+    #[serde(rename = "computers.check")]
+    CheckComputer { id: String },
+    /// By its link, or one of the account's.
+    #[serde(rename = "computers.join")]
+    JoinComputer {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        link: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        account: Option<String>,
+    },
+    #[serde(rename = "computers.remove")]
+    ForgetComputer { id: String },
     /// Answers [`Anywhere`](crate::Anywhere).
     #[serde(rename = "anywhere")]
     Anywhere,

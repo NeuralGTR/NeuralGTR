@@ -94,6 +94,7 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                     JoinAsk::Browser(_) => Some((tag.clone(), crate::chats_sample::browser())),
                     JoinAsk::Phones => Some((tag.clone(), crate::chats_sample::answered("code.phones"))),
                     JoinAsk::Plan => Some((tag.clone(), json!({ "status": "signed-out" }))),
+                    JoinAsk::Computers => Some((tag.clone(), crate::chats_sample::answered("computers"))),
                     JoinAsk::Shares(false) => Some((tag.clone(), crate::chats_sample::answered("model-shares"))),
                     JoinAsk::Anywhere => Some((tag.clone(), crate::chats_sample::answered("anywhere"))),
                     _ => None,

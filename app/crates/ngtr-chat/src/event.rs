@@ -6,8 +6,9 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::{
-    Account, Canvas, ChatInfo, Code, CodeSession, ConnectorOffer, Connectors, Download, Extra, Import, Knowledge, Local, LocalApi,
-    LocalSetup, Look, Memory, Message, Meter, Model, ModelName, Palette, Project, Queued, Row, Schedules, Settings, Shortcuts, Tile,
+    Account, Canvas, ChatInfo, Code, CodeSession, Computers, ConnectorOffer, Connectors, Download, Extra, Import, Knowledge, Local,
+    LocalApi, LocalSetup, Look, Memory, Message, Meter, Model, ModelName, Palette, Project, Queued, Row, Schedules, Settings, Shortcuts,
+    Tile,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -78,6 +79,7 @@ pub enum Part {
     LocalImport(Arc<Import>),
     LocalApi(Option<Arc<LocalApi>>),
     Connectors(Arc<Connectors>),
+    Computers(Arc<Computers>),
     Code(Arc<Code>),
     ConnectorDirectory(Arc<Vec<ConnectorOffer>>),
     MakerTiles(Arc<IndexMap<String, Tile>>),
@@ -180,6 +182,7 @@ fn part<E: Error>(name: &str, ev: &mut Extra) -> Result<Part, E> {
         "localImport" => Part::LocalImport(take(ev, "value")?),
         "localApi" => Part::LocalApi(take(ev, "value")?),
         "connectors" => Part::Connectors(take(ev, "value")?),
+        "computers" => Part::Computers(take(ev, "value")?),
         "code" => Part::Code(take(ev, "value")?),
         "connectorDirectory" => Part::ConnectorDirectory(take(ev, "value")?),
         "makerTiles" => Part::MakerTiles(take(ev, "value")?),

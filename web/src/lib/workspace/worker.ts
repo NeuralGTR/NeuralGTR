@@ -134,7 +134,15 @@ async function run(): Promise<void> {
     }
   });
 
-  // Only now: the app's modules look at the page as they load.
+  // Only now: the app's modules look at the page as they load. The other computers' keys can't be kept as a browser keeps
+  // them (non-extractable, in IndexedDB), so the host's keychain seals them.
+  const { pageReach, setAnywhereReach } = await import("@/lib/pairing/anywhere-client");
+  const { setComputerStore } = await import("@/lib/pairing/anywhere-store");
+  const { textComputerStore } = await import("@/lib/pairing/saved-computers");
+  const { desktopCall } = await import("@/lib/desktop/desktop-bridge");
+  const place = { read: () => desktopCall<string | null>("computers:read"), write: (kept: string | null) => desktopCall<void>("computers:write", kept) };
+  setComputerStore(textComputerStore(place, (relay) => relay === window.location.origin));
+  setAnywhereReach({ ...(await pageReach()), extractable: true });
   const { startWorkspace } = await import("./headless");
   workspace = await startWorkspace(
     o.locale,

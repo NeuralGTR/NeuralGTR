@@ -6,6 +6,7 @@
 
 mod code;
 mod command;
+mod computers;
 mod connectors;
 mod devices;
 mod event;
@@ -17,6 +18,7 @@ mod state;
 
 pub use code::*;
 pub use command::*;
+pub use computers::*;
 pub use connectors::*;
 pub use devices::*;
 pub use event::{ChatEvent, Part, TextField};

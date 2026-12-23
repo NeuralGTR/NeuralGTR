@@ -10,48 +10,29 @@ import { hostname } from "node:os";
 import path from "node:path";
 
 import { setAnywhereReach } from "@/lib/pairing/anywhere-client";
-import { setComputerStore, type ComputerStore, type KeptComputer } from "@/lib/pairing/anywhere-store";
-import { exportKey, importKey, isRoom } from "@/lib/pairing/channel";
+import { setComputerStore, type ComputerStore } from "@/lib/pairing/anywhere-store";
 import { relayOrigin } from "@/lib/pairing/relay-client";
+import { textComputerStore } from "@/lib/pairing/saved-computers";
 
 import { translator } from "../src/i18n.js";
 import { ngtrLocale } from "./language.js";
 
-type Saved = Omit<KeptComputer, "key"> & { key: string };
-
-const computersPath = (dir: string) => path.join(dir, "computers.json");
-
-function read(dir: string): Saved[] {
-  try {
-    const list = JSON.parse(readFileSync(computersPath(dir), "utf8")) as unknown;
-    return Array.isArray(list)
-      ? list.filter(
-          (c): c is Saved =>
-            !!c && typeof c.id === "string" && typeof c.name === "string" && typeof c.key === "string" && isRoom(c.room) && typeof c.relay === "string" && !!relayOrigin(c.relay) && Array.isArray(c.models),
-        )
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function write(dir: string, list: Saved[]): void {
-  if (list.length) writeFileSync(computersPath(dir), `${JSON.stringify(list, null, 2)}\n`, { mode: 0o600 });
-  else rmSync(computersPath(dir), { force: true });
-}
-
-/** The computers in ngtr's folder. Their keys are imported extractable, so a computer can be saved again. */
+/** The computers in ngtr's folder. */
 export function fileComputerStore(dir: string): ComputerStore {
-  const load = async (c: Saved): Promise<KeptComputer> => ({ ...c, key: await importKey(c.key, true) });
-  return {
-    list: () => Promise.all(read(dir).map(load)),
-    get: async (id) => {
-      const c = read(dir).find((x) => x.id === id);
-      return c ? load(c) : undefined;
+  const file = path.join(dir, "computers.json");
+  return textComputerStore(
+    {
+      read: () => {
+        try {
+          return readFileSync(file, "utf8");
+        } catch {
+          return null;
+        }
+      },
+      write: (text) => (text === null ? rmSync(file, { force: true }) : writeFileSync(file, text, { mode: 0o600 })),
     },
-    put: async (c) => write(dir, [...read(dir).filter((x) => x.id !== c.id), { ...c, key: await exportKey(c.key) }]),
-    delete: async (id) => write(dir, read(dir).filter((x) => x.id !== id)),
-  };
+    (relay) => !!relayOrigin(relay),
+  );
 }
 
 /**

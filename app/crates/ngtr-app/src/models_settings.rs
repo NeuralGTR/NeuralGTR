@@ -20,6 +20,8 @@ pub enum Part {
     /// On this computer.
     #[default]
     Local,
+    /// The user's other computers, whose models are used here.
+    Computers,
     Providers,
     /// Connections shared with other accounts, where the service has them.
     Shared,

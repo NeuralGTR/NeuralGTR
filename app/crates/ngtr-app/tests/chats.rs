@@ -2434,3 +2434,56 @@ fn a_connection_is_shared_with_others_and_shares_end_after_a_yes() {
     answer(&mut s, &stage, asked, Ok(chats_sample::answered("model-shares")));
     assert_eq!(s.find("#share-name").unwrap().value.as_deref(), Some(""));
 }
+
+#[test]
+fn another_computers_models_are_connected_checked_and_forgotten() {
+    let with = |join: Value| {
+        let mut chats = chats_sample::start();
+        chats["computers"]["join"] = join;
+        let (mut s, stage) = open(chats);
+        s.click("#to-settings").unwrap();
+        s.click("tab \"Models\"").unwrap();
+        s.click("tab \"Your computers\"").unwrap();
+        s.settle();
+        (s, stage)
+    };
+    let (mut s, stage) = with(json!({ "status": "idle" }));
+    let look = s.look();
+    for words in ["Studio", "On now", "12 of 50 requests left today", "Office"] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    stage.take();
+    s.click("#check-anywhere0000abce").unwrap();
+    assert_eq!(join_call(&stage).2, json!({ "type": "computers.check", "id": "anywhere0000abce" }));
+    s.click("#ask-k2").unwrap();
+    assert_eq!(join_call(&stage).2, json!({ "type": "computers.join", "account": "k2" }));
+    s.click("#connect-computer").unwrap_err();
+    s.fill("#computer-link", " https://example.test/pair/models#x ").unwrap();
+    s.key("enter").unwrap();
+    let (asked, _, command) = join_call(&stage);
+    assert_eq!(
+        command,
+        json!({ "type": "computers.join", "link": "https://example.test/pair/models#x" })
+    );
+    answer(&mut s, &stage, asked, Err("The chats started again.".to_owned()));
+    s.find("alert \"The chats started again.\"").unwrap();
+    s.click("#forget-anywhere0000abcd").unwrap();
+    assert!(join_calls(&stage).is_empty(), "asked about first");
+    s.click("#sure").unwrap();
+    assert_eq!(join_call(&stage).2, json!({ "type": "computers.remove", "id": "anywhere0000abcd" }));
+
+    // One at a time, with the digits its question shows.
+    let (mut s, stage) = with(json!({ "status": "asking", "account": "k2", "code": "123 456" }));
+    assert!(s.look().contains("It shows the code 123 456."));
+    stage.take();
+    s.click("#ask-k2").unwrap_err();
+    s.fill("#computer-link", "x").unwrap();
+    s.key("enter").unwrap();
+    assert!(join_calls(&stage).is_empty());
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    let (mut s, _) = with(json!({ "status": "failed", "error": "This code isn’t valid any more." }));
+    s.find("alert \"This code isn’t valid any more.\"").unwrap();
+}

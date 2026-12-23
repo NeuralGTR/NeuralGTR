@@ -3,14 +3,20 @@
  * with a made-up server behind it. What the chats themselves do is web/src/lib/workspace/headless.test.ts.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { GET, POST } from "@/app/api/relay/[room]/route";
+import { startHostProcess, type ToHost } from "@/lib/agent/node/host-process";
 import { DEFAULT_CODE_SETTINGS } from "@/lib/agent/code-settings";
+import { localConnectionId } from "@/lib/models/local-label";
+import { encodeDeviceConnections, externalModelId } from "@/lib/models/providers";
+import { exportKey, offerToFragment, startPairing } from "@/lib/pairing/channel";
+import { connectRelay } from "@/lib/pairing/relay-client";
 import { applyChatEvent, type ChatEvent, type ChatState } from "@/lib/workspace/protocol";
 import type { CodePart } from "@/lib/workspace/worker";
 
@@ -29,9 +35,13 @@ let w: ReturnType<typeof openWorkspace>;
 let state: ChatState | null = null;
 const notices: string[] = [];
 const asked: { path: string; body: string }[] = [];
+/** The other computers' keys, as the host keeps them. */
+let computers: unknown = null;
+const inRoom = (req: Request) => (req.method === "POST" ? POST : GET)(req, { params: Promise.resolve({ room: new URL(req.url).pathname.split("/").pop()! }) });
 
 async function answer(req: Request): Promise<Response> {
   const url = new URL(req.url);
+  if (url.pathname.startsWith("/api/relay/")) return inRoom(req);
   asked.push({ path: url.pathname, body: await req.text() });
   if (url.pathname === "/api/auth/session") return Response.json({ mode: "optional", user: null, announcement: "" });
   if (url.pathname === "/api/models") return Response.json({ data: [{ id: "small-model", context_length: 32_000 }] });
@@ -46,9 +56,11 @@ const open = () =>
   openWorkspace({
     script: path.join(dir, "worker.cjs"),
     data: () => ({ file, door, platform: "linux", locale: "en", language: null, languages: ["en-GB"] }),
-    call: async (channel) => {
+    call: async (channel, arg) => {
       if (channel === "account:status") return account;
       if (channel === "agent:providers-get") return { keychain: true, providers: null, search: null };
+      if (channel === "computers:read") return computers;
+      if (channel === "computers:write") return void (computers = arg);
       if (channel === "chat:mcp-tools") return { servers: [] };
       throw new Error("Not in this test.");
     },
@@ -70,6 +82,43 @@ afterAll(async () => {
   await w.stop();
   rmSync(dir, { recursive: true, force: true });
 });
+
+/** Another computer with Local Anywhere on, through the real relay, pairing and agent host; only its model is made up. */
+async function sharingComputer() {
+  const site = "https://example.test";
+  const own = "http://127.0.0.1:9";
+  const id = externalModelId(localConnectionId("small"), "small");
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.startsWith(`${site}/api/relay/`)) return inRoom(new Request(url, init));
+    if (url === `${own}/api/models`) return Response.json({ data: [{ id, provider: { id: localConnectionId("small"), kind: "custom", label: "This Mac: Small" } }] });
+    const chunk = (delta: object, finish_reason: string | null) => `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
+    if (url === `${own}/api/chat`) return new Response(`${chunk({ content: "From the studio" }, null)}${chunk({}, "stop")}data: [DONE]\n\n`, { headers: { "Content-Type": "text/event-stream" } });
+    return Response.json({ error: "Not here." }, { status: 404 });
+  });
+  let deliver: (e: { data: unknown }) => void = () => {};
+  startHostProcess({ on: (_e, fn) => void (deliver = fn), postMessage: () => undefined });
+  const send = (data: ToHost) => deliver({ data });
+  const providers = encodeDeviceConnections([{ id: localConnectionId("small"), kind: "custom", label: "This Mac: Small", baseUrl: "http://127.0.0.1:5000/v1", key: "k", models: ["small"] }]);
+  send({ t: "init", origin: own, token: "secret", dir: path.join(dir, "studio"), providers, phones: [], computer: { name: "Studio", platform: "darwin" } });
+  const { offer, accept } = await startPairing();
+  let key = "";
+  const relay = connectRelay({
+    origin: site,
+    room: offer.room,
+    as: "desktop",
+    onOnline: () => undefined,
+    onFrame: (frame) =>
+      void accept(frame).then(async (a) => {
+        if (!a) return;
+        key = await exportKey(a.key);
+        await relay.post(a.welcome);
+        relay.close();
+        send({ t: "phones", list: [{ id: "p1", name: a.name, relay: site, room: offer.room, key, createdAt: 1, access: "watch", use: a.use }] });
+      }),
+  });
+  return { link: `${site}/pair/models#${offerToFragment(offer)}`, key: () => key, close: () => send({ t: "phones", list: [] }) };
+}
 
 describe("the chats' worker", () => {
   it("answers with the state, and streams a reply through the door", async () => {
@@ -109,6 +158,39 @@ describe("the chats' worker", () => {
     await addDocuments({ base: id, paths: [path.join(dir, "Nothing")] }, w.command);
     expect(((await w.state()) as ChatState).knowledge).toMatchObject({ error: expect.stringContaining("Nothing in that folder"), reading: { [id]: 0 } });
   });
+
+  it("uses another computer's models by its link, and keeps its key only where the host does", async () => {
+    vi.stubEnv("NEURALGTR_PHONE_RELAY", "on");
+    const studio = await sharingComputer();
+    await w.command({ type: "computers.join", link: studio.link });
+    await until(() => state!.computers.join.status === "connected");
+    expect(state!.computers.list).toMatchObject([{ name: "Studio", reach: "live", about: ["1 model"] }]);
+    const model = await vi.waitFor(() => {
+      const m = state!.models.find((x) => x.provider?.label === "Studio");
+      expect(m).toBeTruthy();
+      return m!;
+    });
+
+    // Sealed by the host: not in the chats' file, not in what the app is told.
+    const [kept] = JSON.parse(String(computers)) as { key: string; room: string }[];
+    expect(kept.key).toBe(studio.key());
+    for (const text of [readFileSync(file, "latin1"), JSON.stringify(state)]) for (const secret of [kept.key, kept.room]) expect(text).not.toContain(secret);
+
+    // A chat with it goes there, and not to the app's own server.
+    const before = asked.length;
+    await w.command({ type: "new" });
+    await w.command({ type: "model", id: model.id });
+    await w.command({ type: "send", text: "Hello over there" });
+    await until(() => state!.messages.at(-1)?.content === "From the studio");
+    expect(asked.slice(before).filter((a) => a.body.includes("Hello over there"))).toEqual([]);
+
+    const [{ id }] = state!.computers.list;
+    await w.command({ type: "computers.remove", id });
+    expect([state!.computers.list, computers]).toEqual([[], null]);
+    studio.close();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  }, 30_000);
 
   it("starts again on signing in, with everything kept", async () => {
     const [title] = Object.values(state!.chats).map((c) => c.title);

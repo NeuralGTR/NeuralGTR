@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::chats::{Act, Asked};
 use crate::code_settings::{Coding, CodingAsk, Codings, tell};
+use crate::computers_settings::Computed;
 use crate::connectors_settings::{Plug, Plugs};
 use crate::desk::{Msg, Out, Tag};
 use crate::joins::{Join, Joins};
@@ -451,6 +452,9 @@ impl Setup {
                     if *part == Part::Shared {
                         Shares::load(out);
                     }
+                    if *part == Part::Computers {
+                        Computed::load(out);
+                    }
                 }
                 self.of_models(state, out, |models, was, set| models.act(what, was, out, cx, set));
             }
@@ -464,7 +468,7 @@ impl Setup {
                 self.said = None;
                 self.code.act(what, &state.code.settings, out, cx);
             }
-            Setting::Join(what) => self.joins.act(what, out, cx),
+            Setting::Join(what) => self.joins.act(what, state, out, cx),
             Setting::Keys(what) => {
                 self.said = None;
                 self.keys.act(what, out, cx);

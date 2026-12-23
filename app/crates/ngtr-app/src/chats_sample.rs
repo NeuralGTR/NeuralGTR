@@ -82,6 +82,7 @@ pub fn start() -> Value {
     all["localImport"] = json!({ "status": "idle" });
     all["localApi"] = api();
     all["connectors"] = connectors();
+    all["computers"] = computers();
     all["code"] = code();
     all["connectorDirectory"] = first("connectorDirectory");
     all["makerTiles"] = first("makerTiles");
@@ -279,6 +280,15 @@ pub fn connectors() -> Value {
     let rows: Value = serde_json::from_str(include_str!("../../../fixtures/chats.json")).unwrap_or_default();
     let three = rows.as_array().into_iter().flatten().find(|r| r["did"] == "three connectors");
     three.map(|r| r["state"]["connectors"].clone()).unwrap_or_default()
+}
+
+/// Two other computers whose models are used here, one of them someone else's.
+pub fn computers() -> Value {
+    json!({ "list": [
+        { "id": "anywhere0000abcd", "account": null, "name": "Studio", "reach": "live", "line": "On now", "about": ["3 models"] },
+        { "id": "anywhere0000abce", "account": null, "name": "Robin's computer", "reach": "away", "line": "Not reachable now",
+            "about": ["1 model", "Shared with you by its owner", "12 of 50 requests left today"] },
+    ], "join": { "status": "idle" } })
 }
 
 /// Every skill as `skills.all` gives them, one of the user's own in a built-in one's place and one turned off.

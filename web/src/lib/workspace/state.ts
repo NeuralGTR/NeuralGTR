@@ -42,6 +42,7 @@ import { agoWords } from "./ago";
 import { canvasView, NO_SCHEDULES, schedulesView } from "./beside";
 import { attachmentView, chatInfo, codeSessionView, messageView, projectView } from "./publish";
 import { codeView } from "./code-commands";
+import { computersView } from "./computers";
 import { shortcutsView } from "./shortcut-commands";
 
 const THEMES: ThemeView[] = BUILT_IN_THEMES.map((t) => ({ id: builtInId(t)!, base: t.base, colors: t.colors }));
@@ -89,6 +90,7 @@ export const emptyState = (): ChatState => ({
   localImport: { status: "idle" },
   localApi: null,
   connectors: { servers: null, loadError: null, state: IDLE, placing: null, placeError: null, apps: { on: null, error: null } },
+  computers: computersView(),
   code: codeView(DEFAULT_CODE_SETTINGS, null),
   connectorDirectory: CONNECTOR_OFFERS,
   makerTiles: MAKER_TILES,
@@ -282,6 +284,7 @@ export function stateOf(w: Workspace, p: Preferences, { status, setup, importing
     localImport: importing,
     localApi: api && apiView(api),
     connectors: connectorsView(connectors),
+    computers: computersView(),
     code: codeView(codeSettings(), policy),
     connectorDirectory: CONNECTOR_OFFERS,
     makerTiles: MAKER_TILES,

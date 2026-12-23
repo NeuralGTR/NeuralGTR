@@ -63,6 +63,7 @@ impl Page<'_> {
         let inside = match self.models_setup().part {
             Part::Local => self.on_this_computer(),
             Part::Providers => self.providers(),
+            Part::Computers => self.computers(),
             Part::Shared => self.shares(),
             Part::Presets => self.presets(),
             Part::Preferences => col()
@@ -78,6 +79,7 @@ impl Page<'_> {
         let shared = self.s.account.shared_models;
         let tabs = [
             (Part::Local, "settings.models.tabs.local", Pic::Monitor),
+            (Part::Computers, "settings.models.tabs.computers", Pic::Monitor),
             (Part::Providers, "settings.models.tabs.providers", Pic::Key),
             (Part::Shared, "settings.models.tabs.shared", Pic::Users),
             (Part::Presets, "settings.models.tabs.presets", Pic::Book),

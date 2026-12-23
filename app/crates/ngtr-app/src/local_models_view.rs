@@ -19,7 +19,7 @@ use crate::style::{self, Pic, ROUND, hover, pic};
 use crate::words::Arg;
 
 // Tailwind's emerald and amber, as the web app has them.
-const GREEN: Color = style::rgb(0x00_bc_7d);
+pub(crate) const GREEN: Color = style::rgb(0x00_bc_7d);
 pub(crate) const GREEN_INK: Color = style::rgb(0x00_99_66);
 const AMBER: Color = style::rgb(0xfe_9a_00);
 const AMBER_INK: Color = style::rgb(0xe1_71_00);

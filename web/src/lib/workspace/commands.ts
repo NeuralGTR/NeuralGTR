@@ -42,6 +42,7 @@ import { bool, list, object, oneOf, optional, text, whole, type Fields } from ".
 import { codeCommands } from "./code-commands";
 import { deviceCommands } from "./device-commands";
 import { connectorCommands } from "./connector-commands";
+import { computerCommands } from "./computers";
 import { shareCommands } from "./share-commands";
 import { skillCommands } from "./skill-commands";
 import { localCommands } from "./local-commands";
@@ -251,6 +252,7 @@ const COMMANDS: Record<string, Command> = {
   ...deviceCommands,
   ...skillCommands,
   ...shareCommands,
+  ...computerCommands,
 
   // ---- Canvas
   canvas: (a, r) => {

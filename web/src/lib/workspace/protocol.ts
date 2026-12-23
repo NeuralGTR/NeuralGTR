@@ -30,6 +30,7 @@ import type { ContextUsage } from "@/lib/chat/context-usage";
 import type { ModelSwitch } from "@/lib/chat/model-switch";
 import type { LanguageChoice } from "@/lib/i18n/language-choice";
 import type { Access, AccountTrust, ModelsTrust } from "@/lib/pairing/pairing";
+import type { Reach } from "@/lib/pairing/anywhere-client";
 import type { Schedule } from "@/lib/schedules/schedules";
 import type { Limits, SchedulesState } from "@/lib/schedules/schedules-machine";
 import type { ShortcutId } from "@/lib/shortcuts";
@@ -426,6 +427,7 @@ export interface ChatParts {
   /** null until it was read. */
   localApi: LocalApiView | null;
   connectors: ConnectorsView;
+  computers: ComputersView;
   code: CodeView;
   /** The connectors on offer. They never change while the app runs. */
   connectorDirectory: ConnectorOffer[];
@@ -445,6 +447,23 @@ export interface ChatParts {
   /** Chats with text arriving, and chats whose turn is still running (tools, then the replies after them). */
   streaming: string[];
   replying: string[];
+}
+
+/**
+ * The other computers whose models are used here (docs/product/local-anywhere.md#on-the-other-device), in words. No key,
+ * room or link is in it.
+ */
+export interface ComputersView {
+  /** `account`: its id in the account, when it was asked through it. */
+  list: { id: string; account: string | null; name: string; reach: Reach; line: string; about: string[] }[];
+  /** Connecting one: `account` is its id there when it was asked through the account, `code` the digits its question shows. */
+  join: { status: "idle" } | { status: "asking"; account: string | null; code: string | null } | { status: "connected"; line: string } | { status: "failed"; error: string };
+}
+
+/** A computer of the account that is on and offers its models; it may be in the list already. */
+export interface OtherComputer {
+  id: string;
+  name: string;
 }
 
 /** A scheduled chat, with how often and when next in words. */

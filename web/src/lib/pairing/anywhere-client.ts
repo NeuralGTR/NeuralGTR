@@ -35,7 +35,7 @@ export interface AnywhereReach {
  * route is the main process's forward to the account service's relay (desktop/src/account.ts `relayForward`), so a
  * link must be for that service.
  */
-async function pageReach(): Promise<AnywhereReach> {
+export async function pageReach(): Promise<AnywhereReach> {
   const { desktopBridge, desktopCall } = await import("@/lib/desktop/desktop-bridge");
   const own = window.location.origin;
   const desktop = !!desktopBridge();

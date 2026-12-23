@@ -32,6 +32,7 @@ import type { Preferences } from "@/lib/sync/preferences";
 import { messagesFor, type Locale } from "@/messages";
 
 import { runCommand } from "./commands";
+import { computersView, onComputersView } from "./computers";
 import type { ChatEvent, ChatState } from "./protocol";
 import { chatEvents } from "./publish";
 import { emptyState, stateOf, type LocalPart } from "./state";
@@ -131,6 +132,7 @@ function Headless({ onRender }: Props) {
   // Drawn again as a model reads on.
   useReadAheadState();
   useSyncExternalStore(onCodeSettings, codeSettings);
+  useSyncExternalStore(onComputersView, computersView);
   const { policy } = useManagedPolicy();
   // And when a shortcut gets other keys.
   useSyncExternalStore(onShortcuts, savedShortcuts);

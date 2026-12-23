@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { appLocale, chosenLanguage } from "../app-locale.js";
 import { CALLS } from "../bridge-calls.js";
 
+import { computerKeys } from "./computers.js";
 import { addDocuments } from "./documents.js";
 import { app, invoke } from "./electron.js";
 import type { codeSettingsIn } from "./settings.js";
@@ -14,6 +15,7 @@ import { openWorkspace } from "./workspace.js";
 type Call = (channel: string, arg: unknown) => Promise<unknown>;
 
 export function openChats(o: { door: { origin: string; key: string }; settings: ReturnType<typeof codeSettingsIn>; call: Call; notice: (channel: string, data: unknown) => void }) {
+  const keys = computerKeys(() => app.getPath("userData"));
   const workspace = openWorkspace({
     script: path.join(path.dirname(fileURLToPath(import.meta.url)), "app-host-chats.cjs"),
     data: () => ({
@@ -24,8 +26,10 @@ export function openChats(o: { door: { origin: string; key: string }; settings: 
       language: chosenLanguage(),
       languages: app.getPreferredSystemLanguages(),
     }),
-    // What the app's window may call, but Code's settings, which go through `code`.
+    // What the app's window may call, but Code's settings, which go through `code`; and the other computers' keys.
     call: async (channel, arg) => {
+      if (channel === "computers:read") return keys.read();
+      if (channel === "computers:write") return keys.write(arg);
       if (!CALLS.has(channel) || channel === "agent:config") throw new Error("Chats can't do that.");
       return invoke(channel, arg);
     },

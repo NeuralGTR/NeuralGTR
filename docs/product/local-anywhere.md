@@ -82,6 +82,7 @@ differ only in where they keep the pairing and which relay they can reach:
 | --- | --- | --- | --- |
 | Browser app | Scan the code, paste its link, or **Connect** a computer in the account | IndexedDB, key not extractable | The site's own (a link must be for that site) |
 | Desktop app | Paste the link, or **Connect** a computer in the account | IndexedDB, key not extractable | The account service's, forwarded by the main process (below) |
+| Native desktop app ([desktop-core.md](desktop-core.md)) | As the desktop app | `computers.bin` in its data folder, sealed by the system keychain | As the desktop app |
 | `ngtr` | `ngtr models connect '<link>'` ([desktop.md](code.md#ngtr-and-your-account)) | `computers.json` in `ngtr`'s folder (0600) | The link's own site, reached directly |
 | Browser extension | Paste the link in its **Settings → Your computers** ([browser-extension.md](browser-extension.md#the-side-panel-chat)) | The extension's IndexedDB, key not extractable | The server it's set to, or the link's own site once Chrome lets the extension reach it (asked when you paste) |
 
@@ -171,7 +172,7 @@ So say "end-to-end encrypted between your phone and your computer". Don't say th
 | What may be asked, and the messages | `web/src/lib/pairing/anywhere-protocol.ts` |
 | The computer's side | `web/src/lib/agent/node/anywhere.ts`, started by `phones.ts` in the agent host |
 | Settings, awake, native question | `desktop/src/code/local-anywhere.ts`, `agent-host.ts` (`anywhere:*`, `phone:*` channels) |
-| The other device's link | `web/src/lib/pairing/anywhere-machine.ts` (states), `anywhere-link.ts` (driver), `anywhere-client.ts` (`AnywhereReach`, `readLink`), `anywhere-store.ts` (`ComputerStore`) |
+| The other device's link | `web/src/lib/pairing/anywhere-machine.ts` (states), `anywhere-link.ts` (driver), `anywhere-client.ts` (`AnywhereReach`, `readLink`), `anywhere-store.ts` (`ComputerStore`), `saved-computers.ts` (one kept as text), `anywhere-connect.ts` (connecting, for the page and the native app) |
 | The desktop window's relay | `desktop/src/account.ts` (`relayForward`), `account-rules.ts` (`relayPath`) |
 | `ngtr`'s pairings | `desktop/cli/computers.ts` |
 | The extension's relay and its **Your computers** section | `extension/src/computers.ts`, `extension/src/pages/settings.ts` |

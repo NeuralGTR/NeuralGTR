@@ -16,6 +16,7 @@ mod chats_settings_view;
 mod chats_view;
 mod code_lists_settings;
 mod code_settings;
+mod computers_settings;
 mod connectors_settings;
 mod describe;
 mod desk;

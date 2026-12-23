@@ -154,5 +154,9 @@
   { "type": "pair", "relay": "https://relay.example", "guest": { "label": "Sam", "perDay": 200, "days": 7 } },
   { "type": "skills.all" },
   { "type": "skills.text", "name": "summarize", "from": "chat" },
-  { "type": "skills.on", "name": "translate", "on": false }
+  { "type": "skills.on", "name": "translate", "on": false },
+{"type":"computers"},
+{"type":"computers.check","id":"anywhere0000abcd"},
+{"type":"computers.join","link":"https://example.test/pair/models#made-up"},
+{"type":"computers.remove","id":"anywhere0000abcd"}
 ]

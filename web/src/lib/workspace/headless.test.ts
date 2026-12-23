@@ -105,6 +105,8 @@ async function server(url: string, init: RequestInit): Promise<Response> {
     case "/api/model-shares/members":
       if ((init.method ?? "GET") !== "GET") asked.push([init.method!, url, init.body ? JSON.parse(String(init.body)) : null]);
       return Response.json({ owned: OWNED, joined: JOINED });
+    case "/api/account/computers":
+      return Response.json({ computers: [{ id: "k2", name: "Office", platform: "linux", room: "abcdefghijklmnopqrstuw", key: "made-up", models: true, updatedAt: 0, online: true }, { id: "k3", name: "Off", platform: "linux", room: "r", key: "k", models: true, updatedAt: 0, online: false }] });
     case "/api/title":
       return Response.json({ title: "A trip to the coast" });
     case "/api/memory":
@@ -900,6 +902,28 @@ describe("chats without a page", () => {
 
   it("never tells the app the gateway's key", () => {
     expect(JSON.stringify([w.state(), folded, recorded, answers])).not.toContain(GATEWAY_KEY);
+  });
+
+  it("lists the other computers whose models are used here, and forgets one", async () => {
+    const { keepComputer, setComputerStore } = await import("@/lib/pairing/anywhere-store");
+    const { textComputerStore } = await import("@/lib/pairing/saved-computers");
+    const { importKey } = await import("@/lib/pairing/channel");
+    let kept: string | null = null;
+    setComputerStore(textComputerStore({ read: () => kept, write: (text) => void (kept = text) }, () => true));
+    const room = "abcdefghijklmnopqrstuv";
+    const studio = { id: "anywhere0000abcd", name: "Studio", platform: "darwin", models: [{ id: "qwen3.8-9b" }], room, key: await importKey(room + room.slice(1), true), relay: "https://example.test", pairedAt: 1 };
+    await keepComputer({ ...studio, guest: { perDay: 50, left: 12 } });
+    await until(() => w.state().computers.list.length === 1);
+    expect(w.state().computers.list).toEqual([{ id: studio.id, account: null, name: "Studio", reach: "idle", line: "Ready", about: ["1 model", "Shared with you by its owner", "12 of 50 requests left today"] }]);
+    await until(() => w.state().models.some((m) => m.provider?.label === "Studio"));
+    await w.command({ type: "computers.join", link: "https://example.test/pair/models#nothing" });
+    await until(() => w.state().computers.join.status === "failed");
+    record("computers");
+    expect(JSON.stringify(w.state())).not.toContain(room);
+    await w.command({ type: "computers.remove", id: studio.id });
+    expect([w.state().computers.list, kept]).toEqual([[], null]);
+    expect(await answer({ type: "computers" })).toEqual([{ id: "k2", name: "Office" }]);
+    await expect(w.command({ type: "computers.join", account: "gone" })).rejects.toThrow("didn’t let");
   });
 
   it("starts again when the app signs in", async () => {

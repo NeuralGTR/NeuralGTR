@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
-import { desktopBridge, desktopCall } from "@/lib/desktop/desktop-bridge";
-import { anywhereModels, type AnywhereComputer } from "@/lib/models/anywhere";
-import { joinComputer, onReach, reachOf, readLink, refreshComputer, type Reach } from "@/lib/pairing/anywhere-client";
+import { desktopBridge } from "@/lib/desktop/desktop-bridge";
+import type { AnywhereComputer } from "@/lib/models/anywhere";
+import { onReach, reachOf, refreshComputer, type Reach } from "@/lib/pairing/anywhere-client";
+import { runJoin, sharingComputers } from "@/lib/pairing/anywhere-connect";
 import { idleJoin, transition, type JoinEffect, type JoinEvent, type JoinState, type JoinTarget } from "@/lib/pairing/anywhere-join-machine";
 import { keptComputers, onComputers } from "@/lib/pairing/anywhere-store";
 import type { ListedComputer } from "@/lib/pairing/computers";
@@ -47,13 +48,7 @@ export function useAnywhereJoin(): { state: JoinState; join: (t: JoinTarget) => 
     for (const e of m.effects) {
       if (done.current.has(e)) continue;
       done.current.add(e);
-      const { attempt, target } = e;
-      const onCode = (code: string) => dispatch({ type: "code", attempt, code });
-      const joined = "link" in target ? Promise.resolve().then(() => readLink(target.link)).then((l) => joinComputer(l.offer, null, onCode, l.site)) : joinComputer(target.offer, target.account, onCode);
-      joined.then(
-        (c) => dispatch({ type: "connected", attempt, name: c.name, models: c.models.length, first: anywhereModels([c])[0]?.id ?? null, guest: !!c.guest }),
-        (err: unknown) => dispatch({ type: "failed", attempt, error: err instanceof Error ? err.message : String(err) }),
-      );
+      runJoin(e, dispatch);
     }
   }, [m.effects]);
   return { state: m.state, join: useCallback((target) => dispatch({ type: "join", target }), []) };
@@ -71,13 +66,12 @@ export function useSharingComputers(): { list: AccountComputers; relay: boolean 
   const [relay, setRelay] = useState(true);
   useEffect(() => {
     let live = true;
-    const get = (path: string) => fetch(path, { cache: "no-store", signal: AbortSignal.timeout(15_000) }).then((r) => (r.ok ? r.json() : null), () => null) as Promise<unknown>;
-    const desktop = !!desktopBridge();
-    if (!desktop) void get("/api/remote").then((v) => live && v && setRelay((v as { on?: boolean }).on === true));
-    const self = desktop ? desktopCall<{ computer?: string }>("account:status").then((a) => a.computer ?? null, () => null) : Promise.resolve(null);
-    void Promise.all([get("/api/account/computers"), self]).then(
-      ([v, own]) => live && setList({ status: "ready", computers: ((v as { computers?: ListedComputer[] } | null)?.computers ?? []).filter((c) => c.models && c.id !== own) }),
-    );
+    if (!desktopBridge()) {
+      void fetch("/api/remote", { cache: "no-store", signal: AbortSignal.timeout(15_000) })
+        .then((r) => (r.ok ? r.json() : null), () => null)
+        .then((v: { on?: boolean } | null) => live && v && setRelay(v.on === true));
+    }
+    void sharingComputers().then((computers) => live && setList({ status: "ready", computers }));
     return () => {
       live = false;
     };
