@@ -3,7 +3,7 @@
  * helper is a real process speaking `ngtr-input --screen`'s lines (its own side is tested in desktop/native/input).
  */
 
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -18,7 +18,11 @@ vi.mock("../programs.js", () => ({ program: () => helper, inputEnv: () => ({}), 
 const rect = { x: 0, y: 0, width: 100, height: 80 };
 const facts = { screens: [{ id: 1, bounds: rect, work: rect }], recording: true, accessibility: false };
 /** An op not named here fails; `before` is said ahead of an answer, `exit` ends the program instead. */
-const answers = (c: Record<string, unknown>) => writeFileSync(config, JSON.stringify(c));
+const answers = (c: Record<string, unknown>) => {
+  // Put in place whole: the helper may be reading it for a call nobody waits for (`close`).
+  writeFileSync(`${config}.new`, JSON.stringify(c));
+  renameSync(`${config}.new`, config);
+};
 const asked = (): Record<string, unknown>[] => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
 
 writeFileSync(
