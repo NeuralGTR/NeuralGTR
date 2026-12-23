@@ -620,9 +620,11 @@ hand and on pull requests that change the packaging, never on a release, and rea
 | Staying awake while something runs | `caffeinate` | The system's execution state | GNOME's session, the desktop's power service, or the portal |
 | Opening a file or folder | `open` | The shell | `xdg-open` |
 | Showing it in its folder | `open -R` | The shell | The file manager over D-Bus, or its folder is opened |
+| The clipboard's text | The pasteboard | The clipboard | X11's selection, or Wayland's data-control protocol |
 | The system's proxy | `scutil`; an automatic file through CFNetwork | Internet Settings; an automatic file through .NET | The portal; on KDE its own settings |
 
-Only full paths to something that is there are opened. However many parts of the host want the computer awake, one lock is held, and
+Only full paths to something that is there are opened. The clipboard is read only for the agent's `read_clipboard`, which the host has
+asked the user about by then, in a dialog, every time; a clipboard that isn't shared is an error, never an empty text. However many parts of the host want the computer awake, one lock is held, and
 the system ends it with the app, even after a crash.
 
 An automatic configuration file (PAC) is a program that may come from the network, so the system runs it in a process of its own, which
@@ -738,7 +740,7 @@ hangs or speaks another version.
 - **The rest of Code:** the other tabs of the Inspector, commits, renaming, and settings.
 - **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; it isn't drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
-- **Screen control and reading the clipboard.** The window refuses these questions.
+- **Screen control.** The window refuses its questions, so it doesn't start.
 - **Formulas** are shown as they are written.
 - **The built-in browser.** It needs a web view. The agent isn't offered the browser tools.
 - **What belongs to the app's own window and package:** windows and their tabs, shortcuts that work outside the window, and the anonymous install

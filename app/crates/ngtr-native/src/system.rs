@@ -4,8 +4,8 @@ use std::path::Path;
 
 use ngtr_client::{Client, FromHost, Question, State};
 use ngtr_package::NAME;
-use ngtr_protocol::{Answer, Ask, Awake as Kept};
-use ngtr_system::{Awake, Level, beep, open, proxy, reveal};
+use ngtr_protocol::{Answer, Ask, Awake as Kept, Secret};
+use ngtr_system::{Awake, Level, beep, copied, open, proxy, reveal};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
@@ -55,7 +55,7 @@ fn answer(q: Question, awake: &mut Awake) -> Option<Question> {
             awake.stop(*id);
             q.answer(Answer::Done);
         }
-        Ask::OpenPath { .. } | Ask::Reveal { .. } | Ask::Beep {} | Ask::ResolveProxy { .. } => {
+        Ask::OpenPath { .. } | Ask::Reveal { .. } | Ask::Beep {} | Ask::ResolveProxy { .. } | Ask::ReadClipboard {} => {
             // Each waits for a program or the desktop.
             tokio::task::spawn_blocking(move || {
                 let done = match &q.ask {
@@ -65,6 +65,10 @@ fn answer(q: Question, awake: &mut Awake) -> Option<Question> {
                         let proxy = proxy(url);
                         return q.answer(Answer::Proxy { proxy });
                     }
+                    Ask::ReadClipboard {} => match copied() {
+                        Ok(text) => return q.answer(Answer::Text { text: Secret(text) }),
+                        Err(why) => Err(why),
+                    },
                     _ => {
                         beep();
                         Ok(())
@@ -134,12 +138,12 @@ mod tests {
             assert_eq!((&said["id"], &said["ok"]), (&json!(id), &json!(ok)), "{what} {arg}");
         }
 
-        // The user's own decisions are the window's.
-        let ask = json!({"t": "ask", "id": 9, "what": "clipboard.read", "arg": {}});
+        // The rest is the window's.
+        let ask = json!({"t": "ask", "id": 9, "what": "window.show", "arg": {"session": null}});
         to_app.send(ask.to_string()).await.unwrap();
         let FromHost::Question(q) = to_window.recv().await.unwrap() else {
             panic!("not a question")
         };
-        assert_eq!(q.ask, Ask::ReadClipboard {});
+        assert_eq!(q.ask, Ask::ShowWindow { session: None });
     }
 }

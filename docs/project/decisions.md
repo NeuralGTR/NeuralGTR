@@ -3967,6 +3967,7 @@ Owner's decision. It replaces [2026-11-25](#2026-11-25-neuralgtr-desktop-on-elec
 - **What the system does for the app** (`ngtr-system`) goes through the system's own programs and D-Bus, so our code stays free of
   `unsafe`. Only Windows needs packages for it: keepawake and opener (MIT) and windows-registry (MIT or Apache-2.0). keepawake isn't
   used on Linux, where it doesn't ask GNOME. zbus stays on 5, which has blocking calls and is built for the window anyway.
+  The clipboard is read with arboard (MIT or Apache-2.0), which the window has already.
 - **An automatic proxy file is run by the system** (CFNetwork through `osascript`, .NET through PowerShell, the portal on Linux), not
   by a JavaScript engine of ours or the host's Node: it may come from an untrusted network, and Node's `vm` is no sandbox.
 - **New packages:** ureq, semver, tempfile and sys-locale (MIT or Apache-2.0), aws-lc-rs (ISC and Apache-2.0; rustls uses it already).
