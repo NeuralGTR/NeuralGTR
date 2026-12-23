@@ -140,6 +140,11 @@
   { "type": "code.hooks.save", "rows": [{ "event": "turn_end", "tools": "", "command": "npm test", "timeout": "30" }] },
   { "type": "code.mcp" },
   { "type": "code.mcp.save", "rows": [{ "name": "files", "type": "stdio", "command": "npx", "args": "files-server", "url": "", "secrets": "FILES_KEY" }] },
+  { "type": "code.plugins", "ask": true },
+  { "type": "code.browser", "pair": true },
+  { "type": "code.phones" },
+  { "type": "anywhere" },
+  { "type": "pair", "relay": "https://relay.example", "guest": { "label": "Sam", "perDay": 200, "days": 7 } },
   { "type": "skills.all" },
   { "type": "skills.text", "name": "summarize", "from": "chat" },
   { "type": "skills.on", "name": "translate", "on": false }

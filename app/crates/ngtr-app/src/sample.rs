@@ -14,9 +14,11 @@ use crate::attach::Handed;
 use crate::chats::Asked;
 use crate::code_settings::CodingAsk;
 use crate::desk::{Desk, Msg, Out, Tag};
+use crate::joins::JoinAsk;
 use crate::mention::Half;
 use crate::overview::Fact;
 use crate::panes::PaneAsk;
+use crate::plugins_settings::PlugAsk;
 use crate::projects::Ask as ProjectAsk;
 use crate::share::Ask as ShareAsk;
 use crate::skills::SkillAsk;
@@ -86,6 +88,13 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                 Out::Call(tag @ Tag::Chat(Asked::Coding(CodingAsk::Servers | CodingAsk::SignIns)), ..) => {
                     Some((tag.clone(), crate::chats_sample::coded("code.mcp")))
                 }
+                Out::Call(tag @ Tag::Chat(Asked::Join(asked)), ..) => match asked {
+                    JoinAsk::Plugin(PlugAsk::List) => Some((tag.clone(), crate::chats_sample::answered("code.plugins"))),
+                    JoinAsk::Browser(_) => Some((tag.clone(), crate::chats_sample::browser())),
+                    JoinAsk::Phones => Some((tag.clone(), crate::chats_sample::answered("code.phones"))),
+                    JoinAsk::Anywhere => Some((tag.clone(), crate::chats_sample::answered("anywhere"))),
+                    _ => None,
+                },
                 Out::Call(Tag::Chat(Asked::Engines), ..) => Some((Tag::Chat(Asked::Engines), crate::chats_sample::engines())),
                 Out::Call(Tag::Chat(Asked::Devices), ..) => Some((Tag::Chat(Asked::Devices), crate::chats_sample::devices())),
                 Out::Call(tag @ Tag::Chat(Asked::Project(ask)), ..) => match ask {

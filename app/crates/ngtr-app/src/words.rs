@@ -16,6 +16,7 @@ catalogs!(
     ["en", "de", "fr", "es", "pt-BR", "ja", "zh-Hans"],
     [
         "account",
+        "anywhere",
         "chat",
         "code",
         "common",
@@ -456,6 +457,10 @@ mod tests {
             include_str!("models_settings_view.rs"),
             include_str!("knowledge_settings.rs"),
             include_str!("connectors_settings.rs"),
+            include_str!("plugins_settings.rs"),
+            include_str!("devices_settings.rs"),
+            include_str!("anywhere_settings.rs"),
+            include_str!("joins.rs"),
             include_str!("code_settings.rs"),
             include_str!("code_lists_settings.rs"),
             include_str!("presets_settings.rs"),
@@ -482,6 +487,7 @@ mod tests {
                     "settings.",
                     "account.",
                     "localModels.",
+                    "anywhere.",
                     "shortcuts.",
                 ]
                 .iter()

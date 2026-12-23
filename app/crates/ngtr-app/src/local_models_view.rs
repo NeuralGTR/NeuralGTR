@@ -285,6 +285,7 @@ impl Page<'_> {
             .maybe(trouble);
         page.child(top)
             .child(self.yours(l))
+            .maybe(self.anywhere(l.models.iter().any(|m| m.offered)))
             .maybe(self.s.local_api.as_deref().map(|api| self.local_api(api)))
             .maybe((!l.found.is_empty()).then(|| self.found(l)))
             .maybe((!l.suggestions.is_empty()).then(|| self.recommended(l)))

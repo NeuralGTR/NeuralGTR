@@ -3,16 +3,18 @@ import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import type { PluginInfo } from "@/lib/agent/plugins";
 import type { CodeHook, McpServerInput, McpServerView } from "@/lib/agent/sessions";
 import type { ApiStatus } from "@/lib/models/local-api-status";
 import type { DownloadState, ImportView, LocalModel, LocalStatus, RepoFiles, SearchResult, Suggestion } from "@/lib/models/local-models";
+import type { ShownPhone } from "@/lib/pairing/shown";
 import { decodeDeviceConnections, externalModelId, PROVIDERS_HEADER } from "@/lib/models/providers";
 
 import { formatter } from "@/lib/i18n/core";
 
 import type { HeadlessWorkspace } from "./headless";
 import { becomePage } from "./page/page";
-import { applyChatEvent, type ChatEvent, type ChatState, type CodeHooks, type CodeServers, type SkillsAll } from "./protocol";
+import { applyChatEvent, type ChatEvent, type AnywhereView, type ChatState, type CodeHooks, type CodeServers, type PairView, type PhonesView, type PluginView, type SkillsAll } from "./protocol";
 import { chatEvents } from "./publish";
 
 /**
@@ -117,6 +119,24 @@ const mcp: { apps: boolean; servers: McpServerView[]; saved: McpServerInput[] } 
 const TOKEN = "made-up-token";
 let hooks: CodeHook[] = [{ event: "after_tool", tools: ["edit_file"], command: "npx eslint", timeout: 30 }];
 
+const plugins: PluginInfo[] = [
+  { id: "notes", scope: "user", name: "Notes", version: "1.2.0", description: "Keeps notes of a session.", dir: "/made-up/notes", approved: true, source: { kind: "npm", name: "@team/notes", version: "1.2.0", integrity: "sha512-made-up" }, adds: { hooks: ["turnEnd"], themes: [], buttons: [], commands: ["note", "notes"], panels: ["Notes"] } },
+  { id: "dusk", scope: "user", name: "Dusk", dir: "/made-up/dusk", approved: false, source: { kind: "git", url: "https://github.com/team/dusk.git", commit: "0123456789abcdef0123456789abcdef01234567", ref: "main" }, adds: { hooks: [], themes: ["Dusk"], buttons: [], commands: [], panels: [] } },
+  { id: "broken", scope: "user", name: "broken", dir: "/made-up/broken", approved: false, error: "plugin.json isn't valid JSON." },
+];
+/** What connects to this computer. The times are far from any midnight, so they read the same everywhere. */
+const PAIRED = Date.UTC(2026, 11, 20, 12);
+const phone = { relay: "https://relay.example", createdAt: PAIRED, access: "steer" } as const;
+const phones: ShownPhone[] = [
+  { ...phone, id: "p1", name: "Phone", notifications: true },
+  { ...phone, id: "p2", name: "Tablet", use: "models" },
+  { ...phone, id: "p3", name: "Sam", use: "models", guest: { label: "Sam", perDay: 200 }, usedToday: 12 },
+  { ...phone, id: "p4", name: "Kim", use: "models", guest: { label: "Kim", perDay: 0, until: Date.UTC(2025, 11, 20, 12) } },
+];
+let pairing = false;
+const pairs: Record<string, unknown>[] = [];
+const LINK = "https://relay.example/pair#made-up-code";
+
 async function main(channel: string, arg: unknown): Promise<unknown> {
   const a = arg as { name?: string; value?: string | null };
   if (channel === "local-api:set" && (arg as { port?: number }).port === 80) throw new Error("Pick a port from 1024 to 65535.");
@@ -125,6 +145,19 @@ async function main(channel: string, arg: unknown): Promise<unknown> {
   if (channel.startsWith("local-api:")) return api;
   if (channel.startsWith("local-models:")) return localMain(channel, (arg ?? {}) as object);
   switch (channel) {
+    case "code:plugins":
+      if ((arg as { ask: boolean }).ask) plugins[1].approved = true;
+      return { plugins };
+    case "phone:list":
+      return { phones, relay: "https://relay.example", keychain: true, listed: true, trust: "ask", account: "https://example.test" };
+    case "phone:pair":
+      pairs.push(arg as Record<string, unknown>);
+      return { link: LINK, expiresAt: PAIRED };
+    case "anywhere:get":
+      return { on: true, awake: false, trust: "ask" };
+    case "agent:command":
+      if ((arg as { type: string }).type !== "browser.status") return void (pairing = (arg as { type: string }).type === "browser.pair");
+      return { port: 4711, connected: [{ browser: "Chrome", version: "150" }], paired: 1, ...(pairing ? { pairing: { code: "123456", expires: PAIRED } } : {}) };
     case "agent:providers-get":
       return { keychain: true, providers: kept.providers, search: kept.search };
     case "agent:providers":
@@ -716,6 +749,44 @@ describe("chats without a page", () => {
     expect(saved.remote.at(-1)).toMatchObject({ name: "docs", url: "https://docs.example/mcp" });
     expect(saved.rows.find((r) => r.name === "docs")?.secrets, "a value is never given back").toBe("X-Key");
     await expect(w.command({ type: "code.mcp.save", rows: [{ name: "x", type: "ftp" }] })).rejects.toThrow("type");
+  });
+
+  it("tells what connects to this computer: plugins, the browser, phones and Local Anywhere", async () => {
+    const before = (await answer({ type: "code.plugins" })) as PluginView[];
+    expect(before.map((p) => [p.on, p.source, p.error])).toEqual([[true, "npm", null], [false, "git", null], [false, null, "plugin.json isn't valid JSON."]]);
+    expect(before[0]).toMatchObject({ adds: "Adds: 1 hook (turnEnd), commands /note, /notes, panel Notes", from: "From npm: @team/notes 1.2.0" });
+    expect(before[1].from).toBe("From Git: github.com/team/dusk at 0123456 (main)");
+    expect((await w.command({ type: "code.plugins", ask: true }) as PluginView[])[1].on).toBe(true);
+
+    expect(await w.command({ type: "code.browser" })).toMatchObject({ code: null, paired: true, failed: false });
+    expect(await answer({ type: "code.browser", pair: true })).toMatchObject({ code: "123456", summary: expect.stringContaining("Chrome 150") });
+    expect(await w.command({ type: "code.browser", pair: false })).toMatchObject({ code: null });
+
+    const paired = (await answer({ type: "code.phones" })) as PhonesView;
+    expect(paired).toMatchObject({ account: "example.test", trust: "ask", phones: [{ id: "p1", access: "steer" }] });
+    expect(paired.phones[0].line).toMatch(/^Through relay\.example · paired .* · notifications on$/);
+
+    const now = (await answer({ type: "anywhere" })) as AnywhereView;
+    expect(now).toMatchObject({ on: true, account: true, relay: "https://example.test", devices: [{ id: "p2" }], lengths: [1, 7, 30, 0] });
+    expect(now.guests.map((g) => [g.line.split(" · ")[0], g.ended])).toEqual([["12 of 200 today", false], ["0 requests today", true]]);
+  });
+
+  it("makes a pairing link with its code, for Code, the user's own devices and a guest", async () => {
+    const made = (await answer({ type: "pair", relay: "https://relay.example", access: "watch" })) as PairView;
+    expect(made.link).toBe(LINK);
+    expect(made.code.every((r) => r.length === made.code.length && /^[01]+$/.test(r))).toBe(true);
+    expect(made.code[2].slice(0, 9), "a corner, inside the light edge").toBe("001111111");
+    await w.command({ type: "pair", relay: "https://relay.example" });
+    await w.command({ type: "pair", relay: "https://relay.example", guest: { label: " Sam ", perDay: 5, days: 0 } });
+    await w.command({ type: "pair", relay: "https://relay.example", guest: { label: "Sam", perDay: 5, days: 7 } });
+    expect(pairs).toEqual([
+      { relay: "https://relay.example", access: "watch" },
+      { relay: "https://relay.example", use: "models" },
+      { relay: "https://relay.example", use: "models", guest: { label: "Sam", perDay: 5 } },
+      { relay: "https://relay.example", use: "models", guest: { label: "Sam", perDay: 5, until: expect.any(Number) } },
+    ]);
+    await expect(w.command({ type: "pair", relay: "https://relay.example", access: "root" })).rejects.toThrow("access");
+    await expect(w.command({ type: "pair", relay: "https://relay.example", guest: { label: "Sam", perDay: 5, days: 9000 } })).rejects.toThrow("days");
   });
 
   it("lists every skill, turns one off for chats and Code, and gives one as it is written", async () => {

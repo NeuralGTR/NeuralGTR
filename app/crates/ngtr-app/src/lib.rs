@@ -3,6 +3,7 @@
 //! host or a screen; `link` is the real connection.
 
 pub mod about_settings;
+mod anywhere_settings;
 mod attach;
 mod automations;
 mod bars;
@@ -18,7 +19,9 @@ mod code_settings;
 mod connectors_settings;
 mod describe;
 mod desk;
+mod devices_settings;
 mod foot;
+mod joins;
 mod knowledge_settings;
 mod life;
 pub mod link;
@@ -35,6 +38,7 @@ mod models_settings_view;
 mod overview;
 mod own_models;
 mod panes;
+mod plugins_settings;
 mod presets_settings;
 mod preview;
 mod project_dialog;

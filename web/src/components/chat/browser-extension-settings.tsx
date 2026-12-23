@@ -1,10 +1,11 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { desktopBrowserCommand, desktopBrowserStatus } from "@/lib/browser/client";
 import type { BrowserLinkStatus } from "@/lib/browser/link";
+import { browserSummary } from "@/lib/browser/summary";
 
 import { Row, secondaryBtn } from "./settings-controls";
 
@@ -15,7 +16,6 @@ import { Row, secondaryBtn } from "./settings-controls";
  */
 export function BrowserExtensionSettings() {
   const tr = useTranslations("settings.browserExtension");
-  const format = useFormatter();
   const [status, setStatus] = useState<BrowserLinkStatus | null>(null);
   const [error, setError] = useState("");
 
@@ -38,17 +38,6 @@ export function BrowserExtensionSettings() {
 
   if (!status) return null;
   const pairing = status.pairing;
-  const browsers = format.list(status.connected.map((c) => `${c.browser} ${c.version}`.trim()), "and");
-  const summary = status.error
-    ? status.error
-    : status.connected.length
-      ? tr("summary.connected", { browsers })
-      : status.paired
-        ? tr("summary.paired", { count: status.paired })
-        : status.account
-          ? tr("summary.notConnected")
-          : tr("summary.notPaired");
-
   return (
     <Row
       title={tr("browserExtension")}
@@ -56,7 +45,7 @@ export function BrowserExtensionSettings() {
       stack
     >
       <div className="flex flex-col gap-2 text-sm">
-        <p className="text-muted">{summary}</p>
+        <p className="text-muted">{browserSummary(status)}</p>
         {pairing ? (
           <div className="flex flex-wrap items-center gap-3">
             <span>

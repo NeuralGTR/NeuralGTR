@@ -8,7 +8,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{ConnectorPlace, CustomSave, Effect, Extra, HookRow, McpRow, Question, is_false};
+use crate::{Access, ConnectorPlace, CustomSave, Effect, Extra, HookRow, Invite, McpRow, Question, is_false};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -578,6 +578,31 @@ pub enum ChatCommand {
     CodeMcp,
     #[serde(rename = "code.mcp.save")]
     CodeMcpSave { rows: Vec<McpRow> },
+    /// Answers a list of [`Plugin`](crate::Plugin). With `ask`, the host first asks the user about each one that isn't on yet.
+    #[serde(rename = "code.plugins")]
+    CodePlugins { ask: bool },
+    /// Answers [`BrowserLink`](crate::BrowserLink), or nothing while it can't be told. `pair` starts or ends a pairing first.
+    #[serde(rename = "code.browser")]
+    CodeBrowser {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pair: Option<bool>,
+    },
+    /// Answers [`Phones`](crate::Phones).
+    #[serde(rename = "code.phones")]
+    CodePhones,
+    /// Answers [`Anywhere`](crate::Anywhere).
+    #[serde(rename = "anywhere")]
+    Anywhere,
+    /// Answers [`PairLink`](crate::PairLink) for one device: for Code when it says an `access`, else for the models. The
+    /// notice `phone:paired` says when it was used.
+    #[serde(rename = "pair")]
+    Pair {
+        relay: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        access: Option<Access>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        guest: Option<Invite>,
+    },
 }
 
 /// Whose a skill is outside a project: the user's own, or built in for chats or for Code.

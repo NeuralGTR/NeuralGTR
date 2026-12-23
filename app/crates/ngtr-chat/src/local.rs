@@ -135,6 +135,9 @@ pub struct LocalModel {
     /// The last check on each engine.
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub speeds: IndexMap<String, Speed>,
+    /// In the model menus.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub offered: bool,
     /// One of the user's own, on another model here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub custom: Option<Custom>,

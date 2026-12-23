@@ -251,7 +251,9 @@ impl Page<'_> {
                 .child(card)
                 .maybe(self.own_dialog())
                 .maybe(self.local_question())
-                .maybe(self.skill_question()),
+                .maybe(self.skill_question())
+                .maybe(self.guest_question())
+                .maybe(self.pair_dialog()),
         )
     }
 

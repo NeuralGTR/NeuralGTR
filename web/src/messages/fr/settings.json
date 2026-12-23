@@ -367,6 +367,7 @@
     "copyLink": "Copier le lien",
     "pairedWithItShows": "Associé à {name}. Il apparaît dans la liste ; vous pouvez l’y retirer à tout moment.",
     "pairingCode": "Code d’association",
+    "expired": "Le code a expiré avant qu’un appareil l’utilise. Créez-en un nouveau.",
     "access": {
       "watch": "Observer seulement",
       "steer": "Répondre et orienter",

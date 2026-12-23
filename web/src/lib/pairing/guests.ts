@@ -29,6 +29,8 @@ export const GUEST_INVITE_TTL_MS = 24 * 60 * 60_000;
 /** People one computer shares its models with, on top of the owner's own devices. */
 export const MAX_GUESTS = 20;
 export const DEFAULT_PER_DAY = 200;
+/** How long an invite may let someone in, in days; 0 is until the owner removes them. */
+export const GUEST_LENGTHS = [1, 7, 30, 0] as const;
 const MAX_PER_DAY = 100_000;
 /** The furthest end date an invite may have, from now. */
 const MAX_DAYS = 366;

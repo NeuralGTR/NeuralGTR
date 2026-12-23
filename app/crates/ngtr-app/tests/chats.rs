@@ -2095,3 +2095,192 @@ fn a_catalog_of_skills_is_added_updated_and_removed_after_a_yes() {
     answer(&mut s, &stage, asked, Ok(Value::Null));
     assert!(s.look().contains("Removed."));
 }
+
+/// What was asked about plugins, browsers and devices.
+fn join_calls(stage: &Stage) -> Vec<(ChatAsked, &'static str, Value)> {
+    let call = |o| match o {
+        Out::Call(Tag::Chat(asked @ ChatAsked::Join(_)), channel, arg) => Some((asked, channel, arg.unwrap_or_default())),
+        _ => None,
+    };
+    stage.take().into_iter().filter_map(call).collect()
+}
+
+/// The one call besides the look at the browser link, which goes on while the page is open, and the plugins read again.
+fn join_call(stage: &Stage) -> (ChatAsked, &'static str, Value) {
+    let mut all = join_calls(stage);
+    all.retain(|c| c.2["type"] != "code.browser" && c.2["ask"] != false);
+    assert_eq!(all.len(), 1, "{all:?}");
+    all.remove(0)
+}
+
+#[test]
+fn a_plugin_is_installed_updated_and_removed_with_what_came_of_it_said() {
+    let (mut s, stage) = settings("Code");
+    let look = s.look();
+    for words in [
+        "Notes",
+        "1.2.0",
+        "Adds: 1 hook (turnEnd)",
+        "From Git: github.com/team/dusk at 0123456 (main)",
+        "Can't be used: plugin.json isn't valid JSON.",
+        "Not turned on yet",
+    ] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    assert!(s.click("#install-plugin").is_err(), "there is nothing to install");
+    s.fill("#plugin-source", "@team/tidy@1.0.0").unwrap();
+    s.click("#install-plugin").unwrap();
+    let (asked, channel, arg) = join_call(&stage);
+    assert_eq!((channel, arg), ("code:plugin-install", json!({ "source": "@team/tidy@1.0.0" })));
+    assert!(s.look().contains("Fetching…"));
+    assert!(s.click("#check-notes").is_err(), "one thing at a time");
+    // Closed the question: what was typed stays.
+    answer(&mut s, &stage, asked, Ok(json!({ "id": null })));
+    assert!(s.look().contains("Nothing was installed."));
+    assert_eq!(s.find("#plugin-source").unwrap().value.as_deref(), Some("@team/tidy@1.0.0"));
+    s.click("#check-dusk").unwrap();
+    let (asked, channel, arg) = join_call(&stage);
+    assert_eq!((channel, arg), ("code:plugin-check", json!({ "id": "dusk" })));
+    answer(&mut s, &stage, asked, Ok(json!({ "newest": "fedcba9876543210" })));
+    assert!(s.look().contains("Update to fedcba9…"), "a commit is told short: {}", s.look());
+    s.click("#update-dusk").unwrap();
+    let (asked, ..) = join_call(&stage);
+    answer(&mut s, &stage, asked, Err("The repository didn't answer.".to_owned()));
+    assert!(s.look().contains("The repository didn't answer."));
+    s.click("#remove-dusk").unwrap();
+    let (asked, channel, _) = join_call(&stage);
+    assert_eq!(channel, "code:plugin-remove");
+    answer(&mut s, &stage, asked, Ok(json!({ "removed": true })));
+    assert!(s.look().contains("Dusk was removed."));
+    s.click("#review-plugins").unwrap();
+    assert!(
+        join_calls(&stage)
+            .iter()
+            .any(|c| c.2 == json!({ "type": "code.plugins", "ask": true }))
+    );
+    s.click("#off-notes").unwrap();
+    assert_eq!(join_call(&stage).1, "code:plugin-forget");
+}
+
+#[test]
+fn a_browser_is_paired_with_a_code_and_the_link_is_looked_at_while_the_page_is_open() {
+    let (mut s, stage) = settings("Code");
+    assert!(s.look().contains("Connected: Chrome 150."));
+    s.click("#pair-browser").unwrap();
+    let (asked, _, command) = join_calls(&stage).pop().unwrap();
+    assert_eq!(command, json!({ "type": "code.browser", "pair": true }));
+    answer(&mut s, &stage, asked.clone(), Ok(chats_sample::answered("code.browser")));
+    assert_eq!(s.find("#browser-code").unwrap().name, "123456");
+    assert!(!s.look().contains("<b>"));
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    s.click("#cancel-browser").unwrap();
+    assert_eq!(join_calls(&stage).pop().unwrap().2["pair"], false);
+    s.click("tab \"Memory\"").unwrap();
+    stage.take();
+    answer(&mut s, &stage, asked, Ok(chats_sample::browser()));
+    s.wait(4.0);
+    assert!(join_calls(&stage).is_empty(), "nobody looks at it any more");
+}
+
+#[test]
+fn a_phone_is_paired_with_a_link_that_ends_when_it_is_closed_used_or_too_old() {
+    let (mut s, stage) = settings("Code");
+    s.fill("#phone-relay", " https://relay.test ").unwrap();
+    s.click("#pair-phone").unwrap();
+    let (asked, _, command) = join_call(&stage);
+    assert_eq!(command, json!({ "type": "pair", "relay": "https://relay.test", "access": "steer" }));
+    assert!(s.look().contains("Connecting to the relay…"));
+    let made = |ends: i64| {
+        let mut made = chats_sample::answered("pair");
+        made["expiresAt"] = json!(ends);
+        made
+    };
+    answer(&mut s, &stage, asked, Ok(made(i64::MAX / 2)));
+    assert!(s.find("image \"Pairing code\"").is_ok(), "{}", s.look());
+    assert!(!s.look().contains("made-up-code"), "the link is copied, not shown");
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    s.click("#copy-pair-link").unwrap();
+    s.key("escape").unwrap();
+    assert_eq!(join_call(&stage).1, "phone:cancel");
+    assert!(s.find("#pair").is_err());
+
+    // Used: the list is read again when the host says it changed.
+    s.click("#pair-phone").unwrap();
+    let (asked, ..) = join_call(&stage);
+    answer(&mut s, &stage, asked, Ok(made(i64::MAX / 2)));
+    stage.say(Msg::Notice("phone:paired".to_owned(), json!({ "id": "p9", "name": "Pocket" })));
+    stage.say(Msg::Notice("phone:changed".to_owned(), json!([])));
+    s.settle();
+    assert!(s.look().contains("Paired with Pocket."));
+    assert_eq!(join_call(&stage).2, json!({ "type": "code.phones" }));
+    s.key("escape").unwrap();
+    assert!(
+        join_calls(&stage).iter().all(|c| c.1 != "phone:cancel"),
+        "there is no link to take back"
+    );
+
+    // Too old already.
+    s.click("#pair-phone").unwrap();
+    let (asked, ..) = join_call(&stage);
+    answer(&mut s, &stage, asked, Ok(made(0)));
+    s.wait(0.2);
+    assert!(s.look().contains("The code expired before a device used it."));
+    assert_eq!(join_call(&stage).1, "phone:cancel");
+}
+
+#[test]
+fn a_paired_device_may_do_what_is_chosen_for_it() {
+    let (mut s, stage) = settings("Code");
+    assert!(s.look().contains("Through relay.example · paired Dec 20, 2026 · notifications on"));
+    s.click("#access-p1").unwrap();
+    s.settle();
+    s.click("list-box-option \"Watch only\"").unwrap();
+    assert_eq!(join_call(&stage).2, json!({ "id": "p1", "access": "watch" }));
+    s.click("#phones-trust").unwrap();
+    s.settle();
+    s.click("list-box-option \"Full control, without asking\"").unwrap();
+    let (asked, channel, arg) = join_call(&stage);
+    assert_eq!((channel, arg), ("phone:set-trust", json!({ "trust": "full" })));
+    answer(&mut s, &stage, asked, Err("Not a choice.".to_owned()));
+    assert!(s.look().contains("Not a choice."));
+    s.click("#phones-listed").unwrap();
+    assert_eq!(join_call(&stage).2, json!({ "on": false }));
+    assert!(s.find("#phones-trust").is_err());
+    s.click("#remove-p1").unwrap();
+    assert_eq!(join_call(&stage).1, "phone:remove");
+}
+
+#[test]
+fn local_anywhere_lets_in_the_users_devices_and_people_they_invite() {
+    let (mut s, stage) = settings("Models");
+    let look = s.look();
+    for words in ["Tablet", "Since Dec 20, 2026", "Sam", "12 of 200 today", "0 requests today · ended"] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    s.fill("#limit-p3", "50 a day").unwrap();
+    s.key("enter").unwrap();
+    let (asked, channel, arg) = join_call(&stage);
+    assert_eq!((channel, arg), ("phone:set", json!({ "id": "p3", "guest": { "perDay": 50 } })));
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    assert_eq!(join_call(&stage).2, json!({ "type": "anywhere" }), "read again");
+
+    s.click("#remove-p3").unwrap();
+    assert!(join_calls(&stage).is_empty(), "asked about first");
+    s.click("#sure").unwrap();
+    assert_eq!(join_call(&stage).1, "phone:remove");
+
+    s.fill("#guest-name", " Lee ").unwrap();
+    s.click("#invite-guest").unwrap();
+    let (asked, _, command) = join_call(&stage);
+    let guest = json!({ "label": "Lee", "perDay": 200, "days": 7 });
+    assert_eq!(command, json!({ "type": "pair", "relay": "https://example.test", "guest": guest }));
+    answer(&mut s, &stage, asked, Err("You can share with up to 20 people.".to_owned()));
+    assert!(s.look().contains("You can share with up to 20 people."));
+    s.key("escape").unwrap();
+    s.click("#anywhere-awake").unwrap();
+    assert_eq!(join_call(&stage).2, json!({ "awake": true }));
+}

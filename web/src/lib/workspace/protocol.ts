@@ -9,6 +9,7 @@ import type { CodeSettings } from "@/lib/agent/code-settings";
 import type { EditorSetup } from "@/lib/agent/editor-setup";
 import type { HookRow } from "@/lib/agent/hook-rows";
 import type { McpRow } from "@/lib/agent/mcp-rows";
+import type { PluginSource } from "@/lib/agent/plugins";
 import type { Effect } from "@/lib/agent/policy";
 import type { Mode } from "@/lib/agent/tools";
 import type { AvatarBlend } from "@/lib/accounts/avatar";
@@ -28,6 +29,7 @@ import type { ChatUsage } from "@/lib/chat/chat-usage";
 import type { ContextUsage } from "@/lib/chat/context-usage";
 import type { ModelSwitch } from "@/lib/chat/model-switch";
 import type { LanguageChoice } from "@/lib/i18n/language-choice";
+import type { Access, AccountTrust, ModelsTrust } from "@/lib/pairing/pairing";
 import type { Schedule } from "@/lib/schedules/schedules";
 import type { Limits, SchedulesState } from "@/lib/schedules/schedules-machine";
 import type { ShortcutId } from "@/lib/shortcuts";
@@ -258,6 +260,63 @@ export interface CodeServers {
   remote: { name: string; url: string; signedIn: boolean; needsSignIn: boolean }[];
   error: string | null;
   examples: McpRow[];
+}
+
+/** A plugin for Code, in words (lib/agent/plugin-words.ts). Turning it on or off and installing are the main process's calls. */
+export interface PluginView {
+  id: string;
+  name: string;
+  version: string | null;
+  description: string | null;
+  on: boolean;
+  error: string | null;
+  adds: string | null;
+  from: string;
+  /** Installed from npm or a git repository, so it can be updated and removed. */
+  source: PluginSource["kind"] | null;
+}
+
+/** The link to the user's own browser: how it is in one sentence, and the code to type into the extension while it pairs. */
+export interface BrowserLinkView {
+  summary: string;
+  failed: boolean;
+  paired: boolean;
+  code: string | null;
+}
+
+/** Phones and browsers paired for Code. */
+export interface PhonesView {
+  phones: { id: string; name: string; access: Access; line: string }[];
+  /** The relay used last, offered for the next one. */
+  relay: string;
+  keychain: boolean;
+  /** Listed in the account the app is signed in to, whose site is `account`. */
+  listed: boolean;
+  account: string | null;
+  trust: AccountTrust;
+}
+
+/** Local Anywhere: this computer's models for the user's other devices, and for people they invited. */
+export interface AnywhereView {
+  on: boolean;
+  awake: boolean;
+  trust: ModelsTrust;
+  relay: string;
+  keychain: boolean;
+  /** Browsers signed in to the account can reach this computer. */
+  account: boolean;
+  devices: { id: string; name: string; since: string }[];
+  guests: { id: string; name: string; line: string; ended: boolean; perDay: number }[];
+  /** How many requests a day an invite starts with, and the days it may last (0: until removed). */
+  perDay: number;
+  lengths: readonly number[];
+}
+
+/** A pairing link, and its QR code as rows of "1" (dark) and "0", the light edge included. Who has it can connect. */
+export interface PairView {
+  link: string;
+  expiresAt: number;
+  code: string[];
 }
 
 /** The local API for other apps. Its key stays in the host until the user asks to see or copy it (`local.api.key`). */

@@ -5,14 +5,11 @@ import { useState } from "react";
 
 import { TrashIcon } from "@/components/ui/icons";
 import { desktopCall } from "@/lib/desktop/desktop-bridge";
-import { DEFAULT_PER_DAY, guestEnded } from "@/lib/pairing/guests";
+import { DEFAULT_PER_DAY, GUEST_LENGTHS } from "@/lib/pairing/guests";
+import { guestLine, type ShownPhone } from "@/lib/pairing/shown";
 
 import { usePairDialog } from "./pair-dialog";
-import type { ShownPhone } from "./phones-settings";
 import { input, Row, secondaryBtn } from "./settings-controls";
-
-/** How long an invite lets someone in, in days; 0 is until the owner removes them. */
-const LENGTHS = [1, 7, 30, 0] as const;
 
 /**
  * Settings → Models → On this computer → Local Anywhere → People you share with, in NeuralGTR Desktop
@@ -24,7 +21,7 @@ export function AnywhereGuests({ guests, relay, ready, onError }: { guests: Show
   const t = useTranslations("anywhere.guests");
   const [name, setName] = useState("");
   const [perDay, setPerDay] = useState(DEFAULT_PER_DAY);
-  const [days, setDays] = useState<(typeof LENGTHS)[number]>(7);
+  const [days, setDays] = useState<(typeof GUEST_LENGTHS)[number]>(7);
   // The end date, fixed when the button is pressed; the dialog reads `ask` as it was then.
   const [until, setUntil] = useState<number | undefined>(undefined);
   // When the list was drawn, for which invites have ended.
@@ -43,19 +40,13 @@ export function AnywhereGuests({ guests, relay, ready, onError }: { guests: Show
         <ul className="flex flex-col divide-y divide-border">
           {guests.map((p) => {
             const g = p.guest!;
-            const ended = guestEnded(g, now);
+            const line = guestLine(p, g, now);
             return (
               <li key={p.id} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2">
                 <div className="min-w-0 flex-1 basis-40">
                   <p className="truncate text-sm">{p.name}</p>
-                  <p className={`text-xs ${ended ? "text-danger" : "text-muted"}`}>
-                    {g.perDay
-                      ? t("usedOf", {
-                          used: p.usedToday ?? 0,
-                          perDay: g.perDay,
-                        })
-                      : t("usedAny", { used: p.usedToday ?? 0 })}
-                    {g.until ? ` · ${ended ? t("ended", { when: new Date(g.until) }) : t("until", { when: new Date(g.until) })}` : ""}
+                  <p className={`text-xs ${line.ended ? "text-danger" : "text-muted"}`}>
+                    {line.text}
                   </p>
                 </div>
                 <input
@@ -117,8 +108,8 @@ export function AnywhereGuests({ guests, relay, ready, onError }: { guests: Show
           </label>
           <label className="flex min-w-32 flex-1 flex-col gap-1 text-xs text-muted">
             {t("length")}
-            <select value={days} onChange={(e) => setDays(Number(e.target.value) as (typeof LENGTHS)[number])} className={input}>
-              {LENGTHS.map((d) => (
+            <select value={days} onChange={(e) => setDays(Number(e.target.value) as (typeof GUEST_LENGTHS)[number])} className={input}>
+              {GUEST_LENGTHS.map((d) => (
                 <option key={d} value={d}>
                   {t("lengthOption", { days: d })}
                 </option>

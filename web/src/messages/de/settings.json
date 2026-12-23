@@ -367,6 +367,7 @@
     "copyLink": "Link kopieren",
     "pairedWithItShows": "Mit {name} gekoppelt. Es erscheint in der Liste; dort kannst du es jederzeit entfernen.",
     "pairingCode": "Kopplungscode",
+    "expired": "Der Code ist abgelaufen, bevor ein Gerät ihn verwendet hat. Erstelle einen neuen.",
     "access": {
       "watch": "Nur zusehen",
       "steer": "Antworten und lenken",

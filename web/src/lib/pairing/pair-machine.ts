@@ -9,7 +9,8 @@ export type PairState =
   | { status: "starting"; attempt: number }
   | { status: "showing"; attempt: number; link: string; expiresAt: number }
   | { status: "paired"; name: string }
-  | { status: "failed"; error: string };
+  /** `error` null: the code expired before it was used. */
+  | { status: "failed"; error: string | null };
 
 export type PairEvent =
   | { type: "start" }
@@ -47,7 +48,7 @@ export function transition(s: PairState, ev: PairEvent): { state: PairState; eff
       return s.status === "showing" ? { state: { status: "failed", error: ev.error }, effects: [] } : same;
     case "expired":
       if (s.status !== "showing" || s.attempt !== ev.attempt) return same;
-      return { state: { status: "failed", error: "The code expired before a phone scanned it. Make a new one." }, effects: [{ type: "cancel" }] };
+      return { state: { status: "failed", error: null }, effects: [{ type: "cancel" }] };
     case "close":
       if (s.status === "idle") return same;
       return { state: idle, effects: s.status === "starting" || s.status === "showing" ? [{ type: "cancel" }] : [] };

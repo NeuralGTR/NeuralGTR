@@ -12,6 +12,7 @@ use crate::chats::{Act, Asked};
 use crate::code_settings::{Coding, CodingAsk, Codings, tell};
 use crate::connectors_settings::{Plug, Plugs};
 use crate::desk::{Msg, Out, Tag};
+use crate::joins::{Join, Joins};
 use crate::knowledge_settings::{Books, Shelf};
 use crate::models_settings::{Models, ModelsSetup, Was, keeps};
 use crate::shortcuts_settings::{Keys, Recorder};
@@ -93,6 +94,7 @@ pub enum Setting {
     Connectors(Plug),
     Skills(Able),
     Code(Coding),
+    Join(Join),
     Keys(Keys),
     /// Asks the program around the window, about its updates.
     Program(&'static str),
@@ -132,6 +134,7 @@ pub(crate) struct Setup {
     pub plugs: Plugs,
     pub skills: Skills,
     pub code: Codings,
+    pub joins: Joins,
     pub keys: Recorder,
 }
 
@@ -227,6 +230,7 @@ impl Setup {
             (Asked::Keys(id), reply) => self.said = self.keys.replied(id, reply).map(|e| (true, e)),
             (Asked::Skills(ask), reply) => self.skills.replied(ask, reply, out, cx),
             (Asked::Coding(asked), reply) => self.said = self.code.replied(*asked, reply).map(|e| (true, e)),
+            (Asked::Join(asked), reply) => self.joins.replied(asked, reply, out, cx),
             (Asked::SignedIn(name), reply) => {
                 self.plugs.signed(name, reply);
                 if self.open == Some(Section::Code) {
@@ -277,6 +281,7 @@ impl Setup {
         self.of_models(state, out, |models, was, set| models.keep_typed(was, set));
         self.books.keep_typed(out);
         self.code.keep_typed(&state.code.settings, out);
+        self.joins.keep_typed(out);
     }
 
     pub fn act(&mut self, setting: Setting, state: &ChatState, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
@@ -284,6 +289,7 @@ impl Setup {
         match setting {
             Setting::Open(None) => {
                 self.keep_typed(state, out, cx);
+                self.joins.close(out);
                 *self = Setup::default();
             }
             Setting::Open(Some(section)) => {
@@ -296,6 +302,9 @@ impl Setup {
                     self.plugs = Plugs::default();
                     self.skills = Skills::default();
                     self.code = Codings::default();
+                    self.joins.close(out);
+                    self.joins = Joins::default();
+                    self.joins.load(section, out);
                 }
                 if was.is_none() {
                     cx.focus("settings-section");
@@ -427,6 +436,7 @@ impl Setup {
                 self.said = None;
                 self.code.act(what, &state.code.settings, out, cx);
             }
+            Setting::Join(what) => self.joins.act(what, out, cx),
             Setting::Keys(what) => {
                 self.said = None;
                 self.keys.act(what, out, cx);

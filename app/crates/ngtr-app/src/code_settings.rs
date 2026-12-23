@@ -374,6 +374,9 @@ impl Page<'_> {
             ));
             rows.push(self.mcp_apps());
         }
+        rows.push(self.plugins());
+        rows.extend(self.browser_extension());
+        rows.extend(self.phones());
         let reset = self.press(self.code_word("reset"), go(Coding::Reset)).key("reset-code");
         // Its own width on a phone, as the button it is.
         let reset = row().child(reset);

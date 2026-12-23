@@ -367,6 +367,7 @@
     "copyLink": "复制链接",
     "pairedWithItShows": "已与 {name} 配对。它会显示在列表中；你随时可以在那里移除它。",
     "pairingCode": "配对码",
+    "expired": "代码在被设备使用之前已过期。请创建新的代码。",
     "access": {
       "watch": "仅观看",
       "steer": "回答并引导",

@@ -4,29 +4,11 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
-import type { GuestTerms } from "@/lib/pairing/guests";
-import type { PairingUse } from "@/lib/pairing/channel";
 import { ACCESS_LEVELS, ACCOUNT_TRUSTS, type Access, type AccountTrust } from "@/lib/pairing/pairing";
+import { hostOf, phoneLine, type ShownPhone } from "@/lib/pairing/shown";
 
 import { usePairDialog } from "./pair-dialog";
 import { Row, Switch, input, secondaryBtn } from "./settings-controls";
-
-/** A pairing as the main process shows it (no key). */
-export interface ShownPhone {
-  id: string;
-  name: string;
-  relay: string;
-  createdAt: number;
-  access: Access;
-  /** The phone turned notifications on (docs/product/phone.md#notifications). */
-  notifications?: boolean;
-  /** For Code (this section), or for the local models (anywhere-settings.tsx). */
-  use?: PairingUse;
-  /** Another person let in by an invite, with the terms set for them (anywhere-guests.tsx). */
-  guest?: GuestTerms;
-  /** A guest's requests today. */
-  usedToday?: number;
-}
 
 function useAccessText() {
   const t = useTranslations("settings.phones.access");
@@ -162,7 +144,7 @@ export function PhonesSettings() {
         </Row>
       )}
       {phones.filter((p) => p.use !== "models").map((p) => (
-        <Row key={p.id} title={p.name} hint={tr("throughPaired", { hostOf: hostOf(p.relay), when: new Date(p.createdAt), notifications: p.notifications ? "on" : "off" })}>
+        <Row key={p.id} title={p.name} hint={phoneLine(p)}>
           <div className="flex flex-wrap items-center gap-3">
             <AccessPicker value={p.access} onChange={(a) => change(p.id, { access: a })} label={tr("whatMayDo", { name: p.name })} />
             <button type="button" onClick={() => remove(p.id)} className={secondaryBtn}>
@@ -175,11 +157,3 @@ export function PhonesSettings() {
     </>
   );
 }
-
-const hostOf = (url: string) => {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-};

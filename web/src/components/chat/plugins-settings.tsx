@@ -1,9 +1,10 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
+import { pluginAdds, pluginSource } from "@/lib/agent/plugin-words";
 import type { PluginInfo } from "@/lib/agent/plugins";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { installPlugin, newestPlugin, removePlugin, updatePlugin, usePlugins } from "@/lib/desktop/plugins-client";
@@ -23,39 +24,6 @@ const EXAMPLE = "@team/plugin, owner/repo, https://…";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (\w*)Error: /, "");
 const small = "flex min-h-9 items-center rounded-full border border-border px-3 text-xs whitespace-nowrap hover:bg-hover disabled:opacity-50";
-
-/** What a plugin adds, in one line. */
-function Adds({ plugin }: { plugin: PluginInfo }) {
-  const t = useTranslations("settings.plugins");
-  const format = useFormatter();
-  const a = plugin.adds;
-  if (!a) return null;
-  const names = (list: string[]) => ({ count: list.length, names: format.list(list, "unit") });
-  const parts = [
-    a.hooks.length ? t("addsHooks", names(a.hooks)) : "",
-    a.themes.length ? t("addsThemes", names(a.themes)) : "",
-    a.buttons.length ? t("addsButtons", names(a.buttons)) : "",
-    a.commands.length ? t("addsCommands", names(a.commands.map((c) => `/${c}`))) : "",
-    a.panels.length ? t("addsPanels", names(a.panels)) : "",
-  ].filter(Boolean);
-  return parts.length ? <p className="text-xs break-words text-muted">{t("adds", { what: format.list(parts, "unit") })}</p> : null;
-}
-
-/** Where a plugin is from, exactly; the integrity or the whole commit on hover. */
-function Source({ plugin }: { plugin: PluginInfo }) {
-  const t = useTranslations("settings.plugins");
-  const s = plugin.source;
-  const [text, title] = !s
-    ? [t("yourFolder", { dir: plugin.dir }), plugin.dir]
-    : s.kind === "npm"
-      ? [t("fromNpm", { name: s.name, version: s.version }), s.integrity]
-      : [t("fromGit", { repository: s.url.replace(/^https:\/\/|\.git$/g, ""), commit: s.commit.slice(0, 7), ref: s.ref && !/^[0-9a-f]{40,64}$/.test(s.ref) ? s.ref : "none" }), `${s.url}\n${s.commit}`];
-  return (
-    <p className="text-xs break-words text-muted" title={title}>
-      {text}
-    </p>
-  );
-}
 
 /**
  * Settings → Code → Plugins (docs/product/code.md#plugins): installing one from npm or a git repository, and your plugins
@@ -159,8 +127,10 @@ export function PluginsSettings() {
                   <span className={`ml-auto shrink-0 text-xs ${p.approved ? "font-medium" : "text-muted"}`}>{p.error ? "" : state(p)}</span>
                 </p>
                 {p.error ? <p className="text-xs break-words text-danger">{state(p)}</p> : p.description && <p className="text-[13px] leading-5 break-words text-muted">{p.description}</p>}
-                <Adds plugin={p} />
-                <Source plugin={p} />
+                {pluginAdds(p) && <p className="text-xs break-words text-muted">{pluginAdds(p)}</p>}
+                <p className="text-xs break-words text-muted" title={pluginSource(p).full}>
+                  {pluginSource(p).text}
+                </p>
               </div>
               {(p.approved || p.source) && (
                 <div className="flex flex-wrap gap-2">

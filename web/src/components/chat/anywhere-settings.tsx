@@ -6,10 +6,10 @@ import { useEffect, useState } from "react";
 import { TrashIcon } from "@/components/ui/icons";
 import { desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
 import type { ModelsTrust } from "@/lib/pairing/pairing";
+import type { ShownPhone } from "@/lib/pairing/shown";
 
 import { AnywhereGuests } from "./anywhere-guests";
 import { usePairDialog } from "./pair-dialog";
-import type { ShownPhone } from "./phones-settings";
 import { input, Row, secondaryBtn, Switch } from "./settings-controls";
 
 /** As the main process keeps them (desktop/src/code/local-anywhere.ts). */

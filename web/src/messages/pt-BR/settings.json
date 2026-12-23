@@ -367,6 +367,7 @@
     "copyLink": "Copiar link",
     "pairedWithItShows": "Pareado com {name}. Ele aparece na lista; você pode removê-lo de lá a qualquer momento.",
     "pairingCode": "Código de pareamento",
+    "expired": "O código expirou antes que um dispositivo o usasse. Crie um novo.",
     "access": {
       "watch": "Só acompanhar",
       "steer": "Responder e direcionar",

@@ -66,7 +66,7 @@ export function usePairDialog(ask: Record<string, unknown>, words: { title: stri
             </div>
           )}
           {s.status === "paired" && <p className="text-sm leading-6">{words.paired(s.name)}</p>}
-          {s.status === "failed" && <p className="text-sm leading-6 text-red-600 dark:text-red-400">{s.error}</p>}
+          {s.status === "failed" && <p className="text-sm leading-6 text-red-600 dark:text-red-400">{s.error ?? tr("expired")}</p>}
         </div>
       </Modal>
     ),

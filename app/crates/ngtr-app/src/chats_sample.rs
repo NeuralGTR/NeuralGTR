@@ -193,6 +193,7 @@ pub fn local() -> Value {
     };
     let mut running = model("qwen3.8-9b", "Qwen3.8 9B", 5.7);
     running["running"] = json!({ "ready": true });
+    running["offered"] = json!(true);
     running["images"] = json!("on");
     running["speed"] = json!({ "read": 612.4, "write": 41.8, "at": "2026-12-19T10:00:00.000Z", "engine": "bundled" });
     let mut big = model("gpt-oss-20b-local", "gpt-oss 20B", 12.1);
@@ -252,11 +253,23 @@ pub fn code() -> Value {
     code
 }
 
-/// What the host answers about the user's hooks and MCP servers.
-pub fn coded(asked: &str) -> Value {
+/// The recorded answer to a command.
+pub fn answered(asked: &str) -> Value {
     let rows: Value = serde_json::from_str(include_str!("../../../fixtures/chat-answers.json")).unwrap_or_default();
     let row = rows.as_array().into_iter().flatten().find(|r| r["type"] == asked);
-    let mut answer = row.map(|r| r["answer"].clone()).unwrap_or_default();
+    row.map(|r| r["answer"].clone()).unwrap_or_default()
+}
+
+/// A browser that is connected, and none being paired.
+pub fn browser() -> Value {
+    let mut link = answered("code.browser");
+    link["code"] = Value::Null;
+    link
+}
+
+/// What the host answers about the user's hooks and MCP servers.
+pub fn coded(asked: &str) -> Value {
+    let mut answer = answered(asked);
     answer["error"] = Value::Null;
     answer
 }
