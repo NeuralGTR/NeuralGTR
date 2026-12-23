@@ -48,11 +48,11 @@ export function transition(s: Life, ev: LifeEvent): { state: Life; effects: Effe
 }
 
 /** What the tray shows: null hides it. Shown while turns run, and without a window while automations wait or Local Anywhere is on. */
-export function trayLabel(s: Life): string | null {
+export function trayShows(s: Life): { what: "turns" | "automations"; count: number } | { what: "sharing" } | null {
   if (s.status === "quitting") return null;
-  if (s.running > 0) return s.running === 1 ? "1 Code turn running" : `${s.running} Code turns running`;
-  if (s.status === "background" && s.automations > 0) return s.automations === 1 ? "1 automation on" : `${s.automations} automations on`;
-  if (s.status === "background" && s.sharing) return "Local Anywhere is on";
+  if (s.running > 0) return { what: "turns", count: s.running };
+  if (s.status === "background" && s.automations > 0) return { what: "automations", count: s.automations };
+  if (s.status === "background" && s.sharing) return { what: "sharing" };
   return null;
 }
 

@@ -20,7 +20,7 @@ import { BrowserWindow, Menu, Tray, app, dialog, nativeImage, nativeTheme, proto
 import { appLocale, followLanguage } from "./app-locale.js";
 import { translator } from "./i18n.js";
 import { offerMoveToApplications } from "./install-place.js";
-import { dockBadge, startLife, trayLabel, transition, type Life, type LifeEvent } from "./lifecycle.js";
+import { dockBadge, startLife, trayShows, transition, type Life, type LifeEvent } from "./lifecycle.js";
 import { logConsole } from "./log-file.js";
 import { syncRemotePolicy } from "./managed-policy.js";
 import { installAppMenu, installContextMenu } from "./menu.js";
@@ -71,13 +71,14 @@ function lifeEvent(ev: LifeEvent): void {
   const r = transition(life, ev);
   life = r.state;
   if (r.effects.includes("quit")) app.quit();
-  const label = trayLabel(life);
+  const shows = trayShows(life);
   if (process.platform === "darwin") app.dock?.setBadge(dockBadge(life));
-  if (!label) {
+  if (!shows) {
     tray?.destroy();
     tray = null;
     return;
   }
+  const label = shows.what === "turns" ? t("turnsRunning", { count: shows.count }) : shows.what === "automations" ? t("automationsOn", { count: shows.count }) : t("sharingOn");
   tray ??= new Tray(trayIcon());
   tray.setToolTip(t("trayTooltip", { label }));
   tray.setContextMenu(

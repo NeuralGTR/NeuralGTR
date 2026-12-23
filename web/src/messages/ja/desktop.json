@@ -126,7 +126,30 @@
     "closeWindow": "ウィンドウを閉じる",
     "window": "ウィンドウ",
     "nextTab": "次のタブ",
-    "previousTab": "前のタブ"
+    "previousTab": "前のタブ",
+    "edit": "編集",
+    "undo": "取り消す",
+    "redo": "やり直す",
+    "cut": "カット",
+    "copy": "コピー",
+    "paste": "ペースト",
+    "pasteMatchStyle": "ペーストしてスタイルを合わせる",
+    "delete": "削除",
+    "selectAll": "すべてを選択",
+    "speech": "スピーチ",
+    "startSpeaking": "読み上げを開始",
+    "stopSpeaking": "読み上げを停止",
+    "actualSize": "実際のサイズ",
+    "zoomIn": "拡大",
+    "zoomOut": "縮小",
+    "fullScreen": "フルスクリーンを切り替え",
+    "minimize": "しまう",
+    "zoom": "拡大／縮小",
+    "allToFront": "すべてを手前に移動",
+    "services": "サービス",
+    "hide": "NeuralGTR を隠す",
+    "hideOthers": "ほかを隠す",
+    "showAll": "すべてを表示"
   },
   "troubleshooting": {
     "bugReport": "バグレポートを保存",
@@ -159,7 +182,10 @@
     "stoppedDetail": "ローカルのウェブサーバーが終了しました（コード {code}）。NeuralGTR を閉じます。",
     "cantStart": "NeuralGTR を起動できませんでした",
     "serverStopped": "起動中にウェブサーバーが停止しました。",
-    "serverSlow": "ウェブサーバーが時間内に起動しませんでした。"
+    "serverSlow": "ウェブサーバーが時間内に起動しませんでした。",
+    "turnsRunning": "{count, plural, other {Code のターンを # 件実行中}}",
+    "automationsOn": "{count, plural, other {オートメーション # 件がオン}}",
+    "sharingOn": "Local Anywhere はオンです"
   },
   "network": {
     "title": "ネットワーク設定",

@@ -126,7 +126,30 @@
     "closeWindow": "Close Window",
     "window": "Window",
     "nextTab": "Next Tab",
-    "previousTab": "Previous Tab"
+    "previousTab": "Previous Tab",
+    "edit": "Edit",
+    "undo": "Undo",
+    "redo": "Redo",
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "pasteMatchStyle": "Paste and Match Style",
+    "delete": "Delete",
+    "selectAll": "Select All",
+    "speech": "Speech",
+    "startSpeaking": "Start Speaking",
+    "stopSpeaking": "Stop Speaking",
+    "actualSize": "Actual Size",
+    "zoomIn": "Zoom In",
+    "zoomOut": "Zoom Out",
+    "fullScreen": "Toggle Full Screen",
+    "minimize": "Minimize",
+    "zoom": "Zoom",
+    "allToFront": "Bring All to Front",
+    "services": "Services",
+    "hide": "Hide NeuralGTR",
+    "hideOthers": "Hide Others",
+    "showAll": "Show All"
   },
   "troubleshooting": {
     "bugReport": "Save a bug report",
@@ -159,7 +182,10 @@
     "stoppedDetail": "The local web server exited (code {code}). NeuralGTR will close.",
     "cantStart": "NeuralGTR couldn't start",
     "serverStopped": "The web server stopped while starting.",
-    "serverSlow": "The web server didn't start in time."
+    "serverSlow": "The web server didn't start in time.",
+    "turnsRunning": "{count, plural, one {# Code turn running} other {# Code turns running}}",
+    "automationsOn": "{count, plural, one {# automation on} other {# automations on}}",
+    "sharingOn": "Local Anywhere is on"
   },
   "network": {
     "title": "Network settings",

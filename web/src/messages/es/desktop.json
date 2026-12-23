@@ -126,7 +126,30 @@
     "closeWindow": "Cerrar ventana",
     "window": "Ventana",
     "nextTab": "Pestaña siguiente",
-    "previousTab": "Pestaña anterior"
+    "previousTab": "Pestaña anterior",
+    "edit": "Edición",
+    "undo": "Deshacer",
+    "redo": "Rehacer",
+    "cut": "Cortar",
+    "copy": "Copiar",
+    "paste": "Pegar",
+    "pasteMatchStyle": "Pegar con el mismo estilo",
+    "delete": "Eliminar",
+    "selectAll": "Seleccionar todo",
+    "speech": "Voz",
+    "startSpeaking": "Empezar a leer",
+    "stopSpeaking": "Dejar de leer",
+    "actualSize": "Tamaño real",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "fullScreen": "Activar o desactivar pantalla completa",
+    "minimize": "Minimizar",
+    "zoom": "Zoom",
+    "allToFront": "Traer todo al frente",
+    "services": "Servicios",
+    "hide": "Ocultar NeuralGTR",
+    "hideOthers": "Ocultar otros",
+    "showAll": "Mostrar todo"
   },
   "troubleshooting": {
     "bugReport": "Guardar un informe de errores",
@@ -159,7 +182,10 @@
     "stoppedDetail": "El servidor web local se cerró (código {code}). NeuralGTR se cerrará.",
     "cantStart": "NeuralGTR no pudo iniciarse",
     "serverStopped": "El servidor web se detuvo mientras se iniciaba.",
-    "serverSlow": "El servidor web no se inició a tiempo."
+    "serverSlow": "El servidor web no se inició a tiempo.",
+    "turnsRunning": "{count, plural, one {# turno de Code en curso} other {# turnos de Code en curso}}",
+    "automationsOn": "{count, plural, one {# automatización activada} other {# automatizaciones activadas}}",
+    "sharingOn": "Local Anywhere está activado"
   },
   "network": {
     "title": "Ajustes de red",

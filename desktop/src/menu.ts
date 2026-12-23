@@ -16,6 +16,7 @@ import { accelerator } from "./shortcuts.js";
 import type { AppWindows } from "./windows.js";
 
 const t = translator("desktop.menu", appLocale);
+const ofApp = translator("desktop.app", appLocale);
 
 export function installAppMenu(windows: Pick<AppWindows, "command" | "newWindow">): void {
   const send = (command: string) => () => windows.command(command);
@@ -34,18 +35,18 @@ export function installAppMenu(windows: Pick<AppWindows, "command" | "newWindow"
           {
             label: app.name,
             submenu: [
-              { role: "about" },
+              { role: "about", label: t("about") },
               { label: t("checkUpdates"), click: checkForUpdatesNow },
               { type: "separator" },
               { label: t("settings"), accelerator: "CmdOrCtrl+,", click: send("settings") },
               { type: "separator" },
-              { role: "services" },
+              { role: "services", label: t("services") },
               { type: "separator" },
-              { role: "hide" },
-              { role: "hideOthers" },
-              { role: "unhide" },
+              { role: "hide", label: t("hide") },
+              { role: "hideOthers", label: t("hideOthers") },
+              { role: "unhide", label: t("showAll") },
               { type: "separator" },
-              { role: "quit" },
+              { role: "quit", label: ofApp("quit") },
             ],
           } satisfies MenuItemConstructorOptions,
         ]
@@ -65,26 +66,54 @@ export function installAppMenu(windows: Pick<AppWindows, "command" | "newWindow"
         pageShortcut(t("closeTab"), "closeTab", "close-tab"),
         pageShortcut(t("reopenTab"), "reopenTab", "reopen-tab"),
         { role: "close", label: t("closeWindow"), accelerator: "CmdOrCtrl+Shift+W" },
-        ...(mac ? [] : ([{ type: "separator" }, { label: t("settings"), accelerator: "CmdOrCtrl+,", click: send("settings") }, { label: t("checkUpdates"), click: checkForUpdatesNow }, { role: "quit" }] as MenuItemConstructorOptions[])),
+        ...(mac ? [] : ([{ type: "separator" }, { label: t("settings"), accelerator: "CmdOrCtrl+,", click: send("settings") }, { label: t("checkUpdates"), click: checkForUpdatesNow }, { role: "quit", label: ofApp("quit") }] as MenuItemConstructorOptions[])),
       ],
     },
-    { role: "editMenu" },
+    {
+      // The items Electron gives this menu by itself, in the app's language.
+      role: "editMenu",
+      label: t("edit"),
+      submenu: [
+        { role: "undo", label: t("undo") },
+        { role: "redo", label: t("redo") },
+        { type: "separator" },
+        { role: "cut", label: t("cut") },
+        { role: "copy", label: t("copy") },
+        { role: "paste", label: t("paste") },
+        ...((mac ? [{ role: "pasteAndMatchStyle", label: t("pasteMatchStyle") }] : []) satisfies MenuItemConstructorOptions[]),
+        { role: "delete", label: t("delete") },
+        ...((mac ? [] : [{ type: "separator" }]) satisfies MenuItemConstructorOptions[]),
+        { role: "selectAll", label: t("selectAll") },
+        ...((mac
+          ? [
+              { type: "separator" },
+              {
+                label: t("speech"),
+                submenu: [
+                  { role: "startSpeaking", label: t("startSpeaking") },
+                  { role: "stopSpeaking", label: t("stopSpeaking") },
+                ],
+              },
+            ]
+          : []) satisfies MenuItemConstructorOptions[]),
+      ],
+    },
     {
       label: t("view"),
       submenu: [
         pageShortcut(t("toggleSidebar"), "sidebar", "toggle-sidebar"),
         { type: "separator" },
-        { role: "resetZoom" },
-        { role: "zoomIn" },
-        { role: "zoomOut" },
+        { role: "resetZoom", label: t("actualSize") },
+        { role: "zoomIn", label: t("zoomIn") },
+        { role: "zoomOut", label: t("zoomOut") },
         { type: "separator" },
-        { role: "togglefullscreen" },
+        { role: "togglefullscreen", label: t("fullScreen") },
         ...(app.isPackaged ? [] : ([{ type: "separator" }, { role: "reload" }, { role: "toggleDevTools" }] as MenuItemConstructorOptions[])),
       ],
     },
     mac
-      ? { role: "window", submenu: [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, ...tabItems, { type: "separator" }, { role: "front" }] }
-      : { label: t("window"), submenu: [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, ...tabItems] },
+      ? { role: "window", label: t("window"), submenu: [{ role: "minimize", label: t("minimize") }, { role: "zoom", label: t("zoom") }, { type: "separator" }, ...tabItems, { type: "separator" }, { role: "front", label: t("allToFront") }] }
+      : { label: t("window"), submenu: [{ role: "minimize", label: t("minimize") }, { role: "zoom", label: t("zoom") }, { type: "separator" }, ...tabItems] },
     {
       role: "help",
       label: t("help"),
@@ -118,10 +147,10 @@ export function installContextMenu(contents: WebContents): void {
     }
     const { editFlags, isEditable, selectionText } = params;
     if (isEditable) {
-      items.push({ role: "cut", enabled: editFlags.canCut }, { role: "copy", enabled: editFlags.canCopy }, { role: "paste", enabled: editFlags.canPaste });
-      items.push({ type: "separator" }, { role: "selectAll" });
+      items.push({ role: "cut", label: t("cut"), enabled: editFlags.canCut }, { role: "copy", label: t("copy"), enabled: editFlags.canCopy }, { role: "paste", label: t("paste"), enabled: editFlags.canPaste });
+      items.push({ type: "separator" }, { role: "selectAll", label: t("selectAll") });
     } else if (selectionText.trim()) {
-      items.push({ role: "copy" });
+      items.push({ role: "copy", label: t("copy") });
       if (process.platform === "darwin") items.push({ type: "separator" }, { label: t("lookUp", { text: selectionText.trim().slice(0, 30) }), click: () => contents.showDefinitionForSelection() });
     }
     while (items.at(-1)?.type === "separator") items.pop();

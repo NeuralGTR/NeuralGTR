@@ -126,7 +126,30 @@
     "closeWindow": "Fenster schließen",
     "window": "Fenster",
     "nextTab": "Nächster Tab",
-    "previousTab": "Vorheriger Tab"
+    "previousTab": "Vorheriger Tab",
+    "edit": "Bearbeiten",
+    "undo": "Widerrufen",
+    "redo": "Wiederholen",
+    "cut": "Ausschneiden",
+    "copy": "Kopieren",
+    "paste": "Einsetzen",
+    "pasteMatchStyle": "Einsetzen und Stil anpassen",
+    "delete": "Löschen",
+    "selectAll": "Alles auswählen",
+    "speech": "Sprachausgabe",
+    "startSpeaking": "Sprachausgabe starten",
+    "stopSpeaking": "Sprachausgabe stoppen",
+    "actualSize": "Originalgröße",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "fullScreen": "Vollbild ein/aus",
+    "minimize": "Minimieren",
+    "zoom": "Zoomen",
+    "allToFront": "Alle nach vorne bringen",
+    "services": "Dienste",
+    "hide": "NeuralGTR ausblenden",
+    "hideOthers": "Andere ausblenden",
+    "showAll": "Alle einblenden"
   },
   "troubleshooting": {
     "bugReport": "Fehlerbericht speichern",
@@ -159,7 +182,10 @@
     "stoppedDetail": "Der lokale Webserver wurde beendet (Code {code}). NeuralGTR wird geschlossen.",
     "cantStart": "NeuralGTR konnte nicht starten",
     "serverStopped": "Der Webserver wurde beim Starten beendet.",
-    "serverSlow": "Der Webserver ist nicht rechtzeitig gestartet."
+    "serverSlow": "Der Webserver ist nicht rechtzeitig gestartet.",
+    "turnsRunning": "{count, plural, one {# Code-Durchgang läuft} other {# Code-Durchgänge laufen}}",
+    "automationsOn": "{count, plural, one {# Automatisierung aktiv} other {# Automatisierungen aktiv}}",
+    "sharingOn": "Local Anywhere ist an"
   },
   "network": {
     "title": "Netzwerkeinstellungen",
