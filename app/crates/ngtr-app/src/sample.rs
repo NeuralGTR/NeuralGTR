@@ -72,7 +72,8 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
             to.send(Msg::Notice(crate::about_settings::UPDATES.to_owned(), update));
         }
         let (asked, links, visuals) = (mine.asked, mine.links, mine.visuals);
-        Box::new(move |out: Out| {
+        Box::new(move |mut out: Out| {
+            let window = asked_by(&mut out);
             let reply = match &out {
                 Out::Call(Tag::Chat(Asked::State), ..) => chats.clone().map(|c| (Tag::Chat(Asked::State), c)),
                 Out::Call(Tag::Chat(Asked::Offers), ..) => Some((Tag::Chat(Asked::Offers), crate::chats_sample::answered("skills"))),
@@ -223,12 +224,33 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                 _ => None,
             };
             if let Some((tag, value)) = reply {
+                let tag = match window {
+                    Some(window) => Tag::Of(window, Box::new(tag)),
+                    None => tag,
+                };
                 to.send(Msg::Reply(tag, Ok(value)));
             }
             asked.lock().expect("no test panics while it holds this").push(out);
         }) as Box<dyn Fn(Out)>
     });
     (Desk::new(language, connect), stage)
+}
+
+/// The window besides the main one that asked, which is taken out of the tag.
+fn asked_by(out: &mut Out) -> Option<Arc<str>> {
+    let (Out::Order(tag, _) | Out::Call(tag, ..) | Out::Offer(tag, _) | Out::Read { to: tag, .. }) = out else {
+        return None;
+    };
+    match std::mem::replace(tag, Tag::Done) {
+        Tag::Of(window, asked) => {
+            *tag = *asked;
+            Some(window)
+        }
+        asked => {
+            *tag = asked;
+            None
+        }
+    }
 }
 
 /// A shell that knows `npm test`, `sleep` (which goes on until it is stopped) and `vim`.

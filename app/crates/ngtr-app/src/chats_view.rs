@@ -178,6 +178,10 @@ impl Desk {
 
     /// Settings, signing in and Continue in Code, which open over Code as they do over the chats.
     pub(crate) fn chats_over(&self, env: &Env) -> Vec<El<Msg>> {
+        // The rest is about chats and Settings, which are the main window's.
+        if self.beside_main {
+            return self.side_panel(env).into_iter().collect();
+        }
         let Some(look) = self.look(env) else { return Vec::new() };
         let size = (env.size.width, env.size.height);
         let signing = self.chats.signing.as_ref();

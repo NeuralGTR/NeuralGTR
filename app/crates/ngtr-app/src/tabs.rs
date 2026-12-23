@@ -10,6 +10,7 @@ use crate::desk::{Desk, Msg};
 use crate::sidebar::{Entry, menu};
 use crate::style::{self, Pic, ROUND, hover, pic};
 use crate::view::{round, top};
+use crate::windows::Go;
 
 const STRIP: f32 = 50.0;
 const TALL: f32 = 36.0;
@@ -87,6 +88,10 @@ impl Desk {
                 .popup_at_end()
                 .child(pic(Pic::Dots, 17.0))
         });
+        let away = self.tabs.active.clone().filter(|_| !phone).map(|id| {
+            let press = Msg::Windows(Go::New(Some(id)));
+            button(Pic::Away, 16.0, w.t("code.sessionTabs.newWindow"), press).key("tab-away")
+        });
         let line = start
             .w_full()
             .px(8.0)
@@ -96,6 +101,7 @@ impl Desk {
             .child(tabs)
             .child(button(Pic::Plus, 16.0, new, Msg::NewHere).key("new-tab").margin(0.0, 0.0, 2.0, 0.0))
             .child(spacer())
+            .maybe(away.map(|b| b.margin(0.0, 0.0, 2.0, 0.0)))
             .maybe(options.map(|b| b.margin(0.0, 0.0, 2.0, 0.0)));
         stack()
             .fixed()
@@ -195,8 +201,22 @@ impl Desk {
         let does = |e: TabsEvent| Msg::Tab(e);
         let at = self.tabs.place(id).unwrap_or(0);
         let mine = self.tabs.active.as_ref() == Some(id);
+        let to = |go: Go, words: String, pic: Option<Pic>| Entry::new(pic, words, Msg::Windows(go));
+        let mut all = vec![to(Go::New(Some(id.clone())), say("newWindow"), Some(Pic::Away))];
+        for other in &self.others {
+            let shows = other.shows.as_ref().and_then(|s| self.view.sessions.get(s));
+            let words = match shows {
+                _ if other.key.is_empty() => say("moveToMain"),
+                Some(s) => self
+                    .words
+                    .say("code.sessionTabs.moveTo", &[("title", (&self.title(&s.title)).into())]),
+                None => say("moveToEmpty"),
+            };
+            all.push(to(Go::To(id.clone(), other.key.clone()), words, None));
+        }
         let mut left = Entry::new(Pic::Back, say("moveLeft"), does(TabsEvent::Move(id.clone(), at.saturating_sub(1))));
         left.off = at == 0;
+        left.line = true;
         let mut right = Entry::new(Pic::Forward, say("moveRight"), does(TabsEvent::Move(id.clone(), at + 1)));
         right.off = at + 1 >= self.tabs.tabs.len();
         let mut close = Entry::new(Pic::Close, say("close"), does(TabsEvent::Close(id.clone())));
@@ -207,7 +227,8 @@ impl Desk {
         let mut reopen = Entry::new(Pic::Undo, say("reopen"), does(TabsEvent::Reopen));
         reopen.off = self.tabs.closed.is_empty();
         reopen.keys = Some(self.keys_of("reopenTab", "primary+shift+t"));
-        vec![left, right, close, others, reopen]
+        all.extend([left, right, close, others, reopen]);
+        all
     }
 
     /// The keys an action has, as they are shown; "none" without any. `first`: what it starts with.

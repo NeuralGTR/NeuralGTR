@@ -11,6 +11,7 @@ use std::time::Duration;
 use clap::Parser;
 use everglass::Proxy;
 use ngtr_app::address::Address;
+use ngtr_app::windows::Windows;
 use ngtr_app::{Desk, Msg};
 use ngtr_client::Client;
 use ngtr_host::{AppHost, HostProcess};
@@ -24,6 +25,7 @@ use tokio::runtime::Runtime;
 
 mod login;
 mod notice;
+mod places;
 mod system;
 
 use notice::Notice;
@@ -194,6 +196,7 @@ fn window(
         .as_ref()
         .filter(|_| cli.data.is_none())
         .and_then(|p| Login::new(ID, NAME, &p.starts()?));
+    let windows = data.join(places::FILE);
     let host = AppHost {
         node: parts.node,
         script: parts.host,
@@ -241,7 +244,8 @@ fn window(
         }
     });
 
-    let shown = everglass::run(NAME, Desk::new(&language, connect));
+    let desk = Desk::new(&language, connect);
+    let shown = everglass::run(NAME, Windows::new(&language, desk, places::read(&windows), places::keep(windows)));
     // The host ends with the app, and gets a moment to write down what it has.
     let _ = runtime.block_on(async { tokio::time::timeout(Duration::from_secs(6), client.close()).await });
     forward.abort();

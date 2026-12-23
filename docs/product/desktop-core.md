@@ -427,8 +427,7 @@ near.
 
 **The menu bar** (`menus.rs`) has the items, words and keys of the [Electron app's](desktop.md#native-feel), the user's own keys
 included. An item does what its key does, in the chats or in Code, whichever is in front, and is grey when that is nothing. On Windows
-and Linux the bar stays away until **Alt** is pressed, and its keys work without it. Left out: **New Window**, until there is a second
-window, and what Chromium does to a page (zoom, pasting without style, speech).
+and Linux the bar stays away until **Alt** is pressed, and its keys work without it. Left out: what Chromium does to a page (zoom, pasting without style, speech).
 
 **Without the window** (`life.rs`) the app follows the rules of `desktop/src/lifecycle.ts`, from the host's `app:work`:
 
@@ -443,6 +442,24 @@ window, and what Chromium does to a page (zoom, pasting without style, speech).
 The tray's **Open NeuralGTR**, a notification, and starting the app a second time bring the window back. Wayland can't hide a window or
 bring one to the front: there closing makes it small, and the app doesn't quit by itself, since nobody has tried whether it notices there that
 the user has the window open again. **Quit** in the Dock's own menu ends the app without asking it first. Neither app registers file types. Only the native one can [start at login](#starting-at-login) and be opened by [links](#links-that-open-the-app).
+
+### Several windows
+
+`windows.rs` holds the app's windows by the rules of the [Electron app's](desktop.md#windows): the main one, with chats, Settings and
+Code, and up to nine Code windows beside it. **File → New Window** (⇧⌘N) opens one, the arrow at the end of the tabs takes the open
+session along, and a tab's **⋯** menu moves it to any other window. Each window is a `Desk` that doesn't know there are others:
+
+- **What the host says** goes to all of them, and an answer to the window that asked (`Tag::Of`). A question of the host's is asked once,
+  in the window the user was in last. When that window is closed the question goes to another, since closing it is no answer.
+- **A session is a tab of one window only.** Opened somewhere else, it is shown where it is. What is typed or attached and not sent goes with it.
+- **Chats and Settings** are the main window's: a Code window's **Chats and settings**, and the keys and menu items for them, bring that forward.
+- **Closing the main window** while others are open only hides it. The app [goes on or ends](#menus-and-the-tray) once none is left.
+- **At the next start** the windows open when the app was quit are back with their tabs, where they were, or on a screen that is there.
+  They are kept in `native-windows.json` in the data folder, and what can't be right in that file is left out.
+
+Two things differ from the Electron app: the main window always opens at the start, also when only a Code window was open, and a Code window that was closed
+last doesn't come back. Wayland doesn't tell an app where its windows are, so there only their size and tabs are kept.
+Tested without a screen (`tests/windows.rs`); nobody has tried several windows of this app on a real one yet.
 
 ### The chats
 
@@ -888,8 +905,8 @@ hangs or speaks another version.
 - **The setup dialog for macOS's permissions,** and screen control hasn't been tried on a real screen yet ([Screen control](#screen-control)).
 - **Formulas** are shown as they are written.
 - **The built-in browser.** It needs a web view. The agent isn't offered the browser tools.
-- **What belongs to the app's own window and package:** several windows, and the anonymous install
-  count. Their calls (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused by the host; the window asks `ngtr-native` for updates, and its menus take the
+- **What belongs to the app's own window and package:** the anonymous install
+  count. The calls for these (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused by the host: the app has its own windows, asks `ngtr-native` for updates, and its menus take the
   user's keys from the chats' state, which is what `shortcuts:set` is for in the Electron app.
 - **Around the package:** a served update feed, package repositories, Homebrew and winget. The packages still carry the website's prerendered pages (about 290 MB), as the Electron app's do.
 - **The rest of the Electron app's data:** chats, settings, the account and keys ([why](#from-the-electron-app)).

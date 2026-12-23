@@ -2,7 +2,7 @@
 //! ([`Desk::does`]), in the chats or in Code, whichever is in front; one that has nothing to do now is grey. On Windows and Linux,
 //! where the Electron app shows none, it stays away until Alt is pressed.
 //!
-//! Not here: New Window, since there is one window, and what Chromium does to a page (its zoom, pasting without style, speech).
+//! Not here: what Chromium does to a page (its zoom, pasting without style, speech).
 
 use everglass::prelude::*;
 use ngtr_chat::ChatCommand;
@@ -11,6 +11,7 @@ use ngtr_session::TabsEvent;
 use crate::chats::{Act, Chats};
 use crate::chats_settings::{Section, Setting};
 use crate::desk::{Desk, Msg};
+use crate::windows::Go;
 
 /// `mod+shift+k` as Everglass writes it.
 fn keys(combo: &str) -> String {
@@ -105,6 +106,7 @@ impl Desk {
 
         let mut file = menu("desktop.menu.file")
             .item(item("desktop.menu.newChat", "newChat", Some("mod+n")))
+            .item(Item::new(self.words.t("desktop.menu.newWindow"), Msg::Windows(Go::New(None))).keys("primary+shift+n"))
             .item(item("desktop.menu.newPrivateChat", "privateChat", None))
             .line()
             .item(item("desktop.menu.searchChats", "searchChats", None))

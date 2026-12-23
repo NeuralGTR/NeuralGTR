@@ -1,5 +1,5 @@
 //! The window of the native desktop app (docs/product/desktop-core.md#the-window): NeuralGTR Code, on Everglass. [`Desk`] is all of it
-//! that can be seen and pressed, and knows the host only through [`Out`] and [`Msg`], so tests use it without either a
+//! that can be seen and pressed in one window, [`windows::Windows`] the app with all of them, and `Desk` knows the host only through [`Out`] and [`Msg`], so tests use it without either a
 //! host or a screen; `link` is the real connection.
 
 pub mod about_settings;
@@ -77,6 +77,7 @@ mod terminal;
 mod view;
 mod visuals;
 mod voice_settings;
+pub mod windows;
 pub mod words;
 mod worktree;
 

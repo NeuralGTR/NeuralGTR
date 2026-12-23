@@ -43,5 +43,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let (desk, stage) = ngtr_app::sample::desk_with(&language, ngtr_app::sample::view(), chats);
     stage.links.store(true, std::sync::atomic::Ordering::Relaxed);
-    everglass::run("NeuralGTR", desk)
+    let windows = ngtr_app::windows::Windows::new(&language, desk, ngtr_app::windows::Saved::default(), Box::new(|_| {}));
+    everglass::run("NeuralGTR", windows)
 }

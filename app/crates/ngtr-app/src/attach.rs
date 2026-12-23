@@ -46,6 +46,18 @@ impl Attached {
         id.and_then(|id| self.files.get(id)).map_or(&[], Vec::as_slice)
     }
 
+    pub(crate) fn sessions(&self) -> impl Iterator<Item = &Arc<str>> {
+        self.files.keys()
+    }
+
+    /// Gives the files of a session to another window's.
+    pub(crate) fn give(&mut self, id: &Arc<str>, to: &mut Attached) {
+        let Some(files) = self.files.remove(id) else { return };
+        let small = Rc::make_mut(&mut to.small);
+        small.extend(self.small.iter().filter(|p| p.1.is_some()).map(|(of, p)| (of.clone(), p.clone())));
+        to.files.entry(id.clone()).or_default().extend(files);
+    }
+
     /// How many files of this session are still being read.
     pub(crate) fn reading(&self, id: Option<&Arc<str>>) -> usize {
         self.lots.iter().filter(|l| Some(&l.0) == id).map(|l| l.1.len()).sum()
@@ -161,6 +173,12 @@ impl Desk {
             let (id, url) = (a.id.clone(), url.clone());
             cx.spawn(move || Msg::Drawn(id, small(&url)));
         }
+    }
+
+    /// The same for what isn't sent yet of a session.
+    pub(crate) fn draw_unsent(&mut self, id: &Arc<str>, cx: &mut Cx<Msg>) {
+        let files = self.attached.of(Some(id)).to_vec();
+        self.draw(&files, cx);
     }
 
     pub(crate) fn draw_all(&mut self, session: &Session, cx: &mut Cx<Msg>) {

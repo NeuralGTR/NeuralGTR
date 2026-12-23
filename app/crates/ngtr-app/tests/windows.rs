@@ -1,0 +1,202 @@
+//! Several windows (`src/windows.rs`), with the made-up host.
+
+use std::sync::{Arc, Mutex};
+
+use everglass::agent::Session;
+use everglass::{Place, Point, Size};
+use ngtr_app::address::Address;
+use ngtr_app::sample::Stage;
+use ngtr_app::windows::{Saved, Windows};
+use ngtr_app::{Msg, Out, chats_sample, sample};
+use ngtr_protocol::{Ask, MessageDialog, MessageKind};
+use serde_json::json;
+
+type Kept = Arc<Mutex<Saved>>;
+
+fn open(saved: Saved) -> (Session, Stage, Kept) {
+    let (desk, stage) = sample::desk_with("en", sample::view(), Some(chats_sample::start()));
+    let kept = Kept::default();
+    let to = kept.clone();
+    let save = Box::new(move |s: &Saved| *to.lock().unwrap() = s.clone());
+    let mut s = everglass::test(Windows::new("en", desk, saved, save));
+    s.settle();
+    stage.take();
+    (s, stage, kept)
+}
+
+fn step(s: &mut Session, step: &str) {
+    s.step(step).unwrap_or_else(|e| panic!("{step}: {e}\n{}", s.look()));
+    s.settle();
+}
+
+fn has(s: &mut Session, what: &str) -> bool {
+    s.find(what).is_ok()
+}
+
+/// The main window at Code with s1, and s2 taken to a window of its own, which is in front.
+fn two() -> (Session, Stage, Kept) {
+    let (mut s, stage, kept) = open(Saved::default());
+    step(&mut s, "choose File > Open Code");
+    for id in ["s1", "s2"] {
+        stage.say(Msg::Address(Address::Session(id.to_owned())));
+        s.settle();
+    }
+    step(&mut s, "click #tab-away");
+    assert_eq!(s.windows(), ["", "code-1"]);
+    step(&mut s, "window code-1");
+    (s, stage, kept)
+}
+
+fn question(id: u64) -> Msg {
+    let ask = MessageDialog {
+        kind: MessageKind::Warning,
+        title: String::new(),
+        message: "Run this?".to_owned(),
+        detail: String::new(),
+        buttons: vec!["Run".to_owned(), "Cancel".to_owned()],
+        default: 1,
+        cancel: Some(1),
+        checkbox: None,
+    };
+    Msg::Asked(id, Ask::Message(ask))
+}
+
+#[test]
+fn a_session_is_a_tab_of_one_window_only() {
+    let (mut s, _stage, _) = two();
+    assert!(has(&mut s, "#tab-s2") && !has(&mut s, "#tab-s1"), "{}", s.look());
+    step(&mut s, "window main");
+    assert!(has(&mut s, "#tab-s1") && !has(&mut s, "#tab-s2"), "{}", s.look());
+    // Opened here again, it is shown where it is.
+    step(&mut s, "click #s2");
+    step(&mut s, "window main");
+    assert!(has(&mut s, "#tab-s1") && !has(&mut s, "#tab-s2"), "{}", s.look());
+}
+
+#[test]
+fn a_tab_goes_to_another_window_with_what_is_typed() {
+    let (mut s, _stage, _) = two();
+    step(&mut s, "click #message");
+    step(&mut s, "type half a thought");
+    step(&mut s, "click #tab-options");
+    step(&mut s, "click \"Move to the main window\"");
+    // Nothing was left in it.
+    assert_eq!(s.windows(), [""]);
+    assert!(has(&mut s, "#tab-s2") && s.look().contains("half a thought"), "{}", s.look());
+}
+
+#[test]
+fn what_is_typed_is_there_when_its_window_is_closed() {
+    let (mut s, _stage, _) = two();
+    step(&mut s, "click #message");
+    step(&mut s, "type half a thought");
+    step(&mut s, "choose File > Close Window");
+    assert_eq!(s.windows(), [""]);
+    step(&mut s, "window main");
+    step(&mut s, "click #s2");
+    assert!(s.look().contains("half a thought"), "{}", s.look());
+}
+
+#[test]
+fn a_code_window_has_code_only() {
+    let (mut s, _stage, _) = two();
+    assert!(
+        has(&mut s, "\"Chats and settings\"") && !has(&mut s, "#to-settings"),
+        "{}",
+        s.look()
+    );
+    step(&mut s, "key primary+,");
+    step(&mut s, "window code-1");
+    assert!(!s.look().contains("Start at login"), "{}", s.look());
+    step(&mut s, "window main");
+    assert!(s.look().contains("General"), "{}", s.look());
+}
+
+#[test]
+fn an_answer_goes_to_the_window_that_asked() {
+    let (mut s, stage, _) = two();
+    stage.take();
+    step(&mut s, "choose File > New Chat");
+    assert!(stage.take().iter().any(|o| format!("{o:?}").contains("Create")));
+    let mine = s.look();
+    step(&mut s, "window main");
+    assert!(has(&mut s, "#tab-s1") && s.look() != mine);
+}
+
+#[test]
+fn a_question_is_asked_once_and_outlives_its_window() {
+    let (mut s, stage, _) = two();
+    step(&mut s, "click #message");
+    stage.say(question(7));
+    s.settle();
+    assert!(s.look().contains("Run this?"), "{}", s.look());
+    step(&mut s, "window main");
+    assert!(!s.look().contains("Run this?"), "{}", s.look());
+    step(&mut s, "window code-1");
+    stage.take();
+    step(&mut s, "close");
+    step(&mut s, "window main");
+    assert!(
+        stage.take().iter().all(|o| !matches!(o, Out::Answer(..))),
+        "closing the window is no answer"
+    );
+    step(&mut s, "click button \"Cancel\"");
+    assert!(stage.take().iter().any(|o| matches!(o, Out::Answer(7, _))));
+}
+
+#[test]
+fn there_are_ten_windows_at_most() {
+    let (mut s, _stage, _) = open(Saved::default());
+    for _ in 0..12 {
+        step(&mut s, "key primary+shift+n");
+    }
+    assert_eq!(s.windows().len(), 10);
+    assert!(s.look().contains("Ten windows are open"), "{}", s.look());
+}
+
+#[test]
+fn the_main_window_closes_beside_others_and_comes_back() {
+    let (mut s, stage, _) = two();
+    step(&mut s, "window main");
+    step(&mut s, "close");
+    assert!(s.hidden() && !s.ended());
+    stage.say(Msg::Address(Address::Session("s1".to_owned())));
+    s.settle();
+    assert!(!s.hidden());
+}
+
+#[test]
+fn the_windows_are_there_again_at_the_next_start() {
+    let (mut s, _stage, kept) = two();
+    s.place(Place {
+        at: Some(Point::new(200.0, 120.0)),
+        size: Size::new(900.0, 640.0),
+        maximized: false,
+    });
+    s.settle();
+    s.wait(1.0);
+    let saved = Saved::read(&kept.lock().unwrap().words());
+    assert_eq!(saved, *kept.lock().unwrap());
+    let (mut s, ..) = open(saved);
+    assert_eq!(s.windows(), ["", "code-1"]);
+    step(&mut s, "window code-1");
+    assert!(has(&mut s, "#tab-s2") && !has(&mut s, "#tab-s1"), "{}", s.look());
+    assert!(s.look().contains("900"), "{}", s.look());
+}
+
+#[test]
+fn a_file_made_by_someone_else_opens_nothing_strange() {
+    let many: Vec<_> = (0..40)
+        .map(|_| json!({ "tabs": ["a", "a", "b"], "active": "c", "at": [1e300, 0], "size": [5, 5] }))
+        .collect();
+    let saved = Saved::read(&json!({ "windows": many }).to_string());
+    let (s, ..) = open(saved.clone());
+    assert_eq!(s.windows().len(), 10);
+    assert_eq!(
+        saved.words().matches("\"a\"").count(),
+        2,
+        "one tab, and it is the one shown: {}",
+        saved.words()
+    );
+    assert_eq!(Saved::read("[1"), Saved::default());
+}

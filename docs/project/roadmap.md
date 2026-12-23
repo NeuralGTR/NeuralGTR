@@ -1218,7 +1218,7 @@ message exists, or it is a call of the main process the window can already make.
 | **Signing in** | Through the browser, waiting, cancel, sign out, another server | Yes | Yes |
 | **Other computers** | Local Anywhere: their models here, and this one's there | Yes | Yes, in Settings: Models |
 | **First start and notes** | Welcome, one-click local setup, tips, what's new, announcement, donate (the update banner is for browser tabs) | Yes, without what's new | Yes, without what's new (it comes with the update feed) and donate |
-| **System** | Menus with the user's own keys, tray, several windows | All but several windows | All but several windows |
+| **System** | Menus with the user's own keys, tray, several windows | Yes | Yes |
 
 ## To check later (not scheduled)
 - [x] **Hardcoded English and other hardcoding** (owner, 2026-11-24): audited 2026-12-11, the list is in

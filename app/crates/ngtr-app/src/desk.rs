@@ -38,6 +38,7 @@ use crate::slash::{Move, Slash};
 use crate::talk::Talk;
 use crate::terminal::{Act, Does, Terminals};
 use crate::visuals::Visual;
+use crate::windows::{Go, Other};
 use crate::words::Words;
 use crate::worktree::{Branch, Trees};
 
@@ -62,6 +63,25 @@ pub enum Out {
     Refuse(u64, &'static str),
     /// Connect again now.
     Retry,
+}
+
+impl Out {
+    /// The same, with its answer for the window with this key.
+    pub(crate) fn of(self, window: &Arc<str>) -> Out {
+        let of = |tag| Tag::Of(window.clone(), Box::new(tag));
+        match self {
+            Out::Order(tag, command) => Out::Order(of(tag), command),
+            Out::Call(tag, channel, arg) => Out::Call(of(tag), channel, arg),
+            Out::Offer(tag, offer) => Out::Offer(of(tag), offer),
+            Out::Read { files, images, taken, to } => Out::Read {
+                files,
+                images,
+                taken,
+                to: of(to),
+            },
+            out => out,
+        }
+    }
 }
 
 /// The tabs of the panel at the right (`InspectorTab` in inspector.tsx).
@@ -137,6 +157,8 @@ pub enum Tag {
     Chat(chats::Asked),
     /// Of the terminal of this project.
     Terminal(Arc<str>, Does),
+    /// What another window than the main one asked, by its key.
+    Of(Arc<str>, Box<Tag>),
 }
 
 /// Starts the connection. What comes from the host goes to the [`Proxy`]; what the window asks goes to what it returns.
@@ -270,6 +292,8 @@ pub enum Msg {
     Back,
     Leave,
     CloseWindow,
+    /// For what holds all windows.
+    Windows(Go),
     /// The app was opened by an address.
     Address(Address),
     /// A button of the dialog in front; none closes it.
@@ -284,7 +308,7 @@ pub enum Msg {
 pub struct Desk {
     pub(crate) words: Rc<Words>,
     connect: Option<Connect>,
-    link: Option<Box<dyn Fn(Out)>>,
+    pub(crate) link: Option<Box<dyn Fn(Out)>>,
     pub(crate) view: Arc<HostView>,
     pub(crate) state: State,
     pub(crate) projects: Vec<Project>,
@@ -302,7 +326,7 @@ pub struct Desk {
     /// The session the tabs show.
     pub(crate) open: Option<Arc<str>>,
     /// Whether a session was opened at the start.
-    started: bool,
+    pub(crate) started: bool,
     pub(crate) search: Option<String>,
     /// The row the pointer is over.
     pub(crate) over: Option<String>,
@@ -347,7 +371,10 @@ pub struct Desk {
     pub(crate) skills: Skills,
     pub(crate) terminals: Terminals,
     pub(crate) chats: Chats,
-    life: Life,
+    pub(crate) life: Life,
+    /// A window beside the main one: Code only, without chats and Settings.
+    pub(crate) beside_main: bool,
+    pub(crate) others: Vec<Other>,
     /// The host's dialogs, the first in front, with its box ticked or not.
     pub(crate) asked: VecDeque<(u64, MessageDialog, bool)>,
     pub(crate) said: Option<String>,
@@ -437,10 +464,36 @@ impl Desk {
             terminals: Terminals::default(),
             chats: Chats::default(),
             life: Life::new(),
+            beside_main: false,
+            others: Vec::new(),
             asked: VecDeque::new(),
             said: None,
             model: None,
         }
+    }
+
+    /// A window beside the main one. Its way to the host is given to it.
+    pub(crate) fn for_code(language: &str) -> Desk {
+        let mut desk = Desk::new(language, Box::new(|_| Box::new(|_| {})));
+        (desk.beside_main, desk.started, desk.chats.code) = (true, true, true);
+        desk
+    }
+
+    /// The sessions with something typed or attached that wasn't sent.
+    pub(crate) fn unsent(&self) -> HashSet<Arc<str>> {
+        self.drafts.keys().chain(self.attached.sessions()).cloned().collect()
+    }
+
+    /// Gives what is typed for this session to another window.
+    pub(crate) fn give_unsent(&mut self, id: &Arc<str>, to: &mut Desk) {
+        let words = self.drafts.remove(id).filter(|w| !w.is_empty());
+        if let Some(words) = words.filter(|_| to.drafts.get(id).is_none_or(String::is_empty)) {
+            to.drafts.insert(id.clone(), words);
+        }
+        if let Some(words) = self.rewound.remove(id) {
+            to.rewound.insert(id.clone(), words);
+        }
+        self.attached.give(id, &mut to.attached);
     }
 
     pub(crate) fn out(&self, out: Out) {
@@ -779,6 +832,8 @@ impl Desk {
         match tag {
             // Goes to the chats before it comes here.
             Tag::Chat(_) | Tag::Pane(..) => {}
+            // Its window gets what is in it.
+            Tag::Of(..) => {}
             // False when it had just ended, which the session shows.
             Tag::SubagentStopped(_)
             | Tag::Branch(..)
@@ -919,6 +974,7 @@ impl Desk {
             }
             Ask::ShowWindow { session } => {
                 if let Some(s) = session.and_then(|s| self.view.sessions.get_key_value(s.as_str()).map(|(id, _)| id.clone())) {
+                    self.chats.code = true;
                     self.show(s, cx);
                 }
                 self.update(Msg::Come, cx);
@@ -1224,6 +1280,7 @@ impl App for Desk {
                 Some(stays) => self.update(stays, cx),
                 None => cx.quit(),
             },
+            Msg::Windows(_) => {}
             Msg::Troubleshoot(what) => self.out(Out::Call(Tag::Done, "app:troubleshoot", Some(json!({ "do": what })))),
             Msg::Chat(act) => {
                 let title = self.words.t("composer.attach.label");

@@ -257,6 +257,11 @@ impl Desk {
             .fill(hover(t))
             .child(pic(Pic::Code, 17.0))
             .child(text(w.t("sidebar.code")).font_size(14.0).weight(500.0).truncate().grow());
+        let chats = if self.beside_main {
+            "code.sessionTabs.mainWindow"
+        } else {
+            "sidebar.chats"
+        };
         let group = || col().fixed().align(Align::Stretch).px(12.0).pb(8.0);
         let search = self.search.as_ref().map(|words| {
             group().child(
@@ -282,7 +287,7 @@ impl Desk {
             .child(
                 group()
                     .maybe(self.chats.state.is_some().then(|| {
-                        entry(Pic::Back, w.t("sidebar.chats"), Msg::Chat(crate::chats::Act::Show(true)))
+                        entry(Pic::Back, w.t(chats), Msg::Chat(crate::chats::Act::Show(true)))
                             .key("to-chats")
                             .color(t.muted)
                     }))
@@ -298,7 +303,7 @@ impl Desk {
             )
             .maybe(search)
             .child(self.projects_list(env, phone))
-            .maybe(self.side_foot(t));
+            .maybe(self.side_foot(t).filter(|_| !self.beside_main));
         row()
             .key("sidebar")
             .fixed()
