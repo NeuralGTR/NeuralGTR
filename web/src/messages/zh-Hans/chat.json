@@ -262,6 +262,8 @@
     "researchModel": "{label}（研究模型）",
     "modelVia": "模型：{label}（通过 {label2}）",
     "sentWithYourKey": "此对话会用你自己的密钥发往 {label}：包括其中使用的消息、文件和记忆。适用其数据政策。",
+    "unreachable": "无法连接",
+    "unreachableHint": "目前无法连接此模型的服务器，或者它的连接已被移除。在你选择其他模型之前，对话会一直使用它。",
     "onThisComputer": "在这台电脑上",
     "hosted": "托管",
     "searchOrTypeAny": "搜索，或输入任意模型 ID",

@@ -462,6 +462,8 @@ async function relayList(): Promise<string> {
 
 async function accountList(): Promise<string> {
   const none = JSON.stringify({ connections: [] });
+  // Said, so a chat with one of them hears that the account can't be reached, not that its provider was removed.
+  const unread = JSON.stringify({ connections: [], unread: true });
   if (state.status !== "signed-in" || !features.providers) return none;
   const { server, token } = state;
   if (providerList?.token === token && Date.now() - providerList.at < LIST_TTL) return providerList.body;
@@ -471,13 +473,13 @@ async function accountList(): Promise<string> {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT),
     });
     if (res.status === 401 && state.status === "signed-in" && state.token === token) dispatch({ type: "ended" });
-    if (!res.ok) return none;
+    if (!res.ok) return res.status === 401 ? none : unread;
     const body = await res.text();
     if (state.status === "signed-in" && state.token === token) providerList = { token, at: Date.now(), body };
     return body;
   } catch {
     // The service is down: the account's providers are left out until it answers again.
-    return none;
+    return unread;
   }
 }
 

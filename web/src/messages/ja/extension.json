@@ -57,6 +57,7 @@
     "canTReach": "{where} に接続できません",
     "useAnotherAddress": "別のアドレスを使う",
     "noModelReadsImages": "画像を読めるモデルがありません",
+    "modelUnreachable": "{model}（接続できません）",
     "noModels": "モデルなし",
     "clickToLetNeuralgtrUse": "クリックすると NeuralGTR がこのタブを使えるようになります",
     "neuralgtrMayUseThisTab": "NeuralGTR はこのタブ（{value}）を使えます。クリックすると除外します。",

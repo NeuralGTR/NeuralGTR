@@ -124,6 +124,7 @@
     "accountUnavailable": "Die Anbieter deines Kontos sind hier nicht verfügbar.",
     "chooseSearch": "Wähle eine Suchmaschine und gib ihren Schlüssel an, oder die Adresse deines SearXNG.",
     "hostNotFound": "{host} wurde nicht gefunden.",
+    "accountUnread": "Die Anbieter deines Kontos sind gerade nicht erreichbar, deshalb kann dieses Modell nicht antworten. Versuche es gleich noch einmal oder wähle ein anderes Modell.",
     "modelGone": "Der Anbieter dieses Modells ist nicht mehr verbunden. Wähle ein anderes Modell oder füge ihn unter Einstellungen → Modelle erneut hinzu.",
     "noSearchEngine": "Dein Konto hat keine Suchmaschine mehr.",
     "noAnswer": "Unter dieser Adresse antwortet nichts. Prüfe sie und ob der Server läuft.",

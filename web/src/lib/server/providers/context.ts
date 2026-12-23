@@ -21,14 +21,17 @@ import { accountConnections } from "./store";
  * external models wherever they are called from (the search layer included) without passing keys
  * around. Keys stay in memory for the request only.
  */
-const store = new AsyncLocalStorage<ResolvedConnection[]>();
+const store = new AsyncLocalStorage<Connections>();
+
+/** `unread`: the account's couldn't be read, so one that is missing here may well still be connected. */
+type Connections = ResolvedConnection[] & { unread?: boolean };
 
 /**
  * This request's connections: the account's (when signed in; in NeuralGTR Desktop, through the service, relay.ts), with
  * the shared models it is a member of (docs/product/sharing.md#shared-models), then this device's.
  */
-export async function requestConnections(request: Request, user: Pick<UserRow, "id"> | null): Promise<ResolvedConnection[]> {
-  const account = user ? !accountProvidersOn(request) ? [] : await safe(() => accountAndShared(user.id)) : await relayConnections();
+export async function requestConnections(request: Request, user: Pick<UserRow, "id"> | null): Promise<Connections> {
+  const account = user ? (accountProvidersOn(request) ? await safe(() => accountAndShared(user.id)) : []) : await relayConnections();
   const ids = new Set(account.map((c) => c.id));
   const device = decodeDeviceConnections(request.headers.get(PROVIDERS_HEADER))
     .filter((c) => !ids.has(c.id))
@@ -36,7 +39,8 @@ export async function requestConnections(request: Request, user: Pick<UserRow, "
   // A team's managed policy (desktop app only, docs/product/code.md#managed-policy): connections it doesn't allow
   // are left out here, so no request reaches them whatever the page sends.
   const policy = readPolicy(process.env.NEURALGTR_MANAGED_POLICY);
-  return [...account, ...device].filter((c) => !providerRefusal(policy, c));
+  const all = [...account, ...device].filter((c) => !providerRefusal(policy, c));
+  return (account as Connections).unread ? unread(all) : all;
 }
 
 /** Off in this browser (Settings → Your data): the account's keys, search engine and shared models stay out of its chats. */
@@ -49,12 +53,14 @@ export async function accountAndShared(userId: string): Promise<ResolvedConnecti
   return [...own, ...shared.filter((c) => !ids.has(c.id))];
 }
 
-async function safe(fn: () => Promise<ResolvedConnection[]>): Promise<ResolvedConnection[]> {
+const unread = (list: ResolvedConnection[]): Connections => Object.assign(list, { unread: true });
+
+async function safe(fn: () => Promise<ResolvedConnection[]>): Promise<Connections> {
   try {
     return await fn();
   } catch {
     // An account key that can't be decrypted (the server key changed) must not break GTR chats.
-    return [];
+    return unread([]);
   }
 }
 
@@ -83,5 +89,8 @@ export async function withAccountConnections<T>(userId: string, fn: () => T | Pr
   const search = await accountSearchBackend(userId).catch(() => null);
   return withSearchEngine(search, () => store.run(connections, fn));
 }
+
+/** The account's connections couldn't be read for this request. */
+export const connectionsUnread = (): boolean => store.getStore()?.unread === true;
 
 export const currentConnections = (): ResolvedConnection[] => store.getStore() ?? [];

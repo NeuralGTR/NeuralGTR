@@ -262,6 +262,8 @@
     "researchModel": "{label} (Forschungsmodell)",
     "modelVia": "Modell: {label} (über {label2})",
     "sentWithYourKey": "Dieser Chat geht mit deinem eigenen Schlüssel an {label}: Nachrichten, Dateien und das darin genutzte Gedächtnis. Dort gelten deren Datenrichtlinien.",
+    "unreachable": "Nicht erreichbar",
+    "unreachableHint": "Der Server dieses Modells ist gerade nicht erreichbar, oder seine Verbindung wurde entfernt. Der Chat bleibt dabei, bis du ein anderes Modell wählst.",
     "onThisComputer": "Auf diesem Computer",
     "hosted": "Gehostet",
     "searchOrTypeAny": "Suchen oder eine beliebige Modell-ID eingeben",

@@ -57,6 +57,7 @@
     "canTReach": "无法访问 {where}",
     "useAnotherAddress": "使用其他地址",
     "noModelReadsImages": "没有能读取图片的模型",
+    "modelUnreachable": "{model}（无法连接）",
     "noModels": "没有模型",
     "clickToLetNeuralgtrUse": "点击以允许 NeuralGTR 使用此标签页",
     "neuralgtrMayUseThisTab": "NeuralGTR 可以使用此标签页（{value}）。点击以排除它。",

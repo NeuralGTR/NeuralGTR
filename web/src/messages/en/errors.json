@@ -124,6 +124,7 @@
     "accountUnavailable": "Your account's providers aren't available here.",
     "chooseSearch": "Choose a search engine and give its key, or your SearXNG's address.",
     "hostNotFound": "Couldn't find {host}.",
+    "accountUnread": "Your account's providers can't be reached right now, so this model can't answer. Try again in a moment, or pick another model.",
     "modelGone": "This model's provider isn't connected any more. Pick another model or add it again in Settings → Models.",
     "noSearchEngine": "Your account has no search engine any more.",
     "noAnswer": "Nothing answers at this address. Check it, and that the server is running.",

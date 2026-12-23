@@ -8,7 +8,7 @@
 import { backupJson, downloadFile } from "@/lib/chat/chat-export";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import type { LanguageChoice } from "@/lib/i18n/language-choice";
-import { chooseModel } from "@/lib/models/model-choice";
+import { chooseModel, isMissing } from "@/lib/models/model-choice";
 import { loadTheme, saveTheme, applyTheme, type Theme } from "@/lib/theme";
 import { LOCALE_NAMES, LOCALES } from "@/messages/locales";
 
@@ -21,7 +21,7 @@ import { keptComputers } from "@/lib/pairing/anywhere-store";
 import { fillText } from "./text";
 import { fillIcons, setIcon } from "./icons";
 import { formatter, translator } from "@/lib/i18n/core";
-import { listModels, MODEL_KEY, modelLabel, savedModel } from "../models";
+import { listModels, missingLabel, MODEL_KEY, modelLabel, savedModel } from "../models";
 import { DEFAULT_PREFERENCES, loadPreferences, onPreferences, type Preferences, savePreferences, startPage, useLanguage } from "../preferences";
 
 // The theme and the language, before the page shows any words.
@@ -271,7 +271,9 @@ async function renderModels() {
   $("model-hint").textContent = m.status === "failed" ? m.error : say("settings.modelHint");
   if (m.status !== "ready") return select.replaceChildren(el("option", {}, m.status === "loading" ? say("panel.loading") : say("panel.noModels")));
   select.replaceChildren(...m.list.map((x) => el("option", { value: x.id }, modelLabel(x))));
-  select.value = chooseModel(m.list, saved, true);
+  const chosen = chooseModel(m.list, saved, true);
+  if (isMissing(m.list, chosen)) select.append(el("option", { value: chosen }, missingLabel(chosen)));
+  select.value = chosen;
 }
 $("model").addEventListener("change", (e) => void chrome.storage.local.set({ [MODEL_KEY]: (e.currentTarget as HTMLSelectElement).value }));
 

@@ -57,6 +57,7 @@
     "canTReach": "Não foi possível alcançar {where}",
     "useAnotherAddress": "Usar outro endereço",
     "noModelReadsImages": "Nenhum modelo lê imagens",
+    "modelUnreachable": "{model} (fora do ar)",
     "noModels": "Nenhum modelo",
     "clickToLetNeuralgtrUse": "Clique para deixar o NeuralGTR usar esta aba",
     "neuralgtrMayUseThisTab": "O NeuralGTR pode usar esta aba ({value}). Clique para deixá-la de fora.",

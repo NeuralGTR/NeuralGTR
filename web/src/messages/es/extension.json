@@ -57,6 +57,7 @@
     "canTReach": "No se puede conectar con {where}",
     "useAnotherAddress": "Usar otra dirección",
     "noModelReadsImages": "Ningún modelo lee imágenes",
+    "modelUnreachable": "{model} (sin conexión)",
     "noModels": "No hay modelos",
     "clickToLetNeuralgtrUse": "Haz clic para dejar que NeuralGTR use esta pestaña",
     "neuralgtrMayUseThisTab": "NeuralGTR puede usar esta pestaña ({value}). Haz clic para excluirla.",

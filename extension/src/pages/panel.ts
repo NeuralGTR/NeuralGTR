@@ -16,7 +16,7 @@ import { markModelActive, modelWarm } from "@/lib/chat/wait-status";
 import { BROWSER_PROTOCOL, BROWSER_PROMPT, describeBrowserCall, type FromExtension, type ToExtension, USER_BROWSER_TOOLS } from "@/lib/browser/tools";
 import { identityBlock } from "@/lib/models/identity";
 import { productsBlock } from "@/lib/models/products";
-import { chooseModel } from "@/lib/models/model-choice";
+import { chooseModel, isMissing } from "@/lib/models/model-choice";
 import { modelTitle } from "@/lib/models/model-strengths";
 import { repairToolCall } from "@/lib/tools/repair";
 import { contextMessages } from "@/lib/agent/handoff";
@@ -59,7 +59,7 @@ import { fillIcons, setIcon } from "./icons";
 import { formatter, translator } from "@/lib/i18n/core";
 import { onPreferences, sendsMessage, startPage, useLanguage } from "../preferences";
 import { chatMessages, CHATS_KEY, savedChats } from "../chats";
-import { listModels, MODEL_KEY, modelLabel, savedModel } from "../models";
+import { listModels, missingLabel, MODEL_KEY, modelLabel, savedModel } from "../models";
 
 // The theme, the language and the chat's preferences, before the page shows any words.
 let prefs = await startPage();
@@ -355,7 +355,8 @@ async function addImages(files: Iterable<File>) {
 function pickVisionModel() {
   if (models.status !== "ready" || !needsVision(chat.chat, images.length)) return;
   const list = pickable(models.list, true);
-  if (!list.length || list.some((m) => m.id === chat.chat.model)) return;
+  // One that can't be reached stays: another provider is the user's to pick.
+  if (!list.length || list.some((m) => m.id === chat.chat.model) || isMissing(models.list, chat.chat.model)) return;
   dispatch({ type: "model", model: chooseModel(list, "", false) || list[0].id });
 }
 
@@ -687,6 +688,11 @@ function renderModels() {
   for (const m of list) {
     const o = el("option", "", modelLabel(m));
     o.value = m.id;
+    select.append(o);
+  }
+  if (isMissing(models.list, chat.chat.model)) {
+    const o = el("option", "", missingLabel(chat.chat.model));
+    o.value = chat.chat.model;
     select.append(o);
   }
   select.value = chat.chat.model;

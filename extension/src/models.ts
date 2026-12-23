@@ -38,3 +38,6 @@ export async function listModels(a: Account): Promise<ModelInfo[]> {
 
 /** A model in a menu: its name, and whose it is when it isn't the server's own. */
 export const modelLabel = (m: ModelInfo) => (m.provider ? `${modelTitle(m)} · ${m.provider.label}` : modelTitle(m));
+
+/** The same for the chosen model while it isn't listed (`isMissing`). */
+export const missingLabel = (id: string) => say("panel.modelUnreachable", { model: modelTitle({ id }) });

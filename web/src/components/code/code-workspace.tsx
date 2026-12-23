@@ -16,8 +16,8 @@ import { useLocalModels } from "@/hooks/use-local-models";
 import { useSessionTabs } from "@/hooks/use-session-tabs";
 import { useShortcutKeys, useShortcuts } from "@/hooks/use-shortcuts";
 import { useElsewhere } from "@/lib/elsewhere/link";
-import { keepsModel, onDeviceConnections } from "@/lib/models/device-providers";
-import { chooseModel } from "@/lib/models/model-choice";
+import { onDeviceConnections } from "@/lib/models/device-providers";
+import { afterDeleted, chooseModel } from "@/lib/models/model-choice";
 import { withCustomModels, type ModelOptions } from "@/lib/models/model-options";
 import { imageDescriber } from "@/lib/chat/image-describe";
 import {
@@ -131,9 +131,9 @@ export function CodeWorkspace({
   const [listed, setModels] = useState<ModelInfo[]>([]);
   const [lastModel, setModelState] = useState("");
   const [modelError, setModelError] = useState<string | null>(null);
-  // The chosen local model is loaded when the window opens; deleted, Code picks its default
+  // The chosen local model is loaded when the window opens; deleted, Code picks another here
   // (docs/product/local-models.md).
-  useLocalModels("code", lastModel, () => setModelState(chooseModel(listed, "", false, "code")));
+  useLocalModels("code", lastModel, () => setModelState((cur) => afterDeleted(listed, cur)));
   const sidebar = shell.sidebarOpen;
   const setSidebar = (open: boolean) => (open ? shell.openSidebar() : shell.closeOnPhone());
   const [error, setError] = useState<string | null>(null);
@@ -180,7 +180,9 @@ export function CodeWorkspace({
         (list) => {
           setModels(list);
           setModelError(null);
-          setModelState((cur) => chooseModel(list, cur || readModel(), !cur, "code", isRemoteCode() ? undefined : keepsModel));
+          // Another computer doesn't know the model this browser used last.
+          const last = () => (isRemoteCode() && !list.some((m) => m.id === readModel()) ? "" : readModel());
+          setModelState((cur) => chooseModel(list, cur || last(), !cur, "code"));
         },
         (e: Error) => setModelError(e.message),
       );

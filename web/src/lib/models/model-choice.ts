@@ -1,5 +1,6 @@
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { isLocalLabel } from "@/lib/models/local-label";
+import { isExternalModel } from "@/lib/models/providers";
 
 /**
  * GTR models are left out of the model lists (picker, Code, defaults) until the v8 fine-tune is ready
@@ -35,21 +36,29 @@ const DEFAULTS: Record<"chat" | "code", RegExp[]> = { chat: [/^qwen4-35b/, /^qwe
  * The user's own external models (docs/product/providers.md) are never picked for them: a chat goes to
  * another company only when someone chose that model, so with only those listed the choice is left
  * to the user ("").
- * `keep` holds on to a saved choice that isn't listed right now (`keepsModel` in device-providers.ts): a model of the
- * user's own connections whose server is off, or a local one before the local models have been read, instead of the
- * chat quietly moving to another model.
+ * A saved choice that isn't listed right now stays when another pick would send the chat somewhere else: a model of the
+ * user's own connections or computers (its server or the account is off, the keychain is still being read, or it was
+ * removed), and one of ours while none of ours is listed. The picker says it can't be reached (`isMissing`) and so does
+ * a message; only the user moves the chat to another provider (docs/product/providers.md#connections). One of ours that
+ * isn't served any more gives way to another of ours.
  */
-export function chooseModel(list: ModelInfo[], current: string, firstLoad: boolean, place: "chat" | "code" = "chat", keep?: (id: string) => boolean): string {
+export function chooseModel(list: ModelInfo[], current: string, firstLoad: boolean, place: "chat" | "code" = "chat"): string {
   const saved = list.find((m) => m.id === current);
-  if (!saved && current && keep?.(current)) return current;
   const own = list.filter((m) => !m.provider);
+  if (!saved && current && (isExternalModel(current) || !own.length)) return current;
   const everyday = (m: ModelInfo) => !m.research;
   if (saved && !(saved.research && firstLoad && own.some(everyday))) return current;
   return (
-    (place === "chat" ? list.find(isLocalModel) : undefined) ??
+    (place === "chat" && !current ? list.find(isLocalModel) : undefined) ??
     DEFAULTS[place].map((d) => own.find((m) => everyday(m) && d.test(m.id))).find(Boolean) ??
     own.find((m) => everyday(m) && /^gtr-/.test(m.id)) ??
     own.find(everyday) ??
     own[0]
   )?.id ?? "";
 }
+
+/** The chosen model isn't in the list that has loaded: its server can't be reached, or its connection is gone. */
+export const isMissing = (list: Pick<ModelInfo, "id">[], chosen: string): boolean => !!chosen && list.length > 0 && !list.some((m) => m.id === chosen);
+
+/** After the chosen local model was deleted: another one on this computer, else the choice stays (and is missing). */
+export const afterDeleted = (list: ModelInfo[], deleted: string): string => list.find((m) => m.id !== deleted && isLocalModel(m))?.id ?? deleted;

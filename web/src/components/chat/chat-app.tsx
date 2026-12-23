@@ -38,7 +38,7 @@ import { ModelSwitchNote } from "@/components/chat/model-switch-note";
 import { modelSwitch } from "@/lib/chat/model-switch";
 import { useReadAhead } from "@/hooks/use-read-ahead";
 import { useRemoteOffer } from "@/hooks/use-remote-offer";
-import { chooseModel } from "@/lib/models/model-choice";
+import { afterDeleted } from "@/lib/models/model-choice";
 import { closeWindow, isCodeWindow, windowStart } from "@/lib/desktop/app-windows";
 import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop/desktop-app";
 import { activePreset, pickModel, pickPreset } from "@/lib/models/presets";
@@ -472,8 +472,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
   useLocalModels(
     "chat",
     chat.settings.model,
-    // The chosen local model was deleted: the chat picks another, as on a first visit.
-    () => chat.setSettings((s) => ({ ...s, model: chooseModel(chat.models, "", false) })),
+    // The chosen local model was deleted: another one on this computer, never somebody's server.
+    () => chat.setSettings((s) => ({ ...s, model: afterDeleted(chat.models, s.model) })),
   );
   useReadAhead(!inCode && !isStreaming, chat.settings.model, chat.models.find((m) => m.id === chat.settings.model)?.provider?.label, chat.readChatAhead);
   const desktopCommands = useMemo(

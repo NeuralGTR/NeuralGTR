@@ -1258,6 +1258,23 @@ fn the_first_start_asks_where_chats_run() {
     assert_eq!(one(&stage), json!({ "type": "welcome.close" }));
 }
 
+#[test]
+fn a_chosen_model_that_cant_be_reached_is_said_so_and_never_called_hosted() {
+    let mut chats = chats_sample::start();
+    let away = "ext:work0001:claude-x";
+    chats["settings"]["model"] = json!(away);
+    let mut name = chats["modelNames"]["gpt-oss-20b"].clone();
+    name["title"] = json!("Claude X");
+    name["place"] = json!("missing");
+    chats["modelNames"][away] = name;
+    let (mut s, _) = open(chats);
+    s.find("combo-box \"Model: Claude X. Can't be reached\"").unwrap();
+    for size in ["size 1100x720", "size 375x812, dark"] {
+        s.set(size).unwrap();
+        assert!(s.audit().is_empty(), "{:?}", s.audit());
+    }
+}
+
 /// The tip the window asks for, given this one.
 fn tip(s: &mut Session, stage: &Stage, id: &str) -> Value {
     s.wait(31.0);

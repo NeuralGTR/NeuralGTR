@@ -10,7 +10,8 @@ import { resetKeyForTests } from "../sharing/crypto";
 import { resetSyncKeysForTests } from "../sync/store";
 
 import { providerChat, providerModels } from ".";
-import { requestConnections } from "./context";
+import { chatCompletions } from "../models";
+import { requestConnections, withConnections } from "./context";
 import { RELAY_HEADER, relayConnections } from "./relay";
 import { saveConnection } from "./store";
 
@@ -112,7 +113,19 @@ describe("the desktop server's side of the relay", () => {
     process.env.NEURALGTR_ACCOUNT_RELAY = "http://127.0.0.1:5555";
     process.env.NEURALGTR_ACCOUNT_RELAY_SECRET = "s3cret";
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("fetch failed"))));
-    expect(await relayConnections()).toEqual([]);
+    expect([...(await relayConnections())]).toEqual([]);
+  });
+
+  it("says the account can't be reached, not that the provider is gone, when its list couldn't be read", async () => {
+    process.env.NEURALGTR_ACCOUNT_RELAY = "http://127.0.0.1:5555";
+    process.env.NEURALGTR_ACCOUNT_RELAY_SECRET = "s3cret";
+    const ask = async (list: unknown) => {
+      hosts(() => Response.json(list));
+      const res = await withConnections(new Request("http://x/api/chat"), null, () => chatCompletions({ model: "ext:work0001:gpt-x", messages: [] }, new AbortController().signal));
+      return [res.status, ((await res.json()) as { error: string }).error];
+    };
+    expect(await ask({ connections: [], unread: true })).toEqual([502, expect.stringContaining("can't be reached right now")]);
+    expect(await ask({ connections: [] })).toEqual([404, expect.stringContaining("isn't connected any more")]);
   });
 
   it("sends chats and model lists through the relay, never to the provider", async () => {

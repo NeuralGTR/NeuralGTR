@@ -1,18 +1,34 @@
 import { describe, expect, it } from "vitest";
 
-import { chooseModel, GTR_HIDDEN, offeredModels } from "./model-choice";
+import { afterDeleted, chooseModel, GTR_HIDDEN, isMissing, offeredModels } from "./model-choice";
 
 const list = [{ id: "gtr-1-nano-chat", research: true }, { id: "gtr-1-9b-ft-chat" }, { id: "gtr-1-mini-chat" }];
 
 describe("chooseModel", () => {
-  it("holds on to a stopped local model in the desktop app instead of moving the chat to another", () => {
-    const local = "ext:localabc12:lfm2.5-24b-uncensored";
-    const keep = (id: string) => id === local;
-    expect(chooseModel(list, local, false, "chat", keep)).toBe(local);
-    expect(chooseModel(list, local, true, "chat", keep)).toBe(local);
-    // Without the desktop app's rule (a browser), a model that isn't served is replaced.
-    expect(chooseModel(list, local, false)).toBe("gtr-1-9b-ft-chat");
-    expect(chooseModel(list, "gone", false, "chat", keep)).toBe("gtr-1-9b-ft-chat");
+  const running = { id: "ext:locala1b2c:qwen3-4b.gguf", provider: { id: "locala1b2c", kind: "custom" as const, label: "This Mac: Qwen3 4B" } };
+
+  it("never moves a chat to another provider because its own isn't listed", () => {
+    // A key in the account, one on this device, another computer, a stopped local model.
+    for (const chosen of ["ext:work0001:claude-x", "ext:anywhereabcd1234:qwen", "ext:localabc12:lfm2.5-24b"]) {
+      for (const firstLoad of [true, false]) {
+        for (const place of ["chat", "code"] as const) expect(chooseModel([...list, running], chosen, firstLoad, place)).toBe(chosen);
+      }
+    }
+    // Our servers are down: a chat with them doesn't move to the user's own.
+    expect(chooseModel([running], "qwen4-35b-a3b", true)).toBe("qwen4-35b-a3b");
+    // One we no longer serve gives way to another of ours, not to one on this computer.
+    expect(chooseModel([running, ...list], "gone", false)).toBe("gtr-1-9b-ft-chat");
+  });
+
+  it("goes to another local model when the chosen one is deleted, and nowhere else", () => {
+    const other = { ...running, id: "ext:localother:x" };
+    expect(afterDeleted([...list, running, other], running.id)).toBe(other.id);
+    expect(afterDeleted([...list, running], running.id)).toBe(running.id);
+  });
+
+  it("knows a chosen model that can't be reached, once the list is there", () => {
+    expect(isMissing(list, "ext:work0001:claude-x")).toBe(true);
+    expect([isMissing([], "ext:work0001:claude-x"), isMissing(list, ""), isMissing(list, list[0].id)]).toEqual([false, false, false]);
   });
 
   it("keeps the saved everyday model", () => {

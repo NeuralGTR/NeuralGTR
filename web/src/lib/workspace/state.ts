@@ -35,7 +35,7 @@ import { externalModelId } from "@/lib/models/providers";
 import { readAheadState, readingOf } from "@/lib/models/read-ahead";
 import { bestFor, isFast, MAKER_NAMES, makerFromName, modelCard, modelTitle, STRENGTHS, strengthScore } from "@/lib/models/model-strengths";
 import { modelFacts } from "@/lib/models/model-tags";
-import { isLocalModel } from "@/lib/models/model-choice";
+import { isLocalModel, isMissing } from "@/lib/models/model-choice";
 import type { Preferences } from "@/lib/sync/preferences";
 import type { ChatMessage } from "@/types/chat";
 
@@ -156,15 +156,16 @@ function meterOf({ chat }: Workspace): ChatMeter {
   };
 }
 
-function modelNames(models: ModelInfo[], options: Record<string, ModelOptions>): Record<string, ModelNameView> {
+function modelNames(models: ModelInfo[], options: Record<string, ModelOptions>, chosen: string): Record<string, ModelNameView> {
   const best = bestFor(models);
+  const missing = isMissing(models, chosen);
   return Object.fromEntries(
-    models.map((m) => {
+    [...models, ...(missing ? [{ id: chosen }] : [])].map((m: ModelInfo) => {
       const card = modelCard(m);
       const ranks = STRENGTHS.map((s) => [s.id, strengthScore(m, s.id)] as const).filter(([, n]) => n > 0);
       const view: ModelNameView = {
         title: modelTitle(m, options[m.id]?.alias),
-        place: isLocalModel(m) ? "device" : m.provider ? "provider" : "hosted",
+        place: missing && m.id === chosen ? "missing" : isLocalModel(m) ? "device" : m.provider ? "provider" : "hosted",
         ...(m.provider ? { provider: m.provider.label } : {}),
         ...(card ? { blurb: card.blurb } : {}),
         best: best.get(m.id) ?? [],
@@ -282,7 +283,7 @@ export function stateOf(w: Workspace, p: Preferences, { status, setup, welcome, 
     shortcuts: shortcutsView(),
     themes: THEMES,
     models: chat.models,
-    modelNames: modelNames(chat.models, chat.settings.modelOptions),
+    modelNames: modelNames(chat.models, chat.settings.modelOptions, chat.settings.model),
     serverError: chat.serverError,
     projects: chat.projects.map(projectView),
     handoff,

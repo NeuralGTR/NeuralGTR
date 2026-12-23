@@ -57,6 +57,7 @@
     "canTReach": "Impossible de joindre {where}",
     "useAnotherAddress": "Utiliser une autre adresse",
     "noModelReadsImages": "Aucun modèle ne lit les images",
+    "modelUnreachable": "{model} (injoignable)",
     "noModels": "Aucun modèle",
     "clickToLetNeuralgtrUse": "Cliquez pour laisser NeuralGTR utiliser cet onglet",
     "neuralgtrMayUseThisTab": "NeuralGTR peut utiliser cet onglet ({value}). Cliquez pour l’exclure.",

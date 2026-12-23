@@ -124,6 +124,7 @@
     "accountUnavailable": "Os provedores da sua conta não estão disponíveis aqui.",
     "chooseSearch": "Escolha um mecanismo de busca e informe a chave dele, ou o endereço do seu SearXNG.",
     "hostNotFound": "Não foi possível encontrar {host}.",
+    "accountUnread": "Não é possível acessar os provedores da sua conta agora, então este modelo não pode responder. Tente de novo em instantes ou escolha outro modelo.",
     "modelGone": "O provedor deste modelo não está mais conectado. Escolha outro modelo ou adicione-o de novo em Configurações → Modelos.",
     "noSearchEngine": "Sua conta não tem mais um mecanismo de busca.",
     "noAnswer": "Nada responde neste endereço. Confira o endereço e se o servidor está em execução.",

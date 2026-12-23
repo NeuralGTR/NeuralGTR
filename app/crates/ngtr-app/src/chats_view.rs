@@ -1902,8 +1902,10 @@ impl Look<'_> {
             Some(p) => p.name.clone(),
             None => known.map_or_else(|| id.clone(), |n| n.title.clone()),
         };
+        let missing = known.is_some_and(|n| n.place == "missing");
         let place = match known.map(|n| (n.place.as_str(), &n.provider)) {
             Some(("device", _)) => w.t("chat.modelPicker.onThisComputer"),
+            Some(("missing", _)) => w.t("chat.modelPicker.unreachable"),
             Some((_, Some(p))) => p.clone(),
             _ => w.t("chat.modelPicker.hosted"),
         };
@@ -1926,9 +1928,14 @@ impl Look<'_> {
                 .hover_fill(hover(t))
                 .target()
                 .role(Role::ComboBox)
-                .label(name.clone())
-                .tooltip(name)
+                .label(if missing {
+                    format!("{name}. {}", w.t("chat.modelPicker.unreachable"))
+                } else {
+                    name.clone()
+                })
+                .tooltip(if missing { w.t("chat.modelPicker.unreachableHint") } else { name })
                 .on_press(act(Act::Rank(None)))
+                .maybe(missing.then(|| row().fixed().size(8.0, 8.0).radius(4.0).fill(t.danger)))
                 .child(if title {
                     words.weight(500.0)
                 } else {

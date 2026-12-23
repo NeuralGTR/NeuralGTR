@@ -635,6 +635,17 @@ describe("chats without a page", () => {
     record("deleted");
   });
 
+  it("keeps a chosen model whose provider isn't listed, and says it can't be reached", async () => {
+    const before = w.state().settings.model;
+    const away = "ext:work0001:claude-x";
+    await w.command({ type: "model", id: away });
+    await w.command({ type: "models.refresh" });
+    expect(w.state().settings.model).toBe(away);
+    expect(w.state().modelNames[away]).toMatchObject({ title: expect.stringMatching(/claude/i), place: "missing" });
+    await w.command({ type: "model", id: before });
+    expect(w.state().modelNames[away]).toBeUndefined();
+  });
+
   it("refuses what isn't a command, a setting or an open chat, in words", async () => {
     await expect(w.command({ type: "constructor" })).rejects.toThrow("can't do that");
     await expect(w.command({ type: "settings", change: { temperature: "hot" } })).rejects.toThrow("Not a setting: temperature");

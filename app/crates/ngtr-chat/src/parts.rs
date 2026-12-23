@@ -61,7 +61,7 @@ pub struct Preset {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ModelName {
     pub title: String,
-    /// "device", "provider" (the user's own) or "hosted".
+    /// "device", "provider" (the user's own) or "hosted"; "missing" for a chosen model that can't be reached or is gone.
     pub place: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,

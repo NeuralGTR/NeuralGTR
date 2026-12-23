@@ -124,6 +124,7 @@
     "accountUnavailable": "你账号中的提供商在这里不可用。",
     "chooseSearch": "请选择一个搜索引擎并提供其密钥，或提供你的 SearXNG 地址。",
     "hostNotFound": "找不到 {host}。",
+    "accountUnread": "目前无法连接你账户中的提供商，因此此模型无法回答。请稍后重试，或选择其他模型。",
     "modelGone": "此模型的提供商已不再连接。请选择另一个模型，或在设置 → 模型中重新添加。",
     "noSearchEngine": "你的账号已不再有搜索引擎。",
     "noAnswer": "此地址没有响应。请检查地址，并确认服务器正在运行。",

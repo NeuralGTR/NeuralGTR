@@ -7,7 +7,7 @@ import { BoltIcon, CheckIcon, ChevronDownIcon, ImageIcon, KeyIcon, MonitorIcon, 
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { takeStartedModel } from "@/lib/models/local-models";
-import { isLocalModel } from "@/lib/models/model-choice";
+import { isLocalModel, isMissing } from "@/lib/models/model-choice";
 import { isAnywhereModel } from "@/lib/models/anywhere";
 import { customModelId, type ModelOptions } from "@/lib/models/model-options";
 import type { ModelPreset } from "@/lib/models/presets";
@@ -142,6 +142,7 @@ export function ModelPicker({
   const typed = filter.trim();
   const custom = onCustom && typed ? providers.map((p) => ({ provider: p, id: customModelId(p.id, typed) })).filter((c) => c.id && !models.some((m) => m.id === c.id)) : [];
   const current = models.find((m) => m.id === value);
+  const missing = isMissing(models, value);
   const tops = bestFor(models);
   const uses = rankedStrengths(models);
   const ranked = focus ? rankedFor(shown, focus) : [];
@@ -260,8 +261,8 @@ export function ModelPicker({
         }}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={forReply ? tr("tryAnother") : tr("model", { label })}
-        title={forReply ? tr("tryAnother") : current?.research ? tr("researchModel", { label }) : current?.provider ? tr("modelVia", { label, label2: current.provider.label }) : tr("model", { label })}
+        aria-label={forReply ? tr("tryAnother") : missing ? `${tr("model", { label })}. ${tr("unreachable")}` : tr("model", { label })}
+        title={forReply ? tr("tryAnother") : missing ? tr("unreachableHint") : current?.research ? tr("researchModel", { label }) : current?.provider ? tr("modelVia", { label, label2: current.provider.label }) : tr("model", { label })}
         className={
           forReply
             ? "flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground"
@@ -275,7 +276,7 @@ export function ModelPicker({
         ) : (
           <>
             {/* A dot only when something is wrong: the server is offline, or the list is still loading. */}
-            {(loading || (!online && !current?.provider)) && (
+            {(loading || missing || (!online && !current?.provider)) && (
               <span className={`h-2 w-2 shrink-0 rounded-full ${loading ? "animate-pulse bg-muted" : "bg-danger"}`} aria-hidden />
             )}
             <span className={`min-w-0 truncate ${placement === "down" ? "" : "max-w-32"} ${loading ? "shimmer-text" : ""}`}>{label}</span>
@@ -286,6 +287,11 @@ export function ModelPicker({
                 title={isAnywhereModel(current) ? tr("anywhereTitle") : current.provider && !isLocalModel(current) ? tr("sentWithYourKey", { label: current.provider.label }) : undefined}
               >
                 {isLocalModel(current) ? tr("onThisComputer") : current.provider ? current.provider.label : tr("hosted")}
+              </span>
+            )}
+            {missing && (
+              <span className={`label max-w-28 shrink-0 truncate rounded-full border border-border px-1.5 text-[11px] ${placement === "down" ? "font-normal text-muted" : ""}`} title={tr("unreachableHint")}>
+                {tr("unreachable")}
               </span>
             )}
             <ChevronDownIcon size={14} className="shrink-0" />

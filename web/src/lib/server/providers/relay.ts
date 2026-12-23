@@ -45,16 +45,18 @@ export function relayHosted(path: "search", body: unknown, signal: AbortSignal):
 
 /**
  * The account's connections, without keys, and whether it keeps a search engine (the main process keeps the list
- * fresh). Nothing when the relay is off or the service doesn't answer.
+ * fresh). Nothing when the relay is off or the service doesn't answer, which `unread` tells apart.
  */
-export async function relayAccount(): Promise<{ connections: ResolvedConnection[]; search: boolean }> {
+export async function relayAccount(): Promise<{ connections: ResolvedConnection[]; search: boolean; unread?: boolean }> {
   const r = relay();
   const none = { connections: [], search: false };
+  const unread = { ...none, unread: true };
   if (!r) return none;
   try {
     const res = await fetch(`${r.url}/api/providers`, { headers: { [RELAY_HEADER]: r.secret }, signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return none;
-    const data = (await res.json()) as { connections?: unknown; search?: unknown; shared?: unknown };
+    if (!res.ok) return unread;
+    const data = (await res.json()) as { connections?: unknown; search?: unknown; shared?: unknown; unread?: unknown };
+    if (data.unread === true && !(Array.isArray(data.connections) && data.connections.length)) return unread;
     const search = !!data.search && typeof data.search === "object";
     if (!Array.isArray(data.connections)) return { connections: [], search };
     // Shared models come without an address: the service has it, and every request goes there anyway.
@@ -70,14 +72,17 @@ export async function relayAccount(): Promise<{ connections: ResolvedConnection[
         throw e;
       }
     });
-    return { connections, search };
+    return { connections, search, ...(data.unread === true ? { unread: true } : {}) };
   } catch {
     // The app is quitting or the service is down: GTR, local models and this device's keys still work.
-    return none;
+    return unread;
   }
 }
 
-export const relayConnections = async (): Promise<ResolvedConnection[]> => (await relayAccount()).connections;
+export async function relayConnections(): Promise<ResolvedConnection[] & { unread?: boolean }> {
+  const { connections, unread } = await relayAccount();
+  return unread ? Object.assign(connections, { unread }) : connections;
+}
 
 /** The provider's reply as the service passed it on (a stream, or a JSON error with its status). */
 export async function relayFetch(req: RelayRequest, signal: AbortSignal): Promise<Response> {

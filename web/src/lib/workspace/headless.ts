@@ -28,7 +28,7 @@ import { startLocale } from "@/lib/i18n/core";
 import { formats, ignoreTimeZoneFallback } from "@/lib/i18n/formats";
 import { onDesktopEvent } from "@/lib/desktop/desktop-bridge";
 import { takeStartedModel, type DownloadState, type LocalStatus } from "@/lib/models/local-models";
-import { chooseModel } from "@/lib/models/model-choice";
+import { afterDeleted } from "@/lib/models/model-choice";
 import { pickModel } from "@/lib/models/presets";
 import { onShortcuts, savedShortcuts } from "@/lib/shortcuts";
 import type { Preferences } from "@/lib/sync/preferences";
@@ -121,7 +121,7 @@ function Headless({ onRender }: Props) {
   // What the page does beside the hooks above in the desktop app (components/chat/chat-app.tsx).
   useLinkedWorkspaces(chat.projects, chat.memories, isClient);
   const [status, setStatus] = useState<LocalStatus | null>(null);
-  useLocalModels("chat", chat.settings.model, () => chat.setSettings((s) => ({ ...s, model: chooseModel(chat.models, "", false) })), setStatus);
+  useLocalModels("chat", chat.settings.model, () => chat.setSettings((s) => ({ ...s, model: afterDeleted(chat.models, s.model) })), setStatus);
   useEffect(() => onDesktopEvent("local-models:progress", (d) => setStatus((s) => s && { ...s, download: d as DownloadState })), []);
   // A model the user just started becomes the chat's once it runs, as in the picker (components/chat/model-picker.tsx).
   const { models, setSettings } = chat;

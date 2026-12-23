@@ -5,7 +5,7 @@ import { externalModelId, parseExternalId, type ProviderInfo, type ResolvedConne
 import { modelCatalog } from "@/lib/server/catalog";
 
 import { anthropicChat, anthropicModels } from "./anthropic";
-import { currentConnections } from "./context";
+import { connectionsUnread, currentConnections } from "./context";
 import { EndpointError } from "./endpoint";
 import { openaiChat, openaiModels } from "./openai";
 import { relayFetch, relayJson } from "./relay";
@@ -33,7 +33,9 @@ export function resolveExternal(model: string | undefined): { conn: ResolvedConn
 }
 
 export const notConnected = () =>
-  Response.json({ error: errorText("providers.modelGone") }, { status: 404 });
+  connectionsUnread()
+    ? Response.json({ error: errorText("providers.accountUnread") }, { status: 502 })
+    : Response.json({ error: errorText("providers.modelGone") }, { status: 404 });
 
 export async function providerChat(conn: ResolvedConnection, model: string, body: ChatBody, signal: AbortSignal): Promise<Response> {
   // Someone else's connection (docs/product/sharing.md#shared-models): only the models they share, none of the raw

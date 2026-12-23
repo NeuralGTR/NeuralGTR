@@ -182,7 +182,8 @@ export interface ThemeView {
 /** How a model is named and where it runs, as the picker shows it (docs/product/web.md#model-picker). */
 export interface ModelNameView {
   title: string;
-  place: "device" | "provider" | "hosted";
+  /** "missing": the chosen one, which can't be reached or whose connection is gone. */
+  place: "device" | "provider" | "hosted" | "missing";
   /** The provider's name, for one of the user's own. */
   provider?: string;
   /** One line on what it is good at, for a model we know. */

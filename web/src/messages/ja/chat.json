@@ -262,6 +262,8 @@
     "researchModel": "{label}（研究用モデル）",
     "modelVia": "モデル：{label}（{label2} 経由）",
     "sentWithYourKey": "このチャットは、あなた自身のキーで {label} に送られます：メッセージ、ファイル、チャットで使われるメモリーが対象です。先方のデータポリシーが適用されます。",
+    "unreachable": "接続できません",
+    "unreachableHint": "このモデルのサーバーに今は接続できないか、接続が削除されています。別のモデルを選ぶまで、チャットはこのモデルのままです。",
     "onThisComputer": "このコンピューター上",
     "hosted": "ホスト型",
     "searchOrTypeAny": "検索、または任意のモデル ID を入力",

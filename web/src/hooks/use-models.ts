@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type 
 
 import { fetchModels, type ModelInfo } from "@/lib/chat/api-client";
 import { anywhereModels } from "@/lib/models/anywhere";
-import { keepsModel, onDeviceConnections } from "@/lib/models/device-providers";
+import { onDeviceConnections } from "@/lib/models/device-providers";
 import { chooseModel } from "@/lib/models/model-choice";
 import { takePick } from "@/lib/models/picked";
 import { withCustomModels } from "@/lib/models/model-options";
@@ -42,7 +42,7 @@ export function useModels(customModels: ChatSettings["customModels"], setSetting
     const picked = list.length ? takePick() : null;
     setSettings((s) => {
       const all = withCustomModels(list, s.customModels);
-      const model = picked && all.some((m) => m.id === picked) ? picked : chooseModel(all, s.model, firstLoad, "chat", keepsModel);
+      const model = picked && all.some((m) => m.id === picked) ? picked : chooseModel(all, s.model, firstLoad);
       return model === s.model ? s : { ...s, model };
     });
   }, [setSettings, t]);
