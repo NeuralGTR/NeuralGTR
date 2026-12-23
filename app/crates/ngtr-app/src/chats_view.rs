@@ -1266,7 +1266,9 @@ impl Look<'_> {
         let (over, copied, names) = (self.c.over.clone(), self.c.copied.clone(), self.s.model_names.clone());
         let (busy, narrow, others) = (self.s.busy(), self.narrow, self.models());
         let wide = self.room(env) - if narrow { 32.0 } else { 48.0 };
-        let shared = self.open().is_some_and(|c| c.shared.is_some());
+        let role = self.open().and_then(|c| c.shared.as_ref()).map(|s| s.role == "owner");
+        let (shared, owner) = (role.is_some(), role == Some(true));
+        let me = self.s.account.user.as_ref().map(|u| u.id.clone());
         let tip = self.c.tip().filter(|tip| tip.id == "memory").cloned();
         let last = messages.last().map(|m| m.id.clone());
         let feed = feed(rows.len() + 1, 90.0, move |i| {
@@ -1288,6 +1290,8 @@ impl Look<'_> {
                 busy,
                 narrow,
                 shared,
+                owner,
+                me: me.clone(),
                 tip: tip.as_ref().filter(|_| i + 1 == rows.len()),
                 wide,
                 others: &others,
@@ -2314,6 +2318,9 @@ struct Line<'a, O, B, P, N> {
     busy: bool,
     narrow: bool,
     shared: bool,
+    /// The shared chat is the user's, and who the user is in it.
+    owner: bool,
+    me: Option<String>,
     /// The one about what the chat remembered.
     tip: Option<&'a Tip>,
     /// The width it has.
@@ -2466,9 +2473,66 @@ where
         action(self.t, p, self.w.t(name), false, act(Act::Copy(id.to_owned(), words)))
     }
 
+    /// Without an author it isn't on the server yet, so it is the user's.
+    fn own(&self, m: &Message) -> bool {
+        m.author.as_ref().is_none_or(|a| a.id.is_some() && a.id == self.me)
+    }
+
     fn author(&self, m: &Message) -> Option<El<Msg>> {
-        let who = m.author.as_ref().filter(|_| self.shared)?;
+        let who = m.author.as_ref().filter(|_| self.shared && !self.own(m))?;
         Some(label(self.t, who.name.clone()).px(4.0))
+    }
+
+    /// In a shared chat: someone else's message is reported, and one's own (anyone's, by the chat's owner) removed for everyone
+    /// after a second press.
+    fn shared_actions(&self, m: &Message) -> Vec<El<Msg>> {
+        let (t, w) = (self.t, self.w);
+        if !self.shared {
+            return Vec::new();
+        }
+        let report = (!self.own(m)).then(|| {
+            let press = act(Act::Share(Share::ReportMessage(m.id.clone())));
+            action(t, Pic::Flag, w.t("chat.messageBubble.reportMessage"), false, press).key(format!("report-{}", m.id))
+        });
+        let remove = (self.owner || self.own(m)).then(|| {
+            let name = w.t("chat.messageBubble.removeMessageForEveryone");
+            let (theme, sure, id, title) = (*t, w.t("chat.messageBubble.confirmRemove"), m.id.clone(), name.clone());
+            row()
+                .key(format!("remove-{}", m.id))
+                .fixed()
+                .center()
+                .size(32.0, 32.0)
+                .radius(16.0)
+                .color(t.muted)
+                .hover_fill(hover(t))
+                .target()
+                .role(Role::Button)
+                .label(name.clone())
+                .tooltip(name)
+                .child(pic(Pic::Trash, 15.0))
+                .popup(Side::Above, move || {
+                    let press = run(ChatCommand::MessageRemove {
+                        chat: None,
+                        id: id.clone(),
+                    });
+                    // A question, so it is read whole.
+                    let yes = row()
+                        .gap(10.0)
+                        .px(10.0)
+                        .py(8.0)
+                        .radius(12.0)
+                        .color(theme.danger)
+                        .hover_fill(hover(&theme))
+                        .target()
+                        .role(Role::MenuItem)
+                        .label(sure.clone())
+                        .on_press(press)
+                        .child(pic(Pic::Trash, 16.0))
+                        .child(say(sure.clone()).grow().min_w(0.0));
+                    menu(&theme, title.clone(), 320.0).child(yes)
+                })
+        });
+        report.into_iter().chain(remove).collect()
     }
 
     fn mine(&self, m: &Message) -> El<Msg> {
@@ -2591,6 +2655,7 @@ where
                     .opacity(if seen { 1.0 } else { 0.0 })
                     .maybe(versions)
                     .maybe((!m.content.is_empty()).then(|| self.copy(&m.id, m.content.clone())))
+                    .children(self.shared_actions(m))
                     .maybe(edit),
             )
     }
@@ -2710,6 +2775,7 @@ where
                 let put = crate::canvas::put(copied, None);
                 action(t, Pic::Canvas, w.t("chat.messageBubble.editInCanvas"), false, put).key(format!("to-canvas-{}", m.id))
             }))
+            .children(self.shared_actions(m))
             .maybe(again)
             .maybe(other)
             .maybe(writer.map(|n| label(t, n).truncate().max_w(176.0)))

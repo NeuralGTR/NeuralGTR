@@ -106,7 +106,7 @@
 {"type":"share","id":"c1","project":true},
 {"type":"share.stop","id":"c1"},
 {"type":"share.leave","id":"c1"},
-{"type":"share.report","id":"c1","reason":"spam","details":"The same link again and again"},
+{"type":"share.report","id":"c1","message":"m1","reason":"spam","details":"The same link again and again"},
 {"type":"share.link","id":"c1","on":true},
 {"type":"share.people","id":"c1"},
 {"type":"share.invite","id":"c1","email":"sam@example.test"},

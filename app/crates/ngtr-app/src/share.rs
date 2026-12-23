@@ -31,6 +31,8 @@ pub enum Share {
     Sure(bool),
     End,
     Report,
+    /// One message of the open chat.
+    ReportMessage(String),
     Reason(&'static str),
     Details(String),
     SendReport,
@@ -50,6 +52,8 @@ pub enum Ask {
 /// A report being written about a shared chat.
 #[derive(Clone, Default)]
 pub(crate) struct Report {
+    /// The message it is about, or the whole chat.
+    pub message: Option<String>,
     pub reason: Option<&'static str>,
     pub details: String,
     pub sent: bool,
@@ -71,6 +75,20 @@ pub(crate) struct Sharing {
 }
 
 impl Sharing {
+    fn new(what: What, at: u32) -> Self {
+        Self {
+            what,
+            at,
+            email: String::new(),
+            busy: false,
+            error: None,
+            people: None,
+            notes: None,
+            sure: false,
+            report: None,
+        }
+    }
+
     fn ask(&self, ask: Ask, command: &ChatCommand, out: &dyn Fn(Out)) {
         out(Out::Call(Tag::Chat(Asked::Share(self.at, ask)), COMMAND, Some(json!(command))));
     }
@@ -94,19 +112,22 @@ impl Sharing {
 impl Chats {
     pub(crate) fn share(&mut self, what: Share, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         let Some(state) = &self.state else { return };
+        if let Share::ReportMessage(message) = what {
+            let Some(id) = state.open.clone() else { return };
+            self.shared += 1;
+            let report = Report {
+                message: Some(message),
+                ..Report::default()
+            };
+            self.sharing = Some(Sharing {
+                report: Some(report),
+                ..Sharing::new(What::Chat(id), self.shared)
+            });
+            return;
+        }
         if let Share::Open(what) = what {
             self.shared += 1;
-            let new = Sharing {
-                what,
-                at: self.shared,
-                email: String::new(),
-                busy: false,
-                error: None,
-                people: None,
-                notes: None,
-                sure: false,
-                report: None,
-            };
+            let new = Sharing::new(what, self.shared);
             if state.account.user.is_some() {
                 new.who(out);
                 cx.focus("invite-email");
@@ -128,7 +149,7 @@ impl Chats {
             }
         };
         match what {
-            Share::Open(_) => {}
+            Share::Open(_) | Share::ReportMessage(_) => {}
             Share::Close => self.sharing = None,
             Share::Email(email) => mine.email = email,
             Share::Notes(open) => mine.notes = Some(open),
@@ -170,6 +191,7 @@ impl Chats {
                     (
                         _,
                         Some(Report {
+                            message,
                             reason: Some(reason),
                             details,
                             ..
@@ -177,6 +199,7 @@ impl Chats {
                     ) => {
                         let command = ChatCommand::ShareReport {
                             id,
+                            message: message.clone(),
                             reason: (*reason).to_owned(),
                             details: details.trim().to_owned(),
                         };

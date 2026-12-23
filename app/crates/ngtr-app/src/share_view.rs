@@ -380,9 +380,10 @@ impl Look<'_> {
     fn report_dialog(&self, mine: &Sharing, report: &Report, size: (f64, f64)) -> El<Msg> {
         let (t, w) = (self.t, self.w);
         let word = |key: &str| w.t(&format!("share.reportDialog.{key}"));
+        let one = report.message.is_some();
         let frame = Frame {
             key: "report-dialog",
-            title: word("reportChat"),
+            title: word(if one { "reportMessage" } else { "reportChat" }),
             wide: 512.0,
             close: go(Share::Close),
             size,
@@ -397,7 +398,12 @@ impl Look<'_> {
             let thanks = tall(word("thanksTheAdminsOf")).role(Role::Status);
             return frame.around(inside.child(thanks).child(ends(done)), None);
         }
-        let asks = format!("{} {}{}", word("whatIsWrongWith"), word("thisChat"), word("adminsSeeTheReported"));
+        let asks = format!(
+            "{} {}{}",
+            word("whatIsWrongWith"),
+            word(if one { "thisMessage" } else { "thisChat" }),
+            word("adminsSeeTheReported")
+        );
         let reason = |id: &'static str| {
             let on = report.reason == Some(id);
             let name = w.say("share.reportReason", &[("reason", id.into())]);

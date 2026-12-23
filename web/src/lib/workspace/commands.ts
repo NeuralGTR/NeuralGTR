@@ -415,12 +415,13 @@ const COMMANDS: Record<string, Command> = {
   },
   "share.stop": (a, r) => r.now().chat.sync.stopSharing(chatOf(a, r).id),
   "share.leave": (a, r) => r.now().chat.sync.leave(chatOf(a, r).id),
-  /** To the admins of the service it is shared on. */
+  /** To the admins of the service it is shared on: the chat, or one `message` of it. */
   "share.report": async (a, r) => {
     const reason = oneOf(a.reason, REPORT_REASONS, "reason");
     const { shared } = chatOf(a, r);
     if (!shared) throw new Error(translator("errors")("sharing.cantReport"));
-    await shareApi.report({ chatId: shared.id }, reason, String(a.details ?? "").slice(0, 2000));
+    const messageId = a.message === undefined ? undefined : text(a.message, "message", 100);
+    await shareApi.report({ chatId: shared.id, messageId }, reason, String(a.details ?? "").slice(0, 2000));
   },
   "share.link": async (a, r) => {
     const { sync } = r.now().chat;

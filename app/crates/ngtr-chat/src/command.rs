@@ -437,10 +437,12 @@ pub enum ChatCommand {
     /// Leaves a chat somebody else shared; the copy here goes.
     #[serde(rename = "share.leave")]
     ShareLeave { id: String },
-    /// To the admins of the service the chat is shared on. The reasons are `REPORT_REASONS` in `web/src/lib/sharing/types.ts`.
+    /// To the admins of the service the chat is shared on, about it or one `message` of it. The reasons are `REPORT_REASONS` in `web/src/lib/sharing/types.ts`.
     #[serde(rename = "share.report")]
     ShareReport {
         id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message: Option<String>,
         reason: String,
         #[serde(default, skip_serializing_if = "String::is_empty")]
         details: String,

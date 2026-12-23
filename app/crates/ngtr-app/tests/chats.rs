@@ -1689,6 +1689,55 @@ fn sharing_is_not_offered_where_the_server_has_none() {
     s.find("#sign-in-dialog").unwrap();
 }
 
+/// A shared chat somebody else wrote in, open for this role in it.
+fn shared_talk(role: &str) -> Value {
+    let mut chats = with_account(chats_sample::account("signed-in"));
+    chats["chats"]["c4"]["shared"]["role"] = json!(role);
+    chats["open"] = json!("c4");
+    let me = chats["account"]["user"]["id"].clone();
+    chats["messages"] = json!([
+        { "id": "m1", "role": "user", "content": "Shall we go in May?", "author": { "id": "u-kim", "name": "Kim" } },
+        { "id": "m2", "role": "user", "content": "May is fine.", "author": { "id": me, "name": "Sam" } },
+        { "id": "m3", "role": "assistant", "content": "May is warm and dry.", "finish": "stop", "author": { "id": "u-kim", "name": "Kim" } },
+    ]);
+    let row = |i: usize| json!({ "id": format!("m{}", i + 1), "at": [i], "joined": false, "goesOn": false });
+    chats["rows"] = json!([row(0), row(1), row(2)]);
+    chats
+}
+
+#[test]
+fn a_message_in_a_shared_chat_is_reported_or_removed_for_everyone() {
+    // A member reports what others wrote and removes only their own.
+    let (mut s, stage) = open(shared_talk("member"));
+    assert!(s.find("#remove-m1").is_err() && s.find("#remove-m3").is_err());
+    assert!(s.find("#report-m2").is_err());
+    s.click("#remove-m2").unwrap();
+    assert!(commands(&stage).is_empty(), "asked first");
+    s.click("menu-item \"Remove this message for everyone in the chat?\"").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "message.remove", "id": "m2" }));
+    s.click("#report-m3").unwrap();
+    assert!(s.look().contains("What is wrong with this message"), "{}", s.look());
+    s.click("#reason-spam").unwrap();
+    s.click("#send-report").unwrap();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "share.report", "id": "c4", "message": "m3", "reason": "spam" })
+    );
+    // Its owner removes anyone's.
+    let (mut s, _) = open(shared_talk("owner"));
+    for id in ["#remove-m1", "#remove-m2", "#remove-m3", "#report-m1"] {
+        assert!(s.find(id).is_ok(), "{id}");
+    }
+    let mut bad = Vec::new();
+    for size in ["size 1100x720", "size 375x812, dark"] {
+        let (mut s, _) = open(shared_talk("owner"));
+        s.set(size).unwrap();
+        s.click("#remove-m1").unwrap();
+        bad.extend(s.audit());
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+}
+
 /// The project page's tabs and the dialogs, each opened by these presses.
 fn project_screens() -> Vec<(&'static str, Vec<&'static str>)> {
     vec![
