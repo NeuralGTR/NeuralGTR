@@ -52,6 +52,7 @@ import { sideCommands, type Side } from "./side-commands";
 import { shareCommands } from "./share-commands";
 import { skillCommands } from "./skill-commands";
 import { localCommands } from "./local-commands";
+import { mediaCommands } from "./media-commands";
 import { providerCommands } from "./provider-commands";
 import type { DeviceView, VoiceChoices } from "./protocol";
 import { shortcutCommands } from "./shortcut-commands";
@@ -192,14 +193,13 @@ const COMMANDS: Record<string, Command> = {
       sameTurn: sameTurn(e, shown[i + 1]),
     }));
   },
-  /** What an attachment says, a file the model made (as a data URL), or a tool's whole output. */
+  /** What an attachment says, or a tool's whole output. */
   "attachment.text": async (a, { now }) => {
     const wanted = id(a);
     const { active, projects, queue } = now().chat;
     const found = [...(active?.messages ?? []), ...queue].flatMap((m) => m.attachments ?? []).concat(projects.flatMap((p) => p.files)).find((x) => x.id === wanted);
     return (await getFullText(wanted)) ?? found?.text ?? null;
   },
-  media: (a) => getFullText(id(a)),
   output: (a) => runOutputTool({ id: id(a), ...(a.offset === undefined ? {} : { offset: whole(a.offset, "offset") }) }),
   "notice.seen": (_a, { now }) => now().chat.sync.dismissNotice(),
   "message.remove": (a, r) => r.now().chat.sync.removeMessage(openChat(a, r).activeId!, id(a)),
@@ -264,6 +264,7 @@ const COMMANDS: Record<string, Command> = {
   ...accountCommands,
   ...firstCommands,
   ...providerCommands,
+  ...mediaCommands,
   ...shortcutCommands,
   ...localCommands,
   ...connectorCommands,

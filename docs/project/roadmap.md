@@ -1194,7 +1194,7 @@ message exists, or it is a call of the main process the window can already make.
 | **Chat** | Messages, streaming, thinking, tool runs in one line, search sources, stop, regenerate (with another model), continue, edit, versions, copy, quotes, long messages folded, memory changes | Yes | Yes |
 | **Continue in Code** | A chat's task handed to a Code session, from its menu or by the model | Yes | Yes |
 | **Side questions** | Asking beside a Code session, about selected lines of a diff or with `/btw` | Yes | Yes, with `/btw` alone |
-| **Answers drawn** | Tables, charts, diagrams, callouts, choices, quizzes, flashcards, HTML and SVG previews, formulas, MCP pages, pictures and videos made | The text and files | No |
+| **Answers drawn** | Tables, charts, diagrams, callouts, choices, quizzes, flashcards, HTML and SVG previews, formulas, MCP pages, pictures and videos made | The text and files | In part: made pictures are shown, made videos can only be saved |
 | **Composer** | Text, files, folders, pictures, paste and drop, model picker, Think, Search, Research, skills, knowledge, private chat, queue, context meter, cost, spending limit, model-switch note, place question | Yes | Yes |
 | **Canvas** | A document beside the chat: edit, ask for a change, undo, copy, download, preview | Yes | Yes, without running a page |
 | **Python in chats** | Runs in the page, from a CDN | No: not offered to the model | No |

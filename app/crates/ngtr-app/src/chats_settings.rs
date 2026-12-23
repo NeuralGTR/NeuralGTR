@@ -615,12 +615,16 @@ fn answer(reply: Result<Value, String>) -> Result<Value, ()> {
 
 /// Asks where a file goes, and writes it there.
 pub(crate) fn save(name: &str, text: String, cx: &mut Cx<Msg>) {
+    cx.ask_files(saving(name), move |paths| Msg::Chat(Act::Save(paths, text)));
+}
+
+/// The system's dialog for where a file of this name goes.
+pub(crate) fn saving(name: &str) -> FileAsk {
     let ending = Path::new(name).extension().map(|e| e.to_string_lossy().into_owned());
-    let ask = FileAsk {
+    FileAsk {
         title: String::new(),
         what: FileKind::Save(name.to_owned()),
         endings: ending.into_iter().collect(),
         folder: None,
-    };
-    cx.ask_files(ask, move |paths| Msg::Chat(Act::Save(paths, text)));
+    }
 }

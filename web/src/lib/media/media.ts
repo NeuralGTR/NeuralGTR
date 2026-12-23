@@ -134,3 +134,9 @@ export type MediaReply =
   /** `connection`: the connection that makes it, to ask about the job again. */
   | { status: "running"; job: string; connection: string; provider: string; model: string; cost: number }
   | { status: "error"; error: string };
+
+/** What a made picture or video is called when it is saved: the words of its line ("Made a picture: a red fox"). */
+export function mediaFileName(line: string, kind: MediaKind, url: string): string {
+  const words = line.replace(/^[^:：]*[:：]\s*/, "").replace(/[^\p{L}\p{N}_ -]+/gu, "").trim().slice(0, 40).trim() || "made";
+  return `${words}.${kind === "video" ? "mp4" : (EXT[url.slice(5, url.indexOf(";"))] ?? "png")}`;
+}

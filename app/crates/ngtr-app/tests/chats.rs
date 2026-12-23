@@ -3031,3 +3031,60 @@ fn another_computers_models_are_connected_checked_and_forgotten() {
     let (mut s, _) = with(json!({ "status": "failed", "error": "This code isn’t valid any more." }));
     s.find("alert \"This code isn’t valid any more.\"").unwrap();
 }
+
+#[test]
+fn a_picture_the_model_made_is_shown_and_can_be_saved() {
+    let (desk, stage) = sample::desk_with("en", sample::view(), Some(chats_sample::media()));
+    let mut s = everglass::test(desk);
+    s.settle();
+    let asked = commands(&stage);
+    let ids: Vec<_> = asked.iter().map(|(_, c)| c["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["media-m2", "media-m3", "media-m4"]);
+    let made = |id: &str| ChatAsked::Made(id.to_owned());
+    let mut picture = Vec::new();
+    {
+        use std::io::Write;
+        // A 24-bit bitmap, 4 by 2: the plainest picture there is.
+        let (w, h) = (4u32, 2u32);
+        picture.write_all(b"BM").unwrap();
+        for n in [54 + w * h * 3, 0, 54, 40, w, h, 1 | 24 << 16, 0, w * h * 3, 0, 0, 0, 0] {
+            picture.write_all(&n.to_le_bytes()).unwrap();
+        }
+        picture.resize(picture.len() + (w * h * 3) as usize, 0x90);
+    }
+    use base64::Engine;
+    let data = format!(
+        "data:image/bmp;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(&picture)
+    );
+    answer(
+        &mut s,
+        &stage,
+        made("media-m2"),
+        Ok(json!({ "name": "a dusk sky.png", "data": data })),
+    );
+    answer(&mut s, &stage, made("media-m3"), Ok(json!({ "name": "a dusk sky moving.mp4" })));
+    answer(&mut s, &stage, made("media-m4"), Ok(Value::Null));
+    s.wait(0.5);
+    let look = s.look();
+    assert!(look.contains("a dusk sky moving.mp4"), "{look}");
+    assert!(look.contains("The file is kept in the browser that made it."), "{look}");
+    assert!(
+        s.find("#download-media-m2").is_ok() && s.find("#download-media-m4").is_err(),
+        "{look}"
+    );
+    assert!(s.audit().is_empty(), "{:#?}", s.audit());
+
+    // The line closes it, and what is kept isn't asked for again.
+    s.click("#fold-call m2").unwrap();
+    assert!(s.find("#download-media-m2").is_err());
+    stage.say(Msg::Chat(ngtr_app::ChatAct::DownloadTo(
+        "media-m3".to_owned(),
+        vec!["/tmp/sky.mp4".into()],
+    )));
+    s.settle();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "media.save", "id": "media-m3", "path": "/tmp/sky.mp4" })
+    );
+}

@@ -1,3 +1,5 @@
+import path from "node:path";
+
 /** Checks on what a command carries (commands.ts). Each gives the value with its type, or says which field is wrong. */
 
 export type Fields = Record<string, unknown>;
@@ -14,3 +16,10 @@ export const whole = (v: unknown, name: string): number => (Number.isSafeInteger
 export const oneOf = <T extends string>(v: unknown, all: readonly T[], name: string): T => (all.includes(v as T) ? (v as T) : wrong(name));
 /** Missing or null is none. */
 export const optional = <T>(v: unknown, read: (v: unknown) => T): T | undefined => (v === undefined || v === null ? undefined : read(v));
+
+/** A file the user picked in the window's own dialog. */
+export function place(v: unknown): string {
+  const file = text(v, "path", 4096);
+  if (!path.isAbsolute(file)) throw new Error("Not a valid command: path");
+  return file;
+}

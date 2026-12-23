@@ -169,7 +169,7 @@ signed in) is kept by the web app's own hooks. The host runs them in a worker th
 | What the page and the native app both run | `web/src/hooks/use-workspace.ts` |
 | React without a page, the state and its events | `web/src/lib/workspace/headless.ts`, `state.ts`, `publish.ts` |
 | The messages, `chat-protocol/v1` | `web/src/lib/workspace/protocol.ts` |
-| What a client may ask, each checked where it enters | `web/src/lib/workspace/commands.ts`, `provider-commands.ts`, `local-commands.ts` |
+| What a client may ask, each checked where it enters | `web/src/lib/workspace/commands.ts`, `provider-commands.ts`, `local-commands.ts`, `media-commands.ts` |
 | What the hooks find in place of a page | `web/src/lib/workspace/page/` |
 | The thread, and what starts it | `web/src/lib/workspace/worker.ts`, `desktop/src/app-host/workspace.ts` |
 | The Rust side | `app/crates/ngtr-chat` |
@@ -458,7 +458,12 @@ is typed stays until the host has it, so an older text never replaces it; an edi
 without one. On a phone it covers the chat. In a window without room for both it takes the chat's place, where the web app
 cuts off the chat's buttons. `NGTR_SAMPLE_CHATS=canvas` (or `canvas-code`) shows it with a made-up document.
 
-Not there yet: reading aloud, voice, running a canvas's page, dragging chats, a chat's knowledge bases in the message
+**Pictures and videos the model made** show open on their own card, as in the web app, and **Download** writes the file where the user
+picks. The host keeps them beside the chats (`web/src/lib/workspace/media-commands.ts`), and the window asks for those of the chat that
+is open. It has no player: a video shows its name. A file made on another device isn't here, and the card says so.
+`NGTR_SAMPLE_CHATS=media` shows the cards.
+
+Not there yet: playing a made video, reading aloud, voice, running a canvas's page, dragging chats, a chat's knowledge bases in the message
 field, and adding a model from its menu. Solid lines stand where the web app has dashed ones, and a hint in an empty field or line is
 darker than there, so it can be read.
 

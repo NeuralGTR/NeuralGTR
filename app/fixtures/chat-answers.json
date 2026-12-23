@@ -1,5 +1,6 @@
 [
 {"type":"entries","answer":[{"message":"00000000-0000-4000-8000-000000000002","sameTurn":false},{"message":"00000000-0000-4000-8000-000000000003","sameTurn":false},{"message":"00000000-0000-4000-8000-000000000005","sameTurn":false},{"tools":["00000000-0000-4000-8000-000000000008"],"id":"00000000-0000-4000-8000-000000000008","summary":"Remembered: Burns easily in the sun","state":{"failed":0,"running":null},"sameTurn":true},{"message":"00000000-0000-4000-8000-000000000010","sameTurn":false}]},
+{"type":"media","answer":{"name":"made.png","data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="}},
 {"type":"project.save","answer":{"id":"00000000-0000-4000-8000-000000000025"}},
 {"type":"search","answer":[{"id":"00000000-0000-4000-8000-000000000001","title":"The sea","snippet":{"before":"Tell me about ","match":"tides","after":""}}]},
 {"type":"search","answer":[{"id":"00000000-0000-4000-8000-000000000001","title":"The sea","snippet":{"before":"Plan a day at the ","match":"sea","after":""}}]},

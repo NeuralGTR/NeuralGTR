@@ -395,6 +395,31 @@ pub fn talk() -> Value {
     all
 }
 
+/// Two pictures and a video the model made. The host is asked for them (`made`).
+pub fn media() -> Value {
+    let mut all = start();
+    let run = |id: &str, tool: &str, kind: &str, code: &str| {
+        json!({ "id": id, "role": "user", "content": "", "codeRun": { "code": code, "output": "Made with a made-up model.", "ok": true,
+            "tool": tool, "media": { "kind": kind, "id": format!("media-{id}") } } })
+    };
+    all["open"] = json!("c3");
+    all["messages"] = json!([
+        { "id": "m1", "role": "user", "content": "Draw a dusk sky, then make it move." },
+        run("m2", "generate_image", "image", "Made a picture: a dusk sky"),
+        run("m3", "generate_video", "video", "Made a video: a dusk sky, moving"),
+        run("m4", "generate_image", "image", "Made a picture: a sky from another computer"),
+        { "id": "m5", "role": "assistant", "content": "Here they are.", "finish": "stop" },
+    ]);
+    all["rows"] = json!([
+        { "id": "m1", "at": [0], "joined": false, "goesOn": false },
+        { "id": "m2", "at": [1], "joined": false, "goesOn": true },
+        { "id": "m3", "at": [2], "joined": true, "goesOn": true },
+        { "id": "m4", "at": [3], "joined": true, "goesOn": true },
+        { "id": "m5", "at": [4], "joined": true, "goesOn": false },
+    ]);
+    all
+}
+
 /// A chat with a quote and a long message in it, another model picked, and knowledge to search.
 pub fn quotes() -> Value {
     let mut all = talk();

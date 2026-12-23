@@ -15,6 +15,7 @@ import { type AccountConnection, decodeDeviceConnections, externalModelId, PROVI
 import type { SharedSessionContent } from "@/lib/agent/session-share";
 import type { JoinedModelShare, OwnedModelShare } from "@/lib/sharing/model-shares";
 import type { SharedCodeSession } from "@/lib/sharing/types";
+import { putFullText } from "@/lib/chat/file-store";
 import { formatter } from "@/lib/i18n/core";
 
 import type { HeadlessWorkspace } from "./headless";
@@ -576,6 +577,22 @@ describe("chats without a page", () => {
     expect(a).toEqual({ id: "f1", name: "notes.txt", size: 11, kind: "text", truncated: false, chars: 11 });
     expect(await w.command({ type: "attachment.text", id: "f1" })).toBe("low at nine");
     record("attachment");
+  });
+
+  it("gives a picture the model made, a video only as a name, and writes either to a file", async () => {
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+    await putFullText("media-picture", `data:image/png;base64,${png}`);
+    await putFullText("media-video", "data:video/mp4;base64,AAAA");
+    await answer({ type: "media", id: "media-picture" });
+    expect(await w.command({ type: "media", id: "media-picture" })).toEqual({ name: "made.png", data: `data:image/png;base64,${png}` });
+    expect(await w.command({ type: "media", id: "media-video" })).toEqual({ name: "made.mp4" });
+    expect(await w.command({ type: "media", id: "elsewhere" })).toBeNull();
+
+    const folder = mkdtempSync(path.join(tmpdir(), "made-"));
+    await w.command({ type: "media.save", id: "media-picture", path: path.join(folder, "a.png") });
+    expect(readFileSync(path.join(folder, "a.png"), "base64")).toBe(png);
+    await expect(w.command({ type: "media.save", id: "media-picture", path: "a.png" })).rejects.toThrow("path");
+    rmSync(folder, { recursive: true });
   });
 
   it("keeps projects, settings, the canvas and the list of chats", async () => {

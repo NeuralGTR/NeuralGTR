@@ -4,7 +4,6 @@
  */
 
 import { chmod, readFile, stat, writeFile } from "node:fs/promises";
-import path from "node:path";
 
 import { providerTile } from "@/components/ui/brands";
 import type { Workspace } from "@/hooks/use-workspace";
@@ -19,20 +18,13 @@ import { normalizeSearchBackend, SEARCH_BACKENDS } from "@/lib/search/backends";
 import { deviceSearchBackend, setDeviceSearchBackend } from "@/lib/search/device-search";
 
 import type { Command } from "./commands";
-import { bool, oneOf, text, type Fields } from "./fields";
+import { bool, oneOf, place, text, type Fields } from "./fields";
 
 const KEPT = ["account", "device"] as const;
 const words = (v: unknown, max = 20_000) => (typeof v === "string" ? v.slice(0, max) : "");
 
 /** Far more than a setup file has. */
 const MAX_SETUP_FILE = 4_000_000;
-
-/** A file the user picked in the window's own dialog. */
-function place(v: unknown): string {
-  const file = text(v, "path", 4096);
-  if (!path.isAbsolute(file)) throw new Error("Not a valid command: path");
-  return file;
-}
 
 /** Connections and the search engine can be kept in the account: signed in, and not turned off in Your data. */
 const providersInAccount = ({ user, features }: Workspace) => !!user && !features.off("providers");

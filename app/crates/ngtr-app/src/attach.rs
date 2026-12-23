@@ -216,8 +216,13 @@ impl Desk {
 }
 
 pub(crate) fn small(url: &str) -> Option<Image> {
+    picture(url, SMALL)
+}
+
+/// The picture in a `data:` address, its longer side at most `side` pixels.
+pub(crate) fn picture(url: &str, side: u32) -> Option<Image> {
     let data = STANDARD.decode(url.split_once("base64,")?.1).ok()?;
-    let (w, h, pixels) = ngtr_pictures::small(&data, SMALL).ok()?;
+    let (w, h, pixels) = ngtr_pictures::small(&data, side).ok()?;
     Image::from_rgba(w, h, pixels)
 }
 

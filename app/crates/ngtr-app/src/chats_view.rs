@@ -5,13 +5,15 @@ use std::rc::Rc;
 
 use everglass::prelude::*;
 use everglass::{Color, Rule};
-use ngtr_chat::{ChatCommand, ChatHit, ChatInfo, ChatState, Message, ModelName, Place, Preset, Project, Quoted, Row, Search, Tip, ToolRun};
+use ngtr_chat::{
+    ChatCommand, ChatHit, ChatInfo, ChatState, Media, Message, ModelName, Place, Preset, Project, Quoted, Row, Search, Tip, ToolRun,
+};
 use ngtr_protocol::HostView;
 use ngtr_text::markdown::Block;
 
 use crate::attach::{Handed, chip, pictures};
 use crate::canvas::Draw;
-use crate::chats::{Act, Chats, Onto, file, handed, words_of};
+use crate::chats::{Act, Chats, Made, Onto, file, handed, words_of};
 use crate::chats_account;
 use crate::chats_settings::{Section, Setting};
 use crate::chats_settings_view::Page;
@@ -1263,6 +1265,7 @@ impl Look<'_> {
         let (theme, words, open) = (*self.t, self.w.clone(), self.c.unfolded.clone());
         let (rows, messages, how) = (self.s.rows.clone(), self.s.messages.clone(), self.how.clone());
         let (blocks, small, editing) = (self.c.blocks.clone(), self.c.small.clone(), self.c.editing.clone());
+        let made = self.c.made.clone();
         let (over, copied, names) = (self.c.over.clone(), self.c.copied.clone(), self.s.model_names.clone());
         let (busy, narrow, others) = (self.s.busy(), self.narrow, self.models());
         let wide = self.room(env) - if narrow { 32.0 } else { 48.0 };
@@ -1283,6 +1286,7 @@ impl Look<'_> {
                 open: |id: &str| open.contains(id),
                 blocks: |id: &str| blocks.get(id).map(|b| b.2.clone()),
                 picture: |id: &str| small.get(id).and_then(Option::as_ref),
+                media: &made,
                 editing: (*editing).as_ref(),
                 over: over.as_deref() == Some(&r.id),
                 copied: copied.as_deref() == Some(&r.id),
@@ -2317,6 +2321,7 @@ struct Line<'a, O, B, P, N> {
     open: O,
     blocks: B,
     picture: P,
+    media: &'a std::collections::HashMap<String, Made>,
     name: N,
     editing: Option<&'a (String, String)>,
     /// The pointer is on it.
@@ -2344,8 +2349,12 @@ where
 {
     /// A quiet line that opens to more.
     fn fold(&self, id: String, p: Pic, words: String, failed: Option<String>, running: bool) -> El<Msg> {
-        let t = self.t;
         let open = (self.open)(&id);
+        self.header(id, p, words, failed, running, open)
+    }
+
+    fn header(&self, id: String, p: Pic, words: String, failed: Option<String>, running: bool, open: bool) -> El<Msg> {
+        let t = self.t;
         let said = say(words.clone()).truncate();
         row().child(
             row()
@@ -2409,7 +2418,8 @@ where
         };
         let key = format!("call {id}");
         let failed = (!python && !c.running && !c.ok).then(|| w.t("chat.messageBubble.failed2"));
-        let open = (self.open)(&key);
+        // A picture or video shows open, since it is the answer: pressing its line closes it.
+        let open = (self.open)(&key) != c.media.is_some();
         let mono = |s: String| text(s).mono().font_size(12.0).line_height(20.0 / 12.0).selectable(true);
         let inside = open.then(|| {
             let out = if c.output.is_empty() {
@@ -2430,14 +2440,62 @@ where
                 .maybe(python.then(|| mono(c.code.clone())))
                 .maybe(out)
         });
-        // A picture or video is kept by the host, and nothing here can show one yet.
-        let made = c.media.as_ref().map(|_| tiny(t, w.t("chat.messageBubble.theFileIsKept")).px(4.0));
+        if let Some(media) = &c.media {
+            let line = || row().fixed().h(1.0).fill(t.border);
+            let head = self.header(key, kind(c), words.clone(), failed, c.running, open);
+            return col()
+                .align(Align::Stretch)
+                .radius(16.0)
+                .border(1.0, t.border)
+                .child(row().px(12.0).child(head.grow()))
+                .maybe(open.then(line))
+                .maybe(open.then(|| self.made(media, words)))
+                .maybe(inside.is_some().then(line))
+                .maybe(inside.map(|i| i.border(0.0, t.border)));
+        }
         col()
             .align(Align::Stretch)
             .gap(4.0)
             .child(self.fold(key, kind(c), words, failed, c.running))
-            .maybe(made)
             .maybe(inside)
+    }
+
+    /// What the model made (`MadeMedia` in message-bubble.tsx). The window has no player: a video is named and can be saved.
+    fn made(&self, media: &Media, alt: String) -> El<Msg> {
+        let (t, w) = (self.t, self.w);
+        let (name, picture) = match self.media.get(&media.id) {
+            Some(Made::Here(name, picture)) => (name, picture),
+            Some(Made::Elsewhere) => return tiny(t, w.t("chat.messageBubble.theFileIsKept")).px(16.0).py(12.0),
+            _ => return row(),
+        };
+        let video = (media.kind == "video").then(|| {
+            row()
+                .gap(8.0)
+                .px(16.0)
+                .pt(12.0)
+                .child(pic(Pic::Video, 16.0).fixed())
+                .child(say(name.clone()).truncate())
+        });
+        let shown = picture.as_ref().map(|p| {
+            // As wide as the card, no taller than `max-h-[32rem]`.
+            let high = (self.wide * p.height() as f32 / p.width() as f32).min(512.0);
+            row()
+                .w_full()
+                .h(high)
+                .child(image(p).fit(Fit::Contain).w_full().h(high).role(Role::Image).label(alt))
+        });
+        let words = w.t("chat.messageBubble.download");
+        let save = row()
+            .key(format!("download-{}", media.id))
+            .px(16.0)
+            .min_h(32.0)
+            .color(t.muted)
+            .target()
+            .role(Role::Button)
+            .label(words.clone())
+            .on_press(act(Act::Download(media.id.clone(), name.clone())))
+            .child(text(words).font_size(12.0));
+        col().align(Align::Stretch).maybe(video).maybe(shown).child(row().child(save))
     }
 
     fn versions(&self, m: &Message) -> Option<El<Msg>> {
@@ -2969,6 +3027,7 @@ fn kind(c: &ToolRun) -> Pic {
     match c.tool.as_deref() {
         Some("web_search" | "fetch_url") => Pic::Globe,
         Some("remember" | "forget" | "recall") => Pic::Sparkle,
+        Some("generate_image" | "generate_video") => Pic::Image,
         _ => Pic::Terminal,
     }
 }

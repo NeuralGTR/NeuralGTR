@@ -23,6 +23,7 @@
 {"type":"entries"},
 {"type":"attachment.text","id":"f1"},
 {"type":"media","id":"i1"},
+{"type":"media.save","id":"i1","path":"/tmp/fox.png"},
 {"type":"output","id":"o1","offset":200},
 {"type":"notice.seen"},
 {"type":"message.remove","chat":"c1","id":"m1"},

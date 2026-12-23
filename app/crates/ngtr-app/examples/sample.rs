@@ -15,6 +15,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Ok("side") => Some(ngtr_app::chats_sample::side()),
         Ok("handoff") => Some(ngtr_app::chats_sample::handoff()),
         Ok("quotes") => Some(ngtr_app::chats_sample::quotes()),
+        Ok("media") => Some(ngtr_app::chats_sample::media()),
         Ok("project") => Some(ngtr_app::chats_sample::project()),
         Ok("others") => {
             let mut chats = ngtr_app::chats_sample::project();

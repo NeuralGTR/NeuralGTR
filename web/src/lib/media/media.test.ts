@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mediaCost, mediaKinds, mediaPath, offerFor, pickConnection, videoSeconds } from "./media";
+import { mediaCost, mediaFileName, mediaKinds, mediaPath, offerFor, pickConnection, videoSeconds } from "./media";
 
 describe("media offers", () => {
   it("offers only what each provider's API has", () => {
@@ -34,5 +34,12 @@ describe("media offers", () => {
     expect(mediaPath("assets\\logo", "x", "image/webp", "abcd")).toBe("assets/logo.webp");
     expect(mediaPath(undefined, "A Red Fox, jumping over snow!", "video/mp4", "k3m9")).toBe("media/a-red-fox-jumping-over-k3m9.mp4");
     expect(mediaPath("", "???", "image/png", "zz11")).toBe("media/made-zz11.png");
+  });
+
+  it("names a saved file by the words of its line, with its real ending", () => {
+    expect(mediaFileName("Made a picture: a red fox / at dusk!", "image", "data:image/jpeg;base64,AA")).toBe("a red fox  at dusk.jpg");
+    expect(mediaFileName("画像を作成しました：赤いキツネ", "image", "data:image/webp;base64,AA")).toBe("赤いキツネ.webp");
+    expect(mediaFileName("Made a video", "video", "data:video/mp4;base64,AA")).toBe("Made a video.mp4");
+    expect(mediaFileName("", "image", "data:image/png;base64,AA")).toBe("made.png");
   });
 });

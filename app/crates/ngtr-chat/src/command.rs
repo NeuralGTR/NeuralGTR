@@ -115,9 +115,12 @@ pub enum ChatCommand {
     /// Answers `Option<String>`.
     #[serde(rename = "attachment.text")]
     AttachmentText { id: String },
-    /// A picture or video the model made, as a `data:` address: answers `Option<String>`.
+    /// A picture or video the model made: answers `Option<`[`MadeFile`]`>`, none when it isn't kept here.
     #[serde(rename = "media")]
     Media { id: String },
+    /// Writes it where the user chose.
+    #[serde(rename = "media.save")]
+    MediaSave { id: String, path: String },
     /// The whole of a cut tool result, a page at a time.
     #[serde(rename = "output")]
     Output {

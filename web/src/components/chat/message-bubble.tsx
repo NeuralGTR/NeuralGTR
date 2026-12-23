@@ -25,7 +25,7 @@ import {
 import { canvasTitle, openCanvas } from "@/lib/chat/canvas";
 import { getFullText } from "@/lib/chat/file-store";
 import { toolRunsState, toolRunsSummary, type ToolRunMessage } from "@/lib/chat/tool-runs";
-import { isMediaTool } from "@/lib/media/media";
+import { isMediaTool, mediaFileName } from "@/lib/media/media";
 import { formatCost, replyUsageNote } from "@/lib/chat/chat-usage";
 import { linkCitations, stripCitations } from "@/lib/search/citations";
 import type { ReadProgress } from "@/lib/chat/sse";
@@ -231,7 +231,7 @@ function MadeMedia({ media, alt }: { media: NonNullable<NonNullable<ChatMessage[
   }, [media.id]);
   if (url === undefined) return null;
   if (!url) return <p className="border-t border-border px-4 py-3 text-xs text-muted">{t("theFileIsKept")}</p>;
-  const name = `${alt.replace(/^Made an? \w+: /, "").replace(/[^\w -]+/g, "").trim().slice(0, 40) || "made"}.${media.kind === "image" ? url.slice(11, url.indexOf(";")).replace("jpeg", "jpg") : "mp4"}`;
+  const name = mediaFileName(alt, media.kind, url);
   return (
     <div className="border-t border-border">
       {media.kind === "image" ? (

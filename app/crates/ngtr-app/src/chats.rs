@@ -8,16 +8,18 @@ use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use everglass::prelude::*;
-use ngtr_chat::{COMMAND, ChatCommand, ChatEvent, ChatHit, ChatState, EVENT, Export, Extra, Message, Place, RESET, STATE, Sent, Tip};
+use ngtr_chat::{
+    COMMAND, ChatCommand, ChatEvent, ChatHit, ChatState, EVENT, Export, Extra, MadeFile, Message, Place, RESET, STATE, Sent, Tip,
+};
 use ngtr_protocol::Attachment;
 use ngtr_text::markdown::Block;
 use serde_json::{Value, json};
 
 use crate::about_settings::{AboutApp, UPDATES};
-use crate::attach::{Handed, small};
+use crate::attach::{Handed, picture, small};
 use crate::canvas::{Draw, Drawing};
 use crate::chats_account::{SignIn, Signing};
-use crate::chats_settings::{Setting, Setup, save};
+use crate::chats_settings::{Setting, Setup, save, saving};
 use crate::desk::{Msg, Out, Tag};
 use crate::first::First;
 use crate::projects::{self, Projects};
@@ -64,6 +66,11 @@ pub enum Act {
     /// The message that waits for the place goes out.
     Placed(Option<Place>),
     Drawn(String, Option<Image>),
+    /// A picture the model made can be shown, or can't be read.
+    Painted(String, Option<Image>),
+    /// Asks where to save what the model made, and the place the user picked for it.
+    Download(String, String),
+    DownloadTo(String, Vec<PathBuf>),
     /// What is looked for in the chats; None closes the search.
     Find(Option<String>),
     /// In the menu of skills over the message field.
@@ -125,6 +132,8 @@ pub enum Asked {
     Sent(String),
     Read(String),
     Export,
+    /// What the model made, by its id.
+    Made(String),
     /// The skills the menu over the message field offers.
     Offers,
     /// The session **Continue in Code** makes.
@@ -185,11 +194,25 @@ pub enum Asked {
     Drawn(String),
 }
 
+/// How many pixels a made picture has on its longer side: the width of the chat on a sharp screen.
+const MADE: u32 = 1536;
+
 /// A message on its way.
 #[derive(Clone, Default)]
 pub(crate) struct Written {
     pub text: String,
     pub files: Vec<Attachment>,
+}
+
+/// A picture or video the model made, which the host keeps.
+#[derive(Clone, Default)]
+pub(crate) enum Made {
+    #[default]
+    Asked,
+    /// It isn't on this computer.
+    Elsewhere,
+    /// With what to call its file, and a picture once it is read.
+    Here(String, Option<Image>),
 }
 
 /// The search over the chats.
@@ -235,6 +258,7 @@ pub(crate) struct Chats {
     pub rank: Option<&'static str>,
     pub blocks: Rc<HashMap<String, Parsed>>,
     pub small: Rc<HashMap<String, Option<Image>>>,
+    pub made: Rc<HashMap<String, Made>>,
     pub setup: Setup,
     pub about: AboutApp,
     pub projects: Projects,
@@ -506,6 +530,19 @@ impl Chats {
                 if let Ok(Some(export)) = serde_json::from_value::<Option<Export>>(value) {
                     save(&export.name, export.text, cx);
                 }
+            }
+            Asked::Made(id) => {
+                let made = match serde_json::from_value::<Option<MadeFile>>(value) {
+                    Ok(Some(file)) => {
+                        if let Some(data) = file.data {
+                            let id = id.clone();
+                            cx.spawn(move || Msg::Chat(Act::Painted(id, picture(&data, MADE))));
+                        }
+                        Made::Here(file.name, None)
+                    }
+                    _ => Made::Elsewhere,
+                };
+                Rc::make_mut(&mut self.made).insert(id, made);
             }
             Asked::Tip => self.tip = serde_json::from_value(value).unwrap_or_default(),
             Asked::Offers => self.offers = serde_json::from_value(value).unwrap_or_default(),
@@ -827,6 +864,22 @@ impl Chats {
             Act::Save(to, text) => {
                 self.trouble = to.first().and_then(|p| std::fs::write(p, text).err()).map(|e| e.to_string());
             }
+            Act::Painted(id, painted) => {
+                // The chat may have been left meanwhile.
+                if let Some(Made::Here(_, shown)) = Rc::make_mut(&mut self.made).get_mut(&id) {
+                    *shown = painted;
+                }
+            }
+            Act::Download(id, name) => {
+                let ask = saving(&name);
+                cx.ask_files(ask, move |paths| Msg::Chat(Act::DownloadTo(id, paths)));
+            }
+            Act::DownloadTo(id, paths) => {
+                if let Some(path) = paths.first().map(|p| p.to_string_lossy().into_owned()) {
+                    let command = ChatCommand::MediaSave { id, path };
+                    out(Out::Call(Tag::Chat(Asked::Done), COMMAND, Some(json!(command))));
+                }
+            }
             Act::Drawn(id, picture) => {
                 Rc::make_mut(&mut self.small).insert(id, picture);
             }
@@ -907,6 +960,21 @@ impl Chats {
                 all.extend([mark, p]);
             }
         }
+        // Only of the chat that is open: they are large.
+        let media = state
+            .messages
+            .iter()
+            .filter_map(|m| Some(m.code_run.as_ref()?.media.as_ref()?.id.clone()));
+        let mut made = HashMap::new();
+        for id in media {
+            let known = self.made.get(&id).cloned().unwrap_or_else(|| {
+                let command = ChatCommand::Media { id: id.clone() };
+                out(Out::Call(Tag::Chat(Asked::Made(id.clone())), COMMAND, Some(json!(command))));
+                Made::Asked
+            });
+            made.insert(id, known);
+        }
+        self.made = Rc::new(made);
         let files: Vec<Attachment> = state.messages.iter().flat_map(|m| &m.attachments).filter_map(file).collect();
         self.draw(files.iter(), cx);
     }
