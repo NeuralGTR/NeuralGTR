@@ -172,6 +172,8 @@ pub enum Asked {
     /// How long the computer is kept awake, and whether this copy is counted; with what it was, when it was changed.
     Awake(Option<String>),
     Counting(Option<bool>),
+    /// Whether the app starts with the computer; with what it was, when it was changed.
+    AtLogin(Option<bool>),
     /// The start of a sign-in, its end, or the page again.
     SignIn,
     Project(projects::Ask),
@@ -423,6 +425,7 @@ impl Chats {
                 | Asked::Account(_)
                 | Asked::Awake(_)
                 | Asked::Counting(_)
+                | Asked::AtLogin(_)
         );
         // What went wrong is said where the user is.
         if of_settings || (self.setup.open.is_some() && reply.is_err() && matches!(asked, Asked::Done | Asked::Export)) {

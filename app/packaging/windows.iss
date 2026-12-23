@@ -37,6 +37,10 @@ Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#Name}.exe"; AppUserModelID: "
 [Run]
 Filename: "{app}\{#Name}.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
 
+[Registry]
+; Written by the app when the user has it start at login; only taken away here.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "com.neuralgtr.native"; Flags: uninsdeletevalue dontcreatekey
+
 [UninstallDelete]
 ; Only what installers put here: the user's data is elsewhere and stays.
 Type: filesandordirs; Name: "{app}\{#Version}"

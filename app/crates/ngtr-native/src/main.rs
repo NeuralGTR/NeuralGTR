@@ -14,12 +14,14 @@ use ngtr_app::{Desk, Msg, link};
 use ngtr_client::Client;
 use ngtr_host::{AppHost, HostProcess};
 use ngtr_keychain::Keychain;
-use ngtr_package::{First, NAME, Once, Package, VERSION, data_folder, electron_data_folder};
+use ngtr_package::{First, ID, NAME, Once, Package, VERSION, data_folder, electron_data_folder};
 use ngtr_protocol::Ask;
+use ngtr_system::Login;
 use ngtr_update::{By, Config, Found, Ready, Restart, Updater, Updates};
 use serde_json::Value;
 use tokio::runtime::Runtime;
 
+mod login;
 mod notice;
 mod system;
 
@@ -168,6 +170,12 @@ fn window(
         .clone()
         .or_else(|| electron_data_folder().filter(|_| cli.data.is_none()))
         .filter(|f| !cli.check && f.is_absolute() && f.is_dir());
+    // One with a data folder of its own would start with the usual one instead.
+    let at_login = parts
+        .package
+        .as_ref()
+        .filter(|_| cli.data.is_none())
+        .and_then(|p| Login::new(ID, NAME, &p.starts()?));
     let host = AppHost {
         node: parts.node,
         script: parts.host,
@@ -189,7 +197,7 @@ fn window(
     let notice = Notice::new(&language);
     let connect = {
         let inner = link::connect(client.clone(), from_host, keychain, runtime.handle().clone());
-        notice.connect(inner, to_window.clone(), updates.clone())
+        login::connect(notice.connect(inner, to_window.clone(), updates.clone()), at_login)
     };
     runtime.spawn(notice.clone().follow(updates.watch(), to_window.clone()));
 

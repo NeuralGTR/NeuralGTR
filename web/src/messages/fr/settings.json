@@ -895,6 +895,10 @@
     "off": "Désactivé",
     "couldntSave": "Impossible d’enregistrer le réglage."
   },
+  "startAtLogin": {
+    "title": "Lancer à l’ouverture de session",
+    "hint": "NeuralGTR s’ouvre quand vous ouvrez une session sur cet ordinateur : les automatisations s’exécutent sans que vous ayez à le lancer."
+  },
   "browser": {
     "intro": "Les connexions, l’historique et les réglages restent sur cet ordinateur jusqu’à ce que vous les effaciez.",
     "loading": "Chargement…",

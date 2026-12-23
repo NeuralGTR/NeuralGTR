@@ -411,7 +411,7 @@ window, and what Chromium does to a page (zoom, pasting without style, speech).
 
 The tray's **Open NeuralGTR**, a notification, and starting the app a second time bring the window back. Wayland can't hide a window or
 bring one to the front: there closing makes it small, and the app doesn't quit by itself, since nobody has tried whether it notices there that
-the user has the window open again. **Quit** in the Dock's own menu ends the app without asking it first. Neither app starts at login, and neither registers links or file types.
+the user has the window open again. **Quit** in the Dock's own menu ends the app without asking it first. Neither app registers links or file types. Only the native one can [start at login](#starting-at-login).
 
 ### The chats
 
@@ -667,6 +667,23 @@ the system ends it with the app, even after a crash.
 An automatic configuration file (PAC) is a program that may come from the network, so the system runs it in a process of its own, which
 is ended when it takes too long. One that can't be used leaves the proxy that is set by hand. KDE's automatic file isn't followed: there
 it has to be set in the [network settings](../operations/corporate-networks.md).
+
+### Starting at login
+
+**Settings → General → Start at login** opens the app when the user signs in to the computer. It is off until they turn it on, and the
+Electron app has none. What the system has is the setting, with no copy of ours, so turning it off in the system's own settings shows here:
+
+| System | Where (`login.rs` in `ngtr-system`) |
+| --- | --- |
+| macOS | A launch agent, `~/Library/LaunchAgents/com.neuralgtr.native.plist`, listed in System Settings under Login Items |
+| Windows | The user's `Run` key in the registry, listed in Task Manager |
+| Linux | `com.neuralgtr.native.desktop` in `~/.config/autostart` |
+
+- **It starts what an update leaves in place:** the `.app` through `open`, the installed program, the AppImage, or the Flatpak's or Snap's own
+  command (`starts` in `ngtr-package`). An entry for another copy counts as off; turning it on writes this one's.
+- **The switch isn't there** for a program that isn't in a package, one with a `--data` folder of its own, or one opened from its disk image.
+- `ngtr-native` answers the switch (`login:get`, `login:set`), since the host doesn't know how the app was installed.
+- **Uninstalling** takes the entry away on Windows. On macOS and Linux it stays and starts nothing, so turn it off first.
 
 ### Screen control
 

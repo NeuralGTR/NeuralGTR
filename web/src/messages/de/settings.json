@@ -895,6 +895,10 @@
     "off": "Aus",
     "couldntSave": "Die Einstellung konnte nicht gespeichert werden."
   },
+  "startAtLogin": {
+    "title": "Beim Anmelden starten",
+    "hint": "NeuralGTR öffnet sich, wenn du dich an diesem Computer anmeldest, sodass Automatisierungen laufen, ohne dass du es startest."
+  },
   "browser": {
     "intro": "Anmeldungen, Verlauf und Einstellungen bleiben auf diesem Computer, bis du sie löschst.",
     "loading": "Wird geladen…",

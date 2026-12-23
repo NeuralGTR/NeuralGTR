@@ -596,9 +596,8 @@ impl Page<'_> {
             Some(self.word("settings.page.smallHintsNextTo")),
             self.switch(on, tips, set(Setting::Tips(!on))).key("tips"),
         );
-        let awake = self
-            .keep_awake()
-            .map(|line| self.group(Some("settings.page.groups.computer"), false, vec![line]));
+        let computer: Vec<_> = [self.keep_awake(), self.at_login()].into_iter().flatten().collect();
+        let computer = (!computer.is_empty()).then(|| self.group(Some("settings.page.groups.computer"), false, computer));
 
         let place = self.setup().value(self.s, "location");
         let place = place.as_str().unwrap_or_default();
@@ -623,7 +622,7 @@ impl Page<'_> {
         );
         [self.group(Some("settings.page.groups.look"), false, vec![language, tips])]
             .into_iter()
-            .chain(awake)
+            .chain(computer)
             .chain([
                 self.group(Some("settings.page.groups.context"), false, vec![place]),
                 self.group(Some("settings.page.groups.connection"), false, vec![server]),
@@ -1288,6 +1287,19 @@ impl Page<'_> {
             .radius(19.0);
         let hint = word(if self.setup().not_awake { "couldntSave" } else { "hint" });
         Some(self.line(word("title"), Some(hint), pick))
+    }
+
+    /// There once the app said how it is, which only an installed one does.
+    fn at_login(&self) -> Option<El<Msg>> {
+        let on = self.setup().at_login?;
+        let name = self.word("settings.startAtLogin.title");
+        let hint = self.word(if self.setup().not_at_login {
+            "settings.keepAwake.couldntSave"
+        } else {
+            "settings.startAtLogin.hint"
+        });
+        let switch = self.switch(on, name.clone(), set(Setting::AtLogin(!on))).key("at-login");
+        Some(self.line(name, Some(hint), switch))
     }
 
     /// The daily count of this copy (docs/product/analytics.md#app-installs), where the main process makes one.

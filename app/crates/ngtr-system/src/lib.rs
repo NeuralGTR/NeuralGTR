@@ -1,5 +1,5 @@
 //! What the host asks of the computer and no window is needed for: keeping it awake, opening and showing files, the
-//! clipboard's text, a sound, and the system's proxy (docs/product/desktop-core.md#what-the-system-does-for-it).
+//! clipboard's text, a sound, the system's proxy, and starting the app with the computer (docs/product/desktop-core.md#what-the-system-does-for-it).
 //!
 //! The system's own programs are started by their full path where they have one, never looked up in `PATH`.
 
@@ -8,11 +8,13 @@ mod ask;
 mod awake;
 mod clipboard;
 mod files;
+mod login;
 mod proxy;
 
 pub use awake::{Awake, Level};
 pub use clipboard::copied;
 pub use files::{beep, open, reveal};
+pub use login::Login;
 pub use proxy::proxy;
 
 #[cfg(target_os = "linux")]

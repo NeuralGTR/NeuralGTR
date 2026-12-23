@@ -113,6 +113,8 @@ pub enum Setting {
     Account(Accounting),
     /// How long the computer is kept awake: "off", "working" or "display".
     Awake(&'static str),
+    /// Whether the app starts with the computer.
+    AtLogin(bool),
     /// Whether this copy is counted.
     Counted(bool),
     /// Asks the program around the window, about its updates.
@@ -163,6 +165,9 @@ pub(crate) struct Setup {
     /// The last change to them wasn't saved.
     pub not_awake: bool,
     pub uncounted: bool,
+    /// Whether the app starts with the computer; none where it can't, and whether that couldn't be changed.
+    pub at_login: Option<bool>,
+    pub not_at_login: bool,
 }
 
 impl Setup {
@@ -279,6 +284,11 @@ impl Setup {
                 Err(()) if was.is_some() => (self.counted, self.uncounted) = (*was, true),
                 Err(()) => {}
             },
+            (Asked::AtLogin(was), reply) => match answer(reply) {
+                Ok(v) => self.at_login = v.as_bool(),
+                Err(()) if was.is_some() => (self.at_login, self.not_at_login) = (*was, true),
+                Err(()) => {}
+            },
             (Asked::Coding(asked), reply) => self.said = self.code.replied(*asked, reply).map(|e| (true, e)),
             (Asked::Join(asked), reply) => self.joins.replied(asked, reply, out, cx),
             (Asked::SignedIn(name), reply) => {
@@ -366,6 +376,7 @@ impl Setup {
                 }
                 if section == Section::General {
                     call(Asked::Awake(None), "keep-awake:get", None, out);
+                    call(Asked::AtLogin(None), "login:get", None, out);
                 }
                 if section == Section::Data {
                     call(Asked::Counting(None), "counting:get", None, out);
@@ -545,6 +556,11 @@ impl Setup {
                 self.uncounted = false;
                 let was = self.counted.replace(on);
                 call(Asked::Counting(was), "counting:set", Some(json!({ "on": on })), out);
+            }
+            Setting::AtLogin(on) => {
+                self.not_at_login = false;
+                let was = self.at_login.replace(on);
+                call(Asked::AtLogin(was), "login:set", Some(json!({ "on": on })), out);
             }
             Setting::Program(call) => crate::about_settings::program(call, out),
             Setting::Category(id) => self.category = Some(id),

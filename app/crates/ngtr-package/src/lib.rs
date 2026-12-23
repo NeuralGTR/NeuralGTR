@@ -80,8 +80,34 @@ impl Package {
         self.resources.join("bin").join(if cfg!(windows) { "node.exe" } else { "node" })
     }
 
+    /// What starts this app again at another time, for a file or setting of the system's: the same words after an update.
+    /// None for a copy that may be gone by then.
+    pub fn starts(&self) -> Option<Vec<String>> {
+        starts(&self.install, &std::env::current_exe().ok()?, |name| std::env::var_os(name))
+    }
+
     pub fn host(&self) -> PathBuf {
         self.resources.join("host").join("app-host.js")
+    }
+}
+
+fn starts(install: &Install, program: &Path, env: impl Fn(&str) -> Option<OsString>) -> Option<Vec<String>> {
+    let word = |p: &Path| p.to_str().map(str::to_owned);
+    match install {
+        // Opened from its disk image, or by macOS from a copy it made of a download.
+        Install::Mac(app) if app.starts_with("/Volumes") || app.iter().any(|p| p == "AppTranslocation") => None,
+        // As a click does. Started by itself, its update would end with it.
+        Install::Mac(app) => Some(vec!["/usr/bin/open".to_owned(), word(app)?]),
+        Install::AppImage(file) => Some(vec![word(file)?]),
+        Install::Windows(_) => Some(vec![word(program)?]),
+        // The program's own path is another one after each update of a Snap, and means nothing outside a Flatpak.
+        Install::Other if cfg!(target_os = "linux") && env("FLATPAK_ID").is_some_and(|id| id == ID) => {
+            Some(["flatpak", "run", ID].map(str::to_owned).to_vec())
+        }
+        Install::Other if cfg!(target_os = "linux") && env("SNAP").is_some_and(|dir| program.starts_with(dir)) => {
+            Some(vec!["/snap/bin/neuralgtr-native".to_owned()])
+        }
+        Install::Other => Some(vec![word(program)?]),
     }
 }
 
@@ -170,6 +196,36 @@ mod tests {
         assert_eq!(inside.install, Install::AppImage("/home/someone/NeuralGTR.AppImage".into()));
         // Started from a terminal inside another AppImage: that file is never replaced.
         assert_eq!(Package::of(&program, env("/tmp/.mount_other")).unwrap().install, Install::Other);
+    }
+
+    #[test]
+    fn it_is_started_again_by_what_an_update_leaves_in_place() {
+        let none = |_: &str| None;
+        let program = Path::new("/opt/neuralgtr-native/neuralgtr-native");
+        let said = |install: Install| starts(&install, program, none).map(|w| w.join(" "));
+        assert_eq!(
+            said(Install::Mac("/Applications/A.app".into())).unwrap(),
+            "/usr/bin/open /Applications/A.app"
+        );
+        assert_eq!(said(Install::Mac("/Volumes/A/A.app".into())), None);
+        assert_eq!(
+            said(Install::Mac("/private/var/folders/x/T/AppTranslocation/1/d/A.app".into())),
+            None
+        );
+        assert_eq!(said(Install::AppImage("/home/a/A.AppImage".into())).unwrap(), "/home/a/A.AppImage");
+        assert_eq!(said(Install::Other).unwrap(), program.to_str().unwrap());
+        if cfg!(target_os = "linux") {
+            let within = |name: &'static str, value: &'static str| {
+                let env = move |n: &str| (n == name).then(|| OsString::from(value));
+                starts(&Install::Other, Path::new("/snap/neuralgtr-native/7/usr/lib/a"), env)
+                    .unwrap()
+                    .join(" ")
+            };
+            assert_eq!(within("SNAP", "/snap/neuralgtr-native/7"), "/snap/bin/neuralgtr-native");
+            // Started from a terminal inside another Snap.
+            assert_eq!(within("SNAP", "/snap/code/1"), "/snap/neuralgtr-native/7/usr/lib/a");
+            assert_eq!(within("FLATPAK_ID", ID), format!("flatpak run {ID}"));
+        }
     }
 
     #[test]

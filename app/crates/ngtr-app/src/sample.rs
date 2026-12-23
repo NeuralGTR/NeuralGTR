@@ -115,7 +115,9 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                 Out::Call(tag @ Tag::Chat(Asked::Awake(None)), ..) => {
                     Some((tag.clone(), json!({ "ok": true, "value": { "mode": "working" } })))
                 }
-                Out::Call(tag @ Tag::Chat(Asked::Counting(None)), ..) => Some((tag.clone(), json!({ "ok": true, "value": true }))),
+                Out::Call(tag @ Tag::Chat(Asked::Counting(None) | Asked::AtLogin(None)), ..) => {
+                    Some((tag.clone(), json!({ "ok": true, "value": true })))
+                }
                 Out::Call(Tag::Chat(Asked::Devices), ..) => Some((Tag::Chat(Asked::Devices), crate::chats_sample::devices())),
                 Out::Call(tag @ Tag::Chat(Asked::Project(ask)), ..) => match ask {
                     ProjectAsk::People(_) => Some((tag.clone(), crate::chats_sample::people())),
