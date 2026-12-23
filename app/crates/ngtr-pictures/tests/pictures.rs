@@ -2,7 +2,7 @@ use std::io::Cursor;
 
 use image::codecs::jpeg::JpegEncoder;
 use image::{DynamicImage, ExtendedColorType, ImageEncoder, ImageFormat, Rgb, RgbImage, Rgba, RgbaImage};
-use ngtr_pictures::{Unreadable, fit, pages, png, small};
+use ngtr_pictures::{Drawing, Unreadable, fit, pages, png, small, svg};
 
 fn write(p: impl Into<DynamicImage>, as_: ImageFormat) -> Vec<u8> {
     let mut out = Cursor::new(Vec::new());
@@ -101,4 +101,71 @@ fn what_is_neither_is_refused() {
     // A picture cut off in the middle.
     let whole = write(RgbImage::from_pixel(300, 300, Rgb([1, 2, 3])), ImageFormat::Png);
     assert_eq!(fit(&whole[..whole.len() / 2], 1024), Err(Unreadable));
+}
+
+fn dot(d: &Drawing, x: u32, y: u32) -> [u8; 4] {
+    let at = ((y * d.width + x) * 4) as usize;
+    d.pixels[at..at + 4].try_into().unwrap()
+}
+
+fn painted(d: &Drawing) -> usize {
+    d.pixels.as_chunks::<4>().0.iter().filter(|p| p[3] > 0).count()
+}
+
+#[test]
+fn an_illustration_is_drawn_sharp_as_a_page_reads_it() {
+    // Without the name of what it is, which a model may leave out.
+    let d = svg(
+        "<svg width='40' height='20'><rect width='20' height='20' fill='red'/></svg>",
+        700.0,
+        "#000000",
+    )
+    .unwrap();
+    assert_eq!((d.width, d.height, d.wide), (80, 40, Some(40.0)));
+    assert_eq!((dot(&d, 10, 10), dot(&d, 60, 10)), ([255, 0, 0, 255], [0; 4]));
+    // It takes the room there is, and the colour of the text around it.
+    let d = svg(
+        "<svg viewBox='0 0 10 5'><rect width='10' height='5' fill='currentColor'/></svg>",
+        100.0,
+        "#ececec",
+    )
+    .unwrap();
+    assert_eq!((d.width, d.height, d.wide), (200, 100, None));
+    assert_eq!(dot(&d, 100, 50), [0xec, 0xec, 0xec, 255]);
+}
+
+#[test]
+fn the_words_of_an_illustration_are_drawn() {
+    for font in [
+        "",
+        "font-family='system-ui'",
+        "font-family='Nothing Of This Name'",
+        "font-family='monospace'",
+    ] {
+        let d = svg(
+            &format!("<svg viewBox='0 0 100 20'><text y='15' {font}>Rows&nbsp;in</text></svg>"),
+            100.0,
+            "#000000",
+        )
+        .unwrap();
+        assert!(painted(&d) > 100, "{font}");
+    }
+}
+
+#[test]
+fn an_illustration_loads_nothing_and_a_broken_or_huge_one_is_refused_or_kept_small() {
+    let file = tempfile::Builder::new().suffix(".png").tempfile().unwrap();
+    std::fs::write(file.path(), write(RgbImage::from_pixel(8, 8, Rgb([9, 9, 9])), ImageFormat::Png)).unwrap();
+    let image =
+        |at: &str| format!("<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><image width='8' height='8' href='{at}'/></svg>");
+    let outside = image(&file.path().to_string_lossy());
+    assert_eq!(painted(&svg(&outside, 100.0, "#000000").unwrap()), 0);
+    // Nor through a picture in the picture.
+    let hidden: String = outside.bytes().map(|b| format!("%{b:02X}")).collect();
+    let nested = svg(&image(&format!("data:image/svg+xml,{hidden}")), 100.0, "#000000").unwrap();
+    assert_eq!(painted(&nested), 0);
+    assert!(svg("<svg viewBox='0 0 1 1'><rect</svg>", 100.0, "#000000").is_err());
+    assert!(svg("no picture", 100.0, "#000000").is_err());
+    let d = svg("<svg width='90000' height='100'/>", 100.0, "#000000").unwrap();
+    assert!(d.width <= 3000 && d.height >= 1);
 }

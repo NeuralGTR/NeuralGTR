@@ -3,11 +3,12 @@
 //! shapes on a sheet of 640 by 300, so nothing about a chart is worked out twice.
 
 use std::collections::HashMap;
+use std::panic::catch_unwind;
 use std::rc::Rc;
 
 use everglass::kurbo::{Affine, BezPath, Point, Stroke, StrokeOpts, stroke};
 use everglass::prelude::*;
-use everglass::{Color, Pen, Track};
+use everglass::{Color, Image, Pen, Track};
 use ngtr_text::markdown::{Block, parse};
 use ngtr_text::table;
 use serde::Deserialize;
@@ -20,6 +21,8 @@ use crate::style::{self, Pic, hover, pic};
 
 const WIDE: f64 = 640.0;
 const TALL: f64 = 300.0;
+/// How wide an illustration is drawn that takes all the room there is.
+const ROOM: f32 = 740.0;
 /// `SERIES_COLORS` in `web/src/lib/visuals/chart.ts`.
 const LIGHT: [u32; 8] = [
     0x2a_78_d6, 0xeb_68_34, 0x1b_af_7a, 0xed_a1_00, 0xe8_7b_a4, 0x00_83_00, 0x62_50_d6, 0xe3_49_48,
@@ -135,6 +138,32 @@ pub struct Choices {
     other: bool,
 }
 
+/// An illustration, drawn for the light and the dark theme when it takes the colour of the text around it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Illustration {
+    light: Image,
+    dark: Option<Image>,
+    /// How wide it asks to be; none when it takes all there is.
+    wide: Option<f32>,
+}
+
+impl Illustration {
+    /// Takes a while; a drawing may also stop its reader halfway.
+    fn draw(source: &str) -> Result<Self, String> {
+        // `inlineDocument` in `web/src/lib/visuals/preview.ts`.
+        let one = |ink| {
+            let d =
+                catch_unwind(|| ngtr_pictures::svg(source, ROOM, ink)).unwrap_or_else(|_| Err(ngtr_pictures::Unreadable.to_string()))?;
+            let image = Image::from_rgba(d.width, d.height, d.pixels).ok_or_else(|| ngtr_pictures::Unreadable.to_string())?;
+            Ok::<_, String>((image, d.wide))
+        };
+        let (light, wide) = one("#0d0d0d")?;
+        let follows = source.to_ascii_lowercase().contains("currentcolor");
+        let dark = if follows { Some(one("#ececec")?.0) } else { None };
+        Ok(Self { light, dark, wide })
+    }
+}
+
 /// What came of asking the host for one.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Drawn {
@@ -145,6 +174,7 @@ pub enum Drawn {
     Flashcards(Rc<Flashcards>),
     /// A whole reply, once a quiz in it is a block of its own.
     Reply(Rc<Vec<Block>>),
+    Svg(Illustration),
     /// It can't be drawn, and why.
     Wrong(String),
 }
@@ -216,6 +246,8 @@ pub struct Visuals {
     own: HashMap<String, String>,
     quizzes: HashMap<String, Sitting>,
     decks: HashMap<String, Deck>,
+    /// Illustrations nobody began to draw yet.
+    waiting: Vec<String>,
 }
 
 fn key(kind: &str, source: &str) -> String {
@@ -227,8 +259,16 @@ pub(crate) fn column_key(table: &str, at: usize) -> String {
 }
 
 /// Fences that are drawn here once they are whole.
-fn kind(language: Option<&str>) -> Option<&'static str> {
-    let l = language?;
+fn kind(language: Option<&str>, source: &str) -> Option<&'static str> {
+    let l = language.unwrap_or_default();
+    // `previewLang` in `web/src/lib/visuals/preview.ts`.
+    let marked = || {
+        let start = source.trim_start().get(..5).map(str::to_ascii_lowercase);
+        start.is_some_and(|s| s.starts_with("<svg") && s.ends_with(|c: char| c == '>' || c.is_whitespace()))
+    };
+    if l.eq_ignore_ascii_case("svg") || ((l.is_empty() || l.eq_ignore_ascii_case("xml")) && marked()) {
+        return Some("svg");
+    }
     let known = ["chart", "choices", "quiz", "flashcards"].into_iter();
     known.chain([REPLY]).find(|k| l.eq_ignore_ascii_case(k))
 }
@@ -253,8 +293,8 @@ impl Desk {
                     text,
                     closed: true,
                 } => {
-                    if let Some(kind) = kind(language.as_deref()) {
-                        let source = text.trim_end_matches('\n');
+                    let source = text.trim_end_matches('\n');
+                    if let Some(kind) = kind(language.as_deref(), source) {
                         let ask = || json!({ "kind": kind.trim_start_matches('\0'), "source": source });
                         self.draw_visual(key(kind, source), ask);
                     }
@@ -272,8 +312,30 @@ impl Desk {
         if self.reading.visuals.drawn.contains_key(&key) {
             return;
         }
-        Rc::make_mut(&mut self.reading).visuals.drawn.insert(key.clone(), Drawn::Asked);
+        let mine = &mut Rc::make_mut(&mut self.reading).visuals;
+        mine.drawn.insert(key.clone(), Drawn::Asked);
+        if key.starts_with("svg\0") {
+            return mine.waiting.push(key);
+        }
         self.out(Out::Call(Tag::Visual(key), "app:visual", Some(ask())));
+    }
+
+    /// Draws what waits for it, away from the window's thread.
+    pub(crate) fn illustrate(&mut self, cx: &mut Cx<Msg>) {
+        if self.reading.visuals.waiting.is_empty() {
+            return;
+        }
+        for key in std::mem::take(&mut Rc::make_mut(&mut self.reading).visuals.waiting) {
+            cx.spawn(move || {
+                let drawn = Illustration::draw(&key[4..]);
+                Msg::Illustrated(key, drawn)
+            });
+        }
+    }
+
+    pub(crate) fn illustrated(&mut self, key: String, drawn: Result<Illustration, String>) {
+        let drawn = drawn.map_or_else(Drawn::Wrong, Drawn::Svg);
+        Rc::make_mut(&mut self.reading).visuals.drawn.insert(key, drawn);
     }
 
     pub(crate) fn visual_drawn(&mut self, key: String, answer: Result<Value, String>) {
@@ -482,7 +544,7 @@ fn spots(chart: &Chart) -> Option<El<Msg>> {
 impl Paper<'_> {
     /// A fence that is drawn, or none for ordinary code. `closed`: it is all there.
     pub(crate) fn visual(&self, language: Option<&str>, source: &str, closed: bool) -> Option<El<Msg>> {
-        let kind = kind(language).filter(|_| !self.bare)?;
+        let kind = kind(language, source).filter(|_| !self.bare)?;
         let key = key(kind, source);
         let visuals = &self.how.visuals;
         let drawn = visuals.drawn.get(&key).filter(|_| closed);
@@ -490,6 +552,7 @@ impl Paper<'_> {
             (Some(Drawn::Quiz(q)), _) => self.quiz(&key, q, visuals.quizzes.get(&key).unwrap_or(&Sitting::default())),
             (Some(Drawn::Flashcards(c)), _) => self.flashcards(&key, c, visuals.decks.get(&key).unwrap_or(&Deck::default())),
             (Some(Drawn::Reply(blocks)), _) => self.blocks(blocks),
+            (drawn, "svg") => self.illustration(&key, drawn, source),
             (_, REPLY) => self.no_quiz("quiz", None, source),
             (Some(Drawn::Chart(c)), _) => self.chart(&key, c),
             (Some(Drawn::Choices(c)), _) => self.choices(&key, c),
@@ -545,6 +608,53 @@ impl Paper<'_> {
             [self.copy(source.to_owned(), false)],
             inside,
         )
+    }
+
+    /// `diagram-block.tsx`.
+    fn illustration(&self, key: &str, drawn: Option<&Drawn>, source: &str) -> El<Msg> {
+        let (t, w) = (self.t, self.w);
+        let say = |k: &str| w.t(&format!("chat.diagramBlock.{k}"));
+        let quiet = |s: String| row().px(16.0).py(12.0).child(self.quiet(s));
+        let open = self.how.visuals.as_table.contains(key);
+        let mut wrong = false;
+        let inside = match drawn {
+            Some(Drawn::Svg(d)) => {
+                let image = d.dark.as_ref().filter(|_| t.dark).unwrap_or(&d.light);
+                let shown = everglass::image(image).label(say("illustration2"));
+                let shown = match d.wide {
+                    Some(wide) => row().justify(Justify::Center).child(shown.max_w(wide)),
+                    None => col().align(Align::Stretch).child(shown),
+                };
+                col().align(Align::Stretch).scroll().max_h(1200.0).child(shown.p(16.0))
+            }
+            Some(Drawn::Wrong(why)) => {
+                wrong = true;
+                let why = why.lines().next().unwrap_or_default();
+                let words = w.say("chat.diagramBlock.diagramError", &[("value", why.into())]);
+                row().px(16.0).py(12.0).child(self.quiet(words).color(t.danger))
+            }
+            _ => quiet(format!("{} {}…", say("drawing"), say("illustration"))),
+        };
+        let done = matches!(drawn, Some(Drawn::Svg(_)));
+        let code = (wrong || (open && done)).then(|| {
+            let code = text(source.to_owned()).mono().font_size(12.0).line_height(4.0 / 3.0);
+            let code = row().scroll_x().px(16.0).py(12.0).child(code.selectable(true).fixed());
+            let code = col().align(Align::Stretch).scroll().max_h(320.0).fill(style::code(t)).child(code);
+            col().align(Align::Stretch).child(ui::divider(t)).child(code)
+        });
+        let save = done.then(|| {
+            self.tool(
+                None,
+                Some(say("svg")),
+                say("downloadSvg"),
+                Msg::Save("diagram.svg".to_owned(), source.to_owned()),
+            )
+        });
+        let tools = std::iter::once(self.turned(say("code"), open, Visual::Flip(key.to_owned())))
+            .chain(save)
+            .chain([self.copy(source.to_owned(), false)]);
+        let inside = col().align(Align::Stretch).child(inside).maybe(code);
+        self.frame(say("illustration"), None, tools, inside)
     }
 
     /// The chart of a table's column, inside the table's frame.

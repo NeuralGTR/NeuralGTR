@@ -2170,11 +2170,47 @@ fn markdown_is_a_page_and_what_cant_be_shown_says_so() {
     s.click("button \"Preview README.md\"").unwrap();
     s.settle();
     s.find("heading \"Shop\"").unwrap();
+    // A picture of the project's is drawn no larger than it is, and one that isn't there is only named.
+    let logo = s.find("image \"Our logo\"").unwrap().rect;
+    assert!((logo.width() - 160.0).abs() < 1.0 && (logo.height() - 48.0).abs() < 1.0, "{logo:?}");
     assert!(s.audit_everywhere().is_empty(), "{:?}", s.audit_everywhere());
     s.click("#preview-back").unwrap();
     s.click("button \"Preview package.json\"").unwrap();
     s.settle();
     assert!(s.look().contains("This file can't be previewed."));
+}
+
+#[test]
+fn an_svg_file_is_a_picture_and_a_missing_one_in_a_page_is_named() {
+    let (mut s, stage) = sample();
+    s.click("#side-files").unwrap();
+    s.settle();
+    s.click("button \"Preview README.md\"").unwrap();
+    s.settle();
+    let all = stage.take();
+    let asked = all.iter().filter_map(|o| match o {
+        Out::Call(Tag::Pane(PaneAsk::Picture(..), _), "app:preview", Some(arg)) => Some(arg["picture"].as_str().unwrap()),
+        _ => None,
+    });
+    assert_eq!(asked.collect::<Vec<_>>(), ["docs/logo.svg", "https://example.com/build.svg"]);
+    let now = all
+        .iter()
+        .find_map(|o| match o {
+            Out::Call(Tag::Pane(ask @ PaneAsk::Preview(_), _), ..) => Some(*ask),
+            _ => None,
+        })
+        .unwrap();
+    let say = |v: Value| stage.say(Msg::Reply(Tag::Pane(now, "p1".into()), Ok(v)));
+    let data = |of: &str| json!({ "$bytes": base64::Engine::encode(&base64::engine::general_purpose::STANDARD, of) });
+    let svg = data("<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'><rect width='40' height='20'/></svg>");
+    say(json!({ "state": "file", "kind": "image", "changed": 2, "data": svg }));
+    s.settle();
+    let shown = s.find("image \"README.md\"").unwrap().rect;
+    assert!((shown.width() - 40.0).abs() < 3.0, "{shown:?}");
+    say(json!({ "state": "file", "kind": "markdown", "changed": 3, "text": "![A map](gone.png)" }));
+    s.settle();
+    assert!(s.look().contains("Picture not shown: A map"), "{}", s.look());
+    assert!(s.find("image \"A map\"").is_err());
 }
 
 #[test]

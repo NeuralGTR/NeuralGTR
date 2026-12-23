@@ -4015,3 +4015,11 @@ The weekly check, run with the owner's go-ahead.
 - **Comparison table:** ChatGPT's desktop app has a Linux preview, and LM Studio's Bionic came to iPhone and iPad on 2026-12-22; both
   cells said otherwise.
 - **Prices:** Modal's L4 is $0.74 an hour and its A10 $0.99; Exa starts at $4 per 1,000 searches.
+
+## 2026-12-23: SVG illustrations drawn by the app
+
+The web app shows an illustration in a sandboxed frame. The native window has no page to put one in, and needs none: `resvg` (MIT or
+Apache-2.0), which Everglass uses for its pictures, draws SVG with its words as shapes. It runs no scripts, and the app gives it a
+resolver that loads no file or address, so only pictures written into the SVG itself show. Drawing happens in `ngtr-pictures`, not in
+Everglass, because Everglass's own SVG support draws no words. AVIF stays without a preview:
+`image` reads it only through a C library.

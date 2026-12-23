@@ -238,3 +238,46 @@ fn a_quiz_in_lettered_text_hides_its_answers_until_it_is_one() {
     assert!(s.look().contains("Answer: A"));
     assert_eq!(asked(&stage), 0);
 }
+
+fn svg(body: &str) -> String {
+    format!("Here:\n\n```svg\n{body}\n```\n")
+}
+
+#[test]
+fn an_illustration_is_drawn_once_it_is_whole_and_can_be_saved() {
+    let drawing = "<svg viewBox=\"0 0 40 20\"><circle cx=\"20\" cy=\"10\" r=\"8\" fill=\"currentColor\"/></svg>";
+    let (mut s, stage) = open(view(&svg(drawing).replace("</svg>\n```\n", ""), true));
+    assert!(s.look().contains("Drawing illustration…"), "{}", s.look());
+    assert!(!s.look().contains("viewBox"), "half a drawing isn't shown as code");
+    let (mut s, stage2) = open(view(&svg(drawing), false));
+    s.settle();
+    let shown = s.find("image \"Illustration\"").unwrap().rect;
+    assert!(
+        shown.width() > 200.0 && (shown.width() / shown.height() - 2.0).abs() < 0.05,
+        "it takes the room: {shown:?}"
+    );
+    assert_eq!(asked(&stage) + asked(&stage2), 0, "the host has no part in it");
+    assert!(!s.look().contains("viewBox"));
+    s.click("button \"Code\"").unwrap();
+    assert!(s.look().contains("viewBox"));
+    assert!(s.audit_everywhere().is_empty(), "{:?}", s.audit_everywhere());
+    // The same without the name of its language.
+    let (mut s, _stage) = open(view(&svg(drawing).replace("```svg", "```xml"), false));
+    s.settle();
+    s.find("image \"Illustration\"").unwrap();
+}
+
+#[test]
+fn an_illustration_keeps_its_own_size_and_a_broken_one_says_why_with_its_code() {
+    let (mut s, _stage) = open(view(
+        &svg("<svg width='48' height='24'><rect width='48' height='24'/></svg>"),
+        false,
+    ));
+    s.settle();
+    let shown = s.find("image \"Illustration\"").unwrap().rect;
+    assert!((shown.width() - 48.0).abs() < 34.0, "{shown:?}");
+    let (mut s, _stage) = open(view(&svg("<svg viewBox='0 0 4 4'><rect</svg>"), false));
+    s.settle();
+    let look = s.look();
+    assert!(look.contains("Diagram error: ") && look.contains("<rect"), "{look}");
+}

@@ -28,6 +28,26 @@ pub struct Reading {
     pub sorted: HashMap<String, (usize, bool)>,
     /// The charts and questions in them.
     pub visuals: Visuals,
+    /// The pictures of the Markdown file shown, by the address the file gives them, and how wide each asks to be.
+    pub pictures: HashMap<String, Drawing>,
+}
+
+/// A picture, and how wide it is at most.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Drawing {
+    pub image: everglass::Image,
+    pub wide: Option<f32>,
+}
+
+impl Drawing {
+    /// As wide as there is room for, and never larger than it is.
+    pub(crate) fn show(&self) -> El<Msg> {
+        let i = everglass::image(&self.image);
+        match self.wide {
+            Some(w) => i.max_w(w),
+            None => i,
+        }
+    }
 }
 
 /// What a reply is drawn with.
@@ -83,6 +103,7 @@ impl Paper<'_> {
     fn block(&self, b: &Block) -> El<Msg> {
         let (t, size) = (self.t, self.size);
         match b {
+            Block::Paragraph(line) if self.bare && pictures(line).is_some() => self.pictures(&pictures(line).unwrap_or_default()),
             Block::Paragraph(line) => words(t, line).font_size(size).line_height(LINE),
             Block::Heading { level, content } => words(t, content)
                 .font_size(size * heading(*level))
@@ -111,6 +132,28 @@ impl Paper<'_> {
                 .child(self.blocks(inside).grow()),
             Block::Rule => ui::divider(t),
         }
+    }
+
+    /// `MarkdownPicture` in `text-preview.tsx`: one that isn't there, or is on the web, is only named.
+    fn pictures(&self, all: &[(&str, &str)]) -> El<Msg> {
+        let one = |(src, alt): &(&str, &str)| match self.how.pictures.get(*src) {
+            Some(d) => d.show().label((*alt).to_owned()),
+            None => {
+                let has = if alt.is_empty() { "false" } else { "true" };
+                let words = self
+                    .w
+                    .say("code.filePreview.picture", &[("hasAlt", has.into()), ("alt", (*alt).into())]);
+                let words = text(words).font_size(12.0).line_height(4.0 / 3.0).color(self.t.muted);
+                row()
+                    .px(6.0)
+                    .py(2.0)
+                    .radius(4.0)
+                    .border(1.0, self.t.border)
+                    .tooltip((*src).to_owned())
+                    .child(words)
+            }
+        };
+        row().wrap().gap(4.0).children(all.iter().map(one))
     }
 
     fn list(&self, start: Option<usize>, items: &[md::ListItem], tight: bool) -> El<Msg> {
@@ -423,6 +466,37 @@ impl Paper<'_> {
         let tools = chart.into_iter().chain([self.copy(table::tsv(&shown), false), csv]);
         self.frame(name, None, tools, col().align(Align::Stretch).maybe(find).child(inside))
     }
+}
+
+/// A line that is only pictures, each with its address and what it shows; none when there are words in it.
+fn pictures(line: &[Inline]) -> Option<Vec<(&str, &str)>> {
+    let mut all = Vec::new();
+    for part in line {
+        match part {
+            Inline::Image { src, alt } => all.push((src.as_str(), alt.as_str())),
+            Inline::Link { content, .. } => all.extend(pictures(content)?),
+            Inline::Text(s) if s.trim().is_empty() => {}
+            Inline::LineBreak => {}
+            _ => return None,
+        }
+    }
+    (!all.is_empty()).then_some(all)
+}
+
+/// The addresses of every picture that stands on its own in a file.
+pub(crate) fn pictured(blocks: &[Block]) -> Vec<String> {
+    let mut all = Vec::new();
+    for b in blocks {
+        match b {
+            Block::Paragraph(line) => all.extend(pictures(line).unwrap_or_default().iter().map(|p| p.0.to_owned())),
+            Block::Quote(inside) | Block::Callout { blocks: inside, .. } | Block::Footnote { blocks: inside, .. } => {
+                all.extend(pictured(inside));
+            }
+            Block::List { items, .. } => all.extend(items.iter().flat_map(|i| pictured(&i.blocks))),
+            _ => {}
+        }
+    }
+    all
 }
 
 /// The words of a line without their looks.

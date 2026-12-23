@@ -205,7 +205,15 @@ describe("calls", () => {
     expect(await show("long.txt", "a".repeat(1024 * 1024 + 1))).toMatchObject({ kind: "text", note: "Showing the first 1 MB." });
     expect(await show("a.png", new Uint8Array([1, 2]))).toMatchObject({ kind: "image", data: { $bytes: "AQI=" } });
     expect(await show("a.docx", "PK")).toEqual({ state: "none", words: "This file can't be read. It may be damaged, or not what its name says." });
-    expect(await show("a.svg", "<svg/>")).toEqual({ state: "none", words: "This file can't be previewed." });
+    expect(await show("a.avif", new Uint8Array([1]))).toEqual({ state: "none", words: "This file can't be previewed." });
+    expect(await show("a.svg", "<svg/>")).toMatchObject({ kind: "image", data: { $bytes: "PHN2Zy8+" } });
+    // A picture a Markdown file names is read beside it; one on the web isn't asked for, and one outside is refused.
+    mkdirSync(path.join(root, "docs"));
+    writeFileSync(path.join(root, "docs", "b c.svg"), "<svg/>");
+    const named = (picture: string) => call("app:preview", { project, path: "docs/a.md", picture });
+    expect((await named("b%20c.svg")).value).toMatchObject({ kind: "image", data: { $bytes: "PHN2Zy8+" } });
+    expect((await named("https://example.com/a.svg")).value).toEqual({ state: "none", words: "This file can't be previewed." });
+    expect(await named("../../../etc/a.png")).toMatchObject({ ok: false });
     const docx = writeZip([{ name: "word/document.xml", data: Buffer.from("<w:document><w:body><w:p><w:r><w:t>Hello</w:t></w:r></w:p></w:body></w:document>") }]);
     expect(await show("b.docx", docx)).toMatchObject({ state: "file", kind: "word", cut: false, blocks: [{ type: "text", runs: [{ text: "Hello" }] }] });
     expect(await show("a.bin", new Uint8Array([0]))).toEqual({ state: "none", words: "This file can't be previewed." });

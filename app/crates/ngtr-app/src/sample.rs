@@ -158,6 +158,10 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                         PaneAsk::Repo => json!({ "output": "On branch main" }),
                         PaneAsk::Commit => json!({ "output": "", "exitCode": 0 }),
                         PaneAsk::Undo => json!(""),
+                        PaneAsk::Picture(..) if arg.as_ref().is_some_and(|a| a["picture"] == "docs/logo.svg") => json!({
+                            "state": "file", "kind": "image", "changed": 1, "note": null, "data": { "$bytes": STANDARD.encode(LOGO) }
+                        }),
+                        PaneAsk::Picture(..) => json!({ "state": "none", "words": "This file can't be previewed." }),
                         PaneAsk::Preview(_) => preview(arg.as_ref().and_then(|a| a["path"].as_str()).unwrap_or_default()),
                     };
                     Some((Tag::Pane(*ask, p.clone()), known))
@@ -393,11 +397,14 @@ fn skills(ask: &SkillAsk, arg: &Value) -> Option<Value> {
     })
 }
 
+/// The shop's logo, which names its own size.
+const LOGO: &str = "<svg xmlns='http://www.w3.org/2000/svg' width='160' height='48'><rect width='160' height='48' rx='12' fill='#1e5ac8'/><text x='80' y='31' text-anchor='middle' font-family='system-ui' font-weight='600' font-size='20' fill='white'>The shop</text></svg>";
+
 /// A file of each kind, by its ending.
 fn preview(path: &str) -> Value {
     match path.rsplit_once('.').map(|p| p.1) {
         Some("md") => json!({ "state": "file", "kind": "markdown", "changed": 1, "note": null,
-            "text": "# Shop\n\nA small shop, with **tax** on the total.\n\n- `cart.ts` adds up\n- see [the rules](https://example.com/tax)\n\n```ts\nconst net = sum - off; // what is left once the discount is taken off, before tax\n```\n" }),
+            "text": "# Shop\n\n![Our logo](docs/logo.svg) ![Build](https://example.com/build.svg)\n\nA small shop, with **tax** on the total.\n\n- `cart.ts` adds up\n- see [the rules](https://example.com/tax)\n\n```ts\nconst net = sum - off; // what is left once the discount is taken off, before tax\n```\n" }),
         // As the host really read them.
         Some(end @ ("docx" | "xlsx" | "pptx")) => {
             let at = ["docx", "xlsx", "pptx"].iter().position(|e| *e == end).unwrap_or(0);

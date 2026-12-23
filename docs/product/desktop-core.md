@@ -358,10 +358,14 @@ A question's answers can be pressed in the last reply of a chat; in a session it
 flashcards** (`quiz.rs`) are answered in both. One that a model wrote as lettered text is held back while it is written, so no answer
 is seen early, and then the host reads the whole reply and puts it into its block. A callout written without its `>` is one.
 
+An **SVG illustration** is drawn by the app itself (`svg.rs` in `ngtr-pictures`), away from the window's thread, as a page would show it:
+in the room there is, in the color of the text around it, with the system's fonts. Nothing in one runs, and nothing it names outside
+itself is loaded.
+
 Different from the web app: what the pointer is over is said in a tooltip without highlighting it, and points of a scatter chart and
 slices of a pie say nothing (their numbers are in the table).
 
-Not there yet: the Canvas and Preview buttons in Code, formulas drawn as formulas, Mermaid diagrams and SVG illustrations, pictures, and previews of files and pages. Code colors are our own reading of the common languages, and can differ in detail.
+Not there yet: the Canvas and Preview buttons in Code, formulas drawn as formulas, Mermaid diagrams, HTML inside an SVG illustration, and previews of files and pages. Code colors are our own reading of the common languages, and can differ in detail.
 
 ### The message field
 
@@ -591,8 +595,8 @@ host reads and cleans the session by the web app's own code and shows the system
 changes, imports, exports and deletes them. The host lists them (`app:skills`, `desktop/src/app-host/skills.ts`) and the model writes
 one through the chats' `skill.draft`. One that is turned off is neither in the `/` menu nor run.
 
-Different from the web app: no **Browser** tab and comments on lines yet; SVG and AVIF
-files have no preview, a workbook's row numbers scroll away with its columns, pictures in a Markdown file show as their description, and a locked PDF only says that it can't be read; a diff
+Different from the web app: no **Browser** tab and comments on lines yet; AVIF
+files have no preview, a workbook's row numbers scroll away with its columns, a picture in a Markdown file is shown when it stands on its own, not inside a sentence, and a locked PDF only says that it can't be read; a diff
 stops after 2,000 lines; in the overview no pages of plugins; times older than a day
 are said in days, not as a date; and the panel can't be made wider.
 

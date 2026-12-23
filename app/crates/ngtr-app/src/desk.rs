@@ -201,6 +201,10 @@ pub enum Msg {
     Skill(Skilled),
     /// A file to preview was drawn, for this question.
     Previewed(u64, crate::preview::Drawn),
+    /// A picture in the Markdown file shown, for this question, by the address the file gives it.
+    Pictured(u64, String, Option<crate::markdown::Drawing>),
+    /// An illustration in a reply, by its key.
+    Illustrated(String, Result<crate::visuals::Illustration, String>),
     /// The subagents above the message field, folded or not.
     Subagents(bool),
     /// Ends the subagent this `task` call started, and those below it.
@@ -1092,6 +1096,8 @@ impl App for Desk {
             }
             Msg::Reply(Tag::Pane(ask, project), reply) => self.pane_replied(ask, &project, reply, cx),
             Msg::Previewed(asked, drawn) => self.preview_drawn(asked, drawn),
+            Msg::Pictured(asked, name, image) => self.pictured(asked, name, image),
+            Msg::Illustrated(key, drawn) => self.illustrated(key, drawn),
             Msg::Reply(Tag::Automation(sent), answer) => self.automation_answered(sent, answer, cx),
             Msg::Reply(Tag::Skill(ask, project), answer) => self.skill_answered(ask, &project, answer, cx),
             Msg::Reply(Tag::AutomationWords(ask), Ok(words)) => self.automation_words(ask, words),
@@ -1370,6 +1376,7 @@ impl App for Desk {
             Msg::Retry => self.out(Out::Retry),
             Msg::Quiet => self.said = None,
         }
+        self.illustrate(cx);
     }
 
     fn key(&self, key: &Key, mods: Mods) -> Option<Msg> {

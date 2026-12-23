@@ -46,6 +46,8 @@ pub enum PaneAsk {
     Undo,
     /// The file shown, by how many times one was asked for.
     Preview(u64),
+    /// A picture in the Markdown file shown, by the same count and its place among them.
+    Picture(u64, usize),
 }
 
 #[derive(Default)]
@@ -141,6 +143,7 @@ impl Desk {
         let output = |v: &Value| v["output"].as_str().or(v.as_str()).unwrap_or_default().to_owned();
         match (ask, reply) {
             (PaneAsk::Preview(asked), reply) => self.preview_answered(asked, reply, cx),
+            (PaneAsk::Picture(asked, at), reply) => self.picture_answered(asked, at, reply, cx),
             (PaneAsk::Paths, Ok(v)) => {
                 p.files = Some(Rc::new(listed(&output(&v))));
                 p.files_error = None;

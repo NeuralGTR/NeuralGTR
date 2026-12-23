@@ -1,6 +1,10 @@
 //! Pictures and scanned PDF pages, made ready for a model (docs/product/desktop-core.md#attachments): what a canvas does in
 //! the web app (`web/src/lib/chat/attachment-drawing.ts`). Each of these takes a while; none belongs on a window's thread.
 
+mod svg;
+
+pub use svg::{Drawing, svg};
+
 use std::io::Cursor;
 use std::sync::Arc;
 

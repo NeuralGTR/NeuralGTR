@@ -12,3 +12,7 @@ workspace = true
 [dependencies]
 hayro.workspace = true
 image.workspace = true
+resvg.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -3,7 +3,7 @@
  * read, with text as text and sizes in words, by the web app's own rules (web/src/lib/documents/preview.ts).
  */
 
-import { imageType, previewText, type PreviewAnswer } from "@/lib/documents/preview";
+import { imageType, pictureInProject, previewText, type PreviewAnswer } from "@/lib/documents/preview";
 import { formatter, translator } from "@/lib/i18n/core";
 
 import { invoke } from "./electron.js";
@@ -19,10 +19,12 @@ export type NativePreview =
   | ({ state: "file"; changed: number; note: null } & Office);
 
 /** What the window has no reader for: it offers to open the file in its own app. */
-const notDrawn = (kind: string, path: string) => kind === "image" && /avif|svg/.test(imageType(path) ?? "");
+const notDrawn = (kind: string, path: string) => kind === "image" && imageType(path) === "image/avif";
 
 export async function previewFile(a: Record<string, unknown>): Promise<NativePreview> {
-  const path = String(a.path ?? "");
+  // `picture`: one that the Markdown file at `path` names, never one on the web.
+  const path = a.picture === undefined ? String(a.path ?? "") : pictureInProject(String(a.path ?? ""), String(a.picture));
+  if (path === null) return { state: "none", words: translator("code")("filePreview.binary") };
   const answer = (await invoke("code:preview-file", { project: a.project, path, since: a.since })) as PreviewAnswer;
   if (answer.state === "unchanged") return answer;
   const t = translator("code");

@@ -2,6 +2,7 @@
 //! only drawn, as an untrusted file: nothing in it runs, and nothing outside it is loaded.
 
 use std::panic::catch_unwind;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use base64::Engine;
@@ -12,7 +13,7 @@ use ngtr_text::markdown::{Block, parse};
 use serde_json::{Value, json};
 
 use crate::desk::{Desk, Msg};
-use crate::markdown::{Paper, SIZE};
+use crate::markdown::{Drawing, Paper, SIZE, pictured};
 use crate::office::{Office, office};
 use crate::panes::{Pane, PaneAsk};
 use crate::rows::{can_open, small_button};
@@ -23,8 +24,12 @@ use crate::view::round;
 const COLOURED: usize = 200_000;
 /// Pages of a PDF that are drawn.
 const PAGES: usize = 20;
+/// Pictures of a Markdown file that are drawn.
+const PICTURES: usize = 100;
 /// The longer side of a picture or a page, in pixels.
 const SIDE: u32 = 1600;
+/// How wide an SVG is drawn that doesn't say how wide it is.
+const ROOM: f32 = 740.0;
 
 pub(crate) struct Preview {
     pub path: String,
@@ -33,6 +38,8 @@ pub(crate) struct Preview {
     /// The file's time, so that one that didn't change isn't sent again.
     changed: Value,
     note: Option<String>,
+    /// The pictures a Markdown file names.
+    named: Vec<String>,
     /// Which sheet of a workbook is open.
     pub sheet: usize,
     shown: Shown,
@@ -47,7 +54,7 @@ enum Shown {
     Office(Arc<Office>),
     /// Pictures, or a PDF's pages with whether there are more.
     Pictures {
-        of: Vec<Image>,
+        of: Vec<Drawing>,
         pages: bool,
         more: bool,
     },
@@ -58,24 +65,31 @@ enum Shown {
 pub enum Drawn {
     Nothing,
     /// Pictures, and whether the file has more.
-    Pictures(Vec<Image>, bool),
+    Pictures(Vec<Drawing>, bool),
     Office(Arc<Office>),
+}
+
+/// A picture file: an SVG by what it says, any other by its first bytes.
+fn one(bytes: &[u8]) -> Option<Drawing> {
+    if let Ok((w, h, pixels)) = ngtr_pictures::small(bytes, SIDE) {
+        let (image, wide) = (Image::from_rgba(w, h, pixels)?, Some(w as f32));
+        return Some(Drawing { image, wide });
+    }
+    let d = ngtr_pictures::svg(std::str::from_utf8(bytes).ok()?, ROOM, "#000000").ok()?;
+    let image = Image::from_rgba(d.width, d.height, d.pixels)?;
+    Some(Drawing { image, wide: d.wide })
 }
 
 /// A damaged file may also stop its reader halfway.
 fn draw(data: &[u8], pdf: bool) -> Drawn {
-    let image = |bytes: &[u8]| {
-        let (w, h, pixels) = ngtr_pictures::small(bytes, SIDE).ok()?;
-        Image::from_rgba(w, h, pixels)
-    };
     let all = || {
         if !pdf {
-            return Some((vec![image(data)?], false));
+            return Some((vec![one(data)?], false));
         }
         let mut pages = ngtr_pictures::pages(data, PAGES + 1, SIDE).ok()?;
         let more = pages.len() > PAGES;
         pages.truncate(PAGES);
-        Some((pages.iter().map(|p| image(p)).collect::<Option<Vec<_>>>()?, more))
+        Some((pages.iter().map(|p| one(p)).collect::<Option<Vec<_>>>()?, more))
     };
     catch_unwind(all)
         .ok()
@@ -86,11 +100,13 @@ fn draw(data: &[u8], pdf: bool) -> Drawn {
 impl Desk {
     pub(crate) fn show_file(&mut self, path: String) {
         let asked = self.panes.asks;
+        Rc::make_mut(&mut self.reading).pictures.clear();
         self.panes.preview = Some(Preview {
             path,
             asked,
             changed: Value::Null,
             note: None,
+            named: Vec::new(),
             sheet: 0,
             shown: Shown::Reading,
         });
@@ -120,7 +136,16 @@ impl Desk {
         p.note = v["note"].as_str().map(str::to_owned);
         let text = v["text"].as_str().unwrap_or_default();
         p.shown = match v["kind"].as_str() {
-            Some("markdown") => Shown::Markdown(parse(text)),
+            Some("markdown") => {
+                let blocks = parse(text);
+                p.named = pictured(&blocks);
+                p.shown = Shown::Markdown(blocks);
+                for (i, name) in self.panes.preview.iter().flat_map(|p| p.named.iter().take(PICTURES).enumerate()) {
+                    let path = self.panes.preview.as_ref().map(|p| p.path.as_str());
+                    self.ask_pane(PaneAsk::Picture(asked, i), "app:preview", json!({ "path": path, "picture": name }));
+                }
+                return;
+            }
             Some("text") => Shown::Text(text.replace("\r\n", "\n")),
             Some("word" | "excel" | "powerpoint") => {
                 // Its pictures are drawn while it is read.
@@ -139,6 +164,25 @@ impl Desk {
             }
             None => Shown::Words(v["words"].as_str().unwrap_or_default().to_owned()),
         };
+    }
+
+    pub(crate) fn picture_answered(&mut self, asked: u64, at: usize, answer: Result<Value, String>, cx: &mut Cx<Msg>) {
+        let shown = self.panes.preview.as_ref().filter(|p| p.asked == asked);
+        let (Some(name), Ok(v)) = (shown.and_then(|p| p.named.get(at)).cloned(), answer) else {
+            return;
+        };
+        let Ok(data) = STANDARD.decode(v["data"]["$bytes"].as_str().unwrap_or_default()) else {
+            return;
+        };
+        // One that can't be read stays only named, as one that isn't there.
+        cx.spawn(move || Msg::Pictured(asked, name, catch_unwind(|| one(&data)).ok().flatten()));
+    }
+
+    pub(crate) fn pictured(&mut self, asked: u64, name: String, image: Option<Drawing>) {
+        let Some(image) = image else { return };
+        if self.panes.preview.as_ref().is_some_and(|p| p.asked == asked) {
+            Rc::make_mut(&mut self.reading).pictures.insert(name, image);
+        }
     }
 
     pub(crate) fn preview_drawn(&mut self, asked: u64, drawn: Drawn) {
@@ -213,18 +257,15 @@ impl Desk {
                 col().align(Align::Stretch).p(16.0).child(paper.blocks(blocks))
             }
             Shown::Office(file) => office(t, &self.words, file, p.sheet),
-            Shown::Pictures { of, pages: false, .. } => col().grow().center().p(16.0).children(of.iter().map(|i| {
-                picture(i)
-                    .radius(8.0)
-                    .border(1.0, t.border)
-                    .fill(Color::WHITE)
-                    .label(name.to_owned())
-            })),
+            Shown::Pictures { of, pages: false, .. } => col().grow().center().p(16.0).children(
+                of.iter()
+                    .map(|i| i.show().radius(8.0).border(1.0, t.border).fill(Color::WHITE).label(name.to_owned())),
+            ),
             Shown::Pictures { of, more, .. } => {
                 let count = of.len();
-                let page = |(i, one): (usize, &Image)| {
+                let page = |(i, one): (usize, &Drawing)| {
                     let args = [("number", (i + 1).into()), ("count", count.into())];
-                    picture(one)
+                    one.show()
                         .border(1.0, t.border)
                         .label(self.words.say("code.filePreview.page", &args))
                 };
@@ -260,11 +301,6 @@ impl Desk {
                     .child(inside),
             )
     }
-}
-
-/// As wide as there is room for, and never larger than it is.
-fn picture(i: &Image) -> El<Msg> {
-    image(i).max_w(i.width() as f32)
 }
 
 fn source(t: &Theme, name: &str, code: &str) -> El<Msg> {
