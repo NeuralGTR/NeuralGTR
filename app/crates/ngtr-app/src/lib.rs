@@ -3,6 +3,7 @@
 //! host or a screen; `link` is the real connection.
 
 pub mod about_settings;
+mod account_settings;
 mod anywhere_settings;
 mod attach;
 mod automations;

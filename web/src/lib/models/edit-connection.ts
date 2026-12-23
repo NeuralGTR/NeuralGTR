@@ -1,6 +1,7 @@
 import { deviceConnections, setDeviceConnections } from "@/lib/models/device-providers";
 import { deleteAccountConnection, saveAccountConnection, testConnection, type TestResult } from "@/lib/models/provider-api";
-import { normalizeConnection, PROVIDERS, type AccountConnection, type ProviderKind } from "@/lib/models/providers";
+import { MAX_CONNECTIONS, normalizeConnection, PROVIDERS, type AccountConnection, type ProviderKind } from "@/lib/models/providers";
+import { parseConfig } from "@/lib/models/workspace-config";
 import type { ChatSettings } from "@/types/chat";
 
 /**
@@ -77,5 +78,34 @@ export function withoutConnection(settings: ChatSettings, id: string): ChatSetti
     ...settings,
     modelOptions: Object.fromEntries(Object.entries(settings.modelOptions).filter(([m]) => !m.startsWith(prefix))),
     helperModel: settings.helperModel.startsWith(prefix) ? "" : settings.helperModel,
+  };
+}
+
+/**
+ * Adds what a model setup file (workspace-config.ts) has: its new providers on this device (they move to the account from
+ * their form), its helper model and its models' options. Gives the settings with them and what to say; throws the words to
+ * show when it isn't such a file.
+ */
+export function importSetup(text: string, settings: ChatSettings, account: AccountConnection[]): { settings: ChatSettings; said: string } {
+  const parsed = parseConfig(text);
+  const here = deviceConnections();
+  const known = new Set([...account, ...here].map((c) => c.id));
+  const fresh = parsed.providers.filter((p) => !known.has(p.id));
+  const added = fresh.slice(0, Math.max(0, MAX_CONNECTIONS - known.size));
+  setDeviceConnections([...here, ...added]);
+  const options = Object.keys(parsed.modelOptions).length;
+  const noKey = added.filter((p) => !p.key && !PROVIDERS[p.kind].keyOptional).length;
+  const said = [
+    `Imported ${added.length} provider${added.length === 1 ? "" : "s"} and ${options} model setting${options === 1 ? "" : "s"}.`,
+    noKey ? `${noKey} need${noKey === 1 ? "s" : ""} a key: edit to add it.` : "",
+    ...parsed.skipped,
+  ];
+  return {
+    settings: {
+      ...settings,
+      modelOptions: { ...settings.modelOptions, ...parsed.modelOptions },
+      helperModel: parsed.helperModel ?? settings.helperModel,
+    },
+    said: said.filter(Boolean).join(" "),
   };
 }

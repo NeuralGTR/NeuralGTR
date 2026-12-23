@@ -11,6 +11,7 @@ use ngtr_client::State;
 use ngtr_protocol::HostView;
 use serde_json::{Value, json};
 
+use crate::account_settings::AccountAsk;
 use crate::attach::Handed;
 use crate::chats::Asked;
 use crate::code_settings::CodingAsk;
@@ -106,6 +107,15 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                     _ => None,
                 },
                 Out::Call(Tag::Chat(Asked::Engines), ..) => Some((Tag::Chat(Asked::Engines), crate::chats_sample::engines())),
+                Out::Call(tag @ Tag::Chat(Asked::Account(asked)), ..) => match asked {
+                    AccountAsk::Page => Some((tag.clone(), crate::chats_sample::answered("account.page"))),
+                    AccountAsk::Activity => Some((tag.clone(), crate::chats_sample::answered("account.activity"))),
+                    _ => None,
+                },
+                Out::Call(tag @ Tag::Chat(Asked::Awake(None)), ..) => {
+                    Some((tag.clone(), json!({ "ok": true, "value": { "mode": "working" } })))
+                }
+                Out::Call(tag @ Tag::Chat(Asked::Counting(None)), ..) => Some((tag.clone(), json!({ "ok": true, "value": true }))),
                 Out::Call(Tag::Chat(Asked::Devices), ..) => Some((Tag::Chat(Asked::Devices), crate::chats_sample::devices())),
                 Out::Call(tag @ Tag::Chat(Asked::Project(ask)), ..) => match ask {
                     ProjectAsk::People(_) => Some((tag.clone(), crate::chats_sample::people())),

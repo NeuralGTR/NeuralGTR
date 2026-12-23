@@ -40,6 +40,7 @@ import { languageLabel, SPEECH_LANGUAGES } from "@/lib/voice/voice";
 
 import { quickInstruction } from "./beside";
 import { bool, list, object, oneOf, optional, text, whole, type Fields } from "./fields";
+import { accountCommands } from "./account-commands";
 import { codeCommands } from "./code-commands";
 import { deviceCommands } from "./device-commands";
 import { connectorCommands } from "./connector-commands";
@@ -257,6 +258,7 @@ const COMMANDS: Record<string, Command> = {
     transcribe: TRANSCRIBE_MODEL,
   }),
   "models.refresh": (_a, { now }) => now().chat.refreshModels(),
+  ...accountCommands,
   ...providerCommands,
   ...shortcutCommands,
   ...localCommands,

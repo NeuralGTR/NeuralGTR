@@ -70,7 +70,8 @@ impl Page<'_> {
                 .align(Align::Stretch)
                 .gap(24.0)
                 .child(self.group(Some("settings.models.groups.helper"), false, vec![self.helper(), self.limits()]))
-                .child(self.group(Some("settings.models.groups.perModel"), false, vec![self.one_model()])),
+                .child(self.group(Some("settings.models.groups.perModel"), false, vec![self.one_model()]))
+                .child(self.group(Some("settings.models.groups.file"), false, vec![self.setup_file()])),
         };
         vec![col().align(Align::Stretch).gap(24.0).child(self.parts()).child(inside)]
     }
@@ -523,6 +524,42 @@ impl Page<'_> {
         )
     }
 
+    fn setup_file(&self) -> El<Msg> {
+        let m = self.models_setup();
+        let keys = row()
+            .gap(8.0)
+            .child(
+                self.switch(
+                    m.with_keys,
+                    self.word("settings.models.includeKeys"),
+                    go(Models::WithKeys(!m.with_keys)),
+                )
+                .key("file-keys"),
+            )
+            .child(say(self.word("settings.models.includeThisDeviceS")).font_size(14.0));
+        let both = row()
+            .gap(8.0)
+            .child(
+                self.press(self.word("settings.models.export"), go(Models::Export))
+                    .key("export-setup"),
+            )
+            .child(
+                self.press(self.word("settings.models.import"), go(Models::Import))
+                    .key("import-setup"),
+            );
+        let said = m.file.as_ref().map(|(good, words)| {
+            say(words.clone())
+                .font_size(14.0)
+                .color(if *good { self.t.muted } else { self.t.danger })
+        });
+        let inside = col().align(Align::Stretch).gap(12.0).child(keys).child(both).children(said);
+        self.tall(
+            self.word("settings.models.modelSetupFile"),
+            Some(self.word("settings.models.yourProvidersHelperModel")),
+            inside,
+        )
+    }
+
     fn one_model(&self) -> El<Msg> {
         let (w, setup, m) = (self.w, self.setup(), self.models_setup());
         let all = setup.value(self.s, "modelOptions");
@@ -606,12 +643,28 @@ impl Page<'_> {
             "settings.models.instructionsForThisModel2",
             self.word("settings.models.instructionsForThisModel"),
         );
+        // Only a provider's model takes fields of its own.
+        let extra = m.model.starts_with("ext:").then(|| {
+            let raw = field(
+                Slot::Extra,
+                "extra",
+                "settings.models.rawRequestFields",
+                self.word("settings.models.rawRequestFieldsJson"),
+            );
+            let wrong = m.extra.clone().map(|words| say(words).font_size(12.0).color(self.t.danger));
+            col()
+                .align(Align::Stretch)
+                .gap(4.0)
+                .child(raw.mono().font_size(12.0).multiline().min_h(74.0).max_h(240.0))
+                .children(wrong)
+        });
         let clear = self
             .press(self.word("settings.models.clearThisModelS"), go(Models::Clear))
             .key("clear-options");
         let inside = inside
             .children(lines)
             .child(prompt.multiline().min_h(82.0).max_h(240.0))
+            .children(extra)
             .child(row().child(clear));
         self.tall(title, Some(hint), inside)
     }

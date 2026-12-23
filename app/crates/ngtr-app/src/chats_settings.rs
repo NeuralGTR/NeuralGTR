@@ -8,6 +8,7 @@ use everglass::prelude::*;
 use ngtr_chat::{AccountStatus, Added, COMMAND, ChatCommand, ChatState, Connecting, Engines, Extra, Kept, Key as Secret, VoiceChoices};
 use serde_json::{Value, json};
 
+use crate::account_settings::{Accounting, Accounts};
 use crate::chats::{Act, Asked};
 use crate::code_settings::{Coding, CodingAsk, Codings, tell};
 use crate::computers_settings::Computed;
@@ -42,6 +43,11 @@ pub enum Section {
     Skills,
     Code,
     Shortcuts,
+    /// These four are the account's, and there once signed in.
+    Profile,
+    Security,
+    Devices,
+    Usage,
     About,
 }
 
@@ -103,6 +109,11 @@ pub enum Setting {
     Code(Coding),
     Join(Join),
     Keys(Keys),
+    Account(Accounting),
+    /// How long the computer is kept awake: "off", "working" or "display".
+    Awake(&'static str),
+    /// Whether this copy is counted.
+    Counted(bool),
     /// Asks the program around the window, about its updates.
     Program(&'static str),
 }
@@ -144,6 +155,13 @@ pub(crate) struct Setup {
     pub joins: Joins,
     pub voice: Option<VoiceChoices>,
     pub keys: Recorder,
+    pub account: Accounts,
+    /// None until the main process said so.
+    pub awake: Option<String>,
+    pub counted: Option<bool>,
+    /// The last change to them wasn't saved.
+    pub not_awake: bool,
+    pub uncounted: bool,
 }
 
 impl Setup {
@@ -228,6 +246,8 @@ impl Setup {
                 Asked::Providers
                 | Asked::Tested
                 | Asked::ProviderSaved
+                | Asked::Extra(_)
+                | Asked::SetupFile
                 | Asked::Local(_)
                 | Asked::LocalFound(_)
                 | Asked::LocalFiles(_)
@@ -237,6 +257,27 @@ impl Setup {
             ) => self.models.replied(asked, reply, out, cx),
             (Asked::Keys(id), reply) => self.said = self.keys.replied(id, reply).map(|e| (true, e)),
             (Asked::Skills(ask), reply) => self.skills.replied(ask, reply, out, cx),
+            (Asked::Account(asked), reply) => {
+                let (gone, trouble) = self.account.replied(asked, reply, cx);
+                if gone {
+                    self.joins.close(out);
+                    *self = Setup::default();
+                }
+                self.said = trouble.map(|e| (true, e));
+            }
+            (Asked::Awake(was), reply) => match answer(reply) {
+                Ok(v) => self.awake = v["mode"].as_str().map(str::to_owned),
+                Err(()) if was.is_some() => {
+                    self.awake.clone_from(was);
+                    self.not_awake = true;
+                }
+                Err(()) => {}
+            },
+            (Asked::Counting(was), reply) => match answer(reply) {
+                Ok(v) => self.counted = v.as_bool(),
+                Err(()) if was.is_some() => (self.counted, self.uncounted) = (*was, true),
+                Err(()) => {}
+            },
             (Asked::Coding(asked), reply) => self.said = self.code.replied(*asked, reply).map(|e| (true, e)),
             (Asked::Join(asked), reply) => self.joins.replied(asked, reply, out, cx),
             (Asked::SignedIn(name), reply) => {
@@ -308,6 +349,7 @@ impl Setup {
                     (self.sure, self.said, self.added, self.trying) = (false, None, None, None);
                     self.changing = None;
                     self.keys = Recorder::default();
+                    self.account = Accounts::default();
                     self.plugs = Plugs::default();
                     self.skills = Skills::default();
                     self.code = Codings::default();
@@ -317,6 +359,15 @@ impl Setup {
                 }
                 if was.is_none() {
                     cx.focus("settings-section");
+                }
+                if state.account.status == AccountStatus::SignedIn && was != Some(section) {
+                    Accounts::load(section, out);
+                }
+                if section == Section::General {
+                    call(Asked::Awake(None), "keep-awake:get", None, out);
+                }
+                if section == Section::Data {
+                    call(Asked::Counting(None), "counting:get", None, out);
                 }
                 if section == Section::Models {
                     self.models.load(out);
@@ -473,6 +524,20 @@ impl Setup {
                 self.said = None;
                 self.keys.act(what, out, cx);
             }
+            Setting::Account(what) => {
+                self.said = None;
+                self.account.act(what, out, cx);
+            }
+            Setting::Awake(mode) => {
+                self.not_awake = false;
+                let was = self.awake.replace(mode.to_owned());
+                call(Asked::Awake(was), "keep-awake:set", Some(json!({ "mode": mode })), out);
+            }
+            Setting::Counted(on) => {
+                self.uncounted = false;
+                let was = self.counted.replace(on);
+                call(Asked::Counting(was), "counting:set", Some(json!({ "on": on })), out);
+            }
             Setting::Program(call) => crate::about_settings::program(call, out),
             Setting::Category(id) => self.category = Some(id),
             Setting::For(project) => self.project = project,
@@ -511,6 +576,17 @@ impl Setup {
 
 pub(crate) fn ask(asked: Asked, command: ChatCommand, out: &dyn Fn(Out)) {
     out(Out::Call(Tag::Chat(asked), COMMAND, Some(json!(command))));
+}
+
+/// One of the main process's own calls.
+fn call(asked: Asked, channel: &'static str, arg: Option<Value>, out: &dyn Fn(Out)) {
+    out(Out::Call(Tag::Chat(asked), channel, arg));
+}
+
+/// What such a call came to: `{ ok, value }`, or a refusal, which may be how it is said that there is none here.
+fn answer(reply: Result<Value, String>) -> Result<Value, ()> {
+    let reply = reply.map_err(|_| ())?;
+    if reply["ok"] == true { Ok(reply["value"].clone()) } else { Err(()) }
 }
 
 /// Asks where a file goes, and writes it there.

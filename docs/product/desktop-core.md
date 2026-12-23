@@ -464,11 +464,19 @@ darker than there, so it can be read.
 ### Settings
 
 **Settings** at the foot of the chats' sidebar opens the web app's window of sections: General, Appearance, Models (models on this
-computer, your own API keys and how models are used), Responses, Tools (with the search engine), Connectors, Skills (with the catalogs), Memory, Knowledge, Keyboard shortcuts, Your data and About. `chats_settings.rs` is what is open and typed, `chats_settings_view.rs` draws it; `models_settings.rs` and
-`models_settings_view.rs` are the same for Models, with `local_models.rs` and `local_models_view.rs` for On this computer (`own_models.rs`, `local_import.rs` and `local_api_settings.rs` are parts of it); `connectors_settings.rs`, `skills_settings.rs`, `code_settings.rs` (its hooks and MCP servers in `code_lists_settings.rs`, its plugins in `plugins_settings.rs`, the browser extension and phones in `devices_settings.rs`), `anywhere_settings.rs` (Local Anywhere; `joins.rs` has the state of all four and the pairing dialog), `plan_settings.rs` (the ChatGPT plan), `shares_settings.rs` (Shared), `computers_settings.rs` (Your computers), `voice_settings.rs`, `knowledge_settings.rs`, `presets_settings.rs`, `shortcuts_settings.rs` and `about_settings.rs` are one part each, state and drawing. The host keeps
+computer, your own API keys and how models are used), Responses, Tools (with the search engine), Connectors, Skills (with the catalogs), Memory, Knowledge, Keyboard shortcuts, the account's own (Profile, Security, Devices, Usage; there once signed in), Your data and About. `chats_settings.rs` is what is open and typed, `chats_settings_view.rs` draws it; `models_settings.rs` and
+`models_settings_view.rs` are the same for Models, with `local_models.rs` and `local_models_view.rs` for On this computer (`own_models.rs`, `local_import.rs` and `local_api_settings.rs` are parts of it); `connectors_settings.rs`, `skills_settings.rs`, `code_settings.rs` (its hooks and MCP servers in `code_lists_settings.rs`, its plugins in `plugins_settings.rs`, the browser extension and phones in `devices_settings.rs`), `anywhere_settings.rs` (Local Anywhere; `joins.rs` has the state of all four and the pairing dialog), `plan_settings.rs` (the ChatGPT plan), `shares_settings.rs` (Shared), `computers_settings.rs` (Your computers), `voice_settings.rs`, `knowledge_settings.rs`, `presets_settings.rs`, `shortcuts_settings.rs`, `account_settings.rs` and `about_settings.rs` are one part each, state and drawing. The host keeps
 every setting; a change shows at once and goes back, with the reason, when the host refuses it. A provider's or search key goes to the host and is
-dropped by the window; a list says only how a key ends. The providers' logos come from the host too (`brands.ts` in `web/src/components/ui`). The built-in themes' colors come from the host (`themes` in `ChatState`), so they exist once, in
+dropped by the window; a list says only how a key ends. The model setup file is written and read by the
+host at the place picked in the window, so keys the user wants in it never come to the window, and only the user can read that file. The providers' logos come from the host too (`brands.ts` in `web/src/components/ui`). The built-in themes' colors come from the host (`themes` in `ChatState`), so they exist once, in
 `web/src/lib/built-in-themes.ts`, and the whole window wears the chosen one.
+
+**The account's sections** ([accounts.md](accounts.md#in-settings)) make the same requests as the web app's (`web/src/lib/workspace/account-commands.ts`),
+so the service keeps every check, and a refusal is said under the form it belongs to. A password is masked, goes to the host once, and is
+dropped when the change is made or the section is left; the key for an authenticator app and recovery codes are in one answer, shown once,
+and never in `ChatState`. A passkey, Google and the confirmation of an account without a password belong to the service's address, so those
+open in the browser. Keeping the computer awake is in General; **Share usage statistics** is in Your data where the main process counts the
+copy, which the native app's doesn't yet.
 
 **On this computer** has the computer's memory and GPU, the engines, the best setup, the running download, your models and their
 settings, what other apps downloaded, the recommended ones and the search of Hugging Face ([local-models.md](local-models.md)).
@@ -518,7 +526,7 @@ at a slant.
 by `avatarBlend` in `web/src/lib/accounts/avatar.ts`, drawn by the window), its name and **Sign out**. While the service doesn't answer,
 the row says so and offers to try again. `chats_account.rs` is all of it.
 
-Not there yet: the **Admin** label and the link to the admin console, and the account's own page in Settings.
+Not there yet: the **Admin** label and the link to the admin console.
 
 ### Attachments
 

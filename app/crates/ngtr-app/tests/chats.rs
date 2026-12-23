@@ -806,6 +806,175 @@ fn the_users_own_keys_do_what_they_say() {
     assert!(s.find("#keys-searchChats").is_ok());
 }
 
+/// Settings on one of the account's sections, signed in.
+fn account_settings(section: &str) -> (Session, Stage) {
+    let (mut s, stage) = open(with_account(chats_sample::account("signed-in")));
+    go_to(&mut s, &stage, section);
+    s.settle();
+    (s, stage)
+}
+
+fn changed(over: Value) -> Result<Value, String> {
+    let mut all = json!({ "said": null, "error": null, "confirm": false, "account": null });
+    for (name, value) in over.as_object().unwrap() {
+        all[name] = value.clone();
+    }
+    Ok(all)
+}
+
+#[test]
+fn a_password_is_changed_and_then_forgotten() {
+    let (mut s, stage) = account_settings("Security");
+    s.click("#current-password").unwrap();
+    s.type_text("made-up").unwrap();
+    s.click("#new-password").unwrap();
+    s.type_text("made-up-too").unwrap();
+    s.click("#again-password").unwrap();
+    s.type_text("made-up-too").unwrap();
+    assert!(!s.look().contains("made-up"), "never shown: {}", s.look());
+    s.click("#change-password").unwrap();
+    let asked = stage.take();
+    let Some(Out::Call(Tag::Chat(tag), _, Some(command))) = asked.into_iter().next() else {
+        panic!()
+    };
+    let sent = json!({ "type": "account.password", "password": "made-up", "next": "made-up-too", "again": "made-up-too" });
+    assert_eq!(command, sent);
+
+    // A refusal keeps what was typed, so that it can be put right.
+    answer(
+        &mut s,
+        &stage,
+        tag.clone(),
+        changed(json!({ "error": "That password isn't right." })),
+    );
+    assert!(s.look().contains("That password isn't right."));
+    s.click("#change-password").unwrap();
+    assert_eq!(one(&stage), sent);
+    answer(&mut s, &stage, tag, changed(json!({ "said": "Password changed." })));
+    assert!(s.look().contains("Password changed."));
+    assert_eq!(s.find("#current-password").unwrap().value.unwrap_or_default(), "");
+    assert!(s.click("#change-password").is_err(), "there is nothing to change it to");
+}
+
+#[test]
+fn two_step_sign_in_shows_its_key_and_codes_once() {
+    let (mut s, stage) = account_settings("Security");
+    s.click("#step-password").unwrap();
+    s.type_text("made-up").unwrap();
+    s.click("#step-setup").unwrap();
+    let (tag, command) = commands(&stage).remove(0);
+    assert_eq!(command, json!({ "type": "account.2fa", "step": "setup", "password": "made-up" }));
+    let key = json!({ "setup": { "key": "MADEUPKEYMADEUPK", "link": "otpauth://made-up" } });
+    answer(&mut s, &stage, tag.clone(), changed(key));
+    assert!(s.look().contains("MADE UPKE YMAD EUPK"), "{}", s.look());
+    s.click("#step-code").unwrap();
+    s.type_text("123 456").unwrap();
+    s.click("#step-on").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "account.2fa", "step": "enable", "code": "123 456" }));
+    answer(
+        &mut s,
+        &stage,
+        tag,
+        changed(json!({ "codes": ["one-code", "two-code", "three-code"] })),
+    );
+    let look = s.look();
+    assert!(look.contains("three-code") && !look.contains("MADE UPKE"), "{look}");
+    s.click("#codes-saved").unwrap();
+    assert!(!s.look().contains("one-code"));
+}
+
+#[test]
+fn devices_are_signed_out_and_the_account_is_only_deleted_when_its_email_is_typed() {
+    let (mut s, stage) = account_settings("Devices");
+    assert!(s.look().contains("with a password"), "{}", s.look());
+    s.click("#sign-out-d2").unwrap();
+    let (tag, command) = commands(&stage).remove(0);
+    assert_eq!(command, json!({ "type": "account.signOutDevice", "id": "d2" }));
+    assert!(s.click("#sign-out-others").is_err(), "one at a time");
+    answer(&mut s, &stage, tag, changed(json!({})));
+    s.click("#sign-out-everywhere").unwrap();
+    assert!(commands(&stage).is_empty(), "it asks first");
+    s.click("#sure").unwrap();
+    let (tag, command) = commands(&stage).remove(0);
+    assert_eq!(command, json!({ "type": "account.signOutEverywhere" }));
+    answer(&mut s, &stage, tag, Ok(Value::Null));
+    assert!(s.find("#settings-section").is_err(), "the account is gone from here");
+
+    let (mut s, stage) = account_settings("Your data");
+    s.click("#delete-password").unwrap();
+    s.type_text("made-up").unwrap();
+    s.click("#delete-email").unwrap();
+    s.type_text("kim@example.test").unwrap();
+    assert!(s.click("#delete-account").is_err());
+    s.key("primary+a").unwrap();
+    s.type_text("Sam@example.test").unwrap();
+    s.click("#delete-account").unwrap();
+    let (tag, command) = commands(&stage).remove(0);
+    assert_eq!(command["type"], "account.delete");
+    let refused = json!({ "error": "Confirm it's you first.", "confirm": true });
+    answer(&mut s, &stage, tag, changed(refused));
+    assert!(s.look().contains("Confirm it's you first."));
+    s.find("#confirm-in-browser").expect("the way to do it on the service's site");
+}
+
+#[test]
+fn the_accounts_sections_are_there_once_signed_in() {
+    let (mut s, _) = settings("General");
+    for name in ["Profile", "Security", "Devices", "Usage"] {
+        assert!(s.find(&format!("tab \"{name}\"")).is_err(), "{name}");
+    }
+    let mut bad = Vec::new();
+    for language in ["en", "de", "ja"] {
+        let words = Words::new(language);
+        for size in ["size 1280x860", "size 375x812, dark"] {
+            let chats = with_account(chats_sample::account("signed-in"));
+            let mut s = everglass::test(sample::desk_with(language, sample::view(), Some(chats)).0);
+            s.set(size).unwrap();
+            s.settle();
+            if size.contains("375") {
+                s.click("#open-sidebar").unwrap();
+            }
+            s.click("#to-settings").unwrap();
+            for id in ["profile", "security", "devices", "usage", "data"] {
+                s.click(&format!("tab \"{}\"", words.t(&format!("settings.page.sections.{id}"))))
+                    .unwrap();
+                let found = s.audit();
+                bad.extend(found.into_iter().map(|f| format!("{language} {size} {id}: {f:?}")));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+#[test]
+fn keeping_awake_and_counting_go_back_when_they_cant_be_saved() {
+    let (mut s, stage) = settings("General");
+    s.click("#keep-awake").unwrap();
+    s.click("list-box-option \"Off\"").unwrap();
+    let call = |stage: &Stage| {
+        let set = |o| match o {
+            Out::Call(Tag::Chat(tag), channel, Some(arg)) if channel.ends_with(":set") => Some((tag, channel, arg)),
+            _ => None,
+        };
+        stage.take().into_iter().find_map(set).expect("the change is sent")
+    };
+    let (tag, channel, arg) = call(&stage);
+    assert_eq!((channel, arg), ("keep-awake:set", json!({ "mode": "off" })));
+    answer(&mut s, &stage, tag, Ok(json!({ "ok": false, "error": "read-only" })));
+    let look = s.look();
+    assert!(
+        look.contains("Couldn't save the setting.") && look.contains("While NeuralGTR works"),
+        "{look}"
+    );
+    s.click("tab \"Your data\"").unwrap();
+    stage.take();
+    s.click("#counting").unwrap();
+    let (tag, channel, arg) = call(&stage);
+    assert_eq!((channel, arg), ("counting:set", json!({ "on": false })));
+    answer(&mut s, &stage, tag, Err("gone".to_owned()));
+    assert_eq!(s.find("#counting").unwrap().checked, Some(true));
+}
+
 #[test]
 fn about_says_how_the_updates_are_and_what_can_be_done() {
     let (mut s, stage) = open(with_account(chats_sample::account("signed-in")));
@@ -1002,6 +1171,49 @@ fn how_models_are_used_is_saved_piece_by_piece() {
         one(&stage)["change"],
         json!({ "modelOptions": { "gpt-oss-20b": { "alias": "Quick", "topP": 0.9 } } })
     );
+}
+
+#[test]
+fn a_providers_model_takes_raw_fields_and_the_setup_goes_to_a_file() {
+    let (mut s, stage) = settings("Models");
+    let models = json!([{ "id": "gpt-oss-20b" }, { "id": "ext:c1:made-up" }]);
+    part(&mut s, &stage, 1, "models", models);
+    s.click("tab \"Preferences\"").unwrap();
+    s.click("#model-to-set-up").unwrap();
+    s.click("list-box-option \"gpt-oss 20B\"").unwrap();
+    assert!(s.find("#option-extra").is_err(), "only a provider's model");
+    s.click("#model-to-set-up").unwrap();
+    s.click("list-box-option \"made-up\"").unwrap();
+    stage.take();
+    s.fill("#option-extra", "[7]").unwrap();
+    let mut asked = commands(&stage);
+    asked.retain(|(_, c)| c["type"] == "models.extra.check");
+    let (tag, command) = asked.pop().unwrap();
+    assert_eq!(command["text"], "[7]");
+    answer(&mut s, &stage, tag.clone(), Ok(json!("Write a JSON object.")));
+    assert!(s.look().contains("Write a JSON object."), "{}", s.look());
+    // An answer about words that are no longer there is passed over.
+    s.fill("#option-extra", "{}").unwrap();
+    stage.take();
+    answer(&mut s, &stage, tag, Ok(json!("Write a JSON object.")));
+    assert!(!s.look().contains("Write a JSON object."));
+
+    s.click("#file-keys").unwrap();
+    s.click("#export-setup").unwrap();
+    s.step("files /made-up/setup.json").unwrap();
+    let (tag, command) = commands(&stage).pop().unwrap();
+    assert_eq!(
+        command,
+        json!({ "type": "models.setup.export", "keys": true, "path": "/made-up/setup.json" })
+    );
+    answer(&mut s, &stage, tag, Err("There is no room left on the disk.".to_owned()));
+    assert!(s.look().contains("no room left"));
+    s.click("#import-setup").unwrap();
+    s.step("files /made-up/setup.json").unwrap();
+    let (tag, command) = commands(&stage).pop().unwrap();
+    assert_eq!(command, json!({ "type": "models.setup.import", "path": "/made-up/setup.json" }));
+    answer(&mut s, &stage, tag, Ok(json!("Imported 1 provider and 0 model settings.")));
+    assert!(s.look().contains("Imported 1 provider") && !s.look().contains("no room left"));
 }
 
 /// The host says a part of its state anew.

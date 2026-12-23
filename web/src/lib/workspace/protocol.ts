@@ -432,6 +432,63 @@ export interface DeviceView {
   used: string;
 }
 
+/** The account as its sections in Settings show it (account-commands.ts). Asked for when one opens; never in the state. */
+export interface AccountPageView {
+  id: string;
+  name: string;
+  email: string;
+  since: string;
+  badges: { words: string; strong: boolean }[];
+  /** False for an account made with Google: a change is then confirmed on the service's site. */
+  hasPassword: boolean;
+  /** What to do about an address that isn't confirmed yet; null once it is, or when the service sends no email. */
+  unconfirmed: string | null;
+  /** The connected Google account's address. */
+  google: string | null;
+  passkeys: { id: string; name: string; synced: boolean; line: string }[];
+  /** When the password was last changed, and what a new one needs, in words. */
+  password: string;
+  passwordRule: string;
+  twoFactor: boolean;
+  twoFactorHint: string;
+  devices: { id: string; name: string; line: string; admin: boolean; current: boolean }[];
+  usage: AccountUsageView;
+  /** The service's address, for what is only done there: a passkey, Google. */
+  site: string;
+}
+
+export interface AccountUsageView {
+  stats: { label: string; value: string; hint: string }[];
+  /** Model time on the hosted models; empty when there is no allowance. `used` in percent. */
+  allowance: { label: string; used: number; words: string; frees: string }[];
+  /** How much of today's limit is used, in percent; null without one. */
+  today: number | null;
+  /** The last 30 days, oldest first. */
+  days: { day: string; requests: number; words: string }[];
+}
+
+export interface AccountActivityView {
+  id: number;
+  name: string;
+  line: string;
+  newDevice: boolean;
+  byStaff: boolean;
+}
+
+/** How a change to the account went. */
+export interface AccountChanged {
+  said: string | null;
+  error: string | null;
+  /** The service wants a fresh Google sign-in first, which happens on its site. */
+  confirm: boolean;
+  /** The account after it; null when it couldn't be read again. */
+  account: AccountPageView | null;
+  /** The key for an authenticator app, to show once. */
+  setup?: { key: string; link: string };
+  /** New recovery codes, to show once. */
+  codes?: string[];
+}
+
 /** A Code session of a linked folder on one of the account's computers. */
 export interface CodeSessionView {
   id: string;

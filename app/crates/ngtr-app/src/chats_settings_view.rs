@@ -5,6 +5,7 @@ use everglass::prelude::*;
 use ngtr_chat::{AccountStatus, ChatCommand, ChatState, Kept, Memory};
 use serde_json::{Value, json};
 
+use crate::account_settings::of_account;
 use crate::chats::{Act, Chats};
 use crate::chats_settings::{Field, Section, Setting, Setup, Typed};
 use crate::chats_view::{say, tiny};
@@ -21,7 +22,7 @@ const MEMORIES: usize = 200;
 const ROUNDS: f64 = 12.0;
 const MOST_ROUNDS: f64 = 40.0;
 
-const SECTIONS: [(Section, Pic, &str, &str); 14] = [
+const SECTIONS: [(Section, Pic, &str, &str); 18] = [
     (
         Section::General,
         Pic::Settings,
@@ -88,6 +89,30 @@ const SECTIONS: [(Section, Pic, &str, &str); 14] = [
         Pic::Keyboard,
         "settings.page.sections.shortcuts",
         "settings.page.intros.shortcuts",
+    ),
+    (
+        Section::Profile,
+        Pic::User,
+        "settings.page.sections.profile",
+        "settings.page.intros.profile",
+    ),
+    (
+        Section::Security,
+        Pic::Shield,
+        "settings.page.sections.security",
+        "settings.page.intros.security",
+    ),
+    (
+        Section::Devices,
+        Pic::Monitor,
+        "settings.page.sections.devices",
+        "settings.page.intros.devices",
+    ),
+    (
+        Section::Usage,
+        Pic::Chart,
+        "settings.page.sections.usage",
+        "settings.page.intros.usage",
     ),
     (
         Section::Data,
@@ -208,9 +233,17 @@ impl Page<'_> {
         self.s.account.status == AccountStatus::SignedIn
     }
 
+    fn has(&self, section: Section) -> bool {
+        self.signed_in() || !of_account(section)
+    }
+    fn sections(&self) -> impl Iterator<Item = (Section, Pic, &'static str, &'static str)> {
+        SECTIONS.into_iter().filter(|s| self.has(s.0))
+    }
+
     pub fn draw(&self) -> Option<El<Msg>> {
         let t = self.t;
-        let section = self.setup().open?;
+        // The account's own aren't there for a guest.
+        let section = self.setup().open.map(|s| if self.has(s) { s } else { Section::General })?;
         let inside = if self.narrow {
             col()
                 .grow()
@@ -261,6 +294,7 @@ impl Page<'_> {
                 .maybe(self.guest_question())
                 .maybe(self.share_question())
                 .maybe(self.computer_question())
+                .maybe(self.everywhere_question())
                 .maybe(self.pair_dialog())
                 .maybe(self.plan_welcome()),
         )
@@ -298,7 +332,7 @@ impl Page<'_> {
         col()
             .fixed()
             .align(Align::Stretch)
-            .child(row.children(SECTIONS.map(|s| self.tab(s, on))))
+            .child(row.children(self.sections().map(|s| self.tab(s, on))))
             .child(ui::divider(self.t))
     }
 
@@ -340,7 +374,7 @@ impl Page<'_> {
             .pb(16.0)
             .role(Role::Navigation)
             .label(self.word("settings.page.settingsSections"))
-            .children(SECTIONS.map(|s| self.tab(s, on)));
+            .children(self.sections().map(|s| self.tab(s, on)));
         row()
             .fixed()
             .w(224.0)
@@ -384,6 +418,7 @@ impl Page<'_> {
             Section::Code => self.code(),
             Section::Shortcuts => self.shortcuts(),
             Section::Data => self.data(),
+            Section::Profile | Section::Security | Section::Devices | Section::Usage => self.account(on),
             Section::About => self.about(),
         };
         let column = col()
@@ -554,6 +589,8 @@ impl Page<'_> {
             .w(if self.narrow { 224.0 } else { 160.0 });
         let language = self.line(name, Some(self.word("common.languageMenu.hint")), language);
 
+        let look = std::iter::once(language).chain(self.keep_awake()).collect();
+
         let place = self.setup().value(self.s, "location");
         let place = place.as_str().unwrap_or_default();
         let typed = self.setup().typed(Field::Place).unwrap_or(place);
@@ -576,7 +613,7 @@ impl Page<'_> {
             self.button("settings.page.resetToDefaults", Setting::Reset).key("reset"),
         );
         vec![
-            self.group(Some("settings.page.groups.look"), false, vec![language]),
+            self.group(Some("settings.page.groups.look"), false, look),
             self.group(Some("settings.page.groups.context"), false, vec![place]),
             self.group(Some("settings.page.groups.connection"), false, vec![server]),
             self.group(Some("settings.page.groups.reset"), true, vec![reset]),
@@ -1225,6 +1262,39 @@ impl Page<'_> {
         row.child(yes).child(self.button("settings.memory.cancel", Setting::Sure(false)))
     }
 
+    /// `keep-awake-row.tsx`: there once the main process said how it is.
+    fn keep_awake(&self) -> Option<El<Msg>> {
+        const MODES: [&str; 3] = ["working", "display", "off"];
+        let mode = self.setup().awake.as_deref()?;
+        let word = |key: &str| self.word(&format!("settings.keepAwake.{key}"));
+        let on = MODES.iter().position(|m| *m == mode).unwrap_or_default();
+        let choices = MODES.map(|m| (word(m), set(Setting::Awake(m)))).to_vec();
+        let pick = self
+            .select(word("title"), choices, on)
+            .key("keep-awake")
+            .w(if self.narrow { 256.0 } else { 224.0 })
+            .radius(19.0);
+        let hint = word(if self.setup().not_awake { "couldntSave" } else { "hint" });
+        Some(self.line(word("title"), Some(hint), pick))
+    }
+
+    /// The daily count of this copy (docs/product/analytics.md#app-installs), where the main process makes one.
+    fn counting(&self) -> Option<El<Msg>> {
+        let on = self.setup().counted?;
+        let name = self.word("settings.page.analytics");
+        let switch = self.switch(on, name.clone(), set(Setting::Counted(!on))).key("counting");
+        let failed = self.setup().uncounted.then(|| {
+            text(self.word("settings.page.analyticsFailed"))
+                .font_size(13.0)
+                .line_height(20.0 / 13.0)
+                .color(self.t.danger)
+                .role(Role::Status)
+        });
+        let row = self.line(name, Some(self.word("settings.page.analyticsDesktop")), switch);
+        let row = col().align(Align::Stretch).gap(4.0).child(row).maybe(failed);
+        Some(self.group(Some("settings.page.groups.privacy"), false, vec![row]))
+    }
+
     fn data(&self) -> Vec<El<Msg>> {
         let (t, w, setup) = (self.t, self.w, self.setup());
         let mut groups = Vec::new();
@@ -1235,6 +1305,7 @@ impl Page<'_> {
             }
             groups.push(self.group(Some("settings.page.groups.account"), false, rows));
         }
+        groups.extend(self.counting());
         let saved = self.s.listed().len();
         let export = self.line(
             self.word("settings.page.exportChats"),
@@ -1257,7 +1328,9 @@ impl Page<'_> {
             Some(self.word("settings.page.bringChatsOverFrom")),
             col().align(end).gap(8.0).child(import).maybe(said),
         );
-        groups.push(self.group(Some("settings.page.groups.backups"), false, vec![export, import]));
+        let mine = self.signed_in().then(|| self.export_account());
+        let backups = [export, import].into_iter().chain(mine).collect();
+        groups.push(self.group(Some("settings.page.groups.backups"), false, backups));
 
         let delete = if setup.sure {
             let yes = style::main_button(t, self.word("settings.page.deleteAllChats"), set(Setting::DeleteAll));
@@ -1274,7 +1347,9 @@ impl Page<'_> {
             "settings.page.removesEveryChatFrom2"
         };
         let delete = self.line(self.word("settings.page.deleteAllChats"), Some(self.word(hint)), delete);
-        groups.push(self.group(Some("settings.page.groups.danger"), true, vec![delete]));
+        let account = self.signed_in().then(|| self.delete_account()).flatten();
+        let delete = std::iter::once(delete).chain(account).collect();
+        groups.push(self.group(Some("settings.page.groups.danger"), true, delete));
         groups
     }
 

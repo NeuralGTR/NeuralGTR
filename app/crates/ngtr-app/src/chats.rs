@@ -135,6 +135,9 @@ pub enum Asked {
     Providers,
     Tested,
     ProviderSaved,
+    /// What is wrong with these raw request fields.
+    Extra(String),
+    SetupFile,
     /// Something of this name about the models on this computer.
     Local(String),
     /// Hugging Face's models, by which try; the sizes of this repository; a link's file.
@@ -157,6 +160,11 @@ pub enum Asked {
     Keys(String),
     /// Where the account is signed in.
     Devices,
+    /// The account's sections in Settings.
+    Account(crate::account_settings::AccountAsk),
+    /// How long the computer is kept awake, and whether this copy is counted; with what it was, when it was changed.
+    Awake(Option<String>),
+    Counting(Option<bool>),
     /// The start of a sign-in, its end, or the page again.
     SignIn,
     Project(projects::Ask),
@@ -384,6 +392,8 @@ impl Chats {
                 | Asked::Providers
                 | Asked::Tested
                 | Asked::ProviderSaved
+                | Asked::Extra(_)
+                | Asked::SetupFile
                 | Asked::Local(_)
                 | Asked::LocalFound(_)
                 | Asked::LocalFiles(_)
@@ -397,6 +407,9 @@ impl Chats {
                 | Asked::Join(_)
                 | Asked::Voices
                 | Asked::Keys(_)
+                | Asked::Account(_)
+                | Asked::Awake(_)
+                | Asked::Counting(_)
         );
         // What went wrong is said where the user is.
         if of_settings || (self.setup.open.is_some() && reply.is_err() && matches!(asked, Asked::Done | Asked::Export)) {

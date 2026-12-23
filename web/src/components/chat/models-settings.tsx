@@ -30,10 +30,10 @@ import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { ChatGptPlanSettings } from "./chatgpt-plan-settings";
 import {
   deviceConnections,
-  setDeviceConnections,
 } from "@/lib/models/device-providers";
 import {
   headerText,
+  importSetup,
   removeConnection,
   saveConnection,
   tryConnection,
@@ -60,7 +60,7 @@ import {
   type ProviderKind,
 } from "@/lib/models/providers";
 import { modelTitle } from "@/lib/models/model-strengths";
-import { exportConfig, parseConfig } from "@/lib/models/workspace-config";
+import { exportConfig } from "@/lib/models/workspace-config";
 import { parseLimit } from "@/lib/chat/chat-usage";
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 import { providerRefusal } from "@/lib/managed-policy";
@@ -173,11 +173,6 @@ export function ModelsSettings({
   }, [onModelsChanged]);
 
   const count = account.length + device.length;
-  const saveDevice = (list: DeviceConnection[]) => {
-    setDeviceConnections(list);
-    setDevice(list);
-  };
-
   const save = async () => {
     if (!draft) return;
     setError(null);
@@ -266,33 +261,11 @@ export function ModelsSettings({
 
   const importConfig = async (file: File) => {
     try {
-      const parsed = parseConfig(await file.text());
-      const known = new Set([...account, ...device].map((c) => c.id));
-      const fresh = parsed.providers.filter((p) => !known.has(p.id));
-      const room = Math.max(0, MAX_CONNECTIONS - count);
-      // Imported providers land on this device; move them to the account from their Edit button.
-      saveDevice([...device, ...fresh.slice(0, room)]);
-      onChange({
-        ...settings,
-        modelOptions: { ...settings.modelOptions, ...parsed.modelOptions },
-        helperModel: parsed.helperModel ?? settings.helperModel,
-      });
+      const imported = importSetup(await file.text(), settings, account);
+      setDevice(deviceConnections());
+      onChange(imported.settings);
       onModelsChanged();
-      const noKey = fresh.filter(
-        (p) => !p.key && !PROVIDERS[p.kind].keyOptional,
-      ).length;
-      setConfigMsg({
-        ok: true,
-        text: [
-          `Imported ${Math.min(fresh.length, room)} provider${fresh.length === 1 ? "" : "s"} and ${Object.keys(parsed.modelOptions).length} model setting${Object.keys(parsed.modelOptions).length === 1 ? "" : "s"}.`,
-          noKey
-            ? `${noKey} need${noKey === 1 ? "s" : ""} a key: edit to add it.`
-            : "",
-          ...parsed.skipped,
-        ]
-          .filter(Boolean)
-          .join(" "),
-      });
+      setConfigMsg({ ok: true, text: imported.said });
     } catch (e) {
       setConfigMsg({
         ok: false,

@@ -8,7 +8,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Access, ConnectorPlace, CustomSave, Effect, Extra, HookRow, Invite, McpRow, Question, is_false};
+use crate::{Access, ConnectorPlace, CustomSave, Effect, Extra, HookRow, Invite, McpRow, Question, TwoStep, is_false};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -213,6 +213,16 @@ pub enum ChatCommand {
         #[serde(rename = "where")]
         place: Kept,
     },
+    /// Writes the providers and the models' options to the file picked in the window; `keys`: with this computer's keys.
+    /// The host writes it, so no key comes here.
+    #[serde(rename = "models.setup.export")]
+    ModelsSetupExport { keys: bool, path: String },
+    /// Adds what such a file has: answers what to say.
+    #[serde(rename = "models.setup.import")]
+    ModelsSetupImport { path: String },
+    /// Raw request fields as typed: answers what is wrong with them, if anything is.
+    #[serde(rename = "models.extra.check")]
+    ModelsExtraCheck { text: String },
     /// What the chats search the web with: answers [`Engines`].
     #[serde(rename = "search.engine")]
     SearchEngine,
@@ -375,6 +385,43 @@ pub enum ChatCommand {
     AccountDevices,
     #[serde(rename = "account.refresh")]
     AccountRefresh,
+    /// The account's sections in Settings: answers an [`AccountPage`](crate::AccountPage).
+    #[serde(rename = "account.page")]
+    AccountPage,
+    /// Answers `Vec<`[`AccountEvent`](crate::AccountEvent)`>`.
+    #[serde(rename = "account.activity")]
+    AccountActivity,
+    /// This and the changes below answer an [`AccountChanged`](crate::AccountChanged), refusals too. The service checks the
+    /// password; an account without one sends an empty one.
+    #[serde(rename = "account.name")]
+    AccountName { name: String },
+    #[serde(rename = "account.email")]
+    AccountEmail { email: String, password: Key },
+    /// Sends a new link to confirm the address.
+    #[serde(rename = "account.confirmEmail")]
+    AccountConfirmEmail,
+    #[serde(rename = "account.password")]
+    AccountPassword { password: Key, next: Key, again: Key },
+    #[serde(rename = "account.removePasskey")]
+    AccountRemovePasskey { id: String, name: String, password: Key },
+    #[serde(rename = "account.2fa")]
+    AccountTwoStep {
+        #[serde(flatten)]
+        step: TwoStep,
+    },
+    #[serde(rename = "account.signOutDevice")]
+    AccountSignOutDevice { id: String },
+    #[serde(rename = "account.signOutOthers")]
+    AccountSignOutOthers,
+    /// This device too: the chats start again without the account.
+    #[serde(rename = "account.signOutEverywhere")]
+    AccountSignOutEverywhere,
+    /// The account's own data as a file: answers an `Export`.
+    #[serde(rename = "account.export")]
+    AccountExport,
+    /// For good. `email` is typed out by the user. Answers a refusal, or nothing once it is gone.
+    #[serde(rename = "account.delete")]
+    AccountDelete { email: String, password: Key },
     #[serde(rename = "sync.now")]
     SyncNow,
     /// Shares a chat with other accounts.

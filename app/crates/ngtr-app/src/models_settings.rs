@@ -2,6 +2,7 @@
 //! host; `models_settings_view.rs` draws it. A key goes to the host once and is dropped here.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 use everglass::prelude::*;
 use ngtr_chat::{
@@ -44,6 +45,8 @@ pub enum Slot {
     /// Of the model being set up: the text ones are saved as they are typed, the numbers when they are done.
     Alias,
     Prompt,
+    /// Raw request fields, as JSON.
+    Extra,
     Temperature,
     TopP,
     Length,
@@ -55,6 +58,7 @@ impl Slot {
         Some(match self {
             Slot::Alias => "alias",
             Slot::Prompt => "systemPrompt",
+            Slot::Extra => "extra",
             Slot::Temperature => "temperature",
             Slot::TopP => "topP",
             Slot::Length => "maxTokens",
@@ -84,6 +88,12 @@ pub enum Models {
     SetUp(String),
     Effort(Option<String>),
     Clear,
+    /// The setup file: whether the keys go in it, asking where, and the place picked.
+    WithKeys(bool),
+    Export,
+    ExportTo(Vec<PathBuf>),
+    Import,
+    ImportFrom(Vec<PathBuf>),
     /// On this computer.
     Here(Here),
     Preset(Saved),
@@ -109,6 +119,11 @@ pub(crate) struct ModelsSetup {
     pub form: Option<Form>,
     pub trouble: Option<String>,
     pub model: String,
+    /// What is wrong with its raw request fields.
+    pub extra: Option<String>,
+    pub with_keys: bool,
+    /// What came of the setup file; whether it went well.
+    pub file: Option<(bool, String)>,
     pub local: OnComputer,
     pub presets: Presets,
     typed: HashMap<Slot, Typed>,
@@ -190,6 +205,17 @@ impl ModelsSetup {
                 Some(form) => (form.busy, form.trouble) = (false, Some(error)),
                 None => self.trouble = Some(error),
             },
+            (Asked::Extra(text), reply) => {
+                // Not what is typed by now: its own answer is on its way.
+                if self.typed(Slot::Extra).is_none_or(|now| now == text) {
+                    self.extra = reply.unwrap_or_else(|e| json!(e)).as_str().map(str::to_owned);
+                }
+            }
+            (Asked::SetupFile, Ok(said)) => {
+                self.file = said.as_str().map(|s| (true, s.to_owned()));
+                self.load(out);
+            }
+            (Asked::SetupFile, Err(error)) => self.file = Some((false, error)),
             (asked, reply) => self.local.replied(asked, reply, out, cx),
         }
     }
@@ -244,8 +270,11 @@ impl ModelsSetup {
                 if let Some(form) = self.form.as_mut().filter(|_| b != Slot::Query) {
                     form.trouble = None;
                 }
-                if let (Some(name), Slot::Alias | Slot::Prompt) = (b.option(), b) {
+                if let (Some(name), Slot::Alias | Slot::Prompt | Slot::Extra) = (b.option(), b) {
                     self.option(name, (!text.is_empty()).then(|| json!(text)), options, set);
+                }
+                if b == Slot::Extra {
+                    self.check(text.clone(), out);
                 }
                 self.typed.insert(b, Typed(text));
             }
@@ -323,7 +352,40 @@ impl ModelsSetup {
             Models::SetUp(id) => {
                 self.keep_typed(was, set);
                 self.forget_options();
+                let kept = options[&id]["extra"].as_str().unwrap_or_default().to_owned();
                 self.model = id;
+                self.check(kept, out);
+            }
+            Models::WithKeys(on) => self.with_keys = on,
+            Models::Export => {
+                let ask = FileAsk {
+                    title: String::new(),
+                    what: FileKind::Save("neuralgtr-models.json".to_owned()),
+                    endings: vec!["json".to_owned()],
+                    folder: None,
+                };
+                cx.ask_files(ask, |paths| go(Models::ExportTo(paths)));
+            }
+            Models::Import => {
+                let ask = FileAsk {
+                    title: String::new(),
+                    what: FileKind::One,
+                    endings: vec!["json".to_owned()],
+                    folder: None,
+                };
+                cx.ask_files(ask, |paths| go(Models::ImportFrom(paths)));
+            }
+            Models::ExportTo(paths) | Models::ImportFrom(paths) if paths.is_empty() => {}
+            Models::ExportTo(paths) => {
+                self.file = None;
+                let path = paths[0].to_string_lossy().into_owned();
+                let keys = self.with_keys;
+                ask(Asked::SetupFile, ChatCommand::ModelsSetupExport { keys, path }, out);
+            }
+            Models::ImportFrom(paths) => {
+                self.file = None;
+                let path = paths[0].to_string_lossy().into_owned();
+                ask(Asked::SetupFile, ChatCommand::ModelsSetupImport { path }, out);
             }
             Models::Effort(level) => self.option("reasoningEffort", level.map(|l| json!(l)), options, set),
             Models::Clear => {
@@ -335,7 +397,15 @@ impl ModelsSetup {
         }
     }
 
+    fn check(&mut self, text: String, out: &dyn Fn(Out)) {
+        self.extra = None;
+        if !text.trim().is_empty() {
+            ask(Asked::Extra(text.clone()), ChatCommand::ModelsExtraCheck { text }, out);
+        }
+    }
+
     fn forget_options(&mut self) {
+        self.extra = None;
         self.typed.retain(|b, _| b.option().is_none());
     }
 }

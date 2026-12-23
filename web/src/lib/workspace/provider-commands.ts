@@ -3,12 +3,17 @@
  * and never come back: a list says only how each key ends.
  */
 
+import { chmod, readFile, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+
 import { providerTile } from "@/components/ui/brands";
 import type { Workspace } from "@/hooks/use-workspace";
 import { deviceConnections } from "@/lib/models/device-providers";
-import { removeConnection, saveConnection, tryConnection, withoutConnection, type ConnectionDraft } from "@/lib/models/edit-connection";
+import { importSetup, removeConnection, saveConnection, tryConnection, withoutConnection, type ConnectionDraft } from "@/lib/models/edit-connection";
 import { listAccountConnections } from "@/lib/models/provider-api";
 import { keyHint, PROVIDER_KINDS, PROVIDERS, type AccountConnection, type DeviceConnection } from "@/lib/models/providers";
+import { parseExtra } from "@/lib/models/model-options";
+import { exportConfig } from "@/lib/models/workspace-config";
 import { loadAccountSearch, removeAccountSearch, saveAccountSearch } from "@/lib/search/account-search";
 import { normalizeSearchBackend, SEARCH_BACKENDS } from "@/lib/search/backends";
 import { deviceSearchBackend, setDeviceSearchBackend } from "@/lib/search/device-search";
@@ -18,6 +23,16 @@ import { bool, oneOf, text, type Fields } from "./fields";
 
 const KEPT = ["account", "device"] as const;
 const words = (v: unknown, max = 20_000) => (typeof v === "string" ? v.slice(0, max) : "");
+
+/** Far more than a setup file has. */
+const MAX_SETUP_FILE = 4_000_000;
+
+/** A file the user picked in the window's own dialog. */
+function place(v: unknown): string {
+  const file = text(v, "path", 4096);
+  if (!path.isAbsolute(file)) throw new Error("Not a valid command: path");
+  return file;
+}
 
 /** Connections and the search engine can be kept in the account: signed in, and not turned off in Your data. */
 const providersInAccount = ({ user, features }: Workspace) => !!user && !features.off("providers");
@@ -70,6 +85,36 @@ export const providerCommands: Record<string, Command> = {
     await removeConnection(id, oneOf(a.where, KEPT, "where"));
     now().chat.setSettings((s) => withoutConnection(s, id));
     now().chat.refreshModels();
+  },
+
+  /**
+   * Writes the model setup to the file the user picked. `keys`: with this computer's keys in it, when they ask for that; they
+   * go from here to the file, which only the user can read, and never to the window.
+   */
+  "models.setup.export": async (a, { now }) => {
+    const to = place(a.path);
+    const keys = bool(a.keys, "keys");
+    const account = providersInAccount(now()) ? await listAccountConnections() : [];
+    const file = exportConfig([...account, ...deviceConnections()], now().chat.settings, keys);
+    // A file that is there keeps its mode when it is written over.
+    if (keys) await chmod(to, 0o600).catch(() => {});
+    await writeFile(to, file, keys ? { mode: 0o600 } : {});
+  },
+  /** Adds what such a file has; answers what to say. */
+  "models.setup.import": async (a, { now }) => {
+    const from = place(a.path);
+    if ((await stat(from)).size > MAX_SETUP_FILE) throw new Error("That isn't a NeuralGTR model setup file.");
+    const file = await readFile(from, "utf8");
+    const account = providersInAccount(now()) ? await listAccountConnections() : [];
+    const { settings, said } = importSetup(file, now().chat.settings, account);
+    now().chat.setSettings((s) => ({ ...s, modelOptions: settings.modelOptions, helperModel: settings.helperModel }));
+    now().chat.refreshModels();
+    return said;
+  },
+  /** What is wrong with raw request fields as typed; null when nothing is. */
+  "models.extra.check": (a) => {
+    const read = parseExtra(text(a.text, "text", 20_000));
+    return typeof read === "string" ? read : null;
   },
 
   /** What the chats search the web with (docs/product/search.md#search-backends): null is our own search. */

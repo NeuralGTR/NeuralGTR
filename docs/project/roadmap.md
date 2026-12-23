@@ -1202,9 +1202,9 @@ message exists, or it is a call of the main process the window can already make.
 | **Projects** | Page with chats, Code sessions, instructions, files, knowledge, memories; icon and color; sharing | Yes | Yes |
 | **Scheduled chats** | List, new, pause, run now, delete | Yes | Yes |
 | **Sharing** | Members, link, invite, leave, report | Yes | Yes |
-| **Settings: General** | Language, tips, keep awake, location, model server, reset | Yes | Yes, without tips and keep awake |
+| **Settings: General** | Language, tips, keep awake, location, model server, reset | Yes | Yes, without tips and finding the place |
 | **Settings: Appearance** | Theme, built-in themes, plugins' themes | Yes, without plugins' themes | The same |
-| **Settings: Models** | Local models (search, recommended, download, import, own models, load, try, local API, launch tools), providers, ChatGPT plan, shared models, presets, helper model, options per model, setup file | Yes, without the setup file | Local models (without trying one that speaks or transcribes), Local Anywhere, providers, the ChatGPT plan, shared models, your other computers, presets, helper model, options per model and spending limits |
+| **Settings: Models** | Local models (search, recommended, download, import, own models, load, try, local API, launch tools), providers, ChatGPT plan, shared models, presets, helper model, options per model, setup file | Yes | Local models (without trying one that speaks or transcribes), Local Anywhere, providers, the ChatGPT plan, shared models, your other computers, presets, helper model, options per model and spending limits |
 | **Settings: Replies and Tools** | Instructions, send key, temperature, reply length, web search, search engine, citations, visuals, Python, tool rounds, computer access, screen control, remembered answers | Yes | Yes, without screen control and remembered answers |
 | **Settings: Connectors** | Your connectors, where each is kept, signing in, the directory, a server of your own | Yes | Yes |
 | **Settings: Skills** | Your skills, the built-in ones, the form with the model's help, catalogs | Yes | Yes |
@@ -1212,8 +1212,8 @@ message exists, or it is a call of the main process the window can already make.
 | **Settings: Browser** | The built-in browser's profile and what it remembers | No built-in browser | No |
 | **Settings: Memory and Knowledge** | Memories by category and project, pin, where they are kept; bases with files and links, sync, export and import | Yes | Yes |
 | **Settings: Shortcuts** | Every shortcut, with the user's own keys | Yes | Yes |
-| **Settings: Account** | Profile, password, passkeys, two-step codes, devices, usage | The app server's routes; no typed messages | No |
-| **Settings: Data** | What goes through the account, sync, backup and import, delete all chats, analytics | Yes, without the analytics switch | The same |
+| **Settings: Account** | Profile, password, passkeys, two-step codes, devices, usage, export, deleting it | Yes | Yes; adding a passkey and Google happen in the browser, as in the current app |
+| **Settings: Data** | What goes through the account, sync, backup and import, delete all chats, analytics | Yes; this app isn't counted yet | Yes; the usage statistics switch shows once it is |
 | **Settings: About** | Version, updates, what's new, devices | Yes | Yes |
 | **Signing in** | Through the browser, waiting, cancel, sign out, another server | Yes | Yes |
 | **Other computers** | Local Anywhere: their models here, and this one's there | Yes | Yes, in Settings: Models |

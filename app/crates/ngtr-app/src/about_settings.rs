@@ -74,6 +74,10 @@ fn set(call: &'static str) -> Msg {
     Msg::Chat(crate::chats::Act::Setting(crate::chats_settings::Setting::Program(call)))
 }
 
+fn open(section: crate::chats_settings::Section) -> Msg {
+    Msg::Chat(crate::chats::Act::Setting(crate::chats_settings::Setting::Open(Some(section))))
+}
+
 /// As the catalogs' choices name the systems.
 fn platform() -> &'static str {
     match std::env::consts::OS {
@@ -244,7 +248,7 @@ impl Page<'_> {
             .radius(8.0)
             .hover_fill(hover(t))
             .role(Role::Button)
-            .on_press(Msg::Link(format!("https://{}/account?section=devices", self.s.account.host)))
+            .on_press(open(crate::chats_settings::Section::Devices))
             .child(say(self.word("settings.about.manageDevices")).color(t.muted));
         let head = row()
             .gap(16.0)

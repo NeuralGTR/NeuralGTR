@@ -1,9 +1,9 @@
 //! The chats recorded from the TypeScript code (`web/src/lib/workspace/headless.test.ts`), read by this one.
 
 use ngtr_chat::{
-    Adapter, Added, Anywhere, BrowserLink, Canvas, ChatCommand, ChatEvent, ChatHit, ChatState, CodeHooks, CodeServers, CustomDraft,
-    Decision, Device, Entry, Export, HandedOff, HubFiles, HubModel, KeysGiven, Made, ModelShares, OtherComputer, PairLink, Phones, Plugin,
-    ProviderList, Schedules, Sent, SessionLink, SkillOffer, SkillText, SkillsAll, VoiceChoices,
+    AccountChanged, AccountEvent, AccountPage, Adapter, Added, Anywhere, BrowserLink, Canvas, ChatCommand, ChatEvent, ChatHit, ChatState,
+    CodeHooks, CodeServers, CustomDraft, Decision, Device, Entry, Export, HandedOff, HubFiles, HubModel, KeysGiven, Made, ModelShares,
+    OtherComputer, PairLink, Phones, Plugin, ProviderList, Schedules, Sent, SessionLink, SkillOffer, SkillText, SkillsAll, VoiceChoices,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -91,6 +91,10 @@ fn reads_what_commands_answer() {
             "local.search" => again::<Vec<HubModel>>(answer),
             "shortcut.set" | "shortcut.reset" => again::<KeysGiven>(answer),
             "account.devices" => again::<Vec<Device>>(answer),
+            "account.page" => again::<AccountPage>(answer),
+            "account.activity" => again::<Vec<AccountEvent>>(answer),
+            "account.name" | "account.email" | "account.2fa" | "account.delete" => again::<AccountChanged>(answer),
+            "account.export" => again::<Export>(answer),
             "local.files" => again::<HubFiles>(answer),
             "local.custom.open" => again::<Option<CustomDraft>>(answer),
             "local.custom.adapter" => again::<Option<Adapter>>(answer),

@@ -4,6 +4,7 @@
 //! (`chat:event`) into it, asks again after `chat:reset`, and sends [`ChatCommand`]s (`chat:command`). Plain data and
 //! pure functions. What a newer host adds is kept in `extra` or passed over, never an error.
 
+mod account;
 mod code;
 mod command;
 mod computers;
@@ -17,6 +18,7 @@ mod parts;
 mod shares;
 mod state;
 
+pub use account::*;
 pub use code::*;
 pub use command::*;
 pub use computers::*;

@@ -1,10 +1,12 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { PluginInfo } from "@/lib/agent/plugins";
 import type { CodeHook, McpServerInput, McpServerView } from "@/lib/agent/sessions";
+import type { AccountDetails } from "@/lib/accounts/types";
 import type { ApiStatus } from "@/lib/models/local-api-status";
 import type { DownloadState, ImportView, LocalModel, LocalStatus, RepoFiles, SearchResult, Suggestion } from "@/lib/models/local-models";
 import type { ShownPhone } from "@/lib/pairing/shown";
@@ -17,7 +19,7 @@ import { formatter } from "@/lib/i18n/core";
 
 import type { HeadlessWorkspace } from "./headless";
 import { becomePage } from "./page/page";
-import { applyChatEvent, type ChatEvent, type AnywhereView, type ChatState, type CodeHooks, type CodeServers, type ModelSharesView, type PairView, type PhonesView, type PluginView, type SkillsAll, type VoiceChoices } from "./protocol";
+import { applyChatEvent, type AccountActivityView, type AccountPageView, type ChatEvent, type AnywhereView, type ChatState, type CodeHooks, type CodeServers, type ModelSharesView, type PairView, type PhonesView, type PluginView, type SkillsAll, type VoiceChoices } from "./protocol";
 import { chatEvents } from "./publish";
 
 /**
@@ -95,12 +97,25 @@ async function server(url: string, init: RequestInit): Promise<Response> {
         ],
       });
     case "/api/account":
+      if (init.method === "PATCH" || init.method === "DELETE") return accountAsked(url, init);
+      return Response.json(account());
+    case "/api/account/activity":
       return Response.json({
-        sessions: [
-          { id: "d2", createdAt: 0, lastSeenAt: clock - 7_200_000, expiresAt: 0, ip: "", userAgent: "Mozilla/5.0 (iPhone) Safari/604", current: false },
-          { id: "d1", createdAt: 0, lastSeenAt: clock, expiresAt: 0, ip: "", userAgent: "NeuralGTR-Desktop/0.1.0 (Linux)", current: true },
+        events: [
+          { id: 2, at: PAIRED, action: "auth.login", ip: "192.0.2.1", device: "Safari on iOS", method: "totp", newDevice: true, byStaff: false },
+          { id: 1, at: PAIRED, action: "something.new", ip: "", byStaff: true },
         ],
       });
+    case "/api/account/export":
+      return Response.json({ user: { email: "sam@example.test" } });
+    case "/api/account/email":
+    case "/api/account/email/confirm":
+    case "/api/account/password":
+    case "/api/account/2fa":
+    case "/api/account/passkeys/k1":
+    case "/api/account/sessions":
+    case "/api/account/sessions/d2":
+      return accountAsked(url, init);
     case "/api/providers":
       return Response.json({ connections: ACCOUNT_CONNECTIONS });
     case "/api/model-shares":
@@ -129,6 +144,48 @@ async function server(url: string, init: RequestInit): Promise<Response> {
     default:
       return Response.json({ error: "Not here." }, { status: 404 });
   }
+}
+
+/** The account on the service: its password, and what it was asked to change. */
+const PASSWORD = "made-up-password";
+const TOTP_KEY = "MADEUPKEYMADEUPK";
+const RECOVERY = ["made-upco-de01", "made-upco-de02"];
+const profile = { name: "Sam", twoFactor: false, hasPassword: true };
+const accountAsks: [string, string, unknown][] = [];
+function account(): AccountDetails {
+  const at = { createdAt: PAIRED, lastSeenAt: clock, expiresAt: 0 };
+  const days = Array.from({ length: 30 }, (_, i) => ({ day: `2026-12-${String(i + 1).padStart(2, "0")}`, requests: i % 7, promptTokens: 100, completionTokens: 50 }));
+  return {
+    user: { id: "u1", email: "sam@example.test", role: "user", staffRole: null, status: "active", passkeys: 1, google: true, emailVerified: false, createdAt: PAIRED, ...profile },
+    sessions: [
+      { ...at, id: "d2", lastSeenAt: clock - 7_200_000, ip: "", userAgent: "Mozilla/5.0 (iPhone) Safari/604", current: false },
+      { ...at, id: "d1", ip: "192.0.2.1", userAgent: "NeuralGTR-Desktop/0.1.0 (Linux)", method: "password", current: true },
+    ],
+    usage: {
+      today: 12, limit: 200, days, totals: { requests: 12_345, promptTokens: 2_000_000, completionTokens: 500_000 },
+      allowance: { window: { usedMs: 30, limitMs: 100, resetsAt: null }, week: { usedMs: 100, limitMs: 100, resetsAt: clock + 7_200_000 } },
+    } as unknown as AccountDetails["usage"],
+    recoveryCodesLeft: 8,
+    passkeys: [{ id: "k1", name: "Phone", createdAt: PAIRED, lastUsedAt: null, synced: true, backedUp: true }],
+    googleLink: { email: "sam@mail.example", linkedAt: 0, lastUsedAt: null },
+    passwordChangedAt: null,
+    mail: true,
+  };
+}
+/** Changes the account as the service does: nothing sensitive without the password. */
+function accountAsked(url: string, init: RequestInit): Response {
+  const body = init.body ? (JSON.parse(String(init.body)) as Record<string, string>) : {};
+  accountAsks.push([init.method!, url, body]);
+  if ("password" in body || "current" in body) {
+    if (!profile.hasPassword) return Response.json({ error: "Confirm it's you with Google first." }, { status: 403 });
+    if ((body.password ?? body.current) !== PASSWORD) return Response.json({ error: "That password isn't right." }, { status: 401 });
+  }
+  if (body.name) profile.name = body.name;
+  if (body.action === "setup") return Response.json({ secret: TOTP_KEY, uri: `otpauth://totp/made-up?secret=${TOTP_KEY}` });
+  if (body.action === "enable" && body.code !== "123456") return Response.json({ error: "That code isn't right." }, { status: 400 });
+  if (body.action === "enable" || body.action === "disable") profile.twoFactor = body.action === "enable";
+  if (body.action === "enable" || body.action === "recovery") return Response.json({ recoveryCodes: RECOVERY });
+  return Response.json({ ok: true, count: 1 });
 }
 
 const ACCOUNT_CONNECTIONS: AccountConnection[] = [
@@ -703,6 +760,26 @@ describe("chats without a page", () => {
     const list = (await answer({ type: "providers" })) as { connections: { id: string; keyHint: string }[] };
     expect(list.connections).toMatchObject([{ label: "Mine", where: "device", keyHint: "1234" }]);
     expect(JSON.stringify([list, w.state(), folded])).not.toContain(KEY);
+    // Its key is in the setup file only when it is asked for.
+    const folder = mkdtempSync(path.join(tmpdir(), "ngtr-setup-"));
+    const file = path.join(folder, "neuralgtr-models.json");
+    expect(await w.command({ type: "models.setup.export", keys: false, path: file })).toBeNull();
+    const text = readFileSync(file, "utf8");
+    expect(text).toContain("Mine");
+    expect(text).not.toContain(KEY);
+    expect(await w.command({ type: "models.setup.export", keys: true, path: file })).toBeNull();
+    expect(readFileSync(file, "utf8")).toContain(KEY);
+    if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
+    writeFileSync(file, text);
+    await expect(w.command({ type: "models.setup.export", keys: true, path: "models.json" })).rejects.toThrow("path");
+    await w.command({ type: "provider.remove", id: list.connections[0].id, where: "device" });
+    expect(await w.command({ type: "models.setup.import", path: file })).toBe("Imported 1 provider and 0 model settings. 1 needs a key: edit to add it.");
+    expect(await w.command({ type: "models.setup.import", path: file })).toBe("Imported 0 providers and 0 model settings.");
+    writeFileSync(file, "{}");
+    await expect(w.command({ type: "models.setup.import", path: file })).rejects.toThrow("setup file");
+    rmSync(folder, { recursive: true });
+    expect(await w.command({ type: "models.extra.check", text: '{"seed": 7}' })).toBeNull();
+    expect(await w.command({ type: "models.extra.check", text: "[7]" })).toContain("JSON object");
     await w.command({ type: "provider.remove", id: list.connections[0].id, where: "device" });
     expect(await w.command({ type: "providers" })).toMatchObject({ connections: [] });
   });
@@ -1001,6 +1078,56 @@ describe("chats without a page", () => {
 
   it("says where the account is signed in", async () => {
     expect(await answer({ type: "account.devices" })).toMatchObject([{ name: "NeuralGTR Desktop on Linux", current: true }, { name: "Safari on iOS", current: false }]);
+  });
+
+  it("shows the account and changes it, the service checking the password", async () => {
+    const page = (await answer({ type: "account.page" })) as AccountPageView;
+    expect(page).toMatchObject({ name: "Sam", hasPassword: true, twoFactor: false, site: "https://example.test", usage: { today: 6, allowance: [{ used: 30 }, { used: 100, frees: "Full. Frees up in 2 h." }] } });
+    expect(page.unconfirmed).toContain("sam@example.test");
+    expect(page.devices[1]).toMatchObject({ current: true, line: expect.stringMatching(/^192\.0\.2\.1 · active just now · signed in .* with a password$/) });
+
+    const events = (await w.command({ type: "account.activity" })) as AccountActivityView[];
+    expect(events).toMatchObject([{ name: "Signed in", newDevice: true }, { name: "something.new", byStaff: true }]);
+    expect(events[0].line).toMatch(/ · Safari on iOS · with a two-step code · 192\.0\.2\.1$/);
+    // The hour depends on where the test runs.
+    answers.push({ type: "account.activity", answer: events.map((e) => ({ ...e, line: "20 Dec 2026, 12:00" })) });
+
+    expect(await answer({ type: "account.name", name: "Sam B" })).toMatchObject({ said: "Saved.", error: null, account: { name: "Sam B" } });
+    // A refusal is an answer, and nothing changed.
+    expect(await answer({ type: "account.email", email: "new@example.test", password: "wrong" })).toEqual({ said: null, error: "That password isn't right.", confirm: false, account: null });
+    expect(await w.command({ type: "account.email", email: "new@example.test", password: PASSWORD })).toMatchObject({ said: expect.stringContaining("Open the link") });
+    expect(await w.command({ type: "account.confirmEmail" })).toMatchObject({ said: expect.stringContaining("on its way to sam@example.test") });
+
+    const asks = accountAsks.length;
+    expect(await w.command({ type: "account.password", password: PASSWORD, next: "one", again: "two" })).toMatchObject({ error: "The new passwords don't match." });
+    expect(accountAsks).toHaveLength(asks);
+    expect(await w.command({ type: "account.password", password: PASSWORD, next: "a longer one", again: "a longer one" })).toMatchObject({ error: null });
+    expect(accountAsks.at(-1)).toEqual(["POST", "/api/account/password", { current: PASSWORD, next: "a longer one" }]);
+
+    expect(await answer({ type: "account.2fa", step: "setup", password: PASSWORD })).toMatchObject({ setup: { key: TOTP_KEY } });
+    expect(await w.command({ type: "account.2fa", step: "enable", code: "000000" })).toMatchObject({ error: "That code isn't right." });
+    expect(await answer({ type: "account.2fa", step: "enable", code: "123456" })).toMatchObject({ codes: RECOVERY, account: { twoFactor: true } });
+    expect(await w.command({ type: "account.2fa", step: "recovery", password: PASSWORD })).toMatchObject({ codes: RECOVERY });
+    expect(await w.command({ type: "account.2fa", step: "disable", password: PASSWORD })).toMatchObject({ said: expect.stringContaining("off"), account: { twoFactor: false } });
+    expect(await w.command({ type: "account.2fa", step: "other" })).toMatchObject({ error: expect.stringContaining("step") });
+
+    expect(await w.command({ type: "account.removePasskey", id: "k1", name: "Phone", password: PASSWORD })).toMatchObject({ said: expect.stringContaining("Phone") });
+    expect(await w.command({ type: "account.signOutDevice", id: "d2" })).toMatchObject({ said: null, error: null });
+    expect(await w.command({ type: "account.signOutOthers" })).toMatchObject({ said: "Signed out 1 device." });
+    expect(await answer({ type: "account.export" })).toMatchObject({ name: "neuralgtr-account.json" });
+
+    // Without a password the service asks for a fresh Google sign-in, on its own site.
+    profile.hasPassword = false;
+    expect(await answer({ type: "account.delete", email: "sam@example.test" })).toMatchObject({ confirm: true, account: null });
+    // The email has to be typed out, whoever asks.
+    const before = accountAsks.length;
+    await expect(w.command({ type: "account.delete", email: "kim@example.test", password: PASSWORD })).rejects.toThrow("sam@example.test");
+    expect(accountAsks).toHaveLength(before);
+    profile.hasPassword = true;
+
+    const seen = JSON.stringify([w.state(), folded, recorded]);
+    for (const hidden of [PASSWORD, TOTP_KEY, ...RECOVERY]) expect(seen).not.toContain(hidden);
+    expect(JSON.stringify(answers)).not.toContain(PASSWORD);
   });
 
   it("searches Hugging Face for models", async () => {
