@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use everglass::prelude::*;
 use ngtr_protocol::{Approval, Attachment, Item as Said, PlanStatus, RewindRestore, ToolItem, ToolStatus};
@@ -13,6 +14,7 @@ use ngtr_text::mentions;
 use serde_json::Value;
 
 use crate::attach::{chip, pictures};
+use crate::comment::{Piece, bar, line_height};
 use crate::describe::{command_rule, describe, summary};
 use crate::desk::{Desk, Msg};
 use crate::markdown::{COLUMN, Paper, Reading, SIZE};
@@ -192,74 +194,15 @@ pub(crate) fn counts(t: &Theme, added: usize, removed: usize) -> El<Msg> {
         .child(number(format!("-{removed}")).color(red))
 }
 
-/// An edit with the old and the new number of each line.
-fn changes(t: &Theme, w: &Words, d: &Diff, text_scale: f32) -> El<Msg> {
-    let (added, removed) = style::changed(t);
-    let mut left = MOST;
-    let mut parts = Vec::new();
-    for (i, h) in d.hunks.iter().enumerate() {
-        let lines = &h.lines;
-        if i > 0 && left > 0 {
-            parts.push(ui::divider(t));
-        }
-        for l in lines.iter().take(left) {
-            let (sign, behind) = match l.kind {
-                LineKind::Added => ("+", Some(added)),
-                LineKind::Removed => ("-", Some(removed)),
-                LineKind::Same => ("", None),
-            };
-            let number = |n: Option<usize>| {
-                row()
-                    .fixed()
-                    .w(40.0)
-                    .pe(8.0)
-                    .justify(Justify::End)
-                    .maybe(n.map(|n| machine(n.to_string()).color(t.muted).allow(everglass::Rule::Contrast, FAINT)))
-            };
-            let line = row()
-                .align(Align::Start)
-                .child(number(l.old))
-                .child(number(l.new))
-                .child(
-                    row()
-                        .fixed()
-                        .w(16.0)
-                        .maybe((!sign.is_empty()).then(|| machine(sign.to_owned()).color(t.muted).allow(everglass::Rule::Contrast, FAINT))),
-                )
-                .child(
-                    machine(if l.text.is_empty() { " ".to_owned() } else { l.text.clone() })
-                        .fixed()
-                        .selectable(true)
-                        .allow(everglass::Rule::Spills, "only letters stood in for others are wider than reckoned"),
-                );
-            parts.push(if let Some(c) = behind { line.fill(c) } else { line });
-        }
-        left -= lines.len().min(left);
-    }
-    if d.hunks.is_empty() {
-        return padded(small(w.t("code.diffView.noChanges")).color(t.muted));
-    }
-    let all: usize = d.hunks.iter().map(|h| h.lines.len()).sum();
-    let more = (all > MOST).then(|| machine(w.t("code.diffView.moreChangesNotShown")).color(t.muted).px(12.0).py(4.0));
-    let said = w.say(
-        "code.diffView.linesAddedRemoved",
-        &[("added", d.added.into()), ("removed", d.removed.into())],
-    );
-    // The longest line makes all of them as long, and the whole is moved sideways. A machine's letters are all as wide.
-    let widest = d.hunks.iter().flat_map(|h| &h.lines).map(|l| wide(&l.text)).max().unwrap_or(0);
-    let lines = col()
-        .align(Align::Stretch)
-        .share(1.0)
-        .fixed()
-        .min_w(108.0 + widest as f32 * LETTER * text_scale)
-        .children(parts);
-    col()
-        .align(Align::Stretch)
-        .role(Role::Group)
-        .label(said)
-        .child(row().scroll_x().child(lines))
-        .maybe(more)
+/// Where a diff stands on the screen, and in which file.
+struct Place<'a> {
+    key: String,
+    /// The file whose lines can be commented on; empty when they can't.
+    path: &'a str,
 }
+
+/// How wide the numbers and the sign before a line are.
+const BEFORE: f32 = 96.0;
 
 /// The words around a note of the app's own (`autoNote` in session-view.tsx).
 fn auto_note(w: &Words, kind: &str, text: &str) -> String {
@@ -783,15 +726,90 @@ impl Look<'_> {
         }
     }
 
+    /// An edit with the old and the new number of each line (`EditDiff` in diff-view.tsx).
+    fn changes(&self, place: Place, d: &Diff) -> El<Msg> {
+        let (t, w) = (self.t, self.w);
+        if d.hunks.is_empty() {
+            return padded(small(w.t("code.diffView.noChanges")).color(t.muted));
+        }
+        let (added, removed) = style::changed(t);
+        let tall = line_height(self.scale);
+        let shown: Vec<_> = d.hunks.iter().flat_map(|h| &h.lines).take(MOST).collect();
+        let piece = Arc::new(Piece::new(place.path, shown.iter().map(|l| (l.text.clone(), l.new))));
+        let fills: Vec<Option<Color>> = shown
+            .iter()
+            .map(|l| match l.kind {
+                LineKind::Added => Some(added),
+                LineKind::Removed => Some(removed),
+                LineKind::Same => None,
+            })
+            .collect();
+        let faint = |s: String| machine(s).color(t.muted).allow(everglass::Rule::Contrast, FAINT);
+        let before = shown.iter().zip(&fills).map(|(l, fill)| {
+            let number = |n: Option<usize>| {
+                let n = n.map(|n| faint(n.to_string()));
+                row().fixed().w(40.0).pe(8.0).justify(Justify::End).maybe(n)
+            };
+            let sign = match l.kind {
+                LineKind::Added => Some("+"),
+                LineKind::Removed => Some("-"),
+                LineKind::Same => None,
+            };
+            let sign = row().fixed().w(16.0).maybe(sign.map(|s| faint(s.to_owned())));
+            let line = row().fixed().h(tall).child(number(l.old)).child(number(l.new)).child(sign);
+            match fill {
+                Some(c) => line.fill(*c),
+                None => line,
+            }
+        });
+        let before = col().fixed().w(BEFORE).children(before);
+        // A line between two parts of the file.
+        let mut at = 0;
+        let apart = d.hunks.iter().filter_map(|h| {
+            let top = at;
+            at += h.lines.len();
+            (top > 0 && top < shown.len()).then(|| ui::divider(t).absolute(Some(top as f32 * tall), Some(0.0), None, Some(0.0)))
+        });
+        let apart: Vec<_> = apart.collect();
+        let said = w.say(
+            "code.diffView.linesAddedRemoved",
+            &[("added", d.added.into()), ("removed", d.removed.into())],
+        );
+        // The longest line makes all of them as long, and the whole is moved sideways. A machine's letters are all as wide.
+        let lines = row()
+            .align(Align::Stretch)
+            .share(1.0)
+            .fixed()
+            .min_w(BEFORE + 12.0 + piece.widest as f32 * LETTER * self.scale)
+            .child(before)
+            .child(piece.lines(&place.key, move |i| fills.get(i).copied().flatten()))
+            .children(apart);
+        let all: usize = d.hunks.iter().map(|h| h.lines.len()).sum();
+        let more = (all > MOST).then(|| machine(w.t("code.diffView.moreChangesNotShown")).color(t.muted).px(12.0).py(4.0));
+        // The card's border is around it.
+        let room = self.column - 2.0;
+        col()
+            .align(Align::Stretch)
+            .role(Role::Group)
+            .label(said)
+            .child(row().scroll_x().child(lines))
+            .maybe(more)
+            .maybe(bar(t, w, self.how.picked.as_ref(), &place.key, BEFORE, room, self.scale))
+    }
+
     /// What an open card shows.
     fn inside(&self, tool: &ToolItem, diffs: &[(String, Diff)], steps: &[&ToolItem], waits: bool) -> El<Msg> {
-        let (t, w) = (self.t, self.w);
+        let t = self.t;
         let arg = |k: &str| tool.args.get(k).and_then(Value::as_str);
+        let place = |i: usize, path| Place {
+            key: format!("diff-{}-{i}", tool.id),
+            path,
+        };
         let mut parts: Vec<El<Msg>> = Vec::new();
         if waits {
             parts.push(match (tool.name.as_str(), arg("old_string"), arg("content")) {
-                ("edit_file", Some(before), _) => changes(t, w, &diff(before, arg("new_string").unwrap_or_default(), CONTEXT), self.scale),
-                ("write_file", _, Some(after)) => changes(t, w, &diff("", after, CONTEXT), self.scale),
+                ("edit_file", Some(before), _) => self.changes(place(0, ""), &diff(before, arg("new_string").unwrap_or_default(), CONTEXT)),
+                ("write_file", _, Some(after)) => self.changes(place(0, arg("path").unwrap_or_default()), &diff("", after, CONTEXT)),
                 ("apply_patch", ..) => printed(arg("patch").unwrap_or_default()),
                 ("task", ..) => padded(plain(arg("prompt").unwrap_or_default().to_owned())),
                 // The whole of a command: its line above may be cut.
@@ -815,7 +833,7 @@ impl Look<'_> {
             if diffs.len() > 1 {
                 parts.push(text(path.clone()).mono().font_size(12.0).color(t.muted).px(12.0).pt(8.0));
             }
-            parts.push(changes(t, w, d, self.scale));
+            parts.push(self.changes(place(i, path), d));
         }
         let output = tool.background.as_ref().and_then(|b| b.report.as_deref()).unwrap_or(&tool.output);
         if diffs.is_empty() && !waits && !output.trim().is_empty() {

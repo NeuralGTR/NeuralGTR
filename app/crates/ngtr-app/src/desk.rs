@@ -183,6 +183,9 @@ pub enum Msg {
     OpenFolder,
     /// The side question goes into the message field, for the agent.
     SideToAgent,
+    /// Other lines of a diff are selected.
+    Picked(crate::comment::Picked),
+    Lines(crate::comment::WithLines),
     Scratch,
     Mode(Mode),
     /// In the menu of slash commands, or the one for `@`.
@@ -1194,6 +1197,7 @@ impl App for Desk {
             }
             Msg::Draft(s) => {
                 let before = self.draft().to_owned();
+                self.unpick(cx);
                 self.typed(s);
                 self.slash_typed(&before);
                 self.mention_changed();
@@ -1241,6 +1245,8 @@ impl App for Desk {
             Msg::Open(id) => self.show(id, cx),
             Msg::New(project) => self.start_session(project, None, cx),
             Msg::SideToAgent => self.side_to_agent(cx),
+            Msg::Picked(p) => self.picked(p, cx),
+            Msg::Lines(what) => self.with_lines(what, cx),
             Msg::OpenFolder => self.out(Out::Call(Tag::Opened, "code:add-project", None)),
             Msg::Scratch => self.out(Out::Call(Tag::Opened, "code:new-scratch", None)),
             Msg::Mode(mode) => {

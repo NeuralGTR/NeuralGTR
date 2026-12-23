@@ -1676,11 +1676,11 @@ fn the_changes_tab_shows_commits_and_undoes() {
     );
     assert!(s.look().contains("Every file changed in this session · 2 files"), "{}", s.look());
     let line = "+  const net = sum - off;";
-    assert!(!s.look().contains(&format!("{line}\"")));
+    assert!(!s.look().contains(line));
     s.click("button \"src/cart.ts\"").unwrap();
-    assert!(s.look().contains(&format!("{line}\"")), "{}", s.look());
+    assert!(s.look().contains(line), "{}", s.look());
     s.click("button \"src/cart.ts\"").unwrap();
-    assert!(!s.look().contains(&format!("{line}\"")));
+    assert!(!s.look().contains(line));
     // Nothing is committed without a message.
     assert!(s.click("#commit").is_err() || pane_calls(&stage).is_empty());
     s.fill("#commit-message", "Discount first").unwrap();

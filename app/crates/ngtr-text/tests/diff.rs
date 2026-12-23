@@ -68,6 +68,13 @@ fn git_output_gives_the_same_files_and_numbers() {
             f.as_object_mut().unwrap().remove("kinds");
         }
         assert_eq!(json!(shown), wanted);
+        let mut each: Vec<Option<usize>> = Vec::new();
+        for f in raw_files(case["text"].as_str().unwrap()) {
+            // The nothing after the last line break belongs to the next file.
+            each.extend(&f.numbers()[..f.lines.len() - 1]);
+        }
+        let of = case["numbers"].as_array().unwrap();
+        assert_eq!(json!(each), json!(of[..of.len() - 1]));
         // The TypeScript code numbers the nothing after the last line break too.
         let text = case["text"].as_str().unwrap();
         let wanted: Vec<_> = text

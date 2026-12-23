@@ -18,6 +18,7 @@ mod chats_view;
 mod code_lists_settings;
 mod code_settings;
 mod code_share;
+pub mod comment;
 mod computers_settings;
 mod connectors_settings;
 mod describe;

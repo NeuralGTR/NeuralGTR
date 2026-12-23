@@ -9,14 +9,12 @@ use ngtr_session::{display_path, folders};
 use ngtr_text::diff::{RawFile, RawKind, raw_files};
 use serde_json::{Value, json};
 
+use crate::comment::{Piece, bar};
 use crate::desk::{Desk, Msg, Out, Panel, Tag};
 use crate::preview::Preview;
-use crate::rows::{LETTER, can_open, counts, machine, small_button, wide};
+use crate::rows::{LETTER, can_open, counts, small_button};
 use crate::sidebar::{Question, Sure};
 use crate::style::{self, Pic, hover, pic};
-
-/// Lines of one file's changes that are drawn.
-const MOST: usize = 2000;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Pane {
@@ -57,6 +55,30 @@ struct Listed {
     looks: Vec<(usize, bool, String)>,
 }
 
+/// A file in the output of `git diff`.
+#[derive(Clone)]
+struct Changed {
+    path: String,
+    added: usize,
+    removed: usize,
+    piece: Arc<Piece>,
+    kinds: Rc<Vec<RawKind>>,
+}
+
+impl From<RawFile> for Changed {
+    fn from(f: RawFile) -> Self {
+        let numbers = f.numbers();
+        let (kinds, lines): (Vec<_>, Vec<_>) = f.lines.into_iter().unzip();
+        Self {
+            piece: Arc::new(Piece::new(&f.path, lines.into_iter().zip(numbers))),
+            kinds: Rc::new(kinds),
+            path: f.path,
+            added: f.added,
+            removed: f.removed,
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Panes {
     /// The project, the first checkpoint and how far the session was when they were read.
@@ -64,7 +86,7 @@ pub(crate) struct Panes {
     files: Option<Rc<Listed>>,
     files_error: Option<String>,
     filter: String,
-    changes: Option<Vec<RawFile>>,
+    changes: Option<Vec<Changed>>,
     changes_error: Option<String>,
     repo: bool,
     turned: Option<String>,
@@ -150,7 +172,7 @@ impl Desk {
             }
             (PaneAsk::Paths, Err(e)) => p.files_error = Some(e),
             (PaneAsk::Diff, Ok(v)) => {
-                p.changes = Some(raw_files(&output(&v)));
+                p.changes = Some(raw_files(&output(&v)).into_iter().map(Changed::from).collect());
                 p.changes_error = None;
             }
             (PaneAsk::Diff, Err(e)) => p.changes_error = Some(e),
@@ -371,7 +393,7 @@ impl Desk {
                 .on_press(Msg::Pane(Pane::Turn(f.path.clone())))
                 .child(text(f.path.clone()).mono().font_size(13.0).truncate().grow())
                 .child(counts(t, f.added, f.removed));
-            let diff = open.then(|| self.raw(t, f, env.text_scale));
+            let diff = open.then(|| self.raw(t, f, env));
             col().align(Align::Stretch).child(line).maybe(diff).child(ui::divider(t))
         });
         let list = col().align(Align::Stretch).maybe(note_of).children(each);
@@ -432,41 +454,38 @@ impl Desk {
     }
 
     /// One file's part of the output, as git wrote it (`UnifiedDiff` in diff-view.tsx).
-    fn raw(&self, t: &Theme, f: &RawFile, text_scale: f32) -> El<Msg> {
+    fn raw(&self, t: &Theme, f: &Changed, env: &Env) -> El<Msg> {
         let (added, removed) = style::changed(t);
-        let shown = &f.lines[..f.lines.len().min(MOST)];
-        let widest = shown.iter().map(|l| wide(&l.1)).max().unwrap_or(0);
-        let lines = shown.iter().map(|(kind, l)| {
-            let words = if l.is_empty() { " ".to_owned() } else { l.clone() };
-            let words = machine(words)
-                .fixed()
-                .selectable(true)
-                .allow(everglass::Rule::Spills, "only letters stood in for others are wider than reckoned");
-            let line = row().px(12.0);
-            match kind {
-                RawKind::Plain => line.child(words),
-                RawKind::Hunk => line.child(words.color(t.muted)),
-                RawKind::Added => line.fill(added).child(words),
-                RawKind::Removed => line.fill(removed).child(words),
-            }
+        let file = f.clone();
+        let fill = move |i: usize| match file.kinds.get(i)? {
+            RawKind::Added => Some(added),
+            RawKind::Removed => Some(removed),
+            RawKind::Plain | RawKind::Hunk => None,
+        };
+        let (kinds, muted) = (f.kinds.clone(), t.muted);
+        let key = format!("raw-{}", f.path);
+        let lines = f.piece.lines(&key, fill).px(12.0).highlight(move |i, words| {
+            let span = Span::new(words.to_owned());
+            vec![if kinds.get(i) == Some(&RawKind::Hunk) {
+                span.color(muted)
+            } else {
+                span
+            }]
         });
-        let inside = col()
+        let scale = env.text_scale;
+        let inside = row()
             .align(Align::Stretch)
             .share(1.0)
             .fixed()
-            .min_w(24.0 + widest as f32 * LETTER * text_scale)
-            .children(lines);
-        let more = (f.lines.len() > MOST).then(|| {
-            machine(self.words.t("code.diffView.moreChangesNotShown"))
-                .color(t.muted)
-                .px(12.0)
-                .py(4.0)
-        });
+            .min_w(24.0 + (f.piece.widest + 1) as f32 * LETTER * scale)
+            .child(lines);
+        let picked = self.reading.picked.as_ref();
+        let room = self.side_wide(env).min(env.size.width as f32);
         col()
             .align(Align::Stretch)
             .fill(t.surface)
             .child(row().scroll_x().child(inside))
-            .maybe(more)
+            .maybe(bar(t, &self.words, picked, &key, 12.0, room, scale))
     }
 }
 

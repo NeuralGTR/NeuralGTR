@@ -8,6 +8,7 @@ import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 
 import { sessionActivity } from "./activity";
 import { DEFAULT_CODE_SETTINGS } from "./code-settings";
+import { codeCommentBlock } from "./code-comment";
 import { diffLines, diffStats, hunks, newLineNumbers, splitUnifiedDiff, unifiedKinds } from "./diff";
 import { matchCommands, slashCommands, type CustomList } from "./commands";
 import { displayPath, filesByTurn, folderEntries } from "./files";
@@ -630,6 +631,18 @@ it("records session tabs, search and shown paths", async () => {
   const paths = ["/Users/sam", "/Users/sam/shop", "/home/sam/a b", "/Users/", "/Users//x", "/homes/sam", "C:\\Users\\Sam\\shop", "D:\\work", "/srv/home/sam", ""];
   const rows = [...tabs, { what: "sessions", sessions: plain(sessions) }, ...search, ...paths.map((p) => ({ what: "path", in: p, out: displayPath(p) }))];
   await expect(lines(rows)).toMatchFileSnapshot(fixture("sidebar.json"));
+});
+
+it("records comments on code", async () => {
+  // A line of a diff, its number in the file as it is now, and which lines are selected.
+  const code = ["const a = 1;", "", "  b();  ", "gone();", "```md", "x".repeat(1600), ""];
+  const numbers = [12, 13, 14, undefined, 15, 16, 17];
+  const picks = [[0, 0], [0, 2], [1, 3], [3, 3], [2, 4], [4, 5], [1, 1], [6, 6]];
+  const rows = picks.map(([from, to]) => {
+    const spot = { path: "src/a b.ts", lines: [numbers[from] ?? 0, numbers[to] ?? 0] };
+    return { from, to, block: codeCommentBlock(spot, code.slice(from, to + 1).join("\n")) };
+  });
+  await expect(lines([{ path: "src/a b.ts", code, numbers: numbers.map((n) => n ?? null) }, ...rows])).toMatchFileSnapshot(fixture("comments.json"));
 });
 
 it("records callouts written without their >", async () => {

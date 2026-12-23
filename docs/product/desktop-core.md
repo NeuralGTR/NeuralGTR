@@ -570,6 +570,10 @@ What turned-on plugins add is there too (`plugged.rs`), with the project's own p
 over an empty message field. The figures are worked out by `ngtr-session/src/stats.rs`, checked
 against recordings of `web/src/lib/agent/stats.ts`, and only when the session's items change.
 
+Lines selected in a diff, there or in the transcript, can be [commented on](code.md#commenting-on-code) (`comment.rs`): **Comment** puts
+them into the message field with their place in the file, **Side question** asks about them beside the session. The two buttons stay until
+something else is selected or the message is written on; a press on an empty place doesn't put them away.
+
 **Files** (`panes.rs`) lists the project with a filter, and opens a file or shows it in its folder. **Changes** has every file
 changed since the session's first checkpoint, or what isn't committed when there is none, each with its diff as git wrote it,
 **Commit all** with the user's own message, and **Undo all changes in this session**, asked about first. Both are read again when the
@@ -598,9 +602,9 @@ host reads and cleans the session by the web app's own code and shows the system
 changes, imports, exports and deletes them. The host lists them (`app:skills`, `desktop/src/app-host/skills.ts`) and the model writes
 one through the chats' `skill.draft`. One that is turned off is neither in the `/` menu nor run.
 
-Different from the web app: no **Browser** tab and comments on lines yet; AVIF
-files have no preview, a workbook's row numbers scroll away with its columns, a picture in a Markdown file is shown when it stands on its own, not inside a sentence, and a locked PDF only says that it can't be read; a diff
-stops after 2,000 lines; in the overview no pages of plugins; times older than a day
+Different from the web app: no **Browser** tab yet; AVIF
+files have no preview, a workbook's row numbers scroll away with its columns, a picture in a Markdown file is shown when it stands on its own, not inside a sentence, and a locked PDF only says that it can't be read;
+in the overview no pages of plugins; times older than a day
 are said in days, not as a date; and the panel can't be made wider.
 
 ### The terminal

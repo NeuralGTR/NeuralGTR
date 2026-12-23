@@ -327,6 +327,26 @@ pub fn raw_files(text: &str) -> Vec<RawFile> {
         .collect()
 }
 
+impl RawFile {
+    /// Where each line is in the file as it is now (`newLineNumbers`).
+    pub fn numbers(&self) -> Vec<Option<usize>> {
+        let mut next = None;
+        let number = |(kind, l): &(RawKind, String)| {
+            if *kind == RawKind::Hunk {
+                next = hunk_header(l).map(|h| h.new_start);
+                return None;
+            }
+            if *kind == RawKind::Removed || l.starts_with('\\') {
+                return None;
+            }
+            let now = next?;
+            next = Some(now + 1);
+            Some(now)
+        };
+        self.lines.iter().map(number).collect()
+    }
+}
+
 struct Header<'a> {
     old_start: usize,
     old_lines: usize,

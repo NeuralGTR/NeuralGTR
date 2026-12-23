@@ -32,6 +32,21 @@ impl Desk {
         });
     }
 
+    /// The same panel about lines of a diff.
+    pub(crate) fn ask_beside_about(&mut self, quote: String) {
+        let (Some(session), Some(model)) = (self.open.clone(), self.model().map(|m| m.id.clone())) else {
+            self.attached.trouble = Some(self.no_turn());
+            return;
+        };
+        self.chats.beside.0.clear();
+        self.beside(ChatCommand::AskBeside {
+            session: session.to_string(),
+            model,
+            quote: Some(quote),
+            question: None,
+        });
+    }
+
     fn beside(&self, command: ChatCommand) {
         let arg = serde_json::to_value(command).ok();
         self.out(Out::Call(Tag::Chat(Asked::Done), "chat:command", arg));
@@ -50,16 +65,11 @@ impl Desk {
 
     /// The question goes into the message field, for the agent.
     pub(crate) fn side_to_agent(&mut self, cx: &mut Cx<Msg>) {
-        let Some((id, message)) = self.open.clone().zip(self.beside_now().map(|s| s.message.clone())) else {
+        let Some(message) = self.beside_now().map(|s| s.message.clone()) else {
             return;
         };
-        let draft = self.drafts.entry(id).or_default();
-        *draft = match draft.trim_end() {
-            "" => message,
-            before => format!("{before}\n\n{message}"),
-        };
         self.beside(ChatCommand::SideClose);
-        cx.focus("message");
+        self.to_message(&message, cx);
     }
 
     pub(crate) fn side_panel(&self, env: &Env) -> Option<El<Msg>> {

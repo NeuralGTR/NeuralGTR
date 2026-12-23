@@ -31,6 +31,8 @@ pub struct Reading {
     pub visuals: Visuals,
     /// How much larger the user has the system's text, which formulas grow with.
     pub scale: Cell<f32>,
+    /// The lines selected in a diff.
+    pub picked: Option<crate::comment::Picked>,
     /// The pictures of the Markdown file shown, by the address the file gives them, and how wide each asks to be.
     pub pictures: HashMap<String, Drawing>,
 }
