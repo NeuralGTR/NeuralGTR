@@ -866,7 +866,8 @@ hangs or speaks another version.
 - **The setup dialog for macOS's permissions,** and screen control hasn't been tried on a real screen yet ([Screen control](#screen-control)).
 - **Formulas** are shown as they are written.
 - **The built-in browser.** It needs a web view. The agent isn't offered the browser tools.
-- **What belongs to the app's own window and package:** windows and their tabs, shortcuts that work outside the window, and the anonymous install
-  count. Their calls (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused by the host; the window asks `ngtr-native` for updates.
+- **What belongs to the app's own window and package:** several windows, and the anonymous install
+  count. Their calls (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused by the host; the window asks `ngtr-native` for updates, and its menus take the
+  user's keys from the chats' state, which is what `shortcuts:set` is for in the Electron app.
 - **Around the package:** a served update feed, package repositories, Homebrew and winget. The packages still carry the website's prerendered pages (about 290 MB), as the Electron app's do.
 - **The rest of the Electron app's data:** chats, settings, the account and keys ([why](#from-the-electron-app)).
