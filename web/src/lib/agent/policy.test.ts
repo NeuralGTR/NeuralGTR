@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { readPolicy } from "@/lib/managed-policy";
 
-import { cleanTarget, decide, fromLegacy, hiddenBy, parseStatement, policyList, readStatements, refusalText, teamStatements } from "./policy";
+import { cleanTarget, decide, fromLegacy, hiddenBy, parseStatement, policyList, readStatements, refusalText, rulesOwner, teamStatements } from "./policy";
 
 const team = teamStatements(
   readPolicy({
@@ -107,6 +107,11 @@ describe("permission rules", () => {
     ["*", null],
   ])("takes what the user typed, %j, as %j", (text, want) => {
     expect(cleanTarget(text)).toBe(want);
+  });
+
+  it("gives a worktree its project's rules, so one added there isn't left unread", () => {
+    expect(rulesOwner({ id: "w1", worktreeOf: "p1" })).toBe("p1");
+    expect(rulesOwner({ id: "p1" })).toBe("p1");
   });
 
   it("reads old saved approvals with their deny list still winning", () => {

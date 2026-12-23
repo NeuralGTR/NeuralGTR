@@ -36,7 +36,7 @@ import { agentSystemPrompt, fitInstructions, referenceMentions, subagentSystemPr
 import { searchSessions, sessionSearchReport, type HitField } from "./session-search";
 import { allowedMode, readPolicy } from "@/lib/managed-policy";
 
-import { decide, hiddenBy, policyList, readStatements, refusalText, teamStatements } from "./policy";
+import { decide, hiddenBy, policyList, readStatements, refusalText, rulesOwner, teamStatements } from "./policy";
 import {
   firstChange,
   type Approval,
@@ -612,8 +612,7 @@ export function createHost(env: HostEnv): AgentHost {
       const title = s0.title === "New session" ? ((command ?? text).trim() || attachments.map((a) => a.name).join(", ")).replace(/\s+/g, " ").trim().slice(0, 60) : s0.title;
       patch(id, { items, title, model: ctx.model });
 
-      // Saved command rules belong to the project: a worktree session uses its project's.
-      const rulesId = ctx.project.worktreeOf ?? ctx.project.id;
+      const rulesId = rulesOwner(ctx.project);
       // Read fresh every turn, so edits to AGENTS.md and new skills apply right away.
       // On a cloud computer: the copy's own AGENTS.md, read there; the project's skills, commands and agents on this
       // computer are left out (only the built-in skills).

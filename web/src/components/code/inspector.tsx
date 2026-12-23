@@ -24,6 +24,7 @@ import {
   type HookList,
   type McpServerList,
 } from "@/lib/agent/sessions";
+import { rulesOwner } from "@/lib/agent/policy";
 import { onRules, readRules, writeRules } from "@/lib/agent/project-rules";
 import { ago, contextParts, sessionStats } from "@/lib/agent/stats";
 import type { Mode } from "@/lib/agent/tools";
@@ -462,7 +463,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
       </Section>
 
       <Section title={tr("permissionRules")}>
-        <ProjectRules projectId={project.id} />
+        <ProjectRules projectId={rulesOwner(project)} />
       </Section>
 
       <PluginSections project={project} say={props.say} />

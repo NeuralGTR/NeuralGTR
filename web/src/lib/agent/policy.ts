@@ -161,6 +161,9 @@ export function withRule(rules: readonly string[], effect: Effect, typed: string
 /** Rules kept as text ("allow command(npm test)"), read; ones that don't parse are left out. */
 export const readStatements = (texts: readonly string[]): Statement[] => texts.flatMap((t) => parseStatement(t) ?? []);
 
+/** Whose rules count in a project: a worktree has its project's. */
+export const rulesOwner = (p: { id: string; worktreeOf?: string }): string => p.worktreeOf ?? p.id;
+
 /** The one list, in the order it is read: project, then the user's own, then the team's. */
 export function policyList(layers: { project: readonly Statement[]; user: readonly Statement[]; team: readonly Statement[] }): PlacedStatement[] {
   return (["project", "user", "team"] as const).flatMap((layer) => layers[layer].map((s) => ({ ...s, layer })));
